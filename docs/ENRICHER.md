@@ -205,23 +205,25 @@ stale, one function does not. What to hold onto when wiring a new pass into it:
   wins — which is exactly what `literature` relies on when a module's citations change, and a stale
   finding no authored edit could clear is a defect this project has removed elsewhere. The
   counter-argument — that a reader may want to know today's run could not reach the source — is
-  answered rather than dismissed: that is a fact about the **run**, and this is a per-check document,
-  so it would need a run-level place, which is a different question and is not opened.
+  answered rather than dismissed: that is a fact about the **run**, and this is a per-check document.
+  Since 0.13 the caller can read that fact on the result (RM613 below).
 - **An empty run gives way to `nothing_to_check` (RM586, 0.12).** For every check,
   `merge_records` accepts that skip over a prior `ran` with zero subjects and zero findings.
   The skip establishes that nothing was in scope. A run that could not ask, for example
   because it was offline, leaves even that empty record in place.
-- **A host enriching over a `verification.json` it did not write keeps that document's record of
-  every check its own run skips (S227, RM613).** The two rules above protect an earlier answer while
-  the binding holds, and the binding is computable by anyone holding the authored files, so a
-  publisher's document passes as the host's own earlier run. The rewritten file then carries the
-  host's block-level `producer` over the publisher's record; the record's own `producer` is whatever
-  the publisher wrote, so it cannot tell the two apart. That is RM72 doing its job (an author's real
-  answer survives a host that skipped the check), so the host's need is to know which records were
-  carried: set the uploaded document aside, run `enrich()`, read the records it wrote (the run's
-  own), put the upload back and pass those records to `record_verification`. The result is the merge a
-  plain run writes, and every record not equal to one of the run's own came from the upload. What the
-  library should offer instead is RM613, a minor.
+- **A host can tell which records came from an upload (S227, RM613, 0.13).** When a host runs
+  `enrich()` over an uploaded `verification.json`, RM72 can keep the publisher's answer to a check
+  the host skipped. Anyone holding the authored files can compute the binding. The rewritten block
+  names the host as `producer`, and the publisher can put the same label on its own records.
+  Compare each **whole record** in the written document with
+  `EnrichmentResult.own_verification_records` (`list[VerificationRecord]`). A match is the run's own.
+  Every other record came from the upload, even if the host put a skip for that same check.
+  The list holds exactly what the run would have written with no earlier document, one record per
+  check it put, skips included, with witnesses settled and in document order. It is empty when
+  the run puts no records (`write=False`). A caller of `record_verification` can pass an empty list
+  as `own_records=` to receive the same records after a successful write.
+  On 0.12 a host sets the upload aside, runs `enrich()`, reads its records, restores the upload
+  and passes those records to `record_verification` to get the same merge.
 - **The merge carries the author's CLOSURE across, and only while the authored bytes stand still
   (RM73, 0.6).** `just-dna-compiler close` writes a `closure` block into the same document, so this
   pass — which rebuilds it rather than editing it — would have dropped a field it did not know about,
@@ -3272,7 +3274,19 @@ one file differs or is missing. With `--repair`, a differing file moves to a dat
 counts as differing. Follow the printed pull command to restore the payload. For an override with
 a custom directory name, the output identifies where the pull writes and which directory to restore.
 
-The callback `cache_verify_` uses `download.verify_lane(lane, cache, repair=False)`. It returns a tuple
+The callback `cache_verify_` calls `caches.verify_lanes(names, repair=False)` (0.13, RM612).
+Pass a lane name or an iterable of names. Blank names are ignored, and an empty selection checks
+every lane. Names follow the same spelling rules as `--only`. An unknown name raises `ValueError`
+before any lookup or repair. Pass `repair=True` for the same move aside as `--repair`.
+
+The call returns a list of frozen `caches.LaneVerification` results, once per selected lane in
+registry order. `LaneVerification.lane` is the registered `CacheLane`. `LaneVerification.looked_in`
+is the `Path` checked, even for an absent lane. If lookup fails before it yields a directory,
+`looked_in` is `None` and `LaneVerification.files` holds a `cannot_say` row with the reason.
+A failure in one lane leaves the other lanes their own answers.
+
+For a resolved directory, `files` holds the result of `download.verify_lane(lane, cache, repair=False)`,
+with the caller's repair setting. This single-directory call returns a tuple
 of frozen `download.CacheFileVerification` results, each with the cache-relative `path`, `answer`,
 `reason` and `reference`. An absent lane yields an empty tuple. The answers in
 `download.VERIFY_ANSWERS` are `equal`, `differs`, `missing` and `cannot_say`.
@@ -5321,6 +5335,10 @@ row's `dataset` (`ensembl_116`) and the `(ensembl, ld_pair)` licence row's. That
 the table's write, and only on a run where Ensembl answered: a run that wrote withholds alone consulted no
 source.
 
+With the answer store enabled, `enrich_ld_pairs` and `LdClient.pairwise` share one observation
+per endpoint per run (RM616). The pass uses the public `LdClient.endpoint` and `LdClient.release()`.
+If the release is unknown, the pair is queried live, stays unlabelled and bypasses the store.
+
 **The client contract.** 5xx (EBI serves its 500 as an HTML page), 429 and transport errors are retried,
 then raised as `LdUnavailable`: could-not-ask, cleared by a re-run. Everything a re-run would repeat is
 the parent `LdError`: a 404 or other 4xx (a moved path, a wrong species), a 400 that is not JSON or names
@@ -5761,7 +5779,11 @@ module perfectly well-formed and quietly out of date.
   in `EnrichmentResult.rsid_warnings`.
   Since 0.12 (RM529), `identifiers.check_rsids` returns each verdict with
   `RsidStatus.live_asked`. A completed live batch sets it to `True`, even when the history lane
-  establishes the withdrawal. If eutils could not be asked and history answers every requested
+  establishes the withdrawal, and even when the answer store replayed the id's answer: with a store on,
+  the batch asks NCBI's `einfo` for dbSNP's current build once per run and replays only an answer stored
+  under that build, so no `esummary` request goes out for that id. Whether one did is in the run's
+  answer-store usage (`stored`/`live`), per source and release, not per id (RM633 proposes a per-id
+  field). If eutils could not be asked and history answers every requested
   id, each answer carries `False`. If any id is still unanswered, the call raises
   `IdentifierUnavailable` as before. The default `None` means there was no live batch, as in
   `classify_rsid`, `history_status` or an offline lookup. Test for `False` explicitly to detect an
@@ -5984,6 +6006,13 @@ refused before any decoding, by its leading bytes rather than its suffix, naming
 and `.ods`, OLE2 for `.xls`) and the format the drafter reads (S233).
 It reads one header line, strips a leading `#` from its first cell and matches names case-insensitively.
 Use a repeatable `--column FIELD=HEADER` to select one of two matching headers or name a paper-specific column.
+An empty or whitespace-only header in `--column FIELD=` leaves that field unread, even when a default
+header matches. Each field can appear only once. The required fields `effect_allele` and `coefficient`
+must still bind to headers.
+
+When the paper gives rsIDs alongside coordinates on another build, use `--column chrom= --column start=`
+to draft by rsID alone. For example, `Position` normally supplies `start` even when `Chromosome` does
+not match any `chrom` alias. In Python, pass `column=["chrom=", "start="]` to `draft_model_terms`.
 
 | Field | Default headers |
 | --- | --- |
@@ -5997,9 +6026,13 @@ Use a repeatable `--column FIELD=HEADER` to select one of two matching headers o
 
 Use explicit bindings for PLINK’s A1 and A2 after establishing which allele the paper counted.
 The report’s **columns dropped** line names every unused column, including gene or trait labels.
+**Fields left unread** counts and names the fields you explicitly skipped, even if the sheet had no
+matching header.
 A row needs an rsID or a chromosome and position. The report counts repeated loci, missing identities,
 unusable coefficients and invalid alleles separately. **Zero coefficients dropped** names examples
 of terms the local model cannot use. Other coefficients are written as canonical doubles.
+Before validating `coefficient`, `frequency` and `start`, the drafter reads a typeset minus (`−`, U+2212)
+as `-` and leaves all other dashes unchanged.
 
 For a GRCh38 module, `resolver.lookup_loci_with_candidates` reads the Ensembl snapshot by rsID
 and supplies the alleles at a requested position. Online, the drafter provisions a missing snapshot
@@ -6024,15 +6057,29 @@ compiling. A single-base term leaves the allele hints empty. The local report us
 | `prs_supplement_alleles_not_at_site` | Neither reading of the pair fits the reported locus. |
 | `prs_supplement_no_witness` | The counted allele is absent and the supplement supplies no other allele to establish a flip. |
 
-`SupplementDraftResult.groups` maps each group name to its terms. The names fall into four kinds, and
-only the stub reasons above are published as a set. A term is **drafted** under `forward`, `flipped`,
-`no_witness` or one of the stub reasons. A term is **refused** under any other name except the two
-below. That set is open, because one name is spelt from the rejected field (`invalid coefficient`, for
-example), and `refused` counts it. A term is **dropped** under `zero coefficients dropped`, which
-`refused` does not count. A **note**, `indel event needs review`, names a term that is also listed under
-its drafted arm, so a noted term appears twice and the group sizes do not sum to `rows_read`. The
-drafted groups record the drafter's decision before the append. A term already in `model_terms.csv`
-is still listed while `added` is 0. A public kind for each group name is RM615.
+`SupplementDraftResult.groups` maps each group name to its terms. Look up the same name in
+`SupplementDraftResult.group_kinds` for its kind, one of the five members of `PRS_SUPPLEMENT_GROUP_KINDS`.
+
+| Kind | Group names |
+| --- | --- |
+| `drafted` | `forward`, `flipped`, `no_witness` |
+| `stub` | Every reason in `PRS_SUPPLEMENT_STUB_REASONS` above |
+| `refused` | The reason that rejected the row. Names include field-specific refusals such as `invalid coefficient`. |
+| `dropped` | `zero coefficients dropped` |
+| `note` | `indel event needs review` |
+
+Count both `drafted` and `stub` for the terms offered to the append. Add `refused` and `dropped` to
+account for `rows_read`. A noted term appears twice, under its drafted arm and under the review note.
+The groups describe the input on every run, even when the file already holds every term.
+
+`SupplementDraftResult.report` is the compiler's `DraftReport` for `model_terms.csv`, or `None` when
+no term reached the append. It lists `added`, `already_present`, `differs` and `invalid` outcomes.
+`SupplementDraftResult.lines` and the CLI show the terms added and a line for each nonzero
+`already_present`, `differs` or `invalid` count. The `differs` line gives bounded examples with the row
+key, each changed cell and its stored and incoming values. The drafter compares the coefficient,
+effect-allele frequency, counted allele and event alleles where both sides supply a value.
+It compares canonical keys, so `0.2` and `0.20` agree. Stubs and cells left to the author are skipped.
+A difference leaves the stored row unchanged. The separate `outcome` describes the `meta.csv` append.
 
 **Frequency withheld** counts nonempty values left out because the frequency’s orientation was minor
 or unspecified. An effect-named header or an explicit `--frequency-of effect` carries its value through
@@ -7513,8 +7560,9 @@ whose body catches an ancestor of a type its decorator retries. It walks the pac
 client roster on purpose: both offenders sat in `test_client_exception_contract.py`'s `exempt` set, and
 a guard that iterates a roster inherits the roster's exemptions.
 
-**`alphagenome check` raises `VariantImpactError` / `VariantImpactUnavailable`** (RM193), the pass
-half of the pair above — a consumer calls the pass, so this is the type to write in an `except`.
+**`alphagenome check` raises `VariantImpactError` only** (RM193), the pass half of the pair above — a
+consumer calls the pass, so this is the type to write in an `except`. There is deliberately no
+`VariantImpactUnavailable`: the pass has no run it cannot complete.
 Note that a *transport* failure inside it is neither: the pass records the variant as
 `unreachable` and produces no finding, because a service that did not answer has said nothing about
 the caller's data.
@@ -8249,11 +8297,25 @@ the could-not-ask `GwasError` as before. No unit test pins the number; the opt-i
 read at the default timeout. Other reads keep 30 seconds. A nondefault `timeout` still applies to
 every request. A retry asks for the same page, preserving its offset.
 
-**What `GwasResult.requests_made` counts (RM616).** With `GwasCatalogClient` it counts every
-association-page attempt, including retries, size refusals and pages of an incomplete answer.
-With a stand-in client it counts the pages `association_pages` returned plus the increase in
-`size_refusals` during the run, as in 0.12.0. A timed-out attempt is invisible on that basis.
-Both counts include one request per study ancestry link the cache missed.
+**Injecting a client (RM616, 0.13).** `enrich_gwas(client=...)` accepts the `GwasClient` protocol
+in `just_dna_enricher.gwas`. A stand-in needs six public members and can supply a seventh, the
+read-only `page_requests` counter. It need not inherit from `GwasCatalogClient`.
+
+- `GwasClient.release()` returns the release label or `None` when unknown.
+- `GwasClient.association_pages(rsid)` returns a list of pages of association records. An empty
+  answer is `[[]]`. A failed request raises `GwasError`.
+- `GwasClient.study_ancestries_url(accession)` builds the study link. `GwasClient.follow(url)`
+  reads it, returning an empty mapping for an absent record.
+- `GwasClient.size_refusals` counts first requests refused for their size and tried again without it.
+- `GwasClient.close()` releases the transport. The caller closes an injected client.
+
+**What `GwasResult.requests_made` counts (RM616).** `GwasCatalogClient.page_requests` is a read-only
+integer counting association-page attempts over the client's lifetime, including retries, size
+refusals and pages of an incomplete answer. Release reads and study follows are separate. For any
+client with this counter the pass takes its increase during the run. Without it the pass counts
+the pages `association_pages` returned plus the increase in `size_refusals`, as in 0.12.2.
+A timed-out attempt is invisible on that basis. Both counts add one request per study ancestry
+link the cache missed.
 
 If the read still times out after retries, `enrich_gwas` warns with the number of affected rsIDs
 and up to five examples, and lists those rsIDs in `GwasResult.unanswered` (since 0.13; the shape of
@@ -8748,7 +8810,20 @@ Attests as **`variant_impact_agreement`**, its own member rather than a second w
 get two names, or one source's outage writes a skip against the other's
 (`@one-registrys-outage-may-not-speak-for-another`). Reports, never repairs. Mostly offline: without
 `--threshold` there is no question the local snapshot cannot answer, so the live leg is the exception
-rather than the path. Raises `VariantImpactError` / `VariantImpactUnavailable` — see *Exception contract*.
+rather than the path. Raises `VariantImpactError` only, never an `*Unavailable` — see *Exception contract*.
+
+The check uses the chromosome, position, REF and first ALT authored in `variants.csv`. For an
+rsID-only row it looks up the variant key in the module's `resolution.csv`, with corrections from
+`overrides.csv` applied (RM630). It fetches no placements. Across the key's GRCh38 loci it checks
+each ALT named by the genotype. For example, HFE's `rs1256311452` has ALTs `G,T` and genotype
+`T/T`, so the check asks about `T`. Threshold refinement uses the same position and allele.
+
+The verification record counts distinct labels. Two genotypes of one rsID count once, even when
+they need different scores. Two positional rows with different first ALTs count separately.
+`absent_from_snapshot` covers both a lookup that found no score and a row the check could not
+place. A threshold that needs refinement can leave a scored variant in `unanswered` too. For
+example, `offline` means the run made no request, `unreachable` means the service did not answer
+and `not_scored` means the Atlas supplied no usable score.
 
 ### `alphagenome expression` — the axis the AVI artifact threw away (RM194 + RM200)
 
@@ -8779,8 +8854,23 @@ interval only answers the first; with no lane the column is null and the manifes
 (`@a-derived-lane-has-parents-and-an-absent-parent-is-not-an-empty-result`).
 
 `--max-rows` defaults to 50,000 and **refuses** rather than truncating; raising it is a deliberate act.
-`--offline` is a no-op with a warning — this pass reads the Atlas, not a snapshot, so there is no
+`--offline` skips a query with a warning — this pass reads the Atlas, not a snapshot, so there is no
 offline answer to give and pretending otherwise would report nobody-asked as nothing-found.
+
+**Plan a query before spending the time (RM610).** `alphagenome expression --plan` prints the interval,
+`min_score`, `max_rows` and the estimated number of SNVs and seconds. It works with `--offline` and
+`--dry-run`. On its own, `--dry-run` still queries the Atlas and reports what it would write.
+
+`enrich_expression(..., plan_only=True)` runs the checks for a writing run even with `write=False`.
+It checks the licence table, declared use and existing expression table, resolves the interval,
+reports any build mismatch, sets the dataset and checks that a client is available. It stops before
+connecting, so it neither tests the API key nor writes files. Only a plan that reaches this point
+sets `ExpressionResult.planned` to true. Then `skipped` is false and `candidates` is zero. An earlier
+skip leaves `planned` false, and an error raises as usual. Only a query can report an empty answer.
+
+On plans and queries alike, `ExpressionResult.estimated_snvs` and `ExpressionResult.estimated_seconds`
+price the full interval at three substitutions per base and the measured throughput of 1,091 SNVs/s.
+Both are `None` when the interval could not be resolved or the run stopped before resolving it.
 
 ### `atlas generate` — the bindings, and why neither the sources nor the generated code is committed (RM192, RM196)
 
@@ -8809,9 +8899,16 @@ the same as a lane being built. A fourth is upstream's: the server returns a `ne
 the one interval width that divides evenly — `score_interval` follows the token but also stops once the
 requested interval is covered.
 
-**`score_interval` holds the whole answer; `enrich_expression` does not** (RM566). The pass reads the interval a page at
-a time, keeps only the rows that pass `--min-score` and are not already recorded, and refuses at the page that takes
-the table over `--max-rows`, so a run over the cap no longer pays for the rest of the gene. A caller stops a query
+**Reading an interval one page at a time (RM566, RM616).** Since 0.13, `AtlasClient.iter_interval`
+takes the same `chrom`, `start`, `end` and keyword arguments (`scorers`, `gene_names`, `field_mask`)
+as `AtlasClient.score_interval`. It yields one tuple of `IntervalScore` values per page in service
+order. Each advance requests the next page, so breaking out of the loop saves the remaining requests.
+`score_interval` collects the same scores in one tuple and holds the whole answer in memory.
+
+`enrich_expression` uses `iter_interval` when available and treats an injected client's
+`score_interval` result as one page otherwise. The pass keeps only the rows that pass `--min-score`
+and are not already recorded, and refuses at the page that takes the table over `--max-rows`.
+With a paged client a run over the cap no longer pays for the rest of the gene. A caller stops a query
 between pages through the gate: `connect(api_key, gate=...)` waits on it before every attempt, and an exception raised
 from its `wait()` is neither retried nor translated.
 

@@ -23,25 +23,24 @@ from just_dna_enricher.caches import (
     RebuildRequest,
     _ensure_declaration,
     _gate,
-    _inspect_unnamed_lane,
     _named_only_detail,
     _rebuild_blocked,
     _rebuild_detail,
+    _select_lanes,
     _unpinnable,
     lane_name,
     lane_status,
     parents_from_rebuild_dir,
     prepare_caches,
     rebuild_lane,
+    verify_lanes,
 )
 from just_dna_enricher.cli._shared import _publish_lane, _use
 from just_dna_enricher.download import (
     VERIFY_ANSWERS,
-    CacheFileVerification,
     SnapshotNotPublished,
     _FollowHub,
     _named_groups,
-    verify_lane,
 )
 from just_dna_enricher.lane_io import LaneInspectionError, parquet_directory, readable_file
 from just_dna_enricher.licensing import LicenseRefusal, check_declared_use
@@ -176,25 +175,10 @@ def _lane_names() -> list[str]:
 
 
 def _selected(only: list[str]) -> tuple[set[str], list[CacheLane]]:
-    """Resolve `--only` against the registry, refusing a name nothing answers to.
-
-    A hyphen is accepted where the declared member has an underscore and the **declared** member is
-    what comes back — `drug-labels` and `mitomap-miss` are both spellings an operator writes, and the
-    second is the one this repository's own design note uses.
-    """
-    wanted: set[str] = set()
-    unknown: list[str] = []
-    for raw in only:
-        if not raw.strip():
-            continue
-        resolved = lane_name(raw)
-        if resolved is None:
-            unknown.append(raw.strip())
-            continue
-        wanted.add(resolved)
-    if unknown:
-        raise typer.BadParameter(f"unknown cache(s) {sorted(unknown)}. Known: {_lane_names()}")
-    return wanted, [lane for lane in CACHE_LANES if not wanted or lane.name in wanted]
+    try:
+        return _select_lanes(only)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
 
 
 def _pairs(values: list[str], flag: str, *, must_exist: bool = False) -> dict[str, str]:
@@ -318,16 +302,13 @@ def cache_verify_(
     repair: bool = typer.Option(False, "--repair", help="Move differing files aside for a subsequent pull."),
 ) -> None:
     """Check local payload bytes against their manifest or the recorded Hub release."""
-    _, lanes = _selected(only)
+    try:
+        results = verify_lanes(names=only, repair=repair)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
     totals: Counter[str] = Counter()
-    for lane in lanes:
-        try:
-            # The same lookup location as status, including an incomplete lane its reader withholds.
-            # A full status would also read release.json into memory before verify streams it.
-            _, cache = _inspect_unnamed_lane(lane)
-            rows = verify_lane(lane, cache, repair=repair)
-        except Exception as exc:  # a failed lane inspection must leave the other lanes their own answers
-            rows = (CacheFileVerification(Path("."), "cannot_say", str(exc), None),)
+    for result in results:
+        lane, rows = result.lane, result.files
         counts = Counter(row.answer for row in rows)
         totals.update(counts)
         absence = "" if rows else "absent "
@@ -338,8 +319,9 @@ def cache_verify_(
         reasons = Counter(row.reason for row in rows if row.answer == "cannot_say")
         for reason, count in reasons.items():
             typer.echo(f"  cannot_say ({count}): {reason}")
-        if repair and (counts["differs"] or counts["missing"]):
-            typer.echo(f"  {_restore_detail(lane, cache)}")
+        # Only a file checked at a resolved path can differ or be missing, so `looked_in` is set here.
+        if repair and result.looked_in is not None and (counts["differs"] or counts["missing"]):
+            typer.echo(f"  {_restore_detail(lane, result.looked_in)}")
     typer.echo(f"total: {_verify_counts(totals)}")
     if totals["differs"] or totals["missing"]:
         raise typer.Exit(code=1)

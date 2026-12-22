@@ -5,6 +5,7 @@ request is spent**, and the tests below are built around that: a fake stub suppl
 error contract, and the local half runs against a real snapshot built from the committed slice.
 """
 
+import csv
 import json
 import subprocess
 import sys
@@ -23,6 +24,7 @@ from just_dna_enricher.atlas_client import (
 from just_dna_enricher.caches import CACHE_LANES
 from just_dna_enricher.locations import resolve_alphagenome_avi_reference
 from just_dna_format.layout import VERIFICATION_JSON
+from just_dna_format.spec import VariantRow
 from just_dna_format.verification import read_verification
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -112,6 +114,200 @@ class _Block:
 
 
 # ── the offline half ─────────────────────────────────────────────────────────────────────────────
+
+
+_HFE = _ROOT / "reference_examples" / "hfe_hemochromatosis"
+
+
+def _hfe_rows(name: str) -> list[dict[str, str]]:
+    with (_HFE / name).open(encoding="utf-8", newline="") as source:
+        return list(csv.DictReader(source))
+
+
+def _avi_snapshot(tmp_path: Path, sites: set[tuple[int, str]]) -> Path:
+    """Stand in for the chr6 artifact with a straddling knot at every SNV."""
+    reference = tmp_path / "avi"
+    data = reference / "data"
+    data.mkdir(parents=True)
+    wide = [
+        {"pos": pos, "ref": ref, **{f"alt{i}": 76 for i, _ in enumerate(ab.alts_for_ref(ref))}}
+        for pos, ref in sorted(sites)
+    ]
+    pl.DataFrame(wide, schema_overrides={"pos": pl.UInt32}).write_parquet(
+        data / "alphagenome_avi-chr6.parquet"
+    )
+    pl.DataFrame({"raw_score_e5": [76], "phred_lo": [2.99], "phred_hi": [3.01]}).write_parquet(
+        reference / ab.KNOT_FILENAME
+    )
+    return reference
+
+
+def test_hfe_counts_distinct_variants_even_without_resolution(tmp_path: Path) -> None:
+    """Two genotypes of an rsID share a subject. Two authored ALTs at one position do not."""
+    (tmp_path / "variants.csv").write_bytes((_HFE / "variants.csv").read_bytes())
+    rows = _hfe_rows("variants.csv")
+    sites = {(int(row["start"]), row["ref"]) for row in rows if row["chrom"]}
+    positional = [f"{r['chrom']}:{r['start']} {r['ref']}>{r['alts']}" for r in rows if r["chrom"]]
+    unplaced = [r["rsid"] for r in rows if not r["chrom"]]
+    result = ac.check_variant_impact(tmp_path, reference=_avi_snapshot(tmp_path, sites))
+    record = next(r for r in read_verification(tmp_path / VERIFICATION_JSON).records if r.check == ac.CHECK)
+    assert record.subjects == result.subjects == len(set(unplaced + positional))
+    assert result.decided == positional
+    assert result.unanswered == [(rsid, "absent_from_snapshot") for rsid in unplaced]
+
+
+def test_hfe_looks_up_every_resolved_allele(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Observe the real reader's inputs too. AVI cannot return a hit for either HFE deletion."""
+    rows = _hfe_rows("variants.csv")
+    loci = _hfe_rows("resolution.csv")
+    expected = [
+        (row["rsid"], locus["chrom"], int(locus["start"]), locus["ref"], alt)
+        for row in rows
+        if not row["chrom"]
+        for locus in loci
+        if locus["variant_key"] == row["rsid"]
+        for alt in locus["alts"].split(",")
+        if alt in row["genotype"].split("/")
+    ]
+    sites = {(int(r["start"]), r["ref"]) for r in loci if len(r["ref"]) == 1}
+    positional = [f"{r['chrom']}:{r['start']} {r['ref']}>{r['alts']}" for r in rows if r["chrom"]]
+    read = ac.read_local_scores
+    asked: list[tuple[str, str | None, int | None, str | None, str | None]] = []
+
+    def observe(reference: Path, variants: list[VariantRow]) -> dict[str, ac.LocalScore]:
+        asked.extend((r.rsid, r.chrom, r.start, r.ref, r.alts) for r in variants if r.rsid)
+        return read(reference, variants)
+
+    monkeypatch.setattr(ac, "read_local_scores", observe)
+    reference = _avi_snapshot(tmp_path, sites)
+    result = ac.check_variant_impact(_HFE, reference=reference, write=False)
+    assert asked == expected
+    assert result.subjects == len({r["rsid"] for r in rows if r["rsid"]} | set(positional))
+    assert sorted(result.decided) == sorted(positional + [k for k, _, _, ref, _ in expected if len(ref) == 1])
+    assert result.unanswered == [(k, "absent_from_snapshot") for k, _, _, ref, _ in expected if len(ref) > 1]
+
+    calls = {(chrom, pos, ref, alt) for _, chrom, pos, ref, alt in expected if len(ref) == 1}
+    calls.update((r["chrom"], int(r["start"]), r["ref"], r["alts"]) for r in rows if r["chrom"])
+    stub = _Stub(*[[_Block(3.1)] for _ in calls])
+    for name in ("variants.csv", "resolution.csv"):
+        (tmp_path / name).write_bytes((_HFE / name).read_bytes())
+    refined = ac.check_variant_impact(
+        tmp_path, reference=reference, threshold=STRADDLED_THRESHOLD, client=stub
+    )
+    assert sorted(stub.calls) == sorted(calls)
+    assert refined.refined == sorted(set(result.decided))
+    record = next(r for r in read_verification(tmp_path / VERIFICATION_JSON).records if r.check == ac.CHECK)
+    assert record.subjects == refined.subjects == result.subjects
+
+
+def _hfe_multiallelic() -> dict[str, str]:
+    return next(r for r in _hfe_rows("resolution.csv") if r["variant_key"] == "rs1256311452")
+
+
+def test_the_overlay_places_the_genotypes_second_alt(tmp_path: Path) -> None:
+    """Correct a stale position in the split layout. The only score is at the corrected position."""
+    locus = _hfe_multiallelic()
+    pos = int(locus["start"])
+    (tmp_path / "variants.csv").write_bytes((_HFE / "variants.csv").read_bytes())
+    derived = tmp_path / "derived"
+    derived.mkdir()
+    table = derived / "resolution.csv"
+    with table.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(locus))
+        writer.writeheader()
+        writer.writerow(locus | {"start": str(pos + 1)})
+    before = table.read_bytes()
+    (tmp_path / "overrides.csv").write_text(
+        "table,subject,member,field,operation,value,reason,decided_by,decided_at\n"
+        f"resolution.csv,{locus['variant_key']},0,start,update,{pos},restore HFE position,curator,2026-12-22\n"
+    )
+    stub = _Stub([_Block(3.1)])
+    result = ac.check_variant_impact(
+        tmp_path,
+        reference=_avi_snapshot(tmp_path, {(pos, locus["ref"])}),
+        threshold=STRADDLED_THRESHOLD,
+        client=stub,
+        write=False,
+    )
+    assert result.refined == [locus["variant_key"]]
+    assert stub.calls == [(locus["chrom"], pos, locus["ref"], "T")]
+    assert ("rs1800562", "absent_from_snapshot") in result.unanswered
+    assert table.read_bytes() == before
+
+
+@pytest.mark.parametrize("split", [False, True], ids=["one-locus", "two-loci"])
+def test_two_called_alts_are_one_subject_but_two_refinements(tmp_path: Path, split: bool) -> None:
+    locus = _hfe_multiallelic()
+    key, pos, ref = locus["variant_key"], int(locus["start"]), locus["ref"]
+    alts = locus["alts"].split(",")
+    (tmp_path / "variants.csv").write_text(
+        f"rsid,genotype,state,conclusion\n{key},{'|'.join(alts)},risk,both ALTs\n"
+    )
+    if split:
+        (tmp_path / "resolution.csv").write_text(
+            "variant_key,chrom,start,ref,alts,locus_index,source\n"
+            + "".join(f"{key},6,{pos + i},{ref},{alt},{i},manual\n" for i, alt in enumerate(alts))
+        )
+    else:
+        (tmp_path / "resolution.csv").write_bytes((_HFE / "resolution.csv").read_bytes())
+    calls = [("6", pos + i if split else pos, ref, alt) for i, alt in enumerate(alts)]
+    reference = _avi_snapshot(tmp_path, {(start, ref) for _, start, _, _ in calls})
+    stub = _Stub(*[[_Block(3.1)] for _ in alts])
+    with pytest.raises(ac.VariantImpactError, match="over the cap"):
+        ac.check_variant_impact(
+            tmp_path, reference=reference, client=stub, threshold=STRADDLED_THRESHOLD, refinement_cap=1
+        )
+    assert not stub.calls
+    result = ac.check_variant_impact(
+        tmp_path, reference=reference, client=stub, threshold=STRADDLED_THRESHOLD
+    )
+    assert result.subjects == 1
+    assert result.refined == [key for _ in alts]
+    assert stub.calls == calls
+
+
+def test_each_genotype_uses_its_own_alt_and_authored_coordinates_win(tmp_path: Path) -> None:
+    locus = _hfe_multiallelic()
+    key, pos, ref = locus["variant_key"], int(locus["start"]), locus["ref"]
+    (tmp_path / "variants.csv").write_text(
+        "rsid,chrom,start,ref,alts,genotype,state,conclusion\n"
+        f"{key},,,,,G/G,risk,first\n"
+        f"{key},,,,,t/t,risk,second\n"
+        f"{key},,,,,A/A,neutral,neither\n"
+        f'{key},6,{pos + 1},{ref},"G,T",G/T,risk,authored\n'
+    )
+    (tmp_path / "resolution.csv").write_text(
+        f'variant_key,chrom,start,ref,alts,source\n{key.upper()},6,{pos},{ref},"G,T",manual\n'
+    )
+    stub = _Stub([_Block(3.1)], [_Block(3.1)], [_Block(3.1)])
+    result = ac.check_variant_impact(
+        tmp_path,
+        reference=_avi_snapshot(tmp_path, {(pos, ref), (pos + 1, ref)}),
+        threshold=STRADDLED_THRESHOLD,
+        client=stub,
+        write=False,
+    )
+    assert result.unanswered == [(key, "absent_from_snapshot")]
+    assert result.decided == [key, key, f"6:{pos + 1} {ref}>G"]
+    assert stub.calls == [("6", pos + 1, ref, "G"), ("6", pos, ref, "G"), ("6", pos, ref, "T")]
+
+
+@pytest.mark.parametrize("problem", ["collision", "malformed", "overlay"])
+def test_an_unreadable_placement_is_not_a_snapshot_miss(tmp_path: Path, problem: str) -> None:
+    for name in ("variants.csv", "resolution.csv"):
+        (tmp_path / name).write_bytes((_HFE / name).read_bytes())
+    if problem == "collision":
+        (tmp_path / "derived").mkdir()
+        (tmp_path / "derived" / "resolution.csv").write_bytes((_HFE / "resolution.csv").read_bytes())
+    else:
+        table = "resolution.csv" if problem == "malformed" else "overrides.csv"
+        (tmp_path / table).write_text("unknown_column\ninvalid\n")
+    locus = _hfe_multiallelic()
+    reference = _avi_snapshot(tmp_path, {(int(locus["start"]), locus["ref"])})
+    with pytest.raises(
+        ac.VariantImpactError, match="overrides.csv" if problem == "overlay" else "resolution.csv"
+    ):
+        ac.check_variant_impact(tmp_path, reference=reference, write=False)
 
 
 @needs_tabix

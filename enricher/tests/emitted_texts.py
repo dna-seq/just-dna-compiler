@@ -85,6 +85,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "citations and VCV XML downloaded, but the citations table did not build",
         "test_the_clinvar_rebuild_carries_both_halves.py",
     ),
+    Carried("caches", "unknown cache(s)", "test_cache_verify.py"),
     Text("caches", " snapshot into "),
     Text("caches", " cache raised"),
     Carried("catalog_terms", "weight_type unknown", "test_catalog_materialization.py"),
@@ -205,6 +206,9 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "license_texts={CLINPGX_TERMS.source: license_text} if license_text else None)",
     ),
     Carried("cli.alphagenome_commands", "AVI snapshot could not be read", "test_unreadable_lane.py"),
+    Carried(
+        "cli.authoring_commands", "An empty header leaves the field unread", "test_prs_supplement_draft.py"
+    ),
     Carried("cli.civic_commands", "CIViC snapshot could not be read", "test_unreadable_lane.py"),
     Carried("cli.clinvar_gkm_commands", "ClinVar-GKM snapshot could not be read", "test_unreadable_lane.py"),
     Carried(
@@ -801,14 +805,20 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("prs_supplement_draft", "prs_supplement_strand_ambiguous", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "prs_supplement_alleles_not_at_site", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "prs_supplement_no_witness", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "group kind", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "already_present:", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "differs:", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "invalid:", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "zero coefficients dropped", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "only Ensembl", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "columns dropped:", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "fields left unread:", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "frequency withheld:", "test_prs_supplement_draft.py"),
     Carried(
         "prs_supplement_draft", "The supplement supplies no licence terms", "test_prs_supplement_draft.py"
     ),
     Carried("prs_supplement_draft", "FIELD=HEADER", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "is required. Use --column", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "ambiguous", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "header; use --column", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "selected for two fields", "test_prs_supplement_draft.py"),

@@ -177,7 +177,9 @@ class RsidStatus:
     source_release: str | None = None
     warning: CodedWarning | None = None
     history_targets: tuple[str, ...] = ()
-    #: True for a completed live batch, False for an outage, None without a live batch.
+    #: True for a completed live batch, False for an outage, None without a live batch. True includes an
+    #: answer the answer store replayed under the build eutils reported this run; whether an esummary
+    #: request went out for this id is only in the run's answer-store usage (RM633).
     live_asked: bool | None = None
 
     @property
@@ -682,7 +684,9 @@ def check_rsids(
 
     A failed live batch returns history answers with `live_asked=False` if they cover every id.
     Otherwise it raises `IdentifierUnavailable`. A completed batch sets `live_asked=True` even
-    when history supplies the verdict.
+    when history supplies the verdict, and even when the answer store replayed the answer under the
+    build `einfo` reported this run, so no `esummary` request went out for that id. `AnswerRun`'s
+    usage (`stored`/`live`) says whether one did, per source and release.
 
     **Report, never repair — and here that is load-bearing rather than tidy.** `weights.parquet`
     carries both `variant_key` and `rsid`, and for an rsid-authored row they are the same label.

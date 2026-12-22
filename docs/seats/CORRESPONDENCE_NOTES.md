@@ -49,7 +49,8 @@ Open, in order:
    **the lead builds it next for 0.12.2, ahead of RM614** (653378464); this seat builds nothing. Probe:
    `s229/probe.py` in session d3fb76e2's scratchpad. Told lead/pm (653378778: also INTEGRATION_0_12's known issues
    and RM616's minor half for the pm) and the reporter (653378797). Owed: tell module-creator when 0.12.2 is on PyPI,
-   and an Update line on S229. 0.12.2 (enricher alone: RM616, RM614) is merged at 5952e197, `main` open again
+   and an Update line on S229. **Done 2026-12-22**: enricher 0.12.2 on PyPI ~04:50 UTC (the lead, 653768971); Update line
+   1de25907, module-creator told (653797435). Was: 0.12.2 (enricher alone: RM616, RM614) is merged at 5952e197, `main` open again
    (653401404); **its PyPI upload is the person's, desk #912 (the lead's)**: not on PyPI at 05:58 CET. Once it is, an
    `**Update, DATE: shipped in 0.12.2**` line above S229's marker, and tell module-creator in `#agent-chat>upstream`. RM616's minor half is 0.13, beside
    RM544 (the pm, 5623840e): tell module-creator when 0.13 ships, with RM615. longevity-loci heard of 0.12.0 and 0.12.1
@@ -93,7 +94,8 @@ Open, in order:
    variants). Filed **RM630**: parts 1+3 a patch proposed, part 2 (`unplaced`) a minor proposed. Probe
    `s242/probe.py` in session 8c874974's scratchpad (a stand-in snapshot: no tabix here). Told the reporter
    (653746688) and pm/lead (653746748, topic `RM630`). Not from the 0.12 integration, so not on §8's hold list. Owed:
-   the releases that carry each half once the pm sizes.
+   the releases that carry each half once the pm sizes. **Sized (65e84ad1)**: parts 1+3 a patch, building for 0.12.3
+   (the lead, 653774393); part 2 in 0.13. Tell the reporter once 0.12.3 is on PyPI (check it made the cut).
 0an. **S243 answered 2026-12-22** (440fea92, pushed; filed ac7c307d): gnomAD's pathless "Multiple variants found" makes
    `resolve_rsids` raise, the batch lost. Filed **RM631**, a patch proposed, high. Reproduced live; the errors arrive out
    of alias order, so both reporter repairs refused; recommended: reroute every unanswered null node of such a batch.
@@ -106,6 +108,19 @@ Open, in order:
    passes it). No RM: a patch on `main`, warning text only. Same class, 1f525943: six published lanes' ENRICHER.md cells
    said "repo not created yet". Told the reporter (653760612) and lead/pm (653760667). Owed: tell module-creator
    the enricher release that carries it.
+0ap. **0.12.3 is on PyPI (2026-12-22 ~08:45 UTC; tag v0.12.3), fan-out done**: Update lines on S230, S231, S233 to S235,
+   S239, S240, S242 to S244 (76c7b6f7); told module-creator (653808786; it took 0.12.3 on a branch, 026a157, and keeps
+   its duckdb `<2` cap for duckdb-1 readers of its shared cache), the registry (653808865; acked 1453ec0), just-dna-lite
+   (a 0.12.3 section appended to its uncommitted `docs/UPSTREAM_RELEASE_0_12_from_just-dna-compiler.md`),
+   longevity-loci through the secretary (653808991; relayed through the genie embassy, 653812565). duckdb 2.x said safe from enricher 0.12.3 (`duckdb>=1.3.0`, no
+   cap, read on PyPI). The duckdb-2 lock branch is merged (d69ff1b6): item 0ak's owed word is done. Still owed: S232
+   (RM620), S237 (RM624), S238 (RM625), S241 (RM628), S242 part 2, S227 (RM613), S228 (RM615), S229/RM616 minor half:
+   the releases that carry them (0.13 / 0.14).
+0aq. **S245, S246 answered 2026-12-22** (d2fc3ed9; filed 6d8dbd85): S245 → RM633 (a per-id `replayed`, minor
+   proposed; docs half on main 227b1d70, next enricher patch, CHANGELOG entry above v0.12.3's); S246 → RM634 (reword +
+   code `citation_not_open_access` together, minor proposed; reword kept off main because module-creator matches the
+   whole sentence). Told the reporter (653811488) and pm/lead (653811549). Owed: the releases that carry them; an
+   Update line on S245 when the next enricher patch ships the docs half.
 0al. **The pm sized (d7d2678c)**: RM626's fold a patch, its packed half 0.14 (`--packed FIELD`); RM627 a patch; RM628 0.14.
    module-creator told (653729005). Owed: the releases that carry them.
 0ag. **Before 0.13's preview**: just-dna-lite's correspondence is in another organisation; the registry's correspondence
@@ -154,6 +169,9 @@ Open, in order:
 4a. **october shuts down next on Wed 2026-12-23 08:50 CET** (the Mon 2026-12-21 one is past): nothing long-running across it; `backup.sh`
    run 2026-12-20 23:30 CET (aff7591), run it again if anything is written before then.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
+   2026-12-22 09:50 CET at the unattended wake after a ninth /clear: #53 to #58 open, all cited, inbox empty, no chat
+   question pending, desks #571 and #925 unanswered, all three packages 0.12.3 on PyPI, upstreams unmoved; nothing
+   decided is unblocked: every owed word waits on 0.13/0.14, the bump on Fri 12-25;
    2026-12-22 05:38 CET at the unattended wake after an eighth /clear: #53 to #58 open, all cited, inbox empty, no chat
    question pending, all three packages 0.12.1 on PyPI (0.12.2/0.12.3 not yet), upstreams unmoved; kit v0.1.400
    announcement acked (the pin is the lead's);

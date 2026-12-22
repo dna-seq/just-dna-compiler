@@ -376,19 +376,7 @@ def test_a_dropped_rule_does_not_change_the_sentence_after_reverse(tmp_path: Pat
     assert second.success and _messages(first.warnings) == [message], second.errors
 
 
-@pytest.mark.parametrize(
-    "spelling",
-    [
-        pytest.param(
-            "study_only",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="RM604 (RM578's reverse half): a study lead's placement has no carrier in the artifact",
-            ),
-        ),
-        "uppercase_key",
-    ],
-)
+@pytest.mark.parametrize("spelling", ["study_only", "uppercase_key"])
 def test_reverse_keeps_the_placement_used_to_name_a_variant(tmp_path: Path, spelling: str) -> None:
     variants, studies, loci = _panel()
     (study,) = studies
@@ -411,6 +399,12 @@ def test_reverse_keeps_the_placement_used_to_name_a_variant(tmp_path: Path, spel
     second = compile_module(reverse_module(tmp_path / "out", tmp_path / "lap2"), tmp_path / "out2")
     assert second.success, second.errors
     assert _messages(second.warnings) == [message]
+    third = compile_module(reverse_module(tmp_path / "out2", tmp_path / "lap3"), tmp_path / "out3")
+    assert third.success, third.errors
+    assert (tmp_path / "lap3/resolution.csv").read_bytes() == (tmp_path / "lap2/resolution.csv").read_bytes()
+    assert {p.name: p.read_bytes() for p in (tmp_path / "out3").glob("*.parquet")} == {
+        p.name: p.read_bytes() for p in (tmp_path / "out2").glob("*.parquet")
+    }
 
 
 def _assert_resolution_round_trip(spec: Path) -> None:
@@ -430,6 +424,61 @@ def _assert_resolution_round_trip(spec: Path) -> None:
     third = compile_module(third_spec, spec / "out3")
     assert third.success and third.manifest, third.errors
     assert third.manifest.artifact.digest == second.manifest.artifact.digest
+
+
+def test_study_loci_are_null_for_variant_table_keys(tmp_path: Path) -> None:
+    # The before/after byte measurement for this module is in INTEGRATION_0_13.
+    leads = {s["rsid"] for s in _rows(_SOURCE / "studies.csv")}
+    variants = {v["rsid"] for v in _rows(_SOURCE / "variants.csv")}
+    haplotypes = {h["rsid"] for h in _rows(_SOURCE / "haplotypes.csv")}
+    assert leads - variants and leads <= variants | haplotypes
+    result = compile_module(_SOURCE, tmp_path / "out")
+    assert result.success, result.errors
+    frame = pl.read_parquet(tmp_path / "out/studies.parquet")
+    assert set(frame["rsid"]) == leads
+    assert frame.schema["variant_loci"] == frame.schema["proxy_loci"]
+    assert frame["variant_loci"].is_null().all()
+
+
+@pytest.mark.parametrize("resolve", [True, False])
+def test_study_loci_keep_the_lead_before_its_proxy(tmp_path: Path, resolve: bool) -> None:
+    variants, studies, loci = _panel()
+    (study,) = studies
+    lead = study["rsid"]
+    placement = next(r for r in loci if r["rsid"] == lead)
+    placement["variant_key"] = lead.upper()
+    proxy = next(r["rsid"] for r in loci if r["rsid"] != lead)
+    study["proxy_rsid"] = proxy
+    rows = [r for r in variants if r["rsid"] == lead]
+    for row in rows:
+        row.pop("rsid")
+        row.update({k: placement[k] for k in ("chrom", "start", "ref", "alts")})
+    _spec(tmp_path, rows, [study, {"pmid": study["pmid"]}], loci)
+    if resolve:
+        _assert_resolution_round_trip(tmp_path)
+        assert [r["variant_key"] for r in _rows(tmp_path / "lap2/resolution.csv")] == [lead, proxy]
+    else:
+        result = compile_module(tmp_path, tmp_path / "out", resolve_with_ensembl=False)
+        assert result.success, result.errors
+    frame = pl.read_parquet(tmp_path / "out/studies.parquet")
+    for column, rsid in (("variant_loci", lead), ("proxy_loci", proxy)):
+        carried, citation = frame[column].to_list()
+        assert citation is None
+        if resolve:
+            assert [r["rsid"] for r in carried] == [rsid]
+        else:
+            assert carried is None
+
+
+def test_study_loci_use_the_coordinate_key_when_no_rsid_is_authored(tmp_path: Path) -> None:
+    variants, studies, loci = _panel()
+    (study,) = studies
+    lead = study.pop("rsid")
+    placement = next(r for r in loci if r["rsid"] == lead)
+    study.update({k: placement[k] for k in ("chrom", "start", "ref")})
+    placement["variant_key"] = derive_variant_key(None, study["chrom"], int(study["start"]), study["ref"])
+    _spec(tmp_path, variants, studies, loci)
+    _assert_resolution_round_trip(tmp_path)
 
 
 @pytest.mark.parametrize("prefix", ["RS", "Rs"])
@@ -483,6 +532,7 @@ def test_positional_table_uses_the_same_resolution_key(tmp_path: Path) -> None:
         ("study", "orphans"),
         ("variant", "weights"),
         ("study", "weights"),
+        ("variant", "reverse"),
         ("study", "reverse"),
     ],
 )
@@ -542,6 +592,7 @@ def test_each_expanded_locus_uses_the_canonical_key(tmp_path: Path, repeat_index
     study = next(r for r in _rows(source / "studies.csv") if r["rsid"] == rsid)
     _spec(tmp_path, variants, [{"pmid": study["pmid"], "rsid": rsid}], loci)
     _assert_resolution_round_trip(tmp_path)
+    assert pl.read_parquet(tmp_path / "out/studies.parquet")["variant_loci"].is_null().all()
     returned = _rows(tmp_path / "lap2/resolution.csv")
     assert [(r["variant_key"], r["locus_index"]) for r in returned] == [
         (rsid, r["locus_index"]) for r in loci
@@ -577,7 +628,8 @@ def test_disabled_resolution_counts_keys_by_identity(tmp_path: Path) -> None:
     assert any(f"covering {len(expected)} variant key(s)" in w for w in result.warnings)
 
 
-def test_coordinate_resolution_key_uses_the_canonical_contig(tmp_path: Path) -> None:
+@pytest.mark.parametrize("also_by_lead", [False, True])
+def test_coordinate_resolution_key_uses_the_canonical_contig(tmp_path: Path, also_by_lead: bool) -> None:
     variants, studies, loci = _panel()
     lead = studies[0]["rsid"]
     locus = next(r for r in loci if r["rsid"] == lead)
@@ -586,11 +638,16 @@ def test_coordinate_resolution_key_uses_the_canonical_contig(tmp_path: Path) -> 
         if row["rsid"] == lead:
             row.pop("rsid")
             row.update(place)
+    if also_by_lead:
+        # Filling the rsID into weights does not carry a second placement filed under that rsID.
+        loci.append(dict(locus))
     locus["variant_key"] = "chr" + derive_variant_key(None, place["chrom"], int(place["start"]), place["ref"])
     _spec(tmp_path, variants, studies, loci)
     _assert_resolution_round_trip(tmp_path)
     weights = pl.read_parquet(tmp_path / "out/weights.parquet")
     assert set(weights.filter(pl.col("start") == int(place["start"]))["rsid"]) == {lead}
+    (carried,) = pl.read_parquet(tmp_path / "out/studies.parquet")["variant_loci"].to_list()
+    assert (carried is not None) == also_by_lead
 
 
 def test_reverse_writes_the_canonical_proxy_key_last(tmp_path: Path) -> None:

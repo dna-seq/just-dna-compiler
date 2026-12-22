@@ -48,3 +48,44 @@ def test_the_refusal_leaves_the_file_as_it_was(tmp_path: Path) -> None:
     assert run.returncode == 2
     assert heading in run.stderr
     assert path.read_text() == text
+
+
+def _conflict_with_base(ours: str, base: str, theirs: str) -> str:
+    return (
+        f"# Note\n\n<<<<<<< HEAD\n{ours}||||||| merged common ancestors\n{base}=======\n{theirs}>>>>>>> origin/0.13\n"
+        "\n## After\n"
+    )
+
+
+def test_a_line_the_other_side_deleted_from_the_base_stays_deleted() -> None:
+    # A build branch keeps a planned line that a landed item deleted on the minor branch; merging the minor in must
+    # not revive it (the lead's notes, 2026-12-22: RM613's and RM616's planned lines came back on each such merge).
+    planned = "- **RM613**: planned.\n"
+    ours = f"{planned}- **RM605**: built here.\n"
+    theirs = "- **RM616**: built on the minor.\n"
+    resolved = keep_both.resolve(_conflict_with_base(ours, planned, theirs))
+    assert resolved is not None
+    assert "RM613" not in resolved
+    assert "- **RM605**: built here." in resolved and "- **RM616**: built on the minor." in resolved
+    assert resolved.index("RM605") < resolved.index("RM616")
+
+
+def test_a_base_line_both_sides_kept_is_written_once() -> None:
+    shared = "- **RM544**: planned.\n"
+    resolved = keep_both.resolve(_conflict_with_base(f"{shared}- ours\n", shared, f"{shared}- theirs\n"))
+    assert resolved is not None
+    assert resolved.count("RM544") == 1
+    assert "- ours" in resolved and "- theirs" in resolved
+
+
+def test_without_a_base_both_sides_are_kept_as_before() -> None:
+    resolved = keep_both.resolve(_conflict("- **RM613**: planned.\n- ours\n", "- theirs\n"))
+    assert resolved is not None
+    assert "RM613" in resolved and "- ours" in resolved and "- theirs" in resolved
+
+
+def test_a_base_heading_both_sides_kept_is_not_refused() -> None:
+    heading = "### Planned surfaces a consumer calls\n"
+    resolved = keep_both.resolve(_conflict_with_base(f"{heading}- ours\n", heading, f"{heading}- theirs\n"))
+    assert resolved is not None
+    assert resolved.count("### Planned surfaces") == 1

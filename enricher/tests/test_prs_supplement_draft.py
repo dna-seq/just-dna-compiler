@@ -3,20 +3,26 @@
 import csv
 import gzip
 from collections.abc import Iterator, Sequence
+from dataclasses import asdict, fields
 from pathlib import Path
 
 import polars as pl
 import pytest
-from just_dna_compiler.compiler import compile_module, reverse_module
-from just_dna_compiler.draft import DraftError
-from just_dna_enricher import download, ensembl
+from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
+from just_dna_compiler.draft import DraftError, PartialRow, append_partial_rows
+from just_dna_enricher import download, ensembl, prs_supplement_draft
 from just_dna_enricher.cli import app
 from just_dna_enricher.clients import LookupClients
 from just_dna_enricher.drafting import DRAFT_PROVIDERS
 from just_dna_enricher.licensing import sources_path
-from just_dna_enricher.prs_supplement_draft import PRS_SUPPLEMENT_STUB_REASONS, draft_model_terms
+from just_dna_enricher.prs_supplement_draft import (
+    PRS_SUPPLEMENT_STUB_REASONS,
+    SupplementDraftResult,
+    draft_model_terms,
+)
 from just_dna_enricher.verification import examples
 from just_dna_format.alleles import reverse_complement
+from just_dna_format.scoring import ModelTermRow
 from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
 from typer.testing import CliRunner
 
@@ -219,6 +225,51 @@ def test_published_slice(spec: Path, sites: Sites) -> None:
     assert contents(spec) == before
 
 
+def test_typeset_minus_in_published_weights(spec: Path) -> None:
+    with FIXTURE.open() as handle:
+        weights = {
+            row["# rsid"]: float(row["metaprs_weight"])
+            for row in csv.DictReader(handle, delimiter="\t")
+            if float(row["metaprs_weight"]) != 0
+        }
+    path = spec.parent / FIXTURE.name
+    path.write_text(FIXTURE.read_text().replace("-", "−"))
+    invoke(spec, path, "--offline", "--column", "coefficient=metaprs_weight")
+    assert {r["rsid"]: float(r["coefficient"]) for r in read(spec / "model_terms.csv")} == weights
+
+
+@pytest.mark.parametrize(
+    ("beta", "eaf", "bp"),
+    [("−0.12", "0.12", "0"), ("-0.12", "1.2e−1", "0"), ("-0.12", "0.12", "−0")],
+)
+def test_typeset_minus_in_numeric_cells(spec: Path, beta: str, eaf: str, bp: str) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text(f"chr,bp,ea,beta,eaf\n1,{bp},A,{beta},{eaf}\n")
+    output = invoke(spec, path, "--offline")
+    assert "refused 0" in output
+    (row,) = read(spec / "model_terms.csv")
+    assert (row["coefficient"], row["effect_allele_frequency"], row["start"]) == ("-0.12", "0.12", "0")
+
+
+@pytest.mark.parametrize(
+    ("beta", "eaf", "bp", "field", "rejected"),
+    [
+        ("1", "−0.12", "1", "effect_allele_frequency", "-0.12"),
+        ("1", "", "−1", "start", "-1"),
+        ("–0.12", "", "1", "coefficient", "–0.12"),
+        ("-0.12 (-0.14, -0.097)", "", "1", "coefficient", "-0.12 (-0.14, -0.097)"),
+    ],
+)
+def test_numeric_refusals_after_minus_fold(
+    spec: Path, beta: str, eaf: str, bp: str, field: str, rejected: str
+) -> None:
+    path = spec.parent / "terms.tsv"
+    path.write_text(f"rsid\tchr\tbp\tea\tbeta\teaf\nrs1\t1\t{bp}\tA\t{beta}\t{eaf}\n")
+    output = invoke(spec, path, "--offline")
+    assert f"invalid {field}: 1 (rs1 {rejected!r})" in output
+    assert not (spec / "model_terms.csv").exists()
+
+
 def test_rows_before_strand(spec: Path, sites: Sites) -> None:
     path = spec.parent / "bad.csv"
     path.write_text(
@@ -265,6 +316,127 @@ def test_header_refusal(spec: Path, header: str, options: tuple[str, ...], messa
     assert contents(spec) == before
 
 
+def test_column_help() -> None:
+    help_text = CliRunner().invoke(app, ["draft-model-terms", "--help"])
+    assert "An empty header leaves the field unread" in " ".join(help_text.output.replace("│", " ").split())
+
+
+@pytest.mark.parametrize("name", ["effect_allele", "coefficient"])
+def test_required_column_cannot_be_unread(spec: Path, name: str) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER)
+    before = contents(spec)
+    output = invoke(spec, path, "--column", f"{name}=", success=False)
+    assert f"{name} is required. Use --column {name}=HEADER" in output
+    assert contents(spec) == before
+
+
+@pytest.mark.parametrize("options", [("unknown=",), ("start=", "start="), ("start=", "start=Position")])
+def test_invalid_unread_override(spec: Path, options: tuple[str, ...]) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text("SNP,Position,EA,Beta\n")
+    output = invoke(spec, path, *(arg for opt in options for arg in ("--column", opt)), success=False)
+    assert "one --column FIELD=HEADER per field" in output and repr(options[-1]) in output
+
+
+def test_unread_field_skips_even_ambiguous_aliases(spec: Path) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text("rsID,EA,Beta,MAF,EAF\nrs1,A,1,0.2,0.8\n")
+    output = invoke(spec, path, "--offline", "--column", "frequency=")
+    assert "fields left unread: 1 (frequency)" in output
+    assert "columns dropped: 2 (MAF, EAF)" in output
+    assert read(spec / "model_terms.csv")[0]["effect_allele_frequency"] == ""
+
+
+@pytest.fixture
+def supplement(spec: Path, sites: Sites) -> tuple[Path, dict[str, str]]:
+    """Give a published term Cho's headers and a position that disagrees with its GRCh38 placement."""
+    with FIXTURE.open() as handle:
+        term = next(csv.DictReader(handle, delimiter="\t"))
+    rsid = term["# rsid"]
+    reference = Path(__file__).resolve().parents[2] / "reference_examples/metaprs_cad/resolution.csv"
+    locus = next(row for row in read(reference) if row["rsid"] == rsid)
+    sites[rsid] = (locus["ref"], locus["alts"])
+    path = spec.parent / "terms.csv"
+    write(
+        path,
+        [
+            {
+                "SNP": rsid,
+                "Chromosome": locus["chrom"],
+                "Position": str(int(locus["start"]) + 1),
+                "EA": term["effect_allele"],
+                "OA": term["other_allele"],
+                "Beta": term["metaprs_weight"],
+            }
+        ],
+    )
+    return path, locus
+
+
+@pytest.mark.parametrize("option", ["start=", "start=   "])
+def test_unread_position(spec: Path, supplement: tuple[Path, dict[str, str]], option: str) -> None:
+    path, locus = supplement
+    result = draft_model_terms(
+        spec, path, model="metaPRS", source=PAPER, declared_use="non-commercial", column=[option]
+    )
+    assert result.dropped_columns == ["Chromosome", "Position"]
+    assert "fields left unread: 1 (start)" in result.lines()
+    # A patch adds no data channel: the unread list is no dataclass field, so `asdict()` is unchanged (RM627).
+    assert not any("unread" in f.name for f in fields(result)) and not any(
+        "unread" in k for k in asdict(result)
+    )
+    (row,) = read(spec / "model_terms.csv")
+    assert (row["rsid"], row["chrom"], row["start"]) == (locus["rsid"], "", "")
+
+
+@pytest.mark.parametrize("header", ["Chromosome", "Chr"])
+def test_draft_by_rsid_alone(spec: Path, supplement: tuple[Path, dict[str, str]], header: str) -> None:
+    path, locus = supplement
+    path.write_text(path.read_text().replace("Chromosome", header))
+    output = invoke(spec, path, "--column", "chrom=", "--column", "start=")
+    assert f"columns dropped: 2 ({header}, Position)" in output
+    assert "fields left unread: 2 (chrom, start)" in output
+    (row,) = read(spec / "model_terms.csv")
+    assert (row["rsid"], row["chrom"], row["start"]) == (locus["rsid"], "", "")
+    assert row["effect_allele"] == read(path)[0]["EA"]
+
+
+@pytest.mark.parametrize("placement", ["absent", "agrees", "disagrees"])
+def test_default_half_coordinate(spec: Path, supplement: tuple[Path, dict[str, str]], placement: str) -> None:
+    path, locus = supplement
+    (published,) = read(path)
+    if placement == "agrees":
+        published["Position"] = locus["start"]
+        write(path, [published])
+    output = invoke(spec, path)
+    assert "columns dropped: 1 (Chromosome)" in output and "fields left unread" not in output
+    (term,) = read(spec / "model_terms.csv")
+    assert (term["rsid"], term["chrom"], term["start"]) == (locus["rsid"], "", published["Position"])
+    assert term["effect_allele"] == published["EA"]
+
+    (meta,) = read(spec / "meta.csv")
+    meta["conclusion"] = ""
+    write(spec / "meta.csv", [meta])
+    if placement != "absent":
+        write(spec / "resolution.csv", [locus])
+    checked = validate_spec(spec, strict=True)
+    assert checked.valid, checked.errors
+    out = spec.parent / "out"
+    compiled = compile_module(spec, out, strict=True)
+    assert compiled.success, compiled.errors
+    for report in (checked, compiled):
+        assert ("positional_identity_contradicted" in report.warnings_summary) == (placement == "disagrees")
+        assert ("positional_rows_unjoinable" in report.warnings_summary) == (placement != "agrees")
+    placed = pl.read_parquet(out / "model_terms.parquet")
+    assert placed.item(0, "chrom") == (locus["chrom"] if placement == "agrees" else None)
+    assert placed.item(0, "start") == int(published["Position"])
+    back = spec.parent / "back"
+    reverse_module(out, back)
+    (restored,) = read(back / "model_terms.csv")
+    assert (restored["chrom"], restored["start"]) == ("", published["Position"])
+
+
 @pytest.mark.parametrize(
     ("header", "option", "expected"),
     [
@@ -288,12 +460,23 @@ def test_gzip_and_frequency(spec: Path, header: str, option: tuple[str, ...], ex
 
 def test_laps_and_compile(spec: Path, sites: Sites) -> None:
     path = spec.parent / "terms.csv"
-    path.write_text(HEADER + "rs1,A,C,0.1000,\n")
+    path.write_text(HEADER + "rs1,A,C,0.1000,\nrs2,C,A,0.2,\n")
     before = contents(spec)
     opts = ("--phenotype", "CAD", "--citation", "doi:10.1234/test")
     invoke(spec, path, "--offline", "--dry-run", *opts)
     assert contents(spec) == before
-    assert "prs_supplement_strand_not_asked: 1" in invoke(spec, path, "--offline", *opts)
+    first_lap = invoke(spec, path, "--offline", *opts)
+    assert "2 terms added" in first_lap and "prs_supplement_strand_not_asked: 2" in first_lap
+    before = contents(spec)
+    second_lap = invoke(spec, path, "--offline", *opts)
+    path.write_text(path.read_text().replace("0.2,", "0.3,"))
+    third_lap = invoke(spec, path, "--offline", *opts)
+    assert "differs: 1" in third_lap
+    assert "already_present: 2" in second_lap and "differs:" not in second_lap
+    assert "already_present: 1" in third_lap
+    difference = next(line for line in third_lap.splitlines() if line.startswith("differs: 1"))
+    assert "rs2" in difference and "coefficient" in difference and "0.2" in difference and "0.3" in difference
+    assert contents(spec) == before
     (source,) = read(sources_path(spec, error=DraftError))
     assert (source["source"], source["layer"], source["declared_use"]) == (
         PAPER,
@@ -301,9 +484,10 @@ def test_laps_and_compile(spec: Path, sites: Sites) -> None:
         "non_commercial",
     )
     assert source["license"] == source["commercial_use"] == source["redistribution"] == ""
-    sites["rs1"] = ("A", "C")
+    sites.update(rs1=("A", "C"), rs2=("A", "C"))
+    path.write_text(path.read_text().replace("0.3,", "0.20,"))
     before = contents(spec)
-    assert "0 terms added" in invoke(spec, path, *opts)
+    assert "already_present: 2" in invoke(spec, path, *opts)
     assert contents(spec) == before
     (meta,) = read(spec / "meta.csv")
     assert meta["phenotype"] == "CAD" and meta["doi"] == "10.1234/test"
@@ -313,9 +497,11 @@ def test_laps_and_compile(spec: Path, sites: Sites) -> None:
     assert not refused.success and any(
         TEMPLATE_PLACEHOLDER in str(e) and "model_terms" in str(e) for e in refused.errors
     )
-    (row,) = read(spec / "model_terms.csv")
+    row, other = read(spec / "model_terms.csv")
+    assert other["coefficient"] == "0.2"
     row["effect_allele"] = "C"  # Deliberately different from the online drafter's answer.
-    write(spec / "model_terms.csv", [row])
+    other["effect_allele"] = "C"
+    write(spec / "model_terms.csv", [row, other])
     before = contents(spec)
     assert "outcome already exists" in invoke(spec, path, *opts)
     assert contents(spec) == before
@@ -336,11 +522,65 @@ def test_laps_and_compile(spec: Path, sites: Sites) -> None:
     assert not refused.success and any("no non-commercial declaration" in str(e) for e in refused.errors)
 
 
+def test_report_compares_only_supplied_cells_by_canonical_match(spec: Path, sites: Sites) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER + "rs1,A,C,0.2,0.5\nrs2,AC,A,1,\nrs3,A,,1,\n")
+    sites.update(rs1=("A", "C"), rs2=("A", "AC"), rs3=("A", "C"))
+    first = draft_model_terms(spec, path, model="metaPRS", source=PAPER, declared_use="non-commercial")
+    table = spec / "model_terms.csv"
+    rows = read(table)
+    assert first.report and first.report.written and first.report.path == table
+    assert len(first.report.added) == first.added == len(rows)
+    rows[0].update(rsid="RS1", model="METAPRS", coefficient="0.20", effect_allele="a", gene="APOE")
+    rows[2].update(effect_allele_frequency="0.1")
+    write(table, list(reversed(rows)))
+    path.write_text(HEADER + "rs1,A,C,0.2,0\nrs2,A,AG,1,\nrs3,A,,1,\n")
+    sites["rs2"] = ("AG", "A")
+    before = contents(spec)
+    result = draft_model_terms(
+        spec, path, model="metaPRS", source=PAPER, declared_use="non-commercial", dry_run=True
+    )
+    assert result.report and not result.report.written
+    assert result.group_kinds["no_witness"] == "drafted"
+    assert [o.status for o in result.report.outcomes] == ["differs", "differs", "already_present"]
+    frequency, event = result.report.differs
+    assert frequency.differences == {"effect_allele_frequency": ("0.5", 0.0)}
+    assert event.differences == {"effect_allele": ("AC", "A"), "ref": ("A", "AG"), "alts": ("AC", "A")}
+    assert contents(spec) == before
+
+
+def test_difference_examples_are_bounded(spec: Path) -> None:
+    path = spec.parent / "terms.csv"
+    with FIXTURE.open() as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
+    path.write_text(HEADER + "".join(f"{r['# rsid']},A,C,1,\n" for r in rows))
+    invoke(spec, path, "--offline")
+    path.write_text(path.read_text().replace(",1,", ",2,"))
+    result = draft_model_terms(
+        spec, path, model="metaPRS", source=PAPER, declared_use="non-commercial", offline=True
+    )
+    assert result.report and not result.report.already_present
+    assert len(result.report.differs) == len(rows)
+    shown = examples([str(row) for row in result.report.differs])
+    assert "more" in shown and f"differs: {len(rows)} ({shown})" in result.lines()
+
+
+def test_invalid_append_line(spec: Path) -> None:
+    # The drafter validates before handing off. Exercise the renderer with a real rejected append.
+    provider = DRAFT_PROVIDERS["prs_supplement"]
+    partial = PartialRow(ModelTermRow, {"rsid": "rs1"}, (), provider.match_on)
+    result = SupplementDraftResult()
+    result.report = append_partial_rows(spec, provider.table, [partial])
+    assert "invalid: 1" in result.lines()
+
+
 def test_no_contribution(spec: Path) -> None:
     path = spec.parent / "terms.csv"
     path.write_text(HEADER + "rs1,A,C,-0.00,\n")
     before = contents(spec)
     assert "0 terms added" in invoke(spec, path, "--offline")
+    result = draft_model_terms(spec, path, model="metaPRS", source=PAPER, declared_use="non-commercial")
+    assert result.report is None
     assert contents(spec) == before
 
 
@@ -510,6 +750,74 @@ def test_existing_outcome_by_normalized_binding(spec: Path) -> None:
     assert "identity model has one outcome" in invoke(
         spec, path, "--phenotype", "other", "--offline", success=False
     )
+
+
+def test_registered_group_kinds() -> None:
+    assert prs_supplement_draft.PRS_SUPPLEMENT_GROUP_KINDS == {
+        "drafted",
+        "stub",
+        "refused",
+        "dropped",
+        "note",
+    }
+
+
+def test_group_requires_a_known_kind() -> None:
+    result = SupplementDraftResult()
+    with pytest.raises(ValueError, match="group kind"):
+        result._group("new reason", "rs1", kind="")
+    assert result.groups == result.group_kinds == {}
+    result._group("new reason", "rs1", kind="note")
+    with pytest.raises(ValueError, match="group kind"):
+        result._group("new reason", "rs2", kind="refused")
+    assert result.groups == {"new reason": ["rs1"]}
+
+
+def test_group_kinds_account_for_terms_once(spec: Path, sites: Sites) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER + "rs1,A,C,1,\nrs2,GT,T,2,\nrs3,A,C,0,\nrs4,N,C,1,\nrs5,A,C,1,\n")
+    sites.update(rs1=("A", "C"), rs2=("AC", "A"))
+    result = draft_model_terms(spec, path, model="metaPRS", source=PAPER, declared_use="non-commercial")
+    assert result.group_kinds == {
+        "forward": "drafted",
+        "flipped": "drafted",
+        "zero coefficients dropped": "dropped",
+        "non-ACGT allele": "refused",
+        "prs_supplement_locus_absent": "stub",
+        "indel event needs review": "note",
+    }
+    assert result.groups.keys() == result.group_kinds.keys()
+    assert set(result.group_kinds.values()) == prs_supplement_draft.PRS_SUPPLEMENT_GROUP_KINDS
+    by_kind = {
+        kind: {
+            term.split()[0]
+            for name, terms in result.groups.items()
+            if result.group_kinds[name] == kind
+            for term in terms
+        }
+        for kind in prs_supplement_draft.PRS_SUPPLEMENT_GROUP_KINDS
+    }
+    drafted = by_kind["drafted"] | by_kind["stub"]
+    assert drafted == {row["rsid"] for row in read(spec / "model_terms.csv")}
+    assert by_kind["note"] == {"rs2"} <= by_kind["drafted"]
+    assert by_kind["refused"] == {"rs4"} and by_kind["dropped"] == {"rs3"}
+    assert len(drafted) + len(by_kind["refused"]) + len(by_kind["dropped"]) == result.rows_read
+    assert drafted | by_kind["refused"] | by_kind["dropped"] == {r["rsid"] for r in read(path)}
+
+
+def test_a_late_refusal_leaves_no_indel_note(spec: Path, sites: Sites) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER + "rs2,GT,T,2,\n")
+    sites["rs2"] = ("AC", "A")
+    result = SupplementDraftResult()
+    terms = prs_supplement_draft._read(path, "metaPRS", (), None, result)
+    placements = prs_supplement_draft._sites(terms, offline=False, clients=None)
+    # The parser already rejects non-finite coefficients. Invalidate the parsed row at the
+    # handoff so the real second validation, rather than the first, refuses this flipped indel.
+    terms[0].row = terms[0].row.model_copy(update={"coefficient": float("inf")})
+    assert prs_supplement_draft._draft_rows(terms, placements, result) == []
+    assert set(result.groups) == {"invalid term"}
+    assert result.group_kinds == {"invalid term": "refused"}
 
 
 def test_registered_stub_reasons_are_reported_separately() -> None:

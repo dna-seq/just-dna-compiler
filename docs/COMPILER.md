@@ -1438,9 +1438,9 @@ positional subject or study proxy. A missing answer supplies neither diagnosis.
 **A study can be the only row that supplies a placement key (RM578).** A study's lead rsID
 can place it at a variant's authored coordinate, and a variant's rsID can place it at a study's
 coordinate. Both orphan checks and the evidence columns on `weights.parquet`, including
-`effect_unit`, use this join. Reverse still drops a placement filed only under a study lead's
-rsID when no variant, positional row or study proxy carries it. Recompiling the reversed module
-can then lose the study's contribution to `effect_unit` and change its warnings.
+`effect_unit`, use this join. Since 0.13 (RM604), `studies.parquet.variant_loci` preserves a
+placement filed only under the study's key. Reverse restores it to `resolution.csv`, so the
+next compile sees the same evidence for `effect_unit` and the same study warnings.
 
 **`resolution.csv` still gets no parquet**, and that is the repair this item deliberately did not
 make: it is a build-time derived artifact whose consumers are the compiler and the enricher, and
@@ -1458,7 +1458,7 @@ enricher recorded reaches the artifact:
 | --- | --- | --- |
 | `weights.parquet` | `List(Utf8)`, parallel to `alts`, null where no id is recorded | `Utf8` |
 | `pharm_variants`, `haplotypes`, `heteroplasmy` (`positional._VRS_BEARING_TABLES`) | `Utf8`, comma-joined like the table's `alts` and `resolution.csv`'s cell, holes kept | `Utf8` |
-| `studies.parquet` `proxy_loci` | a struct field, the proxy row's cell | a struct field |
+| `studies.parquet` `proxy_loci` and `variant_loci` | a struct field, the proxy's or lead's resolution cell | a struct field |
 | the positional parquets' `resolution_loci` (RM364) | a struct field, the table row's cell | a struct field |
 
 Not on `annotations.parquet`, which carries `variant_key` but no allele to be parallel to (it joins to
@@ -2023,13 +2023,20 @@ A bare parquet directory, an older manifest or an explicit change of build suppl
   reference and no network** — hardening Principle 7's round-trip from reference-dependent to
   self-contained. **It rebuilds from every table the enricher asks a coordinate for**
   (`reverse.RESOLUTION_SOURCE_TABLES`, asserted equal to `enrich.subjects.SUBJECT_TABLES`): `weights.parquet`,
-  the three positional parquets, and since 0.8 `studies.parquet.proxy_loci`, the compiler-filled list of
+  the positional parquets, and since 0.8 `studies.parquet.proxy_loci`, the compiler-filled list of
   a study's LD proxy's resolved loci (RM331). A proxy is usually not a module variant, so before that
   column the reversed spec lost the proxy's row, `resolution_signature` moved, and the proxy allele check
   went silent on the second lap. Proxy rows come last and never replace a row another table emitted
   under the same key. `proxy_loci` is read from the post-overlay `resolution.csv`, and not at all under
   `--no-resolve`, so `studies.parquet` (like `weights.parquet`'s filled coordinates) moves with the injected
   table while `content_signature` does not.
+- **Study leads come before proxies (RM604, 0.13).** After weights and positional rows, reverse
+  reads `studies.parquet.variant_loci` in study order. It derives the lead's key from the study's
+  own rsID or, without one, its `chrom:start:ref`. Each key is emitted once, even if several
+  studies name it or it is also a proxy. The compiler fills this list from the same post-overlay
+  table as `proxy_loci`, only for keys absent from the variant tables. An expanded variant still
+  carries its authored key. Both lists stay null under `--no-resolve`. Reverse skips a missing
+  column on older artifacts.
 - **A variant row is rebuilt from what the table said, not from its own cells (RM364, 0.8).**
   `weights.parquet` and every positional parquet carry `resolution_loci`, the same struct list as
   `proxy_loci`: the loci the post-overlay table files under the row's **authored** key, on the module's

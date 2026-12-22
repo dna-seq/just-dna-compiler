@@ -3,14 +3,15 @@
 import csv
 import gzip
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from just_dna_compiler.draft import DraftError, PartialRow, append_partial_rows
+from just_dna_compiler.draft import DraftError, DraftReport, PartialRow, append_partial_rows
 from just_dna_compiler.resolution import LocusSpelling
 from just_dna_format.alleles import reverse_complement
-from just_dna_format.keys import cell_key, key_text
+from just_dna_format.base import authored_field_names
+from just_dna_format.keys import RowKey, cell_key, key_of, key_text
 from just_dna_format.meta import MODEL_TERMS_MEMBER_TABLE, MetaRow, MetaSelectorError, parse_members
 from just_dna_format.scoring import ModelTermRow
 from just_dna_format.vocab import TEMPLATE_PLACEHOLDER, VALID_DECLARED_USE, check_vocab
@@ -47,6 +48,7 @@ _ALIASES = {
     "coefficient": ("effect_weight", "weight", "beta", "coefficient"),
     "frequency": (*_EFFECT_HEADERS, "maf", "freq"),
 }
+_REQUIRED_COLUMNS: frozenset[str] = frozenset({"effect_allele", "coefficient"})
 _FREQUENCY_OF: frozenset[str] = frozenset({"effect", "minor"})
 _NOT_ASKED = "prs_supplement_strand_not_asked"
 _ABSENT = "prs_supplement_locus_absent"
@@ -68,6 +70,8 @@ PRS_SUPPLEMENT_STUB_REASONS: frozenset[str] = frozenset(
         _NO_WITNESS,
     }
 )
+#: The disposition of a supplement group, recorded separately from its reason.
+PRS_SUPPLEMENT_GROUP_KINDS: frozenset[str] = frozenset({"drafted", "stub", "refused", "dropped", "note"})
 
 
 @dataclass
@@ -83,15 +87,37 @@ class SupplementDraftResult:
     dropped_columns: list[str] = field(default_factory=list)
     frequency_header: str = ""
     withheld_frequencies: int = 0
+    #: The model_terms.csv append only. The outcome in meta.csv is reported separately.
+    report: DraftReport | None = None
+    #: One kind for every reason in groups, including field-specific refusals.
+    group_kinds: dict[str, str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        # Fields the author left unread with an empty `--column FIELD=` (RM627). An attribute, not a dataclass
+        # field, so it stays out of the constructor and `asdict()`: a public field is minor scope, as RM606's was.
+        self._unread_fields: list[str] = []
+
+    def _group(self, reason: str, example: str, *, kind: str) -> None:
+        if kind not in PRS_SUPPLEMENT_GROUP_KINDS or self.group_kinds.get(reason, kind) != kind:
+            raise ValueError(f"invalid or conflicting group kind {kind!r} for {reason!r}")
+        self.group_kinds[reason] = kind
+        self.groups.setdefault(reason, []).append(example)
 
     def _refuse(self, reason: str, example: str) -> None:
         """Count one refused row once, under the first rule that rejected it."""
-        self.groups[reason].append(example)
+        self._group(reason, example, kind="refused")
         self.refused += 1
 
     def lines(self, dry_run: bool = False) -> list[str]:
         """Render each observed reason once, with bounded examples of its terms."""
         lines = [f"{self.rows_read} rows read; {self.added} terms {'would be added' if dry_run else 'added'}"]
+        if self.report is not None:
+            if present := self.report.already_present:
+                lines.append(f"already_present: {len(present)}")
+            if differing := self.report.differs:
+                lines.append(f"differs: {len(differing)} ({examples([str(row) for row in differing])})")
+            if invalid := self.report.invalid:
+                lines.append(f"invalid: {len(invalid)}")
         unwitnessed = len(self.groups.get("no_witness", []))
         forward = len(self.groups.get("forward", [])) + unwitnessed
         flipped = len(self.groups.get("flipped", []))
@@ -109,6 +135,8 @@ class SupplementDraftResult:
         if self.dropped_columns:
             # The operator needs every ignored header, even on a wide supplement.
             lines.append(f"columns dropped: {len(self.dropped_columns)} ({', '.join(self.dropped_columns)})")
+        if self._unread_fields:
+            lines.append(f"fields left unread: {len(self._unread_fields)} ({examples(self._unread_fields)})")
         if self.withheld_frequencies:
             lines.append(
                 f"frequency withheld: {self.withheld_frequencies} ({self.frequency_header} does not establish effect-allele frequency under this declaration)"
@@ -125,11 +153,15 @@ def _columns(headers: list[str], overrides: Sequence[str]) -> dict[str, int]:
     explicit: dict[str, str] = {}
     for option in overrides:
         name, sep, value = option.partition("=")
-        if not sep or name not in _ALIASES or not value.strip() or name in explicit:
+        if not sep or name not in _ALIASES or name in explicit:
             raise DraftError(f"expected one --column FIELD=HEADER per field, got {option!r}")
         explicit[name] = value.strip().casefold()
+        if not explicit[name] and name in _REQUIRED_COLUMNS:
+            raise DraftError(f"{name} is required. Use --column {name}=HEADER")
     selected: dict[str, int] = {}
     for name, aliases in _ALIASES.items():
+        if explicit.get(name) == "":
+            continue
         allowed = (explicit[name],) if name in explicit else aliases
         hits = [i for i, header in enumerate(headers) if header.casefold() in allowed]
         if len(hits) > 1:
@@ -137,7 +169,7 @@ def _columns(headers: list[str], overrides: Sequence[str]) -> dict[str, int]:
                 f"ambiguous {name}: {len(hits)} headers ({examples([headers[i] for i in hits])}); select one with --column"
             )
         if not hits:
-            if name in explicit or name in {"effect_allele", "coefficient"}:
+            if name in explicit or name in _REQUIRED_COLUMNS:
                 raise DraftError(f"missing {name} header; use --column {name}=HEADER")
             continue
         if hits[0] in selected.values():
@@ -177,18 +209,19 @@ def _parse(
         if allele and reverse_complement(allele) is None:
             result._refuse("non-ACGT allele", f"{label} {name}={allele!r}")
             return None
-    frequency = cells.get("frequency")
+    # A typeset minus is unambiguous. An en dash can separate the ends of a range.
+    frequency = cells.get("frequency", "").replace("\u2212", "-")
     try:
         row = ModelTermRow.model_validate(
             {
                 "model": model,
                 "rsid": (cells.get("rsid") or "").lower() or None,
                 "chrom": cells.get("chrom") or None,
-                "start": cells.get("start") or None,
+                "start": cells.get("start", "").replace("\u2212", "-") or None,
                 # Only test the locus and numeric cells here. An indel's complete forward event
                 # is not known yet. Its published alleles were checked in full above.
                 "effect_allele": effect[0],
-                "coefficient": cells["coefficient"],
+                "coefficient": cells["coefficient"].replace("\u2212", "-"),
                 "effect_allele_frequency": (frequency or None) if copy_frequency else None,
             }
         )
@@ -232,6 +265,9 @@ def _read(
         headers = [s.strip() for s in next(csv.reader([header], dialect))]
         headers[0] = headers[0].removeprefix("#").strip()
         selected = _columns(headers, column)
+        # Every explicit binding either selected a header or was deliberately left unread.
+        requested = (option.partition("=")[0] for option in column)
+        result._unread_fields = [name for name in requested if name not in selected]
         result.dropped_columns = list(
             dict.fromkeys(h for i, h in enumerate(headers) if i not in selected.values())
         )
@@ -262,7 +298,7 @@ def _read(
             if positioned:
                 seen_positions.add(term.position)
             if row.coefficient == 0:
-                result.groups["zero coefficients dropped"].append(term.label)
+                result._group("zero coefficients dropped", term.label, kind="dropped")
                 continue
             terms.append(term)
     return terms
@@ -389,8 +425,6 @@ def _draft_rows(
         if indel and reason == "forward" and term.effect != term.other and ref in (term.effect, term.other):
             # One published allele is the site's REF, so the other is the ALT, whichever one is counted.
             cells.update(ref=ref, alts=term.other if term.effect == ref else term.effect)
-        elif indel and effect:
-            result.groups["indel event needs review"].append(term.label)
         if stubbed or (effect and len(effect) > 1 and "alts" not in cells):
             partial: PartialRow = _PartialAllele(
                 ModelTermRow, cells, stubbed, _PROVIDER.match_on, term.effect[0]
@@ -401,9 +435,54 @@ def _draft_rows(
             result._refuse("invalid term", f"{term.label} {errors[0]}")
             continue
         partials.append(partial)
-        result.groups[reason].append(term.label)
+        # A review note belongs only to a term that survived validation.
+        if indel and effect and "alts" not in cells:
+            result._group("indel event needs review", term.label, kind="note")
+        result._group(reason, term.label, kind="stub" if stubbed else "drafted")
         result.withheld_frequencies += term.withheld_frequency
     return partials
+
+
+def _term_key(cells: Mapping[str, object]) -> RowKey:
+    """Use the partial appender's signature, including its treatment of absent columns."""
+    parts = (
+        cell_key(ModelTermRow, name, str(cells.get(name) or "").strip() or None)
+        for name in _PROVIDER.match_on
+    )
+    return key_of(*parts)
+
+
+def _report_differences(report: DraftReport, partials: Sequence[PartialRow]) -> None:
+    """Only this provider knows which cells the supplement supplies on this lap (RM562)."""
+    matched = {
+        _term_key(partial.cells): (partial, outcome)
+        for partial, outcome in zip(partials, report.outcomes, strict=True)
+        if outcome.status == "already_present"
+    }
+    if not matched:
+        return
+    columns = [name for name in authored_field_names(ModelTermRow) if name not in _PROVIDER.match_on]
+    with report.path.open(encoding="utf-8", newline="") as handle:
+        for stored in csv.DictReader(handle):
+            match = matched.pop(_term_key(stored), None)
+            if match is None:
+                continue
+            partial, outcome = match
+            # Locus cells already matched. Compare the published values in the strand we would
+            # write, never identity stamps, an unfilled event or a decision left to the author.
+            for name in columns:
+                incoming = partial.cells.get(name)
+                authored = stored.get(name)
+                if incoming is None or name in partial.stubbed:
+                    continue
+                if not authored or not authored.strip() or TEMPLATE_PLACEHOLDER in authored:
+                    continue
+                if cell_key(ModelTermRow, name, authored) != cell_key(ModelTermRow, name, incoming):
+                    outcome.differences[name] = (authored, incoming)
+            if outcome.differences:
+                outcome.status = "differs"
+            if not matched:
+                break
 
 
 def _outcome(model: str, phenotype: str | None, citation: str | None) -> PartialRow:
@@ -509,6 +588,10 @@ def draft_model_terms(
     if not partials:
         return result
     report = append_partial_rows(spec_dir, _PROVIDER.table, partials, dry_run=dry_run, before_commit=commit)
+    # Moving a matched row to differs changes the report only. It still counts toward coverage.
+    covered = bool(report.added or report.already_present)
+    _report_differences(report, partials)
+    result.report = report
     result.added = len(report.added)
     outcome_added = False
     if present:
@@ -524,7 +607,7 @@ def draft_model_terms(
             source_terms=terms_by_source,
             spec_dir=spec_dir,
             dataset=None,
-            covered=bool(report.added or report.already_present),
+            covered=covered,
             drafted=bool(report.added or outcome_added),
             declared_use=declared_use,
             error=DraftError,
