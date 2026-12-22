@@ -151,7 +151,8 @@ requests still warn in both modes.
 
 ## 2026-12-21 — `v0.12.2`: enricher 0.12.2 (a patch, on `main`)
 
-**Cut on 2026-12-21** on `cut/0.12.2` off `main`: the enricher alone, for the 0.12.1 regression a consumer
+**Cut on 2026-12-21** on `cut/0.12.2` off `main`, merged at `5952e197`, **published** to PyPI on 2026-12-22 (the lead,
+under D3) and tagged `v0.12.2` there: the enricher alone, for the 0.12.1 regression a consumer
 found on its adoption branch (S229, RM616) and RM614 beside it.
 
 - **Versions and floors (one number per cut):** format 0.12.1, compiler 0.12.1, enricher 0.12.2; floors compiler `just-dna-format>=0.12.1`, enricher `just-dna-format>=0.12.1`, enricher `just-dna-compiler>=0.12.1`, enricher `just-dna-compiler[compat]>=0.12.1`. No third-party floor moved. PyPI's latest at the cut is 0.12.1 for all three.
@@ -168,7 +169,8 @@ found on its adoption branch (S229, RM616) and RM614 beside it.
 - **Gates at the cut:** the full suite on db428528 (11141 passed, 157 skipped, 1 xfailed; three red: the unfilled gates
   line, read by two tests, and 0.12.2 missing from `test_first_seen`'s release list, both fixed in the next commit and
   their tests rerun green); ruff, the key type gate and the strict docs build green; the release sweep's gate covers
-  the measurement.
+  the measurement; the 30 cache-lane gates and CI (`ci.yml`) green at `5952e197`; the two published files are the
+  tested ones by SHA-256.
 
 ## 2026-12-21 — RM616: `enrich_gwas` accepts stand-in clients again and refuses before writing (RM614) (a patch, for 0.12.2)
 
