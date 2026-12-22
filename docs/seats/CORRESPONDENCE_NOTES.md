@@ -169,6 +169,9 @@ Open, in order:
 4a. **october shuts down next on Wed 2026-12-23 08:50 CET** (the Mon 2026-12-21 one is past): nothing long-running across it; `backup.sh`
    run 2026-12-20 23:30 CET (aff7591), run it again if anything is written before then.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
+   2026-12-22 09:50 CET at the unattended wake after a ninth /clear: #53 to #58 open, all cited, inbox empty, no chat
+   question pending, desks #571 and #925 unanswered, all three packages 0.12.3 on PyPI, upstreams unmoved; nothing
+   decided is unblocked: every owed word waits on 0.13/0.14, the bump on Fri 12-25;
    2026-12-22 05:38 CET at the unattended wake after an eighth /clear: #53 to #58 open, all cited, inbox empty, no chat
    question pending, all three packages 0.12.1 on PyPI (0.12.2/0.12.3 not yet), upstreams unmoved; kit v0.1.400
    announcement acked (the pin is the lead's);
