@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 10:07 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 10:09 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -27,7 +27,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     RM601 (bdfbd3f1; residual RM637), RM604 (97e4b8c3), RM611+615 (2ec4fea5; residual RM638 named at 2cd722a8; pm told
     of RM611's wrong premise, 653826205), RM605 (98a0ea1a; residual RM639 named on 0.13; its second "residual" is RM604's
     own, already landed: nothing to file), and main through 4ba0196a.
-  - **Acceptance queue:** RM545p1 (running since ~10:35 UTC, 0.13 merged in at 3aa9c4ba; moves 7 of 24 reference
+  - **Acceptance queue:** RM545p1 (acceptance started 10:07 UTC, 0.13 merged in at 3aa9c4ba; moves 7 of 24 reference
     signatures by design: run the sweep when it lands) -> RM624 (1958e228) -> RM630p2 (f1a9b1b3, residuals none) ->
     RM561r3 (ef7101c8, residuals none) -> RM560r1 (1231ae2f, reviewed, below). Before each:
     `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
