@@ -16,11 +16,13 @@
 #    which must be clean, merges WT's branch with --no-ff. A conflict in docs/CHANGELOG.md, a docs/ROADMAP*.md or a docs/INTEGRATION_*.md
 #    file is resolved by keeping both sides (.claude/keep-both.py); a conflict anywhere else aborts the merge and
 #    exits 4 with the files named, the target left as it was.
-# 4. Unlocks WT and prints the line that removes it, for the person.
+# 4. Checks that every `**Built` paragraph the merge added to docs/ROADMAP.md sits under one of the items the branch
+#    names (.claude/built-under.py; desk #911, retro item 2), then unlocks WT and prints the line that removes it.
 # 5. Names the desk items MSGFILE cites (`desk #N`), so their Taken line is posted in the same turn (desk #650).
 #
 # It never pushes and never runs the tests: the lead reads the merged CHANGELOG top and the diff, runs the suite at
-# nice 18, and pushes. Exit 0 landed; 2 a refusal before anything changed; 4 a conflict it would not resolve.
+# nice 18, and pushes. Exit 0 landed; 2 a refusal before anything changed; 4 a conflict it would not resolve; 3 landed,
+# but a Built paragraph sits under another item: move it, commit, then push.
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -119,7 +121,11 @@ else
 fi
 git -C "$target" log --oneline -1
 
-# 3. unlock the build worktree for the person
+# 4. each Built paragraph the merge added sits under its own item
+built_home=0
+python3 "$HERE/built-under.py" "$target" "$branch" || built_home=3
+
+# 4. unlock the build worktree for the person
 git -C "$CLONE" worktree unlock "$wt" 2>/dev/null || true
 rel=${wt#"$CLONE"/}
 echo "unlocked: to delete git -C $CLONE worktree remove $rel && git -C $CLONE branch -d $branch"
@@ -128,4 +134,8 @@ echo "unlocked: to delete git -C $CLONE worktree remove $rel && git -C $CLONE br
 desk=$(grep -o -i -E 'desk #[0-9]+' "$msg" 2>/dev/null | grep -o -E '[0-9]+' | sort -un | tr '\n' ' ')
 if [ -n "$desk" ]; then
     echo "desk: this landing cites desk item(s) $desk: post each one's **Taken:** line now (classes/desk/post.py), where the step was the lead's"
+fi
+if [ "$built_home" != 0 ]; then
+    echo "land-build: landed, but a Built paragraph sits under another item (above): move it under its own heading, commit, then push" >&2
+    exit 3
 fi
