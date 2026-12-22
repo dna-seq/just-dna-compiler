@@ -187,6 +187,17 @@ Feature: Derived sidecars, their arithmetic, and their orphans
     Then one warning contains "site(s) have conflicting study effect units"
     And the site's effect_unit in weights.parquet is null
 
+  # source: compiler/src/just_dna_compiler/compiler/validate.py
+  # anchor: _check_study_effect_units
+  @code:study_effect_units_disagree @actionable @both_modes
+  Scenario: the deprecated cache joins a study by position after pre-flight
+    Given pre-flight found a unit disagreement at one site
+    And another site's studies state OR per copy by rsID and mmHg by coordinate
+    When the module is compiled with ensembl_cache placing that rsID at that coordinate
+    Then the first warning keeps its original count
+    And a second warning counts only sites that "became one shared locus through the deprecated ensembl_cache placement"
+    And it recommends "just-dna-enricher enrich" so "the pre-flight checks these placements too"
+
   # source: compiler/src/just_dna_compiler/compiler/table_checks.py
   # anchor: _cross_validate_studies
   @code:study_variant_orphan @actionable @both_modes

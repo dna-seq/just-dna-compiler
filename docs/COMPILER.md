@@ -2502,14 +2502,15 @@ compared. Missing or empty studies and incomplete reads of the variants, studies
 leave the diagnosis to the existing errors.
 
 **Disagreeing study units (RM605, 0.13).** `study_effect_units_disagree` says “site(s) have conflicting
-study effect units”. In either mode `validate` and `compile` each warn once, counting distinct
+study effect units”. In either mode the pre-flight shared by `validate` and `compile` warns once, counting distinct
 `variant_key` values with a disagreement on a weights row. Up to three sites appear in encounter
 order with up to three distinct units quoted per site, each in its first spelling. Check the
 spellings in `studies.csv` or accept the null
 `effect_unit` when the studies really use different units, such as `mU/l` and `MU/l`. An unstated
-unit has no vote. A study the join never reached cannot cause a disagreement. The deprecated
-`ensembl_cache` fallback runs after pre-flight, so it can bring in a conflicting study too late
-for this warning. Use an injected `resolution.csv` to include those placements in the check.
+unit has no vote. A study the join never reached cannot cause a disagreement. After the deprecated
+`ensembl_cache` fill, `compile` can emit the same code again, counting only disagreeing sites with
+a new key or a different set of supporting studies (RM639). Use `just-dna-enricher enrich` to supply
+a `resolution.csv` and include those placements in the pre-flight.
 
 To list every affected site, read the study units and the weights rows they could support. Grouping
 studies by rsID alone misses coordinate matches and includes studies without a weights row. This
