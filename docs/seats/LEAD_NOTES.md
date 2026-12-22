@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:49 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -14,7 +14,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **0.12.2 PUBLISHED 2026-12-22 ~04:55 UTC** (the lead, D3; the retry desk #912's default named passed the classifier):
   tag, GitHub release, docs marked (a2230ae6), files the tested ones by SHA-256, announced, pm and correspondence told,
   desk #912 withdrawn moot. Step 11 done: CI run 50980099252 on 4e92944d (holds a2230ae6) green, read 05:56 UTC.
-- **0.12.3's last three items, state at 06:22 UTC** (cut 0.12.3 once all three are on main; acceptance one at a time,
+- **0.12.3's last three items, state at 06:53 UTC** (cut 0.12.3 once all three are on main; acceptance one at a time,
   each on a tree with main merged in):
   - **RM626 patch half LANDED** (ff40f906, pushed; its touched tests 74 passed after the merge). Worktree unlocked.
   - **RM627 LANDED** (d11d90a7, pushed; suite and lint green, a format nit fixed in ec000fa6; touched tests 470 passed). Worktree unlocked. Stash `rm627-guard-red` is mine, left for the person.
@@ -32,7 +32,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     Accept after RM613, 0.13 merged in, land with TARGET_WT `.worktrees/013`.
   - **RM612 minor half Codex building since 06:34 UTC**: `.worktrees/rm612-013`, out `/tmp/claude-1000/s/410268380995/scratchpad/rm612-out`.
   - **RM610 COMMITTED** (51f4815f on `build/rm610`, pushed; reviewed: `plan_only` stops before the first page, gates run in order, offline honoured; I replaced a CLI `assert`). Accept in turn.
-  - **RM593 Codex building since 06:40 UTC**: `.worktrees/rm593`, item `/tmp/claude-1000/s/410268380995/scratchpad/rm593-item.md`, out `.../410268380995/scratchpad/rm593-out`.
+  - **RM593 Codex building (run 2, allowlist widened to `compiler/positional.py`, the nested `table_checks.py`,
+    `docs/SCHEMAS.md`) since 06:52 UTC**: `.worktrees/rm593`, item `/tmp/claude-1000/s/410268380995/scratchpad/rm593-item.md`,
+    out `.../410268380995/scratchpad/rm593-out-2`. Run 1 stopped on the allowlist and changed nothing.
   - **Order after them**: then RM611+RM615 (after RM626/627 are in 0.13: same file), RM605 (after RM593: both add a warning code), RM601, RM604, RM545 p1, RM624, RM560-562 minor halves, RM544 last. Item files are
     to write (only RM610/613/616 had them). Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
