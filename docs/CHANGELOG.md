@@ -51,6 +51,28 @@ Catalog's empty answer. The CLI reads the field; its line is unchanged. The fiel
 `GwasResult` keeps working; `dataclasses.asdict` gains the key. The test that once asserted the field's absence now
 asserts its presence, and failed on the patch's code before the change.
 
+## 2026-12-22 — RM630: the AlphaGenome check looks up rsID-only variants (a patch, for 0.12.3)
+
+From S242 (just-module-creator). `alphagenome check` used to skip every rsID-only row and count
+them all as one variant. It now reads their placements from the module's `resolution.csv`, applies
+`overrides.csv` and checks the ALTs named by each genotype. Two genotypes of one rsID still count
+once. Rerun the check to refresh the verification record. A row nothing places still appears under
+`absent_from_snapshot`.
+
+## 2026-12-22 — RM627: draft a supplement by rsID without reading coordinates from another build (a patch, for 0.12.3)
+
+From S240 (just-module-creator). `just-dna-enricher draft-model-terms` now accepts `--column chrom= --column start=`
+to leave the paper’s coordinates unread without editing the sheet. An empty or blank header skips even a
+matching alias such as `Position`. The report names the skipped fields alongside the dropped columns.
+`effect_allele` and `coefficient` still need headers.
+
+## 2026-12-22 — RM626: the supplement drafter reads a typeset minus sign (a patch, for 0.12.3)
+
+`draft-model-terms` now drafts `−0.12` as `-0.12`. It reads U+2212 as a minus sign
+in frequencies and positions too, with the same bounds as before. A leading en dash and a coefficient
+printed with its interval in the same cell still give `invalid coefficient`. The rules for authored
+`model_terms.csv` are unchanged.
+
 ## 2026-12-22 — RM631: a multi-allelic rsID no longer sinks gnomAD's rsID batch (a patch, on `main`)
 
 From S243 (just-module-creator). gnomAD's API now sends "Multiple variants found" for a multi-allelic rsID (`rs334`)
