@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 11:48 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 12:05 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -43,9 +43,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     the cut's floors `>=0.13.0` clear it. Its first acceptance also found `draft_rows` missing from SCHEMAS.md's module map (fixed, 39642d08
     on `build/rm560r1`).
   - **RM560r1 landed** on 0.13 (8755ccd4, pushed; touched tests 101 passed), residuals none.
-  - **Acceptance queue:** RM562r23 (0.13 merged in at 0257b855: `prs_supplement_draft`'s `covered` now RM562's
-    per-outcome rule taken before `_report_differences`; acceptance started 11:48 UTC with the floor known-red) -> RM639
-    (57311b97) -> RM544p1 last. Before each:
+  - **RM562r23 landed** on 0.13 (2b3ed958, pushed; touched tests 58 passed), residuals none.
+  - **Acceptance queue:** RM639 (0.13 merged in at 616ab8e2; acceptance started 12:00 UTC with the floor known-red)
+    -> RM544p1 last (0.13 merged in at 98c2403a, `draft.py` typed by hand at d1f2c20f: mypy 0, compiler suite 3239
+    passed; merge 0.13 again after RM639 lands). Before each:
     `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
     each conflicted doc, `git add` them (keep-both leaves them unmerged in the index), a blank line before each `- **`
     item of INTEGRATION_0_13's Built list; `sh .claude/codex-build.sh accept NAME` (the script is not executable here:
@@ -53,8 +54,6 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     A red suite stops the step chain: run lint, format, key types and the docs build by hand after a fix.
   - **Residuals to file when each lands**: `.claude/file-item.py BODY --summary TEXT` on main (about 1 min each),
     commit by path, push; merge main into 0.13 and name the RMs in the entry's Residuals line there.
-  - **RM639 built and reviewed** (57311b97 on `build/rm639`, pushed; the lead reworded the new warning's advice;
-    touched tests 38 passed). Residuals none. Queued after RM562r23.
   - **RM544 split in three slices, one package each** (the entry allows it): p1 compiler, p2 format, p3 enricher (RM638
     rides with p3). **p1 started early, 10:55 UTC**, beside the queue, since no queued build touches `compiler/src` but
     RM562r23's `draft.py`: Codex builds p1 with `draft.py` excluded, and the lead types `draft.py`'s 18 errors after
