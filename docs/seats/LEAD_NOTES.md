@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 01:42 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 02:49 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -29,7 +29,12 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   `duckdb>=1.3.0` floor), halves 2-4 by me (2d9cd31a, merged ef5e15c6, pushed 2026-12-22): 2.0's untyped footer and
   corrupt-database errors are read failures again, remote.py's two hub reads too. Whole enricher suite green on 2.0.1
   and 1.5.6. So 0.12.3 carries RM629 and needs no `duckdb<2` cap. Worktrees `.worktrees/rm629` (merged) and
-  `.worktrees/rm629-d2` (measuring copy, its diff duplicated in the commit) unlocked.
+  `.worktrees/rm629-d2` (measuring copy, its diff duplicated in the commit) unlocked. ENRICHER.md's line for the new name
+  came after (9864829e): the merge ran enricher/tests only, and the tier-reference guard is in schema/tests, so a
+  patch adding a public name runs `schema/tests/test_new_public_names.py` before it lands. **The 2.0.1 lock
+  (correspondence's `correspondence/duckdb-2-lock`, b103ae04, 2.0.1 green but that one test) is merged after 0.12.3 is
+  on PyPI**, my call 2026-12-22: until then CI keeps exercising 1.5.6, which registry, module-creator and lite lock;
+  rejected, merging now, which would leave CI blind to the version every consumer runs.
 - **D25 (the consumers' preview beside the review rounds) is in RELEASE_CYCLE** (f2aba084, the pm's ask): 0.13 runs it (the pm decided 2026-12-21),
   so `INTEGRATION_0_13.md` is due when the last item of 0.13's row merges. Since ed2cfdd2 (the seat-builder's integration pattern, kit D366) the lead's priming names the integration-note duty: the note is drafted when the minor's branch opens, and where the preview ran the cut adds "What changed since the preview". **0.13 fast-forwarded to main and its draft reopened 2026-12-21 (7440c502, pushed)**: fill each item's section as it merges; the planned-surfaces list is replaced item by item.
 - **How 0.12.1 was cut, for 0.12.2:** worktree `cut/0.12.X` off main; `cut-release.py prep`; sweep script
