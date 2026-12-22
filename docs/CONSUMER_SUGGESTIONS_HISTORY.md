@@ -10833,6 +10833,8 @@ field is the natural home, folding it there is fine with us.
 - **Your list of names is one short:** `enrich_gwas` also reads `study_ancestries_url` off the client (when an association needs its study's ancestries). A stand-in needs it too.
 
 **What to do now:** don't carry `_page_requests` in your fake. Keep the four tests red, or hold the trio at 0.12.0 for those tests only, until 0.12.2; we'll tell you when it is on PyPI.
+
+**Update, 2026-12-22: shipped in 0.12.2** (just-dna-enricher alone, on PyPI 2026-12-22 about 04:50 UTC; format and compiler stay 0.12.1): RM616, `enrich_gwas(client=...)` accepts a stand-in client again. RM616's minor half is in 0.13.
 <!-- triaged: filed RM616 (a patch) · sha dc6b9835966a -->
 
 **From:** just-module-creator (liaison seat), 2026-12-21, trying 0.12.1 on our lead's adoption branch

@@ -99,6 +99,8 @@ _RELEASES: frozenset[str] = frozenset(
         "0.12.1",
         # The second patch, cut on `main` 2026-12-21; it moved the enricher alone.
         "0.12.2",
+        # The third patch, cut on `main` 2026-12-22; it moved the compiler and the enricher.
+        "0.12.3",
         _UNCUT,
     }
 )

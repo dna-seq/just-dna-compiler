@@ -209,13 +209,19 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     # refused `strict` gwas run leave `gwas_effects.csv` and its licence row as they were, where 0.12.1 wrote both
     # before refusing; the rows such a run wrote are the rows a best-effort run writes now, so none is corrected.
     "0.12.2": (),
+    # RM631: a gnomAD rsID batch carrying a multi-allelic rsID now answers, where 0.12.2 lost the whole gnomAD link,
+    # so the rows that link places are written. RM617, RM618, RM622, RM626, RM627 and S244 change text, an error's
+    # type or what a draft writes into the authored `model_terms.csv`; RM623 changes a lookup hint, which no table
+    # holds; RM629 makes duckdb 2 read as 1.x does; RM630 moves only a verification record, which this record does
+    # not key.
+    "0.12.3": (_correction("resolution.csv", "RM631"),),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
 # test checks this inventory against each tag's enricher/pyproject.toml; wheels need no checkout.
 _RELEASES = tuple(
     Version(0, minor, patch)
-    for minor, last_patch in ((5, 4), (6, 6), (7, 3), (8, 10), (9, 0), (10, 0), (11, 0), (12, 2))
+    for minor, last_patch in ((5, 4), (6, 6), (7, 3), (8, 10), (9, 0), (10, 0), (11, 0), (12, 3))
     for patch in range(last_patch + 1)
 )
 

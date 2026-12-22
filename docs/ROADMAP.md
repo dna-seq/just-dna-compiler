@@ -2720,6 +2720,20 @@ records append it to `detail`. Tests: the ClinVar drafted-panel test, `test_an_e
 (ClinPGx, red on the old code) and its other-release control, the CPIC record, and the helper's arms. Repair 1 stays open
 for 0.13.
 
+**Design of repair 1 (the lead, 2026-12-22, after a critic's read).** The per-row record is a new machine-written
+sidecar, `draft_rows.csv` (`source`, `dataset`, `row_digest`), local only: outside every signature and outside
+`_DERIVED_FILES`, so a downloaded or reversed module has none and checks as today. A drafter writes it after the append
+returns, beside `stamp_draft_digest`, from the multiset of projections the append added; it starts a record only where
+the table's projection is established (no table, or `drafted_unchanged` true) and then seeds every existing row. Each row
+answers copy, edited or unknown under the release the check read; where a record exists the per-row answer wins over
+the table digest. Every caller of `drafted_unchanged` and `is_tautological_leg` moves to one function; the ClinVar leg
+partitions rather than filters, because its comparison feeds the concordance sidecar. The verification record gains
+`drafted_copies`, an old-reader break on every module a 0.13 enricher writes. **Rejected:** writing the record in the
+table's `before_commit` hook (it fires before the rename and cannot know the rows written); a record that answers
+`edited` for a row it never saw (it would compare every untouched row of a module drafted before 0.13 and widened
+after); and no record at all, a row counting as a copy when its cell equals the snapshot (RM73's deleted bucketing,
+paying for the lookup the skip exists to avoid, with `subjects == findings` by construction).
+
 **Done when** the S205 reproduction's record, after one moved cell, states one independent comparison and 260 rows
 skipped as copies, and an untouched module still skips as a tautology. A test drafts, moves one cell, and reads both
 counts off the record, offline.
@@ -3237,6 +3251,17 @@ reason; the reference example unmodified stays silent. Red on the old code.
 odd minor's class, and its new code needs a minor. If it is unbuilt when 0.13's build round ends, it moves whole to the next
 fix minor. RM595 makes it fire less on new CPIC drafts, not never: cases 2 and 3 and every module drafted before RM595 remain.
 
+**Built (2026-12-22, on the `0.13` branch).** The positional fill records why it left a reference
+empty, including a choice between several hosts when the author supplied both coordinates.
+`validate` and `compile` warn once per gene and reason under `haplotype_site_without_ref` in both
+modes. Each line counts the affected sites and shows up to three with their counts of distinct
+haplotypes that omit them. A respelled event keeps its own explanation. No base is inferred,
+the joinability warning stays as written and RM594's diplotype counts remain separate.
+
+**Residuals** RM635 (withhold the count when validation rejected a haplotype row) and RM636 (an
+unread resolution table told apart from a skipped fill, so a missing reference is also reported when
+resolution is absent, disabled or skipped for another build), both filed 2026-12-22 at the landing.
+
 ## RM594 — the manifest does not say how many of a gene's diplotypes the artifact alone can place
 
 **Severity** low · **Status** open — **a minor, the even minor after 0.12, decided** (S221, just-module-creator's liaison, 2026-12-20; a new manifest field; sized by the pm 2026-12-20) · **Owner** compiler (manifest stats) · *related* RM593 (the warning this counts beside), RM592, RM595, `@vrs-coverage`, `@dont-discard-computed`
@@ -3475,6 +3500,16 @@ settled by rules already standing, and the build keeps them:
   site, and `haplotypes.parquet`'s `vrs_id` moves from null. The release's derivation record names both. Nothing
   authored moves, so `content_signature` stays.
 
+**Built (2026-12-22, on the `0.13` branch).** The authored resolution row now takes the sorted
+non-reference alleles at a coordinate-only haplotype site with `ref`. The existing spelling,
+minting and parquet paths carry the result. The membership union withholds on the module's own
+alleles. Reverse keeps them in `resolution.csv` alone. A precise `<DEL:n>` gets one aggregated
+`symbolic_deletion_spellable` warning when the sequence spells it. It gets no ID or automatic
+repair. The rsID pair path stays as in RM251. All four S222 modules round-trip with the same
+authored content and a stable artifact digest on recompile.
+
+**Residuals** RM637 (a manual coordinate-only placement read as copied ALTs after reverse).
+
 ## RM602 — `enrich` may drop a `resolution.csv` placement that only a study's lead rsID uses when it rewrites the table
 
 **Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-20, RM578's residual) · **Owner** enricher (the subject collection `enrich` rewrites `resolution.csv` from) · *related* RM578, RM539, `@roster-is-as-wide-as-the-tables-it-reads`
@@ -3528,6 +3563,14 @@ and read by reverse's carrier list. A new optional parquet column: a minor. If t
 
 **Tests.** The `study_only` case passes with its `xfail` removed; a third lap is byte-identical to the second; a module
 whose studies all name variants a variant table carries is measured before and after for what the column does to its bytes.
+
+**Built (2026-12-22, on the `0.13` branch).** The compiler writes `studies.parquet.variant_loci`
+beside `proxy_loci` for a study's own key when no variant table carries it. Reverse restores those
+placements before the proxies. The former expected failure passes and the third lap reproduces the
+second. Even an all-null column changes the parquet bytes, measured in INTEGRATION_0_13. No footer
+metadata or manifest field was added. The enricher's subject collection is unchanged.
+
+**Residuals** none
 
 ## RM605 — a site whose study rows state two `effect_unit`s gets a null unit in `weights.parquet`, and nothing in the build says so
 
@@ -3794,6 +3837,15 @@ fewer (the maintainer's standing rule, 2026-11-04). What it must do:
 
 Rejected: the entry point (a second body to keep in step with the first), and reusing `dry_run` (`@flag-means-same`).
 
+**Built (2026-12-22, on the `0.13` branch).** `enrich_expression(..., plan_only=True)` runs the writing
+checks through client availability even offline. It sets `planned` only on reaching the point where a
+query would start. It opens no connection, requests no page and writes nothing. Plans and queries
+return `estimated_snvs` and `estimated_seconds` for the resolved interval. `alphagenome expression --plan`
+prints the interval, threshold, cap and cost. The query behind `--dry-run` alone and the warning for a
+real empty answer are unchanged.
+
+**Residuals** none.
+
 ## RM611 — `draft_model_terms` drops its append report, so a re-run and a supplement that now disagrees with the file both read "0 terms added"
 
 **Severity** medium · **Status** open — **a minor, 0.13** (S225, just-module-creator, 2026-12-20; sized by the pm 2026-12-20: a defect reported while integrating 0.12.0, so 0.13 under D24) · **Owner** enricher (`prs_supplement_draft.draft_model_terms`, `SupplementDraftResult.lines`) · *related* `@draft-appends`, `@match-on-is-per-batch`, DRAFTING_MATURITY ("a copy drifts toward its author's mental model"; no common `DraftResult`)
@@ -3875,8 +3927,13 @@ the override. Taking the full status would read `release.json` into memory befor
 in `.env` and compare verify in a fresh process with verify after status. Status keeps its
 `.env` lookup. This patch adds no public call.
 
-**Residuals** RM612's minor half stays open in this entry, in 0.13: a public `verify_lanes(names)`
-that returns the directory read for each lane and have `cache verify` call it.
+**Built (2026-12-22, on the `0.13` branch).** The minor half adds `caches.verify_lanes(names)`.
+`cache verify` calls it for selection, the unnamed lookup and verification, including repair.
+Each `LaneVerification` returns the lane, the directory in `looked_in` and the file verdicts.
+An absent lane keeps its path. A lookup that fails before returning a path leaves it unknown
+and reports why. No separate `lane_dir` was added. CLI output and exit codes are unchanged.
+
+**Residuals** none
 
 ## RM613 — a host's skip keeps a `ran` record from an uploaded `verification.json`, so a host's attested document carries a check it never ran
 
@@ -4089,10 +4146,17 @@ run's size refusals. Both add uncached follows. Recorded replies give the same t
 without retries, and a stand-in cannot report a timed-out attempt. The public client contract stays
 with the minor half.
 
-**Residuals** a public page counter on `GwasCatalogClient`, a typed protocol for `client` and a guard
-against private reads across passes that accept injected clients are this item's own minor half, sized
-into 0.13 by the pm. The stale `associations_for` name and the 1,000-per-page note in ENRICHER.md were
-corrected in this build by the lead.
+**Built (2026-12-22, on the `0.13` branch).** `enrich_gwas` accepts the six-member `GwasClient`
+protocol. The read-only `GwasCatalogClient.page_requests` counts every page attempt. The pass uses
+the counter's increase on any client that supplies it and keeps the 0.12.2 calculation otherwise.
+The LD pass and `LdClient.pairwise` share the answer store's release observation through the public
+`endpoint` and `release()`. `AtlasClient.iter_interval` exposes RM566's page iterator. The expression
+pass uses it when available and still stops on the page that exceeds the row cap. `score_interval`
+still collects the full answer, which the pass treats as one page for clients offering only that
+method. An AST guard checks for private reads on injected clients and resolvers across the enricher
+without exemptions. The `resolver` in `lookup.py` is an imported module, so that call stays as it was.
+
+**Residuals** none.
 
 ## RM617 — under `strict` the `gwas` pass warns that rows were recorded, then refuses to record them
 
