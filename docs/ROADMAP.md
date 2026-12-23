@@ -3176,10 +3176,13 @@ then `enrich --offline`). If it reproduces, the enricher's subject roster reads 
 
 **Built (2026-12-23, on the `main` branch).** On a copy of `apoe_klvs_meta` with LPA authored by
 coordinate, the first `enrich --offline` dropped the cached placement for the study's `rs10455872`.
-The rewrite now takes the compiler's study placement keys from the recorded rows. Both offline
-laps preserve the placement. A study lead alone still starts no new lookup.
+The rewrite now indexes the rows by normalized key after applying `overrides.csv` and asks the
+compiler's public `identity_placements` which leads have a placement. The keys agree with the
+compiler's study join on all ten examples with studies and resolution. When an override places a
+`not_found` lead, both offline laps keep the original row for the override to act on. The correction
+stays in the overlay. A study lead alone still starts no new lookup.
 
-**Residuals** to file: expose the compiler's private study placement lookup for cross-tier reuse in a minor.
+**Residuals** none.
 
 ## RM603 — `draft --allele` keeps `*1` by name, which for CYP2C19 is a variant allele, and drops CPIC's reference row `*38`
 
@@ -3199,10 +3202,14 @@ or the author asked for it. Tests over a CYP2C19-shaped payload and a CYP2C9-sha
 
 **Built (2026-12-23, on the `main` branch).** The filter and the `ref` fill share the reference
 identified over the whole gene. A CYP2C19 draft keeps `*38` and takes `*1` only on request. CYP2C9
-keeps `*1`. With no unique reference the filter adds nothing and explains why. Existing rows and
-the spelling of indels are unchanged. The CLI help still describes the old rule.
+keeps `*1`. A filtered G6PD or CFTR draft counts its reference (`B (reference)` or
+`ivacaftor non-responsive CFTR sequence`) as kept. Neither name can be written, so each adds two
+“skipped” warnings, one for the haplotype definitions and one for the function row. Repeated sites
+now give one naming warning per allele. The CLI help states the whole-gene rule and the filter lists
+every kept name in sorted order. With no unique reference the filter adds nothing and explains why.
+Existing rows and the spelling of indels are unchanged.
 
-**Residuals** to file: correct the `draft --allele` help in `cli/authoring_commands.py` to describe the whole-gene rule.
+**Residuals** none.
 
 ## RM607 — an offline GWAS Catalog lane: the `gwas` pass answers from a stated release under `--offline` (D23)
 
@@ -4321,7 +4328,12 @@ there. The count stays per leg. A test with two layers of one source at one rele
 
 **Built (2026-12-23, on the `main` branch).** The CLI and verification `detail` show each unchecked
 release as `source/layer release`. Two ClinVar layers at one release still count as two legs.
-The comparison and the wording for superseded releases are unchanged.
+The comparison and the wording for superseded releases are unchanged. Eight committed examples
+still carry the old `detail` until re-enriched. They are `cpic_gene_pairs`, `cyp2c9_warfarin_grch37`,
+`hfe_hemochromatosis`, `hirisplex`, `metaprs_cad`, `mt_common_deletion`, `pathogenic_clinvar` and
+`pgx_slco1b1_simvastatin`. An offline run refreshes seven. In `pathogenic_clinvar` a skip preserves
+the previous comparison, so that example needs a fresh comparison. After re-enrichment the release
+sweep expects the new wording in `manifest.verification.checks` on recompile.
 
 **Residuals** none.
 

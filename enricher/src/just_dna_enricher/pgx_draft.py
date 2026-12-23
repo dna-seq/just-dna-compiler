@@ -255,6 +255,7 @@ def _haplotype_rows(
     # Aggregated for the third time in this file, and the same reason each time: a real CYP2D6 draft
     # emits ten of these for `*1` alone, one line apiece, which buries the licence row and the allele
     # skips underneath them.
+    skipped_names: set[RowKey] = set()
     no_locus: list[str] = []
     not_spelled: dict[str, list[str]] = {}
     if values_at is None:
@@ -270,6 +271,12 @@ def _haplotype_rows(
             continue  # already reported by the client
         name = draft_name(variant.allele)
         if name is None:
+            # One name can cover every site in the gene (G6PD and CFTR). The naming
+            # failure belongs to the allele, however many defining rows it costs.
+            skipped = key_of(key_compared("gene", variant.gene), key_text(variant.allele))
+            if skipped in skipped_names:
+                continue
+            skipped_names.add(skipped)
             warnings.append(
                 f"{variant.gene}: {variant.allele!r} is not a star-allele string or an HGVS-named allele "
                 f"this drafter can write — skipped."
@@ -689,7 +696,7 @@ def draft_gene(
             else "no unique CPIC reference, kept only requested alleles"
         )
         warnings.append(
-            f"{gene}: --allele kept {len(selected)} allele(s) {examples(sorted(selected))} "
+            f"{gene}: --allele kept {len(selected)} allele(s) {', '.join(sorted(selected))} "
             f"({reason}) — {len(kept_parsable)} of {len(parsable)} "
             f"diplotype(s) drafted; the rest name an allele outside the set."
         )

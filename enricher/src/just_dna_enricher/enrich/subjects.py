@@ -11,8 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from just_dna_compiler.compiler import META_CSV, load_csv_rows, load_spec_variants
-from just_dna_compiler.compiler.resolution_step import _by_key, _canonical_rows
-from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS, _StudyIndex
+from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS, identity_placements
 from just_dna_compiler.resolution import names_locus
 from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import HeteroplasmyRow
@@ -27,6 +26,7 @@ from just_dna_format.vrs import normalize_chrom, par_partner
 from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.enrich.outcome import EnrichmentError
 from just_dna_enricher.events import Mint, ReadWindow, no_mint
+from just_dna_enricher.licensing import overlaid_input_rows
 from just_dna_enricher.resolver import PairCheck, check_rsid_coordinates
 from just_dna_enricher.sequences import ResolvedLocus
 
@@ -239,17 +239,25 @@ def _subject_rows(
                 errors[0],
             )
         # Only the rewrite supplies the raw merge baseline. Keep each key the compiler's
-        # study join consults (RM578), even when only a study names it (RM602). A lead
-        # without a placement still asks for nothing. Other passes keep their proxy-only
-        # study scope, and a subject already admitted above retains its allele constraint.
+        # study join consults (RM578), even when only a study names it (RM602). Placement
+        # reads the overlay, but the rewrite must retain the original rows: an update
+        # needs its target on the next lap. A lead without a placement still asks for
+        # nothing, and an insert alone starts no new lookup. Other passes keep their
+        # proxy-only study scope, and a subject already admitted above retains its
+        # allele constraint.
         if recorded_rows and study_rows:
-            index = _StudyIndex(
-                study_rows, resolution=_by_key(_canonical_rows(recorded_rows)), genome_build=genome_build
-            )
+            recorded_keys = {key_variant(row.variant_key) for row in recorded_rows}
+            table: dict[str, list[ResolutionRow]] = {}
+            for row in overlaid_input_rows(
+                spec_dir, "resolution.csv", list(recorded_rows), error=EnrichmentError
+            ):
+                table.setdefault(key_variant(row.variant_key), []).append(row)
             subjects.extend(
                 Subject(key, r.rsid, r.chrom, r.start, r.ref, None, None, "studies.csv")
                 for r in study_rows
-                if r.variant_key is not None and (key := key_variant(r.variant_key)) in index.placement_keys
+                if r.variant_key is not None
+                and (key := key_variant(r.variant_key)) in recorded_keys
+                and identity_placements(r, table, genome_build)
             )
         subjects.extend(
             Subject(r.proxy_rsid, r.proxy_rsid, None, None, None, None, None, "studies.csv")

@@ -14,11 +14,13 @@ from __future__ import annotations
 
 import csv
 import gzip
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 
 import httpx
 import pytest
+from just_dna_compiler.compiler import compile_module
 from just_dna_enricher.cli import app
 from just_dna_enricher.clinvar import CLINVAR_DATASET_PREFIX
 from just_dna_enricher.currency import (
@@ -31,7 +33,9 @@ from just_dna_enricher.currency import (
     default_probes,
     summarize_currency,
 )
+from just_dna_enricher.enrich import enrich
 from just_dna_enricher.net import PacingGate
+from just_dna_enricher.sequences import SequenceProxy
 from just_dna_format.sources import SourceRow
 from just_dna_format.vocab import VALID_VERIFICATION_SKIPS
 from typer.testing import CliRunner
@@ -511,6 +515,35 @@ def test_offline_currency_names_each_layer_in_the_cli_and_record(tmp_path: Path)
     detail = _records(spec)["dataset_currency"].detail
     assert detail == f"{len(legs)} recorded release(s) unchecked (offline): {entries}"
     assert f"dataset currency: {detail}" in result.output
+
+
+def test_a_fresh_comparison_carries_unchecked_layers_into_the_manifest(tmp_path: Path) -> None:
+    source = Path(__file__).resolve().parents[2] / "reference_examples" / "pathogenic_clinvar"
+    spec = shutil.copytree(source, tmp_path / source.name)
+    prior = _records(spec)["dataset_currency"]
+    assert prior.skipped is None
+    # An offline skip cannot displace a completed comparison on the same authored bytes.
+    enrich(spec, offline=True)
+    assert _records(spec)["dataset_currency"] == prior
+    result = enrich(
+        spec,
+        download=False,
+        use_gnomad=False,
+        verify_ref=False,
+        verify_clinsig=False,
+        verify_rsids=False,
+        mint_vrs=False,
+        sequences=SequenceProxy(offline=True),
+        release_probes={"clinvar": _probe("clinvar_2026-11-15")},
+    )
+    unchecked = result.dataset_currency.unchecked
+    assert unchecked
+    manifest = compile_module(spec, tmp_path / "compiled").manifest
+    assert manifest.verification is not None
+    [record] = [r for r in manifest.verification.checks if r.check == "dataset_currency"]
+    assert record.detail == _records(spec)["dataset_currency"].detail
+    for leg in unchecked:
+        assert f"{leg.source}/{leg.layer} {leg.recorded}" in record.detail
 
 
 def test_offline_attests_unchecked_and_never_invokes_the_probe(tmp_path) -> None:

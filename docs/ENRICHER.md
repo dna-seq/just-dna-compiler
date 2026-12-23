@@ -1276,6 +1276,9 @@ all; repairing a stale label is a re-draft, which is an author's decision and a 
   The CLI and the verification record's `detail` group unchecked entries by reason and count each
   `sources.csv` layer separately. Each example names the layer, as in
   `clinvar/resolution clinvar_2026-06-27` and `clinvar/clin_sig_authority_call clinvar_2026-06-27`.
+  Re-enriching and recompiling carries a refreshed `detail` into `manifest.verification.checks`.
+  On unchanged authored inputs, an offline skip preserves an earlier completed comparison,
+  including its wording. Run the comparison again to refresh that text.
 * **The denominator is what was compared.** `subjects` counts the legs asked *and answered comparably*;
   an unreachable or unaskable source is named in the record's `detail` instead of being counted, because
   counting it would publish coverage of a fraction the record does not state. With no leg settled the
@@ -1352,7 +1355,9 @@ compiler started reporting which tables a VCF cannot join (COMPILER.md § Scope)
 **A study lead can be the only user of a placement (0.13.1, RM602).** When rewriting
 `resolution.csv`, `enrich` also keeps the keys the compiler's study join consulted. For example,
 when a variant gives coordinates and a study gives its rsID, the placement filed under that rsID
-survives repeated offline runs. A lead with no recorded placement adds no lookup of its own.
+survives repeated offline runs. The join reads the table with `overrides.csv` applied. If an update
+places a lead recorded as `not_found`, the rewrite keeps that original row so the update still has
+a target on the next run. A lead with no recorded row adds no lookup of its own.
 
 **A study's LD proxy joined the list in 0.8 (RM331).** `StudyRow.proxy_rsid` names the variant a study
 measured in place of the row's lead, and the compiler checks the row's `effect_allele` against the
@@ -7432,8 +7437,11 @@ separate step.
   `_cross_validate_haplotype_definitions` exists to warn about. The filter adds the unique allele
   stating every site in the unfiltered gene (RM595, RM603). In CYP2C9 this keeps `*1/*2` available
   when you request `*2`. In CYP2C19 it keeps `*38` and includes `*1` only on request. If no allele
-  qualifies or several do, the draft reports that it kept only the requested alleles. The filter
-  matches a name as CPIC spells it or as it is written. An unknown
+  qualifies or several do, the draft reports that it kept only the requested alleles. The warning
+  lists every kept name in sorted order. That count includes G6PD's `B (reference)` and CFTR's
+  `ivacaftor non-responsive CFTR sequence` in their respective drafts. Neither name fits the
+  grammar, so each gives one skip warning for its defining sites and another for its function row.
+  The filter matches a name as CPIC spells it or as it is written. An unknown
   allele refuses with the list CPIC publishes; the flag needs a single `--gene`, since `*2` in CYP2C9 and
   `*2` in CYP2C19 are different alleles.
 - **CPIC activity scores are inequality strings** (`"≥3.0"`, `"n/a"`), not numbers, so they do not drop
