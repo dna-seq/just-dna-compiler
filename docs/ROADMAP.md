@@ -4446,7 +4446,9 @@ already reproduces; the patch's sweep names them, and the round-trip gate gets t
 `estimated_snvs`/`estimated_seconds`, then `if client is None and not ATLAS_CLIENT_AVAILABLE: raise ExpressionError(...)`
 runs before `if plan_only: result.planned = True; return result`. The estimate goes with the exception. On the
 registry's polygon, whose environment lacks `[atlas]`, a `remote_derive` of `alphagenome expression` with
-`plan_only=true` comes back `failed`, so the `planned` answer cannot be reached there (the registry half is its S46).
+`plan_only=true` comes back `failed`, so the `planned` answer cannot be reached there (the registry half is its S46). That
+environment is no slip: the registry's `pyproject.toml` records that it installs no `[atlas]` extra on purpose
+(just-dna-registry/correspondence, 654469552), so a plan with no client is a standing configuration, not a broken one.
 
 **The refusal is deliberate and stays.** RM610's record says a plan runs "the missing-client refusal", "so a plan
 refuses what the real run would refuse, and says why in the same words". ENRICHER.md says "an error raises as usual",
