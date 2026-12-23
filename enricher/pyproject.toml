@@ -109,6 +109,10 @@ dev = [
     # reads the built CSV snapshot with the standard library, so this never enters a check's install.
     "openpyxl>=3.1.5",
 ]
+supplements = [
+    "openpyxl>=3.1.5",
+    "pypdf>=7.4.2",
+]
 
 # **hatchling for this package only** (RM196). `uv_build` has no build hook, and the Atlas bindings
 # have to be generated at build time with upstream's proto imports rewritten — see
