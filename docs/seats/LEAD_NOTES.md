@@ -1,10 +1,21 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 16:28 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 16:50 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
+- **0.13.1 building on main (2026-12-23 ~16:40 UTC, after a /clear; the notes' earlier "UTC" stamps read about an hour
+  ahead, they were CET).** Roster derived from the pm's sizing: RM651, RM645, RM654, RM419 (Ensembl pair) in Codex
+  `.worktrees/0131-clients`; RM632, RM655, RM649, RM635, RM636 in `0131-compiler`; RM602 (reproduce first), RM603,
+  RM657 in `0131-enricher`. Items `data/interim/items0131/`, logs `data/interim/codex-out/0131-*`. Each: review,
+  acceptance in the shared queue after RM633/RM620, land on main, merge main into 0.14. RM643 any patch, RM644 after
+  0.14's cut: not in this round. RM658 placed in 0.14 by the pm (5cbf88e7).
+  - **Plan hygiene owed at the 0.13.1 cut**: the patch items shipped in 0.12.1-0.12.3 (RM577-579, RM585, RM590-592,
+    RM595-597, RM614, RM617-619, RM621-623, RM627, RM629, RM631) still sit open in ROADMAP.md; `cut-release.py close`
+    moves only a minor's items. Move each shipped one to ROADMAP_HISTORY with the 0.13.1 ones (after the builds land:
+    they edit ROADMAP entries).
+  - Kit pin v0.1.409 (moved 16:45 UTC; vendored triage tools equal).
 - **STATE AT 2026-12-23 14:45 UTC** (after the power returned; the 06:52 handoff is superseded by this bullet).
   - **0.13.0 published** (05:56 UTC). Step 10 left: **the docs refresh**, delegated to a subagent in
     `.worktrees/docs-013` (branch `docs/0.13-refresh` off main, locked): live sentences (RELEASE_CYCLE's "none is
