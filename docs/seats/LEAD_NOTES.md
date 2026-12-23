@@ -10,8 +10,13 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     **RM663** on main (5031a852), main merged into 0.14 and RM28's Residuals line names RM663 (pushed).
   - **0131-compiler round 1 read and accepted** (839ef1c3 on `build/0131-compiler`, pushed; touched tests 210 passed;
     RM635's two residuals settled won't-fix). Needs main merged in before its acceptance.
-  - **Acceptance queue:** 0131-clients (running since 20:18) → 0131-enricher (7dd79a32) → 014-rm647 (d9721aa7) →
-    0131-compiler (839ef1c3).
+  - **Acceptance queue:** 0131-enricher (7dd79a32, running since ~20:55 UTC) → 014-rm647 (d9721aa7) → 0131-compiler
+    (839ef1c3, merge main first) → 0131-clients again after its round 3.
+  - **0131-clients acceptance RED** (20 tests, all green on main): round 2's `vrs._window_for` early return withholds a
+    window merely not stored (breaks `test_placement_witness.py`), and four gnomAD handlers write `unreachable` without
+    `could_not_ask_reason`. Codex round 3 running (`items0131/item-clients-r3.md`, out `codex-out/0131-clients-r3`).
+  - **014-rm594** raw build left uncommitted in its worktree (15 files); round 1 running on top of it
+    (`items014/item-rm594-r1.md`: the lead authorized the reverse registry and `VERIFICATION_FACT_FIELDS` edits).
   - **014-pgs:** Opus first read done (`data/interim/review-014-pgs-r1.md`, classes A-I); Codex round 1 running since
     20:45 UTC with the lead's rulings (`items014/item-pgs-r1.md`, out `codex-out/014-pgs-r1`). Then read the diff, acceptance.
   - **014-rm652** stopped at the manifest-bytes rule; the lead ruled (appended to its brief): `species`/`species_name`
