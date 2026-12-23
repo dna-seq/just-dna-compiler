@@ -169,8 +169,12 @@ Open, in order:
    per-class accuracy; both format questions answered from the code (refusals intended). S252 (registry) → **RM656**:
    `symbolic_deletion_spellable` records on `EnrichmentResult`. All three told to the pm (654338407, 654340431) and
    the reporters (654338273, 654339716). **Forge replies** for #59 and #55 drafted at
-   `/tmp/claude-1000/s/453965847575/scratchpad/forge/issue{59,55}.md`, handed to the lead (654341331, `wait:`):
-   this seat's grant names no issue comment; if the lead's does not either, they go to the person's desk.
+   `/tmp/claude-1000/s/453965847575/scratchpad/forge/issue{59,55}.md` (whole in the desk question too): neither this
+   seat's grant nor the lead's names an issue comment, so **desk #957** asks whether this seat may post them, and its
+   later answers on our own issues (default on silence: nothing posted; then ask module-creator's liaison to carry the
+   #55 answer to just-dna-curation as it carried S250 to its #17). The lead's `wait:` withdrawn (654344126).
+   RM652 amended (89514f18): species feeds `content_signature` when stated, reverse carries it, the unknown-build
+   warning is a new closed code. Module-creator told 0.12.3 carries S231/S233/S234 (654343209); 0ae's owed word done.
    **Lesson:** S252 was written into the inbox by the registry while S250/S251 were archived, and `--only` took the
    inbox whole into 55d9a293 (its bytes unchanged; said in 8fa8a86c). Read `git diff` of the inbox right before
    committing it; stage only own hunks where another seat writes the same file (RM654/655/657 were the lead's).
