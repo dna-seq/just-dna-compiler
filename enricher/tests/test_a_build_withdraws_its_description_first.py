@@ -52,9 +52,11 @@ from just_dna_enricher import (
     pubmind_build,
     strchive_build,
 )
+from just_dna_enricher.caches import LANES_BY_NAME
 from just_dna_enricher.cli.opentargets_commands import opentargets_app
 from just_dna_enricher.clinvar_gkm import ALLELE_FILE, VARIATION_FILE, GkmManifest, parse_manifest
 from just_dna_enricher.cpic import CpicClient
+from just_dna_enricher.licensing import OPENTARGETS_TERMS, TERMS_BY_SOURCE
 from just_dna_enricher.pharmvar import PharmVarClient
 from just_dna_format import snapshot
 from just_dna_format.snapshot import RELEASE_FILENAME, SnapshotRelease, write_release
@@ -169,6 +171,11 @@ def test_opentargets_build_reports_short_reads_and_refuses_bad_counts_before_ins
     result = CliRunner().invoke(opentargets_app, args)
     assert result.exit_code == 0, result.output
     assert f"partial: variant {count} of {count + 1} parts" in result.output
+
+    (source,) = LANES_BY_NAME["opentargets"].licence_sources
+    assert source == OPENTARGETS_TERMS.source
+    release = snapshot.read_release(out)
+    assert release is not None and release.license == TERMS_BY_SOURCE[source].license
 
     previous = (out / RELEASE_FILENAME).read_bytes()
     payload = _visible(out)

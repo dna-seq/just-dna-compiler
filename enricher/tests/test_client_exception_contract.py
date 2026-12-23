@@ -1075,8 +1075,8 @@ _SHAPE_SITES = {
     "LdError": {"ld_pairs.LdClient.release", "ld_pairs.LdClient.pairwise"},
     "EutilsError": {
         "eutils.EutilsClient._get",
-        "eutils.EutilsClient.esummary.summary_record",
-        "eutils.EutilsClient.esummary",
+        "eutils.EutilsClient.esummary_answers.summary_record",
+        "eutils.EutilsClient.esummary_answers",
         "eutils._invalid_uid_envelope",
     },
     "GnomadError": {

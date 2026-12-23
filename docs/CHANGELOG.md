@@ -51,6 +51,20 @@ keeps conflicts and withholds an answer when missing calls could change it. The 
 skin decisions. A multinomial model can also state the class probability below which
 a consumer names no outcome (RM653 part 2).
 
+## 2026-12-23 — RM633: each rsID says whether the answer store replayed dbSNP's answer (a minor, for 0.14)
+
+`check_rsids` now returns `RsidStatus.replayed` for each id. It is `True` for a stored answer,
+`False` for a fresh request and `None` when the batch failed, never ran or the client supplied
+only records. A completed batch still sets `live_asked=True`. When the placement witness and the
+merge check share a record, `enrich()` keeps the source of the first read. For the same detail by
+UID, `EutilsClient.esummary_answers` returns `SummaryAnswers` with the records and their sources.
+
+## 2026-12-23 — RM583: a host can read each cache lane's licence sources (a minor, for 0.14)
+
+The enricher's `CacheLane.licence_sources` names the keys to look up in `licensing.TERMS_BY_SOURCE`.
+A host can now show MITOMAP's attribution requirement even though `terms`, the declared-use gate,
+is `None`. Where the tuple is empty, `no_licence_sources_reason` explains why. No cache rebuild is needed.
+
 ## 2026-12-23 — RM628: consumers can read the Hub's release and tell why cache verification withheld an answer (a minor, for 0.14)
 
 `download.published_release(lane)` returns the label the Hub publishes before a consumer spends
@@ -72,6 +86,13 @@ A lone standard error in brackets still costs the row. The default reading is un
 record through `check_rsids`, `classify_rsid` and `lookup_variant` (the registry met it in production). It now
 reads an asked id as every other keyed reader does, so `12345`, `RS12345` and ` rs12345` are rs12345. Declaring
 the compare in `KEY_COMPARES` (parts 2 and 3) stays for 0.14.
+
+## 2026-12-23 — the 0.13.0 derivation record names RM601 (a patch, for 0.13.1)
+
+`DERIVATION_RECORDS["0.13.0"]` shipped empty, but RM601 is a corrected derivation: `enrich --rederive` on a
+coordinate-only haplotype site writes its authored alleles as ALTs into `resolution.csv` where 0.12 wrote none
+(INTEGRATION_0_13, corrected derivations). The record now names it, so `needs_rederive("0.12.3", "0.13.x",
+"resolution.csv")` answers `True` from 0.13.1 on; the 0.13.0 wheel answers from its empty record.
 
 ## 2026-12-23 — `v0.13.0`: format, compiler, enricher 0.13.0 (a minor, the `0.13` branch)
 

@@ -275,5 +275,9 @@ the three, and each states its sources as it lands.
 **RM587's module.** The Hart example ships in `reference_examples/` with the `meta.csv` lane. The paper's licence is not a
 clean CC BY, so its rows state the facts of the tree in our own words, and copy no table or figure.
 
+**Joined after the plan, 2026-12-23** (S250 to S253): RM652 in the format column's wave 2, after the `meta.csv` rules;
+RM653's part 2, the call floor, inside the `meta.csv` rules; RM656 and RM658 in the lanes column, any wave. Their entries hold what
+was decided. All four are additive; RM652 adds a warning code, so it gets a row in INTEGRATION_0_14 § 1.
+
 **If something slips.** An item unbuilt when the rest is ready moves whole to 0.16, and the pm says so here. The first to
 go are RM609 and RM496, since nothing waits on them.
