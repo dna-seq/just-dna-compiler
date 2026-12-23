@@ -1,31 +1,24 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 04:58 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 06:05 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-- **TONIGHT'S STATE (2026-12-23 04:58 UTC; october powers off 07:50, back ~14:30). Resume here.**
-  - **0.13.0: `cut/0.13.0`** (worktree `.worktrees/0130-cut`, locked, pushed at 903615a7) holds everything but its
-    CHANGELOG gates line: prep (run `.claude/cut-release.py` **from the worktree**: the script writes relative to its own
-    path), INTEGRATION_0_12 archived, ROADMAP_0_13 closed with the pm's 23 (654178956) into ROADMAP_HISTORY and
-    history/ROADMAP_0_13.md, ROADMAP_0_14 opened, release record measured (sweep `data/interim/sweep-0.13.0/`, BEFORE
-    recompiled by 0.12.3 from the current spec root, gate green; RM545 added to the reach test's equality), derivation
-    record `()`, INTEGRATION_0_13 § 5 (since the preview at d537508f) and § 4 RM651, coverage 28/28. RM650 (gene fold,
-    parked) and RM651 (round 2's three classes, 0.13.1) filed on main.
-  - Round 1's repairs **landed on 0.13** (790636b5). Round 2: no blocker, the pm placed all in 0.13.1 (654181982).
-  - **Cut acceptance running** (started 04:49, known red: the two test_cut_release marker tests); a docs-pass subagent
-    re-runs the user guides beside it (report due 05:45). Then: fill the gates line, merge into main, dists
-    (`uv build --package X --out-dir data/interim/dist-0.13.0`, SHA256SUMS), `publish.sh gates`, push main, CI.
-    **Publish (odd minor, the lead's under D3) only if CI is green with an hour to spare before 07:50, else after the
-    power returns** (the pm). Then tag, `gh release`, docs refresh, SHA-256 against PyPI, announce, merge main into
-    0.13 and 0.14 (D30: 0.14 lands on 0.13's cut).
-  - **0.14**: RM626 landed (50615ae7). Committed, reviewed, acceptance queued: RM628 r2 (46bb54f2), RM583 (44fa8b03),
-    RM633 r3 (c757b6e1; conflicts with K1's eutils.py when 0.13 merges in). **RM620 building in Codex** since 04:44
-    (`.worktrees/014-rm620`, item in `data/interim/scratch-2026-12-23/items014/item-rm620.md`, log
-    `/tmp/claude-1000/s/872968084951/scratchpad/codex-014-rm620/`); at the power-off commit its raw output on
-    `build/014-rm620` and push. meta.csv lane not launched.
-  - Orphaned old worktrees: the person's move, desk #944.
+- **TONIGHT'S STATE (2026-12-23 06:05 UTC; october powers off 07:50, back ~14:30). Resume from the handoff
+  `data/interim/lead-handoff-2026-12-23b.md` and here.**
+  - **0.13.0 PUBLISHED** 05:56 UTC by the lead under D3, all three packages: cut merged into main at 7c204034, CI run
+    51255116300 green, 30 lane gates green, PyPI's six files equal SHA256SUMS, tag `v0.13.0` on 7c204034, GitHub
+    release up, INTEGRATION_0_13 and the CHANGELOG marked published. Left: the rest of the docs refresh (live
+    sentences naming the current release), the release-tags schema tests with `JUST_DNA_REQUIRE_TAGS=1`, a green CI on
+    main holding the refresh, merge main into 0.13 and 0.14 (D30; conflicts expected: RM633 r3 vs K1 in `eutils.py`;
+    INTEGRATION_0_14's old-reader table can now move to `test_old_reader_breaks.py` against v0.13.0), unlock
+    `.worktrees/0130-cut`, kit pin to v0.1.406.
+  - 0.13.1's list is the pm's (654198892, 20008c35): RM651 with RM645, RM602, RM603, RM632, RM635, RM636 and more.
+    The docs pass's four side issues are unfiled (handoff).
+  - **0.14**: RM626 landed. RM628 acceptance rerunning (the first lost 8538 tests to a rotated `/tmp/pytest-of-mau`;
+    acceptance now passes `--basetemp`, 52a35a39). RM583 and RM633 r3 reviewed, queued. RM620 raw build c71b2b14, not
+    reviewed. meta.csv lane not launched.
 
 - **Published:** 0.12.0 (the person, 2026-12-20), 0.12.1 (2026-12-21), 0.12.2 and **0.12.3** (2026-12-22, the lead under
   D3). 0.12.3: all three packages, tag `v0.12.3` on 192a2c51, CI run 51002430899 green, the 30 lane gates green,
