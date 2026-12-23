@@ -156,6 +156,25 @@ Open, in order:
    **0.13.0 merged into main at 7c204034 (05:20 UTC)**; the lead holds every push to main until its CI is done
    (654192448, answered 654192900): commit locally, push only on the lead's word. The diff goes out at the publish
    (the pypi watcher's line), not at the merge.
+   **Published 05:56 UTC; the diff sent 2026-12-23 ~14:00 UTC** (late: october was powered off 07:50–14:41 CET):
+   registry and module-creator in `agent-chat>0.13 preview` (654333171), lite encrypted through the genie embassy
+   (654333234: posted to desk-winternewt/secretary, the embassy's carrier; delivery not yet confirmed). It carries
+   the lead's correction (654216040): 0.13.0's `DERIVATION_RECORDS["0.13.0"]` is empty, so `needs_rederive` misses
+   RM601 until 0.13.1 (66e03889); consumers read INTEGRATION_0_13's corrected derivations. Module-creator passed it
+   on to just-dna-curation (its #16, 654335800). Owed words for what 0.13.0 carries sent: registry S227/RM613,
+   S228/RM615, S229/RM616 minor half, S237/RM624 (654341020); module-creator S246/RM634 (654341190).
+0au. **S250, S251, S252 answered 2026-12-23** (55d9a293, 8fa8a86c, pushed). S250 (module-creator relaying its #17,
+   also our issue #59) → **RM652**: species field; the "resolved as GRCh38" half refuted by probe (tools decline;
+   `genome_build: banana` validates). S251 (three comments on our #55) → **RM653**: one-versus-rest link, call floor,
+   per-class accuracy; both format questions answered from the code (refusals intended). S252 (registry) → **RM656**:
+   `symbolic_deletion_spellable` records on `EnrichmentResult`. All three told to the pm (654338407, 654340431) and
+   the reporters (654338273, 654339716). **Forge replies** for #59 and #55 drafted at
+   `/tmp/claude-1000/s/453965847575/scratchpad/forge/issue{59,55}.md`, handed to the lead (654341331, `wait:`):
+   this seat's grant names no issue comment; if the lead's does not either, they go to the person's desk.
+   **Lesson:** S252 was written into the inbox by the registry while S250/S251 were archived, and `--only` took the
+   inbox whole into 55d9a293 (its bytes unchanged; said in 8fa8a86c). Read `git diff` of the inbox right before
+   committing it; stage only own hunks where another seat writes the same file (RM654/655/657 were the lead's).
+   RM619/RM621/RM622 shipped in v0.12.3 but RM_TOC still says open: told the lead (654341331).
 0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.
