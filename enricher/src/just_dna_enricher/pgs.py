@@ -54,13 +54,14 @@ from just_dna_enricher.net import (
     UnexpectedJsonShape,
     _jittered_backoff,
     _json_array,
+    _json_number,
     _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     attempt_floor,
     retired_message,
 )
-from just_dna_enricher.parquet_reads import _json_text
 
 logger = logging.getLogger(__name__)
 
@@ -130,6 +131,8 @@ def parse_release(payload: JsonDict) -> CatalogRelease:
         latest = _json_object(payload.get("latest_release"), expected="latest_release", null_as_empty=True)
         rest = _json_object(payload.get("rest_api"), expected="rest_api", null_as_empty=True)
         scores = latest.get("scores")
+        if not isinstance(scores, str):
+            _json_number(scores, expected="scores", integer=True)
         return CatalogRelease(
             date=_json_text(latest.get("date"), expected="date JSON text") or None,
             scores=int(scores) if isinstance(scores, int | str) and str(scores).isdigit() else None,
@@ -234,6 +237,7 @@ def score_ancestries(payload: JsonDict) -> tuple[frozenset[str], frozenset[str]]
                 null_as_empty=True,
             )
             for code, share in stratum.items():
+                _json_number(share, expected=f"{stage}.dist.{code}", nullable=False)
                 if not isinstance(share, int | float) or share <= 0:
                     continue
                 if code not in PGS_ANCESTRY_CATEGORIES:
@@ -325,22 +329,20 @@ def score_cohort_names(payload: JsonDict) -> list[str]:
     """
     parts: list[str] = []
     try:
-        for sample in _json_array(
+        for raw in _json_array(
             payload.get("samples_training"), expected="samples_training", null_as_empty=True
         ):
-            if not isinstance(sample, dict):
-                continue
+            sample = _json_object(raw, expected="a samples_training entry")
             for key in ("ancestry_broad", "ancestry_free", "ancestry_country", "ancestry_additional"):
-                value = sample.get(key)
+                value = _json_text(sample.get(key), expected=key)
                 if value:
-                    parts.append(str(value))
-            for cohort in _json_array(sample.get("cohorts"), expected="cohorts", null_as_empty=True):
-                if not isinstance(cohort, dict):
-                    continue
+                    parts.append(value)
+            for item in _json_array(sample.get("cohorts"), expected="cohorts", null_as_empty=True):
+                cohort = _json_object(item, expected="a cohorts entry")
                 for key in ("name_short", "name_full", "name_others"):
-                    value = cohort.get(key)
+                    value = _json_text(cohort.get(key), expected=key)
                     if value:
-                        parts.append(str(value))
+                        parts.append(value)
     except UnexpectedJsonShape as exc:
         raise PgsCatalogUnavailable(f"PGS Catalog training samples: {exc}") from exc
 
@@ -437,9 +439,18 @@ class PgsCatalogClient:
     def download_scoring_file(self, pgs_id: str, build: str, target: Path) -> None:
         """Stage the REST record's harmonized file and publish it only after checking the EBI MD5."""
         record = self.score(pgs_id)
-        files = record.get("ftp_harmonized_scoring_files")
-        entry = files.get(build) if isinstance(files, dict) else None
-        url = entry.get("positions") if isinstance(entry, dict) else None
+        try:
+            files = _json_object(
+                record.get("ftp_harmonized_scoring_files", {}), expected="ftp_harmonized_scoring_files"
+            )
+            entry = _json_object(files.get(build, {}), expected=build)
+            url = (
+                _json_text(entry["positions"], expected="positions", nullable=False)
+                if "positions" in entry
+                else None
+            )
+        except UnexpectedJsonShape as exc:
+            raise PgsCatalogUnavailable(f"PGS Catalog scoring file for {pgs_id}: {exc}") from exc
         if not isinstance(url, str) or not url:
             raise PgsCatalogError(f"{pgs_id} has no harmonized positions file for {build}")
         try:
@@ -533,9 +544,10 @@ class PgsCatalogClient:
             # here means the request went somewhere unexpected rather than that the score is absent.
             raise PgsCatalogUnavailable(f"{url} answered {response.status_code}")
         try:
-            payload = json.loads(response.text)
+            payload = _json_object(json.loads(response.text), expected="a PGS Catalog object")
+            _json_text(payload.get("license"), expected="license")
+        except UnexpectedJsonShape as exc:
+            raise PgsCatalogUnavailable(f"{url} answered with unreadable JSON: {exc}") from exc
         except ValueError as exc:
             raise PgsCatalogUnavailable(f"{url} did not answer JSON: {exc}") from exc
-        if not isinstance(payload, dict):
-            raise PgsCatalogUnavailable(f"{url} answered {type(payload).__name__}, not an object")
         return payload

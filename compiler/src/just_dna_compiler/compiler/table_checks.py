@@ -279,7 +279,9 @@ def _cross_validate_phase_ambiguity(
             parts = []
             for name in pair:
                 definition = definitions[(gene, name)]
-                assert definition is not None  # only fully defined pairs entered by_signature
+                # only fully defined pairs entered by_signature
+                if definition is None:
+                    raise ValueError(f"missing haplotype definition for {gene} {name}")
                 parts.append(tuple(sorted(definition.items())))
             key = tuple(sorted(parts))
             by_definition.setdefault(key, []).append(pair)

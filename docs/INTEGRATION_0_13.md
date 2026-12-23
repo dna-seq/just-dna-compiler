@@ -85,7 +85,10 @@ Each item of the row, as it merged into the `0.13` branch.
 - **RM646.** If you caught `TypeError` or `AttributeError` on a malformed JSON reply, catch the
   client's own error instead. The client chains `just_dna_enricher.net.UnexpectedJsonShape` (a
   `TypeError` subclass) as the cause or withholds the answer. The PMC ID converter omits unreadable
-  records and withholds the batch on invalid JSON.
+  records and withholds the batch on invalid JSON. This includes checks on individual values.
+  A malformed GWAS paging link raises `GwasError`. An unreadable ClinVar-GKM index raises
+  `ClinVarGkmError` or leaves the lag unknown with a warning. A corrupt Ensembl answer in the
+  store is withheld on replay (LD raises `LdError`), including on repeat lookups in that run.
 
 <!-- no-integration: RM638: a test-only change (the strand test's stub narrowing); nothing a consumer calls moved -->
 
@@ -229,9 +232,11 @@ Each item of the row, as it merged into the `0.13` branch.
 
 - **RM624 (S237).** ClinVar, MITOMAP and PubMind now write `direction` (`risk` or `neutral`) and
   `stat_significance=unknown` alongside a definite call's `state`. A stubbed `state` carries neither.
-  A fresh draft with folded calls has a different `content_signature` from a pre-0.13 draft of the
-  same records. Re-drafting leaves existing rows untouched. Once placeholders are filled, definite
-  calls from all three sources report `needs_upgrade=False`.
+  CIViC already writes `direction` and `state` (`risk` or `protective`) and now writes
+  `stat_significance=unknown` alongside them. It leaves `clin_sig` blank. For all four sources,
+  these additions change `content_signature` for fresh drafts of the same records. Re-drafting
+  leaves existing rows untouched. Once placeholders are filled, rows with a direction supplied
+  by the drafter report `needs_upgrade=False`.
 
 - **RM640 and RM641.** If you display `pathogenic=True` as “ClinVar says so”, change that label.
   Both `pathogenic` and `benign` mirror the row's `clin_sig` from whichever source made the call.
@@ -305,8 +310,9 @@ The consumer RM613 (S227) and RM624 (S237) were built for.
 
 **Check**
 
-3. A fresh ClinVar, MITOMAP or PubMind draft is no longer born `needs_upgrade` once its placeholders are filled
-   (RM624, RM640); existing modules keep their flag until re-drafted.
+3. Fill the placeholders in a fresh ClinVar, MITOMAP, PubMind or CIViC row with a drafted direction.
+   Check that `needs_upgrade` is false (RM624, RM640). Re-drafting in place preserves existing rows
+   and their upgrade status.
 4. `content_signature` moves on modules with a DOI or CURIE cell spelled off its key form (RM545 part 1): a module it
    serves may read as changed on recompile with no authored edit.
 5. Its `just_dna_compiler.compiler._TABLE_KINDS` import still works; `TABLE_KINDS` is the public name (RM544).

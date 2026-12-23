@@ -41,6 +41,23 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM646: a malformed paging link can no longer end a GWAS download early (a minor, for 0.13)
+
+The enricher checks the individual values it reads in JSON replies. A broken next link raises
+`GwasError` even when the page itself is readable. OLS4's string `"false"` no longer marks
+a term obsolete. ClinVar-GKM reports an unreadable release index and refuses malformed licence
+or source records. Ensembl clients withhold corrupt stored answers or raise their own error
+and remember the failure for the rest of the run.
+
+## 2026-12-23 — RM624: fresh CIViC drafts need no upgrade and runtime checks survive Python optimization (a minor, for 0.13)
+
+CIViC now writes `stat_significance=unknown` beside `direction` and `state`. Once the author fills
+the genotype, `upgraded()` leaves the row unchanged. The extra value changes `content_signature`
+for new drafts. Re-drafting in place leaves existing rows untouched.
+
+The compiler and enricher now check their internal assumptions even under `python -O` (RM544,
+review round 1). A guard checks all three packages for `assert` statements in shipped source.
+
 ## 2026-12-23 — a 0.12.x enricher still imports under the 0.13 format and compiler (review round 1 C1, for 0.13)
 
 RM544 made six private cross-tier names public (`bin_groups`, `release_from_object`, `restamp_for_build`,

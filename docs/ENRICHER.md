@@ -494,7 +494,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `civic_api` | RM160: CIViC's GraphQL API — the one surface carrying evidence attached to a variant no dated file can place, because a VCF record needs a POS | `httpx`, `tenacity` |
 | `civic_identities` | RM159: identities CIViC states in a variant's **name** and never in its identifier columns (`N150fs (c.448delA)`, `IVS2+1G>A`) | `clingen_allele`, `ensembl` |
 | `civic_citations` | RM160: the citations those variants carry, and the canary that says when the dated file has caught up | `civic_api`, format |
-| `civic_draft` | RM152: CIViC snapshot → `direction`-axis rows. **The axis is `direction`, not `clin_sig`** — the measurement refused the latter. **0.9** (RM431): the keyed functions `lookup_genes` and `lookup_rsids`, in duckdb | `polars`, `duckdb`, compiler `draft` |
+| `civic_draft` | RM152: CIViC snapshot → `direction`-axis rows. **The axis is `direction`, not `clin_sig`** — the measurement refused the latter. **0.13** (RM624): each row also carries `state` and `stat_significance=unknown`, as `upgraded()` would fill them, so a filled draft is not `needs_upgrade`. **0.9** (RM431): the keyed functions `lookup_genes` and `lookup_rsids`, in duckdb | `polars`, `duckdb`, compiler `draft` |
 | `civic_refutation` | RM170: an authored `direction` over a variant CIViC has published a refutation of — the pair `contested_variants` cannot see. Warns in both modes | `polars`, format |
 | `mitomap` | RM171: MITOMAP's published `pg_dump` reader, and the **two-token grammar** its `status` column is written in | `duckdb` |
 | `mitomap_build` | RM171 builder: the 63 MB gzipped SQL dump → snapshot parquet + `release.json`. CC BY 3.0 with commercial use stated free, so a deployment may publish it | `polars` (lazy), `httpx` |
@@ -7596,6 +7596,23 @@ If it cannot read the reply itself, it withholds the whole batch and continues w
 The shape readers raise `just_dna_enricher.net.UnexpectedJsonShape`, a `TypeError` subclass naming
 the expected node and the type received. A raising client chains it as `__cause__`. Catch the
 client's own error at the call site.
+
+This includes the individual values a client uses. A GWAS Catalog page with a malformed
+`next.href` raises `GwasError` before the caller can mistake that page for the last one.
+OLS4 must send a boolean for `is_obsolete`. The string `"false"` would otherwise mark a term
+obsolete. A number cannot stand in for a boolean or vice versa. A field that allows `null`
+still accepts it. An unreadable Ensembl allele string withholds that rsID, and an unreadable
+yes/no flag leaves that literature finding unknown.
+
+ClinVar-GKM raises `ClinVarGkmError` for a non-object index or manifest, or a manifest whose
+`license` or `source` is present but is not an object. `latest_release_or_none()` logs that
+the index could not be read and leaves the lag unknown. An index that simply omits the
+latest release needs no such warning.
+
+The same checks apply on replay. An unreadable stored variation, anchor, GRCh37 overlap or
+sequence leaves the answer unchecked. An unreadable stored LD pair raises `LdError`.
+The client remembers the failed lookup for that run, so it neither serves the entry again
+nor repeats the request. Other keys remain usable. The store itself is unchanged.
 
 | you call | catch | and for "the source could not be reached" |
 | --- | --- | --- |
