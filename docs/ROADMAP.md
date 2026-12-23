@@ -2574,7 +2574,7 @@ open for 0.13.
 reference modules as the sizing run. The 0.13 upgrade note names them under corrected derivations.
 Gene symbols keep their case. Part 2 is unchanged.
 
-**Residuals** The gene fold stays parked under the conditions above. For two rows of one variant citing the same work, a run
+**Residuals** RM650, the gene fold, parked under the conditions above. For two rows of one variant citing the same work, a run
 tested pairs where both rows gave different values for `statistical_test`, age band, stratum or
 `phenotype_class`. In each case validation accepted the authored pair without `duplicate_study_citation`.
 The full draft reported `differs` and kept only the first row, and the hints lint flagged the second
@@ -5251,6 +5251,7 @@ the id as asked. A bare number is the rsID it names and surrounding space is no 
 reader directly (the wrong-record case first: `12345` once answered rs345's record) and through the public route the
 registry measured, `lookup_variant(rsid=..., offline=True)` over the history lane built from the recorded dbSNP
 sample, where a bare number now answers what its `rs`-prefixed spelling answers. Parts 2 and 3 stay open for 0.14.
+Part 1 ships in 0.13.0, whose cut took `main` in; the entry stays open for parts 2 and 3.
 
 **Residuals** none to file: parts 2 and 3 stay open in this entry for 0.14.
 
