@@ -151,6 +151,8 @@ Open, in order:
    until the cut go to the pm; at the publish, the item-by-item diff `git log d537508f..v0.13.0` over INTEGRATION_0_13
    and the CHANGELOG to all three. just-dna-curation is named in the note but is no subscriber in the priming (reached
    through module-creator's liaison).
+   **Registry: read and probed, nothing found** (654175102, its 2dfe4ea: full suite on 9ebfd412 green but its own
+   git-pin deploy test; 9ebfd412..d537508f moves nothing it imports). Module-creator and lite: no report yet.
 0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.

@@ -5317,6 +5317,19 @@ compiler holds no calls.
 
 **Tests.** The warning still matches its published phrase and carries the new clause.
 
+## RM650 — `content_signature` hashes a gene symbol as spelled, so two modules differing only by a gene's case differ in identity
+
+**Severity** low · **Status** open — **a minor, parked** (RM545's parked residual, filed as its own item at the 0.13.0 cut, 2026-12-23, on the pm's word) · **Owner** format, compiler · *related* RM545, RM543, D5, `@anything-keyed-is-normalized`
+
+**What it is.** RM545 part 1 folds a DOI and an ontology CURIE to their key form inside `content_signature`; the gene
+symbol was left out. HGNC symbols are mixed case (`C9orf72`), so no case rule is canonical: upper-casing, as RM543
+first did, moved a correctly spelled module's identity and was reverted before the 0.12.0 cut (2842eb91). The
+canonical spelling needs an HGNC symbol table, which the format tier does not hold offline.
+
+**Parked until** either holds: an HGNC symbol table is readable without a network in the compile path, or a consumer
+reports two modules that differ only by a gene's case. Both can be met before this item ships: the first by a
+snapshot lane the compile path may read, the second by any report.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
