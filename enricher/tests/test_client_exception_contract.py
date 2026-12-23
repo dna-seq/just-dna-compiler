@@ -22,15 +22,21 @@ the attempts.
 
 from __future__ import annotations
 
+import ast
 import importlib
+import json
 import pkgutil
 import time
 from collections.abc import Callable
+from pathlib import Path
 
+import duckdb
 import httpx
 import just_dna_enricher
 import pytest
-from just_dna_enricher.civic_api import CivicApiClient, CivicApiRetired, CivicApiUnavailable
+from just_dna_enricher import gwas, identifiers, literature, net, pgs
+from just_dna_enricher.civic_api import CivicApiClient, CivicApiError, CivicApiRetired, CivicApiUnavailable
+from just_dna_enricher.clingen_allele import ClingenAlleleClient
 from just_dna_enricher.clinvar_gkm import ClinVarGkmClient, ClinVarGkmError, ClinVarGkmRetired
 from just_dna_enricher.cpic import CpicClient, CpicError, CpicRetired
 from just_dna_enricher.currency import ClinVarReleaseClient, ReleaseRetired, ReleaseUnavailable
@@ -45,15 +51,18 @@ from just_dna_enricher.ld_pairs import LdClient, LdError, LdRetired
 from just_dna_enricher.literature import (
     CrossrefClient,
     EuropePmcClient,
+    FulltextUnavailable,
     LiteratureRetired,
     LiteratureUnavailable,
     PmcBiocClient,
+    PmcIdConverterClient,
 )
-from just_dna_enricher.litvar import LitvarClient, LitvarRetired, LitvarUnavailable
+from just_dna_enricher.litvar import LitvarClient, LitvarError, LitvarRetired, LitvarUnavailable
 from just_dna_enricher.net import PacingGate, could_not_ask_reason
 from just_dna_enricher.pgs import PgsCatalogClient, PgsCatalogRetired, PgsCatalogUnavailable
 from just_dna_enricher.pharmvar import PharmVarClient, PharmVarError, PharmVarRetired
 from just_dna_enricher.remote import RemoteSnapshots, SnapshotRouteRetired, SnapshotRouteUnavailable
+from just_dna_enricher.strchive import StrchiveError, load_strchive_catalogue
 from tenacity import BaseRetrying, RetryCallState
 
 
@@ -350,10 +359,6 @@ def test_every_network_client_in_the_tier_is_covered() -> None:
     covered_classes = {"literature.EuropePmcClient"}
     #: Named rather than silently skipped, so each exemption is a decision a reader can dispute.
     exempt = {
-        # These two share a base whose retry story differs, and are exercised by their own suite
-        # against real recorded payloads. Extending the contract to them is worth doing and is wider
-        # than this item.
-        #
         # **`literature.EuropePmcClient` came off this list in RM230, and how it survived on it is the
         # lesson.** The note above said `EuropePmcClient.fulltext` is not a leak, which is true — it
         # catches httpx and returns `None`, the tri-state withhold. But an exemption is per *class*
@@ -367,6 +372,7 @@ def test_every_network_client_in_the_tier_is_covered() -> None:
         # `CrossrefWork` with `exists=None`) on every failure leg. Pinned in `WITHHOLDING_CLIENTS`
         # since RM262, which found the HTML leg answering `True` — `exists` read only the status.
         "literature.CrossrefClient",
+        # The ID converter withholds an unreadable record by omitting its key (RM646).
         "literature.PmcIdConverterClient",
         # Raises nothing at all: every httpx path returns `None` or `[]`, which is the withhold. A
         # contract test asserting an error type would be asserting the wrong contract — the one in
@@ -641,6 +647,18 @@ def _pmc_bioc(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[]
     return lambda: client.fulltext("PMC6463297")
 
 
+def _pmc_converter(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
+    client = PmcIdConverterClient(
+        gate=_instant_gate(), _client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    return lambda: client.resolve(["PMC6463297"])
+
+
+def _clingen(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
+    client = ClingenAlleleClient(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    return lambda: client.resolve("CA113795").outcome
+
+
 def _crossref(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
     client = CrossrefClient(gate=_instant_gate())
     client._client = httpx.Client(transport=httpx.MockTransport(handler))
@@ -656,6 +674,8 @@ WITHHOLDING_CLIENTS = [
     ("grch37", _grch37, None),
     ("ensembl", _ensembl, (None, None)),
     ("pmc_bioc", _pmc_bioc, None),
+    ("pmc_converter", _pmc_converter, {}),
+    ("clingen_allele", _clingen, "unchecked"),
     ("crossref", _crossref, None),
 ]
 
@@ -670,3 +690,542 @@ def test_a_withholding_client_withholds_on_every_failed_leg(label, builder, with
     used to raise, and `enrich` wraps the call in a `try/finally` with no `except`, so the whole run
     aborted mid-loop."""
     assert builder(handler)() == withheld
+
+
+type _Handler = Callable[[httpx.Request], httpx.Response]
+type _Builder = Callable[[_Handler], Callable[[], object]]
+
+# Recorded wire shapes with one container swapped, including the non-JSON readers. PharmVar
+# accepts either a single gene or a list of records, so the swap is inside its list.
+_WRONG_SHAPES = {
+    "ipd_imgt_hla_build": b"{}",
+    "gnomad": b"[]",
+    "europepmc": b'{"resultList":{"result":[[]]}}',
+    "eutils": b"[]",
+    "cpic": b"{}",
+    "cpic.row_count": b"{}",
+    "pharmvar": b"[[]]",
+    "identifiers": b'{"_embedded":{"terms":[[]]}}',
+    "currency": b"{}",
+    "pgs": b"[]",
+    "litvar": b"{}",
+    "civic_api": b'{"data":{"evidenceItems":{"nodes":{"id":1955}}}}',
+    "gwas": b'{"_embedded":{"associations":{}}}',
+    "clinvar_gkm": b"[]",
+    "ld_pairs": b"{}",
+    "remote": b"[]",
+    "grch37": b"{}",
+    "ensembl": b'{"mappings":[[]]}',
+    "pmc_bioc": b"{}",
+    "pmc_converter": b'{"records":[[]]}',
+    "clingen_allele": b'{"genomicAlleles":[[]]}',
+    "crossref": b'{"message":{"author":{"family":"Enattah"}}}',
+}
+
+
+def test_every_client_has_a_wrong_shape_reply() -> None:
+    assert set(_WRONG_SHAPES) == {row[0] for row in [*CLIENTS, *WITHHOLDING_CLIENTS]}
+
+
+def _once(body: bytes, calls: list[httpx.Request]) -> _Handler:
+    def respond(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, content=body, headers={"Content-Type": "application/json"})
+
+    return respond
+
+
+def _cpic_alleles(handler: _Handler) -> Callable[[], object]:
+    client = CpicClient(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    return lambda: client.alleles_for_gene("CYP2C19")
+
+
+def _pharmvar_alleles(handler: _Handler) -> Callable[[], object]:
+    client = PharmVarClient(
+        api_key="test-key", gate=_instant_gate(), client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    return lambda: client.alleles_for_gene("CYP2C19")
+
+
+def _doi_record(handler: _Handler) -> Callable[[], object]:
+    client = EuropePmcClient(
+        gate=_instant_gate(), _client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    return lambda: client.record_for_doi("10.1101/2025.11.27.690701")
+
+
+def _preprint(handler: _Handler) -> Callable[[], object]:
+    client = EuropePmcClient(
+        gate=_instant_gate(), _client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    return lambda: client.fetch_preprint_fulltext("PPR1129025")
+
+
+def _bioc_article(handler: _Handler) -> Callable[[], object]:
+    client = PmcBiocClient(gate=_instant_gate(), _client=httpx.Client(transport=httpx.MockTransport(handler)))
+    return lambda: client.fetch_fulltext("PMC6463297")
+
+
+def _hub_listing(handler: _Handler) -> Callable[[], object]:
+    def read() -> object:
+        with (
+            RemoteSnapshots(proxy_url="", hf_base_url="http://127.0.0.1:9") as holder,
+            duckdb.connect() as connection,
+        ):
+            holder._hub.close()
+            holder._hub = httpx.Client(transport=httpx.MockTransport(handler))
+            return holder._read_pin("clinvar", "clinvar", connection)
+
+    return read
+
+
+# Same contract at deeper parse sites. Each extra case also pins the offending node in the cause.
+_NESTED_REPLIES = [
+    ("cpic.alleles", _cpic_alleles, CpicError, b"[[]]", "CPIC row"),
+    (
+        "cpic.function",
+        _cpic_alleles,
+        CpicError,
+        b'[{"genesymbol":"CYP2C19","name":"*2","clinicalfunctionalstatus":[]}]',
+        "clinicalfunctionalstatus",
+    ),
+    ("cpic.missing_name", _cpic_alleles, CpicError, b'[{"genesymbol":"CYP2C19"}]', "name"),
+    ("cpic.phenotypes", _cpic, CpicError, b'[{"phenotypes":[]}]', "phenotypes"),
+    ("cpic.location", _cpic, CpicError, b'[{"sequence_location":[]}]', "sequence_location"),
+    ("pharmvar.alleles", _pharmvar_alleles, PharmVarError, b'{"alleles":[[]]}', "allele"),
+    ("pharmvar.variants", _pharmvar_alleles, PharmVarError, b'{"alleles":[{"variants":[[]]}]}', "variant"),
+    (
+        "pharmvar.collections",
+        _pharmvar_alleles,
+        PharmVarError,
+        b'[{"variants":[{"referenceCollections":{}}]}]',
+        "referenceCollections",
+    ),
+    (
+        "europepmc.doi",
+        _doi_record,
+        LiteratureUnavailable,
+        b'{"resultList":{"result":[{"doi":"10.1101/2025.11.27.690701","fullTextIdList":[1]}]}}',
+        "fullTextIdList",
+    ),
+    (
+        "europepmc.ids",
+        _doi_record,
+        LiteratureUnavailable,
+        b'{"resultList":{"result":[{"doi":"10.1101/2025.11.27.690701","source":"PPR","fullTextIdList":{"fullTextId":42}}]}}',
+        "fullTextId",
+    ),
+    ("europepmc.files", _preprint, FulltextUnavailable, b'{"files":42}', "files"),
+    ("europepmc.file", _preprint, FulltextUnavailable, b'{"files":[[]]}', "file"),
+    ("pmc_bioc.documents", _bioc_article, FulltextUnavailable, b'[{"documents":[[]]}]', "document"),
+    (
+        "pmc_bioc.infons",
+        _bioc_article,
+        FulltextUnavailable,
+        b'{"documents":[{"passages":[{"infons":[]}]}]}',
+        "infons",
+    ),
+    (
+        "pmc_bioc.text",
+        _bioc_article,
+        FulltextUnavailable,
+        b'{"documents":[{"passages":[{"text":["Abstract"]}]}]}',
+        "text",
+    ),
+    (
+        "remote.filename",
+        _hub_listing,
+        SnapshotRouteUnavailable,
+        b'{"sha":"main","siblings":[{"rfilename":[]}]}',
+        "filename",
+    ),
+    ("remote.hub", _hub_listing, SnapshotRouteUnavailable, b'{"sha":"main","siblings":[[]]}', "sibling"),
+]
+
+_WRONG_SHAPE_CLIENTS = [
+    *((label, builder, error, _WRONG_SHAPES[label], None) for label, builder, error in CLIENTS),
+    *_NESTED_REPLIES,
+]
+
+
+@pytest.mark.parametrize(
+    "label,builder,error,body,node", _WRONG_SHAPE_CLIENTS, ids=[c[0] for c in _WRONG_SHAPE_CLIENTS]
+)
+def test_wrong_shape_matches_the_unreadable_body(
+    label: str, builder: _Builder, error: type[Exception], body: bytes, node: str | None
+) -> None:
+    calls: list[httpx.Request] = []
+    call = builder(_once(body, calls))
+    if label in READS_NO_JSON:
+        assert call() is None
+    else:
+        with pytest.raises(Exception) as html:
+            builder(_serve_html)()
+        expected = type(html.value)
+        assert issubclass(error, expected) and not issubclass(expected, TypeError)
+        with pytest.raises(expected) as caught:
+            call()
+        assert type(caught.value) is expected
+        if node is not None:
+            _check_shape_cause(caught.value, node)
+    assert len(calls) == 1
+
+
+def _agency(handler: _Handler) -> Callable[[], object]:
+    client = CrossrefClient(
+        gate=_instant_gate(), _client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    return lambda: client._registered_elsewhere("10.5281/zenodo.3360392").exists
+
+
+_WITHHELD_REPLIES = [
+    *((label, builder, withheld, _WRONG_SHAPES[label]) for label, builder, withheld in WITHHOLDING_CLIENTS),
+    ("pmc_bioc.passages", _pmc_bioc, None, b'{"documents":[{"passages":[[]]}]}'),
+    ("grch37.feature", _grch37, None, b"[[]]"),
+    (
+        "grch37.alleles",
+        _grch37,
+        None,
+        b'[{"id":"rs334","assembly_name":"GRCh37","source":"dbSNP","alleles":{}}]',
+    ),
+    ("clingen.dbsnp", _clingen, "unchecked", b'{"externalRecords":{"dbSNP":[[]]}}'),
+    (
+        "clingen.coordinates",
+        _clingen,
+        "unchecked",
+        b'{"genomicAlleles":[{"referenceGenome":"GRCh38","coordinates":[[]]}]}',
+    ),
+    ("pmc_converter.records", _pmc_converter, {}, b'{"records":42}'),
+    ("crossref.agency", _agency, None, b'{"message":{"agency":[]}}'),
+]
+
+
+@pytest.mark.parametrize(
+    "label,builder,withheld,body", _WITHHELD_REPLIES, ids=[c[0] for c in _WITHHELD_REPLIES]
+)
+def test_wrong_shape_withholds_without_retry(
+    label: str, builder: _Builder, withheld: object, body: bytes, caplog: pytest.LogCaptureFixture
+) -> None:
+    calls: list[httpx.Request] = []
+    assert builder(_once(body, calls))() == withheld
+    assert len(calls) == 1
+    if label.startswith("grch37"):
+        assert "returned unreadable JSON" in caplog.text
+    if label == "pmc_converter.records":
+        assert "Unreadable PMC id converter reply" in caplog.text
+
+
+def _check_shape_cause(error: Exception, message: str) -> None:
+    cause = error.__cause__
+    assert isinstance(cause, TypeError) and type(cause) is net.UnexpectedJsonShape
+    assert message in str(cause) and str(cause) in str(error)
+
+
+@pytest.mark.parametrize(
+    "body,method,expected",
+    [
+        (b'{"data":{"v0":["not","an","object"]}}', "resolve", "Expected a variant, received list"),
+        (b'{"data":[]}', "resolve", "gnomAD data"),
+        (b'{"errors":[[]]}', "resolve", "a GraphQL error"),
+        (b'{"data":{"v0":{"joint":{"an":[]}}}}', "frequency", "an allele count"),
+        (b'{"data":{"v0":{"joint":{"faf95":[]}}}}', "frequency", "frequency bounds"),
+        (b'{"data":{"v0":{"vrs":[]}}}', "frequency", "a VRS record"),
+        (b'{"data":{"v0":{"gnomad_constraint":{"flags":{}}}}}', "gene", "constraint flags"),
+        (b'{"data":{"v0":[]}}', "resolve", "Expected a variant, received list"),
+        (b'{"data":{"v0":{"variant_id":["rs429358"]}}}', "resolve", "a variant identifier, found list"),
+        (b'{"data":{"v0":{"rsids":{}}}}', "frequency", "an rsID list, received dict"),
+        (b'{"data":{"v0":{"joint":{"populations":[[]]}}}}', "frequency", "population counts, found list"),
+        (b'{"data":{"v0":{"gnomad_constraint":[{}]}}}', "gene", "a constraint record, received list"),
+    ],
+)
+def test_wrong_shape_inside_gnomad(body: bytes, method: str, expected: str) -> None:
+    calls: list[httpx.Request] = []
+    client = GnomadClient(gate=_instant_gate())
+    client._client = httpx.Client(transport=httpx.MockTransport(_once(body, calls)))
+    with pytest.raises(GnomadError) as caught:
+        if method == "resolve":
+            client.resolve_rsids(["rs429358"])
+        elif method == "frequency":
+            client.fetch_frequencies(["11-5227002-T-A"])
+        else:
+            client.fetch_gene_constraint(["BRCA1"])
+    _check_shape_cause(caught.value, expected)
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "method,body,error,expected",
+    [
+        ("esummary", b'{"result":{"uids":["334"],"334":[]}}', EutilsError, "summary"),
+        ("pmids", b'{"pmids":{"id":15654913}}', LitvarError, "a PMID list"),
+        ("node", b'{"clingen_ids":{"id":"CA113795"}}', LitvarError, "an id list"),
+        ("gene", b'{"response":{"docs":[[]]}}', IdentifierUnavailable, "HGNC"),
+        ("release", b'{"latest_release":{"date":[]}}', PgsCatalogUnavailable, "date"),
+        ("release", b'{"latest_release":[]}', PgsCatalogUnavailable, "latest_release"),
+    ],
+)
+def test_wrong_shape_after_the_request(
+    method: str, body: bytes, error: type[Exception], expected: str
+) -> None:
+    calls: list[httpx.Request] = []
+    http = httpx.Client(transport=httpx.MockTransport(_once(body, calls)))
+    gate = _instant_gate()
+    with pytest.raises(error) as caught:
+        if method == "esummary":
+            ncbi = EutilsClient(settings=EutilsSettings(), gate=gate)
+            ncbi._client = http
+            ncbi.esummary("snp", ["334"])
+        elif method == "gene":
+            ontology = OntologyClient(gate=gate)
+            ontology._client = http
+            ontology.gene("BRCA1")
+        elif method == "release":
+            PgsCatalogClient(client=http, gate=gate).release()
+        else:
+            index = LitvarClient(client=http, gate=gate)
+            if method == "pmids":
+                index.pmids("litvar@rs1800562##")
+            else:
+                index.node("litvar@rs1800562##")
+    _check_shape_cause(caught.value, expected)
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("field", ["gene", "id", "disease", "locus_structure"])
+def test_wrong_shape_in_strchive_catalogue(tmp_path: Path, field: str) -> None:
+    source = Path(__file__).resolve().parents[2] / "assets" / "strchive_loci_slice.json"
+    record = json.loads(source.read_text())[0]
+    record[field] = {"bad": record[field]}
+    catalogue = tmp_path / source.name
+    catalogue.write_text(json.dumps([record]))
+    with pytest.raises(StrchiveError) as caught:
+        load_strchive_catalogue(catalogue)
+    _check_shape_cause(caught.value, "dict")
+
+
+def test_wrong_shape_in_a_search_hit_is_not_another_retry() -> None:
+    calls: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if b"variant_search" in request.content:
+            return httpx.Response(200, json={"data": {"v0": [[]]}})
+        return httpx.Response(200, json={"errors": [{"message": "Multiple variants found"}]})
+
+    client = GnomadClient(gate=_instant_gate())
+    client._client = httpx.Client(transport=httpx.MockTransport(answer))
+    with pytest.raises(GnomadError) as caught:
+        client.resolve_rsids(["rs334"])
+    _check_shape_cause(caught.value, "search hit")
+    assert len(calls) == 2 and calls[0].content != calls[1].content
+
+
+def test_converter_keeps_valid_records_on_both_sides_of_an_unreadable_one(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    calls: list[httpx.Request] = []
+    body = b'{"records":[{"requested-id":"PMC3110566","pmid":21551363},[],{"requested-id":"PMC9999999999","status":"error"}]}'
+    client = PmcIdConverterClient(
+        gate=_instant_gate(), _client=httpx.Client(transport=httpx.MockTransport(_once(body, calls)))
+    )
+    records = client.resolve(["PMC3110566", "PMC6463297", "PMC9999999999"])
+    assert "Unreadable PMC id converter record" in caplog.text
+    assert "PMC6463297" not in records
+    assert records["PMC3110566"].pmid == "21551363"
+    assert not records["PMC9999999999"].in_pmc
+    assert len(calls) == 1
+
+
+def test_wrong_shape_in_a_batch_withholds_only_that_record() -> None:
+    calls: list[httpx.Request] = []
+    resolver = EnsemblResolver(settings=EnsemblSettings(batch_size=2))
+    body = b'{"rs334":{"mappings":{}},"rs429358":{"mappings":[]}}'
+    resolver._client = httpx.Client(transport=httpx.MockTransport(_once(body, calls)))
+    assert dict(resolver.resolve_rsids_batched(["rs334", "rs429358"])) == {
+        "rs334": (None, None),
+        "rs429358": ([], "ensembl-rest"),
+    }
+    assert len(calls) == 1
+
+
+# A handler belongs to a parse site, not to an entire module. Include the parsers of
+# the records returned by clients (for instance the GWAS ancestry link and PGS scores).
+_SHAPE_SITES = {
+    "CpicError": {"cpic.CpicClient._get"},
+    "SnapshotRouteUnavailable": {"remote.RemoteSnapshots._read_pin"},
+    "FulltextUnavailable": {
+        "literature.EuropePmcClient._preprint_article",
+        "literature.PmcBiocClient.fetch_fulltext",
+    },
+    "CivicApiError": {"civic_api.CivicApiClient._fetch_all"},
+    "EutilsError": {"eutils.EutilsClient._get", "eutils.EutilsClient.esummary.summary_record"},
+    "GnomadError": {
+        "gnomad.GnomadClient._post",
+        "gnomad.GnomadClient.resolve_rsids",
+        "gnomad.GnomadClient.fetch_frequencies",
+        "gnomad.GnomadClient.fetch_gene_constraint",
+    },
+    "GwasError": {
+        "gwas.GwasCatalogClient._get",
+        "gwas.GwasCatalogClient.association_pages",
+        "gwas._first_link",
+        "gwas._ancestry",
+        "gwas._trait_facts",
+        "gwas._build_row",
+    },
+    "IdentifierUnavailable": {"identifiers.OntologyClient.trait", "identifiers.OntologyClient.gene"},
+    "LiteratureUnavailable": {
+        "literature._search_hits",
+        "literature._identifiers",
+        "literature.EuropePmcClient.record_for_doi",
+    },
+    "LitvarError": {"litvar.LitvarClient.pmids", "litvar._node_ids"},
+    "PgsCatalogUnavailable": {
+        "pgs.parse_release",
+        "pgs.score_ancestries",
+        "pgs.score_cohort_names",
+        "identifiers.classify_pgs_accession",
+    },
+    "PharmVarError": {
+        "pharmvar.PharmVarClient._get",
+        "pharmvar.parse_allele",
+        "pharmvar.parse_genomic_variant",
+    },
+    "StrchiveError": {"strchive.parse_locus"},
+    "return (None, None)": {"ensembl.EnsemblResolver._record_answer"},
+    "return CrossrefWork(exists=None)": {
+        "literature.CrossrefClient.work",
+        "literature.CrossrefClient._registered_elsewhere",
+    },
+    "return None": {"grch37.Grch37Client.variants_at"},
+    "continue": {"literature.PmcIdConverterClient.resolve"},
+    "result = AlleleIdentity(caid=caid, outcome='unchecked')": {"clingen_allele.ClingenAlleleClient.resolve"},
+}
+
+
+def _shape_handlers(module: str, tree: ast.Module) -> set[tuple[str, str]]:
+    names = {"UnexpectedJsonShape"}
+    names.update(
+        alias.asname
+        for alias in ast.walk(tree)
+        if isinstance(alias, ast.alias) and alias.name == "UnexpectedJsonShape" and alias.asname
+    )
+    found: set[tuple[str, str]] = set()
+
+    def visit(node: ast.AST, owner: str) -> None:
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            owner = f"{owner}.{node.name}"
+        if isinstance(node, (ast.Try, ast.TryStar)):
+            shadowed = False
+            for handler in node.handlers:
+                caught = (
+                    {
+                        part.id if isinstance(part, ast.Name) else part.attr
+                        for part in ast.walk(handler.type)
+                        if isinstance(part, (ast.Name, ast.Attribute))
+                    }
+                    if handler.type
+                    else {"BaseException"}
+                )
+                shadowed |= bool(caught & {"TypeError", "Exception", "BaseException"})
+                if caught & names:
+                    assert not shadowed, f"{owner} catches the parent before or alongside the shape error"
+                    last = handler.body[-1]
+                    if isinstance(last, ast.Raise) and isinstance(last.exc, ast.Call):
+                        assert isinstance(last.cause, ast.Name) and last.cause.id == handler.name, owner
+                        outcome = ast.unparse(last.exc.func)
+                    else:
+                        outcome = ast.unparse(last)
+                    found.add((owner, outcome))
+        for child in ast.iter_child_nodes(node):
+            visit(child, owner)
+
+    visit(tree, module)
+    return found
+
+
+def test_only_client_parsers_translate_wrong_shapes() -> None:
+    root = Path(__file__).resolve().parents[2]
+    found: set[tuple[str, str]] = set()
+    for path in root.glob("*/src/**/*.py"):
+        source = path.read_text()
+        if "UnexpectedJsonShape" in source:
+            module = ".".join(path.relative_to(root).with_suffix("").parts[2:])
+            module = module.removeprefix("just_dna_enricher.")
+            found.update(_shape_handlers(module, ast.parse(source)))
+    assert found == {(site, outcome) for outcome, sites in _SHAPE_SITES.items() for site in sites}
+
+
+def test_shape_handler_walk_sees_a_swallow_and_a_shadowed_translation() -> None:
+    swallow = "try: parse()\nexcept (ValueError, net.UnexpectedJsonShape): pass"
+    assert _shape_handlers("other", ast.parse(swallow)) == {("other", "pass")}
+    shadow = (
+        "from just_dna_enricher.net import UnexpectedJsonShape as Shape\n"
+        "try: parse()\nexcept TypeError: pass\nexcept Shape as exc: raise GnomadError() from exc"
+    )
+    with pytest.raises(AssertionError, match="catches the parent"):
+        _shape_handlers("gnomad", ast.parse(shadow))
+
+
+@pytest.mark.parametrize(
+    "parse,error,node",
+    [
+        (lambda: gwas._first_link({"_links": {"next": []}}, "next"), GwasError, "next"),
+        (lambda: gwas._ancestry({"_embedded": {"ancestries": {}}}), GwasError, "ancestries"),
+        (lambda: gwas._trait_facts({"efo_traits": {}}), GwasError, "efo_traits"),
+        (lambda: literature._identifiers({"articleids": [[]]}), LiteratureUnavailable, "article identifier"),
+        (
+            lambda: pgs.score_ancestries({"ancestry_distribution": []}),
+            PgsCatalogUnavailable,
+            "ancestry_distribution",
+        ),
+        (
+            lambda: pgs.score_cohort_names({"samples_training": [{"cohorts": {}}]}),
+            PgsCatalogUnavailable,
+            "cohorts",
+        ),
+        (
+            lambda: identifiers.classify_pgs_accession("PGS000001", {"trait_efo": {}}),
+            PgsCatalogUnavailable,
+            "trait_efo",
+        ),
+    ],
+)
+def test_wrong_shape_in_records_parsed_after_fetch(
+    parse: Callable[[], object], error: type[Exception], node: str
+) -> None:
+    with pytest.raises(error) as caught:
+        parse()
+    _check_shape_cause(caught.value, node)
+
+
+@pytest.mark.parametrize("field", ["source", "molecularProfile", "id"])
+def test_wrong_shape_in_recorded_civic_item(field: str) -> None:
+    source = Path(__file__).resolve().parents[2] / "assets" / "civic_api_slice" / "evidence_1955.json"
+    payload = json.loads(source.read_text())
+    payload["data"]["evidenceItems"]["nodes"][0][field] = []
+    calls: list[httpx.Request] = []
+    with pytest.raises(CivicApiError) as caught:
+        _civic_api(_once(json.dumps(payload).encode(), calls))()
+    _check_shape_cause(caught.value, "list")
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "compare,field",
+    [
+        (
+            lambda: identifiers._compare_ancestry("PGS000001", ["EUR"], {"ancestry_distribution": []}),
+            "ancestry_distribution",
+        ),
+        (
+            lambda: identifiers._compare_cohort("PGS000001", "FIN", {"samples_training": {}}),
+            "samples_training",
+        ),
+    ],
+)
+def test_wrong_shape_withholds_the_pgs_comparison(
+    compare: Callable[[], tuple[object, str | None]], field: str
+) -> None:
+    drift, reason = compare()
+    assert drift is None and reason is not None and field in reason

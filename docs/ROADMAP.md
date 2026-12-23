@@ -5170,6 +5170,16 @@ reader's `TypeError` at each client's parse site into that client's own unavaila
 since some may be load-bearing. The test runs the contract over every client from a recorded wrong-shaped reply, not one
 method on one client.
 
+**Built (2026-12-23, on the `0.13` branch).** The sweep covered every client that decodes a reply.
+The shared JSON readers name a wrong node with `UnexpectedJsonShape`. Each client translates it
+at the parse site to its own chained error or withheld answer, without retrying. The contract test
+exercises unreadable bodies and wrong-shaped replies, including nested records, and checks that a
+bad record in a PMC ID conversion batch leaves the other answers intact. It also covers STRchive's
+local catalogue. An AST guard checks the handlers. Snapshot text errors, the wire format and the
+retry policies are unchanged.
+
+**Residuals** none.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

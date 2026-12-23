@@ -46,14 +46,17 @@ from just_dna_enricher.locations import SNAPSHOT_DATA_DIRNAME, env_value
 from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
+    UnexpectedJsonShape,
     _jittered_backoff,
+    _json_array,
+    _json_object,
     _log_give_up,
     _log_retry,
     attempt_floor,
     raise_if_retired,
     retry_if_transient,
 )
-from just_dna_enricher.parquet_reads import _optional_integer, _required_text, _text_cell
+from just_dna_enricher.parquet_reads import _json_text, _optional_integer, _required_text, _text_cell
 
 logger = logging.getLogger(__name__)
 
@@ -178,9 +181,21 @@ def parse_genomic_variant(payload: PharmVarChange, *, build: str = PHARMVAR_GENO
     assemblies and lists GRCh37 first, so accepting any `NC_` row stores the wrong coordinate for most
     variants. See `PHARMVAR_GENOME_BUILD`.
     """
-    rsid = payload.get("rsId") or None
-    match = _NC_HGVS.match(str(payload.get("hgvs") or payload.get("position") or ""))
-    collections = payload.get("referenceCollections") or []
+    try:
+        variant = _json_object(payload, expected="a PharmVar variant")
+        rsid = _json_text(variant.get("rsId"), expected="PharmVar rsId") or None
+        hgvs = _json_text(variant.get("hgvs"), expected="PharmVar hgvs")
+        position = variant.get("position")
+        if not isinstance(position, int):
+            position = _json_text(position, expected="PharmVar position")
+        collections = _json_array(
+            variant.get("referenceCollections"), expected="referenceCollections", null_as_empty=True
+        )
+        for collection in collections:
+            _json_text(collection, expected="a reference collection")
+    except UnexpectedJsonShape as exc:
+        raise PharmVarError(f"PharmVar variant could not be read: {exc}") from exc
+    match = _NC_HGVS.match(hgvs or str(position or ""))
     if match is None or build not in collections:
         return PharmVarVariant(rsid=rsid, chrom=None, start=None, ref=None, alt=None)
     return PharmVarVariant(
@@ -226,20 +241,30 @@ def parse_allele(payload: PharmVarRecord, *, build: str = PHARMVAR_GENOME_BUILD)
     `activityScore` is absent for most alleles and non-numeric for some ("n/a"), so it is parsed
     defensively rather than trusted — a non-numeric score becomes None instead of failing the allele.
     """
-    raw_score = payload.get("activityScore")
     try:
-        activity = float(raw_score) if raw_score is not None and raw_score not in ("", "n/a") else None
-    except (TypeError, ValueError):
-        activity = None
-    return PharmVarAllele(
-        gene=str(payload.get("geneSymbol") or ""),
-        allele=str(payload.get("alleleName") or ""),
-        function=payload.get("function") or None,
-        activity_value=activity,
-        evidence_level=payload.get("evidenceLevel") or None,
-        is_core=(payload.get("alleleType") or "").lower() != "sub",
-        variants=_merge_variants(list(payload.get("variants") or []), build=build),
-    )
+        allele = _json_object(payload, expected="a PharmVar allele")
+        _json_array(allele.get("variants"), expected="PharmVar variants", null_as_empty=True)
+        raw_score = allele.get("activityScore")
+        if not isinstance(raw_score, (int, float)):
+            raw_score = _json_text(raw_score, expected="PharmVar activityScore")
+        return PharmVarAllele(
+            gene=_json_text(allele.get("geneSymbol"), expected="geneSymbol") or "",
+            allele=_json_text(allele.get("alleleName"), expected="alleleName") or "",
+            function=_json_text(allele.get("function"), expected="function") or None,
+            activity_value=_activity_score(raw_score),
+            evidence_level=_json_text(allele.get("evidenceLevel"), expected="evidenceLevel") or None,
+            is_core=(_json_text(allele.get("alleleType"), expected="alleleType") or "").lower() != "sub",
+            variants=_merge_variants(payload.get("variants") or [], build=build),
+        )
+    except UnexpectedJsonShape as exc:
+        raise PharmVarError(f"PharmVar allele could not be read: {exc}") from exc
+
+
+def _activity_score(value: str | float | None) -> float | None:
+    try:
+        return float(value) if value is not None and value not in ("", "n/a") else None
+    except ValueError:
+        return None
 
 
 class PharmVarClient:
@@ -321,8 +346,13 @@ class PharmVarClient:
         status check, not a translation of one, and it must not be retried.
         """
         try:
-            return self._request(path, params)
-        except (httpx.TransportError, httpx.HTTPStatusError, ValueError) as exc:
+            payload = self._request(path, params)
+            for record in payload if isinstance(payload, list) else [payload]:
+                gene = _json_object(record, expected="a PharmVar record")
+                _json_text(gene.get("geneSymbol"), expected="PharmVar geneSymbol")
+                _json_array(gene.get("alleles"), expected="PharmVar alleles", null_as_empty=True)
+            return payload
+        except (httpx.TransportError, httpx.HTTPStatusError, ValueError, UnexpectedJsonShape) as exc:
             raise_if_retired(exc, PharmVarRetired, "PharmVar")
             raise PharmVarError(f"PharmVar {path} could not be read: {exc}") from exc
 

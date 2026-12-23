@@ -51,6 +51,7 @@ from just_dna_enricher.net import (
     GONE,
     EndpointRetired,
     PacingGate,
+    UnexpectedJsonShape,
     _jittered_backoff,
     _json_array,
     _json_object,
@@ -59,7 +60,7 @@ from just_dna_enricher.net import (
     attempt_floor,
     retired_message,
 )
-from just_dna_enricher.parquet_reads import _text_cell
+from just_dna_enricher.parquet_reads import _json_text
 
 logger = logging.getLogger(__name__)
 
@@ -125,15 +126,18 @@ class CatalogRelease:
 
 def parse_release(payload: JsonDict) -> CatalogRelease:
     """`/rest/info` → the release it names. Pure, so it is testable against a recorded payload."""
-    latest = _json_object(payload.get("latest_release") or {})
-    rest = _json_object(payload.get("rest_api") or {})
-    scores = latest.get("scores")
-    return CatalogRelease(
-        date=_text_cell(latest.get("date") or None, expected="JSON text"),
-        scores=int(scores) if isinstance(scores, int | str) and str(scores).isdigit() else None,
-        rest_api_version=_text_cell(rest.get("version") or None, expected="JSON text"),
-        terms_of_use=_text_cell(payload.get("terms_of_use") or None, expected="JSON text"),
-    )
+    try:
+        latest = _json_object(payload.get("latest_release"), expected="latest_release", null_as_empty=True)
+        rest = _json_object(payload.get("rest_api"), expected="rest_api", null_as_empty=True)
+        scores = latest.get("scores")
+        return CatalogRelease(
+            date=_json_text(latest.get("date"), expected="date JSON text") or None,
+            scores=int(scores) if isinstance(scores, int | str) and str(scores).isdigit() else None,
+            rest_api_version=_json_text(rest.get("version"), expected="version JSON text") or None,
+            terms_of_use=_json_text(payload.get("terms_of_use"), expected="terms_of_use JSON text") or None,
+        )
+    except UnexpectedJsonShape as exc:
+        raise PgsCatalogUnavailable(f"PGS Catalog release: {exc}") from exc
 
 
 def dataset_label(release: CatalogRelease | None) -> str | None:
@@ -217,30 +221,39 @@ def score_ancestries(payload: JsonDict) -> tuple[frozenset[str], frozenset[str]]
     Every stratum with a positive share counts, however small. A threshold would be a second judgement
     about what "the score was developed and evaluated in" means, on top of the stage choice above.
     """
-    distribution = _json_object(payload.get("ancestry_distribution") or {})
-    mapped: set[str] = set()
-    unresolved: set[str] = set()
-    for stage in COMPARED_ANCESTRY_STAGES:
-        stratum = _json_object(_json_object(distribution.get(stage) or {}).get("dist") or {})
-        for code, share in stratum.items():
-            if not isinstance(share, int | float) or share <= 0:
-                continue
-            if code not in PGS_ANCESTRY_CATEGORIES:
-                # `warning`, matching `pgs_license_class`'s unread-licence line: both are the same
-                # defect class, and INFO is invisible in practice — a guard nobody reads is not one.
-                logger.warning(
-                    "The PGS Catalog served ancestry category %r, which PGS_ANCESTRY_CATEGORIES does "
-                    "not carry; it is treated as unresolved and withholds rather than accusing.",
-                    code,
-                )
-                unresolved.add(code)
-                continue
-            member = PGS_ANCESTRY_CATEGORIES[code]
-            if member is None or code in _UNENUMERABLE_CATEGORIES:
-                unresolved.add(code)
-            if member is not None:
-                mapped.add(member)
-    return frozenset(mapped), frozenset(unresolved)
+    try:
+        distribution = _json_object(
+            payload.get("ancestry_distribution"), expected="ancestry_distribution", null_as_empty=True
+        )
+        mapped: set[str] = set()
+        unresolved: set[str] = set()
+        for stage in COMPARED_ANCESTRY_STAGES:
+            stratum = _json_object(
+                _json_object(distribution.get(stage), expected=stage, null_as_empty=True).get("dist"),
+                expected="dist",
+                null_as_empty=True,
+            )
+            for code, share in stratum.items():
+                if not isinstance(share, int | float) or share <= 0:
+                    continue
+                if code not in PGS_ANCESTRY_CATEGORIES:
+                    # `warning`, matching `pgs_license_class`'s unread-licence line: both are the same
+                    # defect class, and INFO is invisible in practice — a guard nobody reads is not one.
+                    logger.warning(
+                        "The PGS Catalog served ancestry category %r, which PGS_ANCESTRY_CATEGORIES does "
+                        "not carry; it is treated as unresolved and withholds rather than accusing.",
+                        code,
+                    )
+                    unresolved.add(code)
+                    continue
+                member = PGS_ANCESTRY_CATEGORIES[code]
+                if member is None or code in _UNENUMERABLE_CATEGORIES:
+                    unresolved.add(code)
+                if member is not None:
+                    mapped.add(member)
+        return frozenset(mapped), frozenset(unresolved)
+    except UnexpectedJsonShape as exc:
+        raise PgsCatalogUnavailable(f"PGS Catalog ancestry: {exc}") from exc
 
 
 def ancestry_agrees(authored: str, published: frozenset[str]) -> bool:
@@ -311,20 +324,25 @@ def score_cohort_names(payload: JsonDict) -> list[str]:
     rather than as a disagreement.
     """
     parts: list[str] = []
-    for sample in _json_array(payload.get("samples_training") or []):
-        if not isinstance(sample, dict):
-            continue
-        for key in ("ancestry_broad", "ancestry_free", "ancestry_country", "ancestry_additional"):
-            value = sample.get(key)
-            if value:
-                parts.append(str(value))
-        for cohort in _json_array(sample.get("cohorts") or []):
-            if not isinstance(cohort, dict):
+    try:
+        for sample in _json_array(
+            payload.get("samples_training"), expected="samples_training", null_as_empty=True
+        ):
+            if not isinstance(sample, dict):
                 continue
-            for key in ("name_short", "name_full", "name_others"):
-                value = cohort.get(key)
+            for key in ("ancestry_broad", "ancestry_free", "ancestry_country", "ancestry_additional"):
+                value = sample.get(key)
                 if value:
                     parts.append(str(value))
+            for cohort in _json_array(sample.get("cohorts"), expected="cohorts", null_as_empty=True):
+                if not isinstance(cohort, dict):
+                    continue
+                for key in ("name_short", "name_full", "name_others"):
+                    value = cohort.get(key)
+                    if value:
+                        parts.append(str(value))
+    except UnexpectedJsonShape as exc:
+        raise PgsCatalogUnavailable(f"PGS Catalog training samples: {exc}") from exc
 
     return list(dict.fromkeys(parts))
 

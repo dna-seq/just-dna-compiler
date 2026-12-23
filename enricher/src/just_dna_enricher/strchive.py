@@ -74,8 +74,14 @@ from just_dna_enricher.locations import (
     STRCHIVE_CATALOGUE_FILENAME,
     resolve_strchive_reference,
 )
-from just_dna_enricher.net import EndpointRetired, _json_array, could_not_ask_reason
-from just_dna_enricher.parquet_reads import _required_text
+from just_dna_enricher.net import (
+    EndpointRetired,
+    UnexpectedJsonShape,
+    _json_array,
+    _json_object,
+    could_not_ask_reason,
+)
+from just_dna_enricher.parquet_reads import _json_text
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
 logger = logging.getLogger(__name__)
@@ -280,8 +286,16 @@ def _strings(raw: object) -> tuple[str, ...]:
 
 def parse_locus(record: JsonDict) -> StrchiveLocus:
     """One catalogue record → the reduced locus, or a refusal naming what was wrong with it."""
-    gene = _required_text(record.get("gene") or "", expected="JSON text").strip()
-    locus_id = _required_text(record.get("id") or "", expected="JSON text").strip()
+    try:
+        record = _json_object(record, expected="a locus record")
+        gene = (_json_text(record.get("gene"), expected="gene JSON text") or "").strip()
+        locus_id = (_json_text(record.get("id"), expected="id JSON text") or "").strip()
+        disease = (_json_text(record.get("disease"), expected="disease JSON text") or "").strip()
+        items = _json_array(
+            record.get("locus_structure"), expected="a locus_structure list", null_as_empty=True
+        )
+    except UnexpectedJsonShape as exc:
+        raise StrchiveError(f"STRchive locus: {exc}") from exc
     if not gene or not locus_id:
         raise StrchiveError(f"a catalogue record carries no id/gene: {record.get('id')!r}")
     bands: list[Band] = []
@@ -300,7 +314,7 @@ def parse_locus(record: JsonDict) -> StrchiveLocus:
             _count_cell(item.get("count"), f"{locus_id} locus_structure count"),
             str(item.get("type") or ""),
         )
-        for item in _json_array(record.get("locus_structure") or [])
+        for item in items
         if isinstance(item, dict)
     )
     ref_copies = _number_cell(record.get("ref_copies"), f"{locus_id} ref_copies")
@@ -313,7 +327,7 @@ def parse_locus(record: JsonDict) -> StrchiveLocus:
         mondo=_strings(record.get("mondo")),
         ref_copies=ref_copies,
         locus_structure=structure,
-        disease=_required_text(record.get("disease") or "", expected="JSON text").strip() or None,
+        disease=disease or None,
         evidence=_strings(record.get("evidence")),
         inheritance=_strings(record.get("inheritance")),
     )
@@ -357,7 +371,7 @@ def load_strchive_catalogue(path: Path) -> StrchiveCatalogue:
             release.source_url if isinstance(release.source_url, str) and release.source_url else None
         )
     return StrchiveCatalogue(
-        loci=tuple(parse_locus(record) for record in payload if isinstance(record, dict)),
+        loci=tuple(parse_locus(record) for record in payload),
         dataset=dataset,
         source_url=source_url,
         path=path,

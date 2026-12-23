@@ -120,15 +120,29 @@ def _service_gate(service: str, interval: float) -> PacingGate:
         return gate
 
 
-def _json_object(value: object, *, expected: str = "a JSON object") -> JsonDict:
+class UnexpectedJsonShape(TypeError):
+    """A decoded reply has the wrong type at a named node.
+
+    Readers report the expected node and the type received. Clients translate this
+    specific failure at the parse site, leaving unrelated TypeErrors visible.
+    """
+
+
+def _json_object(value: object, *, expected: str = "a JSON object", null_as_empty: bool = False) -> JsonDict:
+    if value is None and null_as_empty:
+        return {}
     if not isinstance(value, dict):
-        raise TypeError(f"Expected {expected}, received {type(value).__name__}")
+        raise UnexpectedJsonShape(f"Expected {expected}, received {type(value).__name__}")
     return value
 
 
-def _json_array(value: object, *, expected: str = "a JSON array") -> list[JsonValue]:
+def _json_array(
+    value: object, *, expected: str = "a JSON array", null_as_empty: bool = False
+) -> list[JsonValue]:
+    if value is None and null_as_empty:
+        return []
     if not isinstance(value, list):
-        raise TypeError(f"Expected {expected}, received {type(value).__name__}")
+        raise UnexpectedJsonShape(f"Expected {expected}, received {type(value).__name__}")
     return value
 
 

@@ -55,14 +55,23 @@ from just_dna_enricher.lane_io import parquet_files, readable_file
 from just_dna_enricher.locations import SNAPSHOT_DATA_DIRNAME
 from just_dna_enricher.net import (
     EndpointRetired,
+    UnexpectedJsonShape,
     _jittered_backoff,
+    _json_array,
+    _json_object,
     _log_give_up,
     _log_retry,
     attempt_floor,
     raise_if_retired,
     retry_if_transient,
 )
-from just_dna_enricher.parquet_reads import SnapshotRow, _optional_integer, _required_text, _text_cell
+from just_dna_enricher.parquet_reads import (
+    SnapshotRow,
+    _json_text,
+    _optional_integer,
+    _required_text,
+    _text_cell,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -317,6 +326,63 @@ class CpicRecord(TypedDict, total=False):
     sequence_location: CpicLocation
 
 
+# The gene queries and the snapshot builder index these keys directly, when selected.
+_INDEXED_COLUMNS: dict[str, tuple[str, ...]] = {
+    "allele": ("genesymbol", "name"),
+    "diplotype": ("genesymbol", "diplotype"),
+    "drug": ("drugid",),
+    "allele_definition": ("id", "name"),
+    "allele_location_value": ("alleledefinitionid",),
+}
+
+_TEXT_COLUMNS = frozenset(
+    {
+        "name",
+        "genesymbol",
+        "diplotype",
+        "symbol",
+        "drugid",
+        "chr",
+        "ensemblid",
+        "hgncid",
+        "lookupmethod",
+        "clinicalfunctionalstatus",
+        "generesult",
+        "totalactivityscore",
+        "variantallele",
+        "population",
+        "classification",
+        "drugrecommendation",
+    }
+)
+
+
+def _check_row(value: object, required: tuple[str, ...]) -> None:
+    """Validate a projected row before either consumer reads or indexes it."""
+    row = _json_object(value, expected="a CPIC row")
+    for key in required:
+        if row.get(key) is None:
+            raise UnexpectedJsonShape(f"Expected CPIC {key}, received no value")
+    for key, cell in row.items():
+        if key in _TEXT_COLUMNS:
+            _json_text(cell, expected=f"CPIC {key}")
+        elif key in ("phenotypes", "implications", "activityscore"):
+            for entry in _json_object(cell, expected=f"CPIC {key}", null_as_empty=True).values():
+                if key != "activityscore" or not isinstance(entry, (int, float)):
+                    _json_text(entry, expected=f"CPIC {key} text")
+        elif key == "sequence_location":
+            location = _json_object(cell, expected="CPIC sequence_location", null_as_empty=True)
+            for name in ("genesymbol", "dbsnpid"):
+                _json_text(location.get(name), expected=f"CPIC sequence_location {name}")
+            position = location.get("position")
+            if position is not None and not isinstance(position, int):
+                raise UnexpectedJsonShape(f"Expected CPIC position, received {type(position).__name__}")
+        elif key in ("id", "alleledefinitionid") and cell is not None and not isinstance(cell, int):
+            raise UnexpectedJsonShape(f"Expected CPIC {key}, received {type(cell).__name__}")
+        elif key == "activityvalue" and isinstance(cell, (list, dict)):
+            raise UnexpectedJsonShape(f"Expected a scalar CPIC activityvalue, received {type(cell).__name__}")
+
+
 class CpicClient:
     """PostgREST client for the CPIC API. No auth, so no key handling."""
 
@@ -378,11 +444,13 @@ class CpicClient:
         try:
             response = self._request(path, params)
             payload: list[CpicRecord] = response.json()
-        except (httpx.TransportError, httpx.HTTPStatusError, ValueError) as exc:
+            selected = params.get("select", "").split(",")
+            required = tuple(key for key in _INDEXED_COLUMNS.get(path, ()) if key in selected)
+            for row in _json_array(payload, expected="a list of CPIC rows"):
+                _check_row(row, required)
+        except (httpx.TransportError, httpx.HTTPStatusError, ValueError, UnexpectedJsonShape) as exc:
             raise_if_retired(exc, CpicRetired, "CPIC")
             raise CpicError(f"CPIC {path} could not be read: {exc}") from exc
-        if not isinstance(payload, list):
-            raise CpicError(f"CPIC {path} returned {type(payload).__name__}, expected a list")
         return payload
 
     def row_count(self, table: str) -> int | None:

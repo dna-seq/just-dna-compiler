@@ -92,6 +92,7 @@ from just_dna_enricher.licensing import (
 from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
+    UnexpectedJsonShape,
     _jittered_backoff,
     _json_array,
     _json_object,
@@ -359,7 +360,9 @@ class GwasCatalogClient:
         this `except` — and it becomes the tier's own type here instead of escaping as `httpx`'s.
         """
         try:
-            return self._request(url, association_page=association_page)
+            return _json_object(
+                self._request(url, association_page=association_page), expected="a GWAS reply"
+            )
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == 404:
                 raise GwasNotFound(f"GWAS Catalog has no record at {url}") from exc
@@ -367,7 +370,7 @@ class GwasCatalogClient:
             raise GwasError(f"GWAS Catalog returned {exc.response.status_code} for {url}") from exc
         except httpx.HTTPError as exc:
             raise GwasError(f"GWAS Catalog request failed for {url}: {exc}") from exc
-        except ValueError as exc:
+        except (ValueError, UnexpectedJsonShape) as exc:
             raise GwasError(f"GWAS Catalog returned unparseable JSON for {url}: {exc}") from exc
 
     def release(self) -> str | None:
@@ -400,24 +403,31 @@ class GwasCatalogClient:
         pages: list[list[JsonDict]] = []
         asked: set[str] = {url}
         while True:
-            associations = _json_object(payload.get("_embedded") or {}).get("associations")
-            if associations is None:
-                # v2's empty answer is a 200 with no `_embedded` key and a page block saying zero.
-                # Anything else without associations is a shape this pass does not model, and
-                # returning `[]` for it would record a definite "no associations".
-                if _json_object(payload.get("page") or {}).get("totalElements") == 0:
-                    pages.append([])
-                    break
-                raise GwasError(
-                    f"GWAS Catalog response for {rsid} carries no `_embedded.associations` and does "
-                    f"not say it is empty — the API shape has changed and this pass would otherwise "
-                    f"record a false negative"
-                )
-            pages.append([_json_object(a) for a in _json_array(associations)])
-            nxt = _json_object(_json_object(payload.get("_links") or {}).get("next") or {}).get("href")
+            try:
+                associations = _json_object(
+                    payload.get("_embedded"), expected="_embedded", null_as_empty=True
+                ).get("associations")
+                if associations is None:
+                    # v2's empty answer is a 200 with no `_embedded` key and a page block saying zero.
+                    # Anything else without associations is a shape this pass does not model, and
+                    # returning `[]` for it would record a definite "no associations".
+                    page = _json_object(payload.get("page"), expected="page", null_as_empty=True)
+                    if page.get("totalElements") == 0:
+                        pages.append([])
+                        break
+                    raise GwasError(
+                        f"GWAS Catalog response for {rsid} carries no `_embedded.associations` and does "
+                        f"not say it is empty — the API shape has changed and this pass would otherwise "
+                        f"record a false negative"
+                    )
+                rows = _json_array(associations, expected="an associations list")
+                pages.append([_json_object(a, expected="an association") for a in rows])
+                nxt = _first_link(payload, "next")
+            except UnexpectedJsonShape as exc:
+                raise GwasError(f"GWAS Catalog page for {rsid}: {exc}") from exc
             if not nxt:
                 break
-            url = str(nxt).split("{")[0]  # a HAL link may be a URI template
+            url = nxt  # _first_link strips the template from a HAL link
             if url in asked:
                 raise GwasError(f"GWAS Catalog paging for {rsid} links back to {url}; refusing to loop")
             asked.add(url)
@@ -611,7 +621,11 @@ def _verbatim_or_none(value: object) -> str | None:
 
 
 def _first_link(association: JsonDict, name: str) -> str | None:
-    link = _json_object(_json_object(association.get("_links") or {}).get(name) or {}).get("href")
+    try:
+        links = _json_object(association.get("_links"), expected="_links", null_as_empty=True)
+        link = _json_object(links.get(name), expected=f"a {name} link", null_as_empty=True).get("href")
+    except UnexpectedJsonShape as exc:
+        raise GwasError(f"GWAS Catalog links: {exc}") from exc
     return str(link).split("{")[0] if link else None
 
 
@@ -621,14 +635,21 @@ def _ancestry(payload: JsonDict) -> str | None:
     `NR` is the study not reporting one, an absence, so a study whose every group is `NR` has a null
     ancestry rather than the string "NR".
     """
-    entries = _json_object(payload.get("_embedded") or {}).get("ancestries") or []
-    groups = {
-        str(g.get("ancestral_group") or "").strip()
-        for entry in _json_array(entries)
-        if isinstance(entry, dict)
-        for g in _json_array(entry.get("ancestral_groups") or [])
-        if isinstance(g, dict)
-    }
+    try:
+        entries = _json_object(payload.get("_embedded"), expected="_embedded", null_as_empty=True).get(
+            "ancestries"
+        )
+        groups = {
+            str(g.get("ancestral_group") or "").strip()
+            for entry in _json_array(entries, expected="ancestries", null_as_empty=True)
+            if isinstance(entry, dict)
+            for g in _json_array(
+                entry.get("ancestral_groups"), expected="ancestral_groups", null_as_empty=True
+            )
+            if isinstance(g, dict)
+        }
+    except UnexpectedJsonShape as exc:
+        raise GwasError(f"GWAS Catalog ancestry: {exc}") from exc
     named = sorted(g for g in groups if g and g.upper() != _NOT_REPORTED)
     return ", ".join(named) or None
 
@@ -639,7 +660,14 @@ def _trait_facts(association: JsonDict) -> dict[str, str | None]:
     `trait` is the EFO label (`efo_trait`), the same thing the legacy efoTraits link served, kept
     parallel to `trait_efo_id`. v2's `reported_trait` is the study's own wording and is not read.
     """
-    traits = [t for t in _json_array(association.get("efo_traits") or []) if isinstance(t, dict)]
+    try:
+        traits = [
+            t
+            for t in _json_array(association.get("efo_traits"), expected="efo_traits", null_as_empty=True)
+            if isinstance(t, dict)
+        ]
+    except UnexpectedJsonShape as exc:
+        raise GwasError(f"GWAS Catalog traits: {exc}") from exc
     labels = [str(t.get("efo_trait") or "").strip() for t in traits]
     ids = [str(t.get("efo_id") or "").strip() for t in traits]
     return {
@@ -1037,7 +1065,15 @@ def _build_row(
     if association_id is None or not str(association_id).strip():
         return None
 
-    reported_rsid, effect_allele = _allele_for(_json_array(association.get("snp_effect_allele") or []), rsid)
+    try:
+        reported_rsid, effect_allele = _allele_for(
+            _json_array(
+                association.get("snp_effect_allele"), expected="snp_effect_allele", null_as_empty=True
+            ),
+            rsid,
+        )
+    except UnexpectedJsonShape as exc:
+        raise GwasError(f"GWAS Catalog association {association_id}: {exc}") from exc
     effect = _effect_from(association)
     if effect is None:
         unparsed.append(str(association_id))

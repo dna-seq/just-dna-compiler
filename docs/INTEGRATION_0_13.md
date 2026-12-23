@@ -81,6 +81,11 @@ The first count covers pre-flight findings and the second covers only new sites 
 
 Each item of the row, as it merged into the `0.13` branch.
 
+- **RM646.** If you caught `TypeError` or `AttributeError` on a malformed JSON reply, catch the
+  client's own error instead. The client chains `just_dna_enricher.net.UnexpectedJsonShape` (a
+  `TypeError` subclass) as the cause or withholds the answer. The PMC ID converter omits unreadable
+  records and withholds the batch on invalid JSON.
+
 <!-- no-integration: RM638: a test-only change (the strand test's stub narrowing); nothing a consumer calls moved -->
 
 - **RM544, slice 3.** Strict mypy covers all three packages. The following enricher hints describe

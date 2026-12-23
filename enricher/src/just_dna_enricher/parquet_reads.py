@@ -6,6 +6,8 @@ from contextlib import contextmanager
 
 import duckdb
 
+from just_dna_enricher.net import UnexpectedJsonShape
+
 #: Scalar columns returned by the snapshot readers, keyed by the query projection.
 #: A boolean is also a valid integer in Python. A missing cell stays None.
 type SnapshotRow = dict[str, str | int | float | None]
@@ -28,9 +30,13 @@ def _text_cell(value: object, *, expected: str = "a text cell") -> str | None:
     return None if value is None else _required_text(value, expected=expected)
 
 
-def _required_text(value: object, *, expected: str = "text") -> str:
+def _json_text(value: object, *, expected: str = "JSON text") -> str | None:
+    return None if value is None else _required_text(value, expected=expected, error=UnexpectedJsonShape)
+
+
+def _required_text(value: object, *, expected: str = "text", error: type[TypeError] = TypeError) -> str:
     if not isinstance(value, str):
-        raise TypeError(f"Expected {expected}, found {type(value).__name__}")
+        raise error(f"Expected {expected}, found {type(value).__name__}")
     return value
 
 

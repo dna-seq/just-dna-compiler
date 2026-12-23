@@ -2364,6 +2364,8 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   constructs its own `httpx.Client` and was invisible for as long as the suffix was the test — the
   RM101 blind spot one more time, on the oldest client in the tier. Owning a transport is the
   criterion now, and the name is only the usual spelling.
+  A wrong-shaped JSON 200 is the same leg one step later (RM646), so translate `UnexpectedJsonShape`
+  at the parse site to the client's own error or withheld answer, without retrying.
 
   **A permanent 4xx is a fifth leg, and a 410 is a fact rather than a failure (RM354, 2026-11-04).**
   The GWAS Catalog retired its legacy REST API and every path began answering 410. The client filed

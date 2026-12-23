@@ -86,6 +86,7 @@ from just_dna_enricher.net import (
     UNREACHABLE,
     EndpointRetired,
     PacingGate,
+    UnexpectedJsonShape,
     _jittered_backoff,
     _json_array,
     _json_object,
@@ -96,7 +97,7 @@ from just_dna_enricher.net import (
     dedupe,
     raise_if_retired,
 )
-from just_dna_enricher.parquet_reads import _text_cell
+from just_dna_enricher.parquet_reads import _json_text
 from just_dna_enricher.pgs import (
     PGS_SOURCE,
     CatalogRelease,
@@ -1022,18 +1023,23 @@ class OntologyClient:
             terms = []
         if not terms:
             return TraitStatus(curie=curie, state="absent")
-        term = _json_object(terms[0])
-        if term.get("is_obsolete"):
+        try:
+            term = _json_object(terms[0], expected="an OLS4 term")
+            if term.get("is_obsolete"):
+                return TraitStatus(
+                    curie=curie,
+                    state="obsolete",
+                    label=_json_text(term.get("label"), expected="label JSON text"),
+                    replaced_by=_curie_from_iri(
+                        _json_text(term.get("term_replaced_by"), expected="term_replaced_by JSON text")
+                    ),
+                    consider=_consider_curies(term),
+                )
             return TraitStatus(
-                curie=curie,
-                state="obsolete",
-                label=_text_cell(term.get("label"), expected="JSON text"),
-                replaced_by=_curie_from_iri(_text_cell(term.get("term_replaced_by"), expected="JSON text")),
-                consider=_consider_curies(term),
+                curie=curie, state="current", label=_json_text(term.get("label"), expected="label JSON text")
             )
-        return TraitStatus(
-            curie=curie, state="current", label=_text_cell(term.get("label"), expected="JSON text")
-        )
+        except UnexpectedJsonShape as exc:
+            raise IdentifierUnavailable(f"OLS4 term for {curie}: {exc}") from exc
 
     def gene(self, symbol: str) -> GeneStatus:
         """Approved / retired / unknown for one gene symbol.
@@ -1042,25 +1048,28 @@ class OntologyClient:
         hits including `ABRAXAS1`, which would make every symbol look ambiguous. `fetch/symbol` answers
         currency; `fetch/prev_symbol` answers retirement, and is only consulted when the first misses.
         """
-        approved = self._hgnc(f"symbol/{symbol}")
-        if approved:
-            return GeneStatus(
-                symbol=symbol,
-                state="approved",
-                current=_text_cell(approved[0].get("symbol"), expected="JSON text"),
-                hgnc_id=_text_cell(approved[0].get("hgnc_id"), expected="JSON text"),
-                location=_text_cell(approved[0].get("location"), expected="JSON text"),
-            )
-        previous = self._hgnc(f"prev_symbol/{symbol}")
-        if previous:
-            return GeneStatus(
-                symbol=symbol,
-                state="retired",
-                current=_text_cell(previous[0].get("symbol"), expected="JSON text"),
-                hgnc_id=_text_cell(previous[0].get("hgnc_id"), expected="JSON text"),
-                location=_text_cell(previous[0].get("location"), expected="JSON text"),
-            )
-        return GeneStatus(symbol=symbol, state="unknown")
+        try:
+            approved = self._hgnc(f"symbol/{symbol}")
+            if approved:
+                return GeneStatus(
+                    symbol=symbol,
+                    state="approved",
+                    current=_json_text(approved[0].get("symbol"), expected="symbol JSON text"),
+                    hgnc_id=_json_text(approved[0].get("hgnc_id"), expected="hgnc_id JSON text"),
+                    location=_json_text(approved[0].get("location"), expected="location JSON text"),
+                )
+            previous = self._hgnc(f"prev_symbol/{symbol}")
+            if previous:
+                return GeneStatus(
+                    symbol=symbol,
+                    state="retired",
+                    current=_json_text(previous[0].get("symbol"), expected="symbol JSON text"),
+                    hgnc_id=_json_text(previous[0].get("hgnc_id"), expected="hgnc_id JSON text"),
+                    location=_json_text(previous[0].get("location"), expected="location JSON text"),
+                )
+            return GeneStatus(symbol=symbol, state="unknown")
+        except UnexpectedJsonShape as exc:
+            raise IdentifierUnavailable(f"HGNC record for {symbol}: {exc}") from exc
 
     def _hgnc(self, path: str) -> list[JsonDict]:
         response = self._get(f"{self.hgnc_base.rstrip('/')}/fetch/{path}")
@@ -1072,7 +1081,7 @@ class OntologyClient:
             # HGNC's answer is `response.docs`, empty for a symbol it does not hold; a body without it
             # answered nothing, so it is never the empty answer (RM361).
             raise IdentifierUnavailable(f"HGNC answered fetch/{path} with no response.docs block")
-        return [_json_object(doc) for doc in docs]
+        return [_json_object(doc, expected="an HGNC document") for doc in docs]
 
 
 def _json(response: httpx.Response) -> JsonDict:
@@ -1287,21 +1296,24 @@ def classify_pgs_accession(pgs_id: str, payload: JsonDict) -> PgsStatus:
     if not payload:
         # The Catalog's own negative, read off the body because the status is 200 either way.
         return PgsStatus(pgs_id=accession, state="unrecognised")
-    traits = tuple(
-        str(t.get("id"))
-        for t in _json_array(payload.get("trait_efo") or [])
-        if isinstance(t, dict) and t.get("id")
-    )
-    number = payload.get("variants_number")
-    return PgsStatus(
-        pgs_id=accession,
-        state="known",
-        name=_text_cell(payload.get("name") or None, expected="JSON text"),
-        date_release=_text_cell(payload.get("date_release") or None, expected="JSON text"),
-        trait_efo_ids=traits,
-        variants_number=number if isinstance(number, int) else None,
-        license=_text_cell(payload.get("license") or None, expected="JSON text"),
-    )
+    try:
+        traits = tuple(
+            str(t.get("id"))
+            for t in _json_array(payload.get("trait_efo"), expected="a trait_efo list", null_as_empty=True)
+            if isinstance(t, dict) and t.get("id")
+        )
+        number = payload.get("variants_number")
+        return PgsStatus(
+            pgs_id=accession,
+            state="known",
+            name=_json_text(payload.get("name"), expected="name JSON text") or None,
+            date_release=_json_text(payload.get("date_release"), expected="date_release JSON text") or None,
+            trait_efo_ids=traits,
+            variants_number=number if isinstance(number, int) else None,
+            license=_json_text(payload.get("license"), expected="license JSON text") or None,
+        )
+    except UnexpectedJsonShape as exc:
+        raise PgsCatalogUnavailable(f"PGS Catalog score {accession}: {exc}") from exc
 
 
 def _compare_ancestry(
@@ -1321,7 +1333,10 @@ def _compare_ancestry(
     Catalog lists is the conservative direction, and it is a curation decision (a score the Catalog
     evaluated in eight ancestries at 1.5 % each is not thereby fit for all eight).
     """
-    published, unresolved = score_ancestries(payload)
+    try:
+        published, unresolved = score_ancestries(payload)
+    except PgsCatalogUnavailable as exc:
+        return None, str(exc)
     if not published and not unresolved:
         return None, (
             "the score record publishes no development or evaluation ancestry distribution, so "
@@ -1354,7 +1369,10 @@ def _compare_ancestry(
 
 def _compare_cohort(pgs_id: str, authored: str, payload: JsonDict) -> tuple[PgsDrift | None, str | None]:
     """`training_cohort` against the score's `samples_training`. Same three outcomes, same shape."""
-    names = score_cohort_names(payload)
+    try:
+        names = score_cohort_names(payload)
+    except PgsCatalogUnavailable as exc:
+        return None, str(exc)
     if not names:
         return None, (
             "the score record lists no training samples, so there was no cohort description to "
@@ -1536,6 +1554,7 @@ def _check_pgs(
                 continue
             try:
                 payload = catalog.score(accession)
+                status = classify_pgs_accession(accession, payload)
             except PgsCatalogUnavailable as exc:
                 report.pgs_not_checked = (
                     could_not_ask_reason(exc),
@@ -1545,7 +1564,6 @@ def _check_pgs(
                 logger.warning("%s", report.pgs_not_checked[1])
                 break
             asked = True
-            status = classify_pgs_accession(accession, payload)
             report.pgs.append(status)
             if status.state == "known":
                 records[status.pgs_id] = payload

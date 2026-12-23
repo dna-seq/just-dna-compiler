@@ -35,6 +35,7 @@ from just_dna_enricher.answer_store import AnswerRun, SourceAnswers, answer_run
 from just_dna_enricher.clingen_allele import anchor_indel
 from just_dna_enricher.net import (
     PacingGate,
+    UnexpectedJsonShape,
     Withholding,
     _jittered_backoff,
     _json_array,
@@ -394,15 +395,15 @@ class EnsemblResolver(Withholding):
     ) -> RsidAnswer:
         if record is None:  # the stored explicit no-record answer
             return [], "ensembl-rest"
-        variation = _json_object(record, expected="a variation record")
         anchors = (
             _RestAnchors(answers, rsid, replay)
             if answers.run.store is not None and answers.release is not None
             else None
         )
         try:
+            variation = _json_object(record, expected="a variation record")
             parsed = _loci_from_rest(variation, self._read_anchor_base, anchors=anchors)
-        except (httpx.HTTPError, EnsemblError) as exc:
+        except (httpx.HTTPError, EnsemblError, UnexpectedJsonShape) as exc:
             logger.warning("V1 REST for %s could not be placed: %s", rsid, exc)
             return None, None
         if anchors is not None and anchors.reasons:
@@ -770,6 +771,8 @@ def _loci_from_rest(
         start = m.get("start")
         if chrom is None or start is None or not alleles or not alleles[0]:
             continue
+        if not isinstance(start, (int, float, str)):
+            raise UnexpectedJsonShape(f"Expected a start position, found {type(start).__name__}")
         chrom, start = str(chrom), _integer_cell(start, expected="a start position")
         if contig_length(chrom, _ASSEMBLY) is None:
             off_primary += 1
