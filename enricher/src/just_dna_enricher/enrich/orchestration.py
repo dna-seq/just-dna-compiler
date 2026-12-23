@@ -3467,6 +3467,7 @@ def _run_enrichment(
             ipd_imgt_hla.record_attribution(
                 spec_dir, hla.release, hla.notice, hla.licence_text, error=EnrichmentError
             )
+        asked_ids = set(asked)
         record_verification(
             _verification_records(
                 hla=hla,
@@ -3499,7 +3500,10 @@ def _run_enrichment(
                 civic_ref=civic_ref,
                 verify_rsids=verify_rsids,
                 rsid_subjects=len(asked),
-                rsid_findings=len({s.rsid for s in [*stale_rsids, *rsid_warnings]} & set(asked)),
+                # One status per asked id; a stale id's state outranks a warning on it.
+                rsid_found=list(
+                    {s.rsid: s for s in [*rsid_warnings, *stale_rsids] if s.rsid in asked_ids}.values()
+                ),
                 rsid_unanswered=rsid_unanswered,
                 rsid_partial=rsid_partial,
                 written_only=verify_written_only,

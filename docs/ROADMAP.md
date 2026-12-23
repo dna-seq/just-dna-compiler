@@ -4428,6 +4428,26 @@ same row. So the placeholder only stops the module compiling until the author de
 test drafts such a model and asserts it validates with no hand edit, and that a placeholder still appears wherever a
 conclusion is a real decision.
 
+## RM662 — two verification records publish findings with no `detail`, while the compile tells the author to read it
+
+**Severity** low · **Status** open — **a patch, decided: 0.13.1** (built on main by the correspondence seat: prose in an existing field, outside every signature) (S256, just-module-creator's liaison, 2026-12-23, at v0.13.0) · **Owner** enricher (`enrich.verification_records`, `alphagenome_check`) · *related* S70, RM658, `@dont-discard-computed`, `@warning-text-is-api`
+
+**Confirmed on main after 0.13.0.** The compiler's `verification_findings_recorded` warning says "Read the record's `detail`
+for which rows" for every check with findings. Of the `ran` records the enricher writes, two can carry findings with
+`detail` unset: `rsid_currency` (the online arm of `_verification_records`, which receives only a count) and
+`variant_impact` (`check_variant_impact`'s three `ran` calls). Every other `ran` record passes one (an AST walk over the
+tier: 28 of its 32 `ran` calls pass one). So the one sentence that sends an author to the record lands on `detail: null`. `_clin_sig_detail`'s
+docstring (S70) says `rsid_currency` was exempt because its verdict is stamped on `resolution.csv`'s rows; but the
+record publishes and `resolution.csv` is a sidecar a reader of the artifact may not open, and the warning does not say
+so. The reporter reproduced it three times (module-creator's `assets/dbsnp_withdrawn_rsid`, F315).
+
+**Fix.** Each record names its rows through `verification.examples`, grouped by what to do about them: `rsid_currency`
+by dbSNP's state (`merged` with the surviving id, `withdrawn`, `absent`) or, for a live id with a warning, by its warning
+code; `variant_impact` by the finding's `kind`. An AST walk asserts every `ran` call in the enricher passes `detail=`,
+so a third record cannot reopen it. `detail` is prose outside every signature, so no digest moves: a patch.
+
+**Built on main, 2026-12-23**, as above: the AST guard is red on the old code (four `ran` calls without `detail`).
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

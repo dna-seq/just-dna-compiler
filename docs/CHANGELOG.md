@@ -72,6 +72,15 @@ status is unknown, include the service error and exit 1. The commands still requ
 At their default interval the two clients now use one pacing gate per process for `rest.ensembl.org`.
 GRCh37 clients share their own host’s gate. An injected gate still takes precedence.
 
+## 2026-12-23 — RM662 (S256): every verification record with findings names its rows (a patch, for 0.13.1)
+
+The compile's `verification_findings_recorded` warning tells the author to read the record's `detail` for which rows.
+Two enricher records published findings with `detail` unset: the online `rsid_currency` record and `variant_impact`.
+`rsid_currency` now names its rsIDs grouped by dbSNP's state (`merged` naming the surviving id, `withdrawn`, `absent`) or,
+for a live id with a warning, by the warning's code; `variant_impact` names its variants grouped by the finding's
+`kind`. Both are capped through `verification.examples`. `detail` is prose outside every signature, so no digest moves.
+An AST walk now asserts that every `ran(...)` call in the enricher passes `detail=`.
+
 ## 2026-12-23 — RM659 (S255): `enrich_expression`'s plan counts the window inclusively (a patch, for 0.13.1)
 
 `enrich_expression` priced its window as `end - start` bases, while the query it prices asks the Atlas for the
