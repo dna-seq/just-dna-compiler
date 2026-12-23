@@ -4148,7 +4148,7 @@ withholds under every name the record carries (R2-C); a non-record value going t
 
 ## RM652 — a module cannot state its species, and any `genome_build` string compiles
 
-**Severity** medium · **Status** open — **a minor, proposed** (an optional spec and manifest field with its checks; a feature, so an even minor; the pm sizes which) (S250, just-module-creator's liaison relaying just-module-creator#17, and [dna-seq/just-dna-compiler#59](https://github.com/dna-seq/just-dna-compiler/issues/59), both raised by antonkulaga, 2026-12-23) · **Owner** format (`ModuleSpecConfig`, the manifest), compiler (the checks) · *related* RM15, RM68, `@build-in-manifest-only`, `@build-injected`, `@sig-not-build-independent`, `@optional-column-legal`
+**Severity** medium · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-23: one lane after the `meta.csv` rules; an absent `species` is stored as absent, and a derived answer reads a known build, see the entry) · proposed (an optional spec and manifest field with its checks; a feature, so an even minor; the pm sizes which) (S250, just-module-creator's liaison relaying just-module-creator#17, and [dna-seq/just-dna-compiler#59](https://github.com/dna-seq/just-dna-compiler/issues/59), both raised by antonkulaga, 2026-12-23) · **Owner** format (`ModuleSpecConfig`, the manifest), compiler (the checks) · *related* RM15, RM68, `@build-in-manifest-only`, `@build-injected`, `@sig-not-build-independent`, `@optional-column-legal`
 
 **What is missing.** Nothing in a module says which organism it is about. `Identity` holds namespace, name and
 version; `ModuleSpecConfig.genome_build` and the manifest's `genome_build` are free strings. A consumer that must keep
@@ -4197,9 +4197,17 @@ listed in the minor's upgrade note.
 **Downstream.** just-module-creator's `scaffold_module` and dossiers take the field when `describe_table` returns it;
 just-dna-lite filters on it.
 
+**Decided, the pm (2026-12-23): absent stays absent, and the reading is derived.** Neither arm of the fork is taken whole.
+The manifest carries `species` only when the author stated it, so nothing is filled in on their behalf. The format gains
+one public function over the manifest: the stated species; else the known-assembly table's species for its
+`genome_build`; else unknown. It says which of the three answered. So today's GRCh38 and GRCh37 modules read as human
+with no recompile, a consumer that wants only an author's statement can tell the two apart, and an unknown build with no
+`species` stays unknown (`@derived-not-stored`). The species is the taxon id; the binomial label is outside
+`content_signature`, so respelling it moves nothing.
+
 ## RM653 — a published classification model cannot state a one-versus-rest fit, the probability below which it makes no call, or its accuracy per class
 
-**Severity** low · **Status** open — **a minor, proposed** (a new `link` member, an optional `meta.csv` column, and a per-class reference statistic; a feature, so an even minor; the pm sizes which) (S251, antonkulaga on [dna-seq/just-dna-compiler#55](https://github.com/dna-seq/just-dna-compiler/issues/55), 2026-12-23, for just-dna-curation) · **Owner** format (`scoring`, `MetaRow`), compiler (the model checks and the round trip) · *related* RM542, `@vocabulary-on-field`, `@optional-column-legal`, `@field-description-is-a-claim`
+**Severity** low · **Status** open — **a minor, decided: part 2 in 0.14, parts 1 and 3 in the even minor after it (0.16)** (sized by the pm 2026-12-23: the call floor is one optional column and rides the `meta.csv` lane; no published model in hand can use the other two) · proposed (a new `link` member, an optional `meta.csv` column, and a per-class reference statistic; a feature, so an even minor; the pm sizes which) (S251, antonkulaga on [dna-seq/just-dna-compiler#55](https://github.com/dna-seq/just-dna-compiler/issues/55), 2026-12-23, for just-dna-curation) · **Owner** format (`scoring`, `MetaRow`), compiler (the model checks and the round trip) · *related* RM542, `@vocabulary-on-field`, `@optional-column-legal`, `@field-description-is-a-claim`
 
 **What 0.13.0 holds, probed 2026-12-23.** `multinomial_logit` is one softmax over equations each fitted against one
 reference class: exactly one outcome row has empty `versus` and every other `versus` names it. A set where every
@@ -4223,9 +4231,16 @@ model facts have no home.
 
 **Not asked:** finding the skin model's intercepts. Its paper prints none, so the format's refusal stands.
 
+**Decided, the pm (2026-12-23).** Part 2, the call floor, is built with 0.14's `meta.csv` rules: one optional number in
+[0, 1] on a scored set that yields class probabilities, refused elsewhere and refused where a set's rows state two
+values. The lane reads IrisPlex's 0.7 in the paper before an example states it. Parts 1 and 3 wait for 0.16: the one
+one-versus-rest model in hand prints no intercepts, so no module could use the member yet, and accuracy per class is
+description, not a term of the computation. Part 3 takes a class column and an accuracy member if the 0.16 interview
+finds no reason for a table of its own.
+
 ## RM654 — `hint gene` and `hint trait` end in a traceback when their service is unreachable
 
-**Severity** low · **Status** open — **a patch, proposed** (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** enricher (`cli/lookup_commands.py`) · *related* `@client-exception-contract`, `@unreachable-not-absent`
+**Severity** low · **Status** open — **a patch, decided: 0.13.1** (sized by the pm 2026-12-23: with RM651) · proposed (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** enricher (`cli/lookup_commands.py`) · *related* `@client-exception-contract`, `@unreachable-not-absent`
 
 **What happens.** With HGNC unreachable (reproduced with `HTTPS_PROXY=http://127.0.0.1:9`), `just-dna-enricher hint
 gene MTHFR` prints a rich traceback ending `IdentifierUnavailable: https://rest.genenames.org/fetch/symbol/MTHFR could
@@ -4240,7 +4255,7 @@ that raises the lane's type.
 
 ## RM655 — the two licence-roster warnings name `sources.csv` on a module whose roster is the deprecated `licensing.csv`
 
-**Severity** low · **Status** open — **a patch, proposed** (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** compiler (`compiler/manifest.py`) · *related* `@sidecar-name-and-place`, `@warning-text-is-api`
+**Severity** low · **Status** open — **a patch, decided: 0.13.1** (sized by the pm 2026-12-23: the codes stay; the changed text gets a CHANGELOG line, since a consumer greps it) · proposed (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** compiler (`compiler/manifest.py`) · *related* `@sidecar-name-and-place`, `@warning-text-is-api`
 
 **What happens.** A copy of `reference_examples/apoe_epsilon` (which keeps its roster in `licensing.csv`) with one
 unused `gnomad,frequency` row appended validates with `sources.csv declares 1 source(s) no table in this module uses:
@@ -4255,7 +4270,7 @@ spellings for each warning.
 
 ## RM656 — `symbolic_deletion_spellable` reaches a host only as a log line, so a publisher on a server never sees it
 
-**Severity** low · **Status** open — **a minor, proposed** (a new public field on `EnrichmentResult`; the pm sizes which minor) (S252, just-dna-registry's correspondence seat, 2026-12-23, at v0.13.0) · **Owner** enricher · *related* RM601, RM515, `@warning-code-names-the-finding`, `@dont-discard-computed`, `@finding-loses-its-code-at-a-boundary`
+**Severity** low · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-23: as recommended in its entry; lanes and passes, any wave) · proposed (a new public field on `EnrichmentResult`; the pm sizes which minor) (S252, just-dna-registry's correspondence seat, 2026-12-23, at v0.13.0) · **Owner** enricher · *related* RM601, RM515, `@warning-code-names-the-finding`, `@dont-discard-computed`, `@finding-loses-its-code-at-a-boundary`
 
 **What is missing, confirmed on main after 0.13.0.** RM601's warning is computed in
 `enrich/orchestration.py` (`_warn_spellable_deletions`): the count and up to `DETAIL_LIMIT` spelled examples go into
@@ -4276,7 +4291,7 @@ meanwhile.
 
 ## RM657 — the offline currency line lists one source's release twice and does not say why
 
-**Severity** low · **Status** open — **a patch, proposed** (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** enricher (`currency.unchecked_sentences`) · *related* `@warning-text-is-api`, `@write-the-sourcerow`
+**Severity** low · **Status** open — **a patch, decided: 0.13.1** (sized by the pm 2026-12-23: the changed text gets a CHANGELOG line) · proposed (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** enricher (`currency.unchecked_sentences`) · *related* `@warning-text-is-api`, `@write-the-sourcerow`
 
 **What happens.** `just-dna-enricher enrich <copy of hfe_hemochromatosis> --offline` reports `dataset currency: 5
 recorded release(s) unchecked (offline): clinvar clinvar_2026-06-27, clinvar clinvar_2026-06-27, ensembl ...`. The
