@@ -49,6 +49,15 @@ a term obsolete. ClinVar-GKM reports an unreadable release index and refuses mal
 or source records. Ensembl clients withhold corrupt stored answers or raise their own error
 and remember the failure for the rest of the run.
 
+## 2026-12-23 — RM624: fresh CIViC drafts need no upgrade and runtime checks survive Python optimization (a minor, for 0.13)
+
+CIViC now writes `stat_significance=unknown` beside `direction` and `state`. Once the author fills
+the genotype, `upgraded()` leaves the row unchanged. The extra value changes `content_signature`
+for new drafts. Re-drafting in place leaves existing rows untouched.
+
+The compiler and enricher now check their internal assumptions even under `python -O` (RM544,
+review round 1). A guard checks all three packages for `assert` statements in shipped source.
+
 ## 2026-12-23 — a 0.12.x enricher still imports under the 0.13 format and compiler (review round 1 C1, for 0.13)
 
 RM544 made six private cross-tier names public (`bin_groups`, `release_from_object`, `restamp_for_build`,

@@ -4514,9 +4514,14 @@ The compiler, upgrade rules, existing modules and reference drafts are unchanged
 draft preserves both signatures through reverse and recompile. A re-draft over an older header
 reports `already_present` and leaves the file intact.
 
-**Residuals** RM640 (PubMind's four folded calls stay `needs_upgrade`, because `upgraded()` derives
-a ClinVar flag from `clin_sig` alone) and RM641 (MITOMAP folds those same flags for alleles absent
-from the ClinVar snapshot).
+**Built (2026-12-23, on the `0.13` branch).** Review round 1 found the same gap in CIViC.
+Its drafter now writes `stat_significance=unknown` for both `risk` and `protective`, leaving
+`clin_sig` blank. A test walks the `variants.csv` providers in `DRAFT_PROVIDERS`, fills the
+remaining stubs on rows with a drafted state and checks that `upgraded()` returns an equal row.
+Existing rows, the upgrade rules and the author's choice where `state` is stubbed are unchanged.
+
+**Residuals** RM640 (PubMind's flags) and RM641 (MITOMAP's flags), both built in 0.13. CIViC's
+`stat_significance=unknown` is in ENRICHER.md's `civic_draft` row.
 
 ## RM625 — the CPIC drafter writes only star, `Reference` and HGVS names, so a gene named otherwise (G6PD, CFTR) drafts nothing, and the skip says "legacy or alias names" of names that are neither
 
