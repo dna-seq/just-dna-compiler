@@ -4709,6 +4709,14 @@ down. Every `cannot_say` arm of `verify_lane` yields a distinct `cause`, the set
 counted); the "another release" rows carry the published label; the existing distinct-reasons test asserts causes
 instead of fragments.
 
+**Built (2026-12-23, on the `0.14` branch).** Candidate 1 adds `download.published_release(lane)`
+and gives each `cannot_say` from `verify_lane` a `cause` from `VERIFY_CAUSES`. A changed description
+triggers a label comparison at the listed Hub commit. Both `another_release` and
+`release_rewritten` carry the published label. An unstated label leaves that comparison open.
+The CLI keeps its reasons and exit codes. No payload is downloaded or repaired on an unknown.
+
+**Residuals** none
+
 ## RM629 — the published enricher breaks on duckdb 2: every folded-key lookup is refused, and two damaged-file fallbacks crash
 
 **Severity** high · **Status** open — **a patch, decided, built** (the correspondence seat's duckdb 2 lock trial, 2026-12-22; the lambda half built by that seat, 5a4f4259, halves 2–4 by the lead, both on `main` for 0.12.3) · **Owner** enricher (`key_compare`, `parquet_reads.is_parquet_read_failure`, `resolver` RM344's open handler) · *related* RM344, RM343, RM430, RM454, `@hash-the-probe`, `@client-exception-contract`
