@@ -4599,7 +4599,7 @@ tier's one non-commercial fetch with no gate.
 
 ## RM669 — a haplotype cannot state "either base here", so the CPIC drafter drops CPIC's ambiguity positions and a matcher reads them as reference
 
-**Severity** medium · **Status** open — **a minor, proposed** (S259, just-module-creator's liaison on its issue #19, 2026-12-24, at v0.13.0; the pm sizes) · **Owner** format (`pgx.HaplotypeRow`, a new optional table), enricher (`cpic` drafter) · *related* RM70, RM5, `@non-nucleotide-spelling`, `@unreachable-not-absent`
+**Severity** medium · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: candidate 1; S259, just-module-creator's liaison on its issue #19, 2026-12-24, at v0.13.0; the pm sizes) · **Owner** format (`pgx.HaplotypeRow`, a new optional table), enricher (`cpic` drafter) · *related* RM70, RM5, `@non-nucleotide-spelling`, `@unreachable-not-absent`
 
 **Confirmed on the cached CPIC snapshot** (`/just-dna-cache/cpic`, `allele_definitions.parquet`, 3,160 rows): CPIC
 writes an IUPAC code for a position that is *consistent with this allele either way* at **53 positions in 21
@@ -4637,6 +4637,12 @@ Candidates:
 The matching half is the consumer's (just-dna-lite); module-creator hands it to them. Docs half: SCHEMAS.md's haplotype
 section, TABLES.md, the CPIC drafter's docstring (its "will never be expressible" becomes "a row of the open-positions
 table").
+
+**Decided, the pm (2026-12-24): candidate 1, in 0.14.** A new table kind is a high price here, paid because the two cheaper
+shapes make an old reader answer worse, and because today's answer is wrong in ordinary use: a CYP2C19 `*2` carrier with
+`rs3758581 G` can go uncalled. The table is optional and written by the drafter; an author rarely types one. It lands before
+RM266, whose phase-confusable pairs are computed from the haplotype definitions and must read an open position as no
+constraint. INTEGRATION_0_14 states the matcher's half: without reading the table, a consumer keeps today's answer.
 
 # Not format scope
 
