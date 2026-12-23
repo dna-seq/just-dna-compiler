@@ -2643,6 +2643,14 @@ whole.
 **Done when** repair 1's tests hold (they do: `test_a_run_over_the_cap_stops_at_the_page_that_passes_it` and the five beside
 it), and repair 2 is sized.
 
+**Built (2026-12-23, closed on the `0.14` branch with no code).** Repair 2 shipped in 0.13.0: RM616's minor half made
+the page iterator public as `AtlasClient.iter_interval` (one tuple of scores per page, `score_interval` its collected
+form), and `enrich_expression` reads it through an optional protocol and stops between pages, as ENRICHER.md and
+INTEGRATION_0_13 say. A 0.14 build of this item added a per-row mode (`rows=True`); it was not taken, since the RPC
+still transfers a whole page, so it saves decoding only. Kept in git at the raw build's commit on `build/014-rm566`.
+
+**Residuals** none.
+
 ## RM568 — a score that weights two alleles at one site gets no analytic mean and SD, since their counts depend on each other
 
 **Severity** low · **Status** open — **a minor, parked until a consumer asks** (RM553's residual, filed by the lead
