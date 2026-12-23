@@ -478,6 +478,9 @@ def draft_model_terms_(
     column: list[str] = typer.Option(
         [], help="Bind FIELD=HEADER (repeatable). An empty header leaves the field unread."
     ),
+    packed: list[str] = typer.Option(
+        [], metavar="FIELD", help="Read an estimate with its interval in a numeric field (repeatable)."
+    ),
     frequency_of: str | None = typer.Option(None, help="Allele the frequency describes: effect or minor."),
     offline: bool = typer.Option(False, help="Read local Ensembl placements only."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Report what would be added; write nothing."),
@@ -493,6 +496,7 @@ def draft_model_terms_(
             citation=citation,
             declared_use=_use(use),
             column=column,
+            packed=packed,
             frequency_of=frequency_of,
             offline=offline,
             dry_run=dry_run,
