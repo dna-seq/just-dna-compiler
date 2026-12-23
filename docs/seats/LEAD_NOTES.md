@@ -29,6 +29,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - Land each with `.claude/land-build.sh`; the INTEGRATION_0_14 public-names table keeps getting split by blank
     lines in merges: join it (0.14 itself carries one split from RM628's landing; RM620's merge fixed it on its branch).
   - Then: the meta.csv lane (`items014/item-meta.md`, not launched), PROPOSAL_0_14 § 10's later waves.
+  - The pm placed (654347736, 0add17e7): 0.13.1 takes RM651, RM654, RM655, RM657 (beside its earlier list); 0.14 takes
+    RM652 (after the meta.csv rules), RM653 part 2 (the call floor, inside the meta.csv rules), RM656 (any wave). RM658
+    (S253) waits on the pm.
+  - Kit v0.1.408 is out (pin v0.1.406): move after the reset.
   - Load: the kit's test runs hold the machine at load 100-200 (all nice 19); our acceptances run at nice 18.
   - Kit v0.1.407 is out; the clone pins v0.1.406: move with `bin/move-to-tag.py --take v0.1.407` when idle.
 
