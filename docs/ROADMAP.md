@@ -4229,6 +4229,23 @@ with no recompile, a consumer that wants only an author's statement can tell the
 `species` stays unknown (`@derived-not-stored`). The species is the taxon id; the binomial label is outside
 `content_signature`, so respelling it moves nothing.
 
+**Amended, the pm (2026-12-23), after the person's call (D31: every module before 0.14 is human, and from 0.14 a module
+names its species and build).** Four changes to what is built on `build/014-rm652`, all before the cut:
+
+1. **`module_species` reads a manifest compiled before 0.14, or with no `compiler_version`, as human whatever its build
+   says**, with a `source` member of its own. Order: the stated species; else human for a pre-0.14 compile; else the known
+   build's; else unknown. Until the branch's version is bumped its own compiles stamp 0.13.0, so a test states the version.
+2. **A stated `9606` leaves `content_signature` alone**, as a stated `GRCh38` does. On d029ce2a adding `species: 9606` to
+   `hfe_hemochromatosis` moves it, so naming the species of a published human module would read as new content. Omit exactly
+   `9606`, never "what the build implies": the known-assembly table grows, and a signature may not depend on it.
+3. **A spec that leaves out `species` or `genome_build` gets a warning naming the missing key and the line to add**, with
+   a code of its own, in both modes. A refusal would invalidate specs that validate today (Principles 3 and 8), so it waits
+   for 1.0. The scaffold writes both keys, and the reference examples state both.
+4. **The known-assembly table gains the animal assemblies** with RM666, which needs their contigs too.
+
+With it go RM666 (the contigs) and RM667 (the enricher's human-only passes): the field alone labels a module that
+cannot be written, or that carries human facts.
+
 ## RM653 — a published classification model cannot state a one-versus-rest fit, the probability below which it makes no call, or its accuracy per class
 
 **Severity** low · **Status** open — **a minor, decided: part 2 in 0.14, parts 1 and 3 in the even minor after it (0.16)** (sized by the pm 2026-12-23: the call floor is one optional column and rides the `meta.csv` lane; no published model in hand can use the other two) · proposed (a new `link` member, an optional `meta.csv` column, and a per-class reference statistic; a feature, so an even minor; the pm sizes which) (S251, antonkulaga on [dna-seq/just-dna-compiler#55](https://github.com/dna-seq/just-dna-compiler/issues/55), 2026-12-23, for just-dna-curation) · **Owner** format (`scoring`, `MetaRow`), compiler (the model checks and the round trip) · *related* RM542, `@vocabulary-on-field`, `@optional-column-legal`, `@field-description-is-a-claim`
@@ -4502,6 +4519,56 @@ Candidates:
 
 Either is minor class: a new public attribute (1) or a changed outcome for one input (2). Docs half: ENRICHER.md's
 plan paragraph and a CHANGELOG entry.
+
+## RM666 — a non-human module cannot name most of its chromosomes: `variants.csv` accepts 1-22, X, Y and MT only
+
+**Severity** high for a non-human module, none for a human one · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-23, D31; the person asked for non-human modules in 0.14, and without this RM652's field labels a module that cannot be written) · **Owner** format (`spelling.py`, `VariantRow._validate_chrom`, the known-assembly table), compiler (the build-aware check) · *related* RM652, RM15, RM60, RM48, `@build-in-manifest-only`, `@validate-refuses-all`
+
+**Measured 2026-12-23 on `build/014-rm652` (d029ce2a).** A one-row dog module (`genome_build: CanFam3.1`,
+`species: 9615`) on chromosome 15 compiles, reverses and recompiles to the same `artifact.digest` and
+`content_signature`. The same row on chromosome 30 is refused: "chrom must be one of 1-22, X, Y, MT, got: '30'".
+Ensembl's karyotypes the same day: dog 1-38, cattle 1-29, horse 1-31, mouse 1-19, and cat `A1`-`A3`, `B1`-`B4`,
+`C1`, `C2`, `D1`-`D4`, `E1`-`E3`, `F1`, `F2`, so a cat module can name only X, Y and MT.
+
+**Why it is a move and not a wider set.** `_validate_chrom` runs on a row before the module's build is known. The row
+check accepts any contig some known assembly names, and a module-level check, in `validate` and `compile` alike, holds the
+row to its own build's contigs. The other tables' `chrom` cells are only folded today and stay as they are.
+
+**The rules.**
+
+1. **For GRCh38, GRCh37, T2T-CHM13 and any build the table does not know, exactly today's 25 contigs are accepted**, and
+   chromosome 30 is refused with today's words. A test holds this over every human build.
+2. The known-assembly table (RM652) gains, per assembly, its taxon and its contig names, taken from Ensembl's
+   `/info/assembly` or NCBI's report as `vrs.py`'s tables were, with a network-gated test that re-derives them. First set,
+   the assemblies just-dna-lite already lists: dog `ROS_Cfam_1.0`, `UU_Cfam_GSD_1.0`, `CanFam3.1`; cat
+   `F.catus_Fca126_mat1.0`, `Felis_catus_9.0`; cattle `ARS-UCD2.0`, `ARS-UCD1.2`, `UMD3.1`; horse `EquCab3.0`,
+   `EquCab2.0`; mouse `GRCm39`, `GRCm38`. MT is accepted for each, also where the listing omits it (dog, cat).
+3. One stored spelling per contig: `chrA1` and `a1` are stored `A1` (`@anything-keyed-is-normalized`).
+4. `VALID_CHROMOSOMES` keeps its members and its meaning, the human ones; the wider set gets a name of its own.
+5. An old reader refuses a row on a new contig, so INTEGRATION_0_14 § 1 gets a row.
+
+**Not in it:** resolving a non-human rsID or position, allele ids off GRCh38, PAR tables for other species. Those are RM15,
+and the tools go on declining them.
+
+## RM667 — the enricher's human-only passes write human facts into a non-human module, with exit 0
+
+**Severity** high for a non-human module, none for a human one · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-23, D31; needs RM652's field, so it cannot be a patch) · **Owner** enricher (every pass and drafter that takes a spec directory) · *related* RM652, RM68, `@write-the-sourcerow`, `@unreachable-not-absent`
+
+**Measured 2026-12-23 on `build/014-rm652` (d029ce2a).** A dog module (`species: 9615`, one row, gene `IGF1`) through
+`just-dna-enricher gene-metrics --offline` got a `gene_metrics.csv` row holding gnomAD's **human** constraint for IGF1
+(`ENSG00000017427`, pLI 0.78485), `status: resolved`, with gnomAD's licence row, exit 0 and no warning. Gene symbols are
+shared between species, and the pass never reads the build. By reading, `dosage`, `gene-validity` and `ld-pairs` have no
+build check either (the first two skipped offline, so they were not seen writing). `enrich` itself checks for GRCh38.
+
+**Decided.** A pass whose source is about humans refuses a module that **states** a non-human species, before any fetch or
+write, naming the species and the source. The gate reads the stated species only, so no published module is refused.
+
+- **Each command that takes a spec directory declares which species its source covers**, or that it is species-neutral
+  (`literature`: a paper is a paper). A walk over those commands and the public functions behind them asserts that each
+  declares one, so a new pass cannot miss it. The registry calls the functions, so the gate sits there, not in the CLI.
+- `enrich` over a non-human module declines the human links by name and writes no resolution row, as it does off GRCh38.
+- The refusal has a type of its own, so a host can tell it from an outage.
+- **Rejected:** a warning beside the rows. The rows are wrong, and a consumer joins on the gene symbol.
 
 # Not format scope
 

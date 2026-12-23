@@ -298,3 +298,22 @@ The lead asked, the pm ruled (654417674).
 
 **On § 3, agreed:** `evaluate_rules` withholds when an earlier rank's unknown rule could pre-empt a later conflict. That is
 step 4 as written: a collected outcome that rests on an unknown rule withholds the set, conflict or not.
+
+## 12. Addendum, 2026-12-23: species and build, one block of three items
+
+The person's call is D31. RM652 (built, amended), RM666 and RM667 land together or the cut waits for them: none is in the
+list of items that slip. Order: RM652's amendments, then RM666 (it extends the same assembly table and the same check in
+`validate`), then RM667 (it reads the field; the enricher tier, so its passes may be written beside RM666).
+
+**Charter.** Additive: optional keys, a wider accepted set under builds nothing published declares, two warning codes and
+a new `source` member (Principles 3 and 8). RM667's refusal reaches only a module stating a non-human species, which none
+published can. Nothing here fetches in the format or the compiler (Principle 2).
+
+**One proof for the block**, a reference example: a dog module with a real published variant on a chromosome above 22. It
+validates, compiles, reverses and recompiles to the same digests; `module_species` reads 9615 as stated; and every
+human-only pass refuses it.
+
+**INTEGRATION_0_14 owes the consumers:** `species` is an integer taxon id and the assembly is `genome_build`, both at the
+manifest's top level, and a consumer asks `module_species` rather than reading the keys. just-dna-lite's reader
+(`species.module_requirement`, 6607b3e) takes text only and looks for `assembly`, so it reads `species: 9615` as human
+on GRCh38; run 2026-12-23.
