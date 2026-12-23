@@ -368,7 +368,7 @@ gene_validity.csv False
 ('RM501', 'RM502', 'RM508')
 ```
 
-## 8. What 0.12 adds, and what to re-derive
+## 8. What 0.12 added, and what to re-derive
 
 For the measured effects of recompiling an older module, see [the 0.12 integration note](history/INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
 For modules carrying prediction models, see [Read a compiled prediction model](#read-a-compiled-prediction-model).
@@ -417,6 +417,106 @@ literature.csv False
 
 `clin_sig_concordance.csv` and `clin_sig_authority_calls.csv` answer `True` too, for the same ClinVar change as
 `clinical_assertions.csv` (RM518); the integration note says what each correction moves.
+
+## 9. What 0.13 adds, and what to re-derive
+
+0.13 is a fixes release. [Integrating 0.13](INTEGRATION_0_13.md) lists every change by surface. Raise the format
+tier first again: a 0.12 `just-dna-format` refuses every verification record a 0.13 enricher writes, because each
+carries the new `drafted_copies` field, and it refuses a manifest whose `compilation.warnings_summary` names one of
+the new warning codes ([old-reader breaks](INTEGRATION_0_13.md#old-reader-breaks)). What a recompile moves:
+
+- **`studies.parquet` gains `variant_loci`** (RM604): a study lead's placements, in the same struct as
+  `proxy_loci`, so `reverse` can restore them when no variant table carries the key. The column is written on
+  every `studies.parquet`, null where another table carries the key, so `artifact.digest` moves on every module
+  with studies. A reader that projects the old columns is unaffected.
+- **`content_signature` moves on a module with a DOI or ontology CURIE cell spelled other than its key form**
+  (RM545 part 1). The authored cells stay as written; only the hashed form is canonical now. Seven of the 24
+  reference modules moved.
+- **`weights.parquet.effect_unit`** can move from null to a stated unit where a site's studies spell it
+  differently only in whitespace (RM605). Where they really disagree the unit stays null and the compile warns
+  `study_effect_units_disagree`.
+- **`haplotype_site_without_ref`** (RM593) names haplotype sites whose omitted positions have no reference base in
+  the artifact. The module still compiles under `strict`.
+
+On a scratch copy of `reference_examples/longevity_studies`:
+
+```bash
+just-dna-compiler compile ./longevity_studies ./longevity_out
+```
+
+```python
+import json
+from pathlib import Path
+
+import polars as pl
+
+module = Path("longevity_out")
+manifest = json.loads((module / "manifest.json").read_text())
+studies = pl.read_parquet(module / "studies.parquet")
+
+print(manifest["compilation"]["warnings_summary"])
+print(studies.schema["variant_loci"] == studies.schema["proxy_loci"], studies["variant_loci"].null_count(), studies.height)
+```
+
+```text
+{'population_without_ancestry': 1, 'study_effect_units_disagree': 1}
+True 13 13
+```
+
+Every study key in this module is also in `variants.csv`, so all 13 `variant_loci` cells are null, and the column
+is still there. `needs_recompile` names the five items behind the move for a module compiled under 0.12.0:
+
+```python
+from just_dna_format.release_records import needs_recompile
+
+answer = needs_recompile("just-dna-compiler 0.12.0", "0.13.0")
+print(answer.complete, answer.manifest_fields)
+print(sorted(axis for axis, moved in answer.axes.items() if moved))
+print(sorted({change.item for change in answer.declared}))
+```
+
+```text
+True ('verification.checks',)
+['content_signature', 'manifest_fields', 'parquet_bytes', 'parquet_schema', 'warnings']
+['RM545', 'RM560', 'RM593', 'RM604', 'RM605']
+```
+
+Two readings change without a recompile. `pathogenic` and `benign` repeat the row's `clin_sig`, whoever made the
+call, so do not label them as ClinVar's: `clinvar` is the column that says whether ClinVar carries the variant, and
+from 0.13 a fresh PubMind draft sets the flags too (RM640, RM641; [SCHEMAS.md](SCHEMAS.md#where-the-three-valued-algebra-actually-lands)
+says who may set them). And all three packages now ship `py.typed`, so a strict type checker over your code reads
+their hints and may report calls it skipped before (RM544).
+
+What to re-derive, asked offline as before. This is what the 0.13.0 wheel prints:
+
+```python
+from just_dna_enricher.derivation_records import needs_rederive, rederive_reasons
+
+for table in ("resolution.csv", "sources.csv", "clinical_assertions.csv", "literature.csv", "gene_validity.csv"):
+    print(table, needs_rederive("0.12.0", "0.13.0", table))
+for release, change in rederive_reasons("0.12.0", "0.13.0", "resolution.csv").changes:
+    print(release, change.items)
+print(needs_rederive("0.12.3", "0.13.0", "resolution.csv"))
+```
+
+```text
+resolution.csv True
+sources.csv True
+clinical_assertions.csv False
+literature.csv False
+gene_validity.csv False
+0.12.3 ('RM631',)
+False
+```
+
+From 0.12.0 both `True` answers come from 0.12's patches (RM631 for `resolution.csv`). 0.13.0 also changed one
+derivation that the wheel's record leaves out: `enrich --rederive` on a coordinate-only haplotype site (no rsID)
+now writes its authored alleles as ALTs into `resolution.csv`, with their ids where available and a `left_aligned`
+verdict, and a recompile can then fill `vrs_id` in `haplotypes.parquet` (RM601,
+[corrected derivations](INTEGRATION_0_13.md#corrected-derivations)). So asked from 0.12.3, the 0.13.0 wheel answers
+`False`. The record names RM601 from 0.13.1, where the same script prints a `0.13.0 ('RM601',)` line and `True` on
+the last line. On the 0.13.0 wheel, make that call yourself: re-derive and recompile any module with
+coordinate-only haplotype sites.
 
 ## Read a compiled prediction model
 
@@ -475,7 +575,7 @@ the matched terms, labelled with its basis and coverage. See the
 They do not give the person’s disease risk. An altered Catalog score loses its published reference.
 `analytic_score_references.parquet`, when present, estimates a mean and SD from training frequencies under
 Hardy–Weinberg equilibrium and independent loci. The example has no analytic reference (`analytic_models` is
-zero). In 0.12 there is no composite model or calibration procedure beyond that analytic reference. Two
+zero). Through 0.13 there is no composite model or calibration procedure beyond that analytic reference. Two
 counted alleles at one site have dependent dosages. The format has no covariance for them, so the compiler
 withholds the analytic reference for a score that retains both.
 

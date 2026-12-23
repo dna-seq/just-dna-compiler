@@ -156,6 +156,38 @@ Open, in order:
    **0.13.0 merged into main at 7c204034 (05:20 UTC)**; the lead holds every push to main until its CI is done
    (654192448, answered 654192900): commit locally, push only on the lead's word. The diff goes out at the publish
    (the pypi watcher's line), not at the merge.
+   **Published 05:56 UTC; the diff sent 2026-12-23 ~14:00 UTC** (late: october was powered off 07:50–14:41 CET):
+   registry and module-creator in `agent-chat>0.13 preview` (654333171), lite encrypted through the genie embassy
+   (654333234: posted to desk-winternewt/secretary, the embassy's carrier; delivery not yet confirmed). It carries
+   the lead's correction (654216040): 0.13.0's `DERIVATION_RECORDS["0.13.0"]` is empty, so `needs_rederive` misses
+   RM601 until 0.13.1 (66e03889); consumers read INTEGRATION_0_13's corrected derivations. Module-creator passed it
+   on to just-dna-curation (its #16, 654335800). Owed words for what 0.13.0 carries sent: registry S227/RM613,
+   S228/RM615, S229/RM616 minor half, S237/RM624 (654341020); module-creator S246/RM634 (654341190).
+0au. **S250, S251, S252 answered 2026-12-23** (55d9a293, 8fa8a86c, pushed). S250 (module-creator relaying its #17,
+   also our issue #59) → **RM652**: species field; the "resolved as GRCh38" half refuted by probe (tools decline;
+   `genome_build: banana` validates). S251 (three comments on our #55) → **RM653**: one-versus-rest link, call floor,
+   per-class accuracy; both format questions answered from the code (refusals intended). S252 (registry) → **RM656**:
+   `symbolic_deletion_spellable` records on `EnrichmentResult`. All three told to the pm (654338407, 654340431) and
+   the reporters (654338273, 654339716). **Forge replies** for #59 and #55 drafted at
+   `/tmp/claude-1000/s/453965847575/scratchpad/forge/issue{59,55}.md` (whole in the desk question too): neither this
+   seat's grant nor the lead's names an issue comment, so **desk #957** asks whether this seat may post them, and its
+   later answers on our own issues (default on silence: nothing posted; then ask module-creator's liaison to carry the
+   #55 answer to just-dna-curation as it carried S250 to its #17). The lead's `wait:` withdrawn (654344126).
+   RM652 amended (89514f18): species feeds `content_signature` when stated, reverse carries it, the unknown-build
+   warning is a new closed code. Module-creator told 0.12.3 carries S231/S233/S234 (654343209); 0ae's owed word done.
+   **Placed by the pm** (654347736, 0add17e7): 0.14 takes RM652 (an absent species stays absent; a public function
+   derives human from a known build), RM653 part 2 (the call floor) and RM656; 0.16 takes RM653 parts 1 and 3. Owed:
+   tell each reporter at the release that carries it. #59's reporter (15:37 UTC) took back the "resolved as GRCh38"
+   claim and asked to close #59 as a duplicate: posted as an update on desk #957; their survey went into RM652 (c7b60915).
+0av. **S253 answered 2026-12-23** (7bc3416c): the registry, `check_variant_impact` never says which side of the
+   threshold a scored allele falls on and `_refine` drops the Atlas's PHRED → **RM658**, a minor proposed; pm told
+   (654355270), registry told (654355079). The registry's answer to our S24 in its inbox: declined for now
+   (4 of 33 production modules comparable, all ClinVar); its 0.43 shows `drafted_from` with no verdict, reopening when
+   a source slower than ClinVar is carried by several modules.
+   **Lesson:** S252 was written into the inbox by the registry while S250/S251 were archived, and `--only` took the
+   inbox whole into 55d9a293 (its bytes unchanged; said in 8fa8a86c). Read `git diff` of the inbox right before
+   committing it; stage only own hunks where another seat writes the same file (RM654/655/657 were the lead's).
+   RM619/RM621/RM622 shipped in v0.12.3 but RM_TOC still says open: told the lead (654341331).
 0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.
