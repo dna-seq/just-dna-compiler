@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM642: live CPIC recommendations give one gene's activity score as text (a minor, for 0.14)
+
+`CpicClient.recommendations` used to return CPIC's whole score map in
+`CpicRecommendation.activity_score`. It now returns the requested gene's score as `str | None`,
+just like the snapshot client. Both preserve `≥3.0` and `n/a` and return `None` for a blank or
+missing score. Snapshot files and drafted rows are unchanged.
+
 ## 2026-12-23 — RM587: selector counts join the ordinary meta rows even among rules (a minor, for 0.14)
 
 The manifest now indexes `meta.parquet` directly, skipping rule rows. A count and a

@@ -7554,6 +7554,10 @@ separate step.
   `*2` in CYP2C19 are different alleles.
 - **CPIC activity scores are inequality strings** (`"≥3.0"`, `"n/a"`), not numbers, so they do not drop
   into `MeasureBinRow`'s numeric bounds; the raw string is carried and the parsing left to a human.
+  On both live and snapshot recommendations, `CpicRecommendation.activity_score` holds the requested
+  gene's score as text. The live client and snapshot builder use `cpic.recommendation_score(row, gene)`
+  to select that gene from CPIC's `activityscore` map and trim surrounding whitespace. A missing or
+  blank entry gives `None`. The literal `n/a` stays text.
 - **Coordinates are 1-based** in both (verified against Ensembl for rs4244285 → chr10:94781859, which
   PharmVar, CPIC and our own resolution all agree on). Do not convert.
 - **CPIC recommendations are keyed by (gene phenotype, drug, clinical context) and the contexts

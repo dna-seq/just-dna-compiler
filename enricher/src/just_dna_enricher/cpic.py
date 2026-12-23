@@ -71,6 +71,7 @@ from just_dna_enricher.parquet_reads import (
     SnapshotRow,
     _optional_integer,
     _required_text,
+    _stripped_text,
     _text_cell,
 )
 
@@ -225,7 +226,7 @@ class CpicRecommendation:
     classification: str | None = None
     recommendation: str | None = None
     implication: str | None = None
-    activity_score: str | dict[str, str] | None = None
+    activity_score: str | None = None
 
 
 # CPIC's recommendation `classification` → `vocab.VALID_RECOMMENDATION_STRENGTH`. `n/a` is absent on
@@ -325,6 +326,12 @@ class CpicRecord(TypedDict, total=False):
     implications: dict[str, str]
     activityscore: dict[str, str] | None
     sequence_location: CpicLocation
+
+
+def recommendation_score(row: CpicRecord, gene: str) -> str | None:
+    """Read one gene's score as text, preserving CPIC's inequalities and literal `n/a`."""
+    scores = row.get("activityscore") or {}
+    return _stripped_text(scores.get(gene))
 
 
 # The gene queries and the snapshot builder index these keys directly, when selected.
@@ -580,7 +587,7 @@ class CpicClient:
                     classification=map_classification(row.get("classification")),
                     recommendation=(row.get("drugrecommendation") or "").strip() or None,
                     implication=(implications.get(gene) or "").strip() or None,
-                    activity_score=(row.get("activityscore") or None),
+                    activity_score=recommendation_score(row, gene),
                 )
             )
         return sorted(out, key=lambda r: (r.population, r.phenotype))
