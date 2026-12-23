@@ -5,16 +5,35 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
-- **18:40 UTC (after /data's reformat, ~17:50-18:20; the person had every process on /data stopped):** RM620's
-  acceptance rerun (my /data sweep killed the first one's pytest). `0131-clients` round 1 committed 94081d41, pushed;
-  an Opus reviewer reads the whole build (report `data/interim/review-0131-clients-r1.md`), then acceptance.
-  `0131-compiler` re-syncing and both 0.13.1 builds launched by `scratchpad/prep0131.sh` (log
-  `data/interim/items0131/prep-0131-rerun.log`). meta.csv lane: 0.14 merged in (8075bd8e), review r0 at
-  `data/interim/review-014-meta-r0.md`, **Codex round 1 running** (brief `items014/item-meta-r1.md`, out
-  `data/interim/codex-out/014-meta-r1`); the pm asked (654417674) on three departures, defaults in the brief. At its
-  landing file RM28's residual (the phase probe's 17 original inputs) as a new RMn. RM656's open question (handoff d)
-  still to settle before its acceptance.
-
+- **STATE AT 19:35 UTC 2026-12-23** (reset at 315k; everything pushed). uv: prefix `UV_CACHE_DIR=$HOME/.cache/uv`
+  and use `uv run --no-sync --offline` for tests (/data hangs since its reformat; the sysadmin moves uv's cache to
+  /cache later); `data/interim/uv-cache-tmp` is mine to delete once no run uses it. october may reboot 20:15-21:15:
+  a run killed by it is restarted.
+  - **RM656 landed** on 0.14 (d7f41469, pushed; touched tests 95 passed; residuals none). **Acceptance queue:**
+    **meta.csv lane** running since ~19:45 (ff802663, 0.14 merged in) → **0131-clients** (cac5224f, target main). Land with
+    `.claude/land-build.sh` (0.14: ff `.worktrees/014` first; main: the primary checkout), join INTEGRATION_0_14's
+    public-names table if a merge splits it, rerun touched tests, push.
+  - **meta.csv lane at landing:** file RM28's residual (recover the phase probe's 17 original inputs; 12 of
+    `test_meta_phase.py`'s cases are reconstructed and marked) as a new RMn with `.claude/file-item.py`, name it in
+    RM28's Residuals line; RM587's residual is built. Then RM652 (waits on this lane) and PROPOSAL_0_14 § 10's waves.
+  - **0131-clients** reviewed (Opus r1 + Codex r2 + lead fix 0bd13b74: the partial currency record names withheld ids).
+  - **0131-enricher**: Opus review `data/interim/review-0131-enricher-r1.md`; Codex round 1 running
+    (`items0131/item-enricher-r1.md`, out `data/interim/codex-out/0131-enricher-r1`): the three private cross-tier
+    imports replaced by the public `identity_placements` (lead's call, option C) plus an AST guard, the allele list
+    whole, a non-zero count test, the help text, docs; the overlay question reproduced first. Correspondence told of
+    the downstream `*1` rule change (654436099). Then commit, read the diff, acceptance.
+  - **0131-compiler**: raw da0060c9; Opus review done (`data/interim/review-0131-compiler-r1.md`, classes A-E). **Codex
+    round 1 running since 19:44 UTC** (`items0131/item-compiler-r1.md`, out `data/interim/codex-out/0131-compiler-r1`):
+    one private `_positional_outcome` shared by fill and detail (A1), refused rows recorded where refused (A2), RM655
+    built with its premise corrected (`licensing.csv` is the current spelling), pinned phrases and stale READMEs (C),
+    one example shape (D), a header-only `resolution.csv` named apart (E, lead's call). Then read the diff, acceptance.
+  - **0.14 wave 2 started 19:55 UTC** (PROPOSAL_0_14 § 10): Codex builds `014-rm647` (parts 2+3), `014-pgs`
+    (RM551+RM552+RM574) and `014-rm566` (repair 2), items `data/interim/items014/`, launched by
+    `items014/launch-wave.sh` (log beside it). Next: RM594+RM592 after the meta.csv lane lands; RM625 and RM533 after
+    `0131-enricher` lands and main merges into 0.14 (`pgx_draft.py` shared). RM28's residual body drafted in the
+    scratchpad (`rm28-residual.md`): file it at the meta lane's landing.
+  - **The 0.13.1 cut owes:** INTEGRATION_0_13's 0.13.1 section; the plan hygiene below; RM657's sweep note (eight
+    examples' currency `detail` moves on re-enrich).
 - **0.13.1 building on main (2026-12-23 ~16:40 UTC, after a /clear; the notes' earlier "UTC" stamps read about an hour
   ahead, they were CET).** Roster derived from the pm's sizing: RM651, RM645, RM654, RM419 (Ensembl pair) in Codex
   `.worktrees/0131-clients`; RM632, RM655, RM649, RM635, RM636 in `0131-compiler`; RM602 (reproduce first), RM603,

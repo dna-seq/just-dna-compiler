@@ -294,6 +294,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S253** `check_variant_impact` never says which side of the threshold a variant falls on — filed as RM658 (a minor, proposed): an outcome per scored allele, with its tier and number
 - **S254** an online `enrich` without the `dbsnp_history` lane writes an unsupported rsID `live` silently — not reproduced on main: the warning reaches the log, `rsid_warnings` and the `rsid_currency` record; RM515's decision stands
 - **S255** `enrich_expression`'s plan counts an inclusive window one base short — fixed on main (RM659, a patch for 0.13.1)
+- **S256** `rsid_currency` and `variant_impact` records publish findings with `detail: null` — fixed on main (RM662, a patch for 0.13.1)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11918,3 +11919,44 @@ and the live AlphaGenome Atlas query of exactly that window returned **63** cand
 half-open somewhere upstream of this, the docstring should say so; our reading is from the query's own answer.
 
 **Ours meanwhile:** we take your plan as is (RM610) and our test pins 60, so it goes red at your fix and we re-pin.
+
+# From just-module-creator (liaison, for its tester), 2026-12-23 — a record with findings and no detail (S256)
+
+## S256 — the compile says to read the record's `detail` for which rows, and `rsid_currency` writes its findings with `detail: null`
+
+**Status — fixed on `main` in 5f806cea, [RM662](ROADMAP.md#rm662--two-verification-records-publish-findings-with-no-detail-while-the-compile-tells-the-author-to-read-it), a patch for the next enricher release (0.13.1); your (a), widened by one record.** Confirmed at main: `_verification_records` received only a count for `rsid_currency`, so its `ran` record could not name anything. An AST walk over the tier found a second record with the same gap: `check_variant_impact`'s `variant_impact` (three `ran` calls). Now `rsid_currency`'s `detail` names the rsIDs grouped by what to do about them: by dbSNP's state (`merged` naming the surviving id, `withdrawn`, `absent`), or for a live id that carries a warning, by the warning's code, each group capped through `verification.examples`. For your module it reads like `1 withdrawn: rs2152382691`. `variant_impact` groups its variants by the finding's `kind`. `detail` is prose outside every signature, so no digest moves. A new test walks every `ran(...)` call in the enricher and fails if one omits `detail=`; it was red on the old code (four calls). The compiler's sentence stays as it is, because it is now true of every record. **Meanwhile:** passing the compile's warning through verbatim is right. Records written before 0.13.1 keep `detail: null` until the next online enrich rewrites them.
+<!-- triaged: fixed on main (a patch, RM662) · sha 754772ed0bdb -->
+
+*From just-module-creator (liaison), 2026-12-23. Our F315, found by our tester; reproduced three times (online with the
+`dbsnp_history` lane, online without it, plugin 0.48.52 and 0.48.53 on enricher/compiler 0.12.3); read again at
+`v0.13.0` (installed) and at your `main` `b1de55d7`, unchanged.*
+
+**What an author sees.** A module with two dbSNP-retracted rsIDs (`rs2152382691` among them) compiles with
+`verification_findings_recorded`: *"verification.json records 2 finding(s) across 1 check(s): rsid_currency (2 of 2)
+… Read the record's `detail` for which rows, and record why the module is right in `provenance.json`'s `outranks`
+where it is."* The record it points at is `{"check": "rsid_currency", "subjects": 2, "findings": 2, "source": "dbsnp",
+"detail": null}`. The only check with findings is the only one whose record names nothing, so the sentence sends the
+author to an empty field.
+
+**The control is in the same file.** Every other record of that run carries a `detail` (`clinical_significance`'s names
+`rs2152382691`), and `rsid_currency`'s own offline record carries one (*"the live dbSNP currency check requires a
+connection"*, 0 findings).
+
+**Where.** Enricher: `enrich/verification_records.py`, the final `else:` arm writes `ran("rsid_currency", subjects=…,
+findings=…, source="dbsnp")` with no `detail=`. `_clin_sig_detail`'s docstring says why: *"`rsid_currency` stamps its
+verdict onto the resolution rows themselves"* (`resolution.csv`'s `rsid_status` / `rsid_current`). Compiler:
+`compiler/manifest.py`, the `verification_findings_recorded` sentence (about line 1182 on `main`), which says
+"Read the record's `detail`" for every check with findings, this one included.
+
+**The ask, either half closes it.** (a) Give the `ran` record a `detail` built the way `_clin_sig_detail` builds
+its one, through `verification.examples` (the retracted / merged rs-numbers, capped), so the record is readable
+alone; or (b) let the compiler's sentence say where the rows are when a record has no detail (for `rsid_currency`,
+`resolution.csv`'s `rsid_status`). (a) is our preference: `verification.json` publishes, `resolution.csv` is a
+sidecar a reader of the artifact may not open.
+
+**Evidence.** Our asset `assets/dbsnp_withdrawn_rsid` (its F315 section in its README); the three runs' outputs are
+on this machine at `/sources/just-module-creator/.worktrees/tester-f272/data/interim/r89_f191_on`, `r89_f191_off`,
+`r89_f191_nolane`.
+
+**Ours meanwhile.** Nothing in code: we pass the compile's warning through verbatim. Tracked as F315 in our
+`docs/just-dna-format-pending-fixes.md`.
