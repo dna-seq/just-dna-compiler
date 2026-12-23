@@ -294,6 +294,9 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 20
    restore with `git fetch BUNDLE BRANCH:BRANCH` (it needs `origin/main`). Remake it after any new commit on one of them.
 0b. Done 2026-12-19: the pin is v0.1.387, the explicit `duties = "upstream-read"` line is gone from `[seat.correspondence]`;
    `duties_of` still resolves `upstream-index upstream-read` from the preset.
+0c. **/data was reformatted 2026-12-23 (btrfs; october-mx/sysadmin 654416867)**: `/data/just-dna-cache` is empty and
+   writes there crawl (654422633: write nothing new to /data; run uv with `UV_CACHE_DIR=$HOME/.cache/uv`). Item 1's
+   re-pull and hash check of every lane waits for the new `/cache` partition the sysadmin will announce.
 1. **The data disk (`/data`, Magnesium) is failing; it did not move on Friday 2026-12-11**: on 12-12 `/data` is still
    ntfs3, and the incident's Next waits on the replacement drive (desk #656, the person buys). Our `.venv` checked
    clean on 12-12 against every RECORD sha256 (20,474 files; the uv cache's 7 damaged packages are not ours). (october-mx
