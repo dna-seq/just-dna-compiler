@@ -3485,7 +3485,7 @@ intercepts. Each equation uses the existing packed estimate, placement, strand a
 counts term decisions by class and groups refusals by reason. The HIrisPlex eye model validates and round-trips.
 The drafter does not read long tables.
 
-**Residuals** to file: Draft class models from long supplements with one class, variant and coefficient per row. (The ENRICHER module-map row for wide class models was written in review.)
+**Residuals** RM660 (draft a class model from a long supplement, one class, variant and coefficient per row). The ENRICHER module-map row for wide class models was written in review.
 
 ## RM621 — `conclusion_names_other_genotype` reads a genotype named as a comparison group ("compared with people who carry C/C") as text copied from that row: 24 of 24 false on a real module
 
@@ -4393,6 +4393,55 @@ about stays `straddles`, with the snapshot as its tier: unknown, never a side.
 
 **Downstream.** The registry reopens its Atlas leg on `/check?variant_impact=` once a refined variant carries its
 outcome.
+
+## RM659 — `enrich_expression`'s plan prices an inclusive window as `end - start` bases, one short, and a one-base window as free
+
+**Severity** low · **Status** open — **a patch, decided: 0.13.1** (built on main by the correspondence seat, a slip of one base with no surface change) (S255, just-module-creator's liaison, 2026-12-23, at v0.13.0) · **Owner** enricher (`expression`, `atlas_client`) · *related* RM610, RM566, `@start-1based`
+
+**Confirmed on main after 0.13.0.** `enrich_expression` sets `estimated_snvs = max(0, end - start) * SNVS_PER_BASE`, and
+`_cost_note` prints `querying {end - start} bp`. The query it prices asks `AtlasClient.iter_interval` for
+`_interval(chrom, start - 1, end)`: the 0-based half-open proto interval of the 1-based **inclusive** window, so
+`end - start + 1` bases. The walk's stop rule agrees (`last_position >= end`: the last base asked is `end`). The plan is
+one base short at every width, and a one-base window (`start == end`) plans 0 SNVs and 0 s for a query that runs. The
+reporter's HFE window 6:26092903-26092923 plans 60; the live Atlas answered 63 (their `assets/atlas_dry_run_queries_hfe`,
+2026-12-15). `score_interval`'s docstring says "every scored variant in `[start, end)`" beside "1-based VCF positions",
+which is the half-open reading the code does not implement; the test of the plan computed its expected value with the
+same `end - start`, so it could not see the defect.
+
+**Fix.** One width function, `end - start + 1`, read by the estimate and by the cost note; the docstring says
+`[start, end]`, both inclusive; the test derives the width from the interval the real client sends, and pins the
+one-base window at `SNVS_PER_BASE`. `estimated_snvs` and `estimated_seconds` move by one base's worth on every plan: a
+consumer pinning 60 for the reporter's window reads 63 (module-creator said it re-pins at the fix).
+
+**Built on main, 2026-12-23**, as above: the new test is red on the old code (60 against 63, 0 against 3).
+
+## RM660 — `draft_model_terms` reads a class (multinomial) model only from a wide table; a supplement printing one class, variant and coefficient per row cannot be drafted
+
+**Severity** low · **Status** open — **a minor, proposed** (RM620's residual, filed by the lead at its landing on 0.14, 2026-12-23) · **Owner** enricher (`draft_model_terms`, `draft-model-terms`) · *related* RM620, RM653, `@draft-appends`
+
+**What is missing.** RM620 (0.14) drafts a class model from a supplement with one column per class: the author names the
+reference class and the sign convention, a named row supplies the intercepts, and each equation reuses the packed
+estimate, placement, strand and append checks. Many published class models print the same numbers long instead: one
+row per (class, variant, coefficient), the intercepts as rows of their own. Such a table has to be pivoted by hand
+before the drafter reads it, and the pivot is where a class or a sign gets lost.
+
+**Wanted.** A long-table mode beside the wide one: the author names the class column, the variant column, the
+coefficient column and how an intercept row is marked; the drafter builds the same equations the wide mode builds,
+through the same checks, and refuses a class with no intercept row or a variant stated twice in one class. Tested
+with one model drafted from both shapes, asserting the two drafts equal.
+
+## RM661 — a scaffolded `identity` outcome carries a `conclusion` placeholder that protects no decision, so every author clears it by hand
+
+**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-23, seen across RM620's and RM619's drafts) · **Owner** compiler (the scaffold), format (`@stub-cannot-compile`) · *related* RM542, RM619, RM620, `@placeholder-protects-decision`
+
+**What happens.** Since RM542 a drafted scored model's `identity` outcome row is written with a `conclusion`
+placeholder. A placeholder exists to protect a decision the author must make (`@placeholder-protects-decision`), but
+here there is none to make: a scored row forbids a finding, and RM619 already leaves the cell empty where it drafts the
+same row. So the placeholder only stops the module compiling until the author deletes it, the same edit every time.
+
+**Fix.** The scaffold leaves `conclusion` empty on an `identity` outcome of a scored model, as RM619's drafter does; a
+test drafts such a model and asserts it validates with no hand edit, and that a placeholder still appears wherever a
+conclusion is a real decision.
 
 # Not format scope
 

@@ -557,7 +557,7 @@ def test_plan_stops_before_any_page_and_prices_the_same_interval_as_a_query(
     assert plan.interval == query.interval == stub.asked[0][:3]
     assert plan.interval is not None
     _, start, end = plan.interval
-    snvs = (end - start) * SNVS_PER_BASE
+    snvs = (end - start + 1) * SNVS_PER_BASE  # inclusive at both ends (RM659)
     assert plan.estimated_snvs == query.estimated_snvs == snvs
     assert plan.estimated_seconds == query.estimated_seconds == snvs / MEASURED_SNVS_PER_SECOND
     assert plan_cost == caplog.messages
@@ -652,7 +652,7 @@ def test_cli_plan_prints_the_query_and_cost_without_connecting(
     connect.assert_not_called()
     assert "interval: 6:26089000-26091000" in result.stdout
     assert "min_score: 0.25" in result.stdout and "max_rows: 12" in result.stdout
-    snvs = (26091000 - 26089000) * SNVS_PER_BASE
+    snvs = (26091000 - 26089000 + 1) * SNVS_PER_BASE  # inclusive at both ends (RM659)
     assert f"{snvs:,} SNVs" in result.stdout
     assert f"{snvs / MEASURED_SNVS_PER_SECOND:.2f} seconds" in result.stdout
     assert "written:" not in result.stdout

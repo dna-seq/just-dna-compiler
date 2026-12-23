@@ -281,3 +281,20 @@ was decided. All four are additive; RM652 adds a warning code, so it gets a row 
 
 **If something slips.** An item unbuilt when the rest is ready moves whole to 0.16, and the pm says so here. The first to
 go are RM609 and RM496, since nothing waits on them.
+
+## 11. Addendum, 2026-12-23: three departures the `meta.csv` lane's review raised, ruled
+
+The lead asked, the pm ruled (654417674).
+
+1. **`call_floor`: overruled. A blank counts as a value, as it does for `weight_coverage_floor`.** Every outcome row of a
+   model states the same floor, or none does; a mix is refused. Two floors on one row must not read a blank two ways, and a
+   consumer reading one outcome row with a blank would name that outcome below the floor its sibling row states. The
+   price is one repeated number on a handful of rows, on a new column, so nothing published is refused.
+2. **A `rule_set` row needs no other finding: kept.** Its required `phenotype` is the finding, the outcome's label.
+   `rule_set` stands in `REQUIRED_ANY_OF` as `link` does. A `min_count` row outside a set still needs a finding.
+3. **`meta.parquet` carries `call_floor` only when a row states one: kept.** A reader needs the "no such column" branch in
+   any case, for every artifact compiled before 0.14, and it means the same: no floor. INTEGRATION_0_14 also says what an
+   older reader does with a stated floor: it ignores it and names an outcome below it.
+
+**On § 3, agreed:** `evaluate_rules` withholds when an earlier rank's unknown rule could pre-empt a later conflict. That is
+step 4 as written: a collected outcome that rests on an unknown rule withholds the set, conflict or not.
