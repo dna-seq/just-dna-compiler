@@ -4123,6 +4123,25 @@ canonical spelling needs an HGNC symbol table, which the format tier does not ho
 reports two modules that differ only by a gene's case. Both can be met before this item ships: the first by a
 snapshot lane the compile path may read, the second by any report.
 
+## RM651 — one malformed leaf aborts a whole gnomAD or E-utilities call, a replayed seqrepo interval raises a bare `TypeError`, and a synonym's withhold costs a GET
+
+**Severity** low · **Status** open — **a patch, decided: 0.13.1** (0.13 review round 2's R2-A, R2-B and R2-C, placed by the pm 2026-12-23, 654181982: no wrong value is written, the failure is loud, and no real reply with such a leaf has been seen, so it does not reopen the cut) · **Owner** enricher (`gnomad`, `eutils`, `sequences`, `ensembl`) · *related* RM646, `@client-exception-contract`, `@unreachable-not-absent`
+
+**What happens.** RM646's round-1 repair (K1) reads every leaf of a reply. Where a client's call already aborted on any
+error, a leaf it now refuses throws away every other subject's good answer in the same call, earlier batches included:
+`gnomad.py:335` (a population `id` of null), `:674` (`ac` of `{}`), `:751` (a constraint `pli` of `{}`), and
+`eutils.summary_record` (`eutils.py:384` on replay, `:411` live). Re-run on acceb77f: a two-variant gnomAD batch with
+one `{"id": null}` raises `GnomadError` and the good variant is lost; `frequencies.py:317-320` then reports the whole
+pass as "gnomAD could not be reached" (R2-A). Round 1's C3 repair missed one replay site: `sequences.py:390` reads a
+stored seqrepo interval through `_text_cell`, so a stored `7` raises a bare `TypeError` (R2-B). In the Ensembl batch
+reader a record with a malformed `synonyms` list is withheld under its own name only, so an rsID reached through a
+synonym goes to a GET (R2-C, one extra request, no wrong answer).
+
+**The repair, decided.** Withhold per subject and raise only when nothing in the call was readable; the contract
+test's matrix gains rows holding one good and one bad subject, over live, replay and two batches, asserting the good
+one is still answered. The replay walk covers every `answers.read(` caller as one mechanism (R2-B). The synonym arm
+withholds under every name the record carries (R2-C); a non-record value going to GET stays as its docstring says.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

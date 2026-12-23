@@ -63,7 +63,8 @@ sent at d537508f; INTEGRATION_0_13 § 5 names what changed since.
 - **Reviews:** round 1 (three-leaf, on 9ebfd412) gave six classes, all built into the release: C1, a blocker (the
   aliases above), K1 with C2 and C3 (RM646 reads every leaf of a reply), C4 (CIViC drafts are a fixed point of
   `upgraded()`) and C5 (no `assert` in shipped code). Round 2 (three-leaf, on acceb77f) found no blocker.
-- **Known issues:** <!-- cut-release: fill -->
+- **Known issues:** INTEGRATION_0_13 § 4: RM637, RM642, RM643, RM647 parts 2 and 3, RM633, and RM651 (round 2's
+  classes, for 0.13.1).
 - **Residuals:** each shipped item's, in ROADMAP_HISTORY; RM650 (the gene fold RM545 parked) filed at the cut.
 - **Gates at the cut:** <!-- cut-release: fill -->
 

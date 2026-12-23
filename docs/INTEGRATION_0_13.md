@@ -383,6 +383,10 @@ Each line names the `RMn` that carries it. Filed while 0.13 was built, open at t
   reader taking a bare number such as `12345` for rs345, is fixed in 0.13: it landed on `main` as a patch and the
   branch holds `main`.
 - **`RsidStatus.live_asked` reads `True` for an rsID the answer store replayed** (RM633, planned for 0.14).
+- **One malformed reply for one variant can make the frequency pass report gnomAD as unreachable**, losing the other
+  variants' answers in that call; an E-utilities summary batch behaves the same, and a corrupt stored seqrepo interval
+  raises a bare `TypeError`. A rerun asks again. No such reply has been seen from either service (RM651, review round
+  2's R2-A and R2-B, the first patch after 0.13.0).
 
 ## 5. What changed since the preview
 
@@ -402,4 +406,4 @@ The preview went out at d537508f on the `0.13` branch (2026-12-23). The release 
   condition, so `python -O` no longer removes a check.
 - **From `main`:** RM647 part 1 (above, § 4) and S249's reworded `conclusion_lay` and `conclusion_concise`
   descriptions (no value, check or key changes).
-<!-- cut-release: fill — round 2's placed classes, if any are built into the cut -->
+- **Review round 2** found no blocker; its three classes go to the first patch (RM651, § 4).
