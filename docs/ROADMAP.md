@@ -4432,6 +4432,15 @@ same row. So the placeholder only stops the module compiling until the author de
 test drafts such a model and asserts it validates with no hand edit, and that a placeholder still appears wherever a
 conclusion is a real decision.
 
+**Built (2026-12-23, on the `main` branch).** RM619's compiler scaffold already leaves the outcome's
+`conclusion` empty. The test now fills the model's other decisions and validates it without clearing that
+cell. A claim with only its conclusion left to decide still fails compilation. The compiler cannot validate
+a wholly untouched stub because the author must still choose the members, link and terms. The separate
+supplement drafter wrote the unwanted placeholder: the lead changed `prs_supplement_draft._outcome` to stub
+nothing (2026-12-24), so a drafted model validates with no hand edit, and ENRICHER.md and ENRICHING.md say so.
+
+**Residuals** none
+
 ## RM662 — two verification records publish findings with no `detail`, while the compile tells the author to read it
 
 **Severity** low · **Status** open — **a patch, decided: 0.13.1** (built on main by the correspondence seat: prose in an existing field, outside every signature) (S256, just-module-creator's liaison, 2026-12-23, at v0.13.0) · **Owner** enricher (`enrich.verification_records`, `alphagenome_check`) · *related* S70, RM658, `@dont-discard-computed`, `@warning-text-is-api`
@@ -4486,6 +4495,14 @@ hashes a species-stating module from the stripped config.
 **Fix.** Hash the config the compile validated (RM652's `_signature_for_config`) on every path, and drop the
 fallback branch in `compile_module`. That moves the stamped signature of the modules above to the value their reverse
 already reproduces; the patch's sweep names them, and the round-trip gate gets the probe above as a test.
+
+**Built (2026-12-23, on the `main` branch).** The compile hashes the authored rows with the build and defaults
+from the configuration it validated after stripping authority keys. Pre-flight and compile share the same keys
+even when given an iterator. The round-trip test compares both laps of the stamped GRCh37 example with
+the unstamped original. The standalone reader keeps its fallback for YAML it
+cannot load. No schema or parquet changed.
+
+**Residuals** none.
 
 ## RM665 — a plan without an Atlas client raises after pricing the interval, so the estimate it computed is lost
 
