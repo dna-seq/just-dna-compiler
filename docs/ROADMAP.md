@@ -4572,7 +4572,7 @@ write, naming the species and the source. The gate reads the stated species only
 
 ## RM668 — `check_variant_impact` asks the Atlas with no `declared_use`, while ENRICHER's check table says an undeclared run asks nothing
 
-**Severity** low · **Status** open — **a minor, proposed** (a residual of RM658's build, filed by the lead 2026-12-24; the pm sizes it and picks the reading) · **Owner** enricher (`alphagenome_check.check_variant_impact`, `alphagenome check`) · *related* RM658, RM193, `@declared-use-third-axis`, `@acquisition-gate-is-not-a-read-gate`, `@pgx-research-only`
+**Severity** low · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: reading (b); a residual of RM658's build, filed by the lead 2026-12-24; the pm sizes it and picks the reading) · **Owner** enricher (`alphagenome_check.check_variant_impact`, `alphagenome check`) · *related* RM658, RM193, `@declared-use-third-axis`, `@acquisition-gate-is-not-a-read-gate`, `@pgx-research-only`
 
 **What is wrong, read on 0.14 at RM658's build.** `check_variant_impact` takes no `declared_use`, and with `threshold`
 set and a client present it asks the Atlas for every straddling allele. ENRICHER.md's check table says of this row
@@ -4586,6 +4586,14 @@ the tier that no `declared_use` gates. (b) The table is right: add `declared_use
 under a declared non-commercial use, leaving each straddling allele `straddles` at the snapshot tier with a
 could-not-ask reason otherwise. Cost: an existing caller who sets a threshold and declares nothing stops getting
 refinements (the registry's `/check?variant_impact=` leg among them) until it declares.
+
+**Decided, the pm (2026-12-24): (b).** The Atlas's other pass, `enrich_expression`, already gates on `declared_use`
+(`expression.py`), and one source may not have two rules; the table has promised it since 0.7. `declared_use` goes through
+`effective_declared_use`, so a module whose licence row records a non-commercial use needs no new flag, and `alphagenome
+check` takes `--use`. A declared commercial use refuses, as it does there. An undeclared run still compares against the
+local AVI scores: only the Atlas question is skipped, with its reason. It lands before the 0.14 cut, so RM658's numbers never
+ship ungated, and INTEGRATION_0_14 tells the registry its leg must pass a use. Rejected: (a), which would make this the
+tier's one non-commercial fetch with no gate.
 
 **Residuals** none yet.
 
