@@ -44,6 +44,7 @@ import duckdb
 import polars as pl
 from just_dna_compiler.draft import DraftReport, PartialRow, append_partial_rows, partial_signature
 from just_dna_format.alleles import trim_allele
+from just_dna_format.derive import stat_significance_from_state
 from just_dna_format.keys import cell_key
 from just_dna_format.snapshot import SnapshotRelease, read_release
 from just_dna_format.spec import StudyRow, VariantRow
@@ -437,8 +438,10 @@ def _variant_row(row: SnapshotRow) -> PartialRow:
 
     `state` is filled from `direction` because the two are the same claim at different granularity for
     exactly these two members — and it is filled here rather than derived at compile, because
-    `@axes-passthrough` bars the compiler from crossing them.
+    `@axes-passthrough` bars the compiler from crossing them. Neither direction states a statistical
+    test, so write the same unknown significance that upgrading this state would supply.
     """
+    state = "risk" if row["direction"] == "risk" else "protective"
     cells = {
         "rsid": row["rsid"],
         "chrom": row["chrom"],
@@ -447,7 +450,8 @@ def _variant_row(row: SnapshotRow) -> PartialRow:
         "alts": row["alt"],
         "gene": row["gene"],
         "direction": row["direction"],
-        "state": "risk" if row["direction"] == "risk" else "protective",
+        "state": state,
+        "stat_significance": stat_significance_from_state(state),
         "phenotype": row["disease"],
         "trait_efo_id": trait_curie(_text_cell(row["doid"])),
         "conclusion": _evidence(row),
@@ -498,9 +502,9 @@ def _fold(partials: Sequence[PartialRow], *, dataset: str | None) -> tuple[list[
     folded = 0
     for group in ordered:
         first = group[0]
-        if first.model is VariantRow:
-            # Only rows that agree on both cells can share a variant conclusion.
-            assert len({(p.cells["direction"], p.cells["state"]) for p in group}) == 1
+        # Only rows that agree on both cells can share a variant conclusion.
+        if first.model is VariantRow and len({(p.cells["direction"], p.cells["state"]) for p in group}) != 1:
+            raise CivicDraftError("Cannot fold CIViC evidence that disagrees on direction or state")
         evidence = "; ".join(_required_text(p.cells["conclusion"]) for p in group)
         first.cells["conclusion"] = (
             f"{CIVIC_LABEL}: {evidence} — a curated interpretation recorded as stated, "

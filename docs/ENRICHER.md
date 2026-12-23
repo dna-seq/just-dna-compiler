@@ -494,7 +494,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `civic_api` | RM160: CIViC's GraphQL API — the one surface carrying evidence attached to a variant no dated file can place, because a VCF record needs a POS | `httpx`, `tenacity` |
 | `civic_identities` | RM159: identities CIViC states in a variant's **name** and never in its identifier columns (`N150fs (c.448delA)`, `IVS2+1G>A`) | `clingen_allele`, `ensembl` |
 | `civic_citations` | RM160: the citations those variants carry, and the canary that says when the dated file has caught up | `civic_api`, format |
-| `civic_draft` | RM152: CIViC snapshot → `direction`-axis rows. **The axis is `direction`, not `clin_sig`** — the measurement refused the latter. **0.9** (RM431): the keyed functions `lookup_genes` and `lookup_rsids`, in duckdb | `polars`, `duckdb`, compiler `draft` |
+| `civic_draft` | RM152: CIViC snapshot → `direction`-axis rows. **The axis is `direction`, not `clin_sig`** — the measurement refused the latter. **0.13** (RM624): each row also carries `state` and `stat_significance=unknown`, as `upgraded()` would fill them, so a filled draft is not `needs_upgrade`. **0.9** (RM431): the keyed functions `lookup_genes` and `lookup_rsids`, in duckdb | `polars`, `duckdb`, compiler `draft` |
 | `civic_refutation` | RM170: an authored `direction` over a variant CIViC has published a refutation of — the pair `contested_variants` cannot see. Warns in both modes | `polars`, format |
 | `mitomap` | RM171: MITOMAP's published `pg_dump` reader, and the **two-token grammar** its `status` column is written in | `duckdb` |
 | `mitomap_build` | RM171 builder: the 63 MB gzipped SQL dump → snapshot parquet + `release.json`. CC BY 3.0 with commercial use stated free, so a deployment may publish it | `polars` (lazy), `httpx` |
@@ -3339,6 +3339,28 @@ of frozen `download.CacheFileVerification` results, each with the cache-relative
 `reason` and `reference`. An absent lane yields an empty tuple. The answers in
 `download.VERIFY_ANSWERS` are `equal`, `differs`, `missing` and `cannot_say`.
 
+To check the Hub before pulling, pass the same `CacheLane` to
+`download.published_release(lane) -> str | None` (0.14, RM628). It uses the lane's label reader
+on the published description, including Ensembl's fallback to `manifest.json`. It returns
+`None` when the repository states no label and raises `OSError` when the Hub could not be asked.
+A lane with no repository in `SNAPSHOT_REPO_IDS` raises `ValueError` before any Hub access.
+
+On every `cannot_say` row from `verify_lane`, `CacheFileVerification.cause` names the finding
+and `reason` explains it for a person. `CacheFileVerification.published` holds the Hub label
+only for `another_release` and `release_rewritten`. When the description digest changes, verify
+reads the published label once for the lane at the same commit as the listing. Both fields
+default to `None` and stay `None` for definite answers and for a lookup failure reported by
+`verify_lanes` before it can check any file.
+
+| `download.VERIFY_CAUSES` member | What prevented verification and what to do |
+| --- | --- |
+| `another_release` | The Hub publishes a different label. Pull again to follow that release. |
+| `hub_unavailable` | The Hub query failed. Check access and retry. |
+| `local_unreadable` | A local path, file or group record cannot be read safely, or an interrupted pull left the wrong description on disk. Repair the local copy or finish the pull. |
+| `no_pull_record` | No usable record identifies the files pulled. Use `cache pull` in a fresh directory to obtain a recorded copy. |
+| `release_rewritten` | The Hub changed `release.json` under the same label. Inspect the revised description. |
+| `unattested` | The listing, manifest or pull record lacks a usable digest, release label or attestation for the files. Withhold judgment until that evidence is available. |
+
 
 ## The drafting scaffold — what every provider shares, and what it is allowed to differ on (RM228)
 
@@ -6133,6 +6155,26 @@ of terms the local model cannot use. Other coefficients are written as canonical
 Before validating `coefficient`, `frequency` and `start`, the drafter reads a typeset minus (`−`, U+2212)
 as `-` and leaves all other dashes unchanged.
 
+When a paper prints an estimate and its interval in one cell, use `draft-model-terms` with
+`--packed coefficient` to read Bell 2021’s `-0.12 (-0.14, -0.097)` as `-0.12`. Repeat
+`--packed FIELD` for each numeric field that uses this layout (`coefficient`, `frequency` or
+`start`). In Python, pass the same names to `draft_model_terms`, for example
+`packed=["coefficient", "frequency"]`. An unknown field fails before the drafter opens the file.
+Without `--packed coefficient`, the Bell cell still gives `invalid coefficient`.
+
+A plain number reads as usual. Otherwise the estimate must precede one interval in matching round
+or square brackets. Separate the bounds with a comma, semicolon, `to`, hyphen-minus or en dash.
+Both bounds may be negative, as in `-0.12 [-0.14--0.097]`. An optional two-digit percentage and
+`CI` can precede the brackets or the lower bound, as in `-0.12 (95% CI: -0.14 to -0.097)`.
+The estimate must lie between the printed bounds, including either endpoint. The drafter groups
+failures by field as `not an estimate with its interval`. Neither `0.12 ± 0.01` nor `0.12 (0.003)`
+gives two bounds. The single number in brackets could be a standard error.
+
+The result line and `SupplementDraftResult.packed_cells` count each interval successfully read,
+even if a later check drops the row. Plain numbers contribute zero. Only the estimate goes to
+`ModelTermRow`, which has no interval columns. Position and frequency checks still apply, and
+`--packed frequency` alone does not establish which allele the frequency describes.
+
 For a GRCh38 module, `resolver.lookup_loci_with_candidates` reads the Ensembl snapshot by rsID
 and supplies the alleles at a requested position. Online, the drafter provisions a missing snapshot
 and asks the Ensembl batch resolver about remaining rsIDs. With another module build it withholds the
@@ -7606,6 +7648,23 @@ If it cannot read the reply itself, it withholds the whole batch and continues w
 The shape readers raise `just_dna_enricher.net.UnexpectedJsonShape`, a `TypeError` subclass naming
 the expected node and the type received. A raising client chains it as `__cause__`. Catch the
 client's own error at the call site.
+
+This includes the individual values a client uses. A GWAS Catalog page with a malformed
+`next.href` raises `GwasError` before the caller can mistake that page for the last one.
+OLS4 must send a boolean for `is_obsolete`. The string `"false"` would otherwise mark a term
+obsolete. A number cannot stand in for a boolean or vice versa. A field that allows `null`
+still accepts it. An unreadable Ensembl allele string withholds that rsID, and an unreadable
+yes/no flag leaves that literature finding unknown.
+
+ClinVar-GKM raises `ClinVarGkmError` for a non-object index or manifest, or a manifest whose
+`license` or `source` is present but is not an object. `latest_release_or_none()` logs that
+the index could not be read and leaves the lag unknown. An index that simply omits the
+latest release needs no such warning.
+
+The same checks apply on replay. An unreadable stored variation, anchor, GRCh37 overlap or
+sequence leaves the answer unchecked. An unreadable stored LD pair raises `LdError`.
+The client remembers the failed lookup for that run, so it neither serves the entry again
+nor repeats the request. Other keys remain usable. The store itself is unchanged.
 
 | you call | catch | and for "the source could not be reached" |
 | --- | --- | --- |

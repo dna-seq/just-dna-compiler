@@ -526,3 +526,8 @@ def begin_block_write(directory: Path, name: str) -> BlockWrite:
         stated.pop(name)
         write_release(directory, SnapshotRelease.model_validate(stated))
     return BlockWrite(directory, name, readable=True)
+
+
+# The published just-dna-enricher 0.12.x imports these old private spellings, and its floors carry no cap, so a host
+# that raises this package first must still import it (0.13 review round 1, C1). Remove them at the next major.
+_release_from_object = release_from_object

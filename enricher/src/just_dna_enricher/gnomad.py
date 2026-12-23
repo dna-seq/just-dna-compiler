@@ -48,7 +48,9 @@ from just_dna_enricher.net import (
     UnexpectedJsonShape,
     _jittered_backoff,
     _json_array,
+    _json_number,
     _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -58,7 +60,6 @@ from just_dna_enricher.net import (
     raise_if_retired,
     retry_if_transient,
 )
-from just_dna_enricher.parquet_reads import _json_text
 from just_dna_enricher.sequences import ResolvedLocus, per_alt_loci
 
 logger = logging.getLogger(__name__)
@@ -310,12 +311,6 @@ class FrequencyAnswer(TypedDict):
     rsid: str | None
 
 
-def _allele_count(value: object) -> int | None:
-    if value is not None and not isinstance(value, int):
-        raise UnexpectedJsonShape(f"Expected an allele count, found {type(value).__name__}")
-    return value
-
-
 def _populations_from_joint(joint: Mapping[str, object]) -> list[PopulationCounts]:
     """Reduce a `joint` block to one deterministic row per ancestry group.
 
@@ -337,7 +332,7 @@ def _populations_from_joint(joint: Mapping[str, object]) -> list[PopulationCount
     for entry in populations:
         if not isinstance(entry, dict):
             raise UnexpectedJsonShape(f"Expected population counts, found {type(entry).__name__}")
-        raw_id = str(entry.get("id") or "")
+        raw_id = _json_text(entry.get("id"), expected="population id", nullable=False)
         if _SEX_SUFFIX_RE.search(raw_id):
             continue
         population = normalize_population(raw_id)
@@ -345,20 +340,44 @@ def _populations_from_joint(joint: Mapping[str, object]) -> list[PopulationCount
             continue
         rows[population] = {
             "population": population,
-            "allele_count": entry.get("ac"),
-            "allele_number": entry.get("an"),
-            "homozygote_count": entry.get("homozygote_count"),
-            "hemizygote_count": entry.get("hemizygote_count"),
+            "allele_count": _json_number(
+                entry.get("ac"), expected="an allele count (entry.ac)", integer=True
+            ),
+            "allele_number": _json_number(
+                entry.get("an"), expected="an allele count (entry.an)", integer=True
+            ),
+            "homozygote_count": _json_number(
+                entry.get("homozygote_count"),
+                expected="an allele count (entry.homozygote_count)",
+                integer=True,
+            ),
+            "hemizygote_count": _json_number(
+                entry.get("hemizygote_count"),
+                expected="an allele count (entry.hemizygote_count)",
+                integer=True,
+            ),
         }
     # The whole-dataset row: gnomAD usually supplies it as the bare-id entry, but fall back to the
     # top-level joint counts so `global` is never missing (a consumer's denominator of first resort).
     if "global" not in rows and joint.get("an") is not None:
         rows["global"] = {
             "population": "global",
-            "allele_count": _allele_count(joint.get("ac")),
-            "allele_number": _allele_count(joint.get("an")),
-            "homozygote_count": _allele_count(joint.get("homozygote_count")),
-            "hemizygote_count": _allele_count(joint.get("hemizygote_count")),
+            "allele_count": _json_number(
+                joint.get("ac"), expected="an allele count (joint.ac)", integer=True
+            ),
+            "allele_number": _json_number(
+                joint.get("an"), expected="an allele count (joint.an)", integer=True
+            ),
+            "homozygote_count": _json_number(
+                joint.get("homozygote_count"),
+                expected="an allele count (joint.homozygote_count)",
+                integer=True,
+            ),
+            "hemizygote_count": _json_number(
+                joint.get("hemizygote_count"),
+                expected="an allele count (joint.hemizygote_count)",
+                integer=True,
+            ),
         }
     # faf95 is ONE value with a named owning group, so it lands on that group's row and stays null
     # everywhere else — no extra column, no field meaning different things on different rows.
@@ -367,9 +386,14 @@ def _populations_from_joint(joint: Mapping[str, object]) -> list[PopulationCount
         faf95 = {}
     if not isinstance(faf95, dict):
         raise UnexpectedJsonShape(f"Expected frequency bounds, found {type(faf95).__name__}")
-    owner = normalize_population(str(faf95.get("popmax_population") or "")) if faf95 else None
-    if owner and owner in rows and faf95.get("popmax") is not None:
-        rows[owner]["faf95"] = faf95.get("popmax")
+    owner = (
+        normalize_population(_json_text(faf95.get("popmax_population"), expected="popmax_population") or "")
+        if faf95
+        else None
+    )
+    bound = _json_number(faf95.get("popmax"), expected="faf95.popmax")
+    if owner and owner in rows and bound is not None:
+        rows[owner]["faf95"] = bound
     return sorted(rows.values(), key=lambda r: population_sort_key(r["population"]))
 
 
@@ -478,7 +502,12 @@ class GnomadClient:
             _json_object(payload.get("data"), expected="gnomAD data", null_as_empty=True)
             for error in _json_array(payload.get("errors"), expected="GraphQL errors", null_as_empty=True):
                 entry = _json_object(error, expected="a GraphQL error")
-                _json_array(entry.get("path"), expected="an error path", null_as_empty=True)
+                path = _json_array(entry.get("path"), expected="an error path", null_as_empty=True)
+                if path:
+                    _json_text(path[0], expected="GraphQL error path alias", nullable=False)
+                _json_text(
+                    entry.get("message", "unknown error"), expected="GraphQL error message", nullable=False
+                )
             return payload
         except (httpx.TransportError, httpx.HTTPStatusError, ValueError, UnexpectedJsonShape) as exc:
             raise_if_retired(exc, GnomadRetired, "gnomAD")
@@ -627,16 +656,19 @@ class GnomadClient:
                         continue
                     joint = _json_object(node.get(subset), null_as_empty=True, expected="a frequency record")
                     vrs = _json_object(node.get("vrs"), null_as_empty=True, expected="a VRS record")
-                    rsids = _json_array(node.get("rsids"), null_as_empty=True, expected="an rsID list")
+                    rsids = [
+                        _json_text(rsid, expected="a variant identifier (rsids)", nullable=False)
+                        for rsid in _json_array(
+                            node.get("rsids"), null_as_empty=True, expected="an rsID list"
+                        )
+                    ]
                     out[vid] = {
                         "populations": _populations_from_joint(joint),
-                        "caid": _json_text(node.get("caid"), expected="a variant identifier"),
-                        "vrs_id": _json_text(vrs.get("_id"), expected="a variant identifier"),
+                        "caid": _json_text(node.get("caid"), expected="caid"),
+                        "vrs_id": _json_text(vrs.get("_id"), expected="vrs._id"),
                         # One rsID only when gnomAD reports exactly one: several means the id is
                         # position-level over multiple alleles, and picking one would mis-attribute it.
-                        "rsid": _json_text(rsids[0], expected="a variant identifier")
-                        if len(rsids) == 1
-                        else None,
+                        "rsid": rsids[0] if len(rsids) == 1 else None,
                     }
                 except UnexpectedJsonShape as exc:
                     raise GnomadError(f"gnomAD frequency for {vid}: {exc}") from exc
@@ -684,26 +716,37 @@ class GnomadClient:
                     flags = _json_array(
                         constraint.get("flags"), expected="constraint flags", null_as_empty=True
                     )
+                    for flag in flags:
+                        _json_text(flag, expected="a constraint flags entry", nullable=False)
+                    transcript = _json_text(mane.get("ensembl_id"), expected="ensembl_id")
+                    out[symbol] = {
+                        "gene": _json_text(node.get("symbol"), expected="symbol") or symbol,
+                        "gene_id": _json_text(node.get("gene_id"), expected="gene_id"),
+                        "transcript": transcript,
+                        # The live route returns the gene's MANE Select transcript alongside its
+                        # constraint, so when both are present the metrics are the MANE ones by
+                        # construction — unlike the bulk TSV, where the row has to be picked.
+                        "mane_select": bool(transcript) or None,
+                        "pli": _json_number(constraint.get("pli"), expected="gnomad_constraint.pli"),
+                        "loeuf": _json_number(
+                            constraint.get("oe_lof_upper"), expected="gnomad_constraint.oe_lof_upper"
+                        ),
+                        "oe_lof": _json_number(constraint.get("oe_lof"), expected="gnomad_constraint.oe_lof"),
+                        "oe_lof_lower": _json_number(
+                            constraint.get("oe_lof_lower"), expected="gnomad_constraint.oe_lof_lower"
+                        ),
+                        "lof_z": _json_number(constraint.get("lof_z"), expected="gnomad_constraint.lof_z"),
+                        "mis_z": _json_number(constraint.get("mis_z"), expected="gnomad_constraint.mis_z"),
+                        "syn_z": _json_number(constraint.get("syn_z"), expected="gnomad_constraint.syn_z"),
+                        "oe_mis": _json_number(constraint.get("oe_mis"), expected="gnomad_constraint.oe_mis"),
+                        "obs_lof": _json_number(
+                            constraint.get("obs_lof"), expected="gnomad_constraint.obs_lof"
+                        ),
+                        "exp_lof": _json_number(
+                            constraint.get("exp_lof"), expected="gnomad_constraint.exp_lof"
+                        ),
+                        "constraint_flags": normalize_constraint_flags(flags),
+                    }
                 except UnexpectedJsonShape as exc:
                     raise GnomadError(f"gnomAD constraint for {symbol}: {exc}") from exc
-                out[symbol] = {
-                    "gene": node.get("symbol") or symbol,
-                    "gene_id": node.get("gene_id"),
-                    "transcript": mane.get("ensembl_id"),
-                    # The live route returns the gene's MANE Select transcript alongside its
-                    # constraint, so when both are present the metrics are the MANE ones by
-                    # construction — unlike the bulk TSV, where the row has to be picked.
-                    "mane_select": bool(mane.get("ensembl_id")) or None,
-                    "pli": constraint.get("pli"),
-                    "loeuf": constraint.get("oe_lof_upper"),
-                    "oe_lof": constraint.get("oe_lof"),
-                    "oe_lof_lower": constraint.get("oe_lof_lower"),
-                    "lof_z": constraint.get("lof_z"),
-                    "mis_z": constraint.get("mis_z"),
-                    "syn_z": constraint.get("syn_z"),
-                    "oe_mis": constraint.get("oe_mis"),
-                    "obs_lof": constraint.get("obs_lof"),
-                    "exp_lof": constraint.get("exp_lof"),
-                    "constraint_flags": normalize_constraint_flags(flags),
-                }
         return out

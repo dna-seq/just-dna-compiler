@@ -1840,7 +1840,9 @@ def row_release(row: ResolutionRow) -> str | None:
 
 def _place(row: ResolutionRow, genome_build: str) -> tuple[str, int]:
     """Where a locus is, with a pseudoautosomal Y spelling read as its X partner (one place, two contigs)."""
-    assert row.start is not None  # the placement check skips rows without a start before grouping
+    # the placement check skips rows without a start before grouping
+    if row.start is None:
+        raise ValueError(f"cannot place {row.variant_key} without a start")
     return _folded_place(str(row.chrom), int(row.start), genome_build)
 
 
@@ -1994,3 +1996,9 @@ def placement_disagreements(rows: list[ResolutionRow], genome_build: str) -> lis
         )
         findings.append(LadderFinding(CodedWarning("rsid_placements_disagree", warning), refusal=refusal))
     return findings
+
+
+# The published just-dna-enricher 0.12.x imports these old private spellings, and its floors carry no cap, so a host
+# that raises this package first must still import it (0.13 review round 1, C1). Remove them at the next major.
+_retracted_but_placed = retracted_but_placed
+_placed_withdrawals = placed_withdrawals

@@ -33,7 +33,8 @@ just-dna-compiler verify ./apoe_epsilon --public-key <base64-raw-ed25519>
 
 Exit 0 or exit 1, nothing to parse. It re-hashes every file in `artifact.files[]`, recomputes
 `artifact.digest` over the set, and checks the Ed25519 signature against the key you pin. Omit
-`--public-key` and it will report `signature: absent` rather than fail — pinning is how you demand one.
+`--public-key` and it reports `signature: absent` (unsigned) or `signature: present, self-consistent only`
+(signed) rather than fail — pinning is how you demand one.
 
 Add `--no-require-marketplace` for anything you compiled yourself; the default demands
 `compiled_by=marketplace-server`.
@@ -369,7 +370,7 @@ gene_validity.csv False
 
 ## 8. What 0.12 adds, and what to re-derive
 
-For the measured effects of recompiling an older module, see [the 0.12 integration note](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
+For the measured effects of recompiling an older module, see [the 0.12 integration note](history/INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
 For modules carrying prediction models, see [Read a compiled prediction model](#read-a-compiled-prediction-model).
 
 - **Enricher warning codes** include `rsid_served_without_placement` and `rsid_currency_disagrees`.
@@ -411,7 +412,7 @@ resolution.csv True
 sources.csv True
 clinical_assertions.csv True
 literature.csv False
-('RM504', 'RM515', 'RM525')
+('RM504', 'RM506', 'RM515', 'RM525', 'RM546', 'RM569')
 ```
 
 `clin_sig_concordance.csv` and `clin_sig_authority_calls.csv` answer `True` too, for the same ClinVar change as
@@ -484,8 +485,10 @@ withholds the analytic reference for a score that retains both.
 - **[MODULE_LIFECYCLE.md](MODULE_LIFECYCLE.md)** — where a module comes from and what a second version
   moves.
 - **[FAQ.md](FAQ.md)** — settled questions, keyed by the question you would actually ask.
-- **[Upgrading to 0.12](INTEGRATION_0_12.md)** — the 0.11.0 → 0.12 surface delta, the old-reader breaks,
-  the upgrade order and the known issues 0.12.0 ships with.
+- **[Upgrading to 0.13](INTEGRATION_0_13.md)** — the 0.12 → 0.13 surface delta, the old-reader breaks,
+  the upgrade order and the known issues 0.13.0 ships with.
+- **[Upgrading to 0.12](history/INTEGRATION_0_12.md)** (archived) — the 0.11.0 → 0.12 surface delta, the old-reader
+  breaks and the known issues 0.12.0 shipped with.
 - **[Upgrading to 0.11](history/INTEGRATION_0_11.md)** (archived) — the 0.10.0 → 0.11 surface delta, the
   old-reader breaks and the known issues 0.11.0 shipped with.
 - **[Upgrading to 0.10](history/INTEGRATION_0_10.md)** (archived) — the 0.9.0 → 0.10 surface delta, the

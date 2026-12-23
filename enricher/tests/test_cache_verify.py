@@ -1,6 +1,7 @@
 """RM541 checks payload bytes through the operator command and the pull that restores them."""
 
 import hashlib
+import json
 import multiprocessing
 from collections import Counter
 from collections.abc import Callable
@@ -19,6 +20,7 @@ from just_dna_enricher.cli import app
 from just_dna_enricher.locations import (
     CACHE_BASE_VAR,
     PULL_RECORD_FILENAME,
+    PULL_RECORD_GROUPS_KEY,
     RELEASE_FILENAME,
     SNAPSHOT_MANIFEST_FILENAME,
     SNAPSHOT_REPO_IDS,
@@ -43,7 +45,11 @@ class _ListingHub(_Hub):
         super().__init__(f"datasets/{SNAPSHOT_REPO_IDS[lane]}", files)
         self.git: set[str] = {RELEASE_FILENAME}
         self.no_digest: set[str] = set()
+        self.malformed: set[str] = set()
         self.head = "a" * 40
+
+    def _relative(self, remote: str) -> str:
+        return super()._relative(remote.replace(f"{self.root}@{self.head}/", f"{self.root}/"))
 
     def info(self, path: str, *, expand_info: bool) -> dict[str, dict[str, str]]:
         assert path == self.root and expand_info
@@ -66,6 +72,8 @@ class _ListingHub(_Hub):
                     entry["blob_id"] = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
                 else:
                     entry["lfs"] = {"sha256": hashlib.sha256(data).hexdigest()}
+            if path in self.malformed:
+                entry["lfs"] = {"sha256": "invalid"}
             listed.append(entry)
         return listed
 
@@ -300,6 +308,7 @@ def test_listing_compares_every_byte_and_existing_pull_restores_it(
         assert lane.ensure(cache) == cache and hub.fetched == before
         row = _rows(lane.name, cache)[path]
         assert row.answer == "differs"
+        assert row.cause is row.published is None
         assert ("blob" if storage != "lfs" else "sha256") in row.reference
         assert path in _cli("verify", "--only", lane.name, exit_code=1)
         assert f"cache pull --only {lane.name}" in _cli(
@@ -312,6 +321,74 @@ def test_listing_compares_every_byte_and_existing_pull_restores_it(
     assert _rows(lane.name, cache)[path].answer == "equal"
 
 
+@pytest.mark.parametrize("name", ["clinvar", "ensembl"])
+def test_published_release_uses_the_lanes_reader(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    label = "test-release"
+    files = _published(1, label) if name == "ensembl" else {RELEASE_FILENAME: _release(label)}
+    hub = _install(monkeypatch, name, files)
+    assert dl.published_release(LANES_BY_NAME[name]) == label
+    assert hub.fetched == [SNAPSHOT_MANIFEST_FILENAME if name == "ensembl" else RELEASE_FILENAME]
+
+
+def test_published_release_unstated(monkeypatch: pytest.MonkeyPatch) -> None:
+    lane = LANES_BY_NAME["clinvar"]
+    _install(monkeypatch, lane.name, {RELEASE_FILENAME: "{}"})
+    assert dl.published_release(lane) is None
+
+
+@pytest.mark.parametrize("failure", ["fetch", "client", "uninstalled"])
+def test_published_release_unavailable(failure: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    lane = LANES_BY_NAME["clinvar"]
+    hub = _install(monkeypatch, lane.name, {})
+    if failure == "fetch":
+        hub.failing[RELEASE_FILENAME] = RuntimeError("offline")
+    elif failure == "client":
+
+        def down() -> None:
+            raise RuntimeError("offline")
+
+        monkeypatch.setattr(dl, "_hub_filesystem", down)
+    else:
+        monkeypatch.setattr(dl, "_hub_filesystem", lambda: None)
+    with pytest.raises(OSError):
+        dl.published_release(lane)
+
+
+def test_published_release_requires_a_repo(monkeypatch: pytest.MonkeyPatch) -> None:
+    lane = next(lane for lane in CACHE_LANES if lane.name not in SNAPSHOT_REPO_IDS)
+    monkeypatch.setattr(dl, "_hub_filesystem", lambda: pytest.fail("no repository to ask"))
+    with pytest.raises(ValueError, match=lane.name):
+        dl.published_release(lane)
+
+
+@pytest.mark.parametrize("git", [True, False])
+@pytest.mark.parametrize("rewrite", [True, False])
+def test_changed_description_reads_one_pinned_label_for_all_files(
+    git: bool, rewrite: bool, caches: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lane = LANES_BY_NAME["clinvar"]
+    cache = caches / lane.subdir
+    files = {_CORE: _parquet(["HFE"]), "data/clinvar-chr2.parquet": _parquet(["APOE"])}
+    hub = _install(monkeypatch, lane.name, {**files, RELEASE_FILENAME: _release("v1")})
+    _cli("pull", "--only", lane.name)
+    if not git:
+        hub.git.clear()
+    local = lane.release_label(cache)
+    assert local == "v1"
+    if rewrite:
+        hub.files[RELEASE_FILENAME] += b"\n"
+    else:
+        hub.files[RELEASE_FILENAME] = _release("v2").encode()
+    with patch.object(hub, "get", wraps=hub.get) as fetch:
+        (result,) = lane_registry.verify_lanes([lane.name], repair=True)
+    expected = ("release_rewritten", local) if rewrite else ("another_release", "v2")
+    assert {r.path.as_posix(): (r.cause, r.published) for r in result.files} == dict.fromkeys(files, expected)
+    assert {r.answer for r in result.files} == {"cannot_say"}
+    assert [call.args[0] for call in fetch.call_args_list] == [f"{hub.root}@{hub.head}/{RELEASE_FILENAME}"]
+    assert lane.release_label(cache) == local
+    assert {path: (cache / path).read_bytes() for path in files} == files
+
+
 def test_unknown_reasons_are_distinct_and_repair_leaves_the_file_alone(
     caches: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -320,38 +397,171 @@ def test_unknown_reasons_are_distinct_and_repair_leaves_the_file_alone(
     data = _parquet(["HFE"])
     hub = _install(monkeypatch, lane.name, {_CORE: data, RELEASE_FILENAME: _release("v1")})
     _cli("pull", "--only", lane.name)
-    reasons = set()
+    reasons: set[str] = set()
 
-    def withheld(fragment: str) -> None:
+    def withheld(cause: str, published: str | None = None) -> None:
         row = _rows(lane.name, cache)[_CORE]
-        assert row.answer == "cannot_say" and fragment in row.reason
+        assert (row.answer, row.cause, row.published) == ("cannot_say", cause, published)
         assert row.reason in _cli("verify", "--only", lane.name, "--repair")
+        assert row.reason not in reasons
         reasons.add(row.reason)
 
-    with monkeypatch.context() as patch:
-        patch.setitem(hub.files, RELEASE_FILENAME, hub.files[RELEASE_FILENAME] + b"\n")
-        withheld("another release")
-    with monkeypatch.context() as patch:
+    with monkeypatch.context() as change:
+        change.setitem(hub.files, RELEASE_FILENAME, hub.files[RELEASE_FILENAME] + b"\n")
+        withheld("release_rewritten", lane.release_label(cache))
+        change.setitem(hub.files, RELEASE_FILENAME, _release("v2").encode())
+        withheld("another_release", "v2")
+    with monkeypatch.context() as change:
 
         def down() -> None:
             raise ConnectionError("hub offline")
 
-        patch.setattr(dl, "_hub_filesystem", down)
-        withheld("hub offline")
+        change.setattr(dl, "_hub_filesystem", down)
+        withheld("hub_unavailable")
     hub.no_digest.add(_CORE)
-    withheld("no digest")
+    withheld("unattested")
     hub.no_digest.clear()
-    with monkeypatch.context() as patch:
+    hub.malformed.add(_CORE)
+    withheld("unattested")
+    hub.malformed.clear()
+    with monkeypatch.context() as change:
 
         def deny(path: Path) -> None:
             if path == cache / _CORE:
                 raise PermissionError("media error")
 
-        patch.setattr(Path, "open", _guard_open(Path.open, deny))
-        withheld("media error")
+        change.setattr(Path, "open", _guard_open(Path.open, deny))
+        withheld("local_unreadable")
     (cache / PULL_RECORD_FILENAME).unlink()
-    withheld("no pull record")
-    assert len(reasons) == 5 and (cache / _CORE).read_bytes() == data
+    withheld("no_pull_record")
+    assert (cache / _CORE).read_bytes() == data
+
+
+def test_unreadable_interrupted_release_is_a_local_failure(
+    caches: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lane = LANES_BY_NAME["clinvar"]
+    cache = caches / lane.subdir
+    _install(monkeypatch, lane.name, {_CORE: _parquet(["HFE"]), RELEASE_FILENAME: _release("v1")})
+    _cli("pull", "--only", lane.name)
+    record = cache / PULL_RECORD_FILENAME
+    payload = json.loads(record.read_text())
+    payload["pulling_release_sha256"] = payload.pop("release_sha256")
+    record.write_text(json.dumps(payload))
+
+    def deny(path: Path) -> None:
+        if path == cache / RELEASE_FILENAME:
+            raise PermissionError("media error")
+
+    monkeypatch.setattr(Path, "open", _guard_open(Path.open, deny))
+    (row,) = dl.verify_lane(lane, cache)
+    assert (row.answer, row.cause, row.published) == ("cannot_say", "local_unreadable", None)
+
+
+def test_every_unknown_cause_through_verify_lane(caches: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lane = LANES_BY_NAME["clinvar"]
+    cache = caches / lane.subdir
+    hub = _install(monkeypatch, lane.name, {_CORE: _parquet(["HFE"]), RELEASE_FILENAME: _release("v1")})
+    _cli("pull", "--only", lane.name)
+    observed: dict[str, dl.CacheFileVerification] = {}
+
+    def capture(case: str, path: str = _CORE) -> None:
+        observed[case] = _rows(lane.name, cache)[path]
+
+    with monkeypatch.context() as change:
+        change.setitem(hub.files, RELEASE_FILENAME, _release("v2").encode())
+        capture("another_release")
+        change.setitem(hub.files, RELEASE_FILENAME, (cache / RELEASE_FILENAME).read_bytes() + b"\n")
+        capture("release_rewritten")
+        change.setitem(hub.files, RELEASE_FILENAME, b"{}")
+        capture("release_label_missing")
+        change.setitem(hub.failing, RELEASE_FILENAME, ConnectionError("offline"))
+        capture("hub_unavailable")
+        change.delitem(hub.files, RELEASE_FILENAME)
+        capture("hub_release_missing")
+    for path, what in [(RELEASE_FILENAME, "release"), (_CORE, "file")]:
+        hub.no_digest.add(path)
+        capture(f"{what}_digest_missing")
+        hub.no_digest.clear()
+        hub.malformed.add(path)
+        capture(f"{what}_digest_malformed")
+        hub.malformed.clear()
+
+    def deny(path: Path) -> None:
+        if path == cache / _CORE:
+            raise PermissionError("media error")
+
+    with monkeypatch.context() as change:
+        change.setattr(Path, "open", _guard_open(Path.open, deny))
+        capture("file_unreadable")
+    record = cache / PULL_RECORD_FILENAME
+    original = json.loads(record.read_text())
+    record.write_text(json.dumps({**original, "files": ["../outside"]}))
+    capture("outside_cache", "../outside")
+    record.write_text(json.dumps({**original, "files": ["data"]}))
+    capture("not_regular_file", "data")
+    record.write_text(json.dumps({**original, "pulling_release_sha256": original["release_sha256"]}))
+    (cache / RELEASE_FILENAME).unlink()
+    capture("local_release_unattested")
+    record.write_text(json.dumps(original))
+    capture("pull_release_unattested")
+    record.write_text("{}")
+    capture("pull_files_unknown")
+    record.unlink()
+    capture("no_pull_record")
+    (cache / _CORE).rename(caches / "single.parquet")
+    (single,) = dl.verify_lane(lane, caches / "single.parquet")
+    observed["single_file"] = single
+    record.mkdir()
+    capture("cache_unreadable", ".")
+
+    lane = LANES_BY_NAME["ensembl"]
+    cache = caches / lane.subdir
+    cache.mkdir()
+    groups = {name: body for name, body in _release_files(1).items() if name.startswith("groups/")}
+    (cache / SNAPSHOT_MANIFEST_FILENAME).write_text(_manifest(groups, "test-release"))
+    capture("manifest_core_missing", SNAPSHOT_MANIFEST_FILENAME)
+    record = cache / PULL_RECORD_FILENAME
+    record.write_text("{")
+    capture("group_record_unreadable", PULL_RECORD_FILENAME)
+    record.write_text(json.dumps({PULL_RECORD_GROUPS_KEY: {"absent": {}}}))
+    capture("group_files_unattested", PULL_RECORD_FILENAME)
+
+    assert {r.answer for r in observed.values()} == {"cannot_say"}
+    by_cause = {
+        cause: {case for case, row in observed.items() if row.cause == cause}
+        for cause in {row.cause for row in observed.values()}
+    }
+    assert by_cause == {
+        "another_release": {"another_release"},
+        "release_rewritten": {"release_rewritten"},
+        "hub_unavailable": {"hub_unavailable"},
+        "no_pull_record": {"no_pull_record", "single_file", "pull_files_unknown"},
+        "local_unreadable": {
+            "outside_cache",
+            "not_regular_file",
+            "file_unreadable",
+            "cache_unreadable",
+            "group_record_unreadable",
+            "local_release_unattested",
+        },
+        "unattested": {
+            "pull_release_unattested",
+            "release_label_missing",
+            "hub_release_missing",
+            "release_digest_missing",
+            "release_digest_malformed",
+            "file_digest_missing",
+            "file_digest_malformed",
+            "manifest_core_missing",
+            "group_files_unattested",
+        },
+    }
+    assert set(by_cause) == dl.VERIFY_CAUSES
+    assert {key: r.published for key, r in observed.items() if r.published is not None} == {
+        "another_release": "v2",
+        "release_rewritten": "v1",
+    }
 
 
 def test_missing_files_registry_coverage_and_summary(caches: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -379,16 +589,24 @@ def test_missing_files_registry_coverage_and_summary(caches: Path, monkeypatch: 
         assert ("absent" in line) == (name not in {lane.name, built.name})
     assert total == sum((counts(line) for line in lines.values()), Counter())
     assert total == Counter(equal=len(files) - 1, missing=1, cannot_say=1)
+    for row in _rows(lane.name, cache).values():
+        assert row.cause is row.published is None
     assert _rows(lane.name, cache)[_CORE].answer == "missing"
 
 
 def test_answer_vocabulary_is_closed_and_results_are_frozen() -> None:
     assert dl.VERIFY_ANSWERS == frozenset(_ANSWERS)
     row = dl.CacheFileVerification(Path(_CORE), "equal", "Matched.", "manifest.json sha256")
+    assert row.cause is row.published is None
     with pytest.raises(FrozenInstanceError):
         row.answer = "differs"
     with pytest.raises(ValueError):
         dl.CacheFileVerification(row.path, "present", row.reason, row.reference)
+
+
+def test_cause_vocabulary_is_closed() -> None:
+    with pytest.raises(ValueError):
+        dl.CacheFileVerification(Path(_CORE), "cannot_say", "Unknown.", None, cause="unknown")
 
 
 def test_size_mismatch_needs_no_hash_and_one_failed_lane_allows_the_next(

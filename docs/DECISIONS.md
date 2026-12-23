@@ -399,3 +399,19 @@ was to settle are built on the pm's defaults, written as the pm's in
 [PROPOSAL_0_14 § 10](proposals/PROPOSAL_0_14.md). This is one release's departure from RELEASE_CYCLE's order
 (§ Minors, an interview before the branch), not a new rule. Rejected: waiting for 0.13's cut and an interview sitting,
 the usual order, which would leave the quota unspent.
+
+## D29 — 0.14's `meta.csv` rules gain a `phase` column, whose one value is `trans` (2026-12-23)
+
+The person, in the pm's session, on [desk #940](https://github.com/fogbank-isles/desk/issues/940): "On 940 - yes, 1". So a
+rule can say that two hits sit on different copies of a gene, beside D26's columns. Why: it is what recessive disease
+turns on, and "unknown" is an honest answer where a file has no phase. Rejected: counting only, which leaves every "two
+variants" finding at "possibly both copies". How a consumer reads it is [probes/VCF_PHASING.md](probes/VCF_PHASING.md).
+
+## D30 — 0.13 and 0.14 go straight through to their cuts, with the process's waits skipped (2026-12-23)
+
+The person, in the pm's session: "you can build 0.13 and 0.14 in parallel, just merge 0.14 branches on top of 0.13 cut as
+it arrives. As I said, a lot of quota, so push forward until 0.14 is cut, icluding 0.13 release. For all pacing and delays
+we have in process - skip them, the reset is available until 25 dec so no downtime". Read by the pm as: no batching, no
+quiet windows, no wait for a consumer to answer a preview, for these two minors. The checks stay (acceptance, reviews, the
+sweep, CI, the lane gates), and publishing 0.14 stays the person's, as an even minor. Amends D28 in that 0.14 lands on 0.13's
+cut. Rejected: the usual pacing, which would leave the quota unspent.

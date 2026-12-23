@@ -124,6 +124,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Text("civic_citations", "); their citations are unknown rather than absent."),
     Text("civic_citations", "CIViC's answer for variant"),
+    Carried("civic_draft", "disagrees on direction or state", "test_draft_upgrade.py"),
     Text("civic_draft", "CIViC snapshot could not be read", "test_unreadable_lane.py"),
     Text(
         "civic_draft",
@@ -215,6 +216,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried(
         "cli.authoring_commands", "An empty header leaves the field unread", "test_prs_supplement_draft.py"
     ),
+    Carried("cli.authoring_commands", "Read an estimate with its interval", "test_prs_supplement_draft.py"),
     Carried("cli.civic_commands", "CIViC snapshot could not be read", "test_unreadable_lane.py"),
     Carried("cli.clinvar_gkm_commands", "ClinVar-GKM snapshot could not be read", "test_unreadable_lane.py"),
     Carried(
@@ -570,10 +572,12 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("gnomad", "gnomAD returned an unparseable variant id"),
     Text("gnomad", "of the batch are not in"),
     Text("gnomad", "aliases returned an error (partial results kept)"),
+    Text("grch37", "Unreadable stored GRCh37 overlap", "test_client_exception_contract.py"),
     Text("grch37", "failed", context="GRCh37 overlap for"),
     Text("grch37", "GRCh37 has no region"),
     Text("grch37", "could not be reached", context="GRCh37 overlap for"),
     Text("grch37", "returned unreadable JSON", "test_client_exception_contract.py"),
+    Text("grch37", "Unreadable stored GRCh37 sequence", "test_client_exception_contract.py"),
     Text("grch37", "failed", context="GRCh37 sequence for"),
     Text("grch37", "GRCh37 has no sequence at"),
     Text("grch37", "could not be reached", context="GRCh37 sequence for"),
@@ -813,6 +817,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("prs_supplement_draft", "prs_supplement_alleles_not_at_site", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "prs_supplement_no_witness", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "group kind", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "packed cells", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "already_present:", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "differs:", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "invalid:", "test_prs_supplement_draft.py"),
@@ -831,6 +836,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("prs_supplement_draft", "selected for two fields", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "empty effect_allele", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "non-ACGT allele", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "not an estimate with its interval", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "missing locus", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "invalid ", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "empty supplement", "test_prs_supplement_draft.py"),
@@ -841,6 +847,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("prs_supplement_draft", "--citation must be pmid:N or doi:X", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "invalid outcome", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "identity model has one outcome", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "unknown --packed field", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "paper name", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "bound to a Catalog score", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "could not read supplement", "test_prs_supplement_draft.py"),

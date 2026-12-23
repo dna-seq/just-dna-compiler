@@ -37,7 +37,10 @@ from just_dna_enricher.net import (
     PacingGate,
     UnexpectedJsonShape,
     _jittered_backoff,
+    _json_array,
+    _json_number,
     _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     _service_gate,
@@ -324,14 +327,16 @@ class EutilsClient:
         def probe() -> str | None:
             try:
                 payload = self._get("einfo.fcgi", {"db": db, "retmode": "json"})
-            except EutilsError:
+                result = _json_object(payload.get("einforesult"), expected="einforesult")
+                info = _json_array(result.get("dbinfo"), expected="dbinfo")
+                if not info:
+                    return None
+                build = _json_text(
+                    _json_object(info[0], expected="database").get("dbbuild"), expected="dbbuild"
+                )
+                return build if build and build.strip() else None
+            except (EutilsError, UnexpectedJsonShape):
                 return None
-            result = payload.get("einforesult") if isinstance(payload, dict) else None
-            info = result.get("dbinfo") if isinstance(result, dict) else None
-            if not isinstance(info, list) or not info or not isinstance(info[0], dict):
-                return None
-            build = info[0].get("dbbuild")
-            return build if isinstance(build, str) and build.strip() else None
 
         return AnswerRun.current().release(self._source(db), probe)
 
@@ -352,7 +357,27 @@ class EutilsClient:
 
         def summary_record(value: object) -> JsonDict:
             try:
-                return _json_object(value, expected="a summary record")
+                record = _json_object(value, expected="a summary record")
+                _json_text(record.get("error"), expected="summary error")
+                if db == "snp":
+                    for field_name in ("snp_id", "merged_sort"):
+                        cell = record.get(field_name)
+                        if not isinstance(cell, str):
+                            _json_number(cell, expected=field_name, integer=True)
+                    for field_name in ("chrpos", "spdi"):
+                        _json_text(record.get(field_name), expected=field_name)
+                elif db == "pubmed":
+                    for field_name in ("title", "fulljournalname", "sortfirstauthor", "pubdate"):
+                        _json_text(record.get(field_name), expected=field_name)
+                    for raw in _json_array(
+                        record.get("articleids"), expected="articleids", null_as_empty=True
+                    ):
+                        item = _json_object(raw, expected="an article identifier")
+                        for field_name in ("idtype", "value"):
+                            _json_text(
+                                item.get(field_name), expected=f"articleids.{field_name}", nullable=False
+                            )
+                return record
             except UnexpectedJsonShape as exc:
                 raise EutilsError(f"eutils esummary for {db}: {exc}") from exc
 
@@ -375,6 +400,11 @@ class EutilsClient:
                 # reaches `rsid_unanswered`'s detail and `verification.json`.
                 said = " ".join(_redact_key(str(payload), self.settings.api_key).split())[:200]
                 raise EutilsError(f"eutils answered esummary for {db} with no summary block: {said}")
+            try:
+                for listed in uids:
+                    _json_text(listed, expected="a uids entry", nullable=False)
+            except UnexpectedJsonShape as exc:
+                raise EutilsError(f"eutils esummary for {db}: {exc}") from exc
             storable = {}
             for uid in batch:
                 if uid in result:
@@ -399,7 +429,13 @@ class EutilsClient:
 def _invalid_uid_envelope(payload: object) -> bool:
     """Whether a 200 with no summary block is NCBI's "these uids are invalid" answer (RM361)."""
     said = payload.get("esummaryresult") if isinstance(payload, dict) else None
-    return isinstance(said, list) and bool(said) and all("invalid uid" in str(s).lower() for s in said)
+    if not isinstance(said, list) or not said:
+        return False
+    try:
+        messages = [_json_text(item, expected="esummaryresult message", nullable=False) for item in said]
+    except UnexpectedJsonShape as exc:
+        raise EutilsError(f"eutils esummary: {exc}") from exc
+    return all("invalid uid" in message.lower() for message in messages)
 
 
 def is_missing(record: Mapping[str, object]) -> bool:

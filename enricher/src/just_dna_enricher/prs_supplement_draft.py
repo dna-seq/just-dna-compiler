@@ -2,9 +2,11 @@
 
 import csv
 import gzip
+import re
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from just_dna_compiler.draft import DraftError, DraftReport, PartialRow, append_partial_rows
@@ -50,6 +52,18 @@ _ALIASES = {
     "frequency": (*_EFFECT_HEADERS, "maf", "freq"),
 }
 _REQUIRED_COLUMNS: frozenset[str] = frozenset({"effect_allele", "coefficient"})
+_NUMERIC_FIELDS: frozenset[str] = frozenset({"coefficient", "frequency", "start"})
+_NUMBER = r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
+_CI_LABEL = r"[0-9]{2}%\s*CI:?"
+# Consume a whole signed lower bound (including an exponent) before the separator.
+# In -0.14--0.097 only the second of the adjacent dashes belongs to the upper bound.
+_PACKED = re.compile(
+    rf"(?P<estimate>{_NUMBER})(?:\s+(?P<outer>{_CI_LABEL}))?\s*"
+    rf"(?:(?P<round>\()|\[)\s*(?(outer)|(?:{_CI_LABEL}\s*)?)"
+    rf"(?P<lower>{_NUMBER})\s*(?:[,;–-]|to)\s*(?P<upper>{_NUMBER})\s*"
+    r"(?(round)\)|\])",
+    re.IGNORECASE,
+)
 _FREQUENCY_OF: frozenset[str] = frozenset({"effect", "minor"})
 _NOT_ASKED = "prs_supplement_strand_not_asked"
 _ABSENT = "prs_supplement_locus_absent"
@@ -92,6 +106,8 @@ class SupplementDraftResult:
     report: DraftReport | None = None
     #: One kind for every reason in groups, including field-specific refusals.
     group_kinds: dict[str, str] = field(default_factory=dict)
+    #: Intervals successfully read, before duplicate and zero-coefficient checks.
+    packed_cells: int = 0
 
     def __post_init__(self) -> None:
         # Fields the author left unread with an empty `--column FIELD=` (RM627). An attribute, not a dataclass
@@ -111,7 +127,10 @@ class SupplementDraftResult:
 
     def lines(self, dry_run: bool = False) -> list[str]:
         """Render each observed reason once, with bounded examples of its terms."""
-        lines = [f"{self.rows_read} rows read; {self.added} terms {'would be added' if dry_run else 'added'}"]
+        lines = [
+            f"{self.rows_read} rows read; {self.added} terms {'would be added' if dry_run else 'added'}; "
+            f"{self.packed_cells} packed cells"
+        ]
         if self.report is not None:
             if present := self.report.already_present:
                 lines.append(f"already_present: {len(present)}")
@@ -196,8 +215,29 @@ class _Term:
         return (self.row.chrom, self.row.start, None, None)
 
 
+def _estimate(cell: str) -> str | None:
+    """Check the printed decimals before rounding and leave the estimate's type to ModelTermRow."""
+    match = _PACKED.fullmatch(cell)
+    if match is None:
+        return None
+    estimate = match["estimate"]
+    try:
+        if Decimal(match["lower"]) <= Decimal(estimate) <= Decimal(match["upper"]):
+            return estimate
+    except InvalidOperation:
+        # An exponent can exceed Decimal's range even when the syntax is valid.
+        return None
+    return None
+
+
 def _parse(
-    cells: dict[str, str], model: str, copy_frequency: bool, line: int, result: SupplementDraftResult
+    cells: dict[str, str],
+    model: str,
+    copy_frequency: bool,
+    line: int,
+    result: SupplementDraftResult,
+    *,
+    packed: frozenset[str],
 ) -> _Term | None:
     effect = cells["effect_allele"].upper()
     other = cells.get("other_allele", "").upper()
@@ -211,18 +251,30 @@ def _parse(
             result._refuse("non-ACGT allele", f"{label} {name}={allele!r}")
             return None
     # A typeset minus is unambiguous. An en dash can separate the ends of a range.
-    frequency = cells.get("frequency", "").replace("\u2212", "-")
+    for name, raw in cells.items():
+        if name not in _NUMERIC_FIELDS:
+            continue
+        value = raw.replace("\u2212", "-")
+        if name in packed and (value or name in _REQUIRED_COLUMNS) and not re.fullmatch(_NUMBER, value):
+            estimate = _estimate(value)
+            if estimate is None:
+                result._refuse(f"{name} not an estimate with its interval", f"{label} {raw!r}")
+                return None
+            value = estimate
+            result.packed_cells += 1
+        cells[name] = value
+    frequency = cells.get("frequency", "")
     try:
         row = ModelTermRow.model_validate(
             {
                 "model": model,
                 "rsid": (cells.get("rsid") or "").lower() or None,
                 "chrom": cells.get("chrom") or None,
-                "start": cells.get("start", "").replace("\u2212", "-") or None,
+                "start": cells.get("start") or None,
                 # Only test the locus and numeric cells here. An indel's complete forward event
                 # is not known yet. Its published alleles were checked in full above.
                 "effect_allele": effect[0],
-                "coefficient": cells["coefficient"].replace("\u2212", "-"),
+                "coefficient": cells["coefficient"],
                 "effect_allele_frequency": (frequency or None) if copy_frequency else None,
             }
         )
@@ -246,7 +298,13 @@ def _workbook(path: Path) -> str | None:
 
 
 def _read(
-    path: Path, model: str, column: Sequence[str], frequency_of: str | None, result: SupplementDraftResult
+    path: Path,
+    model: str,
+    column: Sequence[str],
+    frequency_of: str | None,
+    result: SupplementDraftResult,
+    *,
+    packed: frozenset[str] = frozenset(),
 ) -> list[_Term]:
     terms = []
     seen_rsids: set[str] = set()
@@ -286,7 +344,7 @@ def _read(
                 result._refuse("wrong column count", f"line {reader.line_num + 1}")
                 continue
             cells = {name: values[i].strip() for name, i in selected.items()}
-            term = _parse(cells, model, copy_frequency, reader.line_num + 1, result)
+            term = _parse(cells, model, copy_frequency, reader.line_num + 1, result, packed=packed)
             if term is None:
                 continue
             row = term.row
@@ -535,6 +593,7 @@ def draft_model_terms(
     phenotype: str | None = None,
     citation: str | None = None,
     column: Sequence[str] = (),
+    packed: Sequence[str] = (),
     frequency_of: str | None = None,
     offline: bool = False,
     dry_run: bool = False,
@@ -545,7 +604,14 @@ def draft_model_terms(
     `file` is a UTF-8 tab- or comma-delimited text table, optionally gzipped. A spreadsheet workbook
     (`.xlsx`, `.ods`, `.xls`), the form publishers usually serve, is refused by its leading bytes before any
     decoding, naming the container: export the sheet first (S233).
+    In numeric fields named by `packed`, check a bracketed interval and keep only its estimate.
     """
+    for name in packed:
+        if name not in _NUMERIC_FIELDS:
+            allowed = sorted(_NUMERIC_FIELDS)
+            raise DraftError(
+                f"unknown --packed field {name!r}. Choose from {len(allowed)} fields ({examples(allowed)})"
+            )
     result = SupplementDraftResult()
     model = model.strip()
     if not source.strip() or TEMPLATE_PLACEHOLDER in source:
@@ -579,7 +645,7 @@ def draft_model_terms(
                 f"supplement {file} is {container}; the drafter reads {_SUPPLEMENT_FORMAT}. "
                 "Export the sheet that holds the terms as TSV or CSV first."
             )
-        terms = _read(file, model, column, frequency_of, result)
+        terms = _read(file, model, column, frequency_of, result, packed=frozenset(packed))
     except (OSError, EOFError, UnicodeError, csv.Error) as exc:
         raise DraftError(f"could not read supplement {file}: {exc}") from exc
     if not terms:
