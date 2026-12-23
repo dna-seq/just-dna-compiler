@@ -2178,7 +2178,7 @@ catalog_score_terms                                               ← harmonized
 sources                                                           ← the licence table
 analytic_score_references                                         ← full-score HWE summaries
 overrides                                                         ← the authored overlay (0.7)
-meta  meta_resolved                                               ← the meta-table (0.8); not lead tables
+meta  meta_resolved  meta_rules                                   ← the meta-table (0.8; meta_rules 0.14); not lead tables
 model_organisms                                                   ← the model-organism table (0.8, RM335); not a lead table
 score_references  authored_score_references                       ← usable distributions and the authored copy when withholding
 ```
@@ -2191,7 +2191,7 @@ late it sits in the tuple. What the position does govern is the order a consumer
 listing, not the hash; what keeps an already-published digest still is that the module has no such
 file at all.
 
-Thirty-five names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
+Thirty-six names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
 per table kind — which is the publisher's *is this a module* rule and what discovery probes.
 
 **The per-parquet column lists are deliberately not reproduced here.** They are derivable from the
