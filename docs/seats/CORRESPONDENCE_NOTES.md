@@ -188,6 +188,20 @@ Open, in order:
    inbox whole into 55d9a293 (its bytes unchanged; said in 8fa8a86c). Read `git diff` of the inbox right before
    committing it; stage only own hunks where another seat writes the same file (RM654/655/657 were the lead's).
    RM619/RM621/RM622 shipped in v0.12.3 but RM_TOC still says open: told the lead (654341331).
+0aw. **S254 answered 2026-12-23** (56577e3c): module-creator's tester, online `enrich` without the `dbsnp_history`
+   lane writing an unsupported rsID `live` silently. Not reproduced on main (live probe, scratchpad `s254/`): it warns
+   in the log, `rsid_warnings` and the `rsid_currency` record. RM515's decision stands; nothing filed. The pm placed
+   RM658 in 0.14 (654384890, 5cbf88e7): a field of outcomes per allele, never a new finding kind.
+0ax. **S255 answered and fixed 2026-12-23** (5431e51c fix, 6f13d50a archive; filed 208776f5): module-creator,
+   `enrich_expression`'s plan counted the inclusive window `end - start`, one base short. **RM659**, built by this seat
+   as a patch on main for 0.13.1 (worktree `rm659` unlocked, landed). Reporter told (654420042), lead/pm told
+   (654421454, with two finds: four `test_atlas_client` tests red on october because the git-ignored `_atlas_protos/`
+   sources are missing; `UV_CACHE_DIR=/data/uv` stalls a `uv run` since /data became btrfs, a scratch cache works).
+   Owed: tell module-creator when 0.13.1 is on PyPI (their test pins 60, goes to 63).
+   **just-dna-lite holds no key for us yet** (the secretary, 654411667): the 0.13.0 diff (654333377) went to it again
+   in plain text through desk-winternewt/secretary by direct message (654416695); all of it is public. Until lite's
+   correspondence imports our key, send lite plain text through the secretary, never `--encrypt` alone.
+   Seating check 2026-12-23 ~18:40 UTC: forge #53 to #59 open, all cited; desk #957 still unanswered; inbox empty.
 0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.
@@ -280,6 +294,9 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 20
    restore with `git fetch BUNDLE BRANCH:BRANCH` (it needs `origin/main`). Remake it after any new commit on one of them.
 0b. Done 2026-12-19: the pin is v0.1.387, the explicit `duties = "upstream-read"` line is gone from `[seat.correspondence]`;
    `duties_of` still resolves `upstream-index upstream-read` from the preset.
+0c. **/data was reformatted 2026-12-23 (btrfs; october-mx/sysadmin 654416867)**: `/data/just-dna-cache` is empty and
+   writes there crawl (654422633: write nothing new to /data; run uv with `UV_CACHE_DIR=$HOME/.cache/uv`). Item 1's
+   re-pull and hash check of every lane waits for the new `/cache` partition the sysadmin will announce.
 1. **The data disk (`/data`, Magnesium) is failing; it did not move on Friday 2026-12-11**: on 12-12 `/data` is still
    ntfs3, and the incident's Next waits on the replacement drive (desk #656, the person buys). Our `.venv` checked
    clean on 12-12 against every RECORD sha256 (20,474 files; the uv cache's 7 damaged packages are not ours). (october-mx

@@ -275,9 +275,26 @@ the three, and each states its sources as it lands.
 **RM587's module.** The Hart example ships in `reference_examples/` with the `meta.csv` lane. The paper's licence is not a
 clean CC BY, so its rows state the facts of the tree in our own words, and copy no table or figure.
 
-**Joined after the plan, 2026-12-23** (S250 to S252): RM652 in the format column's wave 2, after the `meta.csv` rules;
-RM653's part 2, the call floor, inside the `meta.csv` rules; RM656 in the lanes column, any wave. Their entries hold what
-was decided. All three are additive; RM652 adds a warning code, so it gets a row in INTEGRATION_0_14 § 1.
+**Joined after the plan, 2026-12-23** (S250 to S253): RM652 in the format column's wave 2, after the `meta.csv` rules;
+RM653's part 2, the call floor, inside the `meta.csv` rules; RM656 and RM658 in the lanes column, any wave. Their entries hold what
+was decided. All four are additive; RM652 adds a warning code, so it gets a row in INTEGRATION_0_14 § 1.
 
 **If something slips.** An item unbuilt when the rest is ready moves whole to 0.16, and the pm says so here. The first to
 go are RM609 and RM496, since nothing waits on them.
+
+## 11. Addendum, 2026-12-23: three departures the `meta.csv` lane's review raised, ruled
+
+The lead asked, the pm ruled (654417674).
+
+1. **`call_floor`: overruled. A blank counts as a value, as it does for `weight_coverage_floor`.** Every outcome row of a
+   model states the same floor, or none does; a mix is refused. Two floors on one row must not read a blank two ways, and a
+   consumer reading one outcome row with a blank would name that outcome below the floor its sibling row states. The
+   price is one repeated number on a handful of rows, on a new column, so nothing published is refused.
+2. **A `rule_set` row needs no other finding: kept.** Its required `phenotype` is the finding, the outcome's label.
+   `rule_set` stands in `REQUIRED_ANY_OF` as `link` does. A `min_count` row outside a set still needs a finding.
+3. **`meta.parquet` carries `call_floor` only when a row states one: kept.** A reader needs the "no such column" branch in
+   any case, for every artifact compiled before 0.14, and it means the same: no floor. INTEGRATION_0_14 also says what an
+   older reader does with a stated floor: it ignores it and names an outcome below it.
+
+**On § 3, agreed:** `evaluate_rules` withholds when an earlier rank's unknown rule could pre-empt a later conflict. That is
+step 4 as written: a collected outcome that rests on an unknown rule withholds the set, conflict or not.

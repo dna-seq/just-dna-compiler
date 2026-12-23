@@ -951,16 +951,10 @@ def _expression_spec(tmp_path: Path) -> Path:
 
 
 def _expression_run(spec: Path, rpc, **kw):
+    args = {"chrom": "6", "start": 1, "end": 10_000, "declared_use": "non_commercial"}
+    args.update(kw)
     return enrich_expression(
-        spec,
-        "HFE",
-        chrom="6",
-        start=1,
-        end=10_000,
-        client=ac.AtlasClient(rpc, api_key="x"),
-        declared_use="non_commercial",
-        mane_cache=spec / "no-mane-lane",
-        **kw,
+        spec, "HFE", client=ac.AtlasClient(rpc, api_key="x"), mane_cache=spec / "no-mane-lane", **args
     )
 
 
@@ -1025,3 +1019,35 @@ def test_a_gate_that_raises_stops_the_walk_between_pages() -> None:
     with pytest.raises(_Cancelled):
         client.score_interval("6", 1, 10_000, scorers=("RNA_SEQ",))
     assert rpc.served == 3
+
+
+# ── RM659 (S255): the plan prices the window the client actually sends ──
+
+
+class _EveryPositionRpc:
+    """Answers three SNVs at every position of the proto interval it receives, the live Atlas's density.
+
+    The expected side comes from the wire request, never from the pass's own arithmetic: the plan of a
+    window must equal what a query of that window is answered with."""
+
+    def ListDenseVariantScores(self, request, metadata=None):  # camelCase: the proto's own method name
+        response = atlas_service_pb2.ListDenseVariantScoresResponse()
+        for zero_based in range(request.interval.start, request.interval.end):
+            for alt in "ACT":
+                entry = response.variant_scores.add()
+                entry.variant.chromosome, entry.variant.position = "chr6", zero_based + 1
+                entry.variant.reference_bases, entry.variant.alternate_bases = "G", alt
+        return response
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [(26092903, 26092923), (26092903, 26092903)],
+    ids=["S255's 21-base HFE window", "one base"],
+)
+def test_the_plan_prices_the_window_the_query_is_answered_for(tmp_path: Path, start: int, end: int) -> None:
+    spec = _expression_spec(tmp_path)
+    plan = _expression_run(spec, _EveryPositionRpc(), start=start, end=end, plan_only=True)
+    query = _expression_run(spec, _EveryPositionRpc(), start=start, end=end, write=False)
+    assert plan.planned and query.candidates > 0
+    assert plan.estimated_snvs == query.estimated_snvs == query.candidates

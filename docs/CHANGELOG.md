@@ -72,6 +72,17 @@ status is unknown, include the service error and exit 1. The commands still requ
 At their default interval the two clients now use one pacing gate per process for `rest.ensembl.org`.
 GRCh37 clients share their own host’s gate. An injected gate still takes precedence.
 
+## 2026-12-23 — RM659 (S255): `enrich_expression`'s plan counts the window inclusively (a patch, for 0.13.1)
+
+`enrich_expression` priced its window as `end - start` bases, while the query it prices asks the Atlas for the
+1-based inclusive `[start, end]` (`end - start + 1` positions, the proto's `[start - 1, end)`). Every plan was one
+base short (S255: HFE 6:26092903-26092923 planned 60 SNVs, the live Atlas answered 63), and a one-base window
+planned 0 SNVs and 0 seconds. `estimated_snvs`, `estimated_seconds` and the `querying N bp` line now count
+`end - start + 1`, so each plan rises by `SNVS_PER_BASE` (3): a consumer pinning 60 for that window reads 63.
+`AtlasClient.score_interval`'s docstring said `[start, end)`; it now says both ends are inclusive. A new test
+drives the real client against a fake service that answers three SNVs per position of the interval it receives,
+and asserts the plan equals the query's candidates, for that window and for a single base.
+
 ## 2026-12-23 — the 0.13.0 derivation record names RM601 (a patch, for 0.13.1)
 
 `DERIVATION_RECORDS["0.13.0"]` shipped empty, but RM601 is a corrected derivation: `enrich --rederive` on a

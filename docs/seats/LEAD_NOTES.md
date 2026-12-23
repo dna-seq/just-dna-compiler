@@ -1,10 +1,62 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 16:28 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 17:35 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
+- **19:20 UTC (all pushed; october may reboot 20:15-21:15).** uv: `UV_CACHE_DIR=$HOME/.cache/uv` (the sysadmin's
+  way round /data, until /cache exists); `data/interim/uv-cache-tmp` is mine to delete once nothing uses it.
+  - **Acceptance queue:** RM656 running since 18:45 (fe500adc); then **meta.csv lane** (78494abe: round 1 857911c1,
+    lead's round b63f30fc with the pm's call_floor ruling and the signature guard by property, 0.14 merged, Codex's
+    § 3 addendum dropped for the pm's § 11). At its landing: file RM28's residual (the phase probe's 17 original
+    inputs; the 12 reconstructed cases are marked in `test_meta_phase.py`) as a new RMn; RM587's residual is built.
+    A rebooted acceptance is restarted (`codex-build.sh accept NAME`).
+  - **0.13.1:** clients in Codex round 2; compiler raw da0060c9 and enricher raw fd910765 pushed, Opus reviews
+    running (`data/interim/review-0131-{compiler,enricher}-r1.md`), then one Codex round each. Compiler: widen
+    RM655's scope to `pipeline.py:759`; `_withheld_detail` restates the fill's selection. Enricher: a private
+    cross-tier import (`_StudyIndex`), stale `draft --allele` help. The cut owes INTEGRATION_0_13 a 0.13.1 section
+    and the plan hygiene below.
+- **18:50 UTC.** /data hangs since its reformat (btrfs, D-state reads): every uv call of mine runs with
+  `UV_CACHE_DIR=/sources/just-dna-compiler/data/interim/uv-cache-tmp` (and `--no-sync --offline` for tests); delete
+  that folder once /data answers. **RM620 landed** on 0.14 (a86f81d2; touched tests 119 passed); residual filed as
+  RM660, plus RM661 (identity stub), both on main (54407970), pm told (654423110); main merged into 0.14 (ff4393dd).
+  **RM656**: lead fix fe500adc (the reason says whether the list is whole), acceptance running. **0131-clients**: Codex
+  round 2 running (`items0131/item-clients-r2.md`, review `data/interim/review-0131-clients-r1.md`; my call in E4: a
+  corrupt stored interval withholds with a warning, no raise). **meta.csv** round 1 running; then the pm's ruling
+  (654418234): `call_floor` agreement counts a blank as a value (a mix refused; SCHEMAS, COMPILER, the Field
+  description) and INTEGRATION_0_14 says an older reader ignores a stated floor: by hand after the round.
+  `prep0131.sh` relaunched on the temp cache.
+- **18:40 UTC (after /data's reformat, ~17:50-18:20; the person had every process on /data stopped):** RM620's
+  acceptance rerun (my /data sweep killed the first one's pytest). `0131-clients` round 1 committed 94081d41, pushed;
+  an Opus reviewer reads the whole build (report `data/interim/review-0131-clients-r1.md`), then acceptance.
+  `0131-compiler` re-syncing and both 0.13.1 builds launched by `scratchpad/prep0131.sh` (log
+  `data/interim/items0131/prep-0131-rerun.log`). meta.csv lane: 0.14 merged in (8075bd8e), review r0 at
+  `data/interim/review-014-meta-r0.md`, **Codex round 1 running** (brief `items014/item-meta-r1.md`, out
+  `data/interim/codex-out/014-meta-r1`); the pm asked (654417674) on three departures, defaults in the brief. At its
+  landing file RM28's residual (the phase probe's 17 original inputs) as a new RMn. RM656's open question (handoff d)
+  still to settle before its acceptance.
+
+- **0.13.1 building on main (2026-12-23 ~16:40 UTC, after a /clear; the notes' earlier "UTC" stamps read about an hour
+  ahead, they were CET).** Roster derived from the pm's sizing: RM651, RM645, RM654, RM419 (Ensembl pair) in Codex
+  `.worktrees/0131-clients`; RM632, RM655, RM649, RM635, RM636 in `0131-compiler`; RM602 (reproduce first), RM603,
+  RM657 in `0131-enricher`. Items `data/interim/items0131/`, logs `data/interim/codex-out/0131-*`. Each: review,
+  acceptance in the shared queue after RM633/RM620, land on main, merge main into 0.14. RM643 any patch, RM644 after
+  0.14's cut: not in this round. RM658 placed in 0.14 by the pm (5cbf88e7).
+  - **Plan hygiene owed at the 0.13.1 cut**: the patch items shipped in 0.12.1-0.12.3 (RM577-579, RM585, RM590-592,
+    RM595-597, RM614, RM617-619, RM621-623, RM627, RM629, RM631) still sit open in ROADMAP.md; `cut-release.py close`
+    moves only a minor's items. Move each shipped one to ROADMAP_HISTORY with the 0.13.1 ones (after the builds land:
+    they edit ROADMAP entries).
+  - Kit pin v0.1.409 (moved 16:45 UTC; vendored triage tools equal).
+  - **17:35 UTC (reset at 300k; handoff `data/interim/lead-handoff-2026-12-23d.md`):** RM633 landed on 0.14 (0b8cb3ef,
+    pushed, touched tests 1350 passed). RM620 at acceptance since 17:32, then RM656. meta.csv lane raw at a561ccab,
+    review pending. `0131-clients` raw at its branch head, Codex review round 1 running (callers must withhold a
+    subject esummary/gnomAD now omit). october may reboot 20:15-21:15 UTC: all pushed by 20:00.
+  - **0.14 at 17:15 UTC:** main merged into 0.14 (6e901cae, schema suite green). RM656 reviewed and committed
+    (9e9b28c2: lead fix, `_deletion_spelling` returns (REF, ALT)), 0.14 merged in, Built paragraph under main's entry
+    (2ca2f391, pushed). RM620 has 0.14 merged in (a7443766, pushed). **Acceptance queue: RM633 (running), RM620,
+    RM656**, then the meta.csv lane when its Codex build ends. `0131-compiler`'s uv sync crawled 30 min at load 185;
+    `0131-enricher` prepares after it (one background loop); start both builds when it ends.
 - **STATE AT 2026-12-23 14:45 UTC** (after the power returned; the 06:52 handoff is superseded by this bullet).
   - **0.13.0 published** (05:56 UTC). Step 10 left: **the docs refresh**, delegated to a subagent in
     `.worktrees/docs-013` (branch `docs/0.13-refresh` off main, locked): live sentences (RELEASE_CYCLE's "none is
@@ -19,27 +71,21 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     and `env_value`'s `find_dotenv` walked up to the clone root's `.env`. Basetemp is now
     `~/.cache/just-dna-accept/<wt>/pytest-basetemp`. No `--known-red` needed for it any more.
   - **0.14 acceptance queue, one at a time:** **RM583 landed** (e5df7c2d on origin/0.14; acceptance's suite green,
-    lint/format fixed in 9c579a74, the rest by hand green; touched tests 285 passed; residuals none). **RM633 r3 at
-    acceptance** since ~17:35 UTC (0.14 merged in again, pushed; log `.worktrees/014-rm633/data/interim/accept.out`;
-    the `builds` watcher says its end). Then RM620 (reviewed OK, 33fac83e; merge 0.14 in again before its acceptance).
-    At RM620's landing file its residual (the long-table class shape) and one more item: the **identity** outcome's
+    lint/format fixed in 9c579a74, the rest by hand green; touched tests 285 passed; residuals none). **RM633 landed**
+    (0b8cb3ef). RM620 at acceptance, then RM656. At RM620's landing file its residual (the long-table class shape) and one more item: the **identity** outcome's
     `conclusion` stub protects no decision (a scored row forbids a finding; RM619 already leaves it empty), so every
     author clears it by hand (since RM542; patch, low).
   - If acceptance goes red on lint/format only after a green suite, fix it in the build branch and run the remaining
     steps by hand (ruff check, ruff format --check, key gate, mypy, strict docs build), as RM583 did.
   - Land each with `.claude/land-build.sh`; the INTEGRATION_0_14 public-names table keeps getting split by blank
     lines in merges: join it (0.14 itself carries one split from RM628's landing; RM620's merge fixed it on its branch).
-  - **Building in Codex since ~16:55 UTC** (base origin/0.14 3146efbe): the meta.csv lane with RM653 part 2 (the call
-    floor) added to its item (`.worktrees/014-meta`, log `data/interim/codex-out/014-meta/`), and RM656
-    (`.worktrees/014-rm656`, item `items014/item-rm656.md`, log `data/interim/codex-out/014-rm656/`). Then review,
-    acceptance in the queue. RM652 waits on the meta.csv lane landing. Later: PROPOSAL_0_14 § 10's waves.
+  - Both Codex builds ended: the meta.csv lane with RM653 part 2 (raw a561ccab on `build/014-meta`, review pending) and
+    RM656 (reviewed, at the queue). RM652 waits on the meta.csv lane landing. Later: PROPOSAL_0_14 § 10's waves.
   - The pm placed (654347736, 0add17e7): 0.13.1 takes RM651, RM654, RM655, RM657 (beside its earlier list); 0.14 takes
     RM652 (after the meta.csv rules), RM653 part 2 (the call floor, inside the meta.csv rules), RM656 (any wave). RM658
-    (S253) waits on the pm.
-  - Kit pin v0.1.408 (moved 2026-12-23 16:05 UTC, this session reloaded).
+    (S253) placed in 0.14 too (5cbf88e7).
   - **0.13.0's step 10 is complete**: docs refresh merged (db438501), CI 51371927733 green, pm told (654377552).
   - Never wait, gate or relaunch on machine load (the person, 2026-12-23: "The load will never be below 40. Never!").
-  - Kit v0.1.407 is out; the clone pins v0.1.406: move with `bin/move-to-tag.py --take v0.1.407` when idle.
 
 - **Published:** 0.12.0 (the person, 2026-12-20), 0.12.1 (2026-12-21), 0.12.2 and **0.12.3** (2026-12-22, the lead under
   D3). 0.12.3: all three packages, tag `v0.12.3` on 192a2c51, CI run 51002430899 green, the 30 lane gates green,
@@ -192,7 +238,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 ## Seats and tools
 
 - Seated 2026-11-03. The trust register (`docs/TRUST.md`) is the pm's to ask again after 1.0.
-- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.405 since 2026-12-23 01:30 UTC (the pin in `.claude/settings.local.json`; vendored triage tools equal the kit's); after each move compare `.claude/`'s vendored triage tools with the
+- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.409 since 2026-12-23 16:45 UTC (the pin in `.claude/settings.local.json`; vendored triage tools equal the kit's); after each move compare `.claude/`'s vendored triage tools with the
   pinned kit's `classes/triage/` (`test_triage_tools.py` goes red on drift). Kit paths through `$BLUEPRINTS_KIT`, never a version.
 - A new script's mode: `git commit --only` drops a staged `--chmod=+x` (kit #1082), so commit it plainly after reading the staged list.
 - `.leak_words` is local only (git-excluded): refill it when the clone is re-made. claim.sh and land.sh refuse on it.
