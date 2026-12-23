@@ -33,7 +33,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **0.14 wave 2 started 19:55 UTC** (PROPOSAL_0_14 § 10): Codex builds `014-rm647` (parts 2+3), `014-pgs`
     (RM551+RM552+RM574) and `014-rm566` (repair 2), items `data/interim/items014/`, launched by
     `items014/launch-wave.sh` (log beside it). Next: RM594+RM592 after the meta.csv lane lands; RM625 and RM533 after
-    `0131-enricher` lands and main merges into 0.14 (`pgx_draft.py` shared). RM28's residual body drafted in the
+    `0131-enricher` lands and main merges into 0.14 (`pgx_draft.py` shared).
+    **RM566 closed with no code** (8fa3a743 on 0.14, pushed): repair 2 had shipped in 0.13.0 as RM616's public
+    `iter_interval`; the build's per-row mode was not taken (kept in git on `build/014-rm566`). Habit: before writing
+    an item, grep the code and the closed record for its named surface (`git log -S`), not only the entry. RM28's residual body drafted in the
     scratchpad (`rm28-residual.md`): file it at the meta lane's landing.
   - **The 0.13.1 cut owes:** INTEGRATION_0_13's 0.13.1 section; the plan hygiene below; RM657's sweep note (eight
     examples' currency `detail` moves on re-enrich).
