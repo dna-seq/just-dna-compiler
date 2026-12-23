@@ -571,8 +571,8 @@ An optional key may be absent. A key present with a null value carries `None`.
   `CpicRecord` describes a live table projection, including a `CpicLocation` for a sequence placement.
   A `PharmVarRecord` describes an allele and its `PharmVarChange` entries.
 - **Injected clients.** An `ImpactClient` answers `ImpactClient.score_variant` for a single placed
-  variant. An `ExpressionClient` can supply a collected interval or stream pages. The pass prefers
-  pages when both methods are available.
+  variant. An `ExpressionClient` can supply a collected interval or stream individual scores or
+  page tuples. The pass prefers `iter_interval` when both methods are available.
 - **Cache lanes.** `CacheResolver` looks for an existing snapshot. `CacheDirectory` computes the
   default path even when it is empty. A `HostProvisioner` can take a pin and local source. A
   `HubProvisioner` can take a `HubComparison`, whose `HubComparison.release_label` reads a lane's
@@ -9106,7 +9106,11 @@ interval only answers the first; with no lane the column is null and the manifes
 `without_distance`, so a whole table of them is visible before a join. Never an interval edge
 (`@a-derived-lane-has-parents-and-an-absent-parent-is-not-an-empty-result`).
 
-`--max-rows` defaults to 50,000 and **refuses** rather than truncating; raising it is a deliberate act.
+`--max-rows` defaults to 50,000. The cap counts existing rows plus new rows kept after filtering
+and deduplication. An exact fit succeeds. On the first excess row `enrich_expression` stops and
+writes neither the table nor its licence row. The refusal says “more than N rows” for a cap of N
+and gives the exact number of scored variants examined. If the existing table alone exceeds the
+cap, the first candidate triggers the refusal. An empty answer still follows the no-match path.
 `--offline` skips a query with a warning — this pass reads the Atlas, not a snapshot, so there is no
 offline answer to give and pretending otherwise would report nobody-asked as nothing-found.
 
@@ -9152,18 +9156,20 @@ the same as a lane being built. A fourth is upstream's: the server returns a `ne
 the one interval width that divides evenly — `score_interval` follows the token but also stops once the
 requested interval is covered.
 
-**Reading an interval one page at a time (RM566, RM616).** Since 0.13, `AtlasClient.iter_interval`
-takes the same `chrom`, `start`, `end` and keyword arguments (`scorers`, `gene_names`, `field_mask`)
-as `AtlasClient.score_interval`. It yields one tuple of `IntervalScore` values per page in service
-order. Each advance requests the next page, so breaking out of the loop saves the remaining requests.
-`score_interval` collects the same scores in one tuple and holds the whole answer in memory.
+**Reading an interval by row or page (RM566, RM616).** `AtlasClient.iter_interval` takes the same
+`chrom`, inclusive `start` and `end`, and keywords (`scorers`, `gene_names`, `field_mask`) as
+`AtlasClient.score_interval`. The default (`rows=False`) keeps the 0.13 behaviour of yielding one
+tuple of `IntervalScore` values per page. Since 0.14, `rows=True` yields one `IntervalScore` at a
+time in service order. The RPC transfers a page at a time. Stopping within a page saves decoding
+its remaining scores and fetching later pages. Both modes raise `AtlasUnavailable` on exhausted
+transport retries and `AtlasError` on a malformed score payload when read. `score_interval`
+collects the same scores in one tuple and holds the whole answer in memory.
 
-`enrich_expression` uses `iter_interval` when available and treats an injected client's
-`score_interval` result as one page otherwise. The pass keeps only the rows that pass `--min-score`
-and are not already recorded, and refuses at the page that takes the table over `--max-rows`.
-With a paged client a run over the cap no longer pays for the rest of the gene. A caller stops a query
-between pages through the gate: `connect(api_key, gate=...)` waits on it before every attempt, and an exception raised
-from its `wait()` is neither retried nor translated.
+`enrich_expression` requests `rows=True` from the Atlas client. An injected client can yield scores
+or page tuples from `iter_interval` with the original arguments, or supply only `score_interval`.
+In the last case the client still collects the whole answer. The pass keeps the merged rows for
+sorting and writing. To cancel between pages, supply `connect(api_key, gate=...)`. It waits on
+the gate before every attempt and lets an exception from `wait()` propagate without retry or translation.
 
 And one that cost a day: `Interval.strand` has **no zero member**. `STRAND_UNSPECIFIED = 0` is the
 proto3 default, so an omitted `strand` goes on the wire as a value the server rejects, reported as a

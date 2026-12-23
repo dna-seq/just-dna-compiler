@@ -21,6 +21,7 @@ import os
 import struct
 import sys
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import just_dna_enricher
@@ -907,8 +908,11 @@ class _PagedRpc:
     Every third position scores 0.001, for `min_score` to drop; the rest score 0.5. `fail_at` is the page
     whose request the service refuses outright."""
 
-    def __init__(self, pages: int, per_page: int, *, fail_at: int | None = None) -> None:
+    def __init__(
+        self, pages: int, per_page: int, *, fail_at: int | None = None, malformed_at: int | None = None
+    ) -> None:
         self.pages, self.per_page, self.fail_at = pages, per_page, fail_at
+        self.malformed_at = malformed_at
         self.served = 0
 
     def ListDenseVariantScores(self, request, metadata=None):  # camelCase: the proto's own method name
@@ -925,6 +929,8 @@ class _PagedRpc:
             block.variant_scorer.name = "RNA_SEQ"
             block.shape.extend([1, 2])
             block.scores = struct.pack("<2f", *([0.001 if number % 3 == 0 else 0.5] * 2))
+            if number == self.malformed_at:
+                block.scores = block.scores[:-1]
             gene = block.metadata.add().gene_scorers.metadata.add()
             gene.gene_id, gene.name = "ENSG00000010704.19", "HFE"
         if page + 1 < self.pages:
@@ -956,6 +962,96 @@ def _expression_run(spec: Path, rpc, **kw):
     return enrich_expression(
         spec, "HFE", client=ac.AtlasClient(rpc, api_key="x"), mane_cache=spec / "no-mane-lane", **args
     )
+
+
+def test_row_iteration_follows_the_same_pages_without_looking_ahead() -> None:
+    rpc = _PagedRpc(3, 4)
+    client = ac.AtlasClient(rpc, api_key="x")
+    rows = client.iter_interval("6", 1, 10_000, scorers=("RNA_SEQ",), rows=True)
+    assert rpc.served == 0
+    collected = []
+    for index, score in enumerate(rows):
+        assert rpc.served == index // rpc.per_page + 1
+        collected.append(score)
+    expected = client.score_interval("6", 1, 10_000, scorers=("RNA_SEQ",))
+    assert tuple(collected) == expected
+    pages = client.iter_interval("6", 1, 10_000, scorers=("RNA_SEQ",), rows=False)
+    assert tuple(score for page in pages for score in page) == expected
+
+
+@pytest.mark.parametrize("mode", ["rows", "pages", "collected"])
+def test_interval_transport_error_after_retries(
+    mode: str, no_backoff: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(RETRY_ATTEMPTS_ENV, "")
+    rpc = _CountingStub(grpc.StatusCode.UNAVAILABLE)
+    client = ac.AtlasClient(rpc, api_key="x")
+    with pytest.raises(ac.AtlasUnavailable) as caught:
+        if mode == "collected":
+            client.score_interval("6", 1, 10_000, scorers=("RNA_SEQ",))
+        else:
+            next(client.iter_interval("6", 1, 10_000, scorers=("RNA_SEQ",), rows=mode == "rows"))
+    assert isinstance(caught.value.__cause__, grpc.RpcError)
+    assert rpc.calls == {"ListDenseVariantScores": ac.RETRY_DEFAULT_ATTEMPTS}
+
+
+@pytest.mark.parametrize("mode", ["rows", "pages", "collected"])
+def test_malformed_interval_score_raises_only_when_read(mode: str) -> None:
+    rpc = _PagedRpc(2, 4, malformed_at=1)
+    client = ac.AtlasClient(rpc, api_key="x")
+    if mode == "rows":
+        rows = client.iter_interval("6", 1, 10_000, scorers=("RNA_SEQ",), rows=True)
+        assert next(rows).position == 1
+    with pytest.raises(ac.AtlasError, match="not a whole number of float32"):
+        if mode == "rows":
+            next(rows)
+        elif mode == "pages":
+            next(client.iter_interval("6", 1, 10_000, scorers=("RNA_SEQ",)))
+        else:
+            client.score_interval("6", 1, 10_000, scorers=("RNA_SEQ",))
+    assert rpc.served == 1
+
+
+def test_cap_stops_before_a_malformed_score_in_the_same_page(tmp_path: Path) -> None:
+    rpc = _PagedRpc(2, 6, malformed_at=3)
+    spec = _expression_spec(tmp_path)
+    with pytest.raises(ExpressionError, match="more than 2 rows would be written"):
+        _expression_run(spec, rpc, max_rows=2)
+    assert rpc.served == 1
+    assert not (spec / "expression_effects.csv").exists()
+
+
+def test_expression_accepts_a_page_override_with_the_013_signature(tmp_path: Path) -> None:
+    class _PageClient(ac.AtlasClient):
+        def iter_interval(
+            self,
+            chrom: str,
+            start: int,
+            end: int,
+            *,
+            scorers: tuple[str, ...] = (),
+            gene_names: tuple[str, ...] = (),
+            field_mask: bool = True,
+        ) -> Iterator[tuple[ac.IntervalScore, ...]]:
+            yield from super().iter_interval(
+                chrom, start, end, scorers=scorers, gene_names=gene_names, field_mask=field_mask
+            )
+
+    spec = _expression_spec(tmp_path)
+    rpc = _PagedRpc(2, 6)
+    with pytest.raises(ExpressionError, match="stopped after 3 scored variant"):
+        enrich_expression(
+            spec,
+            "HFE",
+            chrom="6",
+            start=1,
+            end=10_000,
+            client=_PageClient(rpc, api_key="x"),
+            mane_cache=spec / "no-mane-lane",
+            declared_use="non_commercial",
+            max_rows=2,
+        )
+    assert rpc.served == 1
 
 
 def test_a_run_over_the_cap_stops_at_the_page_that_passes_it(tmp_path: Path) -> None:

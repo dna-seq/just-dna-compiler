@@ -38,6 +38,7 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Name | Package | What it answers |
 | --- | --- | --- |
+| `AtlasClient.iter_interval(..., rows=True)` (RM566) | enricher | Yields one `IntervalScore` at a time in service order. Omit `rows` to keep the 0.13 page tuples. `score_interval` still returns the full tuple. |
 | `enrich.outcome.SpellableDeletion` (RM656) | enricher | A frozen record of `chrom`, `start`, symbolic `token`, spelled `ref` and `alt` at the stated anchor. |
 | `EnrichmentResult.spellable_deletions` | enricher | Every distinct spelling behind this run's `symbolic_deletion_spellable` warning, including those beyond the log limit. |
 | `EnrichmentResult.spellable_deletions_not_checked` | enricher | `unsupported` for a build without a reader, or `no_reference` when at least one candidate's window could not be read, the list then partial. `None` when every candidate was read. |

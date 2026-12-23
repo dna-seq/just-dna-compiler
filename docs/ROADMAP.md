@@ -2635,6 +2635,15 @@ whole.
 **Done when** repair 1's tests hold (they do: `test_a_run_over_the_cap_stops_at_the_page_that_passes_it` and the five beside
 it), and repair 2 is sized.
 
+**Built (2026-12-23, on the `0.14` branch).** Repair 2 adds `rows=True` to the public
+`AtlasClient.iter_interval` that RM616 shipped in 0.13. Its default still yields page tuples.
+`enrich_expression` stops at the first excess kept row, reports “more than N rows” and counts
+the candidates it examined. It writes nothing on refusal. The RPC still transfers one page at
+a time, `score_interval` still collects the whole answer, and a successful run still holds the
+merged rows for sorting. Injected clients that supply only pages or a collected tuple still work.
+
+**Residuals** none.
+
 ## RM568 — a score that weights two alleles at one site gets no analytic mean and SD, since their counts depend on each other
 
 **Severity** low · **Status** open — **a minor, parked until a consumer asks** (RM553's residual, filed by the lead
