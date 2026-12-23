@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 00:14 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 00:22 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -67,14 +67,18 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     off origin/0.13 that widens `[tool.mypy] files` to its package, then the lead's review to the 6ade3b4e standard
     (checked narrowing, no cast, no assert-as-cast), compare-builds, acceptance.
 - **RM544 complete, landed on 0.13** (434db8f1, pushed 2026-12-23 00:15 UTC): `filterwarnings = error`; the wider gate caught 4 tests in `test_module_subjects.py` leaving CSV handles open (fixed, f15c4c5a); suite 11546 passed, mypy 0, docs green. RM544 'leaves the plan' at the cut. `.worktrees/rm544p3` and `rm544p4` unlocked.
-- **Kit defect to file (unattended):** the `builds` watcher said 'rm544p3 ended, exit 1 (red)' the moment a second acceptance started, reading the first run's result (2026-12-22 ~18:45 UTC). It is this repo's watcher (`.blueprints.toml`/`.claude/`), so mine to fix: key the end on the run's own start.
+- **The `builds` watcher's stale red: fixed** (c1fe80b3, main): an acceptance log's first line names its run and the watcher keys on it. The running watcher keeps the old loop until it restarts. Also 8912fc80 (acceptance runs `uv run mypy` where `[tool.mypy]` is configured) and 53035316 (`run` refuses an in-worktree OUT before making it).
+- **Building now (2026-12-23 00:21 UTC): RM646 and RM634 in Codex**, `.worktrees/rm646` and `.worktrees/rm634` off
+  origin/0.13 8fa0f4b9 (main merged in). Item files `data/interim/item-rm6xx.md`; logs in this session's scratchpad
+  `codex-rm6xx/`. Lead's calls in the briefs: RM646 a new `TypeError` subclass raised by the shape readers, translated
+  at each client's parse site, never retried, an AST guard on who catches it; RM634 the code as a `CodedWarning` in
+  `Finding.message` (the house's one carrier, RM131), a `code` field rejected. Desk #271, #370, #415, #461 taken.
 - **0.13 grew three items (the pm, 654044728, 2026-12-22):** RM646, RM634 (candidate 1) and RM640+RM641 as ONE item, the flags mirroring clin_sig by default, asked as [desk #939](https://github.com/fogbank-isles/desk/issues/939): **build it last** so an answer can land. 0.14 gets RM633; D26 and `docs/proposals/PROPOSAL_0_14.md` are the pm's. So INTEGRATION_0_13 is due (and correspondence told) only after RM640+641 merges.
 - **D25:** 0.13 runs the consumers' preview, so `INTEGRATION_0_13.md` is due when the last item of its row merges; fill
   each item's section as it lands (the planned list shrinks item by item).
 - **A FASTA-gated test wants the NCBI FASTA** (`/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna`):
   Ensembl's primary assembly fails NC_000010.11's refget digest (recomputed: SQ.P6q4..., IUPAC written as N). The file is
   intact by its sha256. Prefer a recorded window in `assets/` for a test, as RM375 and now RM601 do.
-- **Clones move to `/sources/X` soon, at the person's word (october-mx D33)**: seats stop about an hour. The dry run's 8 missing objects here were a race with commit 37182724; `git fsck --full` was clean at 17:10 UTC, and the sysadmin was told (653956937).
 - **`/data` is failing (october-mx D22)**: keep writes small. **october shuts down Wed 2026-12-23 07:50 UTC** (a power
   cut until ~14:30): everything pushed, no long job, by 07:40 UTC.
 - Landed build worktrees unlocked for the person: rm344, rm312-321, rm570, rm545p2, rm571, 012-cut, rm542, rm542-e1,
