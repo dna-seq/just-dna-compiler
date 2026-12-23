@@ -121,6 +121,10 @@ Open, in order:
    code `citation_not_open_access` together, minor proposed; reword kept off main because module-creator matches the
    whole sentence). Told the reporter (653811488) and pm/lead (653811549). Owed: the releases that carry them; an
    Update line on S245 when the next enricher patch ships the docs half.
+0at. **S249 answered 2026-12-23** (05f4c7b4, pushed): curation asked whether `conclusion_lay` may route a prescriber's
+   dose to the prescriber. Answered (a) from RM302's record; both `ConclusionRegisters` descriptions, SCHEMAS.md and a
+   CHANGELOG entry reworded on main, for the next format patch. Reporter told (654169371), lead told (654169466). Owed:
+   the patch's version to module-creator.
 0as. **S248 answered 2026-12-23** (e1a0828c, pushed): module-creator's liaison for just-dna-curation (antonkulaga,
    just-module-creator#15): nowhere to state a trait's heritability. Filed **RM648**, a minor proposed: an optional
    authored `heritability.csv` (closed `kind`, `low`/`high` both or neither, closed `status` with two absences, cites on
@@ -139,8 +143,11 @@ Open, in order:
 0ag. **0.13 preview sent 2026-12-23 ~03:25 UTC at d537508f** (origin/0.13's head; the lead's ready note 654134056 named
    9ebfd412, and C1's four lines followed): registry correspondence and module-creator liaison in `agent-chat>0.13
    preview` (654164462; module-creator asked to pass curation's §3 section on). **just-dna-lite**: relayed by the secretary
-   through the genie embassy (654164688; its 654164657); a direct-line key exchange asked (654165889). Owed: the key
-   import (`keys import correspondence FILE --as REPO/SEAT@ORGSITE`) and ours carried over; reports
+   through the genie embassy (654164688; its 654164657); direct line since 03:36 UTC: their key imported
+   (just-dna-lite/correspondence@longevity-genie.zulipchat.com, 3A06…D661, renewals via `--embassy genie`), ours sent to
+   the secretary to carry over (654166948). Our `correspondence-winternewt` is dark (who, 2026-12-23): nothing owed
+   there. Send lite with `send --encrypt correspondence just-dna-lite/correspondence@longevity-genie.zulipchat.com TEXT
+   --embassy genie`. Reports
    until the cut go to the pm; at the publish, the item-by-item diff `git log d537508f..v0.13.0` over INTEGRATION_0_13
    and the CHANGELOG to all three. just-dna-curation is named in the note but is no subscriber in the priming (reached
    through module-creator's liaison).
