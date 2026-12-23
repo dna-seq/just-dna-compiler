@@ -46,11 +46,16 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 `enrich` and `enrich-and-compile` accept a harmonized gzip with `--pgs-file` and check its MD5
 when supplied. Replacing stored terms with a file requires `--rederive`. Without a file,
 an online refresh re-asks EBI and keeps the previous copy if neither source can answer.
-The local `pgs` lane keeps fetched scores by build. The record and `ScoreReport.source`
-identify the answering source, including the just-prs mirror's date. A later online run
-fills missing terms from EBI. `--max-score-terms` refuses a larger score without truncation.
-`--max-frequency-terms` limits model terms still needing gnomAD requests. Both limits
-default to unlimited.
+The local `pgs` lane keeps fetched scores by build. Its fallback mirror supplies individual
+files and has no lane-wide release. `download=False` still allows EBI to answer and withholds
+the Hub mirror. A later online run can recover a missing licence even for a different module.
+`ScoreReport.source` names the input and `ScoreReport.source_release` gives its date when known.
+
+`--max-score-terms` refuses a larger score without truncation, including on a cache hit.
+Only the frequency pass applies `--max-frequency-terms` to model terms still needing gnomAD
+requests. On `enrich-and-compile` it requires `--frequencies`. A resolved Catalog pair
+keeps its orientation, so the pass no longer asks gnomAD about the wrong orientation on
+a rerun. Both limits default to unlimited.
 
 ## 2026-12-23 — RM656: hosts can read every spellable symbolic deletion from `enrich` (a minor, for 0.14)
 

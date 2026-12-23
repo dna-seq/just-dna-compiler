@@ -13,17 +13,20 @@ from dataclasses import dataclass, field
 from itertools import chain
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TextIO
+from typing import Annotated, TextIO
 
 import polars as pl
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_compiler.compiler.scoring import binding_errors
 from just_dna_compiler.compiler.tables import CATALOG_SCORE_TERMS_CSV
+from just_dna_format.base import vocabulary
 from just_dna_format.keys import RowKey, merge_key, render, row_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.manifest import VerificationRecord
 from just_dna_format.pgs import CatalogScoreTermRow, PgsRow, scoring_digest
-from pydantic import TypeAdapter, ValidationError
+from just_dna_format.vocab import check_vocab
+from pydantic import ConfigDict, Field, TypeAdapter, ValidationError, field_validator
+from pydantic.dataclasses import dataclass as validated_dataclass
 
 from just_dna_enricher.lane_io import LaneInspectionError, inspecting, is_directory, readable_file
 from just_dna_enricher.licensing import PGS_TERMS, sidecar_path
@@ -47,7 +50,17 @@ _FLAGS = ("is_dominant", "is_recessive", "is_interaction", "is_haplotype", "is_d
 _DOSAGES = ("dosage_0_weight", "dosage_1_weight", "dosage_2_weight")
 
 
-@dataclass
+_SOURCE_LABELS = {
+    "ebi_rest": "EBI",
+    "just_prs_mirror": "just-prs mirror",
+    "pgs_file": "local file",
+    "local_cache": "local cache",
+    "stored_table": "stored table",
+}
+SCORE_SOURCES: frozenset[str] = frozenset(_SOURCE_LABELS)
+
+
+@validated_dataclass(config=ConfigDict(validate_assignment=True))
 class ScoreReport:
     """One bound score's answer: its `scoring_digest` outcome, the reason, and the counts the run reports."""
 
@@ -57,7 +70,13 @@ class ScoreReport:
     position_disagreements: int | None = None
     missing_other_alleles: int | None = None
     weight_type: str | None = None
-    source: str | None = None
+    source: Annotated[str | None, Field(json_schema_extra=vocabulary("score_source", SCORE_SOURCES))] = None
+    source_release: str | None = None
+
+    @field_validator("source")
+    @classmethod
+    def _source(cls, value: str | None) -> str | None:
+        return check_vocab(value, SCORE_SOURCES, "source")
 
     @property
     def count_line(self) -> str:
@@ -139,7 +158,7 @@ def _read_term(score: str, build: str, weight: str | None, cells: dict[str, str]
         raise ValueError(f"unkeyable term: {exc.errors()[0]['msg']}") from exc
 
 
-class _OverLimit(ValueError):
+class _OverLimit(Exception):
     """A readable score over budget is never a reason to try another copy."""
 
 
@@ -221,7 +240,9 @@ def _parse(
 class _Score:
     rows: list[CatalogScoreTermRow]
     license: str | None
-    origin: str
+    source: str
+    source_release: str | None = None
+    source_detail: str | None = None
     digest: str = field(init=False)
     pending_terms: bool = False
 
@@ -242,7 +263,7 @@ def _local(path: Path, score: str, build: str, *, max_score_terms: int | None) -
             status = "MD5 verified"
         with gzip.open(raw, "rt", encoding="utf-8-sig", newline="") as stream:
             rows, license_text = _read_file(stream, score, build, max_score_terms=max_score_terms)
-    return _Score(rows, license_text, f"local file ({status})")
+    return _Score(rows, license_text, source="pgs_file", source_detail=status)
 
 
 def _parquet(path: Path, *, max_score_terms: int | None) -> pl.DataFrame:
@@ -270,7 +291,13 @@ def _mirror(
     frame = _parquet(path, max_score_terms=max_score_terms)
     cells = ({k: "" if v is None else str(v) for k, v in row.items()} for row in frame.iter_rows(named=True))
     rows, license_text = _parse(header, cells, score, build, max_score_terms=max_score_terms)
-    return _Score(rows, license_text or published, f"just-prs mirror {modified}", pending_terms=True)
+    return _Score(
+        rows,
+        license_text or published,
+        source="just_prs_mirror",
+        source_release=modified.isoformat(),
+        pending_terms=True,
+    )
 
 
 def _license(record: Mapping[str, object]) -> str | None:
@@ -285,7 +312,7 @@ def _fetch(
     score: str,
     build: str,
     *,
-    mirror: PgsMirrorClient,
+    mirror: PgsMirrorClient | None,
     rederive: bool,
     notes: list[str],
     max_score_terms: int | None,
@@ -302,6 +329,8 @@ def _fetch(
             client.download_scoring_file(score, build, path)
         except PgsCatalogUnreachable as exc:
             notes.append(f"EBI could not be asked ({exc})")
+            if mirror is None:
+                raise PgsCatalogError("mirror not asked: download=False") from exc
             return _mirror(
                 Path(folder),
                 score,
@@ -312,7 +341,13 @@ def _fetch(
             )
         with gzip.open(path, "rt", encoding="utf-8-sig", newline="") as stream:
             rows, license_text = _read_file(stream, score, build, max_score_terms=max_score_terms)
-    return _Score(rows, license_text or published, "EBI")
+    release = record.get("date_release")
+    return _Score(
+        rows,
+        license_text or published,
+        source="ebi_rest",
+        source_release=release if isinstance(release, str) and release.strip() else None,
+    )
 
 
 def _store(path: Path, answer: _Score) -> None:
@@ -321,7 +356,15 @@ def _store(path: Path, answer: _Score) -> None:
     frame = pl.DataFrame(
         {name: [getattr(row, name) for row in answer.rows] for name in CatalogScoreTermRow.model_fields}
     )
-    metadata = {"origin": answer.origin, "scoring_digest": answer.digest}
+    # Recovering a licence from REST does not change who supplied the cached score.
+    origin = answer.source_detail if answer.source == "local_cache" else None
+    origin = origin or _SOURCE_LABELS[answer.source]
+    metadata = {"origin": origin, "scoring_digest": answer.digest}
+    if answer.source_release is not None:
+        metadata["source_release"] = answer.source_release
+        if answer.source == "just_prs_mirror":
+            # Older lane readers recognize a pending mirror by this dated origin.
+            metadata["origin"] = f"{origin} {answer.source_release}"
     if answer.pending_terms:
         metadata["pending_terms"] = "true"
     if answer.license is not None:
@@ -344,16 +387,27 @@ def _cached(path: Path, score: str, build: str, *, max_score_terms: int | None) 
         raise ValueError("invalid cached score or digest") from exc
     if not rows or any((r.pgs_id, r.source_build) != (score, build) for r in rows):
         raise ValueError("invalid cached score or digest")
-    answer = _Score(rows, metadata.get("license"), metadata["origin"], pending_terms=_pending(metadata))
+    answer = _from_lane(rows, metadata)
     if answer.digest != metadata["scoring_digest"]:
         raise ValueError("invalid cached score or digest")
     return answer
 
 
-def _pending(metadata: dict[str, str]) -> bool:
+def _from_lane(rows: list[CatalogScoreTermRow], metadata: dict[str, str]) -> _Score:
+    origin = metadata["origin"]
+    mirror = origin.startswith("just-prs mirror ")
+    release = metadata.get("source_release")
+    if mirror and release is None:
+        release = origin.removeprefix("just-prs mirror ") or None
     # The first lane files recorded the dated origin but had no explicit refresh flag.
-    return metadata.get("pending_terms") == "true" or (
-        metadata.get("origin", "").startswith("just-prs mirror ") and not metadata.get("license")
+    pending = metadata.get("pending_terms") == "true" or (mirror and not metadata.get("license"))
+    return _Score(
+        rows,
+        metadata.get("license"),
+        source="local_cache",
+        source_detail=origin,
+        source_release=release,
+        pending_terms=pending,
     )
 
 
@@ -375,7 +429,7 @@ def _input(
     online: bool,
     rederive: bool,
     write: bool,
-    mirror: PgsMirrorClient,
+    mirror: PgsMirrorClient | None,
     notes: list[str],
     max_score_terms: int | None,
 ) -> _Score | None:
@@ -389,14 +443,11 @@ def _input(
             with inspecting(cache):
                 if resolve_pgs_reference(root, score_file=cache.name) is not None:
                     cached = _cached(cache, score, build, max_score_terms=max_score_terms)
-        except _OverLimit:
-            raise
         except (LaneInspectionError, ValueError, pl.exceptions.PolarsError) as exc:
             notes.append(f"could not read {cache} ({exc})")
     if cached is not None:
         if online and cached.pending_terms:
             _refresh_terms(client, score, cached, cache=cache, write=write, notes=notes)
-        cached.origin = f"local cache ({cached.origin})"
         return cached
     if not online:
         return None
@@ -446,7 +497,7 @@ def _stored_terms(
         return
     if not metadata.get("origin", "").startswith("just-prs mirror "):
         return
-    answer = _Score(prior, metadata.get("license"), metadata["origin"], pending_terms=_pending(metadata))
+    answer = _from_lane(prior, metadata)
     if answer.digest != metadata.get("scoring_digest"):
         return
     if answer.pending_terms:
@@ -481,7 +532,8 @@ def prepare_catalog_terms(
     """Materialize each bound score's harmonized file for `build`, lossless or refused by name.
 
     A score the Catalog could not serve, or whose file the model cannot hold, keeps its prior rows and is
-    `unverifiable` with its reason. Offline consults local inputs only. The lane can retain a fetched
+    `unverifiable` with its reason. `download=False` withholds the Hub mirror only. EBI REST
+    remains available unless `offline=True` restricts reads to local inputs. The lane can retain a fetched
     score here, but only `commit_catalog_terms` writes the module.
     """
     path = sidecar_path(spec, CATALOG_SCORE_TERMS_CSV, error=error)
@@ -494,8 +546,10 @@ def prepare_catalog_terms(
     if conflicts := binding_errors(bindings):
         raise error(f"pgs.csv has {len(conflicts)} binding conflict(s): {examples(conflicts)}")
     bound = {r.pgs_id: r for r in bindings if r.model}
-    online = not offline and download
-    fallback = mirror if mirror is not None else PgsMirrorClient()
+    online = not offline
+    fallback = None
+    if online and download:
+        fallback = mirror if mirror is not None else PgsMirrorClient()
     existing: dict[str, list[CatalogScoreTermRow]] = defaultdict(list)
     if path.exists():
         rows, errors, _ = load_csv_rows(path, CatalogScoreTermRow, path.name)
@@ -515,6 +569,7 @@ def prepare_catalog_terms(
                     files[score] = local
             if not files:
                 raise error(f"expected a harmonized file for a bound score on {build}: {pgs_file}")
+    source_details: dict[str, str] = {}
     consulted = False
     with nullcontext(client) if client is not None else PgsCatalogClient() as catalog:
         for score, binding in sorted(bound.items()):
@@ -542,43 +597,45 @@ def prepare_catalog_terms(
                 if answer is not None:
                     consulted = True
                     terms = answer.rows
-                    report.source = answer.origin
+                    report.source = answer.source
+                    report.source_release = answer.source_release
+                    if answer.source_detail:
+                        source_details[score] = answer.source_detail
                     if answer.pending_terms and not answer.license:
                         notes.append("score terms unknown")
-                elif not online and (offline or fresh):
+                elif offline:
                     # A damaged local file was consulted. Its finding must replace an older run,
                     # while an offline miss still leaves the last real check intact (RM72).
                     if notes:
                         consulted = True
                     else:
-                        report.reason = (
-                            "nobody asked (--offline)" if offline else "nobody asked (download=False)"
-                        )
+                        report.reason = "nobody asked (--offline)"
                     if prior and all(r.source_build == build for r in prior):
                         try:
                             report.digest = scoring_digest(prior)
                             report.reason = ", ".join(filter(None, [report.reason, "stored table"]))
-                            report.source = "stored table"
+                            report.source = "stored_table"
                         except ValueError as exc:
                             report.reason += f", stored digest unavailable ({exc})"
                     plan.rows.extend(prior)
                     continue
                 else:
                     terms = prior
-                    report.source = "stored table"
-                    if online:
-                        _stored_terms(
-                            catalog,
-                            score,
-                            build,
-                            prior,
-                            plan=plan,
-                            pinned_licenses=pinned_licenses,
-                            write=write,
-                            notes=notes,
-                        )
+                    report.source = "stored_table"
+                    consulted = True
+                    _stored_terms(
+                        catalog,
+                        score,
+                        build,
+                        prior,
+                        plan=plan,
+                        pinned_licenses=pinned_licenses,
+                        write=write,
+                        notes=notes,
+                    )
                 report.digest = answer.digest if answer is not None else scoring_digest(terms)
             except (
+                _OverLimit,
                 PgsCatalogError,
                 OSError,
                 EOFError,
@@ -608,12 +665,17 @@ def prepare_catalog_terms(
                 plan.licenses[terms[0].source] = answer.license
     plan.changed |= bool(existing.keys() - bound.keys()) and not offline
     if plan.reports:
-        plan.records.append(_report(plan, offline, strict, error, consulted=consulted))
+        plan.records.append(_report(plan, strict, error, consulted=consulted, source_details=source_details))
     return plan
 
 
 def _report(
-    plan: CatalogTerms, offline: bool, strict: bool, error: type[Exception], *, consulted: bool
+    plan: CatalogTerms,
+    strict: bool,
+    error: type[Exception],
+    *,
+    consulted: bool,
+    source_details: Mapping[str, str],
 ) -> VerificationRecord:
     reports = plan.reports
     by_score: dict[str, list[CatalogScoreTermRow]] = defaultdict(list)
@@ -655,9 +717,19 @@ def _report(
     for score, report in reports.items():
         if report.source is not None:
             origins[report.source].append(score)
-    details.extend(
-        f"{len(names)} score(s) from {origin}: {examples(names)}" for origin, names in sorted(origins.items())
-    )
+    for source, scores in sorted(origins.items()):
+        # Group before adding dates so many releases cannot bypass the per-source example cap.
+        label = _SOURCE_LABELS[source]
+        names = []
+        for score in scores:
+            extra = source_details.get(score) or reports[score].source_release
+            names.append(f"{score} ({extra})" if extra else score)
+        if source == "just_prs_mirror":
+            dates = {reports[score].source_release for score in scores}
+            if len(dates) == 1 and (date := dates.pop()):
+                label = f"{label} {date}"
+                names = scores
+        details.append(f"{len(names)} score(s) from {label}: {examples(names)}")
     detail = ". ".join(details)
     if unknown := groups.get("unverifiable"):
         logger.warning("%d score(s) unverifiable: %s", len(unknown), examples(unknown))
@@ -665,7 +737,7 @@ def _report(
         if strict:
             raise error(f"scoring digest mismatch for {len(mismatches)} score(s): {examples(mismatches)}")
         logger.warning("scoring digest mismatch for %d score(s): %s", len(mismatches), examples(mismatches))
-    if offline and not consulted:
+    if not consulted:
         return skipped("scoring_digest", "offline", detail=detail, undecided=len(reports))
     return ran(
         "scoring_digest",

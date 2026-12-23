@@ -2,6 +2,7 @@
 
 import csv
 import gzip
+import inspect
 import json
 import re
 from pathlib import Path
@@ -10,7 +11,7 @@ import httpx
 import pytest
 from just_dna_enricher.catalog_terms import _read_file
 from just_dna_enricher.cli import app
-from just_dna_enricher.enrich import EnrichmentError, enrich
+from just_dna_enricher.enrich import enrich
 from just_dna_enricher.frequencies import FrequencyEnrichmentError, enrich_frequencies
 from just_dna_enricher.gnomad import FREQUENCY_DATASET_LABEL, GnomadClient
 from just_dna_enricher.model_frequencies import model_frequencies
@@ -175,19 +176,8 @@ def test_terms_without_a_frequency_still_enter_the_roster(tmp_path: Path) -> Non
     client = GnomadClient(gate=PacingGate(0), _client=http)
     with pytest.raises(FrequencyEnrichmentError, match="max_frequency_terms=0"):
         enrich_frequencies(tmp_path, client=client, max_frequency_terms=0)
-    with pytest.raises(EnrichmentError, match="max_frequency_terms=0"):
-        enrich(
-            tmp_path,
-            max_frequency_terms=0,
-            download=False,
-            answer_store=False,
-            verify_ref=False,
-            verify_clinsig=False,
-            verify_rsids=False,
-            verify_datasets=False,
-            mint_vrs=False,
-            use_gnomad=False,
-        )
+    assert "max_frequency_terms" not in inspect.signature(enrich).parameters
+    assert not (tmp_path / "frequencies.csv").exists()
     refusal = CliRunner().invoke(app, ["frequencies", str(tmp_path), "--max-frequency-terms", "0"])
     assert refusal.exit_code == 1 and "max_frequency_terms=0" in refusal.output
     result = enrich_frequencies(tmp_path, client=client, max_frequency_terms=1)
@@ -197,6 +187,57 @@ def test_terms_without_a_frequency_still_enter_the_roster(tmp_path: Path) -> Non
         (row["chrom"], row["start"], row["ref"], row["alts"])
     }
     assert result.model_frequency_differences == []
+
+
+@pytest.mark.parametrize("frequencies", [False, True])
+def test_combined_frequency_limit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, frequencies: bool) -> None:
+    monkeypatch.setattr("just_dna_enricher.enrich.orchestration.ensure_snapshot", lambda *args: None)
+    monkeypatch.setattr(
+        "just_dna_enricher.enrich.orchestration.ensure_clinvar_snapshot", lambda *args, **kwargs: None
+    )
+    monkeypatch.setattr("just_dna_enricher.sequences.SequenceProxy.proxy", lambda *args, **kwargs: None)
+    data = json.loads((ASSETS / "gnomad_v4.1_variant_payload.json").read_text())["data"]
+    node = next(n for n in data.values() if isinstance(n, dict) and n.get("joint"))
+    chrom, start, ref, alt = node["variant_id"].split("-")
+    write_rows(
+        tmp_path / "model_terms.csv",
+        [
+            {
+                "chrom": chrom,
+                "start": start,
+                "ref": ref,
+                "alts": alt,
+                "model": "score",
+                "effect_allele": alt,
+                "coefficient": "1",
+            }
+        ],
+    )
+    args = [
+        "enrich-and-compile",
+        str(tmp_path),
+        str(tmp_path / "out"),
+        "--no-clinvar",
+        "--no-gnomad",
+        "--max-frequency-terms",
+        "0",
+    ]
+    if frequencies:
+        args.append("--frequencies")
+    refusal = CliRunner().invoke(app, args)
+    if frequencies:
+        assert refusal.exit_code == 1 and "max_frequency_terms=0" in refusal.output
+        assert (tmp_path / "resolution.csv").exists()
+    else:
+        assert refusal.exit_code == 2
+        assert "--max-frequency-terms requires --frequencies" in refusal.output
+        assert not (tmp_path / "resolution.csv").exists()
+    assert not (tmp_path / "frequencies.csv").exists() and not (tmp_path / "out").exists()
+
+
+def test_enrich_has_no_frequency_limit(tmp_path: Path) -> None:
+    refusal = CliRunner().invoke(app, ["enrich", str(tmp_path), "--max-frequency-terms", "0", "--offline"])
+    assert refusal.exit_code == 2 and "--max-frequency-terms" in refusal.output
 
 
 def test_limit_before_any_catalog_request(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

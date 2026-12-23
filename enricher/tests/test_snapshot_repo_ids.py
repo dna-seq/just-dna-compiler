@@ -18,8 +18,9 @@ from pathlib import Path
 import just_dna_compiler
 import just_dna_enricher
 import just_dna_format
+import pytest
+from just_dna_enricher import caches, locations, upload
 from just_dna_enricher import download as dl
-from just_dna_enricher import locations, upload
 from just_dna_enricher.caches import CACHE_LANES
 from just_dna_enricher.locations import SNAPSHOT_REPO_IDS
 
@@ -31,7 +32,21 @@ _ROOT_PAYLOAD_LANES = frozenset({"strchive"})
 def test_the_map_holds_every_pulled_lane() -> None:
     """A lane this tier can pull has a repository, and a repository here names a lane that is pulled."""
     pulled = {lane.name for lane in CACHE_LANES if lane.ensure is not None and not lane.per_host}
-    assert set(SNAPSHOT_REPO_IDS) == pulled | {lane.name for lane in CACHE_LANES if lane.on_demand}
+    assert set(SNAPSHOT_REPO_IDS) == pulled
+
+
+def test_mirror_repositories_belong_to_their_lanes() -> None:
+    assert {lane.name: lane.mirror_repo for lane in CACHE_LANES if lane.mirror_repo is not None} == {
+        "pgs": "just-dna-seq/pgs-catalog"
+    }
+
+
+def test_no_snapshot_release_without_a_pull(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(dl, "_hub_filesystem", lambda: pytest.fail("unexpected Hub access"))
+    for lane in CACHE_LANES:
+        if lane.ensure is None:
+            with pytest.raises(ValueError, match=f"{lane.name!r} has no snapshot repository"):
+                dl.published_release(lane)
 
 
 def test_the_ensembl_repository_has_a_public_name() -> None:
@@ -41,9 +56,9 @@ def test_the_ensembl_repository_has_a_public_name() -> None:
 
 def test_each_prefix_is_its_repository_under_data() -> None:
     """Every `data/`-shaped lane's prefix is `datasets/<repo id>/data`; only a root-payload lane has none."""
-    assert set(dl.SNAPSHOT_REPO_PREFIXES) == set(SNAPSHOT_REPO_IDS) - _ROOT_PAYLOAD_LANES - {
-        lane.name for lane in CACHE_LANES if lane.on_demand
-    }, "a lane whose snapshot is a data/ directory has a prefix; STRchive's payload sits at the repo root"
+    assert set(dl.SNAPSHOT_REPO_PREFIXES) == set(SNAPSHOT_REPO_IDS) - _ROOT_PAYLOAD_LANES, (
+        "a lane whose snapshot is a data/ directory has a prefix; STRchive's payload sits at the repo root"
+    )
     for lane, prefix in dl.SNAPSHOT_REPO_PREFIXES.items():
         assert prefix == f"datasets/{SNAPSHOT_REPO_IDS[lane]}/data", lane
 
@@ -102,7 +117,7 @@ def _definition_ids(tree: ast.AST, names: frozenset[str]) -> set[int]:
     return allowed
 
 
-#: Where each repo id may be written as a literal: the map, and the module repo's own constant.
+#: Where each repo id may be written as a literal: the map, the lane's mirror field, and the module repo's own constant.
 _DEFINITIONS = {
     Path(locations.__file__).resolve(): frozenset({"SNAPSHOT_REPO_IDS"}),
     Path(upload.__file__).resolve(): frozenset({"DEFAULT_REPO_ID"}),
@@ -117,7 +132,11 @@ def test_no_repository_is_spelled_outside_its_definition() -> None:
     its constant. The walk matches the **organisation** (`just-dna-seq/`), not only whole repo ids, so
     a repo composed from pieces (`"just-dna-seq/" + lane`, `f"just-dna-seq/{lane}"`) is refused too.
     """
-    repos = {repo.split("/", 1)[0] + "/" for repo in {*SNAPSHOT_REPO_IDS.values(), upload.DEFAULT_REPO_ID}}
+    mirrors = {lane.mirror_repo for lane in CACHE_LANES if lane.mirror_repo is not None}
+    repos = {
+        repo.split("/", 1)[0] + "/"
+        for repo in {*SNAPSHOT_REPO_IDS.values(), *mirrors, upload.DEFAULT_REPO_ID}
+    }
     roots = {
         Path(pkg.__file__).resolve().parent for pkg in (just_dna_format, just_dna_compiler, just_dna_enricher)
     }
@@ -126,6 +145,16 @@ def test_no_repository_is_spelled_outside_its_definition() -> None:
         for path in sorted(root.rglob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             skip = _prose_ids(tree) | _definition_ids(tree, _DEFINITIONS.get(path.resolve(), frozenset()))
+            if path.resolve() == Path(caches.__file__).resolve():
+                skip.update(
+                    id(keyword.value)
+                    for node in ast.walk(tree)
+                    if isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Name)
+                    and node.func.id == "CacheLane"
+                    for keyword in node.keywords
+                    if keyword.arg == "mirror_repo"
+                )
             for node in ast.walk(tree):
                 if not (isinstance(node, ast.Constant) and isinstance(node.value, str)) or id(node) in skip:
                     continue

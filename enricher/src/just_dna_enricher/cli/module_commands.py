@@ -31,7 +31,10 @@ def enrich_and_compile(
         help="Harmonized <id>_hmPOS_<build>.txt.gz or a directory of these files.",
     ),
     max_frequency_terms: int | None = typer.Option(
-        None, "--max-frequency-terms", min=0, help="Limit uncovered model terms needing gnomAD requests."
+        None,
+        "--max-frequency-terms",
+        min=0,
+        help="Limit uncovered model terms needing gnomAD requests with --frequencies.",
     ),
     max_score_terms: int | None = typer.Option(
         None, "--max-score-terms", min=0, help="Refuse larger Catalog scores in full (terms per score)."
@@ -54,6 +57,8 @@ def enrich_and_compile(
     ),
 ) -> None:
     """Enrich, then compile from the produced resolution.csv (offline, deterministic). Exit 1 on failure."""
+    if max_frequency_terms is not None and not frequencies:
+        raise typer.BadParameter("--max-frequency-terms requires --frequencies")
     try:
         enriched = enrich(
             spec_dir,
@@ -62,7 +67,6 @@ def enrich_and_compile(
             pgs_file=pgs_file,
             rederive=rederive,
             max_score_terms=max_score_terms,
-            max_frequency_terms=max_frequency_terms,
             ensembl_cache=ensembl_cache,
             clinvar_cache=clinvar_cache,
             use_clinvar=use_clinvar,

@@ -8,7 +8,7 @@ from huggingface_hub.constants import ENDPOINT
 from pydantic import BaseModel, Field
 from tenacity import retry, retry_if_exception_type
 
-from just_dna_enricher.locations import SNAPSHOT_REPO_IDS
+from just_dna_enricher.caches import LANES_BY_NAME
 from just_dna_enricher.net import (
     GONE,
     EndpointRetired,
@@ -39,7 +39,7 @@ class PgsMirrorClient:
 
     def __init__(self, *, transport: httpx.BaseTransport | None = None) -> None:
         self._transport = transport
-        self._repo = SNAPSHOT_REPO_IDS["pgs"]
+        self._repo = LANES_BY_NAME["pgs"].mirror_repo
 
     @retry(
         before_sleep=_log_retry,
@@ -79,6 +79,8 @@ class PgsMirrorClient:
 
     def revision(self) -> tuple[str, date]:
         """Return the revision and date of one dataset response."""
+        if self._repo is None:
+            raise PgsMirrorUnavailable("PGS mirror unavailable: no repository configured")
         raw = self._get(f"api/datasets/{self._repo}")
         try:
             info = _Revision.model_validate_json(raw)

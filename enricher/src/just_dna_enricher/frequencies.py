@@ -29,7 +29,6 @@ from just_dna_format.frequency import FrequencyRow
 from just_dna_format.keys import RowKey, merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.normalize import now_utc_iso
-from just_dna_format.pgs import CatalogScoreTermRow
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.vocab import population_sort_key
 
@@ -193,31 +192,6 @@ def _existing(frequencies_path: Path, *, error: type[Exception]) -> dict[RowKey,
     return existing
 
 
-def check_frequency_limit(
-    spec: Path,
-    *,
-    resolution: list[ResolutionRow],
-    catalog_rows: list[CatalogScoreTermRow],
-    max_frequency_terms: int,
-) -> None:
-    """Preflight the next pass against the rows enrich is about to commit, without asking gnomAD."""
-    path = sidecar_path(spec, "frequencies.csv", error=EnrichmentError)
-    existing = _existing(path, error=EnrichmentError)
-    rows = overlaid_input_rows(spec, "resolution.csv", resolution, error=EnrichmentError)
-    alleles, _ = _alleles_from_resolution(module_resolution_rows(spec, rows))
-    model_frequencies(
-        spec,
-        rows,
-        None,
-        EnrichmentError,
-        existing=list(existing.values()),
-        original={a[1:] for a in alleles},
-        catalog_rows=catalog_rows,
-        max_frequency_terms=max_frequency_terms,
-        preflight=True,
-    )
-
-
 def enrich_frequencies(
     spec_dir: Path,
     *,
@@ -230,6 +204,9 @@ def enrich_frequencies(
     max_frequency_terms: int | None = None,
 ) -> FrequencyResult:
     """Fill `frequencies.csv` from the coordinates already in `resolution.csv`.
+
+    `max_frequency_terms` limits model terms still needing a gnomAD request. The pass checks
+    the resolved roster and existing frequencies before its first request or write.
 
     `populations` restricts the emitted ancestry groups (e.g. `["global"]` keeps the table to one row
     per allele — the human-legibility escape hatch for a module that wants the number, not the

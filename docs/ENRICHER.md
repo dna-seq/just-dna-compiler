@@ -6128,7 +6128,8 @@ could not read. Since 0.14 each materialization looks in this order.
    triggers fallback. This covers exhausted transport, HTTP 429 and server failures, and a
    maintenance page or unreadable JSON response. A missing build, permanent HTTP refusal,
    checksum failure or rejected term ends the attempt. The reader pins the
-   revision of `just-dna-seq/pgs-catalog`, reads `pgs_catalog_header` from the score parquet
+   revision of `just-dna-seq/pgs-catalog` from `CacheLane.mirror_repo` (unset on other lanes),
+   reads `pgs_catalog_header` from the score parquet
    under `data/scores/` and applies the same term checks. The `scoring_digest` record names
    the answering source and includes the mirror date even on a cache hit. The score's
    own licence applies. If neither the header nor the score record supplies terms,
@@ -6148,10 +6149,20 @@ with an injectable HTTP transport. `PgsMirrorClient.revision` reads the commit a
 and `PgsMirrorClient.fetch` streams the pinned file into temporary storage. A missing
 file is a `PgsCatalogError`. A failed request raises `PgsMirrorUnavailable`, including
 `PgsMirrorRetired` for HTTP 410. The record retains EBI's reason alongside the mirror result.
-`ScoreReport.source` identifies the input for each score, including a cached mirror's date,
-or is `None` when no input answered. The record groups capped examples by source.
+The mirror client honours `HF_ENDPOINT`, ignores `HF_HUB_OFFLINE` and `HF_TOKEN`, and
+is gated by both `--offline` and `download=False`.
 
-`--offline` or `download=False` stops after local inputs. With `write=False` neither the
+`ScoreReport.source` identifies what answered this run. Its closed `catalog_terms.SCORE_SOURCES`
+vocabulary distinguishes `ebi_rest`, `just_prs_mirror`, `pgs_file` (the supplied gzip),
+`local_cache` (the shared lane) and `stored_table` (the module's own rows). No answer gives
+`None`. The optional `ScoreReport.source_release` carries EBI's score `date_release` or the
+mirror revision's modification date, including on a lane hit where known. The record groups
+scores by source and caps the examples within each group.
+
+On `enrich` and `prepare_catalog_terms`, `download=False` withholds Hub fetches. EBI can still
+supply the score or recover a pending licence. If EBI is unreachable the report gives its
+reason and says `mirror not asked: download=False`. Only `--offline` stops after local inputs.
+With `write=False` neither the
 module nor the score lane is written. An offline miss skips the digest check. A local
 answer or a failed local read records a run, with unverifiable scores counted separately.
 
@@ -6198,15 +6209,16 @@ outside a log refuses the score; any other unknown label is read as the additive
 scoring-file format defines, and named. A score the Catalog cannot serve is the
 withhold, never a raise: `prepare_catalog_terms` catches the client's errors per score.
 
-`max_frequency_terms` on `enrich`, `enrich_frequencies` and `model_frequencies` is optional.
-The CLI spelling is `--max-frequency-terms` on `enrich`, `frequencies` and `enrich-and-compile`.
-`frequencies.check_frequency_limit` lets `enrich` check the planned rows before commit
-without starting the frequency pass. That pass remains separate (`--frequencies` on the
-combined command). Each GRCh38 model term counts once if it needs rsID placement or adds
+`max_frequency_terms` on `enrich_frequencies` and `model_frequencies` is optional.
+Use `--max-frequency-terms` on `frequencies` or on `enrich-and-compile` with `--frequencies`.
+The combined command rejects the option without that pass. Its count depends on the
+resolution and Catalog rows that `enrich` commits. A refusal leaves that work intact and
+writes no frequency rows. Each GRCh38 model term counts once if it needs rsID placement or adds
 an allele the pass would ask gnomAD about. Existing frequency keys, alleles already
 requested by resolution and loci outside coverage add no frequency cost. Above the cap
 the pass reports the count before the first placement request. Offline comparisons and
-fully covered reruns work even at zero.
+fully covered reruns work even at zero. A resolved frequency row fixes the orientation
+of an unordered Catalog pair, so a rerun skips the opposite orientation.
 
 The frequency compare lives in `model_frequencies.py`. `model_frequencies` collects the placed
 alleles of `model_terms.csv` and the GRCh38 Catalog terms (each a `model_frequencies.Allele`) into a

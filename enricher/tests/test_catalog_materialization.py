@@ -4,6 +4,7 @@ import csv
 import gzip
 import hashlib
 import io
+import json
 import logging
 import time
 from collections.abc import Iterator
@@ -21,11 +22,12 @@ from just_dna_enricher.cli import app
 from just_dna_enricher.enrich import EnrichmentError, EnrichmentResult, enrich
 from just_dna_enricher.net import PacingGate
 from just_dna_enricher.pgs import PgsCatalogClient, PgsCatalogUnavailable
-from just_dna_enricher.pgs_mirror import PgsMirrorClient
+from just_dna_enricher.pgs_mirror import PgsMirrorClient, PgsMirrorUnavailable
 from just_dna_format import verification
 from just_dna_format.layout import LICENSING_CSV
 from just_dna_format.pgs import CatalogScoreTermRow, scoring_digest
 from just_dna_format.verification import read_verification
+from pydantic import TypeAdapter, ValidationError
 from typer.testing import CliRunner
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -118,7 +120,7 @@ def score_lane(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def module(root: Path, scores: tuple[str, ...] = (SCORE,), pin: str = "") -> Path:
     spec = root / "spec"
-    spec.mkdir(exist_ok=True)
+    spec.mkdir(parents=True, exist_ok=True)
     (spec / "module_spec.yaml").write_bytes(
         (ROOT / "reference_examples/pleiotropy_tradeoff/module_spec.yaml").read_bytes()
     )
@@ -139,7 +141,7 @@ def run(
     pgs_file: Path | None = None,
     max_score_terms: int | None = None,
     write: bool = True,
-    download: bool = True,
+    download: bool = False,
     mirror: PgsMirrorClient | None = None,
 ) -> EnrichmentResult:
     return enrich(
@@ -566,7 +568,7 @@ def test_score_report_lines_equal_on_stored_lap(
     caplog.clear()
     second = run(spec, host).catalog_scores[SCORE]
     assert lines() == first_lines
-    assert first.source == "EBI" and second.source == "stored table"
+    assert first.source == "ebi_rest" and second.source == "stored_table"
     assert second == replace(first, source=second.source)
 
 
@@ -763,6 +765,16 @@ def mirror_client(fault: str = "") -> PgsMirrorClient:
     return PgsMirrorClient(transport=httpx.MockTransport(serve))
 
 
+def test_missing_mirror_repository_does_not_block_ebi(
+    tmp_path: Path, host: Host, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(LANES_BY_NAME, "pgs", replace(LANES_BY_NAME["pgs"], mirror_repo=None))
+    client = PgsMirrorClient(transport=httpx.MockTransport(forbidden))
+    assert run(module(tmp_path), host, download=True, mirror=client).catalog_scores[SCORE].digest
+    with pytest.raises(PgsMirrorUnavailable, match="no repository configured"):
+        client.revision()
+
+
 def test_mirror_fingerprints(tmp_path: Path, host: Host) -> None:
     pins = dict(line.split() for line in (PGS_FILES / "ebi.jdf1").read_text().splitlines())
     assert {p.name.split("_")[0] for p in PGS_FILES.glob("*.parquet")} == set(pins)
@@ -781,14 +793,17 @@ def test_mirror_fingerprints(tmp_path: Path, host: Host) -> None:
     host.fault = "refused"
     host.files = dict.fromkeys(pins, host.files[SCORE])
     spec = module(tmp_path, tuple(pins))
-    result = run(spec, host, mirror=mirror_client())
+    result = run(spec, host, download=True, mirror=mirror_client())
     assert {k: r.digest for k, r in result.catalog_scores.items()} == pins
     assert "mirror 2026-10-27" in detail(spec)
     assert {r["source"] for r in records(spec / LICENSING_CSV) if ACADEMIC in r["notice"]} == {
         f"pgs_catalog:{s}" for s in pins
     }
     (spec / TABLE).unlink()
-    run(spec, host, offline=True)
+    cached = run(spec, host, offline=True)
+    assert {(r.source, r.source_release) for r in cached.catalog_scores.values()} == {
+        ("local_cache", "2026-10-27")
+    }
     assert "local cache" in detail(spec) and "mirror 2026-10-27" in detail(spec)
 
 
@@ -859,7 +874,11 @@ def test_corrupt_cache_withholds(tmp_path: Path, host: Host) -> None:
 def test_failed_mirror_leaves_no_partial_score(tmp_path: Path, host: Host, fault: str) -> None:
     host.fault = "refused"
     spec = module(tmp_path)
-    reason = run(spec, host, max_score_terms=0, mirror=mirror_client(fault)).catalog_scores[SCORE].reason
+    reason = (
+        run(spec, host, max_score_terms=0, download=True, mirror=mirror_client(fault))
+        .catalog_scores[SCORE]
+        .reason
+    )
     if fault == "undated":
         assert "undated or unpinned PGS mirror" in reason
     elif fault == "missing":
@@ -936,7 +955,7 @@ def test_rederive_refreshes_lane_and_keeps_it_on_outage(tmp_path: Path, host: Ho
     assert pl.read_parquet_metadata(cache)["scoring_digest"] == second.digest
     before = cache.read_bytes()
     host.fault = "refused"
-    run(spec, host, rederive=True, mirror=mirror_client("missing"))
+    run(spec, host, rederive=True, download=True, mirror=mirror_client("missing"))
     assert cache.read_bytes() == before
     assert {r["rsid"] for r in records(spec / TABLE)} == {BASE["hm_rsID"]}
 
@@ -956,15 +975,127 @@ def test_bad_lane_named_and_replaced(tmp_path: Path, host: Host, score_lane: Pat
     assert pl.read_parquet_metadata(cache)["scoring_digest"] == first.digest
 
 
-@pytest.mark.parametrize("disable", ["write", "download"])
-def test_disabled(tmp_path: Path, host: Host, score_lane: Path, disable: str) -> None:
-    result = run(module(tmp_path), host, write=disable != "write", download=disable != "download")
+def test_disabled_write(tmp_path: Path, host: Host, score_lane: Path) -> None:
+    result = run(module(tmp_path), host, write=False)
     assert not score_lane.exists()
-    if disable == "download":
-        assert not host.requests and result.catalog_scores[SCORE].digest is None
-        assert "nobody asked (download=False)" in result.catalog_scores[SCORE].reason
+    assert host.requests and result.catalog_scores[SCORE].digest
+
+
+@pytest.mark.parametrize("offline", [False, True])
+def test_disabled_mirror(tmp_path: Path, host: Host, score_lane: Path, offline: bool) -> None:
+    host.fault = "refused"
+    spec = module(tmp_path)
+    result = run(spec, host, offline=offline, download=offline)
+    assert not score_lane.exists()
+    report = result.catalog_scores[SCORE]
+    assert report.digest is None and report.source is None
+    record = next(r for r in result.own_verification_records if r.check == "scoring_digest")
+    if offline:
+        assert not host.requests and record.skipped == "offline"
+        assert "nobody asked (--offline)" in report.reason
     else:
-        assert host.requests and result.catalog_scores[SCORE].digest
+        assert any("/rest/score/" in url.path for url in host.requests)
+        assert "EBI could not be asked" in report.reason
+        assert "mirror not asked: download=False" in report.reason
+        assert record.skipped is None and record.undecided == len(result.catalog_scores)
+
+
+def test_second_module_recovers_pending_terms(tmp_path: Path, host: Host, score_lane: Path) -> None:
+    first = module(tmp_path)
+    healthy = host.client
+    host.client = PgsCatalogClient(
+        client=httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(503))),
+        gate=PacingGate(0),
+    )
+    mirrored = run(first, host, download=True, mirror=mirror_client()).catalog_scores[SCORE]
+    (cache,) = score_lane.rglob("*.parquet")
+    assert pl.read_parquet_metadata(cache)["pending_terms"] == "true"
+    host.client = healthy
+    second = module(tmp_path / "second")
+    cached = run(second, host, download=True).catalog_scores[SCORE]
+    assert cached.digest == mirrored.digest
+    assert {url.path for url in host.requests} == {f"/rest/score/{SCORE}"}
+    assert {r["source"] for r in records(second / LICENSING_CSV) if ACADEMIC in r["notice"]} == {
+        f"pgs_catalog:{SCORE}"
+    }
+    assert pl.read_parquet_metadata(cache)["license"] == ACADEMIC
+
+
+def test_cached_limit_never_refetches(tmp_path: Path, host: Host, score_lane: Path) -> None:
+    spec = module(tmp_path)
+    run(spec, host, download=True)
+    (cache,) = score_lane.rglob("*.parquet")
+    limit = pl.read_parquet(cache).height - 1
+    host.requests.clear()
+    report = run(module(tmp_path / "second"), host, download=True, max_score_terms=limit).catalog_scores[
+        SCORE
+    ]
+    assert f"terms exceed max_score_terms={limit}" in report.reason
+    assert "could not read" not in report.reason and not host.requests
+    assert report.digest is None
+
+
+@pytest.mark.parametrize("local", [False, True])
+def test_verified_source_detail_stays_out_of_reason(
+    tmp_path: Path, host: Host, score_lane: Path, local: bool
+) -> None:
+    path = PGS_FILES / f"{SCORE}_hmPOS_GRCh38.txt.gz"
+    pins = dict(line.split() for line in (PGS_FILES / "ebi.jdf1").read_text().splitlines())
+    if not local:
+        host.fault = "refused"
+        run(module(tmp_path), host, download=True, mirror=mirror_client())
+        (cache,) = score_lane.rglob("*.parquet")
+        # Round one's cache held the date in the origin alone.
+        metadata = pl.read_parquet_metadata(cache)
+        pl.read_parquet(cache).write_parquet(
+            cache, metadata={k: metadata[k] for k in ("origin", "scoring_digest", "license")}
+        )
+    spec = module(tmp_path / "verified", pin=pins[SCORE])
+    report = run(spec, host, offline=True, pgs_file=path if local else None).catalog_scores[SCORE]
+    assert report.outcome == "verified" and report.reason == ""
+    if local:
+        assert "MD5 absent" in detail(spec)
+    else:
+        assert report.source_release == "2026-10-27" and "just-prs mirror 2026-10-27" in detail(spec)
+
+
+def test_score_source_vocabulary() -> None:
+    schema = TypeAdapter(catalog_terms.ScoreReport).json_schema()
+    marker = schema["properties"]["source"]["vocabulary"]
+    assert marker["closed"] and set(marker["options"]) == catalog_terms.SCORE_SOURCES
+    report = catalog_terms.ScoreReport(source="ebi-rest")
+    assert report.source == "ebi_rest"
+    with pytest.raises(ValidationError, match="source"):
+        report.source = "free text"
+    with pytest.raises(ValidationError, match="source"):
+        catalog_terms.ScoreReport(source="free text")
+
+
+def test_source_examples_group_different_releases_together(tmp_path: Path, host: Host) -> None:
+    releases = {
+        p.stem: release
+        for p in sorted((ROOT / "assets/pgs_catalog").glob("PGS*.json"))
+        if (release := json.loads(p.read_text()).get("date_release"))
+    }
+    assert len(set(releases.values())) > 1
+    for score, release in releases.items():
+        host.files[score] = scoring_file(score, [BASE])
+        host.client.score(score)["date_release"] = release
+    spec = module(tmp_path, tuple(releases))
+    reports = run(spec, host).catalog_scores
+    assert {key: report.source_release for key, report in reports.items()} == releases
+    assert f"{len(releases)} score(s) from EBI" in detail(spec)
+
+
+def test_score_release_from_rest(tmp_path: Path, host: Host) -> None:
+    release = json.loads((ROOT / "assets/pgs_catalog" / f"{SCORE}.json").read_text())["date_release"]
+    host.client.score(SCORE)["date_release"] = release
+    spec = module(tmp_path)
+    report = run(spec, host).catalog_scores[SCORE]
+    assert report.source_release == release and report.source == "ebi_rest"
+    (spec / TABLE).unlink()
+    cached = run(spec, host, offline=True).catalog_scores[SCORE]
+    assert cached.source_release == release and cached.source == "local_cache"
 
 
 def test_sources_grouped_even_after_cap(tmp_path: Path, host: Host) -> None:
@@ -974,8 +1105,9 @@ def test_sources_grouped_even_after_cap(tmp_path: Path, host: Host) -> None:
     local.write_bytes(host.files[scores[-1]])
     spec = module(tmp_path, scores)
     reports = run(spec, host, pgs_file=local).catalog_scores
+    assert reports[scores[-1]].source == "pgs_file" and reports[scores[-1]].source_release is None
     assert "local file" in detail(spec) and scores[-1] in detail(spec)
-    assert {k for k, v in reports.items() if v.source == "EBI"} == set(scores[:-1])
+    assert {k for k, v in reports.items() if v.source == "ebi_rest"} == set(scores[:-1])
     assert f"{len(scores) - 1} score(s) from EBI" in detail(spec)
 
 
@@ -1002,16 +1134,17 @@ def test_rest_outage_and_terms_recovery(tmp_path: Path, host: Host, score_lane: 
         client=httpx.Client(transport=httpx.MockTransport(serve)), gate=PacingGate(0)
     )
     spec = module(tmp_path)
-    report = run(spec, host, mirror=mirror_client(fault)).catalog_scores[SCORE]
+    report = run(spec, host, download=True, mirror=mirror_client(fault)).catalog_scores[SCORE]
     assert "EBI could not be asked" in detail(spec)
     assert (len(requests) > 1) == (fault in {"transport", "503", "429"})
     if fault == "absent":
         assert "mirror has no file" in detail(spec) and "mirror unavailable" not in detail(spec)
         assert not score_lane.exists()
         return
-    assert report.source == "just-prs mirror 2026-10-27" and report.source in detail(spec)
+    assert report.source == "just_prs_mirror" and report.source_release == "2026-10-27"
+    assert f"just-prs mirror {report.source_release}" in detail(spec)
     (cache,) = score_lane.rglob("*.parquet")
-    assert pl.read_parquet_metadata(cache)["origin"] == report.source
+    assert pl.read_parquet_metadata(cache)["origin"] == f"just-prs mirror {report.source_release}"
 
     def licence() -> dict[str, str]:
         return next(r for r in records(spec / LICENSING_CSV) if r["source"] == f"pgs_catalog:{SCORE}")

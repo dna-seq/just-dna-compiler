@@ -43,9 +43,6 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
         exists=True,
         help="Harmonized <id>_hmPOS_<build>.txt.gz or a directory of these files.",
     ),
-    max_frequency_terms: int | None = typer.Option(
-        None, "--max-frequency-terms", min=0, help="Limit uncovered model terms needing gnomAD requests."
-    ),
     max_score_terms: int | None = typer.Option(
         None, "--max-score-terms", min=0, help="Refuse larger Catalog scores in full (terms per score)."
     ),
@@ -149,7 +146,6 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
             offline=offline,
             pgs_file=pgs_file,
             max_score_terms=max_score_terms,
-            max_frequency_terms=max_frequency_terms,
             sequences=sequence_source(sequence_uri, offline),
             answer_store=False if no_answer_store else None,
             ensembl_cache=ensembl_cache,

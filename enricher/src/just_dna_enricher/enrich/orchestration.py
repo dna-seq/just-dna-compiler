@@ -41,7 +41,7 @@ from just_dna_format.vocab import ALLELE_PATTERN
 from just_dna_format.vrs import normalize_chrom, par_partner
 from pydantic.config import JsonValue
 
-from just_dna_enricher import clinvar, frequencies, ipd_imgt_hla
+from just_dna_enricher import clinvar, ipd_imgt_hla
 from just_dna_enricher.answer_store import StoreSetting, answer_usage_lines, enrichment_answer_run
 from just_dna_enricher.catalog_terms import commit_catalog_terms, prepare_catalog_terms
 from just_dna_enricher.civic_citations import check_evidence_status_currency, read_studies
@@ -315,7 +315,6 @@ def enrich(
     pgs_mirror: PgsMirrorClient | None = None,
     pgs_file: Path | None = None,
     max_score_terms: int | None = None,
-    max_frequency_terms: int | None = None,
     declared_use: str = "unstated",
     ensembl_cache: Path | None = None,
     rsid_index: Path | None = None,
@@ -349,6 +348,9 @@ def enrich(
     answer_store: StoreSetting = None,
 ) -> EnrichmentResult:
     """Resolve a spec's variants into `resolution.csv`. See the module docstring for the chain/modes.
+
+    `download=False` disables Hub fetches, including the PGS mirror. Live services such as
+    EBI REST can still answer. Use `offline=True` to restrict the run to local inputs.
 
     Online answers use the configured per-host SQLite store. `answer_store` accepts an AnswerStore,
     a file or existing directory, or False to disable it. Each call checks fresh release labels
@@ -509,7 +511,6 @@ def enrich(
             pgs_mirror=pgs_mirror,
             pgs_file=pgs_file,
             max_score_terms=max_score_terms,
-            max_frequency_terms=max_frequency_terms,
             declared_use=declared_use,
             ensembl_cache=ensembl_cache,
             rsid_index=rsid_index,
@@ -902,7 +903,6 @@ def _run_enrichment(
     pgs_mirror: PgsMirrorClient | None,
     pgs_file: Path | None,
     max_score_terms: int | None,
-    max_frequency_terms: int | None,
     declared_use: str,
     mode: str,
     offline: bool,
@@ -3406,10 +3406,6 @@ def _run_enrichment(
             "check off."
         )
 
-    if max_frequency_terms is not None and not offline:
-        frequencies.check_frequency_limit(
-            spec_dir, resolution=out, catalog_rows=catalog.rows, max_frequency_terms=max_frequency_terms
-        )
     result.catalog_scores = catalog.reports
 
     # ── the commit ─────────────────────────────────────────────────────────────────────────────

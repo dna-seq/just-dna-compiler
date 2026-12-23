@@ -100,6 +100,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("catalog_terms", "MD5 mismatch", "test_catalog_materialization.py"),
     Carried("catalog_terms", "missing pgs_catalog_header", "test_catalog_materialization.py"),
     Carried("catalog_terms", "EBI could not be asked", "test_catalog_materialization.py"),
+    Carried("catalog_terms", "mirror not asked: download=False", "test_catalog_materialization.py"),
     Carried("catalog_terms", "invalid cached score or digest", "test_catalog_materialization.py"),
     Text("catalog_terms", "Could not cache Catalog score", "test_catalog_materialization.py"),
     Carried("catalog_terms", "could not read", "test_catalog_materialization.py"),
@@ -109,7 +110,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried(
         "catalog_terms", "expected a harmonized file for a bound score", "test_catalog_materialization.py"
     ),
-    Carried("catalog_terms", "nobody asked (download=False)", "test_catalog_materialization.py"),
+    Carried("catalog_terms", "nobody asked (--offline)", "test_catalog_materialization.py"),
     Text("catalog_terms", "score(s) report weight_type NR", "test_catalog_materialization.py"),
     Text(
         "catalog_terms",
@@ -240,6 +241,11 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Carried(
         "cli.clinvar_commands", "assertion-method column was not filled", "test_clinvar_assertion_method.py"
+    ),
+    Carried(
+        "cli.module_commands",
+        "--max-frequency-terms requires --frequencies",
+        "test_model_term_frequencies.py",
     ),
     Carried("cli.pass_commands", "ClinVar snapshot inspection failed", "test_unreadable_lane.py"),
     Text("clinvar", ": not in ", "test_remote_snapshots.py"),
@@ -790,6 +796,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("pgs", "scoring file MD5 mismatch", "test_catalog_materialization.py"),
     Carried("pgs_mirror", "mirror has no file", "test_catalog_materialization.py"),
     Carried("pgs_mirror", "PGS mirror unavailable", "test_catalog_materialization.py"),
+    Carried("pgs_mirror", "no repository configured", "test_catalog_materialization.py"),
     Carried("pgs_mirror", "undated or unpinned PGS mirror", "test_catalog_materialization.py"),
     Forwarded("pgx", "note"),
     Forwarded("pgx", "%s"),

@@ -2412,7 +2412,11 @@ and unplaced rsIDs survive. Optional `weight_type` repeats the score file’s he
 `hm_match_pos` carries the row’s position-match flag. An absent input leaves its cell empty.
 Both are reporting facts in the table signature, outside the scoring digest and effective signature.
 The licensed source name is `pgs_catalog:<pgs_id>` at the existing
-annotation layer. The optional manifest block `scoring` (type `Scoring`) records the table’s
+annotation layer. The [enricher](ENRICHER.md) reports which input answered separately in
+`ScoreReport.source` (five closed members in `SCORE_SOURCES`). This run detail adds no
+column to the table or field to the manifest.
+
+The optional manifest block `scoring` (type `Scoring`) records the table’s
 fact signature, a `BoundScore` comparison for each bound model, and the number of models with
 analytic references.
 

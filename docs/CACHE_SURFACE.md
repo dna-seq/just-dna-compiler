@@ -34,8 +34,9 @@ having said it.
 
 An **on-demand lane** holds independent files. For `pgs`, `enrich` fills the lane one
 bound score and build at a time. The lane has no bulk builder, pull or publication.
-`SNAPSHOT_REPO_IDS` names its upstream fallback mirror. A staged rename installs each
-score with its own origin, mirror date when applicable, licence information and scoring
+`CacheLane.mirror_repo` names its upstream fallback mirror. The lane has no entry in
+`SNAPSHOT_REPO_IDS`, so `published_release` raises `ValueError` before any Hub access.
+A staged rename installs each score with its origin, known release, licence information and scoring
 digest. A lane-wide `release.json` would attribute one score's release to every other
 score. Status checks the individual footers and measures bytes on disk. The reader
 checks the requested score's digest. There is no bulk pull record for `cache verify`.
@@ -53,6 +54,7 @@ checks the requested score's digest. There is no bulk pull record for `cache ver
 | `default_dir` | ✅ | where `prepare` **writes**. `resolve` cannot answer this — it returns `None` for an absent cache, which is exactly the case provisioning is for |
 | `env_var` | ✅ | the override. The last lane attribute that was a string literal inside its resolver (RM184) |
 | `no_builder_reason` | — | Required exactly when this tier lacks the builder module, including a build outside this tier or a pass that fills files on demand. |
+| `mirror_repo` | — | Hub repository for individual fallback files. Only `pgs` sets it. |
 | `on_demand` | — | The pass acquires individual files as needed. The total size depends on the bindings. |
 | `rebuild` | ✅ | the unattended adapter, or `None` with `unbuilt` stated |
 | `ensure` | ✅ | the pull, or `None` with `unpublished` stated |

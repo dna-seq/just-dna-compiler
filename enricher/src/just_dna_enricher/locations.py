@@ -348,7 +348,8 @@ def snapshot_record_missing(cache_dir: Path) -> list[str] | None:
 #: nothing tying the pair, and the Ensembl lane had only the private prefix, so a consumer pinning
 #: `manifest.compilation.ensembl_reference` (`org/repo@<rev>`) took the `org/repo` half by stripping
 #: `datasets/` and `/data` off it (S130). The keys equal the lanes in `caches.CACHE_LANES` with an
-#: `ensure` or an on-demand mirror, asserted by test, and an AST walk refuses a repo id written as a literal anywhere else.
+#: `ensure` and no per-host acquisition, asserted by test. An AST walk refuses a snapshot repo id
+#: written as a literal anywhere else. An on-demand fallback belongs on the lane as `mirror_repo`.
 #: Here rather than in `download` because both the provisioner and the publisher read it, and this is
 #: the leaf they both import: the publisher must not load the resolver stack to name a repo.
 #:
@@ -358,8 +359,6 @@ def snapshot_record_missing(cache_dir: Path) -> list[str] | None:
 #: longer written and keeps the same file names, which is why a warm cache compares its pull record's
 #: repo with this one. This tier pulls it and never publishes it.
 SNAPSHOT_REPO_IDS: dict[str, str] = {
-    # The fallback dataset holds individual scores, never a pullable lane snapshot.
-    "pgs": "just-dna-seq/pgs-catalog",
     "ensembl": "just-dna-seq/ensembl_variations_split",
     "clinvar": "just-dna-seq/clinvar",
     "constraint": "just-dna-seq/gnomad_constraint",

@@ -96,17 +96,12 @@ def model_frequencies(
     max_frequency_terms: int | None = None,
     existing: list[FrequencyRow] | None = None,
     original: set[Allele] | None = None,
-    catalog_rows: list[CatalogScoreTermRow] | None = None,
-    preflight: bool = False,
 ) -> ModelFrequencies:
     """Collect the authored and Catalog model terms' placed alleles and frequency claims (GRCh38 only)."""
     result = ModelFrequencies()
     authored = spec / "model_terms.csv"
     catalog = sidecar_path(spec, CATALOG_SCORE_TERMS_CSV, error=error)
-    if (
-        not (authored.exists() or catalog.exists() or catalog_rows)
-        or spec_genome_build(spec) != FREQUENCY_GENOME_BUILD
-    ):
+    if not (authored.exists() or catalog.exists()) or spec_genome_build(spec) != FREQUENCY_GENOME_BUILD:
         return result
     terms: list[ModelTermRow | CatalogScoreTermRow] = []
     if authored.exists():
@@ -114,9 +109,7 @@ def model_frequencies(
         if errors:
             raise error(f"{authored.name} is invalid: {errors[0]}")
         terms.extend(local)
-    if catalog_rows is not None:
-        terms.extend(t for t in catalog_rows if t.source_build == FREQUENCY_GENOME_BUILD)
-    elif catalog.exists():
+    if catalog.exists():
         base, errors, _ = load_csv_rows(catalog, CatalogScoreTermRow, catalog.name)
         if errors:
             raise error(f"{catalog.name} is invalid: {errors[0]}")
@@ -186,13 +179,11 @@ def model_frequencies(
             wanted += 1
         elif max_frequency_terms is not None and any(would_fetch(a) for a in known or hypotheses(term)):
             wanted += 1
-    if (client is not None or preflight) and max_frequency_terms is not None and wanted > max_frequency_terms:
+    if client is not None and max_frequency_terms is not None and wanted > max_frequency_terms:
         raise error(
             f"{wanted} uncovered model terms exceed max_frequency_terms={max_frequency_terms}. "
             "gnomAD was not asked about any of them."
         )
-    if preflight:
-        return result
     missing = sorted(missing_ids)
     if client and missing:
         for rsid, loci in client.resolve_rsids(missing).items():

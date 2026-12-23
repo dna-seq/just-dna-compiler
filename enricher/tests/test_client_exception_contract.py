@@ -320,6 +320,14 @@ CLIENTS = [
 ]
 
 
+# HTML and malformed JSON can have a different contract from a transport failure.
+_SHAPE_FAILURES: dict[str, type[Exception]] = {
+    "pgs": pgs.PgsCatalogUnreachable,
+    "litvar": LitvarError,
+    "civic_api": CivicApiError,
+}
+
+
 def test_every_network_client_in_the_tier_is_covered() -> None:
     """Guard the premise: a new client must not be able to ship without joining this file.
 
@@ -500,10 +508,7 @@ def test_a_200_that_is_not_json_surfaces_as_the_tiers_own_error(label, builder, 
     # The tier's type or one of its own ancestors: `litvar` and `civic_api` raise the *parent* here
     # on purpose, since a body that cannot be read is a shape failure rather than unreachability,
     # and their `CLIENTS` rows say so.
-    if label == "pgs":
-        assert raised is pgs.PgsCatalogUnreachable
-        return
-    assert issubclass(error, raised), f"{label} raised {raised.__name__}, outside {error.__name__}'s family"
+    assert raised is _SHAPE_FAILURES.get(label, error)
 
 
 #: Every client's name for a 410 Gone — the source retiring the endpoint (RM354), each a subclass of
@@ -886,10 +891,7 @@ def test_wrong_shape_matches_the_unreadable_body(
         with pytest.raises(Exception) as html:
             builder(_serve_html)()
         expected = type(html.value)
-        if label == "pgs":
-            assert expected is pgs.PgsCatalogUnreachable
-        else:
-            assert issubclass(error, expected) and not issubclass(expected, TypeError)
+        assert expected is _SHAPE_FAILURES.get(label, error)
         with pytest.raises(expected) as caught:
             call()
         assert type(caught.value) is expected

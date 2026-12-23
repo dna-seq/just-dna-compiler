@@ -518,7 +518,9 @@ The scoring file's name must match the binding and build. A directory of such fi
 also works. A neighbouring `.md5` is checked when present. With a stored score,
 supply `--rederive` to replace its terms. The same options work on `enrich-and-compile`.
 The score limit rejects an oversized score whole. The frequency limit counts only model
-terms needing gnomAD work. The last command skips online lookups because it runs offline.
+terms needing gnomAD work. On `enrich-and-compile`, use `--max-frequency-terms` only with
+`--frequencies`. The pass checks the limit after enrichment and before its first request.
+The last command skips online lookups because it runs offline.
 
 Without a file, the next materialization tries the local `pgs` lane
 (`JUST_DNA_PGS_CACHE`), then EBI, then the dated just-prs mirror during an outage.

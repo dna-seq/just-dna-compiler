@@ -480,6 +480,7 @@ class CacheLane:
     no_licence_sources_reason: str | None = None
     no_builder_reason: str | None = None
     on_demand: bool = False
+    mirror_repo: str | None = None
 
     def __post_init__(self) -> None:
         reason = self.no_licence_sources_reason
@@ -1660,6 +1661,8 @@ CACHE_LANES: list[CacheLane] = [
     CacheLane(
         name="pgs",
         on_demand=True,
+        # The fallback dataset holds individual scores, never a pullable lane snapshot.
+        mirror_repo="just-dna-seq/pgs-catalog",
         no_builder_reason="enrich fills this lane per score on demand, with no bulk snapshot",
         build_command="enrich",
         subdir=PGS_SUBDIR,
