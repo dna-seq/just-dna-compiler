@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 00:14 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 01:32 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -67,14 +67,20 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     off origin/0.13 that widens `[tool.mypy] files` to its package, then the lead's review to the 6ade3b4e standard
     (checked narrowing, no cast, no assert-as-cast), compare-builds, acceptance.
 - **RM544 complete, landed on 0.13** (434db8f1, pushed 2026-12-23 00:15 UTC): `filterwarnings = error`; the wider gate caught 4 tests in `test_module_subjects.py` leaving CSV handles open (fixed, f15c4c5a); suite 11546 passed, mypy 0, docs green. RM544 'leaves the plan' at the cut. `.worktrees/rm544p3` and `rm544p4` unlocked.
-- **Kit defect to file (unattended):** the `builds` watcher said 'rm544p3 ended, exit 1 (red)' the moment a second acceptance started, reading the first run's result (2026-12-22 ~18:45 UTC). It is this repo's watcher (`.blueprints.toml`/`.claude/`), so mine to fix: key the end on the run's own start.
-- **0.13 grew three items (the pm, 654044728, 2026-12-22):** RM646, RM634 (candidate 1) and RM640+RM641 as ONE item, the flags mirroring clin_sig by default, asked as [desk #939](https://github.com/fogbank-isles/desk/issues/939): **build it last** so an answer can land. 0.14 gets RM633; D26 and `docs/proposals/PROPOSAL_0_14.md` are the pm's. So INTEGRATION_0_13 is due (and correspondence told) only after RM640+641 merges.
-- **D25:** 0.13 runs the consumers' preview, so `INTEGRATION_0_13.md` is due when the last item of its row merges; fill
-  each item's section as it lands (the planned list shrinks item by item).
+- **The `builds` watcher's stale red: fixed** (c1fe80b3, main): an acceptance log's first line names its run and the watcher keys on it. The running watcher keeps the old loop until it restarts. Also 8912fc80 (acceptance runs `uv run mypy` where `[tool.mypy]` is configured) and 53035316 (`run` refuses an in-worktree OUT before making it).
+- **0.13's row is complete on `origin/0.13`** (2026-12-23 01:30 UTC): RM634 (718aee17), RM640+RM641 (e0246aec, under
+  desk #939's default, option 1; the pm told 654124448: if the person answers otherwise before the cut, rework it) and
+  RM646 (68145957, two Codex rounds; round 2 built the five direct reads round 1 had proposed as residuals, plus a sweep
+  of every client decoding a reply). Every acceptance green, mypy 0. Residuals none for all three.
+- **INTEGRATION_0_13 complete for the preview** (9ebfd412): head marked complete, §2 upgrade order and changes, §3
+  per-consumer lists (adds just-dna-curation for RM601/RM605), §4 known issues (RM637, RM642, RM643, RM647, RM633).
+  Correspondence told to send the preview (654134056), pm told (654134130). Next: the pm opens the review rounds;
+  at the cut the note gains "What changed since the preview".
+- **compare-builds 8fa0f4b9 vs 9ebfd412** (2026-12-23 01:45 UTC): 24 of 24 modules, nothing moved.
+- **RM647** (dbsnp_history, S247 from the registry) is the pm's to size; correspondence relays the registry's extra cases.
 - **A FASTA-gated test wants the NCBI FASTA** (`/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna`):
   Ensembl's primary assembly fails NC_000010.11's refget digest (recomputed: SQ.P6q4..., IUPAC written as N). The file is
   intact by its sha256. Prefer a recorded window in `assets/` for a test, as RM375 and now RM601 do.
-- **Clones move to `/sources/X` soon, at the person's word (october-mx D33)**: seats stop about an hour. The dry run's 8 missing objects here were a race with commit 37182724; `git fsck --full` was clean at 17:10 UTC, and the sysadmin was told (653956937).
 - **`/data` is failing (october-mx D22)**: keep writes small. **october shuts down Wed 2026-12-23 07:50 UTC** (a power
   cut until ~14:30): everything pushed, no long job, by 07:40 UTC.
 - Landed build worktrees unlocked for the person: rm344, rm312-321, rm570, rm545p2, rm571, 012-cut, rm542, rm542-e1,
@@ -125,7 +131,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 ## Seats and tools
 
 - Seated 2026-11-03. The trust register (`docs/TRUST.md`) is the pm's to ask again after 1.0.
-- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.404 since 2026-12-22 23:30 UTC (the pin in `.claude/settings.local.json`; vendored triage tools equal the kit's); after each move compare `.claude/`'s vendored triage tools with the
+- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.405 since 2026-12-23 01:30 UTC (the pin in `.claude/settings.local.json`; vendored triage tools equal the kit's); after each move compare `.claude/`'s vendored triage tools with the
   pinned kit's `classes/triage/` (`test_triage_tools.py` goes red on drift). Kit paths through `$BLUEPRINTS_KIT`, never a version.
 - A new script's mode: `git commit --only` drops a staged `--chmod=+x` (kit #1082), so commit it plainly after reading the staged list.
 - `.leak_words` is local only (git-excluded): refill it when the clone is re-made. claim.sh and land.sh refuse on it.

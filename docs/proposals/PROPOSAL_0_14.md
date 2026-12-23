@@ -1,8 +1,8 @@
-# 0.14: ordered and counted rules on `meta.csv`
+# 0.14: ordered and counted rules on `meta.csv`, and the minor's build plan
 
 **Status: live, opened 2026-12-22 by the pm.** Carries RM587 (Hart 2013's rule tree) and the "any two" half of RM28.
 The shape is decided ([D26](../DECISIONS.md)); §7 holds what is still the person's. It is built on the 0.14 branch,
-after 0.13 ships. The trial behind it is [RM587_HART_2013](../probes/RM587_HART_2013.md), extended in §5.
+opened from 0.13's on 2026-12-23 ([D28](../DECISIONS.md)). §10 is the whole minor's build plan. The trial behind it is [RM587_HART_2013](../probes/RM587_HART_2013.md), extended in §5.
 
 ## 1. What cannot be said today
 
@@ -173,3 +173,93 @@ consumer that renders combinations.
 - **Negation, or `unless=`**: rank says it for a closed set, and nothing may say it for an open one.
 - **Rule rows in `meta.parquet` with a marker column**: an old reader does not know the marker (§4).
 - **Choosing between conflicting rules of one rank**: the source left it open.
+
+## 10. Addendum, 2026-12-23: the whole minor's build plan
+
+The person, 2026-12-23: "If 0.14 is planned, build it" (D28). This section settles what the items' entries had left to an
+interview, so that the build asks nothing. Every default below is **the pm's**, not the person's. Each entry in
+[ROADMAP.md](../ROADMAP.md) stays the design; only what it left open is written here.
+
+**The branch.** `0.14` opens from `origin/0.13` and takes 0.13 in as it moves. 0.13's review rounds and cut do not wait
+for it. 0.14 cuts after 0.13.
+
+**Charter.** All of it is additive: new optional columns, new derived tables, new lanes, new public names and new closed
+members (Principles 3 and 8). Only the `meta.csv` columns cost authored price (Principle 9). RM607's sort is a corrected
+derivation, declared as one. Nothing puts a fetch in the format or the compiler (Principle 2).
+
+### Settled in their entries, buildable now
+
+| Item | The one thing to know |
+|---|---|
+| RM633, RM628, RM583 | as sized. RM628: a same-label rewrite of the Hub's description gets its own `cause` member |
+| RM594 with RM592's typed counter | together: two new fields, one row set in INTEGRATION § 1 |
+| RM566 repair 2 | the public `iter_interval` |
+| RM626 `--packed`, then RM620 | one file (`prs_supplement_draft`), so one after the other |
+| RM625 | a whitespace name drops its space (`B (reference)` is written `B(reference)`); aliases joined by a comma stay out |
+| RM378 | one code for a row the model rejected, so the summary is never partial. Last of this group: it touches every `errors` site |
+| RM533 | ready: RM536 and RM537 shipped in 0.12.0. Spelling C of its entry; the shipped `CTT/CTT` rows are not respelled |
+| §§ 2 to 8, the `meta.csv` rules | one lane; `phase` is its last step (§7, default yes) |
+
+### Settled here
+
+**RM551, RM552 and RM574, one seam: a bound Catalog score's input.** The trial RM551 asked for ran on 2026-12-23: the
+`jdf1` over EBI's harmonized file and over just-prs's mirror (`just-dna-seq/pgs-catalog`) is equal for all four scores
+tried: PGS000001 (77 terms), PGS000007 (3,820, the multi-allelic one), PGS002262 (540) and PGS000028 (86, more than its
+stated `variants_number`). EBI refused or dropped connections in all four first runs, and two of the four gave up; the
+mirror answered every time.
+- **Order:** a local file (RM552), then the local lane, then EBI, then the mirror when EBI could not be asked. EBI goes
+  before the mirror because the mirror lags the Catalog. `--offline` reads the first two only.
+- **The lane is local only**, with its `unpublished` reason: the terms are per score, and a mirror already exists.
+- The record names which source answered, and the mirror's date when it was the mirror. The licence row stays per score,
+  from the score's own terms, never from the mirror's card.
+- RM574's two limits are parameters with no default.
+
+**RM496 half 2, the supplement search.**
+- **Files read:** `.xlsx`, `.csv`, `.tsv`, `.txt` and PDFs with a text layer. Anything else is unread, and named.
+- **Dependencies:** an optional extra, `just-dna-enricher[supplements]` (`openpyxl` and a pure-Python PDF reader). Without
+  it the pass says that it did not look. This removes the fork over dependency weight, since no one pays who does not ask.
+- **Size:** a cap the caller can raise, default 100 MB per article, checked while downloading. Over it is unread, never truncated.
+- **Licence:** open-access articles only, as the body is. Files are searched and discarded. Only the verdict is stored,
+  under the article's own terms row.
+- **`quote_source` stays per article** and gains `supplement`, meaning the body and every supplementary file were
+  searched. A miss settles only then. With one file unread, the row stays `fulltext` with `supplementary_files` true, so
+  its misses stay unsettled. A quote that was found counts as found in either case.
+
+**RM607, then RM608: the GWAS Catalog lane, then drafting by gene or trait.** The parquet export is the source (decided
+2026-12-21). The `P-VALUE (TEXT)` context gets no column. Multi-trait cells are sorted in the online pass too, so
+`gwas_effect_signature` moves on tables that have one: a declared corrected derivation. RM608 takes the gene reading
+"mapped inside the gene", with the flank and author-reported readings as flags; an exact trait id with no children; and a
+row limit that refuses rather than truncates. A haplotype or interaction row is drafted only when every SNP is placeable.
+
+**RM609, summary statistics.** A new derived table, `gwas_summary_stats.csv`, one row per study and variant, filled only
+for the module's own variants from studies the author names (`--study GCST…`, repeatable). A study's file is about 500 MB,
+so it is streamed and filtered, never kept whole. Each study writes its own `SourceRow`; the orientation is stated per
+row; `gwas_effects.csv`'s `standard_error` is not filled from it.
+
+**RM555, the `gtex_eqtl` lane.** Route 2 on GTEx v8 (D19). A reader gets three answers: significant, tested and null, or
+untested. Uploading the snapshot needs the pm's sign-off on the built artifact, as any lane does.
+
+**RM647, parts 2 and 3.** The declared `rs` compare, with `_lookup` built from it, and one comment line saying why the
+lane is not remote. Its wire text is new, so it gets a line in INTEGRATION for the registry. Part 1, the misread bare
+number, is a patch on `main` and does not wait.
+
+### Order
+
+Items in different columns share no main file, by their entries' owners. The lead checks that against the code, and
+decides how many run at once.
+
+| Wave | Format and compiler | Drafters | Lanes and passes |
+|---|---|---|---|
+| 1 | the `meta.csv` rules | RM626, RM620 | RM633, RM628, RM583, RM647 |
+| 2 | RM594 with RM592 | RM625, RM533 | RM551 with RM552 and RM574; RM566 |
+| 3 | RM609's row model | RM608 (after RM607) | RM607; RM555; RM496 |
+| 4 | RM378 | | RM609's pass |
+
+RM607, RM555 and RM551 all register in `CACHE_LANES`, and RM583 adds a field that every lane fills. So RM583 lands before
+the three, and each states its sources as it lands.
+
+**RM587's module.** The Hart example ships in `reference_examples/` with the `meta.csv` lane. The paper's licence is not a
+clean CC BY, so its rows state the facts of the tree in our own words, and copy no table or figure.
+
+**If something slips.** An item unbuilt when the rest is ready moves whole to 0.16, and the pm says so here. The first to
+go are RM609 and RM496, since nothing waits on them.

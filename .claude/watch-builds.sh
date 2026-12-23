@@ -17,9 +17,12 @@
 #   codex build: 013-rm541 ended, exit 0: /path/to/OUT/codex-build.txt
 #
 # What was said is kept in the clone's git directory (watch-builds.said), one key a line: the log's path and
-# its modification time when the ending was read. So a restart says only what ended while it was down, and a
-# log rewritten by the next run is said again once that run ends. The first start ever records what has
-# already ended and says nothing of it.
+# the run it holds. An acceptance log names its run on its first line (`accept start <UTC> pid <N>`, written by
+# `codex-build.sh accept`), and that line is the key; an older log without one, and a Codex build log (each run
+# has an OUT folder of its own), are keyed on their modification time. So a restart says only what ended while
+# it was down, a log rewritten by the next run is said again once that run ends, and a finished log touched
+# later is never said twice (2026-12-22: rm544p3's red was said again as a second acceptance began). The first
+# start ever records what has already ended and says nothing of it.
 #
 # --every is the poll interval (default 20 s); --once polls once and exits (a look by hand).
 set -u
@@ -50,7 +53,9 @@ poll() {
         log="$wt/data/interim/accept.out"
         code=$(ended "$log" "accept exit")
         if [ -n "$code" ]; then
-            key="$log $(stat -c %Y "$log")"
+            run=$(head -n 1 "$log" | sed -n 's/^accept start //p')
+            [ -n "$run" ] || run=$(stat -c %Y "$log")
+            key="$log $run"
             if ! grep -qxF "$key" "$said"; then
                 printf '%s\n' "$key" >> "$said"
                 if [ -z "$first" ]; then

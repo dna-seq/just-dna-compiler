@@ -121,6 +121,12 @@ Open, in order:
    code `citation_not_open_access` together, minor proposed; reword kept off main because module-creator matches the
    whole sentence). Told the reporter (653811488) and pm/lead (653811549). Owed: the releases that carry them; an
    Update line on S245 when the next enricher patch ships the docs half.
+0ar. **S247 answered 2026-12-23** (550a8c43, pushed): the registry's correspondence asked for a `KEY_COMPARES` entry for
+   `dbsnp_history`; `_lookup`'s `substr(…, 3)` reads `12345` as rs345 and returns its record (probe `s247/probe.py` in
+   session a0237e4c's scratchpad). Filed **RM647**: part 1 a patch proposed (`_rsid_token`), parts 2 (the entry, `_lookup`
+   built from it) and 3 (stays out of `REMOTE_LANES`, one comment line) a minor proposed. Told the reporter (654117504) and
+   pm/lead (654117596, topic `RM647`, with the registry's RM419 unpark note, 654115115). Owed: the releases that carry it.
+   **The pm sized S245/S246 (654044728, 35e66b19):** RM634 in 0.13 (candidate 1), RM633 in 0.14.
 0al. **The pm sized (d7d2678c)**: RM626's fold a patch, its packed half 0.14 (`--packed FIELD`); RM627 a patch; RM628 0.14.
    module-creator told (653729005). Owed: the releases that carry them.
 0ag. **Before 0.13's preview**: just-dna-lite's correspondence is in another organisation; the registry's correspondence
@@ -169,6 +175,9 @@ Open, in order:
 4a. **october shuts down next on Wed 2026-12-23 08:50 CET** (the Mon 2026-12-21 one is past): nothing long-running across it; `backup.sh`
    run 2026-12-20 23:30 CET (aff7591), run it again if anything is written before then.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
+   2026-12-23 ~00:00 CET after the clone moved to `/sources` (RM5): #53 to #58 open, all cited, inbox empty after S247,
+   desks #571 and #925 still true as written (nothing posted), packages 0.12.3, the liaison state file's five lines of
+   ours now name `/sources/...` (the old `/data/sources` paths resolve through the move's symlinks);
    2026-12-22 09:50 CET at the unattended wake after a ninth /clear: #53 to #58 open, all cited, inbox empty, no chat
    question pending, desks #571 and #925 unanswered, all three packages 0.12.3 on PyPI, upstreams unmoved; nothing
    decided is unblocked: every owed word waits on 0.13/0.14, the bump on Fri 12-25;
