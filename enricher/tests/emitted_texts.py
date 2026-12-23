@@ -123,6 +123,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Text("civic_citations", "); their citations are unknown rather than absent."),
     Text("civic_citations", "CIViC's answer for variant"),
+    Carried("civic_draft", "disagrees on direction or state", "test_draft_upgrade.py"),
     Text("civic_draft", "CIViC snapshot could not be read", "test_unreadable_lane.py"),
     Text(
         "civic_draft",

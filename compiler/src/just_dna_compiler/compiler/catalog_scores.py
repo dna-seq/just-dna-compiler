@@ -8,7 +8,7 @@ from fractions import Fraction
 
 from just_dna_format.findings import CodedWarning
 from just_dna_format.integrity import catalog_score_term_signature, fact_signature
-from just_dna_format.keys import RowKey, key_allele, key_compared, key_rsid, key_text, row_key
+from just_dna_format.keys import KeyAllele, RowKey, key_allele, key_compared, key_rsid, key_text, row_key
 from just_dna_format.manifest import BoundScore, Scoring
 from just_dna_format.meta import MetaRow
 from just_dna_format.pgs import CatalogScoreTermRow, PgsRow, scoring_digest
@@ -112,9 +112,7 @@ def _analytic(
     return _AnalyticReference(model=model, ancestry=groups.pop(), mean=mean, sd=sd)
 
 
-def _replacement(edit: ModelTermRow, base: _EffectiveTerm | None) -> _EffectiveTerm:
-    assert edit.effect_allele is not None
-    counted = key_allele("effect_allele", edit.effect_allele)
+def _replacement(edit: ModelTermRow, base: _EffectiveTerm | None, *, counted: KeyAllele) -> _EffectiveTerm:
     # Resolution can fill ref alone. Only an authored allele pair states the other allele.
     if edit.ref and edit.alts:
         alleles = {
@@ -185,7 +183,8 @@ def _effective_terms(
                 raise ValueError(f"unplaced rsID {edit.rsid} matches {len(matches)} Catalog loci")
             if matches:
                 place = next(iter(matches))
-        assert edit.effect_allele is not None
+        if edit.effect_allele is None:
+            raise ValueError("a locus term requires effect_allele to say which allele is counted")
         counted = key_allele("effect_allele", edit.effect_allele)
         alleles = by_place[place]
         if len(alleles) > 1 and counted not in alleles:
@@ -203,7 +202,7 @@ def _effective_terms(
             replacements[target] = None
             redundant += int(original is None)
         else:
-            term = _replacement(edit, original)
+            term = _replacement(edit, original, counted=counted)
             redundant += int(original is not None and _scored(original) == _scored(term))
             replacements[target] = term
     for (place, allele), replacement in replacements.items():
