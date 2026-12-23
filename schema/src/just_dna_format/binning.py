@@ -1205,3 +1205,8 @@ def validate_bins(rows: Sequence[MeasureBinRow]) -> list[str]:
                     )
                 )
     return warnings
+
+
+# The published just-dna-enricher 0.12.x imports these old private spellings, and its floors carry no cap, so a host
+# that raises this package first must still import it (0.13 review round 1, C1). Remove them at the next major.
+_bin_groups = bin_groups

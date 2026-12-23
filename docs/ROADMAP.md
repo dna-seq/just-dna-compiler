@@ -1247,9 +1247,11 @@ argument for leaving this at a warning.
 
 ## RM266 — the phase-confusable diplotype-pair set is computed at compile and dropped: it reaches the artifact only as a capped warning string
 
+**Unparked into 0.14, the pm (2026-12-23).** The shape: an optional `manifest.json` field keyed by gene, listing every group in full. Not a parquet: it is small, and a consumer reads it before it joins anything. The warning and its cap stay.
+
 **Parked, the pm (2026-11-05)**, out of `ROADMAP_0_9.md`, under the maintainer's rule that a minor takes the zones they name and nothing by default ("'Auto-next minor' was a policy when we didn't have a dedicated decision maker for this"). It reached 0.9 by the 2026-11-03 sweep that moved everything outside 0.8's scope to 0.9. **Unparks when** S116's reporter or another consumer asks for the phase-confusable pairs as data rather than as a warning, when a scope the maintainer highlights touches it, or when the roadmap is empty.
 
-**Severity** low · **Status** open — **a minor, parked** · **Owner** compiler
+**Severity** low · **Status** open — **a minor, decided: 0.14** (unparked by the pm 2026-12-23: the person's phase decision, D29, touches it; [VCF_PHASING](probes/VCF_PHASING.md) § 3) · **Owner** compiler
 (`_cross_validate_diplotypes`) · **Motivating case** [S116](CONSUMER_SUGGESTIONS_HISTORY.md#s116--rm28-the-hfe-compound-het-vs-cis-case-is-a-meta-conclusion-a-consumer-can-name-but-not-resolve), note 2
 
 **What was confirmed.** Reproduced by compiling `reference_examples/hfe_compound_het`: the
@@ -5208,7 +5210,10 @@ Two consequences:
    leading space) answers nothing. Every other keyed reader reads an asked rsID through `key_compare._rsid_token`
    (`334` is `rs334`), so this lane alone reads the same key two ways. Not reachable from `enrich`: an authored rsID
    is validated `rs<digits>` first. Reachable through the public `identifiers.check_rsids` and
-   `identifiers.classify_rsid`, which pass a caller's id straight through.
+   `identifiers.classify_rsid`, which pass a caller's id straight through, and through `lookup.lookup_variant`
+   (`_check_rsid_currency`, `lookup.py:627`), where the registry measured it in a real run on enricher 0.12.1
+   (2026-12-23, its message 654133656): `lookup_variant(rsid="12332", offline=True)` answers merged into
+   rs121909001, rs332's record. A test of part 1 goes through these public routes, not only `_lookup`.
 2. **No compare is declared.** `KEY_COMPARES` (`key_compare.py:202`) has no `dbsnp_history` entry, so
    `lane_compare("dbsnp_history", "merged", "rs")` is `EXACT`, which is not what the reader does. `KEY_COMPARES` exists
    so that a local reader and a remote holder cannot compare apart (RM430's follow-up), and here the reader does not
@@ -5234,6 +5239,78 @@ Two consequences:
 
 Refused: answering the registry's question by documenting `substr(…, 3)` as the compare. That writes the misread into
 the contract.
+
+**Built, part 1 (2026-12-23, on the `main` branch, a patch).** `dbsnp_history._lookup` reads each asked id through
+`key_compare._rsid_token`, as every other keyed reader does, and joins on the number after it, keying each answer by
+the id as asked. A bare number is the rsID it names and surrounding space is no longer a miss. The tests ask the
+reader directly (the wrong-record case first: `12345` once answered rs345's record) and through the public route the
+registry measured, `lookup_variant(rsid=..., offline=True)` over the history lane built from the recorded dbSNP
+sample, where a bare number now answers what its `rs`-prefixed spelling answers. Parts 2 and 3 stay open for 0.14.
+
+**Residuals** none to file: parts 2 and 3 stay open in this entry for 0.14.
+
+## RM648 — a module has nowhere to state how heritable its trait is
+
+**Severity** low · **Status** open — **a minor, decided: the even minor after 0.14 (0.16), candidate 2** (sized by the pm 2026-12-23: a new authored table kind, the dearest shape, asked for the night 0.14's build began; the curators keep their own table and nothing waits) (S248, just-module-creator's liaison seat for just-dna-curation, raised by antonkulaga on just-module-creator#15, 2026-12-23) · **Owner** format (a new table kind and its row model), compiler (its parquet and the round trip) · *related* `@rm47-bin-cites`, `@pmid-vs-pmcid`, `@an-absent-input-is-the-unknown-arm-and-a-malformed-one-is-the-refusal`, `@optional-column-legal`
+
+**What is missing.** A module's report section shows an effect ("five times the odds") with nothing beside it to say
+whether the trait is 1 % or 70 % heritable. Neither `ModuleInfo` nor `ModuleSpecConfig` has a field for it, both are
+`extra="forbid"`, and no authored table carries it, so a curator's figures reach a reader only as README prose and a
+report (just-dna-lite's) that wants to draw an interval would have to parse prose. The curators of just-dna-curation
+keep the figures today as a range and a kind in a table of their own, beside the spec, that nothing carries into the
+artifact.
+
+**Three properties any shape must keep** (the asker's, each one this format already holds elsewhere):
+
+1. **A point is not an interval.** One reported figure is `low == high`; widening it invents an uncertainty nobody
+   measured.
+2. **Twin (or family) and SNP-based heritability are not interchangeable.** They are routinely a factor of two apart
+   for one trait, and one module may state both. A closed vocabulary keeps a chart from putting them on one axis.
+3. **No figure is not a figure of zero, and the absences differ**: not yet estimated, against not applicable (a section
+   read from one person's pair of alleles, a monogenic or pharmacogenetic result, where population variance is not the
+   question). The house's three-valued algebra, applied to a cell.
+
+**Candidates** (the asker's three, none preferred by them).
+
+1. **Optional fields on `ModuleInfo`.** Refused. One kind only, so two estimates need repeated fields; and
+   `ModuleInfo` is the module's name and display block, which `content_signature` leaves out (Principle 4). A
+   heritability figure is a cited claim about the trait, so it belongs inside content identity, as every authored
+   table is.
+2. **An optional authored table, `heritability.csv`** (recommended). One row per `kind` per module (per report
+   section, which today is the module). Columns: `kind` (closed: twin or family against SNP-based; exact tokens
+   audited against later kinds before they are fixed, Principle 5), `low` and `high` (shares of variance, 0 to 1,
+   `low <= high`, both or neither), `status` (closed: estimated, not estimated, not applicable; `estimated` requires
+   both bounds and the others refuse them), `pmid` with `doi` (cited on the row, the `NONE`-plus-DOI rule the other
+   citing tables follow, since the claim is finer than `studies.csv`'s `(rsid, pmid)` key), and `note`. An absent
+   table is the unknown arm: nothing stated. A parquet beside it keeps the round trip (Principle 7). An optional
+   table is minor-legal (Principles 3 and 8); its authored cost (Principle 9) falls only on a module that uses it.
+   A `section` key, should a module ever carry more than one report section, would be an additive column later.
+3. **A list in `module_spec.yaml`.** Refused: the YAML is the module's configuration, while claims with citations live
+   in tables, where the citation checks already read them.
+
+**Downstream.** just-module-creator wraps it once it ships (`describe_table`, `describe_spec_file`, its `module-voice`
+skill); just-dna-lite's report draws it. Nothing waits on it meanwhile: the curators keep their own table.
+
+## RM649 — a consumer is told that phased calls settle an ambiguous diplotype, and they do so only inside one phase set
+
+**Severity** medium · **Status** open — **a patch, decided** (filed and sized by the pm 2026-12-23, from its phasing survey; the next patch on `main`) · **Owner** compiler (`table_checks`, the `diplotype_phase_ambiguous` text), docs (CONSUMING.md, USE_CASES.md) · *related* RM266, RM63, RM28, `@warning-text-is-api`
+
+**What happens.** `diplotype_phase_ambiguous` ends "A consumer with unphased calls must withhold rather than pick one; a
+phased consumer resolves it." A phased consumer resolves it only when every site that tells the two pairs apart lies in
+one phase set. A read-backed caller cuts a long gene into several sets. The calls then carry pipes, and which copy of the
+first set goes with which copy of the second is unknown. An app that follows the sentence picks one of two opposite
+conclusions. CONSUMING.md does not mention phase, and USE_CASES.md § 1c answers "No gap" from the `A|G` genotype form,
+which RM63 showed names no homolog.
+
+**The repair.** The warning's published phrases stay, and its last clause gains "where the sites share one phase set".
+CONSUMING.md gains a short section with the five rules of [VCF_PHASING](probes/VCF_PHASING.md) § 2, said for diplotypes:
+compare by haplotype name, `PSL` by name and `PS` by chromosome, set and slot, and withhold otherwise. USE_CASES.md's
+line says what is enabled (a diplotype table) and what the consumer must check.
+
+**Not taken.** A `requires_phase` column (refused at RM28: it restates what the tables determine). A check here: the
+compiler holds no calls.
+
+**Tests.** The warning still matches its published phrase and carries the new clause.
 
 # Not format scope
 
@@ -5746,7 +5823,6 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM188** — the competitor survey (parked 2026-11-05) | the maintainer names competitor parity as a minor's zone | **Sound, and not this kind of gate.** A decision, available any day. |
 | **RM237** — a recurrent-CNV region has nowhere to be written (parked 2026-11-05) | an author wants to write a recurrent-CNV region and cannot | **Sound on the looser reading**, as RM28's tail: an author saying *"I want to write this and cannot"*. |
 | **RM240** — the ClawBio nutrition panel in the corpus (parked 2026-11-05) | the corpus is asked for a nutrigenomics example, or RM188 unparks | **Sound.** The translation is already run. |
-| **RM266** — the phase-confusable pair set is dropped (parked 2026-11-05) | a consumer asks for the pairs as data rather than as a warning | **Sound.** S116 already came in through `Sn`. |
 | **RM281** — `clinicalVariants.zip` unread (parked 2026-11-05) | an author needs a row that archive carries and `summaryAnnotations.zip` does not | **Sound.** Both archives are public today. |
 | **RM282** — the PGx lane has one licence class (parked 2026-11-05) | someone runs the source survey its entry describes | **Sound.** The survey needs nothing built. |
 | **RM284** — no run-level place for a skip in `verification.json` (parked 2026-11-05) | a reader needs to know, from `verification.json` alone, that a run could not reach a source | **Sound.** Skips happen today. |

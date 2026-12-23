@@ -85,6 +85,11 @@ TABLE_KINDS: tuple[tuple[str, str, type[AuthoredModel]], ...] = (
     ("model_terms.csv", "model_terms.parquet", ModelTermRow),
 )
 
+# The published just-dna-enricher 0.12.x imports this old private spelling from this module, and its floors carry no
+# cap, so a host that raises this package first must still import it (0.13 review round 1, C1). Remove it at the
+# next major.
+_TABLE_KINDS = TABLE_KINDS
+
 
 _TABLE_KIND_CSVS: tuple[str, ...] = tuple(csv for csv, _, _ in TABLE_KINDS)
 

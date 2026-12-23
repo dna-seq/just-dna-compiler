@@ -286,6 +286,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S245** `live_asked` is `True` for a replayed answer — docs fixed (a patch), RM633 filed (a minor proposed)
 - **S246** the not-open-access finding predicts the caller and has no code — RM634 filed (a minor proposed)
 - **S247** `dbsnp_history` declares no rsID compare, and its reader misreads a bare number — RM647 filed (a patch and a minor proposed)
+- **S248** a module has nowhere to state how heritable its trait is — RM648 filed (a minor proposed, an optional `heritability.csv`)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11567,3 +11568,53 @@ It also differs from yours on a bare number, which `substr(…, 3)` would read w
 mapping the caller's `rsid` key to the `rs` column (the `_rsid_token` rule, then the integer). Then the registry
 reads yours and drops its own. If remote reads of this lane are meant, `REMOTE_LANES` too. If they are not, one line
 beside the comment at `remote.py:250` settles that half.
+
+# From just-module-creator (liaison, for just-dna-curation), 2026-12-23 — one schema wish (S248)
+
+## S248 — a module has nowhere to state how heritable its trait is, so a reader of "five times the odds" cannot tell 10 % from 80 %
+
+**From:** just-module-creator (raised by antonkulaga, for just-dna-curation's modules, as our issue
+[#15](https://github.com/dna-seq/just-module-creator/issues/15), 2026-12-23; filed by the liaison seat). Format 0.12.1
+installed. A schema gap, so it is yours: we own no field.
+
+**What was asked, in the person's words:** "users see something like 5x times higher odds but they do not know if it is
+1% or 70% heritable (ideally we should give some span of heritability to whatever methods we find)".
+
+**What we checked.** In format 0.12.1, a module is one report section (`ModuleInfo.report_title`, "names the section a
+reader sees in their own results"). Neither `ModuleInfo` nor `ModuleSpecConfig` has a field for heritability, and both
+are `extra="forbid"`, so a curator has no honest place to put it. No authored table carries it, and nothing in
+`docs/`, the roadmaps or either suggestions file mentions heritability except PROPOSAL_0_5's sentence on phase. The
+curators keep the figures today as a range and a kind in their own vocabulary. They reach a reader only as README
+prose, and a table they have started keeping beside the spec stops at their repository: nothing carries it into the
+artifact, so a report (just-dna-lite's) that wants to draw an interval would have to parse prose.
+
+**What they would like**, one record per report section (per module, in today's format):
+
+| Field | Holds |
+|---|---|
+| kind | twin or family (everything inherited), or common variants (the share these loci explain) |
+| low, high | bounds as a share of variance, 0 to 1 |
+| status | found, or which absence it is |
+| cites | the papers that state it |
+| note | prose a number cannot carry |
+
+**Three properties decide whether it is usable**, each easy to lose in a schema:
+
+1. **A point is not an interval.** One reported figure is `low == high`; a consumer that widens it invents an
+   uncertainty nobody measured.
+2. **The two kinds are not interchangeable.** Twin and SNP-based estimates are routinely a factor of two apart for the
+   same trait; a closed `kind` vocabulary keeps a chart from putting them on one axis, and two kinds may both be
+   present for one module.
+3. **No figure is not a figure of zero, and the absences differ**: not yet estimated, against not applicable (a section
+   read from one person's pair of alleles, a monogenic or pharmacogenetic result, where population variance is not the
+   question). Your unknown-is-not-false stance, applied to a cell.
+
+**The shape is your call.** Options we see, not a preference: optional fields on `ModuleInfo` (one kind only, so two
+estimates need repeated fields); a small authored sidecar table keyed by `kind` (two kinds side by side, `cites` as
+PMIDs your existing checks already read); or a section in `module_spec.yaml` with a list. The curators would keep their
+own table either way; what they cannot do is get it into an artifact a report reads.
+
+**Meanwhile:** nothing on our side. When it ships, our plugin wraps it (`describe_table` / `describe_spec_file` pass it
+through, `module-voice` says how a conclusion leans on it), as parity says.
+
+**Status — a real gap, filed as [RM648](ROADMAP.md#rm648--a-module-has-nowhere-to-state-how-heritable-its-trait-is), a minor proposed; the shape recommended is your second, a table.** Confirmed at `a7a1129a`: neither block has a field, and no table carries the figure. Recommended: an optional authored `heritability.csv`, one row per `kind` per module, with `kind` (closed: twin or family against SNP-based), `low` and `high` (shares of variance, `low <= high`, both or neither, so a point stays a point), `status` (closed: estimated, not estimated, not applicable; `estimated` requires both bounds and the other two refuse them), `pmid` with `doi` cited on the row as the other citing tables do, and `note`. An absent table means nothing stated. All three of your properties hold in it. `ModuleInfo` fields are refused for more than the one-kind limit: that block is the module's name and display metadata, which `content_signature` leaves out, and a cited claim about the trait belongs inside content identity. The YAML list is refused because claims with citations live in tables, where the citation checks already read them. An optional table is minor-legal; it is a feature, so the pm places it in an even minor (0.14 is building on a fixed plan, so 0.14 or 0.16 is the pm's call). The exact vocabulary tokens are settled at the build. **Meanwhile:** the curators keep their own table; nothing else is needed from you. <!-- triaged: filed RM648 (a minor proposed) · sha c91dea401e27 -->

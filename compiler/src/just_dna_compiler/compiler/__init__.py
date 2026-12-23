@@ -460,3 +460,6 @@ _resolution_signature = _integrity.resolution_signature
 _source_signature = _integrity.source_signature
 # just-dna-marketplace imports this spelling. Remove it once that consumer imports TABLE_KINDS.
 _TABLE_KINDS = TABLE_KINDS
+# The published just-dna-enricher 0.12.x imports this old private spelling, and its floors carry no cap, so a host
+# that raises this package first must still import it (0.13 review round 1, C1). Remove it at the next major.
+_restamp_for_build = restamp_for_build

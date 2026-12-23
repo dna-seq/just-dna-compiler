@@ -457,9 +457,24 @@ The legacy booleans are a lossy mirror of the row's `clin_sig` from any source. 
 says whether ClinVar carries the variant. `derive.pathogenic_from_clin_sig` folds both pathogenic
 tiers to `True` and `derive.benign_from_clin_sig` does the same for both benign tiers. Each returns
 `None` otherwise. The reverse fold, `clin_sig_from_booleans`, cannot recover the likely tiers.
-ClinVar, MITOMAP and, since 0.13, PubMind draft these flags from their own calls. Explicitly
-authored booleans remain authoritative under P8. `upgraded()` fills only unset flags.
 The two always-`False` parquet columns above cannot recover the missing distinction.
+
+**Who may set `pathogenic` and `benign`** (the maintainer, 2026-12-23: the flags repeat the row's clinical call,
+whoever made it, and the docs record who may set them):
+
+- **The author**, with any value. An authored flag is authoritative under P8, and nothing overwrites it.
+- **A drafter that writes a `clin_sig` call**, and only from that call, through `derive.pathogenic_from_clin_sig`
+  and `derive.benign_from_clin_sig`, so the flags can never say more than the call: `clinvar_draft` (ClinVar's
+  aggregate call), `mitomap_draft` (MITOMAP's status) and, since 0.13, `pubmind_draft` (PubMind's mined call). A
+  drafter writes no `False`, since both functions answer `True` or `None`.
+- **`VariantRow.upgraded()`**, which fills only a flag left unset, from the row's effective `clin_sig`, whatever its
+  source.
+
+No other drafter or pass sets either flag, and the compiler carries the authored value into `weights.parquet` as it
+is. A provider added later that writes `clin_sig` writes the flags the same way and joins the list above:
+`enricher/tests/test_clin_sig_flag_writers.py` holds the list equal to the enricher modules that call the two
+functions. Whose call a row carries is not in the row: `clinvar` says only whether ClinVar carries the variant, and
+the module's `sources.csv` names the sources it was drafted from.
 
 **`manifest.stats.pathogenic_count` counts the boolean and therefore counts both tiers.** That is
 consistent with the boolean's meaning rather than a second bug, but it is not what "pathogenic" reads
