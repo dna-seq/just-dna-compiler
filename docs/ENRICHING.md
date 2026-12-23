@@ -354,8 +354,8 @@ you want to bind a particular PGS accession and retain the base against which to
 
 ### From a paper’s supplement
 
-The supplement route drafts an additive (identity) score; a class model such as HIrisPlex's has no drafter and is
-written by hand. Start with a local copy of the paper’s table. The example used a transcription of Table S3 with a coefficient
+The supplement route drafts an additive score or a [wide class model](ENRICHER.md#drafting-a-papers-supplementary-model-terms-012)
+such as HIrisPlex’s, with one coefficient column per non-reference class. Start with a local copy of the paper’s table. The example used a transcription of Table S3 with a coefficient
 header named `metaprs_weight`. This command appends the terms, their identity outcome and the paper’s licence row.
 Add `--dry-run` to preview or `--offline` to use only local placements.
 

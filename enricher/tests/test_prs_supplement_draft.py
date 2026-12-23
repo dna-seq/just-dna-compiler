@@ -1070,3 +1070,243 @@ def test_a_text_table_is_not_taken_for_a_workbook(spec: Path) -> None:
     path = spec.parent / "terms.tsv"
     path.write_text("PK_rsid\teffect_allele\tweight\nrs1\tA\t1\n")
     assert "ZIP container" not in invoke(spec, path, "--offline", "--column", "rsid=PK_rsid")
+
+
+_HIRISPLEX = Path(__file__).resolve().parents[2] / "reference_examples/hirisplex"
+_EYE_COLUMNS = ("intermediate=I", "brown=B")
+_EYE_FLAGS = (
+    "--class-column",
+    "intermediate=I",
+    "--class-column",
+    "brown=B",
+    "--reference-class",
+    "blue",
+    "--class-sign",
+    "class-vs-reference",
+)
+_EYE_HEADER = "variant_id\tea\toa\tI\tB\n"
+
+
+@pytest.fixture
+def wide(spec: Path, sites: Sites) -> Path:
+    path = spec.parent / "eye.tsv"
+    # The workbook's T at rs12913832 is counted as A on the forward strand.
+    path.write_text(
+        _EYE_HEADER
+        + "offset\t\t\t-2.3640093\t-2.6415884\n"
+        + "rs12913832\tT\tC\t3.1627512\t5.412669\n"
+        + "rs1800407\tT\tC\t-0.3869865\t-1.3480642\n"
+    )
+    for locus in read(_HIRISPLEX / "resolution.csv"):
+        sites[locus["rsid"]] = (locus["ref"], locus["alts"])
+    return path
+
+
+def _draft_eye(spec: Path, path: Path, sign: str = "class-vs-reference") -> SupplementDraftResult:
+    return draft_model_terms(
+        spec,
+        path,
+        model="hirisplex_eye",
+        source="Walsh 2014",
+        citation="pmid:24528593",
+        declared_use="non-commercial",
+        class_column=_EYE_COLUMNS,
+        reference_class="blue",
+        class_sign=sign,
+        intercept_row="offset",
+    )
+
+
+@pytest.mark.parametrize("whole", [False, True])
+def test_class_draft_matches_eye_and_round_trips(spec: Path, wide: Path, whole: bool) -> None:
+    terms = [r for r in read(_HIRISPLEX / "model_terms.csv") if r["model"] == "hirisplex_eye"]
+    if whole:
+        # Complete the same two equations with the remaining published loci and forward witnesses.
+        with wide.open("a") as handle:
+            for rsid, witness in (
+                ("rs12896399", "G"),
+                ("rs16891982", "A"),
+                ("rs1393350", "G"),
+                ("rs12203592", "C"),
+            ):
+                i, b = [r for r in terms if r["rsid"] == rsid]
+                handle.write(
+                    f"{rsid}\t{i['effect_allele']}\t{witness}\t{i['coefficient']}\t{b['coefficient']}\n"
+                )
+    else:
+        terms = [r for r in terms if r["rsid"] in {"", "rs12913832", "rs1800407"}]
+    result = _draft_eye(spec, wide)
+    # Gene, training ancestry and ontology annotations do not come from this supplement.
+    assert read(spec / "model_terms.csv") == [dict(r, gene="") for r in terms]
+    outcomes = [
+        r for r in read(_HIRISPLEX / "meta.csv") if r["members"] == "model_terms[model=hirisplex_eye]"
+    ]
+    actual = read(spec / "meta.csv")
+    assert actual == [
+        {
+            k: r.get(k, "") if k not in {"training_ancestry", "trait_efo_id", "phenotype_id"} else ""
+            for k in actual[0]
+        }
+        for r in outcomes
+    ]
+    expected = {
+        r["phenotype"]: sum(t["phenotype"] == r["phenotype"] for t in terms) for r in outcomes if r["versus"]
+    }
+    assert "class outcomes:" in (result.outcome or "")
+    assert result.class_counts == {k: {"added": n} for k, n in expected.items()}
+    assert result.rows_read == len(wide.read_text().splitlines()) - 1
+    assert result.dropped_columns == [] and result.refused == 0
+    before = contents(spec)
+    again = _draft_eye(spec, wide)
+    assert again.class_counts == {k: {"already_present": n} for k, n in expected.items()}
+    assert again.added == 0 and contents(spec) == before
+    checked = validate_spec(spec, strict=True)
+    assert checked.valid, checked.errors
+    out, back = spec.parent / "out", spec.parent / "back"
+    first = compile_module(spec, out, strict=True)
+    assert first.success and first.manifest, first.errors
+    reverse_module(out, back)
+    second = compile_module(back, spec.parent / "again", strict=True)
+    assert second.success and second.manifest, second.errors
+    assert second.manifest.artifact.digest == first.manifest.artifact.digest
+
+
+def test_class_sign_inverts_constants_and_loci(spec: Path, wide: Path) -> None:
+    _draft_eye(spec, wide)
+    other = spec.parent / "opposite"
+    other.mkdir()
+    (other / "module_spec.yaml").write_bytes((spec / "module_spec.yaml").read_bytes())
+    with wide.open() as handle:
+        rows = list(csv.reader(handle, delimiter="\t"))
+    for row in rows[1:]:
+        row[-2:] = [str(-float(value)) for value in row[-2:]]
+    wide.write_text("".join("\t".join(row) + "\n" for row in rows))
+    _draft_eye(other, wide, "reference-vs-class")
+    for table in ("model_terms.csv", "meta.csv"):
+        assert (spec / table).read_bytes() == (other / table).read_bytes()
+
+
+def test_class_cli_packed_differs_and_refuses_by_reason(spec: Path, wide: Path) -> None:
+    opts = (*_EYE_FLAGS, "--intercept-row", "offset", "--packed", "coefficient")
+    wide.write_text(
+        wide.read_text().replace("-2.3640093", "-2.3640093 [-3,-2]").replace("5.412669", "5.412669 (5,6)")
+    )
+    before = contents(spec)
+    assert "would be added" in invoke(spec, wide, *opts, "--dry-run")
+    assert contents(spec) == before
+    output = invoke(spec, wide, *opts)
+    assert "2 packed cells" in output and "class terms" in output and "brown" in output
+    before = contents(spec)
+    wide.write_text(wide.read_text().replace("5.412669", "5.5") + "rs1\tA\tC\t?\t?\n")
+    output = invoke(spec, wide, *opts)
+    assert "differs: 1" in output and "brown" in output and "5.5" in output
+    assert output.count("coefficient not an estimate with its interval: 2") == 1
+    assert contents(spec) == before
+
+
+def test_class_intercept_is_never_guessed(spec: Path, wide: Path) -> None:
+    output = invoke(spec, wide, *_EYE_FLAGS)
+    assert "no intercept drafted" in output and "--intercept-row" in output
+    assert all(not row["covariate"] for row in read(spec / "model_terms.csv"))
+    invoke(spec, wide, *_EYE_FLAGS, "--intercept-row", "offset")
+    assert {r["phenotype"] for r in read(spec / "model_terms.csv") if r["covariate"]} == {
+        "intermediate",
+        "brown",
+    }
+
+
+def test_class_declarations(spec: Path, wide: Path) -> None:
+    before = contents(spec)
+
+    def refused(*options: str) -> str:
+        output = invoke(spec, wide, *options, success=False)
+        assert contents(spec) == before
+        return output
+
+    assert "--reference-class is required" in refused(*_EYE_FLAGS[:4], *_EYE_FLAGS[6:])
+    assert "--class-sign is required" in refused(*_EYE_FLAGS[:6])
+    assert "--class-sign must be one of" in refused(*_EYE_FLAGS[:-1], "guess")
+    missing = refused(*_EYE_FLAGS, "--class-column", "dark=Gone")
+    assert "missing --class-column header" in missing and "Gone" in missing
+    assert "expected --class-column CLASS=HEADER" in refused(*_EYE_FLAGS, "--class-column", "dark")
+    assert "duplicate class" in refused(*_EYE_FLAGS, "--class-column", "Blue=other")
+    assert "duplicate class" in refused(*_EYE_FLAGS, "--class-column", "BROWN=other")
+    assert "selected for two fields" in refused(*_EYE_FLAGS, "--class-column", "dark=i")
+    assert "requires --class-column" in refused("--reference-class", "blue")
+    assert "cannot use --phenotype" in refused(*_EYE_FLAGS, "--phenotype", "eye")
+    assert "cannot use --column coefficient" in refused(*_EYE_FLAGS, "--column", "coefficient=I")
+    assert "expected exactly one --intercept-row" in refused(*_EYE_FLAGS, "--intercept-row", "constant")
+    wide.write_text(wide.read_text() + "offset\t\t\t1\t2\n")
+    assert "expected exactly one --intercept-row" in refused(*_EYE_FLAGS, "--intercept-row", "offset")
+    wide.write_text(wide.read_text().replace("variant_id", "unknown"))
+    assert "--intercept-row needs" in refused(*_EYE_FLAGS, "--intercept-row", "offset")
+    wide.write_text(wide.read_text().replace("\tI\tB", "\tI\ti"))
+    assert "ambiguous --class-column header" in refused(*_EYE_FLAGS)
+
+
+def test_class_existing_reference_conflict(spec: Path, wide: Path) -> None:
+    invoke(spec, wide, *_EYE_FLAGS, "--intercept-row", "offset")
+    before = contents(spec)
+    output = invoke(spec, wide, *_EYE_FLAGS[:-3], "green", *_EYE_FLAGS[-2:], success=False)
+    assert "conflicts with the existing outcome" in output and contents(spec) == before
+
+
+def test_class_shared_fields_and_partial_coefficients(spec: Path, wide: Path) -> None:
+    wide.write_text(
+        "marker\tea\teaf\tbeta\tweight\n"
+        "offset\t\t\t-1\t2\n"
+        "rs1800407\tT\t0.2 (0.1,0.3)\tbad\t3\n"
+        "rs12913832\tA\t0.4\t-1\t0\n"
+    )
+    result = draft_model_terms(
+        spec,
+        wide,
+        model="eye",
+        source="Walsh",
+        declared_use="unstated",
+        column=["rsid=marker"],
+        class_column=["first=beta", "second=weight"],
+        reference_class="base",
+        class_sign="class-vs-reference",
+        intercept_row="offset",
+        packed=["frequency"],
+    )
+    assert result.packed_cells == 1
+    assert result.groups["invalid coefficient"] == ["first rs1800407 'bad'"]
+    assert result.groups["zero coefficients dropped"] == ["second rs12913832"]
+    assert {
+        (r["phenotype"], r["rsid"], r["effect_allele_frequency"])
+        for r in read(spec / "model_terms.csv")
+        if r["rsid"]
+    } == {("second", "rs1800407", "0.2"), ("first", "rs12913832", "0.4")}
+
+
+def test_class_cli_help() -> None:
+    output = CliRunner().invoke(app, ["draft-model-terms", "--help"]).output
+    assert "CLASS=HEADER" in output and "reference-vs-class" in output
+
+
+def test_identity_keeps_packed_field_order(spec: Path) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER + 'rs1,A,C,"0.2 (0.1,0.3)",bad\nrs2,T,C,bad,bad\n')
+    output = invoke(spec, path, "--packed", "frequency", "--packed", "coefficient", "--offline")
+    assert "1 packed cells" in output
+    assert "coefficient not an estimate with its interval: 1" in output
+    assert "frequency not an estimate with its interval: 1" in output
+
+
+def test_class_preview_caps_names_and_marks_proposed_appends(spec: Path, wide: Path) -> None:
+    unused = [f"unused{i}" for i in range(10)]
+    wide.write_text(
+        _EYE_HEADER.strip()
+        + "\t"
+        + "\t".join(unused)
+        + "\n"
+        + "rs1800407\tT\tC\t-1\t2"
+        + "\t" * len(unused)
+        + "\n"
+    )
+    output = invoke(spec, wide, *_EYE_FLAGS, "--dry-run")
+    assert f"columns dropped: {len(unused)} ({examples(unused)})" in output
+    counts = next(line for line in output.splitlines() if line.startswith("class terms:"))
+    assert "would be added" in counts and "intermediate" in counts and "brown" in counts

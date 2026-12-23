@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM620: `draft-model-terms` drafts a class model from a wide supplement (a minor, for 0.14)
+
+Repeat `--class-column CLASS=HEADER` for each non-reference class and state `--reference-class` and
+`--class-sign`. The drafter writes one multinomial outcome per class and the terms for each equation.
+Name the intercept row with `--intercept-row` or the report tells you it drafted no intercepts.
+`--packed coefficient` applies to every class column. The report counts appends by class and leaves
+existing rows unchanged.
+
 ## 2026-12-23 — RM626: `draft-model-terms` reads an estimate and its interval in one cell (a minor, for 0.14)
 
 Use `--packed coefficient` to draft `-0.12` from Bell 2021’s `-0.12 (-0.14, -0.097)`. Repeat the
