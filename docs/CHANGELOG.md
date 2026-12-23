@@ -43,7 +43,8 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-23 — `v0.13.0`: format, compiler, enricher 0.13.0 (a minor, the `0.13` branch)
 
-**Cut on 2026-12-23** from `cut/0.13.0`, after `main`'s patches through RM647 part 1 and S249 were merged in. An odd
+**Cut and published on 2026-12-23** (all three packages, by the lead under D3; tag `v0.13.0` on 7c204034, CI run
+51255116300 green, the 30 lane gates green, PyPI's six files equal to the tested ones by SHA-256) from `cut/0.13.0`, after `main`'s patches through RM647 part 1 and S249 were merged in. An odd
 minor (fixes and decided work): its row's 23 items, after two review rounds (below), and the consumers' preview,
 sent at d537508f; INTEGRATION_0_13 § 5 names what changed since.
 
