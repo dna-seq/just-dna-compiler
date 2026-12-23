@@ -3919,6 +3919,24 @@ narrowing `True` to "a request went out" would read a replay as an outage, and i
 includes an answer the store replayed under the build `einfo` reported this run, and point at `AnswerRun`'s usage for
 whether an `esummary` request went out.
 
+**Built (2026-12-23, on the `0.14` branch).** Candidate 1 adds `RsidStatus.replayed` beside
+`live_asked`. `EutilsClient.esummary_answers` returns a frozen `SummaryAnswers` with the records
+and a replay flag per UID. `esummary` keeps its signature and returns just the records. An offline,
+unasked or failed batch leaves `replayed=None`, as does a client supplying only records even when
+`live_asked=True`. The merge check keeps the source of the placement witness's first read, including
+an unknown source, as do history verdicts that replace the live classification. The meaning of
+`live_asked`, the store format and the resolution table are unchanged.
+
+**Residuals** none
+
+
+
+
+
+
+
+
+
 ## RM635 — `haplotype_site_without_ref` counts the haplotypes that omit a site over rows validation already rejected
 
 **Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: the first patch after 0.13.0; a corrected count in an existing sentence adds no surface; rejected rows leave the count) · proposed (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593
