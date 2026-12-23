@@ -34,6 +34,8 @@ from just_dna_compiler.compiler.tables import (
     _PROVENANCE_FILE,
     AUTHORED_NON_KIND_TABLES,
     AUTHORED_REFERENCES_PARQUET,
+    META_CSV,
+    META_RULES_PARQUET,
     SCORE_REFERENCES_CSV,
     TABLE_KINDS,
     _list_cell,
@@ -796,7 +798,14 @@ def reverse_module(
         if table.csv == SCORE_REFERENCES_CSV and (parquet_dir / AUTHORED_REFERENCES_PARQUET).is_file():
             authored_parquet = parquet_dir / AUTHORED_REFERENCES_PARQUET
         if authored_parquet.is_file():
-            _write_table_csv(pl.read_parquet(authored_parquet), table.model, output_dir / table.csv)
+            frame = pl.read_parquet(authored_parquet)
+            if table.csv == META_CSV and (parquet_dir / META_RULES_PARQUET).is_file():
+                rules = pl.read_parquet(parquet_dir / META_RULES_PARQUET)
+                occupied = set(rules["authored_row"].to_list())
+                free = [i for i in range(frame.height + rules.height) if i not in occupied]
+                ordinary = frame.with_columns(pl.Series("authored_row", free, dtype=pl.Int64))
+                frame = pl.concat([ordinary, rules], how="diagonal").sort("authored_row")
+            _write_table_csv(frame, table.model, output_dir / table.csv)
 
     return output_dir
 

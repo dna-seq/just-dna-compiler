@@ -20,6 +20,26 @@ moves to this note and to the `v0.13.0` tag once 0.13 is cut.
 
 | Closed vocabulary and field binding | New member |
 | --- | --- |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM28) | `meta_count_unreachable` |
+| `VALID_PHASES` (field binding `phase`, RM28) | `trans` |
+
+Upgrade format before reading new specs or warnings. Older `MetaRow` readers forbid
+unknown fields and refuse `rule_set`, `rule_rank`, `otherwise`, `min_count`, `phase` and
+`call_floor`. For RM653 part 2, read `call_floor` in `meta.parquet` only if the column
+exists. The compiler omits it when every row leaves it blank. A multinomial consumer
+names no class below the stated probability. A reader older than 0.14 ignores a stated floor
+and may name an outcome below it: upgrade before serving a model that states one.
+
+A `rule_set` row satisfies `MetaRow.REQUIRED_ANY_OF` through its set membership and
+escapes the “states no finding” refusal. It still needs a rank and phenotype.
+Join `meta_selectors.row` to zero-based `meta.parquet` order instead of `meta.csv` order because rules are excluded.
+
+**RM587 and RM28.** Include optional `meta_rules.parquet` in storage and integrity checks.
+Existing combination readers see no rule rows in either ordinary file. just-dna-lite renders
+combinations and must read the new file separately. Every consumer evaluating rules calls
+`just_dna_format.meta.evaluate_rule` on member evidence, or `in_trans` on parsed allele calls
+for phase, then `evaluate_rules` once per set. Keep conflicting outcomes and withhold unknown
+answers. The [schema reference](SCHEMAS.md#ordered-and-counted-rules-014) gives the inputs.
 
 ### New members of sets that only the enricher holds
 

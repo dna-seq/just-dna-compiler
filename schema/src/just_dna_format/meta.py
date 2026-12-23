@@ -21,7 +21,8 @@ Dependency-light like the rest of the format tier: `re`, `pydantic`, and the mem
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Hashable, Iterable, Mapping, Sequence
+from itertools import groupby
 from typing import ClassVar, NamedTuple
 
 from pydantic import Field, field_validator, model_validator
@@ -34,7 +35,16 @@ from just_dna_format.base import (
     stamped_identity_field,
     vocabulary,
 )
-from just_dna_format.keys import CURIE_PATTERN, cell_key, key_fields_of, render
+from just_dna_format.keys import (
+    CURIE_PATTERN,
+    KeyText,
+    KeyVariant,
+    cell_key,
+    key_fields_of,
+    key_text,
+    key_variant,
+    render,
+)
 from just_dna_format.pgs import VALID_TRAINING_ANCESTRY
 from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, PharmVariantRow
 from just_dna_format.scoring import VALID_LINKS, ModelTermRow, validate_link, validate_unit_double
@@ -69,6 +79,10 @@ VALID_TRAIT_ROLES: frozenset[str] = frozenset({"mediator"})
 
 #: `sex` (RM330): the condition a consumer matches against karyotype. Closed, two members.
 VALID_SEXES: frozenset[str] = frozenset({"male", "female"})
+
+#: The only relationship this rule can require between gene copies.
+VALID_PHASES: frozenset[str] = frozenset({"trans"})
+RULE_COLUMNS = ("rule_set", "rule_rank", "otherwise", "min_count", "phase")
 
 #: The columns that make a row say something. A row stating none of them is refused as empty: a member
 #: set with nothing attached is a selector with no statement.
@@ -390,15 +404,24 @@ class MetaRow(CitationPair, AuthoredModel):
     lead, 2026-11-04) plus the outcome `phenotype` where stated (D11), so `A & B` and `B & A` are one key, refused as a duplicate, while a `male` row and
     a `female` row for one member set are two statements, and so are an azathioprine row and a
     mercaptopurine row for one TPMT × NUDT15 phenotype pair (CPIC states one recommendation per
-    thiopurine).
+    thiopurine). Rule keys also include each stated `rule_set`, `min_count` and `phase`.
 
     Inherits `AuthoredModel` (reserved-namespace guard, and the shared `trait_efo_id`/`direction`
     validators).
     """
 
-    _KEY_FIELDS: ClassVar[tuple[str, ...]] = ("members_key", "trait_efo_id", "sex", "drug", "phenotype")
+    _KEY_FIELDS: ClassVar[tuple[str, ...]] = (
+        "members_key",
+        "trait_efo_id",
+        "sex",
+        "drug",
+        "phenotype",
+        "rule_set",
+        "min_count",
+        "phase",
+    )
     #: Existing meta keys have four cells, including any empty trait, sex and drug slots (D11).
-    _KEY_OMIT_WHEN_ABSENT: ClassVar[tuple[str, ...]] = ("phenotype",)
+    _KEY_OMIT_WHEN_ABSENT: ClassVar[tuple[str, ...]] = ("phenotype", "rule_set", "min_count", "phase")
     #: A column meaningless without a companion (RM366, `base.Companion`), new in 0.8. The converse is
     #: not a rule: a trait with no role is an effect.
     #:
@@ -420,7 +443,9 @@ class MetaRow(CitationPair, AuthoredModel):
     #: `VariantRow` rsid-or-coordinate precedent); `conclusion` first, the one a stub offers.
     REQUIRED_ANY_OF: ClassVar[tuple[frozenset[str], ...]] = tuple(
         frozenset({name})
-        for name in dict.fromkeys(("conclusion", "link", *META_FINDING_COLUMNS, *META_FACT_COLUMNS))
+        for name in dict.fromkeys(
+            ("conclusion", "link", "rule_set", *META_FINDING_COLUMNS, *META_FACT_COLUMNS)
+        )
     )
 
     members: str = Field(
@@ -569,8 +594,54 @@ class MetaRow(CitationPair, AuthoredModel):
         "Empty means 1.0. A multinomial_logit prediction needs every term.",
     )
 
+    rule_set: str | None = Field(
+        default=None,
+        pattern=r"\S",
+        json_schema_extra=since("0.14.0"),
+        description="Classifier handle. Its rows agree on sex, drug and any stated otherwise label.",
+    )
+    rule_rank: int | None = Field(
+        default=None,
+        ge=1,
+        le=2**63 - 1,
+        json_schema_extra=since("0.14.0"),
+        description="Read smaller ranks first, keeping every outcome at a tied rank.",
+    )
+    otherwise: str | None = Field(
+        default=None,
+        pattern=r"\S",
+        json_schema_extra=since("0.14.0"),
+        description="Outcome label when every rule in this set is false.",
+    )
+    min_count: int | None = Field(
+        default=None,
+        ge=2,
+        le=2**63 - 1,
+        json_schema_extra=since("0.14.0"),
+        description="Minimum distinct listed variants across all members, in place of conjunction.",
+    )
+    call_floor: float | None = Field(
+        default=None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Minimum class probability to name an outcome of a multinomial_logit model; every outcome row of the "
+            "model states the same value, or none does."
+        ),
+    )
+
+    phase: str | None = Field(
+        default=None,
+        json_schema_extra={**vocabulary("phase", VALID_PHASES), **since("0.14.0")},
+        description="With min_count=2, require a listed allele on each copy of one gene.",
+    )
+
+    @field_validator("phase")
+    @classmethod
+    def _phase(cls, value: str | None) -> str | None:
+        return check_vocab(value, VALID_PHASES, "phase")
+
     _link = field_validator("link")(validate_link)
-    _floor = field_validator("weight_coverage_floor")(validate_unit_double)
+    _floor = field_validator("weight_coverage_floor", "call_floor")(validate_unit_double)
 
     @field_validator("phenotype_id")
     @classmethod
@@ -634,6 +705,25 @@ class MetaRow(CitationPair, AuthoredModel):
         # `members` failed its own validator if it did not parse, so this runs on a parseable cell.
         members = parse_members(self.members)
         self.members_key = _members_key(members)
+        if self.call_floor is not None and self.link != "multinomial_logit":
+            raise ValueError("call_floor requires multinomial_logit")
+        if self.link is not None:
+            for name in RULE_COLUMNS:
+                if getattr(self, name) is not None:
+                    raise ValueError(f"a scored row cannot state {name}")
+        if self.phase is not None and self.min_count != 2:
+            raise ValueError("phase requires min_count=2")
+        if self.rule_set is None:
+            if self.rule_rank is not None:
+                raise ValueError("rule_rank requires rule_set")
+            if self.otherwise is not None:
+                raise ValueError("otherwise requires rule_set")
+        elif self.rule_rank is None:
+            raise ValueError("rule_set requires rule_rank")
+        elif self.phenotype is None:
+            raise ValueError("rule_set requires phenotype")
+        if self.min_count is not None and any(m.table != "variants" for m in members):
+            raise ValueError("min_count requires variants members only")
         has_model = any(member.table == MODEL_TERMS_MEMBER_TABLE for member in members)
         if has_model and self.link is None:
             raise ValueError("a model_terms member requires link")
@@ -662,7 +752,9 @@ class MetaRow(CitationPair, AuthoredModel):
         for name in ("training_ancestry", "weight_coverage_floor", "versus"):
             if getattr(self, name) is not None:
                 raise ValueError(f"{name} requires link")
-        if not any(getattr(self, name) for name in (*META_FINDING_COLUMNS, *META_FACT_COLUMNS)):
+        if self.rule_set is None and not any(
+            getattr(self, name) for name in (*META_FINDING_COLUMNS, *META_FACT_COLUMNS)
+        ):
             raise ValueError(
                 f"meta row {self.members!r} states no finding and no fact — fill at least one of "
                 f"{[*META_FINDING_COLUMNS, *META_FACT_COLUMNS]}; a member set with nothing attached says "
@@ -678,3 +770,104 @@ class MetaRow(CitationPair, AuthoredModel):
                     f"one effect_allele"
                 )
         return self
+
+
+def evaluate_rule(
+    members: Iterable[Mapping[str, bool | None]], *, min_count: int | None = None
+) -> tuple[bool | None, set[str]]:
+    """Each member maps authored site keys to evidence. Return truth and the still decisive sites."""
+    pooled: dict[KeyVariant, bool | None] = {}
+    missing: set[str] = set()
+    for member in members:
+        if min_count is None:
+            if True in member.values():
+                continue
+            unknown = {key_variant(key) for key, value in member.items() if value is None}
+            if not unknown:
+                return False, set()
+            missing.update(unknown)
+        else:
+            for raw_key, value in member.items():
+                key = key_variant(raw_key)
+                old = pooled.get(key, False)
+                if old is False or value is True:
+                    pooled[key] = value
+    if min_count is not None:
+        hits = sum(value is True for value in pooled.values())
+        if hits >= min_count:
+            return True, set()
+        missing = {key for key, value in pooled.items() if value is None}
+        if hits + len(missing) < min_count:
+            return False, set()
+    return (None, missing) if missing else (True, set())
+
+
+def evaluate_rules(
+    rules: Iterable[tuple[int, str, tuple[bool | None, set[str]]]], *, otherwise: str | None = None
+) -> tuple[set[str] | None, set[str]]:
+    """One set of (rank, phenotype, evidence). None withholds, an empty set means no rule fired."""
+    possible: dict[KeyText, set[str]] = {}
+    certain: dict[KeyText, str] = {}
+    for _, group in groupby(sorted(rules, key=lambda r: r[0]), key=lambda r: r[0]):
+        at_rank: dict[KeyText, set[str]] = {}
+        for _, label, (truth, sites) in group:
+            key = key_text(label)
+            if truth is True:
+                certain.setdefault(key, label)
+            elif truth is None:
+                at_rank.setdefault(key, set()).update(key_variant(site) for site in sites)
+        # An earlier hit can hide a conflict even if its label agrees with one side.
+        may_hide_conflict = len(certain) > 1 and bool(possible)
+        for key, sites in at_rank.items():
+            if key not in certain:
+                possible.setdefault(key, set()).update(sites)
+        if may_hide_conflict:
+            return None, {site for sites in possible.values() for site in sites}
+        if certain:
+            break
+    if not certain and otherwise is not None:
+        certain[key_text(otherwise)] = otherwise
+    if possible.keys() - certain.keys():
+        return None, {site for key, sites in possible.items() if key not in certain for site in sites}
+    return set(certain.values()), set()
+
+
+def in_trans(
+    calls: Sequence[tuple[str | None, Sequence[tuple[str | None, Hashable | None]]]],
+) -> bool | None:
+    """Per site, the counted allele and one (allele, haplotype name) per copy, including no-calls."""
+    if not calls:
+        return None
+    if all(len(call) == 1 for _, call in calls):
+        return False
+    if any(len(call) != 2 for _, call in calls):
+        return None
+
+    pairs: list[tuple[Hashable, Hashable]] = []
+    names: set[Hashable] = set()
+    hits = unknown = 0
+    unnamed = False
+    for target, call in calls:
+        left, right = call[0][1], call[1][1]
+        if left is not None and right is not None and left != right:
+            pairs.append((left, right))
+        local = 0
+        for allele, name in call:
+            if allele is None or target is None:
+                unknown += 1
+            elif allele.upper() == target.upper():
+                hits += 1
+                local += 1
+                if name is not None:
+                    names.add(name)
+                else:
+                    unnamed = True
+        if local == 2:
+            return True
+    if any(a in names and b in names for a, b in pairs):
+        return True
+    if hits + unknown < 2:
+        return False
+    if not unknown and not unnamed and len(names) == 1:
+        return False
+    return None

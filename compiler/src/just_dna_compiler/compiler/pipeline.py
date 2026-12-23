@@ -157,6 +157,7 @@ from just_dna_compiler.compiler.tables import (
     META_CSV,
     META_PARQUET,
     META_RESOLVED_PARQUET,
+    META_RULES_PARQUET,
     MODEL_ORGANISMS_CSV,
     MODEL_ORGANISMS_PARQUET,
     OVERRIDES_CSV,
@@ -885,6 +886,25 @@ def compile_module(
     if ancillary:
         return CompilationResult(success=False, errors=ancillary, warnings=all_warnings)
 
+    # The meta expansion (0.8), on the same view as the pre-flight's: the positional tables filled, and
+    # `variants` as authored (resolution copies the rows it changes, so `authored_variants` is untouched).
+    meta_build = (
+        build_meta(
+            meta_rows,
+            member_tables(authored_variants, kind_rows),
+            config.tier_scale,
+            strict=strict,
+            resolution=placements,
+            genome_build=config.genome_build,
+        )
+        if meta_rows
+        else None
+    )
+    if meta_build is not None:
+        if meta_build.errors:
+            return CompilationResult(success=False, errors=meta_build.errors, warnings=all_warnings)
+        all_warnings.extend(w for w in meta_build.warnings if w not in all_warnings)
+
     output_dir.mkdir(parents=True, exist_ok=True)
     # RM550: a directory compiled into before may hold the parquet of a table this spec no longer has, and
     # `build_artifact` hashes every roster name it finds there. Only roster names go, and only here, below
@@ -930,16 +950,6 @@ def compile_module(
         annotations_df.write_parquet(output_dir / _annotations_name, compression=compression)
     if studies_df is not None:
         studies_df.write_parquet(output_dir / _studies_name, compression=compression)
-
-    # The meta expansion (0.8), on the same view as the pre-flight's: the positional tables filled, and
-    # `variants` as authored (resolution copies the rows it changes, so `authored_variants` is untouched).
-    meta_build = (
-        build_meta(meta_rows, member_tables(authored_variants, kind_rows), config.tier_scale)
-        if meta_rows
-        else None
-    )
-    if meta_build is not None:
-        all_warnings.extend(w for w in meta_build.warnings if w not in all_warnings)
 
     # 0.4 table kinds (RM1): materialize each present CSV via the generic materializer. The rows were
     # loaded above, before `mkdir`, so the symbolic-allele check could refuse without leaving a
@@ -1038,7 +1048,10 @@ def compile_module(
         for parquet_name, frame in (
             (META_PARQUET, meta_frame(meta_build, module_name)),
             (META_RESOLVED_PARQUET, meta_resolved_frame(meta_build, module_name)),
+            (META_RULES_PARQUET, meta_frame(meta_build, module_name, rules=True)),
         ):
+            if parquet_name == META_RULES_PARQUET and frame.is_empty():
+                continue
             frame.write_parquet(output_dir / parquet_name, compression=compression)
             table_rows[parquet_name] = frame.height
 

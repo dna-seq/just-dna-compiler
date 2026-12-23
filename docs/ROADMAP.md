@@ -1888,6 +1888,14 @@ filed as [RM542](ROADMAP_HISTORY.md#rm542--a-module-cannot-carry-a-multi-snp-pre
 a weighted combiner with a categorical output, beside this entry's boolean one. Nothing here changes. Whoever opens
 either reads both, as this entry already asks of RM16.
 
+**Built (2026-12-23, on the `0.14` branch).** The “any two” half now counts distinct listed
+variants across selectors. The optional trans condition instead requires a hit on each
+gene copy, using haplotype names supplied by the consumer. Unknown phase withholds an
+answer. The format does not parse VCF or assert the absence of an unlisted variant.
+RM266 owns the separate manifest list of phase-confusable diplotypes.
+
+**Residuals** to file: recover the probe’s original 17 input records and compare them with the 17 reconstructed phase cases.
+
 ## RM405 — an offline enrichment's floor is the Ensembl snapshot's lookups, and the snapshot has no rsID index
 
 **Parked, the pm (2026-11-07)**, as filed from S133. An offline enrichment takes about 10 s a module, which nobody reported as a problem: S133's complaint was the online path. The cheap half (measure the four queries, fewer scans) buys seconds; the real fix is an rsID-sorted layout, which is the snapshot builder's. **Unparks when** a consumer reports offline enrichment time as a problem (a sweep or a deadline it misses), the snapshot builder offers an rsID-sorted layout under RM303's contract, a scope the maintainer highlights touches it, or the roadmap is empty.
@@ -2913,6 +2921,16 @@ fired", a no-call rule, and k-of-n (10 rows today). The licence: the article pri
 point for a lawyer. Shape: A (widen `meta.csv` with a handle, a rank and a fall-through outcome), B (a rules table,
 about 7 authored columns) or C (a bounded count in the member grammar). **For the even minor's interview, the pm's
 default A.** **Decided: A, plus a `min_count` column (the person, 2026-12-22, D26, desk #910); the build is [PROPOSAL_0_14](proposals/PROPOSAL_0_14.md).** Specs and outputs on the overlay `pm/surveys` `rm587/` (9a57149).
+
+**Built (2026-12-23, on the `0.14` branch).** The Hart example uses ranked eye outcomes and two
+independent skin sets. Its two-of-five rule takes one row. Strict compile and reverse preserve
+the example, and the compiled rules agree with the direct tree on every complete biallelic
+genotype. The test checks both reporting and withholding against all completions of
+each partial call. The consumer-join fixture covers all eight loci with GRCh38 windows
+and the normalized ClinVar slice. The trial supplies no per-step rates and does not
+measure the paper’s accuracy. The module makes no commercial licence claim.
+
+**Residuals** none.
 
 ## RM590 — the `resolution_not_injected` warning says "No resolution.csv" for a header-only table too
 
@@ -4308,6 +4326,13 @@ values. The lane reads IrisPlex's 0.7 in the paper before an example states it. 
 one-versus-rest model in hand prints no intercepts, so no module could use the member yet, and accuracy per class is
 description, not a term of the computation. Part 3 takes a class column and an accuracy member if the 0.16 interview
 finds no reason for a table of its own.
+
+**Built (2026-12-23, on the `0.14` branch).** Part 2 only. A multinomial model can state
+a call floor. Both commands check its range and agreement across stated values, and
+the ordinary meta parquet carries it through reverse. No existing example gained a
+floor. Parts 1 and 3 remain open for 0.16.
+
+**Residuals** none for part 2.
 
 ## RM654 — `hint gene` and `hint trait` end in a traceback when their service is unreachable
 

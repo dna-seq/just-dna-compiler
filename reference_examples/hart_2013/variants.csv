@@ -1,0 +1,13 @@
+rsid,chrom,start,ref,alts,genotype,gene,state,conclusion
+rs12913832,15,28120472,A,"C,G",A/A,HERC2,neutral,HERC2 A/A is an input to the Hart rules.
+rs12913832,15,28120472,A,"C,G",A/G,HERC2,neutral,HERC2 A/G is an input to the Hart rules.
+rs12913832,15,28120472,A,"C,G",G/G,HERC2,neutral,HERC2 G/G is an input to the Hart rules.
+rs16891982,5,33951588,C,"A,G",C/C,SLC45A2,neutral,SLC45A2 C/C is an input to the Hart rules.
+rs16891982,5,33951588,C,"A,G",G/G,SLC45A2,neutral,SLC45A2 G/G is an input to the Hart rules.
+rs6119471,20,34197406,C,"A,G",G/G,ASIP,neutral,ASIP G/G is an input to the Hart rules.
+rs12203592,6,396321,C,"G,T",T/T,IRF4,neutral,IRF4 T/T is an input to the Hart rules.
+rs12896399,14,92307319,G,"A,T",G/G,SLC24A4,neutral,SLC24A4 G/G is an input to the Hart rules.
+rs12896399,14,92307319,G,"A,T",T/T,SLC24A4,neutral,SLC24A4 T/T is an input to the Hart rules.
+rs1426654,15,48134287,A,"C,G,T",A/A,SLC24A5,neutral,SLC24A5 A/A is an input to the Hart rules.
+rs1545397,15,27942626,A,T,T/T,OCA2,neutral,OCA2 T/T is an input to the Hart rules.
+rs885479,16,89919746,G,"A,C,T",A/A,MC1R,neutral,MC1R A/A is an input to the Hart rules.

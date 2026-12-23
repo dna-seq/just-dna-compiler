@@ -1880,11 +1880,11 @@ a column (unstated is not different), the maximal ones under this order win:
 Equal ranks are incomparable. One distinct value among the winners fills the column; two or more
 withhold it and name it in `withheld`.
 
-**What the compile writes.** Both parquets whenever the module carries `meta.csv`, after the overlay in
+**What the compile writes.** Both ordinary parquets whenever the module carries `meta.csv`, after the overlay in
 `ARTIFACT_PARQUETS`; neither is a lead table, and `meta.csv` alone does not satisfy "a module must carry
 at least one recognized table".
 
-- `meta.parquet`: one row per authored row, in authored order. Every authored cell verbatim (what
+- `meta.parquet`: one row per ordinary or scored row, in authored order. Every authored cell verbatim (what
   `reverse` writes back), the stamped `members_key`, `match_count`, `matches` (a list of
   `{member, table, key}` structs, `key` in the table's `_KEY_FIELDS` order), `replaces` (true on a row of
   two or more members stating a finding: a matching combination replaces the findings of exactly the
@@ -1898,6 +1898,25 @@ at least one recognized table".
   states, so a consumer's lookup has one answer: per axis it takes its own value where the target has
   rows for it and `none` otherwise, and with a `male` row and an `azathioprine` row the
   `(male, azathioprine)` row exists and holds both. No row for the pair means no row applies.
+
+- `meta_rules.parquet` (`META_RULES_PARQUET`, 0.14) exists only for rows stating
+  `rule_set` or `min_count`. `meta_frame(rules=True)` writes those rows in authored order with
+  the same match structs, the rule columns and their zero-based `authored_row` in the entire CSV.
+  A rule never contributes facts or row numbers to either ordinary file. A count uses the union
+  of authored variant keys before resolution. Two members can match one variant, and one rsID
+  can expand to several loci, without adding another vote.
+  For `phase=trans`, `MetaBuild.counted_alleles` supplies the list parallel to `matches`.
+  The compiler looks up the authored variant key through `resolution.usable_loci`
+  before expansion, when an rsID still identifies all its placements. It compares
+  the genotype with the reference of the compatible placements.
+  A single non-reference allele is the target. A missing reference, two non-reference
+  alleles or opposite readings of an insertion and deletion leave it null. Read the
+  allele even for a homozygote when the listed row is heterozygous. One variant can
+  meet this condition on both copies, so the distinct-count warning does not apply.
+
+A scored model stating `call_floor` adds that column to `meta.parquet`. Blank cells stay
+null. Without a stated floor the ordinary schema stays unchanged. Both commands call
+`build_meta` with the mode, resolution placements and build before any output is written.
 
 **`tradeoff` (RM327), computed and never authored.** A nullable boolean, `true` or null and never
 `false`. A per-trait judgement is a one-member row with `trait_efo_id` and a `direction`; the verdict is
@@ -1917,9 +1936,12 @@ only. A `mediator` row counts (its direction is still a benefit or a harm);
 list of the traits an allele touches, so one sign alone is null. The name is refused on every authored
 table with its own reason (`vocab.MISPLACED_COLUMN_REASONS`).
 
-**The manifest** records every member's match count as `meta_selectors` (`{row, selector, matches}`,
-in authored order) and the module's `tier_scale`. `reverse` writes `meta.csv` back from `meta.parquet`
-(the derived columns fall away) and `tier_scale` back from the manifest.
+**The manifest** records each `meta.parquet` member's match count as `meta_selectors`
+(`{row, selector, matches}`, in authored order) and the module's `tier_scale`.
+Like `meta_rows`, `row` indexes the compact ordinary file from zero. Rules contribute no
+entries. Their own `matches` in `meta_rules.parquet` identify each member. `reverse` writes `meta.csv` back from `meta.parquet`
+and `meta_rules.parquet` when present (fill the unoccupied positions with ordinary rows
+in order, then drop the derived columns) and `tier_scale` back from the manifest.
 
 **Refusals and findings.** The grammar's refusals are the model's (SCHEMAS). Three need the module and
 run in `validate` and `compile` alike: a `tier` in a module with no `tier_scale` (refused);
@@ -2156,7 +2178,7 @@ catalog_score_terms                                               ← harmonized
 sources                                                           ← the licence table
 analytic_score_references                                         ← full-score HWE summaries
 overrides                                                         ← the authored overlay (0.7)
-meta  meta_resolved                                               ← the meta-table (0.8); not lead tables
+meta  meta_resolved  meta_rules                                   ← the meta-table (0.8; meta_rules 0.14); not lead tables
 model_organisms                                                   ← the model-organism table (0.8, RM335); not a lead table
 score_references  authored_score_references                       ← usable distributions and the authored copy when withholding
 ```
@@ -2169,7 +2191,7 @@ late it sits in the tuple. What the position does govern is the order a consumer
 listing, not the hash; what keeps an already-published digest still is that the module has no such
 file at all.
 
-Thirty-five names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
+Thirty-six names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
 per table kind — which is the publisher's *is this a module* rule and what discovery probes.
 
 **The per-parquet column lists are deliberately not reproduced here.** They are derivable from the
@@ -2378,7 +2400,22 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **the overlay** — `overlay_update_unmatched`, `overlay_update_target_unreachable`,
   `overlay_answer_vindicated`, `overlay_targets_missing_table`, `overlay_rows_suppressed`
 - **the meta-table** (0.8) — `meta_selector_matches_nothing`, `meta_member_allele_ambiguous`,
-  `meta_member_drug_disagrees`
+  `meta_member_drug_disagrees`, `meta_count_unreachable` (0.14). The last says
+  `min_count=K exceeds the N distinct matched variant(s). This rule can never hold.`
+  Strict mode refuses with the same words. Both commands also refuse these authoring errors.
+
+  - `rule_rank requires rule_set`, `otherwise requires rule_set`, `rule_set requires rule_rank`,
+    `rule_set requires phenotype`. Rank starts at 1 and count at 2.
+  - `a scored row cannot state` names the rule column. `min_count requires variants members only`.
+  - `rule_set` followed by the handle and `disagrees on sex`, `disagrees on drug` or
+    `disagrees on otherwise`. An empty fallback can share a set with a stated one.
+  - `phase must be one of ['trans']`, `phase requires min_count=2`,
+    `phase requires one gene across all matches`, `phase cannot hold on MT` or
+    `phase cannot hold on Y outside PAR`.
+  - `call_floor requires multinomial_logit`, `call_floor must be within [0, 1]` or
+    `disagrees on call_floor` for two different numbers on one model, or a number on some of its
+    outcome rows and a blank on others.
+
 - **keys** (0.12) — `duplicate_row_by_spelling`
 - **verification and closure** — `verification_two_copies`, `verification_unreadable`,
   `verification_stale`, `verification_findings_recorded`, `module_not_closed`,

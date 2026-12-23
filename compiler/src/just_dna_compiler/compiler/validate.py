@@ -991,7 +991,13 @@ def _validate_spec(
             _apply_symbolic_drops(variants, would_drop.get("variants.csv", set())), survivors
         )
         meta_build = build_meta(
-            meta_rows, meta_tables, config.tier_scale if config else None, not_fully_read=not_fully_read
+            meta_rows,
+            meta_tables,
+            config.tier_scale if config else None,
+            not_fully_read=not_fully_read,
+            strict=strict,
+            resolution=placements,
+            genome_build=declared_build,
         )
         all_errors.extend(meta_build.errors)
         all_warnings.extend(meta_build.warnings)
