@@ -22,9 +22,8 @@ work; /data writes normally again (october-mx sysadmin, 21:36 CET), so the worka
   - **014-rm652** (species): **reviewed and committed d029ce2a** (283 touched tests green, mypy/ruff/key gate clean,
     compare-builds 0 of 25 moved). Its residual filed as **RM664** on main (b13babfa, probed on main: an injected
     authority key moves `content_signature` across compile→reverse→compile, a patch). Joins the acceptance queue (5th).
-  - **014-rm594** (RM594 + RM592's typed counter): raw build **uncommitted** in its worktree; round 1 running on top
-    (out `codex-out/014-rm594-r1`): the lead authorized the reverse registry and `VERIFICATION_FACT_FIELDS` edits.
-    Review the whole diff against the branch base.
+  - **014-rm594** (RM594 + RM592's typed counter): **reviewed and committed 60ad749d** (342 touched tests green,
+    gates clean; compare-builds: six examples gain `diplotype_pairs`, nothing else, no digest). Acceptance queue (6th).
   - **014-rm496** (half 2, supplement search): raw build ended exit 0, **uncommitted**; an Opus first read is running
     (report `data/interim/review-014-rm496-r1.md`). Codex names three residuals to file (Europe PMC negative flags,
     backfill coverage past the batch, 0.11 review-build false negatives): judge each from the review, then a round 1.
