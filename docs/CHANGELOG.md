@@ -41,6 +41,10 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM634: `lookup_citation` reports what Europe PMC serves (a minor, for 0.13)
+
+`lookup_citation` now reports that Europe PMC serves the abstract without listing the paper as open access. Callers matching the old sentence can switch to `citation_not_open_access` on `Finding.message.code`.
+
 ## 2026-12-22 — RM544: the test suite fails on any warning (a minor, for 0.13)
 
 The suite's warning filter turns every warning into a test failure, where it used to fail on deprecations only.
