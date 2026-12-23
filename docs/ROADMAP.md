@@ -2501,7 +2501,10 @@ under `python -O`. The generated format schemas are unchanged. The enricher now 
 names for placed withdrawals, their warnings, build restamping, the table roster, bin groups and
 decoded snapshot releases. The compiler keeps the old `_TABLE_KINDS` import for the marketplace.
 The enricher checks each cache provisioner against its lane’s call signature and skips blank
-chromosomes when matching PubMind positions. The warnings-as-errors gate remains part of RM544.
+chromosomes when matching PubMind positions. The suite's warning filter is now `error` for every
+category, not only `DeprecationWarning` (fix item 2); it failed four tests in `test_module_subjects.py`
+that left CSV handles open, now read whole. CLAUDE.md
+states the shipment rule (item 4). RM544 leaves the plan.
 
 **Residuals** RM642, CPIC's live per-gene activity-score map against the snapshot's single-gene score;
 RM643, `placement.locus_key` turning a missing cell into the text `None`; RM644, the hand-written

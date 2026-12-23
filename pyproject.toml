@@ -255,7 +255,12 @@ filterwarnings = [
     #
     # **The escape hatch is an `ignore:` line below with its reason**, which makes silencing one a
     # visible decision rather than a default. Later filters win, so every entry after this narrows it.
-    "error::DeprecationWarning",
+    #
+    # **Since RM544 every warning is an error, not only a deprecation** (D7, "no yellows"): the suite
+    # printed none in its summary when the gate widened (0.13), yet the wider gate failed four tests on
+    # unclosed CSV handles (a `ResourceWarning` raised at finalisation); any warning a change adds now fails.
+    # The Rust-side caveat above holds for every category, so the summary line is still worth reading.
+    "error",
     # The ensembl_cache/DuckDB path is a deprecated-but-supported surface (removed at 1.0); tests that
     # exercise it deliberately don't need to shout. `test_deprecated_ensembl_cache_path_warns` asserts
     # the warning explicitly (pytest.warns overrides this ignore).

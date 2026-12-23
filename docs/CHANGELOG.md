@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM544: the test suite fails on any warning (a minor, for 0.13)
+
+The suite's warning filter turns every warning into a test failure, where it used to fail on deprecations only.
+The wider filter failed four tests that left CSV files open (a `ResourceWarning` at finalisation the old
+filter let pass); they now read each file whole. This completes D7's rule that a release ships with no
+lint or runtime warning. Nothing a consumer calls changes.
+
 ## 2026-12-22 — RM544: all three packages pass strict mypy (a minor, for 0.13)
 
 Slice 3 brings the enricher under the same check as the compiler and format packages. A caller can
