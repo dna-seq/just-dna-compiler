@@ -295,6 +295,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S254** an online `enrich` without the `dbsnp_history` lane writes an unsupported rsID `live` silently — not reproduced on main: the warning reaches the log, `rsid_warnings` and the `rsid_currency` record; RM515's decision stands
 - **S255** `enrich_expression`'s plan counts an inclusive window one base short — fixed on main (RM659, a patch for 0.13.1)
 - **S256** `rsid_currency` and `variant_impact` records publish findings with `detail: null` — fixed on main (RM662, a patch for 0.13.1)
+- **S257** a plan without an Atlas client raises after pricing the interval, losing the estimate — the refusal is deliberate, the discard is RM665 (a minor proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11960,3 +11961,29 @@ on this machine at `/sources/just-module-creator/.worktrees/tester-f272/data/int
 
 **Ours meanwhile.** Nothing in code: we pass the compile's warning through verbatim. Tracked as F315 in our
 `docs/just-dna-format-pending-fixes.md`.
+
+# From just-module-creator (liaison, for its tester on the registry's polygon), 2026-12-23 — a plan without the Atlas extra (S257)
+
+## S257 — `enrich_expression(plan_only=True)` raises on a missing Atlas client after computing the cost, so the plan's answer is lost
+
+**Status — deliberate refusal, a discard to fix: [RM665](ROADMAP.md#rm665--a-plan-without-an-atlas-client-raises-after-pricing-the-interval-so-the-estimate-it-computed-is-lost), a minor proposed (the pm sizes it); your narrower ask, in a different shape.** The raise is RM610's design: a plan runs "the missing-client refusal" so that it "refuses what the real run would refuse, and says why in the same words", ENRICHER.md says "an error raises as usual", and `test_a_plan_even_with_write_false_refuses_what_a_writing_run_refuses` asserts the plan's error text equals the query's. So moving the check below the `plan_only` return is refused: it would report `planned=True` for a run that cannot happen. Losing the estimate is the defect (`@dont-discard-computed`). RM665 recommends that the refusal carry the result, an optional `ExpressionError.result` holding the interval, the estimate and the warnings so far with `planned` false: additive, the type and the text unchanged, so the plan and the query still refuse alike. Your shape (return `planned=False` with the sentence in `warnings`) is its second candidate, with the cost named: a plan and its query would then answer differently, and a caller catching `ExpressionError` around a plan would stop seeing the refusal. **Meanwhile:** passing the outcome through is right; a host that wants the figure can price the window itself as `(end - start + 1) * 3` SNVs at 1,091 SNVs/s (with RM659's fix in 0.13.1).
+<!-- triaged: a minor proposed (RM665) · sha 862f729710ab -->
+
+*From just-module-creator (liaison), 2026-12-23. Half of our F316 (the other half, the registry deployment, is the
+registry's S46). Read at `v0.13.0` (installed) and your `main` `b1de55d7`; measured on the polygon by our tester.*
+
+**What happens.** In `expression.py::enrich_expression`, the interval resolves, `result.estimated_snvs` /
+`estimated_seconds` are set and the cost note is logged, then `if client is None and not ATLAS_CLIENT_AVAILABLE:
+raise ExpressionError("no Atlas client, so nothing was queried: …")` runs **before** `if plan_only: result.planned =
+True; return result`. A plan on an environment without `[atlas]` therefore raises, and the estimate it has just
+computed goes with the exception. On the polygon (whose environment lacks the extra) a `remote_derive` of
+`alphagenome expression` with `plan_only=true` comes back `failed` with that sentence, so the 0.42 `planned` answer is
+unreachable there.
+
+**It may be deliberate**: the docstring says a plan *"check[s] a writing run's inputs … and stop[s] before
+connecting"*, and a missing client is a reason the writing run would fail. If so, the ask is narrower: keep the
+refusal but do not lose the plan, e.g. return with `planned=False`, the estimate kept, and the missing-extra sentence
+in `warnings` (the registry's `_expression` already maps `not result.planned` to a `skipped` carrying the warnings).
+If not deliberate, move the client check below the `plan_only` return, since a plan never connects.
+
+**Ours meanwhile.** Nothing: we pass the outcome through. Tracked as F316 in our `docs/just-dna-format-pending-fixes.md`.

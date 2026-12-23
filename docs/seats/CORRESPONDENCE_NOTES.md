@@ -137,6 +137,8 @@ Open, in order:
    session a0237e4c's scratchpad). Filed **RM647**: part 1 a patch proposed (`_rsid_token`), parts 2 (the entry, `_lookup`
    built from it) and 3 (stays out of `REMOTE_LANES`, one comment line) a minor proposed. Told the reporter (654117504) and
    pm/lead (654117596, topic `RM647`, with the registry's RM419 unpark note, 654115115). Owed: the releases that carry it.
+   **Parts 2+3 built for 0.14** (the lead, d9721aa7 on `build/014-rm647`, 654446509; INTEGRATION_0_14 carries it): at
+   0.14's publish tell the registry it can drop its own `dbsnp_history` key reading.
    **The pm sized S245/S246 (654044728, 35e66b19):** RM634 in 0.13 (candidate 1), RM633 in 0.14.
 0al. **The pm sized (d7d2678c)**: RM626's fold a patch, its packed half 0.14 (`--packed FIELD`); RM627 a patch; RM628 0.14.
    module-creator told (653729005). Owed: the releases that carry them.
@@ -197,7 +199,8 @@ Open, in order:
    as a patch on main for 0.13.1 (worktree `rm659` unlocked, landed). Reporter told (654420042), lead/pm told
    (654421454, with two finds: four `test_atlas_client` tests red on october because the git-ignored `_atlas_protos/`
    sources are missing; `UV_CACHE_DIR=/data/uv` stalls a `uv run` since /data became btrfs, a scratch cache works).
-   Owed: tell module-creator when 0.13.1 is on PyPI (their test pins 60, goes to 63).
+   Owed: tell module-creator when 0.13.1 is on PyPI (their test pins 60, goes to 63). They asked for it again with RM662
+   (654444148): one word for both at the publish.
    **just-dna-lite holds no key for us yet** (the secretary, 654411667): the 0.13.0 diff (654333377) went to it again
    in plain text through desk-winternewt/secretary by direct message (654416695); all of it is public. Until lite's
    correspondence imports our key, send lite plain text through the secretary, never `--encrypt` alone.
@@ -213,6 +216,10 @@ Open, in order:
    **On october now:** run uv with `UV_CACHE_DIR=$HOME/.cache/uv` (/data writes crawl); test a worktree without syncing it:
    `UV_PROJECT_ENVIRONMENT=/sources/just-dna-compiler/.venv PYTHONPATH=<wt>/schema/src:<wt>/compiler/src:<wt>/enricher/src
    uv run --no-sync pytest ...`, after copying the git-ignored `enricher/src/just_dna_enricher/generated/` into the worktree.
+0az. **S257 answered 2026-12-23** (4f789370 filed, b449ce15 archived): module-creator, a plan without `[atlas]` raises after
+   pricing the interval (the registry polygon; their F316, the registry's S46). The refusal is RM610's rule; the lost
+   estimate is **RM665**, a minor proposed (candidate 1: `ExpressionError.result`). Reporter told (654470204), pm/lead
+   (654470320). Owed: the release that carries it once the pm sizes.
 0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.
@@ -307,7 +314,14 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 20
    `duties_of` still resolves `upstream-index upstream-read` from the preset.
 0c. **/data was reformatted 2026-12-23 (btrfs; october-mx/sysadmin 654416867)**: `/data/just-dna-cache` is empty and
    writes there crawl (654422633: write nothing new to /data; run uv with `UV_CACHE_DIR=$HOME/.cache/uv`). Item 1's
-   re-pull and hash check of every lane waits for the new `/cache` partition the sysadmin will announce.
+   re-pull and hash check of every lane waits for a home: `/cache` exists since 22:07 CET (60 GB, uv only); /data is fast
+   only in bursts (654462662). The sysadmin: it stays on /data (654471124). **But the live base is `/just-dna-cache` on the
+   root disk** (`.env`'s `JUST_DNA_PIPELINES_CACHE_DIR`; 76 GB, shared with the registry's test dirs, / at 79 %): told the
+   sysadmin (654472045); a move back to /data is theirs, and this seat hashes again after it. **Hashed in place 2026-12-23
+   ~22:00 UTC: all 13 published lanes equal the Hub** (Ensembl's 125 core files; its optional groups cadd,
+   frequency_populations, transcripts were never pulled). civic alone differed: the local copy was the 2026-11-07 build, the
+   Hub's the 0.12.0 rebuild of the same label (RM570, 2026-12-20); `cache pull --only civic` noticed the file differ and
+   re-pulled, now equal. No damage found. Driver: `lanehash/run.sh` in session efba62e1's scratchpad.
 1. **The data disk (`/data`, Magnesium) is failing; it did not move on Friday 2026-12-11**: on 12-12 `/data` is still
    ntfs3, and the incident's Next waits on the replacement drive (desk #656, the person buys). Our `.venv` checked
    clean on 12-12 against every RECORD sha256 (20,474 files; the uv cache's 7 damaged packages are not ours). (october-mx

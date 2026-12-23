@@ -4435,6 +4435,74 @@ so a third record cannot reopen it. `detail` is prose outside every signature, s
 
 **Built on main, 2026-12-23**, as above: the AST guard is red on the old code (four `ran` calls without `detail`).
 
+## RM663 — twelve of the phase rule's seventeen test cases are reconstructed, not the probe's own
+
+**Severity** low · **Status** open — **a minor, proposed** (RM28's residual, the lead, 2026-12-23; the test exists on `0.14` only until its cut) · **Owner** format (`schema/tests/test_meta_phase.py`) · *related* RM28, RM649
+
+**What happens.** `docs/probes/VCF_PHASING.md` § 2 measured the "in trans" rule on 17 small cases built from the VCF
+spec's rules, each with its answer written first: a slot-and-block reader got 5 wrong, the haplotype-name reader 0.
+The probe's reader was a throwaway and its 17 inputs were not kept. RM28's build (on `0.14`) wrote
+`schema/tests/test_meta_phase.py` with 17 cases for `just_dna_format.meta.in_trans`: the 5 named in § 2 (their ids
+open `§2`) and 12 reconstructed from the section's prose. The test is green, but nothing shows its 12 are the
+probe's 12, so the "0 of 17" in § 2 is not yet a claim the suite holds.
+
+**Fix.** Recover the probe's 17 inputs (the session that ran it, 2026-12-23, before 856219a2; its scratch or transcript)
+and compare them with the test's. Where one differs, add the probe's case beside the reconstructed one, its expected
+answer the one the probe wrote first, and say in § 2 which cases the suite carries. If they cannot be recovered, say
+so in § 2 ("the suite's 12 others are reconstructed") and close this as that.
+
+## RM664 — a module compiled with an injected authority key gets a signature its own reverse does not reproduce
+
+**Severity** medium · **Status** open — **a patch, proposed** (RM652's residual, the lead, 2026-12-23: a defect against `content_signature`'s own "a registry strip does not change it") · **Owner** compiler (`compile_module`, `load.content_signature`) · *related* RM652, RM241
+
+**What happens.** `compile_module(..., authority_keys=...)` strips the registry-owned keys (`namespace`, ...) from
+`module_spec.yaml`'s `module:` block before it validates, but the signature it stamps comes from
+`content_signature(spec_dir)`, which reads the file again without the strip. That read fails on the key, so the
+signature falls back to the format's defaults: build `GRCh38`, the default `curator`/`method`. Reverse writes the
+stripped spec back with its real build and defaults, and the recompile hashes those. Probed on `main` at 53161a43:
+`reference_examples/grch37_build` with `module.namespace: curator`, compiled with `authority_keys={"namespace"}`,
+reversed and recompiled: `content_signature` differs between the two laps, `artifact.digest` does not. Only a module
+whose YAML carries an authority key **and** a non-default build or defaults is reached; the rest hash the same either
+way. RM652 (on `0.14`) keeps the fallback for a module stating no species, so no published signature moves there, and
+hashes a species-stating module from the stripped config.
+
+**Fix.** Hash the config the compile validated (RM652's `_signature_for_config`) on every path, and drop the
+fallback branch in `compile_module`. That moves the stamped signature of the modules above to the value their reverse
+already reproduces; the patch's sweep names them, and the round-trip gate gets the probe above as a test.
+
+## RM665 — a plan without an Atlas client raises after pricing the interval, so the estimate it computed is lost
+
+**Severity** low · **Status** open — **a minor, proposed** (S257, just-module-creator's liaison, 2026-12-23, at v0.13.0; the pm sizes) · **Owner** enricher (`expression.enrich_expression`) · *related* RM610, RM659, `@dont-discard-computed`, `@unreachable-not-absent`
+
+**Confirmed on main after 0.13.0 (9e1710c7).** `enrich_expression(plan_only=True)` resolves the interval and sets
+`estimated_snvs`/`estimated_seconds`, then `if client is None and not ATLAS_CLIENT_AVAILABLE: raise ExpressionError(...)`
+runs before `if plan_only: result.planned = True; return result`. The estimate goes with the exception. On the
+registry's polygon, whose environment lacks `[atlas]`, a `remote_derive` of `alphagenome expression` with
+`plan_only=true` comes back `failed`, so the `planned` answer cannot be reached there (the registry half is its S46). That
+environment is no slip: the registry's `pyproject.toml` records that it installs no `[atlas]` extra on purpose
+(just-dna-registry/correspondence, 654469552), so a plan with no client is a standing configuration, not a broken one.
+
+**The refusal is deliberate and stays.** RM610's record says a plan runs "the missing-client refusal", "so a plan
+refuses what the real run would refuse, and says why in the same words". ENRICHER.md says "an error raises as usual",
+and `test_a_plan_even_with_write_false_refuses_what_a_writing_run_refuses` asserts the plan's error text equals the
+query's. The reporter's first repair, moving the client check below the `plan_only` return, is refused: a plan would
+then report `planned=True` for a run that cannot happen.
+
+**What is wrong is the discard** (`@dont-discard-computed`): the cost was computed and the caller cannot read it.
+Candidates:
+
+1. **The refusal carries the result**: `ExpressionError` gets an optional `result: ExpressionResult | None`, set at the
+   missing-client raise, holding the interval, the estimate and the warnings so far, with `planned` false. Additive:
+   no caller's arm changes, the error text and type stay, and the plan and the query still refuse alike. A caller that
+   wants the estimate reads `error.result`. **Recommended.**
+2. **A plan returns where a query raises**: `planned=False`, the estimate kept, `client_absence()`'s sentence in
+   `warnings`. The registry's `_expression` already maps `not result.planned` to a `skipped` carrying the warnings, so
+   it would need no change. But a plan and its query then answer differently, against RM610's rule and its test, and
+   a caller that catches `ExpressionError` around a plan silently stops seeing the refusal.
+
+Either is minor class: a new public attribute (1) or a changed outcome for one input (2). Docs half: ENRICHER.md's
+plan paragraph and a CHANGELOG entry.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
