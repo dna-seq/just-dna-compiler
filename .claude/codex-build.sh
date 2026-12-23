@@ -32,7 +32,8 @@
 #                                           with its output whole: the full suite at nice 18 (`-n 4`; the schema
 #                                           tests are its first testpath, so they are not run twice), `ruff check` and `ruff format
 #                                           --check`, CI's key type gate where the worktree carries it
-#                                           (.github/scripts/key_type_gate.py, RM543), the strict docs build. Then, red or green, the files the build
+#                                           (.github/scripts/key_type_gate.py, RM543), `uv run mypy` where the worktree's pyproject carries
+#                                           `[tool.mypy]` (RM544), the strict docs build. Then, red or green, the files the build
 #                                           touched whose path its brief (WT/data/interim/brief.md) never names, by
 #                                           path, basename, a partial path with a folder in it, or a named
 #                                           directory. Each step has a time limit (ACCEPT_SUITE_SECS, default
@@ -279,6 +280,8 @@ accept-run)
         && step format "$step_secs" nice -n 18 uv run ruff format --check . \
         && { [ ! -f "$wt/.github/scripts/key_type_gate.py" ] \
             || step keytypes "$step_secs" nice -n 18 uv run python .github/scripts/key_type_gate.py; } \
+        && { ! grep -q '^\[tool\.mypy\]' "$wt/pyproject.toml" \
+            || step mypy "$step_secs" nice -n 18 uv run mypy; } \
         && step docs "$step_secs" nice -n 18 uv run --group docs properdocs build --strict -f mkdocs.yml \
             -d "$logs/accept-site" \
         || red=1
