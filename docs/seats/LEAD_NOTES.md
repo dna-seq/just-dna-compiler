@@ -19,7 +19,8 @@ Review bundles live in `data/interim/review-014-*.md`; item briefs in `data/inte
   4. **014-rm652** (d029ce2a, reviewed; its residual is **RM664** on main, b13babfa).
   5. **014-rm594** (60ad749d, reviewed; six examples gain `diplotype_pairs`, nothing else moved).
 - **Codex rounds running** (outs `data/interim/codex-out/<name>`; read the tail, commit before the next round):
-  - **014-pgs round 2** (`items014/item-pgs-r2.md`): J (mirror repo as a lane field, map equalities restored), K1/K2
+  - **014-pgs round 2** ended exit 0, committed a9b43d10; an Opus check of each ruling running (report to
+    `data/interim/review-014-pgs-r2.md`), then acceptance. The round's rulings (`items014/item-pgs-r2.md`): J (mirror repo as a lane field, map equalities restored), K1/K2
     tests, L (the frequency limit leaves `enrich`), M (`download=False` withholds only the Hub mirror), N7
     (`ScoreReport.source` a closed vocabulary plus `source_release`), nits N1-N3, N5. Then a short check of each
     ruling against the diff (an Opus read is fine), then acceptance.
