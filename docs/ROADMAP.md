@@ -1888,6 +1888,14 @@ filed as [RM542](ROADMAP_HISTORY.md#rm542--a-module-cannot-carry-a-multi-snp-pre
 a weighted combiner with a categorical output, beside this entry's boolean one. Nothing here changes. Whoever opens
 either reads both, as this entry already asks of RM16.
 
+**Built (2026-12-23, on the `0.14` branch).** The “any two” half now counts distinct listed
+variants across selectors. The optional trans condition instead requires a hit on each
+gene copy, using haplotype names supplied by the consumer. Unknown phase withholds an
+answer. The format does not parse VCF or assert the absence of an unlisted variant.
+RM266 owns the separate manifest list of phase-confusable diplotypes.
+
+**Residuals** to file: recover the probe’s original 17 input records and compare them with the 17 reconstructed phase cases.
+
 ## RM405 — an offline enrichment's floor is the Ensembl snapshot's lookups, and the snapshot has no rsID index
 
 **Parked, the pm (2026-11-07)**, as filed from S133. An offline enrichment takes about 10 s a module, which nobody reported as a problem: S133's complaint was the online path. The cheap half (measure the four queries, fewer scans) buys seconds; the real fix is an rsID-sorted layout, which is the snapshot builder's. **Unparks when** a consumer reports offline enrichment time as a problem (a sweep or a deadline it misses), the snapshot builder offers an rsID-sorted layout under RM303's contract, a scope the maintainer highlights touches it, or the roadmap is empty.
@@ -2896,6 +2904,14 @@ fired", a no-call rule, and k-of-n (10 rows today). The licence: the article pri
 point for a lawyer. Shape: A (widen `meta.csv` with a handle, a rank and a fall-through outcome), B (a rules table,
 about 7 authored columns) or C (a bounded count in the member grammar). **For the even minor's interview, the pm's
 default A.** **Decided: A, plus a `min_count` column (the person, 2026-12-22, D26, desk #910); the build is [PROPOSAL_0_14](proposals/PROPOSAL_0_14.md).** Specs and outputs on the overlay `pm/surveys` `rm587/` (9a57149).
+
+**Built (2026-12-23, on the `0.14` branch).** The Hart example uses ranked eye outcomes and two
+independent skin sets. Its two-of-five rule takes one row. Strict compile and reverse preserve
+the example, and the compiled rules agree with the direct tree on every complete biallelic
+genotype. Every reported partial answer survives all completions. This tests the encoding,
+not the paper’s accuracy. The module makes no commercial licence claim.
+
+**Residuals** to file: extend the consumer-join reference windows and normalized ClinVar slice to the eight Hart loci.
 
 ## RM590 — the `resolution_not_injected` warning says "No resolution.csv" for a header-only table too
 
@@ -4170,6 +4186,46 @@ synonym goes to a GET (R2-C, one extra request, no wrong answer).
 test's matrix gains rows holding one good and one bad subject, over live, replay and two batches, asserting the good
 one is still answered. The replay walk covers every `answers.read(` caller as one mechanism (R2-B). The synonym arm
 withholds under every name the record carries (R2-C); a non-record value going to GET stays as its docstring says.
+
+## RM653 — a published classification model cannot state a one-versus-rest fit, the probability below which it makes no call, or its accuracy per class
+
+**Severity** low · **Status** open — **a minor, decided: part 2 in 0.14, parts 1 and 3 in the even minor after it (0.16)** (sized by the pm 2026-12-23: the call floor is one optional column and rides the `meta.csv` lane; no published model in hand can use the other two) · proposed (a new `link` member, an optional `meta.csv` column, and a per-class reference statistic; a feature, so an even minor; the pm sizes which) (S251, antonkulaga on [dna-seq/just-dna-compiler#55](https://github.com/dna-seq/just-dna-compiler/issues/55), 2026-12-23, for just-dna-curation) · **Owner** format (`scoring`, `MetaRow`), compiler (the model checks and the round trip) · *related* RM542, `@vocabulary-on-field`, `@optional-column-legal`, `@field-description-is-a-claim`
+
+**What 0.13.0 holds, probed 2026-12-23.** `multinomial_logit` is one softmax over equations each fitted against one
+reference class: exactly one outcome row has empty `versus` and every other `versus` names it. A set where every
+outcome states `versus: rest` is refused ("needs one reference class with empty versus"), and a plain logistic link is
+refused by `validate_link` as ambiguous. An equation without its intercept is refused too ("needs exactly one constant
+and at least one locus term; found 0 constant and 6 locus term(s)"). So nothing is read wrongly today; three published
+model facts have no home.
+
+1. **A one-versus-rest ensemble.** By the reporter's reading of Walsh et al. 2017 (PMID 28500464, Table 2's footnote; not read here), the skin model is five
+   binomial fits, each class against the rest, presented together. The same betas read as one softmax give other
+   probabilities. Needs its own `link` member (a closed-vocabulary addition, so an old-reader break), with its own
+   rules: every class carries an equation and an intercept, no `versus`. How a consumer turns five independent
+   probabilities into one call (normalise, or take the largest) is a fact of the published model, so the member's
+   definition must state it, or a further column must.
+2. **A call floor.** IrisPlex's authors name no outcome below 0.7 (the reporter's citation, not read here). An optional `meta.csv` number in [0, 1]: a consumer
+   names no outcome below it; empty means no floor. Optional, so minor-legal.
+3. **Accuracy per outcome class** (by the reporter, the skin model's AUC runs 0.72 for pale to 0.97 for dark-black). Widening
+   `ScoreReferenceRow.statistic` does not fit on its own: the row has no class column, and `value` is defined "in the
+   model's score units", which an AUC is not. Needs a class column in the key and an accuracy member (AUC), or a small
+   table of its own; the pm picks.
+
+**Not asked:** finding the skin model's intercepts. Its paper prints none, so the format's refusal stands.
+
+**Decided, the pm (2026-12-23).** Part 2, the call floor, is built with 0.14's `meta.csv` rules: one optional number in
+[0, 1] on a scored set that yields class probabilities, refused elsewhere and refused where a set's rows state two
+values. The lane reads IrisPlex's 0.7 in the paper before an example states it. Parts 1 and 3 wait for 0.16: the one
+one-versus-rest model in hand prints no intercepts, so no module could use the member yet, and accuracy per class is
+description, not a term of the computation. Part 3 takes a class column and an accuracy member if the 0.16 interview
+finds no reason for a table of its own.
+
+**Built (2026-12-23, on the `0.14` branch).** Part 2 only. A multinomial model can state
+a call floor. Both commands check its range and agreement across stated values, and
+the ordinary meta parquet carries it through reverse. No existing example gained a
+floor. Parts 1 and 3 remain open for 0.16.
+
+**Residuals** none for part 2.
 
 # Not format scope
 

@@ -41,6 +41,16 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM587: Hart’s eye and skin rules retain their order and ties (a minor, for 0.14)
+
+A `meta.csv` rule can wait for earlier rules to fail, count distinct variants or require
+hits on opposite gene copies (RM28). The compiler puts these rows in `meta_rules.parquet`
+so existing readers cannot mistake them for independent combinations. The format evaluator
+keeps conflicts and withholds an answer when missing calls could change it. The new
+`hart_2013` example exercises all three ranks of the eye tree and the two independent
+skin decisions. A multinomial model can also state the class probability below which
+a consumer names no outcome (RM653 part 2).
+
 ## 2026-12-23 — RM628: consumers can read the Hub's release and tell why cache verification withheld an answer (a minor, for 0.14)
 
 `download.published_release(lane)` returns the label the Hub publishes before a consumer spends

@@ -155,6 +155,7 @@ def test_one_site_missing_two_genotypes_is_not_reported_as_two_sites() -> None:
     "module,expected",
     [
         ("grch37_build", {"6:26093141:G G/G"}),
+        ("hart_2013", {"rs16891982 C/G", "rs12896399 G/T"}),
         (
             "hfe_hemochromatosis",
             {"6:26091590:G A/G", "6:26091590:G G/T", "6:26091590:G G/G", "rs1800562 G/G"},
@@ -184,4 +185,4 @@ def test_the_rest_of_the_corpus_is_silent() -> None:
         for d in sorted(_EXAMPLES.iterdir())
         if (d / "module_spec.yaml").is_file() and any("have no row:" in w for w in validate_spec(d).warnings)
     }
-    assert noisy == {"grch37_build", "hfe_hemochromatosis", "pathogenic_clinvar"}
+    assert noisy == {"grch37_build", "hart_2013", "hfe_hemochromatosis", "pathogenic_clinvar"}

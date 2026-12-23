@@ -321,7 +321,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_CHECKS` | 29 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 108 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 109 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -2347,7 +2347,7 @@ one-condition selector (the legacy tag) it is incomparable and a disagreeing fac
 
 ### The key, and what a row must say
 
-The key is `(members_key, trait_efo_id, sex, drug)` with `phenotype` appended where stated. `members_key` is stamped from `members`: members
+The key is `(members_key, trait_efo_id, sex, drug)` with `phenotype`, `rule_set` and `min_count` appended only where stated. `members_key` is stamped from `members`: members
 sorted, conditions sorted within each, so `A & B` and `B & A` are one key and are refused as a duplicate.
 Since 0.12 (RM543, D5) each value is in its column's canonical shape too (`canonical_value`, through
 `MetaMember.key`, `MetaMember.as_stored` and `MetaMember.swapped`): a closed vocabulary's declared member, a gene, drug or contig
@@ -2364,7 +2364,7 @@ written and is named by the matches-nothing finding. The cell itself stays verba
 there: the drug the statement is about. It is not a member condition: `diplotypes[drug=…]` selects the
 diplotype rows that carry that drug, while the row's `drug` scopes what the row itself says.
 
-A row must state at least one of `conclusion`, `link`, `direction`, `negatives`, `tier`, `age_of_action`,
+A row must state at least one of `conclusion`, `link`, `rule_set`, `direction`, `negatives`, `tier`, `age_of_action`,
 `age_of_action_confidence` or `flags` (`REQUIRED_ANY_OF`). `trait_role` (closed: `mediator`; empty means
 the trait is an effect) needs `trait_efo_id`. `sex` is closed: `male`, `female`. `direction` is the shared
 vocabulary, and every member of a row stating one must fix an allele (`allele_bearing`, three-valued): a
@@ -2376,6 +2376,57 @@ withheld); anything else is `false` and refused. `tier` is open text graded on t
 the citing tables' rules: `MetaRow` inherits `spec.CitationPair`, so `pmid=NONE` makes `doi` mandatory
 (RM336).
 
+### Ordered and counted rules (0.14)
+
+The five optional `MetaRow` fields in `meta.RULE_COLUMNS` are for unscored rows only.
+`rule_set` names one classifier. Each row in it names its outcome in `phenotype` and gives
+a positive integer `rule_rank`. Every row has the same sex and drug scope. An optional
+`otherwise` gives the outcome when every rule is false. One statement suffices and all
+statements must agree. Neither rank nor fallback can stand without a set. Put outcomes
+the source leaves unordered in separate sets.
+
+`min_count` is an integer of at least two, with or without a set. All members must select
+variants. Pool their matches by authored variant key, counting overlapping selectors,
+genotypes of one variant and placements of one rsID only once. A count above the distinct
+matched variants raises `meta_count_unreachable` (an error in strict mode). This counts
+listed variants only. A homozygote can miss a heterozygote-only list and never counts twice.
+
+The artifact roster adds `meta_rules.parquet` only for rows stating `rule_set` or `min_count`.
+Those rows appear exclusively there, with the ordinary match information, rule fields,
+zero-based `authored_row` and `counted_alleles` parallel to matches for a phase condition.
+The two ordinary files can both be empty. Old readers therefore cannot display a later
+rank as an independent finding.
+
+**Querying a set.** The functions live in `just_dna_format.meta`. No sample belongs in the module.
+
+1. Give `evaluate_rule(members, min_count=…)` one mapping per member, from canonical site key
+   to truth. Combine matching rows at a site by OR. A carried match is true, a called miss
+   false and a no-call unknown (`None`). A member needs one true match. Without a count, any
+   false member settles the conjunction as false. With a count, enough true variants settle
+   it as true and too few even including unknowns settle it as false. The return pair holds
+   truth and the unresolved site keys needed for an unknown answer.
+2. Give `evaluate_rules(rules, otherwise=…)` the triples (rank, phenotype, return pair) for
+   **one** set. Read ranks in ascending order through the first with a true rule, keeping
+   every true outcome there. If none fires, use the fallback if supplied. An additional
+   outcome supported only by unknown evidence withholds the answer. So does an earlier
+   unknown that could prevent a later conflict from being reached. The result is the set of
+   labels and a set of missing sites. An empty label set means no rule fired, multiple labels
+   mean conflict and `None` means withhold. A counted row outside a set uses its truth directly.
+
+**Gene copies.** `phase` has one closed member, `trans` (`VALID_PHASES`). It needs
+`min_count=2` and a single gene. In this case use `in_trans(calls)` instead of the variant
+count. Supply one record per site, pairing the counted allele with a sequence of
+(allele, haplotype name) pairs, one per copy, including missing values. Use `None` for
+unknown alleles and unnamed copies. A null counted allele leaves that target unknown.
+For a ranked row pass its truth and unresolved site keys to `evaluate_rules`.
+
+Use the allele's own PSL name, or (chromosome, PS or None, slot) for a phased GT
+without PSL. Unphased alleles have no name. All haploid gives false, other non-diploid
+or mixed ploidy gives unknown. In diploids a listed allele on both copies suffices,
+even unphased. Equal names mean one copy. Different names prove opposite copies only
+if they occur together on one diploid record. A single hit with the rest called is false.
+Withhold if missing calls or incomparable names could change the answer.
+
 ### Published prediction models (0.12)
 
 A scored outcome binds a single `model_terms[model=X]` member. Its `link` chooses the prediction
@@ -2385,6 +2436,11 @@ reference class in `versus`, and the reference class leaves that cell empty. An 
 describes an additive score. Either can state sorted, unique `training_ancestry` and a
 `weight_coverage_floor`, the matched share of total absolute weight excluding the constant.
 An empty floor means full coverage. A multinomial model requires every term.
+
+Since 0.14, `MetaRow.call_floor` optionally sets the minimum class probability for a
+`multinomial_logit` set. Name no outcome below it. Equality qualifies. Values are finite
+numbers in [0, 1]. All stated values for the model must agree numerically. A blank makes
+no statement, and a model with no statement has no call floor. This is independent of coverage.
 
 A term is matched when its genotype was observed, or when the site is proven callable and the reference is known.
 It is never matched by frequency fill, an LD proxy or an assumed homozygous reference. Its dosage is the number of

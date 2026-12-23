@@ -140,6 +140,7 @@ META_PARQUET: str = "meta.parquet"
 
 
 META_RESOLVED_PARQUET: str = "meta_resolved.parquet"
+META_RULES_PARQUET: str = "meta_rules.parquet"
 
 
 #: The model-organism evidence table (0.8, RM335). Authored, so it is input (raw-byte hashed into
@@ -254,7 +255,7 @@ AUTHORED_NON_KIND_TABLES = (
         # A key group carrying several operations is the overlay's own refusal (RM124).
         row_checks=overlay_coherence_errors,
     ),
-    NonKindTable(META_CSV, (META_PARQUET, META_RESOLVED_PARQUET), MetaRow),
+    NonKindTable(META_CSV, (META_PARQUET, META_RESOLVED_PARQUET, META_RULES_PARQUET), MetaRow),
     # Its `gene` names the gene a mouse experiment altered, not a gene the module's findings are about.
     NonKindTable(MODEL_ORGANISMS_CSV, (MODEL_ORGANISMS_PARQUET,), ModelOrganismRow),
     NonKindTable(

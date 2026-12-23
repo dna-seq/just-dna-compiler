@@ -191,6 +191,7 @@ def _check_scoring(
                 ("link", "trait_efo_id", "sex", "drug", "training_ancestry", "weight_coverage_floor"),
             )
         )
+        errors.extend(_agreement(label, [r for r in rows if r.call_floor is not None], ("call_floor",)))
         errors.extend(_class_errors(label, rows))
         if model in bound:
             for row in rows:

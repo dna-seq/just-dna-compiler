@@ -288,6 +288,9 @@ def test_unscored_reference_keeps_its_published_content_signature(
         excluded = set(content_identity_exclusions(model))
         if model in (MetaRow, PgsRow):
             excluded.update(name for name, version in field_first_seen(model).items() if version == "0.12.0")
+        if model is MetaRow and (tmp_path / "meta_rules.parquet").is_file():
+            # An unscored module can now use phenotype as a required rule outcome.
+            excluded.discard("phenotype")
         return excluded
 
     monkeypatch.setattr(integrity, "content_identity_exclusions", without_scoring_columns)

@@ -223,7 +223,15 @@ def test_the_row_key_includes_phenotype_and_the_cell_stays_verbatim() -> None:
     row = _row(members="variants[genotype=C/T, variant_key=rs1]", tier="A")
     assert row.members == "variants[genotype=C/T, variant_key=rs1]"
     assert row.members_key == normalize_members(row.members)
-    assert MetaRow._KEY_FIELDS == ("members_key", "trait_efo_id", "sex", "drug", "phenotype")
+    assert MetaRow._KEY_FIELDS == (
+        "members_key",
+        "trait_efo_id",
+        "sex",
+        "drug",
+        "phenotype",
+        "rule_set",
+        "min_count",
+    )
 
 
 def test_drug_is_free_text_as_on_diplotypes() -> None:
