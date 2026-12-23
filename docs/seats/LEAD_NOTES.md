@@ -35,8 +35,9 @@ work; /data writes normally again (october-mx sysadmin, 21:36 CET), so the worka
   published lanes equal the Hub. The FASTA path below may have moved with it: check before a FASTA-gated test.
 - **Landed this session:** the meta.csv lane on 0.14 (dfb96ae0); RM663 filed on main (5031a852), RM28's Residuals names
   it on 0.14.
-- **Next 0.14 builds:** RM266 after RM594 lands (both per-gene manifest fields); RM625, RM533 after 0131-enricher lands
-  and main merges into 0.14; RM607 and RM555 after 014-pgs lands (all register in `CACHE_LANES`), then RM608; RM609's
+- **014-rm625** (G6PD plain names, spaces dropped, skips by reason) and **014-rm533** (F508del carriers, spelling C,
+  placed) raw builds started ~22:45 UTC (items `items014/item-rm625.md`, `item-rm533.md`; outs `codex-out/014-rm625`, `-rm533`).
+- **Next 0.14 builds:** RM266 after RM594 lands (both per-gene manifest fields); RM607 and RM555 after 014-pgs lands (all register in `CACHE_LANES`), then RM608; RM609's
   row model; RM378 last (PROPOSAL_0_14 § 10's waves). Before writing an item's brief, `git log -S` its named surface.
 - **The 0.13.1 cut owes:** INTEGRATION_0_13's 0.13.1 section; RM657's sweep note (eight examples' currency `detail`
   moves on re-enrich); plan hygiene: the items shipped in 0.12.1-0.12.3 (RM577-579, RM585, RM590-592's patch half,
