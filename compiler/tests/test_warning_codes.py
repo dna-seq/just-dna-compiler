@@ -628,6 +628,14 @@ def test_no_carried_warning_proposes_an_authored_edit(monkeypatch: pytest.Monkey
         dbsnp_history = pytest.importorskip("just_dna_enricher.dbsnp_history")
         lane = dbsnp_history.HistoryRecords(Path("dbsnp_history"), "dbsnp_history_b157", {}, {"rs1": []})
         identifiers._status_from_lane("rs1", lane, {"snp_id": 1, "chrpos": "6:1"}, placed=True)
+        # Europe PMC serves this abstract but marks the paper outside its open-access set (RM634).
+        lookup = pytest.importorskip("just_dna_enricher.lookup")
+        httpx = pytest.importorskip("httpx")
+        payload = (_REPO / "assets" / "europepmc_search_payload.json").read_bytes()
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, content=payload))
+        with lookup.EuropePmcClient(_client=httpx.Client(transport=transport)) as europepmc:
+            hint = lookup.CitationHint(pmid="31182865")
+            lookup._check_availability(hint, hint.pmid, lookup.LookupClients(europepmc=europepmc))
     else:
         _exercise_carried_findings()
     # A restatement (table prefix) is also checked for edit language. Only constructors

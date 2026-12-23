@@ -1810,6 +1810,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "population_without_ancestry",  # a study states population text without an ancestry code (RM557)
         "paired_field_half_stated",  # a stated column whose advisory companion is empty
         "citation_not_in_pubmed",  # a `pmid` PubMed has no record of
+        "citation_not_open_access",  # Europe PMC serves an abstract and marks the paper non-OA
         "literature_row_uncited",  # a literature row nothing in the module cites — kept in the CSV
         "quote_counter_stale",  # `quotes_authored` disagrees with the quotes that cite it
         "quoted_article_license_restrictive",  # a quote from an article whose licence forbids sale
@@ -1871,7 +1872,8 @@ RETIRED_WARNING_CODES: dict[str, str] = {
 }
 
 # The subset an author cannot clear. Membership is a claim about REMEDIATION, not about severity:
-# every member here is a warning in both modes, and so are most of the codes that are not here.
+# the compiler warns in both modes for its members here and for most codes outside this set.
+# A citation lookup reports a source fact as info, with the same limit on what an author can change.
 #
 # The rule, stated once so a new member is decided rather than guessed: a code is carried when the
 # finding names a limit of this tier (the compiler will never fetch a reference sequence, VRS
@@ -1897,6 +1899,7 @@ CARRIED_WARNING_CODES: frozenset[str] = frozenset(
         "vrs_id_unverifiable",
         "vrs_coverage_incomplete",
         "measurement_spans_bins",
+        "citation_not_open_access",
         "verification_findings_recorded",
         # RM108's pair. Both are facts of a SOURCE — ClinGen re-curated, or ClinGen published two
         # curations of one claim without enough to order them — and no edit to the spec directory

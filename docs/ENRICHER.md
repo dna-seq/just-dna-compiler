@@ -5829,6 +5829,11 @@ empty string, and `year` is taken only from a leading four digits of the free-fo
 what was *checked*, not bibliography. Generalize it — when a check answers yes/no about an identifier,
 ask whether "yes" could be true of the wrong thing.
 
+**What Europe PMC serves (RM634).** When Europe PMC returns a negative open-access flag and an abstract,
+`lookup_citation` reports “Europe PMC does not list this paper as open access but serves the abstract.”
+The `info` finding's `message` is a `CodedWarning` with code `citation_not_open_access`. JSON keeps only
+the text. The literature pass can still retrieve the body through PMC's BioC service.
+
 ## Identifier currency (`identifiers.py`, online)
 
 The generalization of COMPILER.md's *"is the source stale?"* blind spot from datasets to identifiers.
