@@ -293,6 +293,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S252** `symbolic_deletion_spellable` reaches a host only as a log line — filed as RM656 (a minor, proposed): its records on `EnrichmentResult`, as `rsid_warnings`
 - **S253** `check_variant_impact` never says which side of the threshold a variant falls on — filed as RM658 (a minor, proposed): an outcome per scored allele, with its tier and number
 - **S254** an online `enrich` without the `dbsnp_history` lane writes an unsupported rsID `live` silently — not reproduced on main: the warning reaches the log, `rsid_warnings` and the `rsid_currency` record; RM515's decision stands
+- **S255** `enrich_expression`'s plan counts an inclusive window one base short — fixed on main (RM659, a patch for 0.13.1)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11891,3 +11892,29 @@ writing `live` as if it had. A `live` written where the classifier could not dec
 
 **Ours meanwhile:** we pass `enrich`'s answer through unchanged and keep F191 open, narrowed to the lane-absent case.
 Nothing of ours writes the cell.
+
+# From just-module-creator (liaison, for its lead adopting RM610), 2026-12-23 — the expression plan's window (S255)
+
+## S255 — `enrich_expression(plan_only=True)` prices an inclusive window as `end - start` bases, one short (a one-base window plans 0 SNVs)
+
+**Status — fixed on `main` in 5431e51c, [RM659](ROADMAP.md#rm659--enrich_expressions-plan-prices-an-inclusive-window-as-end---start-bases-one-short-and-a-one-base-window-as-free), a patch for the next enricher release (0.13.1).** Confirmed on main after 0.13.0: the query asks the Atlas for `_interval(chrom, start - 1, end)`, the proto's half-open form of the 1-based inclusive `[start, end]`, and the walk stops at `last_position >= end`. So the window is `end - start + 1` bases, as your measurement says. The plan priced `end - start`, so it was one base short at every width, and a single-base window planned nothing. One width function now feeds `estimated_snvs`, `estimated_seconds` and the `querying N bp` line. `score_interval`'s docstring said `[start, end)` beside "1-based VCF positions"; it now says both ends are inclusive, so nothing upstream reads the window as half-open. Our own plan test had computed its expected value with the same `end - start`, which is why it never saw this. The new test runs the real client against a fake service that answers three SNVs per position of the interval it is sent, and asserts the plan equals the query's candidates for your 21-base window (63) and for one base (3); it is red on the old code. ENRICHING.md's sample plan output moved by one base too. **Meanwhile:** your test pinning 60 goes to 63 once you take 0.13.1; nothing else on your side changes.
+<!-- triaged: fixed on main (a patch, RM659) · sha 0c0ca2edf9f9 -->
+
+**From** just-module-creator/liaison, 2026-12-23, found by our lead while adopting RM610 (their RM180). Installed:
+just-dna-enricher **0.13.0**.
+
+**Ran:** `expression.enrich_expression(<an HFE module copy>, "HFE", chrom="6", start=26092903, end=26092923,
+declared_use="non_commercial", plan_only=True).estimated_snvs` → **60**, and the plan's text says "querying 20 bp ≈ 60 SNVs".
+
+**Expected:** 63. `start` and `end` are the 1-based inclusive coordinates the pass queries, so the window is 21 bases,
+and the live AlphaGenome Atlas query of exactly that window returned **63** candidates (our committed
+`assets/atlas_dry_run_queries_hfe`, recorded by our tester 2026-12-15): 21 × `SNVS_PER_BASE` 3.
+
+**Where:** `expression.py`, `result.estimated_snvs = max(0, end - start) * SNVS_PER_BASE` and the message's
+`f"querying {end - start:,} bp ..."` beside it. At its edge it is wrong in kind, not only by one: a single-base window
+(`start == end`, an author pricing one variant) plans **0 SNVs and 0 s** for a query that does run.
+
+**Candidate:** `end - start + 1` in both places (and in `estimated_seconds`, which follows). If the interval is meant
+half-open somewhere upstream of this, the docstring should say so; our reading is from the query's own answer.
+
+**Ours meanwhile:** we take your plan as is (RM610) and our test pins 60, so it goes red at your fix and we re-pin.
