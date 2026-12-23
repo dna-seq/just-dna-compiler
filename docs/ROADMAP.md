@@ -4981,7 +4981,10 @@ Two consequences:
    leading space) answers nothing. Every other keyed reader reads an asked rsID through `key_compare._rsid_token`
    (`334` is `rs334`), so this lane alone reads the same key two ways. Not reachable from `enrich`: an authored rsID
    is validated `rs<digits>` first. Reachable through the public `identifiers.check_rsids` and
-   `identifiers.classify_rsid`, which pass a caller's id straight through.
+   `identifiers.classify_rsid`, which pass a caller's id straight through, and through `lookup.lookup_variant`
+   (`_check_rsid_currency`, `lookup.py:627`), where the registry measured it in a real run on enricher 0.12.1
+   (2026-12-23, its message 654133656): `lookup_variant(rsid="12332", offline=True)` answers merged into
+   rs121909001, rs332's record. A test of part 1 goes through these public routes, not only `_lookup`.
 2. **No compare is declared.** `KEY_COMPARES` (`key_compare.py:202`) has no `dbsnp_history` entry, so
    `lane_compare("dbsnp_history", "merged", "rs")` is `EXACT`, which is not what the reader does. `KEY_COMPARES` exists
    so that a local reader and a remote holder cannot compare apart (RM430's follow-up), and here the reader does not
@@ -5007,6 +5010,48 @@ Two consequences:
 
 Refused: answering the registry's question by documenting `substr(…, 3)` as the compare. That writes the misread into
 the contract.
+
+## RM648 — a module has nowhere to state how heritable its trait is
+
+**Severity** low · **Status** open — **a minor, proposed** (an optional authored table; a feature, so an even minor; the pm sizes which) (S248, just-module-creator's liaison seat for just-dna-curation, raised by antonkulaga on just-module-creator#15, 2026-12-23) · **Owner** format (a new table kind and its row model), compiler (its parquet and the round trip) · *related* `@rm47-bin-cites`, `@pmid-vs-pmcid`, `@an-absent-input-is-the-unknown-arm-and-a-malformed-one-is-the-refusal`, `@optional-column-legal`
+
+**What is missing.** A module's report section shows an effect ("five times the odds") with nothing beside it to say
+whether the trait is 1 % or 70 % heritable. Neither `ModuleInfo` nor `ModuleSpecConfig` has a field for it, both are
+`extra="forbid"`, and no authored table carries it, so a curator's figures reach a reader only as README prose and a
+report (just-dna-lite's) that wants to draw an interval would have to parse prose. The curators of just-dna-curation
+keep the figures today as a range and a kind in a table of their own, beside the spec, that nothing carries into the
+artifact.
+
+**Three properties any shape must keep** (the asker's, each one this format already holds elsewhere):
+
+1. **A point is not an interval.** One reported figure is `low == high`; widening it invents an uncertainty nobody
+   measured.
+2. **Twin (or family) and SNP-based heritability are not interchangeable.** They are routinely a factor of two apart
+   for one trait, and one module may state both. A closed vocabulary keeps a chart from putting them on one axis.
+3. **No figure is not a figure of zero, and the absences differ**: not yet estimated, against not applicable (a section
+   read from one person's pair of alleles, a monogenic or pharmacogenetic result, where population variance is not the
+   question). The house's three-valued algebra, applied to a cell.
+
+**Candidates** (the asker's three, none preferred by them).
+
+1. **Optional fields on `ModuleInfo`.** Refused. One kind only, so two estimates need repeated fields; and
+   `ModuleInfo` is the module's name and display block, which `content_signature` leaves out (Principle 4). A
+   heritability figure is a cited claim about the trait, so it belongs inside content identity, as every authored
+   table is.
+2. **An optional authored table, `heritability.csv`** (recommended). One row per `kind` per module (per report
+   section, which today is the module). Columns: `kind` (closed: twin or family against SNP-based; exact tokens
+   audited against later kinds before they are fixed, Principle 5), `low` and `high` (shares of variance, 0 to 1,
+   `low <= high`, both or neither), `status` (closed: estimated, not estimated, not applicable; `estimated` requires
+   both bounds and the others refuse them), `pmid` with `doi` (cited on the row, the `NONE`-plus-DOI rule the other
+   citing tables follow, since the claim is finer than `studies.csv`'s `(rsid, pmid)` key), and `note`. An absent
+   table is the unknown arm: nothing stated. A parquet beside it keeps the round trip (Principle 7). An optional
+   table is minor-legal (Principles 3 and 8); its authored cost (Principle 9) falls only on a module that uses it.
+   A `section` key, should a module ever carry more than one report section, would be an additive column later.
+3. **A list in `module_spec.yaml`.** Refused: the YAML is the module's configuration, while claims with citations live
+   in tables, where the citation checks already read them.
+
+**Downstream.** just-module-creator wraps it once it ships (`describe_table`, `describe_spec_file`, its `module-voice`
+skill); just-dna-lite's report draws it. Nothing waits on it meanwhile: the curators keep their own table.
 
 # Not format scope
 
