@@ -7582,6 +7582,8 @@ client's type through and the documented handler was silent for exactly the fail
 **An unreadable 200 gets one attempt (RM646).** When a shape reader rejects a JSON node,
 the client handles it just like a body it cannot decode. A list in place of a gnomAD variant raises
 `GnomadError`, while an unreadable Ensembl mapping withholds the answer for that rsID.
+The PMC ID converter omits a malformed record and keeps the other answers in the batch.
+If it cannot read the reply itself, it withholds the whole batch and continues with the next one.
 The shape readers raise `just_dna_enricher.net.UnexpectedJsonShape`, a `TypeError` subclass naming
 the expected node and the type received. A raising client chains it as `__cause__`. Catch the
 client's own error at the call site.
@@ -7783,6 +7785,7 @@ caller and `except` order never matters. RM310 was the list shape failing: `cach
 |---|---|---|
 | `atlas_client` | `AtlasError` | `AtlasNotScored`, `AtlasRefused`, `AtlasRefMismatch` (under the one before it), `AtlasUnavailable`, `AtlasRetired` (under the one before it; UNIMPLEMENTED on anything but an indel, never retried, RM361) |
 | `net` | `EndpointRetired` | — (a marker every `*Retired` mixes in, read by `net.could_not_ask_reason`, RM361) |
+| `net` | `UnexpectedJsonShape` | — (the client chains this cause or withholds the answer, RM646) |
 | `civic_api` | `CivicApiError` | `CivicApiUnavailable`, `CivicApiRetired` (under the one before it) |
 | `clingen_allele` | `ClingenAlleleError` | — |
 | `cpic` | `CpicError` | `CpicRetired` |

@@ -71,7 +71,7 @@ from just_dna_format.manifest import VerificationRecord
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.spec import StudyRow, extract_pmcids, extract_pmids
 from just_dna_format.spelling import doi_key, doi_token
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel
 from pydantic.config import JsonDict
 from tenacity import retry
 
@@ -103,6 +103,7 @@ from just_dna_enricher.net import (
     retry_if_transient,
     withheld_reason,
 )
+from just_dna_enricher.parquet_reads import _json_text
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
 logger = logging.getLogger(__name__)
@@ -241,15 +242,14 @@ def _search_hits(response: httpx.Response) -> list[_SearchHit]:
         if records is None:
             return []
         for record in _json_array(records, expected="a result list"):
-            _json_object(record, expected="a search hit")
+            hit = _json_object(record, expected="a search hit")
+            for field_name in ("id", "source", "pmcid", "doi", "license", "abstractText", "title"):
+                _json_text(hit.get(field_name), expected=f"Europe PMC {field_name}")
+            if not isinstance(hit.get("pmid"), int):
+                _json_text(hit.get("pmid"), expected="Europe PMC pmid")
         return records
     except UnexpectedJsonShape as exc:
         raise LiteratureUnavailable(f"Europe PMC search: {exc}") from exc
-
-
-class _PreprintListing(TypedDict, total=False):
-    files: list[dict[str, str]]
-    metadata: JsonDict
 
 
 class EuropePmcRecord(TypedDict, total=False):
@@ -753,7 +753,17 @@ class EuropePmcClient:
             if not record.get("doi") or doi_key(str(record["doi"])) != wanted:
                 continue
             record_id = str(record.get("id") or "")
-            fulltext_ids = (record.get("fullTextIdList") or {}).get("fullTextId") or []
+            try:
+                listing = _json_object(
+                    record.get("fullTextIdList"), expected="fullTextIdList", null_as_empty=True
+                )
+                fulltext_ids = _json_array(
+                    listing.get("fullTextId"), expected="fullTextId", null_as_empty=True
+                )
+                for identifier in fulltext_ids:
+                    _json_text(identifier, expected="a full text identifier")
+            except UnexpectedJsonShape as exc:
+                raise LiteratureUnavailable(f"Europe PMC record for DOI {doi}: {exc}") from exc
             preprint = record.get("source") == "PPR" and record_id in fulltext_ids
             matching.append(
                 {
@@ -793,13 +803,18 @@ class EuropePmcClient:
     def _preprint_article(self, preprint_id: str) -> ArticleText | None:
         try:
             listing = self._fetch(self.repo_url, {"pprId": preprint_id, "type": "METADATA"})
-            payload: _PreprintListing = listing.json()
-            files = payload.get("files") or []
-            xml = next(
-                (f for f in files if isinstance(f, dict) and f.get("type") == "xml" and f.get("filename")),
-                None,
-            )
-            if xml is None:
+            payload = _json_object(listing.json(), expected="a preprint listing")
+            metadata = _json_object(payload.get("metadata"), expected="preprint metadata", null_as_empty=True)
+            files = _json_array(payload.get("files"), expected="preprint files", null_as_empty=True)
+            for raw in files:
+                entry = _json_object(raw, expected="a preprint file")
+                if _json_text(entry.get("type"), expected="file type") != "xml":
+                    continue
+                filename = _json_text(entry.get("filename"), expected="filename")
+                if filename:
+                    mime_type = _json_text(entry.get("mimeType"), expected="mimeType")
+                    break
+            else:
                 logger.info("Europe PMC lists no XML full text for %s", preprint_id)
                 return None
             response = self._fetch(
@@ -807,8 +822,8 @@ class EuropePmcClient:
                 {
                     "pprId": preprint_id,
                     "type": "FILE",
-                    "fileName": xml["filename"],
-                    "mimeType": xml.get("mimeType") or "application/xml",
+                    "fileName": filename,
+                    "mimeType": mime_type or "application/xml",
                 },
             )
         except httpx.HTTPStatusError as exc:
@@ -818,7 +833,7 @@ class EuropePmcClient:
             raise FulltextUnavailable(
                 f"Europe PMC's preprint repository could not be reached for {preprint_id}: {exc}"
             ) from exc
-        except (ValueError, AttributeError) as exc:
+        except (ValueError, UnexpectedJsonShape) as exc:
             raise FulltextUnavailable(
                 f"Europe PMC's preprint repository answered for {preprint_id} with no readable file list: {exc}"
             ) from exc
@@ -829,8 +844,7 @@ class EuropePmcClient:
                 f"Europe PMC's preprint repository answered 200 for {preprint_id}'s JATS with a body that "
                 f"does not parse"
             )
-        metadata = payload.get("metadata")
-        flag = metadata.get("hasSupplements") if isinstance(metadata, dict) else None
+        flag = metadata.get("hasSupplements")
         if _supplement_presence(flag) is True:
             return ArticleText(article.text, True)
         return article
@@ -1042,10 +1056,15 @@ class CrossrefClient(Withholding):
             return CrossrefWork(exists=False)
         self.note_retired("Crossref", response)
         try:
-            agency = response.json()["message"]["agency"]["id"] if response.status_code == 200 else None
-        except (ValueError, KeyError, TypeError):
             agency = None
-        if not isinstance(agency, str) or not agency or agency == "crossref":
+            if response.status_code == 200:
+                body = _json_object(response.json(), expected="a Crossref reply")
+                message = _json_object(body.get("message"), expected="a Crossref message")
+                record = _json_object(message.get("agency"), expected="a Crossref agency")
+                agency = _json_text(record.get("id"), expected="an agency id")
+        except (ValueError, UnexpectedJsonShape):
+            return CrossrefWork(exists=None)
+        if not agency or agency == "crossref":
             # `crossref` here contradicts the `/works` 404 one request earlier: withhold, never pick.
             logger.warning("Crossref answered %s on %s's agency; not checked", response.status_code, doi)
             return CrossrefWork(exists=None)
@@ -1160,22 +1179,35 @@ class PmcIdConverterClient(Withholding):
             if self.contact_email:
                 params["email"] = self.contact_email
             try:
-                payload: dict[str, list[dict[str, str]]] = self._get(params).json()
+                payload = _json_object(self._get(params).json(), expected="a PMC converter reply")
+                records = _json_array(
+                    payload.get("records"), expected="converter records", null_as_empty=True
+                )
             except httpx.HTTPError as exc:
                 self.note_retired("The PMC id converter", exc)
                 logger.warning("PMC id converter could not be asked for %s (%s)", batch, exc)
                 continue
-            for record in payload.get("records") or []:
-                requested = str(record.get("requested-id") or record.get("pmcid") or "")
-                if not requested:
+            except (ValueError, UnexpectedJsonShape) as exc:
+                logger.warning("Unreadable PMC id converter reply for %s (%s)", batch, exc)
+                continue
+            for raw in records:
+                try:
+                    record = _json_object(raw, expected="a converter record")
+                    requested = _json_text(record.get("requested-id"), expected="requested-id") or _json_text(
+                        record.get("pmcid"), expected="pmcid"
+                    )
+                    if not requested:
+                        continue
+                    pmid = record.get("pmid")
+                    out[requested] = PmcIdRecord(
+                        pmcid=requested,
+                        pmid=str(pmid) if isinstance(pmid, int) else _json_text(pmid, expected="pmid"),
+                        in_pmc=_json_text(record.get("status"), expected="status") != "error",
+                        error=_json_text(record.get("errmsg"), expected="errmsg"),
+                    )
+                except UnexpectedJsonShape as exc:
+                    logger.warning("Unreadable PMC id converter record (%s)", exc)
                     continue
-                pmid = record.get("pmid")
-                out[requested] = PmcIdRecord(
-                    pmcid=requested,
-                    pmid=str(pmid) if pmid is not None else None,
-                    in_pmc=record.get("status") != "error",
-                    error=record.get("errmsg"),
-                )
         return out
 
 
@@ -1266,7 +1298,9 @@ class PmcBiocClient(Withholding):
         except httpx.HTTPError as exc:
             raise FulltextUnavailable(f"PMC BioC could not be reached for {pmcid}: {exc}") from exc
         try:
-            payload: JsonValue = response.json()
+            return extract_bioc_text(response.json())
+        except UnexpectedJsonShape as exc:
+            raise FulltextUnavailable(f"PMC BioC answered for {pmcid} with unreadable text: {exc}") from exc
         except ValueError as exc:
             if response.text.lstrip().startswith(BIOC_NO_RESULT_PREFIX):
                 logger.info("No BioC text for %s (the service's 'no result' answer)", pmcid)
@@ -1275,7 +1309,6 @@ class PmcBiocClient(Withholding):
                 f"PMC BioC answered 200 for {pmcid} with a body that is neither JSON nor its 'no result' "
                 f"answer: {' '.join(response.text.split())[:80]!r}"
             ) from exc
-        return extract_bioc_text(payload)
 
     def fulltext(self, pmcid: str) -> str | None:
         """`fetch_fulltext` with its two negative answers folded into one `None`, as before 0.8."""
@@ -1296,15 +1329,17 @@ def extract_bioc_text(payload: object) -> str | None:
     """
     collections = payload if isinstance(payload, list) else [payload]
     texts: list[str] = []
-    for collection in collections:
-        if not isinstance(collection, dict):
-            continue
-        for document in collection.get("documents") or []:
-            for passage in document.get("passages") or []:
-                if (passage.get("infons") or {}).get("section_type") == "REF":
+    for raw in collections:
+        collection = _json_object(raw, expected="a BioC collection")
+        for item in _json_array(collection.get("documents"), expected="documents", null_as_empty=True):
+            document = _json_object(item, expected="a BioC document")
+            for entry in _json_array(document.get("passages"), expected="passages", null_as_empty=True):
+                passage = _json_object(entry, expected="a BioC passage")
+                infons = _json_object(passage.get("infons"), expected="infons", null_as_empty=True)
+                if _json_text(infons.get("section_type"), expected="section_type") == "REF":
                     continue
-                if passage.get("text"):
-                    texts.append(passage["text"])
+                if text := _json_text(passage.get("text"), expected="passage text"):
+                    texts.append(text)
     joined = _WHITESPACE.sub(" ", " ".join(texts)).strip()
     return joined or None
 

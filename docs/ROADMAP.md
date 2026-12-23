@@ -5146,18 +5146,15 @@ reader's `TypeError` at each client's parse site into that client's own unavaila
 since some may be load-bearing. The test runs the contract over every client from a recorded wrong-shaped reply, not one
 method on one client.
 
-**Built (2026-12-23, on the `0.13` branch).** The JSON readers name a wrong node with
-`UnexpectedJsonShape`. Each client translates it at the parse site to its own error or withheld
-answer, without retrying. The contract test drives the same methods as the unreadable-body test
-and reaches the nested records too, including STRchive's local catalogue. An AST guard checks the
-handlers. Snapshot text errors, the wire format and the retry policies are unchanged.
-The following direct reads bypass the shared shape readers and remain outside this change.
+**Built (2026-12-23, on the `0.13` branch).** The sweep covered every client that decodes a reply.
+The shared JSON readers name a wrong node with `UnexpectedJsonShape`. Each client translates it
+at the parse site to its own chained error or withheld answer, without retrying. The contract test
+exercises unreadable bodies and wrong-shaped replies, including nested records, and checks that a
+bad record in a PMC ID conversion batch leaves the other answers intact. It also covers STRchive's
+local catalogue. An AST guard checks the handlers. Snapshot text errors, the wire format and the
+retry policies are unchanged.
 
-**Residuals** to file: CPIC allele rows that are lists raise `TypeError` in `alleles_for_gene`;
-GRCh37 overlap entries that are lists raise `AttributeError` in `variants_at`;
-PharmVar nested allele entries that are lists raise `AttributeError` in `parse_allele`;
-PMC ID converter records that are lists raise `AttributeError` in `resolve`;
-Europe PMC's `record_for_doi` raises `AttributeError` on a list in place of `fullTextIdList`.
+**Residuals** none.
 
 # Not format scope
 

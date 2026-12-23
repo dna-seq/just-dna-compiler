@@ -49,7 +49,7 @@ import threading
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from types import TracebackType
-from typing import Self, TypedDict
+from typing import Self
 from urllib.parse import quote
 
 import duckdb
@@ -68,8 +68,8 @@ from just_dna_enricher.caches import LANES_BY_NAME
 from just_dna_enricher.key_compare import KEY_COMPARES, KeyCompare, lane_compare
 from just_dna_enricher.licensing import check_declared_use
 from just_dna_enricher.locations import SNAPSHOT_REPO_IDS, SnapshotManifest, env_value
-from just_dna_enricher.net import GONE, EndpointRetired
-from just_dna_enricher.parquet_reads import _integer_cell, is_parquet_read_failure
+from just_dna_enricher.net import GONE, EndpointRetired, UnexpectedJsonShape, _json_array, _json_object
+from just_dna_enricher.parquet_reads import _integer_cell, _required_text, is_parquet_read_failure
 
 logger = logging.getLogger(__name__)
 
@@ -534,11 +534,6 @@ def _hub_cause(exc: Exception) -> str:
     return f"{text}. {HF_QUOTA_WINDOW}" if status == 429 else text
 
 
-class _HubListing(TypedDict):
-    sha: str
-    siblings: list[dict[str, str]]
-
-
 class RemoteSnapshots:
     """The remote half of a lane's read order: the registry's proxy, then Hugging Face (0.9, RM430).
 
@@ -971,12 +966,21 @@ class RemoteSnapshots:
                 lane, ROUTE_HF, _hub_cause(error) + f" (the revision of {repo})", response.status_code
             ) from error
         try:
-            listing: _HubListing = response.json()
-            revision = str(listing["sha"])
-            files = tuple(str(sibling["rfilename"]) for sibling in listing["siblings"])
-        except (ValueError, KeyError, TypeError) as exc:
+            listing = _json_object(response.json(), expected="a Hub revision")
+            revision = _required_text(
+                listing.get("sha"), expected="a revision sha", error=UnexpectedJsonShape
+            )
+            files = tuple(
+                _required_text(
+                    _json_object(item, expected="a Hub sibling").get("rfilename"),
+                    expected="a Hub filename",
+                    error=UnexpectedJsonShape,
+                )
+                for item in _json_array(listing.get("siblings"), expected="Hub siblings")
+            )
+        except (ValueError, UnexpectedJsonShape) as exc:
             raise SnapshotRouteUnavailable(
-                lane, ROUTE_HF, f"the revision of {repo} could not be read"
+                lane, ROUTE_HF, f"the revision of {repo} could not be read: {exc}"
             ) from exc
         release: str | None = None
         if RELEASE_FILENAME in files:

@@ -81,7 +81,10 @@ The first count covers pre-flight findings and the second covers only new sites 
 
 Each item of the row, as it merged into the `0.13` branch.
 
-- **RM646.** A caller that caught `TypeError` when a JSON shape reader rejected a malformed reply now gets the client's own error. The readers' `just_dna_enricher.net.UnexpectedJsonShape` is a `TypeError` subclass that never escapes a client. The client chains it as the cause or withholds the answer.
+- **RM646.** If you caught `TypeError` or `AttributeError` on a malformed JSON reply, catch the
+  client's own error instead. The client chains `just_dna_enricher.net.UnexpectedJsonShape` (a
+  `TypeError` subclass) as the cause or withholds the answer. The PMC ID converter omits unreadable
+  records and withholds the batch on invalid JSON.
 
 <!-- no-integration: RM638: a test-only change (the strand test's stub narrowing); nothing a consumer calls moved -->
 

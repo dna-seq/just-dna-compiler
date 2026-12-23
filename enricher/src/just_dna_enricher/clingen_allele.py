@@ -32,19 +32,23 @@ import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TypedDict
 
 import httpx
+from pydantic import JsonValue
 from tenacity import retry, retry_if_exception_type
 
 from just_dna_enricher.net import (
     PacingGate,
+    UnexpectedJsonShape,
     Withholding,
     _jittered_backoff,
+    _json_array,
+    _json_object,
     _log_give_up,
     _log_retry,
     attempt_floor,
 )
+from just_dna_enricher.parquet_reads import _json_text
 
 logger = logging.getLogger(__name__)
 
@@ -106,30 +110,7 @@ class AlleleIdentity:
         return self.rsid is not None or self.coordinate is not None
 
 
-class _Coordinate(TypedDict, total=False):
-    """Fields read from a single Coordinate record."""
-
-    referenceAllele: str
-    allele: str
-    start: int
-
-
-class _GenomicAllele(TypedDict, total=False):
-    """Fields read from a single GenomicAllele record."""
-
-    referenceGenome: str
-    chromosome: str
-    coordinates: list[_Coordinate]
-
-
-class _AlleleRecord(TypedDict, total=False):
-    """Fields read from a single AlleleRecord record."""
-
-    genomicAlleles: list[_GenomicAllele]
-    externalRecords: dict[str, list[dict[str, str | int]]]
-
-
-def _parse(caid: str, payload: _AlleleRecord) -> AlleleIdentity:
+def _parse(caid: str, payload: object) -> AlleleIdentity:
     """The registry's JSON reduced to an identity, or `no_identity` when it holds none.
 
     The coordinate is taken **only** from the `GRCh38` genomic allele, never from whichever entry
@@ -142,28 +123,35 @@ def _parse(caid: str, payload: _AlleleRecord) -> AlleleIdentity:
     can hold; withholding it is the `identity-whole-or-none` rule, and the rsID leg usually covers
     those rows anyway.
     """
-    if not isinstance(payload, dict) or (
-        "genomicAlleles" not in payload and "externalRecords" not in payload
-    ):
+    data = _json_object(payload, expected="a ClinGen allele")
+    if "genomicAlleles" not in data and "externalRecords" not in data:
         # A JSON body that is not an allele record (an error object, a changed schema) answered
         # nothing about the allele: unchecked, never `no_identity` (RM361).
         return AlleleIdentity(caid=caid, outcome="unchecked")
     rsid = None
-    for record in payload.get("externalRecords", {}).get("dbSNP", []) or []:
-        rs = record.get("rs")
+    external = _json_object(data.get("externalRecords", {}), expected="externalRecords")
+    for raw in _json_array(external.get("dbSNP"), expected="dbSNP records", null_as_empty=True):
+        rs = _json_object(raw, expected="a dbSNP record").get("rs")
+        if not isinstance(rs, int):
+            rs = _json_text(rs, expected="a dbSNP identifier")
         if rs:
             rsid = f"rs{rs}"
             break
 
     coordinate = None
     unanchored = None
-    for allele in payload.get("genomicAlleles", []) or []:
-        if allele.get("referenceGenome") != CLINGEN_TARGET_BUILD:
+    for item in _json_array(data.get("genomicAlleles"), expected="genomicAlleles", null_as_empty=True):
+        allele = _json_object(item, expected="a genomic allele")
+        if _json_text(allele.get("referenceGenome"), expected="referenceGenome") != CLINGEN_TARGET_BUILD:
             continue
-        chrom = allele.get("chromosome")
-        for c in allele.get("coordinates", []) or []:
-            ref, alt = c.get("referenceAllele"), c.get("allele")
+        chrom = _json_text(allele.get("chromosome"), expected="chromosome")
+        for entry in _json_array(allele.get("coordinates"), expected="coordinates", null_as_empty=True):
+            c = _json_object(entry, expected="a coordinate")
+            ref = _json_text(c.get("referenceAllele"), expected="referenceAllele")
+            alt = _json_text(c.get("allele"), expected="allele")
             start = c.get("start")
+            if start is not None and not isinstance(start, int):
+                raise UnexpectedJsonShape(f"Expected a coordinate start, received {type(start).__name__}")
             if chrom and ref and alt and isinstance(start, int):
                 # The registry is interbase: `start` is the 0-based position BEFORE the first
                 # affected base, so the VCF POS this format's `start` column means is `start + 1`
@@ -264,7 +252,7 @@ class ClingenAlleleClient(Withholding):
         if caid in self._cache:
             return self._cache[caid]
         try:
-            payload = self._fetch(caid)
+            result = _parse(caid, self._fetch(caid))
         except httpx.HTTPStatusError as exc:
             # A 404 is the registry answering: it has no such allele. Any other status is a failure to
             # ask, and the two must not collapse.
@@ -274,11 +262,9 @@ class ClingenAlleleClient(Withholding):
                 self.note_retired("The ClinGen Allele Registry", exc)
                 logger.warning("ClinGen Allele Registry returned %s for %s", exc.response.status_code, caid)
                 result = AlleleIdentity(caid=caid, outcome="unchecked")
-        except (httpx.HTTPError, ValueError) as exc:
+        except (httpx.HTTPError, ValueError, UnexpectedJsonShape) as exc:
             logger.warning("ClinGen Allele Registry could not be consulted for %s (%s)", caid, exc)
             result = AlleleIdentity(caid=caid, outcome="unchecked")
-        else:
-            result = _parse(caid, payload)
         self._cache[caid] = result
         return result
 
@@ -290,10 +276,10 @@ class ClingenAlleleClient(Withholding):
         stop=attempt_floor(3),
         reraise=True,
     )
-    def _fetch(self, caid: str) -> _AlleleRecord:
+    def _fetch(self, caid: str) -> JsonValue:
         self._gate.wait()
         client = self._client or httpx
         response = client.get(f"{CLINGEN_ALLELE_ENDPOINT}/{caid}", timeout=30.0, follow_redirects=True)
         response.raise_for_status()
-        payload: _AlleleRecord = json.loads(response.text)
+        payload: JsonValue = json.loads(response.text)
         return payload

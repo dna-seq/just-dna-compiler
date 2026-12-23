@@ -48,14 +48,17 @@ from just_dna_enricher.answer_store import AnswerRun, SourceAnswers
 from just_dna_enricher.ensembl import ENSEMBL_RELEASE_PREFIX, ensembl_data_release
 from just_dna_enricher.net import (
     PacingGate,
+    UnexpectedJsonShape,
     Withholding,
     _jittered_backoff,
+    _json_array,
+    _json_object,
     _log_give_up,
     _log_retry,
     attempt_floor,
     retry_if_transient,
 )
-from just_dna_enricher.parquet_reads import _text_cell
+from just_dna_enricher.parquet_reads import _json_text, _text_cell
 from just_dna_enricher.sequences import RefMismatch
 
 logger = logging.getLogger(__name__)
@@ -216,16 +219,25 @@ class Grch37Client(Withholding):
             return None
         try:
             features: list[OverlapFeature] = response.json()
-        except ValueError as exc:
+            for raw in _json_array(features, expected="an overlap list"):
+                entry = _json_object(raw, expected="an overlap feature")
+                for field_name in ("assembly_name", "source", "id"):
+                    _json_text(entry.get(field_name), expected=f"overlap {field_name}")
+                for allele in _json_array(
+                    entry.get("alleles"), expected="overlap alleles", null_as_empty=True
+                ):
+                    _json_text(allele, expected="an overlap allele")
+                for field_name in ("start", "end"):
+                    position = entry.get(field_name)
+                    if position is not None and not isinstance(position, int):
+                        raise UnexpectedJsonShape(
+                            f"Expected overlap {field_name}, received {type(position).__name__}"
+                        )
+        except (ValueError, UnexpectedJsonShape) as exc:
             # A 200 that is not JSON — a maintenance page — is the service answering with something
             # that cannot be read: could-not-ask, never "nothing there". Left raw it was a bare
             # `JSONDecodeError` out of a method whose whole contract is three-valued.
-            logger.warning("GRCh37 overlap for %s:%d did not answer JSON: %s", chrom, start, exc)
-            return None
-        if not isinstance(features, list):
-            logger.warning(
-                "GRCh37 overlap for %s:%d answered %s, not a list", chrom, start, type(features).__name__
-            )
+            logger.warning("GRCh37 overlap for %s:%d returned unreadable JSON: %s", chrom, start, exc)
             return None
         kept = [
             feature

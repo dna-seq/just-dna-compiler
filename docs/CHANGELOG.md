@@ -43,7 +43,8 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-23 — RM646: clients handle a 200 with the wrong JSON shape (a minor, for 0.13)
 
-A caller that caught `TypeError` when a JSON shape reader rejected a malformed reply now gets the client's own error. Clients that withhold on unreadable JSON withhold here too.
+A malformed JSON reply, including a wrong-shaped nested record, now raises the client's own error
+or withholds the answer. The PMC ID converter keeps valid records alongside malformed ones.
 
 ## 2026-12-22 — RM544: the test suite fails on any warning (a minor, for 0.13)
 
