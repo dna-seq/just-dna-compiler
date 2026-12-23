@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM625: CPIC drafts G6PD and CFTR under their plain allele names (a minor, for 0.14)
+
+`draft --gene G6PD` now writes `B (reference)` as `B(reference)` and uses that spelling in
+definitions, functions and pairs. Plain names lose only whitespace. The drafter withholds
+names that collide within a gene and keeps comma-separated aliases out. Each skip reason
+gets one line with counts for the three tables and a few examples.
+
 ## 2026-12-23 — RM587: selector counts join the ordinary meta rows even among rules (a minor, for 0.14)
 
 The manifest now indexes `meta.parquet` directly, skipping rule rows. A count and a

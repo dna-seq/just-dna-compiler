@@ -24,10 +24,16 @@ from just_dna_enricher.cpic import (
     normalize_chrom,
 )
 from just_dna_enricher.licensing import LicenseRefusal
-from just_dna_enricher.pgx_draft import _haplotype_rows, _recommendation_rows, draft_gene
+from just_dna_enricher.pgx_draft import (
+    _gene_names,
+    _haplotype_rows,
+    _pair_or_reason,
+    _recommendation_rows,
+    draft_gene,
+)
 from just_dna_enricher.sequences import verify_reference_alleles
 from just_dna_format.base import derive_variant_key
-from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeRow
+from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeRow, hla_allele_refusal
 from just_dna_format.resolution import ResolutionRow
 from typer.testing import CliRunner
 
@@ -224,7 +230,7 @@ def test_cpic_incomplete_reference_warns_once(second_value: str | None) -> None:
     assert warnings == ["CYP2C9: no CPIC allele states a value at every site. Left `ref` empty."]
 
 
-def test_cpic_g6pd_reference_can_supply_bases_even_if_its_name_cannot_be_drafted() -> None:
+def test_cpic_g6pd_reference_can_supply_bases_even_when_filtered_out() -> None:
     reference = [
         _variant(gene="G6PD", allele="B (reference)", rsid="rs1050828", variant_allele="C"),
         _variant(gene="G6PD", allele="B (reference)", rsid="rs1050829", variant_allele="T"),
@@ -613,7 +619,7 @@ def _rec(phenotype: str, population: str, classification: str = "strong") -> Cpi
     )
 
 
-_DIPS = [CpicDiplotype(gene="CYP2C19", diplotype="*2/*2", phenotype="Poor Metabolizer")]
+_DIPS = [(CpicDiplotype(gene="CYP2C19", diplotype="*2/*2", phenotype="Poor Metabolizer"), ("*2", "*2"))]
 
 
 def test_every_clinical_context_becomes_its_own_row() -> None:
@@ -670,7 +676,9 @@ def test_an_unknown_population_is_refused_with_the_real_choices() -> None:
 
 
 def test_a_phenotype_cpic_does_not_cover_gets_no_drug_row_and_is_reported() -> None:
-    dips = _DIPS + [CpicDiplotype(gene="CYP2C19", diplotype="*1/*1", phenotype="Indeterminate")]
+    dips = _DIPS + [
+        (CpicDiplotype(gene="CYP2C19", diplotype="*1/*1", phenotype="Indeterminate"), ("*1", "*1"))
+    ]
     rows, warnings = _recommendation_rows(dips, [_rec("Poor Metabolizer", "general")], population=None)
     assert len(rows) == 1
     assert warnings and "Indeterminate" in warnings[0]
@@ -805,7 +813,7 @@ def test_filter_lists_every_kept_allele_including_the_reference(tmp_path: Path) 
         ),
     ],
 )
-def test_filter_counts_an_unwritable_reference_and_reports_each_skip_once(
+def test_filter_writes_the_spaceless_reference_and_requested_name(
     tmp_path: Path,
     gene: str,
     chrom: str,
@@ -816,17 +824,31 @@ def test_filter_counts_an_unwritable_reference_and_reports_each_skip_once(
 ) -> None:
     # Two reference sites and one variant from each gene in cpic_snapshot_b0ffd4c6f010.
     client = _site_client(gene, {reference: sites, requested: variant}, chrom=chrom)
+    spec = _spec(tmp_path)
     result = draft_gene(
-        _spec(tmp_path), gene, alleles=[requested], declared_use="non_commercial", client=client, offline=True
+        spec, gene, alleles=[requested], declared_use="non_commercial", client=client, offline=True
     )
-    kept = sorted([reference, requested])
+    kept = sorted([reference.replace(" ", ""), requested])
     assert any(f"--allele kept {len(kept)} allele(s) {', '.join(kept)}" in w for w in result.warnings)
-    assert [w for w in result.warnings if reference in w and "skipped" in w] == [
-        f"{gene}: {reference!r} is not a star-allele string or an HGVS-named allele "
-        "this drafter can write — skipped.",
-        f"{gene}: allele {reference!r} is not a star-allele string or an HGVS-named allele "
-        "this drafter can write — skipped.",
-    ]
+    assert {r.allele for r in _rows(spec, "allele_function.csv", AlleleFunctionRow)} == set(kept)
+    assert {r.haplotype_name for r in _rows(spec, "haplotypes.csv", HaplotypeRow)} == set(kept)
+
+
+def test_spaceless_collision_withholds_both_names_before_filtering(tmp_path: Path) -> None:
+    sites = {"B (reference)": {154532590: "G"}, "B(reference)": {154532046: "A"}}
+    spec = _spec(tmp_path)
+    result = draft_gene(
+        spec,
+        "G6PD",
+        alleles=["B(reference)"],
+        declared_use="non_commercial",
+        client=_site_client("G6PD", sites, chrom="X"),
+        offline=True,
+    )
+    [line] = [w for w in result.warnings if "spaceless collision" in w]
+    assert "spaceless collision" in line and all(repr(name) in line for name in sites)
+    assert f"{len(sites)} allele(s), {len(sites)} defining row(s)" in line
+    assert result.added == 0
 
 
 def test_allele_help_describes_the_whole_gene_rule() -> None:
@@ -866,39 +888,38 @@ def test_no_filter_drafts_everything_exactly_as_before(tmp_path: Path) -> None:
         assert (filtered / name).read_text() == (plain / name).read_text()
 
 
-def test_an_unparsable_diplotype_is_reported_by_its_own_rule_not_hidden_by_the_filter() -> None:
-    """CYP2D6's `*4x≥3/*95` is skipped and counted by the provider; the filter must not swallow it.
+def test_an_unparsable_diplotype_is_reported_by_its_own_rule_not_hidden_by_the_filter(tmp_path: Path) -> None:
+    """CYP2D6's copy-number pairs must never inflate the --allele count (RM5)."""
 
-    Otherwise a run with `--allele` would report "outside the set" for rows whose real problem is
-    notation the format cannot hold (RM5) — a different finding with a different fix.
-    """
-    from just_dna_enricher.pgx_draft import _pair_in
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/diplotype"):
+            return httpx.Response(200, json=[*_DIPLOTYPES, {**_DIPLOTYPES[0], "diplotype": "*4x≥3/*95"}])
+        return _dispatch(request)
 
-    assert _pair_in("*4x≥3/*95", frozenset({"*1"})) is True
-    assert _pair_in("*1/*17", frozenset({"*1"})) is False
+    client = CpicClient(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    result = draft_gene(
+        _spec(tmp_path), "CYP2C19", alleles=["*1"], declared_use="non_commercial", client=client
+    )
+    assert any("copy-number notation" in line and "*4x≥3/*95" in line for line in result.warnings)
+    assert any(f"1 of {len(_DIPLOTYPES)} diplotype(s) drafted" in line for line in result.warnings)
 
 
 def test_an_unparsable_pair_is_bucketed_by_why_it_did_not_parse() -> None:
-    """S106: DPYD's `c.1003G>T (*11)/Reference` was reported as CYP2D6's copy-number shape. Two
-    reasons, two sentences — an HGVS-named allele is a naming gap (RM253), `x≥3` is notation."""
-    from just_dna_enricher.pgx_draft import _unparsable_by_reason
-
-    buckets = _unparsable_by_reason(
-        ["*4x≥3/*95", "Mediterranean, Dallas/B (reference)", "*1x2/*2", "m.1555A>G", "A- 202A_376G/A"]
-    )
-    assert buckets == {
-        "copy_number": ["*4x≥3/*95", "*1x2/*2"],
-        "not_star": ["Mediterranean, Dallas/B (reference)", "A- 202A_376G/A"],
-        # RM253: a haploid call names one allele, which the drafter can write; the pair table cannot hold it.
-        "single": ["m.1555A>G"],
-    }
-
-
-def test_every_unparsable_bucket_has_a_sentence() -> None:
-    from just_dna_enricher.pgx_draft import _UNPARSABLE_EXPLANATION, _unparsable_by_reason
-
-    seen = set(_unparsable_by_reason(["*4x≥3/*95", "m.1555A>G", "A- 202A_376G/A"]))
-    assert seen == set(_UNPARSABLE_EXPLANATION)
+    """S106: a haploid call, a separator, a copy bound and a collision have distinct causes."""
+    raw = ["A", "A- 202A_376G", "*1x2", "*2", "B (reference)", "B(reference)", " ", "A&B", "*4x≥3"]
+    names = _gene_names("G6PD", [n.strip() for n in raw])
+    assert _pair_or_reason("A- 202A_376G/A", names=names) == ("A-202A_376G", "A")
+    assert _pair_or_reason("*1x2/*2", names=names) == ("*1x2", "*2")
+    for call, reason in [
+        ("m.1555A>G", "not a pair"),
+        ("A/B (reference)", "spaceless collision"),
+        ("A&B/A", "reserved separator"),
+        ("*4x≥3/*2", "copy-number notation"),
+        ("A/ ", "no haplotype name"),
+        ("A/A/A", "more than one / separator"),
+    ]:
+        result = _pair_or_reason(call, names=names)
+        assert isinstance(result, str) and reason in result
 
 
 def test_an_hgvs_named_pair_is_drafted_under_its_written_names(tmp_path: Path) -> None:
@@ -950,7 +971,7 @@ def test_a_name_that_is_not_hgvs_is_still_told_why_it_was_skipped(tmp_path: Path
     client = CpicClient(client=httpx.Client(transport=httpx.MockTransport(handler)))
     result = draft_gene(_spec(tmp_path), "CYP2C19", declared_use="non_commercial", client=client)
     [line] = [w for w in result.warnings if "diplotype(s)" in w and "skipped" in w]
-    assert "neither star strings nor HGVS names" in line
+    assert "comma separates aliases" in line
     assert "copy-number" not in line
 
 
@@ -1081,7 +1102,10 @@ def test_an_unanswerable_knows_drug_keeps_the_draft_and_says_it_could_not_ask(tm
     assert "snapshot" not in could_not_ask
 
 
-def test_an_hla_allele_the_format_refuses_is_skipped_by_the_drafter_not_raised(tmp_path: Path) -> None:
+@pytest.mark.parametrize("asked", ["HLA-B", "hla-b"])
+def test_an_hla_allele_the_format_refuses_is_skipped_by_the_drafter_not_raised(
+    tmp_path: Path, asked: str
+) -> None:
     """The drafter's allele guard follows the model's HLA rule (RM334), rather than a weaker one.
 
     `STAR_ALLELE_PATTERN` accepts the colon-less pre-2010 spelling `*5701` and the one-field `*58`, and
@@ -1106,8 +1130,31 @@ def test_an_hla_allele_the_format_refuses_is_skipped_by_the_drafter_not_raised(t
 
     client = CpicClient(client=httpx.Client(transport=httpx.MockTransport(handler)))
     spec = _spec(tmp_path)
-    result = draft_gene(spec, "HLA-B", declared_use="non_commercial", client=client)
+    result = draft_gene(spec, asked, declared_use="non_commercial", client=client)
 
     skipped = [w for w in result.warnings if "IPD-IMGT/HLA" in w]
+    assert len(skipped) == 1
+    reason = hla_allele_refusal("HLA-B", "*5701")
+    assert reason is not None and reason in skipped[0]
     assert {name for name in ("*5701", "*58") if any(repr(name) in w for w in skipped)} == {"*5701", "*58"}
     assert not (spec / "allele_function.csv").exists()
+
+    filtered = draft_gene(spec, asked, alleles=["*58"], declared_use="non_commercial", client=client)
+    [line] = [w for w in filtered.warnings if "IPD-IMGT/HLA" in w]
+    selected_reason = hla_allele_refusal("HLA-B", "*58")
+    assert selected_reason is not None and selected_reason in line
+    assert "*5701" not in line
+
+
+def test_the_drafter_distinguishes_a_valid_hla_name_from_a_model_error() -> None:
+    assert hla_allele_refusal("HLA-B", "*57:01") is None
+    names = _gene_names("HLA-B", ["*57:01"])
+    assert "skips IPD-IMGT/HLA names" in names.refused["*57:01"]
+
+
+def test_the_grammar_names_the_separator_and_empty_name_refusals() -> None:
+    refused = _gene_names("G6PD", [" ", "A/B", "A;B", "A|B", "A&B"]).refused
+    assert "no haplotype name" in refused[" "]
+    assert all("reserved separator" in refused[name] for name in ("A/B", "A;B", "A|B", "A&B"))
+    assert "not a pair" in str(_pair_or_reason("A", names=_gene_names("G6PD", ["A"])))
+    assert "more than one / separator" in str(_pair_or_reason("A/A/A", names=_gene_names("G6PD", ["A"])))

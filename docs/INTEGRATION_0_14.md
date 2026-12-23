@@ -75,6 +75,14 @@ A program that branches on one of these meets a value it did not know. No manife
 | `draft_model_terms(class_sign=…, intercept_row=…)`, `draft-model-terms --class-sign`, `--intercept-row VALUE` | enricher | RM620. State the direction of every equation and optionally identify the intercept row. |
 | `SupplementDraftResult.class_counts` | enricher | RM620. Term counts by append status for each non-reference class. Empty for identity scores. |
 
+### CPIC re-drafts (RM625)
+
+Re-running `draft --gene G6PD` or `draft --gene CFTR` can append allele functions, defining
+variants and diplotypes for plain names. Match on the spelling without whitespace, including
+`B(reference)` and `ivacaftornon-responsiveCFTRsequence`. Existing rows stay in place.
+Comma-separated aliases remain out. Draft warnings now count skips by reason across the three
+tables. These are enricher messages and add no manifest warning code.
+
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.13 wrote one we no longer stand behind (Principle 3).

@@ -3652,6 +3652,16 @@ reason. The reporter's ask 3.
 bucketed; `draft_name` stays a fixed point over every name it writes; a G6PD draft compiles `--strict`; CYP2D6's
 copy-number names and HLA's colon names stay skipped with their own reasons.
 
+**Built (2026-12-23, on the `0.14` branch).** The CPIC drafter writes plain names without
+whitespace, including G6PD's `B(reference)`, and checks for collisions across the gene before
+filtering. It keeps the RM253 spellings and reports skips by reason with counts and capped
+examples. Comma aliases and `≥` copy numbers stay out. No schema or warning code changed.
+The model accepts `HLA-B` `*57:01`, so its skip states the drafter's policy. Malformed HLA
+names get the model's own diagnostic.
+
+**Residuals** to file: reconcile the requested model refusal for valid HLA names with RM334,
+which accepts them.
+
 ## RM626 — the supplement drafter refuses a coefficient printed with its interval in one cell (`-0.12 (-0.14, -0.097)`) or with a typeset minus sign (U+2212), so a supplement printed for a reader drafts nothing
 
 **Severity** medium · **Status** open — **a patch and a minor, decided** (sized by the pm 2026-12-22): the U+2212 fold a patch on `main`, version by omission; the minor half, candidate 1, the even minor after 0.12 (0.14), spelled `--packed FIELD` (repeatable; the Python API takes the same field names), a new surface a feature minor carries · proposed by S239 (just-module-creator, 2026-12-21, its RM167; reproduced the same day) · **Owner** enricher (`prs_supplement_draft._parse`, `draft_model_terms`, the `draft --supplement` command) · *related* RM615, RM618, `@non-nucleotide-spelling`, `@specific-rejection`, `@a-withhold-cannot-be-delegated-to-a-default-that-is-a-definite-answer`

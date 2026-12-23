@@ -12,6 +12,7 @@ UGT1A1 (`C>CAT`, `CAT>C`, `C>CATAT` at `2:233760233`) are domain constants and a
 """
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -30,6 +31,7 @@ from just_dna_enricher.cpic_notation import (
 from just_dna_enricher.locations import resolve_cpic_reference
 from just_dna_enricher.pgx_draft import _reference_reader, draft_gene
 from just_dna_enricher.sequences import SequenceProxy
+from just_dna_enricher.verification import examples
 from just_dna_format.pgx import STAR_ALLELE_PATTERN, AlleleFunctionRow, DiplotypeRow, HaplotypeRow
 from just_dna_format.vrs import refget_accession
 
@@ -337,7 +339,7 @@ def test_a_dpyd_name_drops_its_spaces_and_writes_the_comma_as_an_ampersand() -> 
     assert draft_name("c.1129-5923C>G&c.1236G>A(HapB3)") == "c.1129-5923C>G&c.1236G>A(HapB3)"
     # Not HGVS: a comma there separates aliases, not variants, and `&` would claim a compound.
     assert draft_name("Mediterranean, Dallas, Panama") is None
-    assert draft_name("rs2231142 reference (G)") is None
+    assert draft_name("rs2231142 reference (G)") == "rs2231142reference(G)"
 
 
 def test_all_three_pgx_models_accept_the_translated_name_without_widening() -> None:
@@ -373,7 +375,7 @@ def test_the_allele_filter_takes_either_spelling_and_keeps_the_reference(tmp_pat
 
 
 @_needs_snapshot
-@pytest.mark.parametrize("gene", ["UGT1A1", "DPYD"])
+@pytest.mark.parametrize("gene", ["UGT1A1", "DPYD", "G6PD"])
 def test_the_drafted_module_compiles_strict_and_round_trips(tmp_path: Path, gene: str) -> None:
     spec, _ = _draft(tmp_path, gene)
     first = compile_module(spec, tmp_path / "a1", strict=True)
@@ -474,3 +476,104 @@ def test_the_live_reference_spells_star28_as_the_decision_says(tmp_path: Path) -
         if (r.chrom, r.start) == _UGT1A1_ANCHOR
     }
     assert at_run["*28"] == ("C", "CAT")
+
+
+def _expected_name(raw: str) -> str | None:
+    """Independent RM625 rule. Only a series of HGVS variants permits a join."""
+    compact = "".join(raw.split())
+    if not compact or "≥" in compact or set(compact).intersection("/;|"):
+        return None
+    if "," in compact or "&" in compact:
+        parts = re.split("[,&]", compact)
+        if not all(re.fullmatch(r"[cgmn]\.[^()]+(?:\([^()]+\))?", part) for part in parts):
+            return None
+        return "&".join(parts)
+    return compact
+
+
+@_needs_snapshot
+def test_snapshot_names_are_fixed_points_and_draft_by_gene(tmp_path: Path) -> None:
+    client = CpicSnapshotClient(_SNAPSHOT)
+    genes = {r["gene"] for r in client._rows("alleles.parquet", "TRUE", [], "DISTINCT gene")}
+    for gene in sorted(genes):
+        names = [a.allele for a in client.alleles_for_gene(gene)]
+        written = {raw: name for raw in names if (name := _expected_name(raw)) is not None}
+        assert {raw: draft_name(raw) for raw in names} == {raw: written.get(raw) for raw in names}, gene
+        assert all(draft_name(name) == name for name in written.values()), gene
+        assert len(set(written.values())) == len(written), gene
+        spec, _ = _draft(tmp_path / gene, gene, offline=True)
+        functions = spec / "allele_function.csv"
+        actual = (
+            {r.allele for r in _rows(spec, functions.name, AlleleFunctionRow)}
+            if functions.exists()
+            else set()
+        )
+        expected = {} if gene.startswith("HLA-") else written
+        assert actual == set(expected.values()), gene
+        if gene == "G6PD":
+            assert "B(reference)" in actual
+        definitions, _ = client.defining_variants(gene)
+        haplotypes = spec / "haplotypes.csv"
+        defined = (
+            {r.haplotype_name for r in _rows(spec, haplotypes.name, HaplotypeRow)}
+            if haplotypes.exists()
+            else set()
+        )
+        assert defined == {
+            expected[v.allele]
+            for v in definitions
+            if v.allele in expected
+            and v.variant_allele
+            and not v.unusable
+            and (v.rsid or (v.chrom and v.start is not None))
+        }, gene
+        pairs = spec / "diplotypes.csv"
+        drafted = (
+            {frozenset((r.haplotype_a, r.haplotype_b)) for r in _rows(spec, pairs.name, DiplotypeRow)}
+            if pairs.exists()
+            else set()
+        )
+        assert drafted == {
+            frozenset((expected[a], expected[b]))
+            for d in client.diplotypes_for_gene(gene)
+            if d.phenotype and d.diplotype.count("/") == 1
+            for a, b in [d.diplotype.split("/")]
+            if a in expected and b in expected
+        }, gene
+
+
+@_needs_snapshot
+@pytest.mark.parametrize("gene", ["G6PD", "CFTR", "CYP2D6", "HLA-A", "HLA-B"])
+def test_snapshot_refusals_count_each_table_and_cap_examples(tmp_path: Path, gene: str) -> None:
+    client = CpicSnapshotClient(_SNAPSHOT)
+    names = [a.allele for a in client.alleles_for_gene(gene)]
+    definitions, _ = client.defining_variants(gene)
+    calls = [d.diplotype for d in client.diplotypes_for_gene(gene)]
+    _, result = _draft(tmp_path, gene, offline=True)
+    refused = [n for n in names if gene.startswith("HLA-") or _expected_name(n) is None]
+    reason = (
+        "IPD-IMGT/HLA"
+        if gene.startswith("HLA-")
+        else "copy-number notation"
+        if gene == "CYP2D6"
+        else "comma separates aliases"
+    )
+    [line] = [w for w in result.warnings if reason in w]
+    sites = [
+        v
+        for v in definitions
+        if v.allele in refused and v.variant_allele and v.unusable in (None, "notation")
+    ]
+    pairs = [p for p in calls if "/" in p and set(p.split("/")).intersection(refused)]
+    assert (
+        f"{len(refused)} allele(s), {len(sites)} defining row(s), {len(pairs)} diplotype(s) skipped" in line
+    )
+    assert examples([repr(n) for n in refused]) in line
+    if pairs:
+        assert examples(pairs) in line
+    singles = [p for p in calls if "/" not in p]
+    if singles:
+        [single] = [w for w in result.warnings if "not a pair" in w]
+        assert f"{len(singles)} diplotype(s) skipped" in single
+        assert examples(singles) in single
+    assert not any("legacy or alias" in w for w in result.warnings)

@@ -38,7 +38,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from just_dna_format.pgx import STAR_ALLELE_PATTERN
+from just_dna_format.pgx import HAPLOTYPE_NAME_PATTERN, STAR_ALLELE_PATTERN
 
 from just_dna_enricher.sequences import _left_align, _read_exact_window
 
@@ -63,8 +63,9 @@ def draft_name(raw: str | None) -> str | None:
     name (`:` is HGVS's reference separator, `+` an intronic offset, `_` a range, `/` a diplotype).
 
     **Only when every part is HGVS.** G6PD's `Mediterranean, Dallas, Panama, …` uses the comma between
-    *aliases*, and an `&` there would claim a compound of variants that is not one; CFTR's legacy names,
-    `rs2231142 reference (G)` and HLA's `*57:01` are not HGVS either. They stay skipped, as before.
+    *aliases*, and an `&` there would claim a compound of variants that is not one. Plain names such
+    as CFTR's legacy names and `rs2231142 reference (G)` lose only whitespace (RM625). Gene-specific
+    refusals (HLA and collisions) need the whole gene and belong to the drafter.
 
     A fixed point: a written name translates to itself, so a name read back out of a module is found.
     **Two modules key through it** (RM582): `pgx_draft` writes the name, and `pgx`'s function check keys
@@ -73,14 +74,26 @@ def draft_name(raw: str | None) -> str | None:
     one an author can write.) It lives here, beside the other CPIC notation, because `pgx` would
     otherwise import a private name from the drafter.
     """
-    if not raw:
-        return None
-    if STAR_ALLELE_PATTERN.match(raw) or raw == REFERENCE_NAME:
-        return raw
-    written = re.sub(r"\s+", "", raw.replace(",", "&"))
-    if all(_HGVS_VARIANT.match(part) for part in written.split("&")):
-        return written
-    return None
+    return _spelling(raw)[0]
+
+
+def _spelling(raw: str | None) -> tuple[str | None, str]:
+    """The spelling and, only when withheld, its reason. Both callers use this same decision."""
+    compact = "".join((raw or "").split())
+    if not HAPLOTYPE_NAME_PATTERN.fullmatch(compact):
+        return None, "no haplotype name remains after removing whitespace"
+    if STAR_ALLELE_PATTERN.fullmatch(compact) or compact == REFERENCE_NAME:
+        return compact, ""
+    if "≥" in compact:
+        return None, "copy-number notation (≥) has no defining nucleotide event"
+    written = compact.replace(",", "&")
+    if all(_HGVS_VARIANT.fullmatch(part) for part in written.split("&")):
+        return written, ""
+    if "," in compact:
+        return None, "a comma separates aliases, and writing & would claim an HGVS compound"
+    if any(separator in compact for separator in "/;|&"):
+        return None, "a reserved separator (/ ; | &) occurs in a plain allele name"
+    return compact, ""
 
 
 #: `read_window(chrom, start, end)` → the reference bases over 1-based inclusive `[start, end]`, or
