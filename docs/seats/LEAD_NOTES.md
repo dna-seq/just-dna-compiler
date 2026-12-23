@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 06:05 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 06:52 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -16,9 +16,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     `.worktrees/0130-cut`, kit pin to v0.1.406.
   - 0.13.1's list is the pm's (654198892, 20008c35): RM651 with RM645, RM602, RM603, RM632, RM635, RM636 and more.
     The docs pass's four side issues are unfiled (handoff).
-  - **0.14**: RM626 landed. RM628 acceptance rerunning (the first lost 8538 tests to a rotated `/tmp/pytest-of-mau`;
-    acceptance now passes `--basetemp`, 52a35a39). RM583 and RM633 r3 reviewed, queued. RM620 raw build c71b2b14, not
-    reviewed. meta.csv lane not launched.
+  - **0.14** (holds main and 0.13.0 since 259321ef): RM626 and **RM628 landed** (3146efbe). RM583 and RM633 r3
+    reviewed, queued for acceptance (one at a time; acceptance now passes `--basetemp`, 52a35a39, after a rotated
+    `/tmp/pytest-of-mau` lost 8538 tests). RM620 raw build c71b2b14, not reviewed. meta.csv lane not launched. An
+    ordering flake to file: `test_no_key_anywhere_refuses` reached Google in RM628's suite, passes alone.
 
 - **Published:** 0.12.0 (the person, 2026-12-20), 0.12.1 (2026-12-21), 0.12.2 and **0.12.3** (2026-12-22, the lead under
   D3). 0.12.3: all three packages, tag `v0.12.3` on 192a2c51, CI run 51002430899 green, the 30 lane gates green,
