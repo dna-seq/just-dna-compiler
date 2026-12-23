@@ -4406,7 +4406,7 @@ consumer pinning 60 for the reporter's window reads 63 (module-creator said it r
 
 ## RM660 — `draft_model_terms` reads a class (multinomial) model only from a wide table; a supplement printing one class, variant and coefficient per row cannot be drafted
 
-**Severity** low · **Status** open — **a minor, proposed** (RM620's residual, filed by the lead at its landing on 0.14, 2026-12-23) · **Owner** enricher (`draft_model_terms`, `draft-model-terms`) · *related* RM620, RM653, `@draft-appends`
+**Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm 2026-12-24: nothing published waits on it, and the wide table covers the models drafted so far; RM620's residual, filed by the lead at its landing on 0.14, 2026-12-23) · **Owner** enricher (`draft_model_terms`, `draft-model-terms`) · *related* RM620, RM653, `@draft-appends`
 
 **What is missing.** RM620 (0.14) drafts a class model from a supplement with one column per class: the author names the
 reference class and the sign convention, a named row supplies the intercepts, and each equation reuses the packed
@@ -4421,7 +4421,7 @@ with one model drafted from both shapes, asserting the two drafts equal.
 
 ## RM661 — a scaffolded `identity` outcome carries a `conclusion` placeholder that protects no decision, so every author clears it by hand
 
-**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-23, seen across RM620's and RM619's drafts) · **Owner** compiler (the scaffold), format (`@stub-cannot-compile`) · *related* RM542, RM619, RM620, `@placeholder-protects-decision`
+**Severity** low · **Status** open — **a patch, decided: 0.13.1** (sized by the pm 2026-12-24: the scaffold only; the lead, 2026-12-23, seen across RM620's and RM619's drafts) · **Owner** compiler (the scaffold), format (`@stub-cannot-compile`) · *related* RM542, RM619, RM620, `@placeholder-protects-decision`
 
 **What happens.** Since RM542 a drafted scored model's `identity` outcome row is written with a `conclusion`
 placeholder. A placeholder exists to protect a decision the author must make (`@placeholder-protects-decision`), but
@@ -4470,7 +4470,7 @@ so in § 2 ("the suite's 12 others are reconstructed") and close this as that.
 
 ## RM664 — a module compiled with an injected authority key gets a signature its own reverse does not reproduce
 
-**Severity** medium · **Status** open — **a patch, proposed** (RM652's residual, the lead, 2026-12-23: a defect against `content_signature`'s own "a registry strip does not change it") · **Owner** compiler (`compile_module`, `load.content_signature`) · *related* RM652, RM241
+**Severity** medium · **Status** open — **a patch, decided: 0.13.1** (sized by the pm 2026-12-24: no published module is known to carry an authority key beside a non-default build; the sweep names any that moves; RM652's residual, the lead, 2026-12-23: a defect against `content_signature`'s own "a registry strip does not change it") · **Owner** compiler (`compile_module`, `load.content_signature`) · *related* RM652, RM241
 
 **What happens.** `compile_module(..., authority_keys=...)` strips the registry-owned keys (`namespace`, ...) from
 `module_spec.yaml`'s `module:` block before it validates, but the signature it stamps comes from
@@ -4489,7 +4489,7 @@ already reproduces; the patch's sweep names them, and the round-trip gate gets t
 
 ## RM665 — a plan without an Atlas client raises after pricing the interval, so the estimate it computed is lost
 
-**Severity** low · **Status** open — **a minor, proposed** (S257, just-module-creator's liaison, 2026-12-23, at v0.13.0; the pm sizes) · **Owner** enricher (`expression.enrich_expression`) · *related* RM610, RM659, `@dont-discard-computed`, `@unreachable-not-absent`
+**Severity** low · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: candidate 1, the optional result on the error, in the lanes column, any wave; S257, just-module-creator's liaison, 2026-12-23, at v0.13.0; the pm sizes) · **Owner** enricher (`expression.enrich_expression`) · *related* RM610, RM659, `@dont-discard-computed`, `@unreachable-not-absent`
 
 **Confirmed on main after 0.13.0 (9e1710c7).** `enrich_expression(plan_only=True)` resolves the interval and sets
 `estimated_snvs`/`estimated_seconds`, then `if client is None and not ATLAS_CLIENT_AVAILABLE: raise ExpressionError(...)`
