@@ -58,7 +58,8 @@ authored rows. Re-drafting in place leaves matched rows as they are.
   Authored cells and gene case stay intact. The comparison against the previous spelling rules moved
   seven of 24 reference modules on 2026-12-22 — `grch37_build`, `hirisplex`, `hla_alleles`,
   `htt_repeat_expansion`, `longevity_studies`, `metaprs_cad` and `model_organisms`.
-  The release cut will measure the set again.
+  The 0.13.0 cut measured it again against published 0.12.3 and found the same seven
+  (`RELEASE_RECORDS["0.13.0"]`).
 
 **RM601, coordinate-only haplotypes.** Run `enrich --rederive` on modules with coordinate-only
 haplotype sites, supplying the reference sequence for indels, then recompile. Where the site
@@ -72,8 +73,9 @@ originally supplied its ALTs.
 
 **RM605, study effect units.** Recompile modules whose supporting studies state units that differ
 only in whitespace. In `weights.parquet`, `effect_unit` moves from null to the first stated spelling
-in study order. This changes `artifact.digest` and leaves `content_signature` unchanged. The cut
-will declare this correction in the derivation record for `needs_upgrade`. Differences in case
+in study order. This changes `artifact.digest` and leaves `content_signature` unchanged. The 0.13.0
+release record declares it for `needs_recompile`; a recompile makes the change, so the derivation record holds no
+entry for it. Differences in case
 still leave the unit null. Upgrade format before reading a manifest with `study_effect_units_disagree`.
 On the deprecated `ensembl_cache` path this code can appear twice in one compile (RM639).
 The first count covers pre-flight findings and the second covers only new sites after placement.
@@ -271,6 +273,8 @@ Each item of the row, as it merged into the `0.13` branch.
    `needs_rederive(from, "0.13.0", table)`. § 1's corrected derivations say what each moves: `content_signature` on
    modules with a DOI or CURIE cell spelled off its key form (RM545 part 1), `artifact.digest` on every module
    carrying studies (RM604), and the units and haplotype ALTs a recompile or a re-derive now fills (RM605, RM601).
+   RM601's re-derive is recorded from 0.13.1: on the 0.13.0 wheel `needs_rederive` does not name it, so re-derive a
+   module with coordinate-only haplotype sites on your own judgement.
 5. **If you run a strict type checker over code calling these packages**, expect new findings: all three now ship
    `py.typed` (RM544), so their hints are read where they were skipped.
 
