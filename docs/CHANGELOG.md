@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — SCHEMAS.md records who may set `pathogenic` and `benign` (docs, for 0.13)
+
+The maintainer chose that the flags repeat the row's clinical call, whoever made it (RM640, RM641), and asked that the
+docs say who may set them. SCHEMAS.md now lists the author, the three drafters that write a `clin_sig` call
+(`clinvar_draft`, `mitomap_draft`, `pubmind_draft`) and `VariantRow.upgraded()`, which fills only an unset flag. A
+new test holds the list equal to the enricher modules that derive the flags, so a fourth drafter cannot join silently.
+
 ## 2026-12-23 — RM646: clients handle a 200 with the wrong JSON shape (a minor, for 0.13)
 
 A malformed JSON reply, including a wrong-shaped nested record, now raises the client's own error
