@@ -1,36 +1,31 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 04:40 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 04:58 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-- **TONIGHT'S STATE (2026-12-23 04:40 UTC; october powers off 07:50, back ~14:30). Resume here.**
-  - **0.13.0 cut prepared on `cut/0.13.0`** (worktree `.worktrees/0130-cut`, locked, pushed at 8bf15562): versions and
-    lock (cut-release prep, **run it from the worktree's own `.claude/`: the script writes relative to its own path, so
-    the main clone's copy bumps main**), INTEGRATION_0_12 archived and the doc map/README/guides repointed,
-    INTEGRATION_0_13 § 5 "What changed since the preview" (preview was d537508f), `DERIVATION_RECORDS["0.13.0"] = ()`
-    with its reasons, `RELEASE_RECORDS["0.13.0"]` measured (sweep `.worktrees/0130-cut/data/interim/sweep-0.13.0/`,
-    BEFORE recompiled by 0.12.3 from the current spec root: gate green), RM545 Residuals names RM650 (filed on main
-    3c58befc, the gene fold, parked), RM647 part 1 noted as riding the cut. Not yet: `close 0.13 --shipped` (the pm's
-    list, 654178956: RM544, RM545, RM560, RM561, RM562, RM593, RM601, RM604, RM605, RM606, RM610, RM611, RM612, RM613,
-    RM615, RM616, RM624, RM630, RM634, RM639, RM640, RM641, RM646; RM647 stays open), the CHANGELOG cut heading's
-    fill markers, `cut-release.py check` and `coverage 0.13.0`, the docs pass (user guides re-run on scratch copies),
-    the cut's acceptance, then merge into main, dists, `publish.sh gates`, CI, publish (an odd minor: the lead's, D3).
-    **No publish tonight** (told the pm 654173778; the pm: fine after power returns).
-  - **Round 1's repairs**: K1+C2+C3 (b93cc758) and C4+C5 (b1c15e46) reviewed and committed; merged into one branch
-    `build/013-r1k1` with 0.13 (acceb77f, pushed). **Its acceptance is running** (started ~04:18 UTC, the suite takes
-    ~45 min under this load): green → `land-build.sh .worktrees/013-r1k1 .worktrees/013 MSG docs`, touched tests,
-    push 0.13, then merge 0.13 into `cut/0.13.0`. main was merged into 0.13 at 7755e450 (pushed).
-  - **Round 2 done** (`.worktrees/review-013-r2/CLASSES.md`, acceb77f): **no blocker**; R2-A (one bad leaf aborts a
-    gnomAD/eutils batch, losing good answers), R2-B (sequences.py:390 replay raises a bare TypeError), R2-C (ensembl
-    synonym withhold costs a GET). Sent to the pm to place (654181676); build what it places into the cut.
-  - **0.14**: RM626 landed (50615ae7, pushed; touched tests 108 passed). RM628 round 2 committed (46bb54f2 on
-    `build/014-rm628`, pushed), reviewed OK, acceptance queued. RM583 (44fa8b03) acceptance queued. RM633 round 3 build
-    ended (report `/tmp/claude-1000/s/339541509340/scratchpad/codex-014-rm633-3/codex-build.txt`), not yet reviewed.
-    RM620 next off 0.14 (same file as RM626); meta.csv lane held for load. Items copied to
-    `data/interim/scratch-2026-12-23/items01{3,4}/`. Acceptance is one at a time: 0.13's first.
-  - Orphaned 0.9/0.10-era worktrees (sysadmin's handoff): the person's move now, desk #944. Nothing for the lead.
+- **TONIGHT'S STATE (2026-12-23 04:58 UTC; october powers off 07:50, back ~14:30). Resume here.**
+  - **0.13.0: `cut/0.13.0`** (worktree `.worktrees/0130-cut`, locked, pushed at 903615a7) holds everything but its
+    CHANGELOG gates line: prep (run `.claude/cut-release.py` **from the worktree**: the script writes relative to its own
+    path), INTEGRATION_0_12 archived, ROADMAP_0_13 closed with the pm's 23 (654178956) into ROADMAP_HISTORY and
+    history/ROADMAP_0_13.md, ROADMAP_0_14 opened, release record measured (sweep `data/interim/sweep-0.13.0/`, BEFORE
+    recompiled by 0.12.3 from the current spec root, gate green; RM545 added to the reach test's equality), derivation
+    record `()`, INTEGRATION_0_13 § 5 (since the preview at d537508f) and § 4 RM651, coverage 28/28. RM650 (gene fold,
+    parked) and RM651 (round 2's three classes, 0.13.1) filed on main.
+  - Round 1's repairs **landed on 0.13** (790636b5). Round 2: no blocker, the pm placed all in 0.13.1 (654181982).
+  - **Cut acceptance running** (started 04:49, known red: the two test_cut_release marker tests); a docs-pass subagent
+    re-runs the user guides beside it (report due 05:45). Then: fill the gates line, merge into main, dists
+    (`uv build --package X --out-dir data/interim/dist-0.13.0`, SHA256SUMS), `publish.sh gates`, push main, CI.
+    **Publish (odd minor, the lead's under D3) only if CI is green with an hour to spare before 07:50, else after the
+    power returns** (the pm). Then tag, `gh release`, docs refresh, SHA-256 against PyPI, announce, merge main into
+    0.13 and 0.14 (D30: 0.14 lands on 0.13's cut).
+  - **0.14**: RM626 landed (50615ae7). Committed, reviewed, acceptance queued: RM628 r2 (46bb54f2), RM583 (44fa8b03),
+    RM633 r3 (c757b6e1; conflicts with K1's eutils.py when 0.13 merges in). **RM620 building in Codex** since 04:44
+    (`.worktrees/014-rm620`, item in `data/interim/scratch-2026-12-23/items014/item-rm620.md`, log
+    `/tmp/claude-1000/s/872968084951/scratchpad/codex-014-rm620/`); at the power-off commit its raw output on
+    `build/014-rm620` and push. meta.csv lane not launched.
+  - Orphaned old worktrees: the person's move, desk #944.
 
 - **Published:** 0.12.0 (the person, 2026-12-20), 0.12.1 (2026-12-21), 0.12.2 and **0.12.3** (2026-12-22, the lead under
   D3). 0.12.3: all three packages, tag `v0.12.3` on 192a2c51, CI run 51002430899 green, the 30 lane gates green,
