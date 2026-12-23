@@ -203,9 +203,8 @@ _G37_ACCESSIONS: dict[str, str] = {
         strict=True,
     )
 }
-assert not (_G37_ACCESSIONS.keys() & GRCH38_REFSEQ_ACCESSIONS.keys()), (
-    "an accession cannot name both builds; the per-chromosome map is wrong"
-)
+if _G37_ACCESSIONS.keys() & GRCH38_REFSEQ_ACCESSIONS.keys():
+    raise RuntimeError("an accession cannot name both builds; the per-chromosome map is wrong")
 
 #: A simple substitution on a genomic accession: `NC_000002.12:g.29209798C>T`. Only substitutions are
 #: parsed — a `del`/`dup`/`delins` needs the reference base the TSV does not carry, and guessing one

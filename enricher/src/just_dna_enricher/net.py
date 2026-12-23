@@ -28,7 +28,7 @@ import time
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import NoReturn, TypedDict
+from typing import Literal, NoReturn, TypedDict, overload
 
 import httpx
 from pydantic import JsonValue
@@ -143,6 +143,62 @@ def _json_array(
         return []
     if not isinstance(value, list):
         raise UnexpectedJsonShape(f"Expected {expected}, received {type(value).__name__}")
+    return value
+
+
+@overload
+def _json_text(value: object, *, expected: str, nullable: Literal[False]) -> str: ...
+
+
+@overload
+def _json_text(value: object, *, expected: str, nullable: Literal[True] = True) -> str | None: ...
+
+
+def _json_text(value: object, *, expected: str, nullable: bool = True) -> str | None:
+    """Null can stand for an unstated field, never for a required value or a list member."""
+    if value is None and nullable:
+        return None
+    if not isinstance(value, str):
+        raise UnexpectedJsonShape(f"Expected {expected}, found {type(value).__name__}")
+    return value
+
+
+@overload
+def _json_number(
+    value: object, *, expected: str, integer: Literal[True], nullable: Literal[False]
+) -> int: ...
+
+
+@overload
+def _json_number(
+    value: object, *, expected: str, integer: Literal[True], nullable: bool = True
+) -> int | None: ...
+
+
+@overload
+def _json_number(
+    value: object, *, expected: str, integer: Literal[False] = False, nullable: bool = True
+) -> int | float | None: ...
+
+
+def _json_number(
+    value: object, *, expected: str, integer: bool = False, nullable: bool = True
+) -> int | float | None:
+    """JSON has separate boolean and number types even though Python's bool subclasses int."""
+    if value is None and nullable:
+        return None
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or (integer and not isinstance(value, int))
+    ):
+        raise UnexpectedJsonShape(f"Expected {expected}, found {type(value).__name__}")
+    return value
+
+
+def _json_bool(value: object, *, expected: str) -> bool:
+    if not isinstance(value, bool):
+        raise UnexpectedJsonShape(f"Expected {expected}, found {type(value).__name__}")
     return value
 
 

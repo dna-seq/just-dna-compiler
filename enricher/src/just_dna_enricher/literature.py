@@ -88,7 +88,10 @@ from just_dna_enricher.net import (
     Withholding,
     _jittered_backoff,
     _json_array,
+    _json_bool,
+    _json_number,
     _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     aggregate_reason,
@@ -103,7 +106,6 @@ from just_dna_enricher.net import (
     retry_if_transient,
     withheld_reason,
 )
-from just_dna_enricher.parquet_reads import _json_text
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
 logger = logging.getLogger(__name__)
@@ -245,8 +247,9 @@ def _search_hits(response: httpx.Response) -> list[_SearchHit]:
             hit = _json_object(record, expected="a search hit")
             for field_name in ("id", "source", "pmcid", "doi", "license", "abstractText", "title"):
                 _json_text(hit.get(field_name), expected=f"Europe PMC {field_name}")
-            if not isinstance(hit.get("pmid"), int):
-                _json_text(hit.get("pmid"), expected="Europe PMC pmid")
+            pmid = hit.get("pmid")
+            if not isinstance(pmid, str):
+                _json_number(pmid, expected="Europe PMC pmid", integer=True)
         return records
     except UnexpectedJsonShape as exc:
         raise LiteratureUnavailable(f"Europe PMC search: {exc}") from exc
@@ -274,7 +277,10 @@ def _yes_no(flag: object) -> bool | None:
     `str(flag or "").upper() == "Y"` read a missing flag as `N`, so a record silent about open access
     was written to `literature.csv` as closed, and the pass skipped Europe PMC's fulltext for it.
     """
-    said = str(flag).strip().upper() if flag is not None else ""
+    try:
+        said = (_json_text(flag, expected="a Europe PMC Y/N flag") or "").strip().upper()
+    except UnexpectedJsonShape:
+        return None
     return {"Y": True, "N": False}.get(said)
 
 
@@ -761,7 +767,7 @@ class EuropePmcClient:
                     listing.get("fullTextId"), expected="fullTextId", null_as_empty=True
                 )
                 for identifier in fulltext_ids:
-                    _json_text(identifier, expected="a full text identifier")
+                    _json_text(identifier, expected="a full text identifier", nullable=False)
             except UnexpectedJsonShape as exc:
                 raise LiteratureUnavailable(f"Europe PMC record for DOI {doi}: {exc}") from exc
             preprint = record.get("source") == "PPR" and record_id in fulltext_ids
@@ -805,14 +811,19 @@ class EuropePmcClient:
             listing = self._fetch(self.repo_url, {"pprId": preprint_id, "type": "METADATA"})
             payload = _json_object(listing.json(), expected="a preprint listing")
             metadata = _json_object(payload.get("metadata"), expected="preprint metadata", null_as_empty=True)
+            flag = (
+                _json_bool(metadata["hasSupplements"], expected="hasSupplements")
+                if "hasSupplements" in metadata
+                else None
+            )
             files = _json_array(payload.get("files"), expected="preprint files", null_as_empty=True)
             for raw in files:
                 entry = _json_object(raw, expected="a preprint file")
-                if _json_text(entry.get("type"), expected="file type") != "xml":
+                if _json_text(entry.get("type", ""), expected="type", nullable=False) != "xml":
                     continue
-                filename = _json_text(entry.get("filename"), expected="filename")
+                filename = _json_text(entry.get("filename", ""), expected="filename", nullable=False)
                 if filename:
-                    mime_type = _json_text(entry.get("mimeType"), expected="mimeType")
+                    mime_type = _json_text(entry.get("mimeType", ""), expected="mimeType", nullable=False)
                     break
             else:
                 logger.info("Europe PMC lists no XML full text for %s", preprint_id)
@@ -844,7 +855,6 @@ class EuropePmcClient:
                 f"Europe PMC's preprint repository answered 200 for {preprint_id}'s JATS with a body that "
                 f"does not parse"
             )
-        flag = metadata.get("hasSupplements")
         if _supplement_presence(flag) is True:
             return ArticleText(article.text, True)
         return article
@@ -884,31 +894,30 @@ def crossref_bibliographic(message: JsonDict) -> dict[str, str | None]:
     """
     out: dict[str, str | None] = {"title": None, "journal": None, "year": None, "first_author": None}
     for key, target in (("title", "title"), ("container-title", "journal")):
-        values = message.get(key)
-        if isinstance(values, list) and values and isinstance(values[0], str) and values[0].strip():
-            out[target] = " ".join(values[0].split())
-    parts = _json_object(message.get("issued"), expected="issued", null_as_empty=True).get("date-parts")
-    if (
-        isinstance(parts, list)
-        and parts
-        and isinstance(parts[0], list)
-        and parts[0]
-        and isinstance(parts[0][0], int)
-    ):
-        out["year"] = str(parts[0][0])
+        values = _json_array(message.get(key), expected=key, null_as_empty=True)
+        if values:
+            title = _json_text(values[0], expected=key, nullable=False)
+            if title.strip():
+                out[target] = " ".join(title.split())
+    issued = _json_object(message.get("issued"), expected="issued", null_as_empty=True)
+    parts = _json_array(issued.get("date-parts"), expected="date-parts", null_as_empty=True)
+    if parts and (date := _json_array(parts[0], expected="date-parts entry")):
+        out["year"] = str(_json_number(date[0], expected="date-parts year", integer=True, nullable=False))
     authors = [
-        a
+        _json_object(a, expected="an author")
         for a in _json_array(message.get("author"), expected="an author list", null_as_empty=True)
-        if isinstance(a, dict)
     ]
-    first = next((a for a in authors if a.get("sequence") == "first"), authors[0] if authors else None)
+    first = next(
+        (a for a in authors if _json_text(a.get("sequence"), expected="author sequence") == "first"),
+        authors[0] if authors else None,
+    )
     if first is not None:
-        family = first.get("family")
-        if isinstance(family, str) and family.strip():
-            given = raw if isinstance(raw := first.get("given"), str) else ""
+        family = _json_text(first.get("family"), expected="author family")
+        if family and family.strip():
+            given = _json_text(first.get("given"), expected="author given") or ""
             initials = "".join(part[0] for part in given.replace("-", " ").split() if part[:1].isalpha())
             out["first_author"] = f"{family.strip()} {initials}".strip()
-        elif isinstance(name := first.get("name"), str) and name.strip():
+        elif (name := _json_text(first.get("name"), expected="author name")) and name.strip():
             out["first_author"] = name.strip()
     return out
 
@@ -1199,9 +1208,11 @@ class PmcIdConverterClient(Withholding):
                     if not requested:
                         continue
                     pmid = record.get("pmid")
+                    if not isinstance(pmid, str):
+                        pmid = _json_number(pmid, expected="pmid", integer=True)
                     out[requested] = PmcIdRecord(
                         pmcid=requested,
-                        pmid=str(pmid) if isinstance(pmid, int) else _json_text(pmid, expected="pmid"),
+                        pmid=str(pmid) if pmid is not None else None,
                         in_pmc=_json_text(record.get("status"), expected="status") != "error",
                         error=_json_text(record.get("errmsg"), expected="errmsg"),
                     )
@@ -2847,13 +2858,14 @@ def _identifiers(summary: JsonDict) -> dict[str, str | None]:
     try:
         for raw in _json_array(summary.get("articleids"), expected="articleids", null_as_empty=True):
             entry = _json_object(raw, expected="an article identifier")
-            idtype, value = entry.get("idtype"), entry.get("value")
+            idtype = _json_text(entry.get("idtype"), expected="articleids.idtype", nullable=False)
+            value = _json_text(entry.get("value"), expected="articleids.value", nullable=False)
             if not value:
                 continue
             if idtype == "doi" and out["doi"] is None:
-                out["doi"] = str(value).strip()
+                out["doi"] = value.strip()
             elif idtype == "pmc" and out["pmcid"] is None:
-                out["pmcid"] = str(value).strip()
+                out["pmcid"] = value.strip()
     except UnexpectedJsonShape as exc:
         raise LiteratureUnavailable(f"PubMed summary: {exc}") from exc
     return out

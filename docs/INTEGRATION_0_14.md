@@ -6,7 +6,7 @@ before the first review round (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6
 [INTEGRATION_0_13.md](INTEGRATION_0_13.md), for the consumers named there.
 
 **What 0.14 is.** An even minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac), scoped in
-[ROADMAP_0_13.md](ROADMAP_0_13.md) under its own heading, with the build plan in
+[ROADMAP_0_14.md](ROADMAP_0_14.md), with the build plan in
 [PROPOSAL_0_14.md](proposals/PROPOSAL_0_14.md) § 10. Everything 0.13 changed is in
 [INTEGRATION_0_13.md](INTEGRATION_0_13.md) and is not repeated here.
 
@@ -27,11 +27,21 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Set | New member | What it was before |
 | --- | --- | --- |
+| `download.VERIFY_CAUSES` | `another_release` | new set |
+| `download.VERIFY_CAUSES` | `hub_unavailable` | new set |
+| `download.VERIFY_CAUSES` | `local_unreadable` | new set |
+| `download.VERIFY_CAUSES` | `no_pull_record` | new set |
+| `download.VERIFY_CAUSES` | `release_rewritten` | new set |
+| `download.VERIFY_CAUSES` | `unattested` | new set |
 
 ### New public names and fields
 
 | Name | Package | What it answers |
 | --- | --- | --- |
+| `download.published_release(lane)` (RM628) | enricher | The Hub's label, or `None` if unstated. A failed query raises `OSError`. |
+| `download.VERIFY_CAUSES` | enricher | The closed set of causes listed above. |
+| `CacheFileVerification.cause` | enricher | Why `verify_lane` answered `cannot_say`, otherwise `None`. |
+| `CacheFileVerification.published` | enricher | The pinned Hub label for `another_release` and `release_rewritten`, otherwise `None`. |
 | `draft_model_terms(packed=…)`, `draft-model-terms --packed FIELD`, `SupplementDraftResult.packed_cells` | enricher | RM626. Name each numeric field that may contain an estimate with its interval. The count covers checked intervals only. Plain numbers still read as usual. |
 | `draft_model_terms(class_column=…, reference_class=…)`, `draft-model-terms --class-column CLASS=HEADER --reference-class CLASS` | enricher | RM620. Bind each non-reference class to a wide coefficient column and name the reference outcome. |
 | `draft_model_terms(class_sign=…, intercept_row=…)`, `draft-model-terms --class-sign`, `--intercept-row VALUE` | enricher | RM620. State the direction of every equation and optionally identify the intercept row. |

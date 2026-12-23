@@ -1,9 +1,24 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 01:32 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 06:05 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
+
+- **TONIGHT'S STATE (2026-12-23 06:05 UTC; october powers off 07:50, back ~14:30). Resume from the handoff
+  `data/interim/lead-handoff-2026-12-23b.md` and here.**
+  - **0.13.0 PUBLISHED** 05:56 UTC by the lead under D3, all three packages: cut merged into main at 7c204034, CI run
+    51255116300 green, 30 lane gates green, PyPI's six files equal SHA256SUMS, tag `v0.13.0` on 7c204034, GitHub
+    release up, INTEGRATION_0_13 and the CHANGELOG marked published. Left: the rest of the docs refresh (live
+    sentences naming the current release), the release-tags schema tests with `JUST_DNA_REQUIRE_TAGS=1`, a green CI on
+    main holding the refresh, merge main into 0.13 and 0.14 (D30; conflicts expected: RM633 r3 vs K1 in `eutils.py`;
+    INTEGRATION_0_14's old-reader table can now move to `test_old_reader_breaks.py` against v0.13.0), unlock
+    `.worktrees/0130-cut`, kit pin to v0.1.406.
+  - 0.13.1's list is the pm's (654198892, 20008c35): RM651 with RM645, RM602, RM603, RM632, RM635, RM636 and more.
+    The docs pass's four side issues are unfiled (handoff).
+  - **0.14**: RM626 landed. RM628 acceptance rerunning (the first lost 8538 tests to a rotated `/tmp/pytest-of-mau`;
+    acceptance now passes `--basetemp`, 52a35a39). RM583 and RM633 r3 reviewed, queued. RM620 raw build c71b2b14, not
+    reviewed. meta.csv lane not launched.
 
 - **Published:** 0.12.0 (the person, 2026-12-20), 0.12.1 (2026-12-21), 0.12.2 and **0.12.3** (2026-12-22, the lead under
   D3). 0.12.3: all three packages, tag `v0.12.3` on 192a2c51, CI run 51002430899 green, the 30 lane gates green,
@@ -93,9 +108,11 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   `.worktrees/013-r1c4c5`). Then round 2 once, on the diff since 9ebfd412, beside the sweep and the docs pass; no new
   blocker means cut and release (the person, via the pm 654162506: go straight through 0.13's cut and release, then
   0.14's build and cut; publishing 0.14 stays the person's).
-- **0.14 builds:** RM626 accepted next (`014-rm626`, eda9bc84, acceptance started 04:00 UTC); RM628 round 2 running
-  (round 1 ceb1507c had 20 causes, one per site; round 2 collapses them to one per remediation); RM633 run 2 (the
-  brief now lists `orchestration._RecordedEutils`); RM583 running. RM620 after RM626 lands.
+- **0.14 builds** (state at 03:55 UTC, whole in the handoff `data/interim/lead-handoff-2026-12-23.md`): main merged in
+  (10e974f8). RM626 committed eda9bc84, acceptance running; RM583 committed 44fa8b03, acceptance next; RM628 round 2
+  (collapse 20 site causes to one per remediation); RM633 round 2 (a public `esummary_answers`, `replayed None` for a
+  client that cannot say); the meta.csv lane's item is written (`items014/item-meta.md`), held for load. RM620 after
+  RM626 lands.
 - **RM647 part 1 landed on main** (115b1324, a patch; its Built paragraph went into the pm's 856219a2 through the shared
   index). Parts 2 and 3 are 0.14's.
 - **0.13: who may set `pathogenic`/`benign` recorded** (c3627bb7 on 0.13, merged into 0.14 436def2b): SCHEMAS.md lists
@@ -192,5 +209,5 @@ None open.
 ## Plan
 
 0.12.0's publish, then 0.13 (fixes) with the first patch beside it, then the even minor after it (features), as
-[ROADMAP_0_13.md](../ROADMAP_0_13.md) lists. Releases 0.8.0 to 0.11.0 are published, tagged and recorded in the CHANGELOG. No release records
+[ROADMAP_0_14.md](../ROADMAP_0_14.md) lists. Releases 0.8.0 to 0.11.0 are published, tagged and recorded in the CHANGELOG. No release records
 exist for 0.7.1 and 0.7.2.
