@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — the 0.13.0 derivation record names RM601 (a patch, for 0.13.1)
+
+`DERIVATION_RECORDS["0.13.0"]` shipped empty, but RM601 is a corrected derivation: `enrich --rederive` on a
+coordinate-only haplotype site writes its authored alleles as ALTs into `resolution.csv` where 0.12 wrote none
+(INTEGRATION_0_13, corrected derivations). The record now names it, so `needs_rederive("0.12.3", "0.13.x",
+"resolution.csv")` answers `True` from 0.13.1 on; the 0.13.0 wheel answers from its empty record.
+
 ## 2026-12-23 — `v0.13.0`: format, compiler, enricher 0.13.0 (a minor, the `0.13` branch)
 
 **Cut and published on 2026-12-23** (all three packages, by the lead under D3; tag `v0.13.0` on 7c204034, CI run
