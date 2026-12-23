@@ -2550,7 +2550,7 @@ The item adds a local-file input to the materializer, read by the same parser an
 
 ## RM555 — no cache lane holds per-tissue eQTL effects, so a consumer cannot say which gene's expression a variant moves
 
-**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-14, from S199; the pm sizes it)
+**Severity** medium · **Status** open — **a minor, decided: 0.14** (D19, 2026-12-15; proposed by triage 2026-12-14, from S199)
 · **Owner** enricher (a lane in `CACHE_LANES`, its builder, `locations`) · **Motivating case** S199 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-lite's lead, 2026-12-14: its report's expression half, waiting on its own
 RM19; longevity-loci's survey found 95 of 171 Longevity Map variants with a significant GTEx v8 association and 23 not
@@ -3162,7 +3162,7 @@ no check, count or id. The compile gate is unchanged.
 
 ## RM602 — `enrich` may drop a `resolution.csv` placement that only a study's lead rsID uses when it rewrites the table
 
-**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-20, RM578's residual) · **Owner** enricher (the subject collection `enrich` rewrites `resolution.csv` from) · *related* RM578, RM539, `@roster-is-as-wide-as-the-tables-it-reads`
+**Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: the first patch after 0.13.0; reproduce first, and close it as not reproduced if the row survives) · proposed (the lead, 2026-12-20, RM578's residual) · **Owner** enricher (the subject collection `enrich` rewrites `resolution.csv` from) · *related* RM578, RM539, `@roster-is-as-wide-as-the-tables-it-reads`
 
 **What was seen.** RM578's build (on `main`, for the first patch after 0.12.0) made the compiler read one join for "a study
 names this variant": a variant authored by coordinate and a study naming it by rsID are one subject once `resolution.csv`
@@ -3176,7 +3176,7 @@ then `enrich --offline`). If it reproduces, the enricher's subject roster reads 
 
 ## RM603 — `draft --allele` keeps `*1` by name, which for CYP2C19 is a variant allele, and drops CPIC's reference row `*38`
 
-**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-20, RM595's residual) · **Owner** enricher (`pgx_draft._REFERENCE_ALLELE`, `_selected_alleles`) · *related* RM595, `@draft-allele-filter`
+**Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: the first patch after 0.13.0, as directed; a filtered CYP2C19 draft writes other rows, so the CHANGELOG entry says which, and `CLAUDE.md`'s line and `@draft-allele-filter` stop saying `*1` is always kept) · proposed (the lead, 2026-12-20, RM595's residual) · **Owner** enricher (`pgx_draft._REFERENCE_ALLELE`, `_selected_alleles`) · *related* RM595, `@draft-allele-filter`
 
 **What was seen.** `draft --allele` always keeps `_REFERENCE_ALLELE = "*1"`, on the reasoning that the reference allele is
 defined by carrying no variants. In this machine's CPIC snapshot (`allele_definitions.parquet`, read 2026-12-20) that holds
@@ -3835,7 +3835,7 @@ gnomAD section and CLAUDE.md's line say the second exception.
 
 ## RM632 — `positional_rows_unjoinable` blames "more than one locus or an allele the row contradicts" when the one placement hosts the allele and only the authored `start` disagrees
 
-**Severity** low · **Status** open — **a patch, proposed** (found by RM627's build, 2026-12-22, measuring the half locus a Cho-shaped supplement drafts) · **Owner** compiler (`compiler/positional.py`, the `positional_rows_unjoinable` detail) · *related* RM627, RM239, `@warning-text-is-api`, `@the-signal-may-already-be-firing-with-the-wrong-words`, `@old-assembly-vs-shift`
+**Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: the first patch after 0.13.0, the candidate; the code and its pinned fragment stay) · proposed (found by RM627's build, 2026-12-22, measuring the half locus a Cho-shaped supplement drafts) · **Owner** compiler (`compiler/positional.py`, the `positional_rows_unjoinable` detail) · *related* RM627, RM239, `@warning-text-is-api`, `@the-signal-may-already-be-firing-with-the-wrong-words`, `@old-assembly-vs-shift`
 
 **What happens.** A `model_terms.csv` row carrying an rsID and a `start` with no `chrom` (what `draft-model-terms`
 writes from a GRCh37 sheet with `Position` and an unaliased `Chromosome`) compiles. When `resolution.csv` places the
@@ -3886,7 +3886,7 @@ whether an `esummary` request went out.
 
 ## RM635 — `haplotype_site_without_ref` counts the haplotypes that omit a site over rows validation already rejected
 
-**Severity** low · **Status** open — **a minor, proposed** (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593
+**Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: the first patch after 0.13.0; a corrected count in an existing sentence adds no surface; rejected rows leave the count) · proposed (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593
 
 RM593's warning names, per gene and reason, up to three sites whose `ref` the positional fill left empty, each with
 how many distinct haplotypes of the gene omit it. That count is taken over every authored `haplotypes.csv` row,
@@ -3896,7 +3896,7 @@ with a module where one haplotype row fails validation.
 
 ## RM636 — a haplotype site with no `ref` is silent when resolution was absent, disabled or skipped for another build
 
-**Severity** low · **Status** open — **a minor, proposed** (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593, `@unreachable-not-absent`
+**Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: the first patch after 0.13.0; the existing warn-only code fires in a case it missed, as RM596 did; one sentence per module where no fill ran, never one per site) · proposed (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593, `@unreachable-not-absent`
 
 RM593 warns `haplotype_site_without_ref` from the reasons the positional fill records. When no fill ran (no
 `resolution.csv` injected, `--no-resolve`, or a module on a build the resolution table does not cover), no reason is
@@ -3906,7 +3906,7 @@ its own reason so the site is still named, and test the three ways the fill can 
 
 ## RM637 — after reverse, a manual coordinate-only placement in `resolution.csv` cannot be told from RM601's copied haplotype ALTs, so the membership union withholds on both
 
-**Severity** low · **Status** open — **a minor, proposed** (RM601's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM601, RM251, `@membership-union`, `@resolution-reversible`
+**Severity** low · **Status** open — **a minor, parked** (the pm, 2026-12-23) · proposed (RM601's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM601, RM251, `@membership-union`, `@resolution-reversible`
 
 RM601 lets the authored resolution row of a coordinate-only haplotype site take the site's sorted non-reference
 alleles, and the membership union withholds on the module's own alleles there, since a row built from the module
@@ -3918,6 +3918,10 @@ What is open: a way to tell the two apart through reverse (the build named the g
 carries the distinction must survive compile, reverse, compile (P7) and stay out of `content_signature` where it is
 provenance rather than a claim. Reproduce first with a module carrying one hand-placed coordinate-only row and one
 copied row; if no real module carries the first, say so and park the item on that gate.
+
+**Parked, the pm (2026-12-23).** Of the shipped examples only `cpic_gene_pairs` has coordinate-only haplotype sites (nine), and
+its three resolution rows with no `authority` are machine-written, so nothing real loses evidence today. **Unparks when** a
+module places such a site by hand.
 
 ## RM638 — `test_strand` assigns its `site` parameter to the Ensembl stub without narrowing out the empty-tuple marker, so the strict type check cannot verify the fixture's value type
 
@@ -3936,7 +3940,7 @@ to the stub. The empty tuple still leaves the key absent. The assertions are unc
 
 ## RM642 — a live CPIC recommendation carries the whole per-gene activity-score map where the snapshot route carries that gene's score as text
 
-**Severity** low · **Status** open — **a minor, proposed** (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`cpic.CpicClient` recommendations, `cpic_build`) · *related* RM544
+**Severity** low · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-23: the live route's value and the field's type both change for a caller, so it needs a line in INTEGRATION_0_14) · proposed (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`cpic.CpicClient` recommendations, `cpic_build`) · *related* RM544
 
 **What happens.** CPIC's `recommendation` rows hold `activityscore` as a map from gene to score. The snapshot builder
 (`cpic_build`) picks the asked gene's entry and stores it as text (`_score_text(scores.get(gene))`). The live client's
@@ -3951,7 +3955,7 @@ snapshot routes give equal recommendations for one gene-drug pair from a recorde
 
 ## RM643 — `placement.locus_key` stringifies a missing cell, so an absent `ref` or `alts` and the literal text `None` are one key
 
-**Severity** low · **Status** open — **a minor, proposed** (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`placement.locus_key` and its callers in `placement`, `prs_supplement_draft`, `enrich.orchestration`) · *related* RM544
+**Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: internal keys only; any patch, never holding one, since no cell can spell `None` past validation) · proposed (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`placement.locus_key` and its callers in `placement`, `prs_supplement_draft`, `enrich.orchestration`) · *related* RM544
 
 **What happens.** `locus_key` builds the key that finds a row's placement verdict again after the hosting filter as
 `(str(chrom), int(start or 0), str(ref), str(alts))`. A locus with no `ref` keys as `"None"`, and one with no `start`
@@ -3965,7 +3969,7 @@ with a test where a locus with an absent `ref` and one whose `ref` cell is `None
 
 ## RM644 — the AlphaGenome Atlas client types protoc's generated messages by hand-written protocols, where `protoc --pyi_out` would generate them
 
-**Severity** low · **Status** open — **a minor, proposed** (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`atlas_client`, the build that generates `just_dna_enricher.generated.*`) · *related* RM544
+**Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: a build and typing change no caller sees; any patch after 0.14's cut, never holding one) · proposed (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`atlas_client`, the build that generates `just_dna_enricher.generated.*`) · *related* RM544
 
 **What happens.** The generated gRPC modules (`atlas_service_pb2`, `dna_model_pb2`, `*_pb2_grpc`) have no type
 information. RM544 slice 3 left them out of strict mypy (`ignore_errors` on `just_dna_enricher.generated.*`). To type
@@ -3981,7 +3985,7 @@ protocols removed.
 
 ## RM645 — `test_group_requires_a_known_kind` compares `groups` and `group_kinds` in one chained `==`, two dicts of different value types
 
-**Severity** low · **Status** open — **a minor, proposed** (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher tests (`test_prs_supplement_draft.py`) · *related* RM544, RM638
+**Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: a test only; rides with RM651) · proposed (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher tests (`test_prs_supplement_draft.py`) · *related* RM544, RM638
 
 **What happens.** `assert result.groups == result.group_kinds == {}` in `enricher/tests/test_prs_supplement_draft.py`
 compares `dict[str, list[str]]` with `dict[str, str]`, and mypy reports `comparison-overlap` when it reads the file.
@@ -4680,6 +4684,8 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM510** — a FASTA read discarded when its proxy was rebuilt mid-run | a run reports it, or the roadmap is empty | **Sound.** A run can meet it with the fix unbuilt; nothing has yet. Parked 2026-12-10. |
 | **RM530** — an empty SPDI writes a dbSNP row with no alleles | eutils serves a build newer than the lane and re-supported ids show the split, a real run writes such a row, or the roadmap is empty | **Sound.** NCBI publishing a new build and a run meeting the arm both happen with the fix unbuilt. Parked 2026-12-12. |
 | **RM568** — an analytic mean and SD for a score weighting two alleles at one site (parked 2026-12-15) | a consumer shows a multi-allelic Catalog score against a reference distribution | **Sound.** Such scores already bind (RM553), so a consumer can meet it with the fix unbuilt. |
+| **RM637** — a hand-placed coordinate-only haplotype row reads as a copied one after reverse (parked 2026-12-23) | a module places such a site by hand | **Sound.** An author can do it today; no shipped example has. |
+| **RM650** — the gene symbol in `content_signature` is hashed as spelled (parked 2026-12-23) | an HGNC symbol table readable offline in the compile path, or a consumer reporting two modules that differ only by a gene's case | **Sound.** Either can happen first. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
 a *consumer report that would have to describe the unbuilt thing* — the `Sn` inbox is a channel
