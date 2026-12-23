@@ -1273,6 +1273,9 @@ all; repairing a stale label is a re-draft, which is an author's decision and a 
   `None` is never `False`. `--offline` is where that bites: an offline run makes no request, so every
   recorded release is `unchecked`, and a check that reported a clean bill for a source it never reached
   would be S4's defect wearing the badge of the mechanism S4 built.
+  The CLI and the verification record's `detail` group unchecked entries by reason and count each
+  `sources.csv` layer separately. Each example names the layer, as in
+  `clinvar/resolution clinvar_2026-06-27` and `clinvar/clin_sig_authority_call clinvar_2026-06-27`.
 * **The denominator is what was compared.** `subjects` counts the legs asked *and answered comparably*;
   an unreachable or unaskable source is named in the record's `detail` instead of being counted, because
   counting it would publish coverage of a fraction the record does not state. With no leg settled the
@@ -1345,6 +1348,11 @@ resolved to nothing at all — the same gap PGx had before 0.5, found from the o
 compiler started reporting which tables a VCF cannot join (COMPILER.md § Scope). Because its
 `variant_key` carries `alts`, it can mint a `ga4gh:VA.…`, so that load **passes the module's
 `genome_build`** where the two PGx loads rightly do not — the RM36 trap, one call site further on.
+
+**A study lead can be the only user of a placement (0.13.1, RM602).** When rewriting
+`resolution.csv`, `enrich` also keeps the keys the compiler's study join consulted. For example,
+when a variant gives coordinates and a study gives its rsID, the placement filed under that rsID
+survives repeated offline runs. A lead with no recorded placement adds no lookup of its own.
 
 **A study's LD proxy joined the list in 0.8 (RM331).** `StudyRow.proxy_rsid` names the variant a study
 measured in place of the row's lead, and the compiler checks the row's `effect_allele` against the
@@ -7421,10 +7429,11 @@ separate step.
   diplotype rows, 73% `Indeterminate`: faithful, and unreadable. `--allele` takes the set the consumer's
   caller can actually emit (*n* alleles is *n(n+1)/2* pairs, so six make 21 diplotypes) and applies it to
   **all three** tables at once, because a module that names an allele it never defines is what
-  `_cross_validate_haplotype_definitions` exists to warn about. The filter always keeps `*1` so that
-  `*1/*2` can be drafted. This keeps any sites `*1` states, including its variant in CYP2C19.
-  The filter also keeps CPIC's `Reference` where published, and matches a name as CPIC spells it
-  or as it is written. An unknown
+  `_cross_validate_haplotype_definitions` exists to warn about. The filter adds the unique allele
+  stating every site in the unfiltered gene (RM595, RM603). In CYP2C9 this keeps `*1/*2` available
+  when you request `*2`. In CYP2C19 it keeps `*38` and includes `*1` only on request. If no allele
+  qualifies or several do, the draft reports that it kept only the requested alleles. The filter
+  matches a name as CPIC spells it or as it is written. An unknown
   allele refuses with the list CPIC publishes; the flag needs a single `--gene`, since `*2` in CYP2C9 and
   `*2` in CYP2C19 are different alleles.
 - **CPIC activity scores are inequality strings** (`"≥3.0"`, `"n/a"`), not numbers, so they do not drop

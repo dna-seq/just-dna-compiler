@@ -12,11 +12,14 @@ test in this tier.
 
 from __future__ import annotations
 
+import csv
 import gzip
 from collections.abc import Callable
+from pathlib import Path
 
 import httpx
 import pytest
+from just_dna_enricher.cli import app
 from just_dna_enricher.clinvar import CLINVAR_DATASET_PREFIX
 from just_dna_enricher.currency import (
     HEADER_PROBE_BYTES,
@@ -31,6 +34,7 @@ from just_dna_enricher.currency import (
 from just_dna_enricher.net import PacingGate
 from just_dna_format.sources import SourceRow
 from just_dna_format.vocab import VALID_VERIFICATION_SKIPS
+from typer.testing import CliRunner
 
 
 def _row(
@@ -486,6 +490,27 @@ def test_a_module_still_on_the_current_release_is_recorded_as_compared_and_clean
     )
     record = _records(spec)["dataset_currency"]
     assert (record.subjects, record.findings, record.skipped) == (1, 0, None)
+
+
+def test_offline_currency_names_each_layer_in_the_cli_and_record(tmp_path: Path) -> None:
+    source = (
+        Path(__file__).resolve().parents[2] / "reference_examples" / "hfe_hemochromatosis" / "sources.csv"
+    )
+    with source.open(encoding="utf-8", newline="") as stream:
+        legs = [row for row in csv.DictReader(stream) if row["source"] == "clinvar" and row["dataset"]]
+    assert {row["layer"] for row in legs} == {"resolution", "clin_sig_authority_call"}
+    assert len({row["dataset"] for row in legs}) == 1
+    spec = _spec(tmp_path)
+    with (spec / "sources.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(legs[0]))
+        writer.writeheader()
+        writer.writerows(legs)
+    result = CliRunner().invoke(app, ["enrich", str(spec), "--offline"])
+    assert result.exit_code == 0, result.output
+    entries = ", ".join(f"{row['source']}/{row['layer']} {row['dataset']}" for row in legs)
+    detail = _records(spec)["dataset_currency"].detail
+    assert detail == f"{len(legs)} recorded release(s) unchecked (offline): {entries}"
+    assert f"dataset currency: {detail}" in result.output
 
 
 def test_offline_attests_unchecked_and_never_invokes_the_probe(tmp_path) -> None:

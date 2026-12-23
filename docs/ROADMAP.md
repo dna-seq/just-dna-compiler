@@ -3174,6 +3174,13 @@ discarded on the next `enrich`. **Unchecked:** the lead has not reproduced it.
 then `enrich --offline`). If it reproduces, the enricher's subject roster reads the same join the compiler does
 (one function, never a second copy of the rule); a second `enrich` lap keeps the row.
 
+**Built (2026-12-23, on the `main` branch).** On a copy of `apoe_klvs_meta` with LPA authored by
+coordinate, the first `enrich --offline` dropped the cached placement for the study's `rs10455872`.
+The rewrite now takes the compiler's study placement keys from the recorded rows. Both offline
+laps preserve the placement. A study lead alone still starts no new lookup.
+
+**Residuals** to file: expose the compiler's private study placement lookup for cross-tier reuse in a minor.
+
 ## RM603 — `draft --allele` keeps `*1` by name, which for CYP2C19 is a variant allele, and drops CPIC's reference row `*38`
 
 **Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: the first patch after 0.13.0, as directed; a filtered CYP2C19 draft writes other rows, so the CHANGELOG entry says which, and `CLAUDE.md`'s line and `@draft-allele-filter` stop saying `*1` is always kept) · proposed (the lead, 2026-12-20, RM595's residual) · **Owner** enricher (`pgx_draft._REFERENCE_ALLELE`, `_selected_alleles`) · *related* RM595, `@draft-allele-filter`
@@ -3189,6 +3196,13 @@ either way.
 **Direction.** The filter keeps the gene's reference row as RM595 identifies it (the unique allele stating every site),
 not a name; where no such allele exists it keeps nothing extra and the draft says so. `*1` is kept only when it is that row
 or the author asked for it. Tests over a CYP2C19-shaped payload and a CYP2C9-shaped one.
+
+**Built (2026-12-23, on the `main` branch).** The filter and the `ref` fill share the reference
+identified over the whole gene. A CYP2C19 draft keeps `*38` and takes `*1` only on request. CYP2C9
+keeps `*1`. With no unique reference the filter adds nothing and explains why. Existing rows and
+the spelling of indels are unchanged. The CLI help still describes the old rule.
+
+**Residuals** to file: correct the `draft --allele` help in `cli/authoring_commands.py` to describe the whole-gene rule.
 
 ## RM607 — an offline GWAS Catalog lane: the `gwas` pass answers from a stated release under `--offline` (D23)
 
@@ -4304,6 +4318,12 @@ same sentence goes into the verification record's `detail`.
 
 **Fix.** Name the layer in each entry (`clinvar/resolution clinvar_2026-06-27`); `DatasetCurrency.layer` is already
 there. The count stays per leg. A test with two layers of one source at one release.
+
+**Built (2026-12-23, on the `main` branch).** The CLI and verification `detail` show each unchecked
+release as `source/layer release`. Two ClinVar layers at one release still count as two legs.
+The comparison and the wording for superseded releases are unchanged.
+
+**Residuals** none.
 
 ## RM658 — `check_variant_impact` with a threshold never says which side of it a variant falls on, and a refinement discards the Atlas's answer
 

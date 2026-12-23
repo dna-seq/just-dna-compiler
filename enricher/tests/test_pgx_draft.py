@@ -171,8 +171,8 @@ def _chrom10_client(gene: str, sites: dict[str, dict[int, str]]) -> CpicClient:
     return CpicClient(client=httpx.Client(transport=httpx.MockTransport(dispatch)))
 
 
-@pytest.mark.parametrize("filtered", [False, True], ids=["all", "without-star38"])
-def test_cpic_cyp2c19_reference_comes_from_star38(tmp_path: Path, filtered: bool) -> None:
+@pytest.mark.parametrize("requested", [[], ["*17"], ["*1"]], ids=["all", "star17", "star1"])
+def test_cpic_cyp2c19_reference_comes_from_star38(tmp_path: Path, requested: list[str]) -> None:
     # Three sites from cpic_snapshot_b0ffd4c6f010. Only *38 states the third site.
     sites = {
         "*1": {94842866: "G"},
@@ -183,7 +183,7 @@ def test_cpic_cyp2c19_reference_comes_from_star38(tmp_path: Path, filtered: bool
     draft_gene(
         spec,
         "CYP2C19",
-        alleles=["*17"] if filtered else [],
+        alleles=requested,
         declared_use="non_commercial",
         client=_chrom10_client("CYP2C19", sites),
         offline=True,
@@ -192,10 +192,13 @@ def test_cpic_cyp2c19_reference_comes_from_star38(tmp_path: Path, filtered: bool
     assert {(r.haplotype_name, r.start, r.ref) for r in rows} == {
         (name, pos, sites["*38"][pos])
         for name, values in sites.items()
-        if not filtered or name != "*38"
+        if not requested or name in {*requested, "*38"}
         for pos in values
     }
     assert all(r.ref != sites["*1"][94842866] for r in rows)
+    assert {r.allele for r in _rows(spec, "allele_function.csv", AlleleFunctionRow)} == (
+        {*requested, "*38"} if requested else set(sites)
+    )
 
 
 def test_cpic_tied_reference_warns_once() -> None:
@@ -678,10 +681,12 @@ def test_the_allele_filter_applies_to_all_three_tables(tmp_path: Path) -> None:
     """RM34: filtering one table and not the others leaves a module naming alleles it never defines.
 
     `*17` is dropped here, so its function row goes, its defining variant (`rs12248560`) goes, and every
-    diplotype naming it goes — while `*1/*2` survives because `*1` is always kept.
+    diplotype naming it goes — while asking for both alleles keeps `*1/*2` even without a unique reference.
     """
     spec = _spec(tmp_path)
-    result = draft_gene(spec, "CYP2C19", alleles=["*2"], declared_use="non_commercial", client=_client())
+    result = draft_gene(
+        spec, "CYP2C19", alleles=["*1", "*2"], declared_use="non_commercial", client=_client()
+    )
     assert result.added > 0
 
     assert {r.allele for r in _rows(spec, "allele_function.csv", AlleleFunctionRow)} == {"*1", "*2"}
@@ -693,21 +698,56 @@ def test_the_allele_filter_applies_to_all_three_tables(tmp_path: Path) -> None:
     assert validate_spec(spec).valid, validate_spec(spec).errors
 
 
-def test_star1_is_kept_even_when_not_asked_for(tmp_path: Path) -> None:
-    """Keeping `*1` lets an author asking for `*2` draft `*1/*2`."""
+def test_the_filter_keeps_star1_as_the_cyp2c9_reference(tmp_path: Path) -> None:
+    sites = {"*80": {94938719: "G"}, "*1": {94938719: "T", 94942290: "C"}, "*2": {94942290: "T"}}
     spec = _spec(tmp_path)
-    result = draft_gene(spec, "CYP2C19", alleles=["*2"], declared_use="non_commercial", client=_client())
-    assert "*1" in {r.allele for r in _rows(spec, "allele_function.csv", AlleleFunctionRow)}
-    assert any("`*1` is always kept" in w for w in result.warnings)
+    result = draft_gene(
+        spec,
+        "CYP2C9",
+        alleles=["*80"],
+        declared_use="non_commercial",
+        client=_chrom10_client("CYP2C9", sites),
+        offline=True,
+    )
+    expected = {"*1", "*80"}
+    assert {r.allele for r in _rows(spec, "allele_function.csv", AlleleFunctionRow)} == expected
+    assert {(r.haplotype_name, r.start, r.allele) for r in _rows(spec, "haplotypes.csv", HaplotypeRow)} == {
+        (name, pos, base) for name in expected for pos, base in sites[name].items()
+    }
+    assert any("including CPIC reference *1" in w for w in result.warnings)
+
+
+@pytest.mark.parametrize(
+    "sites",
+    [{"*1": {94942290: "C"}, "*2": {94942290: "T"}}, {"*1": {}, "*2": {}}],
+    ids=["tie", "empty"],
+)
+def test_the_filter_withholds_an_uncertain_reference(
+    tmp_path: Path, sites: dict[str, dict[int, str]]
+) -> None:
+    spec = _spec(tmp_path)
+    result = draft_gene(
+        spec,
+        "CYP2C9",
+        alleles=["*2"],
+        declared_use="non_commercial",
+        client=_chrom10_client("CYP2C9", sites),
+        offline=True,
+    )
+    assert {r.allele for r in _rows(spec, "allele_function.csv", AlleleFunctionRow)} == {"*2"}
+    assert any("no unique CPIC reference" in w for w in result.warnings)
 
 
 def test_what_the_filter_dropped_is_stated_with_the_count(tmp_path: Path) -> None:
-    """No silent caps: a filtered draft says how much of the source it left out."""
+    """No silent caps. The trimmed payload has no allele covering both *2 and *17 sites."""
     spec = _spec(tmp_path)
     result = draft_gene(spec, "CYP2C19", alleles=["*2"], declared_use="non_commercial", client=_client())
+    assert {r.allele for r in _rows(spec, "allele_function.csv", AlleleFunctionRow)} == {"*2"}
+    assert not (spec / "diplotypes.csv").exists()
     line = next(w for w in result.warnings if "--allele" in w)
-    assert "2 of 3 diplotype(s) drafted" in line
-    assert "['*1', '*2']" in line
+    assert f"0 of {len(_DIPLOTYPES)} diplotype(s) drafted" in line
+    assert "--allele kept 1 allele(s) *2" in line
+    assert "no unique CPIC reference" in line
 
 
 def test_an_unknown_allele_refuses_and_lists_what_cpic_publishes(tmp_path: Path) -> None:

@@ -11,7 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from just_dna_compiler.compiler import META_CSV, load_csv_rows, load_spec_variants
-from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS
+from just_dna_compiler.compiler.resolution_step import _by_key, _canonical_rows
+from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS, _StudyIndex
 from just_dna_compiler.resolution import names_locus
 from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import HeteroplasmyRow
@@ -131,7 +132,12 @@ def collect_subjects(
 
 
 def _subject_rows(
-    spec_dir: Path, variants: list[VariantRow], genome_build: str, *, include_study_proxies: bool = True
+    spec_dir: Path,
+    variants: list[VariantRow],
+    genome_build: str,
+    *,
+    include_study_proxies: bool = True,
+    recorded_rows: Sequence[ResolutionRow] = (),
 ) -> list[Subject]:
     """Keep every allele statement until the authored site has been read (RM601)."""
     subjects: list[Subject] = [_subject_of_variant(v, genome_build) for v in variants]
@@ -231,6 +237,19 @@ def _subject_rows(
                 "`just-dna-compiler validate` names each.",
                 len(errors),
                 errors[0],
+            )
+        # Only the rewrite supplies the raw merge baseline. Keep each key the compiler's
+        # study join consults (RM578), even when only a study names it (RM602). A lead
+        # without a placement still asks for nothing. Other passes keep their proxy-only
+        # study scope, and a subject already admitted above retains its allele constraint.
+        if recorded_rows and study_rows:
+            index = _StudyIndex(
+                study_rows, resolution=_by_key(_canonical_rows(recorded_rows)), genome_build=genome_build
+            )
+            subjects.extend(
+                Subject(key, r.rsid, r.chrom, r.start, r.ref, None, None, "studies.csv")
+                for r in study_rows
+                if r.variant_key is not None and (key := key_variant(r.variant_key)) in index.placement_keys
             )
         subjects.extend(
             Subject(r.proxy_rsid, r.proxy_rsid, None, None, None, None, None, "studies.csv")

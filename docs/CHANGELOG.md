@@ -41,6 +41,26 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM602: `enrich` keeps placements used only by a study lead (a patch, for 0.13.1)
+
+When a study names a variant by rsID and the variant gives only coordinates, the compiler can
+join the two through `resolution.csv`. Repeated `enrich --offline` runs now preserve the placement
+under the study's rsID. If an earlier run dropped it, restore the row from a previous copy first.
+
+## 2026-12-23 — RM603: `draft --allele` keeps CPIC's reference for the gene (a patch, for 0.13.1)
+
+A fresh filtered CYP2C19 draft writes haplotype definitions and function rows for the requested
+alleles plus `*38`, and diplotypes whose two alleles are in that set. It includes `*1` only on
+request. In CYP2C9 the reference remains `*1`. If no single allele states every site, the filter
+keeps only the requested names and says so. Drafting still appends. To review the difference
+without retaining earlier rows, draft into empty tables.
+
+## 2026-12-23 — RM657: unchecked releases name their layer (a patch, for 0.13.1)
+
+The dataset currency line and verification record's `detail` now show entries such as
+`clinvar/resolution clinvar_2026-06-27`. A second layer at that release has its own label and
+still counts separately.
+
 ## 2026-12-23 — RM659 (S255): `enrich_expression`'s plan counts the window inclusively (a patch, for 0.13.1)
 
 `enrich_expression` priced its window as `end - start` bases, while the query it prices asks the Atlas for the
