@@ -7,6 +7,13 @@ chain, the check table, the rate limits, the caches and the open questions the c
 
 Everything here reports. Nothing here repairs your authored values.
 
+**Check the species before running a pass.** If `module_spec.yaml` states `species: 9615`
+(dog), `gene-metrics` exits 1 before using human gnomAD data, even with `--offline`.
+Check the taxon id in the message. If it is correct, skip the named human source.
+`enrich` warns which human links it skipped and leaves `resolution.csv` untouched.
+You can still run `literature` to check citations. A human module (`species: 9606`) or
+one without a species statement follows the usual steps below.
+
 ## 1. Resolve — where coordinates come from
 
 ```bash

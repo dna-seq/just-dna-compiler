@@ -96,6 +96,7 @@ from just_dna_enricher.licensing import (
 )
 from just_dna_enricher.locations import RELEASE_FILENAME, resolve_pubmind_reference
 from just_dna_enricher.parquet_reads import SnapshotRow, _integer_cell, _text_cell
+from just_dna_enricher.pass_species import _require_species
 from just_dna_enricher.pubmind import _CHROM, PubMindReferenceError, _connect, pubmind_dataset_label
 from just_dna_enricher.pubmind_build import PUBMIND_GENOME_BUILD
 from just_dna_enricher.verification import examples
@@ -494,6 +495,7 @@ def draft_gene_panel_from_pubmind(
     filled — is reported rather than re-added, and the open-stub worklist is read off the file rather
     than off this run, so asking twice answers twice.
     """
+    _require_species(spec_dir, pass_name=draft_gene_panel_from_pubmind.__name__)
     build_warning = source_build_mismatch(spec_dir, "the PubMind snapshot", PUBMIND_GENOME_BUILD)
     warnings: list[str] = []
 

@@ -68,6 +68,7 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Name | Package | What it answers |
 | --- | --- | --- |
+| `pass_species.PASS_SPECIES`, `pass_species.SpeciesMismatch` (RM667) | enricher | Inspect coverage by pass name. Catch `SpeciesMismatch` to report a stated taxon outside the source's coverage without retrying it as an outage. `enrich` warns and skips human links. |
 | `ModuleSpecConfig.species`, `ModuleManifest.species` (RM652) | format | Optional NCBI taxon id, included in `integrity.content_signature` via `species=` only when stated. |
 | `ModuleSpecConfig.species_name`, `ModuleManifest.species_name` | format | Optional display label for a stated taxon. |
 | `manifest.ASSEMBLY_TAXA` | format | Taxon by exact assembly spelling. |

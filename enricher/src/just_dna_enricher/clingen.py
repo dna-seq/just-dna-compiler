@@ -54,6 +54,7 @@ from just_dna_enricher.licensing import (
     sidecar_path,
 )
 from just_dna_enricher.net import EndpointRetired, raise_if_retired, release_dataset, stated_release
+from just_dna_enricher.pass_species import _require_species
 
 logger = logging.getLogger(__name__)
 
@@ -281,6 +282,7 @@ def enrich_dosage_sensitivity(
     `curation_text` still wins, because that is not egress; ClinGen has no snapshot and this
     deliberately does not add one (that is RM38's family, and a much bigger question).
     """
+    _require_species(spec_dir, pass_name=enrich_dosage_sensitivity.__name__)
     spec_dir = Path(spec_dir)
     # Through the resolver, never joined by hand (RM99): a module keeping its sidecars under
     # `derived/` (RM49) has this file there, and a pass with its own literal would read the split copy

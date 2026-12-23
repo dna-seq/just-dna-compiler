@@ -3,20 +3,39 @@ more than one command group calls (RM260 split this out of the former single-fil
 """
 
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
+from just_dna_compiler.compiler import SpecError
 from just_dna_compiler.draft import DraftError
 from just_dna_format.manifest import VerificationRecord
 from just_dna_format.vocab import VALID_DECLARED_USE, match_vocab
+from typer.core import TyperGroup
 
 from just_dna_enricher.answer_store import answer_run
 from just_dna_enricher.enrich import EnrichmentError
 from just_dna_enricher.fasta import FastaConfigurationError
+from just_dna_enricher.pass_species import SpeciesMismatch
 from just_dna_enricher.sequences import SequenceProxy
 from just_dna_enricher.verification import record_verification
 
+if TYPE_CHECKING:
+    from typer import _click
+
+
+class _EnricherGroup(TyperGroup):
+    """Translate input refusals at the root, including commands on nested apps."""
+
+    def invoke(self, ctx: "_click.Context") -> object:
+        try:
+            return super().invoke(ctx)
+        except (SpeciesMismatch, SpecError) as exc:
+            typer.secho(f"REFUSED: {exc}", fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=1) from exc
+
+
 app = typer.Typer(
+    cls=_EnricherGroup,
     add_completion=False,
     help="Fill the source-independent resolution table (cache + live Ensembl) the compiler consumes.",
     no_args_is_help=True,

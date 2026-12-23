@@ -80,6 +80,7 @@ from just_dna_enricher.enrich import EnrichmentError, source_build_mismatch
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import CPIC_TERMS, LicenseRefusal, check_declared_use, effective_declared_use
 from just_dna_enricher.locations import resolve_cpic_reference
+from just_dna_enricher.pass_species import _require_species
 from just_dna_enricher.sequences import SequenceProxy, held_by_one_run
 from just_dna_enricher.verification import examples
 
@@ -583,6 +584,7 @@ def draft_gene(
     per run, so its cache is shared, and built lazily, so a gene with no notation reads nothing. Under
     `offline` only a local FASTA can supply those bases. Unreadable notation rows are withheld with the reason.
     """
+    _require_species(spec_dir, pass_name=draft_gene.__name__)
     declared_use, declared_from = effective_declared_use(spec_dir, CPIC_TERMS, declared_use)  # S105
     skip_reason = check_declared_use(CPIC_TERMS, declared_use)
     if skip_reason:

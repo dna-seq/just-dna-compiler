@@ -394,6 +394,32 @@ lazy import* on its deprecated `ensembl_cache` path — it declares no dependenc
 > **[SCHEMAS.md](SCHEMAS.md)** (`ResolutionRow` and the three hashes), **[CONSTITUTION.md](CONSTITUTION.md)**
 > (the 0.5 amendment). Import from the submodule where a symbol lives; `__init__.py` has no re-exports.
 
+## Which species a pass covers (0.14)
+
+A shared gene symbol does not establish species. For example, a human gnomAD constraint for
+`IGF1` would join to a dog's `IGF1`. Before looking in a snapshot, fetching or writing, each
+human-only pass calls the species gate (`pass_species._require_species`). It reads only the
+top-level `species` in `module_spec.yaml`. An omitted taxon, a bare table directory and a
+stated `9606` keep the previous behaviour. Neither the assembly nor a build override supplies
+a taxon. The usual assembly checks still apply.
+
+`just_dna_enricher.pass_species.PASS_SPECIES` maps public function names to the command,
+source and covered NCBI taxon ids (`taxa`). A set containing only `9606` means human.
+`None` means species-neutral. The `literature` pass looks up papers by citation. In contrast,
+`litvar coverage` compares human alleles and `draft-model-terms` checks strand against human
+Ensembl. The registry also identifies the local readers, path helpers and record writer that
+serve several commands. The `vrs mint` command owns its file operations itself.
+
+A mismatch raises `pass_species.SpeciesMismatch`, a `ValueError` naming the stated id, pass
+and source. A host can report the input conflict separately from source unavailability.
+The CLI exits 1 even with `--offline` or a warm cache.
+
+`enrich` warns and names the human links it declines. Unlike the off-GRCh38 case, this also
+rules out a build-independent human check such as dbSNP currency. The run leaves the files
+untouched, returns any recorded rows and reports unresolved subjects. It writes no
+`not_found` row for a question it never put. Strict mode still refuses unresolved subjects.
+An optional human pass requested through `enrich-and-compile` still refuses the mismatch.
+
 ## Read beside this: the 2026-09-11 code-first re-derivation
 
 **A second reading of this tier, written from the code alone on 2026-09-11, is in

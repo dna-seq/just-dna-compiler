@@ -72,6 +72,7 @@ from just_dna_enricher.locations import (
 )
 from just_dna_enricher.net import EndpointRetired, could_not_ask_reason
 from just_dna_enricher.parquet_reads import SnapshotRow
+from just_dna_enricher.pass_species import _require_species
 from just_dna_enricher.resolver import _typed_rows_connection
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
@@ -761,6 +762,7 @@ def check_drug_labels(
     the format pick the winner. The one thing `strict` still refuses is structural — an authored table
     that will not load — and that refuses in `best_effort` too.
     """
+    _require_species(spec_dir, pass_name=check_drug_labels.__name__)
     spec_dir = Path(spec_dir)
     result = DrugLabelResult(mode=mode, declared_use=declared_use)
 

@@ -27,6 +27,7 @@ from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.licensing import SourceTerms
 from just_dna_enricher.locations import resolve_ensembl_reference
 from just_dna_enricher.parquet_reads import _required_text
+from just_dna_enricher.pass_species import _require_species
 from just_dna_enricher.placement import locus_key
 from just_dna_enricher.resolver import lookup_loci_with_candidates
 from just_dna_enricher.verification import examples
@@ -771,6 +772,7 @@ def draft_model_terms(
     decoding, naming the container: export the sheet first (S233).
     In numeric fields named by `packed`, check a bracketed interval and keep only its estimate.
     """
+    _require_species(spec_dir, pass_name=draft_model_terms.__name__)
     for name in packed:
         if name not in _NUMERIC_FIELDS:
             allowed = sorted(_NUMERIC_FIELDS)

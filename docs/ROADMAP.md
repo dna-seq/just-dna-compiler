@@ -4682,6 +4682,14 @@ write, naming the species and the source. The gate reads the stated species only
 - The refusal has a type of its own, so a host can tell it from an outage.
 - **Rejected:** a warning beside the rows. The rows are wrong, and a consumer joins on the gene symbol.
 
+**Built (2026-12-23, on the `0.14` branch).** `PASS_SPECIES` declares each spec pass's coverage.
+Human-only passes raise `SpeciesMismatch` before reading a source or writing, including offline.
+The CLI reports the conflict and exits 1. `enrich` warns, skips human links and leaves resolution
+untouched. `literature` still runs. A CLI walk checks the registry and each human pass is exercised
+directly. This adds no animal lookup and infers no species from a build.
+
+**Residuals** none.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

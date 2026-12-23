@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM667: human sources refuse a module that states another species (a minor, for 0.14)
+
+A dog module could receive human gnomAD constraint scores because both species have a gene
+called IGF1. Human-only passes now raise `SpeciesMismatch` before a fetch or write, including
+when a local snapshot can answer. The CLI names the taxon, pass and source and exits 1.
+`enrich` warns and skips its human links without writing a resolution row. Citation lookup
+with `literature` still runs. Human modules and specs without a stated species keep their
+previous behaviour.
+
 ## 2026-12-23 — RM652: a module can state its species and an unknown build warns (a minor, for 0.14)
 
 Authors can give an NCBI taxon id in `species` and a display label in `species_name`.

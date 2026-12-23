@@ -86,6 +86,7 @@ from just_dna_enricher.net import (
     retry_if_transient,
 )
 from just_dna_enricher.parquet_reads import SnapshotRow
+from just_dna_enricher.pass_species import _require_species
 
 logger = logging.getLogger(__name__)
 
@@ -566,6 +567,7 @@ def enrich_ld_pairs(
     client: LdClient | None = None,
 ) -> LdPairsResult:
     """Fill `ld_pairs.csv` for every study row naming a `proxy_rsid`."""
+    _require_species(spec_dir, pass_name=enrich_ld_pairs.__name__)
     spec_dir = Path(spec_dir)
     target = sidecar_path(spec_dir, LD_PAIRS_CSV, error=LdError)
     if write:

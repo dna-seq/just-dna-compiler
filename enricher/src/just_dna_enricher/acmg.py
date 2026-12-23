@@ -86,6 +86,7 @@ from just_dna_enricher.net import (
     could_not_ask_reason,
     raise_if_retired,
 )
+from just_dna_enricher.pass_species import _require_species
 from just_dna_enricher.verdict import Verdict
 from just_dna_enricher.verification import examples, ran, skipped
 
@@ -670,6 +671,7 @@ def verify_acmg_sf(
     judgement, so unlike the `clin_sig` cross-check there is no reason to hold this one at a warning.
     It does **not** escalate an `unverifiable` — see `_disagreement`.
     """
+    _require_species(spec_dir, pass_name=verify_acmg_sf.__name__)
     variants = _resolve_variants(variants, spec_dir)
     # A provisioned snapshot is used without being named. The builder shipped before the cache did,
     # so the accurate list was reachable only by passing `--sf-list` on every invocation — and the
