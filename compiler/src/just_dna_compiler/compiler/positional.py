@@ -14,15 +14,11 @@ from just_dna_compiler.compiler.table_checks import _examples, _haplotype_refere
 from just_dna_compiler.compiler.tables import TABLE_KINDS, _model_rows, _Tables
 from just_dna_compiler.compiler.variant_checks import _check_build_coordinates, _CoordinateTable
 from just_dna_compiler.resolution import (
-    _authored_conflict,
     _chrom,
-    _hostable_loci,
-    _settle_mirrored_spellings,
+    _positional_outcome,
     _start,
-    _stated_allele,
     names_locus,
     resolve_positional_rows,
-    usable_loci,
 )
 from just_dna_compiler.resolution_findings import skipped_cross_build
 
@@ -86,6 +82,7 @@ def _apply_positional_resolution(
     resolve: bool = True,
     refused_haplotypes: frozenset[int] = frozenset(),
     resolution_unread: bool = False,
+    resolution_consulted: bool = False,
 ) -> tuple[list[str], bool]:
     """Join the injected `resolution.csv` onto every positional 0.4-family table (RM43).
 
@@ -152,6 +149,7 @@ def _apply_positional_resolution(
                     _model_rows(rows, HaplotypeRow),
                     ref_gaps=report.ref_gaps if report is not None else None,
                     refused=refused,
+                    empty_resolution=resolution_consulted and not resolution_table,
                 )
             )
         if report is None:
@@ -247,55 +245,42 @@ def _table_row_key(row: BaseModel, genome_build: str) -> str | None:
     )
 
 
+# Clause order is stable even in a table with several different reasons.
+_WITHHELD_CLAUSES = {
+    "absent": "without a placement — no resolution.csv row places them — run `just-dna-enricher enrich` first",
+    "several": "at more than one locus, so the compiler leaves them unplaced rather than picking",
+    "no_host": "where the row's own allele contradicts every candidate locus",
+    "conflict": "where the authored identity differs from the placement",
+    "undecided": "with spelling recorded as undecided",
+}
+
+
 def _withheld_detail(
     rows: list[BaseModel], resolution_table: dict[str, list[ResolutionRow]], genome_build: str
 ) -> str:
     """Explain the residue using the fill's hosting, mirror and authored-cell decisions (RM632)."""
-    several = rejected = 0
-    conflicts: list[str] = []
+    counts = dict.fromkeys(_WITHHELD_CLAUSES, 0)
+    examples: dict[str, list[str]] = {}
     for row in rows:
         key = key_variant(_table_row_key(row, genome_build) or "")
-        candidates = usable_loci(resolution_table.get(key), genome_build)
-        if not candidates:
+        outcome = _positional_outcome(row, resolution_table.get(key), genome_build)
+        arm, locus = outcome.arm, outcome.locus
+        if arm is None:
             continue
-        # As in resolve_positional_rows, hosting selects among multiple candidates only.
-        # A sole placement reaches the authored-cell check directly, even with no stated allele.
-        statement = _stated_allele(row)
-        if statement is not None and len(candidates) > 1:
-            candidates = _hostable_loci(candidates, statement)[0]
-            if len(candidates) > 1:
-                candidates, _ = _settle_mirrored_spellings(statement, candidates, set(), genome_build)
-        if not candidates:
-            rejected += 1
-        elif len(candidates) > 1:
-            several += 1
-        else:
-            locus = candidates[0]
-            conflict = _authored_conflict(row, locus)
-            if conflict is None:
-                continue
-            sentence, undecided = conflict
-            start = _start(row)
-            placement = f"{locus.chrom}:{locus.start}"
-            if start is not None and start != locus.start and not undecided:
-                conflicts.append(f"{key}: authored start={start}, placement {placement}")
-            else:
-                conflicts.append(f"{placement} — {sentence}")
-    total = several + rejected + len(conflicts)
-    if not total:
-        return "no resolution.csv row places them — run `just-dna-enricher enrich` first"
+        counts[arm] += 1
+        if outcome.field is not None and locus is not None:
+            examples.setdefault(arm, []).append(
+                f"{key}: authored {outcome.field}={outcome.value}, placement {locus.chrom}:{locus.start}"
+            )
     reasons = []
-    if several:
-        reasons.append(
-            f"{several} at more than one locus, so the compiler leaves them unplaced rather than picking"
-        )
-    if rejected:
-        reasons.append(f"{rejected} where the row's own allele contradicts every candidate locus")
-    if conflicts:
-        count = len(conflicts)
-        examples = _examples(conflicts)
-        reasons.append(f"{count} where the authored identity differs from the placement ({examples})")
-    return f"resolution.csv names {total} of them: " + "; ".join(reasons)
+    for arm, clause in _WITHHELD_CLAUSES.items():
+        count = counts[arm]
+        if count:
+            detail = f"{count} {'row' if count == 1 else 'rows'} {clause}"
+            if arm in examples:
+                detail += f" ({_examples(examples[arm], separator=', ')})"
+            reasons.append(detail)
+    return "; ".join(reasons)
 
 
 def _check_positional_joinability(
@@ -321,7 +306,8 @@ def _check_positional_joinability(
       the compiler leaves it rather than picking one — the same refusal `resolve_from_table` makes,
       and not something an enrich re-run fixes;
       A single candidate can also disagree with an authored cell. The half-coordinate note
-      counts the shape alone, so the detail must still name that disagreement.
+      counts the shape alone, so the detail must still name that disagreement. A recorded
+      undecided spelling is reported separately, since it establishes no disagreement.
     * **nothing** in the table names the key at all, which an enrich run does fix;
     * the fill **never ran** (`fill_applied=False` — `--no-resolve`, a non-GRCh38 module), in which
       case the coordinates may well be right there and untried. That third branch is why the flag is a

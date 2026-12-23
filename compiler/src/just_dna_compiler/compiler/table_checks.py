@@ -325,7 +325,11 @@ def _cross_validate_phase_ambiguity(
 
 
 def _haplotype_reference_gaps(
-    rows: list[HaplotypeRow], *, ref_gaps: dict[int, str] | None, refused: frozenset[int]
+    rows: list[HaplotypeRow],
+    *,
+    ref_gaps: dict[int, str] | None,
+    refused: frozenset[int],
+    empty_resolution: bool,
 ) -> list[str]:
     """Count distinct definitions relying on an implied ref after the fill or its skip (RM593, RM636).
 
@@ -337,7 +341,8 @@ def _haplotype_reference_gaps(
     """
     skipped = ref_gaps is None
     if ref_gaps is None:
-        ref_gaps = {i: "no fill ran" for i, row in enumerate(rows) if row.ref is None}
+        reason = "resolution.csv was read and holds no rows" if empty_resolution else "no fill ran"
+        ref_gaps = {i: reason for i, row in enumerate(rows) if row.ref is None}
     by_gene: dict[str | None, list[int]] = defaultdict(list)
     for index, row in enumerate(rows):
         if index not in refused:
@@ -386,9 +391,9 @@ def _haplotype_reference_gaps(
     return warnings
 
 
-def _examples(groups: list[str], limit: int = 3) -> str:
+def _examples(groups: list[str], limit: int = 3, *, separator: str = "; ") -> str:
     """`e.g. A, B, C (+N more)` — the shape `pgx_draft` already uses for a repeated finding."""
-    shown = "; ".join(groups[:limit])
+    shown = separator.join(groups[:limit])
     extra = len(groups) - limit
     return f"e.g. {shown}" + (f" (+{extra} more)" if extra > 0 else "")
 

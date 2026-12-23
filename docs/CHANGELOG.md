@@ -41,14 +41,18 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
-## 2026-12-23 — RM632: compiler warnings explain withheld placements, missing bases and phase (a patch, for 0.13.1)
+## 2026-12-23 — RM632, RM635, RM636, RM649, RM655: compiler warnings explain placement, reference gaps, phase and licensing (a patch, for 0.13.1)
 
-`positional_rows_unjoinable` keeps “have no chrom+start”. Its detail now separates several loci,
-an allele that fits none of them and an authored coordinate that disagrees with the placement
-(RM632). `haplotype_site_without_ref` counts only accepted definitions (RM635) and says “no fill
-ran” once per module when a skipped fill leaves a needed reference empty (RM636).
+`positional_rows_unjoinable` keeps “have no chrom+start”. It counts missing placements, several
+loci, an allele that fits none, a conflicting authored cell and an undecided spelling separately
+(RM632). `haplotype_site_without_ref` excludes refused rows even when `variants.csv` shares
+a withdrawn rsID with a haplotype (RM635). It says “no fill
+ran” once per module when a skipped fill leaves a needed reference empty. A header-only table
+gets “resolution.csv was read and holds no rows” instead (RM636).
 `diplotype_phase_ambiguous` qualifies “a phased consumer resolves it” with “where the sites share
-one phase set” (RM649). The warning codes and the compiled tables stay the same.
+one phase set” (RM649). `source_row_unused` and `source_terms_unrecorded` name the roster
+the compiler read, `licensing.csv` or the deprecated `sources.csv`, and show up to three names
+beside the total (RM655). The warning codes and the compiled tables stay the same.
 
 ## 2026-12-23 — RM659 (S255): `enrich_expression`'s plan counts the window inclusively (a patch, for 0.13.1)
 

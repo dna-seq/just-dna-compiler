@@ -38,11 +38,12 @@ from just_dna_compiler.compiler import (
     reverse_module,
     validate_spec,
 )
-from just_dna_compiler.resolution import resolve_positional_rows
+from just_dna_compiler.compiler.positional import _WITHHELD_CLAUSES, _withheld_detail
+from just_dna_compiler.resolution import _POSITIONAL_REASONS, _positional_outcome, resolve_positional_rows
 from just_dna_format.base import authored_field_names, derive_variant_key
 from just_dna_format.binning import HeteroplasmyRow
 from just_dna_format.pgx import HaplotypeRow, PharmVariantRow
-from just_dna_format.resolution import ResolutionRow
+from just_dna_format.resolution import ResolutionRow, authored_coordinate_key
 from pydantic import ValidationError
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
@@ -312,8 +313,9 @@ def test_several_loci_are_left_unplaced_rather_than_picked(tmp_path: Path) -> No
     result = compile_module(spec, tmp_path / "out2")
     finding = [w for w in result.warnings if w.startswith("pharm_variants.csv:")]
     assert len(finding) == 1
-    assert "at more than one locus" in finding[0]
-    assert "allele" not in finding[0]
+    assert "1 row at more than one locus" in finding[0]
+    assert "rather than picking" in finding[0]
+    assert "the row's own allele contradicts every candidate locus" not in finding[0]
 
 
 def test_a_locus_the_genotype_contradicts_is_not_used(tmp_path: Path) -> None:
@@ -827,9 +829,13 @@ def test_metaprs_half_coordinate(tmp_path: Path, placement: str) -> None:
         if placement == "absent":
             assert "no resolution.csv row places them" in warning
         else:
-            assert f"authored start={start}" in warning
-            assert f"{locus['chrom']}:{locus['start']}" in warning
-            assert "more than one locus" not in warning and "allele" not in warning
+            assert "1 row where the authored identity differs from the placement" in warning
+            assert (
+                f"{term['rsid']}: authored start={start}, placement {locus['chrom']}:{locus['start']}"
+                in warning
+            )
+            assert "more than one locus" not in warning
+            assert "the row's own allele contradicts every candidate locus" not in warning
 
 
 def test_no_host_is_not_a_choice_between_loci(tmp_path: Path) -> None:
@@ -843,4 +849,72 @@ def test_no_host_is_not_a_choice_between_loci(tmp_path: Path) -> None:
     )
     checked = validate_spec(spec)
     (line,) = [w for w in checked.warnings if "have no chrom+start" in w]
-    assert "allele" in line and "more than one locus" not in line
+    assert "1 row where the row's own allele contradicts every candidate locus" in line
+    assert "more than one locus" not in line
+
+
+def test_mixed_reasons_use_one_example_shape(tmp_path: Path) -> None:
+    loci = _rows(_EXAMPLES / "apoe_epsilon" / "resolution.csv")
+    examples = []
+    pharm = []
+    resolution = []
+    for locus in loci:
+        key, chrom, start, ref = (locus[k] for k in ("rsid", "chrom", "start", "ref"))
+        other = locus["alts"]
+        pharm.append(f"{key},,,{other},APOE,{other}/{other},simvastatin,c\n")
+        resolution.append(f"{key},{key},{chrom},{start},{ref},{other},GRCh38,0,manual,resolved,\n")
+        examples.append(f"{key}: authored ref={other}, placement {chrom}:{start}")
+    pharm.append("rs4149056,,,,SLCO1B1,C/C,simvastatin,c\n")
+    spec = _pharm_module(tmp_path / "spec", pharm="".join(pharm), resolution="".join(resolution))
+    result = compile_module(spec, tmp_path / "out")
+    assert result.success and result.manifest is not None, result.errors
+    (detail,) = [w for w in result.manifest.compilation.warnings if "have no chrom+start" in w]
+    assert "no resolution.csv row places them" in detail
+    assert f"{len(examples)} rows where the authored identity differs from the placement" in detail
+    assert ", ".join(examples) in detail
+    assert detail.count("; ") == 1
+    assert "contradicts the resolution table" not in detail
+
+
+def test_locus_without_start_counts_as_missing_placement() -> None:
+    source = _rows(_EXAMPLES / "apoe_epsilon" / "resolution.csv")[0]
+    locus = ResolutionRow.model_validate({k: v for k, v in source.items() if v and k != "start"})
+    row = HaplotypeRow(haplotype_name="ε3", rsid=locus.rsid, allele=locus.ref)
+    table = {locus.variant_key: [locus]}
+    report = resolve_positional_rows([row], table)
+    assert (row.chrom, row.start, row.ref) == (locus.chrom, None, locus.ref)
+    assert report.unplaced_absent == 1
+    assert "1 row" in _withheld_detail([row], table, locus.genome_build)
+
+
+def test_every_withheld_arm_has_its_own_fill_reason_and_detail() -> None:
+    source = next(r for r in _rows(_STARS / "resolution.csv") if r["rsid"] == "rs12248560")
+    locus = ResolutionRow.model_validate({k: v for k, v in source.items() if v})
+    row = next(
+        HaplotypeRow.model_validate(r) for r in _rows(_STARS / "haplotypes.csv") if r["rsid"] == locus.rsid
+    )
+    assert locus.start is not None
+    shifted = locus.model_copy(update={"start": locus.start + 5})
+    undecided = shifted.model_copy(
+        update={
+            "authored_event": "undecided",
+            "judged_coordinate": authored_coordinate_key(row.chrom, row.start, row.ref),
+        }
+    )
+    seen: set[str] = set()
+    for subject, loci in (
+        (row, []),
+        (row, [locus, shifted]),
+        (row.model_copy(update={"allele": "G"}), [locus, shifted]),
+        (row, [shifted]),
+        (row, [undecided]),
+    ):
+        table = {locus.variant_key: loci}
+        arm = _positional_outcome(subject, loci, locus.genome_build).arm
+        assert arm is not None
+        seen.add(arm)
+        result = resolve_positional_rows([subject], table)
+        assert result.ref_gaps == {0: _POSITIONAL_REASONS[arm]}
+        detail = _withheld_detail([subject], table, locus.genome_build)
+        assert {key for key, clause in _WITHHELD_CLAUSES.items() if clause in detail} == {arm}
+    assert seen == _POSITIONAL_REASONS.keys() == _WITHHELD_CLAUSES.keys()

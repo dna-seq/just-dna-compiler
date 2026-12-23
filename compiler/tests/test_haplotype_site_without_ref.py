@@ -178,7 +178,7 @@ def test_refused_definition_does_not_count(tmp_path: Path, defect: str) -> None:
     assert [w for w in checked.warnings if _PHRASE in w] == expected
 
 
-@pytest.mark.parametrize("route", ["absent", "disabled", "cross_build"])
+@pytest.mark.parametrize("route", ["absent", "disabled", "cross_build", "header_only"])
 @pytest.mark.parametrize("strict", [False, True])
 def test_no_fill_warns_once_across_genes(tmp_path: Path, route: str, strict: bool) -> None:
     example = _EXAMPLES / "cyp2c9_warfarin_grch37" if route == "cross_build" else _PAIRS
@@ -186,6 +186,10 @@ def test_no_fill_warns_once_across_genes(tmp_path: Path, route: str, strict: boo
     rows = _read(spec / "haplotypes.csv")
     if route == "absent":
         (spec / "resolution.csv").unlink()
+
+    if route == "header_only":
+        resolution = spec / "resolution.csv"
+        resolution.write_text(resolution.read_text().splitlines(keepends=True)[0])
 
     resolve = route != "disabled"
     checked = validate_spec(spec, strict=strict, resolve_with_ensembl=resolve)
@@ -205,9 +209,38 @@ def test_no_fill_warns_once_across_genes(tmp_path: Path, route: str, strict: boo
     for result in (checked, built, built.manifest.compilation):
         assert result.warnings_summary.get(_CODE) == 1
         (line,) = [w for w in result.warnings if _PHRASE in w]
-        assert f"{len(sites)} site(s) with null ref (no fill ran)" in line
+        reason = "resolution.csv was read and holds no rows" if route == "header_only" else "no fill ran"
+        assert f"{len(sites)} site(s) with null ref ({reason})" in line
         extra = f" (+{len(sites) - 3} more)" if len(sites) > 3 else ""
         assert line.endswith("; ".join(sites[:3]) + extra)
         assert "no usable resolution row" not in line
     if route == "cross_build":
         assert "resolution_skipped_cross_build" in checked.warnings_summary
+
+
+def test_withdrawn_definition_shared_with_snp_core(tmp_path: Path) -> None:
+    spec = shutil.copytree(_PAIRS, tmp_path / "spec")
+    rows = _read(spec / "haplotypes.csv")
+    (star,) = [r for r in rows if r["gene"] == "TPMT" and r["haplotype_name"] == "*2"]
+    key = star["rsid"]
+    loci = _read(spec / "resolution.csv")
+    locus = next(r for r in loci if r["rsid"] == key)
+    (spec / "variants.csv").write_text(
+        f"rsid,genotype,state,conclusion\n{key},{locus['ref']}/{star['allele']},risk,TPMT\n"
+    )
+    (spec / "studies.csv").write_text(f"rsid,pmid\n{key},30447069\n")
+    locus.update(rsid_status="withdrawn", chrom="", start="", ref="", alts="", vrs_id="", status="not_found")
+    _write(spec / "resolution.csv", loci)
+    accepted = [r for r in rows if r["gene"] == star["gene"] and r["rsid"] != key]
+    names = {r["haplotype_name"] for r in accepted}
+    bare = {r["variant_key"]: r["rsid"] for r in loci if not r["ref"]}
+    sites = {f"{r['chrom']}:{r['start']}" for r in accepted} & bare.keys()
+    assert sites
+    for result in (validate_spec(spec), compile_module(spec, tmp_path / "out")):
+        assert len([e for e in result.errors if "WITHDRAWN" in e and key in e]) == 1, result.errors
+        (line,) = [w for w in result.warnings if _PHRASE in w and star["gene"] in w]
+        assert key not in line
+        assert f"{len(sites)} site(s) with null ref (no base on the resolution row)" in line
+        for site in sorted(sites)[:3]:
+            listed = {r["haplotype_name"] for r in accepted if f"{r['chrom']}:{r['start']}" == site}
+            assert f"{site} {bare[site]} ({len(names - listed)} of {len(names)})" in line

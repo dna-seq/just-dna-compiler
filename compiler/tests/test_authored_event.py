@@ -25,6 +25,7 @@ from typing import Any
 
 import pytest
 from just_dna_compiler.compiler import _POSITIONAL_TABLE_KINDS, compile_module, reverse_module
+from just_dna_compiler.compiler.positional import _withheld_detail
 from just_dna_compiler.resolution import resolve_from_table, resolve_positional_rows
 from just_dna_format.binning import HeteroplasmyRow
 from just_dna_format.pgx import HaplotypeRow, PharmVariantRow
@@ -241,3 +242,15 @@ def test_the_verdict_survives_the_round_trip(tmp_path: Path, verdict: str) -> No
     assert first.manifest.artifact.digest == second.manifest.artifact.digest
     if verdict == "same_event":
         assert _contradictions(one.warnings) == []
+
+
+def test_joinability_withholds_an_undecided_spelling() -> None:
+    row = HaplotypeRow(haplotype_name="*1", rsid=RSID, start=AUTHORED_START, allele="G")
+    locus = _locus("undecided", judged=authored_coordinate_key(None, AUTHORED_START, None))
+    table = {RSID: [locus]}
+    report = resolve_positional_rows([row], table)
+    assert report.ref_gaps == {0: "spelling recorded as undecided"}
+    detail = _withheld_detail([row], table, locus.genome_build)
+    assert "1 row with spelling recorded as undecided" in detail
+    assert "authored identity differs" not in detail
+    assert f"{RSID}: authored start={AUTHORED_START}, placement {locus.chrom}:{locus.start}" in detail
