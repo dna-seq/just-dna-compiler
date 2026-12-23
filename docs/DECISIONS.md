@@ -365,3 +365,19 @@ Why, in the person's words: "Free audit basically + time saving item". The consu
 use, and running it beside the review rounds costs the cycle no time. Rejected: the preview as its own step that the
 cycle waits on before the first review round (RELEASE_CYCLE § Minors, step 6, by the 2026-11-26 parity rule, which no
 `Dn` records), and an INTEGRATION file whose deadline was the cut.
+
+## D26 — `meta.csv` gains rule order and a count, as optional columns; no rules table (2026-12-22)
+
+The person, in the pm's session, on [desk #910](https://github.com/fogbank-isles/desk/issues/910), quoting the pm's question
+"Should I record option 1 plus min_count as your decision for 0.14 and close #910 with it?": "Yes, and proceed to
+building detailed proposal". Their test for the choice: "The key to the decision here lies in reference. If something
+other than models shall benefit from rules and may reference rules strings, then opt 2 makes sense. If it is tigthly
+coupled to models, then columns."
+
+So 0.14 adds optional columns to `meta.csv`: a name for the rule set a row belongs to, a rank inside it, the outcome when
+no rule fired, and `min_count`, how many of the rows its members match must hold. The columns' spelling, semantics and
+artifact shape are the proposal's ([proposals/PROPOSAL_0_14.md](proposals/PROPOSAL_0_14.md)). Why: by the person's test,
+nothing outside `meta.csv` references a rule today. The one candidate found is a scored interaction term in
+`model_terms.csv`, which nobody has asked for. Rejected: a rules table (a new table kind at full authored cost with one
+referencing table), and a `COUNT(…)` operator in the member grammar (every consumer's parser grows). Not decided here: a
+phase condition ("in trans"), which the proposal puts as a question.

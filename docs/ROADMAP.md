@@ -1577,6 +1577,8 @@ has a warning code, which is dropped on the error path today, so part of this is
 
 **Moved here from `ROADMAP_0_8.md` at the 0.8.0 cut (2026-11-05)**, unchanged but for the file it sits in: its combination half (the meta-table) shipped in 0.8 ([ROADMAP_HISTORY § RM28](ROADMAP_HISTORY.md#rm28--the-combination-half-the-meta-table)), and the decisions it was built to are in [history/ROADMAP_0_8.md](history/ROADMAP_0_8.md#rm28--meta-conclusions-the-combination-halfs-decisions-shipped-in-08). What waits is the predicate half's remainder (open-world negation, OR, *trans* phase), parked on the corpus below.
 
+**Partly unparked, the pm (2026-12-22, D26):** "any two pathogenic variants in gene X" goes into 0.14 as `meta.csv`'s `min_count`, with the *trans* condition put as a question, and this item closing when it ships, in [PROPOSAL_0_14 § 7](proposals/PROPOSAL_0_14.md).
+
 **RM302's residual (the lead, 2026-11-28).** RM302 gave variants, diplotypes, pharmacogenomic variants and bins optional lay and concise wordings of their conclusion in 0.10; registers for a `meta.csv` row wait for this item, since a meta-conclusion's predicate half decides what such a row concludes.
 
 **Severity** medium (after the corpus) · **Status** open — **a minor, parked** · *before parking:* parked on a corpus — **and halved on 2026-08-13**:
@@ -3150,7 +3152,7 @@ fired", a no-call rule, and k-of-n (10 rows today). The licence: the article pri
 "non-commercial use" beside a CC BY 2.5 link. Commercial use is unknown, not granted (`@no-named-licence`), and is a
 point for a lawyer. Shape: A (widen `meta.csv` with a handle, a rank and a fall-through outcome), B (a rules table,
 about 7 authored columns) or C (a bounded count in the member grammar). **For the even minor's interview, the pm's
-default A.** Asked as desk #910 (2026-12-21, under the 0.14 interview #909); the build takes A if it is still open. Specs and outputs on the overlay `pm/surveys` `rm587/` (9a57149).
+default A.** **Decided: A, plus a `min_count` column (the person, 2026-12-22, D26, desk #910); the build is [PROPOSAL_0_14](proposals/PROPOSAL_0_14.md).** Specs and outputs on the overlay `pm/surveys` `rm587/` (9a57149).
 
 ## RM590 — the `resolution_not_injected` warning says "No resolution.csv" for a header-only table too
 
@@ -4885,7 +4887,7 @@ whether the third reason is already decided elsewhere (the half-coordinate note)
 
 ## RM633 — `RsidStatus.live_asked` reads `True` for an rsID the answer store replayed, so a caller cannot tell a stored answer from a request that went out
 
-**Severity** low · **Status** open — **a minor, proposed** (S245, just-module-creator, 2026-12-22, its tester's F297; read at `v0.12.3` 192a2c51; the docstring half is a patch on `main`, landed with the answer) · **Owner** enricher (`identifiers.RsidStatus`, `identifiers._check_rsids_with_history`, `eutils.EutilsClient.esummary`) · *related* RM529, `@unreachable-not-absent`, `@the-tier-that-answered-is-part-of-the-answer`
+**Severity** low · **Status** open — **a minor, decided: the even minor after 0.12 (0.14), candidate 1** (sized by the pm 2026-12-22: a new public field) (S245, just-module-creator, 2026-12-22, its tester's F297; read at `v0.12.3` 192a2c51; the docstring half is a patch on `main`, landed with the answer) · **Owner** enricher (`identifiers.RsidStatus`, `identifiers._check_rsids_with_history`, `eutils.EutilsClient.esummary`) · *related* RM529, `@unreachable-not-absent`, `@the-tier-that-answered-is-part-of-the-answer`
 
 **What happens.** `identifiers.py:882` sets `status.live_asked = batch.failure is None if ask_live else None`. The answer
 store sits inside `EutilsClient.esummary` (`eutils.py:337`, `SourceAnswers.read`), below the batch, so a uid answered
@@ -4915,7 +4917,7 @@ whether an `esummary` request went out.
 
 ## RM634 — `lookup_citation`'s not-open-access finding predicts what the caller can check against, and carries no code
 
-**Severity** low · **Status** open — **a minor, proposed** (S246, just-module-creator, 2026-12-22, its tester's F290; read at `v0.12.3` 192a2c51) · **Owner** enricher (`lookup._check_availability`), compiler (`hints.Finding`) · *related* RM257, `@warning-text-is-api`, `@warning-code-names-the-finding`, `@finding-loses-its-code-at-a-boundary`
+**Severity** low · **Status** open — **a minor, decided: 0.13, candidate 1** (sized by the pm 2026-12-22: a wrong statement, reworded and coded in one step so the reporter moves once) (S246, just-module-creator, 2026-12-22, its tester's F290; read at `v0.12.3` 192a2c51) · **Owner** enricher (`lookup._check_availability`), compiler (`hints.Finding`) · *related* RM257, `@warning-text-is-api`, `@warning-code-names-the-finding`, `@finding-loses-its-code-at-a-boundary`
 
 **What happens.** `_check_availability` (`enricher/src/just_dna_enricher/lookup.py:1503`) appends the info finding "not
 open access: a quote can only be checked against the abstract, where a miss is not a verdict" whenever Europe PMC
@@ -5010,7 +5012,7 @@ pre-flight keeps its own count. No other resolution path, strictness rule or par
 
 ## RM640 — a definite PubMind draft is still `needs_upgrade`: `upgraded()` derives the ClinVar `pathogenic`/`benign` flag from any source's `clin_sig`, and the PubMind drafter deliberately leaves it blank
 
-**Severity** low · **Status** open — **a minor, proposed** (a residual of RM624, filed by the lead 2026-12-22; the pm sizes it) · **Owner** format (`VariantRow.upgraded`, `derive.pathogenic_from_clin_sig`/`benign_from_clin_sig`) + enricher (`pubmind_draft`) · *related* RM624, RM134
+**Severity** low · **Status** open — **a minor, decided for 0.13, its meaning asked on the desk** (sized by the pm 2026-12-22, RM640 and RM641 as one item; default: the flags mirror the row's `clin_sig` whoever made the call, since `clinvar` is its own column and says whether ClinVar holds the variant) (a residual of RM624, filed by the lead 2026-12-22; the pm sizes it) · **Owner** format (`VariantRow.upgraded`, `derive.pathogenic_from_clin_sig`/`benign_from_clin_sig`) + enricher (`pubmind_draft`) · *related* RM624, RM134
 
 **What happens.** RM624 made the three source-folding drafters write `direction` and `stat_significance` beside the
 `state` their fold implies, so a draft is born upgraded. For ClinVar and MITOMAP the four definite calls are now fixed
@@ -5041,7 +5043,7 @@ The MITOMAP half of the same question is RM641.
 
 ## RM641 — the MITOMAP drafter sets the ClinVar `pathogenic`/`benign` flags from MITOMAP's own call, including for alleles absent from the ClinVar snapshot
 
-**Severity** low · **Status** open — **a minor, proposed** (a residual of RM624, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`mitomap_draft`) + format (the flags' field descriptions) · *related* RM624, RM171
+**Severity** low · **Status** open — **a minor, decided for 0.13, its meaning asked on the desk** (sized by the pm 2026-12-22, RM640 and RM641 as one item; default: the flags mirror the row's `clin_sig` whoever made the call, since `clinvar` is its own column and says whether ClinVar holds the variant) (a residual of RM624, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`mitomap_draft`) + format (the flags' field descriptions) · *related* RM624, RM171
 
 **What happens.** `mitomap_draft` folds MITOMAP's VCEP class into `clin_sig`, `state` (and since RM624 `direction`
 and `stat_significance`), and also sets `pathogenic=True` or `benign=True` from the same call ("The 0.3 booleans are
@@ -5124,7 +5126,7 @@ join mypy's scope.
 
 ## RM646 — a 200 whose JSON has the wrong shape reaches a client's caller as `TypeError`, outside the client's exception contract
 
-**Severity** low · **Status** open — **a minor, proposed** (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (the network clients: `gnomad`, `ensembl`, `litvar`, `eutils`, `strchive`; the readers `net._json_object`/`_json_array`, `parquet_reads._required_text`) · *related* RM544, `@client-exception-contract`
+**Severity** low · **Status** open — **a minor, decided: 0.13** (sized by the pm 2026-12-22: a breach of the clients' written contract, on the readers RM544 touched) (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (the network clients: `gnomad`, `ensembl`, `litvar`, `eutils`, `strchive`; the readers `net._json_object`/`_json_array`, `parquet_reads._required_text`) · *related* RM544, `@client-exception-contract`
 
 **What happens.** A successful reply whose JSON parses but holds the wrong type at a node (a list where a variant
 object belongs) raises `TypeError` from the shape reader the client calls. Reproduced on `build/rm544p3` (e0bd139a):
