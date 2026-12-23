@@ -17,6 +17,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     `test_meta_phase.py`'s cases are reconstructed and marked) as a new RMn with `.claude/file-item.py`, name it in
     RM28's Residuals line; RM587's residual is built. Then RM652 (waits on this lane) and PROPOSAL_0_14 § 10's waves.
   - **0131-clients** reviewed (Opus r1 + Codex r2 + lead fix 0bd13b74: the partial currency record names withheld ids).
+  - **21:00 UTC:** meta.csv lane acceptance red on 4 registry tests only (12945 passed); fixed by the lead (fb2112a8,
+    pushed), remaining gates running by hand (`scratchpad/meta-gates.sh`), then land on 0.14 and file RM28's
+    residual. 0131-clients: main merged in (RM662 conflict in `verification_records.py` joined: both details), its
+    touched tests running, then its acceptance.
   - **0131-enricher round 1 committed** (then main with RM662 merged in 7dd79a32, pushed to
     `build/0131-enricher`): read and accepted, the help wording the lead's. **Acceptance queue now: meta.csv lane
     (running) → 0131-clients → 0131-enricher → 014-rm647 (d9721aa7, reviewed; wire text the lead's).**
