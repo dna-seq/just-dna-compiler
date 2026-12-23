@@ -5,7 +5,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
-- **STATE AT 20:55 UTC 2026-12-23** (after a /clear; supersedes the 20:25 bullet where they differ).
+- **STATE AT 20:33 UTC 2026-12-23** (after a /clear; supersedes the 20:25 bullet where they differ; the 20:25 stamp read ahead).
   - **Landed:** the meta.csv lane on 0.14 (dfb96ae0, pushed; touched tests 516 passed). RM28's residual filed as
     **RM663** on main (5031a852), main merged into 0.14 and RM28's Residuals line names RM663 (pushed).
   - **0131-compiler round 1 read and accepted** (839ef1c3 on `build/0131-compiler`, pushed; touched tests 210 passed;
@@ -13,7 +13,12 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **Acceptance queue:** 0131-clients (running since 20:18) → 0131-enricher (7dd79a32) → 014-rm647 (d9721aa7) →
     0131-compiler (839ef1c3).
   - **014-pgs:** an Opus subagent's first read running, report to `data/interim/review-014-pgs-r1.md`.
-  - **Next:** RM652 build (meta lane landed), RM594+RM592; RM625, RM533 after 0131-enricher lands.
+  - **Codex building since ~20:30 UTC (items `data/interim/items014/`, logs `codex-out/014-*`):** `014-rm652` (species,
+    the lead decided the shape: flat `species` taxon int + `species_name`), `014-rm594` (RM594 + RM592's typed counter),
+    `014-rm496` (half 2, supplement search; the lead's setup 5bf7e502 adds the `[supplements]` extra, locked). Each:
+    review (Opus first read is fine), then the acceptance queue.
+  - **Next:** RM266 after RM594 lands (both per-gene manifest fields); RM625, RM533 after 0131-enricher lands and main
+    merges into 0.14; wave 3's lanes (RM607, RM555) after 014-pgs lands (all register in `CACHE_LANES`).
 - **STATE AT 20:25 UTC 2026-12-23** (reset at 360k; everything pushed; supersedes the 19:35 bullet below where they differ).
   uv: `UV_CACHE_DIR=$HOME/.cache/uv`, tests `uv run --no-sync --offline`, niced.
   - **Acceptance queue (one at a time):** 0131-clients **running** (9628cbd7, main merged in) → 0131-enricher (7dd79a32,
