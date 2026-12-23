@@ -32,6 +32,9 @@ Review bundles live in `data/interim/review-014-*.md`; item briefs in `data/inte
   - **014-rm625** (G6PD plain names, spaces dropped, skips by reason) and **014-rm533** (F508del carriers, spelling C,
     placed on the deletion locus) raw builds, started ~22:45 UTC. Review each (Opus first read fine; judge P3/P7 and
     `content_signature` yourself: RM533 must not respell the shipped `CTT/CTT` rows).
+- **014-rm658** (sides of an impact threshold, `items014/item-rm658.md`) and **014-rm642** (one activity-score
+  value on both CPIC routes, `items014/item-rm642.md`) raw builds, started 22:55 UTC: neither waits on another item.
+  Review each, then acceptance.
 - **Next 0.14 builds:** RM266 after RM594 lands (both per-gene manifest fields); RM607 and RM555 after 014-pgs lands
   (all register in `CACHE_LANES`), then RM608; RM609's row model; RM378 last (PROPOSAL_0_14 § 10's waves). Before
   writing a brief, `git log -S` its named surface. Brief: `codex-build.sh prepare NAME origin/0.14`, then `brief WT
