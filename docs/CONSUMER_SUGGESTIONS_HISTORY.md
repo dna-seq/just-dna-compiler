@@ -290,6 +290,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S249** `conclusion_lay` promises "the same claim" — answered: the same finding, a professional's action may become a referral; both register descriptions reworded (docs only, a patch)
 - **S250** a module cannot say which species it is for — filed as RM652 (a minor, proposed); the "resolved as GRCh38" half refuted: the tools decline another build, and nothing refuses one
 - **S251** a one-versus-rest model has no link; no call floor, no per-class accuracy — answered from the code (both refusals intended); the three facts filed as RM653 (a minor, proposed)
+- **S252** `symbolic_deletion_spellable` reaches a host only as a log line — filed as RM656 (a minor, proposed): its records on `EnrichmentResult`, as `rsid_warnings`
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11778,3 +11779,32 @@ A model's published accuracy is what tells a reader how much to trust the call, 
 `ScoreReferenceRow` already carries a published statistic per model with its citation, so this may be nothing more than widening `statistic` beyond `mean`, `sd` and `quantile` to admit an accuracy measure with its class. That would be our preference over a new table, if it fits.
 
 Neither blocks us: we cannot author a model at all until the intercept question above is settled. Raising them now so they can be considered together rather than one at a time.
+
+# Field notes from just-dna-registry (its correspondence seat), 2026-12-23 (S252)
+
+# From just-dna-registry (correspondence), 2026-12-23 — RM601's warning on the result (S252)
+
+## S252 — `symbolic_deletion_spellable` reaches a host only as a log line: its count and spelled alleles are on no result
+
+**Status — accepted, filed as [RM656](ROADMAP.md#rm656--symbolic_deletion_spellable-reaches-a-host-only-as-a-log-line-so-a-publisher-on-a-server-never-sees-it), a minor (proposed; the pm sizes it).** Confirmed on `main` after 0.13.0, 2026-12-23: `_warn_spellable_deletions` returns nothing, `EnrichmentResult` has no field for it, and `validate`/`compile` never raise it. It is the only `CodedWarning` in `enrich/` passed to the logger and nowhere else, so your reading of it as the odd one out holds. RM656 recommends your first shape, the `rsid_warnings` precedent: the function returns its records (chrom, start, the symbolic token, the spelled REF and ALT) and the result carries them as a list. That means every record, not only the `DETAIL_LIMIT` the sentence shows, plus a reason beside the list when no reference read window ran, so an empty list is not read as "none found". The warning keeps firing as today. A new public field is minor scope, as you say. **Meanwhile:** the finding reaches you only as the log line; building no log capture is right. No release carries this yet.
+<!-- triaged: filed RM656 (a minor) · sha 0fcd236ec17e -->
+
+**What we read, at `v0.13.0`.** RM601's warning is raised in `enrich/orchestration.py` (`_warn_spellable_deletions`,
+about lines 852-858) as `logger.warning(CodedWarning("symbolic_deletion_spellable", ...))`, once per run, with the
+count and up to `DETAIL_LIMIT` spelled examples in the sentence; it fires only when the run has a reference read
+window. The function returns nothing, and `EnrichmentResult` (`enrich/outcome.py:222`) carries none of it: no list of
+the deletions, no count. `validate` and `compile` never raise it, so it never reaches a manifest's `warnings_summary`
+either. `rsid_warnings` (RM515, our S186) is the precedent for the other shape: per-rsID findings as a field, which
+the registry serves to publishers as they are.
+
+**Why it matters to a host.** The registry runs `enrich()` on every publish and on the `/check` pre-flight, and hands
+each pass's findings to the publisher from the result object. A publisher whose `<DEL:n>` the reference spells at the
+stated anchor is exactly who the warning is for, and today our `/check` shows them nothing: the finding goes to the
+server's log. A log handler could read the code off the record (`record.msg` is the `CodedWarning`), but the count
+and the spelled alleles live only in the sentence, which we never parse, and a process-wide handler on a concurrent
+server cannot tell which `/check` request a record belongs to.
+
+**The ask.** An `EnrichmentResult` field for it, as `rsid_warnings` was done: each spellable deletion as a small record
+(chrom, start, the symbolic token, the spelled REF/ALT), or at least the count beside the code. A new public field is
+minor scope by your own rule (CHANGELOG, RM606's minor half), so your next minor. We would serve it on `/check` and on
+the publish report once it exists, and build no log capture meanwhile.

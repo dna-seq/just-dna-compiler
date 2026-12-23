@@ -4214,6 +4214,27 @@ model facts have no home.
 
 **Not asked:** finding the skin model's intercepts. Its paper prints none, so the format's refusal stands.
 
+## RM656 — `symbolic_deletion_spellable` reaches a host only as a log line, so a publisher on a server never sees it
+
+**Severity** low · **Status** open — **a minor, proposed** (a new public field on `EnrichmentResult`; the pm sizes which minor) (S252, just-dna-registry's correspondence seat, 2026-12-23, at v0.13.0) · **Owner** enricher · *related* RM601, RM515, `@warning-code-names-the-finding`, `@dont-discard-computed`, `@finding-loses-its-code-at-a-boundary`
+
+**What is missing, confirmed on main after 0.13.0.** RM601's warning is computed in
+`enrich/orchestration.py` (`_warn_spellable_deletions`): the count and up to `DETAIL_LIMIT` spelled examples go into
+one `logger.warning(CodedWarning("symbolic_deletion_spellable", ...))` sentence, and the function returns nothing.
+`EnrichmentResult` carries no field for it, and `validate`/`compile` never raise it, so no manifest's
+`warnings_summary` holds it either. It is the only `CodedWarning` in `enrich/` passed to the logger and nowhere else;
+the resolver's findings travel as returned lists. A host serving many requests (the registry's `/check` and publish
+report) cannot attribute a process-wide log record to a request, and the count and spellings live only in the sentence.
+
+**Recommended.** As RM515 did for `rsid_warnings`: `_warn_spellable_deletions` returns its records, each a small
+typed record (chrom, start, the symbolic token, the spelled REF and ALT), and `EnrichmentResult` carries them as a
+list beside the warning, which keeps firing as today. The whole list, not only `DETAIL_LIMIT` of it: the cap is the
+sentence's, not the finding's (`@dont-discard-computed`). An empty list must stay distinguishable from "not checked"
+(no reference read window): a `*_not_checked` reason beside it, as `clin_sig_not_checked` does.
+
+**Downstream.** The registry serves it on `/check` and on the publish report once it exists, and builds no log capture
+meanwhile.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

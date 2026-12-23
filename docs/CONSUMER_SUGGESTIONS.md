@@ -54,27 +54,3 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
-
-# Field notes from just-dna-registry (its correspondence seat), 2026-12-23 (S252)
-
-## S252 — `symbolic_deletion_spellable` reaches a host only as a log line: its count and spelled alleles are on no result
-
-**What we read, at `v0.13.0`.** RM601's warning is raised in `enrich/orchestration.py` (`_warn_spellable_deletions`,
-about lines 852-858) as `logger.warning(CodedWarning("symbolic_deletion_spellable", ...))`, once per run, with the
-count and up to `DETAIL_LIMIT` spelled examples in the sentence; it fires only when the run has a reference read
-window. The function returns nothing, and `EnrichmentResult` (`enrich/outcome.py:222`) carries none of it: no list of
-the deletions, no count. `validate` and `compile` never raise it, so it never reaches a manifest's `warnings_summary`
-either. `rsid_warnings` (RM515, our S186) is the precedent for the other shape: per-rsID findings as a field, which
-the registry serves to publishers as they are.
-
-**Why it matters to a host.** The registry runs `enrich()` on every publish and on the `/check` pre-flight, and hands
-each pass's findings to the publisher from the result object. A publisher whose `<DEL:n>` the reference spells at the
-stated anchor is exactly who the warning is for, and today our `/check` shows them nothing: the finding goes to the
-server's log. A log handler could read the code off the record (`record.msg` is the `CodedWarning`), but the count
-and the spelled alleles live only in the sentence, which we never parse, and a process-wide handler on a concurrent
-server cannot tell which `/check` request a record belongs to.
-
-**The ask.** An `EnrichmentResult` field for it, as `rsid_warnings` was done: each spellable deletion as a small record
-(chrom, start, the symbolic token, the spelled REF/ALT), or at least the count beside the code. A new public field is
-minor scope by your own rule (CHANGELOG, RM606's minor half), so your next minor. We would serve it on `/check` and on
-the publish report once it exists, and build no log capture meanwhile.
