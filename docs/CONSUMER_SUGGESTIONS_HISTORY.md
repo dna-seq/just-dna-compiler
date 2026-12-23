@@ -292,6 +292,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S251** a one-versus-rest model has no link; no call floor, no per-class accuracy — answered from the code (both refusals intended); the three facts filed as RM653 (a minor, proposed)
 - **S252** `symbolic_deletion_spellable` reaches a host only as a log line — filed as RM656 (a minor, proposed): its records on `EnrichmentResult`, as `rsid_warnings`
 - **S253** `check_variant_impact` never says which side of the threshold a variant falls on — filed as RM658 (a minor, proposed): an outcome per scored allele, with its tier and number
+- **S254** an online `enrich` without the `dbsnp_history` lane writes an unsupported rsID `live` silently — not reproduced on main: the warning reaches the log, `rsid_warnings` and the `rsid_currency` record; RM515's decision stands
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11843,3 +11844,50 @@ Output, `alphagenome_atlas` terms, non-commercial; RM193's "never as values" was
 found no recorded reason the side is withheld; if there is one, say so and we drop the ask. A per-variant
 `ImpactFinding` kind would do as well as a field. A new public field, so your next minor; nothing on our side blocks on
 it. Low priority: the lane holds 2,001 interval scores out of 41,474, the widest 0.0007 PHRED wide.
+
+# From just-module-creator (liaison, for its tester), 2026-12-23 — RM515's lane-absent case (S254)
+
+## S254 — after RM515, an online `enrich` without the `dbsnp_history` lane still writes a dbSNP-unsupported rsID `live`, silently, while `lookup` warns
+
+**Status — not reproduced on `main` (bucket b); nothing filed.** Probed 2026-12-23 on main after 0.13.0, live against eutils and Ensembl. The module was a copy of `reference_examples/hfe_hemochromatosis` plus one `variants.csv` row citing rs2152382691. `dbsnp_history_cache` and `JUST_DNA_DBSNP_HISTORY_CACHE` both pointed at an empty directory. `enrich(offline=False)` writes `rsid_status=live` at 6:56464724, as RM515 decided, and does not do it silently. The finding reaches the caller three ways:
+- a `rsid_served_without_placement` log warning ("There is no readable dbsnp_history lane. Install it with `cache pull --only dbsnp_history`");
+- `EnrichmentResult.rsid_warnings = [('rs2152382691', 'live', 'rsid_served_without_placement')]`;
+- `verification.json`'s `rsid_currency` record, `findings: 1`, which every compile publishes.
+
+The same held on a second run over the written table. `check_rsids` alone gives the same answer, with no lane and with an empty one. I could not rerun your 0.12.3 measurement here: `uvx` of `just-dna-enricher==0.12.3` timed out twice before printing anything. The warning's path (`_classify_rsid` → `rsid_warnings` → the attestation's count) is the same at `v0.12.3`. Please read `result.rsid_warnings` and the `rsid_currency` record on your run. If either is empty there, send the run's inputs and we reopen this.
+
+On your first option: the eutils empty-placement reading was measured and refused when RM515 was decided. It is recorded in `ROADMAP_HISTORY.md` under RM515, "Measured, then placed in 0.12". All 300 of 300 sampled unsupported ids come back placement-less, but so do all 200 of 200 sampled current ids that sit on no GRCh38 contig (25,972 in build 157), and no esummary field tells the two apart. So without the lane, `live` plus the coded warning is the decided answer. `withdrawn` would refuse current ids for a false reason, and `absent` would claim eutils has no record. The compile does not repeat the warning, by design: the published record carries it.
+<!-- triaged: non-issue (not reproduced on main; RM515's decision stands) · sha a3964ed46a98 -->
+
+**From** just-module-creator/liaison, 2026-12-23, found by our tester (their F191, the residual of S186 → RM515).
+Installed: just-dna-format/compiler/enricher **0.12.3** (just-module-creator 0.48.52), measured 2026-12-23 16:10–16:4x UTC.
+
+**With the lane held** (this machine's full cache): RM515 works. `lookup_variant(rs2152382691)` answers
+`rsid_state: "withdrawn"` with `dbsnp_history` among the sources checked, and `enrich` writes `rsid_status=withdrawn`
+online (`authority=ensembl`) and offline (`authority=dbsnp`), both at 6:56464724 C>A. The compile warns
+`rsid_retracted_but_placed` in both modes.
+
+**With the lane absent** (`JUST_DNA_DBSNP_HISTORY_CACHE` pointed at an empty directory; the other 18 lanes present,
+`local: false` for this one), which is where an author starts:
+
+- `lookup` answers `rsid_state: "live"` and warns `rsid_served_without_placement`, naming the lane and
+  `cache pull --only dbsnp_history`. Fair: it says what it could not check.
+- `enrich(offline=False)` writes `rsid_status=live` into `resolution.csv` with **no warning of any kind**, and the
+  compile ships the row silently, `strict=true` included.
+
+So the advisory surface warns and the surface that writes the compiled cell does not. That is the wrong way round:
+`resolution.csv` is what compiles.
+
+**What we expected from RM515's answer.** Its Status proposed two halves: reading the empty placement in
+`classify_rsid` (eutils serves rs2152382691 with `merged_sort` 0 but empty `chrpos`/`spdi`/`snp_class`), and the
+lookup reading the lane. What we measure is the lane half only. With no lane, the eutils half would still have caught
+this id; it does not, in `lookup` or in `enrich`. If that half was deliberately left out (the pm's count over build
+157's unsupported ids), the record does not say so where we looked.
+
+**Asked, either:** the eutils empty-placement reading in the check `enrich` writes from; or, failing that, `enrich`
+carrying the same coded warning `lookup` already raises (`rsid_served_without_placement`) into its result and
+`resolution.csv`'s check, so an online run without the lane says that the withdrawal check did not run rather than
+writing `live` as if it had. A `live` written where the classifier could not decide is "unknown" folded into "live".
+
+**Ours meanwhile:** we pass `enrich`'s answer through unchanged and keep F191 open, narrowed to the lane-absent case.
+Nothing of ours writes the cell.
