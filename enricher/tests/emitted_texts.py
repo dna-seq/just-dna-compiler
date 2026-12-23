@@ -80,6 +80,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Text("assertions", "the clinical-assertion pass is skipped this run"),
     Carried("assertions", "is present but not usable", "test_unreadable_lane.py"),
+    Carried("caches", "state licence sources or a reason for their absence", "test_cache_lanes.py"),
     Carried(
         "caches", "the citations half did not download", "test_the_clinvar_rebuild_carries_both_halves.py"
     ),

@@ -2839,6 +2839,15 @@ attribution duty in prose; when a field ships it serves it as `licence` beside `
   writes the licence keeps writing it, as the guard's evidence.
 - `CacheLane.terms` gets its `#:` comment (the gate, not the licence) in the same build.
 
+**Built (2026-12-23, on the `0.14` branch).** Every lane names its `licence_sources` in
+`TERMS_BY_SOURCE` or states a `no_licence_sources_reason`. Construction enforces that choice.
+The ACMG workbook states no licence, so the lane gives the reason. MANE keeps its notice.
+Tests compare the keys with producers' `release_lanes` and check the licences the builders already
+write against their lanes. The declared-use gate and group terms are unchanged. Candidate 2 was
+excluded as sized. No builder or `LaneStatus` field changed.
+
+**Residuals** none
+
 ## RM585 — the ClinVar draft's "kept unjudged" warning says the links were drafted, counted before the cap and the PMID check drop some
 
 **Severity** low · **Status** open — **a patch, decided** (the lead, 2026-12-19, a residual of RM575's build; sized by the pm 2026-12-20) · **Owner** enricher · *related* RM575, RM495
@@ -4178,6 +4187,194 @@ synonym goes to a GET (R2-C, one extra request, no wrong answer).
 test's matrix gains rows holding one good and one bad subject, over live, replay and two batches, asserting the good
 one is still answered. The replay walk covers every `answers.read(` caller as one mechanism (R2-B). The synonym arm
 withholds under every name the record carries (R2-C); a non-record value going to GET stays as its docstring says.
+
+## RM652 — a module cannot state its species, and any `genome_build` string compiles
+
+**Severity** medium · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-23: one lane after the `meta.csv` rules; an absent `species` is stored as absent, and a derived answer reads a known build, see the entry) · proposed (an optional spec and manifest field with its checks; a feature, so an even minor; the pm sizes which) (S250, just-module-creator's liaison relaying just-module-creator#17, and [dna-seq/just-dna-compiler#59](https://github.com/dna-seq/just-dna-compiler/issues/59), both raised by antonkulaga, 2026-12-23) · **Owner** format (`ModuleSpecConfig`, the manifest), compiler (the checks) · *related* RM15, RM68, `@build-in-manifest-only`, `@build-injected`, `@sig-not-build-independent`, `@optional-column-legal`
+
+**What is missing.** Nothing in a module says which organism it is about. `Identity` holds namespace, name and
+version; `ModuleSpecConfig.genome_build` and the manifest's `genome_build` are free strings. A consumer that must keep
+human modules off a dog's genome, and the other way round (just-dna-lite, once curators publish animal modules), can
+only read a naming convention.
+
+**What a non-GRCh38 build gets today, measured 2026-12-23 on main after 0.13.0.** Not a GRCh38 reading: the tools
+decline. `grch37_build` relabelled `CanFam3.1` compiles with "genome_build is 'CanFam3.1': GA4GH VRS allele identity
+is GRCh38-only (RM15), so 3 variant(s) are keyed by coordinate instead"; `hfe_hemochromatosis` relabelled the same
+skips its GRCh38 `resolution.csv` ("Resolution-table fill skipped: compiler is GRCh38-bound, module genome_build is
+'CanFam3.1'") and reports `fully_resolved: False`. What is missing is a refusal: `genome_build: banana` validates
+with the same warning, so a typo and a real assembly read alike. `artifact.digest` covers the parquet bytes and the
+build lives in the manifest (`@build-in-manifest-only`): the GRCh37 and CanFam3.1 compiles share one
+`artifact.digest` and differ in `content_signature`, which hashes a non-default build.
+
+**Recommended shape.**
+
+1. **An optional `species` on `ModuleSpecConfig` and the manifest**: the NCBI taxon id (`9606`), with the binomial
+   beside it as a label the compiler checks for form only. Optional, so every published module keeps validating
+   (Principles 3 and 8).
+2. **A known-assembly table in the format** (GRCh38, GRCh37, T2T-CHM13 → 9606; others added as data when a curator
+   brings one): where both `species` and `genome_build` are stated and the table says they disagree, the compile
+   refuses. A new field's own check refuses nothing already published.
+3. **A warning, not a refusal, for a `genome_build` the table does not know**, naming the known spellings. Refusing it
+   would invalidate modules that validate today (Principle 3); a refusal waits for the next major's list.
+
+**The pm's fork: what an absent `species` means.** (a) Unknown, the house's third arm: a consumer withholds, so
+every published module reads as "species not stated" until recompiled with the field. (b) Derived from a known
+human build, so today's GRCh38 and GRCh37 modules read as human without a recompile, and an unknown build stays
+unknown. (b) costs a derivation rule a reader must know; (a) costs every consumer a gap until authors recompile.
+
+**Refused: refusing every non-GRCh38 build until RM15** (module-creator's candidate). `reference_examples/grch37_build`
+and `cyp2c9_warfarin_grch37` validate on purpose, so it breaks Principle 3; and the tools already decline rather than
+answer wrongly. **Not gated on RM15:** stating a species and checking it against the build needs no multi-build
+resolution, so this does not wait for that undated major.
+
+**What the field must keep, beyond legality.** The reporter asks for a statement that is *checked*, and
+`artifact.digest` does not attest it: it covers the parquet bytes, which a build or species label does not move.
+So `species` is part of what the rows mean, as a non-default `genome_build` is, and feeds `content_signature` the same
+way (only when stated, so every published signature stays byte for byte; Principle 4, `integrity.content_signature`'s
+"Build-aware, by omitting the default"). `reverse_module` must write it back into `module_spec.yaml`, or the round trip
+drops it (Principle 7; `@build-in-manifest-only` is the precedent, where three paths lost the build). The
+unknown-build warning needs a code of its own, a new member of the closed `VALID_WARNING_CODES`: an old-reader break,
+listed in the minor's upgrade note.
+
+**Downstream.** just-module-creator's `scaffold_module` and dossiers take the field when `describe_table` returns it;
+just-dna-lite filters on it. The reporter's survey (issue #59, 2026-12-23): dog, cattle, cat and horse have no
+genome-wide study catalogue, no published polygenic scores and no population frequency reference, so a consumer
+reading a non-human `species` should expect those tables absent rather than empty. That is the consumer's to render,
+and an argument for this field landing before anything that depends on it.
+
+**Decided, the pm (2026-12-23): absent stays absent, and the reading is derived.** Neither arm of the fork is taken whole.
+The manifest carries `species` only when the author stated it, so nothing is filled in on their behalf. The format gains
+one public function over the manifest: the stated species; else the known-assembly table's species for its
+`genome_build`; else unknown. It says which of the three answered. So today's GRCh38 and GRCh37 modules read as human
+with no recompile, a consumer that wants only an author's statement can tell the two apart, and an unknown build with no
+`species` stays unknown (`@derived-not-stored`). The species is the taxon id; the binomial label is outside
+`content_signature`, so respelling it moves nothing.
+
+## RM653 — a published classification model cannot state a one-versus-rest fit, the probability below which it makes no call, or its accuracy per class
+
+**Severity** low · **Status** open — **a minor, decided: part 2 in 0.14, parts 1 and 3 in the even minor after it (0.16)** (sized by the pm 2026-12-23: the call floor is one optional column and rides the `meta.csv` lane; no published model in hand can use the other two) · proposed (a new `link` member, an optional `meta.csv` column, and a per-class reference statistic; a feature, so an even minor; the pm sizes which) (S251, antonkulaga on [dna-seq/just-dna-compiler#55](https://github.com/dna-seq/just-dna-compiler/issues/55), 2026-12-23, for just-dna-curation) · **Owner** format (`scoring`, `MetaRow`), compiler (the model checks and the round trip) · *related* RM542, `@vocabulary-on-field`, `@optional-column-legal`, `@field-description-is-a-claim`
+
+**What 0.13.0 holds, probed 2026-12-23.** `multinomial_logit` is one softmax over equations each fitted against one
+reference class: exactly one outcome row has empty `versus` and every other `versus` names it. A set where every
+outcome states `versus: rest` is refused ("needs one reference class with empty versus"), and a plain logistic link is
+refused by `validate_link` as ambiguous. An equation without its intercept is refused too ("needs exactly one constant
+and at least one locus term; found 0 constant and 6 locus term(s)"). So nothing is read wrongly today; three published
+model facts have no home.
+
+1. **A one-versus-rest ensemble.** By the reporter's reading of Walsh et al. 2017 (PMID 28500464, Table 2's footnote; not read here), the skin model is five
+   binomial fits, each class against the rest, presented together. The same betas read as one softmax give other
+   probabilities. Needs its own `link` member (a closed-vocabulary addition, so an old-reader break), with its own
+   rules: every class carries an equation and an intercept, no `versus`. How a consumer turns five independent
+   probabilities into one call (normalise, or take the largest) is a fact of the published model, so the member's
+   definition must state it, or a further column must.
+2. **A call floor.** IrisPlex's authors name no outcome below 0.7 (the reporter's citation, not read here). An optional `meta.csv` number in [0, 1]: a consumer
+   names no outcome below it; empty means no floor. Optional, so minor-legal.
+3. **Accuracy per outcome class** (by the reporter, the skin model's AUC runs 0.72 for pale to 0.97 for dark-black). Widening
+   `ScoreReferenceRow.statistic` does not fit on its own: the row has no class column, and `value` is defined "in the
+   model's score units", which an AUC is not. Needs a class column in the key and an accuracy member (AUC), or a small
+   table of its own; the pm picks.
+
+**Not asked:** finding the skin model's intercepts. Its paper prints none, so the format's refusal stands.
+
+**Decided, the pm (2026-12-23).** Part 2, the call floor, is built with 0.14's `meta.csv` rules: one optional number in
+[0, 1] on a scored set that yields class probabilities, refused elsewhere and refused where a set's rows state two
+values. The lane reads IrisPlex's 0.7 in the paper before an example states it. Parts 1 and 3 wait for 0.16: the one
+one-versus-rest model in hand prints no intercepts, so no module could use the member yet, and accuracy per class is
+description, not a term of the computation. Part 3 takes a class column and an accuracy member if the 0.16 interview
+finds no reason for a table of its own.
+
+## RM654 — `hint gene` and `hint trait` end in a traceback when their service is unreachable
+
+**Severity** low · **Status** open — **a patch, decided: 0.13.1** (sized by the pm 2026-12-23: with RM651) · proposed (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** enricher (`cli/lookup_commands.py`) · *related* `@client-exception-contract`, `@unreachable-not-absent`
+
+**What happens.** With HGNC unreachable (reproduced with `HTTPS_PROXY=http://127.0.0.1:9`), `just-dna-enricher hint
+gene MTHFR` prints a rich traceback ending `IdentifierUnavailable: https://rest.genenames.org/fetch/symbol/MTHFR could
+not be reached: [Errno 111] Connection refused`, exit 1. `hint trait EFO_0004340` does the same against OLS. The
+clients keep their contract (they raise the lane's `*Unavailable` type); the two commands never catch it, where
+`hint variant` and `hint citation` do and exit 1 with one line.
+
+**Fix.** Catch `IdentifierUnavailable` in both commands and exit 1 with one line naming the service and saying the
+answer is unknown, not that the symbol or term is retired. No `--offline`: there is no local HGNC or EFO table to
+answer from (RM650 parks the HGNC one), so an offline run could only say unknown. A test per command with a client
+that raises the lane's type.
+
+## RM655 — the two licence-roster warnings name `sources.csv` on a module whose roster is the deprecated `licensing.csv`
+
+**Severity** low · **Status** open — **a patch, decided: 0.13.1** (sized by the pm 2026-12-23: the codes stay; the changed text gets a CHANGELOG line, since a consumer greps it) · proposed (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** compiler (`compiler/manifest.py`) · *related* `@sidecar-name-and-place`, `@warning-text-is-api`
+
+**What happens.** A copy of `reference_examples/apoe_epsilon` (which keeps its roster in `licensing.csv`) with one
+unused `gnomad,frequency` row appended validates with `sources.csv declares 1 source(s) no table in this module uses:
+['gnomad']`. The module has no `sources.csv`; the author is sent to a file that is not there. The sibling
+`source_terms_unrecorded` ("sources.csv has no row for ...") spells the name the same way. No reference module fires
+either today, so nothing in the corpus showed it.
+
+**Fix.** Both messages name the file the roster was read from, resolved through `layout` as every sidecar's name is
+(`@sidecar-name-and-place`). The codes (`source_row_unused`, `source_terms_unrecorded`) do not change; the pinned
+phrases in COMPILER.md's catalogue and the tests keep their shape with the file name filled in. A test over both
+spellings for each warning.
+
+## RM656 — `symbolic_deletion_spellable` reaches a host only as a log line, so a publisher on a server never sees it
+
+**Severity** low · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-23: as recommended in its entry; lanes and passes, any wave) · proposed (a new public field on `EnrichmentResult`; the pm sizes which minor) (S252, just-dna-registry's correspondence seat, 2026-12-23, at v0.13.0) · **Owner** enricher · *related* RM601, RM515, `@warning-code-names-the-finding`, `@dont-discard-computed`, `@finding-loses-its-code-at-a-boundary`
+
+**What is missing, confirmed on main after 0.13.0.** RM601's warning is computed in
+`enrich/orchestration.py` (`_warn_spellable_deletions`): the count and up to `DETAIL_LIMIT` spelled examples go into
+one `logger.warning(CodedWarning("symbolic_deletion_spellable", ...))` sentence, and the function returns nothing.
+`EnrichmentResult` carries no field for it, and `validate`/`compile` never raise it, so no manifest's
+`warnings_summary` holds it either. It is the only `CodedWarning` in `enrich/` passed to the logger and nowhere else;
+the resolver's findings travel as returned lists. A host serving many requests (the registry's `/check` and publish
+report) cannot attribute a process-wide log record to a request, and the count and spellings live only in the sentence.
+
+**Recommended.** As RM515 did for `rsid_warnings`: `_warn_spellable_deletions` returns its records, each a small
+typed record (chrom, start, the symbolic token, the spelled REF and ALT), and `EnrichmentResult` carries them as a
+list beside the warning, which keeps firing as today. The whole list, not only `DETAIL_LIMIT` of it: the cap is the
+sentence's, not the finding's (`@dont-discard-computed`). An empty list must stay distinguishable from "not checked"
+(no reference read window): a `*_not_checked` reason beside it, as `clin_sig_not_checked` does.
+
+**Downstream.** The registry serves it on `/check` and on the publish report once it exists, and builds no log capture
+meanwhile.
+
+## RM657 — the offline currency line lists one source's release twice and does not say why
+
+**Severity** low · **Status** open — **a patch, decided: 0.13.1** (sized by the pm 2026-12-23: the changed text gets a CHANGELOG line) · proposed (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** enricher (`currency.unchecked_sentences`) · *related* `@warning-text-is-api`, `@write-the-sourcerow`
+
+**What happens.** `just-dna-enricher enrich <copy of hfe_hemochromatosis> --offline` reports `dataset currency: 5
+recorded release(s) unchecked (offline): clinvar clinvar_2026-06-27, clinvar clinvar_2026-06-27, ensembl ...`. The
+two clinvar entries are two legs, one per `sources.csv` row (`clinvar,resolution` and `clinvar,clin_sig_authority_call`),
+and `unchecked_sentences` prints each as `source recorded` without its layer, so the line reads as a duplicate. The
+same sentence goes into the verification record's `detail`.
+
+**Fix.** Name the layer in each entry (`clinvar/resolution clinvar_2026-06-27`); `DatasetCurrency.layer` is already
+there. The count stays per leg. A test with two layers of one source at one release.
+
+## RM658 — `check_variant_impact` with a threshold never says which side of it a variant falls on, and a refinement discards the Atlas's answer
+
+**Severity** low · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-23: lanes and passes, any wave; a field of outcomes, never a new finding kind) · proposed (a new public field or finding kind on `VariantImpactResult`; the pm sizes which minor) (S253, just-dna-registry's correspondence seat, 2026-12-23, at v0.13.0) · **Owner** enricher (`alphagenome_check`) · *related* RM193, RM630, `@dont-discard-computed`, `@the-tier-that-answered-is-part-of-the-answer`, `@pgx-research-only`
+
+**What is missing, confirmed on main after 0.13.0.** With `threshold` set, `check_variant_impact` puts every scored
+variant into `decided` whatever its side, `LocalScore.above()` has no caller anywhere in the tier, and `_refine` asks the
+Atlas and appends only the label to `refined`: the PHRED the Atlas returned is dropped. `VariantImpactResult` has no
+field for a side or a score, and the attestation and CLI print counts. So a caller who set a threshold learns how many
+variants were scored, never on which side any falls, and a refinement is a request on the caller's key whose answer is
+discarded. RM193(a)'s design said the Atlas resolves a straddling interval for a caller who needs a point.
+
+**Not a recorded withholding.** RM193's "never as values" is about stored columns from the Atlas's other 21 scorers
+(Output, non-commercial). The AVI snapshot (`alphagenome_avi`) is Permissive. A reported outcome on the result
+object is no stored column.
+
+**Recommended.** When `threshold` is set, one outcome per scored allele, keyed by the positional label
+`read_local_scores` uses: one rsID expands to one target per placed ALT, and those can fall on opposite sides. The outcome
+is `above` or `below` from the snapshot, `straddles` while unresolved, and the Atlas's side once refined. Each outcome
+carries the tier that answered it (snapshot or Atlas). The number too: the snapshot's `[phred_lo, phred_hi]`, and
+the refined PHRED under the Atlas's own terms (`declared_use` decides whether it travels, as for any Output). A field
+or a per-variant `ImpactFinding` kind; the builder picks, the attestation's counts stay as they are.
+
+**Decided, the pm (2026-12-23): a field, not a finding kind.** A side of a threshold is an answer the caller asked for,
+not a finding about the module, so it joins no count and no closed vocabulary. An allele the Atlas could not be asked
+about stays `straddles`, with the snapshot as its tier: unknown, never a side.
+
+**Downstream.** The registry reopens its Atlas leg on `/check?variant_impact=` once a refined variant carries its
+outcome.
 
 # Not format scope
 

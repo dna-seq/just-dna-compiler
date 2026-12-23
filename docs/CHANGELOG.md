@@ -49,6 +49,12 @@ Name the intercept row with `--intercept-row` or the report tells you it drafted
 `--packed coefficient` applies to every class column. The report counts appends by class and leaves
 existing rows unchanged.
 
+## 2026-12-23 — RM583: a host can read each cache lane's licence sources (a minor, for 0.14)
+
+The enricher's `CacheLane.licence_sources` names the keys to look up in `licensing.TERMS_BY_SOURCE`.
+A host can now show MITOMAP's attribution requirement even though `terms`, the declared-use gate,
+is `None`. Where the tuple is empty, `no_licence_sources_reason` explains why. No cache rebuild is needed.
+
 ## 2026-12-23 — RM628: consumers can read the Hub's release and tell why cache verification withheld an answer (a minor, for 0.14)
 
 `download.published_release(lane)` returns the label the Hub publishes before a consumer spends
@@ -70,6 +76,13 @@ A lone standard error in brackets still costs the row. The default reading is un
 record through `check_rsids`, `classify_rsid` and `lookup_variant` (the registry met it in production). It now
 reads an asked id as every other keyed reader does, so `12345`, `RS12345` and ` rs12345` are rs12345. Declaring
 the compare in `KEY_COMPARES` (parts 2 and 3) stays for 0.14.
+
+## 2026-12-23 — the 0.13.0 derivation record names RM601 (a patch, for 0.13.1)
+
+`DERIVATION_RECORDS["0.13.0"]` shipped empty, but RM601 is a corrected derivation: `enrich --rederive` on a
+coordinate-only haplotype site writes its authored alleles as ALTs into `resolution.csv` where 0.12 wrote none
+(INTEGRATION_0_13, corrected derivations). The record now names it, so `needs_rederive("0.12.3", "0.13.x",
+"resolution.csv")` answers `True` from 0.13.1 on; the 0.13.0 wheel answers from its empty record.
 
 ## 2026-12-23 — `v0.13.0`: format, compiler, enricher 0.13.0 (a minor, the `0.13` branch)
 

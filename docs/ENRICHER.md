@@ -2130,6 +2130,16 @@ lane's `.env` load exported in the same call, in any order of `lanes`; what the 
 earlier, an earlier load included, is still read. A key naming no lane raises `ValueError` before
 anything is read. A URL in `locations` raises `ValueError`. Use the `RemoteSnapshots` holder to
 read a remote lane and inspect the route on its answer.
+
+**A host can read the lane's licence before a pull (0.14, RM583).** For each key in
+`CacheLane.licence_sources`, read `licensing.TERMS_BY_SOURCE[key]` for the licence, attribution and
+notice. The Ensembl rsID index names the core's source. For an Ensembl group, consult
+`snapshot_group_terms` for its own licensor. The MITOMAP increment names both MITOMAP and ClinVar.
+MANE has a notice even though `SourceTerms.license` is `None`. An empty tuple instead requires a
+nonblank `CacheLane.no_licence_sources_reason` at construction, as for the ACMG workbook. With keys
+the reason must be `None`. `CacheLane.terms` still controls only the declared-use gate. Its `None`
+makes no statement about the licence or permission to redistribute.
+
 **A lane declares its size and a present one measures it (S97, RM229).** `CacheLane.approx_mb` is an
 order of magnitude in whole megabytes, measured on a provisioned box on 2026-09-11 and rounded up (`1`
 means *at most a megabyte*; Ensembl is ~15 000, the AVI lane ~30 000), so a first-run offer can decide

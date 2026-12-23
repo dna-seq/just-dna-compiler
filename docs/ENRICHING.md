@@ -238,6 +238,12 @@ The findings are recorded in `verification.json`, and a later `compile --strict`
 added since. After upgrading the enricher, re-run `enrich` on a module you mean to compile strictly, so
 the record, and the gate reading it, reflect the current checks (S78).
 
+Two 0.13 changes concern alleles a module states without an rsID. A haplotype site authored with `chrom`, `start`
+and `ref` and no rsID now gets its authored alleles as ALTs in `resolution.csv`; a row recorded before 0.13 keeps its
+empty ALTs until `enrich --rederive` replaces it, and a recompile then carries them (RM601). And an authored precise
+`<DEL:n>` is read against GRCh38 and reported as `symbolic_deletion_spellable`, with the deletion spelled out at its
+stated anchor; the token itself is left alone ([ENRICHER.md](ENRICHER.md#which-tables-ask-for-a-coordinate)).
+
 ### STRchive's grade for each repeat
 
 Run the dedicated pass against a locally provisioned STRchive lane. `enrich` does not run it. On a copy of
@@ -330,6 +336,33 @@ A study you add by hand clears a variant from that last report on the next run. 
 an earlier draft wrote on a method citation. [ENRICHER.md](ENRICHER.md#a-gene-panel-is-drafted-never-decided)
 has the rules.
 
+Since 0.13 the four drafters whose column a later check compares (ClinVar, PubMind, ClinPGx and CPIC) also write
+`draft_rows.csv`, one digest per row they drafted. Offline, from a built CPIC snapshot, into a freshly scaffolded
+`draft_mod`:
+
+```bash
+just-dna-enricher draft ./draft_mod --gene CYP2C9 --use non-commercial --offline
+head -3 draft_mod/draft_rows.csv
+```
+
+```text
+source,dataset,row_digest
+cpic,cpic_snapshot_b0ffd4c6f010,sha256:00cc3d697931ff75c568496fb357618339e51c42b6f87c9847a62c387f2d462b
+cpic,cpic_snapshot_b0ffd4c6f010,sha256:01d258c85e591f5777c6278b6ace63430911171a539ea39d2e5d100236f3bdc0
+```
+
+The file had 94 rows, one per drafted `allele_function.csv` row, the table CPIC's check compares. With it the
+check can tell a row still as drafted from one somebody edited, skip the copies and count them in the verification
+record's `drafted_copies` (RM560). Do not edit it. The compiler does not read it, and publishing and reversing
+leave it behind ([SCHEMAS.md](SCHEMAS.md#local-draft-provenance),
+[ENRICHER.md](ENRICHER.md#the-clinical-cross-check-clinicalpy-offline)).
+
+Two more 0.13 changes show in what a draft writes. A partial row that repeats a key the same batch already accepted
+counts as `repeated_in_batch` rather than `already_present` (RM562). And a definite ClinVar, MITOMAP or PubMind call now
+comes with its `direction` and `stat_significance=unknown`, CIViC writes `stat_significance=unknown` beside its
+axes, and a PubMind call sets `pathogenic` or `benign` the way ClinVar and MITOMAP already did, so a filled draft is
+not born needing an upgrade (RM624, RM640; [ENRICHER.md](ENRICHER.md#a-gene-panel-is-drafted-never-decided)).
+
 Drafting **appends, never mutates** — new rows go at the end, and a partial row validates by omission
 and matches on `match_on` rather than the natural key. Where a human must decide something, the
 drafter writes a **placeholder** rather than a plausible value, and a generated stub is built so that
@@ -389,6 +422,37 @@ other published allele to witness it. A **refused** row needs correction in
 the input before you draft it again. The [drafter reference](ENRICHER.md#drafting-a-papers-supplementary-model-terms-012)
 gives the reasons individually.
 
+Since 0.13 the report also counts the terms the table already held, and the ones whose cells differ (RM611).
+Re-run against the example with the 40-row fixture, offline, on a scratch copy in `./metaprs`:
+
+```bash
+just-dna-enricher draft-model-terms ./metaprs --file metaprs_weights.tsv \
+    --model metaprs_cad_supplement --phenotype "coronary artery disease" \
+    --source "Lu 2022 Eur Heart J metaPRS, Table S3" --citation pmid:35195259 \
+    --use unstated --column coefficient=metaprs_weight --offline
+```
+
+```text
+40 rows read; 0 terms added
+already_present: 38
+forward 0 (including 0 no_witness), flipped 0, stubbed 38, refused 0, zero dropped 2
+…
+```
+
+Offline, with no cached placement, every term is a `prs_supplement_strand_not_asked` stub, and all 38 are already
+in the table. With one coefficient changed in the file (rs36096196, 0.0392 to 0.0400) and `--dry-run`, the term is
+matched, left as it is, and listed with both values:
+
+```text
+40 rows read; 0 terms would be added
+already_present: 37
+differs: 1 (('metaprs_cad_supplement', '', 'rs36096196', '', '', ''): differs — coefficient: authored '0.0392' vs source 0.04 (left unchanged))
+…
+```
+
+From Python, `SupplementDraftResult.report` holds the same counts and `group_kinds` names each group's kind
+(RM615; [the drafter reference](ENRICHER.md#drafting-a-papers-supplementary-model-terms-012)).
+
 Here all 335 decidable terms were forward. The curator took that as evidence for the orientation of this
 particular table and filled the 175 stubs with its published effect alleles. The Catalog copy agreed on the
 counted alleles. The drafter itself withheld judgement on each ambiguous row. The curator also cleared the
@@ -442,19 +506,47 @@ just-dna-enricher cache status      # what each lane has, and what it is missing
 just-dna-enricher cache pull        # download what is published; --only <lane> for one
 just-dna-enricher cache prepare     # pre-provision: pull what is published, build what is not
 just-dna-enricher cache rebuild
+just-dna-enricher cache verify      # check the installed bytes; --only <lane> for one
 just-dna-enricher cache prune       # asks before deleting
 ```
 
-`cache status` prints one line per lane (three shown):
+`cache status` prints one line per lane (three shown, from a scratch cache base holding two lanes). Since 0.13 a
+present lane also names when and by which builder version it was built (RM561):
 
 ```text
-  ensembl       present  <base>/ensembl_variations  ensembl-variation-2026_07_13-vep116.0  14539.7 MB
-  opentargets   present  <base>/opentargets  opentargets_26.09  5455.6 MB
+  strchive      present  <base>/strchive  strchive_v2.29.1  built 2026-12-01T03:00:41Z  builder 0.9.0  0.5 MB
+  mane          present  <base>/mane  mane_grch38_v1.5  built 2026-12-14T20:48:28Z  builder 0.11.0  2.0 MB
   clinvar_gkm   absent   — ClinVar-GKM indels, the placement witness (RM292's checks, RM267); provision with `cache pull` or `clinvar-gkm build`
 ```
 
 `cache status` reads only, so it cannot see whether a lane's repository has anything published; a lane
 that can be pulled or built names both routes.
+
+`cache verify` checks the files a lane holds: against the digests in its own manifest, or, for a
+pulled lane, against the Hub release its pull record names. On the same scratch base:
+
+```bash
+just-dna-enricher cache verify --only strchive --only mane
+```
+
+```text
+strchive: cannot_say=0 differs=0 equal=1 missing=0
+mane: cannot_say=3 differs=0 equal=0 missing=0
+  cannot_say (3): There is no manifest sha256 and no pull record (built here or pulled before records existed).
+total: cannot_say=3 differs=0 equal=1 missing=0
+```
+
+With one byte appended to the STRchive file it exits 1:
+
+```text
+strchive: cannot_say=0 differs=1 equal=0 missing=0
+  differs STRchive-loci.json: The file size differs.
+total: cannot_say=0 differs=1 equal=0 missing=0
+```
+
+`--repair` moves a differing file aside so a pull can restore it. A full check reads every byte of each lane it
+checks, so `--only` keeps it to the lanes you name. A host calls `caches.verify_lanes` for the same answer
+([ENRICHER.md](ENRICHER.md#when-something-is-wrong-with-a-cache)).
 
 Since 0.10 `enrich` checks the HLA allele names in `allele_function.csv` against a pinned
 IPD-IMGT/HLA release, read from the `ipd_imgt_hla` lane. The lane is **per host** and has no published
@@ -771,6 +863,25 @@ Each compiles to its own parquet. Mind the size: the colocalisations of six vari
 CSV and a 6 MB parquet. `just-dna-enricher ld-pairs` is the other new derived pass, filling
 `ld_pairs.csv` from each study's `proxy_rsid` (online only).
 
+`alphagenome expression` fills `expression_effects.csv` from AlphaGenome's Atlas for one gene, and a whole gene
+takes most of an hour. Since 0.13 `--plan` checks the inputs and prints the interval and the cost without querying
+or writing (RM610). It reads the MANE lane, and works offline. On a scratch copy of
+`reference_examples/hfe_hemochromatosis`:
+
+```bash
+just-dna-enricher alphagenome expression ./hfe --gene HFE --use non-commercial --plan --offline
+```
+
+```text
+expression pass: querying 1,034,914 bp ≈ 3,104,742 SNVs; at the measured 1,091 SNVs/s that is about 47 minute(s). A whole gene plus its ±512 kb flanks is around 50 minutes, which is why this pass is not a genome-wide one.
+interval: 6:25575429-26610343
+plan for HFE  min_score: None  max_rows: 50000
+estimated cost: 3,104,742 SNVs, 2845.78 seconds
+```
+
+`--dry-run` on its own still queries. From Python the plan is `enrich_expression(..., plan_only=True)`
+([ENRICHER.md](ENRICHER.md#alphagenome-expression--the-axis-the-avi-artifact-threw-away-rm194--rm200)).
+
 ## 5. One command for the whole loop
 
 ```bash
@@ -843,6 +954,27 @@ unchecked: 0
 papers on a position node that no allele node claims: 4604
 allele-level questions answered position-level: rs10455872, rs2802292
 ```
+
+## Calling it from Python: what 0.13 added
+
+A host that runs the enricher in-process, rather than through the CLI, has these new surfaces. Each is described
+in the reference, and [Integrating 0.13](INTEGRATION_0_13.md#built-surfaces-a-consumer-calls) says what a caller
+changes:
+
+- `caches.verify_lanes(names, repair=False)`, the call behind `cache verify`, and
+  `LaneStatus.built_at` / `builder_version` ([the caches](ENRICHER.md#the-caches)).
+- `EnrichmentResult.own_verification_records`, which tells the records a run wrote from those an uploaded
+  `verification.json` brought (RM613).
+- `GwasResult.unanswered`, the rsIDs whose GWAS Catalog pages still timed out, and `enrich_gwas(client=...)` taking
+  any `GwasClient` (RM606, RM616; [GWAS effect sizes](ENRICHER.md#gwas-effect-sizes-gwaspy-online-only--rm90)).
+- `enrich_expression(..., plan_only=True)` (RM610, above).
+- A malformed JSON reply raises the client's own error, never a bare `TypeError` or `AttributeError`
+  (RM646; [the exception contract](ENRICHER.md#exception-contract--what-a-caller-catches-rm97--rm101)).
+- `citation_not_open_access`, the code on the finding that Europe PMC lists no open-access text, on the Python
+  result of a citation lookup; JSON keeps only the words (RM634;
+  [the literature pack](ENRICHER.md#the-literature-pack-literaturepy-online-only)).
+- `py.typed` in all three packages, so a type checker reads their hints (RM544;
+  [types at the boundaries](ENRICHER.md#types-at-the-reader-and-client-boundaries-013)).
 
 ## Where to go next
 

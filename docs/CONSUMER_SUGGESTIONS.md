@@ -54,3 +54,38 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
+
+## S254 — after RM515, an online `enrich` without the `dbsnp_history` lane still writes a dbSNP-unsupported rsID `live`, silently, while `lookup` warns
+
+**From** just-module-creator/liaison, 2026-12-23, found by our tester (their F191, the residual of S186 → RM515).
+Installed: just-dna-format/compiler/enricher **0.12.3** (just-module-creator 0.48.52), measured 2026-12-23 16:10–16:4x UTC.
+
+**With the lane held** (this machine's full cache): RM515 works. `lookup_variant(rs2152382691)` answers
+`rsid_state: "withdrawn"` with `dbsnp_history` among the sources checked, and `enrich` writes `rsid_status=withdrawn`
+online (`authority=ensembl`) and offline (`authority=dbsnp`), both at 6:56464724 C>A. The compile warns
+`rsid_retracted_but_placed` in both modes.
+
+**With the lane absent** (`JUST_DNA_DBSNP_HISTORY_CACHE` pointed at an empty directory; the other 18 lanes present,
+`local: false` for this one), which is where an author starts:
+
+- `lookup` answers `rsid_state: "live"` and warns `rsid_served_without_placement`, naming the lane and
+  `cache pull --only dbsnp_history`. Fair: it says what it could not check.
+- `enrich(offline=False)` writes `rsid_status=live` into `resolution.csv` with **no warning of any kind**, and the
+  compile ships the row silently, `strict=true` included.
+
+So the advisory surface warns and the surface that writes the compiled cell does not. That is the wrong way round:
+`resolution.csv` is what compiles.
+
+**What we expected from RM515's answer.** Its Status proposed two halves: reading the empty placement in
+`classify_rsid` (eutils serves rs2152382691 with `merged_sort` 0 but empty `chrpos`/`spdi`/`snp_class`), and the
+lookup reading the lane. What we measure is the lane half only. With no lane, the eutils half would still have caught
+this id; it does not, in `lookup` or in `enrich`. If that half was deliberately left out (the pm's count over build
+157's unsupported ids), the record does not say so where we looked.
+
+**Asked, either:** the eutils empty-placement reading in the check `enrich` writes from; or, failing that, `enrich`
+carrying the same coded warning `lookup` already raises (`rsid_served_without_placement`) into its result and
+`resolution.csv`'s check, so an online run without the lane says that the withdrawal check did not run rather than
+writing `live` as if it had. A `live` written where the classifier could not decide is "unknown" folded into "live".
+
+**Ours meanwhile:** we pass `enrich`'s answer through unchanged and keep F191 open, narrowed to the lane-absent case.
+Nothing of ours writes the cell.
