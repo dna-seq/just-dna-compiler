@@ -137,6 +137,8 @@ Open, in order:
    session a0237e4c's scratchpad). Filed **RM647**: part 1 a patch proposed (`_rsid_token`), parts 2 (the entry, `_lookup`
    built from it) and 3 (stays out of `REMOTE_LANES`, one comment line) a minor proposed. Told the reporter (654117504) and
    pm/lead (654117596, topic `RM647`, with the registry's RM419 unpark note, 654115115). Owed: the releases that carry it.
+   **Parts 2+3 built for 0.14** (the lead, d9721aa7 on `build/014-rm647`, 654446509; INTEGRATION_0_14 carries it): at
+   0.14's publish tell the registry it can drop its own `dbsnp_history` key reading.
    **The pm sized S245/S246 (654044728, 35e66b19):** RM634 in 0.13 (candidate 1), RM633 in 0.14.
 0al. **The pm sized (d7d2678c)**: RM626's fold a patch, its packed half 0.14 (`--packed FIELD`); RM627 a patch; RM628 0.14.
    module-creator told (653729005). Owed: the releases that carry them.
@@ -197,7 +199,8 @@ Open, in order:
    as a patch on main for 0.13.1 (worktree `rm659` unlocked, landed). Reporter told (654420042), lead/pm told
    (654421454, with two finds: four `test_atlas_client` tests red on october because the git-ignored `_atlas_protos/`
    sources are missing; `UV_CACHE_DIR=/data/uv` stalls a `uv run` since /data became btrfs, a scratch cache works).
-   Owed: tell module-creator when 0.13.1 is on PyPI (their test pins 60, goes to 63).
+   Owed: tell module-creator when 0.13.1 is on PyPI (their test pins 60, goes to 63). They asked for it again with RM662
+   (654444148): one word for both at the publish.
    **just-dna-lite holds no key for us yet** (the secretary, 654411667): the 0.13.0 diff (654333377) went to it again
    in plain text through desk-winternewt/secretary by direct message (654416695); all of it is public. Until lite's
    correspondence imports our key, send lite plain text through the secretary, never `--encrypt` alone.
