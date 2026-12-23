@@ -321,6 +321,7 @@ def test_required_any_of_agrees_with_each_models_own_validator() -> None:
     }
     identity_values = {
         "covariate": "constant",
+        "rule_set": "s",
         "link": "identity",
         "rsid": "rs1801133",
         "chrom": "1",
@@ -341,6 +342,9 @@ def test_required_any_of_agrees_with_each_models_own_validator() -> None:
         base = filler[name]
         for group in groups:
             cells = {**base, **{c: identity_values[c] for c in group}}
+            if name == "MetaRow" and group == {"rule_set"}:
+                # A rule names its outcome and its place in the ladder (RM28, 0.14).
+                cells.update(rule_rank=1, phenotype="p")
             if name == "ModelTermRow" and "covariate" not in group:
                 cells["effect_allele"] = "A"
             if name == "MetaRow" and "link" in group:

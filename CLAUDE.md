@@ -340,7 +340,7 @@ attached, and the rejected repair is usually the one that looks obvious from the
 - `export FOO=` outranks a `.env` where `unset FOO` does not; diagnose the two absences apart. `@credential-where-read`
 - A reproduced mechanism is not a diagnosis: check the run's `built_at` against the fix first. `@credential-where-read`
 - The dedup key decides which columns may become several rows, not the source's dialect. `@dedup-key-decides-rows`
-- `draft --allele` filters all three tables; `*1` is always kept. `@draft-allele-filter`
+- `draft --allele` filters all three tables and keeps the unique allele stating every site (`*38` for CYP2C19). `@draft-allele-filter`
 - An incidental call must not be able to discard finished work. `@incidental-call-isolated`
 - A client leaking its transport library's exception has no contract; retry, then translate, both legs. `@client-exception-contract`
 - Test the contract over every client, not the method on one. `@client-exception-contract`

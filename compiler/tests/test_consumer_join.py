@@ -59,6 +59,11 @@ to `CLNSIG`/`RS`, merged in sort order. No other line moves.
 **Extended 2026-12-15 for `hirisplex`'s MC1R insertion `rs312262906`** (`16:89919342 C>CA`, the module's one indel
 term), the same way: the window `16:89919242-89919443` from UCSC's hg38 API with its `ref` asserted, and the 137 records
 the `clinvar_2026-06-27` VCF holds there, INFO reduced to `CLNSIG`/`RS`. No other line moves.
+
+**Extended 2026-12-23 for `hart_2013`** with the same window bounds from the local indexed
+GRCh38.p14 FASTA (GCF_000001405.40), checking each REF. The local 2026-06-27 ClinVar VCF
+snapshot's per-chromosome parquet supplied the split alleles, variation IDs, raw CLNSIG
+and RS numbers. All added records were already minimal and left-aligned.
 """
 
 import gzip

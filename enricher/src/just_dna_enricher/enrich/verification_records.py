@@ -19,6 +19,7 @@ from just_dna_enricher.clinical import _MISS_NONE_HELD, ClinSigConflict, _incomp
 from just_dna_enricher.clinvar import clinvar_dataset_label
 from just_dna_enricher.currency import CurrencyCheck, summarize_currency
 from just_dna_enricher.grch37 import BuildDiagnosisResult
+from just_dna_enricher.identifiers import RsidStatus
 from just_dna_enricher.ipd_imgt_hla import HlaAssignmentCheck
 from just_dna_enricher.licensing import IPD_IMGT_HLA_TERMS
 from just_dna_enricher.placement import PlacementCheck
@@ -53,6 +54,29 @@ def _clin_sig_detail(conflicts: Sequence[ClinSigConflict]) -> str | None:
             named = examples([f"{c.variant_key} ({c.authored} vs {c.clinvar})" for c in group])
             parts.append(f"{len(group)} {label}: {named}")
     return "; ".join(parts)
+
+
+def _rsid_detail(found: Sequence[RsidStatus]) -> str | None:
+    """Which rsIDs dbSNP disagreed about, grouped by what to do about each (S256, RM662).
+
+    The compile's `verification_findings_recorded` sends the author to this record's `detail` for
+    which rows, and this was the one record that answered `null`: S70 exempted it because the verdict
+    is stamped on `resolution.csv`'s rows, a sidecar a reader of the published record may not open. A
+    stale id groups by dbSNP's state (a merge names its survivor); a live id with a warning groups by
+    the warning's code. `verification.examples` caps each group, as `_clin_sig_detail` does.
+    """
+    if not found:
+        return None
+    groups: dict[str, list[str]] = {}
+    for status in sorted(found, key=lambda s: s.rsid):
+        if not status.is_current:
+            label = status.state
+            name = f"{status.rsid} → {status.current}" if status.current else status.rsid
+        else:
+            label = status.warning.code if status.warning is not None else "warning"
+            name = status.rsid
+        groups.setdefault(label, []).append(name)
+    return "; ".join(f"{len(names)} {label}: {examples(names)}" for label, names in sorted(groups.items()))
 
 
 def _civic_release(reference: Path | None) -> str | None:
@@ -114,7 +138,7 @@ def _verification_records(
     civic_ref: Path | None,
     verify_rsids: bool,
     rsid_subjects: int,
-    rsid_findings: int,
+    rsid_found: Sequence[RsidStatus],
     pairs: PairCheck,
     pair_release: tuple[str | None, str | None],
     placement: PlacementCheck,
@@ -436,8 +460,9 @@ def _verification_records(
             ran(
                 "rsid_currency",
                 subjects=rsid_subjects,
-                findings=rsid_findings,
+                findings=len(rsid_found),
                 source="dbsnp",
+                detail=_rsid_detail(rsid_found),
             )
         )
     # rsID ↔ coordinate. This tier's half of a question the compiler asks too (`resolution._verify`

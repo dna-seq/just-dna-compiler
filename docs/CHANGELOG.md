@@ -48,6 +48,23 @@ The registry can read the same `KEY_COMPARES` entry the local reader uses for ea
 and return the row under the requested spelling. This also keeps DuckDB from rounding
 `rs345.1` into a match for rs345. The lane stays local.
 
+## 2026-12-23 — RM587: selector counts join the ordinary meta rows even among rules (a minor, for 0.14)
+
+The manifest now indexes `meta.parquet` directly, skipping rule rows. A count and a
+trans condition can share the same members (RM28). Both evaluators return canonical
+site keys. The Hart example credits its Ensembl placements, and the consumer join
+now checks all eight loci.
+
+## 2026-12-23 — RM587: Hart’s eye and skin rules retain their order and ties (a minor, for 0.14)
+
+A `meta.csv` rule can wait for earlier rules to fail, count distinct variants or require
+hits on opposite gene copies (RM28). The compiler puts these rows in `meta_rules.parquet`
+so existing readers cannot mistake them for independent combinations. The format evaluator
+keeps conflicts and withholds an answer when missing calls could change it. The new
+`hart_2013` example exercises all three ranks of the eye tree and the two independent
+skin decisions. A multinomial model can also state the class probability below which
+a consumer names no outcome (RM653 part 2).
+
 ## 2026-12-23 — RM656: hosts can read every spellable symbolic deletion from `enrich` (a minor, for 0.14)
 
 `EnrichmentResult.spellable_deletions` gives a host the position, symbolic token and spelled
@@ -98,6 +115,43 @@ A lone standard error in brackets still costs the row. The default reading is un
 record through `check_rsids`, `classify_rsid` and `lookup_variant` (the registry met it in production). It now
 reads an asked id as every other keyed reader does, so `12345`, `RS12345` and ` rs12345` are rs12345. Declaring
 the compare in `KEY_COMPARES` (parts 2 and 3) stays for 0.14.
+
+## 2026-12-23 — RM602: `enrich` keeps placements used only by a study lead (a patch, for 0.13.1)
+
+When a study names a variant by rsID and the variant gives only coordinates, the compiler can
+join the two through `resolution.csv`. Repeated `enrich --offline` runs now preserve the placement
+under the study's rsID. When `overrides.csv` supplies the placement, the original `not_found` row
+survives for that correction to apply to. If an earlier run dropped it, restore the row from a
+previous copy first.
+
+## 2026-12-23 — RM603: `draft --allele` keeps CPIC's reference for the gene (a patch, for 0.13.1)
+
+A fresh filtered CYP2C19 draft writes haplotype definitions and function rows for the requested
+alleles plus `*38`, and diplotypes whose two alleles are in that set. It includes `*1` only on
+request. In CYP2C9 the reference remains `*1`. The filter lists every kept name, including
+G6PD's `B (reference)` or CFTR's `ivacaftor non-responsive CFTR sequence` when drafting those
+genes. Each counts as kept but cannot be written as an allele name, so the draft adds two
+“skipped” warnings, one for the haplotype definitions and one for the function row. The same
+name now warns once across all its defining sites. If no single allele states every site, the
+filter keeps only the requested names and says so. Drafting still appends. To review the
+difference without retaining earlier rows, draft into empty tables.
+
+## 2026-12-23 — RM657: unchecked releases name their layer (a patch, for 0.13.1)
+
+The dataset currency line and verification record's `detail` now show entries such as
+`clinvar/resolution clinvar_2026-06-27`. A second layer at that release has its own label and
+still counts separately. Re-enrich and recompile to carry the new wording into
+`manifest.verification.checks`. An offline skip preserves an earlier completed comparison on
+unchanged authored inputs, so refreshing that text takes a new comparison.
+
+## 2026-12-23 — RM662 (S256): every verification record with findings names its rows (a patch, for 0.13.1)
+
+The compile's `verification_findings_recorded` warning tells the author to read the record's `detail` for which rows.
+Two enricher records published findings with `detail` unset: the online `rsid_currency` record and `variant_impact`.
+`rsid_currency` now names its rsIDs grouped by dbSNP's state (`merged` naming the surviving id, `withdrawn`, `absent`) or,
+for a live id with a warning, by the warning's code; `variant_impact` names its variants grouped by the finding's
+`kind`. Both are capped through `verification.examples`. `detail` is prose outside every signature, so no digest moves.
+An AST walk now asserts that every `ran(...)` call in the enricher passes `detail=`.
 
 ## 2026-12-23 — RM659 (S255): `enrich_expression`'s plan counts the window inclusively (a patch, for 0.13.1)
 

@@ -480,6 +480,10 @@ def test_an_indel_is_recorded_as_no_answer_rather_than_a_low_score(snapshot: Pat
     (finding,) = result.findings
     assert finding.kind == "not_scored"
     assert "Not a zero" in finding.detail
+    # The compile sends the author to this record's `detail` for which rows (S256, RM662).
+    record = {r.check: r for r in read_verification(spec / VERIFICATION_JSON).records}[ac.CHECK]
+    assert record.findings == 1
+    assert record.detail == f"1 not_scored: {finding.variant}"
 
 
 @needs_tabix

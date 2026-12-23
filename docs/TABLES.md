@@ -373,8 +373,19 @@ member's `drug=` condition is a different job, picking the diplotype or pharm ro
 
 **A person decides every cell, and the compiler decides only what each member matched.** The member
 text is kept verbatim through `reverse`, so a selector the author wrote over a tag set
-(`variants[flags=legacy_longevitymap]`) stays a selector rather than becoming every row it matched. The compiler writes those rows beside it, so a consumer reads matches and never evaluates a
-rule.
+(`variants[flags=legacy_longevitymap]`) stays a selector rather than becoming every row it matched. The compiler writes those rows beside it, so a consumer reads the matches directly.
+
+**Order only the outcomes the source orders.** A rule row can name one outcome of a classifier.
+Read the lowest rank first. Report tied answers together. If an uncalled site could change
+the answer, withhold it. The fallback applies when every rule is false. Put independent
+outcomes in separate sets, as in the Hart skin rules.
+
+A counted row can say “At least two listed variants matched. Both may be on the same
+copy.” A homozygote counts once and will miss a list that names only heterozygotes.
+Use the trans condition only where each allele alone qualifies, including on both
+copies. Keep diplotypes for exceptions such as HFE. On X a hemizygous hit is false
+for “in trans” and needs a row of its own. A list cannot establish that a gene
+has no pathogenic variant.
 
 **Facts live here and nowhere else.** A tier is never repeated on the genotype rows of a locus, so no
 two copies of it can drift apart. Two rows can still state two values for one row they both reach; the
