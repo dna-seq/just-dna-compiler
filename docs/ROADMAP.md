@@ -4195,7 +4195,10 @@ unknown-build warning needs a code of its own, a new member of the closed `VALID
 listed in the minor's upgrade note.
 
 **Downstream.** just-module-creator's `scaffold_module` and dossiers take the field when `describe_table` returns it;
-just-dna-lite filters on it.
+just-dna-lite filters on it. The reporter's survey (issue #59, 2026-12-23): dog, cattle, cat and horse have no
+genome-wide study catalogue, no published polygenic scores and no population frequency reference, so a consumer
+reading a non-human `species` should expect those tables absent rather than empty. That is the consumer's to render,
+and an argument for this field landing before anything that depends on it.
 
 **Decided, the pm (2026-12-23): absent stays absent, and the reading is derived.** Neither arm of the fork is taken whole.
 The manifest carries `species` only when the author stated it, so nothing is filled in on their behalf. The format gains
