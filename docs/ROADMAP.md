@@ -4613,7 +4613,14 @@ outside its interval are each refused by name; without the option, a packed cell
 a negative effect-allele frequency or position still fails its bound. The minor half stays open for
 0.14. A leading en dash and a packed interval still give `invalid coefficient`.
 
-**Residuals** none to file: the minor half, `--packed FIELD` in the CLI and the Python API, stays open in this entry for 0.14.
+**Built (2026-12-23, on the `0.14` branch).** The minor half adds repeatable `--packed FIELD` to
+`draft-model-terms` and `packed` to `draft_model_terms`. Each named numeric field accepts plain
+numbers and estimates inside their stated intervals. The result line and
+`SupplementDraftResult.packed_cells` count the intervals read. Malformed cells and estimates
+outside their bounds are refused together by field. Unmarked fields keep their previous reading.
+The interval is discarded after checking it. No authored column was added.
+
+**Residuals** none.
 
 ## RM627 — `draft --supplement --column` can rebind a field but cannot leave one unread, so a header matching an alias (`Position` on another build) is always read
 

@@ -6123,6 +6123,26 @@ of terms the local model cannot use. Other coefficients are written as canonical
 Before validating `coefficient`, `frequency` and `start`, the drafter reads a typeset minus (`−`, U+2212)
 as `-` and leaves all other dashes unchanged.
 
+When a paper prints an estimate and its interval in one cell, use `draft-model-terms` with
+`--packed coefficient` to read Bell 2021’s `-0.12 (-0.14, -0.097)` as `-0.12`. Repeat
+`--packed FIELD` for each numeric field that uses this layout (`coefficient`, `frequency` or
+`start`). In Python, pass the same names to `draft_model_terms`, for example
+`packed=["coefficient", "frequency"]`. An unknown field fails before the drafter opens the file.
+Without `--packed coefficient`, the Bell cell still gives `invalid coefficient`.
+
+A plain number reads as usual. Otherwise the estimate must precede one interval in matching round
+or square brackets. Separate the bounds with a comma, semicolon, `to`, hyphen-minus or en dash.
+Both bounds may be negative, as in `-0.12 [-0.14--0.097]`. An optional two-digit percentage and
+`CI` can precede the brackets or the lower bound, as in `-0.12 (95% CI: -0.14 to -0.097)`.
+The estimate must lie between the printed bounds, including either endpoint. The drafter groups
+failures by field as `not an estimate with its interval`. Neither `0.12 ± 0.01` nor `0.12 (0.003)`
+gives two bounds. The single number in brackets could be a standard error.
+
+The result line and `SupplementDraftResult.packed_cells` count each interval successfully read,
+even if a later check drops the row. Plain numbers contribute zero. Only the estimate goes to
+`ModelTermRow`, which has no interval columns. Position and frequency checks still apply, and
+`--packed frequency` alone does not establish which allele the frequency describes.
+
 For a GRCh38 module, `resolver.lookup_loci_with_candidates` reads the Ensembl snapshot by rsID
 and supplies the alleles at a requested position. Online, the drafter provisions a missing snapshot
 and asks the Ensembl batch resolver about remaining rsIDs. With another module build it withholds the

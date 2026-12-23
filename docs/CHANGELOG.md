@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM626: `draft-model-terms` reads an estimate and its interval in one cell (a minor, for 0.14)
+
+Use `--packed coefficient` to draft `-0.12` from Bell 2021’s `-0.12 (-0.14, -0.097)`. Repeat the
+option for other numeric fields or pass their names as `packed` to `draft_model_terms`. The drafter
+checks that the bounds contain the estimate, counts the intervals read and writes only the estimates.
+A lone standard error in brackets still costs the row. The default reading is unchanged.
+
 ## 2026-12-23 — RM646: clients handle a 200 with the wrong JSON shape (a minor, for 0.13)
 
 A malformed JSON reply, including a wrong-shaped nested record, now raises the client's own error
