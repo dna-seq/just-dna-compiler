@@ -1960,7 +1960,7 @@ our clients ask it with a gate each, the resolver (`ensembl.EnsemblResolver`, `E
 and the LD pass (`ld_pairs`, `LD_MIN_INTERVAL` 0.1 s). A run that resolves and fetches LD pairs at once, or a host
 running two enrichments in one process, paces each to the full rate.
 
-**Severity** low · **Status** open — **a patch, parked** (the pm, 2026-11-08) · **Owner** enricher (`net._service_gate` and every
+**Severity** low · **Status** open — **a patch, decided: the Ensembl pair, the next patch on `main`** (unparked by the pm 2026-12-23, below) · **Owner** enricher (`net._service_gate` and every
 client that builds a `PacingGate` by default) · **Motivating case** RM418's build · *related* RM418, RM396, RM404
 
 **The gap, by client.** Each builds its own gate when not handed one: `ensembl`, `grch37`
@@ -1993,6 +1993,12 @@ registry per test. No public name moves, so it fits a patch; whether it is one, 
 - **When it unparks, start with the Ensembl pair** (resolver and `ld_pairs` on one key, `grch37` on its own): the
   one pair whose shared per-address budget is documented. Each further client joins only with its service's limit
   measured or quoted from its documentation, and a key per service, never one per interval.
+
+**Unparked, the pm (2026-12-23): condition (b) holds.** The registry's correspondence seat says that since its 0.28.2 it
+runs enrichments as threads in one process, and that its resolver and LD client can ask `rest.ensembl.org` at the same
+moment, each at 10 requests a second. It read this from its code; nobody has seen a 429. Two clients at 10 pass the
+documented 15 per address, so the Ensembl pair is built: the resolver and `ld_pairs` on one key, `grch37` on its own. The
+other clients stay out until each one's limit is measured or quoted.
 
 ## RM424 — a verification record carries no binding of its own, so a reader cannot tell which checks are current
 
@@ -4962,7 +4968,7 @@ method on one client.
 
 ## RM647 — `dbsnp_history` declares no rsID compare, and its reader reads a bare number as another rsID
 
-**Severity** low · **Status** open — **a patch, proposed** (part 1; parts 2 and 3 a minor, proposed; the pm sizes) (S247, just-dna-registry's correspondence seat, 2026-12-22, read from code while building its 0.39.2 lane route; reproduced 2026-12-23 at 1da5ca04) · **Owner** enricher (`dbsnp_history._lookup`, `key_compare.KEY_COMPARES`, `remote.REMOTE_LANES`) · *related* RM430, RM431, RM459, RM514, RM515, `@anything-keyed-is-normalized`, `@roster-is-as-wide-as-the-tables-it-reads`
+**Severity** low · **Status** open — **a patch and a minor, decided** (sized by the pm 2026-12-23: part 1 a patch on `main`, the next one, since a public call answers with another rsID's record; parts 2 and 3 the even minor after 0.12 (0.14), new wire text the registry compares) (S247, just-dna-registry's correspondence seat, 2026-12-22, read from code while building its 0.39.2 lane route; reproduced 2026-12-23 at 1da5ca04) · **Owner** enricher (`dbsnp_history._lookup`, `key_compare.KEY_COMPARES`, `remote.REMOTE_LANES`) · *related* RM430, RM431, RM459, RM514, RM515, `@anything-keyed-is-normalized`, `@roster-is-as-wide-as-the-tables-it-reads`
 
 **What happens.** The published `dbsnp_history` lane (`just-dna-seq/dbsnp_history`) keys both of its tables,
 `merged(rs, target)` and `unsupported(rs, chrom, start, ref, alts)`, on `rs` as a BIGINT. Its one reader,
@@ -5515,7 +5521,6 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM240** — the ClawBio nutrition panel in the corpus (parked 2026-11-05) | the corpus is asked for a nutrigenomics example, or RM188 unparks | **Sound.** The translation is already run. |
 | **RM266** — the phase-confusable pair set is dropped (parked 2026-11-05) | a consumer asks for the pairs as data rather than as a warning | **Sound.** S116 already came in through `Sn`. |
 | **RM281** — `clinicalVariants.zip` unread (parked 2026-11-05) | an author needs a row that archive carries and `summaryAnnotations.zip` does not | **Sound.** Both archives are public today. |
-| **RM419** — pacing gates per instance beyond NCBI (parked 2026-11-08) | a rate-limit refusal from a listed service in a run where two of our clients shared a process, or the registry running enrichments as threads in one process | **Sound.** Both can happen with today's gates; nothing needs the fix first. |
 | **RM282** — the PGx lane has one licence class (parked 2026-11-05) | someone runs the source survey its entry describes | **Sound.** The survey needs nothing built. |
 | **RM284** — no run-level place for a skip in `verification.json` (parked 2026-11-05) | a reader needs to know, from `verification.json` alone, that a run could not reach a source | **Sound.** Skips happen today. |
 | **RM287** — ClinGen dosage has no snapshot lane (parked 2026-11-05) | an offline deployment reports a dosage pass that never ran | **Sound.** `skipped_offline` already says so in every offline run. |

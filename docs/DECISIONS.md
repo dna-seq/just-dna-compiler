@@ -381,3 +381,21 @@ nothing outside `meta.csv` references a rule today. The one candidate found is a
 `model_terms.csv`, which nobody has asked for. Rejected: a rules table (a new table kind at full authored cost with one
 referencing table), and a `COUNT(…)` operator in the member grammar (every consumer's parser grows). Not decided here: a
 phase condition ("in trans"), which the proposal puts as a question.
+
+## D27 — `pathogenic` and `benign` repeat the row's clinical call, whoever made it (2026-12-23)
+
+The person, on [desk #939](https://github.com/fogbank-isles/desk/issues/939): "A: 1", and "Record what sources may set
+the column in docs". Option 1: the two flags mirror the row's `clin_sig`, whichever source it came from. Their
+descriptions stop saying "ClinVar", every drafter fills them by the one rule `upgraded()` uses, and the docs name the
+sources that may set them. Why: published modules already behave this way under the upgrade step, and a separate column
+still says whether the variant is in ClinVar. Rejected: ClinVar's call only, which would change the "needs an upgrade"
+mark on modules already published. Built in 0.13 as RM640 with RM641; the list of sources joins it there.
+
+## D28 — 0.14 is built now, beside 0.13 (2026-12-23)
+
+The person, in the pm's session: "If 0.14 is planned, build it, I have holiday x2 quota to spend". So 0.14's branch opens
+from 0.13's before 0.13 is cut, and its items are built while 0.13 goes through its review rounds. The items an interview
+was to settle are built on the pm's defaults, written as the pm's in
+[PROPOSAL_0_14 § 10](proposals/PROPOSAL_0_14.md). This is one release's departure from RELEASE_CYCLE's order
+(§ Minors, an interview before the branch), not a new rule. Rejected: waiting for 0.13's cut and an interview sitting,
+the usual order, which would leave the quota unspent.
