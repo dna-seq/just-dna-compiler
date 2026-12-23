@@ -3,7 +3,7 @@
 **Complete for the preview** (2026-12-23), at the merge of the row's last item, RM646, into the `0.13` branch. It was
 reopened there on 2026-12-21, after the 0.12.0 re-cut (D22) shipped everything the branch had built, and grew as
 each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). It is written in the shape of
-[INTEGRATION_0_12.md](INTEGRATION_0_12.md), for the four consumers named there, **just-dna-registry**,
+[INTEGRATION_0_12.md](history/INTEGRATION_0_12.md), for the four consumers named there, **just-dna-registry**,
 **just-dna-lite**, **just-dna-pipelines** (inside just-dna-lite) and **just-module-creator**, and for
 **just-dna-curation**, which reported two of its items.
 

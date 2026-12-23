@@ -369,7 +369,7 @@ gene_validity.csv False
 
 ## 8. What 0.12 adds, and what to re-derive
 
-For the measured effects of recompiling an older module, see [the 0.12 integration note](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
+For the measured effects of recompiling an older module, see [the 0.12 integration note](history/INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
 For modules carrying prediction models, see [Read a compiled prediction model](#read-a-compiled-prediction-model).
 
 - **Enricher warning codes** include `rsid_served_without_placement` and `rsid_currency_disagrees`.
@@ -484,8 +484,10 @@ withholds the analytic reference for a score that retains both.
 - **[MODULE_LIFECYCLE.md](MODULE_LIFECYCLE.md)** — where a module comes from and what a second version
   moves.
 - **[FAQ.md](FAQ.md)** — settled questions, keyed by the question you would actually ask.
-- **[Upgrading to 0.12](INTEGRATION_0_12.md)** — the 0.11.0 → 0.12 surface delta, the old-reader breaks,
-  the upgrade order and the known issues 0.12.0 ships with.
+- **[Upgrading to 0.13](INTEGRATION_0_13.md)** — the 0.12 → 0.13 surface delta, the old-reader breaks,
+  the upgrade order and the known issues 0.13.0 ships with.
+- **[Upgrading to 0.12](history/INTEGRATION_0_12.md)** (archived) — the 0.11.0 → 0.12 surface delta, the old-reader
+  breaks and the known issues 0.12.0 shipped with.
 - **[Upgrading to 0.11](history/INTEGRATION_0_11.md)** (archived) — the 0.10.0 → 0.11 surface delta, the
   old-reader breaks and the known issues 0.11.0 shipped with.
 - **[Upgrading to 0.10](history/INTEGRATION_0_10.md)** (archived) — the 0.9.0 → 0.10 surface delta, the

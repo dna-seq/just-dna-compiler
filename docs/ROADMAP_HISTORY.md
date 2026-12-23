@@ -38,7 +38,7 @@ features and the maintainer's decisions. The curator's drafting surface (RM489, 
 retraction that never drops a placement (RM546 to RM548, D13), and a module that carries a published prediction model
 (RM542, RM553, RM554, D4, D17, D18). The rest are patches, most built on `main` while the minor was open. The scope and
 both review rounds' placements are the closed [history/ROADMAP_0_12.md](history/ROADMAP_0_12.md); the known issues 0.12
-ships with are in [INTEGRATION_0_12.md § 4](INTEGRATION_0_12.md#4-known-issues).
+ships with are in [INTEGRATION_0_12.md § 4](history/INTEGRATION_0_12.md#4-known-issues).
 
 ## RM589 — four reports still word an unreadable snapshot as a missing or present one
 

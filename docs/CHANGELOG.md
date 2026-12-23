@@ -985,7 +985,7 @@ packages, tagged `v0.12.0` on `62f9664e`. The release record's re-cut half adds 
   materializes. Two reference examples: `metaprs_cad` (one additive score by both routes) and `hirisplex` (eye colour,
   hair colour and hair shade, three multinomial models with intercepts).
 - **Old-reader breaks: raise the format floor first.** New closed-vocabulary members, eleven of them warning codes, each
-  listed by a test against `v0.11.0`; [INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#old-reader-breaks) has the table. A
+  listed by a test against `v0.11.0`; [INTEGRATION_0_12 § 1](history/INTEGRATION_0_12.md#old-reader-breaks) has the table. A
   0.11 manifest reader refuses a `compilation.warnings_summary` naming one of the new codes and ignores the new
   `scoring` block: checked with the published 0.11.0 format, which reads `hirisplex` and refuses `metaprs_cad`, the
   one reference module that writes a new code.
@@ -998,7 +998,7 @@ packages, tagged `v0.12.0` on `62f9664e`. The release record's re-cut half adds 
 - **The derivation record** (`DERIVATION_RECORDS["0.12.0"]`): `needs_rederive("0.11.0", "0.12.0", table)` is
   `True` for `resolution.csv` (RM504, RM515, RM525, RM546), `sources.csv` (RM515, RM534), and `clinical_assertions.csv`,
   `clin_sig_concordance.csv` and `clin_sig_authority_calls.csv` (RM518, as round 1's C1 corrected it); `False`
-  elsewhere ([INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move)). RM495 and RM517
+  elsewhere ([INTEGRATION_0_12 § 1](history/INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move)). RM495 and RM517
   change drafts, which are authored: a re-draft appends and never removes a study row an earlier draft wrote.
 - **Every key is normalized before it is compared or hashed (RM543; the person's D5, D6, D9).** One keying layer,
   `just_dna_format.keys`, builds every key from normalized types (a gene's case, an unphased genotype's order, a
@@ -1009,13 +1009,13 @@ packages, tagged `v0.12.0` on `62f9664e`. The release record's re-cut half adds 
   hashes a drug lower-case: all 22 reference signatures unchanged, a module spelled otherwise moves (a corrected
   derivation). `meta.parquet`'s stamped `members_key` is now canonical. A table new in 0.8 or later refuses a spelling-only duplicate; an older one warns,
   `duplicate_row_by_spelling`, and `strict` refuses it from 1.0 (D9). A walked test feeds every model's key columns
-  two spellings of one value. [INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
+  two spellings of one value. [INTEGRATION_0_12 § 1](history/INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
 - **Reviews:** the consumers' preview (just-module-creator and the registry, 24 h box) found nothing. Review round 1
   ran on f809ff6f and round 2, the last, on a84bd3ab; in each, 2 of 4 readers answered (Opus and Sol; both Cursor
   legs refused to run headless). Round 1's blockers O1 and C1 and round 2's K1 are built, and so is K2 (the NCBI
   key kept out of httpx's request log); their entries are the "review round" ones below. The rest of both rounds'
   findings are filed for 0.13 or parked (Known issues).
-- **Known issues** ([INTEGRATION_0_12 § 4](INTEGRATION_0_12.md#4-known-issues)), each carried by an `RMn`: from round 1,
+- **Known issues** ([INTEGRATION_0_12 § 4](history/INTEGRATION_0_12.md#4-known-issues)), each carried by an `RMn`: from round 1,
   RM521, RM522, RM523 and RM527 (0.13) and RM524 (parked); from round 2, RM528 and RM529 (0.13) and RM530 (parked); carried
   from 0.11, RM506, RM507, RM509, RM511, RM512 and RM513 (0.13), and RM510, RM388 and RM390 (parked); filed since,
   RM531, RM533's rows half, RM536 and RM539 (0.13), and RM545, RM549, RM551 and RM552.
