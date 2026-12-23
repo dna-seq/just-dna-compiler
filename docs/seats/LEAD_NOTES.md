@@ -5,6 +5,15 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
+- **STATE AT 20:55 UTC 2026-12-23** (after a /clear; supersedes the 20:25 bullet where they differ).
+  - **Landed:** the meta.csv lane on 0.14 (dfb96ae0, pushed; touched tests 516 passed). RM28's residual filed as
+    **RM663** on main (5031a852), main merged into 0.14 and RM28's Residuals line names RM663 (pushed).
+  - **0131-compiler round 1 read and accepted** (839ef1c3 on `build/0131-compiler`, pushed; touched tests 210 passed;
+    RM635's two residuals settled won't-fix). Needs main merged in before its acceptance.
+  - **Acceptance queue:** 0131-clients (running since 20:18) → 0131-enricher (7dd79a32) → 014-rm647 (d9721aa7) →
+    0131-compiler (839ef1c3).
+  - **014-pgs:** an Opus subagent's first read running, report to `data/interim/review-014-pgs-r1.md`.
+  - **Next:** RM652 build (meta lane landed), RM594+RM592; RM625, RM533 after 0131-enricher lands.
 - **STATE AT 20:25 UTC 2026-12-23** (reset at 360k; everything pushed; supersedes the 19:35 bullet below where they differ).
   uv: `UV_CACHE_DIR=$HOME/.cache/uv`, tests `uv run --no-sync --offline`, niced.
   - **Acceptance queue (one at a time):** 0131-clients **running** (9628cbd7, main merged in) → 0131-enricher (7dd79a32,
