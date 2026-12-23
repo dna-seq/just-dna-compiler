@@ -4438,6 +4438,37 @@ hashes a species-stating module from the stripped config.
 fallback branch in `compile_module`. That moves the stamped signature of the modules above to the value their reverse
 already reproduces; the patch's sweep names them, and the round-trip gate gets the probe above as a test.
 
+## RM665 — a plan without an Atlas client raises after pricing the interval, so the estimate it computed is lost
+
+**Severity** low · **Status** open — **a minor, proposed** (S257, just-module-creator's liaison, 2026-12-23, at v0.13.0; the pm sizes) · **Owner** enricher (`expression.enrich_expression`) · *related* RM610, RM659, `@dont-discard-computed`, `@unreachable-not-absent`
+
+**Confirmed on main after 0.13.0 (9e1710c7).** `enrich_expression(plan_only=True)` resolves the interval and sets
+`estimated_snvs`/`estimated_seconds`, then `if client is None and not ATLAS_CLIENT_AVAILABLE: raise ExpressionError(...)`
+runs before `if plan_only: result.planned = True; return result`. The estimate goes with the exception. On the
+registry's polygon, whose environment lacks `[atlas]`, a `remote_derive` of `alphagenome expression` with
+`plan_only=true` comes back `failed`, so the `planned` answer cannot be reached there (the registry half is its S46).
+
+**The refusal is deliberate and stays.** RM610's record says a plan runs "the missing-client refusal", "so a plan
+refuses what the real run would refuse, and says why in the same words". ENRICHER.md says "an error raises as usual",
+and `test_a_plan_even_with_write_false_refuses_what_a_writing_run_refuses` asserts the plan's error text equals the
+query's. The reporter's first repair, moving the client check below the `plan_only` return, is refused: a plan would
+then report `planned=True` for a run that cannot happen.
+
+**What is wrong is the discard** (`@dont-discard-computed`): the cost was computed and the caller cannot read it.
+Candidates:
+
+1. **The refusal carries the result**: `ExpressionError` gets an optional `result: ExpressionResult | None`, set at the
+   missing-client raise, holding the interval, the estimate and the warnings so far, with `planned` false. Additive:
+   no caller's arm changes, the error text and type stay, and the plan and the query still refuse alike. A caller that
+   wants the estimate reads `error.result`. **Recommended.**
+2. **A plan returns where a query raises**: `planned=False`, the estimate kept, `client_absence()`'s sentence in
+   `warnings`. The registry's `_expression` already maps `not result.planned` to a `skipped` carrying the warnings, so
+   it would need no change. But a plan and its query then answer differently, against RM610's rule and its test, and
+   a caller that catches `ExpressionError` around a plan silently stops seeing the refusal.
+
+Either is minor class: a new public attribute (1) or a changed outcome for one input (2). Docs half: ENRICHER.md's
+plan paragraph and a CHANGELOG entry.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
