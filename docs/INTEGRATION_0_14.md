@@ -75,6 +75,13 @@ A program that branches on one of these meets a value it did not know. No manife
 | `draft_model_terms(class_sign=…, intercept_row=…)`, `draft-model-terms --class-sign`, `--intercept-row VALUE` | enricher | RM620. State the direction of every equation and optionally identify the intercept row. |
 | `SupplementDraftResult.class_counts` | enricher | RM620. Term counts by append status for each non-reference class. Empty for identity scores. |
 
+### Registry comparison text
+
+For `dbsnp_history`, read `KEY_COMPARES` for `merged.rs` and `unsupported.rs` (RM647). Both use the
+following `KeyCompare.described` wire text, compared byte for byte. The lane stays outside `REMOTE_LANES`.
+
+``as an rsID's number (`RS334` and `334` are 334)``
+
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.13 wrote one we no longer stand behind (Principle 3).
