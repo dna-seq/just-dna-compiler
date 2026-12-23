@@ -14,10 +14,9 @@ work; /data writes normally again (october-mx sysadmin, 21:36 CET), so the worka
   1. **0131-enricher** (7dd79a32) running since ~20:55 UTC.
   2. **014-rm647** (d9721aa7, reviewed; wire text the lead's).
   3. **0131-compiler** (839ef1c3, round 1 read and accepted; RM635's two residuals won't-fix): merge main in first.
-  4. **0131-clients** after its round 3: its acceptance (9628cbd7) was red on 20 tests green on main. Round 2's
-     `vrs._window_for` early return withholds a window merely not stored (`test_placement_witness.py`), and four gnomAD
-     handlers skip `could_not_ask_reason`. Codex round 3 running (`items0131/item-clients-r3.md`, out
-     `codex-out/0131-clients-r3`): read its diff, commit, rerun those test files, then acceptance.
+  4. **0131-clients**: round 3 read and committed 977a0c2f (a private `_UnreadableStoredInterval` keeps an unreadable
+     stored window apart from one not held; the four gnomAD handlers read the exception); the six named test files
+     green (1625 passed). Acceptance next in its turn.
 - **Codex builds running or to read** (items `data/interim/items014/`, outs `data/interim/codex-out/014-*`):
   - **014-rm652** (species): **reviewed and committed d029ce2a** (283 touched tests green, mypy/ruff/key gate clean,
     compare-builds 0 of 25 moved). Its residual filed as **RM664** on main (b13babfa, probed on main: an injected
