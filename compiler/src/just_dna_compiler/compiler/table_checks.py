@@ -4,7 +4,8 @@ keys, and misspelled table names.
 
 import difflib
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from just_dna_format.base import derive_variant_key
@@ -12,6 +13,7 @@ from just_dna_format.binning import MeasureBinRow, format_group_key, validate_bi
 from just_dna_format.findings import CodedWarning, restate
 from just_dna_format.keys import key_text, key_variant, row_key
 from just_dna_format.layout import DERIVED_SUBDIR, VERIFICATION_JSON, sidecar_spellings
+from just_dna_format.manifest import DiplotypeCounts
 from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeRow, is_hla_gene
 from just_dna_format.resolution import authored_coordinate_key
 from just_dna_format.spec import StudyRow, VariantRow, citation_key, cited_as
@@ -323,36 +325,82 @@ def _cross_validate_phase_ambiguity(
     return warnings
 
 
-def _haplotype_reference_gaps(rows: list[HaplotypeRow], *, ref_gaps: dict[int, str]) -> list[str]:
+@dataclass
+class _HaplotypeSites:
+    spelling: str
+    names: set[str] = field(default_factory=set)
+    listed: dict[str, set[str]] = field(default_factory=lambda: defaultdict(set))
+    bare: set[str] = field(default_factory=set)
+    gaps: dict[str, dict[str, str]] = field(default_factory=lambda: defaultdict(dict))
+
+
+def _haplotype_sites(
+    rows: Sequence[HaplotypeRow],
+    *,
+    genes: set[str] | None = None,
+    ref_gaps: dict[int, str] | None = None,
+) -> Iterator[tuple[str, _HaplotypeSites]]:
     """Count distinct definitions relying on an implied ref, once the fill has run (RM593).
 
     S221 counts places, so a back-filled rsID and a coordinate-only row at the same position
     list one site. Fall back to the rsID where the coordinate is incomplete. As in the phase
-    check, an unstated gene's definitions apply to each stated gene.
+    check, an unstated gene's definitions apply to each stated gene. RM594 also needs the
+    bare sites when no fill ran and therefore no diagnosis is available.
     """
     by_gene: dict[str | None, list[int]] = defaultdict(list)
     for index, row in enumerate(rows):
         by_gene[gene_key(row.gene) if row.gene is not None else None].append(index)
 
-    warnings: list[str] = []
-    for gene in sorted(g for g in by_gene if g is not None):
-        spelling = rows[by_gene[gene][0]].gene
-        names: set[str] = set()
-        listed: dict[str, set[str]] = defaultdict(set)
-        gaps: dict[str, dict[str, str]] = defaultdict(dict)
-        for index in by_gene[gene] + by_gene.get(None, []):
+    if genes is None:
+        genes = {g for g in by_gene if g is not None}
+    for gene in sorted(genes):
+        indices = by_gene[gene]
+        sites = _HaplotypeSites((rows[indices[0]].gene or gene) if indices else gene)
+        for index in indices + by_gene.get(None, []):
             row = rows[index]
             name = key_text(row.haplotype_name)
-            names.add(name)
+            sites.names.add(name)
             rsid = key_variant(row.rsid) if row.rsid is not None else ""
             placed = row.chrom is not None and row.start is not None
             site = authored_coordinate_key(row.chrom, row.start, None) if placed else rsid
-            listed[site].add(name)
-            if index in ref_gaps:
-                label = f"{site} {rsid}" if placed and rsid else site
-                gaps[ref_gaps[index]].setdefault(site, label)
+            sites.listed[site].add(name)
+            if row.ref is None:
+                sites.bare.add(site)
+                if ref_gaps is not None and index in ref_gaps:
+                    label = f"{site} {rsid}" if placed and rsid else site
+                    sites.gaps[ref_gaps[index]].setdefault(site, label)
+        yield gene, sites
 
-        for reason, sites in sorted(gaps.items()):
+
+def _diplotype_pairs(
+    haplotypes: Sequence[HaplotypeRow], diplotypes: Sequence[DiplotypeRow]
+) -> dict[str, DiplotypeCounts] | None:
+    """Count each unordered pair once across drugs, traits and contexts (RM594)."""
+    if not diplotypes:
+        return None
+    pairs: dict[str, set[tuple[str, str]]] = defaultdict(set)
+    for row in diplotypes:
+        a, b = sorted((key_text(row.haplotype_a), key_text(row.haplotype_b)))
+        pairs[gene_key(row.gene)].add((a, b))
+
+    counts = {}
+    for gene, sites in _haplotype_sites(haplotypes, genes=set(pairs)):
+        # S118 supplies bases only to defined haplotypes. Even *1 needs a definition.
+        placeable = sites.names.copy()
+        for site in sites.bare:
+            placeable.intersection_update(sites.listed[site])
+        counts[gene] = DiplotypeCounts(
+            total=len(pairs[gene]),
+            placeable=sum(a in placeable and b in placeable for a, b in pairs[gene]),
+        )
+    return counts
+
+
+def _haplotype_reference_gaps(rows: list[HaplotypeRow], *, ref_gaps: dict[int, str]) -> list[str]:
+    warnings: list[str] = []
+    for _, definitions in _haplotype_sites(rows, ref_gaps=ref_gaps):
+        spelling, names, listed = definitions.spelling, definitions.names, definitions.listed
+        for reason, sites in sorted(definitions.gaps.items()):
             details = [
                 f"{label} ({len(names) - len(listed[site])} of {len(names)})"
                 for site, label in sorted(sites.items())

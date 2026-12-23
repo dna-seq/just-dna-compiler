@@ -1,13 +1,16 @@
 """RM593 — a sparse definition needs the compiled reference at every site it omits."""
 
 import csv
+import json
 import shutil
 from pathlib import Path
 
 import polars as pl
 import pytest
 from just_dna_compiler.compiler import UNJOINABLE_PHRASE, compile_module, reverse_module, validate_spec
+from just_dna_compiler.compiler.reverse import reconstructed_projection
 from just_dna_compiler.resolution import resolve_positional_rows
+from just_dna_format.manifest import Compilation, read_manifest
 from just_dna_format.pgx import HaplotypeRow
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spelling import gene_key
@@ -139,3 +142,108 @@ def test_fill_distinguishes_no_answer_no_host_and_a_conflict() -> None:
         0: "no hosting locus",
         **dict.fromkeys(range(1, len(rows) + 1), "several hosting loci"),
     }
+
+
+def _pair_counts(spec: Path, out: Path) -> dict[str, tuple[int, int]]:
+    """Read the emitted artifact independently. Each definition must list every bare site."""
+    built = compile_module(spec, out)
+    assert built.success, built.errors
+    pairs = pl.read_parquet(out / "diplotypes.parquet").to_dicts()
+    path = out / "haplotypes.parquet"
+    definitions = pl.read_parquet(path).to_dicts() if path.exists() else []
+    expected = {}
+    for gene in {gene_key(p["gene"]) for p in pairs}:
+        rows = [r for r in definitions if not r["gene"] or gene_key(r["gene"]) == gene]
+        bare = set()
+        listed: dict[str, set[tuple[str, int] | str]] = {}
+        for row in rows:
+            site = (
+                (row["chrom"], row["start"])
+                if row["chrom"] is not None and row["start"] is not None
+                else row["rsid"].casefold()
+            )
+            if row["ref"] is None:
+                bare.add(site)
+            listed.setdefault(row["haplotype_name"].casefold(), set()).add(site)
+        placeable = {name for name, sites in listed.items() if bare <= sites}
+        distinct = {
+            tuple(sorted((p["haplotype_a"].casefold(), p["haplotype_b"].casefold())))
+            for p in pairs
+            if gene_key(p["gene"]) == gene
+        }
+        reachable = {pair for pair in distinct if set(pair) <= placeable}
+        expected[gene] = (len(distinct), len(reachable))
+    manifest = read_manifest(out / "manifest.json")
+    counts = manifest.compilation.diplotype_pairs
+    assert counts is not None
+    assert list(counts) == sorted(expected)
+    assert {g: (c.total, c.placeable) for g, c in counts.items()} == expected
+    assert reconstructed_projection(manifest)["compilation.diplotype_pairs"] == {
+        gene: {"total": total, "placeable": placeable} for gene, (total, placeable) in expected.items()
+    }
+    return expected
+
+
+@pytest.mark.parametrize("example", [_STARS, _PAIRS, _EXAMPLES / "cyp2c9_warfarin_grch37"])
+def test_diplotype_pairs_from_the_artifact_alone(tmp_path: Path, example: Path) -> None:
+    _pair_counts(example, tmp_path / "out")
+
+
+def test_one_missing_site_strands_only_pairs_that_need_it(tmp_path: Path) -> None:
+    spec = shutil.copytree(_STARS, tmp_path / "spec")
+    loci = _read(spec / "resolution.csv")
+    (site,) = [r for r in loci if r["rsid"] == "rs12769205"]
+    site.update(ref="", vrs_id="", vrs_spec="")
+    _write(spec / "resolution.csv", loci)
+    out = tmp_path / "out"
+    counts = _pair_counts(spec, out)
+    assert _CODE in read_manifest(out / "manifest.json").compilation.warnings_summary
+    ((total, placeable),) = counts.values()
+    assert 0 < placeable < total
+    assert _pair_counts(_STARS, tmp_path / "filled") == dict.fromkeys(counts, (total, total))
+    reverse_module(out, tmp_path / "reverse")
+    assert "diplotype_pairs" not in (tmp_path / "reverse" / "module_spec.yaml").read_text()
+    assert _pair_counts(tmp_path / "reverse", tmp_path / "second") == counts
+
+
+def test_diplotypes_without_definitions_are_unplaceable(tmp_path: Path) -> None:
+    spec = shutil.copytree(_PAIRS, tmp_path / "spec")
+    (spec / "haplotypes.csv").unlink()
+    counts = _pair_counts(spec, tmp_path / "out")
+    assert all(total and not placeable for total, placeable in counts.values())
+
+
+def test_no_diplotypes_omits_the_manifest_field(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    built = compile_module(_EXAMPLES / "hfe_hemochromatosis", out)
+    assert built.success, built.errors
+    path = out / "manifest.json"
+    assert "diplotype_pairs" not in json.loads(path.read_text())["compilation"]
+    manifest = read_manifest(path)
+    assert manifest.compilation.diplotype_pairs is None
+    assert reconstructed_projection(manifest)["compilation.diplotype_pairs"] is None
+
+
+def test_unfilled_rsid_sites_and_unstated_gene(tmp_path: Path) -> None:
+    source = _EXAMPLES / "hfe_compound_het"
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    shutil.copy(source / "module_spec.yaml", spec)
+    pairs = _read(source / "diplotypes.csv")
+    pairs[0]["gene"] = pairs[0]["gene"].lower()
+    pairs[0]["haplotype_a"] = pairs[0]["haplotype_a"].lower()
+    _write(spec / "diplotypes.csv", pairs)
+    rows = [
+        r for r in _read(source / "haplotypes.csv") if r["allele"] != r["ref"] or r["haplotype_name"] == "wt"
+    ]
+    for row in rows:
+        row.update(chrom="", start="", ref="", gene="")
+    _write(spec / "haplotypes.csv", rows)
+    ((total, placeable),) = _pair_counts(spec, tmp_path / "out").values()
+    assert 0 < placeable < total
+
+
+@pytest.mark.parametrize("total, placeable", [(-1, 0), (1, -1), (1, 2)])
+def test_diplotype_counts_require_a_subset(total: int, placeable: int) -> None:
+    with pytest.raises(ValueError, match="diplotype_pairs"):
+        Compilation.model_validate({"diplotype_pairs": {"hfe": {"total": total, "placeable": placeable}}})
