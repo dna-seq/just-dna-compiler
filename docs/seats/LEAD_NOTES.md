@@ -16,7 +16,10 @@ Review bundles live in `data/interim/review-014-*.md`; item briefs in `data/inte
   1. **014-rm647** (d9721aa7): acceptance running since ~22:30 UTC. Green → land on 0.14.
   2. **0131-compiler** (839ef1c3, round 1 read and accepted; RM635's two residuals won't-fix): merge main in first.
   3. **0131-clients** (977a0c2f, round 3 read; six gate files green, 1625 passed).
-  4. **014-rm652** (d029ce2a, reviewed; its residual is **RM664** on main, b13babfa).
+  4. **014-rm652 HELD by the pm (D31, PROPOSAL_0_14 § 12)**: round 2 running (`items014/item-rm652-r2.md`, RM652's four
+     amendments + RM666, contigs from `items014/assemblies-ncbi-2026-12-24.json`; D31 merged in at 1f9dffbd). **RM667**
+     builds beside it, `.worktrees/014-rm667` off 1f9dffbd (`items014/item-rm667.md`). The three land together; the
+     cut waits on them. The § 12 proof example (a dog variant above chr22) waits on the pm's pick (asked 654493753).
   5. **014-rm594** (60ad749d, reviewed; six examples gain `diplotype_pairs`, nothing else moved).
 - **Codex rounds running** (outs `data/interim/codex-out/<name>`; read the tail, commit before the next round):
   - **014-pgs round 2** ended exit 0, committed a9b43d10; an Opus check of each ruling running (report to
