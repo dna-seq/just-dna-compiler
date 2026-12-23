@@ -181,7 +181,7 @@ def test_verify_lanes_matches_cli_for_selected_lanes(dotenv_cache: Path, no_ambi
     expected = [lane for lane in CACHE_LANES if lane.name in {"ensembl", "drug_labels"}]
     assert [result.lane for result in results] == expected
     by_name = {result.lane.name: result for result in results}
-    assert by_name["drug_labels"].looked_in == no_ambient_caches
+    assert by_name["drug_labels"].looked_in == no_ambient_caches / LANES_BY_NAME["drug_labels"].subdir
     assert by_name["drug_labels"].files == ()
     assert {row.path for row in by_name["ensembl"].files if row.answer == "differs"} == {
         damaged.relative_to(dotenv_cache)

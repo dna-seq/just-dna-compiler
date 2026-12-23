@@ -27,6 +27,7 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Set | New member | What it was before |
 | --- | --- | --- |
+| `CACHE_LANES`, `lane_status`, `SNAPSHOT_REPO_IDS` (RM551) | `pgs` | No local score lane. An empty lane counts as unavailable in `cache prepare` because only a binding can populate it. |
 | `download.VERIFY_CAUSES` | `another_release` | new set |
 | `download.VERIFY_CAUSES` | `hub_unavailable` | new set |
 | `download.VERIFY_CAUSES` | `local_unreadable` | new set |
@@ -57,7 +58,13 @@ A program that branches on one of these meets a value it did not know. No manife
 | `enrich(pgs_file=…)`, `prepare_catalog_terms(pgs_file=…)`, `--pgs-file` (RM552) | enricher | Supply one harmonized gzip or a directory of them to `enrich` or `enrich-and-compile`, including offline. |
 | `CACHE_LANES` entry `pgs` (RM551) | enricher | Local scores by accession and build, populated on demand. `locations.PGS_SUBDIR`, `PGS_CACHE_VAR`, `default_pgs_cache_dir` and `resolve_pgs_reference` locate the lane. |
 | `enrich(max_score_terms=…)`, `prepare_catalog_terms(max_score_terms=…)`, `--max-score-terms` (RM574) | enricher | Set an optional per-score materialization limit on either command. |
-| `model_frequencies(max_frequency_terms=…)` (RM574) | enricher | Bound the helper's online roster before placement. The public frequency pass still calls it without a limit. |
+| `ScoreReport.source` (RM551) | enricher | The answering source for each score, including the mirror date where applicable. No answer gives `None`. |
+| Offline `scoring_digest` (RM551, RM552) | enricher | Formerly skipped. A local answer or failed local read now records a run. A miss still skips. |
+| `CacheLane.on_demand`, `CacheLane.no_builder_reason`, `locations.pgs_directory` (RM551) | enricher | Distinguish per-file storage and an absent builder. Locate the configured path before a score exists. |
+| `PgsCatalogClient.refresh_score`, `PgsCatalogUnreachable`, `pgs.expected_md5` (RM551, RM552) | enricher | Re-ask REST, distinguish outages that permit fallback and parse the checksum sidecar. |
+| `PgsMirrorClient.revision`, `PgsMirrorClient.fetch`, `PgsMirrorUnavailable`, `PgsMirrorRetired` (RM551) | enricher | Inject the client with `enrich(pgs_mirror=…)` or `prepare_catalog_terms(mirror=…)`. The latter also accepts `write` and `download`. |
+| `enrich-and-compile --rederive` (RM552) | enricher | Required on both commands to replace stored rows with an explicit file. |
+| `max_frequency_terms` on `enrich`, `enrich_frequencies`, `model_frequencies` and `frequencies.check_frequency_limit` (RM574) | enricher | `--max-frequency-terms` limits uncovered model terms before placement. It defaults to unlimited. |
 
 ### Corrected derivations
 

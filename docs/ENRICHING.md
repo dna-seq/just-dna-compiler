@@ -499,6 +499,33 @@ you can review it. The position-match flag was absent, hence the unknown count. 
 verify the upstream file. A full `--rederive` asks the Catalog again. For an academic-use score, pass
 `--use non-commercial` when that describes your use. See the [Catalog materializer](ENRICHER.md#materialize-a-bound-pgs-model-with-enrich-rm542-012).
 
+#### Use a local scoring file
+
+For an offline trial from the repository root, use the recorded GRCh38 gzip for PGS000001.
+This creates a temporary spec, reads the file, then repeats the import over the stored table.
+
+```bash
+spec=$(mktemp -d)
+cp reference_examples/pleiotropy_tradeoff/module_spec.yaml "$spec/"
+printf 'pgs_id,model\nPGS000001,breast_cancer\n' > "$spec/pgs.csv"
+score=enricher/tests/fixtures/pgs/PGS000001_hmPOS_GRCh38.txt.gz
+uv run just-dna-enricher enrich "$spec" --offline --pgs-file "$score" --max-score-terms 100
+uv run just-dna-enricher enrich "$spec" --offline --pgs-file "$score" --rederive
+uv run just-dna-enricher frequencies "$spec" --offline --max-frequency-terms 0
+```
+
+The scoring file's name must match the binding and build. A directory of such files
+also works. A neighbouring `.md5` is checked when present. With a stored score,
+supply `--rederive` to replace its terms. The same options work on `enrich-and-compile`.
+The score limit rejects an oversized score whole. The frequency limit counts only model
+terms needing gnomAD work. The last command skips online lookups because it runs offline.
+
+Without a file, the next materialization tries the local `pgs` lane
+(`JUST_DNA_PGS_CACHE`), then EBI, then the dated just-prs mirror during an outage.
+Offline stops after the local lane. To refresh upstream, use `--rederive` online without
+`--pgs-file`. Check the `scoring_digest` record for the source and the score's licence
+row for its terms. The mirror's licence does not grant rights to an individual score.
+
 ## 3. Caches and snapshots
 
 ```bash

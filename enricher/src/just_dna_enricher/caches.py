@@ -478,6 +478,8 @@ class CacheLane:
     licence_sources: tuple[str, ...] = ()
     #: Why the lane has no registered licence sources. Stated iff `licence_sources` is empty.
     no_licence_sources_reason: str | None = None
+    no_builder_reason: str | None = None
+    on_demand: bool = False
 
     def __post_init__(self) -> None:
         reason = self.no_licence_sources_reason
@@ -1252,6 +1254,7 @@ def _rebuild_clinvar_gkm(request: RebuildRequest) -> RebuildOutcome:
 CACHE_LANES: list[CacheLane] = [
     CacheLane(
         name="ensembl",
+        no_builder_reason="prepare-annotations builds the Ensembl snapshot outside this tier",
         approx_mb=15000,
         build_command=None,
         subdir=ENSEMBL_SUBDIR,
@@ -1656,7 +1659,8 @@ CACHE_LANES: list[CacheLane] = [
     ),
     CacheLane(
         name="pgs",
-        approx_mb=1,  # The four recorded scores together, rounded up. Grows with the bindings.
+        on_demand=True,
+        no_builder_reason="enrich fills this lane per score on demand, with no bulk snapshot",
         build_command="enrich",
         subdir=PGS_SUBDIR,
         env_var=PGS_CACHE_VAR,

@@ -19,6 +19,7 @@ import json
 import os
 from pathlib import Path
 
+import polars as pl
 import pytest
 from just_dna_enricher import caches, download, ipd_imgt_hla_build, locations, pharmvar
 from just_dna_enricher.acmg import load_acmg_snapshot
@@ -43,10 +44,9 @@ from typer.testing import CliRunner
 
 _SRC = Path(caches.__file__).parent
 
-#: Name each lane without a builder module in this tier, so another builderless lane appearing
-#: has to be argued for here instead of slipping past an inequality.
+#: Name the lanes built outside this tier. Each absence of a builder, including a lane
+#: populated on demand, must also be justified on the lane rather than slipping past an inequality.
 _BUILT_ELSEWHERE = {"ensembl"}
-_ON_DEMAND = {"pgs"}
 
 #: The lanes with **no `rebuild` adapter** have different kinds of absence, which is
 #: why they are named individually rather than counted. `ensembl`'s snapshot is cut by
@@ -59,7 +59,7 @@ _ON_DEMAND = {"pgs"}
 #: them is exactly `alphagenome_avi`: **having a builder and being
 #: rebuildable are different properties**, and they were the same set until an operator-supplied
 #: artifact arrived.
-_NO_REBUILD_ADAPTER = _BUILT_ELSEWHERE | _ON_DEMAND | {"alphagenome_avi"}
+_NO_REBUILD_ADAPTER = {"ensembl", "pgs", "alphagenome_avi"}
 
 
 def _builder_modules() -> set[str]:
@@ -73,7 +73,7 @@ def _builder_modules() -> set[str]:
     return {p.name.removesuffix("_build.py") for p in _SRC.glob("*_build.py")}
 
 
-def test_every_builder_module_has_a_lane_and_every_lane_but_one_has_a_builder() -> None:
+def test_every_builder_module_has_a_lane_and_every_lane_has_a_builder_or_reason() -> None:
     """The equality the old list could not state, in both directions.
 
     Left to right catches the defect that happened: `acmg_build`, `strchive_build` and
@@ -86,14 +86,16 @@ def test_every_builder_module_has_a_lane_and_every_lane_but_one_has_a_builder() 
     together would have forced either an exception here or a lane named for something other than its
     module, and the docstring below says which of those is the right repair.
     """
-    assert _builder_modules() == {lane.name for lane in CACHE_LANES} - _BUILT_ELSEWHERE - _ON_DEMAND
+    absent = {lane.name for lane in CACHE_LANES if lane.no_builder_reason and lane.no_builder_reason.strip()}
+    assert _builder_modules() == {lane.name for lane in CACHE_LANES} - absent
+    assert _BUILT_ELSEWHERE <= absent
 
     # And the narrower property, stated separately because it stopped coinciding: a `rebuild`
     # adapter means *this tier can acquire the bytes and rebuild unattended*, which a builder module
     # does not imply. Keyed on names rather than on a count, so a lane that quietly lost its
     # adapter fails here instead of being read as another operator-supplied artifact or on-demand lane.
     assert {lane.name for lane in CACHE_LANES if lane.rebuild is None} == _NO_REBUILD_ADAPTER
-    assert _BUILT_ELSEWHERE | _ON_DEMAND < _NO_REBUILD_ADAPTER
+    assert absent < _NO_REBUILD_ADAPTER
 
 
 def test_every_lane_resolves_through_the_locations_family() -> None:
@@ -1030,6 +1032,10 @@ def test_every_lane_names_the_variable_its_own_resolver_reads(
         locations.HISTORY_UNSUPPORTED,
     ):
         (probe / "data" / name).touch()
+    pl.DataFrame({"term": [1]}).write_parquet(
+        probe / "data" / "PGS000001_hmPOS_GRCh38.parquet",
+        metadata={"origin": "EBI", "scoring_digest": "probe"},
+    )
     (probe / locations.ACMG_SNAPSHOT_FILENAME).touch()
     ipd_imgt_hla_build.build_snapshot(probe, source=ipd_files / locations.IPD_ALLELE_FILES[0])
     (probe / locations.STRCHIVE_CATALOGUE_FILENAME).touch()
@@ -1251,7 +1257,7 @@ def test_lane_status_without_locations_answers_as_it_did(
                 )
             )
         else:
-            expected.append(LaneStatus(lane, "absent", no_ambient_caches))
+            expected.append(LaneStatus(lane, "absent", no_ambient_caches / lane.subdir))
     assert lane_status() == expected
     assert lane_status(None, None) == lane_status(locations={}) == expected
 
@@ -1313,7 +1319,7 @@ def test_a_lane_named_in_locations_reports_its_snapshot_and_the_rest_keep_the_en
     assert by_name["mane"] == LaneStatus(LANES_BY_NAME["mane"], "absent", missing)
     rest = set(by_name) - {by_path.name, by_variable.name, "mane"}
     assert {(by_name[name].state, by_name[name].looked_in) for name in rest} == {
-        ("absent", no_ambient_caches)
+        ("absent", no_ambient_caches / by_name[name].lane.subdir) for name in rest
     }
 
 
@@ -1415,13 +1421,18 @@ def test_lane_status_refuses_a_url_and_names_the_holder(url: str | Path) -> None
 
 
 def test_every_lane_declares_its_order_of_magnitude() -> None:
-    """An EQUALITY over the registry: no shipped lane leaves `approx_mb` unmeasured.
+    """An EQUALITY over the registry: no bulk lane leaves `approx_mb` unmeasured.
 
     `None` stays legal on the field — it is the honest answer for a lane nobody has measured, and a
-    caller reports it as *size unknown* — but every lane this registry ships has been measured, and a
-    new lane added without a number should fail here rather than read as unknown."""
-    assert {lane.name for lane in CACHE_LANES if lane.approx_mb is None} == set()
-    assert all(isinstance(lane.approx_mb, int) and lane.approx_mb >= 1 for lane in CACHE_LANES)
+    caller reports it as *size unknown* — but every bulk lane this registry ships has been measured, and a
+    new bulk lane added without a number should fail here rather than read as unknown. A lane
+    filled on demand holds a different subset on every machine, so only its measured size applies."""
+    assert {lane.name for lane in CACHE_LANES if lane.approx_mb is None} == {
+        lane.name for lane in CACHE_LANES if lane.on_demand
+    }
+    assert all(
+        isinstance(lane.approx_mb, int) and lane.approx_mb >= 1 for lane in CACHE_LANES if not lane.on_demand
+    )
 
 
 @pytest.mark.ambient_caches(
@@ -1433,7 +1444,7 @@ def test_a_declared_size_is_within_an_order_of_magnitude_of_every_snapshot_this_
     Deliberately reads the ambient caches: a declared number is only as good as the last time
     somebody compared it with a real snapshot, and this makes every developer's suite run that
     comparison for every lane they hold. Skipped, not passed, on a box holding none."""
-    present = [status for status in lane_status() if status.state == "present"]
+    present = [status for status in lane_status() if status.state == "present" and not status.lane.on_demand]
     if not present:
         pytest.skip("no snapshot on this machine to measure against")
     for status in present:
@@ -1505,3 +1516,13 @@ def test_an_absent_lanes_line_names_every_route_that_can_provision_it(no_ambient
         assert ("`cache pull`" in line) is (lane.ensure is not None), line
         if lane.build_command is not None:
             assert f"`{lane.build_command}`" in line, line
+
+
+def test_on_demand_lane_documentation() -> None:
+    root = Path(__file__).resolve().parents[2]
+    template = (root / ".env.template").read_text().splitlines()
+    reference = (root / "docs" / "ENRICHER.md").read_text()
+    lane = LANES_BY_NAME["pgs"]
+    assert f"# {lane.env_var}=" in template
+    assert any(lane.env_var in line and "❓" in line for line in reference.splitlines())
+    assert lane.on_demand and "enrich" in (lane.no_builder_reason or "")

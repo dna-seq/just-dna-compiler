@@ -9,10 +9,13 @@ from pathlib import Path
 import httpx
 import pytest
 from just_dna_enricher.catalog_terms import _read_file
+from just_dna_enricher.cli import app
+from just_dna_enricher.enrich import EnrichmentError, enrich
 from just_dna_enricher.frequencies import FrequencyEnrichmentError, enrich_frequencies
 from just_dna_enricher.gnomad import FREQUENCY_DATASET_LABEL, GnomadClient
 from just_dna_enricher.model_frequencies import model_frequencies
 from just_dna_enricher.net import PacingGate
+from typer.testing import CliRunner
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
 
@@ -92,6 +95,11 @@ def test_frequency_roster_and_comparison(
     assert "stated effect-allele frequency differs" in caplog.text
     assert "strand-ambiguous" in caplog.text
     assert len(result.model_frequency_differences) == len(expected)
+    if populations:
+        return
+    client._client.close()
+    repeated = enrich_frequencies(tmp_path, client=client, populations=populations, max_frequency_terms=0)
+    assert repeated.model_frequency_differences == result.model_frequency_differences
 
 
 def test_offline_pinned_frequency_only_compares_identified_alleles(
@@ -164,7 +172,27 @@ def test_terms_without_a_frequency_still_enter_the_roster(tmp_path: Path) -> Non
     http = httpx.Client(
         transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"data": {"v0": node}}))
     )
-    result = enrich_frequencies(tmp_path, client=GnomadClient(gate=PacingGate(0), _client=http))
+    client = GnomadClient(gate=PacingGate(0), _client=http)
+    with pytest.raises(FrequencyEnrichmentError, match="max_frequency_terms=0"):
+        enrich_frequencies(tmp_path, client=client, max_frequency_terms=0)
+    with pytest.raises(EnrichmentError, match="max_frequency_terms=0"):
+        enrich(
+            tmp_path,
+            max_frequency_terms=0,
+            download=False,
+            answer_store=False,
+            verify_ref=False,
+            verify_clinsig=False,
+            verify_rsids=False,
+            verify_datasets=False,
+            mint_vrs=False,
+            use_gnomad=False,
+        )
+    refusal = CliRunner().invoke(app, ["frequencies", str(tmp_path), "--max-frequency-terms", "0"])
+    assert refusal.exit_code == 1 and "max_frequency_terms=0" in refusal.output
+    result = enrich_frequencies(tmp_path, client=client, max_frequency_terms=1)
+    http.close()
+    assert enrich_frequencies(tmp_path, client=client, max_frequency_terms=0).rows == result.rows
     assert {(r.chrom, str(r.start), r.ref, r.alt) for r in result.rows} == {
         (row["chrom"], row["start"], row["ref"], row["alts"])
     }
@@ -186,7 +214,8 @@ def test_limit_before_any_catalog_request(tmp_path: Path, monkeypatch: pytest.Mo
     monkeypatch.setattr(client, "resolve_rsids", record)
     limit = len(terms) - 1
     with pytest.raises(
-        FrequencyEnrichmentError, match=f"{len(terms)} model terms exceed max_frequency_terms={limit}"
+        FrequencyEnrichmentError,
+        match=f"{len(terms)} uncovered model terms exceed max_frequency_terms={limit}",
     ) as caught:
         model_frequencies(tmp_path, [], client, FrequencyEnrichmentError, max_frequency_terms=limit)
     assert "gnomAD was not asked" in str(caught.value) and not calls

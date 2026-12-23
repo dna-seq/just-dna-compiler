@@ -12,6 +12,7 @@ from just_dna_enricher.enrich import EnrichmentError, enrich
 from just_dna_enricher.frequencies import FrequencyEnrichmentError, enrich_frequencies
 from just_dna_enricher.gene_metrics import GeneMetricsEnrichmentError, enrich_gene_metrics
 from just_dna_enricher.upload import DEFAULT_REPO_ID
+from just_dna_enricher.verification import examples
 
 
 @app.command("enrich-and-compile")
@@ -20,11 +21,17 @@ def enrich_and_compile(
     output_dir: Path = typer.Argument(..., file_okay=False, help="Output dir for parquet + manifest.json"),
     strict: bool = typer.Option(False, "--strict/--best-effort", help="Fail unless every variant resolves."),
     offline: bool = typer.Option(False, "--offline", help="Cache-only: never touch the network."),
+    rederive: bool = typer.Option(
+        False, "--rederive", help="Re-ask recorded subjects and refresh bound scores."
+    ),
     pgs_file: Path | None = typer.Option(
         None,
         "--pgs-file",
         exists=True,
         help="Harmonized <id>_hmPOS_<build>.txt.gz or a directory of these files.",
+    ),
+    max_frequency_terms: int | None = typer.Option(
+        None, "--max-frequency-terms", min=0, help="Limit uncovered model terms needing gnomAD requests."
     ),
     max_score_terms: int | None = typer.Option(
         None, "--max-score-terms", min=0, help="Refuse larger Catalog scores in full (terms per score)."
@@ -48,22 +55,29 @@ def enrich_and_compile(
 ) -> None:
     """Enrich, then compile from the produced resolution.csv (offline, deterministic). Exit 1 on failure."""
     try:
-        enrich(
+        enriched = enrich(
             spec_dir,
             mode=_mode(strict),
             offline=offline,
             pgs_file=pgs_file,
+            rederive=rederive,
             max_score_terms=max_score_terms,
+            max_frequency_terms=max_frequency_terms,
             ensembl_cache=ensembl_cache,
             clinvar_cache=clinvar_cache,
             use_clinvar=use_clinvar,
             use_gnomad=use_gnomad,
         )
+        withheld = [f"{score} {r.reason}" for score, r in enriched.catalog_scores.items() if r.digest is None]
+        if withheld:
+            typer.echo(f"{len(withheld)} score(s) unverifiable: {examples(withheld)}", err=True)
         # The sidecar passes run between enrich and compile so one command produces every input the
         # compile then consumes. Each is opt-in: a frequency pass costs real requests against a
         # 10-per-minute budget, so it must never be something a plain compile does by surprise.
         if frequencies:
-            enrich_frequencies(spec_dir, mode=_mode(strict), offline=offline)
+            enrich_frequencies(
+                spec_dir, mode=_mode(strict), offline=offline, max_frequency_terms=max_frequency_terms
+            )
         if gene_metrics:
             enrich_gene_metrics(spec_dir, mode=_mode(strict), offline=offline)
     except (EnrichmentError, FrequencyEnrichmentError, GeneMetricsEnrichmentError) as exc:

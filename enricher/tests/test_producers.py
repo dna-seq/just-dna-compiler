@@ -285,3 +285,8 @@ def test_a_derived_pass_writes_its_licence_rows_through_the_one_helper(module: s
     )
     if declared:
         assert writes == {"record_table_sources"}
+
+
+def test_catalog_lane_has_per_score_licensing() -> None:
+    assert "pgs" in _command_reads("enrich")
+    assert "per score" in LANES_READ_WITHOUT_A_LICENCE_ROW["enrich", "pgs"]

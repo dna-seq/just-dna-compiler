@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeGuard
 
+import polars as pl
 from dotenv import dotenv_values, find_dotenv, load_dotenv
 from just_dna_format.integrity import sha256_file
 from just_dna_format.snapshot import ACMG_SNAPSHOT_FILENAME as ACMG_SNAPSHOT_FILENAME
@@ -183,8 +184,6 @@ ACMG_SUBDIR: str = "acmg_sf"
 
 #: Per-score materializations, populated only by enrich.
 PGS_SUBDIR: str = "pgs"
-#: The fallback dataset holds individual scores, never a pullable lane snapshot.
-_PGS_MIRROR = "just-dna-seq/pgs-catalog"
 
 #: Directory for the host's IPD-IMGT/HLA allele-name snapshot under the cache base.
 IPD_IMGT_HLA_SUBDIR: str = "ipd_imgt_hla"
@@ -349,7 +348,7 @@ def snapshot_record_missing(cache_dir: Path) -> list[str] | None:
 #: nothing tying the pair, and the Ensembl lane had only the private prefix, so a consumer pinning
 #: `manifest.compilation.ensembl_reference` (`org/repo@<rev>`) took the `org/repo` half by stripping
 #: `datasets/` and `/data` off it (S130). The keys equal the lanes in `caches.CACHE_LANES` with an
-#: `ensure`, asserted by test, and an AST walk refuses a repo id written as a literal anywhere else.
+#: `ensure` or an on-demand mirror, asserted by test, and an AST walk refuses a repo id written as a literal anywhere else.
 #: Here rather than in `download` because both the provisioner and the publisher read it, and this is
 #: the leaf they both import: the publisher must not load the resolver stack to name a repo.
 #:
@@ -359,6 +358,8 @@ def snapshot_record_missing(cache_dir: Path) -> list[str] | None:
 #: longer written and keeps the same file names, which is why a warm cache compares its pull record's
 #: repo with this one. This tier pulls it and never publishes it.
 SNAPSHOT_REPO_IDS: dict[str, str] = {
+    # The fallback dataset holds individual scores, never a pullable lane snapshot.
+    "pgs": "just-dna-seq/pgs-catalog",
     "ensembl": "just-dna-seq/ensembl_variations_split",
     "clinvar": "just-dna-seq/clinvar",
     "constraint": "just-dna-seq/gnomad_constraint",
@@ -1059,7 +1060,8 @@ def default_pgs_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     return _cache_dir(PGS_SUBDIR, load_dotenv_file=load_dotenv_file)
 
 
-def _pgs_directory(explicit: str | Path | None = None, *, load_dotenv_file: bool = True) -> Path:
+def pgs_directory(explicit: str | Path | None = None, *, load_dotenv_file: bool = True) -> Path:
+    """Where the PGS lane belongs, including when it has not yet been populated."""
     return _parquet_cache_place(
         explicit,
         PGS_CACHE_VAR,
@@ -1070,15 +1072,26 @@ def _pgs_directory(explicit: str | Path | None = None, *, load_dotenv_file: bool
 
 @LaneResolver
 def resolve_pgs_reference(
-    pgs_cache: str | Path | None = None, *, load_dotenv_file: bool = True
+    pgs_cache: str | Path | None = None, *, load_dotenv_file: bool = True, score_file: str | None = None
 ) -> Path | None:
-    """Return a lane with at least one score. Each binding checks its own payload separately."""
-    root = _pgs_directory(pgs_cache, load_dotenv_file=load_dotenv_file)
+    """Inspect one requested file in isolation, or every score footer for a lane-wide status."""
+    root = pgs_directory(pgs_cache, load_dotenv_file=load_dotenv_file)
+    data = root / SNAPSHOT_DATA_DIRNAME
+    if score_file is not None:
+        return root if readable_file(data / score_file) else None
+    found = False
     with inspecting(root):
-        files = parquet_files(root / SNAPSHOT_DATA_DIRNAME)
-        if any(p.match("PGS*_hmPOS_*.parquet") and readable_file(p) for p in files):
-            return root
-    return None
+        for path in sorted(parquet_files(data)):
+            if not path.match("PGS*_hmPOS_*.parquet"):
+                continue
+            try:
+                metadata = pl.read_parquet_metadata(path)
+            except pl.exceptions.PolarsError as exc:
+                raise OSError(f"could not read {path}: {exc}") from exc
+            if not metadata.get("origin") or not metadata.get("scoring_digest"):
+                raise OSError(f"invalid cached score or digest at {path}")
+            found = True
+    return root if found else None
 
 
 def default_clinvar_cache_dir(*, load_dotenv_file: bool = True) -> Path:

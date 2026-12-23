@@ -31,7 +31,7 @@ _ROOT_PAYLOAD_LANES = frozenset({"strchive"})
 def test_the_map_holds_every_pulled_lane() -> None:
     """A lane this tier can pull has a repository, and a repository here names a lane that is pulled."""
     pulled = {lane.name for lane in CACHE_LANES if lane.ensure is not None and not lane.per_host}
-    assert set(SNAPSHOT_REPO_IDS) == pulled
+    assert set(SNAPSHOT_REPO_IDS) == pulled | {lane.name for lane in CACHE_LANES if lane.on_demand}
 
 
 def test_the_ensembl_repository_has_a_public_name() -> None:
@@ -41,9 +41,9 @@ def test_the_ensembl_repository_has_a_public_name() -> None:
 
 def test_each_prefix_is_its_repository_under_data() -> None:
     """Every `data/`-shaped lane's prefix is `datasets/<repo id>/data`; only a root-payload lane has none."""
-    assert set(dl.SNAPSHOT_REPO_PREFIXES) == set(SNAPSHOT_REPO_IDS) - _ROOT_PAYLOAD_LANES, (
-        "a lane whose snapshot is a data/ directory has a prefix; STRchive's payload sits at the repo root"
-    )
+    assert set(dl.SNAPSHOT_REPO_PREFIXES) == set(SNAPSHOT_REPO_IDS) - _ROOT_PAYLOAD_LANES - {
+        lane.name for lane in CACHE_LANES if lane.on_demand
+    }, "a lane whose snapshot is a data/ directory has a prefix; STRchive's payload sits at the repo root"
     for lane, prefix in dl.SNAPSHOT_REPO_PREFIXES.items():
         assert prefix == f"datasets/{SNAPSHOT_REPO_IDS[lane]}/data", lane
 
@@ -104,7 +104,7 @@ def _definition_ids(tree: ast.AST, names: frozenset[str]) -> set[int]:
 
 #: Where each repo id may be written as a literal: the map, and the module repo's own constant.
 _DEFINITIONS = {
-    Path(locations.__file__).resolve(): frozenset({"SNAPSHOT_REPO_IDS", "_PGS_MIRROR"}),
+    Path(locations.__file__).resolve(): frozenset({"SNAPSHOT_REPO_IDS"}),
     Path(upload.__file__).resolve(): frozenset({"DEFAULT_REPO_ID"}),
 }
 

@@ -5,23 +5,23 @@ import gzip
 import hashlib
 import io
 import logging
+import time
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Never
 
 import httpx
-import huggingface_hub
 import polars as pl
 import pytest
 from just_dna_compiler.compiler import compile_module, reverse_module
 from just_dna_enricher import catalog_terms
-from just_dna_enricher.caches import LANES_BY_NAME
+from just_dna_enricher.caches import CACHE_LANES, LANES_BY_NAME, lane_status
 from just_dna_enricher.cli import app
 from just_dna_enricher.enrich import EnrichmentError, EnrichmentResult, enrich
 from just_dna_enricher.net import PacingGate
 from just_dna_enricher.pgs import PgsCatalogClient, PgsCatalogUnavailable
+from just_dna_enricher.pgs_mirror import PgsMirrorClient
 from just_dna_format import verification
 from just_dna_format.layout import LICENSING_CSV
 from just_dna_format.pgs import CatalogScoreTermRow, scoring_digest
@@ -101,8 +101,19 @@ class Host:
 
 @pytest.fixture
 def host(monkeypatch: pytest.MonkeyPatch) -> Host:
+    monkeypatch.setattr(time, "sleep", lambda seconds: None)
     monkeypatch.setattr(verification, "VERIFICATION_DIFFICULTY_BITS", 8)
+    monkeypatch.setattr(
+        "just_dna_enricher.enrich.orchestration.ensure_snapshot", lambda *args, **kwargs: None
+    )
     return Host()
+
+
+@pytest.fixture
+def score_lane(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    directory = tmp_path / "scores"
+    monkeypatch.setenv(LANES_BY_NAME["pgs"].env_var, str(directory))
+    return directory
 
 
 def module(root: Path, scores: tuple[str, ...] = (SCORE,), pin: str = "") -> Path:
@@ -127,17 +138,22 @@ def run(
     rederive: bool = False,
     pgs_file: Path | None = None,
     max_score_terms: int | None = None,
+    write: bool = True,
+    download: bool = True,
+    mirror: PgsMirrorClient | None = None,
 ) -> EnrichmentResult:
     return enrich(
         spec,
         pgs_file=pgs_file,
         max_score_terms=max_score_terms,
         pgs_client=host.client,
+        pgs_mirror=mirror or PgsMirrorClient(transport=httpx.MockTransport(forbidden)),
         declared_use="non_commercial",
         mode=mode,
         offline=offline,
         rederive=rederive,
-        download=False,
+        download=download,
+        write=write,
         use_gnomad=False,
         use_clinvar=False,
         verify_clinsig=False,
@@ -320,11 +336,12 @@ def test_handwritten_harmonized_file_orders_counted_alleles(tmp_path: Path, host
     ("fault", "reason"), [("404", "404"), ("no build", "GRCh38"), ("header", "GRCh37"), ("gzip", "gzip")]
 )
 def test_failed_rederive_preserves_rows(
-    tmp_path: Path, host: Host, fault: str, reason: str, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, host: Host, fault: str, reason: str, score_lane: Path
 ) -> None:
     spec = module(tmp_path)
     run(spec, host)
-    monkeypatch.setenv(LANES_BY_NAME["pgs"].env_var, str(tmp_path / "empty-lane"))
+    assert score_lane.exists()
+    host.requests.clear()
     before = (spec / TABLE).read_bytes()
     host.fault = fault
     host.files[SCORE] = b"broken" if fault == "gzip" else scoring_file(SCORE, [BASE], build="GRCh37")
@@ -332,6 +349,7 @@ def test_failed_rederive_preserves_rows(
     assert result.catalog_scores[SCORE].outcome == "unverifiable"
     assert reason in result.catalog_scores[SCORE].reason
     assert (spec / TABLE).read_bytes() == before
+    assert any("/rest/score/" in url.path for url in host.requests)
 
 
 @pytest.mark.parametrize("mode", ["strict", "best_effort"])
@@ -397,13 +415,14 @@ def test_live_harmonized_terms(tmp_path: Path, score: str) -> None:
 
 
 def test_reordered_download_keeps_table_and_shared_licence(
-    tmp_path: Path, host: Host, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, host: Host, score_lane: Path
 ) -> None:
     spec = module(tmp_path)
     licence = spec / LICENSING_CSV
     licence.write_text("source,layer,dataset\npgs_catalog,annotation,pgs_catalog_2026-08-26\n")
     run(spec, host)
-    monkeypatch.setenv(LANES_BY_NAME["pgs"].env_var, str(tmp_path / "empty-lane"))
+    assert score_lane.exists()
+    host.requests.clear()
     before = (spec / TABLE).read_bytes()
     licences = licence.read_bytes()
     host.files[SCORE] = scoring_file(SCORE, [UNPLACED, BASE])
@@ -413,14 +432,17 @@ def test_reordered_download_keeps_table_and_shared_licence(
     assert {r["dataset"] for r in records(licence) if r["source"] == "pgs_catalog"} == {
         "pgs_catalog_2026-08-26"
     }
+    assert any("/rest/score/" in url.path for url in host.requests)
 
 
 def test_offline_reports_the_stored_fingerprint(
-    tmp_path: Path, host: Host, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, host: Host, caplog: pytest.LogCaptureFixture, score_lane: Path
 ) -> None:
     spec = module(tmp_path)
-    first = run(spec, host)
-    monkeypatch.setenv(LANES_BY_NAME["pgs"].env_var, str(tmp_path / "empty-lane"))
+    local = tmp_path / f"{SCORE}_hmPOS_GRCh38.txt.gz"
+    local.write_bytes(host.files[SCORE])
+    first = run(spec, host, pgs_file=local)
+    assert not score_lane.exists()
     host.requests.clear()
     caplog.clear()
     result = run(spec, host, offline=True, rederive=True)
@@ -544,7 +566,8 @@ def test_score_report_lines_equal_on_stored_lap(
     caplog.clear()
     second = run(spec, host).catalog_scores[SCORE]
     assert lines() == first_lines
-    assert second == first
+    assert first.source == "EBI" and second.source == "stored table"
+    assert second == replace(first, source=second.source)
 
 
 @pytest.mark.parametrize("stored", [True, False])
@@ -579,11 +602,12 @@ def test_absent_report_inputs_are_unknown(tmp_path: Path, host: Host, stored: bo
 
 
 def test_failed_refresh_reports_the_retained_terms(
-    tmp_path: Path, host: Host, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, host: Host, caplog: pytest.LogCaptureFixture, score_lane: Path
 ) -> None:
     spec = module(tmp_path)
     stored = run(spec, host).catalog_scores[SCORE]
-    monkeypatch.setenv(LANES_BY_NAME["pgs"].env_var, str(tmp_path / "empty-lane"))
+    assert score_lane.exists()
+    host.requests.clear()
     caplog.clear()
     host.files[SCORE] = scoring_file(SCORE, [{**BASE, "hm_match_pos": "unreadable"}], weight="beta")
     report = run(spec, host, rederive=True).catalog_scores[SCORE]
@@ -592,6 +616,7 @@ def test_failed_refresh_reports_the_retained_terms(
     assert report.missing_other_alleles == stored.missing_other_alleles
     assert report.position_disagreements == stored.position_disagreements
     assert "score(s) report weight_type NR" in caplog.text
+    assert any("/rest/score/" in url.path for url in host.requests)
 
 
 def test_offline_cli_reports_unknown_position_count(tmp_path: Path, host: Host) -> None:
@@ -637,8 +662,6 @@ def test_local_md5(tmp_path: Path, host: Host, monkeypatch: pytest.MonkeyPatch, 
             digest = "0" * len(digest)
         Path(f"{path}.md5").write_text("bad" if checksum == "malformed" else f"{digest}  {path.name}\n")
     monkeypatch.setattr(host.client, "score", forbidden)
-    monkeypatch.setattr(huggingface_hub, "HfApi", forbidden)
-    monkeypatch.setattr(huggingface_hub, "hf_hub_download", forbidden)
     result = run(spec, host, offline=True, pgs_file=path)
     if checksum in {"match", "absent"}:
         assert {r["rsid"] for r in records(spec / TABLE)} == {BASE["hm_rsID"], UNPLACED["rsID"]}
@@ -672,13 +695,13 @@ def test_local_cli(tmp_path: Path, host: Host) -> None:
     assert "MD5 absent" in detail(spec)
 
 
-def test_score_lane(tmp_path: Path, host: Host, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_score_lane(
+    tmp_path: Path, host: Host, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     lane = LANES_BY_NAME["pgs"]
     assert lane.ensure is lane.rebuild is lane.publish_repo is None
     assert lane.unpublished and "per score" in lane.unpublished and "mirror" in lane.unpublished
     assert lane.unbuilt and "enrich" in lane.unbuilt
-    monkeypatch.setattr(huggingface_hub, "HfApi", forbidden)
-    monkeypatch.setattr(huggingface_hub, "hf_hub_download", forbidden)
     spec = module(tmp_path)
     initial = run(spec, host).catalog_scores[SCORE]
     assert "EBI" in detail(spec)
@@ -694,6 +717,8 @@ def test_score_lane(tmp_path: Path, host: Host, monkeypatch: pytest.MonkeyPatch)
         assert run(spec, host, offline=offline).catalog_scores[SCORE].digest == initial.digest
         assert "local cache" in detail(spec) and "EBI" in detail(spec)
         assert ACADEMIC in (spec / LICENSING_CSV).read_text()
+    assert "CIViC snapshot at" not in caplog.text
+    assert {item.name for item in CACHE_LANES if item.resolve() is not None} == {"pgs"}
     module(tmp_path, (OTHER,))
     assert "nobody asked" in run(spec, host, offline=True).catalog_scores[OTHER].reason
 
@@ -713,7 +738,32 @@ def test_materialization_limit(tmp_path: Path, host: Host, declared: bool) -> No
     assert not (spec / TABLE).exists()
 
 
-def test_mirror_fingerprints(tmp_path: Path, host: Host, monkeypatch: pytest.MonkeyPatch) -> None:
+def mirror_client(fault: str = "") -> PgsMirrorClient:
+    def serve(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/api/datasets/just-dna-seq/pgs-catalog":
+            return httpx.Response(
+                200,
+                json={
+                    "sha": "recorded",
+                    "lastModified": None if fault == "undated" else "2026-10-27T00:00:00Z",
+                },
+            )
+        assert path.startswith("/datasets/just-dna-seq/pgs-catalog/resolve/recorded/data/scores/")
+        if fault == "missing":
+            raise httpx.ReadError("interrupted")
+        if fault == "absent":
+            return httpx.Response(404)
+        if fault == "header":
+            data = io.BytesIO()
+            pl.DataFrame({"rsID": ["rs1"]}).write_parquet(data)
+            return httpx.Response(200, content=data.getvalue())
+        return httpx.Response(200, content=(PGS_FILES / Path(path).name).read_bytes())
+
+    return PgsMirrorClient(transport=httpx.MockTransport(serve))
+
+
+def test_mirror_fingerprints(tmp_path: Path, host: Host) -> None:
     pins = dict(line.split() for line in (PGS_FILES / "ebi.jdf1").read_text().splitlines())
     assert {p.name.split("_")[0] for p in PGS_FILES.glob("*.parquet")} == set(pins)
     gzips = set(PGS_FILES.glob("*.txt.gz"))
@@ -728,31 +778,16 @@ def test_mirror_fingerprints(tmp_path: Path, host: Host, monkeypatch: pytest.Mon
             alleles = {(r.chrom, r.start, r.effect_allele) for r in rows if r.start is not None}
             assert len(alleles) > len(sites)
 
-    def down(score: str, build: str, target: Path) -> Never:
-        raise PgsCatalogUnavailable("connection failed")
-
-    class Hub:
-        def dataset_info(self, repo_id: str) -> SimpleNamespace:
-            assert repo_id == "just-dna-seq/pgs-catalog"
-            return SimpleNamespace(sha="recorded", last_modified=datetime(2026, 10, 27, tzinfo=UTC))
-
-    def download(*, repo_id: str, filename: str, repo_type: str, revision: str, cache_dir: Path) -> str:
-        assert repo_type == "dataset" and repo_id == "just-dna-seq/pgs-catalog" and revision == "recorded"
-        assert Path(filename).parent == Path("data/scores")
-        return str(PGS_FILES / Path(filename).name)
-
-    monkeypatch.setattr(host.client, "download_scoring_file", down)
-    monkeypatch.setattr(huggingface_hub, "HfApi", Hub)
-    monkeypatch.setattr(huggingface_hub, "hf_hub_download", download)
+    host.fault = "refused"
+    host.files = dict.fromkeys(pins, host.files[SCORE])
     spec = module(tmp_path, tuple(pins))
-    result = run(spec, host)
+    result = run(spec, host, mirror=mirror_client())
     assert {k: r.digest for k, r in result.catalog_scores.items()} == pins
     assert "mirror 2026-10-27" in detail(spec)
     assert {r["source"] for r in records(spec / LICENSING_CSV) if ACADEMIC in r["notice"]} == {
         f"pgs_catalog:{s}" for s in pins
     }
     (spec / TABLE).unlink()
-    monkeypatch.setattr(huggingface_hub, "HfApi", forbidden)
     run(spec, host, offline=True)
     assert "local cache" in detail(spec) and "mirror 2026-10-27" in detail(spec)
 
@@ -778,10 +813,7 @@ def test_local_unknown_licence_preserves_existing_terms(tmp_path: Path, host: Ho
 
 
 @pytest.mark.parametrize("status", [404, 410])
-def test_rest_response_does_not_fall_back(
-    tmp_path: Path, host: Host, monkeypatch: pytest.MonkeyPatch, status: int
-) -> None:
-    monkeypatch.setattr(huggingface_hub, "HfApi", forbidden)
+def test_rest_response_does_not_fall_back(tmp_path: Path, host: Host, status: int) -> None:
     host.client = PgsCatalogClient(
         client=httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(status))),
         gate=PacingGate(0),
@@ -791,12 +823,14 @@ def test_rest_response_does_not_fall_back(
     assert not (spec / TABLE).exists()
 
 
-def test_local_over_limit_names_lower_bound(tmp_path: Path, host: Host) -> None:
+def test_local_over_limit_names_header_count(tmp_path: Path, host: Host) -> None:
     path = PGS_FILES / f"{SCORE}_hmPOS_GRCh38.txt.gz"
     spec = module(tmp_path)
     limit = 1
     result = run(spec, host, offline=True, pgs_file=path, max_score_terms=limit)
-    assert f"at least {limit + 1} terms" in result.catalog_scores[SCORE].reason
+    with gzip.open(path, "rt") as stream:
+        declared = next(line.strip().split("=")[1] for line in stream if line.startswith("#variants_number="))
+    assert f"{declared} terms exceed max_score_terms" in result.catalog_scores[SCORE].reason
     assert not (spec / TABLE).exists()
 
 
@@ -822,31 +856,10 @@ def test_corrupt_cache_withholds(tmp_path: Path, host: Host) -> None:
 
 
 @pytest.mark.parametrize("fault", ["undated", "missing", "header", "limit"])
-def test_failed_mirror_leaves_no_partial_score(
-    tmp_path: Path, host: Host, monkeypatch: pytest.MonkeyPatch, fault: str
-) -> None:
-    class Hub:
-        def dataset_info(self, repo_id: str) -> SimpleNamespace:
-            return SimpleNamespace(
-                sha="recorded",
-                last_modified=None if fault == "undated" else datetime(2026, 10, 27, tzinfo=UTC),
-            )
-
-    def download(*, cache_dir: Path, filename: str, **kwargs: object) -> str:
-        path = cache_dir / Path(filename).name
-        if fault == "missing":
-            path.touch()
-            raise OSError("interrupted")
-        if fault == "header":
-            pl.DataFrame({"rsID": ["rs1"]}).write_parquet(path)
-            return str(path)
-        return str(PGS_FILES / path.name)
-
+def test_failed_mirror_leaves_no_partial_score(tmp_path: Path, host: Host, fault: str) -> None:
     host.fault = "refused"
-    monkeypatch.setattr(huggingface_hub, "HfApi", Hub)
-    monkeypatch.setattr(huggingface_hub, "hf_hub_download", download)
     spec = module(tmp_path)
-    reason = run(spec, host, max_score_terms=0).catalog_scores[SCORE].reason
+    reason = run(spec, host, max_score_terms=0, mirror=mirror_client(fault)).catalog_scores[SCORE].reason
     if fault == "undated":
         assert "undated or unpinned PGS mirror" in reason
     elif fault == "missing":
@@ -859,9 +872,8 @@ def test_failed_mirror_leaves_no_partial_score(
     assert LANES_BY_NAME["pgs"].resolve() is None
 
 
-def test_md5_failure_cannot_use_mirror(tmp_path: Path, host: Host, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_md5_failure_cannot_use_mirror(tmp_path: Path, host: Host) -> None:
     host.fault = "md5"
-    monkeypatch.setattr(huggingface_hub, "HfApi", forbidden)
     assert "scoring file MD5 mismatch" in run(module(tmp_path), host).catalog_scores[SCORE].reason
     assert LANES_BY_NAME["pgs"].resolve() is None
 
@@ -871,8 +883,157 @@ def test_combined_cli_offline_and_limit(tmp_path: Path, host: Host) -> None:
     path = PGS_FILES / f"{SCORE}_hmPOS_GRCh38.txt.gz"
     args = ["enrich-and-compile", str(spec), str(tmp_path / "out"), "--offline", "--pgs-file", str(path)]
     limited = CliRunner().invoke(app, [*args, "--max-score-terms", "0"])
+    assert limited.exit_code == 1 and "max_score_terms=0" in limited.output
     assert "max_score_terms=0" in detail(spec), limited.output
     assert not (spec / TABLE).exists()
     result = CliRunner().invoke(app, args)
     assert result.exit_code == 0, result.output
     assert (tmp_path / "out" / "manifest.json").exists()
+
+
+@pytest.mark.parametrize("directory", [False, True])
+def test_file_conflict_before_write(tmp_path: Path, host: Host, directory: bool) -> None:
+    spec = module(tmp_path)
+    run(spec, host)
+    path = tmp_path / f"{SCORE}_hmPOS_GRCh38.txt.gz"
+    path.write_bytes(scoring_file(SCORE, [BASE]))
+    md5 = Path(f"{path}.md5")
+    md5.write_text("0" * 32 + f"  {path.name}")
+    before = {p: p.read_bytes() for p in spec.rglob("*") if p.is_file()}
+    supplied = tmp_path if directory else path
+    with pytest.raises(EnrichmentError) as refused:
+        run(spec, host, pgs_file=supplied)
+    assert "has a stored table" in str(refused.value) and "--rederive" in str(refused.value)
+    assert SCORE in str(refused.value) and str(path) in str(refused.value)
+    assert before == {p: p.read_bytes() for p in spec.rglob("*") if p.is_file()}
+    assert "MD5 mismatch" in run(spec, host, rederive=True, pgs_file=supplied).catalog_scores[SCORE].reason
+    assert before[spec / TABLE] == (spec / TABLE).read_bytes()
+    md5.write_text(hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest() + f"  {path.name}")
+    result = CliRunner().invoke(
+        app,
+        [
+            "enrich-and-compile",
+            str(spec),
+            str(tmp_path / "out"),
+            "--offline",
+            "--rederive",
+            "--pgs-file",
+            str(supplied),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert "MD5 verified" in detail(spec)
+    assert {r["rsid"] for r in records(spec / TABLE)} == {BASE["hm_rsID"]}
+
+
+def test_rederive_refreshes_lane_and_keeps_it_on_outage(tmp_path: Path, host: Host, score_lane: Path) -> None:
+    spec = module(tmp_path)
+    first = run(spec, host).catalog_scores[SCORE]
+    host.files[SCORE] = scoring_file(SCORE, [BASE])
+    second = run(spec, host, rederive=True).catalog_scores[SCORE]
+    assert first.digest != second.digest
+    (cache,) = score_lane.rglob("*.parquet")
+    assert pl.read_parquet_metadata(cache)["scoring_digest"] == second.digest
+    before = cache.read_bytes()
+    host.fault = "refused"
+    run(spec, host, rederive=True, mirror=mirror_client("missing"))
+    assert cache.read_bytes() == before
+    assert {r["rsid"] for r in records(spec / TABLE)} == {BASE["hm_rsID"]}
+
+
+def test_bad_lane_named_and_replaced(tmp_path: Path, host: Host, score_lane: Path) -> None:
+    spec = module(tmp_path)
+    first = run(spec, host).catalog_scores[SCORE]
+    (spec / TABLE).unlink()
+    (cache,) = score_lane.rglob("*.parquet")
+    cache.write_bytes(b"truncated")
+    run(spec, host, offline=True)
+    assert "could not read" in detail(spec) and str(cache) in detail(spec)
+    (status,) = lane_status([LANES_BY_NAME["pgs"]])
+    assert status.state == "unreadable" and str(cache) in (status.unreadable_reason or "")
+    assert run(spec, host).catalog_scores[SCORE].digest == first.digest
+    assert str(cache) in detail(spec)
+    assert pl.read_parquet_metadata(cache)["scoring_digest"] == first.digest
+
+
+@pytest.mark.parametrize("disable", ["write", "download"])
+def test_disabled(tmp_path: Path, host: Host, score_lane: Path, disable: str) -> None:
+    result = run(module(tmp_path), host, write=disable != "write", download=disable != "download")
+    assert not score_lane.exists()
+    if disable == "download":
+        assert not host.requests and result.catalog_scores[SCORE].digest is None
+        assert "nobody asked (download=False)" in result.catalog_scores[SCORE].reason
+    else:
+        assert host.requests and result.catalog_scores[SCORE].digest
+
+
+def test_sources_grouped_even_after_cap(tmp_path: Path, host: Host) -> None:
+    scores = tuple(f"PGS{i:06}" for i in range(1, 8))
+    host.files = {score: scoring_file(score, [BASE]) for score in scores}
+    local = tmp_path / f"{scores[-1]}_hmPOS_GRCh38.txt.gz"
+    local.write_bytes(host.files[scores[-1]])
+    spec = module(tmp_path, scores)
+    reports = run(spec, host, pgs_file=local).catalog_scores
+    assert "local file" in detail(spec) and scores[-1] in detail(spec)
+    assert {k for k, v in reports.items() if v.source == "EBI"} == set(scores[:-1])
+    assert f"{len(scores) - 1} score(s) from EBI" in detail(spec)
+
+
+@pytest.mark.parametrize("fault", ["html", "transport", "503", "429", "shape", "nested", "count", "absent"])
+def test_rest_outage_and_terms_recovery(tmp_path: Path, host: Host, score_lane: Path, fault: str) -> None:
+    requests: list[str] = []
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        requests.append(request.url.path)
+        if fault == "transport":
+            raise httpx.ConnectError("refused")
+        if fault.isdigit():
+            return httpx.Response(int(fault))
+        if fault == "count":
+            return httpx.Response(200, json={"variants_number": []})
+        if fault == "nested":
+            return httpx.Response(200, json={"ftp_harmonized_scoring_files": []})
+        if fault == "shape":
+            return httpx.Response(200, json=[])
+        return httpx.Response(200, text="<html>maintenance</html>")
+
+    healthy = host.client
+    host.client = PgsCatalogClient(
+        client=httpx.Client(transport=httpx.MockTransport(serve)), gate=PacingGate(0)
+    )
+    spec = module(tmp_path)
+    report = run(spec, host, mirror=mirror_client(fault)).catalog_scores[SCORE]
+    assert "EBI could not be asked" in detail(spec)
+    assert (len(requests) > 1) == (fault in {"transport", "503", "429"})
+    if fault == "absent":
+        assert "mirror has no file" in detail(spec) and "mirror unavailable" not in detail(spec)
+        assert not score_lane.exists()
+        return
+    assert report.source == "just-prs mirror 2026-10-27" and report.source in detail(spec)
+    (cache,) = score_lane.rglob("*.parquet")
+    assert pl.read_parquet_metadata(cache)["origin"] == report.source
+
+    def licence() -> dict[str, str]:
+        return next(r for r in records(spec / LICENSING_CSV) if r["source"] == f"pgs_catalog:{SCORE}")
+
+    unknown = licence()
+    assert not any(
+        unknown[k] for k in ("license", "license_sha256", "commercial_use", "share_alike", "redistribution")
+    )
+    assert "score terms unknown" in detail(spec)
+    run(spec, host)
+    # A malformed file list need not prevent reading the licence field on its own.
+    assert ("EBI terms unavailable" in detail(spec)) == (fault != "nested")
+    assert "score terms unknown" in detail(spec) and not licence()["license"]
+    host.client = healthy
+    before = (spec / TABLE).read_bytes()
+    run(spec, host)
+    assert {url.host for url in host.requests} and all("/rest/score/" in url.path for url in host.requests)
+    assert ACADEMIC in licence()["notice"] and (spec / TABLE).read_bytes() == before
+    assert pl.read_parquet_metadata(cache)["license"] == ACADEMIC
+    assert licence()["license_sha256"]
+    if fault == "html":
+        pinned = (spec / TABLE).stat()
+        host.requests.clear()
+        run(spec, host)
+        assert not host.requests and (spec / TABLE).stat().st_ino == pinned.st_ino

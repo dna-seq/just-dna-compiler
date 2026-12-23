@@ -62,6 +62,7 @@ from just_dna_enricher.literature import (
 from just_dna_enricher.litvar import LitvarClient, LitvarError, LitvarRetired, LitvarUnavailable
 from just_dna_enricher.net import PacingGate, could_not_ask_reason
 from just_dna_enricher.pgs import PgsCatalogClient, PgsCatalogRetired, PgsCatalogUnavailable
+from just_dna_enricher.pgs_mirror import PgsMirrorClient, PgsMirrorRetired, PgsMirrorUnavailable
 from just_dna_enricher.pharmvar import PharmVarClient, PharmVarError, PharmVarRetired
 from just_dna_enricher.remote import RemoteSnapshots, SnapshotRouteRetired, SnapshotRouteUnavailable
 from just_dna_enricher.strchive import StrchiveError, load_strchive_catalogue
@@ -189,6 +190,11 @@ def _pgs(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], obj
     return lambda: client.score("PGS000001")
 
 
+def _pgs_mirror(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
+    client = PgsMirrorClient(transport=httpx.MockTransport(handler))
+    return lambda: client.revision()
+
+
 def _litvar(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
     """RM167. Its *absence* is a return value and every failure is an exception, which is why it is
     here rather than in the exempt set below: a 400 whose body opens `Variant not found` is the index
@@ -282,6 +288,7 @@ CLIENTS = [
     # client really is "the Catalog could not be asked": its own negative is a 200 with an empty
     # body, which never reaches an exception at all.
     ("pgs", _pgs, PgsCatalogUnavailable),
+    ("pgs_mirror", _pgs_mirror, PgsMirrorUnavailable),
     # `LitvarUnavailable` rather than its parent, the same stronger assertion as the two above:
     # every transport and status leg of this client means the index could not be asked. `LitvarError`
     # is the parent and covers the *shape* failures — a 200 whose body is neither the JSON nor the
@@ -493,6 +500,9 @@ def test_a_200_that_is_not_json_surfaces_as_the_tiers_own_error(label, builder, 
     # The tier's type or one of its own ancestors: `litvar` and `civic_api` raise the *parent* here
     # on purpose, since a body that cannot be read is a shape failure rather than unreachability,
     # and their `CLIENTS` rows say so.
+    if label == "pgs":
+        assert raised is pgs.PgsCatalogUnreachable
+        return
     assert issubclass(error, raised), f"{label} raised {raised.__name__}, outside {error.__name__}'s family"
 
 
@@ -515,6 +525,7 @@ RETIRED_IS_NAMED = {
     "identifiers": IdentifierRetired,
     "currency": ReleaseRetired,
     "pgs": PgsCatalogRetired,
+    "pgs_mirror": PgsMirrorRetired,
     "litvar": LitvarRetired,
     "ld_pairs": LdRetired,
     "civic_api": CivicApiRetired,
@@ -720,6 +731,7 @@ _WRONG_SHAPES = {
     "identifiers": b'{"_embedded":{"terms":[[]]}}',
     "currency": b"{}",
     "pgs": b"[]",
+    "pgs_mirror": b"[]",
     "litvar": b"{}",
     "civic_api": b'{"data":{"evidenceItems":{"nodes":{"id":1955}}}}',
     "gwas": b'{"_embedded":{"associations":{}}}',
@@ -874,7 +886,10 @@ def test_wrong_shape_matches_the_unreadable_body(
         with pytest.raises(Exception) as html:
             builder(_serve_html)()
         expected = type(html.value)
-        assert issubclass(error, expected) and not issubclass(expected, TypeError)
+        if label == "pgs":
+            assert expected is pgs.PgsCatalogUnreachable
+        else:
+            assert issubclass(error, expected) and not issubclass(expected, TypeError)
         with pytest.raises(expected) as caught:
             call()
         assert type(caught.value) is expected
@@ -1106,9 +1121,11 @@ _SHAPE_SITES = {
         "litvar._as_list",
         "litvar._as_pmid",
     },
-    "PgsCatalogUnavailable": {
+    "PgsCatalogUnreachable": {
         "pgs.PgsCatalogClient._get",
         "pgs.PgsCatalogClient.download_scoring_file",
+    },
+    "PgsCatalogUnavailable": {
         "pgs.parse_release",
         "pgs.score_ancestries",
         "pgs.score_cohort_names",
@@ -1432,7 +1449,7 @@ _WRONG_SHAPES_BY_LEAF = [
         "",
         "trait_efo.0 trait_efo.0.id? variants_number? name? date_release? license?",
     ),
-    ("positions", _SCORE, PgsCatalogUnavailable, "", "ftp_harmonized_scoring_files.GRCh38.positions"),
+    ("positions", _SCORE, pgs.PgsCatalogUnreachable, "", "ftp_harmonized_scoring_files.GRCh38.positions"),
     (
         "release",
         _fixture("pgs_catalog/info"),

@@ -29,6 +29,7 @@ from just_dna_format.frequency import FrequencyRow
 from just_dna_format.keys import RowKey, merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.normalize import now_utc_iso
+from just_dna_format.pgs import CatalogScoreTermRow
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.vocab import population_sort_key
 
@@ -180,6 +181,43 @@ def _variant_id(chrom: str, start: int, ref: str, alt: str) -> str:
     return f"{chrom}-{start}-{ref}-{alt}"
 
 
+def _existing(frequencies_path: Path, *, error: type[Exception]) -> dict[RowKey, FrequencyRow]:
+    existing: dict[RowKey, FrequencyRow] = {}
+    if frequencies_path.exists():
+        rows, errors, _ = load_csv_rows(frequencies_path, FrequencyRow, "frequencies.csv")
+        if errors:
+            raise error(f"existing frequencies.csv is invalid: {errors[0]}")
+        for row in rows:
+            existing[merge_key(row)] = row
+
+    return existing
+
+
+def check_frequency_limit(
+    spec: Path,
+    *,
+    resolution: list[ResolutionRow],
+    catalog_rows: list[CatalogScoreTermRow],
+    max_frequency_terms: int,
+) -> None:
+    """Preflight the next pass against the rows enrich is about to commit, without asking gnomAD."""
+    path = sidecar_path(spec, "frequencies.csv", error=EnrichmentError)
+    existing = _existing(path, error=EnrichmentError)
+    rows = overlaid_input_rows(spec, "resolution.csv", resolution, error=EnrichmentError)
+    alleles, _ = _alleles_from_resolution(module_resolution_rows(spec, rows))
+    model_frequencies(
+        spec,
+        rows,
+        None,
+        EnrichmentError,
+        existing=list(existing.values()),
+        original={a[1:] for a in alleles},
+        catalog_rows=catalog_rows,
+        max_frequency_terms=max_frequency_terms,
+        preflight=True,
+    )
+
+
 def enrich_frequencies(
     spec_dir: Path,
     *,
@@ -189,6 +227,7 @@ def enrich_frequencies(
     dataset: str = FREQUENCY_DATASET_LABEL,
     write: bool = True,
     client: GnomadClient | None = None,
+    max_frequency_terms: int | None = None,
 ) -> FrequencyResult:
     """Fill `frequencies.csv` from the coordinates already in `resolution.csv`.
 
@@ -202,7 +241,13 @@ def enrich_frequencies(
     """
     with nullcontext(client) if client is not None or offline else GnomadClient() as gnomad:
         return _enrich_frequencies(
-            Path(spec_dir), mode, populations, dataset, write, None if offline else gnomad
+            Path(spec_dir),
+            mode,
+            populations,
+            dataset,
+            write,
+            None if offline else gnomad,
+            max_frequency_terms=max_frequency_terms,
         )
 
 
@@ -213,6 +258,8 @@ def _enrich_frequencies(
     dataset: str,
     write: bool,
     client: GnomadClient | None,
+    *,
+    max_frequency_terms: int | None,
 ) -> FrequencyResult:
     # Both through the shared resolver: the module may keep either table under `derived/` (RM49), and
     # a pass that read one layout and wrote the other would leave two copies behind.
@@ -245,20 +292,21 @@ def _enrich_frequencies(
     except EnrichmentError as exc:
         raise FrequencyEnrichmentError(str(exc)) from exc
 
-    existing: dict[RowKey, FrequencyRow] = {}
-    if frequencies_path.exists():
-        rows, errors, _ = load_csv_rows(frequencies_path, FrequencyRow, "frequencies.csv")
-        if errors:
-            raise FrequencyEnrichmentError(f"existing frequencies.csv is invalid: {errors[0]}")
-        for row in rows:
-            existing[merge_key(row)] = row
-
+    existing = _existing(frequencies_path, error=FrequencyEnrichmentError)
     alleles, off_build = _alleles_from_resolution(module_rows)
+    original = {a[1:] for a in alleles}
     try:
-        models = model_frequencies(spec_dir, resolution_rows, client, FrequencyEnrichmentError)
+        models = model_frequencies(
+            spec_dir,
+            resolution_rows,
+            client,
+            FrequencyEnrichmentError,
+            max_frequency_terms=max_frequency_terms,
+            existing=list(existing.values()),
+            original=original,
+        )
     except GnomadError as exc:
         raise FrequencyUnavailable(f"gnomAD could not place model terms: {exc}") from exc
-    original = {a[1:] for a in alleles}
     probes = models.candidates - original
     for chrom, start, ref, alt in sorted((models.known | probes) - original):
         key = derive_variant_key(None, chrom, start, ref, alt, build=FREQUENCY_GENOME_BUILD)
