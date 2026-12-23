@@ -1,6 +1,6 @@
 # Integrating 0.13 — what changed against the 0.12 surfaces
 
-**Complete for the preview** (2026-12-23), at the merge of the row's last item, RM646, into the `0.13` branch. It was
+**Complete for the release** (2026-12-23, the 0.13.0 cut); it was complete for the preview at the merge of the row's last item, RM646, into the `0.13` branch, and § 5 names what changed since. It was
 reopened there on 2026-12-21, after the 0.12.0 re-cut (D22) shipped everything the branch had built, and grew as
 each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). It is written in the shape of
 [INTEGRATION_0_12.md](history/INTEGRATION_0_12.md), for the four consumers named there, **just-dna-registry**,
@@ -383,3 +383,23 @@ Each line names the `RMn` that carries it. Filed while 0.13 was built, open at t
   reader taking a bare number such as `12345` for rs345, is fixed in 0.13: it landed on `main` as a patch and the
   branch holds `main`.
 - **`RsidStatus.live_asked` reads `True` for an rsID the answer store replayed** (RM633, planned for 0.14).
+
+## 5. What changed since the preview
+
+The preview went out at d537508f on the `0.13` branch (2026-12-23). The release adds, item by item:
+
+- **RM646, finished (review round 1, K1 with C2 and C3).** Every network client now reads each value inside a JSON reply,
+  not only the containers: a number where text belongs, a null list member or a boolean read as a number raises the
+  client's own error, or withholds that one subject where the client withholds. A malformed GWAS paging link raises
+  `GwasError` instead of ending a download early. The ClinVar-GKM index and manifest refuse a non-object instead of
+  reading it as unstated. A corrupt answer-store entry raises the Ensembl client's own error and is remembered as
+  rejected for the rest of that run only, so a repaired entry is read by the next run. A host that catches each
+  client's error type needs no change; one that relied on a stringified value now sees the refusal.
+- **RM624, CIViC too (review round 1, C4).** CIViC drafts now write `stat_significance=unknown` beside `direction` and
+  `state`, so a filled CIViC draft is not born `needs_upgrade`. Fresh CIViC drafts move `content_signature`;
+  existing rows are untouched.
+- **No `assert` in shipped code (review round 1, C5).** The twelve left became explicit raises with the same
+  condition, so `python -O` no longer removes a check.
+- **From `main`:** RM647 part 1 (above, § 4) and S249's reworded `conclusion_lay` and `conclusion_concise`
+  descriptions (no value, check or key changes).
+<!-- cut-release: fill — round 2's placed classes, if any are built into the cut -->
