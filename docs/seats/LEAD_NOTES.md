@@ -78,6 +78,18 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   at the cut the note gains "What changed since the preview".
 - **compare-builds 8fa0f4b9 vs 9ebfd412** (2026-12-23 01:45 UTC): 24 of 24 modules, nothing moved.
 - **RM647** (dbsnp_history, S247 from the registry) is the pm's to size; correspondence relays the registry's extra cases.
+- **0.14 open** (the person via the pm, 2026-12-23 02:49 UTC: "If 0.14 is planned, build it, I have holiday x2 quota to
+  spend"; D28): branch `0.14` off 9ebfd412, holds main and takes 0.13 as it moves; worktree `.worktrees/014` (locked,
+  local branch `0.14-local`). Opened with `docs/INTEGRATION_0_14.md` (c674ddea): its old-reader table is hand-kept
+  until v0.13.0 exists, then `test_old_reader_breaks.py` moves to it. Build plan: PROPOSAL_0_14 § 10 (waves by shared
+  files). **Building in Codex since 03:20 UTC** (base c674ddea, items in the scratchpad `items014/`): RM633
+  (`.worktrees/014-rm633`), RM628 (`014-rm628`), RM626 `--packed` (`014-rm626`); RM620 waits on RM626 (one file).
+  Acceptance is one at a time (~12 min unloaded tonight; the registry's suite is loading the machine).
+- **0.13 review round 1 running** (three-leaf consensus, started 03:30 UTC, on 9ebfd412): brief and output in
+  `.worktrees/review-013-r1/` (CLASSES.md when done); its classes go to the pm to place before any fix.
+- **0.13: who may set `pathogenic`/`benign` recorded** (c3627bb7 on 0.13, merged into 0.14 436def2b): SCHEMAS.md lists
+  the author, the three drafters and `upgraded()`; `test_clin_sig_flag_writers.py` holds the list to the code. The
+  pm's answer relay: option 1 as built.
 - **A FASTA-gated test wants the NCBI FASTA** (`/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna`):
   Ensembl's primary assembly fails NC_000010.11's refget digest (recomputed: SQ.P6q4..., IUPAC written as N). The file is
   intact by its sha256. Prefer a recorded window in `assets/` for a test, as RM375 and now RM601 do.
