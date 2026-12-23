@@ -4214,6 +4214,36 @@ model facts have no home.
 
 **Not asked:** finding the skin model's intercepts. Its paper prints none, so the format's refusal stands.
 
+## RM654 — `hint gene` and `hint trait` end in a traceback when their service is unreachable
+
+**Severity** low · **Status** open — **a patch, proposed** (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** enricher (`cli/lookup_commands.py`) · *related* `@client-exception-contract`, `@unreachable-not-absent`
+
+**What happens.** With HGNC unreachable (reproduced with `HTTPS_PROXY=http://127.0.0.1:9`), `just-dna-enricher hint
+gene MTHFR` prints a rich traceback ending `IdentifierUnavailable: https://rest.genenames.org/fetch/symbol/MTHFR could
+not be reached: [Errno 111] Connection refused`, exit 1. `hint trait EFO_0004340` does the same against OLS. The
+clients keep their contract (they raise the lane's `*Unavailable` type); the two commands never catch it, where
+`hint variant` and `hint citation` do and exit 1 with one line.
+
+**Fix.** Catch `IdentifierUnavailable` in both commands and exit 1 with one line naming the service and saying the
+answer is unknown, not that the symbol or term is retired. No `--offline`: there is no local HGNC or EFO table to
+answer from (RM650 parks the HGNC one), so an offline run could only say unknown. A test per command with a client
+that raises the lane's type.
+
+## RM655 — the two licence-roster warnings name `sources.csv` on a module whose roster is the deprecated `licensing.csv`
+
+**Severity** low · **Status** open — **a patch, proposed** (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** compiler (`compiler/manifest.py`) · *related* `@sidecar-name-and-place`, `@warning-text-is-api`
+
+**What happens.** A copy of `reference_examples/apoe_epsilon` (which keeps its roster in `licensing.csv`) with one
+unused `gnomad,frequency` row appended validates with `sources.csv declares 1 source(s) no table in this module uses:
+['gnomad']`. The module has no `sources.csv`; the author is sent to a file that is not there. The sibling
+`source_terms_unrecorded` ("sources.csv has no row for ...") spells the name the same way. No reference module fires
+either today, so nothing in the corpus showed it.
+
+**Fix.** Both messages name the file the roster was read from, resolved through `layout` as every sidecar's name is
+(`@sidecar-name-and-place`). The codes (`source_row_unused`, `source_terms_unrecorded`) do not change; the pinned
+phrases in COMPILER.md's catalogue and the tests keep their shape with the file name filled in. A test over both
+spellings for each warning.
+
 ## RM656 — `symbolic_deletion_spellable` reaches a host only as a log line, so a publisher on a server never sees it
 
 **Severity** low · **Status** open — **a minor, proposed** (a new public field on `EnrichmentResult`; the pm sizes which minor) (S252, just-dna-registry's correspondence seat, 2026-12-23, at v0.13.0) · **Owner** enricher · *related* RM601, RM515, `@warning-code-names-the-finding`, `@dont-discard-computed`, `@finding-loses-its-code-at-a-boundary`
@@ -4234,6 +4264,19 @@ sentence's, not the finding's (`@dont-discard-computed`). An empty list must sta
 
 **Downstream.** The registry serves it on `/check` and on the publish report once it exists, and builds no log capture
 meanwhile.
+
+## RM657 — the offline currency line lists one source's release twice and does not say why
+
+**Severity** low · **Status** open — **a patch, proposed** (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** enricher (`currency.unchecked_sentences`) · *related* `@warning-text-is-api`, `@write-the-sourcerow`
+
+**What happens.** `just-dna-enricher enrich <copy of hfe_hemochromatosis> --offline` reports `dataset currency: 5
+recorded release(s) unchecked (offline): clinvar clinvar_2026-06-27, clinvar clinvar_2026-06-27, ensembl ...`. The
+two clinvar entries are two legs, one per `sources.csv` row (`clinvar,resolution` and `clinvar,clin_sig_authority_call`),
+and `unchecked_sentences` prints each as `source recorded` without its layer, so the line reads as a duplicate. The
+same sentence goes into the verification record's `detail`.
+
+**Fix.** Name the layer in each entry (`clinvar/resolution clinvar_2026-06-27`); `DatasetCurrency.layer` is already
+there. The count stays per leg. A test with two layers of one source at one release.
 
 # Not format scope
 
