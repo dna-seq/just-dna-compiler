@@ -175,6 +175,14 @@ Open, in order:
    #55 answer to just-dna-curation as it carried S250 to its #17). The lead's `wait:` withdrawn (654344126).
    RM652 amended (89514f18): species feeds `content_signature` when stated, reverse carries it, the unknown-build
    warning is a new closed code. Module-creator told 0.12.3 carries S231/S233/S234 (654343209); 0ae's owed word done.
+   **Placed by the pm** (654347736, 0add17e7): 0.14 takes RM652 (an absent species stays absent; a public function
+   derives human from a known build), RM653 part 2 (the call floor) and RM656; 0.16 takes RM653 parts 1 and 3. Owed:
+   tell each reporter at the release that carries it.
+0av. **S253 answered 2026-12-23** (7bc3416c): the registry, `check_variant_impact` never says which side of the
+   threshold a scored allele falls on and `_refine` drops the Atlas's PHRED → **RM658**, a minor proposed; pm told
+   (654355270), registry told (654355079). The registry's answer to our S24 in its inbox: declined for now
+   (4 of 33 production modules comparable, all ClinVar); its 0.43 shows `drafted_from` with no verdict, reopening when
+   a source slower than ClinVar is carried by several modules.
    **Lesson:** S252 was written into the inbox by the registry while S250/S251 were archived, and `--only` took the
    inbox whole into 55d9a293 (its bytes unchanged; said in 8fa8a86c). Read `git diff` of the inbox right before
    committing it; stage only own hunks where another seat writes the same file (RM654/655/657 were the lead's).
