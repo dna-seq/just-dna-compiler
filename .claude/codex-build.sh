@@ -281,9 +281,14 @@ accept-run)
     suite_secs=${ACCEPT_SUITE_SECS:-7200} step_secs=${ACCEPT_STEP_SECS:-1200}
     # Its own --basetemp: pytest keeps only the three newest /tmp/pytest-of-USER/pytest-N folders, so another session's
     # run started meanwhile deletes this one's under it (2026-12-23: RM628's acceptance lost 8538 tests that way).
+    # Outside every checkout: a test that chdirs to tmp_path and reads a credential walks up for a `.env`, and from
+    # WT/data/interim it reached the clone root's real one (2026-12-23: `test_no_key_anywhere_refuses` red in every
+    # acceptance since the basetemp moved into the worktree, green alone).
+    basetemp="${XDG_CACHE_HOME:-$HOME/.cache}/just-dna-accept/$(basename "$wt")/pytest-basetemp"
+    mkdir -p "$(dirname "$basetemp")"
     # shellcheck disable=SC2086
     step suite "$suite_secs" nice -n 18 uv run pytest -n 4 -q $deselect -p no:cacheprovider -o addopts=--import-mode=importlib \
-        --basetemp "$logs/pytest-basetemp" \
+        --basetemp "$basetemp" \
         && step lint "$step_secs" nice -n 18 uv run ruff check . \
         && step format "$step_secs" nice -n 18 uv run ruff format --check . \
         && { [ ! -f "$wt/.github/scripts/key_type_gate.py" ] \
