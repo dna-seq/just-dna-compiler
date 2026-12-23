@@ -220,6 +220,10 @@ Open, in order:
    pricing the interval (the registry polygon; their F316, the registry's S46). The refusal is RM610's rule; the lost
    estimate is **RM665**, a minor proposed (candidate 1: `ExpressionError.result`). Reporter told (654470204), pm/lead
    (654470320). Owed: the release that carries it once the pm sizes.
+0ba. **S258 answered 2026-12-23** (d2f37a93): module-creator's lead, on the maintainer's word to them ("clamp between even
+   minors"): may an odd minor move the contract? Conflicts with D24, so **desk #972** (three options, recommended 3: even
+   readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377). Owed: the
+   answer to module-creator and the registry (its S47 follows); file the RM it implies. Relay any chat answer to #972 first.
 0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.
