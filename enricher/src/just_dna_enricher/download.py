@@ -1274,29 +1274,16 @@ def _listing_sha256(entry: Mapping[str, object]) -> str | None:
 VERIFY_ANSWERS: frozenset[str] = frozenset({"equal", "differs", "missing", "cannot_say"})
 
 
-#: Why verify_lane could not decide a file's integrity. Definite answers need no further cause.
+#: Why verify_lane could not decide a file's integrity. Group findings by remedy and keep the
+#: specific failure in reason. Definite answers need no further cause.
 VERIFY_CAUSES: frozenset[str] = frozenset(
     {
         "another_release",
-        "cache_unreadable",
-        "file_digest_malformed",
-        "file_digest_missing",
-        "file_unreadable",
-        "group_files_unattested",
-        "group_record_unreadable",
-        "hub_release_missing",
         "hub_unavailable",
-        "local_release_unattested",
-        "manifest_core_missing",
+        "local_unreadable",
         "no_pull_record",
-        "not_regular_file",
-        "outside_cache",
-        "pull_files_unknown",
-        "pull_release_unattested",
-        "release_digest_malformed",
-        "release_digest_missing",
-        "release_label_missing",
         "release_rewritten",
+        "unattested",
     }
 )
 
@@ -1370,12 +1357,16 @@ def _compare_file(cache: Path, path: Path, ref: _FileReference | _ListingFailure
     try:
         if path.is_absolute() or ".." in path.parts or not local.resolve().is_relative_to(cache.resolve()):
             return CacheFileVerification(
-                path, "cannot_say", "The payload path leads outside the cache.", source, cause="outside_cache"
+                path,
+                "cannot_say",
+                "The payload path leads outside the cache.",
+                source,
+                cause="local_unreadable",
             )
         info = local.stat()
         if not stat.S_ISREG(info.st_mode):
             return CacheFileVerification(
-                path, "cannot_say", "The payload is not a regular file.", source, cause="not_regular_file"
+                path, "cannot_say", "The payload is not a regular file.", source, cause="local_unreadable"
             )
         if isinstance(ref, _ListingFailure):
             return CacheFileVerification(
@@ -1391,7 +1382,7 @@ def _compare_file(cache: Path, path: Path, ref: _FileReference | _ListingFailure
                 "cannot_say",
                 f"The {source} states no digest for this file.",
                 source,
-                cause="file_digest_missing",
+                cause="unattested",
             )
         expected = ref.digest.removeprefix("sha256:").lower()
         source = f"{source} {'git blob id' if ref.git_blob else 'sha256'} {expected}"
@@ -1401,14 +1392,14 @@ def _compare_file(cache: Path, path: Path, ref: _FileReference | _ListingFailure
                 "cannot_say",
                 "The reference digest is malformed.",
                 source,
-                cause="file_digest_malformed",
+                cause="unattested",
             )
         actual = _blob_id(local) if ref.git_blob else sha256_file(local).removeprefix("sha256:")
     except FileNotFoundError:
         return CacheFileVerification(path, "missing", "The recorded file is absent.", source)
     except OSError as exc:
         return CacheFileVerification(
-            path, "cannot_say", f"The file could not be read ({exc}).", source, cause="file_unreadable"
+            path, "cannot_say", f"The file could not be read ({exc}).", source, cause="local_unreadable"
         )
     if actual != expected:
         return CacheFileVerification(path, "differs", "The file digest differs.", source)
@@ -1418,7 +1409,7 @@ def _compare_file(cache: Path, path: Path, ref: _FileReference | _ListingFailure
 def _verify_listing(cache: Path, lane: "CacheLane", paths: list[Path]) -> Iterator[CacheFileVerification]:
     repo_id = SNAPSHOT_REPO_IDS.get(lane.name)
     listing: dict[Path, _FileReference] | _ListingFailure = _ListingFailure(
-        cause="pull_release_unattested", reason="No pull record attests this repository's release on disk."
+        cause="unattested", reason="No pull record attests this repository's release on disk."
     )
     if repo_id is not None:
         root = _hf_dataset_root(repo_id)
@@ -1452,16 +1443,16 @@ def _release_listing(
     release = entries.get(f"{pinned}/{RELEASE_FILENAME}")
     if release is None:
         return _ListingFailure(
-            cause="hub_release_missing", reason=f"The hub lists no {RELEASE_FILENAME} for comparison."
+            cause="unattested", reason=f"The hub lists no {RELEASE_FILENAME} for comparison."
         )
     reference = _listing_reference(source, release)
     if not reference.digest:
         return _ListingFailure(
-            cause="release_digest_missing", reason=f"The hub listing states no digest for {RELEASE_FILENAME}."
+            cause="unattested", reason=f"The hub listing states no digest for {RELEASE_FILENAME}."
         )
     if not re.fullmatch("[0-9a-f]{40}" if reference.git_blob else "[0-9a-f]{64}", reference.digest):
         return _ListingFailure(
-            cause="release_digest_malformed",
+            cause="unattested",
             reason=f"The hub lists a malformed digest for {RELEASE_FILENAME}.",
         )
     # The record pins raw SHA-256. Git's blob id covers a header as well, so bridge the two digests
@@ -1471,7 +1462,7 @@ def _release_listing(
     local = cache / RELEASE_FILENAME
     if (reference.git_blob or reference.digest != placed) and _file_sha256(local) != placed:
         return _ListingFailure(
-            cause="local_release_unattested",
+            cause="local_unreadable",
             reason=f"The local {RELEASE_FILENAME} cannot attest the recorded release.",
         )
     with inspecting(cache):
@@ -1482,7 +1473,7 @@ def _release_listing(
             held = release_label(cache)
         if published is None or held is None:
             return _ListingFailure(
-                cause="release_label_missing",
+                cause="unattested",
                 reason=f"The {RELEASE_FILENAME} digest changed but a release label is missing.",
             )
         if published == held:
@@ -1515,13 +1506,13 @@ def _verify_manifest(cache: Path, manifest: SnapshotManifest) -> Iterator[CacheF
             "cannot_say",
             "The manifest names no core files to verify.",
             None,
-            cause="manifest_core_missing",
+            cause="unattested",
         )
     try:
         groups = pulled_groups(cache)
     except EnsemblGroupReleaseError as exc:
         yield CacheFileVerification(
-            Path(PULL_RECORD_FILENAME), "cannot_say", str(exc), None, cause="group_record_unreadable"
+            Path(PULL_RECORD_FILENAME), "cannot_say", str(exc), None, cause="local_unreadable"
         )
         groups = {}
     for group in groups:
@@ -1529,7 +1520,7 @@ def _verify_manifest(cache: Path, manifest: SnapshotManifest) -> Iterator[CacheF
             entries.extend(_group_entries(manifest, group))
         except EnsemblReferenceError as exc:
             yield CacheFileVerification(
-                Path(PULL_RECORD_FILENAME), "cannot_say", str(exc), None, cause="group_files_unattested"
+                Path(PULL_RECORD_FILENAME), "cannot_say", str(exc), None, cause="unattested"
             )
     for entry in sorted(entries, key=lambda e: e.path):
         ref = _FileReference(SNAPSHOT_MANIFEST_FILENAME, entry.size, entry.sha256)
@@ -1564,9 +1555,8 @@ def _verify_cache(lane: "CacheLane", cache: Path) -> Iterator[CacheFileVerificat
         directories = [cache, *(cache / d for d in (SNAPSHOT_DATA_DIRNAME, *SNAPSHOT_SIDECAR_DIRNAMES))]
         files = [p.relative_to(cache) for directory in directories for p in parquet_files(directory)]
     reason = no_record if record is None else "The pull record does not identify the files to compare."
-    cause = "no_pull_record" if record is None else "pull_files_unknown"
     for path in sorted(files) or [Path(".")]:
-        yield CacheFileVerification(path, "cannot_say", reason, None, cause=cause)
+        yield CacheFileVerification(path, "cannot_say", reason, None, cause="no_pull_record")
 
 
 def published_release(lane: "CacheLane") -> str | None:
@@ -1606,7 +1596,7 @@ def verify_lane(lane: "CacheLane", cache: Path, *, repair: bool = False) -> tupl
                 "cannot_say",
                 f"The cache could not be read ({exc}).",
                 None,
-                cause="cache_unreadable",
+                cause="local_unreadable",
             )
         )
     return tuple(rows)

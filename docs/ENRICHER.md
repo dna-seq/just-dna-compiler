@@ -3342,28 +3342,14 @@ reads the published label once for the lane at the same commit as the listing. B
 default to `None` and stay `None` for definite answers and for a lookup failure reported by
 `verify_lanes` before it can check any file.
 
-| `download.VERIFY_CAUSES` member | What prevented verification |
+| `download.VERIFY_CAUSES` member | What prevented verification and what to do |
 | --- | --- |
 | `another_release` | The Hub publishes a different label. Pull again to follow that release. |
-| `cache_unreadable` | Verification could not read the cache. Check the path and access reported in `reason`. |
-| `file_digest_malformed` | The payload digest has the wrong length or spelling. Check the reference metadata. |
-| `file_digest_missing` | The reference gives no digest for this file. Size alone cannot establish equality. |
-| `file_unreadable` | A local payload could not be read. Check access to that file. |
-| `group_files_unattested` | The manifest lacks a usable file list for a pulled group. Check that group's entries. |
-| `group_record_unreadable` | The pull record cannot tell which groups were pulled. Restore the record or pull the groups again. |
-| `hub_release_missing` | The pinned Hub listing lacks `release.json`. Check the published description. |
 | `hub_unavailable` | The Hub query failed. Check access and retry. |
-| `local_release_unattested` | The local `release.json` cannot stand for the recorded digest. Finish the interrupted pull. |
-| `manifest_core_missing` | The manifest names no core files. Check the snapshot layout. |
-| `no_pull_record` | There is no usable pull record or manifest digest. Obtain a recorded pull to verify the files. |
-| `not_regular_file` | The payload path names something other than a regular file. Inspect that path. |
-| `outside_cache` | The payload path leaves the cache. Check the recorded path and any symlinks. |
-| `pull_files_unknown` | The pull record does not identify the files. Restore its file list with a fresh pull. |
-| `pull_release_unattested` | The record names files but cannot tie them to a release of this repository. Check their origin. |
-| `release_digest_malformed` | The Hub lists a malformed digest for `release.json`. Check the listing metadata. |
-| `release_digest_missing` | The Hub lists `release.json` without a digest. Its identity cannot be checked. |
-| `release_label_missing` | The description digest changed and at least one label is unstated. The labels cannot be compared. |
+| `local_unreadable` | A local path, file or group record cannot be read safely, or an interrupted pull left the wrong description on disk. Repair the local copy or finish the pull. |
+| `no_pull_record` | No usable record identifies the files pulled. Use `cache pull` in a fresh directory to obtain a recorded copy. |
 | `release_rewritten` | The Hub changed `release.json` under the same label. Inspect the revised description. |
+| `unattested` | The listing, manifest or pull record lacks a usable digest, release label or attestation for the files. Withhold judgment until that evidence is available. |
 
 
 ## The drafting scaffold — what every provider shares, and what it is allowed to differ on (RM228)

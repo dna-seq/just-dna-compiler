@@ -4710,8 +4710,11 @@ counted); the "another release" rows carry the published label; the existing dis
 instead of fragments.
 
 **Built (2026-12-23, on the `0.14` branch).** Candidate 1 adds `download.published_release(lane)`
-and gives each `cannot_say` from `verify_lane` a `cause` from `VERIFY_CAUSES`. A changed description
-triggers a label comparison at the listed Hub commit. Both `another_release` and
+and groups `verify_lane`'s `cannot_say` answers by what a consumer can do. The six members of
+`VERIFY_CAUSES` distinguish following a new release, inspecting a rewrite, retrying the Hub,
+obtaining a recorded pull, repairing a local copy and waiting for evidence. The `reason` still
+identifies the specific failure. A changed description triggers a label comparison at the
+listed Hub commit. Both `another_release` and
 `release_rewritten` carry the published label. An unstated label leaves that comparison open.
 The CLI keeps its reasons and exit codes. No payload is downloaded or repaired on an unknown.
 

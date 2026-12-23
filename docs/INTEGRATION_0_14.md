@@ -28,25 +28,11 @@ A program that branches on one of these meets a value it did not know. No manife
 | Set | New member | What it was before |
 | --- | --- | --- |
 | `download.VERIFY_CAUSES` | `another_release` | new set |
-| `download.VERIFY_CAUSES` | `cache_unreadable` | new set |
-| `download.VERIFY_CAUSES` | `file_digest_malformed` | new set |
-| `download.VERIFY_CAUSES` | `file_digest_missing` | new set |
-| `download.VERIFY_CAUSES` | `file_unreadable` | new set |
-| `download.VERIFY_CAUSES` | `group_files_unattested` | new set |
-| `download.VERIFY_CAUSES` | `group_record_unreadable` | new set |
-| `download.VERIFY_CAUSES` | `hub_release_missing` | new set |
 | `download.VERIFY_CAUSES` | `hub_unavailable` | new set |
-| `download.VERIFY_CAUSES` | `local_release_unattested` | new set |
-| `download.VERIFY_CAUSES` | `manifest_core_missing` | new set |
+| `download.VERIFY_CAUSES` | `local_unreadable` | new set |
 | `download.VERIFY_CAUSES` | `no_pull_record` | new set |
-| `download.VERIFY_CAUSES` | `not_regular_file` | new set |
-| `download.VERIFY_CAUSES` | `outside_cache` | new set |
-| `download.VERIFY_CAUSES` | `pull_files_unknown` | new set |
-| `download.VERIFY_CAUSES` | `pull_release_unattested` | new set |
-| `download.VERIFY_CAUSES` | `release_digest_malformed` | new set |
-| `download.VERIFY_CAUSES` | `release_digest_missing` | new set |
-| `download.VERIFY_CAUSES` | `release_label_missing` | new set |
 | `download.VERIFY_CAUSES` | `release_rewritten` | new set |
+| `download.VERIFY_CAUSES` | `unattested` | new set |
 
 ### New public names and fields
 

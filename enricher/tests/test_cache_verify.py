@@ -397,14 +397,14 @@ def test_unknown_reasons_are_distinct_and_repair_leaves_the_file_alone(
     data = _parquet(["HFE"])
     hub = _install(monkeypatch, lane.name, {_CORE: data, RELEASE_FILENAME: _release("v1")})
     _cli("pull", "--only", lane.name)
-    reasons: dict[str, str] = {}
+    reasons: set[str] = set()
 
     def withheld(cause: str, published: str | None = None) -> None:
         row = _rows(lane.name, cache)[_CORE]
         assert (row.answer, row.cause, row.published) == ("cannot_say", cause, published)
         assert row.reason in _cli("verify", "--only", lane.name, "--repair")
-        assert row.reason not in reasons.values()
-        reasons[cause] = row.reason
+        assert row.reason not in reasons
+        reasons.add(row.reason)
 
     with monkeypatch.context() as change:
         change.setitem(hub.files, RELEASE_FILENAME, hub.files[RELEASE_FILENAME] + b"\n")
@@ -419,8 +419,11 @@ def test_unknown_reasons_are_distinct_and_repair_leaves_the_file_alone(
         change.setattr(dl, "_hub_filesystem", down)
         withheld("hub_unavailable")
     hub.no_digest.add(_CORE)
-    withheld("file_digest_missing")
+    withheld("unattested")
     hub.no_digest.clear()
+    hub.malformed.add(_CORE)
+    withheld("unattested")
+    hub.malformed.clear()
     with monkeypatch.context() as change:
 
         def deny(path: Path) -> None:
@@ -428,7 +431,7 @@ def test_unknown_reasons_are_distinct_and_repair_leaves_the_file_alone(
                 raise PermissionError("media error")
 
         change.setattr(Path, "open", _guard_open(Path.open, deny))
-        withheld("file_unreadable")
+        withheld("local_unreadable")
     (cache / PULL_RECORD_FILENAME).unlink()
     withheld("no_pull_record")
     assert (cache / _CORE).read_bytes() == data
@@ -452,7 +455,7 @@ def test_unreadable_interrupted_release_is_a_local_failure(
 
     monkeypatch.setattr(Path, "open", _guard_open(Path.open, deny))
     (row,) = dl.verify_lane(lane, cache)
-    assert (row.answer, row.cause, row.published) == ("cannot_say", "cache_unreadable", None)
+    assert (row.answer, row.cause, row.published) == ("cannot_say", "local_unreadable", None)
 
 
 def test_every_unknown_cause_through_verify_lane(caches: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -462,8 +465,8 @@ def test_every_unknown_cause_through_verify_lane(caches: Path, monkeypatch: pyte
     _cli("pull", "--only", lane.name)
     observed: dict[str, dl.CacheFileVerification] = {}
 
-    def capture(cause: str, path: str = _CORE) -> None:
-        observed[cause] = _rows(lane.name, cache)[path]
+    def capture(case: str, path: str = _CORE) -> None:
+        observed[case] = _rows(lane.name, cache)[path]
 
     with monkeypatch.context() as change:
         change.setitem(hub.files, RELEASE_FILENAME, _release("v2").encode())
@@ -508,7 +511,7 @@ def test_every_unknown_cause_through_verify_lane(caches: Path, monkeypatch: pyte
     capture("no_pull_record")
     (cache / _CORE).rename(caches / "single.parquet")
     (single,) = dl.verify_lane(lane, caches / "single.parquet")
-    assert single.cause == "no_pull_record"
+    observed["single_file"] = single
     record.mkdir()
     capture("cache_unreadable", ".")
 
@@ -525,9 +528,36 @@ def test_every_unknown_cause_through_verify_lane(caches: Path, monkeypatch: pyte
     capture("group_files_unattested", PULL_RECORD_FILENAME)
 
     assert {r.answer for r in observed.values()} == {"cannot_say"}
-    for expected, row in observed.items():
-        assert row.cause == expected
-    assert {row.cause for row in observed.values()} == dl.VERIFY_CAUSES
+    by_cause = {
+        cause: {case for case, row in observed.items() if row.cause == cause}
+        for cause in {row.cause for row in observed.values()}
+    }
+    assert by_cause == {
+        "another_release": {"another_release"},
+        "release_rewritten": {"release_rewritten"},
+        "hub_unavailable": {"hub_unavailable"},
+        "no_pull_record": {"no_pull_record", "single_file", "pull_files_unknown"},
+        "local_unreadable": {
+            "outside_cache",
+            "not_regular_file",
+            "file_unreadable",
+            "cache_unreadable",
+            "group_record_unreadable",
+            "local_release_unattested",
+        },
+        "unattested": {
+            "pull_release_unattested",
+            "release_label_missing",
+            "hub_release_missing",
+            "release_digest_missing",
+            "release_digest_malformed",
+            "file_digest_missing",
+            "file_digest_malformed",
+            "manifest_core_missing",
+            "group_files_unattested",
+        },
+    }
+    assert set(by_cause) == dl.VERIFY_CAUSES
     assert {key: r.published for key, r in observed.items() if r.published is not None} == {
         "another_release": "v2",
         "release_rewritten": "v1",
