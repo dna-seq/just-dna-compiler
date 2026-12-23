@@ -66,7 +66,11 @@ sent at d537508f; INTEGRATION_0_13 § 5 names what changed since.
 - **Known issues:** INTEGRATION_0_13 § 4: RM637, RM642, RM643, RM647 parts 2 and 3, RM633, and RM651 (round 2's
   classes, for 0.13.1).
 - **Residuals:** each shipped item's, in ROADMAP_HISTORY; RM650 (the gene fold RM545 parked) filed at the cut.
-- **Gates at the cut:** <!-- cut-release: fill -->
+- **Gates at the cut:** the full suite on 903615a7 (12762 passed, 156 skipped; the two tests that read this unfilled
+  line deselected, then run green after it was filled); ruff (check and format), the key type gate, strict mypy (0
+  errors over 219 files) and the strict docs build green after the release record was formatted; the release sweep's
+  gate covers the measurement; the docs pass re-ran the user guides on scratch copies and its nine differences are
+  fixed in this cut. The cache-lane gates and CI (`ci.yml`) are run at the merge into `main`.
 
 ## 2026-12-23 — RM646: a malformed paging link can no longer end a GWAS download early (a minor, for 0.13)
 

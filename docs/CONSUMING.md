@@ -33,7 +33,8 @@ just-dna-compiler verify ./apoe_epsilon --public-key <base64-raw-ed25519>
 
 Exit 0 or exit 1, nothing to parse. It re-hashes every file in `artifact.files[]`, recomputes
 `artifact.digest` over the set, and checks the Ed25519 signature against the key you pin. Omit
-`--public-key` and it will report `signature: absent` rather than fail — pinning is how you demand one.
+`--public-key` and it reports `signature: absent` (unsigned) or `signature: present, self-consistent only`
+(signed) rather than fail — pinning is how you demand one.
 
 Add `--no-require-marketplace` for anything you compiled yourself; the default demands
 `compiled_by=marketplace-server`.
@@ -411,7 +412,7 @@ resolution.csv True
 sources.csv True
 clinical_assertions.csv True
 literature.csv False
-('RM504', 'RM515', 'RM525')
+('RM504', 'RM506', 'RM515', 'RM525', 'RM546', 'RM569')
 ```
 
 `clin_sig_concordance.csv` and `clin_sig_authority_calls.csv` answer `True` too, for the same ClinVar change as

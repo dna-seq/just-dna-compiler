@@ -2245,7 +2245,7 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
                     "RM560: each verification record gains `drafted_copies`, the rows a check skipped as copies of "
                     "the release they were drafted from; null where no row provenance applies, which is every "
                     "record in the corpus. 18 modules carry verification records and all 18 moved. A 0.12 reader "
-                    "(`extra=\"forbid\"`) refuses them (INTEGRATION_0_13 § 1)."
+                    '(`extra="forbid"`) refuses them (INTEGRATION_0_13 § 1).'
                 ),
                 item="RM560",
             ),
