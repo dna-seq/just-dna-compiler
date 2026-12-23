@@ -4355,6 +4355,34 @@ consumer pinning 60 for the reporter's window reads 63 (module-creator said it r
 
 **Built on main, 2026-12-23**, as above: the new test is red on the old code (60 against 63, 0 against 3).
 
+## RM660 — `draft_model_terms` reads a class (multinomial) model only from a wide table; a supplement printing one class, variant and coefficient per row cannot be drafted
+
+**Severity** low · **Status** open — **a minor, proposed** (RM620's residual, filed by the lead at its landing on 0.14, 2026-12-23) · **Owner** enricher (`draft_model_terms`, `draft-model-terms`) · *related* RM620, RM653, `@draft-appends`
+
+**What is missing.** RM620 (0.14) drafts a class model from a supplement with one column per class: the author names the
+reference class and the sign convention, a named row supplies the intercepts, and each equation reuses the packed
+estimate, placement, strand and append checks. Many published class models print the same numbers long instead: one
+row per (class, variant, coefficient), the intercepts as rows of their own. Such a table has to be pivoted by hand
+before the drafter reads it, and the pivot is where a class or a sign gets lost.
+
+**Wanted.** A long-table mode beside the wide one: the author names the class column, the variant column, the
+coefficient column and how an intercept row is marked; the drafter builds the same equations the wide mode builds,
+through the same checks, and refuses a class with no intercept row or a variant stated twice in one class. Tested
+with one model drafted from both shapes, asserting the two drafts equal.
+
+## RM661 — a scaffolded `identity` outcome carries a `conclusion` placeholder that protects no decision, so every author clears it by hand
+
+**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-23, seen across RM620's and RM619's drafts) · **Owner** compiler (the scaffold), format (`@stub-cannot-compile`) · *related* RM542, RM619, RM620, `@placeholder-protects-decision`
+
+**What happens.** Since RM542 a drafted scored model's `identity` outcome row is written with a `conclusion`
+placeholder. A placeholder exists to protect a decision the author must make (`@placeholder-protects-decision`), but
+here there is none to make: a scored row forbids a finding, and RM619 already leaves the cell empty where it drafts the
+same row. So the placeholder only stops the module compiling until the author deletes it, the same edit every time.
+
+**Fix.** The scaffold leaves `conclusion` empty on an `identity` outcome of a scored model, as RM619's drafter does; a
+test drafts such a model and asserts it validates with no hand edit, and that a placeholder still appears wherever a
+conclusion is a real decision.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
