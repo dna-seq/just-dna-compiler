@@ -46,7 +46,9 @@ from just_dna_enricher.locations import SNAPSHOT_DATA_DIRNAME, env_value
 from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
+    UnexpectedJsonShape,
     _jittered_backoff,
+    _json_object,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -321,8 +323,11 @@ class PharmVarClient:
         status check, not a translation of one, and it must not be retried.
         """
         try:
-            return self._request(path, params)
-        except (httpx.TransportError, httpx.HTTPStatusError, ValueError) as exc:
+            payload = self._request(path, params)
+            for record in payload if isinstance(payload, list) else [payload]:
+                _json_object(record, expected="a PharmVar record")
+            return payload
+        except (httpx.TransportError, httpx.HTTPStatusError, ValueError, UnexpectedJsonShape) as exc:
             raise_if_retired(exc, PharmVarRetired, "PharmVar")
             raise PharmVarError(f"PharmVar {path} could not be read: {exc}") from exc
 

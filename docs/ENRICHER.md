@@ -7579,6 +7579,13 @@ never `httpx`'s (RM97). A *pass* raises **its** own type, never the client's (RM
 a pass, so the pass's type is the one to write in an `except`; before RM101 five call sites let the
 client's type through and the documented handler was silent for exactly the failure it was written for.
 
+**An unreadable 200 gets one attempt (RM646).** When a shape reader rejects a JSON node,
+the client handles it just like a body it cannot decode. A list in place of a gnomAD variant raises
+`GnomadError`, while an unreadable Ensembl mapping withholds the answer for that rsID.
+The shape readers raise `just_dna_enricher.net.UnexpectedJsonShape`, a `TypeError` subclass naming
+the expected node and the type received. A raising client chains it as `__cause__`. Catch the
+client's own error at the call site.
+
 | you call | catch | and for "the source could not be reached" |
 | --- | --- | --- |
 | `enrich_frequencies` | `FrequencyEnrichmentError` | `FrequencyUnavailable` |

@@ -84,6 +84,7 @@ from just_dna_enricher.net import (
     UNREACHABLE,
     EndpointRetired,
     PacingGate,
+    UnexpectedJsonShape,
     Withholding,
     _jittered_backoff,
     _json_array,
@@ -225,6 +226,25 @@ class _SearchHit(TypedDict, total=False):
 
 class _SearchResult(TypedDict, total=False):
     resultList: dict[str, list[_SearchHit]]
+
+
+def _search_hits(response: httpx.Response) -> list[_SearchHit]:
+    """Check the containers shared by all three Europe PMC search methods."""
+    payload: _SearchResult = response.json()
+    try:
+        _json_object(payload, expected="a Europe PMC search result")
+        listing = payload.get("resultList")
+        if listing is None:
+            return []
+        _json_object(listing, expected="resultList")
+        records = listing.get("result")
+        if records is None:
+            return []
+        for record in _json_array(records, expected="a result list"):
+            _json_object(record, expected="a search hit")
+        return records
+    except UnexpectedJsonShape as exc:
+        raise LiteratureUnavailable(f"Europe PMC search: {exc}") from exc
 
 
 class _PreprintListing(TypedDict, total=False):
@@ -603,7 +623,7 @@ class EuropePmcClient:
             # and silently covered `lookup` too.
             try:
                 response = self._get("search", {"query": query, "resultType": "core", "format": "json"})
-                payload: _SearchResult = response.json()
+                records = _search_hits(response)
             except httpx.HTTPError as exc:
                 raise_if_retired(exc, LiteratureRetired, "Europe PMC")
                 raise LiteratureUnavailable(f"Europe PMC could not be asked: {exc}") from exc
@@ -611,7 +631,7 @@ class EuropePmcClient:
                 raise LiteratureUnavailable(
                     f"Europe PMC answered {response.status_code} with a body that is not JSON: {exc}"
                 ) from exc
-            for record in (payload.get("resultList") or {}).get("result") or []:
+            for record in records:
                 pmid = str(record.get("pmid") or "")
                 if not pmid:
                     continue
@@ -645,14 +665,13 @@ class EuropePmcClient:
             response = self._get(
                 "search", {"query": f'DOI:"{doi}" AND SRC:MED', "resultType": "lite", "format": "json"}
             )
-            payload: _SearchResult = response.json()
+            records = _search_hits(response)
         except httpx.HTTPError as exc:
             raise LiteratureUnavailable(f"Europe PMC could not be asked about DOI {doi}: {exc}") from exc
         except ValueError as exc:
             raise LiteratureUnavailable(
                 f"Europe PMC answered {response.status_code} with a body that is not JSON: {exc}"
             ) from exc
-        records = (payload.get("resultList") or {}).get("result") or []
         return sorted({str(r["pmid"]) for r in records if r.get("pmid")}, key=int)
 
     def fetch_fulltext(self, pmcid: str) -> str | None:
@@ -721,7 +740,7 @@ class EuropePmcClient:
         """
         try:
             response = self._get("search", {"query": f'DOI:"{doi}"', "resultType": "core", "format": "json"})
-            payload: _SearchResult = response.json()
+            records = _search_hits(response)
         except httpx.HTTPError as exc:
             raise LiteratureUnavailable(f"Europe PMC could not be asked about DOI {doi}: {exc}") from exc
         except ValueError as exc:
@@ -730,7 +749,7 @@ class EuropePmcClient:
             ) from exc
         wanted = doi_key(doi)
         matching: list[EuropePmcRecord] = []
-        for record in (payload.get("resultList") or {}).get("result") or []:
+        for record in records:
             if not record.get("doi") or doi_key(str(record["doi"])) != wanted:
                 continue
             record_id = str(record.get("id") or "")
@@ -854,7 +873,7 @@ def crossref_bibliographic(message: JsonDict) -> dict[str, str | None]:
         values = message.get(key)
         if isinstance(values, list) and values and isinstance(values[0], str) and values[0].strip():
             out[target] = " ".join(values[0].split())
-    parts = _json_object(message.get("issued") or {}).get("date-parts")
+    parts = _json_object(message.get("issued"), expected="issued", null_as_empty=True).get("date-parts")
     if (
         isinstance(parts, list)
         and parts
@@ -863,7 +882,11 @@ def crossref_bibliographic(message: JsonDict) -> dict[str, str | None]:
         and isinstance(parts[0][0], int)
     ):
         out["year"] = str(parts[0][0])
-    authors = [a for a in _json_array(message.get("author") or []) if isinstance(a, dict)]
+    authors = [
+        a
+        for a in _json_array(message.get("author"), expected="an author list", null_as_empty=True)
+        if isinstance(a, dict)
+    ]
     first = next((a for a in authors if a.get("sequence") == "first"), authors[0] if authors else None)
     if first is not None:
         family = first.get("family")
@@ -992,13 +1015,12 @@ class CrossrefClient(Withholding):
             logger.warning("Crossref answered HTTP %s for %s; not checked", response.status_code, doi)
             return CrossrefWork(exists=None)
         try:
-            message = response.json().get("message")
-        except (ValueError, AttributeError):
-            message = None
-        if not isinstance(message, dict):
+            payload = _json_object(response.json(), expected="a Crossref reply")
+            message = _json_object(payload.get("message"), expected="a Crossref message")
+            return CrossrefWork(exists=True, agency="crossref", **crossref_bibliographic(message))
+        except (ValueError, UnexpectedJsonShape):
             logger.warning("Crossref answered 200 for %s with no readable record; not checked", doi)
             return CrossrefWork(exists=None)
-        return CrossrefWork(exists=True, agency="crossref", **crossref_bibliographic(message))
 
     def _registered_elsewhere(self, doi: str) -> CrossrefWork:
         """After a `/works` 404: whether **any** agency registered the DOI (RM349).
@@ -2787,15 +2809,18 @@ def _identifiers(summary: JsonDict) -> dict[str, str | None]:
     `pmc`, and wrapped as `pmc-id: PMC…;` under `pmcid`. The bare one is the usable form.
     """
     out: dict[str, str | None] = {"doi": None, "pmcid": None}
-    for raw in _json_array(summary.get("articleids") or []):
-        entry = _json_object(raw)
-        idtype, value = entry.get("idtype"), entry.get("value")
-        if not value:
-            continue
-        if idtype == "doi" and out["doi"] is None:
-            out["doi"] = str(value).strip()
-        elif idtype == "pmc" and out["pmcid"] is None:
-            out["pmcid"] = str(value).strip()
+    try:
+        for raw in _json_array(summary.get("articleids"), expected="articleids", null_as_empty=True):
+            entry = _json_object(raw, expected="an article identifier")
+            idtype, value = entry.get("idtype"), entry.get("value")
+            if not value:
+                continue
+            if idtype == "doi" and out["doi"] is None:
+                out["doi"] = str(value).strip()
+            elif idtype == "pmc" and out["pmcid"] is None:
+                out["pmcid"] = str(value).strip()
+    except UnexpectedJsonShape as exc:
+        raise LiteratureUnavailable(f"PubMed summary: {exc}") from exc
     return out
 
 

@@ -41,6 +41,10 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM646: clients handle a 200 with the wrong JSON shape (a minor, for 0.13)
+
+A caller that caught `TypeError` when a JSON shape reader rejected a malformed reply now gets the client's own error. Clients that withhold on unreadable JSON withhold here too.
+
 ## 2026-12-22 — RM544: the test suite fails on any warning (a minor, for 0.13)
 
 The suite's warning filter turns every warning into a test failure, where it used to fail on deprecations only.

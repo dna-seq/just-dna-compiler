@@ -81,6 +81,8 @@ The first count covers pre-flight findings and the second covers only new sites 
 
 Each item of the row, as it merged into the `0.13` branch.
 
+- **RM646.** A caller that caught `TypeError` when a JSON shape reader rejected a malformed reply now gets the client's own error. The readers' `just_dna_enricher.net.UnexpectedJsonShape` is a `TypeError` subclass that never escapes a client. The client chains it as the cause or withholds the answer.
+
 <!-- no-integration: RM638: a test-only change (the strand test's stub narrowing); nothing a consumer calls moved -->
 
 - **RM544, slice 3.** Strict mypy covers all three packages. The following enricher hints describe

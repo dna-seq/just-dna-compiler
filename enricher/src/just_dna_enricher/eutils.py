@@ -35,6 +35,7 @@ from just_dna_enricher.locations import env_value
 from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
+    UnexpectedJsonShape,
     _jittered_backoff,
     _json_object,
     _log_give_up,
@@ -295,7 +296,9 @@ class EutilsClient:
         after every other pass had finished and before `resolution.csv` was written.
         """
         try:
-            return self._request(path, params)
+            return _json_object(self._request(path, params), expected="an eutils reply")
+        except UnexpectedJsonShape as exc:
+            raise EutilsError(f"eutils returned an unreadable reply for {path}: {exc}") from exc
         except (httpx.TransportError, httpx.HTTPStatusError) as exc:
             # Both kinds were masked inside `_request` (RM526, K2): a status error's request as it came
             # back, a transport failure's request and text as it was raised, so the retry log read them
@@ -346,7 +349,14 @@ class EutilsClient:
         with answer_run() as run:
             release = self.db_build(db) if run.store is not None else None
             answers = SourceAnswers(run, self._source(db), release)
-        out = answers.read(wanted)
+
+        def summary_record(value: object) -> JsonDict:
+            try:
+                return _json_object(value, expected="a summary record")
+            except UnexpectedJsonShape as exc:
+                raise EutilsError(f"eutils esummary for {db}: {exc}") from exc
+
+        out = {uid: summary_record(value) for uid, value in answers.read(wanted).items()}
         missing = [uid for uid in wanted if uid not in out]
         for batch in batched(missing, self.settings.batch_size):
             answers.asked(len(batch))
@@ -367,8 +377,8 @@ class EutilsClient:
                 raise EutilsError(f"eutils answered esummary for {db} with no summary block: {said}")
             storable = {}
             for uid in batch:
-                record = result.get(uid)
-                if isinstance(record, dict):
+                if uid in result:
+                    record = summary_record(result[uid])
                     out[uid] = record
                     absent = is_missing(record)
                     if absent or (record and "error" not in record):
@@ -376,13 +386,14 @@ class EutilsClient:
                 else:
                     # Preserve the client's normalized answer. A malformed entry, or a uid listed
                     # as present with no record attached, cannot establish a persistent negative.
+                    # A present malformed record is refused above before the batch can be stored.
                     missing_record: JsonDict = {"uid": uid, "error": NO_SUMMARY}
                     out[uid] = missing_record
-                    if uid not in result and uid not in uids:
+                    if uid not in uids:
                         storable[uid] = (missing_record, True)
             if "error" not in payload and "error" not in result:
                 answers.write(storable)
-        return {uid: _json_object(out[uid]) for uid in wanted}
+        return {uid: out[uid] for uid in wanted}
 
 
 def _invalid_uid_envelope(payload: object) -> bool:

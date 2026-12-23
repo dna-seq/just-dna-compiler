@@ -109,6 +109,7 @@ from just_dna_enricher.net import (
     RETIRED,
     EndpointRetired,
     PacingGate,
+    UnexpectedJsonShape,
     _jittered_backoff,
     _json_array,
     _log_give_up,
@@ -358,7 +359,9 @@ class LitvarClient:
         """The node's own record — `clingen_ids` lives here and nowhere else — or `None` if absent."""
         if node_id not in self._details:
             status, body = self._request(f"/variant/get/{urllib.parse.quote(node_id, safe='')}")
-            self._details[node_id] = {} if status is None else _as_dict(body)
+            detail = {} if status is None else _as_dict(body)
+            _node_ids(detail)
+            self._details[node_id] = detail
         detail = self._details[node_id]
         return detail or None
 
@@ -378,7 +381,10 @@ class LitvarClient:
         if node_id not in self._pmids:
             status, body = self._request(f"/variant/get/{urllib.parse.quote(node_id, safe='')}/publications")
             payload = {} if status is None else _as_dict(body)
-            values = _json_array(payload.get("pmids") or [], expected="a PMID list")
+            try:
+                values = _json_array(payload.get("pmids"), expected="a PMID list", null_as_empty=True)
+            except UnexpectedJsonShape as exc:
+                raise LitvarError(f"LitVar publications for {node_id}: {exc}") from exc
             pmids = frozenset(_as_pmid(value, node_id) for value in values)
             stated = payload.get("pmids_count")
             if isinstance(stated, int) and stated != len(pmids):
@@ -500,6 +506,13 @@ def _read_json(body: str) -> JsonValue:
         return decoded
     except ValueError as exc:
         raise LitvarError(f"LitVar answered with something that is not JSON ({exc})") from exc
+
+
+def _node_ids(detail: JsonDict) -> list[JsonValue]:
+    try:
+        return _json_array(detail.get("clingen_ids"), expected="an id list", null_as_empty=True)
+    except UnexpectedJsonShape as exc:
+        raise LitvarError(f"LitVar clingen_ids: {exc}") from exc
 
 
 def _as_list(body: str) -> list[JsonDict]:
@@ -964,7 +977,7 @@ def _one_locus(
         if node is None:
             return LocusCoverage(rsid=rsid, asked_tier=asked, tier="absent", reason="no_node_for_rsid")
         detail = index.node(node.node_id) or {}
-        ids = _json_array(detail.get("clingen_ids") or [], expected="an id list")
+        ids = _node_ids(detail)
         caids = tuple(str(caid).upper() for caid in ids if str(caid).strip())
         position = index.pmids(node.node_id)
         # Every allele node at the locus, matched or not: the residue is *papers no allele node

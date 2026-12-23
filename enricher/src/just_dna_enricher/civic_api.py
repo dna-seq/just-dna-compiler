@@ -53,6 +53,7 @@ from tenacity import retry, retry_if_exception_type
 from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
+    UnexpectedJsonShape,
     _jittered_backoff,
     _json_array,
     _json_object,
@@ -282,10 +283,12 @@ class CivicApiClient:
             total = listing.get("totalCount")
             if isinstance(total, int):
                 stated = total
-            for node in _json_array(listing.get("nodes") or []):
-                if isinstance(node, dict):
-                    items.append(_parse_item(node, variant_id))
-            page = _json_object(listing.get("pageInfo") or {})
+            try:
+                for raw in _json_array(listing.get("nodes"), expected="evidence nodes", null_as_empty=True):
+                    items.append(_parse_item(_json_object(raw, expected="an evidence node"), variant_id))
+                page = _json_object(listing.get("pageInfo"), expected="pageInfo", null_as_empty=True)
+            except UnexpectedJsonShape as exc:
+                raise CivicApiError(f"CIViC evidence for variant {variant_id}: {exc}") from exc
             if not page.get("hasNextPage"):
                 break
             cursor = page.get("endCursor")
@@ -382,8 +385,10 @@ def _parse_item(node: JsonDict, variant_id: int) -> CivicEvidenceItem:
     evidence_id = node.get("id")
     if evidence_id is None:
         raise CivicApiError("a CIViC evidence record carries no `id`, so it names no item")
-    source = _json_object(node.get("source") or {})
-    profile = _json_object(node.get("molecularProfile") or {})
+    if not isinstance(evidence_id, (int, float, str)):
+        raise UnexpectedJsonShape(f"Expected a numeric evidence id, found {type(evidence_id).__name__}")
+    source = _json_object(node.get("source"), expected="a source", null_as_empty=True)
+    profile = _json_object(node.get("molecularProfile"), expected="a molecular profile", null_as_empty=True)
     return CivicEvidenceItem(
         evidence_id=_integer_cell(evidence_id, expected="a numeric evidence id"),
         variant_id=int(variant_id),
