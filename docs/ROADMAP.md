@@ -4146,6 +4146,74 @@ test's matrix gains rows holding one good and one bad subject, over live, replay
 one is still answered. The replay walk covers every `answers.read(` caller as one mechanism (R2-B). The synonym arm
 withholds under every name the record carries (R2-C); a non-record value going to GET stays as its docstring says.
 
+## RM652 — a module cannot state its species, and any `genome_build` string compiles
+
+**Severity** medium · **Status** open — **a minor, proposed** (an optional spec and manifest field with its checks; a feature, so an even minor; the pm sizes which) (S250, just-module-creator's liaison relaying just-module-creator#17, and [dna-seq/just-dna-compiler#59](https://github.com/dna-seq/just-dna-compiler/issues/59), both raised by antonkulaga, 2026-12-23) · **Owner** format (`ModuleSpecConfig`, the manifest), compiler (the checks) · *related* RM15, RM68, `@build-in-manifest-only`, `@build-injected`, `@sig-not-build-independent`, `@optional-column-legal`
+
+**What is missing.** Nothing in a module says which organism it is about. `Identity` holds namespace, name and
+version; `ModuleSpecConfig.genome_build` and the manifest's `genome_build` are free strings. A consumer that must keep
+human modules off a dog's genome, and the other way round (just-dna-lite, once curators publish animal modules), can
+only read a naming convention.
+
+**What a non-GRCh38 build gets today, measured 2026-12-23 on main after 0.13.0.** Not a GRCh38 reading: the tools
+decline. `grch37_build` relabelled `CanFam3.1` compiles with "genome_build is 'CanFam3.1': GA4GH VRS allele identity
+is GRCh38-only (RM15), so 3 variant(s) are keyed by coordinate instead"; `hfe_hemochromatosis` relabelled the same
+skips its GRCh38 `resolution.csv` ("Resolution-table fill skipped: compiler is GRCh38-bound, module genome_build is
+'CanFam3.1'") and reports `fully_resolved: False`. What is missing is a refusal: `genome_build: banana` validates
+with the same warning, so a typo and a real assembly read alike. `artifact.digest` covers the parquet bytes and the
+build lives in the manifest (`@build-in-manifest-only`): the GRCh37 and CanFam3.1 compiles share one
+`artifact.digest` and differ in `content_signature`, which hashes a non-default build.
+
+**Recommended shape.**
+
+1. **An optional `species` on `ModuleSpecConfig` and the manifest**: the NCBI taxon id (`9606`), with the binomial
+   beside it as a label the compiler checks for form only. Optional, so every published module keeps validating
+   (Principles 3 and 8).
+2. **A known-assembly table in the format** (GRCh38, GRCh37, T2T-CHM13 → 9606; others added as data when a curator
+   brings one): where both `species` and `genome_build` are stated and the table says they disagree, the compile
+   refuses. A new field's own check refuses nothing already published.
+3. **A warning, not a refusal, for a `genome_build` the table does not know**, naming the known spellings. Refusing it
+   would invalidate modules that validate today (Principle 3); a refusal waits for the next major's list.
+
+**The pm's fork: what an absent `species` means.** (a) Unknown, the house's third arm: a consumer withholds, so
+every published module reads as "species not stated" until recompiled with the field. (b) Derived from a known
+human build, so today's GRCh38 and GRCh37 modules read as human without a recompile, and an unknown build stays
+unknown. (b) costs a derivation rule a reader must know; (a) costs every consumer a gap until authors recompile.
+
+**Refused: refusing every non-GRCh38 build until RM15** (module-creator's candidate). `reference_examples/grch37_build`
+and `cyp2c9_warfarin_grch37` validate on purpose, so it breaks Principle 3; and the tools already decline rather than
+answer wrongly. **Not gated on RM15:** stating a species and checking it against the build needs no multi-build
+resolution, so this does not wait for that undated major.
+
+**Downstream.** just-module-creator's `scaffold_module` and dossiers take the field when `describe_table` returns it;
+just-dna-lite filters on it.
+
+## RM653 — a published classification model cannot state a one-versus-rest fit, the probability below which it makes no call, or its accuracy per class
+
+**Severity** low · **Status** open — **a minor, proposed** (a new `link` member, an optional `meta.csv` column, and a per-class reference statistic; a feature, so an even minor; the pm sizes which) (S251, antonkulaga on [dna-seq/just-dna-compiler#55](https://github.com/dna-seq/just-dna-compiler/issues/55), 2026-12-23, for just-dna-curation) · **Owner** format (`scoring`, `MetaRow`), compiler (the model checks and the round trip) · *related* RM542, `@vocabulary-on-field`, `@optional-column-legal`, `@field-description-is-a-claim`
+
+**What 0.13.0 holds, probed 2026-12-23.** `multinomial_logit` is one softmax over equations each fitted against one
+reference class: exactly one outcome row has empty `versus` and every other `versus` names it. A set where every
+outcome states `versus: rest` is refused ("needs one reference class with empty versus"), and a plain logistic link is
+refused by `validate_link` as ambiguous. An equation without its intercept is refused too ("needs exactly one constant
+and at least one locus term; found 0 constant and 6 locus term(s)"). So nothing is read wrongly today; three published
+model facts have no home.
+
+1. **A one-versus-rest ensemble.** Walsh et al. 2017's skin model (PMID 28500464, Table 2's footnote) is five
+   binomial fits, each class against the rest, presented together. The same betas read as one softmax give other
+   probabilities. Needs its own `link` member (a closed-vocabulary addition, so an old-reader break), with its own
+   rules: every class carries an equation and an intercept, no `versus`. How a consumer turns five independent
+   probabilities into one call (normalise, or take the largest) is a fact of the published model, so the member's
+   definition must state it, or a further column must.
+2. **A call floor.** IrisPlex's authors name no outcome below 0.7. An optional `meta.csv` number in [0, 1]: a consumer
+   names no outcome below it; empty means no floor. Optional, so minor-legal.
+3. **Accuracy per outcome class** (the skin model's AUC runs 0.72 for pale to 0.97 for dark-black). Widening
+   `ScoreReferenceRow.statistic` does not fit on its own: the row has no class column, and `value` is defined "in the
+   model's score units", which an AUC is not. Needs a class column in the key and an accuracy member (AUC), or a small
+   table of its own; the pm picks.
+
+**Not asked:** finding the skin model's intercepts. Its paper prints none, so the format's refusal stands.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
