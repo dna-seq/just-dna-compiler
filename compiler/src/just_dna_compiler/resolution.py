@@ -1840,7 +1840,9 @@ def row_release(row: ResolutionRow) -> str | None:
 
 def _place(row: ResolutionRow, genome_build: str) -> tuple[str, int]:
     """Where a locus is, with a pseudoautosomal Y spelling read as its X partner (one place, two contigs)."""
-    assert row.start is not None  # the placement check skips rows without a start before grouping
+    # the placement check skips rows without a start before grouping
+    if row.start is None:
+        raise ValueError(f"cannot place {row.variant_key} without a start")
     return _folded_place(str(row.chrom), int(row.start), genome_build)
 
 

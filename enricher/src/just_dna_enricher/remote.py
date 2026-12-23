@@ -62,14 +62,22 @@ from just_dna_format.snapshot import (
     parse_release,
 )
 from just_dna_format.vrs import normalize_chrom
-from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError, ValidationInfo, field_validator
 
 from just_dna_enricher.caches import LANES_BY_NAME
 from just_dna_enricher.key_compare import KEY_COMPARES, KeyCompare, lane_compare
 from just_dna_enricher.licensing import check_declared_use
 from just_dna_enricher.locations import SNAPSHOT_REPO_IDS, SnapshotManifest, env_value
-from just_dna_enricher.net import GONE, EndpointRetired, UnexpectedJsonShape, _json_array, _json_object
-from just_dna_enricher.parquet_reads import _integer_cell, _required_text, is_parquet_read_failure
+from just_dna_enricher.net import (
+    GONE,
+    EndpointRetired,
+    UnexpectedJsonShape,
+    _json_array,
+    _json_bool,
+    _json_object,
+    _json_text,
+)
+from just_dna_enricher.parquet_reads import _integer_cell, is_parquet_read_failure
 
 logger = logging.getLogger(__name__)
 
@@ -474,6 +482,16 @@ class _ProxyReply(BaseModel):
     revision: str | None = None
     release_unreadable: bool | None = None
 
+    @field_validator("lane", "table", mode="before")
+    @classmethod
+    def _identity(cls, value: object, info: ValidationInfo[object]) -> str:
+        return _json_text(value, expected=f"proxy {info.field_name}", nullable=False)
+
+    @field_validator("truncated", mode="before")
+    @classmethod
+    def _truncated(cls, value: object) -> bool:
+        return _json_bool(value, expected="proxy truncated")
+
     @field_validator("compares", mode="before")
     @classmethod
     def _column_compares(cls, value: object) -> object:
@@ -483,20 +501,28 @@ class _ProxyReply(BaseModel):
     @field_validator("release_unreadable", mode="before")
     @classmethod
     def _withheld_unless_bool(cls, value: object) -> bool | None:
-        return value if isinstance(value, bool) else None
+        try:
+            return _json_bool(value, expected="release_unreadable")
+        except UnexpectedJsonShape:
+            return None
 
     @field_validator("served_from", "release", "revision", mode="before")
     @classmethod
-    def _withheld_unless_text(cls, value: object) -> object:
+    def _withheld_unless_text(cls, value: object, info: ValidationInfo[object]) -> str | None:
         """Provenance of another kind is withheld (`None`), never a malformed reply: these fields only say
         where the rows came from, so a registry that changes one's kind costs that field, not the route."""
-        return value if value is None or isinstance(value, str) else None
+        try:
+            return _json_text(value, expected=f"proxy {info.field_name}")
+        except UnexpectedJsonShape:
+            return None
 
 
 def _proxy_reply(lane: str, table: str, columns: Iterable[str], body: object) -> _ProxyReply:
     """`body` read as the reply to a request for `lane`'s `table`, or could-not-ask saying what is wrong."""
     try:
         reply = _ProxyReply.model_validate(body)
+    except UnexpectedJsonShape as exc:
+        raise SnapshotRouteUnavailable(lane, ROUTE_PROXY, f"a 200 that is not a lane reply ({exc})") from exc
     except ValidationError as exc:
         problems = "; ".join(
             f"{'.'.join(str(part) for part in error['loc']) or 'the body'}: {error['msg']}"
@@ -513,15 +539,18 @@ def _proxy_reply(lane: str, table: str, columns: Iterable[str], body: object) ->
         )
     stated = reply.compares or {}
     for column, needed in REMOTE_LANES[lane]._required_proxy_compares(table, columns).items():
-        if stated.get(column) != needed:
-            said = (
-                f"said {stated[column]!r}"
-                if column in stated
-                else "stated no compare for this column (as on a pre-0.35 registry)"
-            )
+        requirement = f"{lane}/{table} requires {column} compared {needed}, but the proxy "
+        if column not in stated:
             raise _falling_through(
-                lane, f"{lane}/{table} requires {column} compared {needed}, but the proxy {said}"
+                lane, f"{requirement}stated no compare for this column (as on a pre-0.35 registry)"
             )
+        try:
+            comparison = _json_text(stated[column], expected=f"proxy compares.{column}", nullable=False)
+        except UnexpectedJsonShape as exc:
+            # A bad attestation still permits a different route to answer the same key.
+            raise _falling_through(lane, f"{requirement}said {stated[column]!r}") from exc
+        if comparison != needed:
+            raise _falling_through(lane, f"{requirement}said {comparison!r}")
     return reply
 
 
@@ -657,17 +686,16 @@ class RemoteSnapshots:
             except SnapshotRouteUnavailable as exc:
                 if not exc._falls_through:
                     raise
+                if not self.huggingface:
+                    raise SnapshotRouteUnavailable(
+                        lane, ROUTE_PROXY, f"{exc.cause}, and Hugging Face is off"
+                    ) from exc.__cause__
                 fell_through = exc.cause
-                if self.huggingface:
-                    logger.info(
-                        "%s: the proxy could not answer (%s); asking Hugging Face next", lane, exc.cause
-                    )
+                logger.info("%s: the proxy could not answer (%s); asking Hugging Face next", lane, exc.cause)
             else:
                 self._log(lane, table, answer)
                 return answer
         if not self.huggingface:
-            if fell_through is not None:
-                raise SnapshotRouteUnavailable(lane, ROUTE_PROXY, f"{fell_through}, and Hugging Face is off")
             if passed_over is not None:
                 raise SnapshotRouteUnavailable(lane, None, f"{passed_over}, and Hugging Face is off")
             raise SnapshotRouteUnavailable(lane, None, "no proxy is configured and Hugging Face is off")
@@ -967,14 +995,12 @@ class RemoteSnapshots:
             ) from error
         try:
             listing = _json_object(response.json(), expected="a Hub revision")
-            revision = _required_text(
-                listing.get("sha"), expected="a revision sha", error=UnexpectedJsonShape
-            )
+            revision = _json_text(listing.get("sha"), expected="a revision sha", nullable=False)
             files = tuple(
-                _required_text(
+                _json_text(
                     _json_object(item, expected="a Hub sibling").get("rfilename"),
                     expected="a Hub filename",
-                    error=UnexpectedJsonShape,
+                    nullable=False,
                 )
                 for item in _json_array(listing.get("siblings"), expected="Hub siblings")
             )
@@ -1077,7 +1103,10 @@ def _error_code(response: httpx.Response) -> str | None:
         return None
     detail = body.get("detail", body) if isinstance(body, dict) else None
     code = detail.get("error") if isinstance(detail, dict) else None
-    return str(code) if code else None
+    try:
+        return _json_text(code, expected="proxy error") or None
+    except UnexpectedJsonShape:
+        return None
 
 
 def _said(response: httpx.Response) -> str:

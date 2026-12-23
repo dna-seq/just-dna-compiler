@@ -112,6 +112,10 @@ from just_dna_enricher.net import (
     UnexpectedJsonShape,
     _jittered_backoff,
     _json_array,
+    _json_bool,
+    _json_number,
+    _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -295,20 +299,33 @@ class LitvarNode:
         the exact-match filter — two ways for a payload shape to arrive as a crash rather than as
         this client's own error type.
         """
-        node_id = record.get("_id")
-        if not node_id:
-            raise LitvarError("a LitVar record carries no `_id`, so it names no node")
-        genes = record.get("gene") or []
-        count = record.get("pmids_count")
-        return cls(
-            node_id=str(node_id),
-            tier=node_tier(record),
-            rsid=str(record["rsid"]) if record.get("rsid") else None,
-            clingen_id=str(record["clingen_id"]) if record.get("clingen_id") else None,
-            name=str(record["name"]) if record.get("name") else None,
-            genes=tuple(str(g) for g in genes) if isinstance(genes, list) else (),
-            pmid_count=int(count) if isinstance(count, int) else None,
-        )
+        try:
+            node_id = _json_text(record.get("_id"), expected="LitVar _id", nullable=False)
+            if not node_id:
+                raise LitvarError("a LitVar record carries no `_id`, so it names no node")
+            for key in ("flag_clingen_variant", "flag_rsid_variant", "flag_gene_variant"):
+                if key in record:
+                    _json_bool(record[key], expected=key)
+            genes = _json_array(record.get("gene"), expected="LitVar gene", null_as_empty=True)
+            raw_rsid = record.get("rsid")
+            # Keep the exact-match filter's numeric spelling (1 is "1", never "rs1").
+            rsid = (
+                raw_rsid
+                if isinstance(raw_rsid, str)
+                else _json_number(raw_rsid, expected="rsid", integer=True)
+            )
+            caid = _json_text(record.get("clingen_id"), expected="clingen_id")
+            return cls(
+                node_id=node_id,
+                tier=node_tier(record),
+                rsid=str(rsid) if rsid else None,
+                clingen_id=caid or None,
+                name=_json_text(record.get("name"), expected="name") or None,
+                genes=tuple(_json_text(g, expected="gene entry", nullable=False) for g in genes),
+                pmid_count=_json_number(record.get("pmids_count"), expected="pmids_count", integer=True),
+            )
+        except UnexpectedJsonShape as exc:
+            raise LitvarError(f"LitVar listing: {exc}") from exc
 
 
 class LitvarClient:
@@ -383,10 +400,12 @@ class LitvarClient:
             payload = {} if status is None else _as_dict(body)
             try:
                 values = _json_array(payload.get("pmids"), expected="a PMID list", null_as_empty=True)
+                stated = _json_number(payload.get("pmids_count"), expected="pmids_count", integer=True)
+                pmids = frozenset(_as_pmid(value, node_id) for value in values)
             except UnexpectedJsonShape as exc:
-                raise LitvarError(f"LitVar publications for {node_id}: {exc}") from exc
-            pmids = frozenset(_as_pmid(value, node_id) for value in values)
-            stated = payload.get("pmids_count")
+                raise LitvarError(
+                    f"LitVar publications for {node_id} need a PMID list and count: {exc}"
+                ) from exc
             if isinstance(stated, int) and stated != len(pmids):
                 logger.warning(
                     "LitVar says %s holds %d paper(s) and served %d — the coverage number for this "
@@ -422,10 +441,10 @@ class LitvarClient:
         try:
             response = self._fetch(path)
         except httpx.HTTPStatusError as exc:
+            raise_if_retired(exc, LitvarRetired, "LitVar")
             detail = _detail(exc.response)
             if exc.response.status_code == 400 and detail.startswith(_NOT_FOUND_DETAIL):
                 return None, ""
-            raise_if_retired(exc, LitvarRetired, "LitVar")
             raise LitvarUnavailable(
                 f"LitVar answered {exc.response.status_code} for {path}" + (f" ({detail})" if detail else "")
             ) from exc
@@ -475,8 +494,13 @@ def _as_pmid(value: object, node_id: str) -> int:
     Accepts the digit string too, because a JSON field that has always been a number is exactly the
     kind of thing a service starts quoting; anything else is a payload shape this client cannot read.
     """
-    if isinstance(value, int) and not isinstance(value, bool):
-        return value
+    if not isinstance(value, str):
+        try:
+            return _json_number(value, expected="a PMID", integer=True, nullable=False)
+        except UnexpectedJsonShape as exc:
+            raise LitvarError(
+                f"LitVar listed {type(value).__name__} among the PMIDs for {node_id}, which is not one: {exc}"
+            ) from exc
     if isinstance(value, str) and value.strip().isdigit():
         return int(value.strip())
     raise LitvarError(f"LitVar listed {value!r} among the PMIDs for {node_id}, which is not one")
@@ -488,7 +512,13 @@ def _detail(response: httpx.Response) -> str:
         payload = json.loads(response.text)
     except ValueError:
         return ""
-    return str(payload.get("detail", "")) if isinstance(payload, dict) else ""
+    try:
+        return (
+            _json_text(_json_object(payload, expected="a LitVar refusal").get("detail"), expected="detail")
+            or ""
+        )
+    except UnexpectedJsonShape:
+        return ""
 
 
 def _read_json(body: str) -> JsonValue:
@@ -510,7 +540,10 @@ def _read_json(body: str) -> JsonValue:
 
 def _node_ids(detail: JsonDict) -> list[JsonValue]:
     try:
-        return _json_array(detail.get("clingen_ids"), expected="an id list", null_as_empty=True)
+        ids = _json_array(detail.get("clingen_ids"), expected="an id list", null_as_empty=True)
+        for identifier in ids:
+            _json_text(identifier, expected="a clingen_ids entry", nullable=False)
+        return ids
     except UnexpectedJsonShape as exc:
         raise LitvarError(f"LitVar clingen_ids: {exc}") from exc
 
@@ -519,7 +552,10 @@ def _as_list(body: str) -> list[JsonDict]:
     value = _read_json(body)
     if not isinstance(value, list):
         raise LitvarError("expected a JSON array from LitVar")
-    return [record for record in value if isinstance(record, dict)]
+    try:
+        return [_json_object(record, expected="a LitVar listing record") for record in value]
+    except UnexpectedJsonShape as exc:
+        raise LitvarError(f"LitVar listing: {exc}") from exc
 
 
 def _as_dict(body: str) -> JsonDict:

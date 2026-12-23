@@ -56,7 +56,12 @@ from pydantic import JsonValue
 from tenacity import retry
 
 from just_dna_enricher.answer_store import AnswerRun, AnswerUsage, SourceAnswers, enrichment_answer_run
-from just_dna_enricher.ensembl import DEFAULT_REST_ENDPOINT, ENSEMBL_RELEASE_PREFIX, ensembl_data_release
+from just_dna_enricher.ensembl import (
+    DEFAULT_REST_ENDPOINT,
+    ENSEMBL_RELEASE_PREFIX,
+    _RejectedReplays,
+    _release_number,
+)
 from just_dna_enricher.licensing import (
     ENSEMBL_TERMS,
     _on_commit,
@@ -69,7 +74,11 @@ from just_dna_enricher.licensing import (
 from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
+    UnexpectedJsonShape,
     _jittered_backoff,
+    _json_number,
+    _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -144,6 +153,9 @@ class LdClient:
     timeout: float = LD_TIMEOUT
     client: httpx.Client | None = None
     gate: PacingGate | None = None
+    _rejected: _RejectedReplays = field(
+        default_factory=_RejectedReplays, init=False, repr=False, compare=False
+    )
 
     def __post_init__(self) -> None:
         self._pace()
@@ -200,33 +212,46 @@ class LdClient:
         answers = _source_answers(self)
         release = answers.release
         key = f"{path}?population_name={population}"
+        reason = self._rejected.reason(answers, key)
+        if reason is not None:
+            raise LdError(f"Unreadable stored LD answer for {path}: {reason}") from UnexpectedJsonShape(
+                reason
+            )
         found = answers.read([key])
         if key in found:
-            record = found[key]
-            if not isinstance(record, dict):
-                raise TypeError(f"Expected an LD record, received {type(record).__name__}")
-            return LdAnswer(rows=tuple(record["rows"]), unknown=record["unknown"], _from_store=True)
+            try:
+                record = _json_object(found[key], expected="an LD record")
+                if "unknown" not in record:
+                    raise UnexpectedJsonShape("Expected stored LD unknown")
+                unknown = _json_text(record["unknown"], expected="stored LD unknown")
+                return LdAnswer(rows=_pair_rows(record.get("rows")), unknown=unknown, _from_store=True)
+            except UnexpectedJsonShape as exc:
+                self._rejected.reject(answers, key, exc)
+                raise LdError(f"Unreadable stored LD answer for {path}: {exc}") from exc
         answers.asked()
         response = self._request(path, {"population_name": population})
         if response.status_code == 400:
             try:
-                payload = response.json()
+                refusal = _json_object(response.json(), expected="an LD refusal")
+                message = _json_text(refusal.get("error"), expected="LD error", nullable=False)
+            except UnexpectedJsonShape as exc:
+                raise LdError(f"Ensembl refused {path}: {exc}") from exc
             except ValueError as exc:
                 raise LdError(
                     f"Ensembl refused {path} for {population} with a body that is not JSON"
                 ) from exc
-            message = payload.get("error") if isinstance(payload, dict) else None
             if isinstance(message, str) and _UNKNOWN_VARIATION.search(message):
                 answers.write({key: ({"rows": [], "unknown": message}, True)})
                 return LdAnswer(unknown=message)
-            raise LdError(f"Ensembl refused {path} for {population}: {message or payload!r}")
+            raise LdError(f"Ensembl refused {path} for {population}: {message or refusal!r}")
         payload = _json(response, path)
-        if not isinstance(payload, list) or not all(isinstance(row, dict) for row in payload):
-            raise LdError(f"Ensembl answered {path} with {type(payload).__name__}, not a list of pairs")
-        answer = LdAnswer(rows=tuple(payload))
+        try:
+            answer = LdAnswer(rows=_pair_rows(payload))
+        except UnexpectedJsonShape as exc:
+            raise LdError(f"Ensembl answered {path} with unreadable LD pairs: {exc}") from exc
         # Persist only a response the pass can use. Its population and numeric checks live there.
         if release is not None:
-            if any(not row or "error" in row for row in payload):
+            if any(not row or "error" in row for row in answer.rows):
                 return answer
             try:
                 row = _answered_row(_Request((proxy, lead, population), lead), answer, release, None)
@@ -239,10 +264,28 @@ class LdClient:
     def release(self) -> int:
         """The Ensembl release answering, from `/info/data` (`{"releases": [116]}`)."""
         payload = _json(self._request("info/data"), "info/data")
-        release = ensembl_data_release(payload)
+        try:
+            release = _release_number(payload)
+        except UnexpectedJsonShape as exc:
+            raise LdError(f"Ensembl release: {exc}") from exc
         if release is None:
             raise LdError(f"Ensembl's /info/data states no single release: {payload!r}")
         return release
+
+
+def _pair_rows(value: object) -> tuple[SnapshotRow, ...]:
+    if not isinstance(value, list):
+        raise UnexpectedJsonShape(f"Expected a list of LD pairs, received {type(value).__name__}")
+    for raw in value:
+        pair = _json_object(raw, expected="an LD pair")
+        for name in ("population_name", "variation1", "variation2"):
+            _json_text(pair.get(name), expected=name, nullable=False)
+        for name in ("r2", "d_prime"):
+            # REST quotes both measurements. Keep the raw spelling for the pass.
+            cell = pair.get(name)
+            if not isinstance(cell, str):
+                _json_number(cell, expected=name, nullable=False)
+    return tuple(value)
 
 
 def _source_answers(client: LdClient) -> SourceAnswers:

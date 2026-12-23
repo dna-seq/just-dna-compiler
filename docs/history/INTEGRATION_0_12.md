@@ -1,12 +1,12 @@
 # Integrating 0.12 — what changed against the 0.11 surfaces
 
 Finished at the 0.12.0 cut (2026-12-16), re-cut on 2026-12-20 under D22 at `62f9664e`, and published as 0.12.0 on
-2026-12-20 (tag `v0.12.0`), in the shape of [INTEGRATION_0_11.md](history/INTEGRATION_0_11.md) and for the
+2026-12-20 (tag `v0.12.0`), in the shape of [INTEGRATION_0_11.md](INTEGRATION_0_11.md) and for the
 same four consumers: **just-dna-registry**, **just-dna-lite**, **just-dna-pipelines** (inside just-dna-lite) and
 **just-module-creator**.
 
 **What 0.12 is.** An even minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac), scoped in
-[ROADMAP_0_12.md](history/ROADMAP_0_12.md): RM489, RM495, RM514 to RM517, and RM519, which joined it, and RM542, a new optional authored table
+[ROADMAP_0_12.md](ROADMAP_0_12.md): RM489, RM495, RM514 to RM517, and RM519, which joined it, and RM542, a new optional authored table
 for a multi-SNP prediction model (IrisPlex, S198), which joined it on 2026-12-14 as the last train (D4).
 
 **The re-cut (D22).** The first cut waited on its publish while fixes were built, so 0.12.0 was cut again on
@@ -564,8 +564,8 @@ from 0.11 does.
    are in `model_terms.parquet` and its classes in `meta.parquet`; a bound PGS Catalog score is in `pgs.parquet` with
    its terms in `catalog_score_terms.parquet`. The module gives the terms, and you evaluate them: how to count the
    alleles, what to report at partial coverage and when a reference distribution applies is in
-   [SCHEMAS.md](SCHEMAS.md#published-prediction-models-012), worked through in
-   [CONSUMING.md](CONSUMING.md#read-a-compiled-prediction-model). `multinomial_logit` gives one equation per
+   [SCHEMAS.md](../SCHEMAS.md#published-prediction-models-012), worked through in
+   [CONSUMING.md](../CONSUMING.md#read-a-compiled-prediction-model). `multinomial_logit` gives one equation per
    non-reference class.
 8. **If you write `pgs.csv`'s `match_rate_floor`:** it still compiles and now warns `match_rate_floor_deprecated` (D15).
 
@@ -574,7 +574,7 @@ from 0.11 does.
 ## 3. Per-consumer check / change lists
 
 Written from this repository's own record of each consumer (the liaison's notes, the consumers' suggestions in
-[CONSUMER_SUGGESTIONS_HISTORY.md](CONSUMER_SUGGESTIONS_HISTORY.md)); no consumer checkout was re-read for this file.
+[CONSUMER_SUGGESTIONS_HISTORY.md](../CONSUMER_SUGGESTIONS_HISTORY.md)); no consumer checkout was re-read for this file.
 The 0.12 preview, by the two askers, found nothing (2026-12-11).
 
 ### just-dna-registry (spec storage, catalog, serving)

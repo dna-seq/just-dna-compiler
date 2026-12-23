@@ -275,9 +275,9 @@ reason its `source` column is inside its fact set while everywhere else `source`
   they are `authoring_reference()` and the constants themselves (`@fieldnames-from-model`); what a
   hand-kept table can carry without rotting is the count, the openness and what the set is *for*.
   Walked by `test_schemas_vocabulary_roster.py`, so a new vocabulary joins by existing.
-  For the members added since v0.11.0 and the records an older reader rejects, see the
-  [0.12 upgrade note](INTEGRATION_0_12.md); for 0.11's and 0.10's, the archived
-  [0.11 upgrade note](history/INTEGRATION_0_11.md) and [0.10 upgrade note](history/INTEGRATION_0_10.md).
+  For the members added since v0.12.3 and the records an older reader rejects, see the
+  [0.13 upgrade note](INTEGRATION_0_13.md); for 0.12's, 0.11's and 0.10's, the archived
+  [0.12 upgrade note](history/INTEGRATION_0_12.md), [0.11 upgrade note](history/INTEGRATION_0_11.md) and [0.10 upgrade note](history/INTEGRATION_0_10.md).
 
   | constant | members | what it constrains |
   |---|---|---|
@@ -590,7 +590,10 @@ Only the load-bearing fields are listed; read the model for the full set and val
 On variants, diplotypes, pharmacogenomic variants and every measure bin, `conclusion` is the required
 detailed wording of the report's claim. An author may write the same claim for a lay reader in
 `conclusion_lay` or for a table cell in `conclusion_concise`. Both optional fields come from `base.ConclusionRegisters`
-and can be set independently.
+and can be set independently. "The same claim" means the same finding, never a softer or stronger one: a register may
+leave out what its reader does not act on. A lay wording may give an action the detailed one directs at a
+professional (a prescriber's dose) as a referral to that professional, and a table cell leaves detail to the detailed
+wording (S249).
 Blank cells leave it unstated, and tools never supply the prose. Both registers are authored text
 inside `content_signature` and neither participates in a key. A module that omits both keeps its
 existing content signature and artifact digest. A study's `conclusion` records the study's own finding.

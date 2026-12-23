@@ -58,7 +58,9 @@ from just_dna_enricher.net import (
     UnexpectedJsonShape,
     _jittered_backoff,
     _json_array,
+    _json_number,
     _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -67,7 +69,6 @@ from just_dna_enricher.net import (
 )
 from just_dna_enricher.parquet_reads import (
     SnapshotRow,
-    _json_text,
     _optional_integer,
     _required_text,
     _text_cell,
@@ -368,19 +369,19 @@ def _check_row(value: object, required: tuple[str, ...]) -> None:
             _json_text(cell, expected=f"CPIC {key}")
         elif key in ("phenotypes", "implications", "activityscore"):
             for entry in _json_object(cell, expected=f"CPIC {key}", null_as_empty=True).values():
-                if key != "activityscore" or not isinstance(entry, (int, float)):
+                if key == "activityscore" and not isinstance(entry, str):
+                    _json_number(entry, expected=f"CPIC {key}")
+                else:
                     _json_text(entry, expected=f"CPIC {key} text")
         elif key == "sequence_location":
             location = _json_object(cell, expected="CPIC sequence_location", null_as_empty=True)
             for name in ("genesymbol", "dbsnpid"):
                 _json_text(location.get(name), expected=f"CPIC sequence_location {name}")
-            position = location.get("position")
-            if position is not None and not isinstance(position, int):
-                raise UnexpectedJsonShape(f"Expected CPIC position, received {type(position).__name__}")
-        elif key in ("id", "alleledefinitionid") and cell is not None and not isinstance(cell, int):
-            raise UnexpectedJsonShape(f"Expected CPIC {key}, received {type(cell).__name__}")
-        elif key == "activityvalue" and isinstance(cell, (list, dict)):
-            raise UnexpectedJsonShape(f"Expected a scalar CPIC activityvalue, received {type(cell).__name__}")
+            _json_number(location.get("position"), expected="CPIC position", integer=True)
+        elif key in ("id", "alleledefinitionid"):
+            _json_number(cell, expected=f"CPIC {key}", integer=True)
+        elif key == "activityvalue" and not isinstance(cell, str):
+            _json_number(cell, expected="CPIC activityvalue")
 
 
 class CpicClient:

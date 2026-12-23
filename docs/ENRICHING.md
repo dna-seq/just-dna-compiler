@@ -355,7 +355,8 @@ you want to bind a particular PGS accession and retain the base against which to
 ### From a paper’s supplement
 
 The supplement route drafts an additive (identity) score; a class model such as HIrisPlex's has no drafter and is
-written by hand. Start with a local copy of the paper’s table. The example used a transcription of Table S3 with a coefficient
+written by hand. Start with a local copy of the paper’s table. The example used the operator's own transcription of Table S3 (not shipped; a 40-row
+slice of it is the test fixture `enricher/tests/fixtures/prs_supplement/metaprs_weights.tsv`) with a coefficient
 header named `metaprs_weight`. This command appends the terms, their identity outcome and the paper’s licence row.
 Add `--dry-run` to preview or `--offline` to use only local placements.
 
@@ -586,8 +587,10 @@ rs332         7      117559592  rs121909001   merged       ensembl-variation-202
 
 The merged rsID keeps its authored spelling, names its target in `rsid_current` and takes the target's
 coordinates from the Ensembl snapshot. The unsupported one is placed from dbSNP's last GRCh38 record, with
-`authority=dbsnp`, and is `withdrawn`, which the compiler refuses in **both** modes, so the module has to drop
-the rsID and keep the coordinates:
+`authority=dbsnp`, and is `withdrawn`. Since 0.12 (RM546) the compiler accepts a withdrawn rsID that has a
+placement, in **both** modes, with the warning `rsid_retracted_but_placed` ("dbSNP retracted rs2152382691 (…). The
+compile used the archived dbSNP placement."); it refuses only a withdrawn rsID with no placement. The module should
+still drop the rsID and keep the coordinates, which is what the warning asks. The block below is what 0.11 printed:
 
 ```bash
 just-dna-compiler compile ./history_demo ./out
@@ -832,7 +835,7 @@ just-dna-enricher litvar coverage ./my_module --quiet
 ```
 
 ```text
-loci: 5 (from 3 table(s): studies.csv, variants.csv, resolution.csv)
+loci: 5 with an rsID (from 3 table(s): studies.csv, variants.csv, resolution.csv)
 allele: 2
 position: 2
 absent: 1
