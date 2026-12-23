@@ -243,7 +243,10 @@ class _RecordedEutils(EutilsClient):
             self._recorded.update({(db, uid): fetched.get(uid, {}) for uid in wanted})
         # An empty cache entry remembers the attempt only. An explicit absence carries
         # NCBI's error record and must still reach both callers.
-        return {uid: record for uid in ids if (record := self._recorded[(db, uid)])}
+        readable = {uid: record for uid in ids if (record := self._recorded[(db, uid)])}
+        if ids and not readable:
+            raise EutilsError(f"eutils esummary for {db}: no readable records for {len(set(ids))} UID(s)")
+        return readable
 
 
 @runtime_checkable
@@ -1531,6 +1534,7 @@ def _run_enrichment(
     # It wraps a caller's `clients.eutils` when there is one (RM404); the wrapper is closed below, never it.
     dbsnp = _dbsnp_client(eutils) if verify_rsids and not offline else None
     batch = _CurrencyBatch(None)
+    live_ids: set[str] = set()
     # Currency is checked on a merge too. A covered row can hold dbSNP's live verdict
     # even when its coordinate came from Ensembl (no GRCh38 primary placement in the esummary).
     recorded_live = {
@@ -2796,7 +2800,9 @@ def _run_enrichment(
         if not verify_written_only:
             ids.update(member_rsids)
         asked = sorted(ids)
-        remaining = [rs for rs in asked if rs not in early_currency and rs not in undecided]
+        # Do not turn a partial batch into a failed call by asking again for only
+        # the UIDs it withheld. Their history fallback has already run.
+        remaining = [rs for rs in asked if rs not in live_ids]
         try:
             if early_failure is not None:
                 raise early_failure
@@ -2806,9 +2812,14 @@ def _run_enrichment(
                 else []
             )
             by_id = early_currency | {s.rsid: s for s in checked}
-            # A partial summary leaves those UIDs outside the verification denominator.
-            asked = [rs for rs in asked if rs in by_id]
-            statuses = [by_id[rs] for rs in asked]
+            statuses = [by_id[rs] for rs in asked if rs in by_id]
+            unanswered = [rs for rs in asked if rs not in by_id and rs not in undecided]
+            if unanswered:
+                logger.warning(
+                    "dbSNP left %d rsID(s) unanswered in the currency check: %s",
+                    len(unanswered),
+                    examples(unanswered),
+                )
         except IdentifierUnavailable as exc:
             # The same rule as the gnomAD block above, and it had no handler at all (RM97): this is a
             # *validation* pass that runs after every other pass has finished and before

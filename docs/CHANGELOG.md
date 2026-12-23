@@ -45,12 +45,17 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 A malformed record now withholds just its subject, including on E-utilities replay. A readable
 absence counts as an answer. With no readable subject the client still raises its own error.
-The literature pass warns in both modes and keeps any existing row for an unanswered PMID.
-An omitted dbSNP record supplies neither a placement witness nor an rsID currency verdict.
+The literature pass warns in both modes and refuses a partial PubMed reply under `strict`.
+Best effort keeps existing pins and can still retry fulltext and fill supplement flags.
+An omitted dbSNP record supplies no placement witness. Currency checks consult history,
+count every requested rsID in a partial check and warn about those still unanswered.
+A repeat request for only unreadable UIDs raises `EutilsError`.
 The gene pass and its command distinguish unanswered requests from confirmed absences.
+Strict mode raises `GeneMetricsUnavailable` for unanswered constraint requests.
 The frequency pass names unanswered alleles separately and bounds the examples in both modes.
-A non-text seqrepo interval in the answer store raises `ValueError` with the shape error as its cause.
-Ensembl withholds a record with malformed synonyms under every name it carries, saving a GET.
+A non-text seqrepo interval in the answer store warns and leaves the sequence unread.
+Ensembl prefers a readable direct match even if a malformed neighbour names it as a synonym.
+Other names of the malformed record are withheld without a GET.
 
 ## 2026-12-23 — RM645: the supplement draft test checks each empty map separately (a patch, for 0.13.1)
 
@@ -60,7 +65,7 @@ re-derived lists and the comparisons of report keys with their frozen vocabulari
 ## 2026-12-23 — RM654: gene and trait hints report an unavailable service in one line (a patch, for 0.13.1)
 
 When HGNC or OLS4 cannot answer, `hint gene` and `hint trait` name the service on stderr, say the
-status is unknown and exit 1. The commands still require a live lookup.
+status is unknown, include the service error and exit 1. The commands still require a live lookup.
 
 ## 2026-12-23 — RM419: the resolver and LD client share Ensembl’s request budget (a patch, for 0.13.1)
 

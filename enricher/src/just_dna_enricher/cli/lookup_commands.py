@@ -249,7 +249,9 @@ def hint_trait_(curie: str = typer.Argument(..., help="Trait CURIE, e.g. EFO_000
     try:
         status = lookup_trait(curie)
     except IdentifierUnavailable as exc:
-        typer.secho("OLS4 could not be asked. Trait status is unknown.", fg=typer.colors.RED, err=True)
+        typer.secho(
+            f"OLS4 could not be asked. Trait status is unknown. ({exc})", fg=typer.colors.RED, err=True
+        )
         raise typer.Exit(code=1) from exc
     typer.echo(str(status))
 
@@ -260,7 +262,9 @@ def hint_gene_(symbol: str = typer.Argument(..., help="Gene symbol, e.g. MTHFR")
     try:
         status = lookup_gene(symbol)
     except IdentifierUnavailable as exc:
-        typer.secho("HGNC could not be asked. Gene status is unknown.", fg=typer.colors.RED, err=True)
+        typer.secho(
+            f"HGNC could not be asked. Gene status is unknown. ({exc})", fg=typer.colors.RED, err=True
+        )
         raise typer.Exit(code=1) from exc
     typer.echo(str(status))
 

@@ -184,7 +184,7 @@ class RsidStatus:
     source_release: str | None = None
     warning: CodedWarning | None = None
     history_targets: tuple[str, ...] = ()
-    #: True for a completed live batch, False for an outage, None without a live batch. True includes an
+    #: True for a returned record, False for an outage or withheld UID, None without a live batch. True includes an
     #: answer the answer store replayed under the build eutils reported this run; whether an esummary
     #: request went out for this id is only in the run's answer-store usage (RM633).
     live_asked: bool | None = None
@@ -692,8 +692,9 @@ def check_rsids(
     """Currency for each authored rsID, batched through `esummary db=snp` and the local history lane.
 
     A failed live batch returns history answers with `live_asked=False` if they cover every id.
-    Otherwise it raises `IdentifierUnavailable`. A partial reply omits unreadable UIDs from the
-    verdicts. A completed batch sets `live_asked=True` for the records it returned, even
+    Otherwise it raises `IdentifierUnavailable`. A partial reply uses that same history fallback
+    per unreadable UID, omitting only those history cannot settle. A completed batch sets
+    `live_asked=True` for the records it returned, even
     when history supplies the verdict, and even when the answer store replayed the answer under the
     build `einfo` reported this run, so no `esummary` request went out for that id. `AnswerRun`'s
     usage (`stored`/`live`) says whether one did, per source and release.
@@ -764,7 +765,9 @@ class _CurrencyBatch:
         """
         if self.history is not None:
             withdrawn = [rs for rs in ids if rs in self.statuses and self.statuses[rs].state == "withdrawn"]
-            preserved = recorded_live if self.failure is not None else ()
+            preserved = {
+                rs for rs in recorded_live if rs in self.statuses and self.statuses[rs].live_asked is False
+            }
             misses = {rs: target for rs, target in (prior or {}).items() if rs in self.unplaced_merges}
             if misses and rejected is not None:
                 self.archive = _place(
@@ -780,13 +783,16 @@ class _CurrencyBatch:
                     withdrawals_only=True,
                 )
                 for rs in misses.keys() & self.archive.withdrawn:
+                    # A live merge without a placement cannot clear a recorded withdrawal.
+                    # It entered unconfirmed without a status until the archive settled it.
+                    live_asked = True if rs in self.unconfirmed else self.statuses[rs].live_asked
                     self.unconfirmed.discard(rs)
                     self.statuses[rs] = RsidStatus(
                         rs,
                         "withdrawn",
                         current=self.archive.current.get(rs),
                         source_release=self.history.release,
-                        live_asked=self.failure is None,
+                        live_asked=live_asked,
                     )
             else:
                 self.archive = place_unsupported(
@@ -883,10 +889,9 @@ def _check_rsids_with_history(
                 # The sidecar can be the only remaining evidence of the withdrawal. Keep the live
                 # placement that supersedes it even when the history lane is no longer installed.
                 batch.live_records[rs] = record
-        elif ask_live and batch.failure is None:
-            # A partial reply gave no evidence for this rsID, even if its neighbours were live.
-            status = None
         else:
+            # A withheld UID has no live evidence even if its neighbours were live.
+            # As with a failed call, only the history lane can settle it.
             status = _status_from_lane(rs, batch.history, batch.failure, placed=rs in placed)
             if (
                 batch.history is not None
@@ -896,7 +901,7 @@ def _check_rsids_with_history(
             ):
                 batch.unplaced_merges.add(rs)
         if status is not None:
-            status.live_asked = batch.failure is None if ask_live else None
+            status.live_asked = uid in records if ask_live else None
             batch.statuses[rs] = status
             if status.warning is not None:
                 findings[status.warning].append(rs)

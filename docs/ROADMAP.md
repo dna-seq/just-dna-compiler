@@ -2003,8 +2003,9 @@ documented 15 per address, so the Ensembl pair is built: the resolver and `ld_pa
 other clients stay out until each one's limit is measured or quoted.
 
 **Built (2026-12-23, on the `main` branch).** The resolver and LD client now share the default
-gate for `rest.ensembl.org` at the same interval. GRCh37 has its own host key. The test checks
-object identity within one process. Injected gates, other services and cross-process pacing
+gate for `rest.ensembl.org` at the same interval. GRCh37 has its own host key. The tests check that the resolver and LD defaults
+agree, since the interval is part of the gate key, and that both clients hold the same gate
+within one process. Injected gates, other services and cross-process pacing
 are unchanged.
 
 **Residuals** none
@@ -4163,16 +4164,26 @@ withholds under every name the record carries (R2-C); a non-record value going t
 **Built (2026-12-23, on the `main` branch).** The gnomAD and E-utilities clients keep readable
 subjects across batches, including stored summaries. Malformed subjects use the existing
 unanswered path or drop out of the UID mapping. The frequency pass caps its examples in both
-modes. All answer-store readers were checked. A non-text seqrepo interval raises `ValueError`
-chained from the shape error. Ensembl withholds malformed synonym records under all their
-names and still asks by GET for non-records. The store format, retries and whole-request
-failure policy are unchanged. The literature pass warns in both modes, keeps any existing
-row and writes no fresh row for an unanswered PMID. The shared dbSNP client preserves
-omissions across placement and currency checks. Only answered rsIDs receive a verdict and
-count towards the currency check. The gene pass and its command distinguish unanswered
-constraint requests from confirmed absences. No public fields or statuses were added.
+modes. The gene pass distinguishes unanswered requests from confirmed absences and raises
+`GeneMetricsUnavailable` under strict mode for the former. All answer-store readers were
+checked. A non-text seqrepo interval warns and returns `None`. VRS leaves the id unset instead
+of fetching slices past that refusal. Ensembl takes a readable record under its own name
+before withholding a malformed neighbour's aliases. Non-records still go to GET.
 
-**Residuals** none.
+The literature pass warns in both modes. Strict mode raises `LiteratureUnavailable` before
+writing. Best effort keeps a pin and writes no new row for a withheld summary. A fulltext
+retry and a supplement backfill can still use the pin. Without a row, authored quotes would
+disappear from the unchecked tally, so they count as `quotes_unexamined`. The original
+stale-pin wording remains for a changed quote count.
+
+The shared dbSNP client remembers omitted UIDs and raises when a later call contains only
+those UIDs. Currency consults history for each omission as on a failed request. A partial
+check counts every requested rsID and warns once in both modes about those still unanswered.
+The record's detail is unchanged. No public fields, statuses or storage formats changed.
+
+**Residuals** to file: Name unanswered rsIDs in the detail of a partially answered
+`rsid_currency` record in `enrich/verification_records.py`.
+
 
 ## RM652 — a module cannot state its species, and any `genome_build` string compiles
 
@@ -4285,8 +4296,8 @@ answer from (RM650 parks the HGNC one), so an offline run could only say unknown
 that raises the lane's type.
 
 **Built (2026-12-23, on the `main` branch).** Both commands catch `IdentifierUnavailable`,
-name HGNC or OLS4 in one line on stderr, report unknown status and exit 1. Tests exercise
-each command through its client. No offline option or local reference was added.
+name HGNC or OLS4 in one line on stderr, report unknown status and exit 1. The line includes
+the exception so a 410 remains visible. Tests exercise each command through its client. No offline option or local reference was added.
 
 **Residuals** none
 

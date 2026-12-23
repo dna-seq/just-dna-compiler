@@ -688,7 +688,8 @@ Org limits apply **per member**, not shared. Source of truth:
   matched by name, then by the one record whose `synonyms` name it, and an rsID still unmatched is asked
   by GET, whose 400 is the only "no record" (RM361). A non-record value also goes to GET.
   A malformed `synonyms` list withholds the record under its own name and every readable alias
-  without a GET (RM651). An omission is never a negative. A batch that
+  without a GET (RM651). A readable record under the asked name takes precedence over that
+  withhold. An omission is never a negative. A batch that
   fails, a POST 400 included, is could-not-ask for every rsID in it. A batch size of 1 is one GET per
   rsID, as before. The batching was private in the 0.8 patch line; **0.9 publishes it (RM404)**: an
   injected resolver that implements `ensembl.BatchResolver` (`runtime_checkable`, one method,
@@ -3820,7 +3821,7 @@ both halves. Since 0.13.1 a malformed value in one alias also leaves that subjec
 mode. The warning and the strict refusal give the total and a few examples.
 The gene pass writes no row for an unanswered gene. It remains in `GeneMetricsResult.missing`
 for the strict coverage gate and in `unconsulted` so the command can exclude it from confirmed
-absences. Both modes warn, and strict mode still refuses an incomplete run.
+absences. Both modes warn. Strict mode raises `GeneMetricsUnavailable` for unanswered requests.
 An error with no alias path is different — that is *our* broken query, and it raises.
 
 **A multi-allelic rsID cannot be looked up by rsID.** `variant(rsid: "rs334")` answers only
@@ -5880,14 +5881,16 @@ module perfectly well-formed and quietly out of date.
   `cache pull --only dbsnp_history`. The coded findings travel on the returned rsID status and
   in `EnrichmentResult.rsid_warnings`.
   Since 0.12 (RM529), `identifiers.check_rsids` returns each verdict with
-  `RsidStatus.live_asked`. A completed live batch sets it to `True`, even when the history lane
+  `RsidStatus.live_asked`. A readable live record sets it to `True`, even when the history lane
   establishes the withdrawal, and even when the answer store replayed the id's answer: with a store on,
   the batch asks NCBI's `einfo` for dbSNP's current build once per run and replays only an answer stored
   under that build, so no `esummary` request goes out for that id. Whether one did is in the run's
   answer-store usage (`stored`/`live`), per source and release, not per id (RM633 proposes a per-id
-  field). A partial summary gives no verdict for an omitted UID (RM651). The client shared by
-  placement and currency remembers the omission for the run. The placement witness lists that
-  rsID as unanswered and the currency check excludes it from its subject count. If the whole
+  field). For an omitted UID the history lane can still establish a withdrawal or merge,
+  with `live_asked=False` (RM651). The shared client remembers the omission for the run.
+  A repeat request containing only withheld UIDs raises `EutilsError`. The placement witness
+  lists an omitted rsID as unanswered. The currency check counts all requested rsIDs in a
+  partial batch and warns in both modes about any left without a verdict. If the whole
   request fails and history answers every requested id, each answer carries `False`. If history
   cannot cover that failed request, the call raises
   `IdentifierUnavailable` as before. The default `None` means there was no live batch, as in
@@ -7618,8 +7621,9 @@ frequency and constraint calls keep readable answers across all batches. E-utili
 `esummary` omits the unreadable UID from the returned mapping, whether it came from the store
 or the live service. It stores only readable replies and sends only store misses to the service.
 For a partial PubMed reply, the literature pass names unanswered PMIDs in a warning in both
-modes. It writes no new row for them and keeps an existing pin even when the quote count
-changed. A citation with no verdict stays outside the existence check's denominator. Quotes
+modes. Strict mode raises `LiteratureUnavailable` before writing. Best effort writes no new
+row for them and keeps an existing pin even when the quote count changed. An unanswered
+title lookup still allows an independent fulltext retry or supplement backfill on the pin. A citation with no verdict stays outside the existence check's denominator. Quotes
 with no matching row count as unexamined. The next online run can retry the lookup.
 An explicit absence still counts as an answer. If malformed records leave no readable answer
 in the call, the client raises `GnomadError` or `EutilsError`. Whole-request errors still raise.
@@ -7640,11 +7644,13 @@ The same checks apply on replay. An unreadable stored variation, anchor, GRCh37 
 sequence leaves the answer unchecked. An unreadable stored LD pair raises `LdError`.
 The client remembers the failed lookup for that run, so it neither serves the entry again
 nor repeats the request. Other keys remain usable. The store itself is unchanged.
-A stored seqrepo interval must contain text. A different type raises `ValueError` with
-`UnexpectedJsonShape` as its cause before a remote read (RM651).
+A stored seqrepo interval must contain text. A different type logs a warning and returns
+`None` before a remote read (RM651). The reference readers withhold the bases and VRS leaves
+the id unset if the seqrepo window is unreadable.
 
 When HGNC or OLS4 cannot answer, `hint gene` or `hint trait` respectively writes one line
-to stderr naming the service and saying the status is unknown, then exits 1 (RM654, 0.13.1).
+to stderr naming the service, reporting unknown status and including the exception text,
+then exits 1 (RM654, 0.13.1).
 Neither command has a local source for an offline lookup.
 
 | you call | catch | and for "the source could not be reached" |

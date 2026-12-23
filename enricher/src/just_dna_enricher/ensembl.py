@@ -751,10 +751,10 @@ def _batch_records(payload: JsonDict, asked: Sequence[str]) -> dict[str, JsonDic
             by_synonym.setdefault(synonym, []).append(record)
     settled: dict[str, JsonDict | None] = {}
     for rsid in asked:
-        if rsid in withheld:
-            settled[rsid] = None
-        elif rsid in records:
+        if rsid in records:
             settled[rsid] = records[rsid]
+        elif rsid in withheld:
+            settled[rsid] = None
         elif len(named := by_synonym.get(rsid, [])) == 1:
             settled[rsid] = named[0]
     return settled
@@ -769,14 +769,9 @@ def _grch38_base_reader(
         accession = refget_accession(chrom, _ASSEMBLY)
         if accession is None or pos < 1:
             return None
-        try:
-            return subsequence(accession, pos - 1, pos)
-        except ValueError as exc:
-            # A corrupt stored seqrepo interval withholds this anchor just like a failed
-            # live read. Leave unrelated errors from an injected reader visible.
-            if not isinstance(exc.__cause__, UnexpectedJsonShape):
-                raise
-            return None
+        # The sequence reader withholds corrupt stored intervals like failed live reads.
+        # Unrelated errors from an injected reader must still reach the caller.
+        return subsequence(accession, pos - 1, pos)
 
     return read_base
 

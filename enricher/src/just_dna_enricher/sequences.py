@@ -392,7 +392,8 @@ class SequenceProxy:
                 try:
                     bases = _json_text(stored[interval], expected="stored sequence text", nullable=False)
                 except UnexpectedJsonShape as exc:
-                    raise ValueError(f"Unreadable seqrepo interval {interval}: {exc}") from exc
+                    logger.warning("Unreadable seqrepo interval %s for %s: %s", interval, accession, exc)
+                    return None
         from_store = bases is not None
         if not from_store:
             proxy = local if local is not None else self.proxy()

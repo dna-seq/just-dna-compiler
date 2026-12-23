@@ -470,9 +470,10 @@ class VrsMinter:
         # A failure here is a live-service problem (unreachable, a contig it does not know), never a
         # reason to fail the enrichment — a null id degrades exactly like an unresolved position does.
         try:
-            minted: str = ga4gh_identify(
-                normalize(allele, data_proxy=self._window_for(proxy, accession, start, ref))
-            )
+            window = self._window_for(proxy, accession, start, ref)
+            if window is None:
+                return None
+            minted: str = ga4gh_identify(normalize(allele, data_proxy=window))
         except Exception as exc:
             sequences = self._sequences()
             self._failures.pop(key, None)
@@ -497,7 +498,7 @@ class VrsMinter:
 
     def _window_for(
         self, proxy: SequenceReference, accession: str, start: int, ref: str
-    ) -> _WindowedReference:
+    ) -> _WindowedReference | None:
         """The data proxy one mint normalizes against: `_MINT_WINDOW` bases each side of the locus, read once
         through the run's `SequenceProxy` (memoized), clipped at the contig's ends, never shifted (RM407)."""
         alias = f"ga4gh:{accession}"
@@ -510,6 +511,11 @@ class VrsMinter:
             hi = min(hi, length)
         sequences = self._sequences()
         window = sequences.subsequence(accession, lo, hi) if lo < hi else None
+        # A missing seqrepo window is an unread answer. Falling through to individual
+        # slices would bypass that decision. A readable window can still need more
+        # slices for a long repeat, and local FASTA keeps its own read diagnostics.
+        if window is None and sequences.answering_source(accession) == "seqrepo":
+            return None
         return _WindowedReference(proxy, alias, lo, window, self._metadata)
 
 

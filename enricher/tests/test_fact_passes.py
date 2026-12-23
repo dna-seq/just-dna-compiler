@@ -290,6 +290,8 @@ def test_partial_constraint_reply_keeps_unanswered_genes_out_of_absences(
     if strict:
         assert "strict gene-metrics enrichment: unanswered" in run.output
         assert bad["symbol"] in run.output
+        with pytest.raises(gene_metrics.GeneMetricsUnavailable, match="unanswered"):
+            enrich_gene_metrics(tmp_path, mode="strict", write=False)
     else:
         rows, errors, _ = load_csv_rows(tmp_path / "gene_metrics.csv", GeneMetricsRow, "gene_metrics.csv")
         assert not errors
@@ -336,10 +338,15 @@ def test_gene_metrics_offline_WITH_a_snapshot_still_records_not_found(
     spec = tmp_path / "spec"
     spec.mkdir()
     (spec / "variants.csv").write_text("rsid,genotype,state,conclusion,gene\nrs1,A/G,risk,x,NOTAGENE\n")
-    result = enrich_gene_metrics(spec, offline=True, constraint_cache=constraint_cache)
+    result = enrich_gene_metrics(spec, offline=True, constraint_cache=constraint_cache, write=False)
 
     assert [r.status for r in result.rows] == ["not_found"]  # the snapshot was opened, and lacks it
     assert result.unconsulted == []
+    run = CliRunner().invoke(
+        app, ["gene-metrics", str(spec), "--offline", "--constraint-cache", str(constraint_cache)]
+    )
+    assert run.exit_code == 0, run.output
+    assert f"no gnomAD constraint for {len(result.missing)} gene(s): {result.missing[0]}" in run.stderr
 
 
 def test_a_missing_snapshot_is_provisioned_before_falling_back_to_the_api(

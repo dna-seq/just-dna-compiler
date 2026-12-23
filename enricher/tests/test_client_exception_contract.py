@@ -51,7 +51,7 @@ from just_dna_enricher.grch37 import Grch37Client
 from just_dna_enricher.gwas import GwasCatalogClient, GwasError, GwasRetired
 from just_dna_enricher.identifiers import IdentifierRetired, IdentifierUnavailable, OntologyClient
 from just_dna_enricher.ipd_imgt_hla_build import DEFAULT_PIN, IpdHlaClient, IpdHlaRetired, IpdHlaUnavailable
-from just_dna_enricher.ld_pairs import LdClient, LdError, LdRetired
+from just_dna_enricher.ld_pairs import LD_MIN_INTERVAL, LdClient, LdError, LdRetired
 from just_dna_enricher.literature import (
     CrossrefClient,
     EuropePmcClient,
@@ -64,9 +64,10 @@ from just_dna_enricher.literature import (
 from just_dna_enricher.litvar import LitvarClient, LitvarError, LitvarRetired, LitvarUnavailable
 from just_dna_enricher.net import PacingGate, could_not_ask_reason
 from just_dna_enricher.pgs import PgsCatalogClient, PgsCatalogRetired, PgsCatalogUnavailable
+from just_dna_enricher.pgx_draft import _reference_reader
 from just_dna_enricher.pharmvar import PharmVarClient, PharmVarError, PharmVarRetired
 from just_dna_enricher.remote import RemoteSnapshots, SnapshotRouteRetired, SnapshotRouteUnavailable
-from just_dna_enricher.sequences import DEFAULT_SEQREPO_URI, SequenceProxy
+from just_dna_enricher.sequences import DEFAULT_SEQREPO_URI, SequenceProxy, _grch38_window
 from just_dna_enricher.strchive import StrchiveError, load_strchive_catalogue
 from just_dna_enricher.verification import DETAIL_LIMIT, examples
 from just_dna_format.vrs import refget_accession
@@ -1068,7 +1069,6 @@ def test_wrong_shape_in_a_batch_withholds_only_that_record() -> None:
 # A handler belongs to a parse site, not to an entire module. Include the parsers of
 # the records returned by clients (for instance the GWAS ancestry link and PGS scores).
 _SHAPE_SITES = {
-    "ValueError": {"sequences.SequenceProxy._subsequence"},
     "_falling_through": {"remote._proxy_reply"},
     "CpicError": {"cpic.CpicClient._get"},
     "SnapshotRouteUnavailable": {"remote.RemoteSnapshots._read_pin", "remote._proxy_reply"},
@@ -1127,6 +1127,7 @@ _SHAPE_SITES = {
     },
     "return ''": {"litvar._detail"},
     "return None": {
+        "sequences.SequenceProxy._subsequence",
         "eutils.EutilsClient.esummary.summary_record",
         "remote._ProxyReply._withheld_unless_text",
         "remote._ProxyReply._withheld_unless_bool",
@@ -2040,29 +2041,44 @@ def test_esummary_keeps_readable_subjects(db: str, field: str, mode: str, tmp_pa
         _check_shape_cause(caught.value, field)
 
 
-def test_seqrepo_rejects_unreadable_stored_interval(tmp_path: Path) -> None:
-    accession = refget_accession("1")
+@pytest.mark.parametrize("caller", ["reader", "window", "pgx"])
+def test_seqrepo_withholds_unreadable_stored_interval(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, caller: str
+) -> None:
+    chrom, pos = _INSERTION["seq_region_name"], _INSERTION["end"]
+    accession = refget_accession(chrom)
     assert accession is not None
     store = AnswerStore(tmp_path / "answers.sqlite")
-    store.write(DEFAULT_SEQREPO_URI, accession, {"0:1": (7, False)})
-    with answer_run(store), pytest.raises(ValueError) as caught:
-        SequenceProxy(uri=DEFAULT_SEQREPO_URI).subsequence(accession, 0, 1)
-    _check_shape_cause(caught.value, "stored sequence text")
+    interval = f"{pos - 1}:{pos}"
+    store.write(DEFAULT_SEQREPO_URI, accession, {interval: (7, False)})
+    sequences = SequenceProxy(uri=DEFAULT_SEQREPO_URI)
+    with answer_run(store):
+        if caller == "reader":
+            assert sequences.subsequence(accession, pos - 1, pos) is None
+        elif caller == "window":
+            assert _grch38_window(sequences.subsequence)(chrom, pos, pos) is None
+        else:
+            assert _reference_reader(sequences, offline=False)(chrom, pos, pos) is None
+    assert f"Unreadable seqrepo interval {interval}" in caplog.text
+    assert "stored sequence text" in caplog.text
 
 
 @pytest.mark.parametrize("key", ["rs2228145", "rs8192284"])
-def test_malformed_synonyms_withhold_every_name_but_non_records_need_get(key: str) -> None:
+@pytest.mark.parametrize("direct", [False, True])
+def test_malformed_synonyms_withhold_every_name_but_non_records_need_get(key: str, direct: bool) -> None:
     name, other = "rs2228145", "rs429358"
     record = net._json_object(deepcopy(_RECORDS[name]))
     synonyms = net._json_array(record["synonyms"], expected="synonyms")
     alias = net._json_text(synonyms[0], expected="alias", nullable=False)
     synonyms.insert(0, {})
+    if direct:
+        synonyms.append(other)
     calls: list[httpx.Request] = []
 
     def serve(request: httpx.Request) -> httpx.Response:
         calls.append(request)
         if request.method == "POST":
-            return httpx.Response(200, json={key: record, other: []})
+            return httpx.Response(200, json={key: record, other: _RECORDS[other] if direct else []})
         return httpx.Response(200, json=_RECORDS[other])
 
     with httpx.Client(transport=httpx.MockTransport(serve)) as http:
@@ -2071,10 +2087,11 @@ def test_malformed_synonyms_withhold_every_name_but_non_records_need_get(key: st
     assert answers[name] == (None, None)
     assert answers[alias] == (None, None)
     assert answers[other][1] == "ensembl-rest"
-    assert [r.url.path.split("/")[-1] for r in calls if r.method == "GET"] == [other]
+    assert [r.url.path.split("/")[-1] for r in calls if r.method == "GET"] == ([] if direct else [other])
 
 
 def test_ensembl_default_gates_are_shared_per_service() -> None:
+    assert EnsemblSettings().interval == LD_MIN_INTERVAL, "RM419: different intervals split the shared gate"
     gate = EnsemblResolver().gate
     assert gate is not None and LdClient().gate is gate
     assert EnsemblResolver().gate is gate
@@ -2085,16 +2102,20 @@ def test_ensembl_default_gates_are_shared_per_service() -> None:
 @pytest.mark.parametrize("command,subject", [("gene", "MTHFR"), ("trait", "EFO_0004340")])
 def test_unavailable_hint(command: str, subject: str, monkeypatch: pytest.MonkeyPatch) -> None:
     def unavailable(self: OntologyClient, value: str) -> None:
-        raise IdentifierUnavailable("service unavailable")
+        raise IdentifierUnavailable("HTTP 410 Gone")
 
     monkeypatch.setattr(OntologyClient, command, unavailable)
     result = CliRunner().invoke(app, ["hint", command, subject])
     assert result.exit_code == 1
     assert result.stdout == ""
     if command == "gene":
-        assert result.stderr.splitlines() == ["HGNC could not be asked. Gene status is unknown."]
+        assert result.stderr.splitlines() == [
+            "HGNC could not be asked. Gene status is unknown. (HTTP 410 Gone)"
+        ]
     else:
-        assert result.stderr.splitlines() == ["OLS4 could not be asked. Trait status is unknown."]
+        assert result.stderr.splitlines() == [
+            "OLS4 could not be asked. Trait status is unknown. (HTTP 410 Gone)"
+        ]
 
 
 def test_a_readable_absence_survives_a_bad_gnomad_record() -> None:

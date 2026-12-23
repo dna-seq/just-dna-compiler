@@ -530,7 +530,7 @@ def enrich_gene_metrics(
         mode=mode,
     )
     if mode == "strict" and unanswered:
-        raise GeneMetricsEnrichmentError(
+        raise GeneMetricsUnavailable(
             f"strict gene-metrics enrichment: unanswered gnomAD constraint request for "
             f"{len(unanswered)} gene(s): {examples(unanswered)}. Retry the pass."
         )

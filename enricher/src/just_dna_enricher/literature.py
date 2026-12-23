@@ -489,6 +489,10 @@ class LiteratureResult:
         parts.extend(_fulltext_gap_details(self))
         return "; ".join(parts)
 
+    def _missing_pins(self) -> bool:
+        """A withheld summary may leave no row at all, so a stale pin cannot explain every gap."""
+        return bool(set(self.cited) - {row.pmid for row in self.rows})
+
     def _pmid_coverage(self) -> str:
         """The coverage sentence for the quotes a PubMed id reaches, as it read before RM349."""
         if not self.fulltext_requested:
@@ -509,7 +513,12 @@ class LiteratureResult:
                 f"{unretrievable} with nothing retrievable (or only an abstract, where a miss is not "
                 f"a verdict)"
             )
-        if self.quotes_unexamined:
+        if self.quotes_unexamined and not self._missing_pins():
+            parts.append(
+                f"{self.quotes_unexamined} not looked up, because literature.csv pins their citation "
+                f"at another quote count — re-run the pass online to re-derive it"
+            )
+        elif self.quotes_unexamined:
             parts.append(
                 f"{self.quotes_unexamined} not looked up because there was no matching literature row "
                 f"for the current quote count — re-run the pass online"
@@ -1801,6 +1810,7 @@ def enrich_literature(
     result.doi_citations = [
         DoiCitation(doi=key, quotes_authored=_quote_count(doi_cited[key])) for key in sorted(doi_cited)
     ]
+    unanswered: list[str] = []
     if wanted or titled or reask or ask_dois:
         owned_eutils = eutils is None
         client = eutils or EutilsClient()
@@ -1826,9 +1836,7 @@ def enrich_literature(
             )
             wanted = [pmid for pmid in wanted if pmid in summaries]
             titled = [pmid for pmid in titled if pmid in summaries]
-            reask = [row for row in reask if row.pmid in summaries]
-            for pmid in unanswered:
-                backfill.pop(pmid, None)
+            # Fulltext retries and supplement backfills use the pin independently of its title.
         replaced = stale_pins.intersection(summaries)
         if replaced:
             result.rows = [row for row in result.rows if row.pmid not in replaced]
@@ -2014,6 +2022,11 @@ def enrich_literature(
     _compare_identifiers(result, citations)
     logger.info("Literature: %s", result.coverage)
 
+    if mode == "strict" and unanswered:
+        raise LiteratureUnavailable(
+            f"strict literature enrichment: PubMed left {len(unanswered)} PMID(s) unanswered: "
+            f"{examples(unanswered)}. Retry the pass."
+        )
     if mode == "strict" and result.missing:
         raise LiteratureEnrichmentError(
             f"strict literature enrichment: PubMed has no record of {len(result.missing)} cited "
@@ -2861,7 +2874,12 @@ def _quote_gap_detail(result: LiteratureResult) -> str:
             f"{unretrievable} in articles whose fulltext could not be read (or only an abstract "
             f"could, where a miss is not a verdict, or a provenance_regex could not be evaluated)"
         )
-    if result.quotes_unexamined:
+    if result.quotes_unexamined and not result._missing_pins():
+        parts.append(
+            f"{result.quotes_unexamined} never looked up, because literature.csv pinned their "
+            f"citation at another quote count — re-run the pass online to re-derive it"
+        )
+    elif result.quotes_unexamined:
         parts.append(
             f"{result.quotes_unexamined} never looked up because there was no matching literature row "
             f"for the current quote count — re-run the pass online"

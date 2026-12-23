@@ -12,11 +12,13 @@ would; that is what the equality assertion checks.
 """
 
 import random
+from pathlib import Path
 
 import pytest
 from ga4gh.core import ga4gh_identify
 from ga4gh.vrs import models, normalize
 from ga4gh.vrs.dataproxy import _DataProxy
+from just_dna_enricher.answer_store import AnswerStore, answer_run
 from just_dna_enricher.sequences import SequenceProxy
 from just_dna_enricher.vrs import VrsMinter
 from just_dna_format.vrs import refget_accession
@@ -100,6 +102,23 @@ def _ids_from_the_raw_proxy() -> list[str]:
         "the raw path no longer reads per slice; the test proves nothing"
     )
     return ids
+
+
+def test_corrupt_stored_window_withholds_vrs_id(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    reference = _CountingReference()
+    sequences = _Sequences(reference)
+    assert VrsMinter(sequences=sequences).mint(*INDELS[0])[1] == "normalized"
+    [(start, end)] = reference.sequence_reads
+    store = AnswerStore(tmp_path / "answers.sqlite")
+    store.write(sequences.uri, ACCESSION, {f"{start}:{end}": (7, False)})
+    replay = _CountingReference()
+    with answer_run(store):
+        assert VrsMinter(sequences=_Sequences(replay)).mint(*INDELS[0]) == (None, None)
+    assert replay.sequence_reads == []
+    assert any(
+        r.name == "just_dna_enricher.sequences" and "Unreadable seqrepo interval" in r.message
+        for r in caplog.records
+    )
 
 
 def test_each_indel_is_read_once_and_minted_as_before():

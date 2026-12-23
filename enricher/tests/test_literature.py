@@ -32,6 +32,7 @@ from just_dna_enricher.literature import (
     FulltextUnavailable,
     LiteratureEnrichmentError,
     LiteratureResult,
+    LiteratureUnavailable,
     PmcBiocClient,
     crossref_bibliographic,
     enrich_literature,
@@ -216,6 +217,14 @@ def test_partial_summary_keeps_only_answered_or_pinned_pmids(
     (spec / "studies.csv").write_text(header + quoted + f"rs334,{_PAYWALLED},\n")
     monkeypatch.setitem(_ESUMMARY["result"][_REAL], "title", {})
 
+    if mode == "strict":
+        before = {p.name: p.read_bytes() for p in spec.glob("*") if p.is_file()}
+        with pytest.raises(LiteratureUnavailable) as caught:
+            _run(spec, mode=mode, check_doi=False)
+        assert f"strict literature enrichment: PubMed left 1 PMID(s) unanswered: {_REAL}" in str(caught.value)
+        assert f"PubMed left 1 PMID(s) unanswered: {_REAL}" in caplog.text
+        assert {p.name: p.read_bytes() for p in spec.glob("*") if p.is_file()} == before
+        return
     result = _run(spec, mode=mode, check_doi=False)
     rows = {row.pmid: row for row in result.rows}
     assert rows.pop(_PAYWALLED).exists is True
@@ -223,10 +232,20 @@ def test_partial_summary_keeps_only_answered_or_pinned_pmids(
     assert not result.missing
     assert _records(spec)["citation_existence"].subjects == len(expected) + 1
     assert f"PubMed left 1 PMID(s) unanswered: {_REAL}" in caplog.text
+    if pin == "stale":
+        assert (
+            "not looked up, because literature.csv pins their citation at another quote count"
+            in result.coverage
+        )
+        assert (
+            "never looked up, because literature.csv pinned their citation at another quote count"
+            in _records(spec)["provenance_quote"].detail
+        )
     if pin == "fresh":
         assert result.quotes_unchecked == result.quotes_unexamined == result.quotes_authored
         assert "no matching literature row" in result.coverage
         assert "no matching literature row" in _records(spec)["provenance_quote"].detail
+    if pin in {"fresh", "stale"}:
         monkeypatch.setattr(
             pass_commands,
             "enrich_literature",
@@ -235,24 +254,38 @@ def test_partial_summary_keeps_only_answered_or_pinned_pmids(
         # Start with both PMIDs again. A retry on the first sidecar would ask only
         # about the unreadable one and correctly fail as a wholly unreadable call.
         cli_spec = _spec(tmp_path / "cli", (spec / "studies.csv").read_text())
+        if pin == "stale":
+            (cli_spec / "literature.csv").write_text(f"pmid,quotes_authored\n{_REAL},0\n")
         run = CliRunner().invoke(app, ["literature", str(cli_spec), "--no-doi"])
         assert run.exit_code == 0, run.output
-        assert "no matching literature row" in run.output
+        if pin == "stale":
+            assert (
+                "authored quote(s) were never looked up: literature.csv pins their citation at another quote count"
+                in run.output
+            )
+        else:
+            assert "no matching literature row" in run.output
     with (spec / "literature.csv").open(newline="") as stream:
         assert {row["pmid"] for row in csv.DictReader(stream)} == {*expected, _PAYWALLED}
 
 
-def test_partial_summary_leaves_a_pin_due_for_fulltext_retry_unchanged(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("retry", ["fulltext", "supplement"])
+def test_partial_summary_keeps_independent_pin_lookups(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, retry: str
 ) -> None:
     spec = _spec(tmp_path, f"rsid,pmid,provenance_quote\nrs334,{_REAL},variant interpretations\n")
     (pin,) = _run(spec, check_doi=False, check_fulltext=False).rows
     with (spec / "studies.csv").open("a") as stream:
         stream.write(f"rs334,{_PAYWALLED},\n")
     monkeypatch.setitem(_ESUMMARY["result"][_REAL], "title", {})
-    result = _run(spec, check_doi=False)
-    assert [row for row in result.rows if row.pmid == _REAL] == [pin]
-    assert result.fulltext_checked == []
+    result = _run(spec, check_doi=False, check_fulltext=retry == "fulltext", search=_supplement_search("Y"))
+    [updated] = [row for row in result.rows if row.pmid == _REAL]
+    if retry == "fulltext":
+        assert result.fulltext_checked == [_REAL]
+        assert updated.fulltext_status == "retrieved"
+    else:
+        assert pin.supplementary_files is None
+        assert updated.supplementary_files is True
 
 
 def test_strict_refuses_a_citation_that_does_not_resolve(tmp_path: Path) -> None:
