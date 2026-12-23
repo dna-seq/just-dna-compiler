@@ -11,7 +11,8 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     reviewed) → 014-rm647 (d9721aa7, reviewed). Land 0131-* on main, 014-* on 0.14 with `.claude/land-build.sh`.
   - **014-meta** (fb2112a8): acceptance's suite was red on 4 registry tests only; fixed by the lead; the remaining
     gates (ruff, format, key types, mypy, strict docs) were run by hand by `scratchpad/meta-gates.sh` (log beside it,
-    `/tmp/claude-1000/s/604950489256/scratchpad/meta-gates.log`; if lost, rerun them). Green → land on 0.14 (ff
+    `/tmp/claude-1000/s/604950489256/scratchpad/meta-gates.log`): **all five green at 20:25 UTC** (ruff, format,
+    key gate 0, mypy 0, strict docs). So: land on 0.14 (ff
     `.worktrees/014` first), rerun touched tests, push, then file RM28's residual
     (`data/interim/items014/rm28-residual.md`, `.claude/file-item.py` on main, merge main into 0.14, name it in RM28's
     Residuals line). Then RM652 and RM594+RM592.
