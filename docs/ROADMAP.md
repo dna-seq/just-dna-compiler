@@ -3479,6 +3479,14 @@ counted" or "per genotype" in a given paper is the author's to state, never infe
 must cover per-class rows. A sign convention (coefficient of the class against the reference, or the reverse) is a
 property of the paper and needs a stated flag, never a default that is silently right for one source.
 
+**Built (2026-12-23, on the `0.14` branch).** Candidate 1 adds wide class columns to `draft_model_terms`
+and `draft-model-terms`. The author names the reference and the sign convention. Only a named row supplies
+intercepts. Each equation uses the existing packed estimate, placement, strand and append checks. The report
+counts term decisions by class and groups refusals by reason. The HIrisPlex eye model validates and round-trips.
+The drafter does not read long tables.
+
+**Residuals** to file: Draft class models from long supplements with one class, variant and coefficient per row. (The ENRICHER module-map row for wide class models was written in review.)
+
 ## RM621 — `conclusion_names_other_genotype` reads a genotype named as a comparison group ("compared with people who carry C/C") as text copied from that row: 24 of 24 false on a real module
 
 **Severity** low · **Status** open — **a patch, decided** (S234, just-module-creator for a module repository's seat, 2026-12-21; it only narrows a warning, measured to lose no real finding; no code added to `VALID_WARNING_CODES`, the text unchanged; built by the correspondence seat on `main`) · **Owner** compiler (`conclusion._named_genotypes`) · *related* RM279, RM308, RM474, `@warning-text-is-api`
