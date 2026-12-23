@@ -226,7 +226,7 @@ class _RecordedEutils(EutilsClient):
 
     The dbSNP witness reads the merge check's `esummary db=snp` records before the merge check runs, so
     both are served one fetch: the merge check is handed this client and asks only what the witness did
-    not. Every uid asked is remembered, a missing one as `{}`, which `check_rsids` already reads as absent.
+    not. Remember even a withheld UID so neither caller retries it or receives an invented record.
 
     **`inner` is a caller's client (RM404)**, asked through its public `esummary`, so its pacing and its
     transport are the ones used. The wrapper is the run's and the run closes it; `close` reaches only the
@@ -241,7 +241,9 @@ class _RecordedEutils(EutilsClient):
         if wanted:
             fetched = (self.inner.esummary if self.inner is not None else super().esummary)(db, wanted)
             self._recorded.update({(db, uid): fetched.get(uid, {}) for uid in wanted})
-        return {uid: self._recorded[(db, uid)] for uid in ids}
+        # An empty cache entry remembers the attempt only. An explicit absence carries
+        # NCBI's error record and must still reach both callers.
+        return {uid: record for uid in ids if (record := self._recorded[(db, uid)])}
 
 
 @runtime_checkable
@@ -2804,7 +2806,9 @@ def _run_enrichment(
                 else []
             )
             by_id = early_currency | {s.rsid: s for s in checked}
-            statuses = [by_id[rs] for rs in asked if rs in by_id]
+            # A partial summary leaves those UIDs outside the verification denominator.
+            asked = [rs for rs in asked if rs in by_id]
+            statuses = [by_id[rs] for rs in asked]
         except IdentifierUnavailable as exc:
             # The same rule as the gnomAD block above, and it had no handler at all (RM97): this is a
             # *validation* pass that runs after every other pass has finished and before

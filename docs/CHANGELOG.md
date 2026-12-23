@@ -45,6 +45,9 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 A malformed record now withholds just its subject, including on E-utilities replay. A readable
 absence counts as an answer. With no readable subject the client still raises its own error.
+The literature pass warns in both modes and keeps any existing row for an unanswered PMID.
+An omitted dbSNP record supplies neither a placement witness nor an rsID currency verdict.
+The gene pass and its command distinguish unanswered requests from confirmed absences.
 The frequency pass names unanswered alleles separately and bounds the examples in both modes.
 A non-text seqrepo interval in the answer store raises `ValueError` with the shape error as its cause.
 Ensembl withholds a record with malformed synonyms under every name it carries, saving a GET.

@@ -3818,6 +3818,9 @@ both halves. Since 0.13.1 a malformed value in one alias also leaves that subjec
 `GnomadClient.unanswered` (RM651). The frequency pass lists the affected allele keys in
 `FrequencyResult.unanswered`, writes no row for them and keeps the other answers in best-effort
 mode. The warning and the strict refusal give the total and a few examples.
+The gene pass writes no row for an unanswered gene. It remains in `GeneMetricsResult.missing`
+for the strict coverage gate and in `unconsulted` so the command can exclude it from confirmed
+absences. Both modes warn, and strict mode still refuses an incomplete run.
 An error with no alias path is different — that is *our* broken query, and it raises.
 
 **A multi-allelic rsID cannot be looked up by rsID.** `variant(rsid: "rs334")` answers only
@@ -5882,8 +5885,11 @@ module perfectly well-formed and quietly out of date.
   the batch asks NCBI's `einfo` for dbSNP's current build once per run and replays only an answer stored
   under that build, so no `esummary` request goes out for that id. Whether one did is in the run's
   answer-store usage (`stored`/`live`), per source and release, not per id (RM633 proposes a per-id
-  field). If eutils could not be asked and history answers every requested
-  id, each answer carries `False`. If any id is still unanswered, the call raises
+  field). A partial summary gives no verdict for an omitted UID (RM651). The client shared by
+  placement and currency remembers the omission for the run. The placement witness lists that
+  rsID as unanswered and the currency check excludes it from its subject count. If the whole
+  request fails and history answers every requested id, each answer carries `False`. If history
+  cannot cover that failed request, the call raises
   `IdentifierUnavailable` as before. The default `None` means there was no live batch, as in
   `classify_rsid`, `history_status` or an offline lookup. Test for `False` explicitly to detect an
   outage. The marker leaves `warning` available for the finding about the id itself.
@@ -7611,6 +7617,10 @@ client's own error at the call site.
 frequency and constraint calls keep readable answers across all batches. E-utilities
 `esummary` omits the unreadable UID from the returned mapping, whether it came from the store
 or the live service. It stores only readable replies and sends only store misses to the service.
+For a partial PubMed reply, the literature pass names unanswered PMIDs in a warning in both
+modes. It writes no new row for them and keeps an existing pin even when the quote count
+changed. A citation with no verdict stays outside the existence check's denominator. Quotes
+with no matching row count as unexamined. The next online run can retry the lookup.
 An explicit absence still counts as an answer. If malformed records leave no readable answer
 in the call, the client raises `GnomadError` or `EutilsError`. Whole-request errors still raise.
 

@@ -17,6 +17,7 @@ import pytest
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_enricher import gene_metrics
 from just_dna_enricher.caches import LANES_BY_NAME
+from just_dna_enricher.cli import app
 from just_dna_enricher.constraint_build import build_snapshot
 from just_dna_enricher.frequencies import enrich_frequencies, format_faf95
 from just_dna_enricher.gene_metrics import enrich_gene_metrics
@@ -37,6 +38,7 @@ from just_dna_format.snapshot import read_release, write_release
 from just_dna_format.sources import SourceRow
 from just_dna_format.vrs import derive_vrs_allele_id, split_vrs_ids
 from pydantic import ValidationError
+from typer.testing import CliRunner
 
 _LICENCE_CSV = preferred_spelling(SOURCES_CSV)
 
@@ -263,6 +265,35 @@ def test_snapshot_and_api_are_labelled_as_the_different_routes_they_are(
 
     assert from_api.dataset != from_snapshot.dataset
     assert from_api.loeuf != from_snapshot.loeuf  # genuinely different numbers, not a labelling nicety
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_partial_constraint_reply_keeps_unanswered_genes_out_of_absences(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, strict: bool
+) -> None:
+    payload = json.loads((_ASSETS / "gnomad_gene_constraint_payload.json").read_text())
+    good, bad = payload["data"]["v0"], payload["data"]["v1"]
+    bad["gnomad_constraint"]["pli"] = {}
+    (tmp_path / "variants.csv").write_text(
+        "rsid,genotype,state,conclusion,gene\n"
+        + "".join(f"rs{i},A/G,risk,x,{node['symbol']}\n" for i, node in enumerate((good, bad), 1))
+    )
+    monkeypatch.setattr(gene_metrics, "ensure_constraint_snapshot", lambda _: None)
+    monkeypatch.setattr(
+        gene_metrics, "GnomadClient", lambda: _mock_client(lambda _: httpx.Response(200, json=payload))
+    )
+    args = ["gene-metrics", str(tmp_path), "--strict" if strict else "--best-effort"]
+    run = CliRunner().invoke(app, args)
+    assert run.exit_code == int(strict), run.output
+    assert "no gnomAD constraint" not in run.output
+    assert f"gnomAD left 1 gene(s) unanswered: {bad['symbol']}" in caplog.text
+    if strict:
+        assert "strict gene-metrics enrichment: unanswered" in run.output
+        assert bad["symbol"] in run.output
+    else:
+        rows, errors, _ = load_csv_rows(tmp_path / "gene_metrics.csv", GeneMetricsRow, "gene_metrics.csv")
+        assert not errors
+        assert {row.gene: row.pli for row in rows} == {good["symbol"]: good["gnomad_constraint"]["pli"]}
 
 
 def test_gene_metrics_offline_without_a_snapshot_records_nothing(tmp_path: Path, caplog) -> None:

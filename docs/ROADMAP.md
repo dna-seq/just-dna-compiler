@@ -4166,9 +4166,13 @@ unanswered path or drop out of the UID mapping. The frequency pass caps its exam
 modes. All answer-store readers were checked. A non-text seqrepo interval raises `ValueError`
 chained from the shape error. Ensembl withholds malformed synonym records under all their
 names and still asks by GET for non-records. The store format, retries and whole-request
-failure policy are unchanged. Two summary consumers still need to handle omitted UIDs.
+failure policy are unchanged. The literature pass warns in both modes, keeps any existing
+row and writes no fresh row for an unanswered PMID. The shared dbSNP client preserves
+omissions across placement and currency checks. Only answered rsIDs receive a verdict and
+count towards the currency check. The gene pass and its command distinguish unanswered
+constraint requests from confirmed absences. No public fields or statuses were added.
 
-**Residuals** to file: withhold dbSNP currency when a UID is missing from a partial summary in `identifiers.py`; withhold PubMed existence when a PMID is missing from a partial summary in `literature.py`.
+**Residuals** none.
 
 ## RM652 — a module cannot state its species, and any `genome_build` string compiles
 

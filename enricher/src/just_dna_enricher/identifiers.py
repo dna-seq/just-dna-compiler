@@ -692,7 +692,8 @@ def check_rsids(
     """Currency for each authored rsID, batched through `esummary db=snp` and the local history lane.
 
     A failed live batch returns history answers with `live_asked=False` if they cover every id.
-    Otherwise it raises `IdentifierUnavailable`. A completed batch sets `live_asked=True` even
+    Otherwise it raises `IdentifierUnavailable`. A partial reply omits unreadable UIDs from the
+    verdicts. A completed batch sets `live_asked=True` for the records it returned, even
     when history supplies the verdict, and even when the answer store replayed the answer under the
     build `einfo` reported this run, so no `esummary` request went out for that id. `AnswerRun`'s
     usage (`stored`/`live`) says whether one did, per source and release.
@@ -860,8 +861,8 @@ def _check_rsids_with_history(
     for rs in wanted:
         status: RsidStatus | None
         uid = rs.removeprefix("rs")
-        if ask_live and batch.failure is None:
-            record = records.get(uid, {})
+        if uid in records:
+            record = records[uid]
             status = _classify_rsid(rs, record, batch.history, placed=rs in placed)
             # A served target with no placement can still be current. Only the same merge in
             # the lane, with an unsupported target, warrants the Ensembl target check (RM506).
@@ -882,6 +883,9 @@ def _check_rsids_with_history(
                 # The sidecar can be the only remaining evidence of the withdrawal. Keep the live
                 # placement that supersedes it even when the history lane is no longer installed.
                 batch.live_records[rs] = record
+        elif ask_live and batch.failure is None:
+            # A partial reply gave no evidence for this rsID, even if its neighbours were live.
+            status = None
         else:
             status = _status_from_lane(rs, batch.history, batch.failure, placed=rs in placed)
             if (

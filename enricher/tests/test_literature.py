@@ -202,6 +202,59 @@ def test_a_nonexistent_pmid_is_detected_and_a_paywalled_one_is_not(tmp_path: Pat
     assert by_pmid[_PAYWALLED].pmcid is None
 
 
+@pytest.mark.parametrize("mode", ["strict", "best_effort"])
+@pytest.mark.parametrize("pin", ["fresh", "stale", "title"])
+def test_partial_summary_keeps_only_answered_or_pinned_pmids(
+    tmp_path: Path, mode: str, pin: str, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    header = "rsid,pmid,provenance_quote\n"
+    quoted = f"rs334,{_REAL},variant interpretations\n"
+    spec = _spec(tmp_path, header + (quoted if pin == "title" else f"rs334,{_REAL},\n"))
+    expected = {}
+    if pin != "fresh":
+        expected = {row.pmid: row for row in _run(spec, check_doi=False).rows}
+    (spec / "studies.csv").write_text(header + quoted + f"rs334,{_PAYWALLED},\n")
+    monkeypatch.setitem(_ESUMMARY["result"][_REAL], "title", {})
+
+    result = _run(spec, mode=mode, check_doi=False)
+    rows = {row.pmid: row for row in result.rows}
+    assert rows.pop(_PAYWALLED).exists is True
+    assert rows == expected
+    assert not result.missing
+    assert _records(spec)["citation_existence"].subjects == len(expected) + 1
+    assert f"PubMed left 1 PMID(s) unanswered: {_REAL}" in caplog.text
+    if pin == "fresh":
+        assert result.quotes_unchecked == result.quotes_unexamined == result.quotes_authored
+        assert "no matching literature row" in result.coverage
+        assert "no matching literature row" in _records(spec)["provenance_quote"].detail
+        monkeypatch.setattr(
+            pass_commands,
+            "enrich_literature",
+            partial(enrich_literature, eutils=_eutils(), europepmc=_epmc()),
+        )
+        # Start with both PMIDs again. A retry on the first sidecar would ask only
+        # about the unreadable one and correctly fail as a wholly unreadable call.
+        cli_spec = _spec(tmp_path / "cli", (spec / "studies.csv").read_text())
+        run = CliRunner().invoke(app, ["literature", str(cli_spec), "--no-doi"])
+        assert run.exit_code == 0, run.output
+        assert "no matching literature row" in run.output
+    with (spec / "literature.csv").open(newline="") as stream:
+        assert {row["pmid"] for row in csv.DictReader(stream)} == {*expected, _PAYWALLED}
+
+
+def test_partial_summary_leaves_a_pin_due_for_fulltext_retry_unchanged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec = _spec(tmp_path, f"rsid,pmid,provenance_quote\nrs334,{_REAL},variant interpretations\n")
+    (pin,) = _run(spec, check_doi=False, check_fulltext=False).rows
+    with (spec / "studies.csv").open("a") as stream:
+        stream.write(f"rs334,{_PAYWALLED},\n")
+    monkeypatch.setitem(_ESUMMARY["result"][_REAL], "title", {})
+    result = _run(spec, check_doi=False)
+    assert [row for row in result.rows if row.pmid == _REAL] == [pin]
+    assert result.fulltext_checked == []
+
+
 def test_strict_refuses_a_citation_that_does_not_resolve(tmp_path: Path) -> None:
     spec = _spec(tmp_path / "s", f"rsid,pmid\nrs334,{_ABSENT}\n")
     with pytest.raises(LiteratureEnrichmentError, match="no record of"):

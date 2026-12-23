@@ -61,6 +61,7 @@ from just_dna_enricher.licensing import (
 )
 from just_dna_enricher.locations import resolve_constraint_reference
 from just_dna_enricher.net import release_dataset, stated_release
+from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
 
@@ -499,7 +500,14 @@ def enrich_gene_metrics(
         )
 
     out.sort(key=lambda r: (r.gene, r.dataset))
-    if unconsulted and not inspection_failed:
+    unanswered = sorted(api_unanswered.intersection(unconsulted))
+    if unanswered:
+        logger.warning(
+            "gnomAD left %d gene(s) unanswered: %s. No constraint row was written for them.",
+            len(unanswered),
+            examples(unanswered),
+        )
+    elif unconsulted and not inspection_failed:
         # Warned in BOTH modes. The pass already logs "gene metrics will be empty" above; what this
         # adds is that the emptiness is now honest -- before RM98 it went on to write one `not_found`
         # row per gene anyway, stamped with a release it had just said it could not open.
@@ -521,6 +529,11 @@ def enrich_gene_metrics(
         sources=sorted({r.source for r in out if r.source}),
         mode=mode,
     )
+    if mode == "strict" and unanswered:
+        raise GeneMetricsEnrichmentError(
+            f"strict gene-metrics enrichment: unanswered gnomAD constraint request for "
+            f"{len(unanswered)} gene(s): {examples(unanswered)}. Retry the pass."
+        )
     if mode == "strict" and result.missing:
         raise GeneMetricsEnrichmentError(
             f"strict gene-metrics enrichment: {len(result.missing)} gene(s) have no gnomAD "
