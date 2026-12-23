@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 14:44 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 16:28 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -18,14 +18,15 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM628's "ordering flake" diagnosed and fixed** (5e97ff4c): acceptance's `--basetemp` sat under the worktree,
     and `env_value`'s `find_dotenv` walked up to the clone root's `.env`. Basetemp is now
     `~/.cache/just-dna-accept/<wt>/pytest-basetemp`. No `--known-red` needed for it any more.
-  - **0.14 acceptance queue, one at a time:** RM583 (merged 0.14 at 17e0dc50, pushed; public-names tests green;
-    **acceptance restarted 14:44 UTC** with the fix, log `.worktrees/014-rm583/data/interim/accept.out`), then RM633
-    r3 (0.14 merged in at 85230c84 and K1's eutils hunk re-read: K1's raise sites now sit in `esummary_answers`, the
-    contract test's site list says so; contract + eutils tests 1370 passed; pushed), then RM620 (**reviewed OK**,
-    33fac83e: class outcomes leave `conclusion` empty, as RM619's scaffold does; 0.14 merged at 288cb7b9; touched
-    tests 123 passed, mypy 0; pushed). At RM620's landing file its residual (the long-table class shape) and one
-    more item: the **identity** outcome's `conclusion` stub protects no decision (a scored row forbids a finding),
-    so every author clears it by hand (since RM542; patch, low).
+  - **0.14 acceptance queue, one at a time:** **RM583 landed** (e5df7c2d on origin/0.14; acceptance's suite green,
+    lint/format fixed in 9c579a74, the rest by hand green; touched tests 285 passed; residuals none). **RM633 r3 at
+    acceptance** since ~17:35 UTC (0.14 merged in again, pushed; log `.worktrees/014-rm633/data/interim/accept.out`;
+    the `builds` watcher says its end). Then RM620 (reviewed OK, 33fac83e; merge 0.14 in again before its acceptance).
+    At RM620's landing file its residual (the long-table class shape) and one more item: the **identity** outcome's
+    `conclusion` stub protects no decision (a scored row forbids a finding; RM619 already leaves it empty), so every
+    author clears it by hand (since RM542; patch, low).
+  - If acceptance goes red on lint/format only after a green suite, fix it in the build branch and run the remaining
+    steps by hand (ruff check, ruff format --check, key gate, mypy, strict docs build), as RM583 did.
   - Land each with `.claude/land-build.sh`; the INTEGRATION_0_14 public-names table keeps getting split by blank
     lines in merges: join it (0.14 itself carries one split from RM628's landing; RM620's merge fixed it on its branch).
   - **Building in Codex since ~16:55 UTC** (base origin/0.14 3146efbe): the meta.csv lane with RM653 part 2 (the call
@@ -36,7 +37,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     RM652 (after the meta.csv rules), RM653 part 2 (the call floor, inside the meta.csv rules), RM656 (any wave). RM658
     (S253) waits on the pm.
   - Kit pin v0.1.408 (moved 2026-12-23 16:05 UTC, this session reloaded).
-  - **Step 10 of 0.13 done but CI**: the docs refresh merged (db438501, strict build 0 warnings, doc tests green, tag-requiring schema tests 1841 passed); CI run 51371927733 on db438501 pending.
+  - **0.13.0's step 10 is complete**: docs refresh merged (db438501), CI 51371927733 green, pm told (654377552).
   - Never wait, gate or relaunch on machine load (the person, 2026-12-23: "The load will never be below 40. Never!").
   - Kit v0.1.407 is out; the clone pins v0.1.406: move with `bin/move-to-tag.py --take v0.1.407` when idle.
 
