@@ -1,13 +1,14 @@
 # Integrating 0.13 — what changed against the 0.12 surfaces
 
-**Draft.** Reopened on the `0.13` branch on 2026-12-21, after the 0.12.0 re-cut (D22) shipped everything the branch
-had built. It grows as each item of 0.13's row merges, and it is complete when the last one does, before the first
-review round (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). It is written in the shape of
-[INTEGRATION_0_12.md](INTEGRATION_0_12.md), for the same four consumers: **just-dna-registry**, **just-dna-lite**,
-**just-dna-pipelines** (inside just-dna-lite) and **just-module-creator**.
+**Complete for the preview** (2026-12-23), at the merge of the row's last item, RM646, into the `0.13` branch. It was
+reopened there on 2026-12-21, after the 0.12.0 re-cut (D22) shipped everything the branch had built, and grew as
+each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). It is written in the shape of
+[INTEGRATION_0_12.md](INTEGRATION_0_12.md), for the four consumers named there, **just-dna-registry**,
+**just-dna-lite**, **just-dna-pipelines** (inside just-dna-lite) and **just-module-creator**, and for
+**just-dna-curation**, which reported two of its items.
 
 **What 0.13 is.** An odd minor (fixes and decided work, RELEASE_CYCLE.md § Tic/tac), scoped in
-[ROADMAP_0_13.md](ROADMAP_0_13.md). Its row is being built; each item's section below says what merged. 0.12's patches are already in it: the branch
+[ROADMAP_0_13.md](ROADMAP_0_13.md). Its whole row is built; each item's section below says what merged. 0.12's patches are already in it: the branch
 holds `main`.
 
 **It runs the consumers' preview** (D25, decided by the pm on 2026-12-21). A fix minor normally skips the preview, but
@@ -246,8 +247,128 @@ Each item of the row, as it merged into the `0.13` branch.
   reject the new code. Match it on the Python result of `lookup_citation` before JSON serialization,
   which keeps the text and drops the code.
 
-### Planned surfaces a consumer calls
+---
 
-These come from the row's own sizing and are plans, not built behaviour. Each entry is replaced by its built
-section when its item merges.
+## 2. What to change
 
+### Upgrade order
+
+1. **Format first, in every reader of a 0.13 manifest or verification record** (§ 1, old-reader breaks): raise
+   `just-dna-format>=0.13.0` first. A 0.12 format refuses every `VerificationRecord` a 0.13 enricher writes (its
+   `drafted_copies` field, RM560) and every manifest whose summary carries one of the four new warning codes.
+2. **Then the compiler and the enricher**, all on `>=0.13.0`.
+3. **`uv lock`**, regenerated, committed with the floors.
+4. **Ask both release questions for what you hold**: `needs_recompile(stamp, "0.13.0")` and
+   `needs_rederive(from, "0.13.0", table)`. § 1's corrected derivations say what each moves: `content_signature` on
+   modules with a DOI or CURIE cell spelled off its key form (RM545 part 1), `artifact.digest` on every module
+   carrying studies (RM604), and the units and haplotype ALTs a recompile or a re-derive now fills (RM605, RM601).
+5. **If you run a strict type checker over code calling these packages**, expect new findings: all three now ship
+   `py.typed` (RM544), so their hints are read where they were skipped.
+
+### Changes, by surface
+
+1. **If you match a warning or finding by its words:** match its code. RM634's not-open-access finding is the newest
+   to carry one (`citation_not_open_access`), on the Python result only.
+2. **If you catch `TypeError` or `AttributeError` from a network client:** catch the client's own error (RM646).
+3. **If you build `HintReport` positionally:** construct it by keyword; `requirements` is required (RM544).
+4. **If you inject a client:** `enrich_gwas(client=...)` takes a `GwasClient`-shaped object (RM616), and
+   `enrich_expression` a client that may offer `iter_interval` (optional).
+5. **If you read `pathogenic`/`benign` as ClinVar's:** read `clinvar` for ClinVar membership; the flags mirror the
+   row's `clin_sig` from whichever source made the call (RM640, RM641).
+6. **If you read result dataclasses whole** (`dataclasses.asdict`): `GwasResult`, `ExpressionResult`,
+   `EnrichmentResult`, `SupplementDraftResult` and `LaneStatus` each gain defaulted keys (§ 1, built surfaces).
+7. **If you branch on `VariantImpactResult.unanswered` reasons:** handle `unplaced` (RM630).
+
+---
+
+## 3. Per-consumer check / change lists
+
+Written from this repository's own record of each consumer (the correspondence seat's notes, the consumers'
+suggestions in [CONSUMER_SUGGESTIONS_HISTORY.md](CONSUMER_SUGGESTIONS_HISTORY.md)); no consumer checkout was re-read
+for this file. 0.13 is the release D24 holds until just-dna-registry, just-module-creator and just-dna-lite have each
+integrated 0.12.0.
+
+### just-dna-registry (spec storage, catalog, serving)
+
+The consumer RM613 (S227) and RM624 (S237) were built for.
+
+**Change**
+
+1. **Raise the format floor on every server first** (§ 2, upgrade order): it reads the verification records a 0.13
+   enricher writes.
+2. **Tell its own verification records from an upload's** with `EnrichmentResult.own_verification_records`: an equal
+   whole record is the host's own, every other one came with the upload (RM613).
+
+**Check**
+
+3. A fresh ClinVar, MITOMAP or PubMind draft is no longer born `needs_upgrade` once its placeholders are filled
+   (RM624, RM640); existing modules keep their flag until re-drafted.
+4. `content_signature` moves on modules with a DOI or CURIE cell spelled off its key form (RM545 part 1): a module it
+   serves may read as changed on recompile with no authored edit.
+5. Its `just_dna_compiler.compiler._TABLE_KINDS` import still works; `TABLE_KINDS` is the public name (RM544).
+
+### just-dna-lite (reference consumer, the annotating engine)
+
+**Change**
+
+1. **Raise the floors together**, format first (§ 2).
+
+**Check**
+
+2. Ask both release questions for the modules it serves (§ 2, upgrade order).
+3. `studies.parquet` gains `variant_loci` (RM604); a reader projecting the old columns is unaffected.
+4. `weights.parquet`'s `effect_unit` may move from null to a stated unit (RM605).
+
+### just-dna-pipelines (inside just-dna-lite)
+
+**Check**
+
+1. Its wrapped enricher CLI gains `alphagenome expression --plan` (RM610); `--dry-run` alone still queries.
+2. A failed network reply of the wrong shape now surfaces as the client's own error in its logs, never a bare
+   `TypeError` (RM646).
+
+### just-module-creator (the MCP authoring plugin)
+
+The consumer RM593 (S221), RM610 (S224), RM611 (S225), RM612 (S226), RM615 (S228), RM616 (S229), RM630 (S242) and
+RM634 (S246) were built for.
+
+**Change**
+
+1. **Match `citation_not_open_access` on the finding's code** in place of `quotes.NOT_OPEN_ACCESS`, on the Python
+   result of `lookup_citation`; JSON keeps the text only (RM634).
+2. **Its stand-in GWAS client provides the `GwasClient` protocol** (`release`, `association_pages`, `follow`,
+   `study_ancestries_url`, `size_refusals`, `close`; RM616).
+3. **Plan an expression run with `plan_only=True`** instead of an empty client (RM610).
+4. **Read supplement groups' kinds from `group_kinds`** and the append's report from `report` (RM611, RM615).
+5. **Call `verify_lanes`** where it inferred where `cache verify` reads (RM612).
+
+**Check**
+
+6. `check_variant_impact` files an rsID-only row nothing places under `unplaced` (RM630).
+7. A haplotype site with a null `ref` is named in `haplotype_site_without_ref` (RM593).
+8. Drafting reports a batch's own repeated key as `repeated_in_batch` (RM562), and a fresh PubMind draft carries the
+   `pathogenic`/`benign` flag of its call (RM640).
+
+### just-dna-curation
+
+The consumer RM601 (S222) and RM605 (S223) were built for. It runs the enricher over its own modules.
+
+**Check**
+
+1. A precise `<DEL:n>` record is named by `symbolic_deletion_spellable` with its spelled form (RM601).
+2. A site whose studies disagree on `effect_unit` warns `study_effect_units_disagree` (RM605).
+
+---
+
+## 4. Known issues
+
+Each line names the `RMn` that carries it. Filed while 0.13 was built, open at the preview:
+
+- **After reverse, a manual coordinate-only placement cannot be told from RM601's copied haplotype ALTs**, so the
+  membership union withholds on both (RM637).
+- **A live CPIC recommendation carries the whole per-gene activity-score map** where the snapshot route carries the
+  gene's score as text (RM642).
+- **`placement.locus_key` reads a missing `ref` or `alts` as the text `None`** (RM643).
+- **`dbsnp_history` declares no rsID compare, and its reader reads a bare number as another rsID** (RM647; filed
+  2026-12-23, its patch part proposed).
+- **`RsidStatus.live_asked` reads `True` for an rsID the answer store replayed** (RM633, planned for 0.14).
