@@ -27,7 +27,8 @@ Upgrade format before reading new specs or warnings. Older `MetaRow` readers for
 unknown fields and refuse `rule_set`, `rule_rank`, `otherwise`, `min_count`, `phase` and
 `call_floor`. For RM653 part 2, read `call_floor` in `meta.parquet` only if the column
 exists. The compiler omits it when every row leaves it blank. A multinomial consumer
-names no class below the stated probability.
+names no class below the stated probability. A reader older than 0.14 ignores a stated floor
+and may name an outcome below it: upgrade before serving a model that states one.
 
 A `rule_set` row satisfies `MetaRow.REQUIRED_ANY_OF` through its set membership and
 escapes the “states no finding” refusal. It still needs a rank and phenotype.

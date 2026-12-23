@@ -2413,7 +2413,8 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
     `phase requires one gene across all matches`, `phase cannot hold on MT` or
     `phase cannot hold on Y outside PAR`.
   - `call_floor requires multinomial_logit`, `call_floor must be within [0, 1]` or
-    `disagrees on call_floor` for two different numbers on one model.
+    `disagrees on call_floor` for two different numbers on one model, or a number on some of its
+    outcome rows and a blank on others.
 
 - **keys** (0.12) — `duplicate_row_by_spelling`
 - **verification and closure** — `verification_two_copies`, `verification_unreadable`,

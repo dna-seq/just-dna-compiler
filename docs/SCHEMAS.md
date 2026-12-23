@@ -2443,13 +2443,14 @@ reference class in `versus`, and the reference class leaves that cell empty. An 
 describes an additive score. Either can state sorted, unique `training_ancestry` and a
 `weight_coverage_floor`, the matched share of total absolute weight excluding the constant.
 An empty floor means full coverage. A multinomial model requires every term.
-Agreement on `weight_coverage_floor` includes every row, even blanks, while agreement
-on `call_floor` compares only rows stating a value.
+Agreement on `weight_coverage_floor` and on `call_floor` includes every row, a blank
+counting as a value: every outcome row of a model states the same floor, or none does.
 
 Since 0.14, `MetaRow.call_floor` optionally sets the minimum class probability for a
 `multinomial_logit` set. Name no outcome below it. Equality qualifies. Values are finite
-numbers in [0, 1]. All stated values for the model must agree numerically. A blank makes
-no statement, and a model with no statement has no call floor. This is independent of coverage.
+numbers in [0, 1]. Every outcome row of the model states the same number, or every row
+leaves it blank (no call floor); a mix is refused, since a consumer reading the blank row
+would name an outcome below its sibling's floor. This is independent of coverage.
 The compiler adds the `call_floor` column to `meta.parquet` only if some row states it.
 Omitting the column otherwise preserves the bytes of every existing module.
 

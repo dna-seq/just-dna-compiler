@@ -188,10 +188,19 @@ def _check_scoring(
             _agreement(
                 label,
                 rows,
-                ("link", "trait_efo_id", "sex", "drug", "training_ancestry", "weight_coverage_floor"),
+                # A blank counts as a value for both floors (the pm, 2026-12-23): one outcome row left blank
+                # beside a stated call_floor would name an outcome below its sibling's floor.
+                (
+                    "link",
+                    "trait_efo_id",
+                    "sex",
+                    "drug",
+                    "training_ancestry",
+                    "weight_coverage_floor",
+                    "call_floor",
+                ),
             )
         )
-        errors.extend(_agreement(label, [r for r in rows if r.call_floor is not None], ("call_floor",)))
         errors.extend(_class_errors(label, rows))
         if model in bound:
             for row in rows:

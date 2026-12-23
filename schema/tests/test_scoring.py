@@ -1,6 +1,6 @@
 """Scored outcomes, additive terms, published distributions, and Catalog bindings (RM542)."""
 
-from collections.abc import Callable
+import csv
 from pathlib import Path
 
 import pytest
@@ -271,19 +271,31 @@ def test_shown_meta_key_omits_only_the_absent_phenotype() -> None:
     assert any(message.endswith(f"same key {legacy}") for message in messages)
 
 
+def _authors_a_0_12_meta_column(example: Path) -> bool:
+    """Whether some meta row states a 0.12 column (Hart's rules state `phenotype`), so its identity moves by design."""
+    added = {name for name, version in field_first_seen(MetaRow).items() if version == "0.12.0"}
+    with (example / "meta.csv").open(newline="", encoding="utf-8") as handle:
+        return any(row.get(name) for row in csv.DictReader(handle) for name in added)
+
+
+@pytest.mark.parametrize(
+    "example",
+    # A module that carries a model authors 0.12 tables, and one whose meta rows state a 0.12 column authors
+    # 0.12 cells, so the identity of either moves with them by design.
+    sorted(
+        p.parent
+        for p in EXAMPLES.glob("*/meta.csv")
+        if not (p.parent / "model_terms.csv").is_file() and not _authors_a_0_12_meta_column(p.parent)
+    ),
+    ids=lambda p: p.name,
+)
 def test_unscored_reference_keeps_its_published_content_signature(
-    git_output: Callable[[*tuple[str, ...]], str | None],
-    release_tags: list[str],
+    example: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Compare only modules published before scoring added the 0.12 columns.
-    if "v0.11.0" not in release_tags:
-        pytest.skip("need the pre-scoring release to identify published examples")
-    listing = git_output("ls-tree", "-r", "--name-only", "v0.11.0", "--", EXAMPLES.name)
-    assert listing
-    published = {Path(path).parent.name for path in listing.splitlines() if Path(path).name == "meta.csv"}
-    assert published
+    result = compile_module(example, tmp_path)
+    assert result.success and result.manifest is not None, result.errors
 
     def without_scoring_columns(model: type[BaseModel]) -> set[str]:
         excluded = set(content_identity_exclusions(model))
@@ -291,13 +303,8 @@ def test_unscored_reference_keeps_its_published_content_signature(
             excluded.update(name for name, version in field_first_seen(model).items() if version == "0.12.0")
         return excluded
 
-    for name in sorted(published):
-        example = EXAMPLES / name
-        result = compile_module(example, tmp_path / name)
-        assert result.success and result.manifest is not None, result.errors
-        with monkeypatch.context() as patch:
-            patch.setattr(integrity, "content_identity_exclusions", without_scoring_columns)
-            assert result.manifest.content_signature == content_signature(example), name
+    monkeypatch.setattr(integrity, "content_identity_exclusions", without_scoring_columns)
+    assert result.manifest.content_signature == content_signature(example)
 
 
 @pytest.mark.parametrize(

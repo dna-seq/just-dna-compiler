@@ -90,11 +90,19 @@ def _round_trip(spec: Path) -> Path:
 def test_call_floor(tmp_path: Path) -> None:
     spec = shutil.copytree(_EXAMPLES / "hirisplex", tmp_path / "spec")
     rows = list(csv.DictReader((spec / "meta.csv").read_text().splitlines()))
-    rows[0]["call_floor"] = "0.7"
-    rows[1]["call_floor"] = "0.71"
+    eye = [i for i, r in enumerate(rows) if r["members"] == "model_terms[model=hirisplex_eye]"]
+    shade = [i for i, r in enumerate(rows) if r["members"] == "model_terms[model=hirisplex_hair_shade]"]
+    assert len(eye) > 2 and shade
+    for i in eye:
+        rows[i]["call_floor"] = "0.7"
+    rows[eye[1]]["call_floor"] = "0.71"
     _refused(_write(spec, rows), "disagrees on call_floor")
-    rows[1]["call_floor"] = "0.70"
-    rows[-1]["call_floor"] = "0"
+    # A blank beside a stated floor is a second value, not silence (the pm, 2026-12-23).
+    rows[eye[1]]["call_floor"] = ""
+    _refused(_write(spec, rows), "disagrees on call_floor")
+    rows[eye[1]]["call_floor"] = "0.70"
+    for i in shade:
+        rows[i]["call_floor"] = "0"
     out = _round_trip(_write(spec, rows))
     assert pl.read_parquet(out / "meta.parquet")["call_floor"].to_list() == [
         float(r["call_floor"]) if "call_floor" in r else None for r in rows

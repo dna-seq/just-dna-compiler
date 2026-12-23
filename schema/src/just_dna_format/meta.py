@@ -623,7 +623,10 @@ class MetaRow(CitationPair, AuthoredModel):
     call_floor: float | None = Field(
         default=None,
         json_schema_extra=since("0.14.0"),
-        description="Minimum class probability to name an outcome of a multinomial_logit model.",
+        description=(
+            "Minimum class probability to name an outcome of a multinomial_logit model; every outcome row of the "
+            "model states the same value, or none does."
+        ),
     )
 
     phase: str | None = Field(
