@@ -4334,6 +4334,25 @@ about stays `straddles`, with the snapshot as its tier: unknown, never a side.
 **Downstream.** The registry reopens its Atlas leg on `/check?variant_impact=` once a refined variant carries its
 outcome.
 
+## RM659 — `enrich_expression`'s plan prices an inclusive window as `end - start` bases, one short, and a one-base window as free
+
+**Severity** low · **Status** open — **a patch, proposed** (S255, just-module-creator's liaison, 2026-12-23, at v0.13.0) · **Owner** enricher (`expression`, `atlas_client`) · *related* RM610, RM566, `@start-1based`
+
+**Confirmed on main after 0.13.0.** `enrich_expression` sets `estimated_snvs = max(0, end - start) * SNVS_PER_BASE`, and
+`_cost_note` prints `querying {end - start} bp`. The query it prices asks `AtlasClient.iter_interval` for
+`_interval(chrom, start - 1, end)`: the 0-based half-open proto interval of the 1-based **inclusive** window, so
+`end - start + 1` bases. The walk's stop rule agrees (`last_position >= end`: the last base asked is `end`). The plan is
+one base short at every width, and a one-base window (`start == end`) plans 0 SNVs and 0 s for a query that runs. The
+reporter's HFE window 6:26092903-26092923 plans 60; the live Atlas answered 63 (their `assets/atlas_dry_run_queries_hfe`,
+2026-12-15). `score_interval`'s docstring says "every scored variant in `[start, end)`" beside "1-based VCF positions",
+which is the half-open reading the code does not implement; the test of the plan computed its expected value with the
+same `end - start`, so it could not see the defect.
+
+**Fix.** One width function, `end - start + 1`, read by the estimate and by the cost note; the docstring says
+`[start, end]`, both inclusive; the test derives the width from the interval the real client sends, and pins the
+one-base window at `SNVS_PER_BASE`. `estimated_snvs` and `estimated_seconds` move by one base's worth on every plan: a
+consumer pinning 60 for the reporter's window reads 63 (module-creator said it re-pins at the fix).
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
