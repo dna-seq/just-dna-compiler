@@ -315,7 +315,13 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 20
 0c. **/data was reformatted 2026-12-23 (btrfs; october-mx/sysadmin 654416867)**: `/data/just-dna-cache` is empty and
    writes there crawl (654422633: write nothing new to /data; run uv with `UV_CACHE_DIR=$HOME/.cache/uv`). Item 1's
    re-pull and hash check of every lane waits for a home: `/cache` exists since 22:07 CET (60 GB, uv only); /data is fast
-   only in bursts (654462662). Asked the sysadmin whether the lane cache goes on /cache or /data (wait:, 2026-12-23 ~21:15 UTC).
+   only in bursts (654462662). The sysadmin: it stays on /data (654471124). **But the live base is `/just-dna-cache` on the
+   root disk** (`.env`'s `JUST_DNA_PIPELINES_CACHE_DIR`; 76 GB, shared with the registry's test dirs, / at 79 %): told the
+   sysadmin (654472045); a move back to /data is theirs, and this seat hashes again after it. **Hashed in place 2026-12-23
+   ~22:00 UTC: all 13 published lanes equal the Hub** (Ensembl's 125 core files; its optional groups cadd,
+   frequency_populations, transcripts were never pulled). civic alone differed: the local copy was the 2026-11-07 build, the
+   Hub's the 0.12.0 rebuild of the same label (RM570, 2026-12-20); `cache pull --only civic` noticed the file differ and
+   re-pulled, now equal. No damage found. Driver: `lanehash/run.sh` in session efba62e1's scratchpad.
 1. **The data disk (`/data`, Magnesium) is failing; it did not move on Friday 2026-12-11**: on 12-12 `/data` is still
    ntfs3, and the incident's Next waits on the replacement drive (desk #656, the person buys). Our `.venv` checked
    clean on 12-12 against every RECORD sha256 (20,474 files; the uv cache's 7 damaged packages are not ours). (october-mx
