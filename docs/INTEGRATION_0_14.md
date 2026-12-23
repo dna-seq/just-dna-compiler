@@ -6,7 +6,7 @@ before the first review round (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6
 [INTEGRATION_0_13.md](INTEGRATION_0_13.md), for the consumers named there.
 
 **What 0.14 is.** An even minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac), scoped in
-[ROADMAP_0_13.md](ROADMAP_0_13.md) under its own heading, with the build plan in
+[ROADMAP_0_14.md](ROADMAP_0_14.md), with the build plan in
 [PROPOSAL_0_14.md](proposals/PROPOSAL_0_14.md) § 10. Everything 0.13 changed is in
 [INTEGRATION_0_13.md](INTEGRATION_0_13.md) and is not repeated here.
 
