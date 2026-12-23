@@ -49,7 +49,12 @@ from pathlib import Path
 from just_dna_compiler.compiler import ModuleSubjects
 from just_dna_compiler.draft import DraftReport, PartialRow, RowOutcome, append_partial_rows, append_rows
 from just_dna_format.base import DEFAULT_GENOME_BUILD, coordinate_key
-from just_dna_format.derive import clin_sig_from_booleans, under_panel_significance
+from just_dna_format.derive import (
+    benign_from_clin_sig,
+    clin_sig_from_booleans,
+    pathogenic_from_clin_sig,
+    under_panel_significance,
+)
 from just_dna_format.integrity import SHA256_PREFIX
 from just_dna_format.manifest import PanelProvenance
 from just_dna_format.snapshot import read_release, release_block
@@ -525,11 +530,14 @@ def _row_cells(record: SnapshotRow, *, force_coordinate: bool = False) -> dict[s
     genotype = sole_expressible_genotype(record)
     if genotype is not None:
         cells["genotype"] = genotype
-    # The 0.3 booleans stay authoritative and are folded from the same call, never independently.
-    if clin_sig in ("pathogenic", "likely_pathogenic"):
-        cells["pathogenic"] = True
-    elif clin_sig in ("benign", "likely_benign"):
-        cells["benign"] = True
+    # The 0.3 booleans mirror the same call through the one rule `VariantRow.upgraded()` applies
+    # (RM640); a flag the call does not state is left out, never written as False.
+    for name, flag in (
+        ("pathogenic", pathogenic_from_clin_sig(clin_sig)),
+        ("benign", benign_from_clin_sig(clin_sig)),
+    ):
+        if flag is not None:
+            cells[name] = flag
     return cells
 
 

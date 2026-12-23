@@ -27,7 +27,7 @@ every new closed member of `just-dna-format`. The field row also identifies a st
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM593) | `haplotype_site_without_ref` |
 | Compiler `RowOutcome.status` (RM562) | `repeated_in_batch` for a valid partial repeating a key first accepted in this batch. Consumers branching on `already_present` should count file matches and batch repeats separately. |
 | `VerificationRecord` (RM560, `extra="forbid"`) | Optional `drafted_copies` appears even when null. A 0.12 reader refuses every verification record a 0.13 enricher writes, on drafted and undrafted modules alike. Upgrade format first. |
-
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM634) | `citation_not_open_access` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM601) | `symbolic_deletion_spellable` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM605) | `study_effect_units_disagree` |
 
@@ -229,9 +229,22 @@ Each item of the row, as it merged into the `0.13` branch.
 - **RM624 (S237).** ClinVar, MITOMAP and PubMind now write `direction` (`risk` or `neutral`) and
   `stat_significance=unknown` alongside a definite call's `state`. A stubbed `state` carries neither.
   A fresh draft with folded calls has a different `content_signature` from a pre-0.13 draft of the
-  same records. Re-drafting leaves existing rows untouched. Once placeholders are filled, those
-  ClinVar and MITOMAP rows report `needs_upgrade=False`. PubMind rows still report `True` because
-  `upgraded()` also sets a ClinVar flag (`pathogenic` or `benign`) that PubMind cannot attest.
+  same records. Re-drafting leaves existing rows untouched. Once placeholders are filled, definite
+  calls from all three sources report `needs_upgrade=False`.
+
+- **RM640 and RM641.** If you display `pathogenic=True` as “ClinVar says so”, change that label.
+  Both `pathogenic` and `benign` mirror the row's `clin_sig` from whichever source made the call.
+  Read `clinvar` for membership in ClinVar. Membership alone does not identify who made the call.
+  MITOMAP already writes these flags for alleles missing from the ClinVar snapshot. From 0.13,
+  fresh PubMind drafts also set the matching flag on definite calls and leave `clinvar` blank.
+  That authored flag changes `content_signature` compared with a 0.12 draft of the same rows.
+  Recompiling existing rows leaves their flags as authored.
+
+- **RM634 (S246).** In just-module-creator, replace the `quotes.NOT_OPEN_ACCESS` text comparison with
+  `isinstance(finding.message, CodedWarning) and finding.message.code == "citation_not_open_access"`.
+  Import `CodedWarning` from `just_dna_format.findings`. Upgrade format first because older readers
+  reject the new code. Match it on the Python result of `lookup_citation` before JSON serialization,
+  which keeps the text and drops the code.
 
 ### Planned surfaces a consumer calls
 

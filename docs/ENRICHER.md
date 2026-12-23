@@ -5829,6 +5829,11 @@ empty string, and `year` is taken only from a leading four digits of the free-fo
 what was *checked*, not bibliography. Generalize it — when a check answers yes/no about an identifier,
 ask whether "yes" could be true of the wrong thing.
 
+**What Europe PMC serves (RM634).** When Europe PMC returns a negative open-access flag and an abstract,
+`lookup_citation` reports “Europe PMC does not list this paper as open access but serves the abstract.”
+The `info` finding's `message` is a `CodedWarning` with code `citation_not_open_access`. JSON keeps only
+the text. The literature pass can still retrieve the body through PMC's BioC service.
+
 ## Identifier currency (`identifiers.py`, online)
 
 The generalization of COMPILER.md's *"is the source stale?"* blind spot from datasets to identifiers.
@@ -7189,13 +7194,15 @@ concordance check later reads and the check can establish the copy rather than a
 states no rs-number, so an rs-number an author later adds is a change to the row's spelling and not to
 the call.
 
-What it does not fill is as deliberate as what it does. No `clinvar`, `pathogenic` or `benign` — all
-three are ClinVar flags by their own field descriptions, and a position appearing in ClinVar's gene map
-says nothing about whether *this allele* is in ClinVar. No `phenotype`, because the channel carries no
-condition. The same fold as ClinVar's writes `state`, `direction` and `stat_significance=unknown`,
-or stubs `state` and leaves both axes blank. **A definite PubMind row still reports `needs_upgrade`**
-once the genotype is filled. `VariantRow.upgraded()` also derives `pathogenic` or `benign` from
-`clin_sig`. That flag is the only change on such a row.
+**A definite PubMind call supplies its own flags (0.13, RM640).** Both pathogenic tiers set
+`pathogenic=True` and both benign tiers set `benign=True`. The other flag stays blank. The same
+call supplies `state`, `direction` and `stat_significance=unknown`. Once the genotype is filled,
+`VariantRow.upgraded()` leaves the row unchanged and `needs_upgrade` is false. For any other call
+the drafter stubs `state` and leaves both flags and both axes blank.
+
+`clinvar` stays blank because a position in ClinVar's gene map says nothing about whether ClinVar
+carries *this allele*. The drafter also leaves `phenotype` blank because the channel carries no
+condition.
 
 ### Drafting from MITOMAP — the increment, never the photocopies (0.7, RM171)
 
@@ -7213,8 +7220,10 @@ so `--gene` filters where it exists and is not required; the other three still r
 **What it writes.** Identity as MITOMAP publishes it (`chrom=MT`, `start`, `ref`, `alts`), the `gene`
 where `locus` names exactly one, the disease string verbatim as `phenotype`, and `clin_sig` from the
 bracketed ClinGen mtDNA VCEP rating through the one shared normalizer. Where `STATE_BY_CLIN_SIG`
-has an answer, the drafter writes `state`, its `direction` and `stat_significance=unknown`. A VUS
-leaves `state` stubbed and both axes blank. Study rows come from MITOMAP's own `reference.nlmid` links and
+has an answer, the drafter writes `state`, its `direction` and `stat_significance=unknown`. The same
+rating sets `pathogenic=True` or `benign=True` even for an allele absent from the ClinVar snapshot.
+`clinvar` stays blank. A VUS leaves `state` stubbed and both flags and both axes blank.
+Study rows come from MITOMAP's own `reference.nlmid` links and
 are **position-keyed**, like ClinVar's, because a study is evidence about a locus.
 
 **What it refuses, and each for its own reason** — three sentences rather than one skipped count,

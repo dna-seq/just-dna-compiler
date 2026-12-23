@@ -50,9 +50,9 @@ refuses at compile, and NoDerivatives — the clause no axis carries — is in t
 
 **What it will not fill**, each a rule rather than an omission:
 
-* `clinvar`, `pathogenic`, `benign` — all three are ClinVar flags by their own field descriptions, and
-  a position appearing in ClinVar's gene map says nothing about whether *this allele* is in ClinVar
-  (`@field-description-is-a-claim`).
+* `clinvar` — a position appearing in ClinVar's gene map says nothing about whether *this allele*
+  is in ClinVar (`@field-description-is-a-claim`). The `pathogenic` and `benign` flags mirror
+  PubMind's own `clin_sig` through the same functions as `VariantRow.upgraded()`.
 * `phenotype` — the ANNOVAR-redistributed channel carries no condition, and PubMind's per-record
   detail is withheld from it.
 * a study row — the same channel carries no PMID, so a PubMind draft grounds nothing and says so.
@@ -66,6 +66,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from just_dna_compiler.draft import DraftReport, PartialRow, append_partial_rows
+from just_dna_format import derive
 from just_dna_format.spec import VariantRow
 from just_dna_format.vrs import normalize_chrom
 
@@ -396,6 +397,8 @@ def _row_cells(key: _Key, genes: set[str]) -> dict[str, object]:
         "alts": key.alt,
         "gene": next(iter(genes)) if len(genes) == 1 else None,
         "clin_sig": call,
+        "pathogenic": derive.pathogenic_from_clin_sig(call),
+        "benign": derive.benign_from_clin_sig(call),
         **_state_cells(call),
         # A transcription of what the snapshot holds, not a reading of it — the shape `pgx_draft` set
         # and `clinvar_draft` follows. The derivation rides here because there is no authored column

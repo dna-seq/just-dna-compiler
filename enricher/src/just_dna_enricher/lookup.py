@@ -35,6 +35,7 @@ from typing import TypedDict
 import duckdb
 from just_dna_compiler.hints import Alteration, Finding
 from just_dna_compiler.resolution import pseudoautosomal_twin
+from just_dna_format.findings import CodedWarning
 from just_dna_format.vrs import normalize_chrom
 
 from just_dna_enricher import clinvar, resolver
@@ -1523,12 +1524,12 @@ def _check_pmcid(
 
 
 def _check_availability(hint: CitationHint, pmid: str, clients: LookupClients) -> None:
-    """How far a quote check could reach for this paper: fulltext, abstract, or neither.
+    """Report Europe PMC's open-access flag and whether its record includes an abstract.
 
-    Worth answering before an author writes a `provenance_quote`, because a hit and a miss are not
-    symmetric — an abstract miss is not a verdict, it is a shorter search. Europe PMC is **not** an
-    existence oracle (unknown ids are silently absent), so a miss here leaves the tri-states `None`
-    rather than `False`; existence was already settled by PubMed above."""
+    A quote missing from the abstract may still appear in the body text that PMC serves through
+    BioC (RM257). Europe PMC silently omits unknown ids, so a missing record leaves both answers
+    at `None`. PubMed already answered the existence question.
+    """
     europepmc = clients.ensure("europepmc", EuropePmcClient)
     try:
         found = europepmc.lookup([pmid])
@@ -1546,8 +1547,10 @@ def _check_availability(hint: CitationHint, pmid: str, clients: LookupClients) -
                 None,
                 None,
                 "info",
-                "not open access: a quote can only be checked against the abstract, where a miss is "
-                "not a verdict",
+                CodedWarning(
+                    "citation_not_open_access",
+                    "Europe PMC does not list this paper as open access but serves the abstract.",
+                ),
             )
         )
 

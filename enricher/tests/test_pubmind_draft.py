@@ -36,10 +36,11 @@ from just_dna_enricher.pubmind_draft import (
     select_by_positions,
 )
 from just_dna_format import derive
+from just_dna_format.integrity import content_signature
 from just_dna_format.layout import SOURCES_CSV, preferred_spelling
 from just_dna_format.sources import SourceRow, taints_commercial_use
 from just_dna_format.spec import VariantRow
-from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
+from just_dna_format.vocab import TEMPLATE_PLACEHOLDER, VALID_CLIN_SIG
 from typer.testing import CliRunner
 
 # ── Fixtures, in the real on-disk layouts ───────────────────────────────────────────────────────
@@ -303,12 +304,11 @@ def test_a_missing_snapshot_names_the_command_that_builds_one(tmp_path: Path) ->
 # ── What is written, and what is deliberately not ───────────────────────────────────────────────
 
 
-def test_identity_is_the_whole_coordinate_and_no_clinvar_flag_is_folded_from_pubmind(
+def test_identity_is_the_whole_coordinate_and_pubmind_does_not_assert_clinvar_membership(
     tmp_path: Path,
 ) -> None:
-    """PubMind has no rsID column, so the coordinate goes in whole; and `clinvar`/`pathogenic`/
-    `benign` are ClinVar flags by their own field descriptions, so a PubMind call may not set them —
-    a position appearing in ClinVar's gene map says nothing about whether this allele is in ClinVar.
+    """PubMind has no rsID column, so the coordinate goes in whole. A position appearing in
+    ClinVar's gene map says nothing about whether this allele is in ClinVar.
     """
     spec = _spec(tmp_path)
     _draft(spec, tmp_path, [_pubmind_record()])
@@ -317,7 +317,7 @@ def test_identity_is_the_whole_coordinate_and_no_clinvar_flag_is_folded_from_pub
     assert row["rsid"] == ""
     assert row["clin_sig"] == "pathogenic"
     assert row["genotype"] == TEMPLATE_PLACEHOLDER
-    for never in ("clinvar", "pathogenic", "benign", "phenotype", "weight"):
+    for never in ("clinvar", "phenotype", "weight"):
         assert row[never] == "", f"{never} was filled from a source that does not state it"
     # `state` is a fold of the source's own call, exactly as it is on the ClinVar path
     assert row["state"] == row["direction"] == "risk"
@@ -837,8 +837,8 @@ def test_the_indel_warning_states_the_measured_count_not_an_open_question(tmp_pa
     assert "not established" not in line
 
 
-@pytest.mark.parametrize("call", sorted(STATE_BY_CLIN_SIG))
-def test_folded_pubmind_axes_are_stable_and_only_the_clinvar_flag_would_change(
+@pytest.mark.parametrize("call", sorted(VALID_CLIN_SIG))
+def test_pubmind_flags_mirror_the_call_and_definite_rows_are_already_upgraded(
     tmp_path: Path, call: str
 ) -> None:
     # Exercise the normalized snapshot column directly. The recorded raw slice has no standalone
@@ -847,6 +847,12 @@ def test_folded_pubmind_axes_are_stable_and_only_the_clinvar_flag_would_change(
     spec = _spec(tmp_path)
     _draft(spec, tmp_path, [record], clin_sig=frozenset({call}))
     path = spec / "variants.csv"
+    (cells,) = _rows(path)
+    assert cells["clin_sig"] == call and cells["clinvar"] == ""
+    if call not in STATE_BY_CLIN_SIG:
+        assert cells["state"] == TEMPLATE_PLACEHOLDER
+        assert cells["pathogenic"] == cells["benign"] == ""
+        return
     genotype = "/".join(sorted((record["ref"], record["alt"])))
     path.write_text(path.read_text().replace(TEMPLATE_PLACEHOLDER, genotype))
     rows, errors, _ = load_csv_rows(path, VariantRow, path.name)
@@ -855,15 +861,13 @@ def test_folded_pubmind_axes_are_stable_and_only_the_clinvar_flag_would_change(
     assert row.clin_sig == call and row.state == STATE_BY_CLIN_SIG[call]
     assert row.direction == derive.direction_from_state(row.state)
     assert row.stat_significance == "unknown"
-    # RM624: upgrading the *whole* row also infers a ClinVar flag. A gene map cannot attest it.
-    assert row.clinvar is row.pathogenic is row.benign is None
-    flags = {
-        "pathogenic": derive.pathogenic_from_clin_sig(call),
-        "benign": derive.benign_from_clin_sig(call),
-    }
-    assert row.needs_upgrade is True
-    assert row.upgraded() == row.model_copy(update=flags)
-    assert row.upgraded().upgraded() == row.upgraded()
+    assert row.pathogenic is derive.pathogenic_from_clin_sig(call)
+    assert row.benign is derive.benign_from_clin_sig(call)
+    assert row.upgraded() == row
+    assert row.needs_upgrade is False
+    # Isolate the flags from RM624's direction and statistical significance changes.
+    blank = row.model_copy(update={"pathogenic": None, "benign": None})
+    assert content_signature({path.name: [row]}) != content_signature({path.name: [blank]})
 
 
 def test_gene_map_skips_a_blank_chromosome(tmp_path: Path) -> None:
