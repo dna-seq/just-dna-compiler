@@ -218,6 +218,17 @@ def _rederived_drift(
     return sorted(drift, key=lambda d: d.variant_key), len(compared), dict(sorted(off_primary.items()))
 
 
+@dataclass(frozen=True)
+class SpellableDeletion:
+    """One symbolic deletion and its reference spelling at the stated 1-based VCF anchor."""
+
+    chrom: str
+    start: int
+    token: str
+    ref: str
+    alt: str
+
+
 @dataclass
 class EnrichmentResult:
     rows: list[ResolutionRow]
@@ -390,6 +401,12 @@ class EnrichmentResult:
     # What this run alone would have written, including skips that kept an earlier answer
     # in verification.json. Empty when the run put no records (write=False).
     own_verification_records: list[VerificationRecord] = field(default_factory=list)
+
+    spellable_deletions: list[SpellableDeletion] = field(default_factory=list)
+    """Every distinct deletion the reference spelled, in the warning's encounter order."""
+
+    spellable_deletions_not_checked: str | None = None
+    """Why some candidate could not be checked; set, the list beside it is partial. None: every candidate was read."""
 
     @property
     def fully_resolved(self) -> bool:
