@@ -550,7 +550,6 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Forwarded("expression", "refusal"),
     Text("expression", "expression pass"),
     Forwarded("expression", "mismatch"),
-    Carried("expression", "rows would be written to", "test_expression.py"),
     Forwarded("expression", "note"),
     Text("fasta", "keeping FASTA digests in memory"),
     Text("frequencies", "whose genome_build is not"),

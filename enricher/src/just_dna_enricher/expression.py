@@ -75,13 +75,7 @@ from just_dna_enricher.net import release_dataset, stated_release
 # anything. It is what lets the offline half of this pass, and every test injecting a stub client,
 # run on a checkout with no protobuf bindings.
 try:
-    from just_dna_enricher.atlas_client import (
-        AtlasClient,
-        AtlasError,
-        AtlasUnavailable,
-        IntervalScore,
-        connect,
-    )
+    from just_dna_enricher.atlas_client import AtlasError, AtlasUnavailable, IntervalScore, connect
 
     ATLAS_CLIENT_AVAILABLE = True
 # `RuntimeError` beside `ImportError` for the reason `alphagenome_check`'s twin carries it (RM247):
@@ -338,16 +332,16 @@ class _IntervalClient(Protocol):
 
 
 @runtime_checkable
-class _IntervalStream(Protocol):
-    """Stream individual scores or the page tuples supported since 0.13."""
+class _IntervalPager(Protocol):
+    """Optional support for stopping between pages when the row cap is exceeded."""
 
     def iter_interval(
         self, chrom: str, start: int, end: int, *, scorers: tuple[str, ...], gene_names: tuple[str, ...]
-    ) -> Iterator[IntervalScore | _ScorePage]: ...
+    ) -> Iterator[_ScorePage]: ...
 
 
-#: Either a collected interval or a stream of scores or pages. The streaming method wins when both exist.
-type ExpressionClient = _IntervalClient | _IntervalStream
+#: Either an interval at a time or a stream of pages. The streaming method wins when both exist.
+type ExpressionClient = _IntervalClient | _IntervalPager
 
 
 def _connect() -> _IntervalClient:
@@ -409,10 +403,10 @@ def _sort_key(row: ExpressionEffectRow) -> tuple[str, str, int, str, str, str]:
     return (row.gene, row.chrom or "", row.start or 0, row.ref or "", row.alt or "", row.variant_key)
 
 
-def _scored_rows(
+def _scored_pages(
     client: ExpressionClient | None, gene: str, interval: tuple[str, int, int]
-) -> Iterator[IntervalScore]:
-    """Read one gene's interval a score at a time, translating errors throughout iteration.
+) -> Iterator[_ScorePage]:
+    """The Atlas's answer for one gene's interval a page at a time, its errors translated to this pass's own.
 
     An injected client may offer only `score_interval`, the collected form: that is one page (RM566).
     """
@@ -420,27 +414,11 @@ def _scored_rows(
     where = f"{gene} at {chrom}:{start}-{end}"
     try:
         client = client or _connect()
-        scorers, gene_names = (SCORER,), (gene,)
-        # An AtlasClient subclass may override the 0.13 page method. Only the
-        # implementation we supply is known to accept the extra keyword.
-        if (
-            ATLAS_CLIENT_AVAILABLE
-            and isinstance(client, AtlasClient)
-            and type(client).iter_interval is AtlasClient.iter_interval
-        ):
-            yield from client.iter_interval(
-                chrom, start, end, scorers=scorers, gene_names=gene_names, rows=True
-            )
-        elif isinstance(client, _IntervalStream):
-            # The 0.13 injection contract takes no rows keyword. A stand-in can also
-            # yield scores directly, without having to implement both modes.
-            for item in client.iter_interval(chrom, start, end, scorers=scorers, gene_names=gene_names):
-                if isinstance(item, tuple):
-                    yield from item
-                else:
-                    yield item
+        query = {"scorers": (SCORER,), "gene_names": (gene,)}
+        if isinstance(client, _IntervalPager):
+            yield from client.iter_interval(chrom, start, end, **query)
         else:
-            yield from client.score_interval(chrom, start, end, scorers=scorers, gene_names=gene_names)
+            yield client.score_interval(chrom, start, end, **query)
     except AtlasUnavailable as exc:
         raise ExpressionUnavailable(f"the Atlas did not answer for {where}: {exc}") from exc
     except AtlasError as exc:
@@ -563,11 +541,9 @@ def enrich_expression(
     seen = {merge_key(row) for row in existing}
     out = list(existing)
 
-    for score in _scored_rows(client, gene, interval):
-        result.candidates += 1
-        # An existing table can already exceed a lowered cap. As before, an empty
-        # answer still reports no candidates, but even a withheld first score counts.
-        if len(out) <= max_rows:
+    for page in _scored_pages(client, gene, interval):
+        for score in page:
+            result.candidates += 1
             values, refused, gene_id = _gene_block(score)
             if refused is not None:
                 result.withhold(refused)
@@ -609,12 +585,11 @@ def enrich_expression(
             seen.add(key)
             out.append(row)
             result.written += 1
-        # Per kept row, so a run over the cap stops paying even for the rest of the page (S210).
-        # `out` only grows and holds only rows that would be kept, so this refuses exactly what
-        # the last page would. Only the number of candidates examined is known exactly.
-        if len(out) > max_rows:
+        # Per page, so a run over the cap stops paying for an interval it will refuse (S210). `out` only
+        # grows and holds only rows that would be kept, so this refuses exactly what the last page would.
+        if result.candidates and len(out) > max_rows:
             raise ExpressionError(
-                f"more than {max_rows:,} rows would be written to {SIDECAR_NAME}, over the {max_rows:,} cap, so "
+                f"at least {len(out):,} rows would be written to {SIDECAR_NAME}, over the {max_rows:,} cap, so "
                 f"the query was stopped after {result.candidates:,} scored variant(s). "
                 f"A CSV sidecar of that size is not a sidecar, and truncating silently would be worse "
                 f"than refusing. Raise the bar with --min-score (distal scores run ~10x lower than "

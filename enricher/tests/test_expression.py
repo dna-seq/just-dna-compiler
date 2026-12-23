@@ -451,59 +451,6 @@ def test_min_score_withholds_under_its_own_reason(tmp_path: Path) -> None:
     assert result.withheld == {"below_min_score": 1}
 
 
-@dataclass
-class _RowStub(_Stub):
-    handed_out: int = 0
-
-    def iter_interval(
-        self, chrom: str, start: int, end: int, *, scorers: tuple[str, ...], gene_names: tuple[str, ...]
-    ) -> Iterator[_Score]:
-        self.asked.append((chrom, start, end, scorers, gene_names))
-        for score in self.scores:
-            self.handed_out += 1
-            yield score
-
-
-@pytest.mark.parametrize("cap", [0, 2])
-def test_expression_reads_only_the_first_excess_row(tmp_path: Path, cap: int) -> None:
-    spec = _spec(tmp_path)
-    client = _RowStub(tuple(_score(26090000 + i) for i in range(cap + 4)))
-    with pytest.raises(ExpressionError) as caught:
-        _run(spec, client, max_rows=cap)
-    assert client.handed_out == cap + 1
-    assert f"more than {cap} rows would be written to {SIDECAR_NAME}" in str(caught.value)
-    assert f"stopped after {client.handed_out} scored variant(s)" in str(caught.value)
-    assert not (spec / SIDECAR_NAME).exists()
-    assert not (spec / "sources.csv").exists()
-
-
-def test_streamed_result_matches_collected_at_and_under_cap(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    spec = _spec(tmp_path)
-    stamp = expression.now_utc_iso()
-    monkeypatch.setattr(expression, "now_utc_iso", lambda: stamp)
-    scores = (_score(26090001), _score(26090000), _score(26090000), _score(26090002, down=0))
-    expected = _run(spec, _Stub(scores), write=False, min_score=0.4)
-    for cap in (len(expected.rows), len(expected.rows) + 1):
-        client = _RowStub(scores)
-        assert _run(spec, client, write=False, min_score=0.4, max_rows=cap) == expected
-        assert client.handed_out == len(scores)
-
-
-def test_existing_rows_count_even_when_the_first_score_is_withheld(tmp_path: Path) -> None:
-    spec = _spec(tmp_path)
-    scores = (_score(26090000), _score(26090001))
-    existing = _run(spec, _Stub(scores))
-    before = {p.name: p.read_bytes() for p in spec.iterdir() if p.is_file()}
-    client = _RowStub(scores)
-    with pytest.raises(ExpressionError, match="stopped after 1 scored variant"):
-        _run(spec, client, max_rows=len(existing.rows) - 1)
-    assert client.handed_out == 1
-    assert {p.name: p.read_bytes() for p in spec.iterdir() if p.is_file()} == before
-    assert _run(spec, _RowStub(), max_rows=0).candidates == 0
-
-
 def test_more_rows_than_the_cap_refuses_and_says_how_to_get_past_it(tmp_path: Path) -> None:
     """Refusing beats truncating: a silently short table is a false claim about a locus."""
     scores = tuple(_score(26090000 + i) for i in range(4))

@@ -59,7 +59,7 @@ import math
 import struct
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from typing import Literal, Protocol, TypedDict, overload, runtime_checkable
+from typing import Protocol, TypedDict, overload, runtime_checkable
 
 import grpc
 from tenacity import retry, retry_if_exception, wait_random_exponential
@@ -724,7 +724,6 @@ class AtlasClient:
         )
         return tuple(score for page in pages for score in page)
 
-    @overload
     def iter_interval(
         self,
         chrom: str,
@@ -734,51 +733,11 @@ class AtlasClient:
         scorers: tuple[str, ...] = (),
         gene_names: tuple[str, ...] = (),
         field_mask: bool = True,
-        rows: Literal[False] = False,
-    ) -> Iterator[tuple[IntervalScore, ...]]: ...
+    ) -> Iterator[tuple[IntervalScore, ...]]:
+        """`score_interval` one page at a time, the next asked for only when the caller wants it (RM566).
 
-    @overload
-    def iter_interval(
-        self,
-        chrom: str,
-        start: int,
-        end: int,
-        *,
-        scorers: tuple[str, ...] = (),
-        gene_names: tuple[str, ...] = (),
-        field_mask: bool = True,
-        rows: Literal[True],
-    ) -> Iterator[IntervalScore]: ...
-
-    @overload
-    def iter_interval(
-        self,
-        chrom: str,
-        start: int,
-        end: int,
-        *,
-        scorers: tuple[str, ...] = (),
-        gene_names: tuple[str, ...] = (),
-        field_mask: bool = True,
-        rows: bool,
-    ) -> Iterator[IntervalScore | tuple[IntervalScore, ...]]: ...
-
-    def iter_interval(
-        self,
-        chrom: str,
-        start: int,
-        end: int,
-        *,
-        scorers: tuple[str, ...] = (),
-        gene_names: tuple[str, ...] = (),
-        field_mask: bool = True,
-        rows: bool = False,
-    ) -> Iterator[IntervalScore | tuple[IntervalScore, ...]]:
-        """Read `score_interval` in service order, requesting each page only when needed (RM566).
-
-        The coordinates and filters are the same as for `score_interval`. By default each page
-        is a tuple of scores, as in 0.13. With `rows=True`, decode and yield one score at a time
-        so a caller can stop even within a page. The RPC still transfers a whole page at once.
+        The coordinates and filters are the same as for `score_interval`. Each page is a tuple
+        of scores in service order. Stop iterating to leave the remaining pages unfetched.
         """
         if not scorers and not gene_names:
             raise AtlasRefused(
@@ -805,22 +764,13 @@ class AtlasClient:
                 response: _Page = self._call(self._stub.ListDenseVariantScores, request, metadata)
             except grpc.RpcError as exc:
                 raise _translate(exc, variant=label) from exc
+            page = tuple(_interval_score(entry) for entry in response.variant_scores)
+            last_position = max((score.position for score in page), default=last_position)
             token = response.next_page_token
-            page: list[IntervalScore] = []
-            for score in map(_interval_score, response.variant_scores):
-                last_position = max(last_position, score.position)
-                if rows:
-                    yield score
-                else:
-                    page.append(score)
-            # Neither the wire reply nor a second copy of the page is this frame's to keep
-            # while the caller works through the page or the next request is in flight.
+            # Neither is this frame's to keep while the caller works through the page.
             del response
-            if not rows:
-                batch = tuple(page)
-                del page
-                yield batch
-                del batch
+            yield page
+            del page
             if not token:
                 return
             # **The server hands back a token on an exactly-full final page, and following it 400s.**

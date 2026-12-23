@@ -41,13 +41,6 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
-## 2026-12-23 — RM566: expression queries stop at the first row over the cap (a minor, for 0.14)
-
-`AtlasClient.iter_interval(..., rows=True)` yields one score at a time. The default still yields
-pages and `score_interval` still returns the whole tuple. `enrich_expression` stops decoding even
-within a page once the merged table exceeds `--max-rows`. The refusal says “more than N rows”
-and reports exactly how many scored variants the pass examined. It writes nothing.
-
 ## 2026-12-23 — RM656: hosts can read every spellable symbolic deletion from `enrich` (a minor, for 0.14)
 
 `EnrichmentResult.spellable_deletions` gives a host the position, symbolic token and spelled
