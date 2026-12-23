@@ -1,4 +1,4 @@
-"""Draft one local additive score from the delimited table supplied by its author."""
+"""Draft a local additive or multinomial model from the delimited table supplied by its author."""
 
 import csv
 import gzip
@@ -64,6 +64,7 @@ _PACKED = re.compile(
     r"(?(round)\)|\])",
     re.IGNORECASE,
 )
+_CLASS_SIGNS: frozenset[str] = frozenset({"class-vs-reference", "reference-vs-class"})
 _FREQUENCY_OF: frozenset[str] = frozenset({"effect", "minor"})
 _NOT_ASKED = "prs_supplement_strand_not_asked"
 _ABSENT = "prs_supplement_locus_absent"
@@ -91,7 +92,7 @@ PRS_SUPPLEMENT_GROUP_KINDS: frozenset[str] = frozenset({"drafted", "stub", "refu
 
 @dataclass
 class SupplementDraftResult:
-    """The terms added, the outcome append decision, and the input rows grouped by their disposition."""
+    """The terms added, outcome append decisions, and the input grouped by disposition."""
 
     rows_read: int = 0
     added: int = 0
@@ -108,6 +109,8 @@ class SupplementDraftResult:
     group_kinds: dict[str, str] = field(default_factory=dict)
     #: Intervals successfully read, before duplicate and zero-coefficient checks.
     packed_cells: int = 0
+    #: Term append statuses per non-reference class, including its constant.
+    class_counts: dict[str, dict[str, int]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         # Fields the author left unread with an empty `--column FIELD=` (RM627). An attribute, not a dataclass
@@ -121,7 +124,7 @@ class SupplementDraftResult:
         self.groups.setdefault(reason, []).append(example)
 
     def _refuse(self, reason: str, example: str) -> None:
-        """Count one refused row once, under the first rule that rejected it."""
+        """Count a refused row or class term once, under the first rule that rejected it."""
         self._group(reason, example, kind="refused")
         self.refused += 1
 
@@ -138,6 +141,15 @@ class SupplementDraftResult:
                 lines.append(f"differs: {len(differing)} ({examples([str(row) for row in differing])})")
             if invalid := self.report.invalid:
                 lines.append(f"invalid: {len(invalid)}")
+        if self.class_counts:
+            counts = []
+            for name, totals in self.class_counts.items():
+                statuses = [
+                    f"{n} would be added" if dry_run and status == "added" else f"{n} {status}"
+                    for status, n in sorted(totals.items())
+                ]
+                counts.append(f"{name} " + (", ".join(statuses) or "0 terms"))
+            lines.append(f"class terms: {len(counts)} ({examples(counts)})")
         unwitnessed = len(self.groups.get("no_witness", []))
         forward = len(self.groups.get("forward", [])) + unwitnessed
         flipped = len(self.groups.get("flipped", []))
@@ -153,8 +165,10 @@ class SupplementDraftResult:
                 suffix += "; only Ensembl was asked"
             lines.append(f"{reason}: {len(rows)} ({examples(rows)}){suffix}")
         if self.dropped_columns:
-            # The operator needs every ignored header, even on a wide supplement.
-            lines.append(f"columns dropped: {len(self.dropped_columns)} ({', '.join(self.dropped_columns)})")
+            # The operator needs every ignored header, even on a wide supplement. Keep the full
+            # list in dropped_columns and in the identity report. Class reports bound name lists.
+            headers = examples(self.dropped_columns) if self.class_counts else ", ".join(self.dropped_columns)
+            lines.append(f"columns dropped: {len(self.dropped_columns)} ({headers})")
         if self._unread_fields:
             lines.append(f"fields left unread: {len(self._unread_fields)} ({examples(self._unread_fields)})")
         if self.withheld_frequencies:
@@ -169,18 +183,80 @@ class SupplementDraftResult:
         return lines + self.provenance_notes
 
 
-def _columns(headers: list[str], overrides: Sequence[str]) -> dict[str, int]:
+@dataclass(frozen=True)
+class _ClassModel:
+    columns: tuple[tuple[str, str], ...]
+    reference: str
+    sign: str
+    intercept: str | None
+
+
+def _class_model(
+    class_column: Sequence[str],
+    reference_class: str | None,
+    class_sign: str | None,
+    intercept_row: str | None,
+    phenotype: str | None,
+) -> _ClassModel | None:
+    if not class_column:
+        if any(x is not None for x in (reference_class, class_sign, intercept_row)):
+            raise DraftError("a class declaration requires --class-column CLASS=HEADER")
+        return None
+    if not reference_class or not reference_class.strip():
+        raise DraftError("--reference-class is required with --class-column")
+    if class_sign is None:
+        raise DraftError("--class-sign is required with --class-column")
+    if phenotype is not None:
+        raise DraftError("cannot use --phenotype with --class-column: each class names its own outcome")
+    try:
+        sign = check_vocab(class_sign, _CLASS_SIGNS, "--class-sign")
+    except ValueError as exc:
+        raise DraftError(str(exc)) from exc
+    columns = []
+    seen = {key_text(reference_class)}
+    for option in class_column:
+        label, _, header = option.partition("=")
+        if not label.strip() or not header.strip():
+            raise DraftError(f"expected --class-column CLASS=HEADER, got {option!r}")
+        if key_text(label) in seen:
+            raise DraftError(f"duplicate class {label!r}: name each class once, including the reference")
+        seen.add(key_text(label))
+        columns.append((label.strip(), header.strip()))
+    return _ClassModel(
+        tuple(columns),
+        reference_class.strip(),
+        sign,
+        intercept_row.strip() if intercept_row is not None else None,
+    )
+
+
+def _columns(
+    headers: list[str], overrides: Sequence[str], *, classes: _ClassModel | None
+) -> tuple[dict[str, int], dict[str, int]]:
+    coefficients: dict[str, int] = {}
+    if classes:
+        for label, header in classes.columns:
+            hits = [i for i, h in enumerate(headers) if h.casefold() == header.casefold()]
+            if not hits:
+                raise DraftError(f"missing --class-column header {header!r} for {label!r}")
+            if len(hits) > 1:
+                raise DraftError(f"ambiguous --class-column header {header!r} for {label!r}")
+            if hits[0] in coefficients.values():
+                raise DraftError(f"header {header!r} was selected for two fields")
+            coefficients[label] = hits[0]
     explicit: dict[str, str] = {}
     for option in overrides:
         name, sep, value = option.partition("=")
         if not sep or name not in _ALIASES or name in explicit:
             raise DraftError(f"expected one --column FIELD=HEADER per field, got {option!r}")
+        if classes and name == "coefficient":
+            raise DraftError("cannot use --column coefficient with --class-column")
         explicit[name] = value.strip().casefold()
         if not explicit[name] and name in _REQUIRED_COLUMNS:
             raise DraftError(f"{name} is required. Use --column {name}=HEADER")
     selected: dict[str, int] = {}
     for name, aliases in _ALIASES.items():
-        if explicit.get(name) == "":
+        if explicit.get(name) == "" or (classes and name == "coefficient"):
             continue
         allowed = (explicit[name],) if name in explicit else aliases
         hits = [i for i, header in enumerate(headers) if header.casefold() in allowed]
@@ -192,10 +268,12 @@ def _columns(headers: list[str], overrides: Sequence[str]) -> dict[str, int]:
             if name in explicit or name in _REQUIRED_COLUMNS:
                 raise DraftError(f"missing {name} header; use --column {name}=HEADER")
             continue
-        if hits[0] in selected.values():
+        if hits[0] in selected.values() or hits[0] in coefficients.values():
             raise DraftError(f"header {headers[hits[0]]!r} was selected for two fields")
         selected[name] = hits[0]
-    return selected
+    if classes and classes.intercept is not None and ("rsid" not in selected or not classes.intercept):
+        raise DraftError("--intercept-row needs a nonempty value and an id column (use --column rsid=HEADER)")
+    return selected, coefficients
 
 
 @dataclass
@@ -208,7 +286,7 @@ class _Term:
 
     @property
     def label(self) -> str:
-        return self.row.rsid or f"{self.row.chrom}:{self.row.start}"
+        return self.row.covariate or self.row.rsid or f"{self.row.chrom}:{self.row.start}"
 
     @property
     def position(self) -> LocusSpelling:
@@ -230,26 +308,9 @@ def _estimate(cell: str) -> str | None:
     return None
 
 
-def _parse(
-    cells: dict[str, str],
-    model: str,
-    copy_frequency: bool,
-    line: int,
-    result: SupplementDraftResult,
-    *,
-    packed: frozenset[str],
-) -> _Term | None:
-    effect = cells["effect_allele"].upper()
-    other = cells.get("other_allele", "").upper()
-    label = cells.get("rsid") or f"line {line}"
-    if not effect:
-        result._refuse("empty effect_allele", label)
-        return None
-    for name in ("effect_allele", "other_allele"):
-        allele = cells.get(name)
-        if allele and reverse_complement(allele) is None:
-            result._refuse("non-ACGT allele", f"{label} {name}={allele!r}")
-            return None
+def _numbers(
+    cells: dict[str, str], label: str, result: SupplementDraftResult, *, packed: frozenset[str]
+) -> bool:
     # A typeset minus is unambiguous. An en dash can separate the ends of a range.
     for name, raw in cells.items():
         if name not in _NUMERIC_FIELDS:
@@ -259,34 +320,78 @@ def _parse(
             estimate = _estimate(value)
             if estimate is None:
                 result._refuse(f"{name} not an estimate with its interval", f"{label} {raw!r}")
-                return None
+                return False
             value = estimate
             result.packed_cells += 1
         cells[name] = value
-    frequency = cells.get("frequency", "")
-    try:
-        row = ModelTermRow.model_validate(
-            {
-                "model": model,
-                "rsid": (cells.get("rsid") or "").lower() or None,
-                "chrom": cells.get("chrom") or None,
-                "start": cells.get("start") or None,
-                # Only test the locus and numeric cells here. An indel's complete forward event
-                # is not known yet. Its published alleles were checked in full above.
-                "effect_allele": effect[0],
-                "coefficient": cells["coefficient"],
-                "effect_allele_frequency": (frequency or None) if copy_frequency else None,
-            }
+    return True
+
+
+def _parse(
+    cells: dict[str, str],
+    model: str,
+    copy_frequency: bool,
+    line: int,
+    result: SupplementDraftResult,
+    *,
+    packed: frozenset[str],
+    coefficients: Sequence[tuple[str, str]],
+    intercept: bool,
+    negate: bool,
+) -> list[_Term]:
+    label = cells.get("rsid") or f"line {line}"
+    effect = cells["effect_allele"].upper()
+    other = cells.get("other_allele", "").upper()
+    common: dict[str, object] = {"model": model}
+    withheld = False
+    if intercept:
+        common["covariate"] = "constant"
+    else:
+        if not effect:
+            result._refuse("empty effect_allele", label)
+            return []
+        for name in ("effect_allele", "other_allele"):
+            allele = cells.get(name)
+            if allele and reverse_complement(allele) is None:
+                result._refuse("non-ACGT allele", f"{label} {name}={allele!r}")
+                return []
+        # Read shared numeric cells once even when several equations use the same frequency.
+        if not _numbers(cells, label, result, packed=packed):
+            return []
+        frequency = cells.get("frequency", "")
+        withheld = bool(frequency) and not copy_frequency
+        common.update(
+            rsid=(cells.get("rsid") or "").lower() or None,
+            chrom=cells.get("chrom") or None,
+            start=cells.get("start") or None,
+            # Only test the locus and numeric cells here. An indel's complete forward event
+            # is not known yet. Its published alleles were checked in full above.
+            effect_allele=effect[0],
+            effect_allele_frequency=(frequency or None) if copy_frequency else None,
         )
-    except ValidationError as exc:
-        error = exc.errors(include_url=False)[0]
-        loc = error["loc"]
-        name = str(loc[0]) if loc else "locus"
-        reason = "missing locus" if not loc else f"invalid {name}"
-        rejected = error["input"] if loc else cells.get("rsid", "")
-        result._refuse(reason, f"{label} {rejected!r}")
-        return None
-    return _Term(row, effect, other, bool(frequency) and not copy_frequency)
+    terms = []
+    # Identity reads its coefficient in the original field order, before frequency. This
+    # determines the first refusal and how many packed cells were read before it.
+    weights: Sequence[tuple[str | None, str]] = coefficients or [(None, cells["coefficient"])]
+    for phenotype, raw in weights:
+        example = f"{phenotype} {label}" if phenotype else label
+        weight = {"coefficient": raw}
+        if phenotype is not None and not _numbers(weight, example, result, packed=packed):
+            continue
+        try:
+            row = ModelTermRow.model_validate({**common, **weight, "phenotype": phenotype})
+        except ValidationError as exc:
+            error = exc.errors(include_url=False)[0]
+            loc = error["loc"]
+            name = str(loc[0]) if loc else "locus"
+            reason = "missing locus" if not loc else f"invalid {name}"
+            rejected = error["input"] if loc else cells.get("rsid", "")
+            result._refuse(reason, f"{example} {rejected!r}")
+            continue
+        if negate:
+            row.coefficient = -row.coefficient
+        terms.append(_Term(row, effect, other, withheld))
+    return terms
 
 
 def _workbook(path: Path) -> str | None:
@@ -305,10 +410,12 @@ def _read(
     result: SupplementDraftResult,
     *,
     packed: frozenset[str] = frozenset(),
+    classes: _ClassModel | None = None,
 ) -> list[_Term]:
-    terms = []
-    seen_rsids: set[str] = set()
-    seen_positions: set[LocusSpelling] = set()
+    terms: dict[str | None, list[_Term]] = defaultdict(list)
+    seen_rsids: dict[str | None, set[str]] = defaultdict(set)
+    seen_positions: dict[str | None, set[LocusSpelling]] = defaultdict(set)
+    intercepts = 0
     with (
         gzip.open(path, "rt", encoding="utf-8-sig", newline="")
         if path.suffix.lower() == ".gz"
@@ -323,12 +430,16 @@ def _read(
             raise DraftError("supplement header must be tab- or comma-delimited") from exc
         headers = [s.strip() for s in next(csv.reader([header], dialect))]
         headers[0] = headers[0].removeprefix("#").strip()
-        selected = _columns(headers, column)
+        selected, coefficients = _columns(headers, column, classes=classes)
         # Every explicit binding either selected a header or was deliberately left unread.
         requested = (option.partition("=")[0] for option in column)
         result._unread_fields = [name for name in requested if name not in selected]
         result.dropped_columns = list(
-            dict.fromkeys(h for i, h in enumerate(headers) if i not in selected.values())
+            dict.fromkeys(
+                h
+                for i, h in enumerate(headers)
+                if i not in selected.values() and i not in coefficients.values()
+            )
         )
         if "frequency" in selected:
             result.frequency_header = headers[selected["frequency"]]
@@ -344,30 +455,49 @@ def _read(
                 result._refuse("wrong column count", f"line {reader.line_num + 1}")
                 continue
             cells = {name: values[i].strip() for name, i in selected.items()}
-            term = _parse(cells, model, copy_frequency, reader.line_num + 1, result, packed=packed)
-            if term is None:
-                continue
-            row = term.row
-            positioned = row.chrom is not None and row.start is not None
-            if row.rsid in seen_rsids or (positioned and term.position in seen_positions):
-                result._refuse("repeated locus", term.label)
-                continue
-            if row.rsid:
-                seen_rsids.add(row.rsid)
-            if positioned:
-                seen_positions.add(term.position)
-            if row.coefficient == 0:
-                result._group("zero coefficients dropped", term.label, kind="dropped")
-                continue
-            terms.append(term)
-    return terms
+            intercept = (
+                classes is not None and classes.intercept is not None and cells["rsid"] == classes.intercept
+            )
+            intercepts += intercept
+            weights = [(label, values[i].strip()) for label, i in coefficients.items()]
+            for term in _parse(
+                cells,
+                model,
+                copy_frequency,
+                reader.line_num + 1,
+                result,
+                packed=packed,
+                coefficients=weights,
+                intercept=intercept,
+                negate=classes is not None and classes.sign == "reference-vs-class",
+            ):
+                row = term.row
+                name = row.phenotype
+                example = f"{name} {term.label}" if name else term.label
+                positioned = row.chrom is not None and row.start is not None
+                if row.rsid in seen_rsids[name] or (positioned and term.position in seen_positions[name]):
+                    result._refuse("repeated locus", example)
+                    continue
+                if row.rsid:
+                    seen_rsids[name].add(row.rsid)
+                if positioned:
+                    seen_positions[name].add(term.position)
+                if row.coefficient == 0:
+                    result._group("zero coefficients dropped", example, kind="dropped")
+                    continue
+                terms[name].append(term)
+    if classes and classes.intercept is not None and intercepts != 1:
+        raise DraftError(f"expected exactly one --intercept-row {classes.intercept!r}, found {intercepts}")
+    if classes:
+        return [term for name, _ in classes.columns for term in terms[name]]
+    return terms[None]
 
 
 def _sites(
     terms: Sequence[_Term], offline: bool, clients: LookupClients | None
 ) -> dict[str, list[LocusSpelling] | None]:
-    rsids = [term.row.rsid for term in terms if term.row.rsid is not None]
-    positions = [term.position for term in terms if term.row.rsid is None]
+    rsids = list(dict.fromkeys(term.row.rsid for term in terms if term.row.rsid is not None))
+    positions = list(dict.fromkeys(term.position for term in terms if term.row.rsid is None))
     sites: dict[str, list[LocusSpelling] | None] = {}
     snapshot_unreachable = False
     try:
@@ -460,8 +590,17 @@ def _draft_rows(
     terms: Sequence[_Term], sites: dict[str, list[LocusSpelling] | None], result: SupplementDraftResult
 ) -> list[PartialRow]:
     partials = []
-    placed: set[tuple[str | None, int | None]] = set()
+    by_class: dict[str | None, set[tuple[str | None, int | None]]] = defaultdict(set)
     for term in terms:
+        name = term.row.phenotype
+        example = f"{name} {term.label}" if name else term.label
+        if term.row.covariate is not None:
+            partials.append(
+                PartialRow(ModelTermRow, term.row.model_dump(exclude_none=True), (), _PROVIDER.match_on)
+            )
+            result._group("constant", example, kind="drafted")
+            continue
+        placed = by_class[name]
         site = sites.get(term.label)
         locations = {(normalize_chrom(c), p) for c, p, _, _ in site or []}
         if term.row.chrom is not None and term.row.start is not None:
@@ -469,7 +608,7 @@ def _draft_rows(
         if len(locations) == 1:
             pos = locations.pop()
             if pos in placed:
-                result._refuse("repeated locus", term.label)
+                result._refuse("repeated locus", example)
                 continue
             placed.add(pos)
         reason, effect, ref = _strand(term, site)
@@ -491,13 +630,13 @@ def _draft_rows(
         else:
             partial = PartialRow(ModelTermRow, cells, stubbed, _PROVIDER.match_on)
         if errors := partial.validation_errors():
-            result._refuse("invalid term", f"{term.label} {errors[0]}")
+            result._refuse("invalid term", f"{example} {errors[0]}")
             continue
         partials.append(partial)
         # A review note belongs only to a term that survived validation.
         if indel and effect and "alts" not in cells:
-            result._group("indel event needs review", term.label, kind="note")
-        result._group(reason, term.label, kind="stub" if stubbed else "drafted")
+            result._group("indel event needs review", example, kind="note")
+        result._group(reason, example, kind="stub" if stubbed else "drafted")
         result.withheld_frequencies += term.withheld_frequency
     return partials
 
@@ -544,12 +683,17 @@ def _report_differences(report: DraftReport, partials: Sequence[PartialRow]) -> 
                 break
 
 
-def _outcome(model: str, phenotype: str | None, citation: str | None) -> PartialRow:
+def _outcome(
+    model: str, phenotype: str | None, citation: str | None, *, reference: str | None = None
+) -> PartialRow:
     cells: dict[str, object] = {
         "members": f"{MODEL_TERMS_MEMBER_TABLE}[model={model}]",
         "link": "identity",
         "phenotype": phenotype,
     }
+    if reference is not None:
+        cells["link"] = "multinomial_logit"
+        cells["versus"] = None if phenotype == reference else reference
     if citation is not None:
         kind, sep, value = citation.partition(":")
         if not sep or kind not in {"pmid", "doi"} or not value.strip():
@@ -559,28 +703,42 @@ def _outcome(model: str, phenotype: str | None, citation: str | None) -> Partial
         MetaRow.model_validate(cells)
     except ValidationError as exc:
         raise DraftError(f"invalid outcome: {exc.errors()[0]['msg']}") from exc
-    return PartialRow(MetaRow, cells, ("conclusion",), ("members", "phenotype"))
+    return PartialRow(MetaRow, cells, ("conclusion",) if reference is None else (), ("members", "phenotype"))
 
 
-def _existing_outcome(spec_dir: Path, outcome: PartialRow) -> bool:
+def _missing_outcomes(
+    spec_dir: Path, outcomes: list[PartialRow], *, classes: _ClassModel | None
+) -> list[PartialRow]:
     path = spec_dir / "meta.csv"
     if not path.exists():
-        return False
-    wanted = parse_members(_required_text(outcome.cells["members"]))[0].as_stored()
-    phenotype = cell_key(MetaRow, "phenotype", outcome.cells["phenotype"])
+        return outcomes
+    wanted = parse_members(_required_text(outcomes[0].cells["members"]))[0].as_stored()
+    missing = {cell_key(MetaRow, "phenotype", o.cells["phenotype"]) for o in outcomes}
     with path.open(encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
             try:
                 member = parse_members(row.get("members") or "")
             except MetaSelectorError:
                 continue  # Another unfinished row has no model binding.
-            if len(member) == 1 and member[0].as_stored() == wanted:
-                if cell_key(MetaRow, "phenotype", row.get("phenotype") or None) == phenotype:
-                    return True
+            if len(member) != 1 or member[0].as_stored() != wanted:
+                continue
+            phenotype = cell_key(MetaRow, "phenotype", row.get("phenotype") or None)
+            if classes is None:
+                if phenotype in missing:
+                    return []
                 raise DraftError(
                     "an identity model has one outcome; choose a distinct model handle for another phenotype"
                 )
-    return False
+            reference = cell_key(MetaRow, "phenotype", classes.reference)
+            versus = cell_key(MetaRow, "versus", row.get("versus") or None)
+            if cell_key(MetaRow, "link", row.get("link")) != cell_key(
+                MetaRow, "link", "multinomial_logit"
+            ) or versus != (None if phenotype == reference else reference):
+                raise DraftError(
+                    "the class declaration conflicts with the existing outcome link or reference class"
+                )
+            missing.discard(phenotype)
+    return [o for o in outcomes if cell_key(MetaRow, "phenotype", o.cells["phenotype"]) in missing]
 
 
 def draft_model_terms(
@@ -593,13 +751,20 @@ def draft_model_terms(
     phenotype: str | None = None,
     citation: str | None = None,
     column: Sequence[str] = (),
+    class_column: Sequence[str] = (),
+    reference_class: str | None = None,
+    class_sign: str | None = None,
+    intercept_row: str | None = None,
     packed: Sequence[str] = (),
     frequency_of: str | None = None,
     offline: bool = False,
     dry_run: bool = False,
     clients: LookupClients | None = None,
 ) -> SupplementDraftResult:
-    """Append reviewed-strand candidates and one identity outcome for a local supplement.
+    """Append reviewed-strand candidates and identity or multinomial outcomes for a local supplement.
+
+    Each class_column binds CLASS=HEADER for one non-reference class. Declare reference_class
+    and class_sign together. Only the id named by intercept_row supplies constants.
 
     `file` is a UTF-8 tab- or comma-delimited text table, optionally gzipped. A spreadsheet workbook
     (`.xlsx`, `.ods`, `.xls`), the form publishers usually serve, is refused by its leading bytes before any
@@ -626,8 +791,18 @@ def draft_model_terms(
         with binding.open(encoding="utf-8", newline="") as handle:
             if any(key_text(row.get("model") or "") == key_text(model) for row in csv.DictReader(handle)):
                 raise DraftError(f"model {model!r} is bound to a Catalog score; choose a local model handle")
-    outcome = _outcome(model, phenotype, citation)
-    present = _existing_outcome(spec_dir, outcome)
+    classes = _class_model(class_column, reference_class, class_sign, intercept_row, phenotype)
+    if classes:
+        outcomes = [_outcome(model, classes.reference, citation, reference=classes.reference)]
+        outcomes.extend(
+            _outcome(model, label, citation, reference=classes.reference) for label, _ in classes.columns
+        )
+        result.class_counts = {label: {} for label, _ in classes.columns}
+        if classes.intercept is None:
+            result._group("no intercept drafted", "name the id with --intercept-row", kind="note")
+    else:
+        outcomes = [_outcome(model, phenotype, citation)]
+    missing = _missing_outcomes(spec_dir, outcomes, classes=classes)
     paper = SourceTerms(source=source.strip())
     terms_by_source = {paper.source: paper}
     commit = licence_commit(
@@ -645,12 +820,13 @@ def draft_model_terms(
                 f"supplement {file} is {container}; the drafter reads {_SUPPLEMENT_FORMAT}. "
                 "Export the sheet that holds the terms as TSV or CSV first."
             )
-        terms = _read(file, model, column, frequency_of, result, packed=frozenset(packed))
+        terms = _read(file, model, column, frequency_of, result, packed=frozenset(packed), classes=classes)
     except (OSError, EOFError, UnicodeError, csv.Error) as exc:
         raise DraftError(f"could not read supplement {file}: {exc}") from exc
     if not terms:
         return result
-    sites = _sites(terms, offline, clients) if spec_genome_build(spec_dir) == "GRCh38" else {}
+    loci = [term for term in terms if term.row.covariate is None]
+    sites = _sites(loci, offline, clients) if loci and spec_genome_build(spec_dir) == "GRCh38" else {}
     partials = _draft_rows(terms, sites, result)
     if not partials:
         return result
@@ -661,11 +837,21 @@ def draft_model_terms(
     result.report = report
     result.added = len(report.added)
     outcome_added = False
-    if present:
+    if classes:
+        for partial, decision in zip(partials, report.outcomes, strict=True):
+            counts = result.class_counts[_required_text(partial.cells["phenotype"])]
+            counts[decision.status] = counts.get(decision.status, 0) + 1
+    if missing:
+        appended = append_partial_rows(spec_dir, "meta.csv", missing, dry_run=dry_run, before_commit=commit)
+        outcome_added = bool(appended.added)
+    if classes:
+        action = "would be added" if dry_run else "added"
+        result.outcome = (
+            f"class outcomes: {len(missing)} {action}, {len(outcomes) - len(missing)} already present"
+        )
+    elif not missing:
         result.outcome = "outcome already exists"
     else:
-        appended = append_partial_rows(spec_dir, "meta.csv", [outcome], dry_run=dry_run, before_commit=commit)
-        outcome_added = bool(appended.added)
         result.outcome = "outcome would be added" if dry_run else "outcome added"
     if not dry_run:
         result.provenance_notes = record_draft_provenance(

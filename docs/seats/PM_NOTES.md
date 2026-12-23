@@ -523,3 +523,4 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - 2026-12-23 ~07:00 CET: **0.13.0 published** (all three on PyPI, tag, GitHub release; CI green on 7c204034). Correspondence tells the consumers. After the power returns (~14:30 CET): 0.14 on top of 0.13's cut, 0.13.1 beside it; then place 0.14's review round 1 and sign off the RM607 and RM555 uploads.
 - 2026-12-23 ~15:50 CET, after the power cut: RM652 to RM657 sized. 0.13.1: RM654, RM655, RM657. 0.14: RM652 (absent species stays absent, a derived reading), RM653 part 2, RM656. 0.16: RM653 parts 1 and 3.
 - 2026-12-23 ~17:50 CET, unattended: RM658 (S253) sized into 0.14. Nothing waited in chat. Every open RM is sized or parked.
+- 2026-12-23 ~19:35 CET, unattended: the meta.csv lane's three departures ruled (PROPOSAL_0_14 § 11): `call_floor` on all of a model's rows or none; the other two kept. RM633 landed on 0.14, RM620 re-accepting.

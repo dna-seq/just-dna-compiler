@@ -125,7 +125,7 @@ from just_dna_enricher.ensembl import (
     RsidResolver,
     _grch38_base_reader,
 )
-from just_dna_enricher.eutils import EutilsClient, EutilsError
+from just_dna_enricher.eutils import EutilsClient, EutilsError, SummaryAnswers, _read_summary
 from just_dna_enricher.events import authored_event
 from just_dna_enricher.gnomad import GnomadClient, GnomadError
 from just_dna_enricher.grch37 import Grch37Client, diagnose_wrong_build, summarize_build_diagnoses
@@ -228,21 +228,31 @@ class _RecordedEutils(EutilsClient):
     The dbSNP witness reads the merge check's `esummary db=snp` records before the merge check runs, so
     both are served one fetch: the merge check is handed this client and asks only what the witness did
     not. Every uid asked is remembered, a missing one as `{}`, which `check_rsids` already reads as absent.
+    A memo hit keeps the first answer's source. Only a read from the answer store counts as a replay.
 
-    **`inner` is a caller's client (RM404)**, asked through its public `esummary`, so its pacing and its
-    transport are the ones used. The wrapper is the run's and the run closes it; `close` reaches only the
-    wrapper's own transport, never `inner`, which stays the caller's to close.
+    **`inner` is a caller's client (RM404)**, asked through its public `esummary_answers` or, if it
+    supplies only records, `esummary`. This keeps its pacing and transport even when the source is
+    unknown. The run closes the wrapper's own transport and leaves `inner` to the caller to close.
     """
 
     inner: EutilsClient | None = None
     _recorded: dict[tuple[str, str], dict[str, JsonValue]] = field(default_factory=dict, repr=False)
+    _replayed: dict[tuple[str, str], bool | None] = field(default_factory=dict, repr=False)
 
-    def esummary(self, db: str, ids: list[str]) -> dict[str, dict[str, JsonValue]]:
+    def esummary_answers(self, db: str, ids: list[str]) -> SummaryAnswers:
         wanted = [uid for uid in dict.fromkeys(ids) if (db, uid) not in self._recorded]
         if wanted:
-            fetched = (self.inner.esummary if self.inner is not None else super().esummary)(db, wanted)
-            self._recorded.update({(db, uid): fetched.get(uid, {}) for uid in wanted})
-        return {uid: self._recorded[(db, uid)] for uid in ids}
+            fetched = (
+                _read_summary(self.inner, db, wanted)
+                if self.inner is not None
+                else super().esummary_answers(db, wanted)
+            )
+            self._recorded.update({(db, uid): fetched.records.get(uid, {}) for uid in wanted})
+            self._replayed.update({(db, uid): fetched.replayed.get(uid) for uid in wanted})
+        return SummaryAnswers(
+            records={uid: self._recorded[(db, uid)] for uid in ids},
+            replayed={uid: self._replayed[(db, uid)] for uid in ids},
+        )
 
 
 @runtime_checkable

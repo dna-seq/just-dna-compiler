@@ -387,8 +387,8 @@ you want to bind a particular PGS accession and retain the base against which to
 
 ### From a paper’s supplement
 
-The supplement route drafts an additive (identity) score; a class model such as HIrisPlex's has no drafter and is
-written by hand. Start with a local copy of the paper’s table. The example used the operator's own transcription of Table S3 (not shipped; a 40-row
+The supplement route drafts an additive score or a [wide class model](ENRICHER.md#drafting-a-papers-supplementary-model-terms-012)
+such as HIrisPlex’s, with one coefficient column per non-reference class. Start with a local copy of the paper’s table. The example used the operator's own transcription of Table S3 (not shipped; a 40-row
 slice of it is the test fixture `enricher/tests/fixtures/prs_supplement/metaprs_weights.tsv`) with a coefficient
 header named `metaprs_weight`. This command appends the terms, their identity outcome and the paper’s licence row.
 Add `--dry-run` to preview or `--offline` to use only local placements.
@@ -873,10 +873,10 @@ just-dna-enricher alphagenome expression ./hfe --gene HFE --use non-commercial -
 ```
 
 ```text
-expression pass: querying 1,034,914 bp ≈ 3,104,742 SNVs; at the measured 1,091 SNVs/s that is about 47 minute(s). A whole gene plus its ±512 kb flanks is around 50 minutes, which is why this pass is not a genome-wide one.
+expression pass: querying 1,034,915 bp ≈ 3,104,745 SNVs; at the measured 1,091 SNVs/s that is about 47 minute(s). A whole gene plus its ±512 kb flanks is around 50 minutes, which is why this pass is not a genome-wide one.
 interval: 6:25575429-26610343
 plan for HFE  min_score: None  max_rows: 50000
-estimated cost: 3,104,742 SNVs, 2845.78 seconds
+estimated cost: 3,104,745 SNVs, 2845.78 seconds
 ```
 
 `--dry-run` on its own still queries. From Python the plan is `enrich_expression(..., plan_only=True)`

@@ -478,6 +478,14 @@ def draft_model_terms_(
     column: list[str] = typer.Option(
         [], help="Bind FIELD=HEADER (repeatable). An empty header leaves the field unread."
     ),
+    class_column: list[str] = typer.Option(
+        [], metavar="CLASS=HEADER", help="Bind one coefficient column per non-reference class (repeatable)."
+    ),
+    reference_class: str | None = typer.Option(None, help="Reference outcome, required with --class-column."),
+    class_sign: str | None = typer.Option(
+        None, help="Required with --class-column: class-vs-reference or reference-vs-class."
+    ),
+    intercept_row: str | None = typer.Option(None, help="Exact id of the row holding class intercepts."),
     packed: list[str] = typer.Option(
         [], metavar="FIELD", help="Read an estimate with its interval in a numeric field (repeatable)."
     ),
@@ -496,6 +504,10 @@ def draft_model_terms_(
             citation=citation,
             declared_use=_use(use),
             column=column,
+            class_column=class_column,
+            reference_class=reference_class,
+            class_sign=class_sign,
+            intercept_row=intercept_row,
             packed=packed,
             frequency_of=frequency_of,
             offline=offline,

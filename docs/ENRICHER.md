@@ -537,7 +537,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `strchive` | RM165: the STRchive repeat-locus catalogue — the `repeat_alleles.csv` band cross-check (offline, reports only) | format `binning`, compiler `load_csv_rows` |
 | `strchive_validity` | Records locus assertions for the module’s genes (RM498) | `strchive`, `gene_validity` |
 | `strchive_build` | RM165 builder: download `STRchive-loci.json` + `release.json`. Core `httpx` only, no parquet and no `[dev]` extra | `httpx` |
-| `prs_supplement_draft` | Drafts a paper’s local additive model from a supplementary table. | Ensembl resolver, compiler `draft` |
+| `prs_supplement_draft` | Drafts a paper’s local additive model, or a wide class (multinomial) model, from a supplementary table. | Ensembl resolver, compiler `draft` |
 | `strchive_draft` | RM165: STRchive → `repeat_alleles.csv` **partial** rows — identity only, bands left to a human | `strchive`, compiler `draft` |
 | `ensembl` | live Ensembl REST (the beta GraphQL leg was retired on 2026-11-04), tenacity | `httpx`, `tenacity` |
 | `key_compare` | **0.9** (the RM430 follow-up): how each keyed function compares a key with a cell on every route, `KeyCompare` (`fold` by `gene_key`, `separator` for a joined cell) and `EXACT`, and `KEY_COMPARES`, the one registry by lane, table and column that the keyed functions' local SQL and the remote holder both read (`lane_compare`). A leaf | format (`spelling`, `vrs`) |
@@ -5918,13 +5918,25 @@ module perfectly well-formed and quietly out of date.
   `RsidStatus.live_asked`. A completed live batch sets it to `True`, even when the history lane
   establishes the withdrawal, and even when the answer store replayed the id's answer: with a store on,
   the batch asks NCBI's `einfo` for dbSNP's current build once per run and replays only an answer stored
-  under that build, so no `esummary` request goes out for that id. Whether one did is in the run's
-  answer-store usage (`stored`/`live`), per source and release, not per id (RM633 proposes a per-id
-  field). If eutils could not be asked and history answers every requested
-  id, each answer carries `False`. If any id is still unanswered, the call raises
+  under that build, so no `esummary` request goes out for that id. If eutils could not be asked
+  and history answers every requested id, each answer carries `False`. If any id is still unanswered, the call raises
   `IdentifierUnavailable` as before. The default `None` means there was no live batch, as in
   `classify_rsid`, `history_status` or an offline lookup. Test for `False` explicitly to detect an
   outage. The marker leaves `warning` available for the finding about the id itself.
+
+  Since 0.14 (RM633), `RsidStatus.replayed` says how dbSNP answered **this rsID**. It is `True`
+  for an answer read from the store and `False` for one fetched from `esummary.fcgi`. Both can
+  occur in one batch. Without a completed batch, including offline and during an outage, it is
+  `None`. An injected client that supplies only `esummary` records also leaves `replayed=None`,
+  even though its completed batch sets `live_asked=True`. When the merge check reuses the placement
+  witness's record in `enrich()`, it keeps the source of the first read, including an unknown source.
+
+  The run's answer-store usage (`stored`/`live`) gives totals per source and release.
+  For the individual answers, `EutilsClient.esummary_answers(db, ids)` returns a frozen
+  `eutils.SummaryAnswers` dataclass. `SummaryAnswers.records` maps each UID to its record,
+  including a per-record error. `SummaryAnswers.replayed` maps the same UIDs to the three
+  values above. A forwarding client can forward this method to preserve attribution.
+  `EutilsClient.esummary(db, ids)` still returns the records dictionary alone.
 - **Traits and gene symbols** are module-level with no sidecar column to fill, so they get their own
   command, `just-dna-enricher check-identifiers`. HGNC uses the **exact** `fetch/symbol` and
   `fetch/prev_symbol` endpoints, never `search/` — `search/BRCA1` is fuzzy and returns 19 hits including
@@ -6144,8 +6156,34 @@ and `.ods`, OLE2 for `.xls`) and the format the drafter reads (S233).
 It reads one header line, strips a leading `#` from its first cell and matches names case-insensitively.
 Use a repeatable `--column FIELD=HEADER` to select one of two matching headers or name a paper-specific column.
 An empty or whitespace-only header in `--column FIELD=` leaves that field unread, even when a default
-header matches. Each field can appear only once. The required fields `effect_allele` and `coefficient`
-must still bind to headers.
+header matches. Each field can appear only once. Bind `effect_allele` to the allele the paper counts. For an
+additive score, bind one `coefficient` column. For a class model, bind each class column instead.
+
+**Wide class models (0.14).** Use this mode only when the paper gives one coefficient per copy of
+the counted allele, with one column per non-reference class. The drafter cannot infer that a weight
+is per allele or convert a genotype effect. It does not read long tables with a class on each row.
+
+For example, suppose the variant id column is `variant_id`, the two coefficient headers are `I` and
+`B`, and the intercepts appear together on the row labelled `offset`. For the eye model in
+`reference_examples/hirisplex`, the options would be
+`--class-column intermediate=I --class-column brown=B --reference-class blue --class-sign class-vs-reference --intercept-row offset`.
+In Python, pass `class_column=["intermediate=I", "brown=B"]`, `reference_class="blue"`,
+`class_sign="class-vs-reference"` and `intercept_row="offset"` to `draft_model_terms`.
+
+* Repeat `--class-column CLASS=HEADER` once per equation. Each label supplies the term’s
+  `phenotype`. Leave out `--phenotype` and `--column coefficient=…`.
+* Both `--reference-class CLASS` and `--class-sign` are required. Use `class-vs-reference` to keep
+  the printed signs. Use `reference-vs-class` to negate every estimate, including each intercept.
+  With `--packed coefficient` the drafter checks the interval in its printed orientation first.
+* `--intercept-row VALUE` must match exactly one value in the selected `rsid` column after trimming
+  whitespace. Use `--column rsid=HEADER` for another id header. The drafter writes a
+  `covariate=constant` term per equation from that row, without a strand lookup. Omit the option
+  and the report says **no intercept drafted**. Each equation needs a nonzero constant and at least
+  one locus term to compile.
+* In `meta.csv` the reference outcome comes first with empty `versus`. Each other outcome names
+  that reference in `versus`. All use `link=multinomial_logit` and leave `conclusion` empty.
+  The reference has no terms. Equations follow the order of the flags, with terms in input order
+  within each equation. An incompatible link or reference for that model stops the append.
 
 When the paper gives rsIDs alongside coordinates on another build, use `--column chrom= --column start=`
 to draft by rsID alone. For example, `Position` normally supplies `start` even when `Chromosome` does
@@ -6158,11 +6196,12 @@ not match any `chrom` alias. In Python, pass `column=["chrom=", "start="]` to `d
 | `start` | `chr_position`, `pos`, `position`, `bp` |
 | `effect_allele` (required) | `effect_allele`, `ea` |
 | `other_allele` | `other_allele`, `oa`, `non_effect_allele` |
-| `coefficient` (required) | `effect_weight`, `weight`, `beta`, `coefficient` |
+| `coefficient` (required for identity) | `effect_weight`, `weight`, `beta`, `coefficient` |
 | `frequency` | `allelefrequency_effect`, `eaf`, `maf`, `freq` |
 
 Use explicit bindings for PLINK’s A1 and A2 after establishing which allele the paper counted.
-The report’s **columns dropped** line names every unused column, including gene or trait labels.
+The report’s **columns dropped** line names unused columns, including gene or trait labels.
+Class reports show examples. `SupplementDraftResult.dropped_columns` retains the full list.
 **Fields left unread** counts and names the fields you explicitly skipped, even if the sheet had no
 matching header.
 A row needs an rsID or a chromosome and position. The report counts repeated loci, missing identities,
@@ -6219,14 +6258,18 @@ compiling. A single-base term leaves the allele hints empty. The local report us
 
 | Kind | Group names |
 | --- | --- |
-| `drafted` | `forward`, `flipped`, `no_witness` |
+| `drafted` | `forward`, `flipped`, `no_witness`, `constant` |
 | `stub` | Every reason in `PRS_SUPPLEMENT_STUB_REASONS` above |
 | `refused` | The reason that rejected the row. Names include field-specific refusals such as `invalid coefficient`. |
 | `dropped` | `zero coefficients dropped` |
-| `note` | `indel event needs review` |
+| `note` | `indel event needs review`, `no intercept drafted` |
 
-Count both `drafted` and `stub` for the terms offered to the append. Add `refused` and `dropped` to
-account for `rows_read`. A noted term appears twice, under its drafted arm and under the review note.
+Count both `drafted` and `stub` for the terms offered to the append. For an identity score, add
+`refused` and `dropped` to account for `rows_read`. For a wide table, `rows_read` still counts input
+rows. A shared allele refusal affects the whole row, while a bad coefficient affects only its class.
+`SupplementDraftResult.class_counts` maps each non-reference class to its term counts by append
+status, including its constant. The CLI shows a bounded sample of those classes and groups refusals
+by reason. The indel review note also appears alongside the term’s drafted group.
 The groups describe the input on every run, even when the file already holds every term.
 
 `SupplementDraftResult.report` is the compiler's `DraftReport` for `model_terms.csv`, or `None` when
@@ -6244,12 +6287,9 @@ a flip. An explicit `--frequency-of minor` withholds even an effect-named column
 
 Each append commits the paper’s annotation licence row. Unknown article terms are recorded as unknown
 for every declared use. The outcome in `meta.csv` holds the optional phenotype and citation. An identity
-model has one outcome and its terms carry an empty phenotype. The drafter writes identity models only. A class model
-(`link` `multinomial_logit`: an outcome row per class, the reference class's `versus` empty, and per other class an
-intercept and a coefficient per counted allele) has no drafter and is authored by hand, as
-`reference_examples/hirisplex` was ([RM620](ROADMAP.md#rm620--no-drafter-reads-a-class-multinomial-model-draft_model_terms-writes-one-additive-score-with-an-identity-outcome-so-a-class-models-intercepts-per-class-coefficients-and-outcome-rows-are-typed-by-hand)). Clear the outcome’s conclusion
-placeholder after review, since a scored row cannot assert a finding. Fill the allele stubs from
-independent evidence. A later draft can append missing terms while preserving a curated cell or an
+model has one outcome and its terms carry an empty phenotype. For an identity score,
+clear the outcome’s conclusion placeholder after review, since a scored row cannot assert a finding.
+Fill the allele stubs from independent evidence. A later draft can append missing terms while preserving a curated cell or an
 earlier offline stub.
 
 Python callers use `prs_supplement_draft.draft_model_terms` with an optional `LookupClients` bundle.

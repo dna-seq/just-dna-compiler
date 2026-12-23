@@ -48,6 +48,22 @@ REF and ALT for each distinct deletion in the request. `spellable_deletions_not_
 says whether that list is whole: it names a reason whenever some candidate's reference window
 could not be read, so an empty or short list is never mistaken for a complete answer. The same warning still shows only the first few examples.
 
+## 2026-12-23 — RM620: `draft-model-terms` drafts a class model from a wide supplement (a minor, for 0.14)
+
+Repeat `--class-column CLASS=HEADER` for each non-reference class and state `--reference-class` and
+`--class-sign`. The drafter writes one multinomial outcome per class and the terms for each equation.
+Name the intercept row with `--intercept-row` or the report tells you it drafted no intercepts.
+`--packed coefficient` applies to every class column. The report counts appends by class and leaves
+existing rows unchanged.
+
+## 2026-12-23 — RM633: each rsID says whether the answer store replayed dbSNP's answer (a minor, for 0.14)
+
+`check_rsids` now returns `RsidStatus.replayed` for each id. It is `True` for a stored answer,
+`False` for a fresh request and `None` when the batch failed, never ran or the client supplied
+only records. A completed batch still sets `live_asked=True`. When the placement witness and the
+merge check share a record, `enrich()` keeps the source of the first read. For the same detail by
+UID, `EutilsClient.esummary_answers` returns `SummaryAnswers` with the records and their sources.
+
 ## 2026-12-23 — RM583: a host can read each cache lane's licence sources (a minor, for 0.14)
 
 The enricher's `CacheLane.licence_sources` names the keys to look up in `licensing.TERMS_BY_SOURCE`.
@@ -75,6 +91,17 @@ A lone standard error in brackets still costs the row. The default reading is un
 record through `check_rsids`, `classify_rsid` and `lookup_variant` (the registry met it in production). It now
 reads an asked id as every other keyed reader does, so `12345`, `RS12345` and ` rs12345` are rs12345. Declaring
 the compare in `KEY_COMPARES` (parts 2 and 3) stays for 0.14.
+
+## 2026-12-23 — RM659 (S255): `enrich_expression`'s plan counts the window inclusively (a patch, for 0.13.1)
+
+`enrich_expression` priced its window as `end - start` bases, while the query it prices asks the Atlas for the
+1-based inclusive `[start, end]` (`end - start + 1` positions, the proto's `[start - 1, end)`). Every plan was one
+base short (S255: HFE 6:26092903-26092923 planned 60 SNVs, the live Atlas answered 63), and a one-base window
+planned 0 SNVs and 0 seconds. `estimated_snvs`, `estimated_seconds` and the `querying N bp` line now count
+`end - start + 1`, so each plan rises by `SNVS_PER_BASE` (3): a consumer pinning 60 for that window reads 63.
+`AtlasClient.score_interval`'s docstring said `[start, end)`; it now says both ends are inclusive. A new test
+drives the real client against a fake service that answers three SNVs per position of the interval it receives,
+and asserts the plan equals the query's candidates, for that window and for a single base.
 
 ## 2026-12-23 — the 0.13.0 derivation record names RM601 (a patch, for 0.13.1)
 
