@@ -11,8 +11,8 @@ work; /data writes normally again (october-mx sysadmin, 21:36 CET), so the worka
 
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept WT`; land 0131-* on main, 014-* on 0.14 with
   `.claude/land-build.sh`, ff `.worktrees/014` first; rerun touched tests, redirect to a file, test `$?`, push):
-  1. **0131-enricher** (7dd79a32) running since ~20:55 UTC.
-  2. **014-rm647** (d9721aa7, reviewed; wire text the lead's).
+  1. **0131-enricher**: landed on main 14c54bb7 (pushed); main merged into 0.14, b7ab52f0 (pushed).
+  2. **014-rm647** (d9721aa7): acceptance running since ~22:30 UTC.
   3. **0131-compiler** (839ef1c3, round 1 read and accepted; RM635's two residuals won't-fix): merge main in first.
   4. **0131-clients**: round 3 read and committed 977a0c2f (a private `_UnreadableStoredInterval` keeps an unreadable
      stored window apart from one not held; the four gnomAD handlers read the exception); the six named test files
@@ -26,8 +26,11 @@ work; /data writes normally again (october-mx sysadmin, 21:36 CET), so the worka
   - **014-rm496** (half 2, supplement search): raw build ended exit 0, **uncommitted**; an Opus first read is running
     (report `data/interim/review-014-rm496-r1.md`). Codex names three residuals to file (Europe PMC negative flags,
     backfill coverage past the batch, 0.11 review-build false negatives): judge each from the review, then a round 1.
-  - **014-pgs** (RM551+RM552+RM574): round 1 (classes A-I) ended and committed 130c429e unreviewed; an Opus re-review
-    is running (report `data/interim/review-014-pgs-r2.md`, verdict per class plus new findings J+). Then round 2 or accept.
+  - **014-pgs** (RM551+RM552+RM574): round 1 committed 130c429e; re-review `data/interim/review-014-pgs-r2.md`: A-I
+    fixed but J (pgs in SNAPSHOT_REPO_IDS), K1/K2 untested paths. Rulings: L, the frequency limit leaves `enrich`
+    (only the frequency pass and `enrich-and-compile --frequencies`); M, `download=False` withholds only the Hub
+    mirror, `offline` asks nobody; N7, `ScoreReport.source` a closed vocabulary plus `source_release`. Round 2 running
+    (`items014/item-pgs-r2.md`, out `codex-out/014-pgs-r2`).
 - **Cache base** (correspondence, 2026-12-23 22:00 UTC): the live base is `/just-dna-cache` on the root disk; all 13
   published lanes equal the Hub. The FASTA path below may have moved with it: check before a FASTA-gated test.
 - **Landed this session:** the meta.csv lane on 0.14 (dfb96ae0); RM663 filed on main (5031a852), RM28's Residuals names
