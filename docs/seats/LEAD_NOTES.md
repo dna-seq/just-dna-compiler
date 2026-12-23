@@ -1,24 +1,56 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 06:05 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 16:50 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-- **TONIGHT'S STATE (2026-12-23 06:05 UTC; october powers off 07:50, back ~14:30). Resume from the handoff
-  `data/interim/lead-handoff-2026-12-23b.md` and here.**
-  - **0.13.0 PUBLISHED** 05:56 UTC by the lead under D3, all three packages: cut merged into main at 7c204034, CI run
-    51255116300 green, 30 lane gates green, PyPI's six files equal SHA256SUMS, tag `v0.13.0` on 7c204034, GitHub
-    release up, INTEGRATION_0_13 and the CHANGELOG marked published. Left: the rest of the docs refresh (live
-    sentences naming the current release), the release-tags schema tests with `JUST_DNA_REQUIRE_TAGS=1`, a green CI on
-    main holding the refresh, merge main into 0.13 and 0.14 (D30; conflicts expected: RM633 r3 vs K1 in `eutils.py`;
-    INTEGRATION_0_14's old-reader table can now move to `test_old_reader_breaks.py` against v0.13.0), unlock
-    `.worktrees/0130-cut`, kit pin to v0.1.406.
-  - 0.13.1's list is the pm's (654198892, 20008c35): RM651 with RM645, RM602, RM603, RM632, RM635, RM636 and more.
-    The docs pass's four side issues are unfiled (handoff).
-  - **0.14**: RM626 landed. RM628 acceptance rerunning (the first lost 8538 tests to a rotated `/tmp/pytest-of-mau`;
-    acceptance now passes `--basetemp`, 52a35a39). RM583 and RM633 r3 reviewed, queued. RM620 raw build c71b2b14, not
-    reviewed. meta.csv lane not launched.
+- **0.13.1 building on main (2026-12-23 ~16:40 UTC, after a /clear; the notes' earlier "UTC" stamps read about an hour
+  ahead, they were CET).** Roster derived from the pm's sizing: RM651, RM645, RM654, RM419 (Ensembl pair) in Codex
+  `.worktrees/0131-clients`; RM632, RM655, RM649, RM635, RM636 in `0131-compiler`; RM602 (reproduce first), RM603,
+  RM657 in `0131-enricher`. Items `data/interim/items0131/`, logs `data/interim/codex-out/0131-*`. Each: review,
+  acceptance in the shared queue after RM633/RM620, land on main, merge main into 0.14. RM643 any patch, RM644 after
+  0.14's cut: not in this round. RM658 placed in 0.14 by the pm (5cbf88e7).
+  - **Plan hygiene owed at the 0.13.1 cut**: the patch items shipped in 0.12.1-0.12.3 (RM577-579, RM585, RM590-592,
+    RM595-597, RM614, RM617-619, RM621-623, RM627, RM629, RM631) still sit open in ROADMAP.md; `cut-release.py close`
+    moves only a minor's items. Move each shipped one to ROADMAP_HISTORY with the 0.13.1 ones (after the builds land:
+    they edit ROADMAP entries).
+  - Kit pin v0.1.409 (moved 16:45 UTC; vendored triage tools equal).
+- **STATE AT 2026-12-23 14:45 UTC** (after the power returned; the 06:52 handoff is superseded by this bullet).
+  - **0.13.0 published** (05:56 UTC). Step 10 left: **the docs refresh**, delegated to a subagent in
+    `.worktrees/docs-013` (branch `docs/0.13-refresh` off main, locked): live sentences (RELEASE_CYCLE's "none is
+    open" line and CLAUDE.md's echo of it, now `0.14`), CONSUMING "What 0.13 adds", ENRICHING's 0.13 surfaces from
+    `data/interim/scratch-2026-12-23/docs-pass-0.13-surfaces.md`, every command run on copies. When it reports: read
+    its commits, strict docs build + doc tests green, merge into main, push, then the schema tests with
+    `JUST_DNA_REQUIRE_TAGS=1` and a green CI on main holding it; unlock the worktree.
+  - **The docs pass's four side issues: done** (d8e99bb4): RM654 (hint gene/trait traceback), RM655 (roster warnings
+    name sources.csv on a licensing.csv module), RM657 (currency line lists a source twice); the fourth is no defect
+    (`source_loci` is RM387's column). The pm told (654339835) to place them.
+  - **RM628's "ordering flake" diagnosed and fixed** (5e97ff4c): acceptance's `--basetemp` sat under the worktree,
+    and `env_value`'s `find_dotenv` walked up to the clone root's `.env`. Basetemp is now
+    `~/.cache/just-dna-accept/<wt>/pytest-basetemp`. No `--known-red` needed for it any more.
+  - **0.14 acceptance queue, one at a time:** **RM583 landed** (e5df7c2d on origin/0.14; acceptance's suite green,
+    lint/format fixed in 9c579a74, the rest by hand green; touched tests 285 passed; residuals none). **RM633 r3 at
+    acceptance** since ~17:35 UTC (0.14 merged in again, pushed; log `.worktrees/014-rm633/data/interim/accept.out`;
+    the `builds` watcher says its end). Then RM620 (reviewed OK, 33fac83e; merge 0.14 in again before its acceptance).
+    At RM620's landing file its residual (the long-table class shape) and one more item: the **identity** outcome's
+    `conclusion` stub protects no decision (a scored row forbids a finding; RM619 already leaves it empty), so every
+    author clears it by hand (since RM542; patch, low).
+  - If acceptance goes red on lint/format only after a green suite, fix it in the build branch and run the remaining
+    steps by hand (ruff check, ruff format --check, key gate, mypy, strict docs build), as RM583 did.
+  - Land each with `.claude/land-build.sh`; the INTEGRATION_0_14 public-names table keeps getting split by blank
+    lines in merges: join it (0.14 itself carries one split from RM628's landing; RM620's merge fixed it on its branch).
+  - **Building in Codex since ~16:55 UTC** (base origin/0.14 3146efbe): the meta.csv lane with RM653 part 2 (the call
+    floor) added to its item (`.worktrees/014-meta`, log `data/interim/codex-out/014-meta/`), and RM656
+    (`.worktrees/014-rm656`, item `items014/item-rm656.md`, log `data/interim/codex-out/014-rm656/`). Then review,
+    acceptance in the queue. RM652 waits on the meta.csv lane landing. Later: PROPOSAL_0_14 § 10's waves.
+  - The pm placed (654347736, 0add17e7): 0.13.1 takes RM651, RM654, RM655, RM657 (beside its earlier list); 0.14 takes
+    RM652 (after the meta.csv rules), RM653 part 2 (the call floor, inside the meta.csv rules), RM656 (any wave). RM658
+    (S253) waits on the pm.
+  - Kit pin v0.1.408 (moved 2026-12-23 16:05 UTC, this session reloaded).
+  - **0.13.0's step 10 is complete**: docs refresh merged (db438501), CI 51371927733 green, pm told (654377552).
+  - Never wait, gate or relaunch on machine load (the person, 2026-12-23: "The load will never be below 40. Never!").
+  - Kit v0.1.407 is out; the clone pins v0.1.406: move with `bin/move-to-tag.py --take v0.1.407` when idle.
 
 - **Published:** 0.12.0 (the person, 2026-12-20), 0.12.1 (2026-12-21), 0.12.2 and **0.12.3** (2026-12-22, the lead under
   D3). 0.12.3: all three packages, tag `v0.12.3` on 192a2c51, CI run 51002430899 green, the 30 lane gates green,
