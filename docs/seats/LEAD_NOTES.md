@@ -38,7 +38,9 @@ Reviews in `data/interim/review-014-*.md`; item briefs in `data/interim/items014
   each with `.claude/file-item.py` on main before landing); 014-rm658, 014-rm642 (started 22:55); 014-rm665 and
   **0131-patches** off main (RM661 + RM664; RM664 touches the hash rm652 r2 touches: expect a conflict merging main
   into 0.14), started ~23:15.
-- **Next 0.14 builds:** RM266 after RM594 lands; RM607 and RM555 after 014-pgs lands, then RM608; RM609's row model;
+- **014-rm609 (row model + compiler half) running** since 23:5x UTC (`items014/item-rm609-model.md`, out
+  `codex-out/014-rm609`), beside rm652 (different files; conflicts are the landing's). Its pass is wave 4.
+- **Next 0.14 builds:** RM266 after RM594 lands; RM607 and RM555 after 014-pgs lands, then RM608; RM609's pass after RM607;
   RM378 last. `git log -S` the named surface first. Brief: `codex-build.sh prepare NAME origin/0.14`, `brief WT ITEM
   CLASS=minor RELEASE=0.14 BRANCH=0.14 PARALLEL=N DATE=$(date -u +%F) ROADMAP=docs/ROADMAP.md`, `run WT
   WT/data/interim/brief.md data/interim/codex-out/NAME`. A round's brief: `head -85` of the item's brief.md (the
