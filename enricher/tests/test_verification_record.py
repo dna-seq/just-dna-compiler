@@ -26,7 +26,7 @@ from just_dna_enricher.civic_citations import EvidenceStatusCheck
 from just_dna_enricher.cli import app
 from just_dna_enricher.enrich import _verification_records, enrich
 from just_dna_enricher.grch37 import BuildDiagnosisResult
-from just_dna_enricher.identifiers import OntologyClient
+from just_dna_enricher.identifiers import OntologyClient, RsidStatus
 from just_dna_enricher.literature import enrich_literature
 from just_dna_enricher.net import PacingGate
 from just_dna_enricher.placement import PlacementCheck
@@ -35,6 +35,7 @@ from just_dna_enricher.sequences import RefCheck
 from just_dna_enricher.verification import producer_label, ran, record_verification, skipped
 from just_dna_format import verification as verification_module
 from just_dna_format import vocab
+from just_dna_format.findings import CodedWarning
 from just_dna_format.layout import DERIVED_SUBDIR, VERIFICATION_JSON
 from just_dna_format.verification import (
     attestation_failure,
@@ -321,7 +322,7 @@ def _records_for(ref_check, build, **over):
         "clinvar_ref": None,
         "verify_rsids": False,
         "rsid_subjects": 0,
-        "rsid_findings": 0,
+        "rsid_found": [],
         "pairs": PairCheck(not_checked="nothing_to_check"),
         "pair_release": (None, None),
         "placement": PlacementCheck(not_checked="nothing_to_check"),
@@ -1027,3 +1028,57 @@ def test_the_wired_block_in_vocab_names_exactly_what_enrich_writes() -> None:
     }
 
     assert attributed == written, f"the wired block and `enrich` disagree: {sorted(attributed ^ written)}"
+
+
+# ── S256 / RM662: a record with findings says which rows ────────────────────────────────────────
+
+
+def test_every_ran_record_in_the_tier_passes_a_detail() -> None:
+    """The compile's `verification_findings_recorded` says "Read the record's `detail` for which rows"
+    for every check with findings. Two records answered `null` (`rsid_currency`, `variant_impact`); a
+    third must not be able to, so every `ran(...)` call in the enricher passes `detail=` (`None` where
+    a check cannot find anything is the call site's to say)."""
+    package = Path(inspect.getfile(identifiers_module)).parent
+    missing = []
+    for path in sorted(package.rglob("*.py")):
+        if "generated" in path.parts:
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            name = node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", None)
+            if name != "ran":
+                continue
+            keywords = {k.arg for k in node.keywords}
+            if "detail" not in keywords and None not in keywords:
+                missing.append(f"{path.relative_to(package)}:{node.lineno}")
+    assert missing == []
+
+
+def test_the_rsid_currency_record_names_its_rows_grouped_by_what_to_do() -> None:
+    warning = CodedWarning("rsid_currency_disagrees", "dbSNP and the history snapshot disagree about rs7")
+    found = [
+        RsidStatus("rs2", "merged", "rs9"),
+        RsidStatus("rs1", "withdrawn"),
+        RsidStatus("rs3", "absent"),
+        RsidStatus("rs7", "live", warning=warning),
+    ]
+    record = _records_for(
+        RefCheck([], 0),
+        BuildDiagnosisResult(not_checked="no_ref_mismatches"),
+        verify_rsids=True,
+        rsid_subjects=6,
+        rsid_found=found,
+    )["rsid_currency"]
+    assert (record.subjects, record.findings) == (6, len(found))
+    assert record.detail == (
+        "1 absent: rs3; 1 merged: rs2 → rs9; 1 rsid_currency_disagrees: rs7; 1 withdrawn: rs1"
+    )
+    clean = _records_for(
+        RefCheck([], 0),
+        BuildDiagnosisResult(not_checked="no_ref_mismatches"),
+        verify_rsids=True,
+        rsid_subjects=6,
+        rsid_found=[],
+    )["rsid_currency"]
+    assert (clean.findings, clean.detail) == (0, None)

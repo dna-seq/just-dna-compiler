@@ -4385,7 +4385,7 @@ conclusion is a real decision.
 
 ## RM662 — two verification records publish findings with no `detail`, while the compile tells the author to read it
 
-**Severity** low · **Status** open — **a patch, proposed** (S256, just-module-creator's liaison, 2026-12-23, at v0.13.0) · **Owner** enricher (`enrich.verification_records`, `alphagenome_check`) · *related* S70, RM658, `@dont-discard-computed`, `@warning-text-is-api`
+**Severity** low · **Status** open — **a patch, decided: 0.13.1** (built on main by the correspondence seat: prose in an existing field, outside every signature) (S256, just-module-creator's liaison, 2026-12-23, at v0.13.0) · **Owner** enricher (`enrich.verification_records`, `alphagenome_check`) · *related* S70, RM658, `@dont-discard-computed`, `@warning-text-is-api`
 
 **Confirmed on main after 0.13.0.** The compiler's `verification_findings_recorded` warning says "Read the record's `detail`
 for which rows" for every check with findings. Of the `ran` records the enricher writes, two can carry findings with
@@ -4400,6 +4400,8 @@ so. The reporter reproduced it three times (module-creator's `assets/dbsnp_withd
 by dbSNP's state (`merged` with the surviving id, `withdrawn`, `absent`) or, for a live id with a warning, by its warning
 code; `variant_impact` by the finding's `kind`. An AST walk asserts every `ran` call in the enricher passes `detail=`,
 so a third record cannot reopen it. `detail` is prose outside every signature, so no digest moves: a patch.
+
+**Built on main, 2026-12-23**, as above: the AST guard is red on the old code (four `ran` calls without `detail`).
 
 # Not format scope
 
