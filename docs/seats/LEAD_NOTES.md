@@ -76,9 +76,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   per-consumer lists (adds just-dna-curation for RM601/RM605), §4 known issues (RM637, RM642, RM643, RM647, RM633).
   Correspondence told to send the preview (654134056), pm told (654134130). Next: the pm opens the review rounds;
   at the cut the note gains "What changed since the preview".
-- **Not yet run on 0.13 after tonight's landings: `.claude/compare-builds.py`** (pre-tonight 8fa0f4b9 vs 9ebfd412).
-  Codex reported no reference module carries PubMind- or MITOMAP-drafted rows and RM634/RM646 touch only the enricher,
-  so nothing should move; run it before the first review round.
+- **compare-builds 8fa0f4b9 vs 9ebfd412** (2026-12-23 01:45 UTC): 24 of 24 modules, nothing moved.
 - **RM647** (dbsnp_history, S247 from the registry) is the pm's to size; correspondence relays the registry's extra cases.
 - **A FASTA-gated test wants the NCBI FASTA** (`/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna`):
   Ensembl's primary assembly fails NC_000010.11's refget digest (recomputed: SQ.P6q4..., IUPAC written as N). The file is
