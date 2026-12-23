@@ -153,6 +153,9 @@ Open, in order:
    through module-creator's liaison).
    **Registry: read and probed, nothing found** (654175102, its 2dfe4ea: full suite on 9ebfd412 green but its own
    git-pin deploy test; 9ebfd412..d537508f moves nothing it imports). Module-creator and lite: no report yet.
+   **0.13.0 merged into main at 7c204034 (05:20 UTC)**; the lead holds every push to main until its CI is done
+   (654192448, answered 654192900): commit locally, push only on the lead's word. The diff goes out at the publish
+   (the pypi watcher's line), not at the merge.
 0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.
