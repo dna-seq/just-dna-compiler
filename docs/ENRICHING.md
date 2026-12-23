@@ -873,10 +873,10 @@ just-dna-enricher alphagenome expression ./hfe --gene HFE --use non-commercial -
 ```
 
 ```text
-expression pass: querying 1,034,914 bp ≈ 3,104,742 SNVs; at the measured 1,091 SNVs/s that is about 47 minute(s). A whole gene plus its ±512 kb flanks is around 50 minutes, which is why this pass is not a genome-wide one.
+expression pass: querying 1,034,915 bp ≈ 3,104,745 SNVs; at the measured 1,091 SNVs/s that is about 47 minute(s). A whole gene plus its ±512 kb flanks is around 50 minutes, which is why this pass is not a genome-wide one.
 interval: 6:25575429-26610343
 plan for HFE  min_score: None  max_rows: 50000
-estimated cost: 3,104,742 SNVs, 2845.78 seconds
+estimated cost: 3,104,745 SNVs, 2845.78 seconds
 ```
 
 `--dry-run` on its own still queries. From Python the plan is `enrich_expression(..., plan_only=True)`

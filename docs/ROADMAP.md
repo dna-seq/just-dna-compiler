@@ -4336,7 +4336,7 @@ outcome.
 
 ## RM659 — `enrich_expression`'s plan prices an inclusive window as `end - start` bases, one short, and a one-base window as free
 
-**Severity** low · **Status** open — **a patch, proposed** (S255, just-module-creator's liaison, 2026-12-23, at v0.13.0) · **Owner** enricher (`expression`, `atlas_client`) · *related* RM610, RM566, `@start-1based`
+**Severity** low · **Status** open — **a patch, decided: 0.13.1** (built on main by the correspondence seat, a slip of one base with no surface change) (S255, just-module-creator's liaison, 2026-12-23, at v0.13.0) · **Owner** enricher (`expression`, `atlas_client`) · *related* RM610, RM566, `@start-1based`
 
 **Confirmed on main after 0.13.0.** `enrich_expression` sets `estimated_snvs = max(0, end - start) * SNVS_PER_BASE`, and
 `_cost_note` prints `querying {end - start} bp`. The query it prices asks `AtlasClient.iter_interval` for
@@ -4352,6 +4352,8 @@ same `end - start`, so it could not see the defect.
 `[start, end]`, both inclusive; the test derives the width from the interval the real client sends, and pins the
 one-base window at `SNVS_PER_BASE`. `estimated_snvs` and `estimated_seconds` move by one base's worth on every plan: a
 consumer pinning 60 for the reporter's window reads 63 (module-creator said it re-pins at the fix).
+
+**Built on main, 2026-12-23**, as above: the new test is red on the old code (60 against 63, 0 against 3).
 
 # Not format scope
 
