@@ -977,7 +977,7 @@ def _run_enrichment(
         )
 
     # Every table that can ask for a coordinate, not just variants.csv (a PGx module has none).
-    authored_rows = _subject_rows(spec_dir, variants, genome_build)
+    authored_rows = _subject_rows(spec_dir, variants, genome_build, recorded_rows=recorded_rows)
     subjects = _deduplicated(authored_rows)
     haplotype_alts = _haplotype_alts(authored_rows)
     # Read off the recorded rows before anything below edits one, and out of every count below (RM569).
@@ -3448,6 +3448,7 @@ def _run_enrichment(
             ipd_imgt_hla.record_attribution(
                 spec_dir, hla.release, hla.notice, hla.licence_text, error=EnrichmentError
             )
+        asked_ids = set(asked)
         record_verification(
             _verification_records(
                 hla=hla,
@@ -3480,7 +3481,10 @@ def _run_enrichment(
                 civic_ref=civic_ref,
                 verify_rsids=verify_rsids,
                 rsid_subjects=len(asked),
-                rsid_findings=len({s.rsid for s in [*stale_rsids, *rsid_warnings]} & set(asked)),
+                # One status per asked id; a stale id's state outranks a warning on it.
+                rsid_found=list(
+                    {s.rsid: s for s in [*rsid_warnings, *stale_rsids] if s.rsid in asked_ids}.values()
+                ),
                 rsid_unanswered=rsid_unanswered,
                 written_only=verify_written_only,
                 pairs=pair_check,

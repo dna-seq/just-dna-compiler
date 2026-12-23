@@ -484,7 +484,7 @@ def unchecked_sentences(check: CurrencyCheck) -> list[str]:
         by_reason.setdefault(leg.unchecked or "unreachable", []).append(leg)
     return [
         f"{len(by_reason[reason])} recorded release(s) unchecked ({reason}): "
-        + examples([f"{c.source} {c.recorded}" for c in by_reason[reason]])
+        + examples([f"{c.source}/{c.layer} {c.recorded}" for c in by_reason[reason]])
         for reason in sorted(by_reason)
     ]
 
