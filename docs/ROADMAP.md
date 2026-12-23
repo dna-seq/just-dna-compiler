@@ -4403,6 +4403,22 @@ so a third record cannot reopen it. `detail` is prose outside every signature, s
 
 **Built on main, 2026-12-23**, as above: the AST guard is red on the old code (four `ran` calls without `detail`).
 
+## RM663 — twelve of the phase rule's seventeen test cases are reconstructed, not the probe's own
+
+**Severity** low · **Status** open — **a minor, proposed** (RM28's residual, the lead, 2026-12-23; the test exists on `0.14` only until its cut) · **Owner** format (`schema/tests/test_meta_phase.py`) · *related* RM28, RM649
+
+**What happens.** `docs/probes/VCF_PHASING.md` § 2 measured the "in trans" rule on 17 small cases built from the VCF
+spec's rules, each with its answer written first: a slot-and-block reader got 5 wrong, the haplotype-name reader 0.
+The probe's reader was a throwaway and its 17 inputs were not kept. RM28's build (on `0.14`) wrote
+`schema/tests/test_meta_phase.py` with 17 cases for `just_dna_format.meta.in_trans`: the 5 named in § 2 (their ids
+open `§2`) and 12 reconstructed from the section's prose. The test is green, but nothing shows its 12 are the
+probe's 12, so the "0 of 17" in § 2 is not yet a claim the suite holds.
+
+**Fix.** Recover the probe's 17 inputs (the session that ran it, 2026-12-23, before 856219a2; its scratch or transcript)
+and compare them with the test's. Where one differs, add the probe's case beside the reconstructed one, its expected
+answer the one the probe wrote first, and say in § 2 which cases the suite carries. If they cannot be recovered, say
+so in § 2 ("the suite's 12 others are reconstructed") and close this as that.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
