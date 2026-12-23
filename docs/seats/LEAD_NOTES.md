@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 16:50 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 17:35 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -16,6 +16,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     moves only a minor's items. Move each shipped one to ROADMAP_HISTORY with the 0.13.1 ones (after the builds land:
     they edit ROADMAP entries).
   - Kit pin v0.1.409 (moved 16:45 UTC; vendored triage tools equal).
+  - **17:35 UTC (reset at 300k; handoff `data/interim/lead-handoff-2026-12-23d.md`):** RM633 landed on 0.14 (0b8cb3ef,
+    pushed, touched tests 1350 passed). RM620 at acceptance since 17:32, then RM656. meta.csv lane raw at a561ccab,
+    review pending. `0131-clients` raw at its branch head, Codex review round 1 running (callers must withhold a
+    subject esummary/gnomAD now omit). october may reboot 20:15-21:15 UTC: all pushed by 20:00.
   - **0.14 at 17:15 UTC:** main merged into 0.14 (6e901cae, schema suite green). RM656 reviewed and committed
     (9e9b28c2: lead fix, `_deletion_spelling` returns (REF, ALT)), 0.14 merged in, Built paragraph under main's entry
     (2ca2f391, pushed). RM620 has 0.14 merged in (a7443766, pushed). **Acceptance queue: RM633 (running), RM620,
