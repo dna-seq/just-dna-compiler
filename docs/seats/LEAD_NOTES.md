@@ -9,8 +9,8 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   and use `uv run --no-sync --offline` for tests (/data hangs since its reformat; the sysadmin moves uv's cache to
   /cache later); `data/interim/uv-cache-tmp` is mine to delete once no run uses it. october may reboot 20:15-21:15:
   a run killed by it is restarted.
-  - **Acceptance queue (one at a time):** RM656 (running since 18:45, fe500adc: my fix, the not-checked reason says
-    whether the list is whole) → **meta.csv lane** (78494abe) → **0131-clients** (cac5224f, target main). Land with
+  - **RM656 landed** on 0.14 (d7f41469, pushed; touched tests 95 passed; residuals none). **Acceptance queue:**
+    **meta.csv lane** running since ~19:45 (ff802663, 0.14 merged in) → **0131-clients** (cac5224f, target main). Land with
     `.claude/land-build.sh` (0.14: ff `.worktrees/014` first; main: the primary checkout), join INTEGRATION_0_14's
     public-names table if a merge splits it, rerun touched tests, push.
   - **meta.csv lane at landing:** file RM28's residual (recover the phase probe's 17 original inputs; 12 of
