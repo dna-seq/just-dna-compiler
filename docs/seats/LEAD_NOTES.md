@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 06:52 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 07:00 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -9,17 +9,22 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   `data/interim/lead-handoff-2026-12-23b.md` and here.**
   - **0.13.0 PUBLISHED** 05:56 UTC by the lead under D3, all three packages: cut merged into main at 7c204034, CI run
     51255116300 green, 30 lane gates green, PyPI's six files equal SHA256SUMS, tag `v0.13.0` on 7c204034, GitHub
-    release up, INTEGRATION_0_13 and the CHANGELOG marked published. Left: the rest of the docs refresh (live
-    sentences naming the current release), the release-tags schema tests with `JUST_DNA_REQUIRE_TAGS=1`, a green CI on
-    main holding the refresh, merge main into 0.13 and 0.14 (D30; conflicts expected: RM633 r3 vs K1 in `eutils.py`;
-    INTEGRATION_0_14's old-reader table can now move to `test_old_reader_breaks.py` against v0.13.0), unlock
-    `.worktrees/0130-cut`, kit pin to v0.1.406.
+    release up, INTEGRATION_0_13 and the CHANGELOG marked published; tag-requiring schema tests green on main; merged
+    into 0.14 (259321ef); `.worktrees/0130-cut` unlocked; kit pin v0.1.406. The `0.13` branch is fully in main and
+    stays as a record (no more commits; its worktree `.worktrees/013` is unlocked for the person). **The 0.13.0 wheel's
+    `DERIVATION_RECORDS["0.13.0"]` is empty by mistake**: RM601 is a corrected derivation; fixed on main for 0.13.1
+    (66e03889), the release notes say so, pm and correspondence told. **Left of step 10**: the docs refresh's live
+    sentences, and the 0.13 surfaces the guides lack: `data/interim/scratch-2026-12-23/docs-pass-0.13-surfaces.md`
+    (also the docs pass's four side issues to verify and file).
   - 0.13.1's list is the pm's (654198892, 20008c35): RM651 with RM645, RM602, RM603, RM632, RM635, RM636 and more.
     The docs pass's four side issues are unfiled (handoff).
   - **0.14** (holds main and 0.13.0 since 259321ef): RM626 and **RM628 landed** (3146efbe). RM583 and RM633 r3
     reviewed, queued for acceptance (one at a time; acceptance now passes `--basetemp`, 52a35a39, after a rotated
     `/tmp/pytest-of-mau` lost 8538 tests). RM620 raw build c71b2b14, not reviewed. meta.csv lane not launched. An
-    ordering flake to file: `test_no_key_anywhere_refuses` reached Google in RM628's suite, passes alone.
+    ordering flake to file: `test_no_key_anywhere_refuses` reached Google in RM628's suite; passes alone, and after
+    `test_cache_verify.py` serially, so the leaking test is unknown. **RM633 r3 was reviewed on the old base**: 0.14
+    now carries K1's `eutils.py`, so merge 0.14 into it and re-read that hunk before its acceptance. The handed
+    handoff (`…-lead-handoff-2026-12-23b.md`) is a 06:52 snapshot: where it and these notes differ, these win.
 
 - **Published:** 0.12.0 (the person, 2026-12-20), 0.12.1 (2026-12-21), 0.12.2 and **0.12.3** (2026-12-22, the lead under
   D3). 0.12.3: all three packages, tag `v0.12.3` on 192a2c51, CI run 51002430899 green, the 30 lane gates green,
