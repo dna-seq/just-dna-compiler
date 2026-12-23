@@ -95,7 +95,9 @@ from just_dna_enricher.net import (
     UnexpectedJsonShape,
     _jittered_backoff,
     _json_array,
+    _json_number,
     _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -382,10 +384,10 @@ class GwasCatalogClient:
         """
         try:
             payload = self._get(self.stats_url)
-        except GwasError as exc:
+            date = _json_text(payload.get("date"), expected="GWAS release date")
+        except (GwasError, UnexpectedJsonShape) as exc:
             logger.warning("GWAS Catalog did not state its release (%s); the rows name none.", exc)
             return None
-        date = payload.get("date") if isinstance(payload, dict) else None
         return date.strip() if isinstance(date, str) and date.strip() else None
 
     def association_pages(self, rsid: str) -> list[list[JsonDict]]:
@@ -412,7 +414,15 @@ class GwasCatalogClient:
                     # Anything else without associations is a shape this pass does not model, and
                     # returning `[]` for it would record a definite "no associations".
                     page = _json_object(payload.get("page"), expected="page", null_as_empty=True)
-                    if page.get("totalElements") == 0:
+                    if (
+                        _json_number(
+                            page.get("totalElements"),
+                            expected="page.totalElements",
+                            integer=True,
+                            nullable=False,
+                        )
+                        == 0
+                    ):
                         pages.append([])
                         break
                     raise GwasError(
@@ -500,7 +510,10 @@ def _allele_for(names: list[JsonValue], rsid: str) -> tuple[str | None, str | No
     necessarily this module's variant: taking it would state rs1's allele against rs2's row. So the
     entry is matched on its rsID, and when none matches the allele is withheld — never borrowed.
     """
-    parsed = [_parse_risk_allele(str(name)) for name in names if name]
+    parsed = [
+        _parse_risk_allele(_json_text(name, expected="snp_effect_allele entry", nullable=False))
+        for name in names
+    ]
     for reported, allele in parsed:
         if reported and reported.lower() == rsid.lower():
             return reported, allele
@@ -623,10 +636,15 @@ def _verbatim_or_none(value: object) -> str | None:
 def _first_link(association: JsonDict, name: str) -> str | None:
     try:
         links = _json_object(association.get("_links"), expected="_links", null_as_empty=True)
-        link = _json_object(links.get(name), expected=f"a {name} link", null_as_empty=True).get("href")
+        if name not in links:
+            return None
+        link = _json_object(links[name], expected=f"a {name} link")
+        href = _json_text(link.get("href"), expected=f"{name}.href", nullable=False).split("{")[0]
+        if not href.strip():
+            raise UnexpectedJsonShape(f"Expected a nonempty {name}.href")
     except UnexpectedJsonShape as exc:
         raise GwasError(f"GWAS Catalog links: {exc}") from exc
-    return str(link).split("{")[0] if link else None
+    return href
 
 
 def _ancestry(payload: JsonDict) -> str | None:
@@ -639,15 +657,16 @@ def _ancestry(payload: JsonDict) -> str | None:
         entries = _json_object(payload.get("_embedded"), expected="_embedded", null_as_empty=True).get(
             "ancestries"
         )
-        groups = {
-            str(g.get("ancestral_group") or "").strip()
-            for entry in _json_array(entries, expected="ancestries", null_as_empty=True)
-            if isinstance(entry, dict)
-            for g in _json_array(
+        groups: set[str] = set()
+        for raw in _json_array(entries, expected="ancestries", null_as_empty=True):
+            entry = _json_object(raw, expected="an ancestries entry")
+            for item in _json_array(
                 entry.get("ancestral_groups"), expected="ancestral_groups", null_as_empty=True
-            )
-            if isinstance(g, dict)
-        }
+            ):
+                group = _json_object(item, expected="an ancestral_groups entry")
+                label = _json_text(group.get("ancestral_group"), expected="ancestral_group")
+                if label:
+                    groups.add(label.strip())
     except UnexpectedJsonShape as exc:
         raise GwasError(f"GWAS Catalog ancestry: {exc}") from exc
     named = sorted(g for g in groups if g and g.upper() != _NOT_REPORTED)
@@ -661,15 +680,13 @@ def _trait_facts(association: JsonDict) -> dict[str, str | None]:
     parallel to `trait_efo_id`. v2's `reported_trait` is the study's own wording and is not read.
     """
     try:
-        traits = [
-            t
-            for t in _json_array(association.get("efo_traits"), expected="efo_traits", null_as_empty=True)
-            if isinstance(t, dict)
-        ]
+        labels, ids = [], []
+        for item in _json_array(association.get("efo_traits"), expected="efo_traits", null_as_empty=True):
+            trait = _json_object(item, expected="an efo_traits entry")
+            labels.append((_json_text(trait.get("efo_trait"), expected="efo_trait") or "").strip())
+            ids.append((_json_text(trait.get("efo_id"), expected="efo_id") or "").strip())
     except UnexpectedJsonShape as exc:
         raise GwasError(f"GWAS Catalog traits: {exc}") from exc
-    labels = [str(t.get("efo_trait") or "").strip() for t in traits]
-    ids = [str(t.get("efo_id") or "").strip() for t in traits]
     return {
         "trait": ", ".join(x for x in labels if x) or None,
         "trait_efo_id": ", ".join(x for x in ids if x) or None,
@@ -1058,7 +1075,20 @@ def _build_row(
     `ValidationError` is caught narrowly and reported as a skip rather than allowed to escape as a
     pydantic traceback: a CLI printing one has told the operator nothing they can act on.
     """
-    association_id = association.get("association_id")
+    try:
+        association_id = association.get("association_id")
+        if not isinstance(association_id, str):
+            _json_number(association_id, expected="association_id", integer=True)
+        for field_name in ("range", "accession_id", "pubmed_id", "beta"):
+            _json_text(association.get(field_name), expected=field_name)
+        for field_name in ("p_value", "pvalue_mantissa", "or_per_copy_num"):
+            _json_number(association.get(field_name), expected=field_name)
+        _json_number(association.get("pvalue_exponent"), expected="pvalue_exponent", integer=True)
+        frequency = association.get("risk_frequency")
+        if not isinstance(frequency, str):
+            _json_number(frequency, expected="risk_frequency")
+    except UnexpectedJsonShape as exc:
+        raise GwasError(f"GWAS Catalog association for {rsid}: {exc}") from exc
     if association_id is None:
         self_link = _first_link(association, "self")
         association_id = self_link.rstrip("/").rpartition("/")[2] if self_link else None

@@ -270,6 +270,149 @@ def test_numeric_refusals_after_minus_fold(
     assert not (spec / "model_terms.csv").exists()
 
 
+@pytest.mark.parametrize(
+    "cell",
+    [
+        "-0.12 (-0.14, -0.097)",
+        "-0.12 [-0.14; -0.097]",
+        "-0.12 (-0.14 to -0.097)",
+        "-0.12 [-0.14 - -0.097]",
+        "-0.12 (-0.14--0.097)",
+        "−0.12 [−0.14–−0.097]",
+        "-0.12 (95% CI: -0.14, -0.097)",
+        "-0.12 [90% CI -0.14 to -0.097]",
+        "-0.12 99% CI (-0.14, -0.097)",
+        "-1.2e−1(-1.4e-1--9.7e-2)",
+        "-.12 [-.12, -.12]",
+    ],
+)
+def test_packed_estimate(spec: Path, cell: str) -> None:
+    path = spec.parent / "terms.tsv"
+    path.write_text(f"rsid\tea\tbeta\nrs1\tA\t{cell}\n")
+    result = draft_model_terms(
+        spec,
+        path,
+        model="metaPRS",
+        source=PAPER,
+        declared_use="unstated",
+        packed=["coefficient"],
+        offline=True,
+    )
+    assert result.packed_cells == 1 and result.refused == 0
+    (row,) = read(spec / "model_terms.csv")
+    assert float(row["coefficient"]) == -0.12
+
+
+def test_packed_plain_numbers(spec: Path) -> None:
+    with FIXTURE.open() as handle:
+        weights = {
+            row["# rsid"]: float(row["metaprs_weight"])
+            for row in csv.DictReader(handle, delimiter="\t")
+            if float(row["metaprs_weight"]) != 0
+        }
+    result = draft_model_terms(
+        spec,
+        FIXTURE,
+        model="metaPRS",
+        source=PAPER,
+        declared_use="unstated",
+        column=["coefficient=metaprs_weight"],
+        packed=["coefficient"],
+        offline=True,
+    )
+    assert result.packed_cells == 0
+    assert {r["rsid"]: float(r["coefficient"]) for r in read(spec / "model_terms.csv")} == weights
+
+
+def test_packed_refusals(spec: Path) -> None:
+    cells = [
+        "0.12 ± 0.01",
+        "0.12 (0.003)",
+        "0.12 (0.13, 0.14)",
+        "0.12 [0.1, 0.11]",
+        "0.12 (0.10, 0.14]",
+        "0.12 (0.10, 0.14) (0.11, 0.13)",
+        "0.12 (0.1—0.2)",
+        "0.12 (0.10, 0.14) text",
+        "0.12 (0.1, inf)",
+        "0.12 (0.120000000000000001, 0.13)",
+        "0.12 (0.14, 0.10)",
+        "text",
+    ]
+    path = spec.parent / "terms.tsv"
+    rows = {f"rs{i}": cell for i, cell in enumerate(cells, 1)}
+    path.write_text("rsid\tea\tbeta\n" + "".join(f"{rsid}\tA\t{cell}\n" for rsid, cell in rows.items()))
+    result = draft_model_terms(
+        spec,
+        path,
+        model="metaPRS",
+        source=PAPER,
+        declared_use="unstated",
+        packed=["coefficient"],
+        offline=True,
+    )
+    reason = "coefficient not an estimate with its interval"
+    rejected = [f"{rsid} {cell!r}" for rsid, cell in rows.items()]
+    assert result.groups == {reason: rejected}
+    assert result.group_kinds == {reason: "refused"}
+    assert result.refused == len(rows) and result.packed_cells == 0
+    assert [line for line in result.lines() if "not an estimate with its interval" in line] == [
+        f"{reason}: {len(rows)} ({examples(rejected)})"
+    ]
+    assert not (spec / "model_terms.csv").exists()
+
+
+def test_packed_cli(spec: Path) -> None:
+    path = spec.parent / "bell.tsv"
+    path.write_text(
+        "rsid\tchr\tbp\tea\tEffect in SD (95% CI) #4\teaf\n"
+        "rs1\t1\t12 [11,13]\tA\t-0.12 (-0.14, -0.097)\t0.3 (0.2 to 0.4)\n"
+        "rs2\t1\t13\tA\t0.21\t\n"
+    )
+    opts = ("--offline", "--column", "coefficient=Effect in SD (95% CI) #4")
+    packed = ("--packed", "coefficient", "--packed", "frequency", "--packed", "start")
+    output = invoke(spec, path, *opts, *packed)
+    assert "3 packed cells" in output.splitlines()[0]
+    assert {
+        (r["rsid"], r["coefficient"], r["effect_allele_frequency"], r["start"])
+        for r in read(spec / "model_terms.csv")
+    } == {("rs1", "-0.12", "0.3", "12"), ("rs2", "0.21", "", "13")}
+    before = contents(spec)
+    assert "0 terms added" in invoke(spec, path, *opts, *packed)
+    assert contents(spec) == before
+
+
+def test_packed_only_named_fields_and_withheld_frequency(spec: Path) -> None:
+    path = spec.parent / "terms.tsv"
+    path.write_text("rsid\tea\tbeta\tmaf\nrs1\tA\t-0.12 (-0.14, -0.097)\t0.3\nrs2\tA\t1\t0.3 [0.2,0.4]\n")
+    output = invoke(spec, path, "--offline", "--packed", "frequency")
+    assert "invalid coefficient: 1" in output and "frequency withheld: 1" in output
+    (row,) = read(spec / "model_terms.csv")
+    assert row["rsid"] == "rs2" and row["effect_allele_frequency"] == ""
+
+
+def test_unknown_packed_field_before_read(spec: Path) -> None:
+    with pytest.raises(DraftError, match="unknown --packed field") as error:
+        draft_model_terms(
+            spec,
+            spec.parent / "absent.tsv",
+            model="metaPRS",
+            source=PAPER,
+            declared_use="unstated",
+            packed=["coefficient", "rsid"],
+        )
+    assert "'rsid'" in str(error.value) and "coefficient, frequency, start" in str(error.value)
+    path = spec.parent / "empty.tsv"
+    path.touch()
+    output = invoke(spec, path, "--packed", "beta", success=False)
+    assert "unknown --packed field 'beta'" in output
+
+
+def test_packed_help() -> None:
+    help_text = CliRunner().invoke(app, ["draft-model-terms", "--help"])
+    assert "Read an estimate with its interval" in " ".join(help_text.output.replace("│", " ").split())
+
+
 def test_rows_before_strand(spec: Path, sites: Sites) -> None:
     path = spec.parent / "bad.csv"
     path.write_text(

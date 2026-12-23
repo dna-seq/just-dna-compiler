@@ -1,14 +1,14 @@
 # Integrating 0.13 — what changed against the 0.12 surfaces
 
-**Complete for the preview** (2026-12-23), at the merge of the row's last item, RM646, into the `0.13` branch. It was
+**Published** to PyPI on 2026-12-23 as 0.13.0, all three packages, tag `v0.13.0` on 7c204034. **Complete for the release** (the 0.13.0 cut); it was complete for the preview at the merge of the row's last item, RM646, into the `0.13` branch, and § 5 names what changed since. It was
 reopened there on 2026-12-21, after the 0.12.0 re-cut (D22) shipped everything the branch had built, and grew as
 each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). It is written in the shape of
-[INTEGRATION_0_12.md](INTEGRATION_0_12.md), for the four consumers named there, **just-dna-registry**,
+[INTEGRATION_0_12.md](history/INTEGRATION_0_12.md), for the four consumers named there, **just-dna-registry**,
 **just-dna-lite**, **just-dna-pipelines** (inside just-dna-lite) and **just-module-creator**, and for
 **just-dna-curation**, which reported two of its items.
 
 **What 0.13 is.** An odd minor (fixes and decided work, RELEASE_CYCLE.md § Tic/tac), scoped in
-[ROADMAP_0_13.md](ROADMAP_0_13.md). Its whole row is built; each item's section below says what merged. 0.12's patches are already in it: the branch
+[ROADMAP_0_13.md](history/ROADMAP_0_13.md), closed at the cut. Its whole row is built; each item's section below says what merged. 0.12's patches are already in it: the branch
 holds `main`.
 
 **It runs the consumers' preview** (D25, decided by the pm on 2026-12-21). A fix minor normally skips the preview, but
@@ -85,7 +85,10 @@ Each item of the row, as it merged into the `0.13` branch.
 - **RM646.** If you caught `TypeError` or `AttributeError` on a malformed JSON reply, catch the
   client's own error instead. The client chains `just_dna_enricher.net.UnexpectedJsonShape` (a
   `TypeError` subclass) as the cause or withholds the answer. The PMC ID converter omits unreadable
-  records and withholds the batch on invalid JSON.
+  records and withholds the batch on invalid JSON. This includes checks on individual values.
+  A malformed GWAS paging link raises `GwasError`. An unreadable ClinVar-GKM index raises
+  `ClinVarGkmError` or leaves the lag unknown with a warning. A corrupt Ensembl answer in the
+  store is withheld on replay (LD raises `LdError`), including on repeat lookups in that run.
 
 <!-- no-integration: RM638: a test-only change (the strand test's stub narrowing); nothing a consumer calls moved -->
 
@@ -229,9 +232,11 @@ Each item of the row, as it merged into the `0.13` branch.
 
 - **RM624 (S237).** ClinVar, MITOMAP and PubMind now write `direction` (`risk` or `neutral`) and
   `stat_significance=unknown` alongside a definite call's `state`. A stubbed `state` carries neither.
-  A fresh draft with folded calls has a different `content_signature` from a pre-0.13 draft of the
-  same records. Re-drafting leaves existing rows untouched. Once placeholders are filled, definite
-  calls from all three sources report `needs_upgrade=False`.
+  CIViC already writes `direction` and `state` (`risk` or `protective`) and now writes
+  `stat_significance=unknown` alongside them. It leaves `clin_sig` blank. For all four sources,
+  these additions change `content_signature` for fresh drafts of the same records. Re-drafting
+  leaves existing rows untouched. Once placeholders are filled, rows with a direction supplied
+  by the drafter report `needs_upgrade=False`.
 
 - **RM640 and RM641.** If you display `pathogenic=True` as “ClinVar says so”, change that label.
   Both `pathogenic` and `benign` mirror the row's `clin_sig` from whichever source made the call.
@@ -256,6 +261,10 @@ Each item of the row, as it merged into the `0.13` branch.
 1. **Format first, in every reader of a 0.13 manifest or verification record** (§ 1, old-reader breaks): raise
    `just-dna-format>=0.13.0` first. A 0.12 format refuses every `VerificationRecord` a 0.13 enricher writes (its
    `drafted_copies` field, RM560) and every manifest whose summary carries one of the four new warning codes.
+   An enricher or compiler still at 0.12.x keeps importing under a 0.13 format (and a 0.12.x enricher under a 0.13
+   compiler): the six private names 0.12.x imports across the tiers, renamed public by RM544, stay as aliases until
+   the next major, and `schema/tests/test_last_release_cross_tier_imports.py` checks every cross-tier name the newest
+   release imports (0.13 review round 1, C1).
 2. **Then the compiler and the enricher**, all on `>=0.13.0`.
 3. **`uv lock`**, regenerated, committed with the floors.
 4. **Ask both release questions for what you hold**: `needs_recompile(stamp, "0.13.0")` and
@@ -301,8 +310,9 @@ The consumer RM613 (S227) and RM624 (S237) were built for.
 
 **Check**
 
-3. A fresh ClinVar, MITOMAP or PubMind draft is no longer born `needs_upgrade` once its placeholders are filled
-   (RM624, RM640); existing modules keep their flag until re-drafted.
+3. Fill the placeholders in a fresh ClinVar, MITOMAP, PubMind or CIViC row with a drafted direction.
+   Check that `needs_upgrade` is false (RM624, RM640). Re-drafting in place preserves existing rows
+   and their upgrade status.
 4. `content_signature` moves on modules with a DOI or CURIE cell spelled off its key form (RM545 part 1): a module it
    serves may read as changed on recompile with no authored edit.
 5. Its `just_dna_compiler.compiler._TABLE_KINDS` import still works; `TABLE_KINDS` is the public name (RM544).
@@ -369,6 +379,31 @@ Each line names the `RMn` that carries it. Filed while 0.13 was built, open at t
 - **A live CPIC recommendation carries the whole per-gene activity-score map** where the snapshot route carries the
   gene's score as text (RM642).
 - **`placement.locus_key` reads a missing `ref` or `alts` as the text `None`** (RM643).
-- **`dbsnp_history` declares no rsID compare, and its reader reads a bare number as another rsID** (RM647; filed
-  2026-12-23, its patch part proposed).
+- **`dbsnp_history` declares no rsID compare in `KEY_COMPARES`** (RM647 parts 2 and 3, planned for 0.14). Part 1, its
+  reader taking a bare number such as `12345` for rs345, is fixed in 0.13: it landed on `main` as a patch and the
+  branch holds `main`.
 - **`RsidStatus.live_asked` reads `True` for an rsID the answer store replayed** (RM633, planned for 0.14).
+- **One malformed reply for one variant can make the frequency pass report gnomAD as unreachable**, losing the other
+  variants' answers in that call; an E-utilities summary batch behaves the same, and a corrupt stored seqrepo interval
+  raises a bare `TypeError`. A rerun asks again. No such reply has been seen from either service (RM651, review round
+  2's R2-A and R2-B, the first patch after 0.13.0).
+
+## 5. What changed since the preview
+
+The preview went out at d537508f on the `0.13` branch (2026-12-23). The release adds, item by item:
+
+- **RM646, finished (review round 1, K1 with C2 and C3).** Every network client now reads each value inside a JSON reply,
+  not only the containers: a number where text belongs, a null list member or a boolean read as a number raises the
+  client's own error, or withholds that one subject where the client withholds. A malformed GWAS paging link raises
+  `GwasError` instead of ending a download early. The ClinVar-GKM index and manifest refuse a non-object instead of
+  reading it as unstated. A corrupt answer-store entry raises the Ensembl client's own error and is remembered as
+  rejected for the rest of that run only, so a repaired entry is read by the next run. A host that catches each
+  client's error type needs no change; one that relied on a stringified value now sees the refusal.
+- **RM624, CIViC too (review round 1, C4).** CIViC drafts now write `stat_significance=unknown` beside `direction` and
+  `state`, so a filled CIViC draft is not born `needs_upgrade`. Fresh CIViC drafts move `content_signature`;
+  existing rows are untouched.
+- **No `assert` in shipped code (review round 1, C5).** The twelve left became explicit raises with the same
+  condition, so `python -O` no longer removes a check.
+- **From `main`:** RM647 part 1 (above, § 4) and S249's reworded `conclusion_lay` and `conclusion_concise`
+  descriptions (no value, check or key changes).
+- **Review round 2** found no blocker; its three classes go to the first patch (RM651, § 4).

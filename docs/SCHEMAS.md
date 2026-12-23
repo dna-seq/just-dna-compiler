@@ -275,9 +275,9 @@ reason its `source` column is inside its fact set while everywhere else `source`
   they are `authoring_reference()` and the constants themselves (`@fieldnames-from-model`); what a
   hand-kept table can carry without rotting is the count, the openness and what the set is *for*.
   Walked by `test_schemas_vocabulary_roster.py`, so a new vocabulary joins by existing.
-  For the members added since v0.11.0 and the records an older reader rejects, see the
-  [0.12 upgrade note](INTEGRATION_0_12.md); for 0.11's and 0.10's, the archived
-  [0.11 upgrade note](history/INTEGRATION_0_11.md) and [0.10 upgrade note](history/INTEGRATION_0_10.md).
+  For the members added since v0.12.3 and the records an older reader rejects, see the
+  [0.13 upgrade note](INTEGRATION_0_13.md); for 0.12's, 0.11's and 0.10's, the archived
+  [0.12 upgrade note](history/INTEGRATION_0_12.md), [0.11 upgrade note](history/INTEGRATION_0_11.md) and [0.10 upgrade note](history/INTEGRATION_0_10.md).
 
   | constant | members | what it constrains |
   |---|---|---|
@@ -457,9 +457,24 @@ The legacy booleans are a lossy mirror of the row's `clin_sig` from any source. 
 says whether ClinVar carries the variant. `derive.pathogenic_from_clin_sig` folds both pathogenic
 tiers to `True` and `derive.benign_from_clin_sig` does the same for both benign tiers. Each returns
 `None` otherwise. The reverse fold, `clin_sig_from_booleans`, cannot recover the likely tiers.
-ClinVar, MITOMAP and, since 0.13, PubMind draft these flags from their own calls. Explicitly
-authored booleans remain authoritative under P8. `upgraded()` fills only unset flags.
 The two always-`False` parquet columns above cannot recover the missing distinction.
+
+**Who may set `pathogenic` and `benign`** (the maintainer, 2026-12-23: the flags repeat the row's clinical call,
+whoever made it, and the docs record who may set them):
+
+- **The author**, with any value. An authored flag is authoritative under P8, and nothing overwrites it.
+- **A drafter that writes a `clin_sig` call**, and only from that call, through `derive.pathogenic_from_clin_sig`
+  and `derive.benign_from_clin_sig`, so the flags can never say more than the call: `clinvar_draft` (ClinVar's
+  aggregate call), `mitomap_draft` (MITOMAP's status) and, since 0.13, `pubmind_draft` (PubMind's mined call). A
+  drafter writes no `False`, since both functions answer `True` or `None`.
+- **`VariantRow.upgraded()`**, which fills only a flag left unset, from the row's effective `clin_sig`, whatever its
+  source.
+
+No other drafter or pass sets either flag, and the compiler carries the authored value into `weights.parquet` as it
+is. A provider added later that writes `clin_sig` writes the flags the same way and joins the list above:
+`enricher/tests/test_clin_sig_flag_writers.py` holds the list equal to the enricher modules that call the two
+functions. Whose call a row carries is not in the row: `clinvar` says only whether ClinVar carries the variant, and
+the module's `sources.csv` names the sources it was drafted from.
 
 **`manifest.stats.pathogenic_count` counts the boolean and therefore counts both tiers.** That is
 consistent with the boolean's meaning rather than a second bug, but it is not what "pathogenic" reads
@@ -575,7 +590,10 @@ Only the load-bearing fields are listed; read the model for the full set and val
 On variants, diplotypes, pharmacogenomic variants and every measure bin, `conclusion` is the required
 detailed wording of the report's claim. An author may write the same claim for a lay reader in
 `conclusion_lay` or for a table cell in `conclusion_concise`. Both optional fields come from `base.ConclusionRegisters`
-and can be set independently.
+and can be set independently. "The same claim" means the same finding, never a softer or stronger one: a register may
+leave out what its reader does not act on. A lay wording may give an action the detailed one directs at a
+professional (a prescriber's dose) as a referral to that professional, and a table cell leaves detail to the detailed
+wording (S249).
 Blank cells leave it unstated, and tools never supply the prose. Both registers are authored text
 inside `content_signature` and neither participates in a key. A module that omits both keeps its
 existing content signature and artifact digest. A study's `conclusion` records the study's own finding.

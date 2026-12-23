@@ -215,13 +215,22 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     # holds; RM629 makes duckdb 2 read as 1.x does; RM630 moves only a verification record, which this record does
     # not key.
     "0.12.3": (_correction("resolution.csv", "RM631"),),
+    # RM560 repair 1 skips drafted copies per row in the ClinPGx and CPIC legs, which write verification records only;
+    # ClinVar keeps its complete comparison, so clin_sig_concordance.csv is unchanged. RM646 (with review round 1's K1)
+    # refuses a malformed value a client used to stringify; no recorded reply carried one, so no row written before is
+    # wrong. RM647 part 1 corrects a bare-number rsID asked through `check_rsids`, `classify_rsid` and `lookup_variant`,
+    # never through `enrich`, whose rsIDs are validated `rs<digits>` first. RM624, RM640, RM641 and RM562 change what a
+    # drafter writes into authored tables; RM610, RM611, RM613, RM615, RM616, RM606 and RM612 add fields, a plan path or a
+    # report; RM561 and RM630 move a lane status and a verification record; RM634 changes words. RM544 and C5 retype
+    # and replace asserts with the same checks. RM545, RM593, RM601, RM604, RM605 and RM639 are the compile's.
+    "0.13.0": (),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
 # test checks this inventory against each tag's enricher/pyproject.toml; wheels need no checkout.
 _RELEASES = tuple(
     Version(0, minor, patch)
-    for minor, last_patch in ((5, 4), (6, 6), (7, 3), (8, 10), (9, 0), (10, 0), (11, 0), (12, 3))
+    for minor, last_patch in ((5, 4), (6, 6), (7, 3), (8, 10), (9, 0), (10, 0), (11, 0), (12, 3), (13, 0))
     for patch in range(last_patch + 1)
 )
 

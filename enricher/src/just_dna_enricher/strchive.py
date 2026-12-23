@@ -78,10 +78,11 @@ from just_dna_enricher.net import (
     EndpointRetired,
     UnexpectedJsonShape,
     _json_array,
+    _json_number,
     _json_object,
+    _json_text,
     could_not_ask_reason,
 )
-from just_dna_enricher.parquet_reads import _json_text
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
 logger = logging.getLogger(__name__)
@@ -254,11 +255,10 @@ def _number_cell(raw: object, what: str) -> float | None:
     """
     if raw is None or raw == "":
         return None
-    if isinstance(raw, bool):
-        raise StrchiveError(f"{what} is a boolean: {raw!r}")
+    if not isinstance(raw, str):
+        number = _json_number(raw, expected=what)
+        return float(number) if number is not None else None
     try:
-        if not isinstance(raw, str | float | int):
-            raise TypeError(f"Expected a number, found {type(raw).__name__}")
         return float(raw)
     except (TypeError, ValueError) as exc:
         raise StrchiveError(f"{what} is not a number: {raw!r}") from exc
@@ -274,63 +274,69 @@ def _count_cell(raw: object, what: str) -> int | None:
     return int(value)
 
 
-def _strings(raw: object) -> tuple[str, ...]:
+def _strings(raw: object, *, expected: str) -> tuple[str, ...]:
     if raw is None:
         return ()
     if isinstance(raw, str):
         raw = [raw]
-    if isinstance(raw, list):
-        return tuple(word for item in raw if item and (word := str(item).strip()))
-    raise StrchiveError(f"expected a string or a list of strings, got {type(raw).__name__}")
+    return tuple(
+        word
+        for item in _json_array(raw, expected=expected)
+        if (word := _json_text(item, expected=expected, nullable=False).strip())
+    )
 
 
 def parse_locus(record: JsonDict) -> StrchiveLocus:
     """One catalogue record → the reduced locus, or a refusal naming what was wrong with it."""
     try:
         record = _json_object(record, expected="a locus record")
-        gene = (_json_text(record.get("gene"), expected="gene JSON text") or "").strip()
-        locus_id = (_json_text(record.get("id"), expected="id JSON text") or "").strip()
+        gene = (_json_text(record.get("gene"), expected="gene JSON text", nullable=False) or "").strip()
+        locus_id = (_json_text(record.get("id"), expected="id JSON text", nullable=False) or "").strip()
         disease = (_json_text(record.get("disease"), expected="disease JSON text") or "").strip()
         items = _json_array(
             record.get("locus_structure"), expected="a locus_structure list", null_as_empty=True
         )
+        if not gene or not locus_id:
+            raise StrchiveError(f"a catalogue record carries no id/gene: {record.get('id')!r}")
+        bands: list[Band] = []
+        for name in BAND_NAMES:
+            lo = _number_cell(record.get(f"{name}_min"), f"{locus_id} {name}_min")
+            hi = _number_cell(record.get(f"{name}_max"), f"{locus_id} {name}_max")
+            # A band with neither bound is absent, not an open interval covering the axis. Twelve of the
+            # published loci state no bands at all, and reading those as "benign everywhere" would have
+            # the check report a disagreement against a claim the source never made.
+            if lo is None and hi is None:
+                continue
+            bands.append(Band(name, lo, hi))
+        structure = tuple(
+            (
+                _json_text(item.get("motif"), expected="locus_structure motif") or "",
+                _count_cell(item.get("count"), f"{locus_id} locus_structure count"),
+                _json_text(item.get("type"), expected="locus_structure type") or "",
+            )
+            for item in (_json_object(raw, expected="a locus_structure entry") for raw in items)
+        )
+        ref_copies = _number_cell(record.get("ref_copies"), f"{locus_id} ref_copies")
+        return StrchiveLocus(
+            locus_id=locus_id,
+            gene=gene,
+            reference_motifs=_strings(
+                record.get("pathogenic_motif_reference_orientation"),
+                expected="pathogenic_motif_reference_orientation",
+            ),
+            gene_motifs=_strings(
+                record.get("pathogenic_motif_gene_orientation"), expected="pathogenic_motif_gene_orientation"
+            ),
+            bands=tuple(bands),
+            mondo=_strings(record.get("mondo"), expected="mondo"),
+            ref_copies=ref_copies,
+            locus_structure=structure,
+            disease=disease or None,
+            evidence=_strings(record.get("evidence"), expected="evidence"),
+            inheritance=_strings(record.get("inheritance"), expected="inheritance"),
+        )
     except UnexpectedJsonShape as exc:
         raise StrchiveError(f"STRchive locus: {exc}") from exc
-    if not gene or not locus_id:
-        raise StrchiveError(f"a catalogue record carries no id/gene: {record.get('id')!r}")
-    bands: list[Band] = []
-    for name in BAND_NAMES:
-        lo = _number_cell(record.get(f"{name}_min"), f"{locus_id} {name}_min")
-        hi = _number_cell(record.get(f"{name}_max"), f"{locus_id} {name}_max")
-        # A band with neither bound is absent, not an open interval covering the axis. Twelve of the
-        # published loci state no bands at all, and reading those as "benign everywhere" would have
-        # the check report a disagreement against a claim the source never made.
-        if lo is None and hi is None:
-            continue
-        bands.append(Band(name, lo, hi))
-    structure = tuple(
-        (
-            str(item.get("motif") or ""),
-            _count_cell(item.get("count"), f"{locus_id} locus_structure count"),
-            str(item.get("type") or ""),
-        )
-        for item in items
-        if isinstance(item, dict)
-    )
-    ref_copies = _number_cell(record.get("ref_copies"), f"{locus_id} ref_copies")
-    return StrchiveLocus(
-        locus_id=locus_id,
-        gene=gene,
-        reference_motifs=_strings(record.get("pathogenic_motif_reference_orientation")),
-        gene_motifs=_strings(record.get("pathogenic_motif_gene_orientation")),
-        bands=tuple(bands),
-        mondo=_strings(record.get("mondo")),
-        ref_copies=ref_copies,
-        locus_structure=structure,
-        disease=disease or None,
-        evidence=_strings(record.get("evidence")),
-        inheritance=_strings(record.get("inheritance")),
-    )
 
 
 def load_strchive_catalogue(path: Path) -> StrchiveCatalogue:
@@ -394,13 +400,16 @@ def _evidence_by_locus(path: Path | None) -> dict[str, tuple[str, ...]] | None:
     except OSError as exc:
         logger.warning("%s", LaneInspectionError(path, exc))
         return None
-    if not isinstance(payload, list):
+    try:
+        entries = _json_array(payload, expected="a STRchive catalogue")
+        return {
+            _json_text(record.get("id"), expected="locus id", nullable=False).strip(): _strings(
+                record.get("evidence"), expected="evidence"
+            )
+            for record in (_json_object(item, expected="a locus record") for item in entries)
+        }
+    except UnexpectedJsonShape:
         return None
-    return {
-        str(record.get("id") or "").strip(): _strings(record.get("evidence"))
-        for record in payload
-        if isinstance(record, dict)
-    }
 
 
 # ── The comparison ──────────────────────────────────────────────────────────────────────────────

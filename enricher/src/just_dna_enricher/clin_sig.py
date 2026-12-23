@@ -105,12 +105,14 @@ CLIN_SIG_SEVERITY: tuple[str, ...] = (
     "not_provided",
     "other",
 )
-assert set(CLIN_SIG_SEVERITY) == VALID_CLIN_SIG, "severity order must cover VALID_CLIN_SIG exactly"
+if set(CLIN_SIG_SEVERITY) != VALID_CLIN_SIG:
+    raise RuntimeError("severity order must cover VALID_CLIN_SIG exactly")
 # The map is a registry too, and its *range* is the thing a drift would break: a key mapped to a
 # member this vocabulary does not have would write an unwritable cell. Equality rather than a subset,
 # because a member no key reaches is a member no source can ever produce — which is a gap worth
 # failing on rather than a harmless slack.
-assert set(CLIN_SIG_MAP.values()) == VALID_CLIN_SIG, "the map's range must be VALID_CLIN_SIG exactly"
+if set(CLIN_SIG_MAP.values()) != VALID_CLIN_SIG:
+    raise RuntimeError("the map's range must be VALID_CLIN_SIG exactly")
 
 CLIN_SIG_SPLIT = re.compile(r"[|/,]")
 _WHITESPACE = re.compile(r"\s+")

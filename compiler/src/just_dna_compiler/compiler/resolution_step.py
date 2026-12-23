@@ -108,7 +108,9 @@ def _canonical_rows(rows: Iterable[BaseModel]) -> list[ResolutionRow]:
     """Normalize once before indexing, including for readers that index the flat rows (VRS, RM374)."""
     active = []
     for row in rows:
-        assert isinstance(row, ResolutionRow)  # apply_overrides returns the target table’s model.
+        # apply_overrides returns the target table’s model.
+        if not isinstance(row, ResolutionRow):
+            raise TypeError(f"expected ResolutionRow, got {type(row).__name__}")
         key = key_variant(row.variant_key)
         active.append(row if key == row.variant_key else row.model_copy(update={"variant_key": key}))
     return active

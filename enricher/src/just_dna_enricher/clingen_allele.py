@@ -43,12 +43,13 @@ from just_dna_enricher.net import (
     Withholding,
     _jittered_backoff,
     _json_array,
+    _json_number,
     _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     attempt_floor,
 )
-from just_dna_enricher.parquet_reads import _json_text
 
 logger = logging.getLogger(__name__)
 
@@ -132,8 +133,8 @@ def _parse(caid: str, payload: object) -> AlleleIdentity:
     external = _json_object(data.get("externalRecords", {}), expected="externalRecords")
     for raw in _json_array(external.get("dbSNP"), expected="dbSNP records", null_as_empty=True):
         rs = _json_object(raw, expected="a dbSNP record").get("rs")
-        if not isinstance(rs, int):
-            rs = _json_text(rs, expected="a dbSNP identifier")
+        if not isinstance(rs, str):
+            rs = _json_number(rs, expected="a dbSNP identifier", integer=True, nullable=False)
         if rs:
             rsid = f"rs{rs}"
             break
@@ -142,16 +143,17 @@ def _parse(caid: str, payload: object) -> AlleleIdentity:
     unanchored = None
     for item in _json_array(data.get("genomicAlleles"), expected="genomicAlleles", null_as_empty=True):
         allele = _json_object(item, expected="a genomic allele")
-        if _json_text(allele.get("referenceGenome"), expected="referenceGenome") != CLINGEN_TARGET_BUILD:
+        if (
+            _json_text(allele.get("referenceGenome"), expected="referenceGenome", nullable=False)
+            != CLINGEN_TARGET_BUILD
+        ):
             continue
-        chrom = _json_text(allele.get("chromosome"), expected="chromosome")
+        chrom = _json_text(allele.get("chromosome"), expected="chromosome", nullable=False)
         for entry in _json_array(allele.get("coordinates"), expected="coordinates", null_as_empty=True):
             c = _json_object(entry, expected="a coordinate")
-            ref = _json_text(c.get("referenceAllele"), expected="referenceAllele")
-            alt = _json_text(c.get("allele"), expected="allele")
-            start = c.get("start")
-            if start is not None and not isinstance(start, int):
-                raise UnexpectedJsonShape(f"Expected a coordinate start, received {type(start).__name__}")
+            ref = _json_text(c.get("referenceAllele"), expected="referenceAllele", nullable=False)
+            alt = _json_text(c.get("allele"), expected="allele", nullable=False)
+            start = _json_number(c.get("start"), expected="a coordinate start", integer=True, nullable=False)
             if chrom and ref and alt and isinstance(start, int):
                 # The registry is interbase: `start` is the 0-based position BEFORE the first
                 # affected base, so the VCF POS this format's `start` column means is `start + 1`
