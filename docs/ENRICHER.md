@@ -6156,7 +6156,10 @@ is gated by both `--offline` and `download=False`.
 vocabulary distinguishes `ebi_rest`, `just_prs_mirror`, `pgs_file` (the supplied gzip),
 `local_cache` (the shared lane) and `stored_table` (the module's own rows). No answer gives
 `None`. The optional `ScoreReport.source_release` carries EBI's score `date_release` or the
-mirror revision's modification date, including on a lane hit where known. The record groups
+mirror revision's modification date, including on a lane hit where known. The two are different
+dates (one score's publication against a whole snapshot's), so a `source_release` never compares across
+sources: read it beside `source`. `ScoreReport` is a pydantic dataclass, so a `source` outside the vocabulary
+raises on construction and on assignment. The record groups
 scores by source and caps the examples within each group.
 
 On `enrich` and `prepare_catalog_terms`, `download=False` withholds Hub fetches. EBI can still

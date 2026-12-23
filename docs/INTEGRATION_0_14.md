@@ -21,25 +21,17 @@ moves to this note and to the `v0.13.0` tag once 0.13 is cut.
 | Closed vocabulary and field binding | New member |
 | --- | --- |
 
-#### Old-reader breaks for enricher reports
-
-The new closed vocabulary applies to the in-memory report only. Older format readers
-can still read the same files. A host branching on the answering source needs these cases.
-
-| Closed vocabulary and field binding | New member |
-| --- | --- |
-| `SCORE_SOURCES` on `ScoreReport.source` (RM551) | `ebi_rest` |
-| `SCORE_SOURCES` on `ScoreReport.source` (RM551) | `just_prs_mirror` |
-| `SCORE_SOURCES` on `ScoreReport.source` (RM552) | `pgs_file` |
-| `SCORE_SOURCES` on `ScoreReport.source` (RM551) | `local_cache` |
-| `SCORE_SOURCES` on `ScoreReport.source` (RM551) | `stored_table` |
-
 ### New members of sets that only the enricher holds
 
 A program that branches on one of these meets a value it did not know. No manifest carries them, so no reader refuses a file.
 
 | Set | New member | What it was before |
 | --- | --- | --- |
+| `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `ebi_rest` | new set |
+| `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `just_prs_mirror` | new set |
+| `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM552) | `pgs_file` | new set |
+| `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `local_cache` | new set |
+| `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `stored_table` | new set |
 | `CACHE_LANES`, `lane_status` (RM551) | `pgs` | No local score lane. An empty lane counts as unavailable in `cache prepare` because only a binding can populate it. |
 | `download.VERIFY_CAUSES` | `another_release` | new set |
 | `download.VERIFY_CAUSES` | `hub_unavailable` | new set |
@@ -72,7 +64,8 @@ A program that branches on one of these meets a value it did not know. No manife
 | `CACHE_LANES` entry `pgs` (RM551) | enricher | Local scores by accession and build, populated on demand. `locations.PGS_SUBDIR`, `PGS_CACHE_VAR`, `default_pgs_cache_dir` and `resolve_pgs_reference` locate the lane. |
 | `enrich(max_score_terms=…)`, `prepare_catalog_terms(max_score_terms=…)`, `--max-score-terms` (RM574) | enricher | Set an optional per-score materialization limit on either command. |
 | `ScoreReport.source`, `catalog_terms.SCORE_SOURCES` (RM551, RM552) | enricher | The closed set above distinguishes a module's stored table from a shared lane hit. No answer gives `None`. |
-| `ScoreReport.source_release` (RM551) | enricher | The mirror date or EBI score release, including on a cache hit where known. Otherwise `None`. |
+| `ScoreReport.source_release` (RM551) | enricher | The mirror's snapshot date, or EBI's release date for that one score, including on a cache hit where known; otherwise `None`. **The two dates do not compare across sources**: read it beside `source`. |
+| `ScoreReport` (RM551) | enricher | Now a pydantic dataclass, so `source` is validated on construction and assignment; a value outside `SCORE_SOURCES` raises. |
 | `CacheLane.mirror_repo` (RM551) | enricher | The fallback Hub repository for individual scores. Other lanes return `None`. The mirror has no snapshot entry in `SNAPSHOT_REPO_IDS`. |
 | `resolve_pgs_reference(score_file=…)` (RM551) | enricher | Inspect the requested file in the lane independently of other scores. |
 | `prepare_catalog_terms(pinned_licenses=…)` (RM551) | enricher | Identify existing licence pins so a stored table can recover missing terms without replacing its pins. |
