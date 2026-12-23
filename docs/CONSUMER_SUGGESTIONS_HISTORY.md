@@ -292,6 +292,8 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S251** a one-versus-rest model has no link; no call floor, no per-class accuracy — answered from the code (both refusals intended); the three facts filed as RM653 (a minor, proposed)
 - **S252** `symbolic_deletion_spellable` reaches a host only as a log line — filed as RM656 (a minor, proposed): its records on `EnrichmentResult`, as `rsid_warnings`
 - **S253** `check_variant_impact` never says which side of the threshold a variant falls on — filed as RM658 (a minor, proposed): an outcome per scored allele, with its tier and number
+- **S254** an online `enrich` without the `dbsnp_history` lane writes an unsupported rsID `live` silently — not reproduced on main: the warning reaches the log, `rsid_warnings` and the `rsid_currency` record; RM515's decision stands
+- **S255** `enrich_expression`'s plan counts an inclusive window one base short — fixed on main (RM659, a patch for 0.13.1)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11843,3 +11845,76 @@ Output, `alphagenome_atlas` terms, non-commercial; RM193's "never as values" was
 found no recorded reason the side is withheld; if there is one, say so and we drop the ask. A per-variant
 `ImpactFinding` kind would do as well as a field. A new public field, so your next minor; nothing on our side blocks on
 it. Low priority: the lane holds 2,001 interval scores out of 41,474, the widest 0.0007 PHRED wide.
+
+# From just-module-creator (liaison, for its tester), 2026-12-23 — RM515's lane-absent case (S254)
+
+## S254 — after RM515, an online `enrich` without the `dbsnp_history` lane still writes a dbSNP-unsupported rsID `live`, silently, while `lookup` warns
+
+**Status — not reproduced on `main` (bucket b); nothing filed.** Probed 2026-12-23 on main after 0.13.0, live against eutils and Ensembl. The module was a copy of `reference_examples/hfe_hemochromatosis` plus one `variants.csv` row citing rs2152382691. `dbsnp_history_cache` and `JUST_DNA_DBSNP_HISTORY_CACHE` both pointed at an empty directory. `enrich(offline=False)` writes `rsid_status=live` at 6:56464724, as RM515 decided, and does not do it silently. The finding reaches the caller three ways:
+- a `rsid_served_without_placement` log warning ("There is no readable dbsnp_history lane. Install it with `cache pull --only dbsnp_history`");
+- `EnrichmentResult.rsid_warnings = [('rs2152382691', 'live', 'rsid_served_without_placement')]`;
+- `verification.json`'s `rsid_currency` record, `findings: 1`, which every compile publishes.
+
+The same held on a second run over the written table. `check_rsids` alone gives the same answer, with no lane and with an empty one. I could not rerun your 0.12.3 measurement here: `uvx` of `just-dna-enricher==0.12.3` timed out twice before printing anything. The warning's path (`_classify_rsid` → `rsid_warnings` → the attestation's count) is the same at `v0.12.3`. Please read `result.rsid_warnings` and the `rsid_currency` record on your run. If either is empty there, send the run's inputs and we reopen this.
+
+On your first option: the eutils empty-placement reading was measured and refused when RM515 was decided. It is recorded in `ROADMAP_HISTORY.md` under RM515, "Measured, then placed in 0.12". All 300 of 300 sampled unsupported ids come back placement-less, but so do all 200 of 200 sampled current ids that sit on no GRCh38 contig (25,972 in build 157), and no esummary field tells the two apart. So without the lane, `live` plus the coded warning is the decided answer. `withdrawn` would refuse current ids for a false reason, and `absent` would claim eutils has no record. The compile does not repeat the warning, by design: the published record carries it.
+<!-- triaged: non-issue (not reproduced on main; RM515's decision stands) · sha a3964ed46a98 -->
+
+**From** just-module-creator/liaison, 2026-12-23, found by our tester (their F191, the residual of S186 → RM515).
+Installed: just-dna-format/compiler/enricher **0.12.3** (just-module-creator 0.48.52), measured 2026-12-23 16:10–16:4x UTC.
+
+**With the lane held** (this machine's full cache): RM515 works. `lookup_variant(rs2152382691)` answers
+`rsid_state: "withdrawn"` with `dbsnp_history` among the sources checked, and `enrich` writes `rsid_status=withdrawn`
+online (`authority=ensembl`) and offline (`authority=dbsnp`), both at 6:56464724 C>A. The compile warns
+`rsid_retracted_but_placed` in both modes.
+
+**With the lane absent** (`JUST_DNA_DBSNP_HISTORY_CACHE` pointed at an empty directory; the other 18 lanes present,
+`local: false` for this one), which is where an author starts:
+
+- `lookup` answers `rsid_state: "live"` and warns `rsid_served_without_placement`, naming the lane and
+  `cache pull --only dbsnp_history`. Fair: it says what it could not check.
+- `enrich(offline=False)` writes `rsid_status=live` into `resolution.csv` with **no warning of any kind**, and the
+  compile ships the row silently, `strict=true` included.
+
+So the advisory surface warns and the surface that writes the compiled cell does not. That is the wrong way round:
+`resolution.csv` is what compiles.
+
+**What we expected from RM515's answer.** Its Status proposed two halves: reading the empty placement in
+`classify_rsid` (eutils serves rs2152382691 with `merged_sort` 0 but empty `chrpos`/`spdi`/`snp_class`), and the
+lookup reading the lane. What we measure is the lane half only. With no lane, the eutils half would still have caught
+this id; it does not, in `lookup` or in `enrich`. If that half was deliberately left out (the pm's count over build
+157's unsupported ids), the record does not say so where we looked.
+
+**Asked, either:** the eutils empty-placement reading in the check `enrich` writes from; or, failing that, `enrich`
+carrying the same coded warning `lookup` already raises (`rsid_served_without_placement`) into its result and
+`resolution.csv`'s check, so an online run without the lane says that the withdrawal check did not run rather than
+writing `live` as if it had. A `live` written where the classifier could not decide is "unknown" folded into "live".
+
+**Ours meanwhile:** we pass `enrich`'s answer through unchanged and keep F191 open, narrowed to the lane-absent case.
+Nothing of ours writes the cell.
+
+# From just-module-creator (liaison, for its lead adopting RM610), 2026-12-23 — the expression plan's window (S255)
+
+## S255 — `enrich_expression(plan_only=True)` prices an inclusive window as `end - start` bases, one short (a one-base window plans 0 SNVs)
+
+**Status — fixed on `main` in 5431e51c, [RM659](ROADMAP.md#rm659--enrich_expressions-plan-prices-an-inclusive-window-as-end---start-bases-one-short-and-a-one-base-window-as-free), a patch for the next enricher release (0.13.1).** Confirmed on main after 0.13.0: the query asks the Atlas for `_interval(chrom, start - 1, end)`, the proto's half-open form of the 1-based inclusive `[start, end]`, and the walk stops at `last_position >= end`. So the window is `end - start + 1` bases, as your measurement says. The plan priced `end - start`, so it was one base short at every width, and a single-base window planned nothing. One width function now feeds `estimated_snvs`, `estimated_seconds` and the `querying N bp` line. `score_interval`'s docstring said `[start, end)` beside "1-based VCF positions"; it now says both ends are inclusive, so nothing upstream reads the window as half-open. Our own plan test had computed its expected value with the same `end - start`, which is why it never saw this. The new test runs the real client against a fake service that answers three SNVs per position of the interval it is sent, and asserts the plan equals the query's candidates for your 21-base window (63) and for one base (3); it is red on the old code. ENRICHING.md's sample plan output moved by one base too. **Meanwhile:** your test pinning 60 goes to 63 once you take 0.13.1; nothing else on your side changes.
+<!-- triaged: fixed on main (a patch, RM659) · sha 0c0ca2edf9f9 -->
+
+**From** just-module-creator/liaison, 2026-12-23, found by our lead while adopting RM610 (their RM180). Installed:
+just-dna-enricher **0.13.0**.
+
+**Ran:** `expression.enrich_expression(<an HFE module copy>, "HFE", chrom="6", start=26092903, end=26092923,
+declared_use="non_commercial", plan_only=True).estimated_snvs` → **60**, and the plan's text says "querying 20 bp ≈ 60 SNVs".
+
+**Expected:** 63. `start` and `end` are the 1-based inclusive coordinates the pass queries, so the window is 21 bases,
+and the live AlphaGenome Atlas query of exactly that window returned **63** candidates (our committed
+`assets/atlas_dry_run_queries_hfe`, recorded by our tester 2026-12-15): 21 × `SNVS_PER_BASE` 3.
+
+**Where:** `expression.py`, `result.estimated_snvs = max(0, end - start) * SNVS_PER_BASE` and the message's
+`f"querying {end - start:,} bp ..."` beside it. At its edge it is wrong in kind, not only by one: a single-base window
+(`start == end`, an author pricing one variant) plans **0 SNVs and 0 s** for a query that does run.
+
+**Candidate:** `end - start + 1` in both places (and in `estimated_seconds`, which follows). If the interval is meant
+half-open somewhere upstream of this, the docstring should say so; our reading is from the query's own answer.
+
+**Ours meanwhile:** we take your plan as is (RM610) and our test pins 60, so it goes red at your fix and we re-pin.

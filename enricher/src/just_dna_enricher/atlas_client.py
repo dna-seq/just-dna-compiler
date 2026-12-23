@@ -695,10 +695,11 @@ class AtlasClient:
         gene_names: tuple[str, ...] = (),
         field_mask: bool = True,
     ) -> tuple[IntervalScore, ...]:
-        """Every scored variant in `[start, end)`, following `next_page_token` to the last page.
+        """Every scored variant in `[start, end]`, following `next_page_token` to the last page.
 
-        `start`/`end` are **1-based VCF positions**, converted to the proto's 0-based interval here
-        so this module speaks one coordinate convention throughout (`@start-1based`).
+        `start`/`end` are **1-based VCF positions, both inclusive**, converted to the proto's 0-based
+        half-open `[start - 1, end)` here so this module speaks one coordinate convention throughout
+        (`@start-1based`). The window is `end - start + 1` positions: 20002001-20002032 is 32 (RM659).
 
         **A filter is effectively required, and that is a size limit rather than a rule.** Measured:
         an unfiltered 32 bp interval answers with a 43 MB message and dies on the 4 MB client

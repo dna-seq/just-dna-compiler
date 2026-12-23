@@ -295,6 +295,16 @@ def _resolve_interval(
     return explicit
 
 
+def _window_bases(start: int, end: int) -> int:
+    """How many bases the query asks about: the window is 1-based and **inclusive** at both ends (RM659).
+
+    The client sends the proto the 0-based half-open `[start - 1, end)`, which is `end - start + 1`
+    positions, and the live Atlas agrees (S255: 6:26092903-26092923 answered 63 SNVs, 21 bases). A
+    width of `end - start` priced every plan one base short and a one-base window at nothing.
+    """
+    return max(0, end - start + 1)
+
+
 def _cost_note(interval: tuple[str, int, int], *, estimated_snvs: int, estimated_seconds: float) -> str:
     """What this query will cost, said before it is spent rather than discovered.
 
@@ -304,7 +314,7 @@ def _cost_note(interval: tuple[str, int, int], *, estimated_snvs: int, estimated
     _, start, end = interval
     minutes = estimated_seconds / 60
     return (
-        f"querying {end - start:,} bp ≈ {estimated_snvs:,} SNVs; at the measured {MEASURED_SNVS_PER_SECOND:,} "
+        f"querying {_window_bases(start, end):,} bp ≈ {estimated_snvs:,} SNVs; at the measured {MEASURED_SNVS_PER_SECOND:,} "
         f"SNVs/s that is about {minutes:.0f} minute(s). A whole gene plus its ±512 kb flanks is "
         f"around 50 minutes, which is why this pass is not a genome-wide one."
     )
@@ -496,7 +506,7 @@ def enrich_expression(
         return result
     result.interval = interval
     _, start, end = interval
-    result.estimated_snvs = max(0, end - start) * SNVS_PER_BASE
+    result.estimated_snvs = _window_bases(start, end) * SNVS_PER_BASE
     result.estimated_seconds = result.estimated_snvs / MEASURED_SNVS_PER_SECOND
     logger.warning(
         "expression pass: %s",
