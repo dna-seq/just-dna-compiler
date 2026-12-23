@@ -5,38 +5,29 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
-- **19:20 UTC (all pushed; october may reboot 20:15-21:15).** uv: `UV_CACHE_DIR=$HOME/.cache/uv` (the sysadmin's
-  way round /data, until /cache exists); `data/interim/uv-cache-tmp` is mine to delete once nothing uses it.
-  - **Acceptance queue:** RM656 running since 18:45 (fe500adc); then **meta.csv lane** (78494abe: round 1 857911c1,
-    lead's round b63f30fc with the pm's call_floor ruling and the signature guard by property, 0.14 merged, Codex's
-    § 3 addendum dropped for the pm's § 11). At its landing: file RM28's residual (the phase probe's 17 original
-    inputs; the 12 reconstructed cases are marked in `test_meta_phase.py`) as a new RMn; RM587's residual is built.
-    A rebooted acceptance is restarted (`codex-build.sh accept NAME`).
-  - **0.13.1:** clients in Codex round 2; compiler raw da0060c9 and enricher raw fd910765 pushed, Opus reviews
-    running (`data/interim/review-0131-{compiler,enricher}-r1.md`), then one Codex round each. Compiler: widen
-    RM655's scope to `pipeline.py:759`; `_withheld_detail` restates the fill's selection. Enricher: a private
-    cross-tier import (`_StudyIndex`), stale `draft --allele` help. The cut owes INTEGRATION_0_13 a 0.13.1 section
-    and the plan hygiene below.
-- **18:50 UTC.** /data hangs since its reformat (btrfs, D-state reads): every uv call of mine runs with
-  `UV_CACHE_DIR=/sources/just-dna-compiler/data/interim/uv-cache-tmp` (and `--no-sync --offline` for tests); delete
-  that folder once /data answers. **RM620 landed** on 0.14 (a86f81d2; touched tests 119 passed); residual filed as
-  RM660, plus RM661 (identity stub), both on main (54407970), pm told (654423110); main merged into 0.14 (ff4393dd).
-  **RM656**: lead fix fe500adc (the reason says whether the list is whole), acceptance running. **0131-clients**: Codex
-  round 2 running (`items0131/item-clients-r2.md`, review `data/interim/review-0131-clients-r1.md`; my call in E4: a
-  corrupt stored interval withholds with a warning, no raise). **meta.csv** round 1 running; then the pm's ruling
-  (654418234): `call_floor` agreement counts a blank as a value (a mix refused; SCHEMAS, COMPILER, the Field
-  description) and INTEGRATION_0_14 says an older reader ignores a stated floor: by hand after the round.
-  `prep0131.sh` relaunched on the temp cache.
-- **18:40 UTC (after /data's reformat, ~17:50-18:20; the person had every process on /data stopped):** RM620's
-  acceptance rerun (my /data sweep killed the first one's pytest). `0131-clients` round 1 committed 94081d41, pushed;
-  an Opus reviewer reads the whole build (report `data/interim/review-0131-clients-r1.md`), then acceptance.
-  `0131-compiler` re-syncing and both 0.13.1 builds launched by `scratchpad/prep0131.sh` (log
-  `data/interim/items0131/prep-0131-rerun.log`). meta.csv lane: 0.14 merged in (8075bd8e), review r0 at
-  `data/interim/review-014-meta-r0.md`, **Codex round 1 running** (brief `items014/item-meta-r1.md`, out
-  `data/interim/codex-out/014-meta-r1`); the pm asked (654417674) on three departures, defaults in the brief. At its
-  landing file RM28's residual (the phase probe's 17 original inputs) as a new RMn. RM656's open question (handoff d)
-  still to settle before its acceptance.
-
+- **STATE AT 19:35 UTC 2026-12-23** (reset at 315k; everything pushed). uv: prefix `UV_CACHE_DIR=$HOME/.cache/uv`
+  and use `uv run --no-sync --offline` for tests (/data hangs since its reformat; the sysadmin moves uv's cache to
+  /cache later); `data/interim/uv-cache-tmp` is mine to delete once no run uses it. october may reboot 20:15-21:15:
+  a run killed by it is restarted.
+  - **Acceptance queue (one at a time):** RM656 (running since 18:45, fe500adc: my fix, the not-checked reason says
+    whether the list is whole) → **meta.csv lane** (78494abe) → **0131-clients** (cac5224f, target main). Land with
+    `.claude/land-build.sh` (0.14: ff `.worktrees/014` first; main: the primary checkout), join INTEGRATION_0_14's
+    public-names table if a merge splits it, rerun touched tests, push.
+  - **meta.csv lane at landing:** file RM28's residual (recover the phase probe's 17 original inputs; 12 of
+    `test_meta_phase.py`'s cases are reconstructed and marked) as a new RMn with `.claude/file-item.py`, name it in
+    RM28's Residuals line; RM587's residual is built. Then RM652 (waits on this lane) and PROPOSAL_0_14 § 10's waves.
+  - **0131-clients** reviewed (Opus r1 + Codex r2 + lead fix 0bd13b74: the partial currency record names withheld ids).
+  - **0131-enricher**: Opus review `data/interim/review-0131-enricher-r1.md`; Codex round 1 running
+    (`items0131/item-enricher-r1.md`, out `data/interim/codex-out/0131-enricher-r1`): the three private cross-tier
+    imports replaced by the public `identity_placements` (lead's call, option C) plus an AST guard, the allele list
+    whole, a non-zero count test, the help text, docs; the overlay question reproduced first. Correspondence told of
+    the downstream `*1` rule change (654436099). Then commit, read the diff, acceptance.
+  - **0131-compiler**: raw da0060c9; an Opus review was running at the reset (report to
+    `data/interim/review-0131-compiler-r1.md`; if absent, re-run it: brief = item-compiler.md, the five items, RM655
+    stopped at `pipeline.py:759` outside its scope, and `positional._withheld_detail` restating the fill's selection
+    through six private imports). Then one Codex round with RM655's scope widened.
+  - **The 0.13.1 cut owes:** INTEGRATION_0_13's 0.13.1 section; the plan hygiene below; RM657's sweep note (eight
+    examples' currency `detail` moves on re-enrich).
 - **0.13.1 building on main (2026-12-23 ~16:40 UTC, after a /clear; the notes' earlier "UTC" stamps read about an hour
   ahead, they were CET).** Roster derived from the pm's sizing: RM651, RM645, RM654, RM419 (Ensembl pair) in Codex
   `.worktrees/0131-clients`; RM632, RM655, RM649, RM635, RM636 in `0131-compiler`; RM602 (reproduce first), RM603,
