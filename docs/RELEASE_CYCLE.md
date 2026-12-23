@@ -277,9 +277,9 @@ are like 0.9 - with fixes and mostly decided stuff (minimum blockers, batched fi
 - **An odd minor** (0.9, 0.11, …) carries fixes and decided work: batched fixes, few blockers, dependency pin
   movements, the residuals the previous minor left. Nothing in it waits on a decision of the maintainer's. Its consumers'
   preview is normally skipped, there being little to integrate; the pm runs it when the minor makes a consumer move
-  something, decided by the stage before the first review round (§ Minors, step 6; D25). **0.13 runs it** (the pm,
+  something, decided by the stage before the first review round (§ Minors, step 6; D25). **0.13 ran it** (the pm,
   2026-12-21: RM616's typed `client` protocol, RM613's records, RM610, RM611 and RM615's new fields), so
-  `INTEGRATION_0_13.md` is due when the last item of its row merges, not at its cut.
+  `INTEGRATION_0_13.md` was due when the last item of its row merged, not at its cut.
 - **The pm sorts each item by this when it is filed or placed**: one that needs the maintainer's decision goes to the
   next even minor, one already decided may go to the next odd one. A patch on `main` stays a patch.
 - **Two fix minors in a row skip the even number between them** (the maintainer, the same day: "If we would need two
@@ -294,7 +294,7 @@ are like 0.9 - with fixes and mostly decided stuff (minimum blockers, batched fi
   during. (it cuts after these fixes are built into it)"). An odd minor cuts only after just-dna-registry,
   just-module-creator and just-dna-lite have each integrated the latest even minor, and each minor-sized defect they
   reported while doing so is built into it. A patch-sized one ships as a patch on `main` and does not wait. The 10–20
-  count says when a fix minor **starts**; this gate says when it may **cut**. In force from 0.13, which waits on the
+  count says when a fix minor **starts**; this gate says when it may **cut**. In force from 0.13, which waited on the
   three integrating 0.12.0.
 
 This replaces the earlier intent, written for after 1.0 and never in force, which had it the other way round (even
