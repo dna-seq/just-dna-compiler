@@ -5,7 +5,24 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
-- **STATE AT 19:35 UTC 2026-12-23** (reset at 315k; everything pushed). uv: prefix `UV_CACHE_DIR=$HOME/.cache/uv`
+- **STATE AT 20:25 UTC 2026-12-23** (reset at 360k; everything pushed; supersedes the 19:35 bullet below where they differ).
+  uv: `UV_CACHE_DIR=$HOME/.cache/uv`, tests `uv run --no-sync --offline`, niced.
+  - **Acceptance queue (one at a time):** 0131-clients **running** (9628cbd7, main merged in) → 0131-enricher (7dd79a32,
+    reviewed) → 014-rm647 (d9721aa7, reviewed). Land 0131-* on main, 014-* on 0.14 with `.claude/land-build.sh`.
+  - **014-meta** (fb2112a8): acceptance's suite was red on 4 registry tests only; fixed by the lead; the remaining
+    gates (ruff, format, key types, mypy, strict docs) were run by hand by `scratchpad/meta-gates.sh` (log beside it,
+    `/tmp/claude-1000/s/604950489256/scratchpad/meta-gates.log`; if lost, rerun them). Green → land on 0.14 (ff
+    `.worktrees/014` first), rerun touched tests, push, then file RM28's residual
+    (`data/interim/items014/rm28-residual.md`, `.claude/file-item.py` on main, merge main into 0.14, name it in RM28's
+    Residuals line). Then RM652 and RM594+RM592.
+  - **Raw builds awaiting review:** `0131-compiler` round 1 (f81178b6; brief `items0131/item-compiler-r1.md`, report
+    `data/interim/codex-out/0131-compiler-r1/codex-build.txt`): read every class A-E against the code, guard tests
+    included. `014-pgs` (785a1345; brief `items014/item-pgs.md`, report `codex-out/014-pgs/`): review (an Opus subagent
+    for the first read is fine), CACHE_SURFACE's checklist, no network in tests.
+  - **Landed this session:** RM566 closed with no code on 0.14 (8fa3a743).
+  - **Next 0.14 builds:** RM625, RM533 after 0131-enricher lands and main merges into 0.14; RM266; wave 3 (RM607,
+    RM608, RM609, RM555, RM496) per PROPOSAL_0_14 § 10.
+- (superseded) **STATE AT 19:35 UTC 2026-12-23** (reset at 315k; everything pushed). uv: prefix `UV_CACHE_DIR=$HOME/.cache/uv`
   and use `uv run --no-sync --offline` for tests (/data hangs since its reformat; the sysadmin moves uv's cache to
   /cache later); `data/interim/uv-cache-tmp` is mine to delete once no run uses it. october may reboot 20:15-21:15:
   a run killed by it is restarted.
