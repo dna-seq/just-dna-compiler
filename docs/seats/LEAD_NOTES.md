@@ -5,45 +5,57 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
-**State at 21:05 UTC 2026-12-23** (reset at 320k; everything pushed; the bullets before this rewrite are in git at
-742d931a). The person is away (unattended). uv: `UV_CACHE_DIR=$HOME/.cache/uv` and `uv run --no-sync --offline` still
-work; /data writes normally again (october-mx sysadmin, 21:36 CET), so the workaround may go at a fresh setup.
+**State at 22:36 UTC 2026-12-23** (reset at 315k; everything pushed; the bullets before this rewrite are in git at
+730d27f2). The person is away (unattended). uv: `UV_CACHE_DIR=$HOME/.cache/uv` and `uv run --no-sync --offline`.
+Review bundles live in `data/interim/review-014-*.md`; item briefs in `data/interim/items014/` and `items0131/`.
 
-- **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept WT`; land 0131-* on main, 014-* on 0.14 with
-  `.claude/land-build.sh`, ff `.worktrees/014` first; rerun touched tests, redirect to a file, test `$?`, push):
-  1. **0131-enricher** (7dd79a32) running since ~20:55 UTC.
-  2. **014-rm647** (d9721aa7, reviewed; wire text the lead's).
-  3. **0131-compiler** (839ef1c3, round 1 read and accepted; RM635's two residuals won't-fix): merge main in first.
-  4. **0131-clients**: round 3 read and committed 977a0c2f (a private `_UnreadableStoredInterval` keeps an unreadable
-     stored window apart from one not held; the four gnomAD handlers read the exception); the six named test files
-     green (1625 passed). Acceptance next in its turn.
-- **Codex builds running or to read** (items `data/interim/items014/`, outs `data/interim/codex-out/014-*`):
-  - **014-rm652** (species): **reviewed and committed d029ce2a** (283 touched tests green, mypy/ruff/key gate clean,
-    compare-builds 0 of 25 moved). Its residual filed as **RM664** on main (b13babfa, probed on main: an injected
-    authority key moves `content_signature` across compile→reverse→compile, a patch). Joins the acceptance queue (5th).
-  - **014-rm594** (RM594 + RM592's typed counter): **reviewed and committed 60ad749d** (342 touched tests green,
-    gates clean; compare-builds: six examples gain `diplotype_pairs`, nothing else, no digest). Acceptance queue (6th).
-  - **014-rm496** (half 2, supplement search): raw build ended exit 0, **uncommitted**; an Opus first read is running
-    (report `data/interim/review-014-rm496-r1.md`). Codex names three residuals to file (Europe PMC negative flags,
-    backfill coverage past the batch, 0.11 review-build false negatives): judge each from the review, then a round 1.
-  - **014-pgs** (RM551+RM552+RM574): round 1 (classes A-I) ended and committed 130c429e unreviewed; an Opus re-review
-    is running (report `data/interim/review-014-pgs-r2.md`, verdict per class plus new findings J+). Then round 2 or accept.
-- **Cache base** (correspondence, 2026-12-23 22:00 UTC): the live base is `/just-dna-cache` on the root disk; all 13
-  published lanes equal the Hub. The FASTA path below may have moved with it: check before a FASTA-gated test.
-- **Landed this session:** the meta.csv lane on 0.14 (dfb96ae0); RM663 filed on main (5031a852), RM28's Residuals names
-  it on 0.14.
-- **Next 0.14 builds:** RM266 after RM594 lands (both per-gene manifest fields); RM625, RM533 after 0131-enricher lands
-  and main merges into 0.14; RM607 and RM555 after 014-pgs lands (all register in `CACHE_LANES`), then RM608; RM609's
-  row model; RM378 last (PROPOSAL_0_14 § 10's waves). Before writing an item's brief, `git log -S` its named surface.
+- **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept NAME`; it refuses while another runs; the
+  `builds` watcher says when one ends. Land 0131-* on main, 014-* on 0.14 with `.claude/land-build.sh WT TARGET_WT
+  MSGFILE PATH...` (a PATH is required; an unchanged one is fine), ff `.worktrees/014` to `origin/0.14` first and push
+  with `git push origin HEAD:0.14`; rerun the merge's touched tests, redirect to a file, test `$?`, then push):
+  1. **014-rm647** (d9721aa7): acceptance running since ~22:30 UTC. Green → land on 0.14.
+  2. **0131-compiler** (839ef1c3, round 1 read and accepted; RM635's two residuals won't-fix): merge main in first.
+  3. **0131-clients** (977a0c2f, round 3 read; six gate files green, 1625 passed).
+  4. **014-rm652** (d029ce2a, reviewed; its residual is **RM664** on main, b13babfa).
+  5. **014-rm594** (60ad749d, reviewed; six examples gain `diplotype_pairs`, nothing else moved).
+- **Codex rounds running** (outs `data/interim/codex-out/<name>`; read the tail, commit before the next round):
+  - **014-pgs round 2** ended exit 0, committed a9b43d10; an Opus check of each ruling running (report to
+    `data/interim/review-014-pgs-r2.md`), then acceptance. The round's rulings (`items014/item-pgs-r2.md`): J (mirror repo as a lane field, map equalities restored), K1/K2
+    tests, L (the frequency limit leaves `enrich`), M (`download=False` withholds only the Hub mirror), N7
+    (`ScoreReport.source` a closed vocabulary plus `source_release`), nits N1-N3, N5. Then a short check of each
+    ruling against the diff (an Opus read is fine), then acceptance.
+  - **014-rm496 round 1** (`items014/item-rm496-r1.md`; raw build committed 5c18e914; review
+    `data/interim/review-014-rm496-r1.md`, repro copy `data/interim/rm496-repro/test_rm496_repro.py`): rulings A
+    (guards via their rosters), B (cap per article per run, true reasons, archive members' decompressed bytes count),
+    C (an image-only PDF page makes the file unread), D (no re-ask arm: only `--rederive`), E (null media type is an
+    unknown file, the preprint body comes back), F (half 1's Residuals restored; half 2's three written `to file`:
+    **the lead files them as RMs at landing**), G (nits). Then a check, then acceptance.
+  - **014-rm625** (G6PD plain names, spaces dropped, skips by reason) and **014-rm533** (F508del carriers, spelling C,
+    placed on the deletion locus) raw builds, started ~22:45 UTC. Review each (Opus first read fine; judge P3/P7 and
+    `content_signature` yourself: RM533 must not respell the shipped `CTT/CTT` rows).
+- **014-rm658** (sides of an impact threshold, `items014/item-rm658.md`) and **014-rm642** (one activity-score
+  value on both CPIC routes, `items014/item-rm642.md`) raw builds, started 22:55 UTC: neither waits on another item.
+  Review each, then acceptance.
+- **Next 0.14 builds:** RM266 after RM594 lands (both per-gene manifest fields); RM607 and RM555 after 014-pgs lands
+  (all register in `CACHE_LANES`), then RM608; RM609's row model; RM378 last (PROPOSAL_0_14 § 10's waves). Before
+  writing a brief, `git log -S` its named surface. Brief: `codex-build.sh prepare NAME origin/0.14`, then `brief WT
+  ITEM CLASS=minor RELEASE=0.14 BRANCH=0.14 PARALLEL=4 DATE=$(date -u +%F) ROADMAP=docs/ROADMAP.md`, then `run WT
+  WT/data/interim/brief.md data/interim/codex-out/NAME`. A round's brief: the filled preamble of the item's
+  `brief.md` plus the round's item file.
+- **Landed this session:** 0131-enricher on main (14c54bb7: RM602, RM603, RM657); main into 0.14 (b7ab52f0); RM664
+  filed on main (b13babfa).
 - **The 0.13.1 cut owes:** INTEGRATION_0_13's 0.13.1 section; RM657's sweep note (eight examples' currency `detail`
   moves on re-enrich); plan hygiene: the items shipped in 0.12.1-0.12.3 (RM577-579, RM585, RM590-592's patch half,
   RM595-597, RM614, RM617-619, RM621-623, RM627, RM629, RM631) still sit open in ROADMAP.md, and `cut-release.py close`
   moves only a minor's items: move each shipped one to ROADMAP_HISTORY with the 0.13.1 ones, after the builds land.
+  RM664 (a patch) is a 0.13.1 candidate once 0.13.1's three builds land.
 - **Published:** 0.13.0 (2026-12-23 05:56 UTC), all three packages. Kit pin v0.1.409.
-- **A FASTA-gated test wants the NCBI FASTA** (`/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna`);
-  prefer a recorded window in `assets/` for a test.
+- **Cache base** (correspondence, 2026-12-23): live at `/just-dna-cache` on the root disk, 13 lanes equal the Hub. The
+  NCBI FASTA a FASTA-gated test wants may have moved from `/data/just-dna-cache/grch38_reference/`: check; prefer a
+  recorded window in `assets/`.
 - Never wait, gate or relaunch on machine load (the person, 2026-12-23: "The load will never be below 40. Never!").
-- Landed build worktrees unlocked for the person (0.12 and 0.13 lines, `/seats-cleanup` lists them).
+- Landed build worktrees unlocked for the person (0.12 and 0.13 lines, `/seats-cleanup` lists them); 0131-enricher's
+  worktree unlocked by land-build.
 
 ## How a patch is cut
 
