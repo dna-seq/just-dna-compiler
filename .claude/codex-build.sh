@@ -32,7 +32,8 @@
 #                                           with its output whole: the full suite at nice 18 (`-n 4`; the schema
 #                                           tests are its first testpath, so they are not run twice), `ruff check` and `ruff format
 #                                           --check`, CI's key type gate where the worktree carries it
-#                                           (.github/scripts/key_type_gate.py, RM543), the strict docs build. Then, red or green, the files the build
+#                                           (.github/scripts/key_type_gate.py, RM543), `uv run mypy` where the worktree's pyproject carries
+#                                           `[tool.mypy]` (RM544), the strict docs build. Then, red or green, the files the build
 #                                           touched whose path its brief (WT/data/interim/brief.md) never names, by
 #                                           path, basename, a partial path with a folder in it, or a named
 #                                           directory. Each step has a time limit (ACCEPT_SUITE_SECS, default
@@ -122,9 +123,11 @@ run)
     wt=$(cd "$1" && pwd) brief=$2 out=$3
     in_worktrees "$wt" || die "$wt is not under $CLONE/.worktrees/"
     [ -f "$brief" ] || die "no brief $brief"
-    mkdir -p "$out"
-    out=$(cd "$out" && pwd)
+    # Refused before anything is made: an OUT inside the worktree once left an empty directory where the
+    # pointer file data/interim/codex-out goes, and the next run could not write it (2026-12-23).
+    out=$(realpath -m "$out")
     case "$out" in "$wt" | "$wt"/*) die "OUT must be outside the worktree (the seat's scratchpad)" ;; esac
+    mkdir -p "$out"
     [ -d "$wt/data/interim" ] || die "$wt/data/interim is missing: run prepare first"
     # One build per OUT: a retry into a used OUT goes to OUT-2, OUT-3, ..., the first without a log, so the
     # earlier attempt's log stays readable (the lead's retro of 2026-12-19: a retry was refused here).
@@ -187,7 +190,10 @@ accept)
     : > "$logs/accept.out"
     CODEX_BUILD_CLONE="$CLONE" LOGS="$logs" WT="$wt" setsid nohup sh -c '
         echo $$ > "$LOGS/accept.pid"
-        sh "$LOGS/accept-run.sh" accept-run "$WT" "$@" > "$LOGS/accept.out" 2>&1
+        # The first line names this run, so .claude/watch-builds.sh keys its ending on the run, not on the
+        # log'"'"'s mtime (2026-12-22: a finished red log was said again, as new, when the next acceptance began).
+        echo "accept start $(date -u +%Y-%m-%dT%H:%M:%SZ) pid $$" > "$LOGS/accept.out"
+        sh "$LOGS/accept-run.sh" accept-run "$WT" "$@" >> "$LOGS/accept.out" 2>&1
         echo "accept exit $?" >> "$LOGS/accept.out"
         rm -f "$LOGS/accept.pid"
     ' sh "$@" > /dev/null 2>&1 < /dev/null &
@@ -279,6 +285,8 @@ accept-run)
         && step format "$step_secs" nice -n 18 uv run ruff format --check . \
         && { [ ! -f "$wt/.github/scripts/key_type_gate.py" ] \
             || step keytypes "$step_secs" nice -n 18 uv run python .github/scripts/key_type_gate.py; } \
+        && { ! grep -q '^\[tool\.mypy\]' "$wt/pyproject.toml" \
+            || step mypy "$step_secs" nice -n 18 uv run mypy; } \
         && step docs "$step_secs" nice -n 18 uv run --group docs properdocs build --strict -f mkdocs.yml \
             -d "$logs/accept-site" \
         || red=1

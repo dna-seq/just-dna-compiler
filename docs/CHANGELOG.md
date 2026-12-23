@@ -249,6 +249,21 @@ Catalog's empty answer. The CLI reads the field; its line is unchanged. The fiel
 `GwasResult` keeps working; `dataclasses.asdict` gains the key. The test that once asserted the field's absence now
 asserts its presence, and failed on the patch's code before the change.
 
+## 2026-12-23 — S249: a conclusion register keeps the finding and may leave out what its reader does not act on (docs only, for the next format patch)
+
+From S249 (just-module-creator, for just-dna-curation). `conclusion_lay` and `conclusion_concise` were described as
+"the same claim as the detailed conclusion", which left open whether a lay wording may route a prescriber's dosing
+instruction to the prescriber. Both descriptions, and SCHEMAS.md, now say what RM302 meant: the same finding, never a
+softer or stronger one. A lay wording may give an action aimed at a professional as a referral to them; a table cell
+leaves detail to the detailed wording. No value, check or key changes.
+
+## 2026-12-23 — RM647 part 1: the dbSNP history lane reads a bare number as the rsID it names (a patch)
+
+`dbsnp_history._lookup` dropped the first two characters of whatever it was asked, so `12345` answered rs345's
+record through `check_rsids`, `classify_rsid` and `lookup_variant` (the registry met it in production). It now
+reads an asked id as every other keyed reader does, so `12345`, `RS12345` and ` rs12345` are rs12345. Declaring
+the compare in `KEY_COMPARES` (parts 2 and 3) stays for 0.14.
+
 ## 2026-12-22 — S245: `RsidStatus.live_asked` says that `True` includes a stored answer (docs only, for the next enricher patch)
 
 From S245 (just-module-creator). `RsidStatus.live_asked` is `True` for an rsID the answer store replayed, as for one

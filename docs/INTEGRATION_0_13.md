@@ -373,6 +373,7 @@ Each line names the `RMn` that carries it. Filed while 0.13 was built, open at t
 - **A live CPIC recommendation carries the whole per-gene activity-score map** where the snapshot route carries the
   gene's score as text (RM642).
 - **`placement.locus_key` reads a missing `ref` or `alts` as the text `None`** (RM643).
-- **`dbsnp_history` declares no rsID compare, and its reader reads a bare number as another rsID** (RM647; filed
-  2026-12-23, its patch part proposed).
+- **`dbsnp_history` declares no rsID compare in `KEY_COMPARES`** (RM647 parts 2 and 3, planned for 0.14). Part 1, its
+  reader taking a bare number such as `12345` for rs345, is fixed in 0.13: it landed on `main` as a patch and the
+  branch holds `main`.
 - **`RsidStatus.live_asked` reads `True` for an rsID the answer store replayed** (RM633, planned for 0.14).

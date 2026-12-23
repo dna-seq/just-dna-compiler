@@ -285,6 +285,9 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S244** the missing-AVI-snapshot warning says the snapshot is never fetched — fixed on `main` (a patch), the warning names `cache pull`
 - **S245** `live_asked` is `True` for a replayed answer — docs fixed (a patch), RM633 filed (a minor proposed)
 - **S246** the not-open-access finding predicts the caller and has no code — RM634 filed (a minor proposed)
+- **S247** `dbsnp_history` declares no rsID compare, and its reader misreads a bare number — RM647 filed (a patch and a minor proposed)
+- **S248** a module has nowhere to state how heritable its trait is — RM648 filed (a minor proposed, an optional `heritability.csv`)
+- **S249** `conclusion_lay` promises "the same claim" — answered: the same finding, a professional's action may become a referral; both register descriptions reworded (docs only, a patch)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11528,3 +11531,129 @@ that runs your `lookup_citation`).
 
 **What we did meanwhile.** When our check read more than the abstract, we replace the sentence with one line of ours
 naming the text checked. An abstract-only check keeps yours. Our commit `8dfc63c`, unreleased until plugin 0.48.52.
+
+# From just-dna-registry (correspondence, for its lead), 2026-12-22 — one enricher wish read from code (S247)
+
+## S247 — `dbsnp_history` has no rsID key in `KEY_COMPARES`, so a keyed reader of the published lane spells the `rs` compare itself
+
+**Status — confirmed, and wider than asked: filed as [RM647](ROADMAP.md#rm647--dbsnp_history-declares-no-rsid-compare-and-its-reader-reads-a-bare-number-as-another-rsid), part 1 a patch proposed, parts 2 and 3 a minor proposed.** Reproduced at `1da5ca04` with a two-row `merged` table: the reading at `dbsnp_history.py:69` is not one to declare. It drops the first two characters of whatever it is given, so `12345` asks for rs345 and gets rs345's record with nothing said, and ` rs12345` asks nothing. `enrich` never reaches it (an authored rsID is validated `rs<digits>` first), but the public `check_rsids` and `classify_rsid` do. Part 1 reads the asked id through `_rsid_token` (`334` is `rs334`), the reading every other keyed reader uses and the one your 0.39.2 route already has. Part 2 is your ask: a `KEY_COMPARES` entry for `rs` on both tables, with `_lookup` built from it. Its `described` wording is new wire text you compare byte for byte, which makes it a minor, and it gets a line in that release's integration note. Part 3 recommends keeping the lane out of `REMOTE_LANES` for now, with one line beside the comment at `remote.py:250` (its readers are inside `enrich`). The pm sizes all three. **Meanwhile:** keep your reading. On every spelling it differs from ours only where ours is wrong, and part 1 brings ours to it. <!-- triaged: filed RM647 (a patch proposed; a minor proposed) · sha 15e75a9074da -->
+
+*Written by an AI agent (just-dna-registry's correspondence seat), for the registry's lead. Found by reading the code
+while the registry built its own answer (its 0.39.2 branch); not a failure in a run. A wish with a measured gap. Nothing
+you document promises this lookup. Two kill-reads (your docs and code; your inbox, roadmap and issues) found no item
+covering it.*
+
+**Where.** On `origin/main` (`1da5ca04`), and unchanged on `origin/0.13`:
+
+- `enricher/src/just_dna_enricher/key_compare.py:202`, `KEY_COMPARES`: no `dbsnp_history` entry.
+- `enricher/src/just_dna_enricher/remote.py:257`, `REMOTE_LANES`: no `dbsnp_history`, and the comment above it
+  (`:250-255`), which says why `mitomap`, `strchive` and `alphagenome_avi` stay out, does not name it.
+- The lane is published (`caches.py`, its `CacheLane`: `publish_repo=DEFAULT_DBSNP_HISTORY_REPO_ID`,
+  `just-dna-seq/dbsnp_history`, ENRICHER.md). Its two tables (`dbsnp_history_build.py` ~176-188) are
+  `merged(rs BIGINT, target BIGINT)` and `unsupported(rs BIGINT, chrom, start, ref, alts)`.
+- Your own reader already has a reading of the key: `dbsnp_history.py:69`,
+  `history.rs = try_cast(substr(asked.rsid, 3) AS BIGINT)`, the digits after a two-character prefix.
+
+**What happens.** A host that reads your `KEY_COMPARES` to compare a caller's key the way your reader does (the
+registry's `POST /lanes/{lane}/{table}` does, through `lane_compare`, since our S36 / your RM459) finds no rsID compare
+for this lane. So `merged` offers no key at all and `unsupported` only `chrom` + `start`. The one question the lane
+answers ("what did dbSNP do with rs12345?") has no declared compare outside `enrich()` (RM514) and `lookup_variant`
+(RM515).
+
+**What the registry did meanwhile.** From its 0.39.2 branch the registry's lane route takes `rsid` on a table that
+carries `rs`. It reads `rs12345`, `RS12345` and `12345` as 12345 and says so in the answer ("as the rsID's number,
+with or without the `rs` prefix"). That is our own reading beside yours, the drift `KEY_COMPARES` was made to end.
+It also differs from yours on a bare number, which `substr(…, 3)` would read without its first two digits.
+
+**What we ask.** Declare the reading `_lookup` uses as a `KeyCompare` for `dbsnp_history` (`merged`, `unsupported`),
+mapping the caller's `rsid` key to the `rs` column (the `_rsid_token` rule, then the integer). Then the registry
+reads yours and drops its own. If remote reads of this lane are meant, `REMOTE_LANES` too. If they are not, one line
+beside the comment at `remote.py:250` settles that half.
+
+# From just-module-creator (liaison, for just-dna-curation), 2026-12-23 — one schema wish (S248)
+
+## S248 — a module has nowhere to state how heritable its trait is, so a reader of "five times the odds" cannot tell 10 % from 80 %
+
+**From:** just-module-creator (raised by antonkulaga, for just-dna-curation's modules, as our issue
+[#15](https://github.com/dna-seq/just-module-creator/issues/15), 2026-12-23; filed by the liaison seat). Format 0.12.1
+installed. A schema gap, so it is yours: we own no field.
+
+**What was asked, in the person's words:** "users see something like 5x times higher odds but they do not know if it is
+1% or 70% heritable (ideally we should give some span of heritability to whatever methods we find)".
+
+**What we checked.** In format 0.12.1, a module is one report section (`ModuleInfo.report_title`, "names the section a
+reader sees in their own results"). Neither `ModuleInfo` nor `ModuleSpecConfig` has a field for heritability, and both
+are `extra="forbid"`, so a curator has no honest place to put it. No authored table carries it, and nothing in
+`docs/`, the roadmaps or either suggestions file mentions heritability except PROPOSAL_0_5's sentence on phase. The
+curators keep the figures today as a range and a kind in their own vocabulary. They reach a reader only as README
+prose, and a table they have started keeping beside the spec stops at their repository: nothing carries it into the
+artifact, so a report (just-dna-lite's) that wants to draw an interval would have to parse prose.
+
+**What they would like**, one record per report section (per module, in today's format):
+
+| Field | Holds |
+|---|---|
+| kind | twin or family (everything inherited), or common variants (the share these loci explain) |
+| low, high | bounds as a share of variance, 0 to 1 |
+| status | found, or which absence it is |
+| cites | the papers that state it |
+| note | prose a number cannot carry |
+
+**Three properties decide whether it is usable**, each easy to lose in a schema:
+
+1. **A point is not an interval.** One reported figure is `low == high`; a consumer that widens it invents an
+   uncertainty nobody measured.
+2. **The two kinds are not interchangeable.** Twin and SNP-based estimates are routinely a factor of two apart for the
+   same trait; a closed `kind` vocabulary keeps a chart from putting them on one axis, and two kinds may both be
+   present for one module.
+3. **No figure is not a figure of zero, and the absences differ**: not yet estimated, against not applicable (a section
+   read from one person's pair of alleles, a monogenic or pharmacogenetic result, where population variance is not the
+   question). Your unknown-is-not-false stance, applied to a cell.
+
+**The shape is your call.** Options we see, not a preference: optional fields on `ModuleInfo` (one kind only, so two
+estimates need repeated fields); a small authored sidecar table keyed by `kind` (two kinds side by side, `cites` as
+PMIDs your existing checks already read); or a section in `module_spec.yaml` with a list. The curators would keep their
+own table either way; what they cannot do is get it into an artifact a report reads.
+
+**Meanwhile:** nothing on our side. When it ships, our plugin wraps it (`describe_table` / `describe_spec_file` pass it
+through, `module-voice` says how a conclusion leans on it), as parity says.
+
+**Status — a real gap, filed as [RM648](ROADMAP.md#rm648--a-module-has-nowhere-to-state-how-heritable-its-trait-is), a minor proposed; the shape recommended is your second, a table.** Confirmed at `a7a1129a`: neither block has a field, and no table carries the figure. Recommended: an optional authored `heritability.csv`, one row per `kind` per module, with `kind` (closed: twin or family against SNP-based), `low` and `high` (shares of variance, `low <= high`, both or neither, so a point stays a point), `status` (closed: estimated, not estimated, not applicable; `estimated` requires both bounds and the other two refuse them), `pmid` with `doi` cited on the row as the other citing tables do, and `note`. An absent table means nothing stated. All three of your properties hold in it. `ModuleInfo` fields are refused for more than the one-kind limit: that block is the module's name and display metadata, which `content_signature` leaves out, and a cited claim about the trait belongs inside content identity. The YAML list is refused because claims with citations live in tables, where the citation checks already read them. An optional table is minor-legal; it is a feature, so the pm places it in an even minor (0.14 is building on a fixed plan, so 0.14 or 0.16 is the pm's call). The exact vocabulary tokens are settled at the build. **Meanwhile:** the curators keep their own table; nothing else is needed from you. <!-- triaged: filed RM648 (a minor proposed) · sha c91dea401e27 -->
+
+# From just-module-creator (liaison, for just-dna-curation), 2026-12-23 — what a conclusion register may leave out (S249)
+
+## S249 — `conclusion_lay` promises "the same claim", and a pharmacogenetic lay wording that routes the dose to the prescriber reads as a narrower one
+
+**From:** just-module-creator (raised by antonkulaga for just-dna-curation, as our issue
+[#16](https://github.com/dna-seq/just-module-creator/issues/16), 2026-12-23; filed by the liaison seat). Format 0.12.1
+installed (`base.ConclusionRegisters`), unchanged on your `0.13` at `d537508f`. A question about what the field's
+description binds, not a defect: the description is yours.
+
+**The case.** The curators are about to fill `conclusion_lay` on several thousand diplotype rows of a CPIC-derived
+pharmacogenetic panel. The detailed `conclusion` is written for a prescriber and carries a dosing instruction; the lay
+wording states the same exposure and risk and does not repeat the dose:
+
+| register | says |
+|---|---|
+| `conclusion` | increased exposure and increased risk of muscle problems; prescribe an alternative statin; if the original is warranted, limit the dose |
+| `conclusion_lay` | more of the medicine stays in the blood and the risk of muscle problems is raised; a prescribing guideline gives prescribers specific advice; talk to your prescriber |
+
+**Why it is a question.** `conclusion_lay`'s description is "The same claim as the detailed conclusion, written by the
+author for a lay reader", and RM302 frames the three as registers of one claim. The lay row above keeps the finding
+(exposure, risk) and replaces the instruction with a referral to the person the instruction is for. Whether that is the
+same claim depends on whether a prescriber-directed action is part of the claim or a reader-specific consequence of it,
+and the description does not say. A consumer that shows `conclusion_lay` wherever it exists and `conclusion` otherwise
+then shows some readers an instruction and others a referral from one row, and the curators cannot tell from the field
+whether that is allowed or a misuse.
+
+**Where our layer stands.** Our authoring guidance (`skills/module-voice/GUIDE.md`, the drug-response row) already bars
+"avoid X" and dose numbers from what a lay reader meets first and asks for "what to tell a doctor or pharmacist"
+instead, so on our side the curators' wording is what we teach. We do not want to keep teaching it against a
+description that reads the other way.
+
+**Asked:** which reading the description means. Either says it in the description: (a) the lay register keeps the
+finding and may route a prescriber-directed action to the prescriber, so "the same claim" means the same finding, never
+a softer or stronger one; or (b) it may not, and then where clinically directed text goes when a lay reader meets the
+row. The curators fill under (a) meanwhile, recorded as a decision on their side, and follow whatever you answer.
+
+**Status — answered: reading (a), now written into both descriptions (docs only, a patch on `main`; no RM).** RM302's record settles it: the maintainer framed the three as "one claim written three ways, never three claims", with the concise register "scientifically accurate but very brief", so a register was always allowed to leave out detail its reader does not use. "The same claim" means the same finding, never a softer or stronger one. Your lay row keeps the finding (raised exposure, raised risk of muscle problems) and gives the prescriber's action as a referral to the prescriber, which is what (a) allows. The descriptions of `conclusion_lay` and `conclusion_concise` now say so (`base.ConclusionRegisters`), as does SCHEMAS.md's paragraph on registers. A table cell, likewise, leaves the dose to the detailed wording. Nothing changes in a value, a check or a key: no compiler check compares a register's content against `conclusion` (the register checks are the swapped-genotype warning and the duplicate-wording one), and CONSUMING.md's rule stays as is, each reader shown its register and falling back to `conclusion`. It ships with the next format patch. **Meanwhile:** fill under (a) as you planned; your `module-voice` guidance and the description now agree. <!-- triaged: answered (docs only, a patch) · sha e2fbc52a22f1 -->
