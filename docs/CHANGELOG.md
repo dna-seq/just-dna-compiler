@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — S249: a conclusion register keeps the finding and may leave out what its reader does not act on (docs only, for the next format patch)
+
+From S249 (just-module-creator, for just-dna-curation). `conclusion_lay` and `conclusion_concise` were described as
+"the same claim as the detailed conclusion", which left open whether a lay wording may route a prescriber's dosing
+instruction to the prescriber. Both descriptions, and SCHEMAS.md, now say what RM302 meant: the same finding, never a
+softer or stronger one. A lay wording may give an action aimed at a professional as a referral to them; a table cell
+leaves detail to the detailed wording. No value, check or key changes.
+
 ## 2026-12-23 — RM647 part 1: the dbSNP history lane reads a bare number as the rsID it names (a patch)
 
 `dbsnp_history._lookup` dropped the first two characters of whatever it was asked, so `12345` answered rs345's

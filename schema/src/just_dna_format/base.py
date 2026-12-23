@@ -1036,12 +1036,20 @@ class ConclusionRegisters(AuthoredModel):
     conclusion_lay: str | None = Field(
         default=None,
         json_schema_extra=since("0.10.0"),
-        description="The same claim as the detailed conclusion, written by the author for a lay reader.",
+        description=(
+            "The same claim as the detailed conclusion, written by the author for a lay reader: the same "
+            "finding, never a softer or stronger one. An action the detailed wording directs at a professional "
+            "(a prescriber's dose) may be given instead as a referral to that professional."
+        ),
     )
     conclusion_concise: str | None = Field(
         default=None,
         json_schema_extra=since("0.10.0"),
-        description="The same claim as the detailed conclusion, written by the author for a table cell.",
+        description=(
+            "The same claim as the detailed conclusion, written by the author for a table cell: the same "
+            "finding, never a softer or stronger one; detail the cell has no room for stays in the detailed "
+            "wording."
+        ),
     )
 
     @field_validator("conclusion_lay", "conclusion_concise")

@@ -287,6 +287,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S246** the not-open-access finding predicts the caller and has no code — RM634 filed (a minor proposed)
 - **S247** `dbsnp_history` declares no rsID compare, and its reader misreads a bare number — RM647 filed (a patch and a minor proposed)
 - **S248** a module has nowhere to state how heritable its trait is — RM648 filed (a minor proposed, an optional `heritability.csv`)
+- **S249** `conclusion_lay` promises "the same claim" — answered: the same finding, a professional's action may become a referral; both register descriptions reworded (docs only, a patch)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11618,3 +11619,41 @@ own table either way; what they cannot do is get it into an artifact a report re
 through, `module-voice` says how a conclusion leans on it), as parity says.
 
 **Status — a real gap, filed as [RM648](ROADMAP.md#rm648--a-module-has-nowhere-to-state-how-heritable-its-trait-is), a minor proposed; the shape recommended is your second, a table.** Confirmed at `a7a1129a`: neither block has a field, and no table carries the figure. Recommended: an optional authored `heritability.csv`, one row per `kind` per module, with `kind` (closed: twin or family against SNP-based), `low` and `high` (shares of variance, `low <= high`, both or neither, so a point stays a point), `status` (closed: estimated, not estimated, not applicable; `estimated` requires both bounds and the other two refuse them), `pmid` with `doi` cited on the row as the other citing tables do, and `note`. An absent table means nothing stated. All three of your properties hold in it. `ModuleInfo` fields are refused for more than the one-kind limit: that block is the module's name and display metadata, which `content_signature` leaves out, and a cited claim about the trait belongs inside content identity. The YAML list is refused because claims with citations live in tables, where the citation checks already read them. An optional table is minor-legal; it is a feature, so the pm places it in an even minor (0.14 is building on a fixed plan, so 0.14 or 0.16 is the pm's call). The exact vocabulary tokens are settled at the build. **Meanwhile:** the curators keep their own table; nothing else is needed from you. <!-- triaged: filed RM648 (a minor proposed) · sha c91dea401e27 -->
+
+# From just-module-creator (liaison, for just-dna-curation), 2026-12-23 — what a conclusion register may leave out (S249)
+
+## S249 — `conclusion_lay` promises "the same claim", and a pharmacogenetic lay wording that routes the dose to the prescriber reads as a narrower one
+
+**From:** just-module-creator (raised by antonkulaga for just-dna-curation, as our issue
+[#16](https://github.com/dna-seq/just-module-creator/issues/16), 2026-12-23; filed by the liaison seat). Format 0.12.1
+installed (`base.ConclusionRegisters`), unchanged on your `0.13` at `d537508f`. A question about what the field's
+description binds, not a defect: the description is yours.
+
+**The case.** The curators are about to fill `conclusion_lay` on several thousand diplotype rows of a CPIC-derived
+pharmacogenetic panel. The detailed `conclusion` is written for a prescriber and carries a dosing instruction; the lay
+wording states the same exposure and risk and does not repeat the dose:
+
+| register | says |
+|---|---|
+| `conclusion` | increased exposure and increased risk of muscle problems; prescribe an alternative statin; if the original is warranted, limit the dose |
+| `conclusion_lay` | more of the medicine stays in the blood and the risk of muscle problems is raised; a prescribing guideline gives prescribers specific advice; talk to your prescriber |
+
+**Why it is a question.** `conclusion_lay`'s description is "The same claim as the detailed conclusion, written by the
+author for a lay reader", and RM302 frames the three as registers of one claim. The lay row above keeps the finding
+(exposure, risk) and replaces the instruction with a referral to the person the instruction is for. Whether that is the
+same claim depends on whether a prescriber-directed action is part of the claim or a reader-specific consequence of it,
+and the description does not say. A consumer that shows `conclusion_lay` wherever it exists and `conclusion` otherwise
+then shows some readers an instruction and others a referral from one row, and the curators cannot tell from the field
+whether that is allowed or a misuse.
+
+**Where our layer stands.** Our authoring guidance (`skills/module-voice/GUIDE.md`, the drug-response row) already bars
+"avoid X" and dose numbers from what a lay reader meets first and asks for "what to tell a doctor or pharmacist"
+instead, so on our side the curators' wording is what we teach. We do not want to keep teaching it against a
+description that reads the other way.
+
+**Asked:** which reading the description means. Either says it in the description: (a) the lay register keeps the
+finding and may route a prescriber-directed action to the prescriber, so "the same claim" means the same finding, never
+a softer or stronger one; or (b) it may not, and then where clinically directed text goes when a lay reader meets the
+row. The curators fill under (a) meanwhile, recorded as a decision on their side, and follow whatever you answer.
+
+**Status — answered: reading (a), now written into both descriptions (docs only, a patch on `main`; no RM).** RM302's record settles it: the maintainer framed the three as "one claim written three ways, never three claims", with the concise register "scientifically accurate but very brief", so a register was always allowed to leave out detail its reader does not use. "The same claim" means the same finding, never a softer or stronger one. Your lay row keeps the finding (raised exposure, raised risk of muscle problems) and gives the prescriber's action as a referral to the prescriber, which is what (a) allows. The descriptions of `conclusion_lay` and `conclusion_concise` now say so (`base.ConclusionRegisters`), as does SCHEMAS.md's paragraph on registers. A table cell, likewise, leaves the dose to the detailed wording. Nothing changes in a value, a check or a key: no compiler check compares a register's content against `conclusion` (the register checks are the swapped-genotype warning and the duplicate-wording one), and CONSUMING.md's rule stays as is, each reader shown its register and falling back to `conclusion`. It ships with the next format patch. **Meanwhile:** fill under (a) as you planned; your `module-voice` guidance and the description now agree. <!-- triaged: answered (docs only, a patch) · sha e2fbc52a22f1 -->
