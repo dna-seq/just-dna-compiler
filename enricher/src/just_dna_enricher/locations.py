@@ -181,6 +181,11 @@ CIVIC_SUBDIR: str = "civic"
 #: like STRchive's.
 ACMG_SUBDIR: str = "acmg_sf"
 
+#: Per-score materializations, populated only by enrich.
+PGS_SUBDIR: str = "pgs"
+#: The fallback dataset holds individual scores, never a pullable lane snapshot.
+_PGS_MIRROR = "just-dna-seq/pgs-catalog"
+
 #: Directory for the host's IPD-IMGT/HLA allele-name snapshot under the cache base.
 IPD_IMGT_HLA_SUBDIR: str = "ipd_imgt_hla"
 #: Environment variable that selects the host's IPD-IMGT/HLA snapshot directory.
@@ -273,6 +278,7 @@ PHARMVAR_CACHE_VAR: str = "JUST_DNA_PHARMVAR_CACHE"
 PUBMIND_CACHE_VAR: str = "JUST_DNA_PUBMIND_CACHE"
 CIVIC_CACHE_VAR: str = "JUST_DNA_CIVIC_CACHE"
 ACMG_CACHE_VAR: str = "JUST_DNA_ACMG_CACHE"
+PGS_CACHE_VAR: str = "JUST_DNA_PGS_CACHE"
 STRCHIVE_CACHE_VAR: str = "JUST_DNA_STRCHIVE_CACHE"
 DRUG_LABELS_CACHE_VAR: str = "JUST_DNA_DRUG_LABELS_CACHE"
 MANE_CACHE_VAR: str = "JUST_DNA_MANE_CACHE"
@@ -1045,6 +1051,33 @@ def _resolve_parquet_cache(
             and not _withheld_by_manifest(search_dir)
         ):
             return search_dir
+    return None
+
+
+def default_pgs_cache_dir(*, load_dotenv_file: bool = True) -> Path:
+    """Default directory for individual bound scores."""
+    return _cache_dir(PGS_SUBDIR, load_dotenv_file=load_dotenv_file)
+
+
+def _pgs_directory(explicit: str | Path | None = None, *, load_dotenv_file: bool = True) -> Path:
+    return _parquet_cache_place(
+        explicit,
+        PGS_CACHE_VAR,
+        default_pgs_cache_dir(load_dotenv_file=load_dotenv_file),
+        load_dotenv_file=load_dotenv_file,
+    )
+
+
+@LaneResolver
+def resolve_pgs_reference(
+    pgs_cache: str | Path | None = None, *, load_dotenv_file: bool = True
+) -> Path | None:
+    """Return a lane with at least one score. Each binding checks its own payload separately."""
+    root = _pgs_directory(pgs_cache, load_dotenv_file=load_dotenv_file)
+    with inspecting(root):
+        files = parquet_files(root / SNAPSHOT_DATA_DIRNAME)
+        if any(p.match("PGS*_hmPOS_*.parquet") and readable_file(p) for p in files):
+            return root
     return None
 
 

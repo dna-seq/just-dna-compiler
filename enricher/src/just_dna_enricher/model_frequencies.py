@@ -87,7 +87,12 @@ def _placed(chrom: str | None, start: int | None, ref: str | None, alts: str | N
 
 
 def model_frequencies(
-    spec: Path, resolution: list[ResolutionRow], client: GnomadClient | None, error: type[Exception]
+    spec: Path,
+    resolution: list[ResolutionRow],
+    client: GnomadClient | None,
+    error: type[Exception],
+    *,
+    max_frequency_terms: int | None = None,
 ) -> ModelFrequencies:
     """Collect the authored and Catalog model terms' placed alleles and frequency claims (GRCh38 only)."""
     result = ModelFrequencies()
@@ -132,6 +137,13 @@ def model_frequencies(
         return by_rsid.get((t.rsid or "").lower(), set())
 
     terms = [t for t in terms if t.effect_allele]
+    # Count terms before the first rsID request. One term can require several allele
+    # hypotheses later, and stopping partway would report a comparison on a different set.
+    if client is not None and max_frequency_terms is not None and len(terms) > max_frequency_terms:
+        raise error(
+            f"{len(terms)} model terms exceed max_frequency_terms={max_frequency_terms}. "
+            "gnomAD was not asked about any of them."
+        )
     missing = sorted({t.rsid.lower() for t in terms if t.rsid and not placements(t)})
     if client and missing:
         for rsid, loci in client.resolve_rsids(missing).items():

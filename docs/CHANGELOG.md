@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM552, RM551 and RM574: materialize bound Catalog scores offline and limit their size (a minor, for 0.14)
+
+`enrich` and `enrich-and-compile` accept a harmonized gzip with `--pgs-file` and check its MD5
+when supplied. The local `pgs` lane keeps fetched scores for reuse. Online, EBI comes first
+and the dated just-prs mirror can answer during an outage. Each score keeps its own terms.
+`--max-score-terms` refuses a larger score without truncation. The frequency helper also
+accepts a separate term limit, still pending on the public frequency pass.
+
 ## 2026-12-23 — RM656: hosts can read every spellable symbolic deletion from `enrich` (a minor, for 0.14)
 
 `EnrichmentResult.spellable_deletions` gives a host the position, symbolic token and spelled

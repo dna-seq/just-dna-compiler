@@ -2,11 +2,12 @@
 
 import csv
 import gzip
+import hashlib
 import logging
 import re
 import zlib
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 from itertools import chain
@@ -14,6 +15,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TextIO
 
+import httpx
+import huggingface_hub
+import polars as pl
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_compiler.compiler.scoring import binding_errors
 from just_dna_compiler.compiler.tables import CATALOG_SCORE_TERMS_CSV
@@ -21,10 +25,18 @@ from just_dna_format.keys import RowKey, merge_key, render, row_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.manifest import VerificationRecord
 from just_dna_format.pgs import CatalogScoreTermRow, PgsRow, scoring_digest
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
+from just_dna_enricher.lane_io import inspecting, is_directory, readable_file
 from just_dna_enricher.licensing import PGS_TERMS, sidecar_path
-from just_dna_enricher.pgs import PgsCatalogClient, PgsCatalogError
+from just_dna_enricher.locations import _PGS_MIRROR, SNAPSHOT_DATA_DIRNAME, _pgs_directory
+from just_dna_enricher.pgs import (
+    PgsCatalogClient,
+    PgsCatalogError,
+    PgsCatalogRetired,
+    PgsCatalogUnavailable,
+    _expected_md5,
+)
 from just_dna_enricher.verification import examples, ran, skipped
 
 logger = logging.getLogger(__name__)
@@ -128,7 +140,15 @@ def _read_term(score: str, build: str, weight: str | None, cells: dict[str, str]
         raise ValueError(f"unkeyable term: {exc.errors()[0]['msg']}") from exc
 
 
-def _read_file(stream: TextIO, score: str, build: str) -> tuple[list[CatalogScoreTermRow], str | None]:
+def _check_size(count: int, max_score_terms: int | None, *, streaming: bool = False) -> None:
+    if max_score_terms is not None and count > max_score_terms:
+        prefix = "at least " if streaming else ""
+        raise ValueError(f"{prefix}{count} terms exceed max_score_terms={max_score_terms}")
+
+
+def _read_file(
+    stream: TextIO, score: str, build: str, *, max_score_terms: int | None = None
+) -> tuple[list[CatalogScoreTermRow], str | None]:
     header: dict[str, str] = {}
     for line in stream:
         if not line.startswith("#"):
@@ -138,6 +158,20 @@ def _read_file(stream: TextIO, score: str, build: str) -> tuple[list[CatalogScor
             header[key] = value
     else:
         raise ValueError("missing scoring table")
+    reader = csv.DictReader(chain([line], stream), delimiter="\t", strict=True)
+    if not reader.fieldnames or len(reader.fieldnames) != len(set(reader.fieldnames)):
+        raise ValueError("missing or repeated column name")
+    return _parse(header, reader, score, build, max_score_terms=max_score_terms)
+
+
+def _parse(
+    header: dict[str, str],
+    reader: Iterable[dict[str, str]],
+    score: str,
+    build: str,
+    *,
+    max_score_terms: int | None,
+) -> tuple[list[CatalogScoreTermRow], str | None]:
     if header.get("pgs_id") != score or header.get("HmPOS_build") != build:
         raise ValueError(
             f"expected {score} on {build}, file names {header.get('pgs_id')!r} on {header.get('HmPOS_build')!r}"
@@ -148,10 +182,8 @@ def _read_file(stream: TextIO, score: str, build: str) -> tuple[list[CatalogScor
     rows: list[CatalogScoreTermRow] = []
     first_rows: dict[RowKey, int] = {}
     invalid: list[str] = []
-    reader = csv.DictReader(chain([line], stream), delimiter="\t", strict=True)
-    if not reader.fieldnames or len(reader.fieldnames) != len(set(reader.fieldnames)):
-        raise ValueError("missing or repeated column name")
     for number, cells in enumerate(reader, start=1):
+        _check_size(number, max_score_terms, streaming=True)
         if None in cells or None in cells.values():
             raise ValueError("scoring row width differs from its header")
         _check_additive_row(cells)
@@ -178,16 +210,153 @@ def _read_file(stream: TextIO, score: str, build: str) -> tuple[list[CatalogScor
     return rows, header.get("license")
 
 
-def _fetch(client: PgsCatalogClient, score: str, build: str) -> tuple[list[CatalogScoreTermRow], str | None]:
+@dataclass
+class _Score:
+    rows: list[CatalogScoreTermRow]
+    license: str | None
+    origin: str
+    digest: str = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.digest = scoring_digest(self.rows)
+
+
+def _local(path: Path, score: str, build: str, *, max_score_terms: int | None) -> _Score:
+    sidecar = path.with_suffix(path.suffix + ".md5")
+    status = "MD5 absent"
+    with path.open("rb") as raw:
+        if readable_file(sidecar):
+            expected = _expected_md5(sidecar.read_text(encoding="utf-8"), path.name)
+            digest = hashlib.file_digest(raw, lambda: hashlib.md5(usedforsecurity=False))
+            if digest.hexdigest() != expected:
+                raise ValueError("local scoring file MD5 mismatch")
+            raw.seek(0)
+            status = "MD5 verified"
+        with gzip.open(raw, "rt", encoding="utf-8-sig", newline="") as stream:
+            rows, license_text = _read_file(stream, score, build, max_score_terms=max_score_terms)
+    return _Score(rows, license_text, f"local file ({status})")
+
+
+def _parquet(path: Path, *, max_score_terms: int | None) -> pl.DataFrame:
+    # Count from the footer before allocating a frame. The declared variants_number can understate it.
+    if max_score_terms is not None:
+        count = pl.scan_parquet(path).select(pl.len()).collect().item()
+        _check_size(count, max_score_terms)
+    return pl.read_parquet(path)
+
+
+def _mirror(
+    folder: Path, score: str, build: str, *, published: str | None, max_score_terms: int | None
+) -> _Score:
+    try:
+        info = huggingface_hub.HfApi().dataset_info(_PGS_MIRROR)
+        if not info.last_modified or not info.sha:
+            raise ValueError("undated or unpinned PGS mirror")
+        path = Path(
+            huggingface_hub.hf_hub_download(
+                repo_id=_PGS_MIRROR,
+                filename=f"data/scores/{score}_hmPOS_{build}.parquet",
+                repo_type="dataset",
+                revision=info.sha,
+                cache_dir=folder,
+            )
+        )
+    except (httpx.HTTPError, OSError, RuntimeError, ValueError) as exc:
+        raise PgsCatalogError(f"PGS mirror unavailable: {exc}") from exc
+    raw = pl.read_parquet_metadata(path).get("pgs_catalog_header")
+    if not raw:
+        raise ValueError("missing pgs_catalog_header")
+    header = TypeAdapter(dict[str, str]).validate_json(raw)
+    frame = _parquet(path, max_score_terms=max_score_terms)
+    cells = ({k: "" if v is None else str(v) for k, v in row.items()} for row in frame.iter_rows(named=True))
+    rows, license_text = _parse(header, cells, score, build, max_score_terms=max_score_terms)
+    return _Score(rows, license_text or published, f"just-prs mirror {info.last_modified.date()}")
+
+
+def _fetch(client: PgsCatalogClient, score: str, build: str, *, max_score_terms: int | None) -> _Score:
+    published: str | None = None
     with TemporaryDirectory() as folder:
         path = Path(folder) / "terms.gz"
-        client.download_scoring_file(score, build, path)
+        try:
+            record = client.score(score)
+            declared = record.get("variants_number")
+            if isinstance(declared, int) and not isinstance(declared, bool):
+                _check_size(declared, max_score_terms)
+            stated = record.get("license")
+            if stated is not None and not isinstance(stated, str):
+                raise ValueError("score record license is not text")
+            published = stated
+            client.download_scoring_file(score, build, path)
+        except PgsCatalogUnavailable as exc:
+            # A checksum, decoding or record-shape failure is an answer we cannot trust.
+            if isinstance(exc, PgsCatalogRetired) or (
+                exc.__cause__ is not None and not isinstance(exc.__cause__, httpx.TransportError)
+            ):
+                raise
+            return _mirror(Path(folder), score, build, published=published, max_score_terms=max_score_terms)
         with gzip.open(path, "rt", encoding="utf-8-sig", newline="") as stream:
-            rows, license_text = _read_file(stream, score, build)
-    published = client.score(score).get("license")
-    if published is not None and not isinstance(published, str):
-        raise ValueError("score record license is not text")
-    return rows, license_text or published
+            rows, license_text = _read_file(stream, score, build, max_score_terms=max_score_terms)
+    return _Score(rows, license_text or published, "EBI")
+
+
+def _store(path: Path, answer: _Score) -> None:
+    # A score, its licence and provenance become visible in a single rename. Scores have
+    # independent releases, so there is no lane-wide release record to replace.
+    frame = pl.DataFrame(
+        {name: [getattr(row, name) for row in answer.rows] for name in CatalogScoreTermRow.model_fields}
+    )
+    metadata = {"origin": answer.origin, "scoring_digest": answer.digest}
+    if answer.license is not None:
+        metadata["license"] = answer.license
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=path.parent) as stage:
+        part = Path(stage) / path.name
+        frame.write_parquet(part, metadata=metadata)
+        part.replace(path)
+
+
+def _cached(path: Path, score: str, build: str, *, max_score_terms: int | None) -> _Score:
+    metadata = pl.read_parquet_metadata(path)
+    if not metadata.get("origin") or not metadata.get("scoring_digest"):
+        raise ValueError("invalid cached score or digest")
+    frame = _parquet(path, max_score_terms=max_score_terms)
+    try:
+        rows = [CatalogScoreTermRow.model_validate(row) for row in frame.iter_rows(named=True)]
+    except ValidationError as exc:
+        raise ValueError("invalid cached score or digest") from exc
+    if not rows or any((r.pgs_id, r.source_build) != (score, build) for r in rows):
+        raise ValueError("invalid cached score or digest")
+    answer = _Score(rows, metadata.get("license"), f"local cache ({metadata['origin']})")
+    if answer.digest != metadata["scoring_digest"]:
+        raise ValueError("invalid cached score or digest")
+    return answer
+
+
+def _input(
+    client: PgsCatalogClient,
+    score: str,
+    build: str,
+    *,
+    pgs_file: Path | None,
+    offline: bool,
+    max_score_terms: int | None,
+) -> _Score | None:
+    stem = f"{score}_hmPOS_{build}"
+    if pgs_file is not None:
+        local = pgs_file / f"{stem}.txt.gz" if is_directory(pgs_file) else pgs_file
+        if local.name == f"{stem}.txt.gz" and readable_file(local):
+            return _local(local, score, build, max_score_terms=max_score_terms)
+    cache = _pgs_directory() / SNAPSHOT_DATA_DIRNAME / f"{stem}.parquet"
+    if readable_file(cache):
+        return _cached(cache, score, build, max_score_terms=max_score_terms)
+    if offline:
+        return None
+    answer = _fetch(client, score, build, max_score_terms=max_score_terms)
+    try:
+        _store(cache, answer)
+    except (OSError, pl.exceptions.PolarsError) as exc:
+        logger.warning("Could not cache Catalog score %s: %s", score, exc)
+    return answer
 
 
 def prepare_catalog_terms(
@@ -199,11 +368,14 @@ def prepare_catalog_terms(
     strict: bool,
     client: PgsCatalogClient | None,
     error: type[Exception],
+    pgs_file: Path | None = None,
+    max_score_terms: int | None = None,
 ) -> CatalogTerms:
     """Materialize each bound score's harmonized file for `build`, lossless or refused by name.
 
     A score the Catalog could not serve, or whose file the model cannot hold, keeps its prior rows and is
-    `unverifiable` with its reason; `--offline` asks nothing. Writes nothing: `commit_catalog_terms` does.
+    `unverifiable` with its reason. Offline consults local inputs only. The lane can retain a fetched
+    score here, but only `commit_catalog_terms` writes the module.
     """
     path = sidecar_path(spec, CATALOG_SCORE_TERMS_CSV, error=error)
     plan = CatalogTerms(path)
@@ -215,6 +387,14 @@ def prepare_catalog_terms(
     if conflicts := binding_errors(bindings):
         raise error(f"pgs.csv has {len(conflicts)} binding conflict(s): {examples(conflicts)}")
     bound = {r.pgs_id: r for r in bindings if r.model}
+    if pgs_file is not None:
+        with inspecting(pgs_file, error):
+            if not is_directory(pgs_file) and (
+                not readable_file(pgs_file)
+                or pgs_file.name not in {f"{score}_hmPOS_{build}.txt.gz" for score in bound}
+            ):
+                raise error(f"expected a harmonized file for a bound score on {build}: {pgs_file}")
+    origins: dict[str, str] = {}
     existing: dict[str, list[CatalogScoreTermRow]] = defaultdict(list)
     if path.exists():
         rows, errors, _ = load_csv_rows(path, CatalogScoreTermRow, path.name)
@@ -226,24 +406,46 @@ def prepare_catalog_terms(
         for score, binding in sorted(bound.items()):
             report = plan.reports[score] = ScoreReport()
             prior = existing.get(score, [])
-            if offline:
-                report.reason = "nobody asked (--offline)"
-                if prior and all(r.source_build == build for r in prior):
-                    try:
-                        report.digest = scoring_digest(prior)
-                        report.reason += ", stored table"
-                    except ValueError as exc:
-                        report.reason += f", stored digest unavailable ({exc})"
-                plan.rows.extend(prior)
-                continue
             fresh = rederive or not prior or any(r.source_build != build for r in prior)
             try:
-                if fresh:
-                    terms, license_text = _fetch(catalog, score, build)
+                answer = (
+                    _input(
+                        catalog,
+                        score,
+                        build,
+                        pgs_file=pgs_file,
+                        offline=offline,
+                        max_score_terms=max_score_terms,
+                    )
+                    if fresh
+                    else None
+                )
+                if answer is not None:
+                    terms = answer.rows
+                    origins[score] = answer.origin
+                elif offline:
+                    report.reason = "nobody asked (--offline)"
+                    if prior and all(r.source_build == build for r in prior):
+                        try:
+                            report.digest = scoring_digest(prior)
+                            report.reason += ", stored table"
+                        except ValueError as exc:
+                            report.reason += f", stored digest unavailable ({exc})"
+                    plan.rows.extend(prior)
+                    continue
                 else:
                     terms = prior
-                report.digest = scoring_digest(terms)
-            except (PgsCatalogError, OSError, EOFError, zlib.error, csv.Error, ValueError) as exc:
+                    origins[score] = "stored table"
+                report.digest = answer.digest if answer is not None else scoring_digest(terms)
+            except (
+                PgsCatalogError,
+                OSError,
+                EOFError,
+                zlib.error,
+                csv.Error,
+                ValueError,
+                pl.exceptions.PolarsError,
+            ) as exc:
                 report.reason = str(exc)
                 plan.rows.extend(prior)
                 continue
@@ -254,16 +456,18 @@ def prepare_catalog_terms(
                 if report.outcome == "mismatch":
                     report.reason = f"stated {binding.scoring_digest}"
             plan.rows.extend(terms)
-            if fresh:
+            if answer is not None:
                 plan.changed = True
-                plan.licenses[terms[0].source] = license_text
+                plan.licenses[terms[0].source] = answer.license
     plan.changed |= bool(existing.keys() - bound.keys()) and not offline
     if plan.reports:
-        plan.records.append(_report(plan, offline, strict, error))
+        plan.records.append(_report(plan, offline, strict, error, origins=origins))
     return plan
 
 
-def _report(plan: CatalogTerms, offline: bool, strict: bool, error: type[Exception]) -> VerificationRecord:
+def _report(
+    plan: CatalogTerms, offline: bool, strict: bool, error: type[Exception], *, origins: dict[str, str]
+) -> VerificationRecord:
     reports = plan.reports
     by_score: dict[str, list[CatalogScoreTermRow]] = defaultdict(list)
     for row in plan.rows:
@@ -300,6 +504,9 @@ def _report(plan: CatalogTerms, offline: bool, strict: bool, error: type[Excepti
             " ".join(filter(None, (score, report.reason, report.digest, report.count_line)))
         )
     details = [f"{len(names)} {state}: {examples(names)}" for state, names in groups.items()]
+    if origins:
+        sources = [f"{score} {origin}" for score, origin in origins.items()]
+        details.append(f"{len(sources)} score input(s): {examples(sources)}")
     detail = ". ".join(details)
     if unknown := groups.get("unverifiable"):
         logger.warning("%d score(s) unverifiable: %s", len(unknown), examples(unknown))
@@ -307,7 +514,7 @@ def _report(plan: CatalogTerms, offline: bool, strict: bool, error: type[Excepti
         if strict:
             raise error(f"scoring digest mismatch for {len(mismatches)} score(s): {examples(mismatches)}")
         logger.warning("scoring digest mismatch for %d score(s): %s", len(mismatches), examples(mismatches))
-    if offline:
+    if offline and not origins:
         return skipped("scoring_digest", "offline", detail=detail, undecided=len(reports))
     return ran(
         "scoring_digest",

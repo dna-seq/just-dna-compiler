@@ -2529,7 +2529,9 @@ published mirror is a licence question per score, not a build step. The item dec
 
 **A source already exists (the pm, 2026-12-15, the person: "See how just_prs solves it").** just-prs reads the same EBI HTTPS path (`ftp.py`, `PGS_FTP_BASE`) and, first, its own HuggingFace mirror `just-dna-seq/pgs-catalog`: one spec-parsed parquet per score at `data/scores/<id>_hmPOS_<build>.parquet`, the Catalog header kept as parquet metadata (`pgs_catalog_header`), CC BY 4.0 on the card, 5,371 files, last modified 2026-10-27 (HF API, read 2026-12-15; PGS002262 and PGS000007 both answer 200). This lane may read that mirror rather than build its own, the enricher already holding `huggingface-hub`. What it must settle first: the mirror is just-prs's parse, not the Catalog's bytes, so `jdf1` over its terms must equal `jdf1` over the EBI file for the same score (a test on a handful of scores, the multi-allelic PGS000007 among them); the mirror's release lags the Catalog's, so the lane names the mirror's date beside the score; and the card's CC BY 4.0 is just-prs's statement over the Catalog's own terms, which the licence row still states per score.
 
-**Residuals** none yet.
+**Built (2026-12-23, on the `0.14` branch).** The local-only `pgs` lane retains fetched terms and their provenance by score and build. On a local miss, EBI precedes the dated just-prs mirror. Recorded GRCh38 fingerprints agree for all four trial scores. There is no bulk builder or publisher. The lane override is documented in ENRICHER.md.
+
+**Residuals** to file: add the PGS cache override to `.env.template`.
 
 
 **Sized (the pm, 2026-12-14):** the even minor after 0.12, with RM552 as one seam (offline input for a bound Catalog score). The materialized table is a derived sidecar, so an offline compile already works on it; only re-materialization needs the network. A new cache lane is a feature, so tic/tac sends it to an even minor.
@@ -2543,7 +2545,9 @@ C2 reads a bound score only through the REST record's harmonized URL. An author 
 The item adds a local-file input to the materializer, read by the same parser and the same refusals, the file's
 `.md5` checked where it is beside it and its absence stated in the verification record otherwise.
 
-**Residuals** none yet.
+**Built (2026-12-23, on the `0.14` branch).** Both materializing commands and the Python materializer accept a harmonized gzip or directory, including offline. A neighbouring MD5 is checked and its absence recorded. Local files use the EBI parser and do not seed the shared lane.
+
+**Residuals** none.
 
 
 **Sized (the pm, 2026-12-14):** the even minor after 0.12, beside RM551: a local harmonized file is the air-gapped half of the same seam.
@@ -2686,7 +2690,9 @@ limits are parameters the host passes, with **no default limit**: a default woul
 module binds a score yet. If RM551's lane lands first, the first limit still counts terms rather than bytes, since memory grows
 with the rows either way. Until then the reporter's client subclass is the workaround.
 
-**Residuals** none yet.
+**Built (2026-12-23, on the `0.14` branch).** The optional materialization limit checks the REST count and the actual input. The frequency helper can refuse the complete roster before asking gnomAD. Neither has a default cap. The public frequency pass and its commands still lack the frequency parameter.
+
+**Residuals** to file: forward `max_frequency_terms` through `enrich_frequencies` and `_enrich_frequencies` in `frequencies.py` and expose it on `frequencies` and `enrich-and-compile`.
 
 ## RM577 — a `resolution.csv` row whose key is spelled `RS…` places nothing, and reverse drops it
 

@@ -104,7 +104,7 @@ def _definition_ids(tree: ast.AST, names: frozenset[str]) -> set[int]:
 
 #: Where each repo id may be written as a literal: the map, and the module repo's own constant.
 _DEFINITIONS = {
-    Path(locations.__file__).resolve(): frozenset({"SNAPSHOT_REPO_IDS"}),
+    Path(locations.__file__).resolve(): frozenset({"SNAPSHOT_REPO_IDS", "_PGS_MIRROR"}),
     Path(upload.__file__).resolve(): frozenset({"DEFAULT_REPO_ID"}),
 }
 

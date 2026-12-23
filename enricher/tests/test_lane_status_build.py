@@ -29,6 +29,8 @@ def _payload(directory: Path, lane: CacheLane, ipd_files: Path) -> dict[str, obj
         names = (
             (locations.HISTORY_MERGED, locations.HISTORY_UNSUPPORTED)
             if lane.resolve is locations.resolve_dbsnp_history_reference
+            else ("PGS000001_hmPOS_GRCh38.parquet",)
+            if lane.resolve is locations.resolve_pgs_reference
             else ("probe.parquet",)
         )
         for name in names:

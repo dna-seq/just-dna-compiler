@@ -1,14 +1,17 @@
 """Same-allele comparisons through the frequency pass and the gnomAD HTTP client."""
 
 import csv
+import gzip
 import json
 import re
 from pathlib import Path
 
 import httpx
 import pytest
-from just_dna_enricher.frequencies import enrich_frequencies
+from just_dna_enricher.catalog_terms import _read_file
+from just_dna_enricher.frequencies import FrequencyEnrichmentError, enrich_frequencies
 from just_dna_enricher.gnomad import FREQUENCY_DATASET_LABEL, GnomadClient
+from just_dna_enricher.model_frequencies import model_frequencies
 from just_dna_enricher.net import PacingGate
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
@@ -166,3 +169,29 @@ def test_terms_without_a_frequency_still_enter_the_roster(tmp_path: Path) -> Non
         (row["chrom"], row["start"], row["ref"], row["alts"])
     }
     assert result.model_frequency_differences == []
+
+
+def test_limit_before_any_catalog_request(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = Path(__file__).with_name("fixtures") / "pgs" / "PGS000028_hmPOS_GRCh38.txt.gz"
+    with gzip.open(path, "rt") as stream:
+        terms, _ = _read_file(stream, "PGS000028", "GRCh38")
+    write_rows(tmp_path / "catalog_score_terms.csv", [row.model_dump(mode="json") for row in terms])
+    client = GnomadClient()
+    calls: set[str] = set()
+
+    def record(rsids: list[str]) -> dict[str, list[dict[str, str]]]:
+        calls.update(rsids)
+        return {}
+
+    monkeypatch.setattr(client, "resolve_rsids", record)
+    limit = len(terms) - 1
+    with pytest.raises(
+        FrequencyEnrichmentError, match=f"{len(terms)} model terms exceed max_frequency_terms={limit}"
+    ) as caught:
+        model_frequencies(tmp_path, [], client, FrequencyEnrichmentError, max_frequency_terms=limit)
+    assert "gnomAD was not asked" in str(caught.value) and not calls
+    assert model_frequencies(
+        tmp_path, [], client, FrequencyEnrichmentError, max_frequency_terms=len(terms)
+    ) == model_frequencies(tmp_path, [], client, FrequencyEnrichmentError)
+    assert calls == {r.rsid for r in terms if r.rsid}
+    model_frequencies(tmp_path, [], None, FrequencyEnrichmentError, max_frequency_terms=0)

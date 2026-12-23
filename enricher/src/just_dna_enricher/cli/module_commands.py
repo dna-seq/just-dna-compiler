@@ -20,6 +20,15 @@ def enrich_and_compile(
     output_dir: Path = typer.Argument(..., file_okay=False, help="Output dir for parquet + manifest.json"),
     strict: bool = typer.Option(False, "--strict/--best-effort", help="Fail unless every variant resolves."),
     offline: bool = typer.Option(False, "--offline", help="Cache-only: never touch the network."),
+    pgs_file: Path | None = typer.Option(
+        None,
+        "--pgs-file",
+        exists=True,
+        help="Harmonized <id>_hmPOS_<build>.txt.gz or a directory of these files.",
+    ),
+    max_score_terms: int | None = typer.Option(
+        None, "--max-score-terms", min=0, help="Refuse larger Catalog scores in full (terms per score)."
+    ),
     ensembl_cache: Path | None = typer.Option(
         None, "--ensembl-cache", help="Explicit Ensembl cache dir/.duckdb."
     ),
@@ -43,6 +52,8 @@ def enrich_and_compile(
             spec_dir,
             mode=_mode(strict),
             offline=offline,
+            pgs_file=pgs_file,
+            max_score_terms=max_score_terms,
             ensembl_cache=ensembl_cache,
             clinvar_cache=clinvar_cache,
             use_clinvar=use_clinvar,

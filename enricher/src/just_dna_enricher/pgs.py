@@ -85,6 +85,13 @@ class PgsCatalogError(RuntimeError):
     """The PGS Catalog answered something this tier cannot use."""
 
 
+def _expected_md5(text: str, filename: str) -> str:
+    expected = re.fullmatch(r"([0-9a-fA-F]{32})  (.+)", text.rstrip("\r\n"))
+    if expected is None or expected[2] != filename:
+        raise ValueError("invalid scoring file MD5 sidecar")
+    return expected[1].lower()
+
+
 class PgsCatalogUnavailable(PgsCatalogError):
     """The Catalog could not be asked at all — a failed request, never "it holds no such score".
 
@@ -463,7 +470,7 @@ class PgsCatalogClient:
         try:
             self._download(url, part)
             part.replace(target)
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, ValueError) as exc:
             # Wider than the retry's `TransportError` on purpose: a body httpx cannot decode
             # (`DecodingError`) is not retried, but it is still this client's failure, never httpx's.
             raise PgsCatalogUnavailable(f"{pgs_id} harmonized download failed: {exc}") from exc
@@ -475,16 +482,15 @@ class PgsCatalogClient:
         retry_error_callback=_log_give_up,
         stop=attempt_floor(3),
         wait=_jittered_backoff(base=1.0, cap=10.0),
-        retry=retry_if_exception_type(httpx.TransportError),
+        retry=retry_if_exception_type((httpx.TransportError, ValueError)),
         reraise=True,
     )
     def _download(self, url: str, part: Path) -> None:
         self._gate.wait()
         checksum = self._http().get(url + ".md5", follow_redirects=False)
         self._file_status(checksum)
-        expected = re.fullmatch(r"([0-9a-fA-F]{32})  (.+)", checksum.text.rstrip("\r\n"))
-        if expected is None or expected[2] != httpx.URL(url).path.rsplit("/", 1)[-1]:
-            raise httpx.ReadError("invalid scoring file MD5 sidecar")
+        # Retry a bad transfer too, but keep checksum refusal distinct from a transport outage.
+        expected = _expected_md5(checksum.text, httpx.URL(url).path.rsplit("/", 1)[-1])
         digest = hashlib.md5(usedforsecurity=False)
         self._gate.wait()
         with self._http().stream("GET", url, follow_redirects=False) as response:
@@ -493,8 +499,8 @@ class PgsCatalogClient:
                 for block in response.iter_bytes():
                     digest.update(block)
                     stream.write(block)
-        if digest.hexdigest() != expected[1].lower():
-            raise httpx.ReadError("scoring file MD5 mismatch")
+        if digest.hexdigest() != expected:
+            raise ValueError("scoring file MD5 mismatch")
 
     @staticmethod
     def _file_status(response: httpx.Response) -> None:
@@ -542,6 +548,11 @@ class PgsCatalogClient:
         if response.status_code >= 400:
             # Including 404. This service says "no such score" with an empty body on a 200, so a 404
             # here means the request went somewhere unexpected rather than that the score is absent.
+            if response.status_code < 500 and response.status_code != 429:
+                try:
+                    response.raise_for_status()
+                except httpx.HTTPStatusError as exc:
+                    raise PgsCatalogUnavailable(f"{url} answered {response.status_code}") from exc
             raise PgsCatalogUnavailable(f"{url} answered {response.status_code}")
         try:
             payload = _json_object(json.loads(response.text), expected="a PGS Catalog object")

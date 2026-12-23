@@ -43,21 +43,23 @@ from typer.testing import CliRunner
 
 _SRC = Path(caches.__file__).parent
 
-#: The one lane with no builder in this tier. Named rather than counted, so that a *second* builderless
-#: lane appearing has to be argued for here instead of slipping past an inequality.
-#: The lanes with **no `rebuild` adapter**, and the two are not the same kind of absence — which is
+#: Name each lane without a builder module in this tier, so another builderless lane appearing
+#: has to be argued for here instead of slipping past an inequality.
+_BUILT_ELSEWHERE = {"ensembl"}
+_ON_DEMAND = {"pgs"}
+
+#: The lanes with **no `rebuild` adapter** have different kinds of absence, which is
 #: why they are named individually rather than counted. `ensembl`'s snapshot is cut by
 #: prepare-annotations, so a rebuild here would be this repository claiming another's artifact.
 #: `alphagenome_avi` has a builder and no adapter: its input is 88.5 GB behind a sign-in whose
 #: eligibility clause bars classes of holder, so there is nothing for an unattended rebuild to fetch
 #: and the operator supplies the file (RM191, `@acquisition-gate-is-not-a-read-gate`).
-_NO_REBUILD_ADAPTER = {"ensembl", "alphagenome_avi"}
-
-#: The one lane with no builder module in this package at all. A strictly smaller set than the one
-#: above, and the gap between them is exactly `alphagenome_avi`: **having a builder and being
+#: PGS adds a third case. Each score is acquired by enrich, with no bulk snapshot to build.
+#: The lanes without a builder module are still a strictly smaller set, and the gap between
+#: them is exactly `alphagenome_avi`: **having a builder and being
 #: rebuildable are different properties**, and they were the same set until an operator-supplied
 #: artifact arrived.
-_BUILT_ELSEWHERE = {"ensembl"}
+_NO_REBUILD_ADAPTER = _BUILT_ELSEWHERE | _ON_DEMAND | {"alphagenome_avi"}
 
 
 def _builder_modules() -> set[str]:
@@ -84,14 +86,14 @@ def test_every_builder_module_has_a_lane_and_every_lane_but_one_has_a_builder() 
     together would have forced either an exception here or a lane named for something other than its
     module, and the docstring below says which of those is the right repair.
     """
-    assert _builder_modules() == {lane.name for lane in CACHE_LANES} - _BUILT_ELSEWHERE
+    assert _builder_modules() == {lane.name for lane in CACHE_LANES} - _BUILT_ELSEWHERE - _ON_DEMAND
 
     # And the narrower property, stated separately because it stopped coinciding: a `rebuild`
     # adapter means *this tier can acquire the bytes and rebuild unattended*, which a builder module
-    # does not imply. Keyed on the two names rather than on a count, so a lane that quietly lost its
-    # adapter fails here instead of being read as a third operator-supplied artifact.
+    # does not imply. Keyed on names rather than on a count, so a lane that quietly lost its
+    # adapter fails here instead of being read as another operator-supplied artifact or on-demand lane.
     assert {lane.name for lane in CACHE_LANES if lane.rebuild is None} == _NO_REBUILD_ADAPTER
-    assert _BUILT_ELSEWHERE < _NO_REBUILD_ADAPTER
+    assert _BUILT_ELSEWHERE | _ON_DEMAND < _NO_REBUILD_ADAPTER
 
 
 def test_every_lane_resolves_through_the_locations_family() -> None:
@@ -1021,7 +1023,12 @@ def test_every_lane_names_the_variable_its_own_resolver_reads(
     monkeypatch.setenv(locations.CACHE_BASE_VAR, str(tmp_path / "empty-base"))
     probe = tmp_path / "probe"
     (probe / "data").mkdir(parents=True)
-    for name in ("probe.parquet", locations.HISTORY_MERGED, locations.HISTORY_UNSUPPORTED):
+    for name in (
+        "probe.parquet",
+        "PGS000001_hmPOS_GRCh38.parquet",
+        locations.HISTORY_MERGED,
+        locations.HISTORY_UNSUPPORTED,
+    ):
         (probe / "data" / name).touch()
     (probe / locations.ACMG_SNAPSHOT_FILENAME).touch()
     ipd_imgt_hla_build.build_snapshot(probe, source=ipd_files / locations.IPD_ALLELE_FILES[0])

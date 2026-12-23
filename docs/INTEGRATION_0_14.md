@@ -54,6 +54,10 @@ A program that branches on one of these meets a value it did not know. No manife
 | `draft_model_terms(class_column=…, reference_class=…)`, `draft-model-terms --class-column CLASS=HEADER --reference-class CLASS` | enricher | RM620. Bind each non-reference class to a wide coefficient column and name the reference outcome. |
 | `draft_model_terms(class_sign=…, intercept_row=…)`, `draft-model-terms --class-sign`, `--intercept-row VALUE` | enricher | RM620. State the direction of every equation and optionally identify the intercept row. |
 | `SupplementDraftResult.class_counts` | enricher | RM620. Term counts by append status for each non-reference class. Empty for identity scores. |
+| `enrich(pgs_file=…)`, `prepare_catalog_terms(pgs_file=…)`, `--pgs-file` (RM552) | enricher | Supply one harmonized gzip or a directory of them to `enrich` or `enrich-and-compile`, including offline. |
+| `CACHE_LANES` entry `pgs` (RM551) | enricher | Local scores by accession and build, populated on demand. `locations.PGS_SUBDIR`, `PGS_CACHE_VAR`, `default_pgs_cache_dir` and `resolve_pgs_reference` locate the lane. |
+| `enrich(max_score_terms=…)`, `prepare_catalog_terms(max_score_terms=…)`, `--max-score-terms` (RM574) | enricher | Set an optional per-score materialization limit on either command. |
+| `model_frequencies(max_frequency_terms=…)` (RM574) | enricher | Bound the helper's online roster before placement. The public frequency pass still calls it without a limit. |
 
 ### Corrected derivations
 

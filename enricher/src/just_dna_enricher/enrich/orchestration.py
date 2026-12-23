@@ -311,6 +311,8 @@ def enrich(
     mode: str = "best_effort",
     offline: bool = False,
     pgs_client: PgsCatalogClient | None = None,
+    pgs_file: Path | None = None,
+    max_score_terms: int | None = None,
     declared_use: str = "unstated",
     ensembl_cache: Path | None = None,
     rsid_index: Path | None = None,
@@ -501,6 +503,8 @@ def enrich(
             mode=mode,
             offline=offline,
             pgs_client=pgs_client,
+            pgs_file=pgs_file,
+            max_score_terms=max_score_terms,
             declared_use=declared_use,
             ensembl_cache=ensembl_cache,
             rsid_index=rsid_index,
@@ -890,6 +894,8 @@ def _run_enrichment(
     spec_dir: Path,
     *,
     pgs_client: PgsCatalogClient | None,
+    pgs_file: Path | None,
+    max_score_terms: int | None,
     declared_use: str,
     mode: str,
     offline: bool,
@@ -962,9 +968,14 @@ def _run_enrichment(
     # root or `derived/`, whatever it is called. Reading one copy and writing another would leave the
     # module carrying two, which is the collision (RM49/RM51).
     resolution_path = sidecar_path(spec_dir, "resolution.csv", error=EnrichmentError)
+    recorded_annotations: set[str] = set()
     if write:
         # Fail on a placeholder or half-edited licence table now, before the fetch (S98, RM231).
-        require_sources_file(spec_dir, error=EnrichmentError)
+        recorded_annotations = {
+            row.source
+            for row in require_sources_file(spec_dir, error=EnrichmentError)
+            if row.layer == "annotation"
+        }
     recorded_rows: list[ResolutionRow] = []
     if resolution_path.exists():
         recorded_rows, errors, _ = load_csv_rows(resolution_path, ResolutionRow, resolution_path.name)
@@ -3381,6 +3392,8 @@ def _run_enrichment(
         strict=mode == "strict",
         client=pgs_client,
         error=EnrichmentError,
+        pgs_file=pgs_file,
+        max_score_terms=max_score_terms,
     )
     result.catalog_scores = catalog.reports
 
@@ -3391,6 +3404,12 @@ def _run_enrichment(
     if write:
         # Said here, after the last refusal: a run that refused, or that writes nothing, moved no row.
         leftovers.report()
+        # A local file without licence text cannot supersede terms already read for this score.
+        score_licenses = {
+            source: text
+            for source, text in catalog.licenses.items()
+            if (text or "").strip() or source not in recorded_annotations
+        }
         commit_catalog_terms(
             catalog,
             before_commit=lambda: record_table_sources(
@@ -3400,7 +3419,7 @@ def _run_enrichment(
                 error=EnrichmentError,
                 answered_every_row=False,
                 declared_use=declared_use,
-                score_licenses=catalog.licenses,
+                score_licenses=score_licenses,
             ),
         )
         if clin_sig_record is not None:

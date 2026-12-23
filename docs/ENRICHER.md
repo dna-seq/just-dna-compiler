@@ -2193,6 +2193,7 @@ service* below). Pre-provisioning is therefore a deployment step, not an optimiz
 | **AlphaGenome AVI** 🔑 | `alphagenome_avi/` | `$JUST_DNA_ALPHAGENOME_AVI_CACHE` | `ensure_alphagenome_avi_snapshot` | `just-dna-seq/alphagenome_avi` — Permissive Use (RM195); `cache pull --only alphagenome_avi` provisions it, and only the 88.5 GB source is behind the sign-in | variant-impact scores for 8.8 B SNVs, `Int32`×10⁵ plus a 466 KB knot table (`alphagenome build --input`, RM191/RM198) |
 | **ClinVar-GKM** ✅ | `clinvar_gkm/` | `$JUST_DNA_CLINVAR_GKM_CACHE` | `ensure_clinvar_gkm_snapshot` | `just-dna-seq/clinvar_gkm` — CC0 (ClinGen's transformation) | the GRCh38 indels of ClinVar-GKM with VRS id, VCF spelling, ClinVar variation and rsID: a **placement witness** a check names (RM305; `clinvar-gkm build`, `currency`, `lookup`, and since 0.9 `publish` for a snapshot already built, RM412) |
 | **Open Targets** ✅ | `opentargets/` | `$JUST_DNA_OPENTARGETS_CACHE` | `ensure_opentargets_snapshot` (public since 0.9, RM412; `_ensure_opentargets_snapshot` in the 0.8 line) | `just-dna-seq/opentargets` — CC0-marked, published by `cache rebuild --only opentargets --publish` or, for a snapshot already built, `opentargets publish` (0.9, RM412) | Platform 26.09 trimmed: GWAS credible sets and members, L2G, GWAS × molecular-QTL coloc, per-transcript consequences (`opentargets enrich`, RM333) |
+| **PGS Catalog** ❓ | `pgs/` | `$JUST_DNA_PGS_CACHE` | **none**, populated per score by `enrich` | local only, redistribution depends on each score and just-prs already maintains a mirror | bound Catalog models, one parquet per score and build |
 
 🔒 = licence-gated (`commercial_use=False`). ❓ = terms **unestablished** (`commercial_use=None`), which
 is a different state and not a weaker one: unknown is not permissive. ⛓ = **derived**: this lane has
@@ -6097,12 +6098,42 @@ reason `EnrichmentResult.clin_sig_not_checked` exists — an empty conflict list
 
 ### Materialize a bound PGS model with `enrich` (RM542, 0.12)
 
-For each `pgs.csv` row with a model, `enrich` reads the build-specific harmonized positions
-URL from the score’s REST record. It downloads the gzip over HTTPS, checks the adjacent EBI
-MD5 before opening the file, and reads the columns by name. A missing build entry, a missing
-file, a failed download or a header naming another score or build leaves that score unanswered.
-An offline run reports which scores nobody asked. A normal run fills gaps. A full `--rederive`
-refreshes complete scores and carries the prior terms of a score it could not read.
+For each `pgs.csv` row with a model, `enrich` fills gaps in the stored terms. A full
+`--rederive` also refreshes complete scores, keeping the previous rows for any score it
+could not read. Since 0.14 each materialization looks in this order.
+
+1. **An author's file.** Give `enrich` or `enrich-and-compile` the option
+   `--pgs-file PATH` (`pgs_file` on `enrich` and `prepare_catalog_terms`). The path can name
+   `<id>_hmPOS_<build>.txt.gz` or a directory of these files. The reader checks a neighbouring
+   `.txt.gz.md5` against the compressed bytes and filename. The verification record says
+   `MD5 absent` when there is no sidecar. A bad checksum refuses the file.
+2. **The local `pgs` lane.** Each successful fetch stores the validated terms, score licence,
+   fingerprint and origin together in `data/<id>_hmPOS_<build>.parquet`. The next materialization
+   can use that file even for a different module. `locations.default_pgs_cache_dir` uses
+   `PGS_SUBDIR` under the cache base. `PGS_CACHE_VAR` names the override above.
+   `locations.resolve_pgs_reference` and `cache status` report a lane holding at least one score.
+   The size estimate covers the four trial scores together. The actual size grows with the
+   scores requested. There is no bulk pull, unattended rebuild or publication.
+3. **EBI.** The score's REST record names the build-specific harmonized positions URL.
+   The client downloads the gzip over HTTPS and checks EBI's MD5. Both gzip routes read
+   the columns by name and check the score and build in the header.
+4. **The just-prs mirror.** Only an outage allows this fallback. A missing build, invalid
+   response, checksum failure or rejected term ends the attempt. The reader pins the
+   revision of `just-dna-seq/pgs-catalog`, reads `pgs_catalog_header` from the score parquet
+   under `data/scores/` and applies the same term checks. The `scoring_digest` record names
+   the answering source and includes the mirror date even on a cache hit. The score's
+   own licence applies. If neither the header nor the score record supplies terms,
+   previously recorded terms stand and otherwise permission remains unknown.
+
+`--offline` stops after the local lane. A miss reports that nobody was asked. A local hit
+can verify the pin or report a mismatch. To refresh a cached score from upstream, move
+its parquet out of the lane before running `enrich --rederive` without a local file.
+
+`max_score_terms` on `enrich` and `prepare_catalog_terms` (`--max-score-terms` on both commands)
+limits each materialization separately. The client checks the REST count before downloading.
+The reader checks parquet row counts before loading and stops a gzip at the first excess
+row, reporting a lower bound. A score over budget is unverifiable and contributes no partial
+rows. Omitting the limit preserves unlimited reads.
 
 `catalog_score_terms.csv` retains zero weights and unplaced rsIDs. Placement comes from
 `hm_chr` and `hm_pos` on `HmPOS_build`. An empty `hm_rsID` falls back to `rsID`. The training
@@ -6139,6 +6170,12 @@ among them `metaPRS`, `posterior beta` and `weights.HC132`), so only a label tha
 outside a log refuses the score; any other unknown label is read as the additive `effect_weight` the
 scoring-file format defines, and named. A score the Catalog cannot serve is the
 withhold, never a raise: `prepare_catalog_terms` catches the client's errors per score.
+
+The lower-level `model_frequencies` helper accepts `max_frequency_terms`. It counts the
+combined GRCh38 authored and Catalog terms with an effect allele before any gnomAD lookup.
+Above the limit it refuses the whole roster with the count. Offline comparisons spend no
+requests and the default is unlimited. The public `enrich_frequencies` pass does not yet
+forward this option.
 
 The frequency compare lives in `model_frequencies.py`. `model_frequencies` collects the placed
 alleles of `model_terms.csv` and the GRCh38 Catalog terms (each a `model_frequencies.Allele`) into a
