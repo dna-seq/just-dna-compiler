@@ -4589,6 +4589,47 @@ refinements (the registry's `/check?variant_impact=` leg among them) until it de
 
 **Residuals** none yet.
 
+## RM669 — a haplotype cannot state "either base here", so the CPIC drafter drops CPIC's ambiguity positions and a matcher reads them as reference
+
+**Severity** medium · **Status** open — **a minor, proposed** (S259, just-module-creator's liaison on its issue #19, 2026-12-24, at v0.13.0; the pm sizes) · **Owner** format (`pgx.HaplotypeRow`, a new optional table), enricher (`cpic` drafter) · *related* RM70, RM5, `@non-nucleotide-spelling`, `@unreachable-not-absent`
+
+**Confirmed on the cached CPIC snapshot** (`/just-dna-cache/cpic`, `allele_definitions.parquet`, 3,160 rows): CPIC
+writes an IUPAC code for a position that is *consistent with this allele either way* at **53 positions in 21
+haplotypes of 5 genes** (CYP2D6 44 positions in 15 haplotypes, CYP2C19 5 in 3, SLCO1B1 2 in 1, CYP2B6 and CYP2C9 one
+each), counted with `cpic.unusable_allele_reason(...) == "ambiguity"`. CYP2C19 `*2` is `rs4244285 A` plus
+`rs12769205`, `rs58973490`, `rs3758581` all `R`, while `*1`, `*10` to `*17` carry `rs3758581 G`; SLCO1B1 `*45` is
+`rs71581941 T` plus `rs2306283 R` and `rs4149056 Y`, the statin-myopathy variant. The drafter skips each such row and
+reports it (rightly: one `R` is not two defining variants), so the module carries nothing there, and the one convention a
+matcher has for an unlisted site is reference (just-dna-lite's `_allele_at`; `requires_callable`'s description: "an
+uncalled position is taken as reference"). "Either base" is published as "the reference base".
+
+**This is not the IUPAC-in-`alts` idea the 0.6 idea-book rejected** (FAQ: "Can `alts` accept IUPAC ambiguity
+codes"): that probe found zero codes in variant records' REF/ALT and named sequence and genotype contexts as where
+codes live. A star allele's *definition* is a third context, and it is instantiated: CPIC publishes 53. Decoding a code
+at the drafter, at transcription, is the site that entry calls legitimate.
+
+**No authored row can say it today**: `HaplotypeRow.allele` is required and holds one defining allele; a concrete base
+is wrong (`*2` with `rs3758581 G` stops matching every A/A and A/G person it matches now), and absence means reference.
+
+Candidates:
+
+1. **A new optional table of open positions** (`haplotype_open_positions.csv`, name to settle): one row per
+   (haplotype, position) with `haplotype_name`, `gene`, `rsid` or `chrom`+`start`, and `allowed`, the plain bases CPIC's
+   code stands for, canonical order (D5), at least two. The CPIC drafter writes it where it skips today, decoding the
+   code there. A matcher contract beside `requires_callable`'s: a listed open position constrains nothing for that
+   haplotype. A cross-check refuses a position that is both a defining row and an open position of one haplotype.
+   Old readers never read the new table, so they keep today's answer and none gets a worse one. Cost: a new table kind
+   and a second place a haplotype's definition lives. **Recommended.**
+2. **Widen `HaplotypeRow.allele` to IUPAC codes on that model only, read as "any of".** Cost: a 0.13 reader compares
+   `R` literally, never finds it in a genotype and stops calling that haplotype for everyone (CYP2C19 `*2` lost): a
+   silent wrong answer, worse than today's. It also reverses the FAQ's grammar answer for one column. Named to be refused.
+3. **A boolean column on `HaplotypeRow` marking the row open**, `allele` carrying the code. Cost: the same old-reader
+   failure as 2, since `allele` still carries a code an old reader matches literally, and it loses the base set.
+
+The matching half is the consumer's (just-dna-lite); module-creator hands it to them. Docs half: SCHEMAS.md's haplotype
+section, TABLES.md, the CPIC drafter's docstring (its "will never be expressible" becomes "a row of the open-positions
+table").
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
