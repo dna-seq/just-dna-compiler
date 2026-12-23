@@ -14,6 +14,8 @@ from pathlib import Path
 _SRC = Path(__file__).resolve().parents[1] / "src/just_dna_enricher"
 # Receiver.get could be an HTTP call. Keep each known dictionary lookup explicit.
 _ALLOWED = {
+    ("ensembl.py", "reason", "self._errors.get"),  # Replays this run rejected, in memory (RM646 C3).
+    ("ensembl.py", "reason", "self._errors.get(answers.run, {}).get"),  # The same run's inner dict.
     ("fasta.py", "_identity", "self._digests.get"),  # This reader's cached digests.
     ("fasta.py", "_identity", "state.pending.get"),  # Digests waiting to be published.
     ("fasta.py", "_identity", "state.cells.get"),  # The contig's in-flight result.
