@@ -87,10 +87,27 @@ second homolog, so a `phase` row there can never be true and is refused.
 
 ## 5. Real files
 
-**From just-vcf's records, not re-read here:** the PGP-HMS collection has no read-backed or long-read phasing. Its phased
-files are Genes for Good's statistically imputed VCFs, and Complete Genomics `hapLink` ids, where one genome gave
-25,696 sets of two ids each (`docs/LIVE_SAMPLES.md` § 4, `docs/ROADMAP.md`, in just-vcf at `3029d15`).
+**Run 2026-12-23 on the local PGP-HMS copy** (consented, CC0; counts only, no genotype or position kept). The first 3,000
+records of 199 VCFs were read for phase notation, three of them timing out. Twelve files carry a phased heterozygote, and both
+readers of § 2 then ran over the first 350,000 to 3.5 million records of each.
 
-**Not done:** the rule has not been run on a real phased VCF. The PGP files are on a network mount that did not answer on
-2026-12-23, and just-vcf's lead has been asked which files to use. The upstream's own `PSL`/`PSO`/`PSQ` test file is an open pull
-request (`hts-specs` #874) and would be a good fixture once merged.
+| | Read-backed (`PS`) | Statistical (a pipe, no `PS`) |
+|---|---|---|
+| Files | 7: DRAGEN 6, GATK HaplotypeCaller 1 | 5: Genes for Good 3, Minimac3 imputation 2 |
+| Phased heterozygotes | 9 to 14 % | all |
+| Block length, median / 99th percentile | 8 to 10 / 65 to 108 bases | one set per chromosome |
+| Two neighbouring heterozygotes answered | about 4 to 7 % | all |
+| Two heterozygotes up to 30,000 bases apart answered | **under 0.1 %** | all |
+
+- **The two readers never disagreed** on these files, over about 3.6 million pairs. The notations that split them (`PSL`,
+  partly phased, more than two copies) occur in none, so § 2's 17 cases remain their only test.
+- **On short-read phasing, "in trans" is almost always unknown.** A block spans one read pair, and two hits in a gene are
+  usually thousands of bases apart. The exception is one variant on both copies, which needs no phase. The condition pays
+  off on long-read, family or statistical phasing. A consumer should say "your file cannot tell" there, never "no".
+- **Statistical phasing always answers**, which is not the same as being right: see the first line of § 4.
+- **Nine more files hold phase only in GATK's own `PGT` and `PID`**, with `GT` unphased. Read by `GT` they answer
+  unknown, which is safe. Mapping those keys to haplotype names is the consumer's choice.
+
+**Elsewhere, from just-vcf's records, not re-read here:** Complete Genomics files name each haplotype by `hapLink`, and one
+genome gave 25,696 sets of two ids each. **Still untested:** a long-read phased file, since this collection has none. The
+upstream's own `PSL`/`PSO`/`PSQ` test file is an open pull request (`hts-specs` #874), a good fixture once merged.
