@@ -4307,7 +4307,7 @@ there. The count stays per leg. A test with two layers of one source at one rele
 
 ## RM658 — `check_variant_impact` with a threshold never says which side of it a variant falls on, and a refinement discards the Atlas's answer
 
-**Severity** low · **Status** open — **a minor, proposed** (a new public field or finding kind on `VariantImpactResult`; the pm sizes which minor) (S253, just-dna-registry's correspondence seat, 2026-12-23, at v0.13.0) · **Owner** enricher (`alphagenome_check`) · *related* RM193, RM630, `@dont-discard-computed`, `@the-tier-that-answered-is-part-of-the-answer`, `@pgx-research-only`
+**Severity** low · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-23: lanes and passes, any wave; a field of outcomes, never a new finding kind) · proposed (a new public field or finding kind on `VariantImpactResult`; the pm sizes which minor) (S253, just-dna-registry's correspondence seat, 2026-12-23, at v0.13.0) · **Owner** enricher (`alphagenome_check`) · *related* RM193, RM630, `@dont-discard-computed`, `@the-tier-that-answered-is-part-of-the-answer`, `@pgx-research-only`
 
 **What is missing, confirmed on main after 0.13.0.** With `threshold` set, `check_variant_impact` puts every scored
 variant into `decided` whatever its side, `LocalScore.above()` has no caller anywhere in the tier, and `_refine` asks the
@@ -4326,6 +4326,10 @@ is `above` or `below` from the snapshot, `straddles` while unresolved, and the A
 carries the tier that answered it (snapshot or Atlas). The number too: the snapshot's `[phred_lo, phred_hi]`, and
 the refined PHRED under the Atlas's own terms (`declared_use` decides whether it travels, as for any Output). A field
 or a per-variant `ImpactFinding` kind; the builder picks, the attestation's counts stay as they are.
+
+**Decided, the pm (2026-12-23): a field, not a finding kind.** A side of a threshold is an answer the caller asked for,
+not a finding about the module, so it joins no count and no closed vocabulary. An allele the Atlas could not be asked
+about stays `straddles`, with the snapshot as its tier: unknown, never a side.
 
 **Downstream.** The registry reopens its Atlas leg on `/check?variant_impact=` once a refined variant carries its
 outcome.
