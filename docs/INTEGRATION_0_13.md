@@ -256,6 +256,10 @@ Each item of the row, as it merged into the `0.13` branch.
 1. **Format first, in every reader of a 0.13 manifest or verification record** (§ 1, old-reader breaks): raise
    `just-dna-format>=0.13.0` first. A 0.12 format refuses every `VerificationRecord` a 0.13 enricher writes (its
    `drafted_copies` field, RM560) and every manifest whose summary carries one of the four new warning codes.
+   An enricher or compiler still at 0.12.x keeps importing under a 0.13 format (and a 0.12.x enricher under a 0.13
+   compiler): the six private names 0.12.x imports across the tiers, renamed public by RM544, stay as aliases until
+   the next major, and `schema/tests/test_last_release_cross_tier_imports.py` checks every cross-tier name the newest
+   release imports (0.13 review round 1, C1).
 2. **Then the compiler and the enricher**, all on `>=0.13.0`.
 3. **`uv lock`**, regenerated, committed with the floors.
 4. **Ask both release questions for what you hold**: `needs_recompile(stamp, "0.13.0")` and

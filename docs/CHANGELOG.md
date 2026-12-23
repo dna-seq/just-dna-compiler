@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — a 0.12.x enricher still imports under the 0.13 format and compiler (review round 1 C1, for 0.13)
+
+RM544 made six private cross-tier names public (`bin_groups`, `release_from_object`, `restamp_for_build`,
+`retracted_but_placed`, `placed_withdrawals`, `TABLE_KINDS`) and kept an alias for one spelling only, so a host that
+raised the format first, as the upgrade note says, failed at `import just_dna_enricher` on the published 0.12.3.
+The old spellings stay as aliases until the next major, and a new test imports every cross-tier name of the newest
+release tag against the branch.
+
 ## 2026-12-23 — SCHEMAS.md records who may set `pathogenic` and `benign` (docs, for 0.13)
 
 The maintainer chose that the flags repeat the row's clinical call, whoever made it (RM640, RM641), and asked that the
