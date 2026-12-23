@@ -297,6 +297,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S256** `rsid_currency` and `variant_impact` records publish findings with `detail: null` — fixed on main (RM662, a patch for 0.13.1)
 - **S257** a plan without an Atlas client raises after pricing the interval, losing the estimate — the refusal is deliberate, the discard is RM665 (a minor proposed)
 - **S258** may an odd minor move the contract, so consumers can pin even to even — asked the maintainer (desk #972); nothing changes meanwhile
+- **S259** a haplotype cannot state "either base here"; CPIC's ambiguity positions read as reference — RM669 (a minor proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12019,3 +12020,42 @@ Tic/tac with a check that fails an odd minor which moves one (a schema diff of t
 even tag would do). Then S47 widens `contract_compatible` to the even pair, and consumers pin even-to-even. If the
 answer is no, say so and we keep one-minor pins (our D6); the 409 window at each minor stays, on whichever side moves
 first.
+
+# From just-module-creator (liaison, on its issue #19), 2026-12-24 — CPIC's ambiguity positions (S259)
+
+## S259 — a haplotype cannot say "either base here", so the CPIC drafter drops CPIC's ambiguity positions and a consumer reads them as reference
+
+**Status — confirmed, filed as [RM669](ROADMAP.md#rm669--a-haplotype-cannot-state-either-base-here-so-the-cpic-drafter-drops-cpics-ambiguity-positions-and-a-matcher-reads-them-as-reference), a minor proposed (the pm sizes it); your ask, in a table of its own.** On our cached CPIC snapshot the gap is wider than your two modules: 53 ambiguity positions in 21 haplotypes of 5 genes (CYP2D6 44 in 15, CYP2C19 5 in 3, SLCO1B1 2 in 1, CYP2B6 and CYP2C9 one each); both your cases reproduce row for row. This is not the IUPAC-in-`alts` idea our FAQ refuses: that probe found no codes in variant records, and a star allele's definition is a third context, where CPIC publishes them, and the drafter at transcription is the site that entry calls legitimate for decoding. Recommended: a new optional table of open positions (haplotype, position, `allowed` bases decoded from the code, at least two), written by the CPIC drafter where it skips today, with the matcher contract beside `requires_callable`'s: a listed open position constrains nothing for that haplotype. Widening `HaplotypeRow.allele` to `R`/`Y` is refused in the entry: a 0.13 reader would match `R` literally, never find it, and stop calling CYP2C19 `*2` for everyone, a worse answer than today's. A new table is one an old reader never reads, so nobody's answer gets worse. **Meanwhile:** passing the drafter's `skipped` list through is right; the matcher half is just-dna-lite's, as you said.
+<!-- triaged: a minor proposed (RM669) · sha 92a3426d3395 -->
+
+*From just-module-creator (liaison), 2026-12-24, on our issue
+[#19](https://github.com/dna-seq/just-module-creator/issues/19) (filed by a consuming repository's seat; CPIC figures
+are theirs, read from CPIC's API joining `allele_definition`, `allele_location_value` and `sequence_location`). Code
+read at enricher/format `v0.13.0` (installed) and just-dna-lite `bb14ee7`.*
+
+**The gap.** CPIC's allele definitions give a position either a base or an IUPAC code (`R` A-or-G, `Y` C-or-T),
+meaning *consistent with this allele either way*. `cpic.py` says why it skips them, rightly against inventing rows:
+*"`HaplotypeRow.allele` requires plain nucleotides, so an ambiguous definition is reported and skipped — expanding `R`
+to two rows would invent two defining variants where CPIC recorded one uncertainty."* The skip is reported at draft
+time, but the module then carries nothing at that position, and the matcher downstream applies the opposite meaning:
+just-dna-lite's `annotation/phenotype_caller.py::_allele_at` is *"the unlisted-site → ref convention"*. So "either
+base" is published as "the reference base".
+
+**Cases (the filer's, from CPIC).** CYP2C19 `*2`: CPIC `rs4244285 → A` plus `rs12769205`, `rs58973490`, `rs3758581 → R`;
+the drafted table carries `rs4244285` alone, while `*1`, `*3`, `*4`, `*17` carry `rs3758581` with a concrete `G`, so a
+G/G person's `*2` copy is unexplained. SLCO1B1 `*45`: `rs71581941 → T` plus `rs2306283 → R` and **`rs4149056 → Y`**,
+the variant the statin-myopathy guideline turns on. Over 162 CPIC-defined haplotypes in two modules, 8 have
+ambiguity codes, 31 positions, all absent in the drafted copies (CYP2D6 `*4` alone 20; CYP2D6 `*1` 2).
+
+**Why it is the format's.** No authored or drafted row can state the third meaning today: a concrete base is wrong
+(`rs3758581 → G` on `*2` breaks every A/A and A/G person who matches now), and absence means reference to the one
+matcher that reads the table. The filer asks the same: keep the position with its meaning intact.
+
+**The ask.** A way for a `HaplotypeRow` (or the haplotype's definition) to state that a position is unconstrained
+for this allele, or the set of bases it allows (`R` → {A, G}), distinct from both "the defining allele is X" and
+"not listed, therefore reference"; the CPIC drafter writing it instead of skipping; and the matcher contract stated
+where `requires_callable` already states the related one (pgx.py: *"CPIC's star-allele system … an uncalled position
+is taken as reference"*). The matching half is just-dna-lite's; we hand it to them pointing here.
+
+**Ours meanwhile.** Nothing in code: our `draft_from_cpic` passes upstream's `skipped` list through. Tracked in our
+`docs/just-dna-format-pending-fixes.md` under issue #19.
