@@ -43,15 +43,28 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-23 — `v0.13.0`: format, compiler, enricher 0.13.0 (a minor, the `0.13` branch)
 
-**Cut on 2026-12-23.** <!-- cut-release: fill -->
+**Cut on 2026-12-23** from `cut/0.13.0`, after `main`'s patches through RM647 part 1 and S249 were merged in. An odd
+minor (fixes and decided work): its row's 23 items, after two review rounds (below), and the consumers' preview,
+sent at d537508f; INTEGRATION_0_13 § 5 names what changed since.
 
-- **Versions and floors (one number per cut):** format 0.13.0, compiler 0.13.0, enricher 0.13.0; floors compiler `just-dna-format>=0.13.0`, enricher `just-dna-format>=0.13.0`, enricher `just-dna-compiler>=0.13.0`, enricher `just-dna-compiler[compat]>=0.13.0`. Third-party floors and PyPI's latest at the cut: <!-- cut-release: fill -->
-- **Old-reader breaks:** <!-- cut-release: fill -->
-- **The release record** (`RELEASE_RECORDS["0.13.0"]`): <!-- cut-release: fill -->
-- **The derivation record** (`DERIVATION_RECORDS["0.13.0"]`): <!-- cut-release: fill -->
-- **Reviews:** <!-- cut-release: fill -->
+- **Versions and floors (one number per cut):** format 0.13.0, compiler 0.13.0, enricher 0.13.0; floors compiler `just-dna-format>=0.13.0`, enricher `just-dna-format>=0.13.0`, enricher `just-dna-compiler>=0.13.0`, enricher `just-dna-compiler[compat]>=0.13.0`. No runtime third-party floor moved; the dev group gains the type stubs RM544's strict check reads (types-PyYAML, types-protobuf, types-openpyxl, grpc-stubs). PyPI's latest at the cut is 0.12.3 for all three.
+- **Old-reader breaks: raise the format floor first.** Four new warning codes (`haplotype_site_without_ref`,
+  `citation_not_open_access`, `symbolic_deletion_spellable`, `study_effect_units_disagree`), the compiler's
+  `repeated_in_batch` row status, and `VerificationRecord.drafted_copies` under `extra="forbid"`, written even when
+  null, so a 0.12 reader refuses every verification record a 0.13 enricher writes (INTEGRATION_0_13 § 1). A 0.12.x
+  enricher still imports against the 0.13 format and compiler: the six private names RM544 made public keep their old
+  spellings as aliases until the next major.
+- **The release record** (`RELEASE_RECORDS["0.13.0"]`): measured against published 0.12.3 over the 24 reference modules.
+  `content_signature` moved on 7 (RM545's DOI and CURIE key forms), `studies.parquet` gained `variant_loci` on the 14
+  carrying studies (RM604, so `artifact.digest` moved there), `verification.checks` on the 18 carrying verification
+  records (RM560's `drafted_copies`), and warnings on 2 (RM593, RM605).
+- **The derivation record** (`DERIVATION_RECORDS["0.13.0"]`): empty, examined: no derived row a 0.12 enricher wrote is
+  corrected; the record's comment names each item and why.
+- **Reviews:** round 1 (three-leaf, on 9ebfd412) gave six classes, all built into the release: C1, a blocker (the
+  aliases above), K1 with C2 and C3 (RM646 reads every leaf of a reply), C4 (CIViC drafts are a fixed point of
+  `upgraded()`) and C5 (no `assert` in shipped code). Round 2 (three-leaf, on acceb77f) found no blocker.
 - **Known issues:** <!-- cut-release: fill -->
-- **Residuals:** <!-- cut-release: fill -->
+- **Residuals:** each shipped item's, in ROADMAP_HISTORY; RM650 (the gene fold RM545 parked) filed at the cut.
 - **Gates at the cut:** <!-- cut-release: fill -->
 
 ## 2026-12-23 — RM646: a malformed paging link can no longer end a GWAS download early (a minor, for 0.13)
@@ -6029,7 +6042,7 @@ corpus was written — so they were authored that way and nothing could say so.
 
 The corpus is now **13 files and 228 scenarios**, 118 registry-tagged and 110 structural, with 182
 quoted phrases checked against real string literals. **RM149 stays open**: still a draft nobody has
-read, and the second addendum in [ROADMAP_0_8.md](ROADMAP_0_13.md#rm149--expected-behaviour-lives-in-prose-and-the-prose-is-where-two-readers-split)
+read, and the second addendum in [ROADMAP_0_8.md](ROADMAP_0_14.md#rm149--expected-behaviour-lives-in-prose-and-the-prose-is-where-two-readers-split)
 carries the two scoping questions it answered with a measurement — why refusals without a code have no
 registry to walk, and why the phrase check's file scope is right.
 

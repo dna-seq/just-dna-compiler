@@ -8,7 +8,7 @@ each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). It is writ
 **just-dna-curation**, which reported two of its items.
 
 **What 0.13 is.** An odd minor (fixes and decided work, RELEASE_CYCLE.md § Tic/tac), scoped in
-[ROADMAP_0_13.md](ROADMAP_0_13.md). Its whole row is built; each item's section below says what merged. 0.12's patches are already in it: the branch
+[ROADMAP_0_13.md](history/ROADMAP_0_13.md), closed at the cut. Its whole row is built; each item's section below says what merged. 0.12's patches are already in it: the branch
 holds `main`.
 
 **It runs the consumers' preview** (D25, decided by the pm on 2026-12-21). A fix minor normally skips the preview, but
