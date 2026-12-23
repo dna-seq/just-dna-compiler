@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM647: dbSNP history declares how both tables compare rsIDs (a minor, for 0.14)
+
+The registry can read the same `KEY_COMPARES` entry the local reader uses for each of
+`merged.rs` and `unsupported.rs`. Both compare the number in an rsID with the stored `BIGINT`
+and return the row under the requested spelling. This also keeps DuckDB from rounding
+`rs345.1` into a match for rs345. The lane stays local.
+
 ## 2026-12-23 — RM656: hosts can read every spellable symbolic deletion from `enrich` (a minor, for 0.14)
 
 `EnrichmentResult.spellable_deletions` gives a host the position, symbolic token and spelled

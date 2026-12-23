@@ -3155,6 +3155,10 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     `KeyCompare.normalize` callable reads an input key when the snapshot already stores the comparison
     spelling. For example, Ensembl accepts an rsID in another case and preserves a COSV identifier verbatim.
     `key_compare.EXACT` compares the whole cell byte for byte.
+    In 0.14, `dbsnp_history` declares a numeric rsID comparison for `merged.rs` and `unsupported.rs`.
+    Both joins read the optional `rs` prefix without regard to case, trim surrounding space and compare
+    the digits as a number against the stored `BIGINT`. A sign, decimal point or exponent makes the
+    key a miss. Each row comes back under the spelling requested. The lane stays local.
   - **Direct lookups.** `gene_metrics.lookup_snapshot` accepts alternate gene spellings and returns
     the records keyed by the snapshot's gene symbols. Ensembl and ClinVar
     `lookup_loci` accept padded rsIDs and primary contigs such as `chr11` and `chrM`. The dictionaries
