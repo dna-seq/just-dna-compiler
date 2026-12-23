@@ -20,7 +20,9 @@ Review bundles live in `data/interim/review-014-*.md`; item briefs in `data/inte
      amendments + RM666, contigs from `items014/assemblies-ncbi-2026-12-24.json`; D31 merged in at 1f9dffbd). **RM667**
      builds beside it, `.worktrees/014-rm667` off 1f9dffbd (`items014/item-rm667.md`). The three land together; the
      cut waits on them. The § 12 proof example (a dog variant above chr22) waits on the pm's pick (asked 654493753).
-  5. **014-rm594** (60ad749d, reviewed; six examples gain `diplotype_pairs`, nothing else moved).
+  5. **014-pgs**: round 2 checked ready (`data/interim/review-014-pgs-r3.md`), doc fixes 5d29305e; its Built
+     paragraph's Residuals: none. Then acceptance.
+  6. **014-rm594** (60ad749d, reviewed; six examples gain `diplotype_pairs`, nothing else moved).
 - **Codex rounds running** (outs `data/interim/codex-out/<name>`; read the tail, commit before the next round):
   - **014-pgs round 2** ended exit 0, committed a9b43d10; an Opus check of each ruling running (report to
     `data/interim/review-014-pgs-r2.md`), then acceptance. The round's rulings (`items014/item-pgs-r2.md`): J (mirror repo as a lane field, map equalities restored), K1/K2
@@ -39,6 +41,9 @@ Review bundles live in `data/interim/review-014-*.md`; item briefs in `data/inte
 - **014-rm658** (sides of an impact threshold, `items014/item-rm658.md`) and **014-rm642** (one activity-score
   value on both CPIC routes, `items014/item-rm642.md`) raw builds, started 22:55 UTC: neither waits on another item.
   Review each, then acceptance.
+- **Also building (started ~23:15 UTC 2026-12-23):** **014-rm665** (`items014/item-rm665.md`, the estimate on the
+  refusal) and **0131-patches** off main (`items0131/item-rm661-rm664.md`: RM661 scaffold, RM664 hash the validated
+  config; it touches the hash RM652 round 2 also touches, so merging main into 0.14 after it lands will conflict there).
 - **Next 0.14 builds:** RM266 after RM594 lands (both per-gene manifest fields); RM607 and RM555 after 014-pgs lands
   (all register in `CACHE_LANES`), then RM608; RM609's row model; RM378 last (PROPOSAL_0_14 § 10's waves). Before
   writing a brief, `git log -S` its named surface. Brief: `codex-build.sh prepare NAME origin/0.14`, then `brief WT
