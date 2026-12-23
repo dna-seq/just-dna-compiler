@@ -49,14 +49,16 @@ from just_dna_enricher.net import (
     UnexpectedJsonShape,
     _jittered_backoff,
     _json_array,
+    _json_number,
     _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     attempt_floor,
     raise_if_retired,
     retry_if_transient,
 )
-from just_dna_enricher.parquet_reads import _json_text, _optional_integer, _required_text, _text_cell
+from just_dna_enricher.parquet_reads import _optional_integer, _required_text, _text_cell
 
 logger = logging.getLogger(__name__)
 
@@ -186,13 +188,13 @@ def parse_genomic_variant(payload: PharmVarChange, *, build: str = PHARMVAR_GENO
         rsid = _json_text(variant.get("rsId"), expected="PharmVar rsId") or None
         hgvs = _json_text(variant.get("hgvs"), expected="PharmVar hgvs")
         position = variant.get("position")
-        if not isinstance(position, int):
-            position = _json_text(position, expected="PharmVar position")
+        if not isinstance(position, str):
+            position = _json_number(position, expected="PharmVar position", integer=True)
         collections = _json_array(
             variant.get("referenceCollections"), expected="referenceCollections", null_as_empty=True
         )
         for collection in collections:
-            _json_text(collection, expected="a reference collection")
+            _json_text(collection, expected="a reference collection", nullable=False)
     except UnexpectedJsonShape as exc:
         raise PharmVarError(f"PharmVar variant could not be read: {exc}") from exc
     match = _NC_HGVS.match(hgvs or str(position or ""))
@@ -245,8 +247,8 @@ def parse_allele(payload: PharmVarRecord, *, build: str = PHARMVAR_GENOME_BUILD)
         allele = _json_object(payload, expected="a PharmVar allele")
         _json_array(allele.get("variants"), expected="PharmVar variants", null_as_empty=True)
         raw_score = allele.get("activityScore")
-        if not isinstance(raw_score, (int, float)):
-            raw_score = _json_text(raw_score, expected="PharmVar activityScore")
+        if not isinstance(raw_score, str):
+            raw_score = _json_number(raw_score, expected="PharmVar activityScore")
         return PharmVarAllele(
             gene=_json_text(allele.get("geneSymbol"), expected="geneSymbol") or "",
             allele=_json_text(allele.get("alleleName"), expected="alleleName") or "",

@@ -62,7 +62,12 @@ from just_dna_enricher.lane_io import readable_file
 from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
+    UnexpectedJsonShape,
     _jittered_backoff,
+    _json_array,
+    _json_number,
+    _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -195,41 +200,36 @@ def parse_manifest(text: str) -> GkmManifest:
         raw = json.loads(text)
     except ValueError as exc:
         raise ClinVarGkmError(f"manifest.json is not JSON: {exc}") from exc
-    if not isinstance(raw, dict):
-        raise ClinVarGkmError("manifest.json is not a JSON object")
-    release = str(raw.get("source_release") or "").strip()
-    if not release:
-        raise ClinVarGkmError("manifest.json states no source_release, so nothing can be pinned")
-    files: dict[str, ManifestFile] = {}
-    entries = raw.get("files") or []
-    if not isinstance(entries, list):
-        raise ClinVarGkmError(f"manifest.json's files is not a list: {entries!r}")
-    for entry in entries:
-        if not isinstance(entry, dict):
-            raise ClinVarGkmError(f"manifest.json has a file entry that is not an object: {entry!r}")
-        name, size, sha = entry.get("name"), entry.get("size"), entry.get("sha256")
-        if (
-            not isinstance(name, str)
-            or not isinstance(size, int)
-            or isinstance(size, bool)
-            or not isinstance(sha, str)
-        ):
-            raise ClinVarGkmError(f"manifest.json has a file entry without name/size/sha256: {entry!r}")
-        files[name] = ManifestFile(name, size, sha.strip().lower())
-    licence = value if isinstance(value := raw.get("license"), dict) else {}
-    source = value if isinstance(value := raw.get("source"), dict) else {}
-    return GkmManifest(
-        source_release=release,
-        files=files,
-        dataset=raw.get("dataset"),
-        build_date=raw.get("build_date"),
-        schema_version=raw.get("schema_version"),
-        license_id=licence.get("id"),
-        license_scope=licence.get("scope"),
-        attribution=raw.get("attribution"),
-        disclaimer=raw.get("disclaimer"),
-        data_use_policy=source.get("data_use_policy"),
-    )
+    try:
+        manifest = _json_object(raw, expected="manifest.json object")
+        release = _json_text(
+            manifest.get("source_release"), expected="source_release", nullable=False
+        ).strip()
+        if not release:
+            raise ClinVarGkmError("manifest.json states no source_release, so nothing can be pinned")
+        files: dict[str, ManifestFile] = {}
+        for item in _json_array(manifest.get("files", []), expected="manifest files"):
+            entry = _json_object(item, expected="a manifest file")
+            name = _json_text(entry.get("name"), expected="file name", nullable=False)
+            size = _json_number(entry.get("size"), expected="file size", integer=True, nullable=False)
+            sha = _json_text(entry.get("sha256"), expected="file sha256", nullable=False)
+            files[name] = ManifestFile(name, size, sha.strip().lower())
+        licence = _json_object(manifest.get("license", {}), expected="license")
+        source = _json_object(manifest.get("source", {}), expected="source")
+        return GkmManifest(
+            source_release=release,
+            files=files,
+            dataset=_json_text(manifest.get("dataset"), expected="dataset"),
+            build_date=_json_text(manifest.get("build_date"), expected="build_date"),
+            schema_version=_json_text(manifest.get("schema_version"), expected="schema_version"),
+            license_id=_json_text(licence.get("id"), expected="license.id"),
+            license_scope=_json_text(licence.get("scope"), expected="license.scope"),
+            attribution=_json_text(manifest.get("attribution"), expected="attribution"),
+            disclaimer=_json_text(manifest.get("disclaimer"), expected="disclaimer"),
+            data_use_policy=_json_text(source.get("data_use_policy"), expected="source.data_use_policy"),
+        )
+    except UnexpectedJsonShape as exc:
+        raise ClinVarGkmError(f"manifest.json could not be read: {exc}") from exc
 
 
 def clinvar_gkm_release_label(source_release: str | None) -> str | None:
@@ -247,7 +247,15 @@ def _parse_index(text: str) -> dict[str, object]:
         raw = json.loads(text)
     except ValueError as exc:
         raise ClinVarGkmError(f"the release index is not JSON: {exc}") from exc
-    return raw if isinstance(raw, dict) else {}
+    try:
+        index = _json_object(raw, expected="a release index object")
+        if "status" in index:
+            _json_text(index["status"], expected="index status", nullable=False)
+        for key in ("line", "superseded_by", "latest_release"):
+            _json_text(index.get(key), expected=f"index {key}")
+        return dict(index)
+    except UnexpectedJsonShape as exc:
+        raise ClinVarGkmError(f"the release index could not be read: {exc}") from exc
 
 
 @dataclass

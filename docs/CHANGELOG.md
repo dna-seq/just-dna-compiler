@@ -55,6 +55,55 @@ record through `check_rsids`, `classify_rsid` and `lookup_variant` (the registry
 reads an asked id as every other keyed reader does, so `12345`, `RS12345` and ` rs12345` are rs12345. Declaring
 the compare in `KEY_COMPARES` (parts 2 and 3) stays for 0.14.
 
+## 2026-12-23 — `v0.13.0`: format, compiler, enricher 0.13.0 (a minor, the `0.13` branch)
+
+**Cut and published on 2026-12-23** (all three packages, by the lead under D3; tag `v0.13.0` on 7c204034, CI run
+51255116300 green, the 30 lane gates green, PyPI's six files equal to the tested ones by SHA-256) from `cut/0.13.0`, after `main`'s patches through RM647 part 1 and S249 were merged in. An odd
+minor (fixes and decided work): its row's 23 items, after two review rounds (below), and the consumers' preview,
+sent at d537508f; INTEGRATION_0_13 § 5 names what changed since.
+
+- **Versions and floors (one number per cut):** format 0.13.0, compiler 0.13.0, enricher 0.13.0; floors compiler `just-dna-format>=0.13.0`, enricher `just-dna-format>=0.13.0`, enricher `just-dna-compiler>=0.13.0`, enricher `just-dna-compiler[compat]>=0.13.0`. No runtime third-party floor moved; the dev group gains the type stubs RM544's strict check reads (types-PyYAML, types-protobuf, types-openpyxl, grpc-stubs). PyPI's latest at the cut is 0.12.3 for all three.
+- **Old-reader breaks: raise the format floor first.** Four new warning codes (`haplotype_site_without_ref`,
+  `citation_not_open_access`, `symbolic_deletion_spellable`, `study_effect_units_disagree`), the compiler's
+  `repeated_in_batch` row status, and `VerificationRecord.drafted_copies` under `extra="forbid"`, written even when
+  null, so a 0.12 reader refuses every verification record a 0.13 enricher writes (INTEGRATION_0_13 § 1). A 0.12.x
+  enricher still imports against the 0.13 format and compiler: the six private names RM544 made public keep their old
+  spellings as aliases until the next major.
+- **The release record** (`RELEASE_RECORDS["0.13.0"]`): measured against published 0.12.3 over the 24 reference modules.
+  `content_signature` moved on 7 (RM545's DOI and CURIE key forms), `studies.parquet` gained `variant_loci` on the 14
+  carrying studies (RM604, so `artifact.digest` moved there), `verification.checks` on the 18 carrying verification
+  records (RM560's `drafted_copies`), and warnings on 2 (RM593, RM605).
+- **The derivation record** (`DERIVATION_RECORDS["0.13.0"]`): empty, examined: no derived row a 0.12 enricher wrote is
+  corrected; the record's comment names each item and why.
+- **Reviews:** round 1 (three-leaf, on 9ebfd412) gave six classes, all built into the release: C1, a blocker (the
+  aliases above), K1 with C2 and C3 (RM646 reads every leaf of a reply), C4 (CIViC drafts are a fixed point of
+  `upgraded()`) and C5 (no `assert` in shipped code). Round 2 (three-leaf, on acceb77f) found no blocker.
+- **Known issues:** INTEGRATION_0_13 § 4: RM637, RM642, RM643, RM647 parts 2 and 3, RM633, and RM651 (round 2's
+  classes, for 0.13.1).
+- **Residuals:** each shipped item's, in ROADMAP_HISTORY; RM650 (the gene fold RM545 parked) filed at the cut.
+- **Gates at the cut:** the full suite on 903615a7 (12762 passed, 156 skipped; the two tests that read this unfilled
+  line deselected, then run green after it was filled); ruff (check and format), the key type gate, strict mypy (0
+  errors over 219 files) and the strict docs build green after the release record was formatted; the release sweep's
+  gate covers the measurement; the docs pass re-ran the user guides on scratch copies and its nine differences are
+  fixed in this cut. The cache-lane gates and CI (`ci.yml`) are run at the merge into `main`.
+
+## 2026-12-23 — RM646: a malformed paging link can no longer end a GWAS download early (a minor, for 0.13)
+
+The enricher checks the individual values it reads in JSON replies. A broken next link raises
+`GwasError` even when the page itself is readable. OLS4's string `"false"` no longer marks
+a term obsolete. ClinVar-GKM reports an unreadable release index and refuses malformed licence
+or source records. Ensembl clients withhold corrupt stored answers or raise their own error
+and remember the failure for the rest of the run.
+
+## 2026-12-23 — RM624: fresh CIViC drafts need no upgrade and runtime checks survive Python optimization (a minor, for 0.13)
+
+CIViC now writes `stat_significance=unknown` beside `direction` and `state`. Once the author fills
+the genotype, `upgraded()` leaves the row unchanged. The extra value changes `content_signature`
+for new drafts. Re-drafting in place leaves existing rows untouched.
+
+The compiler and enricher now check their internal assumptions even under `python -O` (RM544,
+review round 1). A guard checks all three packages for `assert` statements in shipped source.
+
 ## 2026-12-23 — a 0.12.x enricher still imports under the 0.13 format and compiler (review round 1 C1, for 0.13)
 
 RM544 made six private cross-tier names public (`bin_groups`, `release_from_object`, `restamp_for_build`,
@@ -262,6 +311,16 @@ scope. They are now a public field, `GwasResult.unanswered: list[str]`, the same
 Catalog's empty answer. The CLI reads the field; its line is unchanged. The field has a default, so code that builds a
 `GwasResult` keeps working; `dataclasses.asdict` gains the key. The test that once asserted the field's absence now
 asserts its presence, and failed on the patch's code before the change.
+
+## 2026-12-23 — S249: a conclusion register keeps the finding and may leave out what its reader does not act on (docs only, for the next format patch)
+
+From S249 (just-module-creator, for just-dna-curation). `conclusion_lay` and `conclusion_concise` were described as
+"the same claim as the detailed conclusion", which left open whether a lay wording may route a prescriber's dosing
+instruction to the prescriber. Both descriptions, and SCHEMAS.md, now say what RM302 meant: the same finding, never a
+softer or stronger one. A lay wording may give an action aimed at a professional as a referral to them; a table cell
+leaves detail to the detailed wording. No value, check or key changes.
+
+
 
 ## 2026-12-22 — S245: `RsidStatus.live_asked` says that `True` includes a stored answer (docs only, for the next enricher patch)
 
@@ -954,7 +1013,7 @@ packages, tagged `v0.12.0` on `62f9664e`. The release record's re-cut half adds 
   materializes. Two reference examples: `metaprs_cad` (one additive score by both routes) and `hirisplex` (eye colour,
   hair colour and hair shade, three multinomial models with intercepts).
 - **Old-reader breaks: raise the format floor first.** New closed-vocabulary members, eleven of them warning codes, each
-  listed by a test against `v0.11.0`; [INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#old-reader-breaks) has the table. A
+  listed by a test against `v0.11.0`; [INTEGRATION_0_12 § 1](history/INTEGRATION_0_12.md#old-reader-breaks) has the table. A
   0.11 manifest reader refuses a `compilation.warnings_summary` naming one of the new codes and ignores the new
   `scoring` block: checked with the published 0.11.0 format, which reads `hirisplex` and refuses `metaprs_cad`, the
   one reference module that writes a new code.
@@ -967,7 +1026,7 @@ packages, tagged `v0.12.0` on `62f9664e`. The release record's re-cut half adds 
 - **The derivation record** (`DERIVATION_RECORDS["0.12.0"]`): `needs_rederive("0.11.0", "0.12.0", table)` is
   `True` for `resolution.csv` (RM504, RM515, RM525, RM546), `sources.csv` (RM515, RM534), and `clinical_assertions.csv`,
   `clin_sig_concordance.csv` and `clin_sig_authority_calls.csv` (RM518, as round 1's C1 corrected it); `False`
-  elsewhere ([INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move)). RM495 and RM517
+  elsewhere ([INTEGRATION_0_12 § 1](history/INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move)). RM495 and RM517
   change drafts, which are authored: a re-draft appends and never removes a study row an earlier draft wrote.
 - **Every key is normalized before it is compared or hashed (RM543; the person's D5, D6, D9).** One keying layer,
   `just_dna_format.keys`, builds every key from normalized types (a gene's case, an unphased genotype's order, a
@@ -978,13 +1037,13 @@ packages, tagged `v0.12.0` on `62f9664e`. The release record's re-cut half adds 
   hashes a drug lower-case: all 22 reference signatures unchanged, a module spelled otherwise moves (a corrected
   derivation). `meta.parquet`'s stamped `members_key` is now canonical. A table new in 0.8 or later refuses a spelling-only duplicate; an older one warns,
   `duplicate_row_by_spelling`, and `strict` refuses it from 1.0 (D9). A walked test feeds every model's key columns
-  two spellings of one value. [INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
+  two spellings of one value. [INTEGRATION_0_12 § 1](history/INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
 - **Reviews:** the consumers' preview (just-module-creator and the registry, 24 h box) found nothing. Review round 1
   ran on f809ff6f and round 2, the last, on a84bd3ab; in each, 2 of 4 readers answered (Opus and Sol; both Cursor
   legs refused to run headless). Round 1's blockers O1 and C1 and round 2's K1 are built, and so is K2 (the NCBI
   key kept out of httpx's request log); their entries are the "review round" ones below. The rest of both rounds'
   findings are filed for 0.13 or parked (Known issues).
-- **Known issues** ([INTEGRATION_0_12 § 4](INTEGRATION_0_12.md#4-known-issues)), each carried by an `RMn`: from round 1,
+- **Known issues** ([INTEGRATION_0_12 § 4](history/INTEGRATION_0_12.md#4-known-issues)), each carried by an `RMn`: from round 1,
   RM521, RM522, RM523 and RM527 (0.13) and RM524 (parked); from round 2, RM528 and RM529 (0.13) and RM530 (parked); carried
   from 0.11, RM506, RM507, RM509, RM511, RM512 and RM513 (0.13), and RM510, RM388 and RM390 (parked); filed since,
   RM531, RM533's rows half, RM536 and RM539 (0.13), and RM545, RM549, RM551 and RM552.
@@ -5998,7 +6057,7 @@ corpus was written — so they were authored that way and nothing could say so.
 
 The corpus is now **13 files and 228 scenarios**, 118 registry-tagged and 110 structural, with 182
 quoted phrases checked against real string literals. **RM149 stays open**: still a draft nobody has
-read, and the second addendum in [ROADMAP_0_8.md](ROADMAP_0_13.md#rm149--expected-behaviour-lives-in-prose-and-the-prose-is-where-two-readers-split)
+read, and the second addendum in [ROADMAP_0_8.md](ROADMAP_0_14.md#rm149--expected-behaviour-lives-in-prose-and-the-prose-is-where-two-readers-split)
 carries the two scoping questions it answered with a measurement — why refusals without a code have no
 registry to walk, and why the phrase check's file scope is right.
 
