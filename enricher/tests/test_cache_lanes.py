@@ -36,7 +36,8 @@ from just_dna_enricher.caches import (
 )
 from just_dna_enricher.cli import app, cache_commands
 from just_dna_enricher.clinvar import clinvar_dataset_label
-from just_dna_enricher.licensing import CLINPGX_TERMS
+from just_dna_enricher.licensing import CLINPGX_TERMS, MANE_TERMS, MITOMAP_TERMS, TERMS_BY_SOURCE
+from just_dna_enricher.producers import DERIVED_PRODUCERS
 from just_dna_format.snapshot import release_label as snapshot_release_label
 from typer.testing import CliRunner
 
@@ -248,6 +249,50 @@ def test_the_clinvar_label_is_the_one_the_drafter_writes(tmp_path: Path) -> None
     lane = LANES_BY_NAME["clinvar"]
     assert lane.release_label(directory) == clinvar_dataset_label(directory)
     assert lane.release_label(directory) == "clinvar_2026-08-29"
+
+
+def test_every_lane_names_registered_licence_sources_or_explains_their_absence() -> None:
+    for lane in CACHE_LANES:
+        assert set(lane.licence_sources) <= TERMS_BY_SOURCE.keys(), lane.name
+        assert (lane.no_licence_sources_reason is None) == bool(lane.licence_sources), lane.name
+        if lane.no_licence_sources_reason is not None:
+            assert lane.no_licence_sources_reason.strip(), lane.name
+        if lane.terms is not None:
+            assert lane.terms.source in lane.licence_sources, lane.name
+        if lane.parents:
+            assert set(lane.licence_sources) == {
+                key for parent in lane.parents for key in LANES_BY_NAME[parent].licence_sources
+            }, lane.name
+
+
+@pytest.mark.parametrize(
+    ("sources", "reason"),
+    [((), None), ((), "  "), ((MANE_TERMS.source,), "missing"), ((MANE_TERMS.source,), "")],
+)
+def test_licence_sources_and_a_reason_are_mutually_exclusive_and_one_is_required(
+    sources: tuple[str, ...], reason: str | None
+) -> None:
+    with pytest.raises(ValueError, match="state licence sources or a reason for their absence"):
+        dataclasses.replace(LANES_BY_NAME["mane"], licence_sources=sources, no_licence_sources_reason=reason)
+
+
+def test_licence_sources_distinguish_a_notice_from_no_registered_terms() -> None:
+    assert LANES_BY_NAME["mane"].licence_sources == (MANE_TERMS.source,)
+    assert MANE_TERMS.license is None and MANE_TERMS.notice
+    acmg = LANES_BY_NAME["acmg"]
+    assert acmg.licence_sources == ()
+    assert acmg.no_licence_sources_reason and "ACMG/Elsevier" in acmg.no_licence_sources_reason
+    assert LANES_BY_NAME["mitomap"].licence_sources == (MITOMAP_TERMS.source,)
+    assert LANES_BY_NAME["mitomap"].terms is None
+
+
+def test_licence_sources_match_the_producers_release_lanes() -> None:
+    by_lane: dict[str, set[str]] = {}
+    for producers in DERIVED_PRODUCERS.values():
+        for producer in producers:
+            for source, name in producer.release_lanes:
+                by_lane.setdefault(name, set()).add(source)
+    assert {lane.name: set(lane.licence_sources) for lane in CACHE_LANES if lane.name in by_lane} == by_lane
 
 
 def test_the_licence_gated_lanes_are_the_ones_carrying_terms() -> None:

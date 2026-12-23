@@ -2839,6 +2839,15 @@ attribution duty in prose; when a field ships it serves it as `licence` beside `
   writes the licence keeps writing it, as the guard's evidence.
 - `CacheLane.terms` gets its `#:` comment (the gate, not the licence) in the same build.
 
+**Built (2026-12-23, on the `0.14` branch).** Every lane names its `licence_sources` in
+`TERMS_BY_SOURCE` or states a `no_licence_sources_reason`. Construction enforces that choice.
+The ACMG workbook states no licence, so the lane gives the reason. MANE keeps its notice.
+Tests compare the keys with producers' `release_lanes` and check the licences the builders already
+write against their lanes. The declared-use gate and group terms are unchanged. Candidate 2 was
+excluded as sized. No builder or `LaneStatus` field changed.
+
+**Residuals** none
+
 ## RM585 — the ClinVar draft's "kept unjudged" warning says the links were drafted, counted before the cap and the PMID check drop some
 
 **Severity** low · **Status** open — **a patch, decided** (the lead, 2026-12-19, a residual of RM575's build; sized by the pm 2026-12-20) · **Owner** enricher · *related* RM575, RM495

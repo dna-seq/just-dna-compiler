@@ -49,6 +49,12 @@ only records. A completed batch still sets `live_asked=True`. When the placement
 merge check share a record, `enrich()` keeps the source of the first read. For the same detail by
 UID, `EutilsClient.esummary_answers` returns `SummaryAnswers` with the records and their sources.
 
+## 2026-12-23 — RM583: a host can read each cache lane's licence sources (a minor, for 0.14)
+
+The enricher's `CacheLane.licence_sources` names the keys to look up in `licensing.TERMS_BY_SOURCE`.
+A host can now show MITOMAP's attribution requirement even though `terms`, the declared-use gate,
+is `None`. Where the tuple is empty, `no_licence_sources_reason` explains why. No cache rebuild is needed.
+
 ## 2026-12-23 — RM628: consumers can read the Hub's release and tell why cache verification withheld an answer (a minor, for 0.14)
 
 `download.published_release(lane)` returns the label the Hub publishes before a consumer spends

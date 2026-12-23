@@ -16,7 +16,12 @@ from just_dna_enricher import ipd_imgt_hla_build as builder
 from just_dna_enricher.caches import LANES_BY_NAME
 from just_dna_enricher.cli import app
 from just_dna_enricher.enrich import enrich
-from just_dna_enricher.licensing import IPD_IMGT_HLA_TERMS, read_sources_file, write_sources_csv
+from just_dna_enricher.licensing import (
+    IPD_IMGT_HLA_TERMS,
+    TERMS_BY_SOURCE,
+    read_sources_file,
+    write_sources_csv,
+)
 from just_dna_format.pgx import DiplotypeRow, validate_haplotype_name
 from just_dna_format.snapshot import (
     RELEASE_FILENAME,
@@ -73,6 +78,9 @@ def test_operator_build_status_and_terms(
         k: "sha256:" + hashlib.sha256(v).hexdigest() for k, v in expected.items()
     }
     lane = LANES_BY_NAME[LANE]
+    (source,) = lane.licence_sources
+    assert source == IPD_IMGT_HLA_TERMS.source
+    assert release.license == TERMS_BY_SOURCE[source].license
     assert lane.publish_repo is None and "mirror" in lane.unpublished
     monkeypatch.setenv(lane.env_var, str(out))
     result = CliRunner().invoke(app, ["cache", "status"])
