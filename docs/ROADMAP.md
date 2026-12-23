@@ -4402,7 +4402,7 @@ intercepts. Each equation uses the existing packed estimate, placement, strand a
 counts term decisions by class and groups refusals by reason. The HIrisPlex eye model validates and round-trips.
 The drafter does not read long tables.
 
-**Residuals** to file: Draft class models from long supplements with one class, variant and coefficient per row. Update the ENRICHER module map to include wide class models alongside additive scores.
+**Residuals** to file: Draft class models from long supplements with one class, variant and coefficient per row. (The ENRICHER module-map row for wide class models was written in review.)
 
 ## RM621 — `conclusion_names_other_genotype` reads a genotype named as a comparison group ("compared with people who carry C/C") as text copied from that row: 24 of 24 false on a real module
 
