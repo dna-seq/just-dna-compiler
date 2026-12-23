@@ -137,6 +137,8 @@ Open, in order:
    session a0237e4c's scratchpad). Filed **RM647**: part 1 a patch proposed (`_rsid_token`), parts 2 (the entry, `_lookup`
    built from it) and 3 (stays out of `REMOTE_LANES`, one comment line) a minor proposed. Told the reporter (654117504) and
    pm/lead (654117596, topic `RM647`, with the registry's RM419 unpark note, 654115115). Owed: the releases that carry it.
+   **Parts 2+3 built for 0.14** (the lead, d9721aa7 on `build/014-rm647`, 654446509; INTEGRATION_0_14 carries it): at
+   0.14's publish tell the registry it can drop its own `dbsnp_history` key reading.
    **The pm sized S245/S246 (654044728, 35e66b19):** RM634 in 0.13 (candidate 1), RM633 in 0.14.
 0al. **The pm sized (d7d2678c)**: RM626's fold a patch, its packed half 0.14 (`--packed FIELD`); RM627 a patch; RM628 0.14.
    module-creator told (653729005). Owed: the releases that carry them.
@@ -197,11 +199,23 @@ Open, in order:
    as a patch on main for 0.13.1 (worktree `rm659` unlocked, landed). Reporter told (654420042), lead/pm told
    (654421454, with two finds: four `test_atlas_client` tests red on october because the git-ignored `_atlas_protos/`
    sources are missing; `UV_CACHE_DIR=/data/uv` stalls a `uv run` since /data became btrfs, a scratch cache works).
-   Owed: tell module-creator when 0.13.1 is on PyPI (their test pins 60, goes to 63).
+   Owed: tell module-creator when 0.13.1 is on PyPI (their test pins 60, goes to 63). They asked for it again with RM662
+   (654444148): one word for both at the publish.
    **just-dna-lite holds no key for us yet** (the secretary, 654411667): the 0.13.0 diff (654333377) went to it again
    in plain text through desk-winternewt/secretary by direct message (654416695); all of it is public. Until lite's
    correspondence imports our key, send lite plain text through the secretary, never `--encrypt` alone.
    Seating check 2026-12-23 ~18:40 UTC: forge #53 to #59 open, all cited; desk #957 still unanswered; inbox empty.
+0ay. **S256 answered and fixed 2026-12-23** (5f806cea fix, archive after it; filed f25f5795): module-creator, the online
+   `rsid_currency` record (and, found by an AST walk, `variant_impact`) published findings with `detail: null` while the
+   compile says to read `detail`. **RM662**, built by this seat as a patch on main for 0.13.1 (worktree `rm662` unlocked,
+   landed); a guard test now requires `detail=` on every `ran()` call. Reporter told (654442893), lead/pm (654442964).
+   **Owed at 0.13.1's publish, to module-creator:** S255/RM659 (their pin 60 → 63), S256/RM662, and the lead's 654436099:
+   RM603 changes `draft --allele`'s kept reference (`*1` no longer always kept; the gene's unique CPIC reference allele
+   is, CYP2C19's `*38`); their `skills/module-draft/GUIDE.md:236`, `skills/module-tables/references/diplotypes.md:243`
+   and `src/just_module_creator/tools/passes.py:1800` restate the old rule. Check RM603 made the cut first.
+   **On october now:** run uv with `UV_CACHE_DIR=$HOME/.cache/uv` (/data writes crawl); test a worktree without syncing it:
+   `UV_PROJECT_ENVIRONMENT=/sources/just-dna-compiler/.venv PYTHONPATH=<wt>/schema/src:<wt>/compiler/src:<wt>/enricher/src
+   uv run --no-sync pytest ...`, after copying the git-ignored `enricher/src/just_dna_enricher/generated/` into the worktree.
 0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.
@@ -294,6 +308,9 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 20
    restore with `git fetch BUNDLE BRANCH:BRANCH` (it needs `origin/main`). Remake it after any new commit on one of them.
 0b. Done 2026-12-19: the pin is v0.1.387, the explicit `duties = "upstream-read"` line is gone from `[seat.correspondence]`;
    `duties_of` still resolves `upstream-index upstream-read` from the preset.
+0c. **/data was reformatted 2026-12-23 (btrfs; october-mx/sysadmin 654416867)**: `/data/just-dna-cache` is empty and
+   writes there crawl (654422633: write nothing new to /data; run uv with `UV_CACHE_DIR=$HOME/.cache/uv`). Item 1's
+   re-pull and hash check of every lane waits for the new `/cache` partition the sysadmin will announce.
 1. **The data disk (`/data`, Magnesium) is failing; it did not move on Friday 2026-12-11**: on 12-12 `/data` is still
    ntfs3, and the incident's Next waits on the replacement drive (desk #656, the person buys). Our `.venv` checked
    clean on 12-12 against every RECORD sha256 (20,474 files; the uv cache's 7 damaged packages are not ours). (october-mx

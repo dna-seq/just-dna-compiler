@@ -36,6 +36,7 @@ write a skip against it would make one registry's availability speak for another
 """
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
@@ -149,6 +150,23 @@ class ImpactFinding:
     def __str__(self) -> str:
         base = f"{self.variant}: {self.detail}"
         return f"{base} (reference base is {self.observed_ref})" if self.observed_ref else base
+
+
+def _findings_detail(findings: Sequence[ImpactFinding]) -> str | None:
+    """Which variants the Atlas found something about, one group per `kind` (S256, RM662).
+
+    The compile's `verification_findings_recorded` sends the author to the record's `detail` for which
+    rows; this record used to publish its count alone. Grouped on `kind` because that is the
+    remediation key, and capped through `verification.examples`.
+    """
+    if not findings:
+        return None
+    groups: dict[str, list[str]] = {}
+    for finding in findings:
+        groups.setdefault(finding.kind, []).append(finding.variant)
+    return "; ".join(
+        f"{len(names)} {kind}: {examples(sorted(set(names)))}" for kind, names in sorted(groups.items())
+    )
 
 
 @dataclass
@@ -620,6 +638,7 @@ def check_variant_impact(
                 CHECK,
                 subjects=result.subjects,
                 findings=len(result.findings),
+                detail=_findings_detail(result.findings),
                 source=SOURCE_NAME,
                 release=result.dataset,
             ),
@@ -636,6 +655,7 @@ def check_variant_impact(
                 CHECK,
                 subjects=result.subjects,
                 findings=len(result.findings),
+                detail=_findings_detail(result.findings),
                 source=SOURCE_NAME,
                 release=result.dataset,
             ),
@@ -715,6 +735,7 @@ def check_variant_impact(
             CHECK,
             subjects=result.subjects,
             findings=len(result.findings),
+            detail=_findings_detail(result.findings),
             source=SOURCE_NAME,
             release=result.dataset,
         ),

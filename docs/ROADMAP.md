@@ -1894,7 +1894,7 @@ gene copy, using haplotype names supplied by the consumer. Unknown phase withhol
 answer. The format does not parse VCF or assert the absence of an unlisted variant.
 RM266 owns the separate manifest list of phase-confusable diplotypes.
 
-**Residuals** to file: recover the probe’s original 17 input records and compare them with the 17 reconstructed phase cases.
+**Residuals** RM663
 
 ## RM405 — an offline enrichment's floor is the Ensembl snapshot's lookups, and the snapshot has no rsID index
 
@@ -4485,6 +4485,42 @@ same row. So the placeholder only stops the module compiling until the author de
 **Fix.** The scaffold leaves `conclusion` empty on an `identity` outcome of a scored model, as RM619's drafter does; a
 test drafts such a model and asserts it validates with no hand edit, and that a placeholder still appears wherever a
 conclusion is a real decision.
+
+## RM662 — two verification records publish findings with no `detail`, while the compile tells the author to read it
+
+**Severity** low · **Status** open — **a patch, decided: 0.13.1** (built on main by the correspondence seat: prose in an existing field, outside every signature) (S256, just-module-creator's liaison, 2026-12-23, at v0.13.0) · **Owner** enricher (`enrich.verification_records`, `alphagenome_check`) · *related* S70, RM658, `@dont-discard-computed`, `@warning-text-is-api`
+
+**Confirmed on main after 0.13.0.** The compiler's `verification_findings_recorded` warning says "Read the record's `detail`
+for which rows" for every check with findings. Of the `ran` records the enricher writes, two can carry findings with
+`detail` unset: `rsid_currency` (the online arm of `_verification_records`, which receives only a count) and
+`variant_impact` (`check_variant_impact`'s three `ran` calls). Every other `ran` record passes one (an AST walk over the
+tier: 28 of its 32 `ran` calls pass one). So the one sentence that sends an author to the record lands on `detail: null`. `_clin_sig_detail`'s
+docstring (S70) says `rsid_currency` was exempt because its verdict is stamped on `resolution.csv`'s rows; but the
+record publishes and `resolution.csv` is a sidecar a reader of the artifact may not open, and the warning does not say
+so. The reporter reproduced it three times (module-creator's `assets/dbsnp_withdrawn_rsid`, F315).
+
+**Fix.** Each record names its rows through `verification.examples`, grouped by what to do about them: `rsid_currency`
+by dbSNP's state (`merged` with the surviving id, `withdrawn`, `absent`) or, for a live id with a warning, by its warning
+code; `variant_impact` by the finding's `kind`. An AST walk asserts every `ran` call in the enricher passes `detail=`,
+so a third record cannot reopen it. `detail` is prose outside every signature, so no digest moves: a patch.
+
+**Built on main, 2026-12-23**, as above: the AST guard is red on the old code (four `ran` calls without `detail`).
+
+## RM663 — twelve of the phase rule's seventeen test cases are reconstructed, not the probe's own
+
+**Severity** low · **Status** open — **a minor, proposed** (RM28's residual, the lead, 2026-12-23; the test exists on `0.14` only until its cut) · **Owner** format (`schema/tests/test_meta_phase.py`) · *related* RM28, RM649
+
+**What happens.** `docs/probes/VCF_PHASING.md` § 2 measured the "in trans" rule on 17 small cases built from the VCF
+spec's rules, each with its answer written first: a slot-and-block reader got 5 wrong, the haplotype-name reader 0.
+The probe's reader was a throwaway and its 17 inputs were not kept. RM28's build (on `0.14`) wrote
+`schema/tests/test_meta_phase.py` with 17 cases for `just_dna_format.meta.in_trans`: the 5 named in § 2 (their ids
+open `§2`) and 12 reconstructed from the section's prose. The test is green, but nothing shows its 12 are the
+probe's 12, so the "0 of 17" in § 2 is not yet a claim the suite holds.
+
+**Fix.** Recover the probe's 17 inputs (the session that ran it, 2026-12-23, before 856219a2; its scratch or transcript)
+and compare them with the test's. Where one differs, add the probe's case beside the reconstructed one, its expected
+answer the one the probe wrote first, and say in § 2 which cases the suite carries. If they cannot be recovered, say
+so in § 2 ("the suite's 12 others are reconstructed") and close this as that.
 
 # Not format scope
 
