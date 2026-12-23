@@ -224,9 +224,16 @@ Each item of the row, as it merged into the `0.13` branch.
 - **RM624 (S237).** ClinVar, MITOMAP and PubMind now write `direction` (`risk` or `neutral`) and
   `stat_significance=unknown` alongside a definite call's `state`. A stubbed `state` carries neither.
   A fresh draft with folded calls has a different `content_signature` from a pre-0.13 draft of the
-  same records. Re-drafting leaves existing rows untouched. Once placeholders are filled, those
-  ClinVar and MITOMAP rows report `needs_upgrade=False`. PubMind rows still report `True` because
-  `upgraded()` also sets a ClinVar flag (`pathogenic` or `benign`) that PubMind cannot attest.
+  same records. Re-drafting leaves existing rows untouched. Once placeholders are filled, definite
+  calls from all three sources report `needs_upgrade=False`.
+
+- **RM640 and RM641.** If you display `pathogenic=True` as “ClinVar says so”, change that label.
+  Both `pathogenic` and `benign` mirror the row's `clin_sig` from whichever source made the call.
+  Read `clinvar` for membership in ClinVar. Membership alone does not identify who made the call.
+  MITOMAP already writes these flags for alleles missing from the ClinVar snapshot. From 0.13,
+  fresh PubMind drafts also set the matching flag on definite calls and leave `clinvar` blank.
+  That authored flag changes `content_signature` compared with a 0.12 draft of the same rows.
+  Recompiling existing rows leaves their flags as authored.
 
 - **RM634 (S246).** In just-module-creator, replace the `quotes.NOT_OPEN_ACCESS` text comparison with
   `isinstance(finding.message, CodedWarning) and finding.message.code == "citation_not_open_access"`.

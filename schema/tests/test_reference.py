@@ -25,6 +25,15 @@ def test_authoring_reference_is_json_serializable_with_expected_shape() -> None:
     assert ref["genome_build_default"] == "GRCh38"
 
 
+def test_variant_flags_describe_the_call_separately_from_clinvar_membership() -> None:
+    fields = authoring_reference()["models"]["VariantRow"]
+    descriptions = {field["name"]: field["description"] for field in fields}
+    for flag in ("pathogenic", "benign"):
+        description = descriptions[flag]
+        assert f"derive.{flag}_from_clin_sig" in description
+        assert "any source" in description and "clinvar" in description and "ClinVar" in description
+
+
 def test_authoring_reference_is_generated_not_hardcoded() -> None:
     # Drift-proofing: fields/vocab come from the live models, so they include the 0.3/0.4 additions.
     ref = authoring_reference()

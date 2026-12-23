@@ -137,6 +137,7 @@ def test_state_is_folded_where_the_shared_map_has_an_answer_and_stubbed_where_it
         expected = STATE_BY_CLIN_SIG.get(row["clin_sig"])
         if expected is None:
             assert row["state"] == TEMPLATE_PLACEHOLDER
+            assert row["pathogenic"] == row["benign"] == ""
             assert not row.get("direction") and not row.get("stat_significance")
             unfolded += 1
         else:
@@ -386,5 +387,8 @@ def test_folded_mitomap_rows_are_already_upgraded(
         assert variant.state == STATE_BY_CLIN_SIG[variant.clin_sig]
         assert variant.direction == derive.direction_from_state(variant.state)
         assert variant.stat_significance == "unknown"
+        assert variant.clinvar is None
+        assert variant.pathogenic is derive.pathogenic_from_clin_sig(variant.clin_sig)
+        assert variant.benign is derive.benign_from_clin_sig(variant.clin_sig)
         assert variant.needs_upgrade is False
         assert variant.upgraded() == variant
