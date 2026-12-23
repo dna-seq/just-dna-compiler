@@ -124,7 +124,20 @@ source does not order go in separate sets.**
 - "No pathogenic variant in this gene" is not sayable, and there is no `max_count`: the list is never complete, so the
   sentence would reassure falsely.
 
-## 7. Open for the person
+## 7. The phase condition (decided yes, 2026-12-23)
+
+**Decided: a** (the person, [desk #940](https://github.com/fogbank-isles/desk/issues/940): "yes, 1"; [D29](../DECISIONS.md)).
+**The reading rule below is corrected by [VCF_PHASING](../probes/VCF_PHASING.md) § 2**, which wins where the two differ: hits are
+compared by **haplotype name**, never by genotype slot and block. Slot and block misread 5 of 17 notations VCF 4.5
+allows, two of them as a false "in trans". So the build adds:
+
+- a pure function in the format that takes parsed calls (allele, haplotype name or none, ploidy) and applies that page's
+  five rules, with its 17 cases as the test;
+- a refusal of `phase` on MT, and on Y outside the pseudo-autosomal regions, where it can never be true;
+- one sentence in TABLES.md: on X, a hemizygous hit is false for "in trans" and needs a row of its own;
+- the whole list of pairs that only phase can separate, published beside the warning (RM266, joining 0.14).
+
+The question as it was asked, and its trial:
 
 **Does 0.14 also add a phase condition, so a row can say "in trans" (on different gene copies)?**
 
@@ -198,7 +211,8 @@ derivation, declared as one. Nothing puts a fetch in the format or the compiler 
 | RM625 | a whitespace name drops its space (`B (reference)` is written `B(reference)`); aliases joined by a comma stay out |
 | RM378 | one code for a row the model rejected, so the summary is never partial. Last of this group: it touches every `errors` site |
 | RM533 | ready: RM536 and RM537 shipped in 0.12.0. Spelling C of its entry; the shipped `CTT/CTT` rows are not respelled |
-| §§ 2 to 8, the `meta.csv` rules | one lane; `phase` is its last step (§7, default yes) |
+| §§ 2 to 8, the `meta.csv` rules | one lane; `phase` is its last step (§7, decided yes) |
+| RM266 | the phase-confusable pairs as data: an optional manifest field keyed by gene, each group complete, the warning unchanged |
 
 ### Settled here
 

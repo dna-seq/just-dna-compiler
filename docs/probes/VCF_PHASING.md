@@ -1,0 +1,96 @@
+# VCF 4.5 phasing against the schema: what "in trans" has to read
+
+**Research doc, 2026-12-23, by the pm.** The person asked for a survey of the latest VCF spec for anything we lack on
+phasing, beside 0.14's `phase` column ([PROPOSAL_0_14](../proposals/PROPOSAL_0_14.md) § 7).
+
+**What this adds to the two audits.** [VCF_4_5_AUDIT](VCF_4_5_AUDIT.md) read the whole of `VCFv4.5.tex` at `hts-specs`
+`510c107` (2026-08-11), which is still `master`'s head today, with no 4.6 file on it. It is not repeated here. On
+phasing it says "unchanged" twice (its rows 8c and 8d), because until 0.14 nothing in the format asked a consumer to
+combine phase across sites. The `phase` column does. So this page reads only the phasing text: § 1.6.2 (`GT`, `PQ`, `PS`,
+`PSL`, `PSO`, `PSQ`), § 5.7 and the BCF `GT` table.
+
+## 1. What the spec says
+
+| Notation | What it states | The trap |
+|---|---|---|
+| `PS`, one integer per genotype | phased genotypes on one chromosome with one `PS` are one set; the slot (first, second) names the copy inside it | with no `PS`, *all* phased genotypes "are assumed to belong to the same phased set" |
+| `PSL`, one name per allele value | the name **is** the haplotype. It is shared across records, even across chromosomes | "it isn't connected to any specific haplotype" is said of `PS` only: under `PSL` the slot means nothing |
+| `GT` as prefix notation | each allele has its own indicator, so `/0/0\|1` phases one allele of three. A missing first indicator is `/` if any other is `/`, else `\|` | `\|0/1` holds a pipe, and its `1` is unphased |
+| haploid `GT` | `1` alone is implicitly phased | a hemizygote is not "unphased" |
+| `PSO` | the order of the variants along a rebuilt chromosome, needed when a duplication is in the set | two hits on one haplotype may sit on two *copies of a duplicated region* |
+| `PQ`, `PSQ` | phasing quality | the spec reserves `PQ` and says it has not defined the measure |
+
+A sample genotype never carries both `PS` and `PSL`, and the two "are not interoperable".
+
+## 2. What our plan said, run against it
+
+PROPOSAL_0_14 § 7 read: true for "opposite copies in one phase block", unknown for "two separate phase blocks". That is a
+description of `PS`. A throwaway reader of that wording (slot is the copy, a pipe means phased, the `PS` or `PSL` value
+is the block) was run beside a second one on 17 small cases built from the spec's rules, each with its answer written first.
+
+| Reader | Wrong, of 17 |
+|---|---|
+| slot and block, as § 7 reads | **5** |
+| haplotype names, below | 0 |
+
+The five are not all harmless:
+
+- **Cis read as trans** (`PSL`, `1|2` with `A,B`, then `0|1` with `B,A`): both hits carry the name `A`, and the slots differ.
+- **Unknown read as trans** (`|0/1`): the hit's own allele is unphased.
+- **Three copies, twice:** `/0/0|1` answered false and `0|0|1` with `0|1|0` answered true. With a third copy intact, "no
+  working copy is left" does not follow, so the answer is unknown.
+- **Haploid, two hits:** answered unknown. One copy cannot hold two hits in trans, so it is false.
+
+**The rule that passes.** Give every phased allele value a haplotype name: under `PSL` its own name; under `PS` the tuple
+(chromosome, `PS` or none, slot). An unphased value has none. Then:
+
+1. the same name on both hits: the same copy;
+2. two names seen on the two slots of one diploid record: opposite copies;
+3. anything else: unknown;
+4. one variant on both alleles of a diploid genotype: true, phased or not;
+5. every site haploid: false; any other ploidy than two: unknown.
+
+It needs no knowledge of which notation was used, so a source outside the spec (Complete Genomics' `hapLink`, one id per
+haplotype) is read by naming its haplotypes.
+
+## 3. Findings
+
+**A. § 7's reading rule is replaced by § 2's (0.14, the `meta.csv` lane).** The rule becomes a pure function in the
+format, over calls the consumer has already parsed. The format reads no VCF.
+
+**B. The star-allele half has the same hole, and it is published.** `diplotype_phase_ambiguous` tells a consumer "a
+phased consumer resolves it". It does so only when the sites that tell the two pairs apart lie in **one** phase set. A
+read-backed caller breaks long genes into several, and then the calls are phased and the pair is still undecided.
+CONSUMING.md says nothing on phase at all, and USE_CASES.md § 1c says "No gap" on the strength of `A|G`, which
+[RM63](../proposals/PROPOSAL_0_6.md) had already shown names no homolog. Filed as RM649.
+
+**C. RM266 is the item the person remembered.** The compiler works out which diplotype pairs only phase can separate, then
+publishes at most three in a warning. A consumer applying B needs the whole list. Its unpark condition (a scope the
+maintainer highlights touches it) is met.
+
+**D. X, Y and MT.** On the X outside the pseudo-autosomal regions, a man with one hit has no working copy, and "in trans"
+is truthfully false for him. A module must state the hemizygous case as its own row. On Y (same exception) and MT there is no
+second homolog, so a `phase` row there can never be true and is refused.
+
+## 4. Checked, and not a finding
+
+- **A phasing-quality floor.** The spec has not defined `PQ`'s measure, so a module cannot state a threshold. Where phase
+  came from (reads, family, statistics) is the consumer's to report: statistical phasing is weakest on rare variants, which are
+  what a recessive rule counts.
+- **`PSO`.** It orders variants on a rebuilt chromosome. Rule 5's ploidy guard already withholds there.
+- **An authored `A|G`** (RM63). Unchanged. No reference example has one.
+- **Partly phased or polyploid *authored* genotypes** (RM67). Unchanged: that refuses what an author writes. Rules 2 and
+  5 are about what a consumer *reads*, where the notation is legal.
+- **Base modifications per haplotype** (`M5mC`, `Number=M`, whose order follows `GT` and its phasing). RM318 holds haplotype
+  methylation, and records that no PacBio tool writes this field.
+- **Local alleles** (`LAA`). `GT` keeps global allele numbers, so nothing moves.
+
+## 5. Real files
+
+**From just-vcf's records, not re-read here:** the PGP-HMS collection has no read-backed or long-read phasing. Its phased
+files are Genes for Good's statistically imputed VCFs, and Complete Genomics `hapLink` ids, where one genome gave
+25,696 sets of two ids each (`docs/LIVE_SAMPLES.md` § 4, `docs/ROADMAP.md`, in just-vcf at `3029d15`).
+
+**Not done:** the rule has not been run on a real phased VCF. The PGP files are on a network mount that did not answer on
+2026-12-23, and just-vcf's lead has been asked which files to use. The upstream's own `PSL`/`PSO`/`PSQ` test file is an open pull
+request (`hts-specs` #874) and would be a good fixture once merged.

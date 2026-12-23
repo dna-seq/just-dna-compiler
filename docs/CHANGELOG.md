@@ -49,6 +49,35 @@ from `verify_lane` now carries a `cause` from `VERIFY_CAUSES`. When the Hub chan
 the row's `published` label distinguishes another release from a rewrite under the same label
 without a second query by the caller. The CLI still prints the human-readable reason.
 
+## 2026-12-23 — RM626: `draft-model-terms` reads an estimate and its interval in one cell (a minor, for 0.14)
+
+Use `--packed coefficient` to draft `-0.12` from Bell 2021’s `-0.12 (-0.14, -0.097)`. Repeat the
+option for other numeric fields or pass their names as `packed` to `draft_model_terms`. The drafter
+checks that the bounds contain the estimate, counts the intervals read and writes only the estimates.
+A lone standard error in brackets still costs the row. The default reading is unchanged.
+
+## 2026-12-23 — RM647 part 1: the dbSNP history lane reads a bare number as the rsID it names (a patch)
+
+`dbsnp_history._lookup` dropped the first two characters of whatever it was asked, so `12345` answered rs345's
+record through `check_rsids`, `classify_rsid` and `lookup_variant` (the registry met it in production). It now
+reads an asked id as every other keyed reader does, so `12345`, `RS12345` and ` rs12345` are rs12345. Declaring
+the compare in `KEY_COMPARES` (parts 2 and 3) stays for 0.14.
+
+## 2026-12-23 — a 0.12.x enricher still imports under the 0.13 format and compiler (review round 1 C1, for 0.13)
+
+RM544 made six private cross-tier names public (`bin_groups`, `release_from_object`, `restamp_for_build`,
+`retracted_but_placed`, `placed_withdrawals`, `TABLE_KINDS`) and kept an alias for one spelling only, so a host that
+raised the format first, as the upgrade note says, failed at `import just_dna_enricher` on the published 0.12.3.
+The old spellings stay as aliases until the next major, and a new test imports every cross-tier name of the newest
+release tag against the branch.
+
+## 2026-12-23 — SCHEMAS.md records who may set `pathogenic` and `benign` (docs, for 0.13)
+
+The maintainer chose that the flags repeat the row's clinical call, whoever made it (RM640, RM641), and asked that the
+docs say who may set them. SCHEMAS.md now lists the author, the three drafters that write a `clin_sig` call
+(`clinvar_draft`, `mitomap_draft`, `pubmind_draft`) and `VariantRow.upgraded()`, which fills only an unset flag. A
+new test holds the list equal to the enricher modules that derive the flags, so a fourth drafter cannot join silently.
+
 ## 2026-12-23 — RM646: clients handle a 200 with the wrong JSON shape (a minor, for 0.13)
 
 A malformed JSON reply, including a wrong-shaped nested record, now raises the client's own error
