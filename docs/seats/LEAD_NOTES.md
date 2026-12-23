@@ -5,6 +5,16 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
+- **18:40 UTC (after /data's reformat, ~17:50-18:20; the person had every process on /data stopped):** RM620's
+  acceptance rerun (my /data sweep killed the first one's pytest). `0131-clients` round 1 committed 94081d41, pushed;
+  an Opus reviewer reads the whole build (report `data/interim/review-0131-clients-r1.md`), then acceptance.
+  `0131-compiler` re-syncing and both 0.13.1 builds launched by `scratchpad/prep0131.sh` (log
+  `data/interim/items0131/prep-0131-rerun.log`). meta.csv lane: 0.14 merged in (8075bd8e), review r0 at
+  `data/interim/review-014-meta-r0.md`, **Codex round 1 running** (brief `items014/item-meta-r1.md`, out
+  `data/interim/codex-out/014-meta-r1`); the pm asked (654417674) on three departures, defaults in the brief. At its
+  landing file RM28's residual (the phase probe's 17 original inputs) as a new RMn. RM656's open question (handoff d)
+  still to settle before its acceptance.
+
 - **0.13.1 building on main (2026-12-23 ~16:40 UTC, after a /clear; the notes' earlier "UTC" stamps read about an hour
   ahead, they were CET).** Roster derived from the pm's sizing: RM651, RM645, RM654, RM419 (Ensembl pair) in Codex
   `.worktrees/0131-clients`; RM632, RM655, RM649, RM635, RM636 in `0131-compiler`; RM602 (reproduce first), RM603,
