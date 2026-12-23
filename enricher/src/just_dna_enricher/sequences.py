@@ -65,7 +65,7 @@ from just_dna_enricher.fasta import (
     SequenceMetadata,
     _interval_problem,
 )
-from just_dna_enricher.parquet_reads import _text_cell
+from just_dna_enricher.net import UnexpectedJsonShape, _json_text
 
 logger = logging.getLogger(__name__)
 
@@ -387,7 +387,12 @@ class SequenceProxy:
                 else None
             )
             answers = SourceAnswers(AnswerRun.current(), self.uri.rstrip("/"), release)
-            bases = _text_cell(answers.read([interval]).get(interval), expected="stored sequence text")
+            stored = answers.read([interval])
+            if interval in stored:
+                try:
+                    bases = _json_text(stored[interval], expected="stored sequence text", nullable=False)
+                except UnexpectedJsonShape as exc:
+                    raise ValueError(f"Unreadable seqrepo interval {interval}: {exc}") from exc
         from_store = bases is not None
         if not from_store:
             proxy = local if local is not None else self.proxy()

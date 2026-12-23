@@ -355,7 +355,10 @@ class EutilsClient:
             release = self.db_build(db) if run.store is not None else None
             answers = SourceAnswers(run, self._source(db), release)
 
-        def summary_record(value: object) -> JsonDict:
+        failure: UnexpectedJsonShape | None = None
+
+        def summary_record(value: object) -> JsonDict | None:
+            nonlocal failure
             try:
                 record = _json_object(value, expected="a summary record")
                 _json_text(record.get("error"), expected="summary error")
@@ -379,10 +382,13 @@ class EutilsClient:
                             )
                 return record
             except UnexpectedJsonShape as exc:
-                raise EutilsError(f"eutils esummary for {db}: {exc}") from exc
+                failure = exc
+                return None
 
-        out = {uid: summary_record(value) for uid, value in answers.read(wanted).items()}
-        missing = [uid for uid in wanted if uid not in out]
+        # A malformed replay is withheld for this call. Only a store miss goes to the network.
+        stored = answers.read(wanted)
+        out = {uid: record for uid, value in stored.items() if (record := summary_record(value)) is not None}
+        missing = [uid for uid in wanted if uid not in stored]
         for batch in batched(missing, self.settings.batch_size):
             answers.asked(len(batch))
             payload = self._get("esummary.fcgi", {"db": db, "id": ",".join(batch), "retmode": "json"})
@@ -409,6 +415,8 @@ class EutilsClient:
             for uid in batch:
                 if uid in result:
                     record = summary_record(result[uid])
+                    if record is None:
+                        continue
                     out[uid] = record
                     absent = is_missing(record)
                     if absent or (record and "error" not in record):
@@ -416,14 +424,16 @@ class EutilsClient:
                 else:
                     # Preserve the client's normalized answer. A malformed entry, or a uid listed
                     # as present with no record attached, cannot establish a persistent negative.
-                    # A present malformed record is refused above before the batch can be stored.
+                    # A present malformed record is withheld above so its neighbours can still be stored.
                     missing_record: JsonDict = {"uid": uid, "error": NO_SUMMARY}
                     out[uid] = missing_record
                     if uid not in uids:
                         storable[uid] = (missing_record, True)
             if "error" not in payload and "error" not in result:
                 answers.write(storable)
-        return {uid: out[uid] for uid in wanted}
+        if not out and failure is not None:
+            raise EutilsError(f"eutils esummary for {db}: {failure}") from failure
+        return {uid: out[uid] for uid in wanted if uid in out}
 
 
 def _invalid_uid_envelope(payload: object) -> bool:

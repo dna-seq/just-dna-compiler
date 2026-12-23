@@ -2002,6 +2002,13 @@ moment, each at 10 requests a second. It read this from its code; nobody has see
 documented 15 per address, so the Ensembl pair is built: the resolver and `ld_pairs` on one key, `grch37` on its own. The
 other clients stay out until each one's limit is measured or quoted.
 
+**Built (2026-12-23, on the `main` branch).** The resolver and LD client now share the default
+gate for `rest.ensembl.org` at the same interval. GRCh37 has its own host key. The test checks
+object identity within one process. Injected gates, other services and cross-process pacing
+are unchanged.
+
+**Residuals** none
+
 ## RM424 — a verification record carries no binding of its own, so a reader cannot tell which checks are current
 
 **Severity** low · **Status** open — **a minor, parked** (the pm, 2026-11-09, at RM423's sizing; filed at its
@@ -3996,6 +4003,13 @@ Tests are outside `[tool.mypy] files`, so the gate is green. The finding shows o
 chained equalities across differently typed values in the enricher tests, which become reachable if the tests ever
 join mypy's scope.
 
+**Built (2026-12-23, on the `main` branch).** The supplement test checks each map against
+the empty dict independently. The sweep also split the re-asked and re-derived lists and
+the carry and currency set comparisons against frozen vocabularies. No runtime code or mypy
+scope changed for this item.
+
+**Residuals** none
+
 ## RM647 — `dbsnp_history` declares no rsID compare, and its reader reads a bare number as another rsID
 
 **Severity** low · **Status** open — **a patch and a minor, decided** (sized by the pm 2026-12-23: part 1 a patch on `main`, the next one, since a public call answers with another rsID's record; parts 2 and 3 the even minor after 0.12 (0.14), new wire text the registry compares) (S247, just-dna-registry's correspondence seat, 2026-12-22, read from code while building its 0.39.2 lane route; reproduced 2026-12-23 at 1da5ca04) · **Owner** enricher (`dbsnp_history._lookup`, `key_compare.KEY_COMPARES`, `remote.REMOTE_LANES`) · *related* RM430, RM431, RM459, RM514, RM515, `@anything-keyed-is-normalized`, `@roster-is-as-wide-as-the-tables-it-reads`
@@ -4146,6 +4160,16 @@ test's matrix gains rows holding one good and one bad subject, over live, replay
 one is still answered. The replay walk covers every `answers.read(` caller as one mechanism (R2-B). The synonym arm
 withholds under every name the record carries (R2-C); a non-record value going to GET stays as its docstring says.
 
+**Built (2026-12-23, on the `main` branch).** The gnomAD and E-utilities clients keep readable
+subjects across batches, including stored summaries. Malformed subjects use the existing
+unanswered path or drop out of the UID mapping. The frequency pass caps its examples in both
+modes. All answer-store readers were checked. A non-text seqrepo interval raises `ValueError`
+chained from the shape error. Ensembl withholds malformed synonym records under all their
+names and still asks by GET for non-records. The store format, retries and whole-request
+failure policy are unchanged. Two summary consumers still need to handle omitted UIDs.
+
+**Residuals** to file: withhold dbSNP currency when a UID is missing from a partial summary in `identifiers.py`; withhold PubMed existence when a PMID is missing from a partial summary in `literature.py`.
+
 ## RM652 — a module cannot state its species, and any `genome_build` string compiles
 
 **Severity** medium · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-23: one lane after the `meta.csv` rules; an absent `species` is stored as absent, and a derived answer reads a known build, see the entry) · proposed (an optional spec and manifest field with its checks; a feature, so an even minor; the pm sizes which) (S250, just-module-creator's liaison relaying just-module-creator#17, and [dna-seq/just-dna-compiler#59](https://github.com/dna-seq/just-dna-compiler/issues/59), both raised by antonkulaga, 2026-12-23) · **Owner** format (`ModuleSpecConfig`, the manifest), compiler (the checks) · *related* RM15, RM68, `@build-in-manifest-only`, `@build-injected`, `@sig-not-build-independent`, `@optional-column-legal`
@@ -4255,6 +4279,12 @@ clients keep their contract (they raise the lane's `*Unavailable` type); the two
 answer is unknown, not that the symbol or term is retired. No `--offline`: there is no local HGNC or EFO table to
 answer from (RM650 parks the HGNC one), so an offline run could only say unknown. A test per command with a client
 that raises the lane's type.
+
+**Built (2026-12-23, on the `main` branch).** Both commands catch `IdentifierUnavailable`,
+name HGNC or OLS4 in one line on stderr, report unknown status and exit 1. Tests exercise
+each command through its client. No offline option or local reference was added.
+
+**Residuals** none
 
 ## RM655 — the two licence-roster warnings name `sources.csv` on a module whose roster is the deprecated `licensing.csv`
 

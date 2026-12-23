@@ -9,6 +9,7 @@ import typer
 
 from just_dna_enricher.enrich import EnrichmentError
 from just_dna_enricher.grch37 import GRCH37_BUILD
+from just_dna_enricher.identifiers import IdentifierUnavailable
 from just_dna_enricher.litvar import LitvarClient, LitvarError, check_literature_coverage, coverage_reason
 from just_dna_enricher.litvar import verification_records as litvar_records
 from just_dna_enricher.lookup import (
@@ -245,13 +246,23 @@ def hint_citation_(
 @hint_app.command("trait")
 def hint_trait_(curie: str = typer.Argument(..., help="Trait CURIE, e.g. EFO_0004340")) -> None:
     """Is this trait id current, obsolete, or unknown?"""
-    typer.echo(str(lookup_trait(curie)))
+    try:
+        status = lookup_trait(curie)
+    except IdentifierUnavailable as exc:
+        typer.secho("OLS4 could not be asked. Trait status is unknown.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(str(status))
 
 
 @hint_app.command("gene")
 def hint_gene_(symbol: str = typer.Argument(..., help="Gene symbol, e.g. MTHFR")) -> None:
     """Is this gene symbol approved or retired?"""
-    typer.echo(str(lookup_gene(symbol)))
+    try:
+        status = lookup_gene(symbol)
+    except IdentifierUnavailable as exc:
+        typer.secho("HGNC could not be asked. Gene status is unknown.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(str(status))
 
 
 # ── LitVar2 / PubTator3 (RM167) ─────────────────────────────────────────────────────────────────

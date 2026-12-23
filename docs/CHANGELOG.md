@@ -41,6 +41,29 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM651: gnomAD and E-utilities keep readable answers across batches (a patch, for 0.13.1)
+
+A malformed record now withholds just its subject, including on E-utilities replay. A readable
+absence counts as an answer. With no readable subject the client still raises its own error.
+The frequency pass names unanswered alleles separately and bounds the examples in both modes.
+A non-text seqrepo interval in the answer store raises `ValueError` with the shape error as its cause.
+Ensembl withholds a record with malformed synonyms under every name it carries, saving a GET.
+
+## 2026-12-23 — RM645: the supplement draft test checks each empty map separately (a patch, for 0.13.1)
+
+The group and group-kind assertions now type-check. The same sweep separated the re-asked and
+re-derived lists and the comparisons of report keys with their frozen vocabularies. Tests only.
+
+## 2026-12-23 — RM654: gene and trait hints report an unavailable service in one line (a patch, for 0.13.1)
+
+When HGNC or OLS4 cannot answer, `hint gene` and `hint trait` name the service on stderr, say the
+status is unknown and exit 1. The commands still require a live lookup.
+
+## 2026-12-23 — RM419: the resolver and LD client share Ensembl’s request budget (a patch, for 0.13.1)
+
+At their default interval the two clients now use one pacing gate per process for `rest.ensembl.org`.
+GRCh37 clients share their own host’s gate. An injected gate still takes precedence.
+
 ## 2026-12-23 — the 0.13.0 derivation record names RM601 (a patch, for 0.13.1)
 
 `DERIVATION_RECORDS["0.13.0"]` shipped empty, but RM601 is a corrected derivation: `enrich --rederive` on a

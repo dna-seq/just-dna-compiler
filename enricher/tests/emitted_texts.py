@@ -225,6 +225,16 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried(
         "cli.clinvar_commands", "assertion-method column was not filled", "test_clinvar_assertion_method.py"
     ),
+    Carried(
+        "cli.lookup_commands",
+        "OLS4 could not be asked. Trait status is unknown.",
+        "test_client_exception_contract.py",
+    ),
+    Carried(
+        "cli.lookup_commands",
+        "HGNC could not be asked. Gene status is unknown.",
+        "test_client_exception_contract.py",
+    ),
     Carried("cli.pass_commands", "ClinVar snapshot inspection failed", "test_unreadable_lane.py"),
     Text("clinvar", ": not in ", "test_remote_snapshots.py"),
     Carried("clinvar", "ClinVar citations at ", "test_clinvar_citations_unreadable.py"),
@@ -553,7 +563,10 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("frequencies", "whose genome_build is not"),
     Text("frequencies", "Frequency enrichment skipped: --offline"),
     Text("frequencies", "sit outside gnomAD's callset"),
-    Text("frequencies", "gnomAD answered"),
+    Text("frequencies", "gnomAD answered", "test_client_exception_contract.py"),
+    Carried(
+        "frequencies", "strict frequency enrichment: gnomAD answered", "test_client_exception_contract.py"
+    ),
     Text("frequencies", "stated effect-allele frequency differs", "test_model_term_frequencies.py"),
     Forwarded("gene_metrics", "%s", "test_unreadable_lane.py"),
     Text("gene_metrics", "constraint snapshot could not be read", "test_unreadable_lane.py"),
@@ -1281,7 +1294,6 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
         ("frequencies", "whose genome_build is not", 1),
         ("frequencies", "Frequency enrichment skipped: --offline", 1),
         ("frequencies", "sit outside gnomAD's callset", 1),
-        ("frequencies", "gnomAD answered", 1),
         ("gene_metrics", "gnomAD constraint snapshot at", 1),
         ("gene_metrics", "No gnomAD constraint snapshot found and --offline", 1),
         ("gene_metrics", "fell back to the live gnomAD API", 1),
