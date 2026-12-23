@@ -26,8 +26,10 @@ work; /data writes normally again (october-mx sysadmin, 21:36 CET), so the worka
   - **014-rm496** (half 2, supplement search): raw build ended exit 0, **uncommitted**; an Opus first read is running
     (report `data/interim/review-014-rm496-r1.md`). Codex names three residuals to file (Europe PMC negative flags,
     backfill coverage past the batch, 0.11 review-build false negatives): judge each from the review, then a round 1.
-  - **014-pgs** (RM551+RM552+RM574): Opus first read `data/interim/review-014-pgs-r1.md` (classes A-I); Codex round 1
-    with the lead's rulings running (`items014/item-pgs-r1.md`, out `codex-out/014-pgs-r1`). Then read the diff.
+  - **014-pgs** (RM551+RM552+RM574): round 1 (classes A-I) ended and committed 130c429e unreviewed; an Opus re-review
+    is running (report `data/interim/review-014-pgs-r2.md`, verdict per class plus new findings J+). Then round 2 or accept.
+- **Cache base** (correspondence, 2026-12-23 22:00 UTC): the live base is `/just-dna-cache` on the root disk; all 13
+  published lanes equal the Hub. The FASTA path below may have moved with it: check before a FASTA-gated test.
 - **Landed this session:** the meta.csv lane on 0.14 (dfb96ae0); RM663 filed on main (5031a852), RM28's Residuals names
   it on 0.14.
 - **Next 0.14 builds:** RM266 after RM594 lands (both per-gene manifest fields); RM625, RM533 after 0131-enricher lands
