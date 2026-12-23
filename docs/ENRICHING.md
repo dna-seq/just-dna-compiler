@@ -238,6 +238,12 @@ The findings are recorded in `verification.json`, and a later `compile --strict`
 added since. After upgrading the enricher, re-run `enrich` on a module you mean to compile strictly, so
 the record, and the gate reading it, reflect the current checks (S78).
 
+Two 0.13 changes concern alleles a module states without an rsID. A haplotype site authored with `chrom`, `start`
+and `ref` and no rsID now gets its authored alleles as ALTs in `resolution.csv`; a row recorded before 0.13 keeps its
+empty ALTs until `enrich --rederive` replaces it, and a recompile then carries them (RM601). And an authored precise
+`<DEL:n>` is read against GRCh38 and reported as `symbolic_deletion_spellable`, with the deletion spelled out at its
+stated anchor; the token itself is left alone ([ENRICHER.md](ENRICHER.md#which-tables-ask-for-a-coordinate)).
+
 ### STRchive's grade for each repeat
 
 Run the dedicated pass against a locally provisioned STRchive lane. `enrich` does not run it. On a copy of
@@ -441,6 +447,7 @@ matched, left as it is, and listed with both values:
 40 rows read; 0 terms would be added
 already_present: 37
 differs: 1 (('metaprs_cad_supplement', '', 'rs36096196', '', '', ''): differs — coefficient: authored '0.0392' vs source 0.04 (left unchanged))
+…
 ```
 
 From Python, `SupplementDraftResult.report` holds the same counts and `group_kinds` names each group's kind
@@ -515,7 +522,7 @@ present lane also names when and by which builder version it was built (RM561):
 `cache status` reads only, so it cannot see whether a lane's repository has anything published; a lane
 that can be pulled or built names both routes.
 
-`cache verify` (0.13, RM612) checks the files a lane holds: against the digests in its own manifest, or, for a
+`cache verify` checks the files a lane holds: against the digests in its own manifest, or, for a
 pulled lane, against the Hub release its pull record names. On the same scratch base:
 
 ```bash
