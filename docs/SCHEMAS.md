@@ -453,12 +453,13 @@ in a CSV, and the compiler writes the literal `False` into the parquet. Nothing 
 
 The four-tier distinction is carried by **`clin_sig`**, which is the orthogonal 0.3 axis and holds
 `pathogenic` / `likely_pathogenic` / `benign` / `likely_benign` / `uncertain_significance` verbatim.
-The legacy booleans are deliberately lossy on top of it: `derive.pathogenic_from_clin_sig` folds both
-pathogenic tiers to `True`, `clin_sig_from_booleans` says so in its own docstring (*"legacy cannot
-recover `likely_pathogenic`/`likely_benign`"*), and `clinvar_draft` writes `pathogenic=true` for both
-tiers for the same reason. That fold is the design and P8 pins it — `pathogenic` has been required-ish
-authoritative since 0.3 and cannot be demoted inside a major. What is *not* by design is publishing two
-always-`False` columns that look like the missing half of it.
+The legacy booleans are a lossy mirror of the row's `clin_sig` from any source. Only `clinvar`
+says whether ClinVar carries the variant. `derive.pathogenic_from_clin_sig` folds both pathogenic
+tiers to `True` and `derive.benign_from_clin_sig` does the same for both benign tiers. Each returns
+`None` otherwise. The reverse fold, `clin_sig_from_booleans`, cannot recover the likely tiers.
+ClinVar, MITOMAP and, since 0.13, PubMind draft these flags from their own calls. Explicitly
+authored booleans remain authoritative under P8. `upgraded()` fills only unset flags.
+The two always-`False` parquet columns above cannot recover the missing distinction.
 
 **`manifest.stats.pathogenic_count` counts the boolean and therefore counts both tiers.** That is
 consistent with the boolean's meaning rather than a second bug, but it is not what "pathogenic" reads

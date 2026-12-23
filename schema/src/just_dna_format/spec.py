@@ -794,10 +794,22 @@ class VariantRow(ConclusionRegisters):
         json_schema_extra=since("0.2.0"), default=None, description="Is this variant in ClinVar?"
     )
     pathogenic: bool | None = Field(
-        json_schema_extra=since("0.2.0"), default=None, description="ClinVar pathogenic flag"
+        json_schema_extra=since("0.2.0"),
+        default=None,
+        description=(
+            "Mirrors clin_sig from any source. derive.pathogenic_from_clin_sig returns True for "
+            "pathogenic or likely_pathogenic and None otherwise. The clinvar column says whether "
+            "ClinVar carries the variant."
+        ),
     )
     benign: bool | None = Field(
-        json_schema_extra=since("0.2.0"), default=None, description="ClinVar benign flag"
+        json_schema_extra=since("0.2.0"),
+        default=None,
+        description=(
+            "Mirrors clin_sig from any source. derive.benign_from_clin_sig returns True for "
+            "benign or likely_benign and None otherwise. The clinvar column says whether "
+            "ClinVar carries the variant."
+        ),
     )
     curator: str | None = Field(
         json_schema_extra=since("0.2.0"), default=None, description="Curator override"

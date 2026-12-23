@@ -5041,6 +5041,14 @@ fold. Both readings ship today.
 
 The MITOMAP half of the same question is RM641.
 
+**Built (2026-12-23, on the `0.13` branch).** Under the default on desk [#939](https://github.com/fogbank-isles/desk/issues/939)
+(option 1), PubMind drafts fold `pathogenic` and `benign` from their own `clin_sig` through the
+format's `derive` helpers. Other than the four definite calls, every call leaves both flags blank.
+`clinvar` stays blank throughout. Once the genotype is filled, a definite row is a fixed point of
+`upgraded()`. The compiler, upgrade rules and existing rows are unchanged.
+
+**Residuals** none.
+
 ## RM641 — the MITOMAP drafter sets the ClinVar `pathogenic`/`benign` flags from MITOMAP's own call, including for alleles absent from the ClinVar snapshot
 
 **Severity** low · **Status** open — **a minor, decided for 0.13, its meaning asked on the desk** (sized by the pm 2026-12-22, RM640 and RM641 as one item; default: the flags mirror the row's `clin_sig` whoever made the call, since `clinvar` is its own column and says whether ClinVar holds the variant) (a residual of RM624, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`mitomap_draft`) + format (the flags' field descriptions) · *related* RM624, RM171
@@ -5065,6 +5073,15 @@ together.
    a MITOMAP row, a second source in one provider's output.
 3. **Keep them, and reword the field descriptions** (RM640's candidate 1). Drawback: the 0.2 meaning of the flags
    is lost for every non-ClinVar drafter.
+
+**Built (2026-12-23, on the `0.13` branch).** The default on desk [#939](https://github.com/fogbank-isles/desk/issues/939)
+(option 1, candidate 3 here) keeps MITOMAP's fold even for alleles absent from the ClinVar snapshot.
+The field descriptions distinguish the row's call from ClinVar membership. Tests compare both
+flags with the format's `derive` helpers. MITOMAP's output and the `clinvar` field are unchanged.
+The MITOMAP and ClinVar drafters now call those helpers instead of their own copies of the rule
+(the lead, at review), so the three drafters and `upgraded()` share one mapping.
+
+**Residuals** none.
 
 ## RM642 — a live CPIC recommendation carries the whole per-gene activity-score map where the snapshot route carries that gene's score as text
 

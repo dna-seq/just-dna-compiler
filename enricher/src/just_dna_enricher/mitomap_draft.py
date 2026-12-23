@@ -43,6 +43,7 @@ from just_dna_compiler.draft import (
     append_partial_rows,
     append_rows,
 )
+from just_dna_format.derive import benign_from_clin_sig, pathogenic_from_clin_sig
 from just_dna_format.snapshot import SnapshotRelease
 from just_dna_format.spec import StudyRow, VariantRow
 from just_dna_format.spelling import gene_key
@@ -160,11 +161,10 @@ def _cells(row: SnapshotRow) -> dict[str, object]:
         "clin_sig": clin_sig,
         **_state_cells(clin_sig),
     }
-    # The 0.3 booleans are folded from the same call, never decided independently.
-    if clin_sig in ("pathogenic", "likely_pathogenic"):
-        cells["pathogenic"] = True
-    elif clin_sig in ("benign", "likely_benign"):
-        cells["benign"] = True
+    # Both flags mirror MITOMAP's VCEP call through the one rule `VariantRow.upgraded()` applies
+    # (RM640, RM641), even for an allele the ClinVar snapshot lacks. The clinvar column stays blank.
+    cells["pathogenic"] = pathogenic_from_clin_sig(clin_sig)
+    cells["benign"] = benign_from_clin_sig(clin_sig)
     return {name: value for name, value in cells.items() if value is not None}
 
 

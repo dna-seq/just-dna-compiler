@@ -41,6 +41,10 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM640: PubMind drafts mirror definite calls in `pathogenic` and `benign` (a minor, for 0.13)
+
+Definite PubMind drafts now pass `upgraded()` unchanged once the genotype is filled, closing RM624's exception. As in MITOMAP (RM641), the flags mirror `clin_sig` and only `clinvar` records ClinVar membership.
+
 ## 2026-12-22 — RM544: the test suite fails on any warning (a minor, for 0.13)
 
 The suite's warning filter turns every warning into a test failure, where it used to fail on deprecations only.
