@@ -31,21 +31,23 @@ member the request selects, or empty when nothing selects one. `_authored_gene` 
 argument.
 
 Skipped, with a warning rather than a coercion: haplotype-keyed genotypes (`*1`, `*1/*1`) belong on
-`DiplotypeRow`, and symbolic alleles (`del/del`) carry no length. Both are the policy `pgx_draft`
+`DiplotypeRow`, and a symbolic allele alone carries no length. Both are the policy `pgx_draft`
 already set. **The second reason changed in 0.6 and the distinction is worth keeping straight**: the
 grammar now holds `<DEL:1500>`, so the block is no longer "the format cannot spell it" but "ClinPGx
 does not publish the length, and a lengthless symbolic allele is a rule the compiler drops". A
-provider must not write rows the next command in the documented workflow discards.
+provider must not write rows the next command in the documented workflow discards. Since 0.14 a
+record that states the deleted sequence can instead use a unique local Ensembl deletion (RM533).
 """
 
 import logging
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from just_dna_compiler.draft import DraftReport, append_rows
+from just_dna_format.keys import key_rsid
 from just_dna_format.pgx import PharmVariantRow
 from just_dna_format.spelling import drug_key, gene_key
 
@@ -56,8 +58,19 @@ from just_dna_enricher.drafting import (
     licence_commit,
     record_draft_provenance,
 )
-from just_dna_enricher.licensing import CLINPGX_TERMS, check_declared_use, effective_declared_use
-from just_dna_enricher.locations import SNAPSHOT_LICENSE_FILENAME
+from just_dna_enricher.enrich.build_declaration import spec_genome_build
+from just_dna_enricher.enrich.outcome import EnrichmentError
+from just_dna_enricher.lane_io import LaneInspectionError
+from just_dna_enricher.licensing import (
+    CLINPGX_TERMS,
+    ENSEMBL_TERMS,
+    check_declared_use,
+    effective_declared_use,
+)
+from just_dna_enricher.locations import SNAPSHOT_LICENSE_FILENAME, resolve_ensembl_reference
+from just_dna_enricher.resolver import EnsemblReferenceError, lookup_loci
+from just_dna_enricher.sequences import ResolvedLocus, _indel_payload
+from just_dna_enricher.verification import examples
 
 #: This provider's registry entry (RM228).
 _PROVIDER = DRAFT_PROVIDERS["clinpgx"]
@@ -142,9 +155,9 @@ def _authored_genotype(raw: str | None) -> str | None:
       zygosity decision, and on a haploid contig there is none to protect.
 
     What still declines: a genotype naming a **star allele** (`*1/*1` — that belongs on
-    `diplotypes.csv`) or a **symbolic** allele (`del/del`, `C/del`). The second is unchanged and
-    deliberate — ClinPGx publishes no length, and a lengthless `<DEL>` is a rule the compiler drops,
-    so writing it would hand an author work the next command undoes. See `_symbolic_types`.
+    `diplotypes.csv`) or a **symbolic** allele (`del/del`, `C/del`). The second needs record context —
+    the token alone states no length, and a lengthless `<DEL>` is a rule the compiler drops,
+    so writing it would hand an author work the next command undoes. See `_symbolic_types` and `_deletion_calls`.
 
     The general case that motivated the original narrowness — an unseparated cell of more than two
     bases, where splitting needs the resolved ref/alt — is still declined, and no such cell exists in
@@ -168,13 +181,13 @@ def _symbolic_types(raw: str | None) -> list[str]:
 
     RM5 widened the grammar to hold `<DEL:1500>`, so the question this pass used to ask — *can the
     format spell it?* — is answered, and the reason these rows are still skipped moved: ClinPGx
-    publishes no **length** for its `del`, and a lengthless symbolic allele is a rule the compiler
+    publishes no **length** in the token `del`, and a lengthless symbolic allele is a rule the compiler
     drops. Writing the row anyway would emit something a compile is guaranteed to discard, which is
     worse than not writing it: a provider must not hand an author work the next command undoes.
 
     So this recognizes the dialect in order to *report accurately*, and the value it would have
-    produced is deliberately not built. When a source arrives that does publish the length, this is
-    where the mapping already is.
+    produced is deliberately not built. Where the record supplies the bases, `_deletion_calls`
+    now uses them before this fallback, without ever authoring a symbolic token.
     """
     if not raw:
         return []
@@ -203,12 +216,90 @@ def _named_counts(counts: Counter[str]) -> str:
     return named + (f", and {rest} more rsID(s)" if rest > 0 else "")
 
 
+def _deletion_calls(
+    records: Sequence[dict[str, str | None]],
+) -> dict[int, tuple[str, set[str]]]:
+    """Row index → normalized rsID and stated bases, independent of sibling order (RM533).
+
+    A mixed call supplies its own bases. For del/del a sibling must spell one unambiguous
+    sequence. In particular, rs1799752 has two different lengths across annotations.
+    """
+    siblings: dict[str, set[str]] = defaultdict(set)
+    calls: dict[int, tuple[str, set[str]]] = {}
+    for index, record in enumerate(records):
+        rsid = key_rsid(record.get("rsid") or "")
+        if not rsid:
+            continue
+        raw = (record.get("genotype") or "").strip()
+        parts = [part.strip().upper() for part in raw.split("/")]
+        if len(parts) == 2 and "DEL" in parts:
+            other = parts[1] if parts[0] == "DEL" else parts[0]
+            if other != "DEL" and not _NUCLEOTIDES.fullmatch(other):
+                continue
+            if other != "DEL":
+                siblings[rsid].add(other)
+            # Keep the set itself until all later siblings have been seen.
+            calls[index] = (rsid, siblings[rsid] if other == "DEL" else {other})
+        elif genotype := _authored_genotype(raw):
+            alleles = set(genotype.split("/"))
+            if len(alleles) == 1:
+                siblings[rsid].update(alleles)
+    return calls
+
+
+def _deletion_loci(
+    rsids: set[str], *, spec_dir: Path | None, ensembl_cache: Path | None
+) -> tuple[dict[str, list[ResolvedLocus]], str | None]:
+    """One local lookup, only for deletions with a stated sequence. A failed read is not a miss."""
+    if not rsids:
+        return {}, None
+    try:
+        if spec_dir is not None and spec_genome_build(spec_dir) != "GRCh38":
+            return {}, "the Ensembl deletion lookup requires GRCh38"
+        reference = resolve_ensembl_reference(ensembl_cache)
+        if reference is None:
+            return {}, "no local Ensembl snapshot"
+        loci, _, _ = lookup_loci(reference, sorted(rsids), [])
+    except EnrichmentError as exc:
+        raise ClinPgxEnrichmentError(str(exc)) from exc
+    except (LaneInspectionError, EnsemblReferenceError) as exc:
+        return {}, f"could not read the local Ensembl snapshot ({exc})"
+    return loci, None
+
+
+def _matching_deletions(loci: Sequence[ResolvedLocus], bases: str) -> list[tuple[str, str]]:
+    """Keep each matching locus, even when two positions would write identical genotypes.
+
+    ClinPGx gives no position to shift. Left alignment rotates the deleted sequence in a
+    repeat (CTT → TCT), so compare equal-length rotations at this rsID and use only the
+    snapshot's own per-ALT spelling. Neither a size alone nor the mirrored insertion suffices.
+    """
+    matches: list[tuple[str, str]] = []
+    for locus in loci:
+        chrom, start, ref = locus["chrom"], locus["start"], locus.get("ref")
+        if not chrom or start is None or not ref:
+            continue
+        for alt in (locus.get("alts") or "").split(","):
+            edit = _indel_payload((chrom, start, ref, alt))
+            if (
+                edit is not None
+                and edit.startswith("-")
+                and len(edit) == len(bases) + 1
+                and edit[1:] in bases + bases
+            ):
+                matches.append((ref, alt))
+    return matches
+
+
 def _rows_from_snapshot(
     records: Sequence[dict[str, str | None]],
     *,
     genes: Sequence[str],
     drugs: Sequence[str],
     min_evidence_level: str | None,
+    spec_dir: Path | None = None,
+    ensembl_cache: Path | None = None,
+    extra_sources: set[str] | None = None,
 ) -> tuple[list[PharmVariantRow], list[str]]:
     """Snapshot records → `PharmVariantRow`s, reporting everything the grammar cannot hold."""
     wanted_drugs = {drug_key(d) for d in drugs if d.strip()}
@@ -221,7 +312,12 @@ def _rows_from_snapshot(
     skipped_other = skipped_gene = 0
     withheld_gene: list[str] = []
 
-    for record in records:
+    calls = _deletion_calls(records)
+    # Read siblings across the snapshot, but only query Ensembl for calls this run could
+    # write. A drug-only draft would otherwise scan the core for every unrelated deletion.
+    selected: list[tuple[int, str, str | None, str | None, list[str]]] = []
+    requested: set[str] = set()
+    for index, record in enumerate(records):
         # **The `--gene` filter runs first, and that ordering is the fix for R2-11.** It used to sit
         # below the rsID check, so a record with no rsID from a gene the author never asked about
         # incremented `skipped_unidentified` — and the reported "records the source could not
@@ -241,7 +337,7 @@ def _rows_from_snapshot(
             withheld_gene.append(_SEP.join(gene_members))
         raw_genotype = (record.get("genotype") or "").strip()
         genotype = _authored_genotype(raw_genotype)
-        if genotype is None:
+        if genotype is None and (index not in calls or not calls[index][1]):
             if raw_genotype.startswith("*"):
                 skipped_haplotype += 1
             elif kinds := _symbolic_types(raw_genotype):
@@ -252,11 +348,49 @@ def _rows_from_snapshot(
             continue
         if min_evidence_level and not _meets_level(record.get("evidence_level"), min_evidence_level):
             continue
+        selected_drugs = [
+            drug
+            for drug in _split_cell(record.get("drugs"))
+            if not wanted_drugs or drug_key(drug) in wanted_drugs
+        ]
+        if not selected_drugs:
+            continue
+        if index in calls:
+            key, declared = calls[index]
+            if len(declared) == 1:
+                requested.add(key)
+        selected.append((index, rsid, gene, genotype, selected_drugs))
+
+    loci, unavailable = _deletion_loci(requested, spec_dir=spec_dir, ensembl_cache=ensembl_cache)
+    refused: dict[str, Counter[str]] = defaultdict(Counter)
+    for index, rsid, gene, genotype, selected_drugs in selected:
+        record = records[index]
+        if genotype is None:
+            key, stated = calls[index]
+            if len(stated) > 1:
+                refused["conflicting deleted bases in ClinPGx siblings"][key] += 1
+                continue
+            if unavailable is not None:
+                refused[unavailable][key] += 1
+                continue
+            (bases,) = stated
+            matches = _matching_deletions(loci.get(key, []), bases)
+            if not matches:
+                refused["no matching deletion in the local Ensembl snapshot"][key] += 1
+                continue
+            if len(matches) > 1:
+                refused["multiple matching deletions in the local Ensembl snapshot"][key] += 1
+                continue
+            ((ref, alt),) = matches
+            raw_genotype = record.get("genotype") or ""
+            genotype = "/".join(
+                sorted(alt if token.strip().lower() == "del" else ref for token in raw_genotype.split("/"))
+            )
+            if extra_sources is not None:
+                extra_sources.add(ENSEMBL_TERMS.source)
         category = _normalize_category(record.get("phenotype_category"))
         annotation_id = (record.get("annotation_id") or "").strip() or None
-        for drug in _split_cell(record.get("drugs")):
-            if wanted_drugs and drug_key(drug) not in wanted_drugs:
-                continue
+        for drug in selected_drugs:
             rows.append(
                 PharmVariantRow(
                     rsid=rsid,
@@ -309,6 +443,11 @@ def _rows_from_snapshot(
     ):
         if count:
             warnings.append(f"{count} annotation(s) skipped: {what}.")
+    for reason, counts in sorted(refused.items()):
+        warnings.append(
+            f"{counts.total()} annotation(s) skipped: {reason} "
+            f"({len(counts)} rsID(s): {examples(sorted(counts))})."
+        )
     if withheld_gene:
         # Aggregated by *cell*, not one line per row — the collapse rule this package has now needed
         # five times. The cells are named because the author's remedy is to fill the column by hand,
@@ -400,6 +539,7 @@ def draft_pharm_variants(
     spec_dir: Path,
     *,
     snapshot: Path,
+    ensembl_cache: Path | None = None,
     genes: Sequence[str] = (),
     drugs: Sequence[str] = (),
     min_evidence_level: str | None = None,
@@ -410,7 +550,8 @@ def draft_pharm_variants(
 
     Inject-only: `snapshot` is a path this function reads, never downloads (build it with
     `just-dna-enricher clinpgx build`). Re-runnable — narrow by `--drug` and run again as a module
-    grows; a row already present is reported, not replaced.
+    grows; a row already present is reported, not replaced. For stated deletions `ensembl_cache`
+    selects a local GRCh38 snapshot, defaulting to the usual Ensembl cache lookup.
     """
     declared_use, declared_from = effective_declared_use(spec_dir, CLINPGX_TERMS, declared_use)  # S105
     skip_reason = check_declared_use(CLINPGX_TERMS, declared_use)
@@ -419,9 +560,17 @@ def draft_pharm_variants(
         return ClinPgxDraftResult(warnings=[skip_reason], skipped=True)
 
     records, release = load_snapshot(snapshot)
+    extra_sources: set[str] = set()
     rows, warnings = _rows_from_snapshot(
-        records, genes=genes, drugs=drugs, min_evidence_level=min_evidence_level
+        records,
+        genes=genes,
+        drugs=drugs,
+        min_evidence_level=min_evidence_level,
+        spec_dir=spec_dir,
+        ensembl_cache=ensembl_cache,
+        extra_sources=extra_sources,
     )
+    sources = [CLINPGX_TERMS.source, *sorted(extra_sources)]
     if not rows:
         return ClinPgxDraftResult(warnings=warnings + ["nothing matched; no rows drafted"])
 
@@ -434,7 +583,7 @@ def draft_pharm_variants(
         license_text = None
     before = _before_draft(spec_dir, _PROVIDER, error=ClinPgxEnrichmentError)
     commit_licence = licence_commit(
-        sources=[CLINPGX_TERMS.source],
+        sources=sources,
         spec_dir=spec_dir,
         dataset=release.dataset,
         declared_use=declared_use,
@@ -483,7 +632,7 @@ def draft_pharm_variants(
             record_draft_provenance(
                 provider=_PROVIDER,
                 before=before,
-                sources=[CLINPGX_TERMS.source],
+                sources=sources,
                 spec_dir=spec_dir,
                 dataset=release.dataset,
                 covered=True,

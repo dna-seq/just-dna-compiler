@@ -7662,15 +7662,27 @@ Knowing per row that a row cites ClinPGx is RM298's.
 The declared-use gate still applies even though nothing is fetched: the terms were accepted when the
 snapshot was *built*, and using it is the same act.
 
-**`del/del` is skipped for a different reason since 0.6, and the old one became false.** `clinpgx_draft`
-used to report ClinPGx's structural genotypes as something the format could not spell. RM5 widened the
-grammar — `<DEL:1500>` is authorable now — so the block moved: ClinPGx publishes no **length**, and a
-lengthless symbolic allele is a rule the compiler drops. The pass therefore still declines to write
-those rows, because a provider must not hand an author work the next command in the documented workflow
-undoes, and the warning now names the length rather than the grammar. `_CLINPGX_SYMBOLIC` maps the
-source's dialect (`del` → `DEL`) and lives **here, at the boundary**, not in the schema — the `CC` →
-`C/C` rule beside it is the precedent, and a grammar that accepted every source's spelling would owe
-every consumer the union of them.
+**Drafting a deletion (0.14, RM533).** `draft-clinpgx` takes the deleted bases from the other
+allele in a call such as `CTT/del`. For `del/del` it looks for a single sequence stated by siblings
+under the same rsID, including a later `CTT/CTT`. Conflicting siblings leave that call unwritten.
+A bare `del` supplies no length. The skip still names the rsID and says whose length ClinPGx
+does not state. The grammar accepts a symbolic allele such as `<DEL:1500>` since RM5, but the
+compiler drops a lengthless one. The drafter never writes a rule the next command will discard.
+
+For a GRCh38 module, `clinpgx_draft.draft_pharm_variants(ensembl_cache=…)` reads the local
+Ensembl snapshot. Omitting the argument uses the usual cache lookup, including
+`JUST_DNA_ENSEMBL_CACHE`. Nothing is downloaded. The reader trims each ALT separately.
+A shift within a repeat rotates the deleted sequence, so the drafter compares equal-length
+rotations at that rsID. ClinPGx supplies no coordinate to align independently. The drafter takes
+the snapshot's spelling only when exactly one deletion matches. The skip distinguishes a missing
+or unreadable snapshot, another build, no match and multiple matches. A draft that uses an
+Ensembl spelling credits Ensembl alongside ClinPGx.
+
+At CFTR F508del (`rs113993960`), ClinPGx's `CTT` rotates to `TCT` in `7:117559590 ATCT>A`.
+The draft writes `CTT/del` as `A/ATCT` and `del/del` as `A/A`, leaving `CTT/CTT` unchanged.
+The authored identity stays the rsID. To place the rows, supply a `resolution.csv` with
+`placement_verdict=same_event` on the deletion alone (RM536). Join on the ordered REF and
+ALT as well as position and genotype. The duplication `A>ATCT` has the same heterozygous call.
 
 **But the rule beside it was narrower than the schema it writes into, and that cost two whole families
 (S44).** `_authored_genotype` took only `CC` — two unseparated bases — on the argument that the general
@@ -7694,8 +7706,8 @@ HTR2C, ACE, TYMS, IFNL4, GSTM3 and CFTR. The unseparated multi-base cell the ori
 against does not exist in the snapshot — every multi-base call arrives slashed — and it is still
 declined. The general rule is now a test rather than a comment: **every spelling this pass declines
 must be one `PharmVariantRow` would also refuse**, walked over the accepted set, so a provider can
-never again be narrower than the format. The converse stays allowed, which is what keeps `del/del`
-skipped.
+never again be narrower than the format. The converse stays allowed, which keeps `del/del`
+skipped when the record supplies no bases.
 
 **And the terms are pinned now.** `SourceTerms.row` has taken `license_text=` all along; this caller
 passed only `declared_use` and `dataset`, so a share-alike source was recorded with a null

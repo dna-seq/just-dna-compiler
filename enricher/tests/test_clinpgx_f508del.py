@@ -1,0 +1,282 @@
+"""RM533. Draft the record's deletion in the frame that a consumer queries."""
+
+import csv
+import shutil
+from pathlib import Path
+
+import polars as pl
+import pytest
+from just_dna_compiler.compiler import compile_module, reverse_module
+from just_dna_enricher.clinpgx_draft import ClinPgxDraftResult, draft_pharm_variants
+from just_dna_enricher.locations import ENSEMBL_CACHE_VAR
+from just_dna_enricher.resolver import lookup_loci
+from just_dna_format.layout import SOURCES_CSV, preferred_spelling
+from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME, SNAPSHOT_LICENSE_FILENAME
+
+_YAML = (
+    "schema_version: '1.0'\nmodule:\n  name: cftr\n  title: CFTR\n  description: d\n  report_title: CFTR\n"
+)
+
+_SLICE = Path(__file__).resolve().parents[2] / "assets" / "clinpgx_f508del"
+_RSID = "rs113993960"
+_CALLS = {"CTT/CTT": "CTT/CTT", "CTT/del": "A/ATCT", "del/del": "A/A"}
+
+
+def _read(path: Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8", newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def _sources(spec: Path) -> set[str]:
+    return {row["source"] for row in _read(spec / preferred_spelling(SOURCES_CSV))}
+
+
+@pytest.fixture
+def records() -> pl.DataFrame:
+    return pl.read_csv(_SLICE / "clinpgx.tsv", separator="\t", infer_schema=False)
+
+
+@pytest.fixture
+def events() -> pl.DataFrame:
+    return pl.read_csv(_SLICE / "ensembl.tsv", separator="\t", schema_overrides={"chrom": pl.String})
+
+
+@pytest.fixture
+def spec(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    path = tmp_path / "spec"
+    path.mkdir()
+    (path / "module_spec.yaml").write_text(_YAML, encoding="utf-8")
+    monkeypatch.setenv(ENSEMBL_CACHE_VAR, str(tmp_path / "ensembl"))
+    return path
+
+
+def _install(spec: Path, events: pl.DataFrame) -> Path:
+    root = spec.parent / "ensembl"
+    data = root / SNAPSHOT_DATA_DIRNAME
+    data.mkdir(parents=True)
+    events.write_parquet(data / "homo_sapiens-chr7.parquet")
+    return root
+
+
+def _draft(spec: Path, records: pl.DataFrame) -> ClinPgxDraftResult:
+    snapshot = spec.parent / "clinpgx"
+    data = snapshot / SNAPSHOT_DATA_DIRNAME
+    data.mkdir(parents=True, exist_ok=True)
+    records.write_parquet(data / "annotations.parquet")
+    shutil.copy(_SLICE.parent / "clinpgx_annotations_slice" / SNAPSHOT_LICENSE_FILENAME, snapshot)
+    (snapshot / "release.json").write_text('{"dataset":"clinpgx_2026-08-05"}', encoding="utf-8")
+    return draft_pharm_variants(spec, snapshot=snapshot, genes=["CFTR"], declared_use="non_commercial")
+
+
+def test_draft_all_calls_in_source_order(spec: Path, records: pl.DataFrame, events: pl.DataFrame) -> None:
+    _install(spec, events)
+    result = _draft(spec, records)
+    assert set(records["genotype"]) == set(_CALLS)
+    expected = [
+        (
+            r["rsid"],
+            r["gene"],
+            _CALLS[r["genotype"]],
+            r["drugs"],
+            r["annotation_id"],
+            r["phenotype_category"].lower(),
+            r["evidence_level"],
+            r["annotation_text"].strip(),
+        )
+        for r in records.iter_rows(named=True)
+    ]
+    columns = (
+        "rsid",
+        "gene",
+        "genotype",
+        "drug",
+        "annotation_id",
+        "phenotype_category",
+        "evidence_level",
+        "conclusion",
+    )
+    rows = _read(spec / "pharm_variants.csv")
+    assert [tuple(r[c] for c in columns) for r in rows] == expected, result.warnings
+    assert not any(r.get(c) for r in rows for c in ("chrom", "start", "ref"))
+    assert not result.warnings
+    assert _sources(spec) == {"clinpgx", "ensembl"}
+
+
+@pytest.mark.parametrize("call", ["CTT/del", "DEL/CTT"])
+def test_cell_alone_supplies_the_bases(
+    spec: Path, records: pl.DataFrame, events: pl.DataFrame, call: str
+) -> None:
+    _install(spec, events)
+    result = _draft(spec, records.filter(pl.col("genotype") == "CTT/del").with_columns(genotype=pl.lit(call)))
+    assert result.added, result.warnings
+    assert {r["genotype"] for r in _read(spec / "pharm_variants.csv")} == {"A/ATCT"}
+
+
+def test_sibling_can_follow_the_call(spec: Path, records: pl.DataFrame, events: pl.DataFrame) -> None:
+    _install(spec, events)
+    pair = records.filter(pl.col("genotype") != "CTT/del").reverse()
+    _draft(spec, pair)
+    assert {r["genotype"] for r in _read(spec / "pharm_variants.csv")} == {"CTT/CTT", "A/A"}
+
+
+def test_no_bases_at_this_rsid(spec: Path, records: pl.DataFrame, events: pl.DataFrame) -> None:
+    _install(spec, events)
+    hom = records.filter(pl.col("genotype") == "del/del")
+    unrelated = records.filter(pl.col("genotype") == "CTT/CTT").with_columns(rsid=pl.lit("rs1801178"))
+    result = _draft(spec, pl.concat([hom, unrelated]))
+    assert {r["rsid"] for r in _read(spec / "pharm_variants.csv")} == {"rs1801178"}
+    assert any(
+        f"naming a deletion whose length ClinPGx does not state ({_RSID} ×{len(hom)})" in w
+        for w in result.warnings
+    )
+    assert _sources(spec) == {"clinpgx"}
+
+
+@pytest.mark.parametrize("case", ["duplication", "wrong_bases", "two", "absent", "off_build"])
+def test_refusal_names_the_reason_and_rsid(
+    spec: Path, records: pl.DataFrame, events: pl.DataFrame, case: str
+) -> None:
+    if case == "duplication":
+        events = events.filter(pl.col("alt") != "A")
+    elif case == "wrong_bases":
+        events = events.with_columns(ref=pl.lit("ATGT"))
+    elif case == "two":
+        events = pl.concat([events, events.with_columns(chrom=pl.lit("8"))])
+    elif case == "off_build":
+        (spec / "module_spec.yaml").write_text(_YAML + "genome_build: GRCh37\n", encoding="utf-8")
+    if case != "absent":
+        _install(spec, events)
+    result = _draft(spec, records)
+    assert {r["genotype"] for r in _read(spec / "pharm_variants.csv")} == {"CTT/CTT"}
+    assert _sources(spec) == {"clinpgx"}
+    skipped = records.filter(pl.col("genotype").str.contains("del"))
+    [warning] = result.warnings
+    assert f"{len(skipped)} annotation(s) skipped:" in warning and " rsID(s): " in warning
+    assert _RSID in warning
+    if case == "duplication" or case == "wrong_bases":
+        assert "no matching deletion" in warning
+    elif case == "two":
+        assert "multiple matching deletions" in warning
+    elif case == "absent":
+        assert "no local Ensembl snapshot" in warning
+    else:
+        assert "requires GRCh38" in warning
+
+
+def test_redraft_only_appends_carriers(spec: Path, records: pl.DataFrame, events: pl.DataFrame) -> None:
+    _draft(spec, records)
+    table = spec / "pharm_variants.csv"
+    before = table.read_bytes()
+    old = compile_module(spec, spec.parent / "old", strict=True)
+    assert old.success and old.manifest, old.errors
+    _install(spec, events)
+    unchanged = compile_module(spec, spec.parent / "unchanged", strict=True)
+    assert unchanged.manifest and unchanged.manifest.content_signature == old.manifest.content_signature
+    result = _draft(spec, records)
+    assert table.read_bytes().startswith(before)
+    assert result.added == len(records.filter(pl.col("genotype").str.contains("del")))
+    updated = compile_module(spec, spec.parent / "new", strict=True)
+    assert updated.manifest and updated.manifest.content_signature != old.manifest.content_signature
+    after = table.read_bytes()
+    assert _draft(spec, records).added == 0
+    assert table.read_bytes() == after
+
+
+def test_strict_join_distinguishes_the_mirror_and_round_trips(
+    spec: Path, records: pl.DataFrame, events: pl.DataFrame
+) -> None:
+    reference = _install(spec, events)
+    _draft(spec, records)
+    loci, _, _ = lookup_loci(reference, [_RSID], [])
+    # RM536's injected ClinVar witness. The drafter itself cannot supply a second source.
+    resolution = (
+        "variant_key,rsid,chrom,start,ref,alts,genome_build,locus_index,source,authority,status,"
+        "placement_witness,placement_verdict\n"
+    )
+    for i, locus in enumerate(loci[_RSID]):
+        chrom, start, ref, alt = locus["chrom"], locus["start"], locus["ref"], locus["alts"]
+        assert chrom and start and ref and alt
+        verdict = "same_event" if ref == "ATCT" else "unplaced"
+        resolution += (
+            f"{_RSID},{_RSID},{chrom},{start},{ref},{alt},GRCh38,{i},cache,ensembl,resolved,"
+            f"clinvar,{verdict}\n"
+        )
+    (spec / "resolution.csv").write_text(resolution, encoding="utf-8")
+    out = spec.parent / "out"
+    first = compile_module(spec, out, strict=True)
+    assert first.success and first.manifest, first.errors
+    rows = pl.read_parquet(out / "pharm_variants.parquet")
+    calls = rows.filter(pl.col("genotype") != "CTT/CTT")
+    keys = ["chrom", "start", "ref", "alts", "genotype"]
+    expected = {
+        (r["annotation_id"], "7", 117559590, "ATCT", "A", _CALLS[r["genotype"]])
+        for r in records.iter_rows(named=True)
+        if "del" in r["genotype"]
+    }
+    assert set(calls.select("annotation_id", *keys).iter_rows()) == expected
+    # A heterozygote has the same genotype strings on both events. Join on the ordered locus too.
+    consumer = {(site["chrom"], site["start"], site["ref"], site["alts"], "A/ATCT") for site in loci[_RSID]}
+    deletion = ("7", 117559590, "ATCT", "A", "A/ATCT")
+    duplication = ("7", 117559590, "A", "ATCT", "A/ATCT")
+    assert consumer == {deletion, duplication}
+    assert consumer.intersection(calls.select(*keys).iter_rows()) == {deletion}
+    back = reverse_module(out, spec.parent / "back")
+    lap = compile_module(back, spec.parent / "lap", strict=True)
+    assert lap.success and lap.manifest, lap.errors
+    assert lap.manifest.content_signature == first.manifest.content_signature
+    assert lap.manifest.artifact.digest == first.manifest.artifact.digest
+
+
+def test_conflicting_siblings_withhold_only_the_unidentified_deletion(
+    spec: Path, records: pl.DataFrame, events: pl.DataFrame
+) -> None:
+    _install(spec, events)
+    # As at rs1799752, two annotations under one rsID disagree on the sequence.
+    conflict = records.head(1).with_columns(genotype=pl.lit("TGT/TGT"))
+    hom = records.filter(pl.col("genotype") == "del/del").tail(1)
+    same_cell = records.filter(pl.col("genotype") == "CTT/del").head(1)
+    result = _draft(spec, pl.concat([hom, same_cell, conflict]))
+    assert any("conflicting deleted bases" in w and _RSID in w for w in result.warnings)
+    assert {r["genotype"] for r in _read(spec / "pharm_variants.csv")} == {"TGT/TGT", "A/ATCT"}
+
+
+def test_unreadable_snapshot_does_not_claim_absence(
+    spec: Path, records: pl.DataFrame, events: pl.DataFrame
+) -> None:
+    root = _install(spec, events)
+    (root / SNAPSHOT_DATA_DIRNAME / "homo_sapiens-chr7.parquet").write_bytes(b"PAR1")
+    result = _draft(spec, records)
+    assert any("could not read the local Ensembl snapshot" in w and _RSID in w for w in result.warnings)
+    assert _sources(spec) == {"clinpgx"}
+
+
+def test_filtered_carriers_do_not_add_a_source(
+    spec: Path, records: pl.DataFrame, events: pl.DataFrame
+) -> None:
+    _install(spec, events)
+    filtered = records.with_columns(
+        gene=pl.when(pl.col("genotype") != "CTT/CTT").then(pl.lit("MT-RNR1")).otherwise(pl.col("gene"))
+    )
+    result = _draft(spec, filtered)
+    assert result.added and _sources(spec) == {"clinpgx"}
+
+
+@pytest.mark.parametrize("by_drug", [True, False])
+def test_out_of_scope_deletions_need_no_lookup(spec: Path, records: pl.DataFrame, by_drug: bool) -> None:
+    _draft(spec, records)
+    # An unavailable snapshot must not produce a refusal for a call the user didn't ask for.
+    result = draft_pharm_variants(
+        spec,
+        snapshot=spec.parent / "clinpgx",
+        drugs=["simvastatin"] if by_drug else [],
+        min_evidence_level=None if by_drug else "1A",
+        declared_use="non_commercial",
+    )
+    selected = records.filter(pl.col("genotype").str.contains("del") & (pl.col("evidence_level") == "1A"))
+    if by_drug:
+        assert not any("no local Ensembl snapshot" in w for w in result.warnings)
+    else:
+        assert any(
+            w.startswith(f"{len(selected)} annotation(s) skipped: no local Ensembl snapshot")
+            for w in result.warnings
+        )

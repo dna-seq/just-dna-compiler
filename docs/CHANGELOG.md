@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM533: ClinPGx drafts CFTR F508del carrier rows (a minor, for 0.14)
+
+When ClinPGx states the deleted bases and the local Ensembl snapshot has one matching
+deletion, `draft-clinpgx` writes the carrier calls in that deletion's spelling. Re-drafting
+CFTR appends `A/ATCT` and `A/A` beside the original `CTT/CTT` rows. Adding those rows
+changes `content_signature`. A deletion of unstated length still skips with its rsID.
+
 ## 2026-12-23 — RM587: selector counts join the ordinary meta rows even among rules (a minor, for 0.14)
 
 The manifest now indexes `meta.parquet` directly, skipping rule rows. A count and a

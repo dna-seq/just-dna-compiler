@@ -2489,6 +2489,16 @@ as before; rsIDs commonest first, ties by id, ten named and the rest counted (18
 whole-database draft). Tests on F508del's real records, red on the old words. The rows are still skipped; this item
 stays open for them.
 
+**Built (2026-12-23, on the `0.14` branch).** The drafter reads a stated deletion from the
+cell or its same-rsID siblings and uses the unique matching local Ensembl deletion. F508del
+gains `A/ATCT` and `A/A` on re-draft, leaving the shipped `CTT/CTT` rows byte-for-byte intact.
+A missing length still gets the patch warning. The other skips distinguish unavailable evidence
+and ambiguous or absent matches. A strict compile with RM536's witness places the carriers on
+`7:117559590 ATCT>A` and the ordered locus join excludes the duplication. No coordinates are
+authored. The separate ClinPGx evidence-level comparison still uses the source genotype spelling.
+
+**Residuals** to file: Match edited carrier rows to ClinPGx's `del` spellings in the evidence-level check.
+
 ## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
 
 **Severity** low · **Status** open — **a patch, built on `main` 2026-12-16, uncut** (one docs sentence; RM547's residual,

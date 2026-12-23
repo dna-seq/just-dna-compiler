@@ -202,12 +202,19 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("clinpgx_build", "ClinPGx archive"),
     Forwarded("clinpgx_build", "%s"),
     Text("clinpgx_build", "ClinPGx snapshot"),
+    Carried("clinpgx_draft", "requires GRCh38", "test_clinpgx_f508del.py"),
+    Carried("clinpgx_draft", "no local Ensembl snapshot", "test_clinpgx_f508del.py"),
+    Carried("clinpgx_draft", "could not read the local Ensembl snapshot", "test_clinpgx_f508del.py"),
+    Carried("clinpgx_draft", "conflicting deleted bases", "test_clinpgx_f508del.py"),
+    Carried("clinpgx_draft", "no matching deletion", "test_clinpgx_f508del.py"),
+    Carried("clinpgx_draft", "multiple matching deletions", "test_clinpgx_f508del.py"),
     Text("clinpgx_draft", "annotation(s) skipped:", "test_clinpgx_draft.py"),
+    Text("clinpgx_draft", " rsID(s): ", "test_clinpgx_f508del.py", context="annotation(s) skipped:"),
     Text("clinpgx_draft", "annotation(s) drafted with an empty `gene`"),
     Text("clinpgx_draft", "the recorded ClinPGx terms are not pinned"),
     Forwarded(
         "clinpgx_draft",
-        "record_draft_provenance(provider=_PROVIDER, before=before, sources=[CLINPGX_TERMS.source], "
+        "record_draft_provenance(provider=_PROVIDER, before=before, sources=sources, "
         "spec_dir=spec_dir, dataset=release.dataset, covered=True, drafted=any((report.added for "
         "report in reports)), declared_use=declared_use, error=ClinPgxEnrichmentError, "
         "license_texts={CLINPGX_TERMS.source: license_text} if license_text else None)",
@@ -1154,7 +1161,7 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
         ("clinpgx_draft", "the recorded ClinPGx terms are not pinned", 1),
         (
             "clinpgx_draft",
-            "record_draft_provenance(provider=_PROVIDER, before=before, sources=[CLINPGX_TERMS.source], spec_dir=spec_dir, dataset=release.dataset, covered=True, drafted=any((report.added for report in reports)), declared_use=declared_use, error=ClinPgxEnrichmentError, license_texts={CLINPGX_TERMS.source: license_text} if license_text else None)",
+            "record_draft_provenance(provider=_PROVIDER, before=before, sources=sources, spec_dir=spec_dir, dataset=release.dataset, covered=True, drafted=any((report.added for report in reports)), declared_use=declared_use, error=ClinPgxEnrichmentError, license_texts={CLINPGX_TERMS.source: license_text} if license_text else None)",
             1,
         ),
         ("clinvar_build", "citation(s) filed under PubMed whose id is not a PMID", 1),

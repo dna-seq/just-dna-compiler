@@ -75,6 +75,18 @@ A program that branches on one of these meets a value it did not know. No manife
 | `draft_model_terms(class_sign=…, intercept_row=…)`, `draft-model-terms --class-sign`, `--intercept-row VALUE` | enricher | RM620. State the direction of every equation and optionally identify the intercept row. |
 | `SupplementDraftResult.class_counts` | enricher | RM620. Term counts by append status for each non-reference class. Empty for identity scores. |
 
+### Re-drafting CFTR (RM533)
+
+Recompiling an existing module keeps its `content_signature`. Re-running `draft-clinpgx`
+with the local GRCh38 Ensembl snapshot adds F508del carrier rows and changes the signature
+when it appends them. The seven `CTT/CTT` rows from `clinpgx_2026-08-05` stay as written.
+The fourteen new calls are `A/ATCT` and `A/A`. Python callers can point
+`draft_pharm_variants(ensembl_cache=…)` at the snapshot directly.
+
+Refresh resolution before compiling for a coordinate join. The deletion needs the unique
+`same_event` witness at this mirrored site. Match `7:117559590 ATCT>A` and genotype together.
+Genotype alone also matches a carrier of the duplication `A>ATCT`.
+
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.13 wrote one we no longer stand behind (Principle 3).
