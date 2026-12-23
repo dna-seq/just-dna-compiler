@@ -18,6 +18,7 @@ import polars as pl
 import pytest
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_enricher.cli import PANEL_SOURCES, app
+from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG
 from just_dna_enricher.drafting import DRAFT_PROJECTIONS, draft_digest, drafted_unchanged
 from just_dna_enricher.licensing import PUBMIND_TERMS, sources_path
 from just_dna_enricher.lookup import lookup_variant
@@ -34,9 +35,12 @@ from just_dna_enricher.pubmind_draft import (
     pubmind_dataset_label,
     select_by_positions,
 )
+from just_dna_format import derive
+from just_dna_format.integrity import content_signature
 from just_dna_format.layout import SOURCES_CSV, preferred_spelling
 from just_dna_format.sources import SourceRow, taints_commercial_use
-from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
+from just_dna_format.spec import VariantRow
+from just_dna_format.vocab import TEMPLATE_PLACEHOLDER, VALID_CLIN_SIG
 from typer.testing import CliRunner
 
 # ── Fixtures, in the real on-disk layouts ───────────────────────────────────────────────────────
@@ -300,12 +304,11 @@ def test_a_missing_snapshot_names_the_command_that_builds_one(tmp_path: Path) ->
 # ── What is written, and what is deliberately not ───────────────────────────────────────────────
 
 
-def test_identity_is_the_whole_coordinate_and_no_clinvar_flag_is_folded_from_pubmind(
+def test_identity_is_the_whole_coordinate_and_pubmind_does_not_assert_clinvar_membership(
     tmp_path: Path,
 ) -> None:
-    """PubMind has no rsID column, so the coordinate goes in whole; and `clinvar`/`pathogenic`/
-    `benign` are ClinVar flags by their own field descriptions, so a PubMind call may not set them —
-    a position appearing in ClinVar's gene map says nothing about whether this allele is in ClinVar.
+    """PubMind has no rsID column, so the coordinate goes in whole. A position appearing in
+    ClinVar's gene map says nothing about whether this allele is in ClinVar.
     """
     spec = _spec(tmp_path)
     _draft(spec, tmp_path, [_pubmind_record()])
@@ -314,10 +317,11 @@ def test_identity_is_the_whole_coordinate_and_no_clinvar_flag_is_folded_from_pub
     assert row["rsid"] == ""
     assert row["clin_sig"] == "pathogenic"
     assert row["genotype"] == TEMPLATE_PLACEHOLDER
-    for never in ("clinvar", "pathogenic", "benign", "phenotype", "weight", "direction"):
+    for never in ("clinvar", "phenotype", "weight"):
         assert row[never] == "", f"{never} was filled from a source that does not state it"
     # `state` is a fold of the source's own call, exactly as it is on the ClinVar path
-    assert row["state"] == "risk"
+    assert row["state"] == row["direction"] == "risk"
+    assert row["stat_significance"] == "unknown"
     assert "PV1" in row["conclusion"] and "confidence 2" in row["conclusion"]
 
 
@@ -517,6 +521,9 @@ def test_the_state_stub_line_names_pubmind_and_groups_by_the_call(tmp_path: Path
         clin_sig=frozenset({"uncertain_significance"}),
     )
     (line,) = [w for w in result.warnings if "`state` placeholder" in w]
+    (row,) = _rows(tmp_path / "spec" / "variants.csv")
+    assert row["state"] == TEMPLATE_PLACEHOLDER
+    assert not row.get("direction") and not row.get("stat_significance")
     assert "PubMind states no direction" in line
     assert "uncertain_significance" in line
 
@@ -828,3 +835,49 @@ def test_the_indel_warning_states_the_measured_count_not_an_open_question(tmp_pa
     (line,) = [w for w in result.warnings if "length-changing" in w]
     assert "not left-normalized (1 of these spell an event that shifts left" in line
     assert "not established" not in line
+
+
+@pytest.mark.parametrize("call", sorted(VALID_CLIN_SIG))
+def test_pubmind_flags_mirror_the_call_and_definite_rows_are_already_upgraded(
+    tmp_path: Path, call: str
+) -> None:
+    # Exercise the normalized snapshot column directly. The recorded raw slice has no standalone
+    # likely_pathogenic token, and the composite with Pathogenic normalizes to pathogenic.
+    record = _pubmind_record(clin_sig=call, clin_sig_raw=None)
+    spec = _spec(tmp_path)
+    _draft(spec, tmp_path, [record], clin_sig=frozenset({call}))
+    path = spec / "variants.csv"
+    (cells,) = _rows(path)
+    assert cells["clin_sig"] == call and cells["clinvar"] == ""
+    if call not in STATE_BY_CLIN_SIG:
+        assert cells["state"] == TEMPLATE_PLACEHOLDER
+        assert cells["pathogenic"] == cells["benign"] == ""
+        return
+    genotype = "/".join(sorted((record["ref"], record["alt"])))
+    path.write_text(path.read_text().replace(TEMPLATE_PLACEHOLDER, genotype))
+    rows, errors, _ = load_csv_rows(path, VariantRow, path.name)
+    assert not errors
+    (row,) = rows
+    assert row.clin_sig == call and row.state == STATE_BY_CLIN_SIG[call]
+    assert row.direction == derive.direction_from_state(row.state)
+    assert row.stat_significance == "unknown"
+    assert row.pathogenic is derive.pathogenic_from_clin_sig(call)
+    assert row.benign is derive.benign_from_clin_sig(call)
+    assert row.upgraded() == row
+    assert row.needs_upgrade is False
+    # Isolate the flags from RM624's direction and statistical significance changes.
+    blank = row.model_copy(update={"pathogenic": None, "benign": None})
+    assert content_signature({path.name: [row]}) != content_signature({path.name: [blank]})
+
+
+def test_gene_map_skips_a_blank_chromosome(tmp_path: Path) -> None:
+    kept, blank, *_ = _CLINVAR
+    reference = _clinvar_snapshot(tmp_path, [kept, {**blank, "chrom": "  "}])
+    assert gene_positions(reference, [kept["gene"]]) == {(kept["chrom"], kept["start"]): {kept["gene"]}}
+
+
+def test_grouping_skips_records_without_a_chromosome() -> None:
+    kept = _pubmind_record()
+    assert _group_by_key([kept, _pubmind_record(chrom=" "), _pubmind_record(chrom=None)]) == _group_by_key(
+        [kept]
+    )

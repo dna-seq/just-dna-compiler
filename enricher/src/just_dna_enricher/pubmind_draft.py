@@ -50,14 +50,14 @@ refuses at compile, and NoDerivatives — the clause no axis carries — is in t
 
 **What it will not fill**, each a rule rather than an omission:
 
-* `clinvar`, `pathogenic`, `benign` — all three are ClinVar flags by their own field descriptions, and
-  a position appearing in ClinVar's gene map says nothing about whether *this allele* is in ClinVar
-  (`@field-description-is-a-claim`).
+* `clinvar` — a position appearing in ClinVar's gene map says nothing about whether *this allele*
+  is in ClinVar (`@field-description-is-a-claim`). The `pathogenic` and `benign` flags mirror
+  PubMind's own `clin_sig` through the same functions as `VariantRow.upgraded()`.
 * `phenotype` — the ANNOVAR-redistributed channel carries no condition, and PubMind's per-record
   detail is withheld from it.
 * a study row — the same channel carries no PMID, so a PubMind draft grounds nothing and says so.
-* `weight`, `direction`, `trait_efo_id`, `curator`, `method` — as for ClinVar, and for the same
-  reasons.
+* `weight`, `trait_efo_id`, `curator`, `method` — as for ClinVar, and for the same reasons. Only a
+  definite call supplies a `direction` through its `state` fold, with `stat_significance=unknown`.
 """
 
 import logging
@@ -66,10 +66,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from just_dna_compiler.draft import DraftReport, PartialRow, append_partial_rows
+from just_dna_format import derive
 from just_dna_format.spec import VariantRow
 from just_dna_format.vrs import normalize_chrom
 
-from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG
+from just_dna_enricher.clin_sig import _state_cells
 from just_dna_enricher.clinvar import select_by_gene
 from just_dna_enricher.clinvar_draft import (
     DEFAULT_CLIN_SIG,
@@ -82,13 +83,19 @@ from just_dna_enricher.clinvar_draft import (
     _state_stub_warnings,
     sole_expressible_genotype,
 )
-from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
+from just_dna_enricher.drafting import (
+    DRAFT_PROVIDERS,
+    _before_draft,
+    licence_commit,
+    record_draft_provenance,
+)
 from just_dna_enricher.enrich import source_build_mismatch
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     PUBMIND_TERMS,
 )
 from just_dna_enricher.locations import RELEASE_FILENAME, resolve_pubmind_reference
+from just_dna_enricher.parquet_reads import SnapshotRow, _integer_cell, _text_cell
 from just_dna_enricher.pubmind import _CHROM, PubMindReferenceError, _connect, pubmind_dataset_label
 from just_dna_enricher.pubmind_build import PUBMIND_GENOME_BUILD
 from just_dna_enricher.verification import examples
@@ -171,6 +178,11 @@ class PubMindDraftResult:
         return sum(len(r.already_present) for r in self.reports)
 
     @property
+    def repeated_in_batch(self) -> int:
+        """Partials repeating a key first accepted in this batch, across all reports."""
+        return sum(len(r.repeated_in_batch) for r in self.reports)
+
+    @property
     def invalid(self) -> int:
         return sum(len(r.invalid) for r in self.reports)
 
@@ -199,7 +211,7 @@ class PubMindDraftResult:
 _SELECT = "chrom, start, ref, alt, pvid, clin_sig, clin_sig_raw, pathogenicity_score, confidence, derivation"
 
 
-def select_by_positions(reference: Path, positions: Sequence[tuple[str, int]]) -> list[dict]:
+def select_by_positions(reference: Path, positions: Sequence[tuple[str, int]]) -> list[SnapshotRow]:
     """Every PubMind record at one of these exact positions — **every** PVID, never a winner.
 
     A range query per contig, narrowed to the exact positions afterwards: the alternative is an `IN`
@@ -222,7 +234,7 @@ def select_by_positions(reference: Path, positions: Sequence[tuple[str, int]]) -
         raise PubMindDraftError(
             f"{exc} Draft with `--source pubmind` needs the snapshot this reads."
         ) from exc
-    rows: list[dict] = []
+    rows: list[SnapshotRow] = []
     try:
         for chrom in sorted(by_chrom):
             starts = by_chrom[chrom]
@@ -235,7 +247,7 @@ def select_by_positions(reference: Path, positions: Sequence[tuple[str, int]]) -
             rows.extend(
                 record
                 for record in (dict(zip(columns, row, strict=True)) for row in cursor.fetchall())
-                if (_CHROM.key(record["chrom"]), int(record["start"])) in wanted
+                if (_CHROM.key(record["chrom"]), _integer_cell(record["start"])) in wanted
             )
     finally:
         con.close()
@@ -259,13 +271,16 @@ def gene_positions(reference: Path, genes: Sequence[str]) -> dict[tuple[str, int
     mapping: dict[tuple[str, int], set[str]] = {}
     for record in select_by_gene(reference, list(genes), clin_sig=None, min_review_stars=0):
         chrom, start = record.get("chrom"), record.get("start")
-        gene = (record.get("gene") or "").strip()
+        gene = (_text_cell(record.get("gene")) or "").strip()
         if chrom is None or start is None or not gene:
             continue
         # Both sides through the same normalizer: the snapshots agree today (each builder strips a
         # `chr` prefix and folds M to MT), and a map keyed on the raw cell would silently find
         # nothing the day one of them stops agreeing.
-        mapping.setdefault((normalize_chrom(str(chrom)), int(start)), set()).add(gene)
+        normalized = normalize_chrom(str(chrom))
+        if normalized is None:
+            continue
+        mapping.setdefault((normalized, int(start)), set()).add(gene)
     return mapping
 
 
@@ -277,7 +292,7 @@ class _Key:
     start: int
     ref: str
     alt: str
-    records: tuple[dict, ...]
+    records: tuple[SnapshotRow, ...]
 
     @property
     def label(self) -> str:
@@ -299,18 +314,21 @@ class _Key:
     @property
     def confidences(self) -> list[int]:
         """Every stated confidence at the key. Empty means the source stated none — not zero."""
-        return sorted(int(r["confidence"]) for r in self.records if r.get("confidence") is not None)
+        return sorted(_integer_cell(r["confidence"]) for r in self.records if r.get("confidence") is not None)
 
 
-def _group_by_key(records: Sequence[dict]) -> list[_Key]:
+def _group_by_key(records: Sequence[SnapshotRow]) -> list[_Key]:
     """Records → one `_Key` per `(chrom, start, ref, alt)`, in the order the reader emitted them."""
-    grouped: dict[tuple[str, int, str, str], list[dict]] = {}
+    grouped: dict[tuple[str, int, str, str], list[SnapshotRow]] = {}
     for record in records:
         # Normalized here as well as in the reader's filter, so the key a row is grouped under is
         # spelled exactly as `gene_positions` spelled it — the two are looked up against each other.
+        chrom = normalize_chrom(_text_cell(record["chrom"]))
+        if chrom is None:
+            continue
         key = (
-            normalize_chrom(str(record["chrom"])),
-            int(record["start"]),
+            chrom,
+            _integer_cell(record["start"]),
             str(record["ref"]),
             str(record["alt"]),
         )
@@ -357,7 +375,7 @@ def _withhold_reason(key: _Key, *, clin_sig: frozenset[str], min_confidence: int
     return None
 
 
-def _row_cells(key: _Key, genes: set[str]) -> dict:
+def _row_cells(key: _Key, genes: set[str]) -> dict[str, object]:
     """One PubMind key → the authored cells this provider is willing to state.
 
     `gene` is ClinVar's attribution of the position, and it is written only where that attribution
@@ -372,13 +390,16 @@ def _row_cells(key: _Key, genes: set[str]) -> dict:
     against twice.
     """
     call = key.calls[0]
-    cells: dict = {
+    cells: dict[str, object] = {
         "chrom": key.chrom,
         "start": key.start,
         "ref": key.ref,
         "alts": key.alt,
         "gene": next(iter(genes)) if len(genes) == 1 else None,
         "clin_sig": call,
+        "pathogenic": derive.pathogenic_from_clin_sig(call),
+        "benign": derive.benign_from_clin_sig(call),
+        **_state_cells(call),
         # A transcription of what the snapshot holds, not a reading of it — the shape `pgx_draft` set
         # and `clinvar_draft` follows. The derivation rides here because there is no authored column
         # for it and nobody has priced one.
@@ -392,9 +413,6 @@ def _row_cells(key: _Key, genes: set[str]) -> dict:
     genotype = sole_expressible_genotype({"chrom": key.chrom, "start": key.start, "alt": key.alt})
     if genotype is not None:
         cells["genotype"] = genotype
-    state = STATE_BY_CLIN_SIG.get(call)
-    if state is not None:
-        cells["state"] = state
     return cells
 
 
@@ -538,7 +556,7 @@ def draft_gene_panel_from_pubmind(
     indels: list[_Key] = []
     ambiguous_gene: list[str] = []
     partials: list[PartialRow] = []
-    record_by_signature: dict[tuple[str, ...], dict] = {}
+    record_by_signature: dict[tuple[str, ...], SnapshotRow] = {}
     stubbed_by_signature: dict[tuple[str, ...], tuple[str, ...]] = {}
     for key in keys:
         reason = _withhold_reason(key, clin_sig=clin_sig, min_confidence=min_confidence)
@@ -614,6 +632,7 @@ def draft_gene_panel_from_pubmind(
     # row lands inside the table's commit, so the row's contents precede the write. The warning for a
     # snapshot that cannot state its release stays below.
     dataset = pubmind_dataset_label(reference)
+    before = _before_draft(spec_dir, _PROVIDER, error=PubMindDraftError)
     commit_licence = licence_commit(
         sources=[PUBMIND_SOURCE],
         spec_dir=spec_dir,
@@ -694,6 +713,7 @@ def draft_gene_panel_from_pubmind(
         result.warnings.extend(
             record_draft_provenance(
                 provider=_PROVIDER,
+                before=before,
                 sources=[PUBMIND_SOURCE],
                 spec_dir=spec_dir,
                 dataset=dataset,

@@ -15,9 +15,9 @@ first gene and makes a multi-gene module unbuildable, so the granularity is the 
 * a row whose natural key is not present is **appended**;
 * a row whose key IS present is **never rewritten** — it is reported as `already_present`, or as
   `differs` when the incoming cells disagree with the authored ones, and the run continues. That holds
-  for `append_rows`. `append_partial_rows` compares no cells: a partial whose `match_on` signature is
-  already covered, by a row in the file or by an earlier partial of the same batch, is `already_present`
-  with its cells unread, and it never reports `differs` (RM562).
+  for `append_rows`. `append_partial_rows` compares only the `match_on` signature. A valid partial
+  matching the file is `already_present`. A signature first accepted in this batch is
+  `repeated_in_batch` on subsequent valid partials. Neither match reports `differs` (RM562).
 
 That is the line between this and the enricher-co-authoring idea the roadmap parks: appending rows a
 source publishes leaves `content_signature` a function of the authored bytes exactly as before, while
@@ -44,7 +44,7 @@ import csv
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 from just_dna_format.base import authored_field_names
 from just_dna_format.base import field_category as base_field_category
@@ -68,8 +68,8 @@ from pydantic import BaseModel
 
 from just_dna_compiler.compiler import (
     _TABLE_DUPE_KEYS,
-    _TABLE_KINDS,
     AUTHORED_NON_KIND_TABLES,
+    TABLE_KINDS,
     _key_of,
     _list_cell,
     _list_fields,
@@ -77,7 +77,7 @@ from just_dna_compiler.compiler import (
     _scalar_cell,
 )
 from just_dna_compiler.compiler.table_checks import _distinct_study_rows
-from just_dna_compiler.compiler.tables import same_row
+from just_dna_compiler.compiler.tables import _RowKey, same_row
 
 #: Every authored CSV a draft can target: the SNP core, the optional table kinds, and the one fact
 #: sidecar a human writes.
@@ -100,7 +100,7 @@ from just_dna_compiler.compiler.tables import same_row
 DRAFTABLE: dict[str, type[BaseModel]] = {
     "variants.csv": VariantRow,
     "studies.csv": StudyRow,
-    **{csv_name: model for csv_name, _, model in _TABLE_KINDS},
+    **{csv_name: model for csv_name, _, model in TABLE_KINDS},
     **dict.fromkeys(sidecar_spellings(SOURCES_CSV), SourceRow),
     # The authored tables that are not table kinds (RM357), each by its one legal name: authored, so every
     # authoring surface answers for them. Being here is also what puts the model-organism table's
@@ -116,7 +116,7 @@ DRAFTABLE: dict[str, type[BaseModel]] = {
 # `SourceRow` sat here too until RM107, borrowed because drafting needed the key and the compiler had
 # none; now that the compiler dupe-checks `sources.csv` itself, it belongs in `_TABLE_DUPE_KEYS` with
 # the other keyed tables and listing it twice would only invite the two copies to drift.
-_CORE_DUPE_KEYS: dict[type[BaseModel], Callable[[Any], tuple]] = dict.fromkeys(
+_CORE_DUPE_KEYS: dict[type[BaseModel], Callable[[BaseModel], _RowKey]] = dict.fromkeys(
     (VariantRow, StudyRow), _key_of
 )
 
@@ -125,13 +125,26 @@ class DraftError(RuntimeError):
     """A draft could not be attempted — an unknown table kind, or an unreadable existing file."""
 
 
+_COVERED: frozenset[str] = frozenset({"added", "already_present", "repeated_in_batch"})
+_ROW_STATUSES: frozenset[str] = _COVERED | {"differs", "appended_unkeyed", "invalid"}
+
+
 @dataclass
 class RowOutcome:
     """What happened to one incoming row."""
 
-    key: tuple | None
-    status: str  #: added | already_present | differs | appended_unkeyed | invalid
-    differences: dict[str, tuple[Any, Any]] = field(default_factory=dict)
+    key: _RowKey | None
+    status: str
+    differences: dict[str, tuple[object, object]] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.status not in _ROW_STATUSES:
+            raise ValueError(f"unknown draft outcome {self.status!r}")
+
+    @property
+    def covered(self) -> bool:
+        """Whether a partial's key was accepted in this batch or matched the file."""
+        return self.status in _COVERED
 
     def __str__(self) -> str:
         if self.status == "differs":
@@ -163,6 +176,11 @@ class DraftReport:
         return [o for o in self.outcomes if o.status == "already_present"]
 
     @property
+    def repeated_in_batch(self) -> list[RowOutcome]:
+        """Valid partials matching a key first accepted by this batch."""
+        return [o for o in self.outcomes if o.status == "repeated_in_batch"]
+
+    @property
     def differs(self) -> list[RowOutcome]:
         return [o for o in self.outcomes if o.status == "differs"]
 
@@ -171,9 +189,11 @@ class DraftReport:
         return [o for o in self.outcomes if o.status == "invalid"]
 
     def __str__(self) -> str:
+        repeats = len(self.repeated_in_batch)
+        repeated = f", {repeats} repeated in batch" if repeats else ""
         placed = f", {len(self.shifted)} existing row(s) shifted" if self.shifted else ""
         return (
-            f"{self.csv_name}: {len(self.added)} added, {len(self.already_present)} already present, "
+            f"{self.csv_name}: {len(self.added)} added, {len(self.already_present)} already present{repeated}, "
             f"{len(self.differs)} differing (left unchanged){placed}"
         )
 
@@ -235,7 +255,7 @@ def _draft_path(spec_dir: Path, csv_name: str) -> Path:
     return existing if existing is not None else spec_dir / csv_name
 
 
-def natural_key(row: BaseModel) -> tuple | None:
+def natural_key(row: BaseModel) -> _RowKey | None:
     """The declared key reported for this row, or `None` when the kind has none.
 
     For a study, drafting and the hints lint compare the citation through `citation_key` in
@@ -251,7 +271,7 @@ def natural_key(row: BaseModel) -> tuple | None:
     return None
 
 
-def _comparison_bucket(row: BaseModel) -> tuple | None:
+def _comparison_bucket(row: BaseModel) -> _RowKey | None:
     """The key two rows must share before `append_rows` and the hints lint compare them.
 
     A study's is its variant and the work it cites (`spec.citation_key`), as `_cross_validate_studies` groups them
@@ -309,7 +329,17 @@ def required_fields(csv_name: str) -> list[str]:
 field_category = base_field_category
 
 
-def authoring_requirements(csv_name: str) -> dict[str, Any]:
+class AuthoringRequirements(TypedDict):
+    """`authoring_requirements`' answer: one key per shape of requiredness, plus the table it is for."""
+
+    csv: str
+    always: list[str]
+    any_of: list[list[str]]
+    defaulted: dict[str, str]
+    optional: list[str]
+
+
+def authoring_requirements(csv_name: str) -> AuthoringRequirements:
     """What an author actually has to supply for one table kind, machine-readably.
 
     Three parts, because requiredness has three shapes here and only the first is visible to
@@ -388,7 +418,7 @@ def _unresolved_cell(model: type[BaseModel], name: str, defaults: dict[str, str]
     return TEMPLATE_PLACEHOLDER if model.model_fields[name].is_required() else ""
 
 
-def _authored_dump(row: BaseModel) -> dict[str, Any]:
+def _authored_dump(row: BaseModel) -> dict[str, object]:
     """`model_dump()` restricted to the columns a human authors.
 
     Compiler-managed fields are dropped here rather than at each call site, so a drafted cell, a
@@ -397,17 +427,33 @@ def _authored_dump(row: BaseModel) -> dict[str, Any]:
     return {name: dumped.get(name) for name in authored_field_names(type(row))}
 
 
+def _list_value(name: str, value: object) -> list[str] | None:
+    """A list column's value as `_list_cell` takes it, checked: a list of strings, or nothing.
+
+    A model's list fields dump as lists of strings, and a provider's cells are meant to; anything else
+    is refused by name rather than joined character by character."""
+    if value is None:
+        return None
+    if isinstance(value, (list, tuple)) and all(isinstance(item, str) for item in value):
+        return [str(item) for item in value]
+    raise TypeError(f"list column {name!r} holds {type(value).__name__}, not a list of strings")
+
+
 def _render(row: BaseModel, fieldnames: list[str], list_fields: set[str]) -> dict[str, str]:
     # `.get` (not `[]`): a pre-existing file may carry a compiler-managed column, and a new row leaves
     # it empty rather than stamping a value the compiler re-derives anyway.
     dumped = _authored_dump(row)
     return {
-        name: (_list_cell(dumped.get(name)) if name in list_fields else _scalar_cell(dumped.get(name)))
+        name: (
+            _list_cell(_list_value(name, dumped.get(name)))
+            if name in list_fields
+            else _scalar_cell(dumped.get(name))
+        )
         for name in fieldnames
     }
 
 
-def _compare(authored: BaseModel, incoming: BaseModel) -> dict[str, tuple[Any, Any]]:
+def _compare(authored: BaseModel, incoming: BaseModel) -> dict[str, tuple[object, object]]:
     """Which set cells the source disagrees with the author about.
 
     Only fields the *source* actually set are compared: a scaffold that fills three of twelve columns
@@ -502,7 +548,7 @@ def append_rows(
     # and still be two rows (two genes' `*2` on one variant), so "already there" uses the compiler's
     # predicate within the bucket. An append therefore respects its key refusals and, for studies,
     # keeps separate analyses of one paper wherever the compiler distinguishes them.
-    by_key: dict[tuple, list[BaseModel]] = {}
+    by_key: dict[_RowKey, list[BaseModel]] = {}
     for row in existing_rows:
         bucket = _comparison_bucket(row)
         if bucket is not None:
@@ -611,7 +657,7 @@ class PartialRow:
     """
 
     model: type[BaseModel]
-    cells: dict[str, Any]
+    cells: dict[str, object]
     stubbed: tuple[str, ...]
     match_on: tuple[str, ...]
 
@@ -623,7 +669,7 @@ class PartialRow:
                 out[name] = TEMPLATE_PLACEHOLDER
                 continue
             value = self.cells.get(name)
-            out[name] = _list_cell(value) if name in list_fields else _scalar_cell(value)
+            out[name] = _list_cell(_list_value(name, value)) if name in list_fields else _scalar_cell(value)
         return out
 
     def validation_errors(self) -> list[str]:
@@ -649,6 +695,28 @@ class PartialRow:
         return []
 
 
+_PartialSignature = tuple[KeyPart | tuple[str, ...], ...]
+
+
+def partial_signature(
+    model: type[BaseModel], cells: Mapping[str, object], match_on: tuple[str, ...]
+) -> _PartialSignature:
+    """The canonical `match_on` signature `append_partial_rows` decides sameness on.
+
+    One function for a row already in the file, a partial of the incoming batch, and a provider that
+    groups its own candidates before appending (`civic_draft`), so the three never key a row apart.
+    """
+    parts: list[KeyPart | tuple[str, ...]] = []
+    for column in match_on:
+        value = str(cells.get(column) or "").strip() or None
+        if model is StudyRow and column == "pmid":
+            doi = str(cells.get("doi") or "").strip() or None
+            parts.append(citation_key(value, doi))
+        else:
+            parts.append(cell_key(model, column, value))
+    return tuple(parts)
+
+
 def append_partial_rows(
     spec_dir: Path,
     csv_name: str,
@@ -664,11 +732,10 @@ def append_partial_rows(
     covered is reported rather than duplicated. Sameness is decided differently — see
     `PartialRow.match_on` — because a row whose key column is a placeholder has no usable key yet.
 
-    **And no cells are compared.** A partial whose signature is already covered, by a row in the file or
-    by an earlier partial of this same batch, is `already_present`, and its cells are not read: two
-    partials of one batch with the same signature and different cells keep the first and drop the second
-    without a word about how they differ. This never reports `differs` (RM562; a separate count for a
-    batch's own repeats, and providers that never send one, are its 0.13 half).
+    **No cells are compared for differences.** After validation, a match in the file is always
+    `already_present`. For a new signature the first valid partial wins and later ones are
+    `repeated_in_batch`, even if their other cells disagree. Neither reports `differs`: a human can
+    fill a stub and a release label can change without changing the identity (RM562).
 
     `before_commit` behaves exactly as it does in `append_rows`, and for the same reason (RM232).
     """
@@ -714,36 +781,28 @@ def append_partial_rows(
     accepted: list[PartialRow] = []
     # Both sides through the keying layer (RM543): an existing row's raw CSV text (`chr12`, `RS7412`) and a
     # drafted row's cells are one row when their cells are one value, so a re-draft never appends it twice.
-    model = partials[0].model if partials else None
-
-    def _signature(
-        cells: Mapping[str, Any], match_on: tuple[str, ...]
-    ) -> tuple[KeyPart | tuple[str, ...], ...]:
-        assert model is not None
-        parts: list[KeyPart | tuple[str, ...]] = []
-        for column in match_on:
-            value = str(cells.get(column) or "").strip() or None
-            if model is StudyRow and column == "pmid":
-                doi = str(cells.get("doi") or "").strip() or None
-                parts.append(citation_key(value, doi))
-            else:
-                parts.append(cell_key(model, column, value))
-        return tuple(parts)
-
-    covered = [_signature(row, partials[0].match_on) for row in previous] if partials else []
+    existing = (
+        {partial_signature(partials[0].model, row, partials[0].match_on) for row in previous}
+        if partials
+        else set()
+    )
+    batch: set[_PartialSignature] = set()
 
     for partial in partials:
         errors = partial.validation_errors()
         # The report names the row as the source spelled it; sameness is decided on the key form.
         signature = tuple(str(partial.cells.get(column) or "").strip() for column in partial.match_on)
-        canonical = _signature(partial.cells, partial.match_on)
         if errors:
             outcomes.append(RowOutcome(signature, "invalid", {"errors": (None, "; ".join(errors))}))
             continue
-        if canonical in covered:
+        canonical = partial_signature(partial.model, partial.cells, partial.match_on)
+        if canonical in existing:
             outcomes.append(RowOutcome(signature, "already_present"))
             continue
-        covered.append(canonical)
+        if canonical in batch:
+            outcomes.append(RowOutcome(signature, "repeated_in_batch"))
+            continue
+        batch.add(canonical)
         outcomes.append(RowOutcome(signature, "added"))
         accepted.append(partial)
 
@@ -790,7 +849,7 @@ def append_partial_rows(
 # because that is cheap and makes the diff legible.
 
 
-def group_of(cells: dict[str, str], columns: Sequence[str]) -> tuple | None:
+def group_of(cells: dict[str, str], columns: Sequence[str]) -> tuple[str, ...] | None:
     """The block a row belongs to, or `None` when it declares no group (then it goes to the end)."""
     values = tuple((cells.get(column) or "").strip() for column in columns)
     return values if any(values) else None

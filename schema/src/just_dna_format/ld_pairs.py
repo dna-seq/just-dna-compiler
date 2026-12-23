@@ -20,7 +20,7 @@ panel for it.
 
 from typing import ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from just_dna_format.base import since, vocabulary
 from just_dna_format.normalize import normalize_utc_timestamp
@@ -133,7 +133,7 @@ class LdPairRow(BaseModel):
 
     @field_validator("proxy_rsid", "variant_key")
     @classmethod
-    def _check_required(cls, v: str, info) -> str:
+    def _check_required(cls, v: str, info: ValidationInfo[object]) -> str:
         v = v.strip()
         if not v:
             raise ValueError(f"{info.field_name} must not be empty")
@@ -153,7 +153,7 @@ class LdPairRow(BaseModel):
 
     @field_validator("r2", "d_prime")
     @classmethod
-    def _check_finite(cls, v: float | None, info) -> float | None:
+    def _check_finite(cls, v: float | None, info: ValidationInfo[object]) -> float | None:
         validate_finite(v, info.field_name or "r2")
         return v
 

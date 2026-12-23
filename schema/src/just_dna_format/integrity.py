@@ -180,10 +180,9 @@ def artifact_digest(files: list[FileEntry]) -> str:
     wording was corrected in the docs when a consumer made exactly that misreading (S7), and the code
     copy outlived the fix.
     """
-    listing = sorted(
-        ({"name": f.name, "sha256": f.sha256, "size": f.size} for f in files),
-        key=lambda entry: entry["name"],
-    )
+    listing = [
+        {"name": f.name, "sha256": f.sha256, "size": f.size} for f in sorted(files, key=lambda f: f.name)
+    ]
     canonical = json.dumps(listing, sort_keys=True, separators=(",", ":"))
     return sha256_bytes(canonical.encode("utf-8"))
 
@@ -237,6 +236,12 @@ def content_signature(
       Like the `genome_build` bullet, this is targeted: every module whose alleles are upper-case —
       which is every module published to date — keeps its signature byte for byte, and only the
       modules that were being *misidentified* move.
+    - **Identity spellings** — alongside lower-case drug names (RM543), the hash now uses the bare
+      lower-case DOI from `spelling.doi_key` and the sorted, comma-joined `PREFIX:accession` tokens
+      from `keys.key_curie` for every `CURIE_COLUMNS` field. This declared corrected derivation
+      (RM545, Principle 3) moves a module's signature when a DOI carries capitals or a resolver URL,
+      or a CURIE cell uses `_`, a lower-case prefix or several tokens out of order. Only the dump
+      changes. Genes keep their case because a correct HGNC symbol can be mixed case (`C9orf72`).
     - **Value cells, not the provenance beside them** — a column marked `OUTSIDE_CONTENT_IDENTITY`
       (`base.content_identity_exclusions`) is dropped from the dump here and nowhere else: the
       overlay's `reason`/`decided_by`/`decided_at` (S87) say why a correction was made, and two
@@ -258,7 +263,7 @@ def content_signature(
         dump = row.model_dump(
             mode="json",
             exclude_none=True,
-            exclude=content_identity_exclusions(type(row)) or None,
+            exclude=set(content_identity_exclusions(type(row))) or None,
         )
         # RM215: a cell whose grammar is case-insensitive is folded before hashing, so the three
         # legal spellings of one heterozygote produce one content identity. Walked off the marker
@@ -268,7 +273,8 @@ def content_signature(
             if isinstance(value, str):
                 dump[field] = value.upper()
         # RM543 (D5): a drug is hashed in its one identity spelling, so `Warfarin` and `warfarin` are one content
-        # identity as they are one key (`keys.IDENTITY_SPELLINGS`; a gene's case is RM545's).
+        # identity as they are one key. RM545 adds DOI and CURIE key forms to `keys.IDENTITY_SPELLINGS`
+        # and leaves mixed-case gene symbols intact.
         for field, value in list(dump.items()):
             if isinstance(value, str):
                 dump[field] = identity_spelling(field, value)

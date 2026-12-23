@@ -5,8 +5,10 @@ cross-examines comes back `applied=False` with a reason, and a check that could 
 `unchecked` rather than `absent` (`None` is not `False`).
 """
 
+import json
 from pathlib import Path
 
+import httpx
 import polars as pl
 import pytest
 from just_dna_compiler.hints import REDUNDANCY_BEARING
@@ -14,12 +16,14 @@ from just_dna_enricher import lookup as lookup_module
 from just_dna_enricher.clients import CLIENT_FIELDS, LookupClients
 from just_dna_enricher.eutils import NO_SUMMARY
 from just_dna_enricher.grch37 import VALID_RECOVERY_OUTCOME
-from just_dna_enricher.literature import CrossrefWork
+from just_dna_enricher.literature import CrossrefWork, EuropePmcClient
 from just_dna_enricher.lookup import (
+    CitationHint,
     as_report_rows,
     lookup_citation,
     lookup_variant,
 )
+from just_dna_format.findings import CodedWarning
 
 
 class _FakeEutils:
@@ -581,14 +585,54 @@ def test_the_injected_client_is_reused_rather_than_rebuilt() -> None:
     assert [call[1] for call in eutils.calls] == [("1",), ("2",)]
 
 
-def test_open_access_and_abstract_reach_is_reported() -> None:
-    """How far a quote check could reach — a miss in an abstract is not a verdict."""
-    eutils = _FakeEutils({"7": {"uid": "7", "articleids": []}})
-    europepmc = _FakeEuropePmc({"7": {"is_open_access": False, "abstract": "some text"}})
-    hint = lookup_citation(pmid="7", clients=LookupClients(eutils=eutils, europepmc=europepmc))
+def _recorded_citation(pmid: str, *, omit_flag: bool = False) -> CitationHint:
+    """Let the real Europe PMC client interpret the search reply. Omit unrelated PubMed title findings."""
+    path = Path(__file__).resolve().parents[2] / "assets" / "europepmc_search_payload.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if omit_flag:
+        record = next(row for row in payload["resultList"]["result"] if row["pmid"] == pmid)
+        del record["isOpenAccess"]
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
+    eutils = _FakeEutils({pmid: {"uid": pmid, "articleids": []}})
+    with EuropePmcClient(_client=httpx.Client(transport=transport)) as europepmc:
+        return lookup_citation(pmid=pmid, clients=LookupClients(eutils=eutils, europepmc=europepmc))
+
+
+def test_citation_reports_only_what_europe_pmc_serves() -> None:
+    hint = _recorded_citation("31182865")
     assert hint.open_access is False
     assert hint.abstract_available is True
-    assert any("not a verdict" in f.message for f in hint.findings)
+    [finding] = hint.findings
+    assert finding.level == "info"
+    assert finding.message == "Europe PMC does not list this paper as open access but serves the abstract."
+
+
+def test_citation_code_reaches_the_python_caller_and_json_keeps_the_text() -> None:
+    [finding] = _recorded_citation("31182865").findings
+    message = finding.message
+    assert isinstance(message, CodedWarning)
+    assert message.code == "citation_not_open_access"
+    assert message.carried
+    assert json.loads(json.dumps(message)) == str(message)
+
+
+@pytest.mark.parametrize(
+    ("pmid", "open_access", "abstract"), [("29165669", True, True), ("12345678", False, False)]
+)
+def test_open_access_or_no_abstract_has_no_availability_finding(
+    pmid: str, open_access: bool, abstract: bool
+) -> None:
+    hint = _recorded_citation(pmid)
+    assert hint.open_access is open_access
+    assert hint.abstract_available is abstract
+    assert hint.findings == []
+
+
+def test_unknown_open_access_with_an_abstract_withholds_the_finding() -> None:
+    hint = _recorded_citation("31182865", omit_flag=True)
+    assert hint.open_access is None
+    assert hint.abstract_available is True
+    assert hint.findings == []
 
 
 def test_every_offered_column_is_one_the_compiler_calls_redundancy_bearing() -> None:

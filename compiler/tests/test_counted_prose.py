@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 from just_dna_compiler.compiler import _FACT_TABLES, _INPUT_FILES, ARTIFACT_PARQUETS
-from just_dna_compiler.compiler.tables import _TABLE_KINDS
+from just_dna_compiler.compiler.tables import TABLE_KINDS
 from just_dna_format import integrity
 from just_dna_format.overrides import OVERRIDABLE_TABLES
 
@@ -163,10 +163,10 @@ def test_the_compiler_doc_input_files_are_input_files() -> None:
     bullet = doc.split("- **`_INPUT_FILES`**", 1)[1].split("— the authored surface", 1)[0]
     named = set(re.findall(r"`([\w.]+\.(?:csv|yaml))`", bullet))
     kinds = re.findall(r"the (\d+) table-kind CSVs", bullet)
-    assert kinds == [str(len(_TABLE_KINDS))], (
-        f"the bullet's table-kind count {kinds} is not {len(_TABLE_KINDS)}"
+    assert kinds == [str(len(TABLE_KINDS))], (
+        f"the bullet's table-kind count {kinds} is not {len(TABLE_KINDS)}"
     )
-    stated = named | {csv for csv, _parquet, _model in _TABLE_KINDS}
+    stated = named | {csv for csv, _parquet, _model in TABLE_KINDS}
     assert stated == set(_INPUT_FILES), (
         f"COMPILER.md's _INPUT_FILES drifted: {sorted(stated ^ set(_INPUT_FILES))}"
     )

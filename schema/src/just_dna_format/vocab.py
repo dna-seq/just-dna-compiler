@@ -13,6 +13,7 @@ constrained vocabularies are `frozenset[str]` + a validator, never `Enum`/`Liter
 import math
 import re
 from collections.abc import Iterable
+from typing import overload
 
 # The symbolic/structural allele grammar (RM5). `alleles` is a stdlib-only leaf that imports nothing
 # from this package, so the dependency runs one way and no cycle is possible.
@@ -1517,6 +1518,14 @@ def match_vocab(value: str, vocab: frozenset[str]) -> str | None:
     return None
 
 
+@overload
+def check_vocab(value: str, vocab: frozenset[str], field_name: str) -> str: ...
+
+
+@overload
+def check_vocab(value: None, vocab: frozenset[str], field_name: str) -> None: ...
+
+
 def check_vocab(value: str | None, vocab: frozenset[str], field_name: str) -> str | None:
     """Validate an optional categorical against a closed `frozenset` vocabulary (Principle 6).
 
@@ -1740,6 +1749,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "resolution_not_injected",  # nothing was injected, so unpositioned rows stay unresolved
         "resolution_skipped_cross_build",  # resolution is GRCh38-bound and this module is not (RM15)
         "positional_identity_contradicted",  # a positional row's authored identity the table disagrees with
+        "haplotype_site_without_ref",  # a definition omits a site whose reference base is missing
         "positional_rows_unjoinable",  # positional rows with no chrom+start, so they join by rsID only
         "rsid_currency_disagrees",  # live dbSNP places an id the history snapshot lists as unsupported
         "rsid_retracted_but_placed",  # the coordinate remains usable after a dbSNP withdrawal
@@ -1773,6 +1783,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "composite_gene_cell",  # a single-valued `gene` cell that looks like a list
         "symbolic_allele_unusable",  # a symbolic allele this format cannot apply; the
         #   sentence says whether the row is dropped, fatal, or kept until 1.0 refuses it
+        "symbolic_deletion_spellable",  # the reference spells the deletion at the stated anchor
         # ── binning tables ──
         "bin_tiling_inferred",  # the tiling was read off the data rather than declared
         "bin_tiling_contradicted",  # a declared `quantised` grid the data does not sit on
@@ -1793,11 +1804,13 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "duplicate_study_citation",  # two study rows on one (variant, pmid)
         "p_value_encodings_disagree",  # `p_value` and `p_value_num` are two readings of one number
         "study_effect_direction_disagrees_with_size",  # direction and estimate point opposite ways
+        "study_effect_units_disagree",  # supporting studies state different units after whitespace folding
         "study_effect_allele_not_at_locus",  # a study's `effect_allele` is not among the resolved alleles
         "phenotype_class_unrecognized",  # a study's `phenotype_class` outside the recommended set (RM326)
         "population_without_ancestry",  # a study states population text without an ancestry code (RM557)
         "paired_field_half_stated",  # a stated column whose advisory companion is empty
         "citation_not_in_pubmed",  # a `pmid` PubMed has no record of
+        "citation_not_open_access",  # Europe PMC serves an abstract and marks the paper non-OA
         "literature_row_uncited",  # a literature row nothing in the module cites — kept in the CSV
         "quote_counter_stale",  # `quotes_authored` disagrees with the quotes that cite it
         "quoted_article_license_restrictive",  # a quote from an article whose licence forbids sale
@@ -1859,7 +1872,8 @@ RETIRED_WARNING_CODES: dict[str, str] = {
 }
 
 # The subset an author cannot clear. Membership is a claim about REMEDIATION, not about severity:
-# every member here is a warning in both modes, and so are most of the codes that are not here.
+# the compiler warns in both modes for its members here and for most codes outside this set.
+# A citation lookup reports a source fact as info, with the same limit on what an author can change.
 #
 # The rule, stated once so a new member is decided rather than guessed: a code is carried when the
 # finding names a limit of this tier (the compiler will never fetch a reference sequence, VRS
@@ -1885,6 +1899,7 @@ CARRIED_WARNING_CODES: frozenset[str] = frozenset(
         "vrs_id_unverifiable",
         "vrs_coverage_incomplete",
         "measurement_spans_bins",
+        "citation_not_open_access",
         "verification_findings_recorded",
         # RM108's pair. Both are facts of a SOURCE — ClinGen re-curated, or ClinGen published two
         # curations of one claim without enough to order them — and no edit to the spec directory

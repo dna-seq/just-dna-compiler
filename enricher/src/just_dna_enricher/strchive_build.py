@@ -30,11 +30,11 @@ from just_dna_enricher.locations import STRCHIVE_CATALOGUE_FILENAME
 from just_dna_enricher.net import stream_to_file
 from just_dna_enricher.strchive import (
     SOURCE_NAME,
-    StrchiveError,
     StrchiveRetired,
     StrchiveUnavailable,
     load_strchive_catalogue,
 )
+from just_dna_enricher.strchive import StrchiveError as StrchiveError
 
 logger = logging.getLogger(__name__)
 

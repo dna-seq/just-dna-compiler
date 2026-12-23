@@ -50,7 +50,7 @@ from just_dna_format.gene_validity import (
     superseded_groups,
     undecidable_groups,
 )
-from just_dna_format.keys import merge_key
+from just_dna_format.keys import RowKey, merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.normalize import normalize_utc_timestamp, now_utc_iso
 from just_dna_format.spelling import gene_key
@@ -60,6 +60,7 @@ from just_dna_enricher.licensing import (
     CLINGEN_TERMS,
     GENCC_TERMS,
     STRCHIVE_TERMS,
+    _on_commit,
     record_table_sources,
     require_sources_file,
     sidecar_path,
@@ -550,19 +551,21 @@ def enrich_validity_assertions(
                 output_path,
                 # Each source's licence row labelled by the release every committed row it answered
                 # states, or withheld when they differ (RM373, `licensing.record_table_sources`).
-                before_commit=lambda: record_table_sources(
-                    table_datasets(
-                        (row for row in result.rows if row.source == source),
-                        release=lambda row: stated_release(
-                            row.dataset, *VALIDITY_LANES, STRCHIVE_TERMS.source
+                before_commit=_on_commit(
+                    lambda: record_table_sources(
+                        table_datasets(
+                            (row for row in result.rows if row.source == source),
+                            release=lambda row: stated_release(
+                                row.dataset, *VALIDITY_LANES, STRCHIVE_TERMS.source
+                            ),
                         ),
-                    ),
-                    "gene_validity",
-                    spec_dir,
-                    error=GeneValidityError,
-                    # A routine merge declares nothing, so it retires no licence row (RM383).
-                    answered_every_row=rederive,
-                    owned_source=source,
+                        "gene_validity",
+                        spec_dir,
+                        error=GeneValidityError,
+                        # A routine merge declares nothing, so it retires no licence row (RM383).
+                        answered_every_row=rederive,
+                        owned_source=source,
+                    )
                 ),
             )
         return result
@@ -683,7 +686,7 @@ def _module_genes(spec_dir: Path) -> list[str]:
         raise GeneValidityError(str(exc)) from exc
 
 
-def _currency_label(group: tuple) -> str:
+def _currency_label(group: tuple[str | None, ...]) -> str:
     """A currency group as one readable token, skipping the parts the source left empty.
 
     `gene/disease/moi/submitter`, which is `CURRENCY_GROUP_FIELDS` in its declared order — read off
@@ -693,7 +696,7 @@ def _currency_label(group: tuple) -> str:
     return "/".join(str(part) for part in group if part)
 
 
-def _merge_key(row: GeneValidityRow) -> tuple:
+def _merge_key(row: GeneValidityRow) -> RowKey:
     """What makes two assertions the same assertion.
 
     `assertion_id` when the source published one — it is the source's own answer to this question, and
@@ -707,7 +710,7 @@ def _merge_key(row: GeneValidityRow) -> tuple:
     return merge_key(row)
 
 
-def _sort_key(row: GeneValidityRow) -> tuple:
+def _sort_key(row: GeneValidityRow) -> tuple[str, ...]:
     """Deterministic emission order (Principle 7): gene, then disease, then inheritance, then submitter.
 
     Every component is rendered to a string so a null sorts beside a value instead of raising — a row

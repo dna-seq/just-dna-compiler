@@ -67,12 +67,13 @@ import json
 import logging
 import urllib.parse
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TypedDict
 
 import httpx
-from just_dna_compiler.compiler import _restamp_for_build, load_csv_rows
+from just_dna_compiler.compiler import load_csv_rows, restamp_for_build
 from just_dna_compiler.draft import DRAFTABLE
 from just_dna_compiler.resolution import usable_loci
 from just_dna_format.alleles import split_genotype
@@ -96,6 +97,8 @@ from just_dna_format.manifest import VerificationRecord
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spec import VariantRow
 from just_dna_format.vocab import MULTI_SEP
+from pydantic import BaseModel, JsonValue
+from pydantic.config import JsonDict
 from tenacity import retry, retry_if_exception_type
 
 from just_dna_enricher.clingen_allele import ClingenAlleleClient, anchor_indel
@@ -106,7 +109,13 @@ from just_dna_enricher.net import (
     RETIRED,
     EndpointRetired,
     PacingGate,
+    UnexpectedJsonShape,
     _jittered_backoff,
+    _json_array,
+    _json_bool,
+    _json_number,
+    _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -217,7 +226,7 @@ class LitvarRetired(LitvarUnavailable, EndpointRetired):
     """
 
 
-def parse_repr_lines(text: str) -> list[dict]:
+def parse_repr_lines(text: str) -> list[JsonDict]:
     """One dict per line of a Python `repr()` payload, which is what `search/gene` really serves.
 
     `ast.literal_eval` is a **literal parser**, not `eval`: it walks the parsed syntax tree and refuses
@@ -227,7 +236,7 @@ def parse_repr_lines(text: str) -> list[dict]:
     A line that will not parse is a defect in the response rather than in one record, so it raises;
     silently dropping it would make a short answer indistinguishable from a complete one.
     """
-    rows: list[dict] = []
+    rows: list[JsonDict] = []
     for number, line in enumerate(text.splitlines(), start=1):
         stripped = line.strip()
         if not stripped:
@@ -244,7 +253,7 @@ def parse_repr_lines(text: str) -> list[dict]:
     return rows
 
 
-def node_tier(record: dict) -> str:
+def node_tier(record: JsonDict) -> str:
     """Which tier a node record sits at, from whichever evidence the endpoint supplied.
 
     The `flag_rsid_variant` / `flag_clingen_variant` / `flag_gene_variant` booleans say it directly and
@@ -282,7 +291,7 @@ class LitvarNode:
     pmid_count: int | None = None
 
     @classmethod
-    def parse(cls, record: dict) -> "LitvarNode":
+    def parse(cls, record: JsonDict) -> "LitvarNode":
         """One listing record → a node, or `LitvarError` when it is not one.
 
         Every field is coerced rather than trusted. A record with no `_id` used to raise a bare
@@ -290,20 +299,33 @@ class LitvarNode:
         the exact-match filter — two ways for a payload shape to arrive as a crash rather than as
         this client's own error type.
         """
-        node_id = record.get("_id")
-        if not node_id:
-            raise LitvarError("a LitVar record carries no `_id`, so it names no node")
-        genes = record.get("gene") or []
-        count = record.get("pmids_count")
-        return cls(
-            node_id=str(node_id),
-            tier=node_tier(record),
-            rsid=str(record["rsid"]) if record.get("rsid") else None,
-            clingen_id=str(record["clingen_id"]) if record.get("clingen_id") else None,
-            name=str(record["name"]) if record.get("name") else None,
-            genes=tuple(str(g) for g in genes) if isinstance(genes, list) else (),
-            pmid_count=int(count) if isinstance(count, int) else None,
-        )
+        try:
+            node_id = _json_text(record.get("_id"), expected="LitVar _id", nullable=False)
+            if not node_id:
+                raise LitvarError("a LitVar record carries no `_id`, so it names no node")
+            for key in ("flag_clingen_variant", "flag_rsid_variant", "flag_gene_variant"):
+                if key in record:
+                    _json_bool(record[key], expected=key)
+            genes = _json_array(record.get("gene"), expected="LitVar gene", null_as_empty=True)
+            raw_rsid = record.get("rsid")
+            # Keep the exact-match filter's numeric spelling (1 is "1", never "rs1").
+            rsid = (
+                raw_rsid
+                if isinstance(raw_rsid, str)
+                else _json_number(raw_rsid, expected="rsid", integer=True)
+            )
+            caid = _json_text(record.get("clingen_id"), expected="clingen_id")
+            return cls(
+                node_id=node_id,
+                tier=node_tier(record),
+                rsid=str(rsid) if rsid else None,
+                clingen_id=caid or None,
+                name=_json_text(record.get("name"), expected="name") or None,
+                genes=tuple(_json_text(g, expected="gene entry", nullable=False) for g in genes),
+                pmid_count=_json_number(record.get("pmids_count"), expected="pmids_count", integer=True),
+            )
+        except UnexpectedJsonShape as exc:
+            raise LitvarError(f"LitVar listing: {exc}") from exc
 
 
 class LitvarClient:
@@ -329,7 +351,7 @@ class LitvarClient:
         # Per-run, per-client: a locus reached from two tables must not be two requests, and a
         # module-level cache would make two callers in one process share state they never agreed on.
         self._nodes: dict[str, list[LitvarNode]] = {}
-        self._details: dict[str, dict] = {}
+        self._details: dict[str, JsonDict] = {}
         self._pmids: dict[str, frozenset[int]] = {}
 
     # ── the four calls ──────────────────────────────────────────────────────────────────────────
@@ -350,11 +372,13 @@ class LitvarClient:
             )
         return list(self._nodes[key])
 
-    def node(self, node_id: str) -> dict | None:
+    def node(self, node_id: str) -> JsonDict | None:
         """The node's own record — `clingen_ids` lives here and nowhere else — or `None` if absent."""
         if node_id not in self._details:
             status, body = self._request(f"/variant/get/{urllib.parse.quote(node_id, safe='')}")
-            self._details[node_id] = {} if status is None else _as_dict(body)
+            detail = {} if status is None else _as_dict(body)
+            _node_ids(detail)
+            self._details[node_id] = detail
         detail = self._details[node_id]
         return detail or None
 
@@ -374,9 +398,14 @@ class LitvarClient:
         if node_id not in self._pmids:
             status, body = self._request(f"/variant/get/{urllib.parse.quote(node_id, safe='')}/publications")
             payload = {} if status is None else _as_dict(body)
-            values = payload.get("pmids") or []
-            pmids = frozenset(_as_pmid(value, node_id) for value in values)
-            stated = payload.get("pmids_count")
+            try:
+                values = _json_array(payload.get("pmids"), expected="a PMID list", null_as_empty=True)
+                stated = _json_number(payload.get("pmids_count"), expected="pmids_count", integer=True)
+                pmids = frozenset(_as_pmid(value, node_id) for value in values)
+            except UnexpectedJsonShape as exc:
+                raise LitvarError(
+                    f"LitVar publications for {node_id} need a PMID list and count: {exc}"
+                ) from exc
             if isinstance(stated, int) and stated != len(pmids):
                 logger.warning(
                     "LitVar says %s holds %d paper(s) and served %d — the coverage number for this "
@@ -412,10 +441,10 @@ class LitvarClient:
         try:
             response = self._fetch(path)
         except httpx.HTTPStatusError as exc:
+            raise_if_retired(exc, LitvarRetired, "LitVar")
             detail = _detail(exc.response)
             if exc.response.status_code == 400 and detail.startswith(_NOT_FOUND_DETAIL):
                 return None, ""
-            raise_if_retired(exc, LitvarRetired, "LitVar")
             raise LitvarUnavailable(
                 f"LitVar answered {exc.response.status_code} for {path}" + (f" ({detail})" if detail else "")
             ) from exc
@@ -465,8 +494,13 @@ def _as_pmid(value: object, node_id: str) -> int:
     Accepts the digit string too, because a JSON field that has always been a number is exactly the
     kind of thing a service starts quoting; anything else is a payload shape this client cannot read.
     """
-    if isinstance(value, int) and not isinstance(value, bool):
-        return value
+    if not isinstance(value, str):
+        try:
+            return _json_number(value, expected="a PMID", integer=True, nullable=False)
+        except UnexpectedJsonShape as exc:
+            raise LitvarError(
+                f"LitVar listed {type(value).__name__} among the PMIDs for {node_id}, which is not one: {exc}"
+            ) from exc
     if isinstance(value, str) and value.strip().isdigit():
         return int(value.strip())
     raise LitvarError(f"LitVar listed {value!r} among the PMIDs for {node_id}, which is not one")
@@ -478,10 +512,16 @@ def _detail(response: httpx.Response) -> str:
         payload = json.loads(response.text)
     except ValueError:
         return ""
-    return str(payload.get("detail", "")) if isinstance(payload, dict) else ""
+    try:
+        return (
+            _json_text(_json_object(payload, expected="a LitVar refusal").get("detail"), expected="detail")
+            or ""
+        )
+    except UnexpectedJsonShape:
+        return ""
 
 
-def _read_json(body: str) -> object:
+def _read_json(body: str) -> JsonValue:
     """`json.loads`, with the decode failure translated into this tier's type.
 
     A 200 carrying a maintenance page, a WAF interstitial or a truncated body is a real thing NCBI
@@ -492,19 +532,33 @@ def _read_json(body: str) -> object:
     raise the identical type, so banning the former moved nothing.
     """
     try:
-        return json.loads(body)
+        decoded: JsonValue = json.loads(body)
+        return decoded
     except ValueError as exc:
         raise LitvarError(f"LitVar answered with something that is not JSON ({exc})") from exc
 
 
-def _as_list(body: str) -> list[dict]:
+def _node_ids(detail: JsonDict) -> list[JsonValue]:
+    try:
+        ids = _json_array(detail.get("clingen_ids"), expected="an id list", null_as_empty=True)
+        for identifier in ids:
+            _json_text(identifier, expected="a clingen_ids entry", nullable=False)
+        return ids
+    except UnexpectedJsonShape as exc:
+        raise LitvarError(f"LitVar clingen_ids: {exc}") from exc
+
+
+def _as_list(body: str) -> list[JsonDict]:
     value = _read_json(body)
     if not isinstance(value, list):
         raise LitvarError("expected a JSON array from LitVar")
-    return [record for record in value if isinstance(record, dict)]
+    try:
+        return [_json_object(record, expected="a LitVar listing record") for record in value]
+    except UnexpectedJsonShape as exc:
+        raise LitvarError(f"LitVar listing: {exc}") from exc
 
 
-def _as_dict(body: str) -> dict:
+def _as_dict(body: str) -> JsonDict:
     value = _read_json(body)
     if not isinstance(value, dict):
         raise LitvarError("expected a JSON object from LitVar")
@@ -618,13 +672,18 @@ def module_loci(spec_dir: Path) -> LocusRoster:
     tied: set[_Place] = set()
     coordinates: dict[_Place, list[AuthoredModel]] = defaultdict(list)
     for name, model in sorted(rsid_bearing_tables().items()):
-        rows, why = _read_table(spec_dir, name, model, build)
+        rows: Sequence[AuthoredModel]
+        if model is VariantRow:
+            variants, why = _read_table(spec_dir, name, VariantRow, build)
+            if why is None:
+                restamp_for_build(variants, build)
+            rows = variants
+        else:
+            rows, why = _read_table(spec_dir, name, model, build)
         if why is not None:
             roster.not_read[name] = why
             continue
         roster.read.append(name)
-        if model is VariantRow:
-            _restamp_for_build(rows, build)
         for row in rows:
             place = _place(row)
             rsids = _split_cell(getattr(row, "rsid", None))
@@ -636,7 +695,7 @@ def module_loci(spec_dir: Path) -> LocusRoster:
             for rsid in rsids:
                 _add_authored(roster, key_rsid(rsid), row, _authored_alleles(row))
 
-    rows, why = _read_table(spec_dir, RESOLUTION_CSV, ResolutionRow, build)
+    resolved_rows, why = _read_table(spec_dir, RESOLUTION_CSV, ResolutionRow, build)
     placements: list[ResolutionRow] = []
     if why is not None:
         roster.not_read[RESOLUTION_CSV] = why
@@ -645,18 +704,18 @@ def module_loci(spec_dir: Path) -> LocusRoster:
         # An **input** read, so the author's overlay applies (`@overlay-read-at-inputs-never-at-
         # baselines`): a corrected `alts` or `caid` in `overrides.csv` is the cell this pass should
         # be joining on, and reading the uncorrected one would have it ask about the wrong allele.
-        rows = overlaid_input_rows(spec_dir, RESOLUTION_CSV, rows, error=ValueError)
-        placements = usable_loci(rows, build)
+        resolved_rows = overlaid_input_rows(spec_dir, RESOLUTION_CSV, resolved_rows, error=ValueError)
+        placements = usable_loci(resolved_rows, build)
 
-    by_key: dict[KeyVariant, list[ResolutionRow]] = defaultdict(list)
-    by_place: dict[_Place, list[ResolutionRow]] = defaultdict(list)
+    by_key: dict[KeyVariant, list[tuple[str, ResolutionRow]]] = defaultdict(list)
+    by_place: dict[_Place, list[tuple[str, ResolutionRow]]] = defaultdict(list)
     for fact in placements:
         place = _place(fact)
         if fact.rsid is None or place is None:
             continue
-        by_place[place].append(fact)
-        by_key[key_variant(fact.variant_key)].append(fact)
         rsid = key_rsid(fact.rsid)
+        by_place[place].append((rsid, fact))
+        by_key[key_variant(fact.variant_key)].append((rsid, fact))
         # An rsID already named in an authored table also takes its resolution alleles and CAID.
         # Other resolution subjects contribute only through an authored coordinate match below.
         if rsid in roster.alleles:
@@ -666,9 +725,8 @@ def module_loci(spec_dir: Path) -> LocusRoster:
         for row in authored:
             alleles = _authored_alleles(row)
             matches = _coordinate_matches(row, place, alleles, by_key, by_place)
-            for fact in matches:
-                assert fact.rsid is not None  # both indexes contain only identified placements
-                rsid = key_rsid(fact.rsid)
+            # Both indexes contain only identified placements.
+            for rsid, fact in matches:
                 _add_authored(roster, rsid, row, alleles)
                 if alleles:
                     _add_resolution(roster, rsid, fact)
@@ -683,9 +741,9 @@ def _coordinate_matches(
     row: AuthoredModel,
     place: _Place,
     alleles: list[str],
-    by_key: dict[KeyVariant, list[ResolutionRow]],
-    by_place: dict[_Place, list[ResolutionRow]],
-) -> list[ResolutionRow]:
+    by_key: dict[KeyVariant, list[tuple[str, ResolutionRow]]],
+    by_place: dict[_Place, list[tuple[str, ResolutionRow]]],
+) -> list[tuple[str, ResolutionRow]]:
     if not alleles:
         return by_place.get(place, [])
     variant_key = getattr(row, "variant_key", None)
@@ -701,8 +759,8 @@ def _coordinate_matches(
         alternates = set(alleles) - {place[2] or ""}
         if alternates:
             return [
-                fact
-                for fact in matches
+                (rsid, fact)
+                for rsid, fact in matches
                 if not fact.alts or not alternates.isdisjoint(_split_alleles(fact.alts))
             ]
     return matches
@@ -715,7 +773,19 @@ def _add_resolution(roster: LocusRoster, rsid: str, row: ResolutionRow) -> None:
         roster.caids.setdefault(rsid, row.caid.strip().upper())
 
 
-def _read_table(spec_dir: Path, name: str, model: type, build: str) -> tuple[list, str | None]:
+class _CoverageFields(TypedDict):
+    rsid: str
+    asked_tier: str
+    position_pmids: int
+    position_only_pmids: int
+    caids_at_locus: tuple[str, ...]
+    caids_with_a_node: tuple[str, ...]
+    node_id: str
+
+
+def _read_table[T: BaseModel](
+    spec_dir: Path, name: str, model: type[T], build: str
+) -> tuple[list[T], str | None]:
     """Rows, or the reason they were not read. A read-only pass never dies on an unparseable table."""
     try:
         path = resolve_sidecar(spec_dir, name) or spec_dir / name
@@ -943,7 +1013,8 @@ def _one_locus(
         if node is None:
             return LocusCoverage(rsid=rsid, asked_tier=asked, tier="absent", reason="no_node_for_rsid")
         detail = index.node(node.node_id) or {}
-        caids = tuple(str(caid).upper() for caid in (detail.get("clingen_ids") or []) if str(caid).strip())
+        ids = _node_ids(detail)
+        caids = tuple(str(caid).upper() for caid in ids if str(caid).strip())
         position = index.pmids(node.node_id)
         # Every allele node at the locus, matched or not: the residue is *papers no allele node
         # claims*, so it is the union that comes out of it, not the module's own node alone.
@@ -955,7 +1026,7 @@ def _one_locus(
         return LocusCoverage(rsid=rsid, asked_tier=asked, tier="unchecked", reason=reason)
 
     residue = len(position - frozenset().union(*allele_pmids.values()))
-    common = {
+    common: _CoverageFields = {
         "rsid": rsid,
         "asked_tier": asked,
         "position_pmids": len(position),

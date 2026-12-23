@@ -320,7 +320,9 @@ def allele_defect(refna: str | None, regna: str | None) -> str | None:
     return None
 
 
-def allele_key(position: str | int | None, refna: str | None, regna: str | None) -> tuple | None:
+def allele_key(
+    position: str | int | None, refna: str | None, regna: str | None
+) -> tuple[int, str, str] | None:
     """The join key `(start, ref, alt)`, upper-cased, or `None` where the alleles do not spell one.
 
     `chrom` is not in it: both sides of this join are chrMT by construction, and a constant in a key

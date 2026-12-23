@@ -18,6 +18,7 @@ Since 0.8 the parity holds when the table records no `vrs_id`: the ids it does r
 import logging
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Protocol, runtime_checkable
 
 from just_dna_format.alleles import (
     is_symbolic_allele,
@@ -36,6 +37,7 @@ from just_dna_format.scoring import ModelTermRow
 from just_dna_format.spec import VariantRow
 from just_dna_format.vocab import RSID_PATTERN
 from just_dna_format.vrs import normalize_chrom, par_partner, split_vrs_ids
+from pydantic import BaseModel
 
 from just_dna_compiler.ladder import LadderFinding, route
 from just_dna_compiler.resolution_findings import (
@@ -307,7 +309,7 @@ def resolve_from_table(
             # otherwise reach the artifact without it, so reverse could not re-emit the resolved fact
             # and `resolution_signature` moved across the round-trip.
             row = _rsid_supplier(loci)
-            update: dict[str, object] = {}
+            update = {}
             if row is not None:
                 update["rsid"] = row.rsid
             if v.alts is None:
@@ -426,6 +428,33 @@ class PositionalFill:
     undecided: list[str] = field(default_factory=list)
     #: Successful fills that needed the second witness, in authored row order for the table's warning.
     mirrored: list[str] = field(default_factory=list)
+    #: Why a reference was left empty, by zero-based input row. One rsID can have different
+    #: hosting answers for different alleles, so a set of rsIDs would lose the distinction.
+    ref_gaps: dict[int, str] = field(default_factory=dict)
+
+
+# Positional kinds share these fields without sharing a model. Like direct attribute
+# access, a missing field is an error, distinct from an authored null.
+@runtime_checkable
+class _Chrom(Protocol):
+    chrom: str | None
+
+
+def _chrom(row: BaseModel) -> str | None:
+    if not isinstance(row, _Chrom):
+        raise TypeError(f"{type(row).__name__} has no chrom attribute")
+    return row.chrom
+
+
+@runtime_checkable
+class _Start(Protocol):
+    start: int | None
+
+
+def _start(row: BaseModel) -> int | None:
+    if not isinstance(row, _Start):
+        raise TypeError(f"{type(row).__name__} has no start attribute")
+    return row.start
 
 
 def names_locus(row: object) -> bool:
@@ -439,7 +468,7 @@ def names_locus(row: object) -> bool:
 
 
 def resolve_positional_rows(
-    rows: list[object],
+    rows: Sequence[BaseModel],
     resolution: dict[str, list[ResolutionRow]],
     genome_build: str = "GRCh38",
 ) -> PositionalFill:
@@ -479,7 +508,9 @@ def resolve_positional_rows(
     module rather than joining rows this tier cannot re-derive an identity for.
     """
     report = PositionalFill()
-    for row in filter(names_locus, rows):
+    for index, row in enumerate(rows):
+        if not names_locus(row):
+            continue
         loci = usable_loci(resolution.get(key_variant(getattr(row, "variant_key", None) or "")), genome_build)
         fillable = [
             name
@@ -495,30 +526,44 @@ def resolve_positional_rows(
         # lookup there would have let a mistyped `start` sit beside a disagreeing `resolution.csv` row
         # in silence, which is the shape `resolve_from_table._verify` exists to catch on the SNP core.
         if not loci:
-            if row.chrom is None or row.start is None:
+            if "ref" in fillable:
+                report.ref_gaps[index] = "no usable resolution row"
+            if _chrom(row) is None or _start(row) is None:
                 report.unplaced_absent += 1
             continue
         statement = _stated_allele(row)
         candidates = loci if len(loci) == 1 or statement is None else _hostable_loci(loci, statement)[0]
-        mirrors = {}
+        mirrors: dict[tuple[str | None, int | None], _MirroredFill] = {}
         if statement is not None and len(candidates) > 1:
             # Positional rows never expand or re-key, so there can be no coordinate claims.
             candidates, mirrors = _settle_mirrored_spellings(statement, candidates, set(), genome_build)
         if len(candidates) != 1:
-            if row.chrom is None or row.start is None:
+            if "ref" in fillable:
+                report.ref_gaps[index] = "several hosting loci" if candidates else "no hosting locus"
+            if _chrom(row) is None or _start(row) is None:
                 report.unplaced_ambiguous += 1
             continue
         locus = candidates[0]
         conflict = _authored_conflict(row, locus)
         if conflict is not None:
             sentence, undecided = conflict
+            if "ref" in fillable:
+                report.ref_gaps[index] = (
+                    "spelling recorded as undecided"
+                    if undecided
+                    else "authored identity conflicts with resolution"
+                )
             (report.undecided if undecided else report.contradicted).append(sentence)
             continue
         if _respelled(row, locus):
             # Another spelling of the same event (RM375): its anchor, `ref` and `alts` belong to the
             # locus's spelling, so worn at the author's `start` they would spell an allele no source
             # stated. Only what no spelling changes is filled.
+            if "ref" in fillable:
+                report.ref_gaps[index] = "another spelling of the same event"
             fillable = [name for name in fillable if name in _SPELLING_FREE]
+        elif "ref" in fillable and locus.ref is None:
+            report.ref_gaps[index] = "no base on the resolution row"
         if not fillable:
             continue
         for name in fillable:
@@ -687,9 +732,10 @@ def withdrawn_refusals(
     )
 
 
-def _retracted_but_placed(
+def retracted_but_placed(
     rsid: str, fetched_at: str | None, release: str | None, authority: str | None
 ) -> CodedWarning:
+    """Build the warning for a retracted rsID with a recorded placement."""
     placement = {
         "ensembl": "Ensembl's placement",
         "dbsnp": "the archived dbSNP placement",
@@ -702,7 +748,7 @@ def _retracted_but_placed(
     )
 
 
-def _placed_withdrawals(rows: Iterable[ResolutionRow]) -> dict[str, tuple[ResolutionRow, CodedWarning]]:
+def placed_withdrawals(rows: Iterable[ResolutionRow]) -> dict[str, tuple[ResolutionRow, CodedWarning]]:
     """One evidence row and warning per id. A sibling locus can provide the placement."""
     withdrawals: dict[str, list[ResolutionRow]] = {}
     placements: dict[str, ResolutionRow] = {}
@@ -723,7 +769,7 @@ def _placed_withdrawals(rows: Iterable[ResolutionRow]) -> dict[str, tuple[Resolu
         # locus index so enrichment and pre-flight read the same provenance in either table order.
         row = min(evidence, key=lambda r: (r.chrom is None or r.start is None, r.variant_key, r.locus_index))
         place = row if row.chrom is not None and row.start is not None else placements[rsid]
-        warning = _retracted_but_placed(rsid, row.fetched_at, row.dbsnp_history_release, place.authority)
+        warning = retracted_but_placed(rsid, row.fetched_at, row.dbsnp_history_release, place.authority)
         findings[rsid] = row, warning
     return findings
 
@@ -739,7 +785,7 @@ def withdrawn_key_refusals(
     if genome_build != "GRCh38":
         return []
     out: list[str] = []
-    placed = _placed_withdrawals(row for rows in resolution.values() for row in rows)
+    placed = placed_withdrawals(row for rows in resolution.values() for row in rows)
     # Report a withdrawal once even if another locus or authored key records it too.
     # Keep ambiguity independent: the old first-match loop let a withdrawal on the first
     # locus hide an ambiguity on a later one, even though they answer different questions.
@@ -1577,7 +1623,7 @@ def _expansion_warning(rsid: str, per_row: list[list[ResolutionRow]], genome_bui
     because that choice has to be recorded in injected data to survive
     `compile → reverse → compile` — a compiler-side prune would fail Principle 7.
     """
-    seen: dict[tuple, ResolutionRow] = {}
+    seen: dict[tuple[int, str | None, int | None, str | None, str | None], ResolutionRow] = {}
     for usable in per_row:
         for lo in usable:
             seen.setdefault((lo.locus_index, lo.chrom, lo.start, lo.ref, lo.alts), lo)
@@ -1794,7 +1840,10 @@ def row_release(row: ResolutionRow) -> str | None:
 
 def _place(row: ResolutionRow, genome_build: str) -> tuple[str, int]:
     """Where a locus is, with a pseudoautosomal Y spelling read as its X partner (one place, two contigs)."""
-    return _folded_place(str(row.chrom), int(row.start), genome_build)  # callers pass rows with a start only
+    # the placement check skips rows without a start before grouping
+    if row.start is None:
+        raise ValueError(f"cannot place {row.variant_key} without a start")
+    return _folded_place(str(row.chrom), int(row.start), genome_build)
 
 
 def _folded_place(chrom: str, start: int, genome_build: str) -> tuple[str, int]:
@@ -1947,3 +1996,9 @@ def placement_disagreements(rows: list[ResolutionRow], genome_build: str) -> lis
         )
         findings.append(LadderFinding(CodedWarning("rsid_placements_disagree", warning), refusal=refusal))
     return findings
+
+
+# The published just-dna-enricher 0.12.x imports these old private spellings, and its floors carry no cap, so a host
+# that raises this package first must still import it (0.13 review round 1, C1). Remove them at the next major.
+_retracted_but_placed = retracted_but_placed
+_placed_withdrawals = placed_withdrawals

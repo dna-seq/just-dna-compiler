@@ -37,17 +37,24 @@ answered. Provenance goes there, never into an authored coordinate.
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import NotRequired, TypedDict
 
 import httpx
 from just_dna_format.alleles import strand_flip_explains
+from pydantic import JsonValue
 from tenacity import retry
 
 from just_dna_enricher.answer_store import AnswerRun, SourceAnswers
-from just_dna_enricher.ensembl import ENSEMBL_RELEASE_PREFIX, ensembl_data_release
+from just_dna_enricher.ensembl import ENSEMBL_RELEASE_PREFIX, _RejectedReplays, ensembl_data_release
 from just_dna_enricher.net import (
     PacingGate,
+    UnexpectedJsonShape,
     Withholding,
     _jittered_backoff,
+    _json_array,
+    _json_number,
+    _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -99,6 +106,17 @@ class Grch37Settings:
     interval: float = _REQUEST_INTERVAL
 
 
+class OverlapFeature(TypedDict):
+    """Fields read from an Ensembl variation overlap on the GRCh37 service."""
+
+    id: str
+    source: str
+    assembly_name: str
+    start: int
+    end: NotRequired[int | None]
+    alleles: NotRequired[list[str] | None]
+
+
 @dataclass
 class Grch37Client(Withholding):
     """Paced, retrying access to the GRCh37 REST service. Every read is three-valued.
@@ -111,11 +129,14 @@ class Grch37Client(Withholding):
     settings: Grch37Settings = field(default_factory=Grch37Settings)
     gate: PacingGate | None = None
     _client: httpx.Client | None = None
+    _rejected: _RejectedReplays = field(
+        default_factory=_RejectedReplays, init=False, repr=False, compare=False
+    )
     _region_errors: dict[str, str | None] = field(default_factory=dict, init=False, repr=False)
 
     def _release(self) -> str | None:
         try:
-            payload = self._get("/info/data", "application/json").json()
+            payload: JsonValue = self._get("/info/data", "application/json").json()
         except (httpx.HTTPError, ValueError) as exc:
             logger.info("GRCh37 data release unavailable: %s", exc)
             return None
@@ -129,8 +150,12 @@ class Grch37Client(Withholding):
         return SourceAnswers(run, source, release)
 
     def __post_init__(self) -> None:
+        self._pace()
+
+    def _pace(self) -> PacingGate:
         if self.gate is None:
             self.gate = PacingGate(interval=self.settings.interval)
+        return self.gate
 
     def _http(self) -> httpx.Client:
         if self._client is None:
@@ -151,15 +176,14 @@ class Grch37Client(Withholding):
         reraise=True,
     )
     def _get(self, path: str, accept: str, params: dict[str, str] | None = None) -> httpx.Response:
-        assert self.gate is not None
-        self.gate.wait()
+        self._pace().wait()
         response = self._http().get(
             f"{self.settings.endpoint}{path}", params=params or {}, headers={"Accept": accept}
         )
         response.raise_for_status()
         return response
 
-    def variants_at(self, chrom: str, start: int) -> list[dict] | None:
+    def variants_at(self, chrom: str, start: int) -> list[OverlapFeature] | None:
         """dbSNP variants overlapping `chrom:start` on GRCh37, or `None` for could-not-ask.
 
         `[]` is an answer — the service was reached and records nothing there — while `None` means the
@@ -173,9 +197,16 @@ class Grch37Client(Withholding):
         """
         key = f"/overlap/region/human/{chrom}:{start}-{start}?feature=variation"
         answers = self._source_answers()
+        if self._rejected.reason(answers, key) is not None:
+            return None
         found = answers.read([key])
         if key in found:
-            return found[key]
+            try:
+                return _overlap_features(found[key])
+            except UnexpectedJsonShape as exc:
+                self._rejected.reject(answers, key, exc)
+                logger.warning("Unreadable stored GRCh37 overlap for %s:%d: %s", chrom, start, exc)
+                return None
         answers.asked()
         try:
             response = self._get(
@@ -195,17 +226,12 @@ class Grch37Client(Withholding):
             logger.warning("GRCh37 overlap for %s:%d could not be reached: %s", chrom, start, exc)
             return None
         try:
-            features = response.json()
-        except ValueError as exc:
+            features = _overlap_features(response.json())
+        except (ValueError, UnexpectedJsonShape) as exc:
             # A 200 that is not JSON — a maintenance page — is the service answering with something
             # that cannot be read: could-not-ask, never "nothing there". Left raw it was a bare
             # `JSONDecodeError` out of a method whose whole contract is three-valued.
-            logger.warning("GRCh37 overlap for %s:%d did not answer JSON: %s", chrom, start, exc)
-            return None
-        if not isinstance(features, list):
-            logger.warning(
-                "GRCh37 overlap for %s:%d answered %s, not a list", chrom, start, type(features).__name__
-            )
+            logger.warning("GRCh37 overlap for %s:%d returned unreadable JSON: %s", chrom, start, exc)
             return None
         kept = [
             feature
@@ -233,12 +259,25 @@ class Grch37Client(Withholding):
         """
         key = f"/sequence/region/human/{chrom}:{start}..{end}"
         answers = self._source_answers()
+        if self._rejected.reason(answers, key) is not None:
+            return None
         found = answers.read([key])
         if key in found:
-            if found[key] == "":
-                error_key = key + "#error"
-                self._region_errors[key] = answers.read([error_key], count_subjects=False).get(error_key)
-            return found[key]
+            try:
+                bases = _json_text(found[key], expected="stored GRCh37 bases", nullable=False)
+                if not bases:
+                    error_key = key + "#error"
+                    companion = answers.read([error_key], count_subjects=False)
+                    self._region_errors[key] = (
+                        _json_text(companion[error_key], expected="stored region error", nullable=False)
+                        if error_key in companion
+                        else None
+                    )
+                return bases
+            except UnexpectedJsonShape as exc:
+                self._rejected.reject(answers, key, exc)
+                logger.warning("Unreadable stored GRCh37 sequence for %s:%d-%d: %s", chrom, start, end, exc)
+                return None
         answers.asked()
         try:
             response = self._get(key, "text/plain")
@@ -271,15 +310,29 @@ class Grch37Client(Withholding):
 _HG19_MITOCHONDRIAL_NAMES: frozenset[str] = frozenset({"chrm", "m"})
 
 
+def _overlap_features(value: object) -> list[OverlapFeature]:
+    if not isinstance(value, list):
+        raise UnexpectedJsonShape(f"Expected an overlap list, received {type(value).__name__}")
+    for raw in value:
+        entry = _json_object(raw, expected="an overlap feature")
+        for field_name in ("assembly_name", "source", "id"):
+            _json_text(entry.get(field_name), expected=f"overlap {field_name}", nullable=False)
+        for allele in _json_array(entry.get("alleles"), expected="overlap alleles", null_as_empty=True):
+            _json_text(allele, expected="an overlap allele", nullable=False)
+        _json_number(entry.get("start"), expected="overlap start", integer=True, nullable=False)
+        _json_number(entry.get("end"), expected="overlap end", integer=True)
+    return value
+
+
 def _keep_missing_region(
-    answers: SourceAnswers, key: str, empty: list[dict] | str, response: httpx.Response
+    answers: SourceAnswers, key: str, empty: list[OverlapFeature] | str, response: httpx.Response
 ) -> str | None:
     """Return the service's words live, but persist only an explicit missing/out-of-range region."""
     try:
-        payload = response.json()
-    except ValueError:
+        payload = _json_object(response.json(), expected="a region refusal")
+        error = _json_text(payload.get("error"), expected="region error")
+    except (ValueError, UnexpectedJsonShape):
         return None
-    error = payload.get("error") if isinstance(payload, dict) else None
     if not isinstance(error, str):
         return None
     if _missing_region(error):
@@ -322,6 +375,15 @@ def _missing_place_note(chrom: str) -> str:
     )
 
 
+class OverlapCandidate(TypedDict):
+    """A GRCh37 overlap with the reported rsID and alleles in source order."""
+
+    rsid: str
+    start: int
+    end: int | None
+    alleles: list[str]
+
+
 @dataclass
 class RsidRecovery:
     """What the GRCh37 service said about one old coordinate. Advisory; nothing is written."""
@@ -334,7 +396,7 @@ class RsidRecovery:
     #: Every candidate, in the order the service listed them, deterministically re-sorted by id.
     #: Several are **reported, never picked** — the same rule `_lookup_rsid_candidates` follows.
     rsids: list[str] = field(default_factory=list)
-    candidates: list[dict] = field(default_factory=list)
+    candidates: list[OverlapCandidate] = field(default_factory=list)
     note: str = ""
     #: How many dbSNP records the service listed as overlapping the position, whether or not one starts
     #: there. Private on a patch line (RM444): it decides whether a `none` may say "records nothing".
@@ -345,7 +407,7 @@ class RsidRecovery:
     #: The service's own error for a missing place, when its sequence answer supplied a string.
     service_error: str | None = None
     #: Records starting at this position with other alleles. They are reported for comparison, never candidates.
-    starting_here: list[dict] = field(default_factory=list)
+    starting_here: list[OverlapCandidate] = field(default_factory=list)
 
     def __str__(self) -> str:
         where = f"{GRCH37_BUILD} {self.chrom}:{self.start}"
@@ -476,7 +538,7 @@ def _recover(
         alleles = [str(a).strip().upper() for a in feature.get("alleles") or []]
         if not alleles or feature.get("start") != query.start:
             continue
-        record = {
+        record: OverlapCandidate = {
             "rsid": str(feature["id"]),
             "start": feature.get("start"),
             "end": feature.get("end"),
@@ -509,7 +571,7 @@ def _recover(
 
 
 def _overlap_note(
-    overlapping: int, starting_here: list[dict], wanted_ref: str | None, alts: str | None
+    overlapping: int, starting_here: list[OverlapCandidate], wanted_ref: str | None, alts: str | None
 ) -> str:
     """The `none` note when records overlap the position: what overlapped, split by the miss it is (RM532).
 

@@ -41,8 +41,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import duckdb
-from just_dna_compiler.draft import DraftReport, PartialRow, append_partial_rows
+import polars as pl
+from just_dna_compiler.draft import DraftReport, PartialRow, append_partial_rows, partial_signature
 from just_dna_format.alleles import trim_allele
+from just_dna_format.derive import stat_significance_from_state
 from just_dna_format.keys import cell_key
 from just_dna_format.snapshot import SnapshotRelease, read_release
 from just_dna_format.spec import StudyRow, VariantRow
@@ -59,6 +61,7 @@ from just_dna_enricher.key_compare import lane_compare
 from just_dna_enricher.lane_io import LaneInspectionError, is_directory, readable_file
 from just_dna_enricher.licensing import CIVIC_TERMS, CLINGEN_ALLELE_REGISTRY_TERMS
 from just_dna_enricher.locations import resolve_civic_reference
+from just_dna_enricher.parquet_reads import SnapshotRow, _integer_cell, _required_text, _text_cell
 from just_dna_enricher.resolver import _typed_rows_connection
 from just_dna_enricher.sequences import (
     SequenceProxy,
@@ -138,6 +141,10 @@ class CivicDraftResult:
     #: assert-and-refute pair in CIViC rests on submitted content, so on the `accepted` basis this list
     #: is empty by construction and a silent run would read as clear water.
     refutation_basis: str | None = None
+    #: Additional evidence items represented by a shared variant row, including on re-draft.
+    folded_variants: int = 0
+    #: Additional evidence items represented by a shared (rsid, pmid) row.
+    folded_studies: int = 0
 
     @property
     def added(self) -> int:
@@ -148,7 +155,7 @@ class CivicDraftResult:
         return sum(len(r.added) for r in self.reports if r.csv_name == csv_name)
 
     def outcome_for(self, csv_name: str, outcome: str) -> int:
-        """How many `variants.csv` rows landed in one outcome — added, already_present, invalid."""
+        """How many rows of one table landed in this DraftReport outcome."""
         return sum(len(getattr(r, outcome)) for r in self.reports if r.csv_name == csv_name)
 
     def accounts_for_every_candidate(self) -> bool:
@@ -159,20 +166,18 @@ class CivicDraftResult:
         module's author needs to know. `invalid` is inside the sum rather than outside it: a row the
         table refused is still a row this pass has to account for.
         """
-        landed = sum(
-            self.outcome_for("variants.csv", outcome)
-            for outcome in ("added", "already_present", "differs", "invalid")
-        )
+        # Every offered variant has one outcome, including an invalid or repeated partial.
+        # Studies cite the same items again, so only variant folds belong in the equality.
+        landed = sum(len(r.outcomes) for r in self.reports if r.csv_name == _PROVIDER.table)
         withheld = sum(v for k, v in self.withheld.items() if k != "gene_not_requested")
-        return self.candidates == landed + withheld
+        return self.candidates == landed + self.folded_variants + withheld
 
 
-def _snapshot_rows(reference: Path) -> list[dict]:
+def _snapshot_rows(reference: Path) -> list[SnapshotRow]:
     """Every row of the CIViC snapshot parquet, as plain dicts.
 
-    Read with polars where it is available and pyarrow otherwise — but neither is imported at module
-    scope, because a *reader* of a built snapshot must not drag the builder's `[dev]` extra in behind
-    it. The whole snapshot is small (hundreds of rows), so there is nothing to stream.
+    Polars comes with the compiler, so a reader needs no builder extras.
+    The whole snapshot is small (hundreds of rows), so there is nothing to stream.
     """
     parquet = reference / "data" / CIVIC_PARQUET if is_directory(reference, CivicDraftError) else reference
     if not readable_file(parquet, CivicDraftError):
@@ -180,14 +185,7 @@ def _snapshot_rows(reference: Path) -> list[dict]:
             f"no CIViC snapshot at {parquet}. Build one with `just-dna-enricher civic build "
             f"--release <date>`, or point at an existing one with $JUST_DNA_CIVIC_CACHE."
         )
-    try:
-        import polars as pl
-
-        return pl.read_parquet(parquet).to_dicts()
-    except ImportError:  # pragma: no cover - polars is present in this workspace's dev extra
-        import pyarrow.parquet as pq
-
-        return pq.read_table(parquet).to_pylist()
+    return pl.read_parquet(parquet).to_dicts()
 
 
 # ── the keyed functions (0.9, RM431 ask 5) ──────────────────────────────────────────────────────
@@ -261,7 +259,7 @@ def _civic_connection(reference: Path) -> duckdb.DuckDBPyConnection:
     return con
 
 
-def _select_civic(con: duckdb.DuckDBPyConnection, where: str, params: list) -> list[dict]:
+def _select_civic(con: duckdb.DuckDBPyConnection, where: str, params: Sequence[object]) -> list[SnapshotRow]:
     """The snapshot's rows matching `where`, every column, in one total order both routes reproduce."""
     names = ", ".join(f'"{name}"' for name, _ in _CIVIC_COLUMNS)
     cursor = con.execute(f"SELECT {names} FROM civic WHERE {where} ORDER BY ALL", params)
@@ -269,20 +267,20 @@ def _select_civic(con: duckdb.DuckDBPyConnection, where: str, params: list) -> l
     return [dict(zip(columns, values, strict=True)) for values in cursor.fetchall()]
 
 
-def _genes_over(con: duckdb.DuckDBPyConnection, genes: Sequence[str]) -> dict[str, list[dict]]:
+def _genes_over(con: duckdb.DuckDBPyConnection, genes: Sequence[str]) -> dict[str, list[SnapshotRow]]:
     """`lookup_genes`' query over a connection exposing `civic`: the one copy."""
     asked = _GENE.spellings(genes)
     if not asked:
         return {}
     rows = _select_civic(con, _GENE.predicate("gene"), [_GENE.parameter(sorted(asked))])
-    answer: dict[str, list[dict]] = {}
+    answer: dict[str, list[SnapshotRow]] = {}
     for row in rows:
         for spelling in (s for key in _GENE.members(row["gene"]) for s in asked.get(key, ())):
             answer.setdefault(spelling, []).append(dict(row))
     return {gene: answer[gene] for spellings in asked.values() for gene in spellings if gene in answer}
 
 
-def lookup_genes(reference: Path, genes: Sequence[str]) -> dict[str, list[dict]]:
+def lookup_genes(reference: Path, genes: Sequence[str]) -> dict[str, list[SnapshotRow]]:
     """A gene → every row the CIViC snapshot holds for it, as plain dicts (RM431).
 
     Compared as every gene selector here compares (`gene_key`: case and surrounding space do not make two
@@ -299,7 +297,9 @@ def lookup_genes(reference: Path, genes: Sequence[str]) -> dict[str, list[dict]]
         con.close()
 
 
-def _genes_from_rows(rows: Sequence[Mapping[str, object]], genes: Sequence[str]) -> dict[str, list[dict]]:
+def _genes_from_rows(
+    rows: Sequence[Mapping[str, object]], genes: Sequence[str]
+) -> dict[str, list[SnapshotRow]]:
     """`lookup_genes`' answer over a remote answer's rows of `REMOTE_CIVIC_TABLE`."""
     con = _typed_rows_connection(("civic", _CIVIC_COLUMNS, rows))
     try:
@@ -308,7 +308,7 @@ def _genes_from_rows(rows: Sequence[Mapping[str, object]], genes: Sequence[str])
         con.close()
 
 
-def _rsids_over(con: duckdb.DuckDBPyConnection, rsids: Sequence[str]) -> dict[str, list[dict]]:
+def _rsids_over(con: duckdb.DuckDBPyConnection, rsids: Sequence[str]) -> dict[str, list[SnapshotRow]]:
     """`lookup_rsids`' query over a connection exposing `civic`: the one copy."""
     asked = _RSID.spellings(rsids)
     if not asked:
@@ -316,14 +316,14 @@ def _rsids_over(con: duckdb.DuckDBPyConnection, rsids: Sequence[str]) -> dict[st
     # Each key read as `_RSID` reads it, then the cell compared whole with `IN`, which prunes row groups.
     tokens = _RSID.parameter(list(asked))
     rows = _select_civic(con, f"rsid IN ({', '.join('?' for _ in tokens)})", tokens)
-    answer: dict[str, list[dict]] = {}
+    answer: dict[str, list[SnapshotRow]] = {}
     for row in rows:
         for spelling in asked[str(row["rsid"])]:
             answer.setdefault(spelling, []).append(dict(row))
     return {rsid: answer[rsid] for spellings in asked.values() for rsid in spellings if rsid in answer}
 
 
-def lookup_rsids(reference: Path, rsids: Sequence[str]) -> dict[str, list[dict]]:
+def lookup_rsids(reference: Path, rsids: Sequence[str]) -> dict[str, list[SnapshotRow]]:
     """An rsID → every row the CIViC snapshot holds under it, as plain dicts (RM431).
 
     The rsID is compared as the snapshot spells it (lower case, `rs` prefixed) and keyed as asked; about
@@ -339,7 +339,9 @@ def lookup_rsids(reference: Path, rsids: Sequence[str]) -> dict[str, list[dict]]
         con.close()
 
 
-def _rsids_from_rows(rows: Sequence[Mapping[str, object]], rsids: Sequence[str]) -> dict[str, list[dict]]:
+def _rsids_from_rows(
+    rows: Sequence[Mapping[str, object]], rsids: Sequence[str]
+) -> dict[str, list[SnapshotRow]]:
     """`lookup_rsids`' answer over a remote answer's rows of `REMOTE_CIVIC_TABLE`."""
     con = _typed_rows_connection(("civic", _CIVIC_COLUMNS, rows))
     try:
@@ -369,7 +371,7 @@ def civic_dataset_label(reference: Path | None) -> str | None:
     return _release_payload(reference).dataset
 
 
-def identity_refused_by_model(cells: dict) -> str | None:
+def identity_refused_by_model(cells: Mapping[str, object]) -> str | None:
     """`None` when `VariantRow` accepts these identity cells, else the model's own complaint.
 
     Thin wrapper over `drafting.identity_refused_by_model`, kept because this name is what the
@@ -417,7 +419,17 @@ def trait_curie(doid: str | None) -> str | None:
     return f"DOID:{doid}" if doid else None
 
 
-def _variant_row(row: dict, *, dataset: str | None) -> PartialRow:
+def _evidence(row: SnapshotRow) -> str:
+    """Keep the disease beside its evidence even when a second item names another disease."""
+    return (
+        f"{row['significance_raw']} / {row['evidence_direction_raw']} "
+        f"(evidence level {row['evidence_level']}, rating {row['rating']}; "
+        f"evidence {row['evidence_id']}, variant {row['variant_id']}"
+        f"{'; ' + _required_text(row['disease']) if row['disease'] else ''})"
+    )
+
+
+def _variant_row(row: SnapshotRow) -> PartialRow:
     """One snapshot row → the authored cells this provider is willing to state.
 
     `genotype` is stubbed, always. CIViC states which way a variant runs, never which genotype an
@@ -426,8 +438,10 @@ def _variant_row(row: dict, *, dataset: str | None) -> PartialRow:
 
     `state` is filled from `direction` because the two are the same claim at different granularity for
     exactly these two members — and it is filled here rather than derived at compile, because
-    `@axes-passthrough` bars the compiler from crossing them.
+    `@axes-passthrough` bars the compiler from crossing them. Neither direction states a statistical
+    test, so write the same unknown significance that upgrading this state would supply.
     """
+    state = "risk" if row["direction"] == "risk" else "protective"
     cells = {
         "rsid": row["rsid"],
         "chrom": row["chrom"],
@@ -436,16 +450,11 @@ def _variant_row(row: dict, *, dataset: str | None) -> PartialRow:
         "alts": row["alt"],
         "gene": row["gene"],
         "direction": row["direction"],
-        "state": "risk" if row["direction"] == "risk" else "protective",
+        "state": state,
+        "stat_significance": stat_significance_from_state(state),
         "phenotype": row["disease"],
-        "trait_efo_id": trait_curie(row["doid"]),
-        "conclusion": (
-            f"{CIVIC_LABEL}: {row['significance_raw']} / {row['evidence_direction_raw']} "
-            f"(evidence level {row['evidence_level']}, rating {row['rating']}; "
-            f"evidence {row['evidence_id']}, variant {row['variant_id']}"
-            f"{'; ' + row['disease'] if row['disease'] else ''}) — a curated interpretation "
-            f"recorded as stated, on the {dataset or 'unnamed'} release"
-        ),
+        "trait_efo_id": trait_curie(_text_cell(row["doid"])),
+        "conclusion": _evidence(row),
     }
     return PartialRow(
         model=VariantRow,
@@ -455,7 +464,7 @@ def _variant_row(row: dict, *, dataset: str | None) -> PartialRow:
     )
 
 
-def _study_row(row: dict) -> PartialRow | None:
+def _study_row(row: SnapshotRow) -> PartialRow | None:
     """The `(rsid, pmid)` evidence link behind one interpretation, where both halves exist.
 
     CIViC's per-record provenance is the strongest thing it has: every germline direction item cites a
@@ -467,12 +476,8 @@ def _study_row(row: dict) -> PartialRow | None:
     cells = {
         "rsid": row["rsid"],
         "pmid": row["pmid"],
-        "trait_efo_id": trait_curie(row["doid"]),
-        "conclusion": (
-            f"{CIVIC_LABEL} evidence {row['evidence_id']}: {row['significance_raw']} / "
-            f"{row['evidence_direction_raw']}, level {row['evidence_level']}"
-            f"{'; ' + row['disease'] if row['disease'] else ''}"
-        ),
+        "trait_efo_id": trait_curie(_text_cell(row["doid"])),
+        "conclusion": _evidence(row),
     }
     return PartialRow(
         model=StudyRow,
@@ -482,12 +487,44 @@ def _study_row(row: dict) -> PartialRow | None:
     )
 
 
+def _fold(partials: Sequence[PartialRow], *, dataset: str | None) -> tuple[list[PartialRow], int]:
+    """One row per append key, preserving first appearance and evidence order within each row."""
+    groups: dict[tuple[object, ...], list[PartialRow]] = {}
+    ordered: list[list[PartialRow]] = []
+    for partial in partials:
+        key = partial_signature(partial.model, partial.cells, partial.match_on)
+        if key not in groups:
+            groups[key] = []
+            ordered.append(groups[key])
+        groups[key].append(partial)
+
+    rows: list[PartialRow] = []
+    folded = 0
+    for group in ordered:
+        first = group[0]
+        # Only rows that agree on both cells can share a variant conclusion.
+        if first.model is VariantRow and len({(p.cells["direction"], p.cells["state"]) for p in group}) != 1:
+            raise CivicDraftError("Cannot fold CIViC evidence that disagrees on direction or state")
+        evidence = "; ".join(_required_text(p.cells["conclusion"]) for p in group)
+        first.cells["conclusion"] = (
+            f"{CIVIC_LABEL}: {evidence} — a curated interpretation recorded as stated, "
+            f"on the {dataset or 'unnamed'} release"
+        )
+        for column, separator in (("trait_efo_id", ";"), ("phenotype", "; ")):
+            values = dict.fromkeys(_required_text(p.cells[column]) for p in group if p.cells.get(column))
+            if values:
+                first.cells[column] = separator.join(values)
+        rows.append(first)
+        folded += len(group) - 1
+    return rows, folded
+
+
 def _snapshot_status_basis(reference: Path) -> str | None:
     """`status_basis` from the snapshot's own `release.json`, or `None` when it states none."""
     return _release_payload(reference).status_basis
 
 
-def _note_refuted(result: "CivicDraftResult", row: dict, refuting: dict[int, list[str]]) -> None:
+def _note_refuted(result: "CivicDraftResult", row: SnapshotRow, refuting: dict[int, list[str]]) -> None:
     """Record a written row whose variant this snapshot also refutes, once per variant.
 
     Once per variant rather than once per row: a variant with three supporting items and one
@@ -497,7 +534,7 @@ def _note_refuted(result: "CivicDraftResult", row: dict, refuting: dict[int, lis
     if any(existing[0] == name for existing in result.refuted_beside_claim):
         return
     result.refuted_beside_claim.append(
-        (name, f"EID {row['evidence_id']}", ", ".join(refuting[int(row["variant_id"])]))
+        (name, f"EID {row['evidence_id']}", ", ".join(refuting[_integer_cell(row["variant_id"])]))
     )
 
 
@@ -582,7 +619,7 @@ def _withheld_warnings(withheld: dict[str, int], contested: Sequence[str], unrea
     return lines
 
 
-def _needs_the_registry(row: dict) -> bool:
+def _needs_the_registry(row: SnapshotRow) -> bool:
     """Whether this row's only route to an identity is its CAID.
 
     Asked of the **cells**, not of `identity_derivation`. That column answers a different question:
@@ -599,9 +636,9 @@ def _needs_the_registry(row: dict) -> bool:
     published for a consumer to read, and a second axis landing in it (which file, beside which
     identifier) is legal precisely because nothing was supposed to branch on it.
     """
-    if not (row.get("allele_registry_id") or "").strip():
+    if not (_text_cell(row.get("allele_registry_id")) or "").strip():
         return False
-    return not (row.get("rsid") or "").strip() and row.get("chrom") is None
+    return not (_text_cell(row.get("rsid")) or "").strip() and row.get("chrom") is None
 
 
 def _draft_locus(cells: Mapping[str, object]) -> _Allele | None:
@@ -613,7 +650,7 @@ def _draft_locus(cells: Mapping[str, object]) -> _Allele | None:
         chrom,
         *trim_allele(
             int(start),
-            str(cells.get("ref") or "").strip().upper(),
+            str(_text_cell(cells.get("ref")) or "").strip().upper(),
             str(cells.get("alts") or "").strip().upper(),
         ),
     )
@@ -746,9 +783,9 @@ def draft_panel_from_civic(
     result.dataset = civic_dataset_label(Path(reference))
     wanted = {gene_key(g) for g in genes if g.strip()}
 
-    admitted: list[dict] = []
+    admitted: list[SnapshotRow] = []
     for row in rows:
-        if wanted and gene_key(row["gene"] or "") not in wanted:
+        if wanted and gene_key(_text_cell(row["gene"]) or "") not in wanted:
             result.withheld["gene_not_requested"] += 1
             continue
         admitted.append(row)
@@ -760,10 +797,14 @@ def draft_panel_from_civic(
     camps: dict[int, set[str]] = {}
     for row in admitted:
         if row["direction"] is not None:
-            camps.setdefault(int(row["variant_id"]), set()).add(str(row["direction"]))
+            camps.setdefault(_integer_cell(row["variant_id"]), set()).add(str(row["direction"]))
     contested_ids = {vid for vid, seen in camps.items() if len(seen) > 1}
     contested_names = sorted(
-        {str(r["variant_name"] or r["variant_id"]) for r in admitted if int(r["variant_id"]) in contested_ids}
+        {
+            str(r["variant_name"] or r["variant_id"])
+            for r in admitted
+            if _integer_cell(r["variant_id"]) in contested_ids
+        }
     )
 
     # RM170 — the same group-first rule, one slot over. A refutation is **not** a camp: it withholds a
@@ -774,11 +815,11 @@ def draft_panel_from_civic(
     refuting_evidence: dict[int, list[str]] = {}
     for row in admitted:
         if row["evidence_direction_raw"] == CIVIC_REFUTES:
-            status = row.get("evidence_status")
-            refuting_evidence.setdefault(int(row["variant_id"]), []).append(
+            status = _text_cell(row.get("evidence_status"))
+            refuting_evidence.setdefault(_integer_cell(row["variant_id"]), []).append(
                 f"EID {row['evidence_id']}" + (f" ({status})" if status else "")
             )
-    claimed_ids = {int(row["variant_id"]) for row in admitted if row["direction"] is not None}
+    claimed_ids = {_integer_cell(row["variant_id"]) for row in admitted if row["direction"] is not None}
     refuted_beside_claim = set(refuting_evidence) & claimed_ids
     result.refutation_basis = _snapshot_status_basis(Path(reference))
 
@@ -807,27 +848,20 @@ def draft_panel_from_civic(
     def read_base(chrom: str, pos: int) -> str | None:
         return read_window(chrom, pos, pos)
 
-    variant_partials: list[PartialRow] = []
-    study_partials: list[PartialRow] = []
+    candidates: list[tuple[SnapshotRow, PartialRow]] = []
     for row in admitted:
-        if int(row["variant_id"]) in contested_ids:
+        if _integer_cell(row["variant_id"]) in contested_ids:
             result.withheld["contested_variant"] += 1
             continue
         if row["direction"] is None:
             result.withheld["refutation_states_no_direction"] += 1
             continue
-        if int(row["variant_id"]) in refuted_beside_claim:
-            # The row IS drafted — the source supports this direction and the drafter writes what the
-            # source said. Recorded, not withheld: withholding would be the tier choosing a winner
-            # between two of the source's own statements, and the accounting equality over `withheld`
-            # counts rows that were not written.
-            _note_refuted(result, row, refuting_evidence)
         if _needs_the_registry(row):
             # The snapshot kept this row because it has a *route* to an identity rather than one.
             # Walking that route is what turns it into a drafted row, and the three outcomes stay
             # three: placed, established-absence, and nobody-asked.
             consulted_registry = True
-            found = registry.resolve(row["allele_registry_id"])
+            found = registry.resolve(_required_text(row["allele_registry_id"]))
             if found.outcome == "needs_anchor" and found.unanchored is not None:
                 # An insertion or a deletion, which the registry states with one side empty. One
                 # reference base turns it into a row; without one it stays withheld rather than
@@ -844,34 +878,66 @@ def draft_panel_from_civic(
                 row = dict(row)
                 row["chrom"], row["start"], row["ref"], row["alt"] = placed
                 result.caid_anchored_indels += 1
-                partial = _variant_row(row, dataset=result.dataset)
-                if identity_refused_by_model(partial.cells) is not None:
-                    result.withheld["identity_refused_by_model"] += 1
-                    continue
-                variant_partials.append(partial)
-                study = _study_row(row)
-                if study is not None:
-                    study_partials.append(study)
-                continue
-            if not found.placeable:
+            elif not found.placeable:
                 key = "caid_no_identity" if found.outcome == "no_identity" else "caid_unresolved"
                 result.withheld[key] += 1
                 continue
-            row = dict(row)
-            if found.rsid:
-                row["rsid"] = found.rsid
-                result.caid_resolved_by_rsid += 1
-            elif found.coordinate:
-                row["chrom"], row["start"], row["ref"], row["alt"] = found.coordinate
-                result.caid_resolved_by_coordinate += 1
-        partial = _variant_row(row, dataset=result.dataset)
+            else:
+                row = dict(row)
+                if found.rsid:
+                    row["rsid"] = found.rsid
+                    result.caid_resolved_by_rsid += 1
+                elif found.coordinate:
+                    row["chrom"], row["start"], row["ref"], row["alt"] = found.coordinate
+                    result.caid_resolved_by_coordinate += 1
+        partial = _variant_row(row)
         if identity_refused_by_model(partial.cells) is not None:
             result.withheld["identity_refused_by_model"] += 1
             continue
-        variant_partials.append(partial)
+        candidates.append((row, partial))
+
+    if candidates:
+        possible = _match_existing_indels(spec_dir / "variants.csv", [p for _, p in candidates], read_window)
+        if possible:
+            result.warnings.append(
+                f"{len(possible)} indel(s) each have a possible second spelling in an existing row. "
+                f"The reference window could not establish sameness: {examples(possible)}"
+            )
+
+    # Distinct CIViC IDs can share one authored key (e.g. VHL N78S and N78T). Check again
+    # after placement and spelling recovery, before admitting either side to either table.
+    directions: dict[tuple[object, ...], set[str]] = {}
+    for _, partial in candidates:
+        signature = partial_signature(VariantRow, partial.cells, _MATCH_ON)
+        directions.setdefault(signature, set()).add(_required_text(partial.cells["direction"]))
+
+    variants: list[PartialRow] = []
+    studies: list[PartialRow] = []
+    for row, partial in candidates:
+        signature = partial_signature(VariantRow, partial.cells, _MATCH_ON)
+        if len(directions[signature]) > 1:
+            result.withheld["contested_variant"] += 1
+            contested_names.append(str(row["variant_name"] or row["variant_id"]))
+            continue
+        if _integer_cell(row["variant_id"]) in refuted_beside_claim:
+            # The row IS drafted — the source supports this direction and the drafter writes what the
+            # source said. Recorded, not withheld: withholding would be the tier choosing a winner
+            # between two of the source's own statements, and the accounting equality over `withheld`
+            # counts rows that were not written.
+            _note_refuted(result, row, refuting_evidence)
+        variants.append(partial)
         study = _study_row(row)
         if study is not None:
-            study_partials.append(study)
+            studies.append(study)
+
+    contested_names = sorted(set(contested_names))
+    variant_partials, result.folded_variants = _fold(variants, dataset=result.dataset)
+    study_partials, result.folded_studies = _fold(studies, dataset=result.dataset)
+    for table, count in ((_PROVIDER.table, result.folded_variants), ("studies.csv", result.folded_studies)):
+        if count:
+            result.warnings.append(
+                f"{table} folded {count} additional CIViC evidence item(s) into shared rows."
+            )
 
     # The licence row lands inside each table's commit (RM232). The registry is listed only where it
     # was actually asked, the same predicate the tail call uses.
@@ -883,12 +949,6 @@ def draft_panel_from_civic(
         error=CivicDraftError,
     )
     if variant_partials:
-        possible = _match_existing_indels(spec_dir / "variants.csv", variant_partials, read_window)
-        if possible:
-            result.warnings.append(
-                f"{len(possible)} indel(s) each have a possible second spelling in an existing row. "
-                f"The reference window could not establish sameness: {examples(possible)}"
-            )
         result.reports.append(
             append_partial_rows(
                 spec_dir, "variants.csv", variant_partials, dry_run=dry_run, before_commit=commit_licence
@@ -910,11 +970,7 @@ def draft_panel_from_civic(
     # `mitomap_draft` both gate on an outcome and `test_strchive_draft.py` refuses this shape on that
     # path; this is the same predicate, keyed on what *this run covered*: a locus is in the module's
     # table because of this provider, added now or recognised as `already_present` from an earlier run.
-    covered = any(
-        outcome.status in {"added", "already_present"}
-        for report in result.reports
-        for outcome in report.outcomes
-    )
+    covered = any(outcome.covered for report in result.reports for outcome in report.outcomes)
     if not dry_run and covered:
         # The registry is listed only where it was actually asked, which is why the flag is set at the
         # lookup rather than derived from the snapshot's contents.

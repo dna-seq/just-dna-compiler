@@ -57,8 +57,9 @@ recorded in `_interval`: the blocker was `Interval.strand` having no zero member
 import json
 import math
 import struct
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from typing import Protocol, TypedDict, overload, runtime_checkable
 
 import grpc
 from tenacity import retry, retry_if_exception, wait_random_exponential
@@ -93,12 +94,31 @@ DEFAULT_ADDRESS = "dns:///gdmscience.googleapis.com:443"
 #: generator copies it there.
 SERVICE_CONFIG_PATH = OUT_DIR / SERVICE_CONFIG_NAME
 
+
+class _RetryPolicy(TypedDict):
+    maxAttempts: int
+    initialBackoff: str
+    maxBackoff: str
+    backoffMultiplier: float
+    retryableStatusCodes: list[str]
+
+
+class _MethodConfig(TypedDict, total=False):
+    name: list[dict[str, str]]
+    timeout: str
+    retryPolicy: _RetryPolicy
+
+
+class _ServiceConfig(TypedDict):
+    methodConfig: list[_MethodConfig]
+
+
 #: The vendored config, parsed once. Present whenever the bindings are: the generator writes both.
 #: Read at import since RM280 (it was read at `connect` before), so a tree holding bindings without
 #: it raises `ImportError` like the missing bindings above: every module-scope importer degrades on
 #: that type (RM247), and a bare `FileNotFoundError` would take the whole CLI down with it.
 try:
-    _SERVICE_CONFIG = json.loads(SERVICE_CONFIG_PATH.read_text())
+    _SERVICE_CONFIG: _ServiceConfig = json.loads(SERVICE_CONFIG_PATH.read_text())
 except FileNotFoundError as _exc:  # pragma: no cover - a half-generated tree, not a state tests build
     raise ImportError(
         f"{SERVICE_CONFIG_PATH} is missing beside the Atlas bindings. Re-run `just-dna-enricher atlas generate`."
@@ -194,7 +214,129 @@ def wire_contig(chrom: str) -> str:
     return value if value.lower().startswith("chr") else f"chr{value}"
 
 
-def _interval(chrom: str, start: int, end: int):
+# Protobuf populates these modules at import time. Keep the wire names here so the
+# generated files stay replaceable and a missing binding fails at the call that needs it.
+class _Message(Protocol):
+    def SerializeToString(self) -> bytes: ...
+
+
+class _PageRequest(Protocol):
+    page_token: str
+
+
+@runtime_checkable
+class _DnaMessages(Protocol):
+    STRAND_UNSTRANDED: int
+    ORGANISM_HOMO_SAPIENS: int
+
+    def Interval(self, *, chromosome: str, start: int, end: int, strand: int) -> _Message: ...
+    def Variant(
+        self, *, chromosome: str, position: int, reference_bases: str, alternate_bases: str
+    ) -> _Message: ...
+
+
+@runtime_checkable
+class _Requests(Protocol):
+    def GetDenseVariantScoresRequest(self, *, variant: _Message, organism: int, filter: str) -> _Message: ...
+    def ListDenseVariantScoresRequest(
+        self, *, interval: _Message, organism: int, filter: str
+    ) -> _PageRequest: ...
+    def ListVariantScoresMetadataRequest(self, *, organism: int) -> _Message: ...
+
+
+class _Name(Protocol):
+    name: str
+
+
+class _Gene(_Name, Protocol):
+    gene_id: str
+
+
+class _Genes(Protocol):
+    metadata: Sequence[_Gene]
+
+
+class _Metadata(Protocol):
+    gene_scorers: _Genes
+
+    def WhichOneof(self, name: str) -> str | None: ...
+
+
+class _Scorer(Protocol):
+    variant_scorer: _Name
+
+
+class _Block(_Scorer, Protocol):
+    scores: bytes
+    calibrated_scores: bytes
+    shape: Sequence[int]
+    metadata: Sequence[_Metadata]
+
+
+class _Variant(Protocol):
+    chromosome: str
+    position: int
+    reference_bases: str
+    alternate_bases: str
+
+
+class _Scores(Protocol):
+    scores: Sequence[_Block]
+
+
+class _Entry(_Scores, Protocol):
+    variant: _Variant
+
+
+class _Page(Protocol):
+    variant_scores: Sequence[_Entry]
+    next_page_token: str
+
+
+class _Scorers(Protocol):
+    variant_scorer_metadata: Sequence[_Scorer]
+
+
+type _Headers = tuple[tuple[str, str], ...]
+
+
+class _Rpc[T, R](Protocol):
+    def __call__(self, request: T, /, *, metadata: _Headers) -> R: ...
+
+
+@runtime_checkable
+class _Get(Protocol):
+    GetDenseVariantScores: _Rpc[_Message, _Scores]
+
+
+@runtime_checkable
+class _ListScores(Protocol):
+    ListDenseVariantScores: _Rpc[_PageRequest, _Page]
+
+
+@runtime_checkable
+class _ListScorers(Protocol):
+    ListVariantScoresMetadata: _Rpc[_Message, _Scorers]
+
+
+@runtime_checkable
+class _Transport(Protocol):
+    def AtlasServiceStub(self, *, channel: grpc.Channel) -> object: ...
+
+
+def _dna() -> _DnaMessages:
+    if not isinstance(dna_model_pb2, _DnaMessages):
+        raise TypeError("dna_model_pb2 lacks the Interval, Variant or enum bindings")
+    return dna_model_pb2
+
+
+def _requests() -> _Requests:
+    if not isinstance(atlas_service_pb2, _Requests):
+        raise TypeError("atlas_service_pb2 lacks an Atlas request binding")
+    return atlas_service_pb2
+
+
+def _interval(chrom: str, start: int, end: int) -> _Message:
     """A proto `Interval`, with `strand` set to a real member — and that is the whole trick.
 
     **`Strand` has no zero member.** `STRAND_UNSPECIFIED = 0` is the proto3 default, so an `Interval`
@@ -208,11 +350,11 @@ def _interval(chrom: str, start: int, end: int):
     (`@start-1based`). Two coordinate conventions in one proto file, so the conversion happens here
     and callers of this module pass VCF positions throughout.
     """
-    return dna_model_pb2.Interval(
+    return _dna().Interval(
         chromosome=chrom,
         start=start,
         end=end,
-        strand=dna_model_pb2.STRAND_UNSTRANDED,
+        strand=_dna().STRAND_UNSTRANDED,
     )
 
 
@@ -267,7 +409,7 @@ class GeneRef:
     name: str | None
 
 
-def _gene_refs(block) -> tuple[GeneRef, ...]:
+def _gene_refs(block: _Block) -> tuple[GeneRef, ...]:
     """The `gene_scorers` payload of a block's metadata, or empty for a scorer with no gene axis.
 
     `DenseVariantScore.metadata` is **repeated** and each entry is a `oneof` — a gene-axis scorer
@@ -443,7 +585,7 @@ def _retryable(exc: BaseException) -> bool:
 ATLAS_REQUEST_INTERVAL: float = 0.0
 
 
-def _interval_score(entry) -> IntervalScore:
+def _interval_score(entry: _Entry) -> IntervalScore:
     """One `DenseVariantScores` message of an interval page, unpacked."""
     return IntervalScore(
         chrom=entry.variant.chromosome,
@@ -466,15 +608,22 @@ def _interval_score(entry) -> IntervalScore:
 class AtlasClient:
     """The three Atlas RPCs, with the transport's exceptions kept inside."""
 
-    def __init__(self, stub, *, api_key: str, gate: PacingGate | None = None) -> None:
+    def __init__(self, stub: object, *, api_key: str, gate: PacingGate | None = None) -> None:
         self._stub = stub
-        self._metadata = (("x-goog-api-key", api_key),)
+        self._metadata: _Headers = (("x-goog-api-key", api_key),)
         self._gate = gate if gate is not None else PacingGate(ATLAS_REQUEST_INTERVAL)
 
     @property
     def gate(self) -> PacingGate:
         """The gate every attempt waits on; its `spent` is this client's upstream attempts."""
         return self._gate
+
+    @overload
+    def _call(self, rpc: _Rpc[_Message, _Scores], request: _Message, metadata: _Headers) -> _Scores: ...
+    @overload
+    def _call(self, rpc: _Rpc[_PageRequest, _Page], request: _PageRequest, metadata: _Headers) -> _Page: ...
+    @overload
+    def _call(self, rpc: _Rpc[_Message, _Scorers], request: _Message, metadata: _Headers) -> _Scorers: ...
 
     @retry(
         before_sleep=_log_retry,
@@ -493,7 +642,7 @@ class AtlasClient:
         # caller catches — the leak `@client-exception-contract` exists to prevent.
         reraise=True,
     )
-    def _call(self, rpc, request, metadata):
+    def _call[T, R](self, rpc: _Rpc[T, R], request: T, metadata: _Headers) -> R:
         """The retried half: one RPC, re-asked while `_retryable`. The callers translate (retry, then translate).
 
         The gate is waited on here, inside the retry, so one admission is one upstream attempt."""
@@ -509,18 +658,20 @@ class AtlasClient:
         """
         chrom = wire_contig(chrom)
         label = f"{chrom}:{position} {ref}>{alt}"
-        request = atlas_service_pb2.GetDenseVariantScoresRequest(
-            variant=dna_model_pb2.Variant(
+        if not isinstance(self._stub, _Get):
+            raise TypeError(f"{type(self._stub).__name__} lacks GetDenseVariantScores")
+        request = _requests().GetDenseVariantScoresRequest(
+            variant=_dna().Variant(
                 chromosome=chrom,
                 position=position,
                 reference_bases=ref,
                 alternate_bases=alt,
             ),
-            organism=dna_model_pb2.ORGANISM_HOMO_SAPIENS,
+            organism=_dna().ORGANISM_HOMO_SAPIENS,
             filter=scorer_filter(*scorers),
         )
         try:
-            response = self._call(self._stub.GetDenseVariantScores, request, self._metadata)
+            response: _Scores = self._call(self._stub.GetDenseVariantScores, request, self._metadata)
         except grpc.RpcError as exc:
             raise _translate(exc, variant=label, indel=len(ref) != 1 or len(alt) != 1) from exc
         return tuple(
@@ -562,17 +713,17 @@ class AtlasClient:
         **The token cannot be trusted on its own**, and that is upstream's bug rather than a
         precaution: the server returns one on an *exactly-full final page*, and the next request
         comes back `INVALID_ARGUMENT`. So the walk also stops once the requested interval is
-        covered. `_interval_pages` has the measurement; a caller reading only this docstring would
+        covered. `iter_interval` has the measurement. A caller reading only this docstring would
         otherwise re-derive the crash.
 
         Everything is held until the last page: a whole gene is gigabytes (S210).
         """
-        pages = self._interval_pages(
+        pages = self.iter_interval(
             chrom, start, end, scorers=scorers, gene_names=gene_names, field_mask=field_mask
         )
         return tuple(score for page in pages for score in page)
 
-    def _interval_pages(
+    def iter_interval(
         self,
         chrom: str,
         start: int,
@@ -584,7 +735,9 @@ class AtlasClient:
     ) -> Iterator[tuple[IntervalScore, ...]]:
         """`score_interval` one page at a time, the next asked for only when the caller wants it (RM566).
 
-        Private on a patch line; a public name is the item's minor half."""
+        The coordinates and filters are the same as for `score_interval`. Each page is a tuple
+        of scores in service order. Stop iterating to leave the remaining pages unfetched.
+        """
         if not scorers and not gene_names:
             raise AtlasRefused(
                 f"{chrom}:{start}-{end}: an interval query needs a filter. Unfiltered, the Atlas "
@@ -597,15 +750,17 @@ class AtlasClient:
         if field_mask:
             metadata = (*metadata, ("x-goog-fieldmask", ",".join(LIST_FIELD_MASK)))
 
-        request = atlas_service_pb2.ListDenseVariantScoresRequest(
+        if not isinstance(self._stub, _ListScores):
+            raise TypeError(f"{type(self._stub).__name__} lacks ListDenseVariantScores")
+        request = _requests().ListDenseVariantScoresRequest(
             interval=_interval(chrom, start - 1, end),
-            organism=dna_model_pb2.ORGANISM_HOMO_SAPIENS,
+            organism=_dna().ORGANISM_HOMO_SAPIENS,
             filter=interval_filter(scorers=scorers, gene_names=gene_names),
         )
         last_position = 0
         while True:
             try:
-                response = self._call(self._stub.ListDenseVariantScores, request, metadata)
+                response: _Page = self._call(self._stub.ListDenseVariantScores, request, metadata)
             except grpc.RpcError as exc:
                 raise _translate(exc, variant=label) from exc
             page = tuple(_interval_score(entry) for entry in response.variant_scores)
@@ -634,11 +789,11 @@ class AtlasClient:
 
     def scorer_names(self) -> tuple[str, ...]:
         """Every scorer the Atlas serves. 22 of them at the time of writing."""
-        request = atlas_service_pb2.ListVariantScoresMetadataRequest(
-            organism=dna_model_pb2.ORGANISM_HOMO_SAPIENS
-        )
+        if not isinstance(self._stub, _ListScorers):
+            raise TypeError(f"{type(self._stub).__name__} lacks ListVariantScoresMetadata")
+        request = _requests().ListVariantScoresMetadataRequest(organism=_dna().ORGANISM_HOMO_SAPIENS)
         try:
-            response = self._call(self._stub.ListVariantScoresMetadata, request, self._metadata)
+            response: _Scorers = self._call(self._stub.ListVariantScoresMetadata, request, self._metadata)
         except grpc.RpcError as exc:
             raise _translate(exc, variant="<metadata>") from exc
         return tuple(entry.variant_scorer.name for entry in response.variant_scorer_metadata)
@@ -666,4 +821,7 @@ def connect(
         grpc.channel_ready_future(channel).result(timeout)
     except grpc.FutureTimeoutError as exc:
         raise AtlasUnavailable(f"channel to {address} not ready within {timeout}s") from exc
-    return AtlasClient(atlas_service_pb2_grpc.AtlasServiceStub(channel=channel), api_key=api_key, gate=gate)
+    transport: object = atlas_service_pb2_grpc
+    if not isinstance(transport, _Transport):
+        raise TypeError("atlas_service_pb2_grpc lacks AtlasServiceStub")
+    return AtlasClient(transport.AtlasServiceStub(channel=channel), api_key=api_key, gate=gate)

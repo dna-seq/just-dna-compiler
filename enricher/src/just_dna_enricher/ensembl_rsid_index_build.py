@@ -132,8 +132,15 @@ def _pin_and_refusal(core: Path) -> tuple[dict[str, str] | None, str]:
             f"files, so an index of it could never be told from an index of another; the rsID index is "
             f"built from the split release only"
         )
-    unstated = sorted(e.path for e in entries if e.size is None or not (e.sha256 or "").strip())
+    lines = []
+    unstated = []
+    for entry in entries:
+        if entry.size is None or entry.sha256 is None or not entry.sha256.strip():
+            unstated.append(entry.path)
+        else:
+            lines.append(f"{entry.path} {entry.size} {entry.sha256.lower()}")
     if unstated:
+        unstated.sort()
         named = ", ".join(unstated[:5]) + (", …" if len(unstated) > 5 else "")
         return None, (
             f"the {SNAPSHOT_MANIFEST_FILENAME} of the Ensembl snapshot at {core} states no size or sha256 for "
@@ -141,7 +148,7 @@ def _pin_and_refusal(core: Path) -> tuple[dict[str, str] | None, str]:
             f"so the files an index would pin are not named whole and an index of it could be read beside "
             f"another core of the same release; re-pull the core (`cache pull --only ensembl`)"
         )
-    lines = sorted(f"{entry.path} {entry.size} {entry.sha256.lower()}" for entry in entries)
+    lines.sort()
     pin = {"release_id": release, "files_sha256": hashlib.sha256("\n".join(lines).encode()).hexdigest()}
     return pin, ""
 
@@ -308,10 +315,13 @@ def _build_staged(
         _one_chromosome_each(con, sources)
         core_rows = 0
         for i, source in enumerate(sources):
-            (rows_here,) = con.execute(
+            total = con.execute(
                 f"SELECT sum(row_group_num_rows) FROM (SELECT DISTINCT row_group_id, row_group_num_rows "
                 f"FROM parquet_metadata('{_quoted(source)}'))"
             ).fetchone()
+            if total is None:
+                raise TypeError("Missing row-group total")
+            (rows_here,) = total
             core_rows += int(rows_here or 0)
             logger.info("rsID index, pass 1: %s (%d rows)", source.name, rows_here or 0)
             con.execute(
@@ -331,7 +341,10 @@ def _build_staged(
                 f"ORDER BY rs, chrom, start) TO '{_quoted(target)}' "
                 f"(FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE {INDEX_ROW_GROUP_SIZE})"
             )
-            (count,) = con.execute(f"SELECT count(*) FROM read_parquet('{_quoted(target)}')").fetchone()
+            total = con.execute(f"SELECT count(*) FROM read_parquet('{_quoted(target)}')").fetchone()
+            if total is None:
+                raise TypeError("Missing bucket count")
+            (count,) = total
             rows += int(count)
             written.append(target)
     except duckdb.Error as exc:

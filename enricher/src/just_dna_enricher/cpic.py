@@ -41,7 +41,7 @@ location row already names that gene.
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 import duckdb
 import httpx
@@ -55,12 +55,23 @@ from just_dna_enricher.lane_io import parquet_files, readable_file
 from just_dna_enricher.locations import SNAPSHOT_DATA_DIRNAME
 from just_dna_enricher.net import (
     EndpointRetired,
+    UnexpectedJsonShape,
     _jittered_backoff,
+    _json_array,
+    _json_number,
+    _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     attempt_floor,
     raise_if_retired,
     retry_if_transient,
+)
+from just_dna_enricher.parquet_reads import (
+    SnapshotRow,
+    _optional_integer,
+    _required_text,
+    _text_cell,
 )
 
 logger = logging.getLogger(__name__)
@@ -214,7 +225,7 @@ class CpicRecommendation:
     classification: str | None = None
     recommendation: str | None = None
     implication: str | None = None
-    activity_score: str | None = None
+    activity_score: str | dict[str, str] | None = None
 
 
 # CPIC's recommendation `classification` → `vocab.VALID_RECOMMENDATION_STRENGTH`. `n/a` is absent on
@@ -273,11 +284,104 @@ def normalize_chrom(value: str | None) -> str | None:
     return text.removeprefix("chr").removeprefix("CHR").strip() or None
 
 
-def _float_or_none(value: Any) -> float | None:
+def _float_or_none(value: str | float | None) -> float | None:
     try:
-        return float(value)
+        return float(value) if value is not None else None
     except (TypeError, ValueError):
         return None
+
+
+class CpicLocation(TypedDict, total=False):
+    """Sequence placement attached to a CPIC allele definition."""
+
+    genesymbol: str
+    dbsnpid: str | None
+    position: int | None
+
+
+class CpicRecord(TypedDict, total=False):
+    """A live CPIC table row with fields determined by the requested projection."""
+
+    name: str
+    genesymbol: str
+    diplotype: str
+    symbol: str
+    drugid: str
+    chr: str | None
+    ensemblid: str | None
+    hgncid: str | None
+    lookupmethod: str | None
+    clinicalfunctionalstatus: str | None
+    generesult: str | None
+    totalactivityscore: str | None
+    variantallele: str | None
+    population: str | None
+    classification: str | None
+    drugrecommendation: str | None
+    id: int
+    alleledefinitionid: int
+    activityvalue: str | float | None
+    phenotypes: dict[str, str]
+    implications: dict[str, str]
+    activityscore: dict[str, str] | None
+    sequence_location: CpicLocation
+
+
+# The gene queries and the snapshot builder index these keys directly, when selected.
+_INDEXED_COLUMNS: dict[str, tuple[str, ...]] = {
+    "allele": ("genesymbol", "name"),
+    "diplotype": ("genesymbol", "diplotype"),
+    "drug": ("drugid",),
+    "allele_definition": ("id", "name"),
+    "allele_location_value": ("alleledefinitionid",),
+}
+
+_TEXT_COLUMNS = frozenset(
+    {
+        "name",
+        "genesymbol",
+        "diplotype",
+        "symbol",
+        "drugid",
+        "chr",
+        "ensemblid",
+        "hgncid",
+        "lookupmethod",
+        "clinicalfunctionalstatus",
+        "generesult",
+        "totalactivityscore",
+        "variantallele",
+        "population",
+        "classification",
+        "drugrecommendation",
+    }
+)
+
+
+def _check_row(value: object, required: tuple[str, ...]) -> None:
+    """Validate a projected row before either consumer reads or indexes it."""
+    row = _json_object(value, expected="a CPIC row")
+    for key in required:
+        if row.get(key) is None:
+            raise UnexpectedJsonShape(f"Expected CPIC {key}, received no value")
+    for key, cell in row.items():
+        if key in _TEXT_COLUMNS:
+            _json_text(cell, expected=f"CPIC {key}")
+        elif key in ("phenotypes", "implications", "activityscore"):
+            for entry in _json_object(cell, expected=f"CPIC {key}", null_as_empty=True).values():
+                if key == "activityscore" and not isinstance(entry, str):
+                    _json_number(entry, expected=f"CPIC {key}")
+                else:
+                    _json_text(entry, expected=f"CPIC {key} text")
+        elif key == "sequence_location":
+            location = _json_object(cell, expected="CPIC sequence_location", null_as_empty=True)
+            for name in ("genesymbol", "dbsnpid"):
+                _json_text(location.get(name), expected=f"CPIC sequence_location {name}")
+            _json_number(location.get("position"), expected="CPIC position", integer=True)
+        elif key in ("id", "alleledefinitionid"):
+            _json_number(cell, expected=f"CPIC {key}", integer=True)
+        elif key == "activityvalue" and not isinstance(cell, str):
+            _json_number(cell, expected="CPIC activityvalue")
 
 
 class CpicClient:
@@ -323,7 +427,7 @@ class CpicClient:
         response.raise_for_status()
         return response
 
-    def _get(self, path: str, params: dict[str, str]) -> list[dict[str, Any]]:
+    def _get(self, path: str, params: dict[str, str]) -> list[CpicRecord]:
         """Every way this client can fail, spelled as `CpicError` (R2-13).
 
         **What was wrong:** `raise_for_status()` was called and nothing wrapped it, so only *shape*
@@ -340,12 +444,14 @@ class CpicClient:
         """
         try:
             response = self._request(path, params)
-            payload = response.json()
-        except (httpx.TransportError, httpx.HTTPStatusError, ValueError) as exc:
+            payload: list[CpicRecord] = response.json()
+            selected = params.get("select", "").split(",")
+            required = tuple(key for key in _INDEXED_COLUMNS.get(path, ()) if key in selected)
+            for row in _json_array(payload, expected="a list of CPIC rows"):
+                _check_row(row, required)
+        except (httpx.TransportError, httpx.HTTPStatusError, ValueError, UnexpectedJsonShape) as exc:
             raise_if_retired(exc, CpicRetired, "CPIC")
             raise CpicError(f"CPIC {path} could not be read: {exc}") from exc
-        if not isinstance(payload, list):
-            raise CpicError(f"CPIC {path} returned {type(payload).__name__}, expected a list")
         return payload
 
     def row_count(self, table: str) -> int | None:
@@ -377,7 +483,7 @@ class CpicClient:
         total = header.rsplit("/", 1)[-1] if "/" in header else ""
         return int(total) if total.isdigit() else None
 
-    def fetch_table(self, table: str, select: str) -> list[dict[str, Any]]:
+    def fetch_table(self, table: str, select: str) -> list[CpicRecord]:
         """One whole CPIC table as raw rows — the snapshot builder's read.
 
         Public because the builder is a separate module and reaching for `_get` across it is the
@@ -621,7 +727,9 @@ class CpicSnapshotClient:
     def close(self) -> None:
         """No-op, so a caller can `close()` this and a live client identically."""
 
-    def _rows(self, parquet: str, where: str, params: list[Any], select: str, order: str = "") -> list[dict]:
+    def _rows(
+        self, parquet: str, where: str, params: list[object], select: str, order: str = ""
+    ) -> list[SnapshotRow]:
         path = self._data_dir / parquet
         if not readable_file(path, CpicError):
             # A snapshot built by an older builder can legitimately lack a table this one reads. An
@@ -646,7 +754,7 @@ class CpicSnapshotClient:
     def chrom_for_gene(self, gene: str) -> str | None:
         compare = lane_compare("cpic", "genes", "gene")
         rows = self._rows("genes.parquet", compare.predicate("gene"), [compare.parameter([gene])], "chrom")
-        return rows[0]["chrom"] if rows else None
+        return _text_cell(rows[0]["chrom"]) if rows else None
 
     def alleles_for_gene(self, gene: str) -> list[CpicAllele]:
         compare = lane_compare("cpic", "alleles", "gene")
@@ -659,10 +767,10 @@ class CpicSnapshotClient:
         )
         return [
             CpicAllele(
-                gene=r["gene"],
-                allele=r["allele"],
+                gene=_required_text(r["gene"]),
+                allele=_required_text(r["allele"]),
                 activity_value=_float_or_none(r["activity_value"]),
-                function_status=map_function_status(r["clinical_function_status"]),
+                function_status=map_function_status(_text_cell(r["clinical_function_status"])),
             )
             for r in rows
         ]
@@ -678,10 +786,10 @@ class CpicSnapshotClient:
         )
         return [
             CpicDiplotype(
-                gene=r["gene"],
-                diplotype=r["diplotype"],
-                phenotype=r["phenotype"] or None,
-                activity_score=r["activity_score"] or None,
+                gene=_required_text(r["gene"]),
+                diplotype=_required_text(r["diplotype"]),
+                phenotype=_text_cell(r["phenotype"]) or None,
+                activity_score=_text_cell(r["activity_score"]) or None,
             )
             for r in rows
         ]
@@ -702,14 +810,14 @@ class CpicSnapshotClient:
         )
         out = [
             CpicRecommendation(
-                gene=r["gene"],
-                phenotype=r["phenotype"],
-                drug=r["drug"],
-                population=(r["population"] or "").strip(),
-                classification=map_classification(r["classification"]),
-                recommendation=(r["recommendation"] or "").strip() or None,
-                implication=(r["implication"] or "").strip() or None,
-                activity_score=r["activity_score"] or None,
+                gene=_required_text(r["gene"]),
+                phenotype=_required_text(r["phenotype"]),
+                drug=_required_text(r["drug"]),
+                population=(_text_cell(r["population"]) or "").strip(),
+                classification=map_classification(_text_cell(r["classification"])),
+                recommendation=(_text_cell(r["recommendation"]) or "").strip() or None,
+                implication=(_text_cell(r["implication"]) or "").strip() or None,
+                activity_score=_text_cell(r["activity_score"]) or None,
             )
             for r in rows
         ]
@@ -759,7 +867,7 @@ class CpicSnapshotClient:
             "DISTINCT gene",
             "gene",
         )
-        return [r["gene"] for r in others]
+        return [_required_text(r["gene"]) for r in others]
 
     def defining_variants(self, gene: str) -> tuple[list[CpicDefiningVariant], list[str]]:
         """Star-allele defining variants, with the same aggregated unusable-allele warnings.
@@ -779,17 +887,17 @@ class CpicSnapshotClient:
         out: list[CpicDefiningVariant] = []
         unusable: dict[str, list[str]] = {}
         for r in rows:
-            allele_value = (r["variant_allele"] or "").strip().upper()
+            allele_value = (_text_cell(r["variant_allele"]) or "").strip().upper()
             reason = unusable_allele_reason(allele_value)
             if reason is not None:
                 unusable.setdefault(reason, []).append(f"{r['allele']}={allele_value}")
             out.append(
                 CpicDefiningVariant(
-                    gene=r["gene"] or gene,
-                    allele=r["allele"] or "",
-                    rsid=r["rsid"] or None,
-                    chrom=r["chrom"] or None,
-                    start=r["start"],
+                    gene=_text_cell(r["gene"]) or gene,
+                    allele=_text_cell(r["allele"]) or "",
+                    rsid=_text_cell(r["rsid"]) or None,
+                    chrom=_text_cell(r["chrom"]) or None,
+                    start=_optional_integer(r["start"]),
                     variant_allele=allele_value or None,
                     unusable=reason,
                 )

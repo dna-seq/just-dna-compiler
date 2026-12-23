@@ -48,7 +48,10 @@ looks the name up, not the package.
   which lives in `compile_module` and needs a resolution table.
 - **`content_signature(spec_dir) -> str`** — the stable, name-/Ensembl-independent content identity over
   the raw authored data CSVs (no compile, no resolution); raises `ValueError` if a present data CSV is
-  invalid. See [SCHEMAS.md § identity & integrity](SCHEMAS.md#identity--integrity).
+  invalid. The hash folds case on marked allele fields and drug names. Since 0.13 it also uses the
+  bare lower-case DOI and sorted, comma-joined `PREFIX:accession` tokens for ontology CURIEs (RM545).
+  For example, `efo_0004340` and `EFO:0004340` hash alike. The rows returned by `spec_tables` keep
+  those spellings. Gene case still matters. See [SCHEMAS.md § identity & integrity](SCHEMAS.md#identity--integrity).
   **Which CSVs, exactly:** `variants.csv`, `studies.csv`, and any present table kind — the *authored*
   roster. The licensing table (`sources.csv` / `licensing.csv`) is **outside it**: it is hashed by
   `integrity.source_signature` instead, so neither its presence nor an edit to a `notice` cell in it
@@ -101,7 +104,8 @@ looks the name up, not the package.
   remains as an alias, so nothing that imported it breaks.
 - **`load_spec_variants(spec_dir) -> (variants, errors, warnings)`** — a spec directory's
   `variants.csv`, loaded with the build the module declares **and re-stamped for it**. Three steps, not
-  one: read `genome_build` out of `module_spec.yaml`, inject it into every row, then `_restamp_for_build`
+  one: read `genome_build` out of `module_spec.yaml`, inject it into every row, then `restamp_for_build`
+  (`compiler.variant_checks.restamp_for_build` re-derives the keys in place and returns the warnings)
   — because `VariantRow._freeze_identity` runs at construction, where the yaml is not in scope, so a
   loader that skips either step mints GRCh38 identities for a GRCh37 module. Missing or unreadable yaml
   falls back to `DEFAULT_GENOME_BUILD`, matching what compiling that directory would assume; this is a
@@ -241,6 +245,10 @@ serve an older dbSNP build than the snapshot (REST at Ensembl 116 serves dbSNP 1
 157), and the remedy names a re-derivation where the snapshot is provisioned, since a plain `--rederive` without it
 asks REST again. The comparison is also made
 against the **union** of every locus a key resolves to, never per-expanded-row, for the same reason.
+
+Since 0.13 the union skips a coordinate-only site's `source=authored` alleles (RM601).
+They can come straight from the haplotype definitions. A reversed site with that key and no
+authority also withholds. Other loci still contribute, and an empty comparison stays unknown.
 
 **A mirrored insertion and deletion are settled by the witness, not by the strings (RM449, 0.8.9).** At one
 position, `C>CT` and `CT>C` both hold the strings `C` and `CT`, so an rsID row's `C/CT` is hosted by both,
@@ -440,11 +448,14 @@ the enricher's literature pass, so a bin-grounded citation is checked for existe
 exactly like a study-grounded one. `reference_examples/htt_repeat_expansion` is deliberately left
 **uncited**: the example exists to show what the warning looks like.
 
+The ordered `compiler.tables.TABLE_KINDS` roster pairs each authored CSV with its compiled parquet
+and row model. The older `just_dna_compiler.compiler._TABLE_KINDS` import returns the same tuple.
+
 **0.7 added a third site the same way (RM132), and stopped listing them.** `PharmVariantRow.pmid`
 grounds one drug/genotype/category claim, which `studies.csv` cannot: a study row keys on
 `(variant_key, pmid)` and would attach to every claim recorded for that variant at once. The lesson
 above is now enforced structurally rather than remembered — `_CITING_TABLE_KINDS` is every
-`_TABLE_KINDS` model declaring a `pmid`, and `table_citations`/`load_citing_rows` walk it, so the next
+`TABLE_KINDS` model declaring a `pmid`, and `table_citations`/`load_citing_rows` walk it, so the next
 kind to declare the column is read by both tiers with no edit to either. `_check_binning_grounding` is
 untouched by this and stays about *bins*: there is deliberately no equivalent grounding warning for an
 uncited pharm row, because a drug-response table is not the interpretive-threshold case that check
@@ -577,9 +588,12 @@ row of an arm's file did not load, the orphan half withholds: what the module ca
 load errors are the report (RM564; before it, only a file that loaded no row withheld). The message keeps its pinned prefix, `Studies reference variants not in
 variants.csv`, and names the wider search after the keys.
 
-- **`effect_unit`** (RM332) — the unit of the variant's effect, when every supporting study row that
-  states a unit states the same one. Null when none states one, and null when two disagree: never the
-  first, never the most common (PT2 §3 item 17's default, accepted by the pm).
+- **`effect_unit`** (RM332, RM605) — the unit of the variant's effect, when every supporting study row
+  that states a unit agrees. Comparison strips outer whitespace and collapses runs of Unicode whitespace
+  to one ASCII space. Case matters. On agreement the first stating row in authored order supplies its
+  spelling as loaded. With no unit the column is null. On disagreement it stays null and
+  `study_effect_units_disagree` fires. The compiler never chooses a winner by order or frequency.
+  See [the warning catalogue](#warning-texts-a-consumer-keys-on) for the full query.
 - **`eur_only_evidence`** (RM328) — Kleene over the supporting rows' `ancestry`: false when any row
   states a code other than `EUR` (`EAS|EUR` included), whatever else is unstated; otherwise null when any
   row states none, or when the locus has no supporting row; otherwise true. A `Boolean` column, null
@@ -1176,7 +1190,7 @@ The warning carries the same code, `symbolic_allele_unusable`, and says "from 1.
 A drop that would empty a table **outright** is an error in both modes as well, and on its own reason:
 the drop exists so a module can lose one unusable rule and still say the rest, while a table that loses
 every row says nothing at all and says it only in a warning. (Not, as a first cut claimed, because the
-compiler already refuses a present-but-empty table — that is true of the `_TABLE_KINDS` loop and
+compiler already refuses a present-but-empty table — that is true of the `TABLE_KINDS` loop and
 **false of `variants.csv`**, which validates and compiles header-only. Measured, and pinned by a test.)
 
 **The warning must say DROPPED.** This does not break P7 — the round-trip fixed point is claimed under
@@ -1431,9 +1445,9 @@ positional subject or study proxy. A missing answer supplies neither diagnosis.
 **A study can be the only row that supplies a placement key (RM578).** A study's lead rsID
 can place it at a variant's authored coordinate, and a variant's rsID can place it at a study's
 coordinate. Both orphan checks and the evidence columns on `weights.parquet`, including
-`effect_unit`, use this join. Reverse still drops a placement filed only under a study lead's
-rsID when no variant, positional row or study proxy carries it. Recompiling the reversed module
-can then lose the study's contribution to `effect_unit` and change its warnings.
+`effect_unit`, use this join. Since 0.13 (RM604), `studies.parquet.variant_loci` preserves a
+placement filed only under the study's key. Reverse restores it to `resolution.csv`, so the
+next compile sees the same evidence for `effect_unit` and the same study warnings.
 
 **`resolution.csv` still gets no parquet**, and that is the repair this item deliberately did not
 make: it is a build-time derived artifact whose consumers are the compiler and the enricher, and
@@ -1451,7 +1465,7 @@ enricher recorded reaches the artifact:
 | --- | --- | --- |
 | `weights.parquet` | `List(Utf8)`, parallel to `alts`, null where no id is recorded | `Utf8` |
 | `pharm_variants`, `haplotypes`, `heteroplasmy` (`positional._VRS_BEARING_TABLES`) | `Utf8`, comma-joined like the table's `alts` and `resolution.csv`'s cell, holes kept | `Utf8` |
-| `studies.parquet` `proxy_loci` | a struct field, the proxy row's cell | a struct field |
+| `studies.parquet` `proxy_loci` and `variant_loci` | a struct field, the proxy's or lead's resolution cell | a struct field |
 | the positional parquets' `resolution_loci` (RM364) | a struct field, the table row's cell | a struct field |
 
 Not on `annotations.parquet`, which carries `variant_key` but no allele to be parallel to (it joins to
@@ -1752,6 +1766,8 @@ fails in `strict` — enumerated and enforced in `compiler/tests/test_resolution
 Four things the table encodes that are worth saying out loud:
 
 **A withdrawal refuses in both modes only when no resolution row for the rsID carries `chrom` and `start`.**
+`resolution.placed_withdrawals` returns the evidence row and warning for each placed withdrawal.
+`resolution.retracted_but_placed` builds that warning from the id, date, release and placement authority.
 The shared pre-flight calls `withdrawn_key_refusals` on the original subject keys, including each positional table's `variant_key` and a
 study's `proxy_rsid`. A placed withdrawal gives one `rsid_retracted_but_placed` warning for the rsID, including
 when a curator recorded it by hand. The coordinate remains usable. The warning names its source and the withdrawal's
@@ -1934,7 +1950,7 @@ The compiler's part is small and deliberately so:
 - **A citation site.** The table is in `_CITING_TABLE_KINDS`, so a cited row's `pmid` is read by the
   literature cross-check and keeps its `literature.csv` row, and the enricher's literature pass looks it
   up. An uncited row draws nothing.
-- **Not a table kind.** It is registered beside the meta-table rather than in `_TABLE_KINDS`, so it does
+- **Not a table kind.** It is registered beside the meta-table rather than in `TABLE_KINDS`, so it does
   not satisfy "a module must carry at least one recognized table", is not in `LEAD_PARQUETS` (the publish
   gate and discovery's *is this a module* rule), and its genes do not enter `manifest.stats.genes`. The
   reason is at `tables.MODEL_ORGANISMS_CSV`: a mouse lifespan finding is nothing a genome is matched
@@ -2016,13 +2032,20 @@ A bare parquet directory, an older manifest or an explicit change of build suppl
   reference and no network** — hardening Principle 7's round-trip from reference-dependent to
   self-contained. **It rebuilds from every table the enricher asks a coordinate for**
   (`reverse.RESOLUTION_SOURCE_TABLES`, asserted equal to `enrich.subjects.SUBJECT_TABLES`): `weights.parquet`,
-  the three positional parquets, and since 0.8 `studies.parquet.proxy_loci`, the compiler-filled list of
+  the positional parquets, and since 0.8 `studies.parquet.proxy_loci`, the compiler-filled list of
   a study's LD proxy's resolved loci (RM331). A proxy is usually not a module variant, so before that
   column the reversed spec lost the proxy's row, `resolution_signature` moved, and the proxy allele check
   went silent on the second lap. Proxy rows come last and never replace a row another table emitted
   under the same key. `proxy_loci` is read from the post-overlay `resolution.csv`, and not at all under
   `--no-resolve`, so `studies.parquet` (like `weights.parquet`'s filled coordinates) moves with the injected
   table while `content_signature` does not.
+- **Study leads come before proxies (RM604, 0.13).** After weights and positional rows, reverse
+  reads `studies.parquet.variant_loci` in study order. It derives the lead's key from the study's
+  own rsID or, without one, its `chrom:start:ref`. Each key is emitted once, even if several
+  studies name it or it is also a proxy. The compiler fills this list from the same post-overlay
+  table as `proxy_loci`, only for keys absent from the variant tables. An expanded variant still
+  carries its authored key. Both lists stay null under `--no-resolve`. Reverse skips a missing
+  column on older artifacts.
 - **A variant row is rebuilt from what the table said, not from its own cells (RM364, 0.8).**
   `weights.parquet` and every positional parquet carry `resolution_loci`, the same struct list as
   `proxy_loci`: the loci the post-overlay table files under the row's **authored** key, on the module's
@@ -2174,7 +2197,7 @@ including which columns the compiler stamps rather than reads, is in
   sidecar is out for exactly the same reason, each hashed by its own `*_signature` (the derived roster is
   `_DERIVED_FILES`; read it rather than a sentence here). `provenance.json` is
   likewise out of the digest.
-- **The derived-fact sidecars are deliberately NOT `_TABLE_KINDS`.** Those are authored DSL tables with
+- **The derived-fact sidecars are deliberately NOT `TABLE_KINDS`.** Those are authored DSL tables with
   `AuthoredModel` semantics, the reserved-namespace guard, duplicate-key checks and raw-byte input
   hashing. A machine-produced reference-fact table is a third category — injected, fact-hashed,
   human-overridable — and folding it in would blur the line the 0.5 rework drew.
@@ -2302,16 +2325,21 @@ each is on this side:
 | `gene_validity_currency_undecidable` | the source published several curations of one claim and not enough to order them |
 | `rsid_currency_disagrees` | live dbSNP places an id the history lane lists unsupported: the source re-supported it after the lane's build, a change at the source no authored edit answers |
 | `rsid_retracted_but_placed` | dbSNP retracted the rsID and a resolution row still places it. For an Ensembl coordinate the warning says `The compile used Ensembl's placement.` |
+| `citation_not_open_access` | Europe PMC controls its open-access listing. The enricher reports it at lookup time only. |
 
 **Every published code**, by the surface it comes from. Everything not in the table above is
 actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 
+- **Citation lookup** (enricher) — `citation_not_open_access` carries the info message
+  “Europe PMC does not list this paper as open access but serves the abstract.”
 - **rsID currency** (enricher) — `rsid_served_without_placement` means eutils serves the requested
   id without a placement and the history lane has supplied no unsupported record for it; its text says
   whether no lane was readable (install it) or the lane was read and does not list the id (its release
   named). `rsid_currency_disagrees` (carried) means live dbSNP places an id the lane lists unsupported;
   the live answer is written. With only the history lane, an offline run records the withdrawal.
   Enrichment, lookup, validate and compile share the placed-withdrawal finding `rsid_retracted_but_placed`.
+- **Deletion spelling** (enricher) — `symbolic_deletion_spellable` says “the reference spells”
+  and gives the anchored bases for a precise `<DEL:n>` (RM601). It leaves the symbolic allele in place.
 - **HLA release witness** (enricher) — `hla_allele_deleted` quotes the deletion description.
   `hla_allele_not_assigned` names the release in which the authored name has no assignment.
 - **spec directory / `module_spec.yaml`** — `table_file_misplaced`, `table_file_near_miss`,
@@ -2334,8 +2362,9 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **binning tables** — `bin_tiling_inferred`, `bin_tiling_contradicted`, `bin_coverage_gap`,
   `bins_ungrounded`, `measure_field_fractional`, `measurement_spans_bins`, `deprecated_bin_modifier`
 - **PGx tables** — `star_allele_undefined`, `diplotype_definitions_identical`,
-  `diplotype_phase_ambiguous`
+  `diplotype_phase_ambiguous`, `haplotype_site_without_ref`
 - **studies and literature** — `variant_without_study`, `study_variant_orphan`, `duplicate_study_citation`,
+  `study_effect_units_disagree`,
   `p_value_encodings_disagree`, `study_effect_allele_not_at_locus`, `phenotype_class_unrecognized`,
   `population_without_ancestry`,
   `study_effect_direction_disagrees_with_size`, `paired_field_half_stated`, `citation_not_in_pubmed`,
@@ -2433,6 +2462,20 @@ PLACEMENTS_DISAGREE_PHRASE     = "two placement sets for this one rsID"   # reso
 UNDECIDED_PHRASE               = "could not decide whether either is the same event"   # resolution.py, RM449
 ```
 
+**A missing haplotype reference (RM593, 0.13).** After positional fill, `validate` and `compile`
+warn once per gene and reason with `haplotype_site_without_ref`, even under `strict`. The text says
+“haplotypes that omit each site lack a reference base in the artifact”. A caller reading REF from
+a VCF has its own base. The line gives the total number of affected sites and up to three examples.
+For each, `(33 of 36)` means 33 distinct names out of 36 defined for that gene in `haplotypes.csv`
+omit the site. A site every haplotype lists needs no implied base and stays silent.
+
+`resolve_positional_rows` returns `PositionalFill.ref_gaps`, mapping zero-based input row indices
+to the reason the fill left `ref` empty. “No base on the resolution row”, “several hosting loci”
+and “spelling recorded as undecided” are separate groups. A confirmed respelling also leaves
+the base empty because it belongs to the other anchor. A missing usable row, no hosting locus
+and an identity conflict each have their own wording. A site is the compiled chromosome and
+position, with the rsID shown when available. An incomplete coordinate falls back to the rsID.
+
 **Missing or empty resolution table (RM590).** When resolution runs without an injected cache
 and a variant needs a position, `validate` and `compile` report `resolution_not_injected` once
 if the active table is empty. With no file the warning still begins “No resolution.csv and no
@@ -2466,6 +2509,51 @@ A proxy names a different subject. Both modes report the same finding, once in t
 finding fires, it also counts module-level citations and any variants whose identifiers could not be
 compared. Missing or empty studies and incomplete reads of the variants, studies or resolution table
 leave the diagnosis to the existing errors.
+
+**Disagreeing study units (RM605, 0.13).** `study_effect_units_disagree` says “site(s) have conflicting
+study effect units”. In either mode the pre-flight shared by `validate` and `compile` warns once, counting distinct
+`variant_key` values with a disagreement on a weights row. Up to three sites appear in encounter
+order with up to three distinct units quoted per site, each in its first spelling. Check the
+spellings in `studies.csv` or accept the null
+`effect_unit` when the studies really use different units, such as `mU/l` and `MU/l`. An unstated
+unit has no vote. A study the join never reached cannot cause a disagreement. After the deprecated
+`ensembl_cache` fill, `compile` can emit the same code again, counting only disagreeing sites with
+a new key or a different set of supporting studies (RM639). Use `just-dna-enricher enrich` to supply
+a `resolution.csv` and include those placements in the pre-flight.
+
+To list every affected site, read the study units and the weights rows they could support. Grouping
+studies by rsID alone misses coordinate matches and includes studies without a weights row. This
+Polars query uses the 0.13 compiler's internal join helpers on the compiled columns. Pass the original
+spec directory and artifact directory as paths and use `resolve=False` for `--no-resolve`. The original
+spec supplies placements that may exist only under a study's rsID (RM578).
+
+```python
+import polars as pl
+from just_dna_compiler.compiler import load_overlay, load_spec
+from just_dna_compiler.compiler.parquets import _study_units
+from just_dna_compiler.compiler.resolution_step import read_resolution
+from just_dna_compiler.compiler.subjects import _StudyIndex
+from just_dna_format.keys import key_variant
+from just_dna_format.spec import StudyRow, VariantRow
+
+def disagreeing_sites(spec, artifact, *, resolve=True):
+    build = load_spec(spec / "module_spec.yaml").genome_build
+    overlay, errors, _ = load_overlay(spec)
+    injected = read_resolution(spec, overlay, resolve=resolve, genome_build=build, strict=False)
+    if errors or injected.errors:
+        raise ValueError(errors + injected.errors)
+    handles = ["rsid", "chrom", "start", "ref"]
+    studies = pl.read_parquet(artifact / "studies.parquet", columns=[*handles, "effect_unit"])
+    rows = [StudyRow.model_construct(**row) for row in studies.iter_rows(named=True)]
+    index = _StudyIndex(rows, resolution=injected.table, genome_build=build)
+    weights = pl.read_parquet(artifact / "weights.parquet", columns=["variant_key", *handles])
+    conflicts = {}
+    for row in weights.unique(maintain_order=True).iter_rows(named=True):
+        units = _study_units(index.supporting(VariantRow.model_construct(**row)))
+        if len(units) > 1:
+            conflicts.setdefault(key_variant(row["variant_key"]), units)
+    return pl.DataFrame({"variant_key": list(conflicts), "units": list(conflicts.values())})
+```
 
 **Population without ancestry (RM557, 0.12).** `population_without_ancestry` says
 “studies.csv rows state population without ancestry”. In both modes, validation and compilation report
@@ -2792,7 +2880,7 @@ are there. Term rows on another build are a different refusal and do not carry t
 | `reference` | **`format.reference.authoring_reference`** / `json_schemas` | `--summary`, `--schemas` |
 | `template <kind>` | `draft.blank_template` + `authoring_requirements` | the SNP core, every optional table kind, **and `sources.csv`** |
 | `stub <kind>` | `draft.stub_template` | `--rows` |
-| `requirements <kind>` | `draft.authoring_requirements` | `--json` |
+| `requirements <kind>` | `draft.authoring_requirements`, answering the typed dict `draft.AuthoringRequirements` (`csv`, `always`, `any_of`, `defaulted`, `optional`) | `--json` |
 | `scaffold <spec>` | `scaffold.scaffold_module` | `--kind`, `--rows`, `--dry-run` |
 | `describe <kind>` | `hints.describe_table` | one table's columns + pick-lists, each column's `category` and its vocabulary's per-member `notes` |
 | `hint <kind>` | `hints.inspect_rows` | `--file`/`--row`, `--json` |
@@ -3203,7 +3291,7 @@ modules silently vanishing from a catalogue.
 | **templating (0.5)** | ✅ a stub carries `TEMPLATE_PLACEHOLDER`, which no mode compiles | — (writes authored CSVs, not parquet) | ✅ created / kept-untouched plan | complete (`draft.stub_template`, `scaffold.scaffold_module`) |
 | **hints (0.5)** | ✅ per-cell validation, bin coverage, duplicate keys, a conclusion naming another genotype (RM279) — all offline | — (writes nothing at all) | ✅ alterations + findings + options | complete (`hints.inspect_rows`, `hints.describe_table`) |
 | **delegated insertion (0.5)** | ✅ placed rows are validated rows; shifted rows keep their cells | — (writes authored CSVs, not parquet) | ✅ `DraftReport.shifted` names every moved row | complete (`draft.place_rows`, `append_rows(group_by=…)`) |
-| **partial rows (0.5)** | ✅ stubbed columns validated by omission; the stub itself never compiles | — (writes authored CSVs, not parquet) | ✅ added / already-present / invalid; `DraftReport.header_extended` names the columns the header grew by — exactly the ones the **written** rows fill, never one only a rejected or already-present row filled, and a raw blank is not a fill (2026-09-09); settled before the existing rows are re-rendered (2026-09-02: an append into a header that predates a column used to raise a bare `ValueError`). Both writers rewrite the author's file atomically, and since 2026-09-12 both take **`before_commit`** — a callback run after the bytes are down and before the rename, so a drafter's licence row lands inside the commit of the table it licenses rather than after it (RM232). Optional and defaulted, so a caller that passes nothing is unaffected; it fires only when the call actually writes | complete (`draft.PartialRow`, `append_partial_rows`) |
+| **partial rows (0.5)** | ✅ stubbed columns validated by omission; the stub itself never compiles | — (writes authored CSVs, not parquet) | ✅ `added`, `already_present`, `repeated_in_batch` or `invalid`. A valid partial matching the file is always `already_present`. For a new key the first valid partial wins. `DraftReport.repeated_in_batch` lists later valid matches and the report prints their count only when nonzero (0.13, RM562). `RowOutcome.covered` is true for each of the three successful partial outcomes. Partial matches never compare other cells. `partial_signature(model, cells, match_on)` is the canonical key both sides are compared on, public so a provider grouping its own candidates before the append (`civic_draft`) keys them exactly as the appender will. `DraftReport.header_extended` names the columns the header grew by — exactly the ones the **written** rows fill, never one only a rejected or already-present row filled, and a raw blank is not a fill (2026-09-09); settled before the existing rows are re-rendered (2026-09-02: an append into a header that predates a column used to raise a bare `ValueError`). Both writers rewrite the author's file atomically, and since 2026-09-12 both take **`before_commit`** — a callback run after the bytes are down and before the rename, so a drafter's licence row lands inside the commit of the table it licenses rather than after it (RM232). Optional and defaulted, so a caller that passes nothing is unaffected; it fires only when the call actually writes | complete (`draft.PartialRow`, `append_partial_rows`) |
 | genotype widening: hemizygous single allele | ✅ | ✅ (1-element list) | — | complete |
 | genotype widening: phased `A\|G` | ✅ (order kept) | ✅ `phased` bit → lossless round-trip | ✅ | complete |
 | `state` (legacy) | ✅ (stays required — P8) | ✅ | ✅ read alias via `effective_direction`; trimmed to {protective,risk,neutral} on `upgraded()` | complete |

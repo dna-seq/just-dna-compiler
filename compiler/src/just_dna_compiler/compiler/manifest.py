@@ -8,14 +8,14 @@ import logging
 import os
 import platform
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-from typing import Any
 
 import polars as pl
 from just_dna_format.assertions import ClinicalAssertionRow
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
+from just_dna_format.consequences import ConsequenceRow
 from just_dna_format.expression import ExpressionEffectRow
 from just_dna_format.findings import CodedWarning, classify
 from just_dna_format.frequency import FrequencyRow
@@ -44,7 +44,9 @@ from just_dna_format.integrity import gwas_effect_signature as _gwas_effect_sign
 from just_dna_format.integrity import literature_signature as _literature_signature
 from just_dna_format.integrity import source_signature as _source_signature
 from just_dna_format.layout import VERIFICATION_JSON, sidecar_relative_names
+from just_dna_format.ld_pairs import LdPairRow
 from just_dna_format.literature import LiteratureRow
+from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
 from just_dna_format.manifest import (
     LOGO_EXTENSIONS,
     README_CANDIDATES,
@@ -84,7 +86,7 @@ from just_dna_format.verification import (
     verification_block,
 )
 from just_dna_format.vocab import VALID_CLIN_SIG, population_sort_key
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from just_dna_compiler.compiler.subjects import module_subjects
 from just_dna_compiler.compiler.tables import (
@@ -93,6 +95,7 @@ from just_dna_compiler.compiler.tables import (
     _PROVENANCE_FILE,
     ARTIFACT_PARQUETS,
     _locate_sidecar,
+    _Tables,
     authored_input_entries,
 )
 from just_dna_compiler.compiler.vrs_checks import SNAPSHOT_UNPLACED_PHRASE
@@ -517,7 +520,7 @@ def _collect_readme(spec_dir: Path, output_dir: Path, explicit: Path | None) -> 
     return file_entry(output_dir, src.name)
 
 
-def variant_stats(variants: list[VariantRow]) -> dict[str, Any]:
+def variant_stats(variants: list[VariantRow]) -> dict[str, int | list[str] | dict[str, int]]:
     """The `variants.csv`-derived facets of `ValidationResult.stats` / `manifest.stats`.
 
     Its own function because it now has **two** callers, and the second is why: `compile_module` may
@@ -551,7 +554,7 @@ def clin_sig_tier_counts(variants: list[VariantRow]) -> dict[str, dict[str, int]
     is readable as a total minus the sum rather than stored (`@derived-not-stored`).
     """
     rows = dict.fromkeys(sorted(VALID_CLIN_SIG), 0)
-    keys: dict[str, set[str]] = {tier: set() for tier in rows}
+    keys: dict[str, set[str | None]] = {tier: set() for tier in rows}
     for v in variants:
         tier = v.effective_clin_sig
         if tier is None:
@@ -564,7 +567,9 @@ def clin_sig_tier_counts(variants: list[VariantRow]) -> dict[str, dict[str, int]
     }
 
 
-def module_stats(variants: list[VariantRow], kind_rows: dict[str, list[Any]] | None = None) -> dict[str, Any]:
+def module_stats(
+    variants: list[VariantRow], kind_rows: _Tables | None = None
+) -> dict[str, int | list[str] | dict[str, int]]:
     """`variant_stats` plus the gene facets taken over **every** authored table, not just variants.
 
     PUBLIC, and it exists rather than a second parameter on `variant_stats` because that function's
@@ -584,7 +589,7 @@ def module_stats(variants: list[VariantRow], kind_rows: dict[str, list[Any]] | N
     documentation note.
 
     Only authored kinds count. The genes are `subjects.module_subjects`' (RM362), whose roster derives
-    from `_TABLE_KINDS`, which deliberately excludes the derived fact sidecars, so a gene reaching
+    from `TABLE_KINDS`, which deliberately excludes the derived fact sidecars, so a gene reaching
     `gene_metrics.csv` because a pass looked it up never becomes a gene the module claims to be about;
     the orphan checks and the enricher's gene scope ask the same function, so the three cannot differ.
     """
@@ -694,7 +699,9 @@ def _clinical_assertions_block(rows: list[ClinicalAssertionRow]) -> ClinicalAsse
     )
 
 
-def _open_targets_block(rows: list, signature: Callable[[list], str]) -> OpenTargetsTable | None:
+def _open_targets_block[T: LocusToGeneRow | ColocalisationRow | ConsequenceRow](
+    rows: list[T], signature: Callable[[list[T]], str]
+) -> OpenTargetsTable | None:
     """The manifest summary of one Open Targets lane table (RM333/RM236), or `None` when the module
     carries no such sidecar. One shape for the three tables; `signature` is the table's own fact hash."""
     if not rows:
@@ -708,19 +715,19 @@ def _open_targets_block(rows: list, signature: Callable[[list], str]) -> OpenTar
     )
 
 
-def _locus_to_gene_block(rows: list) -> OpenTargetsTable | None:
+def _locus_to_gene_block(rows: list[LocusToGeneRow]) -> OpenTargetsTable | None:
     return _open_targets_block(rows, locus_to_gene_signature)
 
 
-def _colocalisations_block(rows: list) -> OpenTargetsTable | None:
+def _colocalisations_block(rows: list[ColocalisationRow]) -> OpenTargetsTable | None:
     return _open_targets_block(rows, colocalisation_signature)
 
 
-def _consequences_block(rows: list) -> OpenTargetsTable | None:
+def _consequences_block(rows: list[ConsequenceRow]) -> OpenTargetsTable | None:
     return _open_targets_block(rows, consequence_signature)
 
 
-def _ld_pairs_block(rows: list) -> LdPairs | None:
+def _ld_pairs_block(rows: list[LdPairRow]) -> LdPairs | None:
     """The manifest's `ld_pairs` summary (RM331), or `None` when the module carries no such sidecar."""
     if not rows:
         return None
@@ -922,7 +929,9 @@ def _check_license_gate(rows: list[SourceRow]) -> list[str]:
 _UNCORROBORABLE_LAYERS: frozenset[str] = frozenset({"annotation", "literature", "clin_sig_authority_call"})
 
 
-def sources_in_use(resolution_rows: list[ResolutionRow], fact_rows: dict[type, list]) -> set[str]:
+def sources_in_use(
+    resolution_rows: list[ResolutionRow], fact_rows: Mapping[type[BaseModel], Sequence[BaseModel]]
+) -> set[str]:
     """The sources the module's derived tables name, which `_source_checks` reads `sources.csv` against.
 
     One function for both commands (RM367): the compile asked it in a closure the pre-flight had no copy
@@ -944,7 +953,7 @@ def sources_in_use(resolution_rows: list[ResolutionRow], fact_rows: dict[type, l
     for model, parsed in fact_rows.items():
         if model in (SourceRow, LiteratureRow):
             continue
-        used |= {getattr(r, "source", None) for r in parsed if getattr(r, "source", None)}
+        used |= {source for r in parsed if (source := getattr(r, "source", None))}
     return {s for s in used if s}
 
 
@@ -1055,7 +1064,9 @@ def _check_declared_license_agrees(rows: list[SourceRow], declared_license: str 
     if not declared_license:
         return []
     annotation = [r for r in rows if r.layer == "annotation" and r.license]
-    conflicting = sorted({r.license for r in annotation if r.license != declared_license})
+    conflicting = sorted(
+        {r.license for r in annotation if r.license is not None and r.license != declared_license}
+    )
     if not conflicting:
         return []
     # Rows rather than distinct licences, because the denominator an author is checking against is how
@@ -1089,7 +1100,7 @@ def _sources_block(rows: list[SourceRow]) -> Sources | None:
     if not rows:
         return None
 
-    def _verdict(taints, is_unknown) -> bool | None:
+    def _verdict(taints: Callable[[SourceRow], bool], is_unknown: Callable[[SourceRow], bool]) -> bool | None:
         # Most-restrictive-first: a forbidding source makes it False; failing that, an unknown makes
         # it None (undetermined, never permitted); only an all-known, none-forbidding set makes True.
         if any(taints(r) for r in rows):

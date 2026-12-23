@@ -2,17 +2,16 @@
 the placement count.
 """
 
-from typing import Any
-
 from just_dna_format.base import DEFAULT_GENOME_BUILD, derive_variant_key
 from just_dna_format.findings import CodedWarning
+from just_dna_format.pgx import HaplotypeRow
 from just_dna_format.resolution import ResolutionRow
 from pydantic import BaseModel
 
 from just_dna_compiler.compiler.subjects import MODULE_GENE_TABLES, MODULE_LOCUS_TABLES
-from just_dna_compiler.compiler.table_checks import _examples
-from just_dna_compiler.compiler.tables import _TABLE_KINDS
-from just_dna_compiler.resolution import names_locus, resolve_positional_rows
+from just_dna_compiler.compiler.table_checks import _examples, _haplotype_reference_gaps
+from just_dna_compiler.compiler.tables import TABLE_KINDS, _model_rows, _Tables
+from just_dna_compiler.resolution import _chrom, _start, names_locus, resolve_positional_rows
 from just_dna_compiler.resolution_findings import skipped_cross_build
 
 #: The 0.4 table kinds that can name a locus, derived from the models rather than listed: a table is
@@ -38,7 +37,7 @@ from just_dna_compiler.resolution_findings import skipped_cross_build
 #: The predicate lives once, on `subjects.MODULE_LOCUS_TABLES` (RM362), the module's locus roster every
 #: orphan check and the enricher's subject collection read; this is that roster's table kinds with models.
 _POSITIONAL_TABLE_KINDS: tuple[tuple[str, type[BaseModel]], ...] = tuple(
-    (csv_name, model) for csv_name, _parquet, model in _TABLE_KINDS if csv_name in MODULE_LOCUS_TABLES
+    (csv_name, model) for csv_name, _parquet, model in TABLE_KINDS if csv_name in MODULE_LOCUS_TABLES
 )
 
 
@@ -57,18 +56,18 @@ _VRS_BEARING_TABLES: frozenset[str] = frozenset(
 )
 
 
-#: The table kinds carrying a `gene` column, derived from `_TABLE_KINDS` the same way and for the same
+#: The table kinds carrying a `gene` column, derived from `TABLE_KINDS` the same way and for the same
 #: reason: a hand-kept list goes stale the moment a kind is added, and this one feeds a **published
 #: manifest number** (S57). Seven of the eight non-variant kinds make `gene` *required*, so a module
 #: built on any of them knows its genes exactly while `manifest.stats.genes` used to publish `[]`.
 #: The predicate lives once, on `subjects.MODULE_GENE_TABLES` (RM362).
 _GENE_BEARING_TABLE_KINDS: tuple[tuple[str, type[BaseModel]], ...] = tuple(
-    (csv_name, model) for csv_name, _parquet, model in _TABLE_KINDS if csv_name in MODULE_GENE_TABLES
+    (csv_name, model) for csv_name, _parquet, model in TABLE_KINDS if csv_name in MODULE_GENE_TABLES
 )
 
 
 def _apply_positional_resolution(
-    rows_by_csv: dict[str, list[Any]],
+    rows_by_csv: _Tables,
     resolution_table: dict[str, list[ResolutionRow]],
     genome_build: str = DEFAULT_GENOME_BUILD,
     *,
@@ -125,6 +124,10 @@ def _apply_positional_resolution(
         if not rows:
             continue
         report = resolve_positional_rows(rows, resolution_table, genome_build)
+        if csv_name == "haplotypes.csv" and report.ref_gaps:
+            warnings.extend(
+                _haplotype_reference_gaps(_model_rows(rows, HaplotypeRow), ref_gaps=report.ref_gaps)
+            )
         if report.mirrored:
             warnings.append(
                 CodedWarning(
@@ -191,7 +194,7 @@ _NAMELESS_REMEDY = (
 )
 
 
-def _table_row_key(row: Any, genome_build: str) -> str | None:
+def _table_row_key(row: BaseModel, genome_build: str) -> str | None:
     """The `variant_key` a 0.4-family row resolves under, exactly as the enricher derives it.
 
     All three positional models stamp the column since 0.6 (RM43) — `HaplotypeRow` had none at all
@@ -204,20 +207,20 @@ def _table_row_key(row: Any, genome_build: str) -> str | None:
     key = getattr(row, "variant_key", None)
     if key:
         return str(key)
-    if getattr(row, "rsid", None) is None and row.chrom is None and row.start is None:
+    if getattr(row, "rsid", None) is None and _chrom(row) is None and _start(row) is None:
         # A gene-only row names no variant: no key, never the string `None:None:None` (RM361).
         return None
     return derive_variant_key(
         getattr(row, "rsid", None),
-        row.chrom,
-        row.start,
+        _chrom(row),
+        _start(row),
         getattr(row, "ref", None),
         build=genome_build,
     )
 
 
 def _check_positional_joinability(
-    rows_by_csv: dict[str, list[Any]],
+    rows_by_csv: _Tables,
     resolution_table: dict[str, list[ResolutionRow]],
     genome_build: str = DEFAULT_GENOME_BUILD,
     *,
@@ -260,10 +263,10 @@ def _check_positional_joinability(
     warnings: list[str] = []
     for csv_name, _model in _POSITIONAL_TABLE_KINDS:
         rows = list(filter(names_locus, (rows_by_csv.get(csv_name) or [])))
-        unplaced = [row for row in rows if row.chrom is None or row.start is None]
+        unplaced = [row for row in rows if _chrom(row) is None or _start(row) is None]
         if not unplaced:
             continue
-        partial = [row for row in unplaced if row.chrom is not None or row.start is not None]
+        partial = [row for row in unplaced if _chrom(row) is not None or _start(row) is not None]
         # A row with no rsid either names no variant (RM491, S170): `heteroplasmy.csv` allows it, so a
         # 0.4 gene-keyed table keeps validating (P8). The rsID-join sentence and the enrich remedy are
         # false of it, so it gets a clause of its own; the remedy is the author's, never a pass's.
@@ -334,7 +337,7 @@ def _check_positional_joinability(
     return warnings
 
 
-def positional_placement(rows_by_csv: dict[str, list[Any]]) -> tuple[int, int]:
+def positional_placement(rows_by_csv: _Tables) -> tuple[int, int]:
     """`(rows, placed)` across locus rows of the positional table kinds — the counts the manifest publishes.
 
     The structured half of `_check_positional_joinability`, which reports the same facts as prose per
@@ -356,5 +359,5 @@ def positional_placement(rows_by_csv: dict[str, list[Any]]) -> tuple[int, int]:
         for row in (rows_by_csv.get(csv_name) or [])
         if names_locus(row)
     ]
-    placed = [row for row in rows if row.chrom is not None and row.start is not None]
+    placed = [row for row in rows if _chrom(row) is not None and _start(row) is not None]
     return len(rows), len(placed)

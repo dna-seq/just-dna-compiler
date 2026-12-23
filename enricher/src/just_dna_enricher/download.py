@@ -21,18 +21,19 @@ import re
 import shutil
 import stat
 import tempfile
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from fnmatch import fnmatch
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 import httpx
 from just_dna_format.integrity import sha256_file
 from just_dna_format.layout import atomic_write_text
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.vocab import VALID_DECLARED_USE, check_vocab
+from pydantic.config import JsonDict
 
 from just_dna_enricher import ipd_imgt_hla_build
 from just_dna_enricher.clinvar import ClinVarReferenceError
@@ -86,9 +87,12 @@ from just_dna_enricher.locations import (
     read_snapshot_manifest,
     snapshot_record_missing,
 )
+from just_dna_enricher.parquet_reads import _required_text
 from just_dna_enricher.resolver import EnsemblReferenceError
 
 if TYPE_CHECKING:
+    from huggingface_hub import HfFileSystem
+
     from just_dna_enricher.caches import CacheLane
 
 logger = logging.getLogger(__name__)
@@ -256,6 +260,27 @@ _parquet_footer_ok = parquet_footer_ok
 # ── following the hub's release (RM420) ─────────────────────────────────────────────────────────
 
 
+class HubComparison(Protocol):
+    """The inputs and results shared by a provisioning command and a Hub adapter."""
+
+    @property
+    def release_label(self) -> Callable[[Path], str | None]:
+        """Return this lane’s label reader."""
+        ...
+
+    repo: str | None
+    local: str | None
+    published: str | None
+    outcome: str | None
+    detail: str | None
+    unattested: bool
+    groups: dict[str, str]
+
+    def note(self) -> str | None:
+        """Explain a comparison that the command should report."""
+        ...
+
+
 @dataclass
 class _FollowHub:
     """The provisioning commands' intent to follow the hub's release, and what the provisioner found (RM420).
@@ -420,7 +445,7 @@ def _set_aside_unreadable_record(cache_dir: Path, repo: str, unreadable: Excepti
     return aside
 
 
-def _pull_record(cache_dir: Path) -> dict | None:
+def _pull_record(cache_dir: Path) -> JsonDict | None:
     """The pull record's payload, or `None` when there is none or it does not read as an object."""
     path = cache_dir / PULL_RECORD_FILENAME
     try:
@@ -484,7 +509,7 @@ def _kept_release(cache_dir: Path, repo: str) -> str | None:
     return None
 
 
-def _hub_filesystem():
+def _hub_filesystem() -> "HfFileSystem | None":
     """The Hub's filesystem, or `None` when `huggingface_hub` is not installed.
 
     A token is optional on the read side and doubles the per-IP rate allowance, so the `.env` is read
@@ -499,7 +524,9 @@ def _hub_filesystem():
     return HfFileSystem(token=env_value("HF_TOKEN") or get_token())
 
 
-def _published_release_label(fs, repo_root: str, release_label: Callable[[Path], str | None]) -> str | None:
+def _published_release_label(
+    fs: "HfFileSystem", repo_root: str, release_label: Callable[[Path], str | None]
+) -> str | None:
     """The release `repo_root` publishes, read by the lane's own label reader over its description files.
 
     The files are staged in a scratch directory, never in the cache: the cache's own `release.json` is
@@ -523,7 +550,7 @@ def _published_release_label(fs, repo_root: str, release_label: Callable[[Path],
     return None
 
 
-def _compare_with_hub(cache_dir: Path, repo_root: str, label: str, follow: _FollowHub) -> bool:
+def _compare_with_hub(cache_dir: Path, repo_root: str, label: str, follow: HubComparison) -> bool:
     """Read the published release beside the local one into `follow`; `True` when the two labels differ.
 
     An unreadable hub is the `unknown` outcome, with a warning, and never a difference: the cache serves
@@ -555,14 +582,14 @@ def _compare_with_hub(cache_dir: Path, repo_root: str, label: str, follow: _Foll
     return True
 
 
-def _left_alone(cache_dir: Path, label: str, follow: _FollowHub) -> Path:
+def _left_alone(cache_dir: Path, label: str, follow: HubComparison) -> Path:
     """A cache whose release differs from the hub's and that did not come from a pull: kept, and said so."""
     follow.outcome = "kept"
     logger.warning("%s cache at %s %s.", label, cache_dir, follow.note())
     return cache_dir
 
 
-def _refreshing(cache_dir: Path, label: str, follow: _FollowHub, *, unattested: bool = False) -> None:
+def _refreshing(cache_dir: Path, label: str, follow: HubComparison, *, unattested: bool = False) -> None:
     follow.outcome, follow.unattested = "refreshed", unattested
     if unattested:
         logger.warning(
@@ -619,7 +646,7 @@ def _hub_says_absent(exc: BaseException) -> bool:
 
 
 def _fetch_parquet(
-    fs,
+    fs: "HfFileSystem",
     remote_path: str,
     local_path: Path,
     *,
@@ -672,7 +699,7 @@ def _provision_snapshot(
     label: str,
     error_cls: type[Exception],
     filename_glob: str,
-    _follow_hub: _FollowHub | None = None,
+    _follow_hub: HubComparison | None = None,
     preflight: Callable[[SnapshotManifest | None], None] | None = None,
 ) -> Path:
     """Provision a parquet cache from HuggingFace Hub, returning the cache directory.
@@ -874,7 +901,7 @@ def _provision_snapshot(
             f"nothing is published at {hf_repo_prefix} — the repo or its data/ does not exist. "
             f"Build the snapshot locally (`cache rebuild --only …`), or publish one."
         ) from exc
-    remote_parquet = [f for f in listing if f.endswith(".parquet")]
+    remote_parquet = [f for f in map(_required_text, listing) if f.endswith(".parquet")]
     remote_files = [f for f in remote_parquet if fnmatch(f.rsplit("/", 1)[-1], filename_glob)]
     ignored = sorted(f.rsplit("/", 1)[-1] for f in remote_parquet if f not in remote_files)
     if ignored:
@@ -950,7 +977,9 @@ def _provision_snapshot(
             except Exception as exc:
                 logger.debug("No %s/ in the %s repo (%s).", sidecar, label, type(exc).__name__)
                 continue
-            remote_sidecars.extend((sidecar, f) for f in listed if f.endswith(".parquet"))
+            remote_sidecars.extend(
+                (sidecar, f) for f in map(_required_text, listed) if f.endswith(".parquet")
+            )
 
         planned = [f"{SNAPSHOT_DATA_DIRNAME}/{f.rsplit('/', 1)[-1]}" for f in remote_files] + [
             f"{sidecar}/{f.rsplit('/', 1)[-1]}" for sidecar, f in remote_sidecars
@@ -1165,7 +1194,7 @@ def _provision_snapshot(
                         logger.info(
                             "Removed %s: it came with %s, and %s has none.",
                             optional,
-                            switched_from or _follow_hub.local,
+                            switched_from or (_follow_hub.local if _follow_hub is not None else None),
                             hf_repo_prefix,
                         )
                     continue
@@ -1203,7 +1232,7 @@ def _provision_snapshot(
                     logger.info(
                         "Removed %s: it came with %s, and %s has none.",
                         optional,
-                        switched_from or _follow_hub.local,
+                        switched_from or (_follow_hub.local if _follow_hub is not None else None),
                         hf_repo_prefix,
                     )
                 logger.info(
@@ -1232,7 +1261,7 @@ def _provision_snapshot(
 _LISTING_SHA256_MAX_BYTES = 256 * 1024 * 1024
 
 
-def _listing_sha256(entry: dict) -> str | None:
+def _listing_sha256(entry: Mapping[str, object]) -> str | None:
     """The LFS sha256 a Hub listing entry states, or `None` (a file stored in git, or no `lfs` key)."""
     lfs = entry.get("lfs")
     if isinstance(lfs, dict):
@@ -1267,6 +1296,15 @@ class _FileReference:
     size: int | None
     digest: str | None
     git_blob: bool = False
+
+
+def _listing_entries(listing: Sequence[object]) -> dict[str, dict[str, object]]:
+    entries: dict[str, dict[str, object]] = {}
+    for entry in listing:
+        if not isinstance(entry, dict):
+            raise TypeError(f"Expected Hub metadata, received {type(entry).__name__}")
+        entries[entry["name"]] = entry
+    return entries
 
 
 def _listing_reference(source: str, entry: dict[str, object]) -> _FileReference:
@@ -1346,7 +1384,7 @@ def _release_listing(
     revision = fs.info(root, expand_info=True)["last_commit"]["oid"]
     pinned = f"{root}@{revision}"
     source = f"hub listing at {pinned}"
-    entries = {e["name"]: e for e in fs.ls(pinned, detail=True)}
+    entries = _listing_entries(fs.ls(pinned, detail=True))
     release = entries.get(f"{pinned}/{RELEASE_FILENAME}")
     if release is None:
         return {}, f"The hub lists no {RELEASE_FILENAME} for comparison."
@@ -1366,7 +1404,7 @@ def _release_listing(
         if parent.is_absolute() or ".." in parent.parts:
             continue
         try:
-            entries.update((e["name"], e) for e in fs.ls(f"{pinned}/{parent.as_posix()}", detail=True))
+            entries.update(_listing_entries(fs.ls(f"{pinned}/{parent.as_posix()}", detail=True)))
         except FileNotFoundError:
             continue
     refs = {p: _listing_reference(source, entries.get(f"{pinned}/{p.as_posix()}", {})) for p in paths}
@@ -1411,7 +1449,7 @@ def _verify_cache(lane: "CacheLane", cache: Path) -> Iterator[CacheFileVerificat
     record = _pull_record(cache)
     names = record.get("files") if record else None
     if isinstance(names, list) and all(isinstance(name, str) for name in names):
-        paths = [Path(name) for name in names]
+        paths = [Path(_required_text(name, expected="JSON text")) for name in names]
         if not paths and lane.payload_filename:
             paths = [Path(lane.payload_filename)]
         if paths:
@@ -1472,7 +1510,7 @@ def _differs_from_listing(cache_dir: Path, hf_repo_prefix: str, filename_glob: s
     if fs is None:
         raise OSError("huggingface_hub is not installed")
     repo_root = hf_repo_prefix.rsplit("/", 1)[0]
-    listed: list[tuple[str, dict]] = []
+    listed: list[tuple[str, JsonDict]] = []
     try:
         entries = fs.ls(hf_repo_prefix, detail=True)
     except Exception as exc:
@@ -1506,7 +1544,7 @@ def _differs_from_listing(cache_dir: Path, hf_repo_prefix: str, filename_glob: s
     return frozenset(differs)
 
 
-def _stage_release(fs, remote_path: str, staged: Path, label: str) -> str | None:
+def _stage_release(fs: "HfFileSystem", remote_path: str, staged: Path, label: str) -> str | None:
     """Fetch the repo's `release.json` to `staged`, returning its sha256, or `None` when it has none.
 
     Three answers, as `_stage_manifest` gives: the Hub saying nothing is there (`_hub_says_absent`) is
@@ -1530,7 +1568,7 @@ def _stage_release(fs, remote_path: str, staged: Path, label: str) -> str | None
     return _file_sha256(staged)
 
 
-def _staged_label(follow: _FollowHub, staged: Path) -> str | None:
+def _staged_label(follow: HubComparison, staged: Path) -> str | None:
     """The lane's own label for the staged `release.json`, read where the lane's reader looks for it."""
     with tempfile.TemporaryDirectory(prefix="staged-release-") as scratch:
         shutil.copyfile(staged, Path(scratch) / RELEASE_FILENAME)
@@ -1575,7 +1613,9 @@ def _attested(relative: str, manifest: SnapshotManifest | None, record_attests: 
     return record_attests or (manifest is not None and relative.startswith(f"{SNAPSHOT_DATA_DIRNAME}/"))
 
 
-def _stage_manifest(fs, remote_path: str, staged: Path, label: str) -> SnapshotManifest | None:
+def _stage_manifest(
+    fs: "HfFileSystem", remote_path: str, staged: Path, label: str
+) -> SnapshotManifest | None:
     """Fetch the repo's manifest to `staged` and read it, or `None` when it publishes none or it does not parse.
 
     Three answers. The Hub saying nothing is there (`_hub_says_absent`, RM361) is `None`. Any other
@@ -1625,7 +1665,7 @@ def _keep(
     return not switched
 
 
-def _unverified(cache_dir: Path, label: str, why: str, follow: _FollowHub | None = None) -> Path:
+def _unverified(cache_dir: Path, label: str, why: str, follow: HubComparison | None = None) -> Path:
     """Serve a cache nothing on disk calls unfinished, whose completeness could not be checked, and say so.
 
     The unknown arm of the three (RM339): neither trusted as complete, which is the defect, nor refused,
@@ -1662,7 +1702,7 @@ def ensure_snapshot(
     *,
     groups: Sequence[str] = (),
     declared_use: str = "unstated",
-    _follow_hub: _FollowHub | None = None,
+    _follow_hub: HubComparison | None = None,
 ) -> Path:
     """Provision the Ensembl parquet cache from HuggingFace Hub, returning the cache directory.
 
@@ -1726,7 +1766,7 @@ def _named_groups(groups: Sequence[str]) -> tuple[str, ...]:
     return named
 
 
-def _effective_group_use(declared_use: str, entry: dict | None) -> str:
+def _effective_group_use(declared_use: str, entry: JsonDict | None) -> str:
     """The declaration a group is gated by: the caller's when it states one, else the one the group was admitted under."""
     return _group_use(declared_use, entry)[0]
 
@@ -1738,7 +1778,7 @@ PULL_RECORD_DECLARED_AT_KEY = "declared_at"
 DECLARED_AT_UNRECORDED = "at a time the pull record does not state"
 
 
-def _group_use(declared_use: str, entry: dict | None) -> tuple[str, bool]:
+def _group_use(declared_use: str, entry: JsonDict | None) -> tuple[str, bool]:
     """`(the use a group is gated by, whether it is the recorded one rather than the call's)`."""
     stated = check_vocab(declared_use, VALID_DECLARED_USE, "declared_use") or declared_use
     if stated != "unstated":
@@ -1749,7 +1789,7 @@ def _group_use(declared_use: str, entry: dict | None) -> tuple[str, bool]:
     return "unstated", False
 
 
-def _declaration(entry: dict | None, use: str, from_record: bool) -> dict[str, str]:
+def _declaration(entry: JsonDict | None, use: str, from_record: bool) -> dict[str, str]:
     """The `declared_at` a group's entry keeps: the recorded one under the recorded use, now under the call's.
 
     `unstated` is no declaration, so it gets no time; nor does a record that states none, under its own
@@ -1790,7 +1830,7 @@ def _group_release(manifest: SnapshotManifest, group: str) -> str:
 
 
 def _group_is_current(
-    cache_dir: Path, entry: dict | None, release: str, entries: Sequence[SnapshotManifestFile]
+    cache_dir: Path, entry: JsonDict | None, release: str, entries: Sequence[SnapshotManifestFile]
 ) -> bool:
     """Whether a group needs no fetch: recorded at `release`, and every file `entries` attests there at its size."""
     return (
@@ -1851,7 +1891,7 @@ def _group_entries(manifest: SnapshotManifest, group: str) -> list[SnapshotManif
     return entries
 
 
-def _record_group(cache_dir: Path, group: str, entry: dict[str, object]) -> None:
+def _record_group(cache_dir: Path, group: str, entry: JsonDict) -> None:
     """Write one group's entry into the pull record, keeping every other key as it is."""
     payload = _pull_record(cache_dir) or {}
     groups = payload.get(PULL_RECORD_GROUPS_KEY)
@@ -1862,7 +1902,7 @@ def _record_group(cache_dir: Path, group: str, entry: dict[str, object]) -> None
 
 
 def _pull_one_group(
-    cache_dir: Path, group: str, manifest: SnapshotManifest | None, declared_use: str, entry: dict | None
+    cache_dir: Path, group: str, manifest: SnapshotManifest | None, declared_use: str, entry: JsonDict | None
 ) -> str:
     """Bring one group to the core's release, returning its outcome (`_FollowHub.groups`)."""
     if manifest is None:
@@ -1947,7 +1987,7 @@ def _pull_one_group(
             "Removed %s: an earlier release's %s file the release %s does not name.", relative, group, release
         )
     _record_group(
-        cache_dir, group, {"release_id": release, "files": paths, "declared_use": use, **declaration}
+        cache_dir, group, {"release_id": release, "files": [*paths], "declared_use": use, **declaration}
     )
     return _with_strays(cache_dir, group, manifest, "pulled")
 
@@ -1971,7 +2011,7 @@ def _with_strays(cache_dir: Path, group: str, manifest: SnapshotManifest, outcom
 
 
 def _provision_groups(
-    cache_dir: Path, named: tuple[str, ...], declared_use: str, *, _follow_hub: _FollowHub | None = None
+    cache_dir: Path, named: tuple[str, ...], declared_use: str, *, _follow_hub: HubComparison | None = None
 ) -> None:
     """Bring every named and every recorded group to the core's release, after the core's pull (RM437).
 
@@ -2039,7 +2079,7 @@ def ensure_ipd_imgt_hla_snapshot(
 
 
 def ensure_clinvar_snapshot(
-    clinvar_cache: Path | None = None, *, _follow_hub: _FollowHub | None = None
+    clinvar_cache: Path | None = None, *, _follow_hub: HubComparison | None = None
 ) -> Path:
     """Provision the ClinVar parquet cache from HuggingFace Hub, returning the cache directory."""
     cache_dir = Path(clinvar_cache) if clinvar_cache is not None else default_clinvar_cache_dir()
@@ -2054,7 +2094,7 @@ def ensure_clinvar_snapshot(
 
 
 def ensure_constraint_snapshot(
-    constraint_cache: Path | None = None, *, _follow_hub: _FollowHub | None = None
+    constraint_cache: Path | None = None, *, _follow_hub: HubComparison | None = None
 ) -> Path:
     """Provision the gnomAD constraint parquet cache from HuggingFace Hub.
 
@@ -2073,7 +2113,7 @@ def ensure_constraint_snapshot(
 
 
 def ensure_dbsnp_history_snapshot(
-    dbsnp_history_cache: Path | None = None, *, _follow_hub: _FollowHub | None = None
+    dbsnp_history_cache: Path | None = None, *, _follow_hub: HubComparison | None = None
 ) -> Path:
     """Provision the published dbSNP history tables and their release record."""
     cache_dir = dbsnp_history_cache if dbsnp_history_cache is not None else default_dbsnp_history_cache_dir()
@@ -2088,7 +2128,7 @@ def ensure_dbsnp_history_snapshot(
 
 
 def ensure_clinpgx_snapshot(
-    clinpgx_cache: Path | None = None, *, _follow_hub: _FollowHub | None = None
+    clinpgx_cache: Path | None = None, *, _follow_hub: HubComparison | None = None
 ) -> Path:
     """Provision the ClinPGx clinical-annotation snapshot from HuggingFace Hub (RM38).
 
@@ -2109,7 +2149,7 @@ def ensure_clinpgx_snapshot(
     )
 
 
-def ensure_cpic_snapshot(cpic_cache: Path | None = None, *, _follow_hub: _FollowHub | None = None) -> Path:
+def ensure_cpic_snapshot(cpic_cache: Path | None = None, *, _follow_hub: HubComparison | None = None) -> Path:
     """Provision the CPIC snapshot from HuggingFace Hub (RM38).
 
     CPIC is open and unauthenticated, so the cache is not about access — it is about a *host* not
@@ -2132,7 +2172,9 @@ def ensure_cpic_snapshot(cpic_cache: Path | None = None, *, _follow_hub: _Follow
     )
 
 
-def ensure_civic_snapshot(civic_cache: Path | None = None, *, _follow_hub: _FollowHub | None = None) -> Path:
+def ensure_civic_snapshot(
+    civic_cache: Path | None = None, *, _follow_hub: HubComparison | None = None
+) -> Path:
     """Provision the CIViC snapshot from HuggingFace Hub (RM176).
 
     The cache roster recorded this one's absence as a **gap**, in those words, beside PharmVar's and
@@ -2152,7 +2194,7 @@ def ensure_civic_snapshot(civic_cache: Path | None = None, *, _follow_hub: _Foll
 
 
 def ensure_drug_labels_snapshot(
-    drug_labels_cache: Path | None = None, *, _follow_hub: _FollowHub | None = None
+    drug_labels_cache: Path | None = None, *, _follow_hub: HubComparison | None = None
 ) -> Path:
     """Provision the regulator drug-label snapshot from HuggingFace Hub (RM176).
 
@@ -2174,7 +2216,7 @@ def ensure_drug_labels_snapshot(
 
 
 def ensure_mitomap_snapshot(
-    mitomap_cache: Path | None = None, *, _follow_hub: _FollowHub | None = None
+    mitomap_cache: Path | None = None, *, _follow_hub: HubComparison | None = None
 ) -> Path:
     """Provision the MITOMAP snapshot from HuggingFace Hub (RM171).
 
@@ -2196,7 +2238,7 @@ def ensure_mitomap_snapshot(
 
 
 def ensure_clinvar_gkm_snapshot(
-    clinvar_gkm_cache: Path | None = None, *, _follow_hub: _FollowHub | None = None
+    clinvar_gkm_cache: Path | None = None, *, _follow_hub: HubComparison | None = None
 ) -> Path:
     """Provision the ClinVar-GKM indel witness from HuggingFace Hub (RM305).
 
@@ -2216,7 +2258,7 @@ def ensure_clinvar_gkm_snapshot(
 
 
 def ensure_opentargets_snapshot(
-    opentargets_cache: Path | None = None, *, _follow_hub: _FollowHub | None = None
+    opentargets_cache: Path | None = None, *, _follow_hub: HubComparison | None = None
 ) -> Path:
     """Provision the trimmed Open Targets Platform snapshot from HuggingFace Hub (RM408).
 
@@ -2238,7 +2280,7 @@ def ensure_opentargets_snapshot(
 
 
 def ensure_alphagenome_avi_snapshot(
-    alphagenome_avi_cache: Path | None = None, *, _follow_hub: _FollowHub | None = None
+    alphagenome_avi_cache: Path | None = None, *, _follow_hub: HubComparison | None = None
 ) -> Path:
     """Provision the AVI snapshot from HuggingFace Hub (RM198).
 
@@ -2269,7 +2311,7 @@ def ensure_alphagenome_avi_snapshot(
 
 
 def ensure_strchive_snapshot(
-    strchive_cache: Path | None = None, *, _follow_hub: _FollowHub | None = None
+    strchive_cache: Path | None = None, *, _follow_hub: HubComparison | None = None
 ) -> Path:
     """Provision the STRchive catalogue from HuggingFace Hub (RM176).
 
@@ -2299,7 +2341,7 @@ def _provision_root_file_snapshot(
     payload: str,
     label: str,
     error_cls: type[Exception],
-    _follow_hub: _FollowHub | None = None,
+    _follow_hub: HubComparison | None = None,
 ) -> Path:
     """Fetch a snapshot whose payload is one named file at the repo root, plus `release.json`.
 

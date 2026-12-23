@@ -16,6 +16,7 @@ from just_dna_enricher.civic_draft import (
     CIVIC_WITHHELD_REASONS,
     draft_panel_from_civic,
     identity_refused_by_model,
+    lookup_genes,
 )
 from just_dna_enricher.clingen_allele import AlleleIdentity
 from just_dna_enricher.sequences import SequenceProxy
@@ -258,9 +259,9 @@ def test_a_redraft_reports_rows_already_there_rather_than_appending_them_twice(s
     before = (spec / "variants.csv").read_bytes()
     second = draft_panel_from_civic(spec, snapshot=snapshot)
     assert second.outcome_for("variants.csv", "added") == 0
-    assert second.outcome_for("variants.csv", "already_present") == first.candidates - sum(
-        v for k, v in first.withheld.items() if k != "gene_not_requested"
-    )
+    assert second.outcome_for("variants.csv", "already_present") == first.added_for("variants.csv")
+    assert first.folded_variants == second.folded_variants
+    assert first.accounts_for_every_candidate() and second.accounts_for_every_candidate()
     assert (spec / "variants.csv").read_bytes() == before, "a second lap changed the file"
 
 
@@ -589,3 +590,16 @@ def test_civic_withholds_a_deletion_straddling_the_end_of_mt(
     assert result.withheld["anchor_base_unreadable"] > 0 and result.accounts_for_every_candidate()
     assert any("MT" in msg and str(length) in msg for msg in caplog.messages)
     assert any("MT" in msg and str(length) in msg for msg in result.warnings)
+
+
+def test_one_citation_supporting_two_diseases_keeps_both(spec: Path, snapshot: Path) -> None:
+    items = lookup_genes(snapshot, ["BRCA1"])["BRCA1"]
+    assert len({item["disease"] for item in items}) > 1
+    result = draft_panel_from_civic(spec, ["BRCA1"], snapshot=snapshot, offline=True)
+    (variant,) = _rows(spec / "variants.csv")
+    (study,) = _rows(spec / "studies.csv")
+    assert variant["phenotype"].split("; ") == [item["disease"] for item in items]
+    for row in (variant, study):
+        assert row["trait_efo_id"].split(";") == [f"DOID:{item['doid']}" for item in items]
+        assert all(f"evidence {item['evidence_id']}" in row["conclusion"] for item in items)
+    assert result.accounts_for_every_candidate()

@@ -40,9 +40,10 @@ import csv
 import hashlib
 import logging
 import re
+from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
 
 from just_dna_format.layout import atomic_writer
 from just_dna_format.normalize import now_utc_iso
@@ -50,17 +51,18 @@ from just_dna_format.snapshot import SnapshotRelease, begin_snapshot_write
 
 from just_dna_enricher.acmg import (
     MIN_GENES,
-    AcmgSfError,
     AcmgSfList,
     SecondaryFinding,
     parse_sf_version,
 )
+from just_dna_enricher.acmg import AcmgSfError as AcmgSfError
 from just_dna_enricher.locations import ACMG_SNAPSHOT_FILENAME
 
 try:  # the one guarded optional import (CLAUDE.md): openpyxl is builder-only ([dev] extra)
     import openpyxl
 except ImportError:  # pragma: no cover - exercised only where the [dev] extra is absent
-    openpyxl = None
+    if not TYPE_CHECKING:
+        openpyxl = None
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +105,7 @@ _SNAPSHOT_FIELDS = (
 )
 
 
-def _text(value: Any) -> str | None:
+def _text(value: object) -> str | None:
     """A cell → its text with every run of whitespace collapsed, or None if it is empty.
 
     Collapsing rather than stripping: three cells in the real sheet carry embedded newlines
@@ -207,7 +209,7 @@ def parse_acmg_workbook(path: Path) -> AcmgSfList:
     )
 
 
-def _workbook_version(sheet_title: str, rows: list[tuple], path: Path) -> str:
+def _workbook_version(sheet_title: str, rows: Sequence[tuple[object, ...]], path: Path) -> str:
     """The version the sheet declares about itself, from the tab name and the title cell.
 
     Both carry it in the real file (`ACMG SF v3.3 Gene List`; `"The ACMG Secondary Findings v3.3
@@ -232,7 +234,7 @@ def _workbook_version(sheet_title: str, rows: list[tuple], path: Path) -> str:
     return version
 
 
-def _resolve_columns(rows: list[tuple], path: Path) -> tuple[int, dict[str, int]]:
+def _resolve_columns(rows: Sequence[tuple[object, ...]], path: Path) -> tuple[int, dict[str, int]]:
     """Find the header row, and map each `_COLUMNS` name to the index it actually occupies."""
     for index, row in enumerate(rows[:10]):
         labels = {position: _text(cell) or "" for position, cell in enumerate(row)}

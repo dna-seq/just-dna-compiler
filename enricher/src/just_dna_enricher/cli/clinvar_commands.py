@@ -193,8 +193,9 @@ def pubmind_build_(
     try:
         if table is None:
             fetched = download_pubmind_table(out / "hg38_pubmind_db.txt.gz")
+            table = fetched.path
         result = build_pubmind_snapshot(
-            fetched.path if fetched is not None else table,
+            table,
             out,
             source_url=fetched.url if fetched is not None else None,
             source_sha256=fetched.sha256 if fetched is not None else None,

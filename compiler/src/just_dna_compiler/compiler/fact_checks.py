@@ -3,10 +3,10 @@ validity currency, and the cross-checks against `variants.csv`.
 """
 
 from collections.abc import Callable, Collection, Sequence
-from typing import Any
 
 from just_dna_format.assertions import CLINICAL_ASSERTION_FACT_FIELDS, ClinicalAssertionRow
 from just_dna_format.base import DEFAULT_GENOME_BUILD, coordinate_key, derive_variant_key
+from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.consequences import CONSEQUENCE_FACT_FIELDS, ConsequenceRow
 from just_dna_format.expression import EXPRESSION_FACT_FIELDS, ExpressionEffectRow
 from just_dna_format.findings import CodedWarning
@@ -19,7 +19,7 @@ from just_dna_format.gene_validity import (
     undecidable_groups,
 )
 from just_dna_format.gwas import GWAS_FACT_FIELDS, GwasEffectRow
-from just_dna_format.keys import key_rsid, merge_key
+from just_dna_format.keys import RowKey, key_rsid, merge_key
 from just_dna_format.ld_pairs import LD_PAIR_FACT_FIELDS, LdPairRow
 from just_dna_format.literature import LITERATURE_FACT_FIELDS, LiteratureRow
 from just_dna_format.locus_genes import (
@@ -36,11 +36,12 @@ from just_dna_format.overrides import (
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spec import StudyRow, VariantRow, extract_pmids
 from just_dna_format.spelling import distinct_spellings
+from pydantic import BaseModel
 
 from just_dna_compiler.compiler.load import table_citations
 from just_dna_compiler.compiler.resolution_step import _resolution_misses
 from just_dna_compiler.compiler.subjects import ModuleSubjects, ResolutionTable, row_positions
-from just_dna_compiler.compiler.tables import BA1_ALLELE_FREQUENCY_THRESHOLD
+from just_dna_compiler.compiler.tables import BA1_ALLELE_FREQUENCY_THRESHOLD, _Tables
 from just_dna_compiler.resolution import names_locus
 
 # Relative tolerance for the float redundancy checks. These are published numbers rendered through a
@@ -79,7 +80,7 @@ def _stated(value: object) -> bool:
     return value is not None and value != "" and value != []
 
 
-def _check_fact_rows_contradict(table: str, model: type, rows: list[Any]) -> list[str]:
+def _check_fact_rows_contradict(table: str, model: type[BaseModel], rows: Sequence[BaseModel]) -> list[str]:
     """Two rows under one merge key that state different values for one fact (RM275).
 
     The enricher writes every one of these tables by merge key (`keys.merge_key`), so two rows under
@@ -99,10 +100,10 @@ def _check_fact_rows_contradict(table: str, model: type, rows: list[Any]) -> lis
     tightening, so it waits for 1.0 (ROADMAP § The 1.0 cleanup).
     """
     fields = FACT_CONTRADICTION_FIELDS[model]
-    groups: dict[tuple, list[Any]] = {}
+    groups: dict[RowKey, list[BaseModel]] = {}
     for row in rows:
         groups.setdefault(merge_key(row), []).append(row)
-    contradicted: list[tuple[tuple, list[str]]] = []
+    contradicted: list[tuple[RowKey, list[str]]] = []
     for key, members in groups.items():
         if len(members) < 2:
             continue
@@ -195,7 +196,7 @@ def _check_gene_metrics_arithmetic(rows: list[GeneMetricsRow]) -> list[str]:
     for row in rows:
         where = f"gene_metrics.csv [{row.gene}]"
         lower, point, upper = row.oe_lof_lower, row.oe_lof, row.loeuf
-        if None not in (lower, point, upper) and not lower <= point <= upper:
+        if lower is not None and point is not None and upper is not None and not lower <= point <= upper:
             warnings_out.append(
                 CodedWarning(
                     "oe_lof_outside_interval",
@@ -255,7 +256,7 @@ def _cross_check_frequencies(rows: list[FrequencyRow], subjects: ModuleSubjects)
 def _cross_check_literature(
     rows: list[LiteratureRow],
     studies: list[StudyRow],
-    kind_rows: dict[str, list[Any]] | None = None,
+    kind_rows: _Tables | None = None,
     *,
     all_citations_read: bool = True,
 ) -> list[str]:
@@ -322,7 +323,7 @@ def _cross_check_literature(
 def split_cited_literature(
     rows: list[LiteratureRow],
     studies: list[StudyRow],
-    kind_rows: dict[str, list[Any]] | None = None,
+    kind_rows: _Tables | None = None,
 ) -> tuple[list[LiteratureRow], list[LiteratureRow]]:
     """`(kept, dropped)` — the literature rows this module actually cites, and the rest (RM79).
 
@@ -361,7 +362,7 @@ def split_cited_literature(
     return kept, [r for r in rows if r.pmid not in cited]
 
 
-def cited_pmids(studies: list[StudyRow], kind_rows: dict[str, list[Any]] | None = None) -> set[str]:
+def cited_pmids(studies: list[StudyRow], kind_rows: _Tables | None = None) -> set[str]:
     """Every PMID this module cites, from both citation sites, through the one normalizer.
 
     Extracted so RM137's reachability predicate asks the **same** question `split_cited_literature`
@@ -383,7 +384,7 @@ def cited_pmids(studies: list[StudyRow], kind_rows: dict[str, list[Any]] | None 
 
 
 def literature_target_survives(
-    studies: list[StudyRow], kind_rows: dict[str, list[Any]] | None = None
+    studies: list[StudyRow], kind_rows: _Tables | None = None
 ) -> Callable[[str], bool]:
     """Can an artifact of this module carry a `literature.csv` row for this PMID? (RM137)
 
@@ -444,7 +445,7 @@ def resolution_target_survives(
 def _check_quote_counter_is_current(
     rows: list[LiteratureRow],
     studies: list[StudyRow],
-    kind_rows: dict[str, list[Any]] | None = None,
+    kind_rows: _Tables | None = None,
 ) -> list[str]:
     """`literature.csv`'s `quotes_authored` against the quotes `studies.csv` actually carries (S56).
 
@@ -661,7 +662,7 @@ def _cross_check_gene_metrics(rows: list[GeneMetricsRow], subjects: ModuleSubjec
 def _classify_deferred_overlay_updates(
     deferred: dict[str, list[tuple[tuple[str, str], bool]]],
     studies: list[StudyRow],
-    kind_rows: dict[str, list[Any]],
+    kind_rows: _Tables,
     subjects: ModuleSubjects,
     resolution_rows: list[ResolutionRow],
     genome_build: str,
@@ -749,7 +750,7 @@ def _check_gene_validity_currency(rows: list[GeneValidityRow]) -> list[str]:
     return findings
 
 
-def _currency_group_names(groups: list[tuple]) -> str:
+def _currency_group_names(groups: Sequence[tuple[str | None, ...]]) -> str:
     """A bounded, ordered rendering of currency groups for a warning string.
 
     Capped at five with a count of the rest, the way every other aggregated finding here is: the
@@ -819,7 +820,9 @@ def _cross_check_clinical_assertions(rows: list[ClinicalAssertionRow], subjects:
     ]
 
 
-def _cross_check_clin_sig_concordance(rows: list, variants: list[VariantRow], *, table: str) -> list[str]:
+def _cross_check_clin_sig_concordance(
+    rows: Sequence[ClinSigConcordanceRow | ClinSigAuthorityCallRow], variants: list[VariantRow], *, table: str
+) -> list[str]:
     """Warn when a concordance row is about a subject no variant in the module carries.
 
     Matched on `variant_key` against the **authored** keys, which is `_cross_check_gwas_effects`'s

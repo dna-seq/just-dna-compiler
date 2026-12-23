@@ -10,6 +10,7 @@ from just_dna_enricher.alphagenome_avi_build import KNOT_FILENAME, AlphaGenomeBu
 from just_dna_enricher.alphagenome_avi_build import build_snapshot as build_alphagenome_snapshot
 from just_dna_enricher.alphagenome_check import (
     DEFAULT_REFINEMENT_CAP,
+    ImpactClient,
     VariantImpactError,
     check_variant_impact,
 )
@@ -240,8 +241,10 @@ def alphagenome_check_(
     for _, reason in result.unanswered:
         by_reason[reason] = by_reason.get(reason, 0) + 1
     if by_reason:
-        # Grouped by reason rather than listed per row (`@ref-mismatch-causes`): four histories with
-        # four remedies, and a flat list of variants hides which one a reader is looking at.
+        # Grouped by reason rather than listed per row (`@ref-mismatch-causes`): each reason is its
+        # own history with its own remedy (`VariantImpactResult.unanswered` names them; `unplaced`
+        # since RM630 part 2, whose causes the check's own warning groups), and a flat list of
+        # variants hides which one a reader is looking at.
         typer.echo("  no answer: " + ", ".join(f"{n} {reason}" for reason, n in sorted(by_reason.items())))
     typer.secho(
         f"checked {result.subjects} variant(s): {len(result.decided)} decided locally, "
@@ -250,7 +253,7 @@ def alphagenome_check_(
     )
 
 
-def _atlas_client_or_none():
+def _atlas_client_or_none() -> ImpactClient | None:
     """An Atlas client, or `None` with a sentence — never a traceback from a missing extra.
 
     Four absences and they are not the same: the extra is not installed, the bindings have not been
@@ -370,7 +373,7 @@ def alphagenome_expression_(
         help="Refuse rather than write more rows than this. Raising it is a deliberate act.",
     ),
     offline: bool = typer.Option(
-        False, "--offline", help="No-op with a warning: this pass reads the Atlas, not a snapshot."
+        False, "--offline", help="Skip the Atlas query with a warning. A local --plan still runs."
     ),
     dry_run: bool = typer.Option(False, "--dry-run", help="Report what would be written without writing it."),
     use: str = typer.Option(
@@ -381,6 +384,11 @@ def alphagenome_expression_(
             "AlphaGenome Output is NON-COMMERCIAL ONLY, so an undeclared run writes nothing and "
             "says so — pass --use non-commercial."
         ),
+    ),
+    plan: bool = typer.Option(
+        False,
+        "--plan",
+        help="Check inputs and show the interval, limits and cost without querying or writing.",
     ),
 ) -> None:
     """Fill expression_effects.csv with AlphaGenome's per-gene expression effects for one gene.
@@ -410,6 +418,7 @@ def alphagenome_expression_(
             declared_use=_use(use),
             offline=offline,
             write=not dry_run,
+            plan_only=plan,
         )
     except (ExpressionError, EnrichmentError) as exc:
         typer.secho(f"EXPRESSION FAILED: {exc}", fg=typer.colors.RED, err=True)
@@ -421,6 +430,14 @@ def alphagenome_expression_(
         return
     if result.interval:
         typer.echo(f"interval: {result.interval[0]}:{result.interval[1]}-{result.interval[2]}")
+    if result.planned:
+        # A plan reaches `planned` only after the interval resolved, so both estimates are set.
+        typer.echo(f"plan for {gene}  min_score: {min_score}  max_rows: {max_rows}")
+        if result.estimated_snvs is not None and result.estimated_seconds is not None:
+            typer.echo(
+                f"estimated cost: {result.estimated_snvs:,} SNVs, {result.estimated_seconds:.2f} seconds"
+            )
+        return
     # The path the pass actually wrote, not `spec / <name>` — a module keeping its sidecars under
     # `derived/` (RM49) is written there, and printing a guess sends the author to the wrong file.
     typer.secho(

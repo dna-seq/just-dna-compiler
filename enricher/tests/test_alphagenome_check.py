@@ -153,7 +153,7 @@ def test_hfe_counts_distinct_variants_even_without_resolution(tmp_path: Path) ->
     record = next(r for r in read_verification(tmp_path / VERIFICATION_JSON).records if r.check == ac.CHECK)
     assert record.subjects == result.subjects == len(set(unplaced + positional))
     assert result.decided == positional
-    assert result.unanswered == [(rsid, "absent_from_snapshot") for rsid in unplaced]
+    assert result.unanswered == [(rsid, "unplaced") for rsid in unplaced]
 
 
 def test_hfe_looks_up_every_resolved_allele(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -231,7 +231,7 @@ def test_the_overlay_places_the_genotypes_second_alt(tmp_path: Path) -> None:
     )
     assert result.refined == [locus["variant_key"]]
     assert stub.calls == [(locus["chrom"], pos, locus["ref"], "T")]
-    assert ("rs1800562", "absent_from_snapshot") in result.unanswered
+    assert ("rs1800562", "unplaced") in result.unanswered
     assert table.read_bytes() == before
 
 
@@ -287,7 +287,7 @@ def test_each_genotype_uses_its_own_alt_and_authored_coordinates_win(tmp_path: P
         client=stub,
         write=False,
     )
-    assert result.unanswered == [(key, "absent_from_snapshot")]
+    assert result.unanswered == [(key, "unplaced")]
     assert result.decided == [key, key, f"6:{pos + 1} {ref}>G"]
     assert stub.calls == [("6", pos + 1, ref, "G"), ("6", pos, ref, "G"), ("6", pos, ref, "T")]
 

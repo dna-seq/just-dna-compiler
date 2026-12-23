@@ -17,7 +17,6 @@ extends it) can share one definition without pulling heavy transitive dependenci
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -545,7 +544,7 @@ class Compilation(BaseModel):
 TOOLCHAIN_DIFFERS: str = "toolchain_differs"
 
 
-def recorded_toolchain(manifest: Mapping[str, Any] | None) -> dict[str, str] | None:
+def recorded_toolchain(manifest: Mapping[str, object] | None) -> dict[str, str] | None:
     """`compilation.toolchain` read out of a manifest's JSON, or `None` when it records none.
 
     Field by field rather than through `ModuleManifest`, for the reason the publisher's own readers
@@ -561,7 +560,7 @@ def recorded_toolchain(manifest: Mapping[str, Any] | None) -> dict[str, str] | N
     return dict(toolchain)
 
 
-def toolchains_differ(before: Mapping[str, Any] | None, after: Mapping[str, Any] | None) -> bool | None:
+def toolchains_differ(before: Mapping[str, object] | None, after: Mapping[str, object] | None) -> bool | None:
     """Whether two manifests were written by different toolchains — `None` when it cannot be said.
 
     Three-valued, combined the Kleene way: one library both sides name at different releases is
@@ -1590,6 +1589,17 @@ class VerificationRecord(BaseModel):
             "agreement. `rsid_coordinate_agreement` counts the indel pairs whose position differs, "
             "which a re-anchoring can explain (RM31). Null for a check with no tolerance class; 0 "
             f"when it has one and it was empty. {UNTRUSTED_NOTE}"
+        ),
+    )
+
+    drafted_copies: int | None = Field(
+        json_schema_extra=since("0.13.0"),
+        default=None,
+        ge=0,
+        description=(
+            "Claim rows excluded from independent comparisons as copies of this release. "
+            "For allele_function this counts CPIC rows only. Zero means no copies, null means "
+            f"no partition was reported, including a whole-leg skip. {UNTRUSTED_NOTE}"
         ),
     )
 

@@ -63,15 +63,17 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Protocol, runtime_checkable
 
 import httpx
 from just_dna_compiler.compiler import load_csv_rows, load_spec_variants
 from just_dna_format.gwas import GwasEffectRow
-from just_dna_format.keys import merge_key
+from just_dna_format.keys import RowKey, merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.sources import SourceRow
-from pydantic import ValidationError
+from pydantic import JsonValue, ValidationError
+from pydantic.config import JsonDict
 from tenacity import retry
 
 from just_dna_enricher.enrich import (
@@ -81,6 +83,7 @@ from just_dna_enricher.enrich import (
 )
 from just_dna_enricher.licensing import (
     GWAS_CATALOG_TERMS,
+    _on_commit,
     record_table_sources,
     require_sources_file,
     sidecar_path,
@@ -89,7 +92,12 @@ from just_dna_enricher.licensing import (
 from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
+    UnexpectedJsonShape,
     _jittered_backoff,
+    _json_array,
+    _json_number,
+    _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -196,9 +204,9 @@ class GwasResult:
     rows: list[GwasEffectRow] = field(default_factory=list)
     covered: list[str] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
-    #: Uncached study follows plus every association-page attempt for GwasCatalogClient. For a
-    #: stand-in, add returned pages and reported size refusals instead. A timeout returns no pages,
-    #: so the pass cannot count the attempts behind it (RM616).
+    #: Uncached study follows plus every association-page attempt reported by `page_requests`.
+    #: For a stand-in without that counter, add returned pages and reported size refusals instead.
+    #: A timeout returns no pages, so the pass cannot count the attempts behind it (RM616).
     requests_made: int = 0
     requests_saved: int = 0
     p_value_underflows: int = 0
@@ -209,10 +217,9 @@ class GwasResult:
     #: because `strict` reads it (RM100) and because "we dropped some" is not a thing to leave in a log.
     unusable: int = 0
     skipped_offline: bool = False
-
-    def __post_init__(self) -> None:
-        # Keep the CLI's timeout detail out of the dataclass fields and asdict() (RM606).
-        self._unanswered: list[str] = []
+    #: rsIDs with no complete answer after page read timeouts: no row from their partial pages, and never
+    #: in `missing`, which is the Catalog's empty answer (RM606). The shape of `FrequencyResult.unanswered`.
+    unanswered: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -227,12 +234,12 @@ class _LinkCache:
     operator has to recompute — so the pass reports both halves and the CLI prints them.
     """
 
-    fetch: object
-    store: dict[str, dict] = field(default_factory=dict)
+    fetch: Callable[[str], JsonDict]
+    store: dict[str, JsonDict] = field(default_factory=dict)
     hits: int = 0
     misses: int = 0
 
-    def get(self, url: str) -> dict:
+    def get(self, url: str) -> JsonDict:
         if url in self.store:
             self.hits += 1
             return self.store[url]
@@ -240,6 +247,43 @@ class _LinkCache:
         payload = self.fetch(url)
         self.store[url] = payload
         return payload
+
+
+class GwasClient(Protocol):
+    """What `enrich_gwas` needs from a client. A cumulative `page_requests` counter is optional."""
+
+    def release(self) -> str | None:
+        """Return the Catalog release, or None when unknown."""
+        ...
+
+    def association_pages(self, rsid: str) -> list[list[JsonDict]]:
+        """Return one list per page, including an empty page for a known empty answer."""
+        ...
+
+    def follow(self, url: str) -> JsonDict:
+        """Read a linked resource, returning an empty mapping for an absent record."""
+        ...
+
+    def study_ancestries_url(self, accession: str) -> str:
+        """Build the ancestry link for a study."""
+        ...
+
+    @property
+    def size_refusals(self) -> int:
+        """Count first requests retried without a page size."""
+        ...
+
+    def close(self) -> None:
+        """Release the transport. The pass closes only clients it creates."""
+        ...
+
+
+@runtime_checkable
+class _PageCounter(Protocol):
+    """Optional so clients written before 0.13 still satisfy GwasClient."""
+
+    @property
+    def page_requests(self) -> int: ...
 
 
 @dataclass
@@ -261,6 +305,11 @@ class GwasCatalogClient:
     _client: httpx.Client | None = None
     _page_requests: int = field(default=0, init=False)
 
+    @property
+    def page_requests(self) -> int:
+        """Cumulative association-page attempts, including retries and incomplete answers."""
+        return self._page_requests
+
     def _http(self) -> httpx.Client:
         if self._client is None:
             self._client = httpx.Client(timeout=self.timeout)
@@ -281,7 +330,7 @@ class GwasCatalogClient:
         retry=retry_if_transient(),
         reraise=True,
     )
-    def _request(self, url: str, *, association_page: bool) -> dict:
+    def _request(self, url: str, *, association_page: bool) -> JsonDict:
         """The retrying half, kept separate so the translation sits **outside** the retry (RM208).
 
         Every leg is translated in `_get`, not here. Before RM354 the status and body legs were
@@ -301,9 +350,10 @@ class GwasCatalogClient:
                 timeout.read = _PAGE_READ_TIMEOUT
         response = client.get(url, headers={"Accept": "application/json"}, timeout=timeout)
         response.raise_for_status()
-        return response.json()
+        payload: JsonDict = response.json()
+        return payload
 
-    def _get(self, url: str, *, association_page: bool = False) -> dict:
+    def _get(self, url: str, *, association_page: bool = False) -> JsonDict:
         """Every way this client can fail, spelled as `GwasError` and its subclasses.
 
         After the retry has spent its attempts: a 404 is `GwasNotFound`, a 410 `GwasRetired`, any
@@ -312,7 +362,9 @@ class GwasCatalogClient:
         this `except` — and it becomes the tier's own type here instead of escaping as `httpx`'s.
         """
         try:
-            return self._request(url, association_page=association_page)
+            return _json_object(
+                self._request(url, association_page=association_page), expected="a GWAS reply"
+            )
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == 404:
                 raise GwasNotFound(f"GWAS Catalog has no record at {url}") from exc
@@ -320,7 +372,7 @@ class GwasCatalogClient:
             raise GwasError(f"GWAS Catalog returned {exc.response.status_code} for {url}") from exc
         except httpx.HTTPError as exc:
             raise GwasError(f"GWAS Catalog request failed for {url}: {exc}") from exc
-        except ValueError as exc:
+        except (ValueError, UnexpectedJsonShape) as exc:
             raise GwasError(f"GWAS Catalog returned unparseable JSON for {url}: {exc}") from exc
 
     def release(self) -> str | None:
@@ -332,13 +384,13 @@ class GwasCatalogClient:
         """
         try:
             payload = self._get(self.stats_url)
-        except GwasError as exc:
+            date = _json_text(payload.get("date"), expected="GWAS release date")
+        except (GwasError, UnexpectedJsonShape) as exc:
             logger.warning("GWAS Catalog did not state its release (%s); the rows name none.", exc)
             return None
-        date = payload.get("date") if isinstance(payload, dict) else None
         return date.strip() if isinstance(date, str) and date.strip() else None
 
-    def association_pages(self, rsid: str) -> list[list[dict]]:
+    def association_pages(self, rsid: str) -> list[list[JsonDict]]:
         """Every page of the Catalog's associations for one rsID, one list per page answered.
 
         Pages rather than a flat list so the caller can count the answers (`@dont-discard-computed`).
@@ -350,27 +402,42 @@ class GwasCatalogClient:
         negative — which is why a 404 here raises (see `GwasNotFound`).
         """
         url, payload = self._first_page(rsid)
-        pages: list[list[dict]] = []
+        pages: list[list[JsonDict]] = []
         asked: set[str] = {url}
         while True:
-            associations = (payload.get("_embedded") or {}).get("associations")
-            if associations is None:
-                # v2's empty answer is a 200 with no `_embedded` key and a page block saying zero.
-                # Anything else without associations is a shape this pass does not model, and
-                # returning `[]` for it would record a definite "no associations".
-                if (payload.get("page") or {}).get("totalElements") == 0:
-                    pages.append([])
-                    break
-                raise GwasError(
-                    f"GWAS Catalog response for {rsid} carries no `_embedded.associations` and does "
-                    f"not say it is empty — the API shape has changed and this pass would otherwise "
-                    f"record a false negative"
-                )
-            pages.append(list(associations))
-            nxt = (((payload.get("_links") or {}).get("next")) or {}).get("href")
+            try:
+                associations = _json_object(
+                    payload.get("_embedded"), expected="_embedded", null_as_empty=True
+                ).get("associations")
+                if associations is None:
+                    # v2's empty answer is a 200 with no `_embedded` key and a page block saying zero.
+                    # Anything else without associations is a shape this pass does not model, and
+                    # returning `[]` for it would record a definite "no associations".
+                    page = _json_object(payload.get("page"), expected="page", null_as_empty=True)
+                    if (
+                        _json_number(
+                            page.get("totalElements"),
+                            expected="page.totalElements",
+                            integer=True,
+                            nullable=False,
+                        )
+                        == 0
+                    ):
+                        pages.append([])
+                        break
+                    raise GwasError(
+                        f"GWAS Catalog response for {rsid} carries no `_embedded.associations` and does "
+                        f"not say it is empty — the API shape has changed and this pass would otherwise "
+                        f"record a false negative"
+                    )
+                rows = _json_array(associations, expected="an associations list")
+                pages.append([_json_object(a, expected="an association") for a in rows])
+                nxt = _first_link(payload, "next")
+            except UnexpectedJsonShape as exc:
+                raise GwasError(f"GWAS Catalog page for {rsid}: {exc}") from exc
             if not nxt:
                 break
-            url = str(nxt).split("{")[0]  # a HAL link may be a URI template
+            url = nxt  # _first_link strips the template from a HAL link
             if url in asked:
                 raise GwasError(f"GWAS Catalog paging for {rsid} links back to {url}; refusing to loop")
             asked.add(url)
@@ -378,7 +445,7 @@ class GwasCatalogClient:
             payload = self._get(url, association_page=True)
         return pages
 
-    def _first_page(self, rsid: str) -> tuple[str, dict]:
+    def _first_page(self, rsid: str) -> tuple[str, JsonDict]:
         """The first request of one rsID's paging, and the URL that answered it (RM428).
 
         Asked with `_PAGE_SIZE`. A 400 to it is asked **once** more with no `size`, so the Catalog's own
@@ -403,7 +470,7 @@ class GwasCatalogClient:
         `_links.study`, only `self`, `loci` and `snp`."""
         return f"{self.endpoint}/studies/{accession}/ancestries"
 
-    def follow(self, url: str) -> dict:
+    def follow(self, url: str) -> JsonDict:
         """A linked sub-resource, or `{}` when the Catalog has none.
 
         A 404 here withholds the ancestry for one association rather than sinking the pass: the
@@ -416,12 +483,6 @@ class GwasCatalogClient:
         except GwasNotFound:
             logger.warning("GWAS Catalog has no record at %s; that association keeps a null ancestry", url)
             return {}
-
-
-# The class as defined, bound once: `_page_request_count` asks `isinstance` against this, never against the module
-# attribute, because a caller that replaces `gwas.GwasCatalogClient` with a factory (a test, or a consumer wrapping
-# construction) would otherwise turn the check into a TypeError (RM616).
-_OWN_CLIENT = GwasCatalogClient
 
 
 def _parse_risk_allele(name: str | None) -> tuple[str | None, str | None]:
@@ -442,14 +503,17 @@ def _parse_risk_allele(name: str | None) -> tuple[str | None, str | None]:
     return rsid.strip() or None, allele.upper()
 
 
-def _allele_for(names: list, rsid: str) -> tuple[str | None, str | None]:
+def _allele_for(names: list[JsonValue], rsid: str) -> tuple[str | None, str | None]:
     """`(rsid, effect allele)` from the `snp_effect_allele` entry naming the variant asked about.
 
     A multi-SNP association lists one entry per SNP (`['rs1-A', 'rs2-G']`), and the first is not
     necessarily this module's variant: taking it would state rs1's allele against rs2's row. So the
     entry is matched on its rsID, and when none matches the allele is withheld — never borrowed.
     """
-    parsed = [_parse_risk_allele(str(name)) for name in names if name]
+    parsed = [
+        _parse_risk_allele(_json_text(name, expected="snp_effect_allele entry", nullable=False))
+        for name in names
+    ]
     for reported, allele in parsed:
         if reported and reported.lower() == rsid.lower():
             return reported, allele
@@ -505,7 +569,7 @@ _Effect = tuple[float | None, str | None, str | None, str | None]
 _NO_EFFECT: _Effect = (None, None, None, None)
 
 
-def _effect_from(association: dict) -> _Effect | None:
+def _effect_from(association: JsonDict) -> _Effect | None:
     """The effect columns, or `None` when v2's `beta` string is outside the grammar (RM354).
 
     An odds ratio sits in `or_per_copy_num` as a number and carries no unit — `unit` stays null on
@@ -536,7 +600,7 @@ def _effect_from(association: dict) -> _Effect | None:
     return size, "beta", (match["unit"] or None), match["direction"]
 
 
-def _p_value_text(association: dict) -> str | None:
+def _p_value_text(association: JsonDict) -> str | None:
     """The p-value as the Catalog curated it: `<mantissa>e<exponent>` when v2 serves the pair.
 
     v2's float `p_value` is `0.0` past float64's range and `2.9999999999999997e-29` for `3e-29`; the
@@ -569,45 +633,67 @@ def _verbatim_or_none(value: object) -> str | None:
     return None if not text or text == _V2_NO_VALUE else text
 
 
-def _first_link(association: dict, name: str) -> str | None:
-    link = ((association.get("_links") or {}).get(name) or {}).get("href")
-    return str(link).split("{")[0] if link else None
+def _first_link(association: JsonDict, name: str) -> str | None:
+    try:
+        links = _json_object(association.get("_links"), expected="_links", null_as_empty=True)
+        if name not in links:
+            return None
+        link = _json_object(links[name], expected=f"a {name} link")
+        href = _json_text(link.get("href"), expected=f"{name}.href", nullable=False).split("{")[0]
+        if not href.strip():
+            raise UnexpectedJsonShape(f"Expected a nonempty {name}.href")
+    except UnexpectedJsonShape as exc:
+        raise GwasError(f"GWAS Catalog links: {exc}") from exc
+    return href
 
 
-def _ancestry(payload: dict) -> str | None:
+def _ancestry(payload: JsonDict) -> str | None:
     """The study's ancestral groups from v2's `/studies/<accession>/ancestries`, every stage, sorted.
 
     `NR` is the study not reporting one, an absence, so a study whose every group is `NR` has a null
     ancestry rather than the string "NR".
     """
-    entries = (payload.get("_embedded") or {}).get("ancestries") or []
-    groups = {
-        str(g.get("ancestral_group") or "").strip()
-        for entry in entries
-        if isinstance(entry, dict)
-        for g in (entry.get("ancestral_groups") or [])
-        if isinstance(g, dict)
-    }
+    try:
+        entries = _json_object(payload.get("_embedded"), expected="_embedded", null_as_empty=True).get(
+            "ancestries"
+        )
+        groups: set[str] = set()
+        for raw in _json_array(entries, expected="ancestries", null_as_empty=True):
+            entry = _json_object(raw, expected="an ancestries entry")
+            for item in _json_array(
+                entry.get("ancestral_groups"), expected="ancestral_groups", null_as_empty=True
+            ):
+                group = _json_object(item, expected="an ancestral_groups entry")
+                label = _json_text(group.get("ancestral_group"), expected="ancestral_group")
+                if label:
+                    groups.add(label.strip())
+    except UnexpectedJsonShape as exc:
+        raise GwasError(f"GWAS Catalog ancestry: {exc}") from exc
     named = sorted(g for g in groups if g and g.upper() != _NOT_REPORTED)
     return ", ".join(named) or None
 
 
-def _trait_facts(association: dict) -> dict[str, str | None]:
+def _trait_facts(association: JsonDict) -> dict[str, str | None]:
     """The EFO trait label(s) and id(s) v2 carries on the association, joined in the same order.
 
     `trait` is the EFO label (`efo_trait`), the same thing the legacy efoTraits link served, kept
     parallel to `trait_efo_id`. v2's `reported_trait` is the study's own wording and is not read.
     """
-    traits = [t for t in (association.get("efo_traits") or []) if isinstance(t, dict)]
-    labels = [str(t.get("efo_trait") or "").strip() for t in traits]
-    ids = [str(t.get("efo_id") or "").strip() for t in traits]
+    try:
+        labels, ids = [], []
+        for item in _json_array(association.get("efo_traits"), expected="efo_traits", null_as_empty=True):
+            trait = _json_object(item, expected="an efo_traits entry")
+            labels.append((_json_text(trait.get("efo_trait"), expected="efo_trait") or "").strip())
+            ids.append((_json_text(trait.get("efo_id"), expected="efo_id") or "").strip())
+    except UnexpectedJsonShape as exc:
+        raise GwasError(f"GWAS Catalog traits: {exc}") from exc
     return {
         "trait": ", ".join(x for x in labels if x) or None,
         "trait_efo_id": ", ".join(x for x in ids if x) or None,
     }
 
 
-def _merge_key(row: GwasEffectRow) -> tuple:
+def _merge_key(row: GwasEffectRow) -> RowKey:
     """What makes two rows the same row: the Catalog's own association id.
 
     **Per record, not per variant.** Skipping every rsID an existing row mentions is the shape that
@@ -621,7 +707,7 @@ def _merge_key(row: GwasEffectRow) -> tuple:
     return merge_key(row)
 
 
-def _sort_key(row: GwasEffectRow) -> tuple:
+def _sort_key(row: GwasEffectRow) -> tuple[str, ...]:
     """Deterministic emission order (Principle 7). Every component is a string so a null sorts
     beside a value rather than raising — a row whose study published no accession is legal."""
     return (
@@ -708,10 +794,12 @@ def _module_subjects(spec_dir: Path) -> list[tuple[str, str]]:
     return sorted(seen.items())
 
 
-def _page_request_count(catalog: object, *, returned: int = 0, size_refusals: int = 0) -> int:
-    """Only our client measures attempts. A stand-in exposes the answers since the run began."""
-    if isinstance(catalog, _OWN_CLIENT):
-        return catalog._page_requests
+def _page_request_count(catalog: GwasClient, *, returned: int = 0, size_refusals: int = 0) -> int:
+    """Use attempts when available, otherwise the answers and refusals since the run began."""
+    # Check the capability, even on a stand-in. Checking against GwasCatalogClient itself would
+    # raise TypeError when a test or consumer replaces the constructor with a factory (RM616).
+    if isinstance(catalog, _PageCounter):
+        return catalog.page_requests
     return returned + size_refusals
 
 
@@ -721,7 +809,7 @@ def enrich_gwas(
     mode: str = "best_effort",
     offline: bool = False,
     write: bool = True,
-    client: GwasCatalogClient | None = None,
+    client: GwasClient | None = None,
     dataset: str | None = None,
     declared_use: str = "unstated",
     study_facts: bool = True,
@@ -744,7 +832,7 @@ def enrich_gwas(
     `mode` is the severity ladder the CLI's `--strict` sets, and it is deliberately **not** about
     `missing`: see the block above the strict gate for why the Catalog's empty
     answer is a fact rather than a shortfall, and what `strict` reads instead. An exhausted page
-    read timeout triggers a warning and contributes no rows for that rsID, even from earlier
+    read timeout warns, leaves the rsID in `unanswered` and contributes no rows for it, even from earlier
     pages. Every `strict` refusal leaves the table and its licence row untouched.
     """
     spec_dir = Path(spec_dir)
@@ -881,8 +969,8 @@ def enrich_gwas(
             p_value_underflows=len(underflows),
             unusable=unusable,
             unparsed_effects=len(unparsed),
+            unanswered=unanswered,
         )
-        result._unanswered = unanswered
 
         # **What `mode` means here, and why it is not `missing`** (RM100). The parameter was
         # accepted and never read while the CLI advertised `--strict` as a severity ladder, so the
@@ -941,14 +1029,16 @@ def enrich_gwas(
                 out,
                 output_path,
                 # Labelled by the release every committed row states, not by this run's alone (RM373).
-                before_commit=lambda: record_table_sources(
-                    table_datasets(out, release=lambda row: stated_release(row.dataset, GWAS_LANE)),
-                    "gwas_effect",
-                    spec_dir,
-                    error=GwasError,
-                    # A routine merge declares nothing, so it retires no licence row (RM383).
-                    answered_every_row=False,
-                    declared_use=declared_use,
+                before_commit=_on_commit(
+                    lambda: record_table_sources(
+                        table_datasets(out, release=lambda row: stated_release(row.dataset, GWAS_LANE)),
+                        "gwas_effect",
+                        spec_dir,
+                        error=GwasError,
+                        # A routine merge declares nothing, so it retires no licence row (RM383).
+                        answered_every_row=False,
+                        declared_use=declared_use,
+                    )
                 ),
             )
     finally:
@@ -968,7 +1058,7 @@ def _warn_unanswered(unanswered: list[str]) -> None:
 
 
 def _build_row(
-    association: dict,
+    association: JsonDict,
     *,
     rsid: str,
     variant_key: str,
@@ -985,14 +1075,35 @@ def _build_row(
     `ValidationError` is caught narrowly and reported as a skip rather than allowed to escape as a
     pydantic traceback: a CLI printing one has told the operator nothing they can act on.
     """
-    association_id = association.get("association_id")
+    try:
+        association_id = association.get("association_id")
+        if not isinstance(association_id, str):
+            _json_number(association_id, expected="association_id", integer=True)
+        for field_name in ("range", "accession_id", "pubmed_id", "beta"):
+            _json_text(association.get(field_name), expected=field_name)
+        for field_name in ("p_value", "pvalue_mantissa", "or_per_copy_num"):
+            _json_number(association.get(field_name), expected=field_name)
+        _json_number(association.get("pvalue_exponent"), expected="pvalue_exponent", integer=True)
+        frequency = association.get("risk_frequency")
+        if not isinstance(frequency, str):
+            _json_number(frequency, expected="risk_frequency")
+    except UnexpectedJsonShape as exc:
+        raise GwasError(f"GWAS Catalog association for {rsid}: {exc}") from exc
     if association_id is None:
         self_link = _first_link(association, "self")
         association_id = self_link.rstrip("/").rpartition("/")[2] if self_link else None
     if association_id is None or not str(association_id).strip():
         return None
 
-    reported_rsid, effect_allele = _allele_for(association.get("snp_effect_allele") or [], rsid)
+    try:
+        reported_rsid, effect_allele = _allele_for(
+            _json_array(
+                association.get("snp_effect_allele"), expected="snp_effect_allele", null_as_empty=True
+            ),
+            rsid,
+        )
+    except UnexpectedJsonShape as exc:
+        raise GwasError(f"GWAS Catalog association {association_id}: {exc}") from exc
     effect = _effect_from(association)
     if effect is None:
         unparsed.append(str(association_id))

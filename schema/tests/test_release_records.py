@@ -685,7 +685,9 @@ def test_the_corrections_with_an_unstated_reach_are_exactly_the_ones_presence_ca
     defaulting to unstated. RM121's pair was the first shape the grammar cannot express: every module
     carries `stats.genes`, and the wrong value sat on the modules whose lead table named no gene.
     0.8.0 adds two more, each decided at the cut: RM363's contig spelling sat on modules that wrote
-    `chr` on four tables, and RM361's `:None` key on positional rows with no `ref`."""
+    `chr` on four tables, and RM361's `:None` key on positional rows with no `ref`. 0.13.0 adds RM545's: the
+    signature moved on modules holding a DOI or CURIE cell spelled off its key form, a spelling no manifest path
+    records."""
     unstated = {key for key, change in _shipped_corrections().items() if change.requires is None}
     assert unstated == {
         ("0.6.6", "stats.genes"),
@@ -693,6 +695,7 @@ def test_the_corrections_with_an_unstated_reach_are_exactly_the_ones_presence_ca
         ("0.8.0", "studies.csv,haplotypes.csv,pharm_variants.csv,heteroplasmy.csv:chrom"),
         ("0.8.0", "studies.parquet,haplotypes.parquet,pharm_variants.parquet,heteroplasmy.parquet"),
         ("0.8.0", "haplotypes.parquet"),
+        ("0.13.0", "content_signature"),
     }
 
 

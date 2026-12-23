@@ -44,7 +44,7 @@ def _carried_records(
         lines = handle.readlines()
     reader = csv.reader(lines)
     fields = [name.strip() for name in next(reader)]
-    header = "".join(lines[: reader.line_num])
+    header: str | None = "".join(lines[: reader.line_num])
     previous = iter(recorded)
     raw: dict[int, str] = {}
     start = reader.line_num
@@ -102,6 +102,7 @@ def _write_resolution_csv(
     therefore not a claim about a source — it names none, and no licence row lands with it — but the
     record that `enrich` ran and placed nothing, which those passes then answer as nothing to ask.
     """
+    raw: dict[int, str]
     fields, header, raw = _FIELDNAMES, None, {}
     if preserve and set(preserve) == {id(r) for r in rows} == {id(r) for r in recorded}:
         # No replacement and no pruning. Preserve the whole input, including record order,

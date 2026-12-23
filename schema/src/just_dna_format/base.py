@@ -28,8 +28,18 @@ imports it back, so it introduces no cycle.
 """
 
 import re
+from collections.abc import Mapping
 from functools import cache
-from typing import Any, ClassVar, NamedTuple, get_args
+from typing import (
+    ClassVar,
+    NamedTuple,
+    NotRequired,
+    Protocol,
+    TypedDict,
+    TypeGuard,
+    get_args,
+    runtime_checkable,
+)
 
 from pydantic import (
     BaseModel,
@@ -40,6 +50,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from pydantic.config import JsonDict
 from pydantic.fields import FieldInfo
 
 from just_dna_format.alleles import (
@@ -78,7 +89,7 @@ from just_dna_format.vrs import UnsupportedBuildError, derive_vrs_allele_id
 #
 # Attached with `json_schema_extra` so the fact lives on the field itself. A hand-kept list somewhere
 # else is how `reverse_module`'s writer and a generator drift apart — see `authored_field_names`.
-COMPILER_MANAGED: dict[str, bool] = {"compiler_managed": True}
+COMPILER_MANAGED: JsonDict = {"compiler_managed": True}
 
 # ── Provenance beside a claim: authored, and outside `content_signature` ────────────────────────
 # Marker for an authored column that says *why, who or when* about the row it sits on rather than
@@ -92,7 +103,7 @@ COMPILER_MANAGED: dict[str, bool] = {"compiler_managed": True}
 # a row through `model_dump()`, and an excluded `reason` would come out empty — which the model then
 # refuses, so a drafted overlay row would fail its own compile. So this marker is read in exactly
 # one place, `integrity.content_signature`, and `model_dump()` stays complete.
-OUTSIDE_CONTENT_IDENTITY: dict[str, bool] = {"outside_content_identity": True}
+OUTSIDE_CONTENT_IDENTITY: JsonDict = {"outside_content_identity": True}
 
 
 # ── An allele cell whose grammar is case-insensitive, folded for content identity only ─────────
@@ -112,7 +123,7 @@ OUTSIDE_CONTENT_IDENTITY: dict[str, bool] = {"outside_content_identity": True}
 # no case-insensitivity to inherit, so folding it would collapse two values that genuinely differ.
 # The marker therefore tracks the *validator*, not the word "allele" — measured field by field, and a
 # test re-measures the equality rather than trusting this comment.
-CASE_INSENSITIVE_ALLELE: dict[str, bool] = {"case_insensitive_allele": True}
+CASE_INSENSITIVE_ALLELE: JsonDict = {"case_insensitive_allele": True}
 
 
 def case_insensitive_allele_fields(model: type[BaseModel]) -> frozenset[str]:
@@ -169,7 +180,7 @@ def authored_field_names(model: type[BaseModel]) -> list[str]:
 # definition time makes that drift impossible by construction.
 #
 # `sorted(...)` of `str` keeps the marker JSON-serializable, so `model_json_schema()` still builds.
-def accepts_none(annotation: Any) -> bool:
+def accepts_none(annotation: object) -> bool:
     """Does this annotation admit `None`? (`Optional[str]` yes; a defaulted bare `str`/`bool` no.)"""
     return annotation is type(None) or type(None) in get_args(annotation)
 
@@ -202,7 +213,7 @@ def vocabulary(
     *,
     closed: bool = True,
     notes: dict[str, str] | None = None,
-) -> dict[str, object]:
+) -> JsonDict:
     """Mark a field as drawn from `options`, for tools that offer an author the valid values.
 
     `closed=True` means a validator rejects anything outside the set; `closed=False` marks the
@@ -226,7 +237,7 @@ def vocabulary(
     Omitted from the marker when there is none, so the shape of the 20-odd vocabularies that need no
     prose is unchanged. Members keep their declaration order rather than being sorted: it is the
     reading order the constant was written in, and it is as deterministic as `sorted(options)` is."""
-    marker: dict[str, object] = {"name": name, "options": sorted(options), "closed": closed}
+    marker: JsonDict = {"name": name, "options": [*sorted(options)], "closed": closed}
     if notes:
         marker["notes"] = dict(notes)
     return {"vocabulary": marker}
@@ -264,7 +275,7 @@ SHARED_VOCABULARY_NOTES: dict[str, dict[str, str]] = dict.fromkeys(
 )
 
 
-def since(version: str) -> dict[str, object]:
+def since(version: str) -> JsonDict:
     """Mark the release a field first appeared in — `Field(json_schema_extra=since("0.6.5"))` (RM146).
 
     **The finding this answers.** A module authored on 0.6.6 was sent to a deployment running 0.6.1,
@@ -304,8 +315,8 @@ def field_first_seen(model: type[BaseModel]) -> dict[str, str]:
     found: dict[str, str] = {}
     for name, field in model.model_fields.items():
         extra = field.json_schema_extra
-        if isinstance(extra, dict) and isinstance(extra.get("first_seen"), str):
-            found[name] = extra["first_seen"]
+        if isinstance(extra, dict) and isinstance(version := extra.get("first_seen"), str):
+            found[name] = version
     return found
 
 
@@ -406,23 +417,55 @@ class PairedFields(BaseModel):
         return self
 
 
-def field_vocabularies(model: type[BaseModel]) -> dict[str, dict]:
+class Vocabulary(TypedDict):
+    """One field's vocabulary marker, as `vocabulary()` writes it and `field_vocabularies` returns it."""
+
+    name: str
+    options: list[str]
+    closed: bool
+    notes: NotRequired[dict[str, str]]
+
+
+def _is_vocabulary(marker: object) -> TypeGuard[Vocabulary]:
+    if not isinstance(marker, dict):
+        return False
+    options = marker.get("options")
+    notes = marker.get("notes", {})
+    return (
+        isinstance(marker.get("name"), str)
+        and isinstance(marker.get("closed"), bool)
+        and isinstance(options, list)
+        and all(isinstance(option, str) for option in options)
+        and isinstance(notes, dict)
+        and all(isinstance(k, str) and isinstance(v, str) for k, v in notes.items())
+    )
+
+
+def field_vocabularies(model: type[BaseModel]) -> dict[str, Vocabulary]:
     """`{field_name: {name, options, closed[, notes]}}` for every vocabulary-bound field of `model`.
 
     The single route to "what may this cell contain" — `authoring_reference()` and any authoring tool
     read it, and neither keeps a list of its own. Covers both binding sites: a field marked at its own
-    declaration, and a field whose vocabulary is enforced by `AuthoredModel`'s shared validators."""
-    found: dict[str, dict] = {}
+    declaration, and a field whose vocabulary is enforced by `AuthoredModel`'s shared validators.
+
+    A `vocabulary` marker not in the shape `vocabulary()` writes raises `TypeError` naming the field,
+    rather than reaching a reader that indexes it."""
+    found: dict[str, Vocabulary] = {}
     for name, field in model.model_fields.items():
         marker = (
             field.json_schema_extra.get("vocabulary") if isinstance(field.json_schema_extra, dict) else None
         )
-        if isinstance(marker, dict):
-            found[name] = marker
-        elif name in SHARED_VOCABULARIES:
-            found[name] = vocabulary(
-                name, SHARED_VOCABULARIES[name], notes=SHARED_VOCABULARY_NOTES.get(name)
-            )["vocabulary"]
+        if marker is None and name in SHARED_VOCABULARIES:
+            marker = vocabulary(name, SHARED_VOCABULARIES[name], notes=SHARED_VOCABULARY_NOTES.get(name))[
+                "vocabulary"
+            ]
+        if marker is None:
+            continue
+        if not _is_vocabulary(marker):
+            raise TypeError(
+                f"{model.__name__}.{name} has a vocabulary marker not in the shape vocabulary() writes"
+            )
+        found[name] = marker
     return found
 
 
@@ -504,7 +547,7 @@ def coordinate_key(chrom: str | None, start: int | None, ref: str | None, alts: 
 IDENTITY_FIELDS: tuple[str, ...] = ("rsid", "chrom", "start", "ref", "alts")
 
 
-def stamped_identity_field(description: str, *, default: Any = None, first_seen: str) -> Any:
+def stamped_identity_field[T](description: str, *, default: T | None = None, first_seen: str) -> T | None:
     """A `Field(...)` for a compiler-stamped column that is not part of the authored content.
 
     Three properties, and the middle one is the non-obvious one:
@@ -544,7 +587,7 @@ def stamped_identity_field(description: str, *, default: Any = None, first_seen:
     )
 
 
-def reject_compiler_filled(data: object, fields: dict[str, Any], *, what: str) -> None:
+def reject_compiler_filled(data: object, fields: Mapping[str, FieldInfo], *, what: str) -> None:
     """Refuse an **identity** column this model has the compiler fill (RM43), with a diagnosis.
 
     `alts` is the only such column today: authored and required on `variants.csv`, authored and
@@ -587,6 +630,17 @@ def authored_identity(row: "AuthoredModel") -> list[str]:
     return [name for name in IDENTITY_FIELDS if name in fields and getattr(row, name) is not None]
 
 
+@runtime_checkable
+class _StampedRow(Protocol):
+    authored_ident: list[str] | None
+    variant_key: str | None
+    rsid: str | None
+    chrom: str | None
+    start: int | None
+    ref: str | None
+    alts: str | None
+
+
 def stamp_identity(row: "AuthoredModel", *, keys_on_alts: bool, freeze_authored: bool) -> None:
     """Stamp `variant_key` (and, at construction, `authored_ident`) onto a positional row.
 
@@ -602,25 +656,29 @@ def stamp_identity(row: "AuthoredModel", *, keys_on_alts: bool, freeze_authored:
     re-derives the *key* only, because the assembly changes what a coordinate means and cannot change
     what the author wrote.
     """
+    if not isinstance(row, _StampedRow):
+        raise TypeError(
+            f"{type(row).__name__} declares no identity columns, so it has no variant_key to stamp"
+        )
     if freeze_authored:
         row.authored_ident = authored_identity(row)
     authored = set(row.authored_ident or ())
 
-    def cell(name: str) -> Any:
-        return getattr(row, name, None) if name in authored else None
+    rsid = row.rsid if "rsid" in authored else None
+    start = row.start if "start" in authored else None
 
     # A row that names no variant at all keys as `None` — the pre-0.5 `heteroplasmy.csv` shape, where
     # the bins are about a gene. The two PGx models forbid it by validator (rsid, or chrom+start), so
     # for them this branch is unreachable and the key is always a string.
-    if cell("rsid") is None and cell("start") is None:
+    if rsid is None and start is None:
         row.variant_key = None
         return
     row.variant_key = derive_variant_key(
-        cell("rsid"),
-        cell("chrom"),
-        cell("start"),
-        cell("ref"),
-        cell("alts") if keys_on_alts else None,
+        rsid,
+        row.chrom if "chrom" in authored else None,
+        start,
+        row.ref if "ref" in authored else None,
+        row.alts if keys_on_alts and "alts" in authored else None,
         build=row.genome_build,
     )
 
@@ -771,6 +829,9 @@ class AuthoredModel(PairedFields):
     #: injected rather than authored, and a check that drops rows must never rewrite injected facts.
     ALLELE_COLUMNS: ClassVar[tuple[str, ...]] = ()
 
+    # TABLE_KINDS models declare this themselves. A default would hide a missing declaration.
+    HAPLOTYPE_NAME_COLUMNS: ClassVar[tuple[str, ...]]
+
     #: The module's declared assembly, **injected by the loader, never authored**.
     #:
     #: A coordinate is not absolute, so any row that derives an identity from one needs to know which
@@ -801,7 +862,7 @@ class AuthoredModel(PairedFields):
         would invite it being done anywhere. `just_dna_compiler.compiler._load_csv_rows` is the caller.
 
         A model that stamps an identity (`_KEY_INCLUDES_ALTS` set) re-derives its `variant_key` here,
-        which is this loader's answer to the problem `_restamp_for_build` solves for `VariantRow` one
+        which is this loader's answer to the problem `restamp_for_build` solves for `VariantRow` one
         tier up: a row is constructed from a CSV dict where `module_spec.yaml` is not in scope, so the
         key it froze at construction took `derive_variant_key`'s GRCh38 default. Doing it at the point
         the build arrives means a positional table needs no compiler-side correction pass at all.
@@ -810,8 +871,7 @@ class AuthoredModel(PairedFields):
         must hear.
         """
         self._genome_build = genome_build
-        if type(self)._KEY_INCLUDES_ALTS is not None:
-            stamp_identity(self, keys_on_alts=self._KEY_INCLUDES_ALTS, freeze_authored=False)
+        self._stamp_if_positional(freeze_authored=False)
         return self
 
     #: Alternative sets of columns, any ONE of which satisfies the row's identity requirement.
@@ -884,7 +944,7 @@ class AuthoredModel(PairedFields):
         "direction", "clin_sig", "stat_significance", "evidence_level", "source_element", check_fields=False
     )
     @classmethod
-    def _validate_shared_vocabulary(cls, v: str | None, info: ValidationInfo) -> str | None:
+    def _validate_shared_vocabulary(cls, v: str | None, info: ValidationInfo[object]) -> str | None:
         name = info.field_name or ""
         return check_vocab(v, SHARED_VOCABULARIES[name], name)
 
@@ -895,7 +955,7 @@ class AuthoredModel(PairedFields):
 
     @field_validator("source_field", "callable_from", "quality_from", check_fields=False)
     @classmethod
-    def _validate_vcf_field_pointer(cls, v: str | None, info: ValidationInfo) -> str | None:
+    def _validate_vcf_field_pointer(cls, v: str | None, info: ValidationInfo[object]) -> str | None:
         # Three columns point into a VCF the same way: `source_field` (where the measured quantity is,
         # on the binning tables), `callable_from` (where the callability signal is, on VariantRow) and
         # `quality_from` (which confidence field the row's `min_quality` floor is stated against).
@@ -1025,9 +1085,13 @@ class AuthoredModel(PairedFields):
         Like that one it runs at construction, so `model_copy` does not re-run it and the frozen key
         survives whatever resolution fills in afterwards.
         """
-        if type(self)._KEY_INCLUDES_ALTS is not None:
-            stamp_identity(self, keys_on_alts=self._KEY_INCLUDES_ALTS, freeze_authored=True)
+        self._stamp_if_positional(freeze_authored=True)
         return self
+
+    def _stamp_if_positional(self, *, freeze_authored: bool) -> None:
+        keys_on_alts = type(self)._KEY_INCLUDES_ALTS
+        if keys_on_alts is not None:
+            stamp_identity(self, keys_on_alts=keys_on_alts, freeze_authored=freeze_authored)
 
 
 class ConclusionRegisters(AuthoredModel):

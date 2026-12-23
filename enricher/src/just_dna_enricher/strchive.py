@@ -50,22 +50,23 @@ from pathlib import Path
 
 from just_dna_compiler.compiler import load_csv_rows
 
-# `_bin_groups` is private and imported anyway, deliberately. The group key it builds —
+# Use the public `bin_groups` partition directly. The group key it builds —
 # `_KEY_FIELDS + (trait_efo_id,)`, with `unresolved` rows dropped — is the partition the overlap rule
 # is enforced over, and its own docstring says why a second copy is the thing to avoid: a check that
 # grouped differently would be answering this question against a partition nothing else uses. The
-# alternative was a one-line public alias in `binning`, and this round's items are barred from editing
-# `schema/` beyond flipping their own attestation member.
+# original check could not add a public alias in `binning` because schema edits were limited to
+# its own attestation member. The partition itself is now public.
 from just_dna_format.binning import (
     MeasureBinRow,
     RepeatAlleleRow,
-    _bin_groups,
+    bin_groups,
     format_group_key,
     resolve_tiling,
 )
 from just_dna_format.manifest import VerificationRecord
 from just_dna_format.snapshot import read_release
 from just_dna_format.spelling import gene_key
+from pydantic.config import JsonDict
 
 from just_dna_enricher.lane_io import LaneInspectionError, is_directory, readable_file
 from just_dna_enricher.locations import (
@@ -73,7 +74,15 @@ from just_dna_enricher.locations import (
     STRCHIVE_CATALOGUE_FILENAME,
     resolve_strchive_reference,
 )
-from just_dna_enricher.net import EndpointRetired, could_not_ask_reason
+from just_dna_enricher.net import (
+    EndpointRetired,
+    UnexpectedJsonShape,
+    _json_array,
+    _json_number,
+    _json_object,
+    _json_text,
+    could_not_ask_reason,
+)
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
 logger = logging.getLogger(__name__)
@@ -86,7 +95,7 @@ SOURCE_NAME = "strchive"
 
 #: The provenance file a built snapshot carries beside the catalogue.
 
-#: The authored table this check reads. One name rather than a `_TABLE_KINDS` lookup, because the
+#: The authored table this check reads. One name rather than a `TABLE_KINDS` lookup, because the
 #: check is *about* this kind: `RepeatAlleleRow` is the only binning kind a repeat catalogue speaks to.
 REPEAT_ALLELES_CSV = "repeat_alleles.csv"
 
@@ -246,10 +255,11 @@ def _number_cell(raw: object, what: str) -> float | None:
     """
     if raw is None or raw == "":
         return None
-    if isinstance(raw, bool):
-        raise StrchiveError(f"{what} is a boolean: {raw!r}")
+    if not isinstance(raw, str):
+        number = _json_number(raw, expected=what)
+        return float(number) if number is not None else None
     try:
-        return float(raw)  # type: ignore[arg-type]
+        return float(raw)
     except (TypeError, ValueError) as exc:
         raise StrchiveError(f"{what} is not a number: {raw!r}") from exc
 
@@ -264,55 +274,69 @@ def _count_cell(raw: object, what: str) -> int | None:
     return int(value)
 
 
-def _strings(raw: object) -> tuple[str, ...]:
+def _strings(raw: object, *, expected: str) -> tuple[str, ...]:
     if raw is None:
         return ()
     if isinstance(raw, str):
         raw = [raw]
-    if isinstance(raw, list):
-        return tuple(word for item in raw if item and (word := str(item).strip()))
-    raise StrchiveError(f"expected a string or a list of strings, got {type(raw).__name__}")
+    return tuple(
+        word
+        for item in _json_array(raw, expected=expected)
+        if (word := _json_text(item, expected=expected, nullable=False).strip())
+    )
 
 
-def parse_locus(record: dict) -> StrchiveLocus:
+def parse_locus(record: JsonDict) -> StrchiveLocus:
     """One catalogue record → the reduced locus, or a refusal naming what was wrong with it."""
-    gene = (record.get("gene") or "").strip()
-    locus_id = (record.get("id") or "").strip()
-    if not gene or not locus_id:
-        raise StrchiveError(f"a catalogue record carries no id/gene: {record.get('id')!r}")
-    bands: list[Band] = []
-    for name in BAND_NAMES:
-        lo = _number_cell(record.get(f"{name}_min"), f"{locus_id} {name}_min")
-        hi = _number_cell(record.get(f"{name}_max"), f"{locus_id} {name}_max")
-        # A band with neither bound is absent, not an open interval covering the axis. Twelve of the
-        # published loci state no bands at all, and reading those as "benign everywhere" would have
-        # the check report a disagreement against a claim the source never made.
-        if lo is None and hi is None:
-            continue
-        bands.append(Band(name, lo, hi))
-    structure = tuple(
-        (
-            str(item.get("motif") or ""),
-            _count_cell(item.get("count"), f"{locus_id} locus_structure count"),
-            str(item.get("type") or ""),
+    try:
+        record = _json_object(record, expected="a locus record")
+        gene = (_json_text(record.get("gene"), expected="gene JSON text", nullable=False) or "").strip()
+        locus_id = (_json_text(record.get("id"), expected="id JSON text", nullable=False) or "").strip()
+        disease = (_json_text(record.get("disease"), expected="disease JSON text") or "").strip()
+        items = _json_array(
+            record.get("locus_structure"), expected="a locus_structure list", null_as_empty=True
         )
-        for item in (record.get("locus_structure") or [])
-        if isinstance(item, dict)
-    )
-    ref_copies = _number_cell(record.get("ref_copies"), f"{locus_id} ref_copies")
-    return StrchiveLocus(
-        locus_id=locus_id,
-        gene=gene,
-        reference_motifs=_strings(record.get("pathogenic_motif_reference_orientation")),
-        gene_motifs=_strings(record.get("pathogenic_motif_gene_orientation")),
-        bands=tuple(bands),
-        mondo=_strings(record.get("mondo")),
-        ref_copies=ref_copies,
-        locus_structure=structure,
-        disease=(record.get("disease") or "").strip() or None,
-        evidence=_strings(record.get("evidence")),
-        inheritance=_strings(record.get("inheritance")),
-    )
+        if not gene or not locus_id:
+            raise StrchiveError(f"a catalogue record carries no id/gene: {record.get('id')!r}")
+        bands: list[Band] = []
+        for name in BAND_NAMES:
+            lo = _number_cell(record.get(f"{name}_min"), f"{locus_id} {name}_min")
+            hi = _number_cell(record.get(f"{name}_max"), f"{locus_id} {name}_max")
+            # A band with neither bound is absent, not an open interval covering the axis. Twelve of the
+            # published loci state no bands at all, and reading those as "benign everywhere" would have
+            # the check report a disagreement against a claim the source never made.
+            if lo is None and hi is None:
+                continue
+            bands.append(Band(name, lo, hi))
+        structure = tuple(
+            (
+                _json_text(item.get("motif"), expected="locus_structure motif") or "",
+                _count_cell(item.get("count"), f"{locus_id} locus_structure count"),
+                _json_text(item.get("type"), expected="locus_structure type") or "",
+            )
+            for item in (_json_object(raw, expected="a locus_structure entry") for raw in items)
+        )
+        ref_copies = _number_cell(record.get("ref_copies"), f"{locus_id} ref_copies")
+        return StrchiveLocus(
+            locus_id=locus_id,
+            gene=gene,
+            reference_motifs=_strings(
+                record.get("pathogenic_motif_reference_orientation"),
+                expected="pathogenic_motif_reference_orientation",
+            ),
+            gene_motifs=_strings(
+                record.get("pathogenic_motif_gene_orientation"), expected="pathogenic_motif_gene_orientation"
+            ),
+            bands=tuple(bands),
+            mondo=_strings(record.get("mondo"), expected="mondo"),
+            ref_copies=ref_copies,
+            locus_structure=structure,
+            disease=disease or None,
+            evidence=_strings(record.get("evidence"), expected="evidence"),
+            inheritance=_strings(record.get("inheritance"), expected="inheritance"),
+        )
+    except UnexpectedJsonShape as exc:
+        raise StrchiveError(f"STRchive locus: {exc}") from exc
 
 
 def load_strchive_catalogue(path: Path) -> StrchiveCatalogue:
@@ -353,7 +377,7 @@ def load_strchive_catalogue(path: Path) -> StrchiveCatalogue:
             release.source_url if isinstance(release.source_url, str) and release.source_url else None
         )
     return StrchiveCatalogue(
-        loci=tuple(parse_locus(record) for record in payload if isinstance(record, dict)),
+        loci=tuple(parse_locus(record) for record in payload),
         dataset=dataset,
         source_url=source_url,
         path=path,
@@ -376,13 +400,16 @@ def _evidence_by_locus(path: Path | None) -> dict[str, tuple[str, ...]] | None:
     except OSError as exc:
         logger.warning("%s", LaneInspectionError(path, exc))
         return None
-    if not isinstance(payload, list):
+    try:
+        entries = _json_array(payload, expected="a STRchive catalogue")
+        return {
+            _json_text(record.get("id"), expected="locus id", nullable=False).strip(): _strings(
+                record.get("evidence"), expected="evidence"
+            )
+            for record in (_json_object(item, expected="a locus record") for item in entries)
+        }
+    except UnexpectedJsonShape:
         return None
-    return {
-        str(record.get("id") or "").strip(): _strings(record.get("evidence"))
-        for record in payload
-        if isinstance(record, dict)
-    }
 
 
 # ── The comparison ──────────────────────────────────────────────────────────────────────────────
@@ -424,7 +451,7 @@ class BandFinding:
     """One difference between an authored bin group and the catalogue locus it was compared against."""
 
     kind: str
-    group_key: tuple
+    group_key: tuple[str | float | None, ...]
     locus_id: str
     value: float | None = None
     source_value: float | None = None
@@ -446,11 +473,11 @@ class RepeatBandResult:
 
     findings: list[BandFinding] = field(default_factory=list)
     #: Group keys actually compared against a locus. The attestation's denominator.
-    compared: list[tuple] = field(default_factory=list)
+    compared: list[tuple[str | float | None, ...]] = field(default_factory=list)
     #: `(group key, sentence)` for a group nothing could be compared against. Two different sentences,
     #: because "the catalogue has never heard of this gene" and "it has the gene under another motif"
     #: send a reader to different places.
-    withheld: list[tuple[tuple, str]] = field(default_factory=list)
+    withheld: list[tuple[tuple[str | float | None, ...], str]] = field(default_factory=list)
     #: `(gene, motif)` keys several catalogue loci claim. Reported, never resolved by picking one.
     contested: list[tuple[str, str]] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
@@ -458,10 +485,10 @@ class RepeatBandResult:
     dataset: str | None = None
     #: `group key -> the effective tiling the endpoints were compared under`, so a reader can tell
     #: which reading of a shared endpoint the comparison used (`@dense-bin-boundary`).
-    tilings: dict[tuple, str | None] = field(default_factory=dict)
+    tilings: dict[tuple[str | float | None, ...], str | None] = field(default_factory=dict)
 
     @property
-    def groups_in_disagreement(self) -> set[tuple]:
+    def groups_in_disagreement(self) -> set[tuple[str | float | None, ...]]:
         """Groups carrying at least one finding — the numerator, which must not exceed `compared`."""
         return {finding.group_key for finding in self.findings}
 
@@ -524,7 +551,11 @@ def _source_cut_windows(bands: Sequence[Band]) -> list[tuple[float, float, Band,
 
 
 def compare_bands(
-    group_key: tuple, bins: Sequence[MeasureBinRow], locus: StrchiveLocus, *, tiling: str | None
+    group_key: tuple[str | float | None, ...],
+    bins: Sequence[MeasureBinRow],
+    locus: StrchiveLocus,
+    *,
+    tiling: str | None,
 ) -> list[BandFinding]:
     """One authored bin group against one catalogue locus. Reports; repairs nothing.
 
@@ -577,15 +608,15 @@ def compare_bands(
     # catalogue withholds: the source has nothing to say down there, and unknown never negates.
     module_floor = _floor(authored)
     if module_floor is not None:
-        cut = next((band for band in source if band.divides(module_floor)), None)
-        if cut is not None:
+        floor_band = next((band for band in source if band.divides(module_floor)), None)
+        if floor_band is not None:
             findings.append(
                 BandFinding(
                     "floor_only_in_module",
                     group_key,
                     locus.locus_id,
                     value=module_floor,
-                    other=cut,
+                    other=floor_band,
                     source_value=_floor(source),
                 )
             )
@@ -654,7 +685,7 @@ def check_repeat_bands(
         # `manifest.verification` block about it (`pgx.enrich_pgx`'s rule, same reasoning).
         return result
 
-    groups = _bin_groups(rows)
+    groups = bin_groups(rows)
     if not groups:
         note = (
             f"{REPEAT_ALLELES_CSV} carries only unresolved sentinel rows, so it states no band for "

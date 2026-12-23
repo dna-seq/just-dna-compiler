@@ -8,13 +8,12 @@ import sqlite3
 import threading
 import time
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from itertools import batched
 from pathlib import Path
-from typing import Any
 
 from just_dna_enricher._once import Once
 from just_dna_enricher.locations import ANSWER_STORE_FILENAME, answer_store_path
@@ -92,11 +91,11 @@ class AnswerStore:
             PRIMARY KEY (source, release, request_key)
         ) WITHOUT ROWID""")
 
-    def read(self, source: str, release: str, keys: Sequence[str]) -> dict[str, Any]:
+    def read(self, source: str, release: str, keys: Sequence[str]) -> dict[str, object]:
         """Return stored answers for these keys at this release. Unanswered keys are omitted."""
 
-        def select(db: sqlite3.Connection) -> dict[str, Any]:
-            found = {}
+        def select(db: sqlite3.Connection) -> dict[str, object]:
+            found: dict[str, object] = {}
             for chunk in batched(keys, 500, strict=False):
                 slots = ",".join("?" for _ in chunk)
                 rows = db.execute(
@@ -109,7 +108,7 @@ class AnswerStore:
 
         return self._access(select, {})
 
-    def write(self, source: str, release: str, rows: dict[str, tuple[Any, bool]]) -> None:
+    def write(self, source: str, release: str, rows: Mapping[str, tuple[object, bool]]) -> None:
         """Store this release's answered subjects together, including explicit absences."""
 
         def insert(db: sqlite3.Connection) -> None:
@@ -164,7 +163,7 @@ class AnswerRun:
         if setting is True:
             raise ValueError("answer_store takes a store, a path, False or None")
         if isinstance(setting, AnswerStore):
-            self.store = setting
+            self.store: AnswerStore | None = setting
         else:
             path = (
                 None
@@ -219,7 +218,7 @@ class SourceAnswers:
     release: str | None
     prefix: str = ""
 
-    def read(self, keys: Sequence[str], *, count_subjects: bool = True) -> dict[str, Any]:
+    def read(self, keys: Sequence[str], *, count_subjects: bool = True) -> dict[str, object]:
         """Read prefixed keys. A companion of an already counted subject passes count_subjects=False."""
         if not keys or self.release is None or self.run.store is None:
             return {}
@@ -232,7 +231,7 @@ class SourceAnswers:
         """Count the subjects sent to the live source, including those it could not answer."""
         self.run.count(self.source, self.release, live=subjects)
 
-    def write(self, rows: dict[str, tuple[Any, bool]]) -> None:
+    def write(self, rows: Mapping[str, tuple[object, bool]]) -> None:
         """Save answered subjects under their prefixed keys when the store and release are known."""
         if rows and self.release is not None and self.run.store is not None:
             self.run.store.write(self.source, self.release, {self.prefix + k: v for k, v in rows.items()})

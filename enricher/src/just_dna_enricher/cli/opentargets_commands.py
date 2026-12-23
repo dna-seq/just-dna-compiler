@@ -1,6 +1,7 @@
 """The `opentargets` group: build the Open Targets Platform snapshot lane, and fill a module from it (RM333)."""
 
 import shutil
+from collections.abc import Mapping
 from pathlib import Path
 
 import typer
@@ -132,9 +133,10 @@ def opentargets_enrich_(
         typer.secho(f"skipped: {result.skipped}", fg=typer.colors.YELLOW)
         return
     summary = summarise(result)
+    counts: Mapping[str, object] = summary
     for csv_name, _model, _layer in OWNED_TABLES:
         typer.echo(
-            f"{sidecar_path(spec, csv_name, error=OpenTargetsError)}: {summary[csv_name.removesuffix('.csv')]} row(s)"
+            f"{sidecar_path(spec, csv_name, error=OpenTargetsError)}: {counts[csv_name.removesuffix('.csv')]} row(s)"
         )
     typer.echo(
         f"dataset: {summary['dataset']}  asked: {summary['asked']}  not in release: "

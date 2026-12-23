@@ -17,7 +17,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
-from just_dna_compiler.compiler import _restamp_for_build, compile_module, validate_spec
+from just_dna_compiler.compiler import compile_module, restamp_for_build, validate_spec
 from just_dna_format.base import derive_variant_key
 from just_dna_format.spec import VariantRow
 
@@ -93,7 +93,7 @@ def test_grch38_is_untouched_and_emits_nothing(tmp_path: Path) -> None:
         chrom="6", start=_C282Y_GRCH38, ref="G", alts="A", genotype="A/A", state="risk", conclusion="c"
     )
     before = row.variant_key
-    assert _restamp_for_build([row], "GRCh38") == []
+    assert restamp_for_build([row], "GRCh38") == []
     assert row.variant_key == before
 
     spec = _spec(tmp_path, "GRCh38", _C282Y_GRCH38)
@@ -103,7 +103,7 @@ def test_grch38_is_untouched_and_emits_nothing(tmp_path: Path) -> None:
 def test_an_rsid_row_keeps_its_rsid_on_any_build() -> None:
     """Case 1 precedes the build question entirely — an rsID is not build-relative."""
     row = VariantRow(rsid="rs1800562", genotype="A/A", state="risk", conclusion="c")
-    assert _restamp_for_build([row], "GRCh37") == []
+    assert restamp_for_build([row], "GRCh37") == []
     assert row.variant_key == "rs1800562"
 
 

@@ -129,9 +129,13 @@ the rules below forbid is a *tool* writing a cell that a *check* will later comp
 lookup silently applying a value — which is a different thing from an author, of whatever kind,
 deciding it.
 
-The cells no tool fills: `genotype` (sources publish alleles, not genotypes), `state` where the
-record is uncertain, `weight`/`direction`/`effect_size`, `trait_efo_id`, `conclusion`, and the two
-provenance locators.
+The author decides `genotype` where zygosity is open, `state` where the record is uncertain,
+`weight`/`effect_size`, `trait_efo_id`, the interpretation in `conclusion`, and the two provenance
+locators. The author also decides `direction` unless the drafter can transcribe it. CIViC states an
+evidence direction. ClinVar, MITOMAP and PubMind state a direction through the definite calls that
+fold to `state=risk` or `neutral`. Since 0.13 those three drafters write that direction beside
+`state`, with `stat_significance=unknown`. A `state` placeholder leaves both axes blank.
+The compiler passes through the authored cells and never fills a blank `direction` from `state`.
 
 **Where a machine-held effect size goes instead (0.6, RM90).** This rule is the one a consumer asked to
 have relaxed — fill `weight` from a GWAS effect where the authored cell is null — and the answer is a
@@ -448,6 +452,7 @@ deletion it recommends is now free.
 | `gene_validity.csv`, `clinical_assertions.csv` | merge, per the governing sidecar rule — ENRICHER.md does not restate it for these two 0.6 passes | the source published a newer release | curator overrides |
 | `gwas_effects.csv` | merges on `association_id` | the catalog published new associations | curator overrides |
 | `licensing.csv` (`sources.csv`) | never clobbers a row — **except** that `withdraw_stale_dataset` blanks `dataset` when rows were actually added, and `draft_digest` is re-stamped explicitly | rarely; the two machine-owned columns maintain themselves | the curator's hand-written terms, which is exactly what never-clobber protects. **Outside the overlay's covered set**, deliberately — it is the one derived table a human is told to write |
+| `draft_rows.csv` | adds the projections drafted from each release | keep it local and never edit it | deleting it loses per-row provenance. Publish and reverse omit it, so downloaded and reversed modules use the whole-table digest |
 | `verification.json` | replaces **per check**, and never erases a check this run did not put | never by hand | the record of every other check |
 
 Two more rules that only bite on a second pass:
@@ -493,7 +498,10 @@ so a re-draft after a human filled a stubbed `genotype` adds nothing rather than
 
 And the provenance columns maintain themselves in a specific, non-obvious way. `SourceRow.dataset`
 names the release the annotations were copied from, and `draft_digest` is a hash of the drafted
-column. Together they let the ClinVar cross-check skip a comparison that could not fail:
+column. Since 0.13 a local `draft_rows.csv` takes precedence for a source with a matching
+licence release. ClinVar skips when every claim is a copy. On a mixed table the concordance
+keeps all calls and verification counts only independent comparisons. Without the local record
+the ClinVar cross-check uses the two licence columns as follows.
 
 | what the module records | what the `clin_sig` check does |
 |---|---|
@@ -744,7 +752,7 @@ Stated plainly, because each of these is currently an absence a reader has to in
   linking it to the version before it — no parent digest, no previous `content_signature`. The
   registry knows the history; a module handed to you on a disk does not.
 - **Nothing notifies a consumer.** Both acquisition paths are pull. One of them had no version to pull
-  against at all (§6.8) — [RM84](ROADMAP_0_13.md#rm84--a-module-has-no-version-identity-on-the-discovery-path-and-the-publisher-is-the-half-we-own),
+  against at all (§6.8) — [RM84](ROADMAP_0_14.md#rm84--a-module-has-no-version-identity-on-the-discovery-path-and-the-publisher-is-the-half-we-own),
   whose publisher half shipped in 0.6: the path can now express a version. It is still pull, and the
   reader half is the consumer's.
 - **No results are traceable to the module version that produced them** (§6.8), which is the missing

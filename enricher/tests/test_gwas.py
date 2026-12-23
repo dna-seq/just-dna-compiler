@@ -24,11 +24,12 @@ from collections.abc import Callable
 from dataclasses import fields
 from functools import partial
 from pathlib import Path
-from typing import cast
+from typing import get_protocol_members, get_type_hints
 
 import httpx
 import pytest
 from just_dna_compiler.compiler import load_csv_rows
+from just_dna_enricher import gwas
 from just_dna_enricher.cli import app
 from just_dna_enricher.gwas import (
     _PAGE_SIZE,
@@ -906,7 +907,7 @@ def test_rm616_stand_in_counts_the_same_requests_without_retries(tmp_path: Path,
     # Reuse the client so any refusals on the first run must be subtracted on the second.
     other = enrich_gwas(
         spec,
-        client=cast(GwasCatalogClient, _StandIn(client)),
+        client=_StandIn(client),
         dataset="d",
         study_facts=not refuse_size,
         write=False,
@@ -999,13 +1000,53 @@ def _slow_catalog(
     return client, calls
 
 
+def test_rm616_client_protocol_accepts_the_original_stand_in() -> None:
+    assert get_type_hints(enrich_gwas)["client"] == gwas.GwasClient | None
+    assert get_protocol_members(gwas.GwasClient) == {
+        "release",
+        "association_pages",
+        "follow",
+        "study_ancestries_url",
+        "size_refusals",
+        "close",
+    }
+
+
+def test_rm616_public_counter_tracks_only_page_attempts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, calls = _slow_catalog(monkeypatch, slow={"rs4149056"}, once=True)
+    result = enrich_gwas(_spec(tmp_path), client=client, study_facts=False)
+    assert len(calls) > len({request.url for request in calls})
+    assert client.page_requests == result.requests_made == len(calls)
+    with pytest.raises(AttributeError):
+        object.__setattr__(client, "page_requests", 0)
+
+
+def test_rm616_counted_stand_in_reports_retries_for_this_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, calls = _slow_catalog(monkeypatch, slow={"rs4149056"}, once=True)
+
+    class Counted(_StandIn):
+        @property
+        def page_requests(self) -> int:
+            return len(calls)
+
+    stand_in = Counted(client)
+    stand_in.association_pages("rs111033563")
+    before = len(calls)
+    result = enrich_gwas(_spec(tmp_path), client=stand_in, study_facts=False)
+    assert result.requests_made == len(calls) - before
+
+
 def test_rm616_stand_in_counts_only_returned_pages_after_a_timeout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client, calls = _slow_catalog(monkeypatch, slow={"rs4149056"})
     spec = _spec(tmp_path, variants=_VARIANTS + "rs111033563,,,,,C/C,risk,HFE,HFE\n")
-    result = enrich_gwas(spec, client=cast(GwasCatalogClient, _StandIn(client)), study_facts=False)
-    assert result._unanswered == ["rs4149056"]
+    result = enrich_gwas(spec, client=_StandIn(client), study_facts=False)
+    assert result.unanswered == ["rs4149056"]
     assert result.missing == ["rs111033563"]
     assert result.requests_made == sum(call.url.params["rs_id"] in result.missing for call in calls)
 
@@ -1017,7 +1058,7 @@ def test_rm606_a_slow_next_page_is_retried_in_place(tmp_path: Path, monkeypatch:
     assert calls[1].url == calls[2].url
     assert all(request.extensions["timeout"]["read"] > 33 for request in calls)
     assert result.requests_made == len(calls)
-    assert result.covered == ["rs4149056"] and not result._unanswered
+    assert result.covered == ["rs4149056"] and not result.unanswered
     assert {row["association_id"] for row in _rows(spec)} == {
         str(association["association_id"]) for association in _ASSOCIATIONS
     }
@@ -1048,9 +1089,9 @@ def test_rm606_timeouts_keep_answers_before_and_after_and_name_only_unanswered(
     spec = _spec(tmp_path, variants=variants)
     client, calls = _slow_catalog(monkeypatch, slow=slow)
     result = enrich_gwas(spec, client=client, study_facts=False)
-    assert not hasattr(result, "unanswered")
-    assert all("unanswered" not in field.name for field in fields(result))
-    assert result._unanswered == sorted(slow)
+    # A public field since 0.13 (RM606's minor half), so it travels in `asdict()` with the rest.
+    assert "unanswered" in {field.name for field in fields(result)}
+    assert result.unanswered == sorted(slow)
     assert result.missing == ["rs111033563"]
     assert result.covered == ["rs4149056"]
     assert "GWAS Catalog pages timed out" in caplog.text
@@ -1069,7 +1110,7 @@ def test_rm606_timeouts_keep_answers_before_and_after_and_name_only_unanswered(
     calls.clear()
     again = enrich_gwas(spec, client=client, study_facts=False)
     assert again.requests_made == len(calls)
-    assert again._unanswered == result._unanswered
+    assert again.unanswered == result.unanswered
     assert (spec / "gwas_effects.csv").read_bytes() == before
 
 

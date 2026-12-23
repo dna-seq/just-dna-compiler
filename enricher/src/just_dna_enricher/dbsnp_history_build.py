@@ -7,14 +7,14 @@ from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import NotRequired, TypedDict
 
 import duckdb
 from just_dna_format.integrity import sha256_file
 from just_dna_format.layout import atomic_writer
 from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME, SnapshotRelease, begin_snapshot_write
+from just_dna_format.vrs import REFSEQ_GRCh38 as GRCH38_ACCESSIONS
 
-from just_dna_enricher._refseq import GRCH38_ACCESSIONS
 from just_dna_enricher.locations import DBSNP_HISTORY_BUILD, HISTORY_MERGED, HISTORY_UNSUPPORTED
 from just_dna_enricher.net import EndpointRetired, StreamedFile, stream_to_file
 from just_dna_enricher.transaction import spec_lock
@@ -81,7 +81,25 @@ def _check_remote_build(work: Path) -> None:
             )
 
 
-def _unsupported(record: dict[str, Any]) -> Iterable[tuple]:
+class _Allele(TypedDict):
+    seq_id: str
+    deleted_sequence: str
+    inserted_sequence: str
+    position: int
+
+
+class _HistoryRecord(TypedDict):
+    """Each archive supplies its own snapshot block alongside the shared identifiers."""
+
+    refsnp_id: str
+    last_update_build_id: str
+    merged_snapshot_data: NotRequired[dict[str, list[str]]]
+    unsupported_snapshot_data: NotRequired[dict[str, list[_Allele]]]
+
+
+def _unsupported(
+    record: _HistoryRecord,
+) -> Iterable[tuple[str | None, int | None, str | None, str | None]]:
     groups: dict[tuple[str, int, str], set[str]] = defaultdict(set)
     for allele in record["unsupported_snapshot_data"]["alleles_from_previous_support"]:
         chrom = GRCH38_ACCESSIONS.get(allele["seq_id"])
@@ -105,11 +123,11 @@ def _project(path: Path, kind: str, dest: Path) -> int:
         writer = csv.writer(out, delimiter="\t")
         for line_number, line in enumerate(src, 1):
             try:
-                record = json.loads(line)
+                record: _HistoryRecord = json.loads(line)
                 rs = int(record["refsnp_id"])
                 newest = max(newest, int(record["last_update_build_id"]))
                 if kind == "merged":
-                    for target in record["merged_snapshot_data"]["merged_into"] or [None]:
+                    for target in record["merged_snapshot_data"]["merged_into"] or (None,):
                         writer.writerow((rs, int(target) if target is not None else "NULL"))
                 else:
                     for fields in _unsupported(record):
@@ -137,7 +155,10 @@ def _collapse(con: duckdb.DuckDBPyConnection) -> None:
         )
         if not con.execute("SELECT 1 FROM pending LIMIT 1").fetchone():
             return
-    example = con.execute("SELECT min(rs) FROM pending").fetchone()[0]
+    pending = con.execute("SELECT min(rs) FROM pending").fetchone()
+    if pending is None:
+        raise ValueError("Missing merge chain minimum")
+    example = pending[0]
     raise ValueError(f"rs{example}: merge cycle or chain longer than {MAX_MERGE_EDGES} edges")
 
 

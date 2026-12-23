@@ -53,7 +53,8 @@ class CodedWarning(str):
         object.__setattr__(finding, "code", code)
         return finding
 
-    def __getnewargs__(self) -> tuple[str, str]:
+    # Typeshed fixes str.__getnewargs__ at one argument, but pickle needs both arguments of this subclass.
+    def __getnewargs__(self) -> tuple[str, str]:  # type: ignore[override]
         """Keep the code through `copy`/`pickle`, which reconstruct via `__new__`.
 
         `str.__getnewargs__` hands back just the text, so the two-argument `__new__` above was called

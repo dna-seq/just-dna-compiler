@@ -764,7 +764,7 @@ class HeteroplasmyRow(MeasureBinRow):
         return self
 
 
-def _bin_groups(rows: Sequence[MeasureBinRow]) -> dict[tuple, list[MeasureBinRow]]:
+def bin_groups(rows: Sequence[MeasureBinRow]) -> dict[tuple[str | float | None, ...], list[MeasureBinRow]]:
     """Resolved rows grouped the way a consumer's lookup groups them: explicit key columns + trait.
 
     One definition, two callers (`validate_bins` and `measurement_shape_warnings`), for the reason a
@@ -772,7 +772,7 @@ def _bin_groups(rows: Sequence[MeasureBinRow]) -> dict[tuple, list[MeasureBinRow
     it would be answering that question against a different partition than the one the overlap rule
     enforces. `unresolved` sentinels carry no range and are not bins.
     """
-    groups: dict[tuple, list[MeasureBinRow]] = defaultdict(list)
+    groups: dict[tuple[str | float | None, ...], list[MeasureBinRow]] = defaultdict(list)
     for r in rows:
         if r.unresolved:
             continue
@@ -781,7 +781,7 @@ def _bin_groups(rows: Sequence[MeasureBinRow]) -> dict[tuple, list[MeasureBinRow
     return groups
 
 
-def format_group_key(group_key: tuple) -> str:
+def format_group_key(group_key: tuple[object, ...]) -> str:
     """A bin group's key as it appears in a message, with an integral float rendered as an integer.
 
     **A warning's text is an API** — `compile_module` copies its warnings into
@@ -911,6 +911,7 @@ def resolve_tiling(grp: Sequence[MeasureBinRow]) -> TilingResolution:
             break
 
     default = DEFAULT_MEASURE_TILING.get(grp[0].measure_kind)
+    value: str | None
     if declared is not None:
         value = declared
     elif fractional is not None and default == "quantised":
@@ -957,7 +958,7 @@ def measurement_shape_warnings(rows: Sequence[MeasureBinRow]) -> list[str]:
     *reproducible artifact*, an unrelated axis (P5), and both tables reproduce exactly.
     """
     warnings: list[str] = []
-    groups = _bin_groups(rows)
+    groups = bin_groups(rows)
     kinds = {r.measure_kind for grp in groups.values() for r in grp} & set(_VCF_MEASURE_FIELDS)
     for kind in sorted(kinds):
         value_field, ci_field, spec_note = _VCF_MEASURE_FIELDS[kind]
@@ -1107,7 +1108,7 @@ def validate_bins(rows: Sequence[MeasureBinRow]) -> list[str]:
     warnings (log, fail, ignore).
     """
     warnings: list[str] = []
-    groups = _bin_groups(rows)
+    groups = bin_groups(rows)
 
     for group_key, grp in groups.items():
         spans = sorted(
@@ -1133,7 +1134,7 @@ def validate_bins(rows: Sequence[MeasureBinRow]) -> list[str]:
                 f"kind's default, not a third answer)"
             )
         dense = tiling.value == "continuous"
-        if tiling.inferred:
+        if tiling.inferred and tiling.fractional is not None:
             column, value = tiling.fractional
             warnings.append(
                 CodedWarning(
@@ -1144,7 +1145,7 @@ def validate_bins(rows: Sequence[MeasureBinRow]) -> list[str]:
                     f"`measure_tiling` on these rows to state it rather than have it read off the data.",
                 )
             )
-        elif tiling.contradicted:
+        elif tiling.contradicted and tiling.fractional is not None:
             column, value = tiling.fractional
             warnings.append(
                 CodedWarning(
@@ -1204,3 +1205,8 @@ def validate_bins(rows: Sequence[MeasureBinRow]) -> list[str]:
                     )
                 )
     return warnings
+
+
+# The published just-dna-enricher 0.12.x imports these old private spellings, and its floors carry no cap, so a host
+# that raises this package first must still import it (0.13 review round 1, C1). Remove them at the next major.
+_bin_groups = bin_groups

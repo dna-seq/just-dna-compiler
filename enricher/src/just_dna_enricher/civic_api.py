@@ -47,12 +47,19 @@ import logging
 from dataclasses import dataclass
 
 import httpx
+from pydantic.config import JsonDict
 from tenacity import retry, retry_if_exception_type
 
 from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
+    UnexpectedJsonShape,
     _jittered_backoff,
+    _json_array,
+    _json_bool,
+    _json_number,
+    _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -269,22 +276,20 @@ class CivicApiClient:
         stated: int | None = None
         while True:
             payload = self._post({"id": int(variant_id), "after": after, "n": _PAGE_SIZE})
-            listing = payload.get("evidenceItems")
-            if not isinstance(listing, dict):
-                raise CivicApiError(
-                    f"CIViC answered for variant {variant_id} without an `evidenceItems` block, so "
-                    f"there is nothing to read"
-                )
-            total = listing.get("totalCount")
-            if isinstance(total, int):
-                stated = total
-            for node in listing.get("nodes") or []:
-                if isinstance(node, dict):
-                    items.append(_parse_item(node, variant_id))
-            page = listing.get("pageInfo") or {}
-            if not page.get("hasNextPage"):
+            try:
+                listing = _json_object(payload.get("evidenceItems"), expected="an evidenceItems block")
+                total = _json_number(listing.get("totalCount"), expected="totalCount", integer=True)
+                if total is not None:
+                    stated = total
+                for raw in _json_array(listing.get("nodes"), expected="evidence nodes", null_as_empty=True):
+                    items.append(_parse_item(_json_object(raw, expected="an evidence node"), variant_id))
+                page = _json_object(listing.get("pageInfo"), expected="pageInfo", null_as_empty=True)
+                more = _json_bool(page.get("hasNextPage", False), expected="hasNextPage")
+                cursor = _json_text(page.get("endCursor"), expected="endCursor")
+            except UnexpectedJsonShape as exc:
+                raise CivicApiError(f"CIViC evidence for variant {variant_id}: {exc}") from exc
+            if not more:
                 break
-            cursor = page.get("endCursor")
             if not cursor:
                 # `hasNextPage` with no cursor is a payload this client cannot page through. Raising
                 # keeps a short read from being reported as the variant's whole evidence.
@@ -292,7 +297,7 @@ class CivicApiClient:
                     f"CIViC says variant {variant_id} has another page of evidence and gave no "
                     f"cursor to reach it"
                 )
-            after = str(cursor)
+            after = cursor
         if stated is not None and stated != len(items):
             self.short_reads.add(int(variant_id))
             # The response carries its own denominator, so a truncated read is checkable without a
@@ -307,7 +312,7 @@ class CivicApiClient:
             )
         return items
 
-    def _post(self, variables: dict) -> dict:
+    def _post(self, variables: JsonDict) -> JsonDict:
         """The `data` block of one GraphQL response, with every failure translated at this boundary.
 
         A GraphQL `errors` block is a `CivicApiError` and **not** the unavailability subclass: the
@@ -335,14 +340,14 @@ class CivicApiClient:
             # serves, and `json.JSONDecodeError` is not this tier's type — the identical leak
             # `litvar._read_json` exists to close.
             raise CivicApiError(f"CIViC answered with something that is not JSON ({exc})") from exc
-        if not isinstance(body, dict):
-            raise CivicApiError("expected a JSON object from CIViC")
-        errors = body.get("errors")
-        if errors:
-            raise CivicApiError(f"CIViC refused the evidence query: {json.dumps(errors)[:400]}")
-        data = body.get("data")
-        if not isinstance(data, dict):
-            raise CivicApiError("CIViC answered with no `data` block")
+        try:
+            reply = _json_object(body, expected="a CIViC reply")
+            errors = _json_array(reply.get("errors"), expected="GraphQL errors", null_as_empty=True)
+            if errors:
+                raise CivicApiError(f"CIViC refused the evidence query: {json.dumps(errors)[:400]}")
+            data = _json_object(reply.get("data"), expected="a CIViC data block")
+        except UnexpectedJsonShape as exc:
+            raise CivicApiError(f"CIViC reply: {exc}") from exc
         return data
 
     @retry(
@@ -353,7 +358,7 @@ class CivicApiClient:
         stop=attempt_floor(3),
         reraise=True,
     )
-    def _request(self, variables: dict) -> httpx.Response:
+    def _request(self, variables: JsonDict) -> httpx.Response:
         # The gate is the first statement, so a retried attempt spends a slot of the budget instead
         # of bursting past it (`@shared-pacing-gate`).
         self._gate.wait()
@@ -368,56 +373,50 @@ class CivicApiClient:
         return response
 
 
-def _parse_item(node: dict, variant_id: int) -> CivicEvidenceItem:
+def _parse_item(node: JsonDict, variant_id: int) -> CivicEvidenceItem:
     """One `evidenceItems.nodes` record → an item, or this tier's error when it is not one.
 
     Every field is coerced rather than trusted: a record with no `id` used to be the shape that
     escapes a per-variant handler as a bare `KeyError`, and a payload this client cannot read is a
     defect in the response rather than in one citation.
     """
-    evidence_id = node.get("id")
-    if evidence_id is None:
-        raise CivicApiError("a CIViC evidence record carries no `id`, so it names no item")
-    source = node.get("source") or {}
-    profile = node.get("molecularProfile") or {}
+    evidence_id = _json_number(node.get("id"), expected="a numeric evidence id", integer=True, nullable=False)
+    source = _json_object(node.get("source"), expected="a source", null_as_empty=True)
+    profile = _json_object(node.get("molecularProfile"), expected="a molecular profile", null_as_empty=True)
     return CivicEvidenceItem(
-        evidence_id=int(evidence_id),
+        evidence_id=evidence_id,
         variant_id=int(variant_id),
-        status=normalize_status(node.get("status"), evidence_id),
-        evidence_type=_text(node.get("evidenceType")),
-        evidence_direction=_text(node.get("evidenceDirection")),
-        evidence_level=_text(node.get("evidenceLevel")),
-        evidence_rating=_number(node.get("evidenceRating")),
-        significance=_text(node.get("significance")),
-        variant_origin=_text(node.get("variantOrigin")),
-        source_id=_number(source.get("id")),
-        source_type=_text(source.get("sourceType")),
-        citation_id=_text(source.get("citationId")),
-        title=_text(source.get("title")),
-        citation=_text(source.get("citation")),
-        publication_year=_number(source.get("publicationYear")),
-        molecular_profile_id=_number(profile.get("id")),
-        molecular_profile_name=_text(profile.get("name")),
+        status=normalize_status(
+            _json_text(node.get("status"), expected="status", nullable=False), evidence_id
+        ),
+        evidence_type=(_json_text(node.get("evidenceType"), expected="node.evidenceType") or "").strip()
+        or None,
+        evidence_direction=(
+            _json_text(node.get("evidenceDirection"), expected="node.evidenceDirection") or ""
+        ).strip()
+        or None,
+        evidence_level=(_json_text(node.get("evidenceLevel"), expected="node.evidenceLevel") or "").strip()
+        or None,
+        # A JSON flag cannot be a rating. Python would render True as 1 in an integer
+        # conversion and invent a magnitude. The shared number reader excludes booleans.
+        evidence_rating=_json_number(
+            node.get("evidenceRating"), expected="node.evidenceRating", integer=True
+        ),
+        significance=(_json_text(node.get("significance"), expected="node.significance") or "").strip()
+        or None,
+        variant_origin=(_json_text(node.get("variantOrigin"), expected="node.variantOrigin") or "").strip()
+        or None,
+        source_id=_json_number(source.get("id"), expected="source.id", integer=True),
+        source_type=(_json_text(source.get("sourceType"), expected="source.sourceType") or "").strip()
+        or None,
+        citation_id=(_json_text(source.get("citationId"), expected="source.citationId") or "").strip()
+        or None,
+        title=(_json_text(source.get("title"), expected="source.title") or "").strip() or None,
+        citation=(_json_text(source.get("citation"), expected="source.citation") or "").strip() or None,
+        publication_year=_json_number(
+            source.get("publicationYear"), expected="source.publicationYear", integer=True
+        ),
+        molecular_profile_id=_json_number(profile.get("id"), expected="profile.id", integer=True),
+        molecular_profile_name=(_json_text(profile.get("name"), expected="profile.name") or "").strip()
+        or None,
     )
-
-
-def _text(value: object) -> str | None:
-    """A payload cell as a non-empty string, or `None`. Never the string `"None"`."""
-    if value is None:
-        return None
-    token = str(value).strip()
-    return token or None
-
-
-def _number(value: object) -> int | None:
-    """A payload cell as an integer, or `None` where it is not one.
-
-    `bool` is excluded because it is an `int` in Python and a `True` reaching a rating would render
-    as `1` — a magnitude invented out of a flag.
-    """
-    if isinstance(value, bool) or value is None:
-        return None
-    if isinstance(value, int):
-        return value
-    token = str(value).strip()
-    return int(token) if token.isdigit() else None

@@ -27,18 +27,24 @@ sources cross-check a column they drafted) about a subset of these providers.
 import csv
 import hashlib
 import logging
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_compiler.draft import authoring_requirements
+from just_dna_format.draft_rows import DraftRow
+from just_dna_format.integrity import sha256_bytes
+from just_dna_format.layout import DRAFT_ROWS_CSV, atomic_writer, nothing_to_write
 from just_dna_format.sources import SourceRow
 
 from just_dna_enricher.licensing import (
     SourceTerms,
     record_source_terms,
     require_sources_file,
+    sidecar_path,
     sources_path,
     withdraw_stale_dataset,
     write_sources_csv,
@@ -363,9 +369,42 @@ def licence_commit(
     return commit
 
 
+class DraftBaseline(Protocol):
+    """The pre-append projection used to recognise newly drafted rows."""
+
+    @property
+    def records(self) -> list[DraftRow]:
+        """Return the recorded draft rows."""
+        ...
+
+    @property
+    def digests(self) -> Counter[str]:
+        """Count occurrences of each projected row digest."""
+        ...
+
+    @property
+    def established(self) -> bool:
+        """Say whether the provider already had a baseline."""
+        ...
+
+    @property
+    def dataset(self) -> str | None:
+        """Identify the prior dataset when known."""
+        ...
+
+
+@dataclass(frozen=True)
+class _BeforeDraft:
+    records: list[DraftRow]
+    digests: Counter[str]
+    established: bool
+    dataset: str | None
+
+
 def record_draft_provenance(
     *,
     provider: DraftProvider,
+    before: DraftBaseline | None = None,
     sources: Sequence[str],
     spec_dir: Path,
     dataset: str | None,
@@ -391,6 +430,10 @@ def record_draft_provenance(
     provider to keep writing its own rows and stay outside the scaffold, which is how the patchwork
     started. This delegates to `record_source_terms`, the general primitive that already takes a
     `datasets` map (RM222), rather than reaching past it to `merge_sources_file`.
+
+    A projection provider passes `before` from just before the append. The row record follows the
+    table rename, so a kill between them leaves unrecorded rows to compare, never surplus entries
+    that would silence a comparison. This is the reverse of the licence ordering.
 
     `covered` is *what this run covered* — at least one row in the module's table because of this
     provider, added now or recognised as `already_present`. **A pass that contributes nothing writes
@@ -433,6 +476,8 @@ def record_draft_provenance(
     # projection unchanged and this is then a no-op. Driven by `kind` rather than by each provider
     # remembering, which is the whole point of the registry.
     if provider.kind == "projection":
+        if before is not None:
+            _record_rows(spec_dir, sources[0], before=before, dataset=dataset, error=error)
         stamp_draft_digest(spec_dir, sources[0], layer, error=error)
 
     if not drafted:
@@ -476,25 +521,99 @@ def draft_digest(spec_dir: Path, source: str) -> str | None:
     carries no rows — all three are "no copy has been established", which is the state that leaves a
     check running.
     """
+    return _table_digest(_projected_rows(spec_dir, source))
+
+
+def _projected_rows(spec_dir: Path, source: str) -> list[tuple[str, bool]]:
+    """The one projection for both hashes, in file order, with whether each row states a claim."""
     projection = DRAFT_PROJECTIONS.get(source)
     if projection is None:
-        return None
+        return []
     path = Path(spec_dir) / projection.table
-    if not path.exists() or path.stat().st_size == 0:
-        return None
-
+    if not path.is_file():
+        return []
     columns = (*projection.identity, *projection.checked)
-    with open(path, encoding="utf-8", newline="") as handle:
+    projected: list[tuple[str, bool]] = []
+    with path.open(encoding="utf-8", newline="") as handle:
         # `(cell or "").strip()` for the same reason the compiler's loader normalizes: a trailing
         # space an editor left behind is not an edit to the claim, and treating it as one would
         # re-enable the full check for nothing.
-        projected = sorted(
-            _UNIT.join((row.get(name) or "").strip() for name in columns) for row in csv.DictReader(handle)
-        )
-    if not projected:
+        for row in csv.DictReader(handle):
+            cells = [(row.get(name) or "").strip() for name in columns]
+            projected.append((_UNIT.join(cells), any(cells[len(projection.identity) :])))
+    return projected
+
+
+def _table_digest(rows: list[tuple[str, bool]]) -> str | None:
+    if not rows:
         return None
-    payload = _RECORD.join(projected)
+    payload = _RECORD.join(sorted(value for value, _ in rows))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _row_digests(rows: list[tuple[str, bool]]) -> list[str]:
+    return [sha256_bytes(value.encode("utf-8")) for value, _ in rows]
+
+
+def _before_draft(spec_dir: Path, provider: DraftProvider, *, error: type[Exception]) -> _BeforeDraft:
+    """Capture only the provider's projection before any table or licence can be replaced."""
+    path = sidecar_path(spec_dir, DRAFT_ROWS_CSV, error=error)
+    records = _read_rows(path, error=error)
+    rows = _projected_rows(spec_dir, provider.name)
+    licence = [
+        r
+        for r in require_sources_file(spec_dir, error=error)
+        if r.source == provider.name and r.layer == "annotation"
+    ]
+    established = (
+        not (spec_dir / provider.table).exists()
+        or _matches_digest(_table_digest(rows), provider.name, licence) is True
+    )
+    return _BeforeDraft(
+        records=records,
+        digests=Counter(_row_digests(rows)),
+        established=established,
+        dataset=licence[0].dataset if licence else None,
+    )
+
+
+def _read_rows(path: Path, *, error: type[Exception]) -> list[DraftRow]:
+    if not path.exists():
+        return []
+    rows, errors, _ = load_csv_rows(path, DraftRow, path.name)
+    if errors:
+        raise error(f"existing {path.name} is invalid: {errors[0]}")
+    return rows
+
+
+def _record_rows(
+    spec_dir: Path, source: str, *, before: DraftBaseline, dataset: str | None, error: type[Exception]
+) -> None:
+    """Record the multiset added by a completed append, even when grouped by gene.
+
+    A kill between the table rename and this rename leaves new rows unrecorded, so they
+    are compared. The reverse order could silence a comparison with a surplus entry.
+    """
+    path = sidecar_path(spec_dir, DRAFT_ROWS_CSV, error=error)
+    rows = before.records.copy()
+    started = any(row.source == source for row in rows)
+    if not started and not before.established:
+        return
+    added = Counter(_row_digests(_projected_rows(spec_dir, source))) - before.digests
+    if not added and (started or not before.digests):
+        return
+    if not started:
+        rows.extend(
+            DraftRow(source=source, dataset=before.dataset, row_digest=d) for d in before.digests.elements()
+        )
+    rows.extend(DraftRow(source=source, dataset=dataset, row_digest=d) for d in added.elements())
+    if nothing_to_write(path, rows):
+        return
+    rows.sort(key=lambda row: (row.source, row.dataset or "", row.row_digest))
+    with atomic_writer(path, newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(DraftRow.model_fields))
+        writer.writeheader()
+        writer.writerows(row.model_dump() for row in rows)
 
 
 def stamp_draft_digest(spec_dir: Path, source: str, layer: str, *, error: type[Exception]) -> str | None:
@@ -544,12 +663,15 @@ def drafted_unchanged(spec_dir: Path, source: str, sources: list[SourceRow]) -> 
     snapshot is a genuine comparison, not a tautology. The caller conjoins this with the release
     check (`clinical.tautology_reason`'s existing rule) and skips only when both hold.
     """
+    return _matches_digest(draft_digest(spec_dir, source), source, sources)
+
+
+def _matches_digest(current: str | None, source: str, sources: Sequence[SourceRow]) -> bool | None:
     recorded = [
         row.draft_digest for row in sources if row.source == source and (row.draft_digest or "").strip()
     ]
     if not recorded:
         return None
-    current = draft_digest(spec_dir, source)
     if current is None:
         # A digest was recorded and the table is now unreadable or gone. Not a match, and deliberately
         # not `None` either: something was established and no longer holds, which is exactly the case
@@ -558,25 +680,76 @@ def drafted_unchanged(spec_dir: Path, source: str, sources: list[SourceRow]) -> 
     return all(value == current for value in recorded)
 
 
+@dataclass(frozen=True)
+class DraftCheck:
+    """What `draft_check` knows about one source's drafted rows, for a leg deciding what to compare (RM560)."""
+
+    # True for a copy, False for an edit, None for a row without applicable provenance.
+    copies: tuple[bool | None, ...]
+    tautology: bool
+    legacy_note: str | None = None
+
+    @property
+    def known(self) -> bool:
+        """Whether a row count can be stated, including a measured zero."""
+        return any(copied is not None for copied in self.copies)
+
+
+def draft_check(
+    spec_dir: Path,
+    source: str,
+    sources: Sequence[SourceRow],
+    dataset: str | None,
+    *,
+    error: type[Exception] = ValueError,
+    row_scope: Sequence[bool] | None = None,
+) -> DraftCheck:
+    """Answer in file order before any leg filters rows. Consume each recorded occurrence once."""
+    rows = _projected_rows(spec_dir, source)
+    unknown = (None,) * len(rows)
+    labels = [(r.dataset or "").strip() for r in sources if r.source == source and r.layer == "annotation"]
+    if not dataset or not labels or any(label != dataset for label in labels):
+        return DraftCheck(copies=unknown, tautology=False)
+    path = sidecar_path(spec_dir, DRAFT_ROWS_CSV, error=error)
+    recorded = [r for r in _read_rows(path, error=error) if r.source == source]
+    if not recorded:
+        unchanged = _matches_digest(_table_digest(rows), source, sources)
+        return DraftCheck(
+            copies=unknown,
+            tautology=unchanged is True,
+            legacy_note=_copies_note(source, dataset) if unchanged is False else None,
+        )
+
+    available = Counter(r.row_digest for r in recorded if r.dataset == dataset)
+    copies: list[bool] = []
+    claims: list[bool] = []
+    for index, (digest, (_, claimed)) in enumerate(zip(_row_digests(rows), rows, strict=True)):
+        copied = available[digest] > 0
+        if copied:
+            available[digest] -= 1
+        copies.append(copied)
+        if claimed and (row_scope is None or row_scope[index]):
+            claims.append(copied)
+    return DraftCheck(copies=tuple(copies), tautology=bool(claims) and all(claims))
+
+
 def drafted_copies_note(
     spec_dir: Path, source: str, sources: Sequence[SourceRow], dataset: str | None
 ) -> str | None:
     """The sentence for a check that ran over rows drafted from the release it read, edited since.
 
-    `None` unless both hold: every `annotation` licence row of `source` names `dataset`, the release the
-    check read, and `drafted_unchanged` is `False`. That is the tautology skip's conjunction with its
+    A row record replaces this sentence with a count. Otherwise return `None` unless every
+    `annotation` licence row of `source` names `dataset`, the release the check read, and
+    `drafted_unchanged` is `False`. That is the tautology skip's conjunction with its
     second half failing, so the check ran over every row, and the rows nobody touched are still copies
     of the values they were compared with. How many is unknown: one table digest cannot say which rows
     moved, so the sentence says it and gives no number (RM560 repair 2; the per-row record is its minor).
     """
-    if not dataset:
-        return None
     recorded = [row for row in sources if row.source == source and row.layer == "annotation"]
-    stated = [(row.dataset or "").strip() for row in recorded]
-    if not recorded or any(value != dataset for value in stated):
-        return None
-    if drafted_unchanged(spec_dir, source, recorded) is not False:
-        return None
+    return draft_check(spec_dir, source, recorded, dataset).legacy_note
+
+
+def _copies_note(source: str, dataset: str) -> str:
     projection = DRAFT_PROJECTIONS.get(source)
     column = projection.checked[0] if projection else "the checked column"
     return (

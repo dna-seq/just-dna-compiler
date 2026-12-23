@@ -44,13 +44,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
+from pydantic.config import JsonDict
 from tenacity import retry, retry_if_exception_type
 
 from just_dna_enricher.net import (
     GONE,
     EndpointRetired,
     PacingGate,
+    UnexpectedJsonShape,
     _jittered_backoff,
+    _json_array,
+    _json_number,
+    _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -119,17 +125,22 @@ class CatalogRelease:
     terms_of_use: str | None = None
 
 
-def parse_release(payload: dict) -> CatalogRelease:
+def parse_release(payload: JsonDict) -> CatalogRelease:
     """`/rest/info` → the release it names. Pure, so it is testable against a recorded payload."""
-    latest = payload.get("latest_release") or {}
-    rest = payload.get("rest_api") or {}
-    scores = latest.get("scores")
-    return CatalogRelease(
-        date=(latest.get("date") or None),
-        scores=int(scores) if isinstance(scores, int | str) and str(scores).isdigit() else None,
-        rest_api_version=(rest.get("version") or None),
-        terms_of_use=(payload.get("terms_of_use") or None),
-    )
+    try:
+        latest = _json_object(payload.get("latest_release"), expected="latest_release", null_as_empty=True)
+        rest = _json_object(payload.get("rest_api"), expected="rest_api", null_as_empty=True)
+        scores = latest.get("scores")
+        if not isinstance(scores, str):
+            _json_number(scores, expected="scores", integer=True)
+        return CatalogRelease(
+            date=_json_text(latest.get("date"), expected="date JSON text") or None,
+            scores=int(scores) if isinstance(scores, int | str) and str(scores).isdigit() else None,
+            rest_api_version=_json_text(rest.get("version"), expected="version JSON text") or None,
+            terms_of_use=_json_text(payload.get("terms_of_use"), expected="terms_of_use JSON text") or None,
+        )
+    except UnexpectedJsonShape as exc:
+        raise PgsCatalogUnavailable(f"PGS Catalog release: {exc}") from exc
 
 
 def dataset_label(release: CatalogRelease | None) -> str | None:
@@ -197,7 +208,7 @@ _UNENUMERABLE_CATEGORIES: frozenset[str] = frozenset({"MAE", "MAO"})
 COMPARED_ANCESTRY_STAGES: tuple[str, ...] = ("dev", "eval")
 
 
-def score_ancestries(payload: dict) -> tuple[frozenset[str], frozenset[str]]:
+def score_ancestries(payload: JsonDict) -> tuple[frozenset[str], frozenset[str]]:
     """`(the format codes this score's dev/eval ancestries name, the categories that block a negative)`.
 
     Both halves are returned because the second is what makes the comparison honest. A category blocks
@@ -213,30 +224,40 @@ def score_ancestries(payload: dict) -> tuple[frozenset[str], frozenset[str]]:
     Every stratum with a positive share counts, however small. A threshold would be a second judgement
     about what "the score was developed and evaluated in" means, on top of the stage choice above.
     """
-    distribution = payload.get("ancestry_distribution") or {}
-    mapped: set[str] = set()
-    unresolved: set[str] = set()
-    for stage in COMPARED_ANCESTRY_STAGES:
-        stratum = (distribution.get(stage) or {}).get("dist") or {}
-        for code, share in stratum.items():
-            if not isinstance(share, int | float) or share <= 0:
-                continue
-            if code not in PGS_ANCESTRY_CATEGORIES:
-                # `warning`, matching `pgs_license_class`'s unread-licence line: both are the same
-                # defect class, and INFO is invisible in practice — a guard nobody reads is not one.
-                logger.warning(
-                    "The PGS Catalog served ancestry category %r, which PGS_ANCESTRY_CATEGORIES does "
-                    "not carry; it is treated as unresolved and withholds rather than accusing.",
-                    code,
-                )
-                unresolved.add(code)
-                continue
-            member = PGS_ANCESTRY_CATEGORIES[code]
-            if member is None or code in _UNENUMERABLE_CATEGORIES:
-                unresolved.add(code)
-            if member is not None:
-                mapped.add(member)
-    return frozenset(mapped), frozenset(unresolved)
+    try:
+        distribution = _json_object(
+            payload.get("ancestry_distribution"), expected="ancestry_distribution", null_as_empty=True
+        )
+        mapped: set[str] = set()
+        unresolved: set[str] = set()
+        for stage in COMPARED_ANCESTRY_STAGES:
+            stratum = _json_object(
+                _json_object(distribution.get(stage), expected=stage, null_as_empty=True).get("dist"),
+                expected="dist",
+                null_as_empty=True,
+            )
+            for code, share in stratum.items():
+                _json_number(share, expected=f"{stage}.dist.{code}", nullable=False)
+                if not isinstance(share, int | float) or share <= 0:
+                    continue
+                if code not in PGS_ANCESTRY_CATEGORIES:
+                    # `warning`, matching `pgs_license_class`'s unread-licence line: both are the same
+                    # defect class, and INFO is invisible in practice — a guard nobody reads is not one.
+                    logger.warning(
+                        "The PGS Catalog served ancestry category %r, which PGS_ANCESTRY_CATEGORIES does "
+                        "not carry; it is treated as unresolved and withholds rather than accusing.",
+                        code,
+                    )
+                    unresolved.add(code)
+                    continue
+                member = PGS_ANCESTRY_CATEGORIES[code]
+                if member is None or code in _UNENUMERABLE_CATEGORIES:
+                    unresolved.add(code)
+                if member is not None:
+                    mapped.add(member)
+        return frozenset(mapped), frozenset(unresolved)
+    except UnexpectedJsonShape as exc:
+        raise PgsCatalogUnavailable(f"PGS Catalog ancestry: {exc}") from exc
 
 
 def ancestry_agrees(authored: str, published: frozenset[str]) -> bool:
@@ -294,7 +315,7 @@ _GENERIC_COHORT_WORDS: frozenset[str] = frozenset(
 _TOKEN = re.compile(r"[^0-9a-z]+")
 
 
-def score_cohort_names(payload: dict) -> list[str]:
+def score_cohort_names(payload: JsonDict) -> list[str]:
     """Everything `samples_training` says about who the score was trained on, first-occurrence order.
 
     Cohort short names, full names and alternate names, plus the per-sample ancestry prose the
@@ -307,22 +328,25 @@ def score_cohort_names(payload: dict) -> list[str]:
     rather than as a disagreement.
     """
     parts: list[str] = []
-    for sample in payload.get("samples_training") or []:
-        if not isinstance(sample, dict):
-            continue
-        for key in ("ancestry_broad", "ancestry_free", "ancestry_country", "ancestry_additional"):
-            value = sample.get(key)
-            if value:
-                parts.append(str(value))
-        for cohort in sample.get("cohorts") or []:
-            if not isinstance(cohort, dict):
-                continue
-            for key in ("name_short", "name_full", "name_others"):
-                value = cohort.get(key)
+    try:
+        for raw in _json_array(
+            payload.get("samples_training"), expected="samples_training", null_as_empty=True
+        ):
+            sample = _json_object(raw, expected="a samples_training entry")
+            for key in ("ancestry_broad", "ancestry_free", "ancestry_country", "ancestry_additional"):
+                value = _json_text(sample.get(key), expected=key)
                 if value:
-                    parts.append(str(value))
-    seen: set[str] = set()
-    return [p for p in parts if not (p in seen or seen.add(p))]
+                    parts.append(value)
+            for item in _json_array(sample.get("cohorts"), expected="cohorts", null_as_empty=True):
+                cohort = _json_object(item, expected="a cohorts entry")
+                for key in ("name_short", "name_full", "name_others"):
+                    value = _json_text(cohort.get(key), expected=key)
+                    if value:
+                        parts.append(value)
+    except UnexpectedJsonShape as exc:
+        raise PgsCatalogUnavailable(f"PGS Catalog training samples: {exc}") from exc
+
+    return list(dict.fromkeys(parts))
 
 
 def cohort_agrees(authored: str, published: list[str]) -> bool | None:
@@ -378,7 +402,7 @@ class PgsCatalogClient:
         self._client = client
         self._owned = client is None
         self._gate = gate if gate is not None else PacingGate(_REQUEST_INTERVAL)
-        self._scores: dict[str, dict] = {}
+        self._scores: dict[str, JsonDict] = {}
 
     def _http(self) -> httpx.Client:
         if self._client is None:
@@ -400,7 +424,7 @@ class PgsCatalogClient:
     def __exit__(self, *exc: object) -> None:
         self.close()
 
-    def score(self, pgs_id: str) -> dict:
+    def score(self, pgs_id: str) -> JsonDict:
         """One score record, or `{}` when the Catalog holds none under that accession.
 
         The empty dict is the Catalog's own answer and is cached like any other: a module naming the
@@ -415,9 +439,18 @@ class PgsCatalogClient:
     def download_scoring_file(self, pgs_id: str, build: str, target: Path) -> None:
         """Stage the REST record's harmonized file and publish it only after checking the EBI MD5."""
         record = self.score(pgs_id)
-        files = record.get("ftp_harmonized_scoring_files")
-        entry = files.get(build) if isinstance(files, dict) else None
-        url = entry.get("positions") if isinstance(entry, dict) else None
+        try:
+            files = _json_object(
+                record.get("ftp_harmonized_scoring_files", {}), expected="ftp_harmonized_scoring_files"
+            )
+            entry = _json_object(files.get(build, {}), expected=build)
+            url = (
+                _json_text(entry["positions"], expected="positions", nullable=False)
+                if "positions" in entry
+                else None
+            )
+        except UnexpectedJsonShape as exc:
+            raise PgsCatalogUnavailable(f"PGS Catalog scoring file for {pgs_id}: {exc}") from exc
         if not isinstance(url, str) or not url:
             raise PgsCatalogError(f"{pgs_id} has no harmonized positions file for {build}")
         try:
@@ -470,7 +503,7 @@ class PgsCatalogClient:
         if response.status_code != 200:
             raise PgsCatalogError(f"{response.url} answered {response.status_code}")
 
-    def info(self) -> dict:
+    def info(self) -> JsonDict:
         """`/rest/info` verbatim — the release record plus the REST API's own version."""
         return self._get(f"{self.base}/info")
 
@@ -492,7 +525,7 @@ class PgsCatalogClient:
         self._gate.wait()
         return self._http().get(url)
 
-    def _get(self, url: str) -> dict:
+    def _get(self, url: str) -> JsonDict:
         """One GET returning a JSON object, with `httpx` translated away on both legs.
 
         The transport leg is re-raised bare inside `_request` so the decorator can match it, which
@@ -511,9 +544,10 @@ class PgsCatalogClient:
             # here means the request went somewhere unexpected rather than that the score is absent.
             raise PgsCatalogUnavailable(f"{url} answered {response.status_code}")
         try:
-            payload = json.loads(response.text)
+            payload = _json_object(json.loads(response.text), expected="a PGS Catalog object")
+            _json_text(payload.get("license"), expected="license")
+        except UnexpectedJsonShape as exc:
+            raise PgsCatalogUnavailable(f"{url} answered with unreadable JSON: {exc}") from exc
         except ValueError as exc:
             raise PgsCatalogUnavailable(f"{url} did not answer JSON: {exc}") from exc
-        if not isinstance(payload, dict):
-            raise PgsCatalogUnavailable(f"{url} answered {type(payload).__name__}, not an object")
         return payload

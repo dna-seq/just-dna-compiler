@@ -35,8 +35,9 @@ facts through the same report shape.
 import csv
 import io
 import json
+from collections.abc import Hashable
 from dataclasses import asdict, dataclass, field, replace
-from typing import Any
+from typing import TypedDict
 
 from just_dna_format.base import authored_field_names, field_category, field_vocabularies
 from just_dna_format.binning import MeasureBinRow, deprecation_warnings, validate_bins
@@ -48,9 +49,11 @@ from pydantic import BaseModel
 
 from just_dna_compiler.compiler import _FACT_TABLES, _list_cell, _list_fields, _scalar_cell
 from just_dna_compiler.compiler.load import _cells_as_loaded
+from just_dna_compiler.compiler.tables import _model_rows
 from just_dna_compiler.conclusion import conclusion_genotype_mismatches
 from just_dna_compiler.draft import (
     DRAFTABLE,
+    AuthoringRequirements,
     DraftError,
     _comparison_bucket,
     _matching_row,
@@ -307,10 +310,10 @@ class HintReport:
     header: list[str]
     rows_in: int
     csv_out: list[str]
+    requirements: AuthoringRequirements
     alterations: list[Alteration] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
     options: list[FieldOptions] = field(default_factory=list)
-    requirements: dict[str, Any] = field(default_factory=dict)
 
     @property
     def applied(self) -> list[Alteration]:
@@ -472,7 +475,38 @@ def key_fields(csv_name: str) -> TableKey | None:
     )
 
 
-def describe_table(csv_name: str) -> dict[str, Any]:
+class _VocabularyFields(TypedDict, total=False):
+    vocabulary: str
+    options: list[str]
+    closed: bool
+    notes: dict[str, str]
+
+
+class _Column(_VocabularyFields):
+    name: str
+    required: bool
+    category: str
+    description: str | None
+    redundancy_bearing: str | None
+
+
+class _TableKey(TypedDict):
+    columns: list[str]
+    rule: str
+    stamped: list[str]
+    fallback: list[str]
+    distinct_when_stated: list[str]
+
+
+class _Description(TypedDict):
+    csv: str
+    model: str
+    columns: list[_Column]
+    requirements: AuthoringRequirements
+    key: _TableKey | None
+
+
+def describe_table(csv_name: str) -> _Description:
     """Everything a tool needs to help someone fill one table kind, without any input from them.
 
     Columns with their types, requiredness and allowed values; the alternative identity groups; the
@@ -491,6 +525,20 @@ def describe_table(csv_name: str) -> dict[str, Any]:
     model = model_for(csv_name)
     vocabularies = field_vocabularies(model)
     requirements = authoring_requirements(csv_name)
+
+    def _vocabulary_fields(name: str) -> _VocabularyFields:
+        if name not in vocabularies:
+            return {}
+        marker = vocabularies[name]
+        fields: _VocabularyFields = {
+            "vocabulary": marker["name"],
+            "options": marker["options"],
+            "closed": marker["closed"],
+        }
+        if marker.get("notes"):
+            fields["notes"] = dict(marker["notes"])
+        return fields
+
     return {
         "csv": csv_name,
         "model": model.__name__,
@@ -500,20 +548,7 @@ def describe_table(csv_name: str) -> dict[str, Any]:
                 "required": model.model_fields[name].is_required(),
                 "category": field_category(model, name),
                 "description": model.model_fields[name].description,
-                **(
-                    {
-                        "vocabulary": vocabularies[name]["name"],
-                        "options": vocabularies[name]["options"],
-                        "closed": vocabularies[name]["closed"],
-                        **(
-                            {"notes": dict(vocabularies[name]["notes"])}
-                            if vocabularies[name].get("notes")
-                            else {}
-                        ),
-                    }
-                    if name in vocabularies
-                    else {}
-                ),
+                **_vocabulary_fields(name),
                 # Never `None` on a table the checker does not read: the cell is still the author's, and
                 # the scope narrows the explanation only.
                 "redundancy_bearing": _unread_reason(name, frozenset({csv_name}))
@@ -851,7 +886,7 @@ def _check_duplicate_keys(parsed: list[BaseModel | None], report: HintReport) ->
     """Find the same duplicate as a draft, including studies the compiler warns about and keys it
     refuses. A distinct-when-stated column (RM356) or a study's narrowing cell splits here exactly
     where it splits at compile."""
-    seen: dict[tuple, tuple[list[BaseModel], list[int]]] = {}
+    seen: dict[tuple[Hashable, ...], tuple[list[BaseModel], list[int]]] = {}
     for index, instance in enumerate(parsed):
         if instance is None:
             continue
@@ -886,7 +921,7 @@ def _check_bins(parsed: list[BaseModel | None], model: type[BaseModel], report: 
     per table, not once per row)."""
     if not issubclass(model, MeasureBinRow):
         return
-    rows = [r for r in parsed if r is not None]
+    rows = _model_rows([r for r in parsed if r is not None], model)
     if not rows:
         return
     try:

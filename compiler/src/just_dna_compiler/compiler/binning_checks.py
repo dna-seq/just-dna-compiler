@@ -1,20 +1,18 @@
 """The binning and citing table kinds, and the checks that ground binning thresholds in studies."""
 
-from typing import Any
-
 from just_dna_format.binning import MeasureBinRow, deprecation_warnings, measurement_shape_warnings
 from just_dna_format.findings import CodedWarning, restate
 from just_dna_format.spec import StudyRow
 from pydantic import BaseModel
 
-from just_dna_compiler.compiler.tables import _TABLE_KINDS, AUTHORED_NON_KIND_TABLES
+from just_dna_compiler.compiler.tables import AUTHORED_NON_KIND_TABLES, TABLE_KINDS, _model_rows, _Tables
 
 #: The binning table kinds, derived from the models for the same reason `_POSITIONAL_TABLE_KINDS` is:
 #: a kind is a binning kind exactly when its model is a `MeasureBinRow`, and a hand-kept list of the
 #: four would silently lose the fifth.
-_BINNING_TABLE_KINDS: tuple[tuple[str, type[BaseModel]], ...] = tuple(
+_BINNING_TABLE_KINDS: tuple[tuple[str, type[MeasureBinRow]], ...] = tuple(
     (csv_name, model)
-    for csv_name, _parquet, model in _TABLE_KINDS
+    for csv_name, _parquet, model in TABLE_KINDS
     if isinstance(model, type) and issubclass(model, MeasureBinRow)
 )
 
@@ -29,7 +27,7 @@ _BINNING_TABLE_KINDS: tuple[tuple[str, type[BaseModel]], ...] = tuple(
 #: its two cross-check sites in the same release as the column rather than after it. Deriving the set
 #: means the *next* citing kind is covered by declaring the column, with nothing to remember.
 #:
-#: Scoped to `_TABLE_KINDS` on purpose. `StudyRow.pmid` is the citation site this set is *compared
+#: Scoped to `TABLE_KINDS` on purpose. `StudyRow.pmid` is the citation site this set is *compared
 #: against* rather than a member of it, `LiteratureRow.pmid` is the subject being checked, and
 #: `GwasEffectRow.pmid` is a machine-written fact table's provenance column — none of the three is an
 #: authored annotation row grounding its own claim, which is what a member here is.
@@ -44,14 +42,14 @@ _BINNING_TABLE_KINDS: tuple[tuple[str, type[BaseModel]], ...] = tuple(
 _CITING_TABLE_KINDS: tuple[tuple[str, type[BaseModel]], ...] = tuple(
     (csv_name, model)
     for csv_name, model in (
-        *((csv_name, model) for csv_name, _parquet, model in _TABLE_KINDS),
+        *((csv_name, model) for csv_name, _parquet, model in TABLE_KINDS),
         *((table.csv, table.model) for table in AUTHORED_NON_KIND_TABLES),
     )
     if "pmid" in model.model_fields
 )
 
 
-def _check_binning_grounding(rows_by_csv: dict[str, list[Any]], studies: list[StudyRow]) -> list[str]:
+def _check_binning_grounding(rows_by_csv: _Tables, studies: list[StudyRow]) -> list[str]:
     """A binning table asserting thresholds with no evidence recorded anywhere in the module (S19).
 
     **Grounding is enforced where it is most often automatic and silent where it is most
@@ -95,7 +93,8 @@ def _check_binning_grounding(rows_by_csv: dict[str, list[Any]], studies: list[St
         return []
     warnings: list[str] = []
     for csv_name, model in _BINNING_TABLE_KINDS:
-        rows = [r for r in rows_by_csv.get(csv_name) or [] if not r.unresolved]
+        loaded = _model_rows(rows_by_csv.get(csv_name, ()), model)
+        rows = [r for r in loaded if not r.unresolved]
         # One way a bin is grounded in a module with no studies.csv, read off the row and never off
         # the table name: its own `pmid` (RM47, every kind). A variant identity is not a second way —
         # see the D1-3 paragraph above — it only decides which remedies this kind can be offered.
@@ -153,7 +152,7 @@ def _check_binning_grounding(rows_by_csv: dict[str, list[Any]], studies: list[St
     return warnings
 
 
-def _check_measure_shape(rows_by_csv: dict[str, list[Any]]) -> list[str]:
+def _check_measure_shape(rows_by_csv: _Tables) -> list[str]:
     """Per binning table: what a quantised tiling cannot express about its source measurement.
 
     A thin loop over `binning.measurement_shape_warnings`, which owns both findings (RM55, RM56)
@@ -164,15 +163,15 @@ def _check_measure_shape(rows_by_csv: dict[str, list[Any]]) -> list[str]:
     binning kind cannot silently escape the check.
     """
     warnings: list[str] = []
-    for csv_name, _model in _BINNING_TABLE_KINDS:
-        rows = rows_by_csv.get(csv_name) or []
+    for csv_name, model in _BINNING_TABLE_KINDS:
+        rows = _model_rows(rows_by_csv.get(csv_name, ()), model)
         # `restate` and not an f-string: a reformatted message is a plain `str` and would arrive at
         # `classify` with no code, so the prefix is applied through the one operation that carries it.
         warnings.extend(restate(w, f"{csv_name}: {w}") for w in measurement_shape_warnings(rows))
     return warnings
 
 
-def _check_binning_deprecations(rows_by_csv: dict[str, list[Any]]) -> list[str]:
+def _check_binning_deprecations(rows_by_csv: _Tables) -> list[str]:
     """Per binning table: a column this release still reads and an author should stop writing (RM55).
 
     Separate from `_check_measure_shape` because it answers a different question — that one is about
@@ -183,7 +182,7 @@ def _check_binning_deprecations(rows_by_csv: dict[str, list[Any]]) -> list[str]:
     one dosage per modifier copy number gets one sentence rather than one per row.
     """
     warnings: list[str] = []
-    for csv_name, _model in _BINNING_TABLE_KINDS:
-        rows = rows_by_csv.get(csv_name) or []
+    for csv_name, model in _BINNING_TABLE_KINDS:
+        rows = _model_rows(rows_by_csv.get(csv_name, ()), model)
         warnings.extend(restate(w, f"{csv_name}: {w}") for w in deprecation_warnings(rows))
     return warnings

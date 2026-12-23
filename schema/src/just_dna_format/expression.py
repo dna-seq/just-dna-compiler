@@ -59,7 +59,7 @@ the entire point of the item. A row with no coordinate would be unjoinable to an
 
 from typing import ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from just_dna_format.base import since, vocabulary
 from just_dna_format.normalize import normalize_utc_timestamp
@@ -359,7 +359,7 @@ class ExpressionEffectRow(BaseModel):
 
     @field_validator("effect_size")
     @classmethod
-    def _check_finite(cls, v: float | None, info) -> float | None:
+    def _check_finite(cls, v: float | None, info: ValidationInfo[object]) -> float | None:
         # `info.field_name` rather than a hardcoded name, the idiom RM96 arrived at: registered for
         # one field today, this still reports the right column the day it covers two.
         return validate_finite(v, info.field_name or "effect_size")

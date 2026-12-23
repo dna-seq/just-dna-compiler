@@ -86,6 +86,8 @@ just-dna-compiler validate reference_examples/longevity_studies --strict
 ```
 
 ```text
+  warning: 1 of 13 studies.csv rows state population without ancestry (e.g. rs2802292 (PMID 41837379)). Fill ancestry with the 1000 Genomes superpopulation codes the paper states. Several codes are allowed, and population keeps the text a code cannot say. A cohort no superpopulation covers stays uncoded by design and needs no edit.
+  warning: 1 site(s) have conflicting study effect units after whitespace normalization (e.g. rs10455872 (4 units, e.g. '-ln(hazard ratio) per copy of the effect allele'; 'log odds of reaching the 90th survival percentile per copy of the effect allele'; 'years of life gained per copy of the effect allele' (+1 more))). Check the spellings in studies.csv or accept a null effect_unit in weights.parquet.
 valid: reference_examples/longevity_studies
 ```
 
@@ -177,11 +179,11 @@ such as a preprint. `reference_examples/longevity_studies` cites one that way an
 `reference_examples/longevity_studies` (the first, of `apoe_epsilon`) and running `validate`.
 
 **In both modes**, an rsID dbSNP lists as unsupported. 0.11's offline enrichment places it from dbSNP's last
-GRCh38 record and marks it `rsid_status=withdrawn`, which refuses under `best_effort` too, so a module 0.10 only
-warned about (an offline `not_found`) now refuses:
+GRCh38 record and marks it `rsid_status=withdrawn`. Since 0.12 (RM546) a withdrawn rsID that has a placement
+compiles with a warning, `rsid_retracted_but_placed`, in both modes; it refuses only when no placement exists:
 
 ```text
-  error: resolution: rs429358: dbSNP has WITHDRAWN rs429358 — the variant itself was retracted, so the annotation resting on it may be describing nothing. Remove the row or re-key it onto a coordinate; this refuses in best_effort too, unlike a merged or absent rsid.
+  warning: dbSNP retracted rs429358 (fetched_at unknown, dbsnp_history_release dbsnp_157). The compile used the archived dbSNP placement.
 ```
 
 The remedy is the module's: drop the rsID and keep the coordinates. The check now reads every table resolution
@@ -228,8 +230,10 @@ just-dna-compiler compile reference_examples/apoe_klvs_meta ./apoe_klvs_meta
 ```
 
 ```text
+  warning: 4 of 4 studies.csv rows state population without ancestry (e.g. rs429358 (PMID 31413261); rs7412 (PMID 31413261); rs10455872 (PMID 30642433) (+1 more)). Fill ancestry with the 1000 Genomes superpopulation codes the paper states. Several codes are allowed, and population keeps the text a code cannot say. A cohort no superpopulation covers stays uncoded by design and needs no edit.
+  warning: 1 of 2 variants have no studies.csv row naming them by rsID or chrom:start:ref (e.g. rs2075650). Find a paper or drop the variant.
 compiled: apoe_klvs_meta
-digest: sha256:d28050cdcef3d6d382c0d5991a16734b952cc5403304fb69992c043628ad87b8
+digest: sha256:871e07660c592da0c37f9f0f729a45f9788082e82ccb291ad0996aeeab37bfc8
 content_signature: sha256:79305ea43a8773e6325f73441b4c0858c3a7669565f8cdaf9f3e13a840a32663
 resolution_mode: best_effort  fully_resolved: True (over 6 variant row(s))
 resolution_signature: sha256:576b454c5050039c6c36f70cbfb1e5c2e91ffb38af5097167662a5636c283c00
@@ -340,7 +344,7 @@ just-dna-compiler compile reference_examples/metaprs_cad out/ --strict
   warning: model_terms.csv: 23 strand-ambiguous term(s) lack effect_allele_frequency: e.g. model 'metaprs_cad_supplement' phenotype None rs12027135; model 'metaprs_cad_supplement' phenotype None rs9309245; model 'metaprs_cad_supplement' phenotype None rs2861568 (+20 more).
 compiled: out
 digest: sha256:2f0e9f3c7a9331c205ca788295803f7568c88050146f6dc1b3dc7e37d2e20041
-content_signature: sha256:9bce354392f784b51e56e91055a1c058751cbd2c12d42f842bde50a20b02153c
+content_signature: sha256:5339da2b43c3db4fb6425a37296ae8786221b39bff2274b3e8f8269e34c49316
 resolution_mode: None  fully_resolved: True (over 0 variant row(s))
 resolution_signature: sha256:e454e571877a14ea4aa1bce247c53809ee8d64486cef226c33174d04f36d7eaf
 ```
@@ -364,13 +368,13 @@ The [scored-model warning catalogue](COMPILER.md#scored-models-012-rm542) gives 
 {
   "artifact": {
     "digest": "sha256:066b90…",
-    "files": [{"name": "haplotypes.parquet", "sha256": "sha256:106773…", "size": 12888}, "…"]
+    "files": [{"name": "haplotypes.parquet", "sha256": "sha256:5de105…", "size": 13513}, "…"]
   },
   "content_signature": "sha256:343333…",
   "compilation": {
     "compile_success": true,
     "compiled_by": null,
-    "compiler_version": "just-dna-compiler 0.12.0",
+    "compiler_version": "just-dna-compiler 0.13.0",
     "toolchain": {"polars": "2.2.0", "python": "3.14.8"},
     "warnings": ["…"]
   }
@@ -406,7 +410,7 @@ just-dna-compiler verify ./out --public-key 'GGorZF2yf8gKfK1XlPoh1c4toqVZmsxoNm3
 
 ```text
 verified: out
-digest: sha256:066b9078234b478eeb69914f6ecb3180842216c7cced5544edac5b8d0eef2f85  files: 3
+digest: sha256:2356656945f4673e74a11f80d094d9f5034d0a6b85d0e8c80e0ced9b10f8d96c  files: 3
 signature: verified against the pinned key
 ```
 

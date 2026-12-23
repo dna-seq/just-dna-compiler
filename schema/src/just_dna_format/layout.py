@@ -27,7 +27,7 @@ import tempfile
 from collections.abc import Callable, Iterator, Sized
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TextIO
+from typing import IO
 
 #: `sources.csv` is the deprecated spelling and `licensing.csv` the one 0.6 introduces (RM51).
 #:
@@ -56,6 +56,9 @@ LICENSING_CSV: str = "licensing.csv"
 #: spelling, so it needs no entry in `SIDECAR_SPELLINGS` — `sidecar_spellings` answers `(name,)` for
 #: any name it does not know, which is the correct answer here rather than an omission.
 VERIFICATION_JSON: str = "verification.json"
+
+#: Local draft provenance only. The compiler and publisher never consume this sidecar.
+DRAFT_ROWS_CSV: str = "draft_rows.csv"
 
 #: Accepted spellings per sidecar, **deprecated first and preferred last**. A sidecar absent from this
 #: map has exactly one spelling, which is its own name.
@@ -282,7 +285,7 @@ def atomic_writer(
     encoding: str = "utf-8",
     newline: str | None = None,
     before_commit: Callable[[], None] | None = None,
-) -> Iterator[TextIO]:
+) -> Iterator[IO[str]]:
     """A text handle whose writes land at `path` only if the block completes — with one stated residual
     when `before_commit` is given, below.
 

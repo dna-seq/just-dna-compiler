@@ -28,9 +28,11 @@ import time
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import NoReturn
+from typing import Literal, NoReturn, TypedDict, overload
 
 import httpx
+from pydantic import JsonValue
+from pydantic.config import JsonDict
 from tenacity import (
     RetryCallState,
     retry,
@@ -116,6 +118,88 @@ def _service_gate(service: str, interval: float) -> PacingGate:
         if gate is None:
             gate = _SERVICE_GATES[(service, interval)] = PacingGate(interval)
         return gate
+
+
+class UnexpectedJsonShape(TypeError):
+    """A decoded reply has the wrong type at a named node.
+
+    Readers report the expected node and the type received. Clients translate this
+    specific failure at the parse site, leaving unrelated TypeErrors visible.
+    """
+
+
+def _json_object(value: object, *, expected: str = "a JSON object", null_as_empty: bool = False) -> JsonDict:
+    if value is None and null_as_empty:
+        return {}
+    if not isinstance(value, dict):
+        raise UnexpectedJsonShape(f"Expected {expected}, received {type(value).__name__}")
+    return value
+
+
+def _json_array(
+    value: object, *, expected: str = "a JSON array", null_as_empty: bool = False
+) -> list[JsonValue]:
+    if value is None and null_as_empty:
+        return []
+    if not isinstance(value, list):
+        raise UnexpectedJsonShape(f"Expected {expected}, received {type(value).__name__}")
+    return value
+
+
+@overload
+def _json_text(value: object, *, expected: str, nullable: Literal[False]) -> str: ...
+
+
+@overload
+def _json_text(value: object, *, expected: str, nullable: Literal[True] = True) -> str | None: ...
+
+
+def _json_text(value: object, *, expected: str, nullable: bool = True) -> str | None:
+    """Null can stand for an unstated field, never for a required value or a list member."""
+    if value is None and nullable:
+        return None
+    if not isinstance(value, str):
+        raise UnexpectedJsonShape(f"Expected {expected}, found {type(value).__name__}")
+    return value
+
+
+@overload
+def _json_number(
+    value: object, *, expected: str, integer: Literal[True], nullable: Literal[False]
+) -> int: ...
+
+
+@overload
+def _json_number(
+    value: object, *, expected: str, integer: Literal[True], nullable: bool = True
+) -> int | None: ...
+
+
+@overload
+def _json_number(
+    value: object, *, expected: str, integer: Literal[False] = False, nullable: bool = True
+) -> int | float | None: ...
+
+
+def _json_number(
+    value: object, *, expected: str, integer: bool = False, nullable: bool = True
+) -> int | float | None:
+    """JSON has separate boolean and number types even though Python's bool subclasses int."""
+    if value is None and nullable:
+        return None
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or (integer and not isinstance(value, int))
+    ):
+        raise UnexpectedJsonShape(f"Expected {expected}, found {type(value).__name__}")
+    return value
+
+
+def _json_bool(value: object, *, expected: str) -> bool:
+    if not isinstance(value, bool):
+        raise UnexpectedJsonShape(f"Expected {expected}, found {type(value).__name__}")
+    return value
 
 
 def check_batch_size(owner: str, size: int) -> None:
@@ -235,7 +319,7 @@ class attempt_floor(stop_base):
     def __repr__(self) -> str:
         return f"{type(self).__name__}(default={self.default})"
 
-    def __call__(self, retry_state) -> bool:
+    def __call__(self, retry_state: RetryCallState) -> bool:
         return retry_state.attempt_number >= retry_attempts(self.default)
 
 
@@ -342,7 +426,8 @@ def _log_give_up(retry_state: RetryCallState) -> NoReturn:
     )
     policy = retry_state.retry_object
     outcome = retry_state.outcome
-    assert outcome is not None, "tenacity calls retry_error_callback only after an attempt"
+    if outcome is None:
+        raise ValueError("tenacity calls retry_error_callback only after an attempt")
     error = policy.retry_error_cls(outcome)
     if policy.reraise:
         error.reraise()
@@ -617,6 +702,10 @@ class _StreamStopped(BaseException):
     """
 
 
+class _SleepOptions(TypedDict, total=False):
+    sleep: Callable[[float], None]
+
+
 def stream_to_file(
     dest: "Path",
     url: str,
@@ -690,7 +779,14 @@ def stream_to_file(
 
     # A stoppable download's backoff waits on the flag instead of sleeping, so a stop that lands
     # between attempts is not held for up to thirty seconds of backoff before the next one notices it.
-    nap = {"sleep": _stop.wait} if _stop is not None else {}
+    nap: _SleepOptions = {}
+    if _stop is not None:
+        stop_event = _stop
+
+        def wait_for_stop(seconds: float) -> None:
+            stop_event.wait(seconds)
+
+        nap["sleep"] = wait_for_stop
 
     @retry(
         before_sleep=_log_retry,

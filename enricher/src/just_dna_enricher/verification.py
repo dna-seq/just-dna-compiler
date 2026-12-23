@@ -325,7 +325,7 @@ def _witnessed(
     *,
     ran_: bool,
     reported_by: Collection[str] | None = None,
-) -> dict:
+) -> dict[str, object]:
     """The RM292 fields for a record, from the roster — and the three refusals that keep them honest.
 
     A `KeyError` for a check the roster does not hold is the mechanism, not an accident: a check that
@@ -409,12 +409,16 @@ def record_verification(
     *,
     error: type[Exception],
     now: str | None = None,
+    own_records: list[VerificationRecord] | None = None,
 ) -> VerificationDoc | None:
     """Fold this run's check records into the module's attestation and rewrite it.
 
     Returns the document written, or `None` when there was nothing to record — a run that put no
     check has nothing to say, and writing an empty attestation would create a file asserting that a
     module was checked and nothing was found.
+
+    When given, `own_records` receives the records this run alone would have written, in document
+    order and with witnesses settled. They are appended only after the write succeeds.
 
     **Writes to the file it reads** (`layout.sidecar_write_path`), so running this on a module whose
     sidecars live under `derived/` does not leave a second copy at the root — the collision that
@@ -508,13 +512,17 @@ def record_verification(
                 ", ".join(dropped),
             )
 
+    merged = merge_records(existing, fresh, existing_still_binds=existing_still_binds)
+    # RM292: what each check read is settled against the module as it stands, at the one seam
+    # every command writes through, over the records carried across as well as this run's — so no
+    # document can sign `authored` over cells its licence table now says came from the witness.
+    # RM613: settle any skips hidden by RM72 in the same pass, after the document's records.
+    # Both views then share one licence read and one digest calculation per source.
+    own = merge_records([], fresh) if own_records is not None else []
+    hidden = [record for record in own if record not in merged]
+    settled = resolve_witnesses(merged + hidden, spec_dir)
     doc = attest(
-        # RM292: what each check read is settled against the module as it stands, at the one seam
-        # every command writes through, over the records carried across as well as this run's — so no
-        # document can sign `authored` over cells its licence table now says came from the witness.
-        resolve_witnesses(
-            merge_records(existing, fresh, existing_still_binds=existing_still_binds), spec_dir
-        ),
+        settled[: len(merged)],
         binding,
         producer=producer_label(),
         produced_at=now or now_utc_iso(),
@@ -522,6 +530,10 @@ def record_verification(
     )
     # The format tier's writer, so both tiers spell the file one way.
     write_verification(doc, path)
+    if own_records is not None:
+        # The hidden skip comes last for its check, so it wins only in the run's view.
+        by_check = {record.check: record for record in settled}
+        own_records.extend(by_check[record.check] for record in own)
     logger.info(
         "Verification: attested %d check(s) into %s (nonce %d at %d bits).",
         len(doc.records),
@@ -542,6 +554,7 @@ def ran(
     detail: str | None = None,
     witness_source: str | None = None,
     undecided: int | None = None,
+    drafted_copies: int | None = None,
     reported_by: Collection[str] | None = None,
     now: str | None = None,
 ) -> VerificationRecord:
@@ -560,6 +573,7 @@ def ran(
         check=check,
         subjects=subjects,
         findings=findings,
+        drafted_copies=drafted_copies,
         source=source,
         release=release,
         detail=detail,
@@ -672,10 +686,16 @@ def resolve_witnesses(records: Iterable[VerificationRecord], spec_dir: Path) -> 
 
     resolved: list[VerificationRecord] = []
     for record, settle in zip(records, settles, strict=True):
-        if not settle:
+        if not settle or record.witness_source is None:
             resolved.append(record)
             continue
-        checked = _checked_source(CHECK_WITNESSES[record.check], record.witness_source, licence, unchanged)
+        # A partition belongs to the run that made it. Never infer one for a carried
+        # record from today's local sidecar. Unpartitioned records keep RM292's licence rule.
+        checked = (
+            AUTHORED_SOURCE
+            if record.drafted_copies is not None
+            else _checked_source(CHECK_WITNESSES[record.check], record.witness_source, licence, unchanged)
+        )
         if checked == record.checked_source:
             resolved.append(record)
             continue

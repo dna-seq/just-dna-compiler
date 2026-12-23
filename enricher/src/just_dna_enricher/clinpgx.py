@@ -23,7 +23,7 @@ and a row citing none, are reported in both modes as `withheld` and never refuse
 the row came from ClinPGx at all, which is RM298's.
 
 It does **not** check the annotation text, and it does not write `pharm_variants.csv`. Those tables
-are authored `_TABLE_KINDS`; a network pass filling them would blur the authored/derived line.
+are authored `TABLE_KINDS`; a network pass filling them would blur the authored/derived line.
 """
 
 import logging
@@ -40,7 +40,7 @@ from just_dna_format.spelling import drug_key
 from just_dna_format.vocab import MULTI_SEP, validate_phenotype_categories
 
 from just_dna_enricher.download import ensure_clinpgx_snapshot
-from just_dna_enricher.drafting import drafted_copies_note, drafted_unchanged
+from just_dna_enricher.drafting import draft_check
 from just_dna_enricher.key_compare import lane_compare
 from just_dna_enricher.lane_io import LaneInspectionError, readable_file
 from just_dna_enricher.licensing import (
@@ -55,6 +55,7 @@ from just_dna_enricher.locations import (
     resolve_clinpgx_reference,
 )
 from just_dna_enricher.net import could_not_ask_reason
+from just_dna_enricher.parquet_reads import _required_text
 from just_dna_enricher.resolver import _typed_rows_connection
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
@@ -190,7 +191,7 @@ def _normalize_category(value: str | None) -> str | None:
         return None
 
 
-def load_snapshot(reference: Path) -> tuple[list[dict], SnapshotRelease]:
+def load_snapshot(reference: Path) -> tuple[list[dict[str, str | None]], SnapshotRelease]:
     """Read the snapshot parquet + its `release.json`. Returns `(rows, release)`.
 
     Read with **duckdb**, not polars: the convention is builder in polars, runtime pass in duckdb,
@@ -279,7 +280,9 @@ def _annotations_connection(reference: Path) -> duckdb.DuckDBPyConnection:
     return con
 
 
-def _select_annotations(con: duckdb.DuckDBPyConnection, where: str, params: list) -> list[dict]:
+def _select_annotations(
+    con: duckdb.DuckDBPyConnection, where: str, params: Sequence[object]
+) -> list[dict[str, str | None]]:
     """The annotations matching `where`, every column, in one total order both routes reproduce."""
     names = ", ".join(f'"{name}"' for name, _ in _ANNOTATION_COLUMNS)
     cursor = con.execute(f"SELECT {names} FROM annotations WHERE {where} ORDER BY ALL", params)
@@ -287,7 +290,9 @@ def _select_annotations(con: duckdb.DuckDBPyConnection, where: str, params: list
     return [dict(zip(columns, values, strict=True)) for values in cursor.fetchall()]
 
 
-def _rsids_over(con: duckdb.DuckDBPyConnection, rsids: Sequence[str]) -> dict[str, list[dict]]:
+def _rsids_over(
+    con: duckdb.DuckDBPyConnection, rsids: Sequence[str]
+) -> dict[str, list[dict[str, str | None]]]:
     """`lookup_rsids`' query over a connection exposing `annotations`: the one copy."""
     asked = _RSID.spellings(rsids)
     if not asked:
@@ -295,14 +300,14 @@ def _rsids_over(con: duckdb.DuckDBPyConnection, rsids: Sequence[str]) -> dict[st
     # Each key read as `_RSID` reads it, then the cell compared whole with `IN`, which prunes row groups.
     tokens = _RSID.parameter(list(asked))
     rows = _select_annotations(con, f"rsid IN ({', '.join('?' for _ in tokens)})", tokens)
-    answer: dict[str, list[dict]] = {}
+    answer: dict[str, list[dict[str, str | None]]] = {}
     for row in rows:
-        for spelling in asked[str(row["rsid"])]:
+        for spelling in asked[_required_text(row["rsid"])]:
             answer.setdefault(spelling, []).append(dict(row))
     return {rsid: answer[rsid] for spellings in asked.values() for rsid in spellings if rsid in answer}
 
 
-def lookup_rsids(reference: Path, rsids: Sequence[str]) -> dict[str, list[dict]]:
+def lookup_rsids(reference: Path, rsids: Sequence[str]) -> dict[str, list[dict[str, str | None]]]:
     """An rsID → every annotation row the ClinPGx snapshot holds under it, as plain dicts (RM431).
 
     The rsID is compared as the snapshot spells it (lower case, `rs` prefixed: `4149056` is `rs4149056`)
@@ -321,7 +326,9 @@ def lookup_rsids(reference: Path, rsids: Sequence[str]) -> dict[str, list[dict]]
         con.close()
 
 
-def _rsids_from_rows(rows: Sequence[Mapping[str, object]], rsids: Sequence[str]) -> dict[str, list[dict]]:
+def _rsids_from_rows(
+    rows: Sequence[Mapping[str, object]], rsids: Sequence[str]
+) -> dict[str, list[dict[str, str | None]]]:
     """`lookup_rsids`' answer over a remote answer's rows of `REMOTE_ANNOTATIONS_TABLE`."""
     con = _typed_rows_connection(("annotations", _ANNOTATION_COLUMNS, rows))
     try:
@@ -330,13 +337,15 @@ def _rsids_from_rows(rows: Sequence[Mapping[str, object]], rsids: Sequence[str])
         con.close()
 
 
-def _genes_over(con: duckdb.DuckDBPyConnection, genes: Sequence[str]) -> dict[str, list[dict]]:
+def _genes_over(
+    con: duckdb.DuckDBPyConnection, genes: Sequence[str]
+) -> dict[str, list[dict[str, str | None]]]:
     """`lookup_genes`' query over a connection exposing `annotations`: the one copy."""
     asked = _GENE.spellings(genes)
     if not asked:
         return {}
     rows = _select_annotations(con, _GENE.predicate("gene"), [_GENE.parameter(sorted(asked))])
-    answer: dict[str, list[dict]] = {}
+    answer: dict[str, list[dict[str, str | None]]] = {}
     for row in rows:
         for key in _GENE.members(row["gene"]):
             for spelling in asked.get(key, ()):
@@ -344,7 +353,7 @@ def _genes_over(con: duckdb.DuckDBPyConnection, genes: Sequence[str]) -> dict[st
     return {gene: answer[gene] for spellings in asked.values() for gene in spellings if gene in answer}
 
 
-def lookup_genes(reference: Path, genes: Sequence[str]) -> dict[str, list[dict]]:
+def lookup_genes(reference: Path, genes: Sequence[str]) -> dict[str, list[dict[str, str | None]]]:
     """A gene → every annotation row the ClinPGx snapshot holds naming it, as plain dicts (RM431).
 
     A row names a gene when any member of its `;`-joined `gene` cell does (`KLC1;XRCC3` names both, as
@@ -363,7 +372,9 @@ def lookup_genes(reference: Path, genes: Sequence[str]) -> dict[str, list[dict]]
         con.close()
 
 
-def _genes_from_rows(rows: Sequence[Mapping[str, object]], genes: Sequence[str]) -> dict[str, list[dict]]:
+def _genes_from_rows(
+    rows: Sequence[Mapping[str, object]], genes: Sequence[str]
+) -> dict[str, list[dict[str, str | None]]]:
     """`lookup_genes`' answer over a remote answer's rows of `REMOTE_ANNOTATIONS_TABLE`."""
     con = _typed_rows_connection(("annotations", _ANNOTATION_COLUMNS, rows))
     try:
@@ -472,12 +483,10 @@ def enrich_clinpgx(
         for row in read_sources_file(spec_dir)
         if row.source == CLINPGX_TERMS.source and row.layer == "annotation"
     ]
-    if (
-        result.dataset
-        and recorded
-        and all((row.dataset or "").strip() == result.dataset for row in recorded)
-        and drafted_unchanged(spec_dir, CLINPGX_TERMS.source, recorded)
-    ):
+    draft = draft_check(
+        spec_dir, CLINPGX_TERMS.source, recorded, result.dataset, error=ClinPgxEnrichmentError
+    )
+    if draft.tautology:
         note = (
             f"ClinPGx evidence-level check not run: this module's licence row records that these "
             f"annotations were drafted from {result.dataset}, the snapshot this check reads, and "
@@ -499,27 +508,31 @@ def enrich_clinpgx(
     # reported all three of this example's correctly-authored levels as stale. So the annotation id
     # is the primary key, the category is the secondary one, and the bare triple is a last resort
     # that reports ambiguity instead of guessing.
-    by_annotation: dict[tuple[str, str | None], str] = {}
-    known_annotations: set[str] = set()
+    by_annotation: dict[tuple[str | None, str | None], str] = {}
+    known_annotations: set[str | None] = set()
     by_category: dict[tuple[str, str, str | None, str | None], str] = {}
     by_triple: dict[tuple[str, str, str | None], set[str]] = {}
-    for row in snapshot_rows:
-        rsid, level = row["rsid"], row["evidence_level"]
+    for annotation in snapshot_rows:
+        rsid, level = annotation["rsid"], annotation["evidence_level"]
         if not rsid or not level:
             continue
-        genotype = _normalize_genotype(row["genotype"])
-        category = _normalize_category(row["phenotype_category"])
-        by_annotation.setdefault((row["annotation_id"], genotype), level)
-        known_annotations.add(str(row["annotation_id"]))
-        for drug in MULTI_SEP.split(row["drugs"] or ""):
+        genotype = _normalize_genotype(annotation["genotype"])
+        category = _normalize_category(annotation["phenotype_category"])
+        by_annotation.setdefault((annotation["annotation_id"], genotype), level)
+        known_annotations.add(annotation["annotation_id"])
+        for drug in MULTI_SEP.split(annotation["drugs"] or ""):
             drug = drug_key(drug)
             if not drug:
                 continue
             by_category.setdefault((rsid, drug, genotype, category), level)
             by_triple.setdefault((rsid, drug, genotype), set()).add(level)
 
-    for row in authored:
+    drafted_copies = 0 if draft.known else None
+    for row, copied in zip(authored, draft.copies, strict=True):
         if not row.rsid or not row.evidence_level:
+            continue
+        if copied is True and drafted_copies is not None:
+            drafted_copies += 1
             continue
         # Counted here rather than as `len(authored)`: a row with no level makes no claim to check, and
         # the denominator must be claims compared. The ambiguous-annotation branch below `continue`s
@@ -609,15 +622,17 @@ def enrich_clinpgx(
 
     # The licence hash comes from the snapshot's release.json, which the builder took from the
     # LICENSE.txt inside the very archive the data came from.
-    row = CLINPGX_TERMS.row("annotation", declared_use=declared_use, dataset=result.dataset)
+    source_row = CLINPGX_TERMS.row("annotation", declared_use=declared_use, dataset=result.dataset)
     recorded_hash = release.license_sha256
     if recorded_hash:
-        row = row.model_copy(update={"license_sha256": recorded_hash})
-    result.rows = [row]
+        source_row = source_row.model_copy(update={"license_sha256": recorded_hash})
+    result.rows = [source_row]
 
     if write:
         merge_sources_file(result.rows, spec_dir, error=ClinPgxEnrichmentError)
-    return _attest(result, spec_dir, write=write)
+    return _attest(
+        result, spec_dir, write=write, drafted_copies=drafted_copies, legacy_note=draft.legacy_note
+    )
 
 
 def _held(
@@ -649,7 +664,14 @@ def _withheld_detail(withheld: list[WithheldLevel]) -> str | None:
     return "; ".join(parts) + " (counted as findings, never refused under strict)"
 
 
-def _attest(result: ClinPgxResult, spec_dir: Path, *, write: bool) -> ClinPgxResult:
+def _attest(
+    result: ClinPgxResult,
+    spec_dir: Path,
+    *,
+    write: bool,
+    drafted_copies: int | None = None,
+    legacy_note: str | None = None,
+) -> ClinPgxResult:
     """Record what this pass checked into `verification.json`, then hand the result back.
 
     Called on **every** return path including the skips, which is the whole point: a pass that records
@@ -671,21 +693,13 @@ def _attest(result: ClinPgxResult, spec_dir: Path, *, write: bool) -> ClinPgxRes
         else ran(
             "pgx_evidence_level",
             subjects=result.compared,
+            drafted_copies=drafted_copies,
             # RM297 moved rows out of `conflicts` without making them any less a disagreement, so the
             # published count stays what it was for an unchanged module.
             findings=len(result.conflicts) + len(result.withheld),
             source="clinpgx",
             release=result.dataset,
-            detail="; ".join(
-                part
-                for part in (
-                    _withheld_detail(result.withheld),
-                    drafted_copies_note(
-                        spec_dir, CLINPGX_TERMS.source, read_sources_file(spec_dir), result.dataset
-                    ),
-                )
-                if part
-            )
+            detail="; ".join(part for part in (_withheld_detail(result.withheld), legacy_note) if part)
             or None,
         )
     )

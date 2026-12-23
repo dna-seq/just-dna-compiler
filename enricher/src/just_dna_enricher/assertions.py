@@ -50,6 +50,7 @@ from just_dna_enricher.enrich.subjects import module_resolution_rows
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     CLINVAR_TERMS,
+    _on_commit,
     overlaid_input_rows,
     record_table_sources,
     require_sources_file,
@@ -58,6 +59,7 @@ from just_dna_enricher.licensing import (
 )
 from just_dna_enricher.locations import resolve_clinvar_reference
 from just_dna_enricher.net import release_dataset, stated_release
+from just_dna_enricher.parquet_reads import _stripped_text
 from just_dna_enricher.sequences import SequenceProxy, _grch38_window, held_by_one_run
 from just_dna_enricher.verification import examples
 
@@ -393,7 +395,7 @@ def enrich_clinical_assertions(
     # `hints.key_fields("clinical_assertions.csv")` then cannot disagree (S51). The two `seen.add`
     # calls below build the same shape for a row that does not exist yet.
     seen = {merge_key(row) for row in existing_rows}
-    out: list[ClinicalAssertionRow] = list(existing_rows)
+    out = list(existing_rows)
     covered: list[str] = []
     missing: list[str] = []
     #: Alleles whose recorded absence this run has answered — see the withdrawal below.
@@ -429,7 +431,7 @@ def enrich_clinical_assertions(
         covered.append(key)
         answered.add(key)
         for record in found:
-            variation_id = _text(record.get("variation_id"))
+            variation_id = _stripped_text(record.get("variation_id"))
             pair = key_of(
                 cell_key(ClinicalAssertionRow, "variant_key", key),
                 cell_key(ClinicalAssertionRow, "variation_id", variation_id),
@@ -451,11 +453,11 @@ def enrich_clinical_assertions(
                         ref=ref,
                         alt=alt,
                         genome_build=ASSERTION_GENOME_BUILD,
-                        clin_sig=_text(record.get("clin_sig")),
-                        clin_sig_raw=_text(record.get("clin_sig_raw")),
-                        review_status=_text(record.get("review_status")),
+                        clin_sig=_stripped_text(record.get("clin_sig")),
+                        clin_sig_raw=_stripped_text(record.get("clin_sig_raw")),
+                        review_status=_stripped_text(record.get("review_status")),
                         review_stars=record.get("review_stars"),
-                        condition=_text(record.get("condition")),
+                        condition=_stripped_text(record.get("condition")),
                         variation_id=variation_id,
                         dataset=dataset,
                         source=CLINVAR_SOURCE,
@@ -504,32 +506,21 @@ def enrich_clinical_assertions(
             assertions_path,
             # Each source's licence row labelled by the release every committed row it answered
             # states, or withheld when they differ (RM373, `licensing.record_table_sources`).
-            before_commit=lambda: record_table_sources(
-                table_datasets(out, release=_row_release),
-                "clinical_assertion",
-                spec_dir,
-                error=ClinicalAssertionError,
-                # A routine merge declares nothing, so it retires no licence row (RM383).
-                answered_every_row=False,
+            before_commit=_on_commit(
+                lambda: record_table_sources(
+                    table_datasets(out, release=_row_release),
+                    "clinical_assertion",
+                    spec_dir,
+                    error=ClinicalAssertionError,
+                    # A routine merge declares nothing, so it retires no licence row (RM383).
+                    answered_every_row=False,
+                )
             ),
         )
     return result
 
 
-def _text(value: object) -> str | None:
-    """A snapshot cell → a stripped string, or `None` when it says nothing.
-
-    DuckDB hands back `None` for a null and the model wants `None` rather than `''`, so an empty
-    string is folded to `None` here: an empty cell reloads as `None` on the next compile, and a table
-    that spelled the same absence two ways would hash as two facts.
-    """
-    if value is None:
-        return None
-    text = str(value).strip()
-    return text or None
-
-
-def _sort_key(row: ClinicalAssertionRow) -> tuple:
+def _sort_key(row: ClinicalAssertionRow) -> tuple[str, int, str, str, str, str]:
     """Deterministic emission order (Principle 7): by locus, then allele, then archive record."""
     return (
         row.chrom or "",

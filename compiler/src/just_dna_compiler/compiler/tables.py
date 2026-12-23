@@ -7,10 +7,10 @@ import csv
 import functools
 import types
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Union, get_args, get_origin
+from typing import ClassVar, Protocol, Union, get_args, get_origin, runtime_checkable
 
 import polars as pl
 from just_dna_format.alleles import split_genotype
@@ -69,10 +69,10 @@ _split_genotype = split_genotype
 BA1_ALLELE_FREQUENCY_THRESHOLD: float = 0.05
 
 
-# The 0.4 table kinds (RM1): (authored CSV, compiled parquet, row model). Each is optional — a module
-# includes only the kinds it uses (RM2 composition). `file_entries`/`build_artifact` skip absent files,
-# so listing every kind in the file tuples below hashes exactly those a module actually has.
-_TABLE_KINDS: tuple[tuple[str, str, type[BaseModel]], ...] = (
+#: The 0.4 table kinds (RM1): (authored CSV, compiled parquet, row model). Each is optional — a module
+#: includes only the kinds it uses (RM2 composition). `file_entries`/`build_artifact` skip absent files,
+#: so listing every kind in the file tuples below hashes exactly those a module actually has.
+TABLE_KINDS: tuple[tuple[str, str, type[AuthoredModel]], ...] = (
     ("activity_phenotype.csv", "activity_phenotype.parquet", ActivityPhenotypeRow),
     ("copynumbers.csv", "copynumbers.parquet", CopyNumberRow),
     ("repeat_alleles.csv", "repeat_alleles.parquet", RepeatAlleleRow),
@@ -85,13 +85,18 @@ _TABLE_KINDS: tuple[tuple[str, str, type[BaseModel]], ...] = (
     ("model_terms.csv", "model_terms.parquet", ModelTermRow),
 )
 
+# The published just-dna-enricher 0.12.x imports this old private spelling from this module, and its floors carry no
+# cap, so a host that raises this package first must still import it (0.13 review round 1, C1). Remove it at the
+# next major.
+_TABLE_KINDS = TABLE_KINDS
 
-_TABLE_KIND_CSVS: tuple[str, ...] = tuple(csv for csv, _, _ in _TABLE_KINDS)
+
+_TABLE_KIND_CSVS: tuple[str, ...] = tuple(csv for csv, _, _ in TABLE_KINDS)
 
 
 #: The authored overlay (RM124). A **third category**, registered nowhere else on purpose.
 #:
-#: Not a `_TABLE_KINDS` entry: those are the module's own annotation tables, so one of them satisfies
+#: Not a `TABLE_KINDS` entry: those are the module's own annotation tables, so one of them satisfies
 #: the "a module must carry at least one recognized table" check and each is a `LEAD_PARQUETS` member
 #: the reference consumer's discovery probes on. A directory carrying only corrections is not a
 #: module, and an overlay states nothing about a genotype.
@@ -119,7 +124,7 @@ OVERRIDES_PARQUET: str = "overrides.parquet"
 #: The meta-table (0.8, RM28/RM323/RM324). Authored, so it is input (raw-byte hashed into
 #: `manifest.inputs`, inside `content_signature`), and keyed, so it is in `_TABLE_DUPE_KEYS`.
 #:
-#: **Not a `_TABLE_KINDS` entry, on the overlay's argument.** Those are the module's own annotation
+#: **Not a `TABLE_KINDS` entry, on the overlay's argument.** Those are the module's own annotation
 #: tables: one of them satisfies "a module must carry at least one recognized table", and each is a
 #: `LEAD_PARQUETS` member the reference consumer's discovery probes on. A meta row names rows of those
 #: tables and states nothing a genome is matched against by itself, so a directory carrying only
@@ -141,7 +146,7 @@ META_RESOLVED_PARQUET: str = "meta_resolved.parquet"
 #: `manifest.inputs`, inside `content_signature`), keyed (`_TABLE_DUPE_KEYS`), and a citation site
 #: (`_CITING_TABLE_KINDS`).
 #:
-#: **Not a `_TABLE_KINDS` entry, on the meta-table's argument** (PT2 §5 A6 says "a `_TABLE_KINDS`
+#: **Not a `TABLE_KINDS` entry, on the meta-table's argument** (PT2 §5 A6 says "a `TABLE_KINDS`
 #: entry"; the registration follows the meta-table's 0.8 precedent instead, and this is why). A table
 #: kind satisfies "a module must carry at least one recognized table", is a `LEAD_PARQUETS` member the
 #: reference consumer's discovery and the publish gate key on, and feeds `_GENE_BEARING_TABLE_KINDS`,
@@ -196,8 +201,8 @@ def _reference_group_errors(rows: Sequence[ScoreReferenceRow]) -> list[str]:
 
 
 @dataclass(frozen=True)
-class NonKindTable:
-    """One authored table that is deliberately **not** a `_TABLE_KINDS` entry (RM357).
+class NonKindTable[T: AuthoredModel]:
+    """One authored table that is deliberately **not** a `TABLE_KINDS` entry (RM357).
 
     What the three have in common is the category the constants above argue one by one: a human writes
     every row, so the CSV is input (raw-byte hashed into `manifest.inputs`, inside `content_signature`);
@@ -220,9 +225,15 @@ class NonKindTable:
     #: Every parquet the table compiles to, in `manifest.artifact.files` listing order. The **first** is
     #: the one that carries every authored cell verbatim, which is what `reverse_module` reads back.
     parquets: tuple[str, ...]
-    model: type[AuthoredModel]
+    model: type[T]
     #: Table-level errors beyond the parse and the duplicate key, run over the parsed rows after both.
-    row_checks: Callable[[Sequence[Any]], list[str]] | None = None
+    row_checks: Callable[[Sequence[T]], list[str]] | None = None
+
+    def _check_rows(self, rows: Sequence[AuthoredModel]) -> list[str]:
+        """Keep the registered check paired with the model that loaded this file."""
+        if self.row_checks is None:
+            return []
+        return self.row_checks(_model_rows(rows, self.model))
 
     @property
     def cites(self) -> bool:
@@ -235,7 +246,7 @@ class NonKindTable:
 #: which name-sorts). Append a new member last, where a module carrying no such file keeps its digest.
 #: **PUBLIC** because the enricher derives a scope from it, and a private name reached across a package
 #: is the RM41 shape.
-AUTHORED_NON_KIND_TABLES: tuple[NonKindTable, ...] = (
+AUTHORED_NON_KIND_TABLES = (
     NonKindTable(
         OVERRIDES_CSV,
         (OVERRIDES_PARQUET,),
@@ -316,7 +327,50 @@ def key_is_canonical(model: type[BaseModel]) -> bool:
     return _key_compared(model)
 
 
-def _key_of(row: Any) -> tuple:
+_Tables = Mapping[str, Sequence[BaseModel]]
+_RowKey = tuple[Hashable, ...]
+_Schema = dict[str, type[pl.DataType] | pl.DataType]
+
+
+def _model_rows[T: BaseModel](rows: Sequence[BaseModel], model: type[T]) -> list[T]:
+    """Check every row after a registry lookup, preserving the loaded objects and their order."""
+    checked: list[T] = []
+    for index, row in enumerate(rows):
+        if not isinstance(row, model):
+            raise TypeError(f"expected {model.__name__} at index {index}, got {type(row).__name__}")
+        checked.append(row)
+    return checked
+
+
+def _fact_rows[T: BaseModel](tables: Mapping[type[BaseModel], list[BaseModel]], model: type[T]) -> list[T]:
+    """The table registered under this model, empty when absent."""
+    return _model_rows(tables.get(model, []), model)
+
+
+# Only models with a declared key enter the duplicate and metadata registries.
+@runtime_checkable
+class _KeyFields(Protocol):
+    _KEY_FIELDS: ClassVar[tuple[str, ...]]
+
+
+def _key_fields(row: BaseModel) -> tuple[str, ...]:
+    if not isinstance(row, _KeyFields):
+        raise TypeError(f"{type(row).__name__} has no _KEY_FIELDS attribute")
+    return row._KEY_FIELDS
+
+
+@runtime_checkable
+class _VariantKey(Protocol):
+    variant_key: str | None
+
+
+def _variant_key(row: BaseModel) -> str | None:
+    if not isinstance(row, _VariantKey):
+        raise TypeError(f"{type(row).__name__} has no variant_key attribute")
+    return row.variant_key
+
+
+def _key_of(row: BaseModel) -> _RowKey:
     """A keyed row's identity tuple, read off the model's declared `_KEY_FIELDS`.
 
     On a model `_key_compared` admits, every cell goes through the keying layer (`keys.row_key`, RM543,
@@ -324,11 +378,11 @@ def _key_of(row: Any) -> tuple:
     and the second row is refused as a duplicate. A model whose rows a published module can hold keeps
     its stored cells, by P3: a refusal there would stop a module that compiles today."""
     if _key_compared(type(row)):
-        return row_key(row, row._KEY_FIELDS)
-    return tuple(getattr(row, name) for name in row._KEY_FIELDS)
+        return row_key(row, _key_fields(row))
+    return tuple(getattr(row, name) for name in _key_fields(row))
 
 
-def _distinct_when_stated(row: Any, other: Any) -> bool:
+def _distinct_when_stated(row: BaseModel, other: BaseModel) -> bool:
     """Whether a `_KEY_DISTINCT_WHEN_STATED` column tells two rows apart (RM356): both state it and the
     stated values differ. An unstated cell is unknown and never "different" (`@absent-is-not-different`),
     so a model declaring no such column answers `False` for every pair.
@@ -346,7 +400,7 @@ def _distinct_when_stated(row: Any, other: Any) -> bool:
     return False
 
 
-def same_row(row: Any, earlier: list[Any]) -> Any | None:
+def same_row[T: BaseModel](row: BaseModel, earlier: list[T]) -> T | None:
     """The first of `earlier` — rows already sharing `row`'s key — that `row` is the same row as, or
     `None`.
 
@@ -359,15 +413,15 @@ def same_row(row: Any, earlier: list[Any]) -> Any | None:
     return next((candidate for candidate in earlier if not _distinct_when_stated(row, candidate)), None)
 
 
-# `SourceRow` joined the map with RM107, and it is the one member that is not a `_TABLE_KINDS` entry:
-# `sources.csv`/`licensing.csv` is a fact table, so the `_TABLE_KINDS` loop never reached it and a
+# `SourceRow` joined the map with RM107, and it is the one member that is not a `TABLE_KINDS` entry:
+# `sources.csv`/`licensing.csv` is a fact table, so the `TABLE_KINDS` loop never reached it and a
 # duplicate `(source, layer)` row compiled green under `--strict` — no warning, a moved
 # `source_signature`, and a pair free to carry *opposite* `commercial_use` in the one file the compile
 # gate keys on. Drafting has refused to append over that key since S48 and `licensing.merge_sources_csv`
 # merges on it, so the compiler was the only writer in the ecosystem not treating it as a key. The
 # fact-table loop in `validate_spec` now runs `_validate_table_kind` too, which is what gives the
 # entry below its effect; registering the model alone would have done nothing.
-_TABLE_DUPE_KEYS: dict[type[BaseModel], Callable[[Any], tuple]] = dict.fromkeys(
+_TABLE_DUPE_KEYS: dict[type[BaseModel], Callable[[BaseModel], _RowKey]] = dict.fromkeys(
     (
         HaplotypeRow,
         AlleleFunctionRow,
@@ -416,7 +470,7 @@ _INPUT_FILES: tuple[str, ...] = (
 # which is `@fieldnames-from-model` one tier out. The sixteen is history and not the current size —
 # spelled out because a bare number beside a registry reads as the registry's (RM218).
 #: The SNP core's `csv -> parquet(s)` binding, the one part of the artifact map that was spelled
-#: per-call. `_TABLE_KINDS`, `_FACT_TABLES` and `AUTHORED_NON_KIND_TABLES` each carry their own
+#: per-call. `TABLE_KINDS`, `_FACT_TABLES` and `AUTHORED_NON_KIND_TABLES` each carry their own
 #: binding, but the three core parquets were three literals at the write site and three more
 #: in `ARTIFACT_PARQUETS` — so nothing could answer *"which parquet does `variants.csv` become"* without
 #: a human reading `_write_*`. That question has two callers now: `ARTIFACT_PARQUETS` below, and the
@@ -434,7 +488,7 @@ SNP_CORE_PARQUETS: dict[str, tuple[str, ...]] = {
 
 
 # The 0.5 derived-fact sidecars: (authored CSV, compiled parquet, row model). Deliberately NOT
-# registered in `_TABLE_KINDS`: those are authored DSL tables with `AuthoredModel` semantics, the
+# registered in `TABLE_KINDS`: those are authored DSL tables with `AuthoredModel` semantics, the
 # reserved-namespace guard, duplicate-key checks and raw-byte input hashing. A machine-produced
 # reference-fact table is a third category — injected, fact-hashed, human-overridable — and folding it
 # into the table kinds would blur exactly the line the 0.5 rework drew.
@@ -465,7 +519,7 @@ _FACT_TABLES: tuple[tuple[str, str, type[BaseModel]], ...] = (
 
 ARTIFACT_PARQUETS: tuple[str, ...] = (
     *(pq for parquets in SNP_CORE_PARQUETS.values() for pq in parquets),
-    *(parquet for _, parquet, _ in _TABLE_KINDS),
+    *(parquet for _, parquet, _ in TABLE_KINDS),
     *(parquet for _, parquet, _ in _FACT_TABLES),
     ANALYTIC_REFERENCES_PARQUET,
     # Authored non-kind tables come last in the manifest listing (RM357).
@@ -482,7 +536,7 @@ ARTIFACT_PARQUETS: tuple[str, ...] = (
 # uses and `weights.parquet` has been optional for four releases.
 LEAD_PARQUETS: tuple[str, ...] = (
     "weights.parquet",
-    *(parquet for _, parquet, _ in _TABLE_KINDS),
+    *(parquet for _, parquet, _ in TABLE_KINDS),
 )
 
 
@@ -525,12 +579,12 @@ def table_bindings() -> dict[str, tuple[str, ...]]:
     quietly missing a reference page.
 
     Four registries, each owning its own slice: `SNP_CORE_PARQUETS` (the core, where `variants.csv`
-    fans out to two), `_TABLE_KINDS` (the optional authored kinds), `_FACT_TABLES` (the derived facts)
+    fans out to two), `TABLE_KINDS` (the optional authored kinds), `_FACT_TABLES` (the derived facts)
     and `AUTHORED_NON_KIND_TABLES` (the authored tables that are not kinds, where `meta.csv` fans out to
     two like `variants.csv`).
     """
     bound: dict[str, tuple[str, ...]] = dict(SNP_CORE_PARQUETS)
-    for csv_name, parquet, _model in _TABLE_KINDS:
+    for csv_name, parquet, _kind_model in TABLE_KINDS:
         bound[csv_name] = (parquet,)
     for csv_name, parquet, _model in _FACT_TABLES:
         bound[csv_name] = (parquet,)
@@ -594,7 +648,7 @@ def _locate_sidecar(spec_dir: Path, csv_name: str) -> tuple[Path | None, list[st
 # The 0.4 tables are flat (scalars + one list[str]), so one materializer driven by the model's
 # `model_fields` covers all nine kinds — mirroring the `_build_studies`/`_write_studies_csv` shape.
 # VariantRow's genotype/phase complexity keeps its bespoke path.
-def _strip_optional(annotation: Any) -> Any:
+def _strip_optional(annotation: object) -> object:
     """`Optional[X]` / `X | None` → `X`; other annotations unchanged."""
     if get_origin(annotation) in (Union, types.UnionType):
         args = [a for a in get_args(annotation) if a is not type(None)]
@@ -603,7 +657,7 @@ def _strip_optional(annotation: Any) -> Any:
     return annotation
 
 
-def _polars_type(annotation: Any) -> pl.DataType:
+def _polars_type(annotation: object) -> type[pl.DataType] | pl.DataType:
     """Map a (possibly Optional) model-field annotation to a polars dtype. `bool` before `int`
     because `bool` is an `int` subclass."""
     base = _strip_optional(annotation)
@@ -630,7 +684,7 @@ def _omit_unstated_columns(frame: pl.DataFrame, columns: Iterable[str]) -> pl.Da
     return frame.drop(name for name in columns if frame[name].null_count() == frame.height)
 
 
-def _build_table(rows: list[Any], model: type[BaseModel], module_name: str) -> pl.DataFrame:
+def _build_table(rows: Sequence[BaseModel], model: type[BaseModel], module_name: str) -> pl.DataFrame:
     """A binning/PGx/PGS table → parquet. Carries a `module` column (like weights/studies) so
     `reverse_module` can recover the module name from any present parquet.
 
@@ -640,7 +694,7 @@ def _build_table(rows: list[Any], model: type[BaseModel], module_name: str) -> p
     The parquet is the materialized shape and wants every field, so it asks the row directly. These
     models are flat scalars plus one `list[str]`, so this is exactly what `model_dump()` returned
     before, minus the exclusions."""
-    schema: dict[str, Any] = {"module": pl.Utf8}
+    schema: _Schema = {"module": pl.Utf8}
     for name, f in model.model_fields.items():
         schema[name] = _polars_type(f.annotation)
     records = [
@@ -654,7 +708,7 @@ def _build_table(rows: list[Any], model: type[BaseModel], module_name: str) -> p
     )
 
 
-def _scalar_cell(value: Any) -> str:
+def _scalar_cell(value: object) -> str:
     """Render a scalar parquet value to a CSV cell — the shared cell logic every reverse writer uses:
 
     - ``None`` → ``""`` (absent);
@@ -675,7 +729,7 @@ def _scalar_cell(value: Any) -> str:
     return str(value)
 
 
-def _list_cell(value: list | None) -> str:
+def _list_cell(value: list[str] | None) -> str:
     """Render a list column to a pipe-joined CSV cell (empty/None → "")."""
     return "|".join(value) if value else ""
 
@@ -707,7 +761,7 @@ def _write_table_csv(df: pl.DataFrame, model: type[BaseModel], path: Path) -> No
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
         for row in df.iter_rows(named=True):
-            authored = row.get("authored_ident") if stamps_identity else None
+            authored: list[str] | None = row.get("authored_ident") if stamps_identity else None
             blanked = identity_columns - set(authored) if authored is not None else set()
             out = {
                 name: (

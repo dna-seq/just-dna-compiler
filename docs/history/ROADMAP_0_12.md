@@ -4,7 +4,7 @@
 items that joined it while it was open, the pm's placements and both review rounds'. It is kept here for the record of
 what 0.12 took in and why. Every item 0.12 scoped shipped but RM496's supplement search, and each record is in
 [ROADMAP_HISTORY.md § The 0.12 minor](../ROADMAP_HISTORY.md#the-012-minor) with its `**Residuals**`. The known issues
-0.12 ships with are in [INTEGRATION_0_12.md § 4](../INTEGRATION_0_12.md#4-known-issues).
+0.12 ships with are in [INTEGRATION_0_12.md § 4](INTEGRATION_0_12.md#4-known-issues).
 
 **What this file is.** The open minors' scope: what 0.12 builds, and the methylation minor, undated. Each item states
 why it is here. The file is named for the release that will decide its contents, as
@@ -141,4 +141,4 @@ and an odd one the decided fixes.
 
 ## RM496 — how it left 0.12
 
-Its supplement search was placed in the even minor after 0.12, unchanged. The item is open in [ROADMAP_0_13.md](../ROADMAP_0_13.md#rm496--the-literature-pass-searches-an-articles-body-and-never-its-supplementary-files-then-settles-a-supplement-quote-as-missed).
+Its supplement search was placed in the even minor after 0.12, unchanged. The item is open in [ROADMAP_0_13.md](../ROADMAP_0_14.md#rm496--the-literature-pass-searches-an-articles-body-and-never-its-supplementary-files-then-settles-a-supplement-quote-as-missed).

@@ -29,10 +29,9 @@ import json
 import re
 from collections.abc import Sequence
 from itertools import pairwise
-from typing import ClassVar, cast
+from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from pydantic.json_schema import JsonDict
 
 from just_dna_format.base import CASE_INSENSITIVE_ALLELE, AuthoredModel, Companion, since, vocabulary
 from just_dna_format.keys import render, row_key
@@ -134,10 +133,10 @@ class PgsRow(AuthoredModel):
     )
     scoring_digest: str | None = Field(
         default=None,
-        json_schema_extra=cast(
-            JsonDict,
-            {**since("0.12.0"), **vocabulary("scoring_digest_algorithm", VALID_SCORING_DIGEST_ALGORITHMS)},
-        ),
+        json_schema_extra={
+            **since("0.12.0"),
+            **vocabulary("scoring_digest_algorithm", VALID_SCORING_DIGEST_ALGORITHMS),
+        },
         description="Fingerprint of the bound Catalog score's terms, written <algorithm>:<64 lowercase hex>. "
         "The algorithm is named in the prefix; jdf1, the format's own logical fingerprint of the terms "
         "as the enricher materializes them, is the one 0.12 defines.",
@@ -214,7 +213,7 @@ class PgsRow(AuthoredModel):
         return check_vocab(v, VALID_RESEARCH_TIERS, "research_tier")
 
 
-_CATALOG_RELEASE = cast(JsonDict, since("0.12.0"))
+_CATALOG_RELEASE = since("0.12.0")
 
 
 class CatalogScoreTermRow(BaseModel):

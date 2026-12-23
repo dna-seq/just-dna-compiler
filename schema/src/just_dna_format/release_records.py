@@ -41,7 +41,6 @@ unchanged.
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -159,7 +158,7 @@ class DeclaredChange(BaseModel):
                 raise ValueError(f"requires must name dotted manifest paths, got: {path!r}")
         return tuple(value)
 
-    def reaches(self, manifest: ModuleManifest | Mapping[str, Any]) -> bool | None:
+    def reaches(self, manifest: ModuleManifest | Mapping[str, object]) -> bool | None:
         """Whether this change can reach the module `manifest` describes — three answers.
 
         `False` is the certain one and the only one a consumer acts on: the manifest lacks a path
@@ -203,7 +202,7 @@ class DeclaredChange(BaseModel):
 _MISSING = object()
 
 
-def manifest_carries(manifest: ModuleManifest | Mapping[str, Any], path: str) -> bool:
+def manifest_carries(manifest: ModuleManifest | Mapping[str, object], path: str) -> bool:
     """Whether a manifest carries `path` non-null — the one predicate `DeclaredChange.requires` uses.
 
     Walks the dotted path block by block, over the pydantic model a consumer gets from
@@ -212,7 +211,7 @@ def manifest_carries(manifest: ModuleManifest | Mapping[str, Any], path: str) ->
     the walk at that segment; a leaf that is `None` is absent too, because the record's `manifest_fields`
     grammar names published values and an unset optional field publishes none.
     """
-    cursor: Any = manifest
+    cursor: object = manifest
     for segment in path.split("."):
         if isinstance(cursor, Mapping):
             cursor = cursor.get(segment, _MISSING)
@@ -415,7 +414,7 @@ class RecompileAnswer:
         """
         return tuple(change for change in self.declared if change.kind == "toolchain")
 
-    def declared_for(self, manifest: ModuleManifest | Mapping[str, Any]) -> tuple[DeclaredChange, ...]:
+    def declared_for(self, manifest: ModuleManifest | Mapping[str, object]) -> tuple[DeclaredChange, ...]:
         """The declarations that can reach the module `manifest` describes (S90, RM201).
 
         Drops a change only where `reaches` answers `False` — a stated requirement the manifest
@@ -2187,6 +2186,98 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "0/24, parquet_schema 0/24, warnings 0/24. RM621's narrowed `conclusion_names_other_genotype` fires "
             "the same findings over the corpus, and RM619 changes only what `scaffold` writes. RM617, RM618, "
             "RM622, RM623, RM626, RM627, RM629, RM630, RM631 and S244 are enricher-only."
+        ),
+    ),
+    # Measured at the 0.13.0 cut (2026-12-23). `previous` is 0.12.3, the newest published compiler; BEFORE was
+    # compiled by it from this tree's `reference_examples/` under the lock's third-party versions (polars 2.2.0,
+    # Python 3.14.8 on both sides), so no toolchain sweep.
+    "0.13.0": ReleaseRecord(
+        version="0.13.0",
+        previous="0.12.3",
+        axes={
+            "parquet_schema": True,
+            "parquet_bytes": True,
+            "content_signature": True,
+            "manifest_fields": True,
+            "warnings": True,
+        },
+        manifest_fields=["verification.checks"],
+        declared=[
+            DeclaredChange(
+                axis="content_signature",
+                target="content_signature",
+                kind="correction",
+                detail=(
+                    "RM545 part 1: a DOI is hashed through `spelling.doi_key` and every `keys.CURIE_COLUMNS` cell "
+                    "through `keys.key_curie`, so two spellings of one work or one term are one identity (D5). "
+                    "Seven reference modules carry a cell spelled off its key form and moved: grch37_build, "
+                    "hirisplex, hla_alleles, htt_repeat_expansion, longevity_studies, metaprs_cad, model_organisms."
+                ),
+                item="RM545",
+            ),
+            DeclaredChange(
+                axis="parquet_schema",
+                target="studies.parquet:variant_loci",
+                kind="addition",
+                detail=(
+                    "RM604: `studies.parquet` gains `variant_loci`, a study lead's placements in `proxy_loci`'s "
+                    "struct, so reverse restores them from the artifact when no variant table carries the key. "
+                    "Written on every `studies.parquet`, all null where another table carries the key; the 14 "
+                    "reference modules carrying `studies.csv` all gained it."
+                ),
+                item="RM604",
+            ),
+            DeclaredChange(
+                axis="parquet_bytes",
+                target="parquet_bytes",
+                kind="addition",
+                detail=(
+                    "The `variant_loci` addition above, measured as bytes: exactly the 14 modules whose "
+                    "`studies.parquet` gained the column moved `artifact.digest`; no other parquet moved."
+                ),
+                item="RM604",
+            ),
+            DeclaredChange(
+                axis="manifest_fields",
+                target="verification.checks",
+                kind="addition",
+                detail=(
+                    "RM560: each verification record gains `drafted_copies`, the rows a check skipped as copies of "
+                    "the release they were drafted from; null where no row provenance applies, which is every "
+                    "record in the corpus. 18 modules carry verification records and all 18 moved. A 0.12 reader "
+                    '(`extra="forbid"`) refuses them (INTEGRATION_0_13 § 1).'
+                ),
+                item="RM560",
+            ),
+            DeclaredChange(
+                axis="warnings",
+                target="compilation.warnings",
+                kind="addition",
+                detail=(
+                    "RM593: `haplotype_site_without_ref` names cpic_gene_pairs' NUDT15 and TPMT sites with a null "
+                    "`ref` (a new closed member, INTEGRATION_0_13 § 1)."
+                ),
+                item="RM593",
+            ),
+            DeclaredChange(
+                axis="warnings",
+                target="compilation.warnings",
+                kind="addition",
+                detail=(
+                    "RM605: `study_effect_units_disagree` names longevity_studies' rs10455872, whose study rows "
+                    "state four units after whitespace is collapsed (a new closed member)."
+                ),
+                item="RM605",
+            ),
+        ],
+        evidence=(
+            "24 reference module(s) compiled under 0.12.3 and 0.13.0 from one spec root, so the compiler is the "
+            "only variable; modules moved per axis: content_signature 7/24, manifest_fields 18/24, parquet_bytes "
+            "14/24, parquet_schema 14/24, warnings 2/24. The schema and byte moves are exactly "
+            "`studies.parquet:variant_loci` on the 14 modules carrying studies; the only manifest field that moved "
+            "is `verification.checks`; the warnings are cpic_gene_pairs (RM593) and longevity_studies (RM605). "
+            "RM601's ALTs and `symbolic_deletion_spellable`, RM634's code and RM639 reach no reference module. "
+            "RM544 and review round 1's C5 retype and replace asserts with the same checks, and moved nothing."
         ),
     ),
 }

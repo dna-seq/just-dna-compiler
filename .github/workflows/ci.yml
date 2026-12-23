@@ -49,6 +49,9 @@ jobs:
       # reaching a key is refused here, before the tests. Other mypy errors predate the gate and are
       # not its to judge.
       - run: uv run python .github/scripts/key_type_gate.py
+      # D7 (RM544): the strict type check, no `Any` written, every signature hinted. Its scope is
+      # `[tool.mypy] files` in pyproject.toml, which grows one package at a time; no baseline file.
+      - run: uv run mypy
 
   test:
     name: pytest (py${{ matrix.python-version }})

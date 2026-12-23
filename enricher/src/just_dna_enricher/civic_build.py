@@ -51,15 +51,17 @@ import collections
 import csv
 import logging
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from just_dna_format.layout import atomic_write_text
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.snapshot import SnapshotRelease, SnapshotWrite, begin_snapshot_write
 
-from just_dna_enricher._refseq import GRCH38_REFSEQ_ACCESSIONS
+from just_dna_enricher._refseq import GRCH38_REFSEQ_ACCESSIONS as GRCH38_REFSEQ_ACCESSIONS
 from just_dna_enricher.civic_identities import (
     CIVIC_CURATION_STATES,
     CIVIC_NAME_IDENTITY_BY_VARIANT,
@@ -78,11 +80,13 @@ from just_dna_enricher.locations import (
     SNAPSHOT_LICENSE_FILENAME,
 )
 from just_dna_enricher.net import EndpointRetired, stream_to_file
+from just_dna_enricher.parquet_reads import _integer_cell
 
 try:  # the one guarded optional import (CLAUDE.md): polars is builder-only ([dev] extra)
     import polars as pl
 except ImportError:  # pragma: no cover - exercised only where the [dev] extra is absent
-    pl = None  # type: ignore[assignment]
+    if not TYPE_CHECKING:
+        pl = None
 
 logger = logging.getLogger(__name__)
 
@@ -199,9 +203,8 @@ _G37_ACCESSIONS: dict[str, str] = {
         strict=True,
     )
 }
-assert not (_G37_ACCESSIONS.keys() & GRCH38_REFSEQ_ACCESSIONS.keys()), (
-    "an accession cannot name both builds; the per-chromosome map is wrong"
-)
+if _G37_ACCESSIONS.keys() & GRCH38_REFSEQ_ACCESSIONS.keys():
+    raise RuntimeError("an accession cannot name both builds; the per-chromosome map is wrong")
 
 #: A simple substitution on a genomic accession: `NC_000002.12:g.29209798C>T`. Only substitutions are
 #: parsed — a `del`/`dup`/`delins` needs the reference base the TSV does not carry, and guessing one
@@ -352,7 +355,7 @@ def parse_rsids(aliases: str | None) -> list[str]:
     return seen
 
 
-def variant_rsids(variant: dict) -> list[str]:
+def variant_rsids(variant: Mapping[str, str | None]) -> list[str]:
     """Every rs-number CIViC states for one variant, name first, then aliases.
 
     **Two fields, because CIViC uses both and neither is the documented one.** The obvious place is
@@ -651,6 +654,10 @@ def build_snapshot(
         if direction is None:
             withheld_direction += 1
 
+        start: int | None
+        chrom: str | None
+        ref: str | None
+        alt: str | None
         if curated_row is not None:
             chrom, start, ref, alt = (curated_row.chrom, curated_row.start, curated_row.ref, curated_row.alt)
             rsids = [curated_row.rsid] if curated_row.rsid else rsids
@@ -718,7 +725,7 @@ def build_snapshot(
     camps: dict[int, set[str]] = {}
     for record in records:
         if record["direction"] is not None:
-            camps.setdefault(int(record["variant_id"]), set()).add(str(record["direction"]))
+            camps.setdefault(_integer_cell(record["variant_id"]), set()).add(str(record["direction"]))
     status_counts = dict(
         collections.Counter(str(r["evidence_status"]) for r in records if r["evidence_status"] is not None)
     )
@@ -735,7 +742,7 @@ def build_snapshot(
         composite_profile_rows=composite_profile_rows,
         vcf_evidence=vcf_statuses,
         curated_identities=curated,
-        variants=len({int(r["variant_id"]) for r in records}),
+        variants=len({_integer_cell(r["variant_id"]) for r in records}),
         withheld_direction=withheld_direction,
         contested_variants=sum(1 for v in camps.values() if len(v) > 1),
         unresolvable_with_caid=len(unresolvable_caids),
@@ -1008,7 +1015,7 @@ def _grch37_start(variant: dict[str, str]) -> int | None:
     return int(start) if start.isdigit() else None
 
 
-def _sort_key(record: dict[str, object]) -> tuple:
+def _sort_key(record: dict[str, object]) -> tuple[int, int, int, str, str, int, int]:
     """Karyotype order, then position, then the source's own ids.
 
     Unplaced rows (an rsID with no parsed coordinate) sort after every placed one rather than
@@ -1018,15 +1025,15 @@ def _sort_key(record: dict[str, object]) -> tuple:
     return (
         0 if chrom is not None else 1,
         _CHROM_INDEX.get(str(chrom), len(_CHROM_ORDER)) if chrom is not None else 0,
-        int(record["start"]) if record["start"] is not None else 0,
+        _integer_cell(record["start"]) if record["start"] is not None else 0,
         str(record["ref"] or ""),
         str(record["alt"] or ""),
-        int(record["variant_id"]),
-        int(record["evidence_id"]),
+        _integer_cell(record["variant_id"]),
+        _integer_cell(record["evidence_id"]),
     )
 
 
-def _polars_schema() -> dict:
+def _polars_schema() -> dict[str, type[pl.DataType]]:
     """The emitted schema, spelled out so an all-null column cannot be inferred to the wrong type."""
     return {
         "chrom": pl.Utf8,

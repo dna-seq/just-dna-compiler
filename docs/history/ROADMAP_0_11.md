@@ -42,4 +42,4 @@ Kept here as RM459's move was kept in [ROADMAP_0_10.md](ROADMAP_0_10.md): the re
 unfinished. **The pm, 2026-12-04:** RM496 has no patch half, so its honest half (a `fulltext` miss settles only on an
 article known to have no supplementary files) went into 0.11 and its supplement search into 0.12. The honest half was
 built and merged into `0.11` on 2026-12-07 (6b4a399c, merged 7968e3fb) and shipped in `v0.11.0`. The item is open in
-[ROADMAP_0_12.md](../ROADMAP_0_13.md#rm496--the-literature-pass-searches-an-articles-body-and-never-its-supplementary-files-then-settles-a-supplement-quote-as-missed).
+[ROADMAP_0_12.md](../ROADMAP_0_14.md#rm496--the-literature-pass-searches-an-articles-body-and-never-its-supplementary-files-then-settles-a-supplement-quote-as-missed).

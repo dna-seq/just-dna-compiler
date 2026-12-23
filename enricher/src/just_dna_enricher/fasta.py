@@ -11,15 +11,16 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, TypedDict
 from urllib.parse import unquote, urlsplit
 
-from ga4gh.core import digests
+# ga4gh.core ships neither inline types nor stubs.
+from ga4gh.core import digests  # type: ignore[import-untyped]
 from just_dna_format.layout import atomic_writer
 from just_dna_format.vrs import REFGET_GRCh38, refget_accession
+from just_dna_format.vrs import REFSEQ_GRCh38 as GRCH38_ACCESSIONS
 
 from just_dna_enricher._once import Once
-from just_dna_enricher._refseq import GRCH38_ACCESSIONS
 
 #: Reports when a FASTA digest can only be kept in memory.
 logger = logging.getLogger(__name__)
@@ -27,6 +28,12 @@ logger = logging.getLogger(__name__)
 FASTA_SCHEME = "fasta+file:"
 VALID_FASTA_CONTIG_STATUS: frozenset[str] = frozenset({"bound", "digest_mismatch", "absent"})
 _CHROM = {accession: chrom for chrom, accession in REFGET_GRCh38.items()}
+
+
+class SequenceMetadata(TypedDict):
+    """The length used by both readers. SeqRepo also returns aliases and provenance."""
+
+    length: int
 
 
 class FastaConfigurationError(ValueError):
@@ -98,7 +105,8 @@ class _Entry:
         sequence = bytearray()
         for start in range(0, self.length, 1024 * 1024):
             sequence.extend(self.read(stream, start, min(self.length, start + 1024 * 1024)))
-        return "SQ." + digests.sha512t24u(sequence)
+        digest: str = digests.sha512t24u(sequence)
+        return "SQ." + digest
 
 
 # Bound each sequence read even for a chromosome written on one unwrapped line.
@@ -435,7 +443,7 @@ class FastaReference:
             raise ValueError(problem)
         return self._entries[accession]
 
-    def get_metadata(self, identifier: str) -> dict[str, int]:
+    def get_metadata(self, identifier: str) -> SequenceMetadata:
         """Return the verified primary contig's length. An absent or mismatched contig raises ValueError."""
         with self.path.open("rb") as stream:
             return {"length": self._verified(identifier, stream).length}

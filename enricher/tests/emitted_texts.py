@@ -42,9 +42,13 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("acmg_build", "wrote ACMG SF v"),
     Text("alphagenome_avi_build", " knots"),
     Text("alphagenome_avi_build", "written: the Output Terms extraction was not found at"),
+    Carried("alphagenome_check", "No usable GRCh38 locus in resolution.csv", "test_alphagenome_unplaced.py"),
+    Carried("alphagenome_check", "No resolution.csv injected", "test_alphagenome_unplaced.py"),
+    Carried("alphagenome_check", "Genotype names no placed ALT", "test_alphagenome_unplaced.py"),
     Carried("alphagenome_check", "AVI snapshot could not be read", "test_unreadable_lane.py"),
     Forwarded("alphagenome_check", "note"),
     Forwarded("alphagenome_check", "%s"),
+    Text("alphagenome_check", "Unplaced rows", "test_alphagenome_unplaced.py"),
     Forwarded("alphagenome_check", "note"),
     Forwarded("alphagenome_check", "note"),
     Text("alphagenome_check", "atlas refinement failed for"),
@@ -85,6 +89,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "citations and VCV XML downloaded, but the citations table did not build",
         "test_the_clinvar_rebuild_carries_both_halves.py",
     ),
+    Carried("caches", "unknown cache(s)", "test_cache_verify.py"),
     Text("caches", " snapshot into "),
     Text("caches", " cache raised"),
     Carried("catalog_terms", "weight_type unknown", "test_catalog_materialization.py"),
@@ -118,6 +123,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Text("civic_citations", "); their citations are unknown rather than absent."),
     Text("civic_citations", "CIViC's answer for variant"),
+    Carried("civic_draft", "disagrees on direction or state", "test_draft_upgrade.py"),
     Text("civic_draft", "CIViC snapshot could not be read", "test_unreadable_lane.py"),
     Text(
         "civic_draft",
@@ -126,6 +132,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "not the same as the source having nothing.",
     ),
     Text("civic_draft", "possible second spelling", "test_rm570_every_spelling.py"),
+    Text("civic_draft", "additional CIViC evidence item", "test_civic_folding.py"),
     Forwarded("civic_draft", "_withheld_warnings(result.withheld, contested_names, unread)"),
     Forwarded("civic_draft", "_refuted_warning(result.refuted_beside_claim, result.refutation_basis)"),
     Forwarded(
@@ -199,7 +206,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("clinpgx_draft", "the recorded ClinPGx terms are not pinned"),
     Forwarded(
         "clinpgx_draft",
-        "record_draft_provenance(provider=_PROVIDER, sources=[CLINPGX_TERMS.source], "
+        "record_draft_provenance(provider=_PROVIDER, before=before, sources=[CLINPGX_TERMS.source], "
         "spec_dir=spec_dir, dataset=release.dataset, covered=True, drafted=any((report.added for "
         "report in reports)), declared_use=declared_use, error=ClinPgxEnrichmentError, "
         "license_texts={CLINPGX_TERMS.source: license_text} if license_text else None)",
@@ -276,7 +283,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("clinvar_draft", "this snapshot does not say which ClinVar release it carries"),
     Forwarded(
         "clinvar_draft",
-        "record_draft_provenance(provider=_PROVIDER, sources=[CLINVAR_TERMS.source], "
+        "record_draft_provenance(provider=_PROVIDER, before=before, sources=[CLINVAR_TERMS.source], "
         "spec_dir=spec_dir, dataset=dataset, covered=True, drafted=bool(report.added), "
         "declared_use=declared_use, error=ClinVarDraftError, stale_warning=lambda superseded, ds: "
         "f\"this module already recorded rows drafted from {superseded}, and these came from {ds or 'a "
@@ -383,6 +390,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Forwarded("enrich.orchestration", "%s"),
     Text("enrich.orchestration", "Left out of resolution.csv:", "test_leftover_resolution_rows.py"),
     Text("enrich.orchestration", "Kept in resolution.csv:", "test_leftover_resolution_rows.py"),
+    Text("enrich.orchestration", "the reference spells", "test_coordinate_haplotype_alts.py"),
     Text("enrich.orchestration", "GRCh38-bound", "test_build_awareness.py"),
     Text("enrich.orchestration", "which no authored genotype for it can sit on"),
     Text("enrich.orchestration", "Snapshot provisioning failed"),
@@ -562,11 +570,12 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("gnomad", "gnomAD returned an unparseable variant id"),
     Text("gnomad", "of the batch are not in"),
     Text("gnomad", "aliases returned an error (partial results kept)"),
+    Text("grch37", "Unreadable stored GRCh37 overlap", "test_client_exception_contract.py"),
     Text("grch37", "failed", context="GRCh37 overlap for"),
     Text("grch37", "GRCh37 has no region"),
     Text("grch37", "could not be reached", context="GRCh37 overlap for"),
-    Text("grch37", "did not answer JSON"),
-    Text("grch37", "not a list"),
+    Text("grch37", "returned unreadable JSON", "test_client_exception_contract.py"),
+    Text("grch37", "Unreadable stored GRCh37 sequence", "test_client_exception_contract.py"),
     Text("grch37", "failed", context="GRCh37 sequence for"),
     Text("grch37", "GRCh37 has no sequence at"),
     Text("grch37", "could not be reached", context="GRCh37 sequence for"),
@@ -620,6 +629,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("literature", "Crossref agency lookup failed for"),
     Text("literature", "agency; not checked"),
     Text("literature", "PMC id converter could not be asked for"),
+    Text("literature", "Unreadable PMC id converter reply", "test_client_exception_contract.py"),
+    Text("literature", "Unreadable PMC id converter record", "test_client_exception_contract.py"),
     Text("literature", "No BioC text for"),
     Text("literature", "BioC fetch failed for"),
     Text("literature", "Fulltext did not parse as XML"),
@@ -711,7 +722,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("lookup", "carries no PubMed id", "test_literature_terms.py"),
     Text("lookup", "name different articles", "test_literature_terms.py", context=" written beside it"),
     Text("lookup", "Europe PMC could not be asked:"),
-    Text("lookup", "not a verdict", "test_lookup.py"),
+    Text("lookup", "Europe PMC does not list this paper as open access", "test_lookup.py"),
     Carried("lookup", "the ClinVar snapshot read over ", "test_remote_snapshots.py"),
     Text("lookup", "are one pseudoautosomal place spelled on two contigs"),
     Text("lookup", "clin_sig unchecked: no allele to ask ClinVar at", "test_remote_snapshots.py"),
@@ -788,7 +799,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Forwarded("pgx_draft", "drug_warnings"),
     Forwarded(
         "pgx_draft",
-        "record_draft_provenance(provider=_PROVIDER, sources=[CPIC_TERMS.source], spec_dir=spec_dir, "
+        "record_draft_provenance(provider=_PROVIDER, before=before, sources=[CPIC_TERMS.source], spec_dir=spec_dir, "
         "dataset=cpic_dataset, covered=True, drafted=any((report.added for report in reports)), "
         "declared_use=declared_use, error=CpicError)",
     ),
@@ -803,6 +814,10 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("prs_supplement_draft", "prs_supplement_strand_ambiguous", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "prs_supplement_alleles_not_at_site", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "prs_supplement_no_witness", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "group kind", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "already_present:", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "differs:", "test_prs_supplement_draft.py"),
+    Carried("prs_supplement_draft", "invalid:", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "zero coefficients dropped", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "only Ensembl", "test_prs_supplement_draft.py"),
     Carried("prs_supplement_draft", "columns dropped:", "test_prs_supplement_draft.py"),
@@ -887,7 +902,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Forwarded(
         "pubmind_draft",
-        "record_draft_provenance(provider=_PROVIDER, sources=[PUBMIND_SOURCE], spec_dir=spec_dir, "
+        "record_draft_provenance(provider=_PROVIDER, before=before, sources=[PUBMIND_SOURCE], spec_dir=spec_dir, "
         "dataset=dataset, covered=True, drafted=bool(report.added), declared_use=declared_use, "
         'error=PubMindDraftError, stale_warning=lambda superseded, ds: f"this module already recorded '
         "rows drafted from {superseded}, and these came from {ds or 'a snapshot that does not state "
@@ -1107,7 +1122,7 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
         ("clinpgx_draft", "the recorded ClinPGx terms are not pinned", 1),
         (
             "clinpgx_draft",
-            "record_draft_provenance(provider=_PROVIDER, sources=[CLINPGX_TERMS.source], spec_dir=spec_dir, dataset=release.dataset, covered=True, drafted=any((report.added for report in reports)), declared_use=declared_use, error=ClinPgxEnrichmentError, license_texts={CLINPGX_TERMS.source: license_text} if license_text else None)",
+            "record_draft_provenance(provider=_PROVIDER, before=before, sources=[CLINPGX_TERMS.source], spec_dir=spec_dir, dataset=release.dataset, covered=True, drafted=any((report.added for report in reports)), declared_use=declared_use, error=ClinPgxEnrichmentError, license_texts={CLINPGX_TERMS.source: license_text} if license_text else None)",
             1,
         ),
         ("clinvar_build", "citation(s) filed under PubMed whose id is not a PMID", 1),
@@ -1140,7 +1155,7 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
         ("clinvar_draft", "this snapshot does not say which ClinVar release it carries", 1),
         (
             "clinvar_draft",
-            "record_draft_provenance(provider=_PROVIDER, sources=[CLINVAR_TERMS.source], spec_dir=spec_dir, dataset=dataset, covered=True, drafted=bool(report.added), declared_use=declared_use, error=ClinVarDraftError, stale_warning=lambda superseded, ds: f\"this module already recorded rows drafted from {superseded}, and these came from {ds or 'a snapshot that does not state its release'} — so the licence row's dataset has been cleared rather than re-labelled: it cannot name two releases, and naming one would be a claim about rows that did not come from it. The consequence is that the clin_sig cross-check now runs over the whole table again.\")",
+            "record_draft_provenance(provider=_PROVIDER, before=before, sources=[CLINVAR_TERMS.source], spec_dir=spec_dir, dataset=dataset, covered=True, drafted=bool(report.added), declared_use=declared_use, error=ClinVarDraftError, stale_warning=lambda superseded, ds: f\"this module already recorded rows drafted from {superseded}, and these came from {ds or 'a snapshot that does not state its release'} — so the licence row's dataset has been cleared rather than re-labelled: it cannot name two releases, and naming one would be a claim about rows that did not come from it. The consequence is that the clin_sig cross-check now runs over the whole table again.\")",
             1,
         ),
         ("clinvar_gkm", "ClinVar-GKM's release index could not be read", 1),
@@ -1280,8 +1295,6 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
         ("grch37", "failed (with 'GRCh37 overlap for')", 1),
         ("grch37", "GRCh37 has no region", 1),
         ("grch37", "could not be reached (with 'GRCh37 overlap for')", 1),
-        ("grch37", "did not answer JSON", 1),
-        ("grch37", "not a list", 1),
         ("grch37", "failed (with 'GRCh37 sequence for')", 1),
         ("grch37", "GRCh37 has no sequence at", 1),
         ("grch37", "could not be reached (with 'GRCh37 sequence for')", 1),
@@ -1425,7 +1438,7 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
         ("pgx_draft", "drug_warnings", 1),
         (
             "pgx_draft",
-            "record_draft_provenance(provider=_PROVIDER, sources=[CPIC_TERMS.source], spec_dir=spec_dir, dataset=cpic_dataset, covered=True, drafted=any((report.added for report in reports)), declared_use=declared_use, error=CpicError)",
+            "record_draft_provenance(provider=_PROVIDER, before=before, sources=[CPIC_TERMS.source], spec_dir=spec_dir, dataset=cpic_dataset, covered=True, drafted=any((report.added for report in reports)), declared_use=declared_use, error=CpicError)",
             1,
         ),
         ("pharmvar_build", "PharmVar snapshot", 1),
@@ -1480,7 +1493,7 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
         ),
         (
             "pubmind_draft",
-            "record_draft_provenance(provider=_PROVIDER, sources=[PUBMIND_SOURCE], spec_dir=spec_dir, dataset=dataset, covered=True, drafted=bool(report.added), declared_use=declared_use, error=PubMindDraftError, stale_warning=lambda superseded, ds: f\"this module already recorded rows drafted from {superseded}, and these came from {ds or 'a snapshot that does not state its release'} — so the licence row's dataset has been cleared rather than re-labelled: it cannot name two releases, and naming one would be a claim about rows that did not come from it.\")",
+            "record_draft_provenance(provider=_PROVIDER, before=before, sources=[PUBMIND_SOURCE], spec_dir=spec_dir, dataset=dataset, covered=True, drafted=bool(report.added), declared_use=declared_use, error=PubMindDraftError, stale_warning=lambda superseded, ds: f\"this module already recorded rows drafted from {superseded}, and these came from {ds or 'a snapshot that does not state its release'} — so the licence row's dataset has been cleared rather than re-labelled: it cannot name two releases, and naming one would be a claim about rows that did not come from it.\")",
             1,
         ),
         ("resolver", "msg", 1),

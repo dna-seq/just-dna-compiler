@@ -93,7 +93,13 @@ def test_omit_unstated_study_direction(
             if isinstance(n, ast.Assign) and ast.unparse(n.targets[0]) == "schema"
         ]
         assert isinstance(schema, ast.Dict)
-        assert columns == [ast.literal_eval(key) for key in schema.keys]
+        # Columns a later release added on every studies parquet, stated or not. RM604 (0.13) carries the
+        # study's own resolved loci, a declared artifact.digest move; it is not an unstated optional column.
+        added_since = ["variant_loci"]
+        assert set(added_since) <= set(columns)
+        assert [name for name in columns if name not in added_since] == [
+            ast.literal_eval(key) for key in schema.keys
+        ]
 
 
 def test_round_trip_with_and_without_a_size(spec: Path, tmp_path: Path) -> None:

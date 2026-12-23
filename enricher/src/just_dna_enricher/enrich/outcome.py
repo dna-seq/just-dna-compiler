@@ -6,6 +6,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from just_dna_format.keys import RowKey, cell_key, key_of, merge_key
+from just_dna_format.manifest import VerificationRecord
 from just_dna_format.resolution import RESOLUTION_FACT_FIELDS, ResolutionRow
 from just_dna_format.vrs import PRIMARY_CONTIG_LENGTHS, contig_length, split_vrs_ids
 
@@ -64,15 +65,18 @@ class SubjectDrift:
     case: str | None = None
 
     def __post_init__(self) -> None:
-        if self.case is None:
-            object.__setattr__(
-                self, "case", {True: "respelled", False: "moved", None: "undecided"}[self.respelled]
-            )
+        object.__setattr__(self, "case", self._checked_case())
         if self.case not in DRIFT_CASES or RESPELLED_BY_CASE[self.case] is not self.respelled:
             raise ValueError(f"drift case {self.case!r} does not agree with respelled={self.respelled!r}")
 
+    def _checked_case(self) -> str:
+        # __post_init__ supplies and validates the case even for the older constructor.
+        if self.case is None:
+            return {True: "respelled", False: "moved", None: "undecided"}[self.respelled]
+        return self.case
+
     def __str__(self) -> str:
-        return f"{self.variant_key}: {self.before} → {self.after} ({DRIFT_PHRASES[self.case]})"
+        return f"{self.variant_key}: {self.before} → {self.after} ({DRIFT_PHRASES[self._checked_case()]})"
 
 
 def _allele_ids(rows: Sequence[ResolutionRow]) -> list[str] | None:
@@ -169,10 +173,10 @@ def _primary_rows(rows: Sequence[ResolutionRow]) -> tuple[list[ResolutionRow], i
 
 
 def _rederived_drift(
-    before: Mapping[tuple, Sequence[ResolutionRow]],
+    before: Mapping[RowKey, Sequence[ResolutionRow]],
     after: Sequence[ResolutionRow],
     *,
-    skip: Collection[tuple] = (),
+    skip: Collection[RowKey] = (),
     compared_subjects: list[str] | None = None,
     mint: Mint = no_mint,
     read_window: ReadWindow | None = None,
@@ -191,7 +195,7 @@ def _rederived_drift(
     report can say what the fresh table no longer carries rather than calling it a lost allele.
     """
     skipped = set(skip)
-    fresh: dict[tuple, list[ResolutionRow]] = {}
+    fresh: dict[RowKey, list[ResolutionRow]] = {}
     for row in after:
         fresh.setdefault(merge_key(row), []).append(row)
     drift: list[SubjectDrift] = []
@@ -382,6 +386,10 @@ class EnrichmentResult:
     # failed inspection and a failed query can give `clin_sig_not_checked` the value
     # `unusable_snapshot`, but only the latter establishes that a snapshot is present.
     clinvar_inspection_error: str | None = None
+
+    # What this run alone would have written, including skips that kept an earlier answer
+    # in verification.json. Empty when the run put no records (write=False).
+    own_verification_records: list[VerificationRecord] = field(default_factory=list)
 
     @property
     def fully_resolved(self) -> bool:

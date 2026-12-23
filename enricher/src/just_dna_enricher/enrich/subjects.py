@@ -15,6 +15,7 @@ from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS
 from just_dna_compiler.resolution import names_locus
 from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import HeteroplasmyRow
+from just_dna_format.keys import KeyAllele, KeyVariant, key_allele, key_variant
 from just_dna_format.meta import MetaRow, parse_members
 from just_dna_format.pgx import HaplotypeRow, PharmVariantRow
 from just_dna_format.resolution import ResolutionRow
@@ -26,6 +27,7 @@ from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.enrich.outcome import EnrichmentError
 from just_dna_enricher.events import Mint, ReadWindow, no_mint
 from just_dna_enricher.resolver import PairCheck, check_rsid_coordinates
+from just_dna_enricher.sequences import ResolvedLocus
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +125,15 @@ def collect_subjects(
     proxies. Its valid rows' proxies are asked for and the rest are named in one warning — the compile
     refuses those rows anyway, and `validate` names each.
     """
+    return _deduplicated(
+        _subject_rows(spec_dir, variants, genome_build, include_study_proxies=include_study_proxies)
+    )
+
+
+def _subject_rows(
+    spec_dir: Path, variants: list[VariantRow], genome_build: str, *, include_study_proxies: bool = True
+) -> list[Subject]:
+    """Keep every allele statement until the authored site has been read (RM601)."""
     subjects: list[Subject] = [_subject_of_variant(v, genome_build) for v in variants]
 
     # A scoring term (RM542, 0.12) asks like a haplotype: its key carries no allele, so the subject
@@ -141,17 +152,26 @@ def collect_subjects(
 
     pharm_path = spec_dir / "pharm_variants.csv"
     if pharm_path.exists():
-        rows, errors, _ = load_csv_rows(pharm_path, PharmVariantRow, "pharm_variants.csv")
+        pharm_rows, errors, _ = load_csv_rows(pharm_path, PharmVariantRow, "pharm_variants.csv")
         if errors:
             raise EnrichmentError(f"pharm_variants.csv is invalid: {errors[0]}")
         subjects.extend(
-            Subject(r.variant_key, r.rsid, r.chrom, r.start, r.ref, None, r.genotype, "pharm_variants.csv")
-            for r in rows
+            Subject(
+                r.variant_key or derive_variant_key(r.rsid, r.chrom, r.start, r.ref),
+                r.rsid,
+                r.chrom,
+                r.start,
+                r.ref,
+                None,
+                r.genotype,
+                "pharm_variants.csv",
+            )
+            for r in pharm_rows
         )
 
     hap_path = spec_dir / "haplotypes.csv"
     if hap_path.exists():
-        rows, errors, _ = load_csv_rows(hap_path, HaplotypeRow, "haplotypes.csv")
+        hap_rows, errors, _ = load_csv_rows(hap_path, HaplotypeRow, "haplotypes.csv")
         if errors:
             raise EnrichmentError(f"haplotypes.csv is invalid: {errors[0]}")
         subjects.extend(
@@ -165,7 +185,7 @@ def collect_subjects(
                 r.allele,
                 "haplotypes.csv",
             )
-            for r in rows
+            for r in hap_rows
         )
 
     # `heteroplasmy.csv` is the third table that can ask, and it was left out of the 0.5 round for no
@@ -182,7 +202,7 @@ def collect_subjects(
     # constrains no locus out of a one-to-many expansion.
     het_path = spec_dir / "heteroplasmy.csv"
     if het_path.exists():
-        rows, errors, _ = load_csv_rows(
+        het_rows, errors, _ = load_csv_rows(
             het_path, HeteroplasmyRow, "heteroplasmy.csv", genome_build=genome_build
         )
         if errors:
@@ -199,12 +219,12 @@ def collect_subjects(
                 None,
                 "heteroplasmy.csv",
             )
-            for r in rows
+            for r in het_rows
         )
 
     studies_path = spec_dir / "studies.csv"
     if include_study_proxies and studies_path.exists():
-        rows, errors, _ = load_csv_rows(studies_path, StudyRow, "studies.csv")
+        study_rows, errors, _ = load_csv_rows(studies_path, StudyRow, "studies.csv")
         if errors:
             logger.warning(
                 "studies.csv has %d invalid row(s), and any LD proxy on them is not asked for (first: %s); "
@@ -214,14 +234,30 @@ def collect_subjects(
             )
         subjects.extend(
             Subject(r.proxy_rsid, r.proxy_rsid, None, None, None, None, None, "studies.csv")
-            for r in rows
+            for r in study_rows
             if r.proxy_rsid is not None
         )
 
+    return subjects
+
+
+def _deduplicated(subjects: Sequence[Subject]) -> list[Subject]:
     deduped: dict[str, Subject] = {}
     for s in subjects:
         deduped.setdefault(s.variant_key, s)
     return list(deduped.values())
+
+
+def _haplotype_alts(subjects: Sequence[Subject]) -> dict[KeyVariant, str]:
+    """Collect coordinate-only claims without changing the site key or the rsID lookup (RM601)."""
+    sites: dict[KeyVariant, set[KeyAllele]] = {}
+    for row in subjects:
+        if row.origin != "haplotypes.csv" or row.rsid is not None or not row.ref or not row.constraint:
+            continue
+        allele = key_allele("allele", row.constraint)
+        if allele != key_allele("ref", row.ref):
+            sites.setdefault(key_variant(row.variant_key), set()).add(allele)
+    return {key: ",".join(sorted(alleles)) for key, alleles in sites.items()}
 
 
 def study_proxy_rsids(spec_dir: Path) -> frozenset[str]:
@@ -316,7 +352,7 @@ def _authored_alt(v: Subject) -> str | None:
 
 def _check_authored_pairs(
     pairs: Sequence[tuple[str, str | None, int | None, str | None]],
-    rsid_loci: Mapping[str, Sequence[dict]],
+    rsid_loci: Mapping[str, Sequence[ResolvedLocus]],
     *,
     genome_build: str,
     reference: Path | None,
@@ -364,13 +400,15 @@ def _check_authored_pairs(
     return check
 
 
-def _locus_alleles(locus: dict) -> tuple[str, frozenset[str]]:
+def _locus_alleles(locus: ResolvedLocus) -> tuple[str, frozenset[str]]:
     """A locus's alleles in a comparable form: `(ref, {alts})`, order- and whitespace-insensitive."""
     alts = str(locus.get("alts") or "")
     return str(locus.get("ref") or ""), frozenset(a.strip() for a in alts.split(",") if a.strip())
 
 
-def select_par_representative(loci: list[dict], *, build: str = "GRCh38") -> tuple[list[dict], list[dict]]:
+def select_par_representative(
+    loci: list[ResolvedLocus], *, build: str = "GRCh38"
+) -> tuple[list[ResolvedLocus], list[ResolvedLocus]]:
     """Split a one-to-many expansion into `(kept, y_par_twins)`, preferring the X spelling.
 
     A pseudoautosomal locus is **one place on two contigs** — PAR1 and PAR2 are the stretches X and Y
@@ -401,7 +439,7 @@ def select_par_representative(loci: list[dict], *, build: str = "GRCh38") -> tup
       PAR2 (X:155,612,298-155,782,459 crosses 155,701,383). Any module- or gene-scoped policy would be
       wrong for half of either one.
     """
-    by_place: dict[tuple[str, int, str, frozenset[str]], dict] = {}
+    by_place: dict[tuple[str, int, str, frozenset[str]], ResolvedLocus] = {}
     for locus in loci:
         chrom, start = normalize_chrom(locus.get("chrom")), locus.get("start")
         if chrom is None or start is None:
@@ -409,8 +447,8 @@ def select_par_representative(loci: list[dict], *, build: str = "GRCh38") -> tup
         ref, alts = _locus_alleles(locus)
         by_place[(chrom, int(start), ref, alts)] = locus
 
-    kept: list[dict] = []
-    twins: list[dict] = []
+    kept: list[ResolvedLocus] = []
+    twins: list[ResolvedLocus] = []
     for locus in loci:
         chrom, start = normalize_chrom(locus.get("chrom")), locus.get("start")
         partner = par_partner(chrom, int(start), build=build) if chrom == "Y" and start is not None else None

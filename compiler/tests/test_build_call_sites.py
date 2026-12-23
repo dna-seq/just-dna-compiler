@@ -34,7 +34,7 @@ _MINTERS = {"derive_variant_key"}
 _EXEMPT = {
     # The stamp-then-restamp pattern, and the reason it exists. `_freeze_identity` is a model validator
     # running at construction, where `module_spec.yaml` is not in scope — there is no build to pass. It
-    # writes a *stored field*, so the compiler corrects it after load in `_restamp_for_build`, at both
+    # writes a *stored field*, so the compiler corrects it after load in `restamp_for_build`, at both
     # of its load sites plus `enrich()`'s. That correction is what makes this call safe, and it is
     # tested directly in `test_build_roundtrip.py::test_the_two_builds_key_differently`.
     ("spec.py", "_freeze_identity"),

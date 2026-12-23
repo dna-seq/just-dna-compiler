@@ -50,7 +50,12 @@ from just_dna_format.pgx import PharmVariantRow
 from just_dna_format.spelling import drug_key, gene_key
 
 from just_dna_enricher.clinpgx import ClinPgxEnrichmentError, _normalize_category, load_snapshot
-from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
+from just_dna_enricher.drafting import (
+    DRAFT_PROVIDERS,
+    _before_draft,
+    licence_commit,
+    record_draft_provenance,
+)
 from just_dna_enricher.licensing import CLINPGX_TERMS, check_declared_use, effective_declared_use
 from just_dna_enricher.locations import SNAPSHOT_LICENSE_FILENAME
 
@@ -199,7 +204,7 @@ def _named_counts(counts: Counter[str]) -> str:
 
 
 def _rows_from_snapshot(
-    records: Sequence[dict],
+    records: Sequence[dict[str, str | None]],
     *,
     genes: Sequence[str],
     drugs: Sequence[str],
@@ -427,6 +432,7 @@ def draft_pharm_variants(
     license_text = license_path.read_text(encoding="utf-8") if license_path.is_file() else None
     if not (license_text or "").strip():
         license_text = None
+    before = _before_draft(spec_dir, _PROVIDER, error=ClinPgxEnrichmentError)
     commit_licence = licence_commit(
         sources=[CLINPGX_TERMS.source],
         spec_dir=spec_dir,
@@ -436,7 +442,7 @@ def draft_pharm_variants(
         license_texts={CLINPGX_TERMS.source: license_text} if license_text else None,
     )
     reports = [
-        append_rows(spec_dir, "pharm_variants.csv", rows, dry_run=dry_run, before_commit=commit_licence)
+        append_rows(spec_dir, "pharm_variants.csv", list(rows), dry_run=dry_run, before_commit=commit_licence)
     ]
     if not dry_run:
         # A pass that consults a source must WRITE its SourceRow: the compile gate and
@@ -476,6 +482,7 @@ def draft_pharm_variants(
         warnings.extend(
             record_draft_provenance(
                 provider=_PROVIDER,
+                before=before,
                 sources=[CLINPGX_TERMS.source],
                 spec_dir=spec_dir,
                 dataset=release.dataset,

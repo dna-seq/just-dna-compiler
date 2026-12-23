@@ -63,12 +63,13 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `scoring` | `ModelTermRow` and `ScoreReferenceRow` for published model coefficients and distributions | `base`, `spec`, `spelling`, `vocab` |
 | `pgs` | `PgsRow` (Catalog declaration), `CatalogScoreTermRow` and the `jdf1` fingerprint | `base`, `keys`, `scoring`, `spelling`, `vocab` |
 | `overrides` | `OverrideRow` + `OVERRIDABLE_TABLES` + `apply_overrides` — the 0.7 authored overlay over the covered derived tables (RM124); `overlay_key` puts an overlay's raw subject or member in its target column's key form (RM543) | `base`, `normalize`, `vocab`, and the covered derived row models |
-| `keys` | The keying layer (RM543, D5, D6): the normalized key types (`KeyText`, `KeyCompared`, `KeyVocab`, `KeyRsid`, `KeyVariant`, `KeyAllele`, `KeyNumber`, `KeyInt`, `KeyBool`, `RowKey`), their normalizers (`key_text`, `key_compared`, `key_rsid`, `key_variant`, `key_allele`, `key_number`, `key_int`, `key_bool`), `cell_key` (a column's rule, read off the model; free text case- and whitespace-folded, an ontology CURIE through `key_curie`), `key_of`, `row_key`, `merge_key` (a derived table's merge identity, every cell canonical, moved here from `base`), `render`, and `identity_spelling` with `IDENTITY_SPELLINGS` (how `content_signature` hashes a drug, lower-case). A raw value reaching `key_of` is a static type error that CI's key type gate refuses | `base`, `spelling`, `vocab` |
+| `keys` | The keying layer (RM543, D5, D6): the normalized key types (`KeyText`, `KeyCompared`, `KeyVocab`, `KeyRsid`, `KeyVariant`, `KeyAllele`, `KeyNumber`, `KeyInt`, `KeyBool`, `RowKey`), their normalizers (`key_text`, `key_compared`, `key_rsid`, `key_variant`, `key_allele`, `key_number`, `key_int`, `key_bool`), `cell_key` (a column's rule, read off the model; free text case- and whitespace-folded, an ontology CURIE through `key_curie`), `key_of`, `row_key`, `merge_key` (a derived table's merge identity, every cell canonical, moved here from `base`), `key_fields_of` (a model's declared `_KEY_FIELDS`, the one reader of them; a model declaring none raises `AttributeError`), `render`, and `identity_spelling` with `IDENTITY_SPELLINGS` (how `content_signature` hashes a drug in lower case, a DOI through `spelling.doi_key` and every column in `CURIE_COLUMNS` through `key_curie`). A raw value reaching `key_of` is a static type error that CI's key type gate refuses | `base`, `spelling`, `vocab` |
 | `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `keys`, `pgs`, `pgx`, `scoring`, `spec`, `vocab` |
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
 | `signing` | Ed25519 private-key signing (over `artifact.digest`) | `integrity`, `manifest`, `cryptography` |
 | `verification` | `verification.json` — the attestation's binding, its proof-of-work and the table's fact hash (0.6, RM45) | `integrity`, `layout`, `manifest`, `signing` |
+| `draft_rows` | `DraftRow` — `draft_rows.csv`, the local record of which projected rows a drafter wrote; never compiled, never published (0.13, RM560) | `base` |
 | `reference` | Drift-proof authoring reference generated from live models | spec/binning/pgx/pgs/manifest/normalize/vocab |
 | `aggregate` | Cross-version log/provenance union | `manifest` |
 
@@ -232,7 +233,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
 
   Two mechanics to keep straight. The key is derived from the **authored subset**, so the fill can run
   any number of times without re-keying a row; and `with_genome_build` re-derives it when the loader
-  injects the build, which is this tier's answer to the problem `_restamp_for_build` solves for
+  injects the build, which is this tier's answer to the problem `restamp_for_build` solves for
   `VariantRow` one tier up (`VariantRow` keeps its own restamp, and stays out of the hook). These six
   fields are declared `exclude=True`, so they are absent from `model_dump()` and therefore from
   `content_signature` — a stamped value is a pure function of the authored cells, so it says nothing a
@@ -255,7 +256,9 @@ reason its `source` column is inside its fact set while everywhere else `source`
   because the vocabularies live in the leaves that own them (`vocab`, `spec`, `binning`, `pgx`,
   `pgs`, `manifest`) and a central registry would either need `vocab` to import `pgx` — the cycle
   `base`'s dependency note exists to avoid — or be a second hand-kept list, which is the thing being
-  fixed. `authoring_reference()["vocabularies"]` is generated from these markers, so its size is whatever
+  fixed. Since 0.13 `field_vocabularies` returns each marker as the typed dict `Vocabulary`
+  (`name`, `options`, `closed`, optional `notes`) and raises `TypeError` on a marker in any other shape.
+  `authoring_reference()["vocabularies"]` is generated from these markers, so its size is whatever
   the models declare and no number here states it. It replaced a hand-kept dict that had already
   drifted twice.
   `closed=False` marks a *recommended* set, and that flag is load-bearing: `actionability` was
@@ -272,9 +275,9 @@ reason its `source` column is inside its fact set while everywhere else `source`
   they are `authoring_reference()` and the constants themselves (`@fieldnames-from-model`); what a
   hand-kept table can carry without rotting is the count, the openness and what the set is *for*.
   Walked by `test_schemas_vocabulary_roster.py`, so a new vocabulary joins by existing.
-  For the members added since v0.11.0 and the records an older reader rejects, see the
-  [0.12 upgrade note](INTEGRATION_0_12.md); for 0.11's and 0.10's, the archived
-  [0.11 upgrade note](history/INTEGRATION_0_11.md) and [0.10 upgrade note](history/INTEGRATION_0_10.md).
+  For the members added since v0.12.3 and the records an older reader rejects, see the
+  [0.13 upgrade note](INTEGRATION_0_13.md); for 0.12's, 0.11's and 0.10's, the archived
+  [0.12 upgrade note](history/INTEGRATION_0_12.md), [0.11 upgrade note](history/INTEGRATION_0_11.md) and [0.10 upgrade note](history/INTEGRATION_0_10.md).
 
   | constant | members | what it constrains |
   |---|---|---|
@@ -318,11 +321,15 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_CHECKS` | 29 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 104 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 108 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
   gives: a central registry would need `vocab` to import `pgx`.
+
+  The compiler owns a separate six-member vocabulary for `RowOutcome.status`. In 0.13
+  `repeated_in_batch` joins `added`, `already_present`, `differs`, `appended_unkeyed` and `invalid`
+  (RM562). These outcomes travel in [draft reports](COMPILER.md), outside the authored and compiled schemas.
 
   **The guard that keeps this honest discovers enforcement by behaviour, and it was still defeated by a
   hand-kept list (S21, 0.5.4).** `test_every_enforced_vocabulary_field_declares_its_options` feeds each
@@ -446,12 +453,28 @@ in a CSV, and the compiler writes the literal `False` into the parquet. Nothing 
 
 The four-tier distinction is carried by **`clin_sig`**, which is the orthogonal 0.3 axis and holds
 `pathogenic` / `likely_pathogenic` / `benign` / `likely_benign` / `uncertain_significance` verbatim.
-The legacy booleans are deliberately lossy on top of it: `derive.pathogenic_from_clin_sig` folds both
-pathogenic tiers to `True`, `clin_sig_from_booleans` says so in its own docstring (*"legacy cannot
-recover `likely_pathogenic`/`likely_benign`"*), and `clinvar_draft` writes `pathogenic=true` for both
-tiers for the same reason. That fold is the design and P8 pins it — `pathogenic` has been required-ish
-authoritative since 0.3 and cannot be demoted inside a major. What is *not* by design is publishing two
-always-`False` columns that look like the missing half of it.
+The legacy booleans are a lossy mirror of the row's `clin_sig` from any source. Only `clinvar`
+says whether ClinVar carries the variant. `derive.pathogenic_from_clin_sig` folds both pathogenic
+tiers to `True` and `derive.benign_from_clin_sig` does the same for both benign tiers. Each returns
+`None` otherwise. The reverse fold, `clin_sig_from_booleans`, cannot recover the likely tiers.
+The two always-`False` parquet columns above cannot recover the missing distinction.
+
+**Who may set `pathogenic` and `benign`** (the maintainer, 2026-12-23: the flags repeat the row's clinical call,
+whoever made it, and the docs record who may set them):
+
+- **The author**, with any value. An authored flag is authoritative under P8, and nothing overwrites it.
+- **A drafter that writes a `clin_sig` call**, and only from that call, through `derive.pathogenic_from_clin_sig`
+  and `derive.benign_from_clin_sig`, so the flags can never say more than the call: `clinvar_draft` (ClinVar's
+  aggregate call), `mitomap_draft` (MITOMAP's status) and, since 0.13, `pubmind_draft` (PubMind's mined call). A
+  drafter writes no `False`, since both functions answer `True` or `None`.
+- **`VariantRow.upgraded()`**, which fills only a flag left unset, from the row's effective `clin_sig`, whatever its
+  source.
+
+No other drafter or pass sets either flag, and the compiler carries the authored value into `weights.parquet` as it
+is. A provider added later that writes `clin_sig` writes the flags the same way and joins the list above:
+`enricher/tests/test_clin_sig_flag_writers.py` holds the list equal to the enricher modules that call the two
+functions. Whose call a row carries is not in the row: `clinvar` says only whether ClinVar carries the variant, and
+the module's `sources.csv` names the sources it was drafted from.
 
 **`manifest.stats.pathogenic_count` counts the boolean and therefore counts both tiers.** That is
 consistent with the boolean's meaning rather than a second bug, but it is not what "pathogenic" reads
@@ -660,6 +683,9 @@ A proxy on a row naming no variant, or equal to the row's own `rsid`, is refused
 the r² or its population: that pair is computed. **`effect_unit?`** (RM332) — the unit of `effect_size`,
 free text and verbatim, as on `gwas_effects.csv`; `StudyRow` only (the `VariantRow` half was cut), and
 `weights.parquet` carries it per variant when every supporting study row that states one agrees.
+For this comparison `keys.key_effect_unit` strips outer whitespace and collapses each run of Unicode
+whitespace to one space, keeping case. The first stating row supplies the spelling. Disagreement
+leaves the column null and raises `study_effect_units_disagree` (RM605).
 `weights.parquet` also derives `eur_only_evidence` (from `ancestry`) and the outcome strip
 `outcome_healthspan`/`outcome_lifespan`/`outcome_exceptional` (from `phenotype_class` through
 `vocab.OUTCOME_STRIP_CELLS`), both Kleene and neither authored; COMPILER.md § Locus-level columns has
@@ -751,7 +777,7 @@ a PMID where PubMed has one (RM263).
 construction, where no module is in scope, so a `genome_build: GRCh37` module minted GRCh38 VRS ids
 for GRCh37 coordinates — HFE C282Y at 6:26093141 (GRCh37) got the identical `ga4gh:VA.…` as a GRCh38
 module claiming that coordinate, a locus 228 bp away. `just_dna_compiler` now re-stamps after load
-(`_restamp_for_build`), falling back to the coordinate key and **warning that the key is
+(`restamp_for_build`), falling back to the coordinate key and **warning that the key is
 build-relative**. A no-op on GRCh38.
 
 **`effect_allele` names which allele the effect is about, and nothing reconciles orientation.** `ref`
@@ -1379,7 +1405,7 @@ reaches a reader, and an author should be told so rather than left to discover i
 1. **Scope to the group.** Bins partition by the table's own key columns plus `trait_efo_id` —
    `(gene, repeat_unit)` for repeats, `(gene, modifier_gene, effective_modifier_copy_number)` for copy
    numbers, `(gene, reference_sequence, tissue, variant_key)` for heteroplasmy, `(gene,)` for activity
-   phenotype. `just_dna_format.binning._bin_groups` is that partition, and `validate_bins` enforces
+   phenotype. `just_dna_format.binning.bin_groups` is that partition, and `validate_bins` enforces
    non-overlap **within** a group only, so scoping wrongly is how a consumer meets an overlap the
    compiler passed.
 2. **Select the row whose `[measure_min, measure_max]` contains `x`.** Both bounds are **inclusive on
@@ -2434,6 +2460,26 @@ symbol), `orthologue`, `species`, `model_type`, `sex`, `diet`, `lifespan_effect`
 - **`gene` has no model-level grammar**, like `VariantRow.gene`; the enricher's `check-identifiers`
   reads it for HGNC currency because the table is in `DRAFTABLE`.
 
+## Local draft provenance
+
+Since 0.13 the drafter writes `draft_rows.csv` (`layout.DRAFT_ROWS_CSV`) at the module root or in `derived/`. Each
+`just_dna_format.draft_rows.DraftRow` records one occurrence, sorted by its three columns in order.
+
+| Column | Meaning |
+|---|---|
+| `source` | The provider. Its entry in `DRAFT_PROJECTIONS` determines the table and columns. |
+| `dataset` | The release the provider read. A blank cannot establish a copy. |
+| `row_digest` | SHA-256 with the `sha256:` prefix over the UTF-8 identity and checked cells, in projection order. Strip each raw CSV cell, treat missing as empty and join with U+001F. |
+
+Equal projections appear as many times as the drafter wrote them. This file stays local, outside
+`manifest.derived`, `content_signature`, `source_signature` and `artifact.digest`. The compiler
+does not read it. Publishing and reversing leave it behind.
+
+**Do not edit this file.** Principle 9 prices a machine-written CSV at half cost because a person
+can open it. Adding a digest by hand can silence a comparison, as can changing
+`SourceRow.draft_digest`. A row can suppress a comparison only when the provider's annotation
+licence row and the recorded row both name the release being checked.
+
 ## The verification attestation (0.6) — `verification.json`
 
 A downloaded manifest is detailed about how rs-numbers were *resolved* and, until 0.6, silent about
@@ -2447,9 +2493,16 @@ everything" and "never compared"). The layer that outlives the run had inherited
 `check` (`VALID_VERIFICATION_CHECKS`), `subjects`, `findings`, `skipped?`
 (`VALID_VERIFICATION_SKIPS`), `detail?`, `source?`, `release?`, `checked_at?`, and since 0.8
 `checked_source?`, `witness_source?`, `independence?` (`VALID_VERIFICATION_INDEPENDENCE`) and
-`undecided?`. Facts: `check`/`subjects`/`findings`/`skipped`/`source`/`release`/`checked_source`/
-`witness_source`/`undecided`; prose, the timestamp and the derived `independence` are out. The compiler
+`undecided?`, with `drafted_copies?` added in 0.13. The facts are `check`/`subjects`/`findings`/`skipped`/`source`/`release`/`checked_source`/
+`witness_source`/`undecided`/`drafted_copies`. Prose, the timestamp and the derived `independence` are out. The compiler
 confirms it and stamps `manifest.verification`.
+
+- **`VerificationRecord.drafted_copies` (RM560, 0.13)** counts claim rows excluded as copies
+  of the release checked. Zero means the check found no copies. Null covers older records, checks
+  without row provenance and whole-leg skips. ClinVar counts copies by row and independent
+  comparisons by answered locus. For allele functions only CPIC contributes copies, while
+  `subjects` counts the union of allele keys compared by CPIC and PharmVar. The optional count
+  joins `VERIFICATION_FACT_FIELDS`. Dropping nulls preserves existing signatures.
 
 - **A check names its witness (RM292, 0.8).** `checked_source` is where the values the check read came
   from — `authored` (`vocab.AUTHORED_SOURCE`) for cells the module's author wrote, or a source key when
@@ -2594,10 +2647,15 @@ which is materialized into `weights.parquet` and the positional tables where it 
 down here because "publish it as a parquet" is the first repair anyone proposes on finding a table that
 does not carry a coordinate, and it is the wrong one — RM43 (0.6) is the right one, and it is what makes
 "materialized into the positional tables where it belongs" true rather than aspirational. What does ride
-a parquet is the answer **per row**, beside the row it answers: `studies.parquet.proxy_loci` (RM331) and,
-on `weights.parquet` and every positional parquet, `resolution_loci` (RM364), the loci the table files
-under the row's authored key, so `reverse` can rebuild the table from the artifact when the fill left the
-row's own cells alone.
+a parquet is the answer **per row**, beside the row it answers. On `weights.parquet` and every
+positional parquet, `resolution_loci` (RM364) holds the loci the table files under the row's authored
+key, so `reverse` can rebuild the table even when the fill left the row's own cells alone.
+
+On `studies.parquet`, `proxy_loci` (RM331) holds the LD proxy's placements. Beside it, the optional
+`variant_loci` (RM604, 0.13) holds the placements filed under the study's own `variant_key` when
+neither weights nor a positional table carries that key. It is null for a key already carried,
+a citation naming no variant, or a key with no positioned answer on the module's build. Both columns
+are compiler-filled `pl.List(RESOLUTION_LOCUS_DTYPE)` in `locus_index` order. Neither is authored.
 
 - **Join key:** `variant_key` (the frozen authored identity). **Facts** (feed `resolution_signature`):
   `rsid?`, `chrom?`, `start? (ge=0)`, `ref?`, `alts?`, `genome_build="GRCh38"` (the RM15 forward hook),
@@ -2640,7 +2698,8 @@ row's own cells alone.
   retains that release at load and leaves the Ensembl release unknown. These releases are outside
   the resolution fact signature.
 - **Reverse gives back every column a parquet's locus carries (RM380).** Each variant parquet's
-  `resolution_loci` (and `studies.parquet.proxy_loci`) carries every `ResolutionRow` column but the ones
+  `resolution_loci` (and each of `studies.parquet`'s `proxy_loci` and `variant_loci`) carries every
+  `ResolutionRow` column but the ones
   `parquets.RESOLUTION_LOCUS_EXCLUDED` names with a reason, the struct is derived from the model, and a
   test asserts the model's fields equal the carried ones plus the excluded ones. So `authority`,
   `placement_witness`/`placement_verdict`, `left_aligned`, `source_release`, `caid`, `vrs_id`/`vrs_spec`
@@ -2804,7 +2863,7 @@ RM130, which added two more — and the count is gone rather than corrected a th
 | Hash (`integrity.py`) | Over | Order | Reference-dependent | Purpose |
 |---|---|---|---|---|
 | `artifact_digest(files)` | compiled parquet file set (Merkle root of `{name,sha256,size}`) | row order preserved in each file | yes (GRCh38 coords) | the version's immutable **byte** identity — *these bytes, from this compiler* (P4). Not its content identity; that is the row below, and conflating the two is what sends a reader hunting a content change that did not happen |
-| `content_signature(tables, genome_build)` | raw authored rows, `model_dump(mode="json", exclude_none=True)` minus any column marked `OUTSIDE_CONTENT_IDENTITY` (the overlay's `reason`/`decided_by`/`decided_at`, RM180), with any column marked `CASE_INSENSITIVE_ALLELE` upper-cased (RM215), plus `genome_build` when non-default | order-independent (sorted) | no (pre-resolution) | content-dedup key surviving recompile/metadata-strip. **Reference-independent, not build-independent** (RM36): identical rows on two assemblies are two different loci, so the declared build is content. Omitting the default keeps every GRCh38 module's signature unchanged. **Allele case is canonicalized, not preserved** (RM215): `ALLELE_PATTERN` is case-insensitive and the cell is stored verbatim, so `A/G`/`a/G`/`A/g`/`a/g` used to be four content identities for one heterozygote. The fold reaches the four columns whose validator *is* that grammar — walk `base.case_insensitive_allele_fields`, never a list — and deliberately not `ref`/`alts`, which are not grammar-checked at all. Upper-case is the survivor, so every module published to date keeps its signature byte for byte. |
+| `content_signature(tables, genome_build)` | raw authored rows, `model_dump(mode="json", exclude_none=True)` minus any column marked `OUTSIDE_CONTENT_IDENTITY` (the overlay's `reason`/`decided_by`/`decided_at`, RM180), with any column marked `CASE_INSENSITIVE_ALLELE` upper-cased (RM215), drugs in lower case (RM543) and DOIs and ontology CURIEs in key form (RM545), plus `genome_build` when non-default | order-independent (sorted) | no (pre-resolution) | content-dedup key surviving recompile/metadata-strip. **Reference-independent, not build-independent** (RM36): identical rows on two assemblies are two different loci, so the declared build is content. Omitting the default keeps every GRCh38 module's signature unchanged. **Allele case is canonicalized, not preserved** (RM215): `ALLELE_PATTERN` is case-insensitive and the cell is stored verbatim, so `A/G`/`a/G`/`A/g`/`a/g` used to be four content identities for one heterozygote. The fold reaches the four columns whose validator *is* that grammar — walk `base.case_insensitive_allele_fields`, never a list — and deliberately not `ref`/`alts`, which are not grammar-checked at all. Upper-case preserved every published signature at RM215. **DOIs and ontology CURIEs** (RM545, 0.13) use the bare lower-case DOI token and sorted, comma-joined `PREFIX:accession` tokens. The prefix is upper-cased and its separator is always `:`. This [corrected derivation](INTEGRATION_0_13.md#corrected-derivations) changes signatures where the authored spelling differs. Only the hash input changes. Gene symbols keep their case. |
 | `resolution_signature(rows)` | resolution **facts** only (`RESOLUTION_FACT_FIELDS`) | order-independent | n/a | pins the resolved facts; producer-independent |
 | `frequency_signature(rows)` | frequency **facts** (`FREQUENCY_FACT_FIELDS`) | order-independent | n/a | pins the allele-frequency table |
 | `gene_metrics_signature(rows)` | gene-constraint **facts** (`GENE_METRICS_FACT_FIELDS`) | order-independent | n/a | pins the gene-constraint table |
@@ -3082,6 +3141,8 @@ reader because 0.9 validates the keys in `compilation.warnings_summary`.
   columns are excluded via the fields' own `COMPILER_MANAGED` marker (`base.authored_field_names`),
   never a name list — the list this replaced named `variant_key` and never learned about
   `authored_ident`.
+  Since 0.13 its return is typed: `AuthoringReference` for the whole, `FieldDescription` for one
+  entry of `models` (the vocabulary keys present only on a bound field). The keys are unchanged.
 
   **Reachable from the CLI since 0.5: `just-dna-compiler reference [--summary|--schemas]`.** This
   package ships no CLI of its own (Typer would breach the pydantic-plus-cryptography floor), so the
@@ -3273,6 +3334,7 @@ publisher makes. A `SnapshotRelease` answers for its already-parsed counts. Call
 name the short datasets can pass an empty dictionary as `short_reads=` to collect their
 `(read, total)` pairs.
 
+`snapshot.release_from_object` reads a decoded record and treats a reported read problem as an unstated release.
 `read_release` and `parse_release` also accept `short_reads={}`. Passing this dictionary checks the
 decoded counts with `is_whole_build` before model coercion, collects each short dataset, and raises
 the predicate's `ValueError` for a malformed count or an overcount. Omitting it keeps the lenient read.
@@ -3501,7 +3563,8 @@ row/unique counts read off a data dump may not.
 
 **It exists because the obvious repair is barred.** A consumer asked for the enricher to fill an empty
 `weight` from a GWAS effect ([S36](CONSUMER_SUGGESTIONS_HISTORY.md)). `MODULE_LIFECYCLE` § Stage 3 names
-`weight`/`direction`/`effect_size` among the cells no tool fills, and every check in the tier reports
+`weight` and `effect_size` among the cells no tool fills. The drafting exceptions for `direction`
+(CIViC evidence and a definite clinical call's `state` fold) supply neither. Every check in the tier reports
 rather than repairs — a null `weight` says *the author has not modelled this*, which is the house
 algebra. So the effect sits beside the authored column instead of inside it, and a consumer chooses one
 or the other **wholesale**: `weights.parquet.weight` remains 100% authored, and no row is ever a blend.

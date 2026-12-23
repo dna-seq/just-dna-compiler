@@ -27,7 +27,7 @@ from just_dna_compiler.compiler.subjects import (
     MODULE_LOCUS_TABLES,
     module_subjects,
 )
-from just_dna_compiler.compiler.tables import _TABLE_KINDS
+from just_dna_compiler.compiler.tables import TABLE_KINDS
 from just_dna_format.meta import LOCUS_TABLES
 from just_dna_format.model_organisms import ModelOrganismRow
 
@@ -168,7 +168,8 @@ def test_a_diplotype_scored_module_owns_the_genes_and_loci_its_manifest_publishe
     sidecars. Not one is an orphan: APOE is in `stats.genes`, and rs429358 is a `haplotypes.csv` row."""
     spec = _copy("apoe_klvs_meta", tmp_path)
     resolution = {
-        row["rsid"]: row for row in csv.DictReader((spec / "resolution.csv").open(encoding="utf-8"))
+        row["rsid"]: row
+        for row in csv.DictReader((spec / "resolution.csv").read_text(encoding="utf-8").splitlines())
     }
     eps = resolution["rs429358"]
     locus = (eps["chrom"], int(eps["start"]), eps["ref"])
@@ -193,10 +194,11 @@ def test_a_module_with_no_variants_csv_is_still_checked(tmp_path: Path) -> None:
     decoy: the module's own SLCO1B1 / rs4149056 rows are not orphans."""
     spec = _copy("pgx_slco1b1_simvastatin", tmp_path)
     assert not (spec / "variants.csv").exists()
-    pharm = list(csv.DictReader((spec / "pharm_variants.csv").open(encoding="utf-8")))
+    pharm = list(csv.DictReader((spec / "pharm_variants.csv").read_text(encoding="utf-8").splitlines()))
     gene, rsid = pharm[0]["gene"], pharm[0]["rsid"]
     resolution = {
-        row["rsid"]: row for row in csv.DictReader((spec / "resolution.csv").open(encoding="utf-8"))
+        row["rsid"]: row
+        for row in csv.DictReader((spec / "resolution.csv").read_text(encoding="utf-8").splitlines())
     }
     locus = (resolution[rsid]["chrom"], int(resolution[rsid]["start"]), resolution[rsid]["ref"])
     _gene_metrics(spec, [gene, _DECOY_GENE])
@@ -230,9 +232,9 @@ def test_a_study_on_a_heteroplasmy_locus_is_not_an_orphan(tmp_path: Path) -> Non
     (spec / "variants.csv").unlink()
     het = {
         (r["chrom"], r["start"], r["ref"])
-        for r in csv.DictReader((spec / "heteroplasmy.csv").open(encoding="utf-8"))
+        for r in csv.DictReader((spec / "heteroplasmy.csv").read_text(encoding="utf-8").splitlines())
     }
-    studies = list(csv.DictReader((spec / "studies.csv").open(encoding="utf-8")))
+    studies = list(csv.DictReader((spec / "studies.csv").read_text(encoding="utf-8").splitlines()))
     assert {(r["chrom"], r["start"], r["ref"]) for r in studies} <= het
     warnings = validate_spec(spec).warnings
     assert [w for w in warnings if w.startswith("Studies reference variants not in variants.csv")] == []
@@ -244,9 +246,9 @@ def test_a_study_on_a_heteroplasmy_locus_is_not_an_orphan(tmp_path: Path) -> Non
 def test_the_rosters_are_derived_from_the_table_registry() -> None:
     """Equalities over the walked registry, never a list: a table kind gaining `gene` or `chrom`+`start`
     joins the module's subjects by existing."""
-    gene_kinds = {name for name, _parquet, model in _TABLE_KINDS if "gene" in model.model_fields}
+    gene_kinds = {name for name, _parquet, model in TABLE_KINDS if "gene" in model.model_fields}
     locus_kinds = {
-        name for name, _parquet, model in _TABLE_KINDS if {"chrom", "start"} <= set(model.model_fields)
+        name for name, _parquet, model in TABLE_KINDS if {"chrom", "start"} <= set(model.model_fields)
     }
     assert set(MODULE_GENE_TABLES) == {"variants.csv", *gene_kinds}
     assert set(MODULE_LOCUS_TABLES) == {"variants.csv", *locus_kinds}
@@ -313,8 +315,8 @@ def test_a_positioned_heteroplasmy_row_is_a_resolution_row_the_artifact_can_carr
     the reversed row, matched it."""
     spec = _copy("mt_heteroplasmy", tmp_path)
     (spec / "verification.json").unlink(missing_ok=True)
-    het = list(csv.DictReader((spec / "heteroplasmy.csv").open(encoding="utf-8")))
-    variants = list(csv.DictReader((spec / "variants.csv").open(encoding="utf-8")))
+    het = list(csv.DictReader((spec / "heteroplasmy.csv").read_text(encoding="utf-8").splitlines()))
+    variants = list(csv.DictReader((spec / "variants.csv").read_text(encoding="utf-8").splitlines()))
     # Keep one variant so the module carries a resolution.csv, and none at the heteroplasmy locus.
     kept = next(v for v in variants if (v["chrom"], v["start"]) != (het[0]["chrom"], het[0]["start"]))
     _write(spec / "variants.csv", list(kept), [kept])

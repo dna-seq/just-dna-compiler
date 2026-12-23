@@ -41,6 +41,262 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — `v0.13.0`: format, compiler, enricher 0.13.0 (a minor, the `0.13` branch)
+
+**Cut on 2026-12-23** from `cut/0.13.0`, after `main`'s patches through RM647 part 1 and S249 were merged in. An odd
+minor (fixes and decided work): its row's 23 items, after two review rounds (below), and the consumers' preview,
+sent at d537508f; INTEGRATION_0_13 § 5 names what changed since.
+
+- **Versions and floors (one number per cut):** format 0.13.0, compiler 0.13.0, enricher 0.13.0; floors compiler `just-dna-format>=0.13.0`, enricher `just-dna-format>=0.13.0`, enricher `just-dna-compiler>=0.13.0`, enricher `just-dna-compiler[compat]>=0.13.0`. No runtime third-party floor moved; the dev group gains the type stubs RM544's strict check reads (types-PyYAML, types-protobuf, types-openpyxl, grpc-stubs). PyPI's latest at the cut is 0.12.3 for all three.
+- **Old-reader breaks: raise the format floor first.** Four new warning codes (`haplotype_site_without_ref`,
+  `citation_not_open_access`, `symbolic_deletion_spellable`, `study_effect_units_disagree`), the compiler's
+  `repeated_in_batch` row status, and `VerificationRecord.drafted_copies` under `extra="forbid"`, written even when
+  null, so a 0.12 reader refuses every verification record a 0.13 enricher writes (INTEGRATION_0_13 § 1). A 0.12.x
+  enricher still imports against the 0.13 format and compiler: the six private names RM544 made public keep their old
+  spellings as aliases until the next major.
+- **The release record** (`RELEASE_RECORDS["0.13.0"]`): measured against published 0.12.3 over the 24 reference modules.
+  `content_signature` moved on 7 (RM545's DOI and CURIE key forms), `studies.parquet` gained `variant_loci` on the 14
+  carrying studies (RM604, so `artifact.digest` moved there), `verification.checks` on the 18 carrying verification
+  records (RM560's `drafted_copies`), and warnings on 2 (RM593, RM605).
+- **The derivation record** (`DERIVATION_RECORDS["0.13.0"]`): empty, examined: no derived row a 0.12 enricher wrote is
+  corrected; the record's comment names each item and why.
+- **Reviews:** round 1 (three-leaf, on 9ebfd412) gave six classes, all built into the release: C1, a blocker (the
+  aliases above), K1 with C2 and C3 (RM646 reads every leaf of a reply), C4 (CIViC drafts are a fixed point of
+  `upgraded()`) and C5 (no `assert` in shipped code). Round 2 (three-leaf, on acceb77f) found no blocker.
+- **Known issues:** INTEGRATION_0_13 § 4: RM637, RM642, RM643, RM647 parts 2 and 3, RM633, and RM651 (round 2's
+  classes, for 0.13.1).
+- **Residuals:** each shipped item's, in ROADMAP_HISTORY; RM650 (the gene fold RM545 parked) filed at the cut.
+- **Gates at the cut:** the full suite on 903615a7 (12762 passed, 156 skipped; the two tests that read this unfilled
+  line deselected, then run green after it was filled); ruff (check and format), the key type gate, strict mypy (0
+  errors over 219 files) and the strict docs build green after the release record was formatted; the release sweep's
+  gate covers the measurement; the docs pass re-ran the user guides on scratch copies and its nine differences are
+  fixed in this cut. The cache-lane gates and CI (`ci.yml`) are run at the merge into `main`.
+
+## 2026-12-23 — RM646: a malformed paging link can no longer end a GWAS download early (a minor, for 0.13)
+
+The enricher checks the individual values it reads in JSON replies. A broken next link raises
+`GwasError` even when the page itself is readable. OLS4's string `"false"` no longer marks
+a term obsolete. ClinVar-GKM reports an unreadable release index and refuses malformed licence
+or source records. Ensembl clients withhold corrupt stored answers or raise their own error
+and remember the failure for the rest of the run.
+
+## 2026-12-23 — RM624: fresh CIViC drafts need no upgrade and runtime checks survive Python optimization (a minor, for 0.13)
+
+CIViC now writes `stat_significance=unknown` beside `direction` and `state`. Once the author fills
+the genotype, `upgraded()` leaves the row unchanged. The extra value changes `content_signature`
+for new drafts. Re-drafting in place leaves existing rows untouched.
+
+The compiler and enricher now check their internal assumptions even under `python -O` (RM544,
+review round 1). A guard checks all three packages for `assert` statements in shipped source.
+
+## 2026-12-23 — a 0.12.x enricher still imports under the 0.13 format and compiler (review round 1 C1, for 0.13)
+
+RM544 made six private cross-tier names public (`bin_groups`, `release_from_object`, `restamp_for_build`,
+`retracted_but_placed`, `placed_withdrawals`, `TABLE_KINDS`) and kept an alias for one spelling only, so a host that
+raised the format first, as the upgrade note says, failed at `import just_dna_enricher` on the published 0.12.3.
+The old spellings stay as aliases until the next major, and a new test imports every cross-tier name of the newest
+release tag against the branch.
+
+## 2026-12-23 — SCHEMAS.md records who may set `pathogenic` and `benign` (docs, for 0.13)
+
+The maintainer chose that the flags repeat the row's clinical call, whoever made it (RM640, RM641), and asked that the
+docs say who may set them. SCHEMAS.md now lists the author, the three drafters that write a `clin_sig` call
+(`clinvar_draft`, `mitomap_draft`, `pubmind_draft`) and `VariantRow.upgraded()`, which fills only an unset flag. A
+new test holds the list equal to the enricher modules that derive the flags, so a fourth drafter cannot join silently.
+
+## 2026-12-23 — RM646: clients handle a 200 with the wrong JSON shape (a minor, for 0.13)
+
+A malformed JSON reply, including a wrong-shaped nested record, now raises the client's own error
+or withholds the answer. The PMC ID converter keeps valid records alongside malformed ones.
+
+## 2026-12-23 — RM640: PubMind drafts mirror definite calls in `pathogenic` and `benign` (a minor, for 0.13)
+
+Definite PubMind drafts now pass `upgraded()` unchanged once the genotype is filled, closing RM624's exception. As in MITOMAP (RM641), the flags mirror `clin_sig` and only `clinvar` records ClinVar membership.
+
+## 2026-12-23 — RM634: `lookup_citation` reports what Europe PMC serves (a minor, for 0.13)
+
+`lookup_citation` now reports that Europe PMC serves the abstract without listing the paper as open access. Callers matching the old sentence can switch to `citation_not_open_access` on `Finding.message.code`.
+
+## 2026-12-22 — RM544: the test suite fails on any warning (a minor, for 0.13)
+
+The suite's warning filter turns every warning into a test failure, where it used to fail on deprecations only.
+The wider filter failed four tests that left CSV files open (a `ResourceWarning` at finalisation the old
+filter let pass); they now read each file whole. This completes D7's rule that a release ships with no
+lint or runtime warning. Nothing a consumer calls changes.
+
+## 2026-12-22 — RM544: all three packages pass strict mypy (a minor, for 0.13)
+
+Slice 3 brings the enricher under the same check as the compiler and format packages. A caller can
+now check the shapes of resolver answers, snapshot rows and injected clients. The enricher uses the
+compiler's public `placed_withdrawals`, `retracted_but_placed`, `restamp_for_build` and `TABLE_KINDS`
+and the format package's `bin_groups` and `release_from_object`. These are the same operations and
+table roster the packages already shared. A caller importing `_TABLE_KINDS` from
+`just_dna_compiler.compiler` still gets the same tuple. The file formats and runtime dependencies
+stay the same.
+
+## 2026-12-22 — RM638: the strand test distinguishes an absent site from an unreachable request (a minor, for 0.13)
+
+The supplement draft test checks the tuple length before giving the Ensembl stub a pair of
+alleles. The type checker can now verify the assignment. As before, `None` records an unreachable
+request and `()` leaves the site out of the stub.
+
+## 2026-12-22 — RM544: the format package passes strict mypy (a minor, for 0.13)
+
+Slice 2 adds the format package to the same strict check as the compiler. The generated JSON
+schemas are unchanged. `field_vocabularies` stays the one route to a field's vocabulary and now
+returns the typed `Vocabulary`, refusing a marker in another shape; the authoring reference's
+return is typed (`AuthoringReference`, `FieldDescription`); `key_fields_of` is the one reader of a
+model's `_KEY_FIELDS`. A validator called with no field name, and a timestamp that is not text,
+are refused with `TypeError`. The enricher follows in slice 3.
+
+## 2026-12-22 — RM544: the compiler passes strict mypy (a minor, for 0.13)
+
+CI runs `uv run mypy` before the tests. It checks the compiler in strict mode with the Pydantic
+plugin and `disallow_any_explicit`. `authoring_requirements` returns the typed dict
+`AuthoringRequirements`, with the same keys as before. `HintReport.requirements` has no default now and
+follows `csv_out`. A list cell that is not a list of strings is refused by column name.
+The compiler checks every row against the expected model after a table lookup and reports the
+first mismatch even under `python -O`. Format and enricher follow in separate slices.
+All three packages ship `py.typed`, so a consumer's type checker can now check calls against their
+hints. The compiled tables and manifest stay the same.
+
+## 2026-12-22 — RM639: the deprecated cache reports study unit conflicts exposed by placement (a minor, for 0.13)
+
+When the deprecated `ensembl_cache` fill brings studies with different effect units together,
+`compile` now reports `study_effect_units_disagree` for the new sites. Any pre-flight warning
+keeps its original count. With a `resolution.csv`, the pre-flight covers those placements itself.
+
+## 2026-12-22 — RM562: CIViC drafts keep every evidence item sharing a row (a minor, for 0.13)
+
+CIViC now writes one conclusion per variant and one per rsID and PMID pair, naming every evidence
+item behind it. The draft keeps all distinct disease ids and variant disease names and reports how
+many additional items each table folded. `append_partial_rows` reports a repeat of a new key as
+`repeated_in_batch`. Only a match in the file is `already_present`. Existing rows stay untouched.
+
+## 2026-12-22 — RM560: one edit on a drafted table counts only independent comparisons (a minor, for 0.13)
+
+ClinPGx and CPIC skip rows still copied from the release being checked. ClinVar keeps the full
+comparison for concordance and counts independent loci separately. Verification records gain
+`drafted_copies`. Even undrafted modules carry the key with a null value, so upgrade format
+before reading records from a 0.13 writer. The drafter's `draft_rows.csv` stays local. Without it the whole-table rule still applies.
+
+## 2026-12-22 — RM561: `cache status` shows when and by which builder a lane was built (a minor, for 0.13)
+
+`LaneStatus` now carries `built_at` and `builder_version` from a present snapshot's `release.json`.
+`cache status` prints each value the file states before the size. A caller can tell which builder
+made a snapshot even on the day a fix shipped.
+
+## 2026-12-22 — RM630: the AlphaGenome check distinguishes an unplaced row from a snapshot miss (a minor, for 0.13)
+
+`VariantImpactResult.unanswered` now says `unplaced` when the check has no allele to look up.
+One warning groups those rows by cause and gives a count and examples for each. A lookup that
+finds no score still says `absent_from_snapshot`. Both count towards the distinct variant total.
+
+## 2026-12-22 — RM624: panel drafts carry the direction of a definite clinical call (a minor, for 0.13)
+
+ClinVar, MITOMAP and PubMind now write `direction` and `stat_significance=unknown` when they fold a
+call into `state`. A stub leaves both blank. Fresh drafts with folded calls change `content_signature`.
+Existing rows stay untouched. PubMind rows still report `needs_upgrade` because the upgrade also
+fills a ClinVar flag.
+
+## 2026-12-22 — RM545: equivalent DOI and ontology CURIE spellings share a content signature (a minor, for 0.13)
+
+`content_signature` now hashes the bare lower-case DOI and sorted ontology identifiers in
+`PREFIX:accession` form. A DOI URL and the same DOI written bare hash alike, as do `EFO_0004340`
+and `efo:0004340`. Authored cells and gene case are unchanged. The [upgrade note](INTEGRATION_0_13.md#corrected-derivations)
+names the reference modules whose signatures move under this corrected derivation.
+
+## 2026-12-22 — RM605: study units survive differences in spacing (a minor, for 0.13)
+
+When supporting studies differ only in whitespace, `weights.parquet` now carries the first
+stated `effect_unit` in file order. Case still matters. If units disagree, the column stays
+null and `validate` and `compile` each give one `study_effect_units_disagree` warning with the
+site count and examples. Recompile to pick up the correction. The study rows and
+`content_signature` stay the same.
+
+## 2026-12-22 — RM611: a supplement re-run names differing terms (a minor, for 0.13)
+
+From S225 (just-module-creator). `SupplementDraftResult.report` keeps the `model_terms.csv` append report.
+The CLI now distinguishes a repeat from a changed weight, shows both values and leaves the stored row alone.
+
+## 2026-12-22 — RM615: each supplement group carries its kind (a minor, for 0.13)
+
+From S228 (just-module-creator). `SupplementDraftResult.group_kinds` labels each group with a member of
+`PRS_SUPPLEMENT_GROUP_KINDS`. A caller can count a drafted indel once even when it also needs review.
+
+## 2026-12-22 — RM601: coordinate-only haplotypes gain allele IDs where the sequence permits (a minor, for 0.13)
+
+On the authored branch, `enrich` now records the site's non-reference haplotype alleles in
+`resolution.csv`. Re-derive and recompile to pick up the IDs in `haplotypes.parquet`. Both
+spellings of the CYP2C9 deletion in S222 now join by one ID. For a precise `<DEL:n>`,
+`symbolic_deletion_spellable` gives the bases at the stated anchor when the reference can
+supply them. The symbolic allele keeps its spelling and has no ID.
+
+## 2026-12-22 — RM604: reverse keeps a placement filed only under a study's lead rsID (a minor, for 0.13)
+
+When a study named a variant by rsID and the variant was authored by coordinate, reverse could
+lose the `resolution.csv` row that joined them. The study now carries that placement in
+`studies.parquet.variant_loci` when no variant table carries the key. Recompiling restores the
+same study evidence on weights. The new column changes `artifact.digest` on every module with
+studies, even when all its values are null.
+
+## 2026-12-22 — RM593: the compiler names haplotype sites missing an implied reference base (a minor, for 0.13)
+
+A haplotype carries the reference at each site of its gene it omits. When the positional fill leaves
+`ref` empty there, `validate` and `compile` now warn once per gene and reason, even under `strict`.
+Each example gives the site and how many haplotypes need the missing base. That includes a site
+with both coordinates when several loci can host its allele. The new `haplotype_site_without_ref`
+code needs a 0.13 format reader. The fill and the parquet rows stay the same.
+
+## 2026-12-22 — RM610: plan an expression query without contacting the Atlas (a minor, for 0.13)
+
+`enrich_expression(..., plan_only=True)` checks the inputs for a writing run and resolves the interval
+even offline. It stops before connecting and writes nothing. A successful plan sets `result.planned`,
+so a caller can distinguish it from a query that found nothing without matching warning text.
+Plans and queries both return `estimated_snvs` and `estimated_seconds` once the interval is known.
+`alphagenome expression --plan` shows the interval, score threshold, row cap and cost. `--dry-run` alone
+still queries without writing.
+
+## 2026-12-22 — RM612: `verify_lanes` returns the directory `cache verify` checked (a minor, for 0.13)
+
+Hosts can call `just_dna_enricher.caches.verify_lanes(names)` to get each lane's directory and file
+verdicts in one call. The command uses that same call, including its `.env` lookup and optional repair.
+An absent lane still names the directory checked. The command's output and exit codes stay the same.
+
+## 2026-12-22 — RM616: injected clients can report GWAS attempts and stream Atlas pages (a minor, for 0.13)
+
+`enrich_gwas` now spells out the six members a stand-in needs in the `GwasClient` protocol.
+`GwasCatalogClient.page_requests` counts association-page attempts, including retries. A stand-in
+that supplies the same read-only counter gets the same accounting, even when a page times out.
+Without it, `requests_made` still counts returned pages and size refusals as in 0.12.2. Both paths
+add the study links the pass had to follow.
+
+With the answer store enabled, `enrich_ld_pairs` and `LdClient.pairwise` share the release read
+through the client's public `endpoint` and `release()`. The pass no longer calls a private client
+method to label a pair.
+
+`AtlasClient.iter_interval` yields one page of scores at a time. `score_interval` collects those
+pages in order as before. `enrich_expression` uses the public iterator when available, so it can
+stop at the page that takes it over the row cap. A stand-in with only `score_interval` still works.
+
+## 2026-12-22 — RM613: a host can tell its own checks from an upload's answers (a minor, for 0.13)
+
+From S227 (just-dna-registry). When a host skips a check, `verification.json` can still carry the publisher's
+answer under the host's block-level `producer`. `EnrichmentResult.own_verification_records` holds what the run
+would have written on its own, including that skip. The host can now compare whole records after one run.
+Every record in the written document absent from the list came from the upload. The merge still preserves
+an author's earlier answers under RM72, and the document and compiled manifest keep their existing shape.
+
+## 2026-12-22 — RM606's minor half: `GwasResult.unanswered` names the rsIDs whose pages timed out (a minor, for 0.13)
+
+0.12.1 kept the GWAS pass alive through a slow Catalog page and named the rsIDs it could not answer in a warning and
+in the CLI's count, but the result carried them only on a private attribute, because a new public field is minor
+scope. They are now a public field, `GwasResult.unanswered: list[str]`, the same name and shape as
+`FrequencyResult.unanswered`: no row from a timed-out rsID's partial pages, and never in `missing`, which stays the
+Catalog's empty answer. The CLI reads the field; its line is unchanged. The field has a default, so code that builds a
+`GwasResult` keeps working; `dataclasses.asdict` gains the key. The test that once asserted the field's absence now
+asserts its presence, and failed on the patch's code before the change.
+
 ## 2026-12-23 — S249: a conclusion register keeps the finding and may leave out what its reader does not act on (docs only, for the next format patch)
 
 From S249 (just-module-creator, for just-dna-curation). `conclusion_lay` and `conclusion_concise` were described as
@@ -747,7 +1003,7 @@ packages, tagged `v0.12.0` on `62f9664e`. The release record's re-cut half adds 
   materializes. Two reference examples: `metaprs_cad` (one additive score by both routes) and `hirisplex` (eye colour,
   hair colour and hair shade, three multinomial models with intercepts).
 - **Old-reader breaks: raise the format floor first.** New closed-vocabulary members, eleven of them warning codes, each
-  listed by a test against `v0.11.0`; [INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#old-reader-breaks) has the table. A
+  listed by a test against `v0.11.0`; [INTEGRATION_0_12 § 1](history/INTEGRATION_0_12.md#old-reader-breaks) has the table. A
   0.11 manifest reader refuses a `compilation.warnings_summary` naming one of the new codes and ignores the new
   `scoring` block: checked with the published 0.11.0 format, which reads `hirisplex` and refuses `metaprs_cad`, the
   one reference module that writes a new code.
@@ -760,7 +1016,7 @@ packages, tagged `v0.12.0` on `62f9664e`. The release record's re-cut half adds 
 - **The derivation record** (`DERIVATION_RECORDS["0.12.0"]`): `needs_rederive("0.11.0", "0.12.0", table)` is
   `True` for `resolution.csv` (RM504, RM515, RM525, RM546), `sources.csv` (RM515, RM534), and `clinical_assertions.csv`,
   `clin_sig_concordance.csv` and `clin_sig_authority_calls.csv` (RM518, as round 1's C1 corrected it); `False`
-  elsewhere ([INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move)). RM495 and RM517
+  elsewhere ([INTEGRATION_0_12 § 1](history/INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move)). RM495 and RM517
   change drafts, which are authored: a re-draft appends and never removes a study row an earlier draft wrote.
 - **Every key is normalized before it is compared or hashed (RM543; the person's D5, D6, D9).** One keying layer,
   `just_dna_format.keys`, builds every key from normalized types (a gene's case, an unphased genotype's order, a
@@ -771,13 +1027,13 @@ packages, tagged `v0.12.0` on `62f9664e`. The release record's re-cut half adds 
   hashes a drug lower-case: all 22 reference signatures unchanged, a module spelled otherwise moves (a corrected
   derivation). `meta.parquet`'s stamped `members_key` is now canonical. A table new in 0.8 or later refuses a spelling-only duplicate; an older one warns,
   `duplicate_row_by_spelling`, and `strict` refuses it from 1.0 (D9). A walked test feeds every model's key columns
-  two spellings of one value. [INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
+  two spellings of one value. [INTEGRATION_0_12 § 1](history/INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
 - **Reviews:** the consumers' preview (just-module-creator and the registry, 24 h box) found nothing. Review round 1
   ran on f809ff6f and round 2, the last, on a84bd3ab; in each, 2 of 4 readers answered (Opus and Sol; both Cursor
   legs refused to run headless). Round 1's blockers O1 and C1 and round 2's K1 are built, and so is K2 (the NCBI
   key kept out of httpx's request log); their entries are the "review round" ones below. The rest of both rounds'
   findings are filed for 0.13 or parked (Known issues).
-- **Known issues** ([INTEGRATION_0_12 § 4](INTEGRATION_0_12.md#4-known-issues)), each carried by an `RMn`: from round 1,
+- **Known issues** ([INTEGRATION_0_12 § 4](history/INTEGRATION_0_12.md#4-known-issues)), each carried by an `RMn`: from round 1,
   RM521, RM522, RM523 and RM527 (0.13) and RM524 (parked); from round 2, RM528 and RM529 (0.13) and RM530 (parked); carried
   from 0.11, RM506, RM507, RM509, RM511, RM512 and RM513 (0.13), and RM510, RM388 and RM390 (parked); filed since,
   RM531, RM533's rows half, RM536 and RM539 (0.13), and RM545, RM549, RM551 and RM552.
@@ -5791,7 +6047,7 @@ corpus was written — so they were authored that way and nothing could say so.
 
 The corpus is now **13 files and 228 scenarios**, 118 registry-tagged and 110 structural, with 182
 quoted phrases checked against real string literals. **RM149 stays open**: still a draft nobody has
-read, and the second addendum in [ROADMAP_0_8.md](ROADMAP_0_13.md#rm149--expected-behaviour-lives-in-prose-and-the-prose-is-where-two-readers-split)
+read, and the second addendum in [ROADMAP_0_8.md](ROADMAP_0_14.md#rm149--expected-behaviour-lives-in-prose-and-the-prose-is-where-two-readers-split)
 carries the two scoping questions it answered with a measurement — why refusals without a code have no
 registry to walk, and why the phrase check's file scope is right.
 

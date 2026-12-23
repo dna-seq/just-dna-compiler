@@ -102,6 +102,7 @@ def _verification_records(
     clin_sig_detail: str | None,
     clinvar_ref: Path | None,
     clin_sig_copies: str | None = None,
+    drafted_copies: int | None = None,
     refutation_findings: list[RefutationFinding],
     refutation_subjects: int | None,
     refutation_skip: str | None,
@@ -326,6 +327,7 @@ def _verification_records(
             ran(
                 "clinical_significance",
                 subjects=clin_sig_compared,
+                drafted_copies=drafted_copies,
                 findings=len(clin_sig_conflicts),
                 source="clinvar",
                 release=_clinvar_release(clinvar_ref),
@@ -368,6 +370,8 @@ def _verification_records(
             )
         )
     else:
+        if refutation_subjects is None:
+            raise ValueError("A completed refutation check needs a subject count")
         # The basis is in `detail` on every run including the empty one, and that is the point: on the
         # `accepted` basis this class is empty **by construction** — every refutation standing against
         # a claim in CIViC is submitted content — so a bare `findings=0` would read as clear water.
@@ -555,11 +559,11 @@ def _verification_records(
             )
         )
     else:
-        withheld = [str(d) for d in placement.disagreements]
-        notes = withheld[:DETAIL_LIMIT]
-        if len(withheld) > DETAIL_LIMIT:
+        disagreements = [str(d) for d in placement.disagreements]
+        notes = disagreements[:DETAIL_LIMIT]
+        if len(disagreements) > DETAIL_LIMIT:
             notes.append(
-                f"{len(withheld) - DETAIL_LIMIT} further disagreement(s); the run's log names every one"
+                f"{len(disagreements) - DETAIL_LIMIT} further disagreement(s); the run's log names every one"
             )
         records.append(
             ran(
@@ -629,7 +633,8 @@ def _verification_records(
                 )
             )
         else:
-            assert hla.findings is not None
+            if hla.findings is None:
+                raise ValueError("Missing HLA findings for a completed check")
             records.append(
                 ran(
                     "hla_allele_assignment",

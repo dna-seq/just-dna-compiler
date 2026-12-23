@@ -23,10 +23,11 @@ be worse than sending none, because it would misattribute the traffic to someone
 
 import logging
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
 
 import httpx
+from pydantic.config import JsonDict, JsonValue
 from tenacity import retry
 
 from just_dna_enricher.answer_store import AnswerRun, SourceAnswers, answer_run
@@ -34,7 +35,12 @@ from just_dna_enricher.locations import env_value
 from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
+    UnexpectedJsonShape,
     _jittered_backoff,
+    _json_array,
+    _json_number,
+    _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     _service_gate,
@@ -185,9 +191,13 @@ class EutilsSettings:
             self.api_key = env_value("NCBI_API_KEY") or None
         if self.email is None:
             self.email = env_value("JUST_DNA_CONTACT_EMAIL") or None
+        self._interval()
+        self._check()
+
+    def _interval(self) -> float:
         if self.min_request_interval is None:
             self.min_request_interval = _KEYED_INTERVAL if self.api_key else _UNKEYED_INTERVAL
-        self._check()
+        return self.min_request_interval
 
     def _check(self) -> None:
         """Refuse a `batch_size` below 1, here and again where `esummary` reads it (RM455)."""
@@ -214,9 +224,12 @@ class EutilsClient:
     def __post_init__(self) -> None:
         # NCBI's budget is per key or per address, never per client (RM418): a client built without a
         # gate takes the process's, so the rsID check and the literature pass running at once share it.
+        self._pace()
+
+    def _pace(self) -> PacingGate:
         if self.gate is None:
-            assert self.settings.min_request_interval is not None
-            self.gate = _service_gate(_EUTILS_SERVICE, self.settings.min_request_interval)
+            self.gate = _service_gate(_EUTILS_SERVICE, self.settings._interval())
+        return self.gate
 
     def _http(self) -> httpx.Client:
         if self._client is None:
@@ -243,7 +256,7 @@ class EutilsClient:
         retry=retry_if_transient(EutilsRateLimitedError),
         reraise=True,
     )
-    def _request(self, path: str, params: dict[str, str]) -> dict:
+    def _request(self, path: str, params: dict[str, str]) -> JsonDict:
         """The retrying half, kept separate so the translation below sits *outside* the retry.
 
         Same split as `cpic._request` and `gnomad._request`, and for the same reason: the predicate
@@ -255,8 +268,7 @@ class EutilsClient:
         backing off is the only correct response. That branch stays **inside** this method and
         **before** `raise_for_status()`, since `EutilsRateLimitedError` is what the predicate matches.
         """
-        assert self.gate is not None
-        self.gate.wait()
+        self._pace().wait()
         url = f"{self.settings.base_url.rstrip('/')}/{path}"
         try:
             response = self._http().get(url, params={**self.settings.identity_params(), **params})
@@ -269,9 +281,10 @@ class EutilsClient:
         if response.status_code == 429:
             raise EutilsRateLimitedError("NCBI returned HTTP 429 (rate limited)")
         response.raise_for_status()
-        return response.json()
+        payload: JsonDict = response.json()
+        return payload
 
-    def _get(self, path: str, params: dict[str, str]) -> dict:
+    def _get(self, path: str, params: dict[str, str]) -> JsonDict:
         """Every way this client can fail, spelled as `EutilsError` (RM97).
 
         `@client-exception-contract`: retry, then translate, **both legs**. Only one leg was
@@ -286,7 +299,9 @@ class EutilsClient:
         after every other pass had finished and before `resolution.csv` was written.
         """
         try:
-            return self._request(path, params)
+            return _json_object(self._request(path, params), expected="an eutils reply")
+        except UnexpectedJsonShape as exc:
+            raise EutilsError(f"eutils returned an unreadable reply for {path}: {exc}") from exc
         except (httpx.TransportError, httpx.HTTPStatusError) as exc:
             # Both kinds were masked inside `_request` (RM526, K2): a status error's request as it came
             # back, a transport failure's request and text as it was raised, so the retry log read them
@@ -312,18 +327,20 @@ class EutilsClient:
         def probe() -> str | None:
             try:
                 payload = self._get("einfo.fcgi", {"db": db, "retmode": "json"})
-            except EutilsError:
+                result = _json_object(payload.get("einforesult"), expected="einforesult")
+                info = _json_array(result.get("dbinfo"), expected="dbinfo")
+                if not info:
+                    return None
+                build = _json_text(
+                    _json_object(info[0], expected="database").get("dbbuild"), expected="dbbuild"
+                )
+                return build if build and build.strip() else None
+            except (EutilsError, UnexpectedJsonShape):
                 return None
-            result = payload.get("einforesult") if isinstance(payload, dict) else None
-            info = result.get("dbinfo") if isinstance(result, dict) else None
-            if not isinstance(info, list) or not info or not isinstance(info[0], dict):
-                return None
-            build = info[0].get("dbbuild")
-            return build if isinstance(build, str) and build.strip() else None
 
         return AnswerRun.current().release(self._source(db), probe)
 
-    def esummary(self, db: str, ids: list[str]) -> dict[str, dict[str, Any]]:
+    def esummary(self, db: str, ids: list[str]) -> dict[str, dict[str, JsonValue]]:
         """`uid -> record` across as many batches as `ids` needs, in first-occurrence order.
 
         Records carrying an `error` key are **kept, not dropped**: "NCBI has no summary for this uid"
@@ -337,7 +354,34 @@ class EutilsClient:
         with answer_run() as run:
             release = self.db_build(db) if run.store is not None else None
             answers = SourceAnswers(run, self._source(db), release)
-        out = answers.read(wanted)
+
+        def summary_record(value: object) -> JsonDict:
+            try:
+                record = _json_object(value, expected="a summary record")
+                _json_text(record.get("error"), expected="summary error")
+                if db == "snp":
+                    for field_name in ("snp_id", "merged_sort"):
+                        cell = record.get(field_name)
+                        if not isinstance(cell, str):
+                            _json_number(cell, expected=field_name, integer=True)
+                    for field_name in ("chrpos", "spdi"):
+                        _json_text(record.get(field_name), expected=field_name)
+                elif db == "pubmed":
+                    for field_name in ("title", "fulljournalname", "sortfirstauthor", "pubdate"):
+                        _json_text(record.get(field_name), expected=field_name)
+                    for raw in _json_array(
+                        record.get("articleids"), expected="articleids", null_as_empty=True
+                    ):
+                        item = _json_object(raw, expected="an article identifier")
+                        for field_name in ("idtype", "value"):
+                            _json_text(
+                                item.get(field_name), expected=f"articleids.{field_name}", nullable=False
+                            )
+                return record
+            except UnexpectedJsonShape as exc:
+                raise EutilsError(f"eutils esummary for {db}: {exc}") from exc
+
+        out = {uid: summary_record(value) for uid, value in answers.read(wanted).items()}
         missing = [uid for uid in wanted if uid not in out]
         for batch in batched(missing, self.settings.batch_size):
             answers.asked(len(batch))
@@ -347,7 +391,7 @@ class EutilsClient:
                 # NCBI's answer for a batch of only invalid or nonexistent uids: no summary block, and
                 # an `esummaryresult` naming them. An answer, so every uid is "no such document".
                 result = {"uids": []}
-            if not isinstance(result, dict) or not isinstance(result.get("uids"), list):
+            if not isinstance(result, dict) or not isinstance(uids := result.get("uids"), list):
                 # A 200 whose JSON is not a summary — NCBI's `{"error": …}` envelope (a throttle or an
                 # API-key refusal), or a schema it changed — answered nothing about any uid in the batch.
                 # Reading it as "no such document" for every uid stamped `absent` on live rsIDs and
@@ -356,10 +400,15 @@ class EutilsClient:
                 # reaches `rsid_unanswered`'s detail and `verification.json`.
                 said = " ".join(_redact_key(str(payload), self.settings.api_key).split())[:200]
                 raise EutilsError(f"eutils answered esummary for {db} with no summary block: {said}")
+            try:
+                for listed in uids:
+                    _json_text(listed, expected="a uids entry", nullable=False)
+            except UnexpectedJsonShape as exc:
+                raise EutilsError(f"eutils esummary for {db}: {exc}") from exc
             storable = {}
             for uid in batch:
-                record = result.get(uid)
-                if isinstance(record, dict):
+                if uid in result:
+                    record = summary_record(result[uid])
                     out[uid] = record
                     absent = is_missing(record)
                     if absent or (record and "error" not in record):
@@ -367,9 +416,11 @@ class EutilsClient:
                 else:
                     # Preserve the client's normalized answer. A malformed entry, or a uid listed
                     # as present with no record attached, cannot establish a persistent negative.
-                    out[uid] = {"uid": uid, "error": NO_SUMMARY}
-                    if uid not in result and uid not in result["uids"]:
-                        storable[uid] = (out[uid], True)
+                    # A present malformed record is refused above before the batch can be stored.
+                    missing_record: JsonDict = {"uid": uid, "error": NO_SUMMARY}
+                    out[uid] = missing_record
+                    if uid not in uids:
+                        storable[uid] = (missing_record, True)
             if "error" not in payload and "error" not in result:
                 answers.write(storable)
         return {uid: out[uid] for uid in wanted}
@@ -378,10 +429,16 @@ class EutilsClient:
 def _invalid_uid_envelope(payload: object) -> bool:
     """Whether a 200 with no summary block is NCBI's "these uids are invalid" answer (RM361)."""
     said = payload.get("esummaryresult") if isinstance(payload, dict) else None
-    return isinstance(said, list) and bool(said) and all("invalid uid" in str(s).lower() for s in said)
+    if not isinstance(said, list) or not said:
+        return False
+    try:
+        messages = [_json_text(item, expected="esummaryresult message", nullable=False) for item in said]
+    except UnexpectedJsonShape as exc:
+        raise EutilsError(f"eutils esummary: {exc}") from exc
+    return all("invalid uid" in message.lower() for message in messages)
 
 
-def is_missing(record: dict[str, Any]) -> bool:
+def is_missing(record: Mapping[str, object]) -> bool:
     """Whether an esummary record is NCBI's "no such document" answer rather than real data."""
     error = record.get("error")
     return bool(error) and NO_SUMMARY in str(error).lower()

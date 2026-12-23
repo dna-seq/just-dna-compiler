@@ -78,6 +78,12 @@ def test_the_main_guard_is_the_last_statement_in_the_cli() -> None:
     )
 
 
+def _name_of(decorator: ast.expr) -> str:
+    if isinstance(decorator, ast.Name):
+        return decorator.id
+    return decorator.attr if isinstance(decorator, ast.Attribute) else ""
+
+
 def test_no_module_defines_the_same_function_twice() -> None:
     """`clinvar_build._sha256_file` was defined twice, and the second shadowed the first.
 
@@ -95,6 +101,9 @@ def test_no_module_defines_the_same_function_twice() -> None:
         seen: set[str] = set()
         for node in tree.body:  # module level only; a method may legitimately share a name
             if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+                # `@overload` stubs are typing declarations of the one implementation that follows.
+                if any(_name_of(d) == "overload" for d in node.decorator_list):
+                    continue
                 if node.name in seen:
                     duplicates.append(f"{module.name}:{node.lineno}: {node.name}")
                 seen.add(node.name)

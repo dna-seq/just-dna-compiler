@@ -84,7 +84,7 @@ from just_dna_enricher.events import (
     kleene_any,
     same_event,
 )
-from just_dna_enricher.sequences import per_alt_loci
+from just_dna_enricher.sequences import ResolvedLocus, per_alt_loci
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -147,14 +147,14 @@ UNDECIDED = "undecided"
 UNPLACED = "unplaced"
 
 
-def locus_key(locus: Mapping[str, object]) -> tuple[str, int, str, str]:
+def locus_key(locus: ResolvedLocus) -> tuple[str, int, str, str]:
     """How a row's verdict is found again after the hosting filter: the locus as the link gave it."""
     return (
         str(locus.get("chrom")),
         int(locus.get("start") or 0),
         str(locus.get("ref")),
         str(locus.get("alts")),
-    )  # type: ignore[arg-type]
+    )
 
 
 @dataclass(frozen=True)
@@ -230,11 +230,11 @@ class PlacementCheck:
             if all((rsid, key) in self.withheld_loci for key in self._loci_of.get(rsid, ()))
         ]
 
-    def keeps(self, rsid: str, locus: Mapping[str, object]) -> bool:
+    def keeps(self, rsid: str, locus: ResolvedLocus) -> bool:
         """Whether a locus the first authority gave may be written (no allele of it is disputed)."""
         return (rsid, locus_key(locus)) not in self.withheld_loci
 
-    def row_columns(self, rsid: str, locus: Mapping[str, object]) -> tuple[str | None, str | None]:
+    def row_columns(self, rsid: str, locus: ResolvedLocus) -> tuple[str | None, str | None]:
         """`(placement_witness, placement_verdict)` for one locus about to be written."""
         return self.rows.get((rsid, locus_key(locus)), (None, None))
 
@@ -280,9 +280,9 @@ def _allele_verdict(answers: Sequence[bool | None]) -> bool | None | str:
 
 
 def compare_placements(
-    placed: Mapping[str, Sequence[Mapping[str, object]]],
+    placed: Mapping[str, Sequence[ResolvedLocus]],
     authority_of: Mapping[str, str | None],
-    witnesses: Mapping[str, Mapping[str, Sequence[Mapping[str, object]]]],
+    witnesses: Mapping[str, Mapping[str, Sequence[ResolvedLocus]]],
     *,
     mint: Mint,
     read_window: ReadWindow | None,
@@ -398,7 +398,7 @@ def compare_placements(
     return check
 
 
-Loci = dict[str, list[dict[str, object]]]
+Loci = dict[str, list[ResolvedLocus]]
 
 
 def load_witnesses(
@@ -444,9 +444,9 @@ def load_witnesses(
 
 
 def live_witness_subjects(
-    placed: Mapping[str, Sequence[Mapping[str, object]]],
+    placed: Mapping[str, Sequence[ResolvedLocus]],
     link_of: Mapping[str, str | None],
-    loaded: Mapping[str, Mapping[str, Sequence[Mapping[str, object]]]],
+    loaded: Mapping[str, Mapping[str, Sequence[ResolvedLocus]]],
 ) -> list[str]:
     """The rsIDs the third witness is asked about, sorted: placed by the Ensembl snapshot, with at least
     one allele that is not a substitution, and held by no loaded witness. dbSNP since RM398, Ensembl REST
@@ -466,7 +466,7 @@ def live_witness_subjects(
     )
 
 
-Resolve = Callable[[str], tuple[Sequence[Mapping[str, object]] | None, str | None]]
+Resolve = Callable[[str], tuple[Sequence[ResolvedLocus] | None, str | None]]
 
 
 def ask_live_witness(resolve: Resolve, rsids: Sequence[str]) -> tuple[Loci, list[str]]:
@@ -487,13 +487,13 @@ def ask_live_witness(resolve: Resolve, rsids: Sequence[str]) -> tuple[Loci, list
         if loci is None:
             not_asked.append(rsid)
         else:
-            answered[rsid] = [dict(locus) for locus in loci]
+            answered[rsid] = [{**locus} for locus in loci]
     return answered, not_asked
 
 
 def _dbsnp_placements(
     record: Mapping[str, object], read_base: Callable[[str, int], str | None]
-) -> list[dict] | None:
+) -> list[ResolvedLocus] | None:
     """dbSNP's own GRCh38 placement of one rsID, as loci, from its `esummary db=snp` record (RM398).
 
     The record's `spdi` lists every allele, comma-separated, as `accession:position:deleted:inserted`,
@@ -551,7 +551,7 @@ def _dbsnp_witness(
         if loci is None:
             not_asked.append(rsid)
         else:
-            answered[rsid] = [dict(locus) for locus in loci]
+            answered[rsid] = [{**locus} for locus in loci]
     return answered, not_asked
 
 
