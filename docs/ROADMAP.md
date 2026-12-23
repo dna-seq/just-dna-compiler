@@ -4570,6 +4570,25 @@ write, naming the species and the source. The gate reads the stated species only
 - The refusal has a type of its own, so a host can tell it from an outage.
 - **Rejected:** a warning beside the rows. The rows are wrong, and a consumer joins on the gene symbol.
 
+## RM668 — `check_variant_impact` asks the Atlas with no `declared_use`, while ENRICHER's check table says an undeclared run asks nothing
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM658's build, filed by the lead 2026-12-24; the pm sizes it and picks the reading) · **Owner** enricher (`alphagenome_check.check_variant_impact`, `alphagenome check`) · *related* RM658, RM193, `@declared-use-third-axis`, `@acquisition-gate-is-not-a-read-gate`, `@pgx-research-only`
+
+**What is wrong, read on 0.14 at RM658's build.** `check_variant_impact` takes no `declared_use`, and with `threshold`
+set and a client present it asks the Atlas for every straddling allele. ENRICHER.md's check table says of this row
+"non-commercial, so an undeclared run asks nothing". The two have disagreed since 0.7. RM658 now returns the Atlas's
+PHRED to the caller on `VariantImpactResult.sides`; its entry said `declared_use` decides whether that number
+travels, and the build added no gate, since the function has no `declared_use` to read.
+
+**Two readings, each with a cost.** (a) The code is right, the table wrong: the caller asks with their own Atlas key
+under the Atlas's terms, and the answer reaches only them; correct the sentence. Cost: the one non-commercial fetch in
+the tier that no `declared_use` gates. (b) The table is right: add `declared_use` (tri-state) and ask the Atlas only
+under a declared non-commercial use, leaving each straddling allele `straddles` at the snapshot tier with a
+could-not-ask reason otherwise. Cost: an existing caller who sets a threshold and declares nothing stops getting
+refinements (the registry's `/check?variant_impact=` leg among them) until it declares.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
