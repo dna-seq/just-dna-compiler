@@ -42,6 +42,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("acmg_build", "wrote ACMG SF v"),
     Text("alphagenome_avi_build", " knots"),
     Text("alphagenome_avi_build", "written: the Output Terms extraction was not found at"),
+    Carried("alphagenome_check", "Unknown threshold side", "test_alphagenome_threshold.py"),
+    Carried("alphagenome_check", "Unknown threshold tier", "test_alphagenome_threshold.py"),
     Carried("alphagenome_check", "No usable GRCh38 locus in resolution.csv", "test_alphagenome_unplaced.py"),
     Carried("alphagenome_check", "No resolution.csv injected", "test_alphagenome_unplaced.py"),
     Carried("alphagenome_check", "Genotype names no placed ALT", "test_alphagenome_unplaced.py"),

@@ -37,7 +37,7 @@ write a skip against it would make one registry's availability speak for another
 
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Protocol
@@ -122,8 +122,18 @@ AVI_SCORER = "AVI_SCORE"
 DEFAULT_REFINEMENT_CAP = 200
 
 
+#: Outcomes of an AVI threshold comparison, including an unresolved interval.
+THRESHOLD_SIDES: frozenset[str] = frozenset({"above", "below", "straddles"})
+#: The source of a threshold answer, including the interval when refinement failed.
+THRESHOLD_TIERS: frozenset[str] = frozenset({"snapshot", "atlas"})
+
+
 class VariantImpactError(RuntimeError):
     """The check could not run in a way the caller must see. Never raised for an absent answer."""
+
+    def __init__(self, *args: object, result: "VariantImpactResult | None" = None) -> None:
+        super().__init__(*args)
+        self.result = result
 
 
 # **There is deliberately no `VariantImpactUnavailable`.** Every other pass in this tier owes one,
@@ -169,6 +179,24 @@ def _findings_detail(findings: Sequence[ImpactFinding]) -> str | None:
     )
 
 
+@dataclass(frozen=True)
+class ThresholdSide:
+    """One scored ALT's snapshot interval and, when the Atlas resolved it, its point score."""
+
+    variant: str
+    side: str
+    tier: str
+    phred_lo: float
+    phred_hi: float
+    phred: float | None
+
+    def __post_init__(self) -> None:
+        if self.side not in THRESHOLD_SIDES:
+            raise ValueError(f"Unknown threshold side {self.side!r}")
+        if self.tier not in THRESHOLD_TIERS:
+            raise ValueError(f"Unknown threshold tier {self.tier!r}")
+
+
 @dataclass
 class VariantImpactResult:
     """What was decided, what was refined, and what could not be asked — the tri-state, reportable."""
@@ -191,6 +219,8 @@ class VariantImpactResult:
     mode: str = "best_effort"
     threshold: float | None = None
     dataset: str | None = None
+    #: One entry per scored positional allele in first encounter order, only with a threshold.
+    sides: list[ThresholdSide] = field(default_factory=list)
 
     @property
     def subjects(self) -> int:
@@ -478,12 +508,13 @@ class ImpactClient(Protocol):
         ...
 
 
-def _refine(client: ImpactClient, site: _Site, label: str, result: VariantImpactResult) -> None:
+def _refine(client: ImpactClient, site: _Site, label: str, result: VariantImpactResult) -> float | None:
     """Ask the Atlas about one variant, and translate each arm into the state it really is.
 
     Four arms, four outcomes, pairwise distinct (`@answered-is-not-absent`): a refined answer, a
     finding about the caller's `REF`, a third state for a score that does not exist, and a
-    could-not-ask for a service that did not answer. None of them writes a number.
+    could-not-ask for a service that did not answer. None of them writes a number to the module. Only a
+    refined answer returns a PHRED to the caller.
     """
     try:
         blocks = client.score_variant(*site, scorers=(AVI_SCORER,))
@@ -502,7 +533,7 @@ def _refine(client: ImpactClient, site: _Site, label: str, result: VariantImpact
             )
         )
         result.unanswered.append((label, "ref_mismatch"))
-        return
+        return None
     except AtlasNotScored as exc:
         result.unanswered.append((label, "not_scored"))
         result.findings.append(
@@ -515,25 +546,27 @@ def _refine(client: ImpactClient, site: _Site, label: str, result: VariantImpact
                 ),
             )
         )
-        return
+        return None
     except AtlasUnavailable as exc:
         result.unanswered.append((label, could_not_ask_reason(exc)))
-        return
+        return None
     except AtlasRefused as exc:
         result.unanswered.append((label, "refused"))
         result.findings.append(
             ImpactFinding(kind="refused", variant=label, detail=f"the Atlas declined: {exc}")
         )
-        return
+        return None
 
     block = next((b for b in blocks if b.scorer == AVI_SCORER), None)
-    if block is None or block.phred is None:
+    phred = block.phred if block is not None else None
+    if phred is None:
         # A saturated quantile lands here: the API caps a derived PHRED at 72.247 while the
         # published artifact reaches 89.451, so above the cap the file is the better source and
         # saying "unknown" is the honest answer (§ 6.3, about 1,300 rows genome-wide).
         result.unanswered.append((label, "not_scored"))
-        return
+        return None
     result.refined.append(label)
+    return phred
 
 
 def check_variant_impact(
@@ -601,6 +634,9 @@ def check_variant_impact(
     # Bound the actual requests. Two genotypes asking about the same allele need one refinement,
     # but two straddling alleles of the same rsID need both, each at its own placement.
     refinements: dict[tuple[str, str], _Site] = {}
+    # Requests are sorted by authored label. Keep each positional allele's slot in module and
+    # ALT order so that a refinement changes its answer without moving it in the report.
+    side_index: dict[str, int] = {}
     unplaced: dict[str, list[str]] = {}
     for label, target in targets:
         if isinstance(target, _Unplaced):
@@ -611,12 +647,26 @@ def check_variant_impact(
         score = local.get(position)
         if score is not None:
             result.decided.append(label)
-            if (
-                threshold is not None
-                and score.straddles(threshold)
-                and (site := _lookup_site(target)) is not None
-            ):
-                refinements[label, position] = site
+            if threshold is None:
+                continue
+            if score.straddles(threshold):
+                side = "straddles"
+                if (site := _lookup_site(target)) is not None:
+                    refinements[label, position] = site
+            else:
+                side = "above" if score.above(threshold) else "below"
+            if position not in side_index:
+                side_index[position] = len(result.sides)
+                result.sides.append(
+                    ThresholdSide(
+                        variant=position,
+                        side=side,
+                        tier="snapshot",
+                        phred_lo=score.phred_lo,
+                        phred_hi=score.phred_hi,
+                        phred=None,
+                    )
+                )
         else:
             # Absent from the snapshot is its own reason and not "not scored": the artifact may
             # simply not cover this position, and only the Atlas can tell the two apart.
@@ -671,7 +721,8 @@ def check_variant_impact(
             "rebuilding the column wholesale is 272 days and ~92 M RPCs at the measured rate, and "
             "the Output Terms' prohibition 3 governs bulk redistribution of the result. The knot "
             f"table already says which rows are affected and by how much — read {KNOT_FILENAME} and "
-            "pick a threshold no knot straddles, or raise the cap deliberately."
+            "pick a threshold no knot straddles, or raise the cap deliberately.",
+            result=result,
         )
 
     if offline:
@@ -722,7 +773,15 @@ def check_variant_impact(
 
     for label, position in requests:
         try:
-            _refine(client, refinements[label, position], label, result)
+            phred = _refine(client, refinements[label, position], label, result)
+            if phred is not None:
+                index = side_index[position]
+                result.sides[index] = replace(
+                    result.sides[index],
+                    side="above" if phred >= threshold else "below",
+                    tier="atlas",
+                    phred=phred,
+                )
         except AtlasError as exc:  # pragma: no cover - `_refine` translates every arm it knows
             result.unanswered.append((label, could_not_ask_reason(exc)))
             logger.warning("atlas refinement failed for %s: %s", label, exc)

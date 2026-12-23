@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM658: each scored allele reports its side of a PHRED threshold (a minor, for 0.14)
+
+With a threshold, `check_variant_impact` now returns each scored ALT's side and snapshot interval
+in `VariantImpactResult.sides`. An Atlas refinement keeps its PHRED alongside the interval.
+An interval that still spans the threshold reads `straddles`. The command prints the answers
+in module and ALT order after the usual counts. The attestation is unchanged.
+
 ## 2026-12-23 — RM587: selector counts join the ordinary meta rows even among rules (a minor, for 0.14)
 
 The manifest now indexes `meta.parquet` directly, skipping rule rows. A count and a

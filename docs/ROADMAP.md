@@ -4469,6 +4469,14 @@ about stays `straddles`, with the snapshot as its tier: unknown, never a side.
 **Downstream.** The registry reopens its Atlas leg on `/check?variant_impact=` once a refined variant carries its
 outcome.
 
+**Built (2026-12-23, on the `0.14` branch).** `VariantImpactResult.sides` and the CLI report each
+scored ALT's side, tier and knot interval in module and ALT order. An Atlas answer keeps its PHRED.
+An unresolved interval stays `straddles`, including on the snapshot result carried by a cap refusal.
+No threshold gives an empty list. No finding, stored score, declared-use gate or attestation change
+was added. The existing lists keep authored labels, so a placed rsID still counts as one subject.
+
+**Residuals** RM668 (the ENRICHER check table says an undeclared variant-impact run asks nothing; the function takes no `declared_use`, so the refined PHRED travels ungated: the pm picks the reading).
+
 ## RM659 — `enrich_expression`'s plan prices an inclusive window as `end - start` bases, one short, and a one-base window as free
 
 **Severity** low · **Status** open — **a patch, decided: 0.13.1** (built on main by the correspondence seat, a slip of one base with no surface change) (S255, just-module-creator's liaison, 2026-12-23, at v0.13.0) · **Owner** enricher (`expression`, `atlas_client`) · *related* RM610, RM566, `@start-1based`

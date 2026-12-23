@@ -9073,6 +9073,31 @@ is missing, including on an rsID-only row, it looks up the variant key in `resol
 each ALT named by the genotype. For example, HFE's `rs1256311452` has ALTs `G,T` and genotype
 `T/T`, so the check asks about `T`. Threshold refinement uses the same position and allele.
 
+With `threshold` set, `check_variant_impact` returns one frozen `ThresholdSide` in
+`VariantImpactResult.sides` per distinct scored ALT (0.14, RM658). The list follows module order,
+then placement ALT order, keeping the first occurrence. Without a threshold it is empty.
+`variant` is the positional label from `read_local_scores`, so two ALTs of one rsID can fall on
+opposite sides. An unplaced allele or a miss in the snapshot has no entry.
+
+Every entry keeps the snapshot interval `[phred_lo, phred_hi]`. The values of `side` and `tier`
+come from `THRESHOLD_SIDES` and `THRESHOLD_TIERS`.
+
+| Tier | Side | `phred` |
+| --- | --- | --- |
+| `snapshot` | `above` when the lower bound reaches the threshold, `below` when the whole interval is lower or only its upper bound reaches the threshold | `None` |
+| `snapshot` | `straddles` when the threshold lies strictly inside the interval and no refinement answered | `None` |
+| `atlas` | `above` at or above the threshold, otherwise `below` | The refined PHRED |
+
+`alphagenome check --threshold` prints these entries after the counts. An offline run, an unavailable
+client or an unusable score, including a saturated quantile, leaves a straddling allele undecided.
+Exceeding `refinement_cap` still raises before any request or attestation. In that case
+`VariantImpactError.result` holds the snapshot result and the command prints its sides before exiting
+with an error. Other errors leave `result` at `None`.
+
+The check reads no `declared_use`. The sides and refined scores stay on the result and in command
+output. The attestation and its counts are unchanged. `decided`, `straddling` and `refined` keep
+the authored labels, including the rsID when a placement supplied the coordinates.
+
 `VariantImpactResult.unanswered` pairs each label with a reason. Five common cases call for
 different responses.
 
