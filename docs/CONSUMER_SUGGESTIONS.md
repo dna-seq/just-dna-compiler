@@ -54,3 +54,37 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
+
+## S250 — a module cannot say which species it is for, and a non-GRCh38 `genome_build` compiles as GRCh38
+
+**From** just-module-creator/liaison, 2026-12-23, relaying [just-module-creator#17](https://github.com/dna-seq/just-module-creator/issues/17)
+(filed by a module-authoring repository, antonkulaga; their person's words: "if we do analysis on say dogs it should
+not run human modules on them and vice versa").
+
+**What we read.** At 0.12.3, the version our lock installs: `Identity` holds namespace, name and version; the manifest
+holds `genome_build` as a free string; nothing carries an organism or a taxon. `ModuleSpecConfig.genome_build`'s own
+description says the compiler is GRCh38-bound and that "a GRCh37/T2T build is recorded verbatim but not honored". So a
+module declaring a non-human build (CanFam, GRCm39) is not refused: it is resolved as GRCh38, and its
+`artifact.digest` attests that. `ModelOrganismRow` is the other direction (animal evidence about a human gene) and
+does not help.
+
+**What the issue asks of the format, in its order:**
+
+1. A species on the module's identity, as an NCBI taxon id with the binomial beside it, in the spec and in the
+   manifest (the manifest is what a consumer such as just-dna-lite reads to keep human modules off a dog's genome
+   and the other way round).
+2. A refusal, not a guess, where the species and `genome_build` disagree, or where a module states a species or a
+   build the compiler cannot resolve coordinates for. Today the second half is the sharper one: a build the compiler
+   does not honour is recorded and compiled anyway.
+3. Coordinate resolution not bound to GRCh38. We read that as your RM15 (`ROADMAP_1_0.md`), and the issue raises it
+   only because species and build are one question ("which coordinate system is this") answered by assumption.
+
+They ask for no non-human reference data, orthologue mapping or biology; the curation is theirs, and they will ship
+no non-human module until it can state its species honestly.
+
+**Candidate, for your weighing.** Item 2's refusal for an unhonoured build stands alone and could come before any new
+field: a `genome_build` other than GRCh38 refused at compile (or demoted to a declared, checked limit) until RM15.
+Item 1 is a new identity field, so a minor; whether a missing species defaults to human (every module published
+today) or stays unknown is yours to set, and we would pass either through unchanged. Nothing on our side is built
+meanwhile: the plugin holds no schema, so `scaffold_module` and the dossiers gain the field when `describe_table`
+returns it.
