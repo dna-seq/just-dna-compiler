@@ -216,6 +216,10 @@ Open, in order:
    **On october now:** run uv with `UV_CACHE_DIR=$HOME/.cache/uv` (/data writes crawl); test a worktree without syncing it:
    `UV_PROJECT_ENVIRONMENT=/sources/just-dna-compiler/.venv PYTHONPATH=<wt>/schema/src:<wt>/compiler/src:<wt>/enricher/src
    uv run --no-sync pytest ...`, after copying the git-ignored `enricher/src/just_dna_enricher/generated/` into the worktree.
+0az. **S257 answered 2026-12-23** (4f789370 filed, b449ce15 archived): module-creator, a plan without `[atlas]` raises after
+   pricing the interval (the registry polygon; their F316, the registry's S46). The refusal is RM610's rule; the lost
+   estimate is **RM665**, a minor proposed (candidate 1: `ExpressionError.result`). Reporter told (654470204), pm/lead
+   (654470320). Owed: the release that carries it once the pm sizes.
 0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.
@@ -310,7 +314,8 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 20
    `duties_of` still resolves `upstream-index upstream-read` from the preset.
 0c. **/data was reformatted 2026-12-23 (btrfs; october-mx/sysadmin 654416867)**: `/data/just-dna-cache` is empty and
    writes there crawl (654422633: write nothing new to /data; run uv with `UV_CACHE_DIR=$HOME/.cache/uv`). Item 1's
-   re-pull and hash check of every lane waits for the new `/cache` partition the sysadmin will announce.
+   re-pull and hash check of every lane waits for a home: `/cache` exists since 22:07 CET (60 GB, uv only); /data is fast
+   only in bursts (654462662). Asked the sysadmin whether the lane cache goes on /cache or /data (wait:, 2026-12-23 ~21:15 UTC).
 1. **The data disk (`/data`, Magnesium) is failing; it did not move on Friday 2026-12-11**: on 12-12 `/data` is still
    ntfs3, and the incident's Next waits on the replacement drive (desk #656, the person buys). Our `.venv` checked
    clean on 12-12 against every RECORD sha256 (20,474 files; the uv cache's 7 damaged packages are not ours). (october-mx
