@@ -12,7 +12,12 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     RM635's two residuals settled won't-fix). Needs main merged in before its acceptance.
   - **Acceptance queue:** 0131-clients (running since 20:18) → 0131-enricher (7dd79a32) → 014-rm647 (d9721aa7) →
     0131-compiler (839ef1c3).
-  - **014-pgs:** an Opus subagent's first read running, report to `data/interim/review-014-pgs-r1.md`.
+  - **014-pgs:** Opus first read done (`data/interim/review-014-pgs-r1.md`, classes A-I); Codex round 1 running since
+    20:45 UTC with the lead's rulings (`items014/item-pgs-r1.md`, out `codex-out/014-pgs-r1`). Then read the diff, acceptance.
+  - **014-rm652** stopped at the manifest-bytes rule; the lead ruled (appended to its brief): `species`/`species_name`
+    omitted from manifest.json when absent, so a 0.13 reader refuses only a manifest stating one. Rerun since 20:40
+    (out `codex-out/014-rm652-2`).
+  - /data writes normally again (october-mx sysadmin, 21:36 CET); the `UV_CACHE_DIR=$HOME/.cache/uv` workaround may go.
   - **Codex building since ~20:30 UTC (items `data/interim/items014/`, logs `codex-out/014-*`):** `014-rm652` (species,
     the lead decided the shape: flat `species` taxon int + `species_name`), `014-rm594` (RM594 + RM592's typed counter),
     `014-rm496` (half 2, supplement search; the lead's setup 5bf7e502 adds the `[supplements]` extra, locked). Each:
