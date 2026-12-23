@@ -32,8 +32,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - The pm placed (654347736, 0add17e7): 0.13.1 takes RM651, RM654, RM655, RM657 (beside its earlier list); 0.14 takes
     RM652 (after the meta.csv rules), RM653 part 2 (the call floor, inside the meta.csv rules), RM656 (any wave). RM658
     (S253) waits on the pm.
-  - Kit v0.1.408 is out (pin v0.1.406): move after the reset.
-  - Load: the kit's test runs hold the machine at load 100-200 (all nice 19); our acceptances run at nice 18.
+  - Kit pin v0.1.408 (moved 2026-12-23 16:05 UTC, this session reloaded).
+  - **Step 10 of 0.13 done but CI**: the docs refresh merged (db438501, strict build 0 warnings, doc tests green, tag-requiring schema tests 1841 passed); CI run 51371927733 on db438501 pending.
+  - Never wait, gate or relaunch on machine load (the person, 2026-12-23: "The load will never be below 40. Never!").
   - Kit v0.1.407 is out; the clone pins v0.1.406: move with `bin/move-to-tag.py --take v0.1.407` when idle.
 
 - **Published:** 0.12.0 (the person, 2026-12-20), 0.12.1 (2026-12-21), 0.12.2 and **0.12.3** (2026-12-22, the lead under
