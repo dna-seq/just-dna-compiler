@@ -177,7 +177,8 @@ Open, in order:
    warning is a new closed code. Module-creator told 0.12.3 carries S231/S233/S234 (654343209); 0ae's owed word done.
    **Placed by the pm** (654347736, 0add17e7): 0.14 takes RM652 (an absent species stays absent; a public function
    derives human from a known build), RM653 part 2 (the call floor) and RM656; 0.16 takes RM653 parts 1 and 3. Owed:
-   tell each reporter at the release that carries it.
+   tell each reporter at the release that carries it. #59's reporter (15:37 UTC) took back the "resolved as GRCh38"
+   claim and asked to close #59 as a duplicate: posted as an update on desk #957; their survey went into RM652 (c7b60915).
 0av. **S253 answered 2026-12-23** (7bc3416c): the registry, `check_variant_impact` never says which side of the
    threshold a scored allele falls on and `_refine` drops the Atlas's PHRED → **RM658**, a minor proposed; pm told
    (654355270), registry told (654355079). The registry's answer to our S24 in its inbox: declined for now
