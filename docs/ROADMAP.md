@@ -4352,6 +4352,16 @@ sentence's, not the finding's (`@dont-discard-computed`). An empty list must sta
 **Downstream.** The registry serves it on `/check` and on the publish report once it exists, and builds no log capture
 meanwhile.
 
+**Built (2026-12-23, on the `0.14` branch).** `enrich` returns all distinct spellings as frozen
+`SpellableDeletion` records in `EnrichmentResult.spellable_deletions`. The accompanying
+`spellable_deletions_not_checked` is set whenever a candidate went unread (an unsupported build, an
+unknown contig, no complete window), so a list beside it is partial; `None` means every candidate
+was read, a candidate past its contig's end or over a non-ACGT base counting as read and unspellable
+(the lead's review, 2026-12-23). The warning keeps its code, text and example limit. No authored allele,
+resolution row or manifest changes. The registry owns display on its check and publish reports.
+
+**Residuals** none.
+
 ## RM657 — the offline currency line lists one source's release twice and does not say why
 
 **Severity** low · **Status** open — **a patch, decided: 0.13.1** (sized by the pm 2026-12-23: the changed text gets a CHANGELOG line) · proposed (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** enricher (`currency.unchecked_sentences`) · *related* `@warning-text-is-api`, `@write-the-sourcerow`

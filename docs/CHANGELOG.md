@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM656: hosts can read every spellable symbolic deletion from `enrich` (a minor, for 0.14)
+
+`EnrichmentResult.spellable_deletions` gives a host the position, symbolic token and spelled
+REF and ALT for each distinct deletion in the request. `spellable_deletions_not_checked`
+says whether that list is whole: it names a reason whenever some candidate's reference window
+could not be read, so an empty or short list is never mistaken for a complete answer. The same warning still shows only the first few examples.
+
 ## 2026-12-23 — RM620: `draft-model-terms` drafts a class model from a wide supplement (a minor, for 0.14)
 
 Repeat `--class-column CLASS=HEADER` for each non-reference class and state `--reference-class` and

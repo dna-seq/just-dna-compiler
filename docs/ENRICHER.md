@@ -1339,6 +1339,22 @@ by `>` and the anchor. This describes the stated POS. Only the author can tell w
 the intended anchor. An incomplete or ambiguous read gives no spelling. The warning runs even
 with minting off, leaves the token alone and never supplies an ID for it.
 
+Since 0.14 (RM656), a host can read `EnrichmentResult.spellable_deletions` for the request
+without capturing the log. It contains every spelling in encounter order, one per distinct
+chromosome, position and deletion length. Only the log stops at `DETAIL_LIMIT` examples.
+Each frozen `SpellableDeletion` from `just_dna_enricher.enrich.outcome` carries `chrom`, the
+1-based `start`, the upper-case symbolic `token`, the full `ref` including the anchor and the
+one-base `alt` that remains.
+
+Read `EnrichmentResult.spellable_deletions_not_checked` alongside the list: it says whether the
+list is whole. `None` means every candidate was read, so the list is every deletion the reference
+spells (empty when there was no precise deletion, or when the reference spelled none of them).
+`unsupported` means the build has no window reader, so nothing was read. `no_reference` means at
+least one candidate's window could not be read (an unknown contig, or no complete window); the
+list then holds only the candidates that were read and spelled, so it is partial. A candidate
+whose interval runs past the end of its contig, or whose reference holds a base other than ACGT,
+was read: the reference answered, and it spells no deletion there.
+
 **`heteroplasmy.csv` joined the list in 0.5.3, and it is the one row here that is build-dependent.**
 Its coordinates are optional exactly as the PGx ones are, so an rsid-authored heteroplasmy module
 resolved to nothing at all — the same gap PGx had before 0.5, found from the other end when the
