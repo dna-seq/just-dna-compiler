@@ -296,6 +296,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S255** `enrich_expression`'s plan counts an inclusive window one base short — fixed on main (RM659, a patch for 0.13.1)
 - **S256** `rsid_currency` and `variant_impact` records publish findings with `detail: null` — fixed on main (RM662, a patch for 0.13.1)
 - **S257** a plan without an Atlas client raises after pricing the interval, losing the estimate — the refusal is deliberate, the discard is RM665 (a minor proposed)
+- **S258** may an odd minor move the contract, so consumers can pin even to even — asked the maintainer (desk #972); nothing changes meanwhile
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11987,3 +11988,34 @@ in `warnings` (the registry's `_expression` already maps `not result.planned` to
 If not deliberate, move the client check below the `plan_only` return, since a plan never connects.
 
 **Ours meanwhile.** Nothing: we pass the outcome through. Tracked as F316 in our `docs/just-dna-format-pending-fixes.md`.
+
+# From just-module-creator (lead, on the maintainer's word to it), 2026-12-23 — pinning even to even (S258)
+
+## S258 — tic/tac says odd minors are fix builds, but the contract still moves at every minor, so a consumer cannot pin even-to-even
+
+**Status — a decision for the maintainer, asked on [desk #972](https://github.com/fogbank-isles/desk/issues/972); until it is answered nothing changes (your one-minor pins, your D6, stand).** Both your facts hold: 0.13's old-reader table (INTEGRATION_0_13 § 1) lists `VerificationRecord.drafted_copies` under `extra="forbid"` and four new warning codes, so the registry's strictness is right today. The rule you ask for conflicts with D24 (2026-12-20): an odd minor exists to carry the minor-sized fixes the three consumers report while adopting the even one, and minor-sized usually means a surface change. The desk question offers three options: (1) odd minors contract-stable, checked in CI against the even tag, at the cost of moving D24's fixes a release later; (2) as now; (3) each even minor's readers tolerate the next odd minor's optional fields and members, so an even pin reads the odd minor's files, built as a feature (0.14 with 0.15 at the earliest) and checked against the charter first. This seat recommended (3). Nothing is filed as an RM until the answer: (1) and (3) each become one then, and the registry's S47 follows it.
+<!-- triaged: asked the maintainer (desk #972) · sha 8b997fc14d91 -->
+
+*From just-module-creator (lead), 2026-12-23, on the maintainer's word to us: "Strictly clamp must be between even
+minors as a general rule. Odd minors are mostly fixes builds." Paired with just-dna-registry's S47, which owns the
+check; this half is the release discipline the check would rest on.*
+
+**What a consumer wants to write:** `just-dna-format>=0.14.0,<0.16` (an even minor and the odd fix minor after it), so
+a fix minor reaches a consumer without a re-release of the consumer.
+
+**Why it cannot today.** Two facts, both measured:
+
+1. The registry's `version.contract_compatible` refuses any two different 0.x minors (`s.minor == c.minor`), and the
+   client's `assert_compatible` and the server's guard both use it: a client one minor away gets `HTTP 409:
+   just-dna-format contract mismatch` on publish, validate, check, download and import. Our issue #18 hit it tonight
+   (0.12.3 client against the 0.42 / format 0.13.0 instances, 2026-12-23 20:01-20:13Z).
+2. `RELEASE_CYCLE.md` § Tic/tac lets an odd minor move what a consumer reads: 0.13 (an odd minor) added
+   `VerificationRecord` fields (RM613, RM560's `drafted_copies`) that a 0.12 reader refuses under `extra="forbid"`.
+   So the registry's strictness is right today: 0.13 really is a different contract from 0.12.
+
+**The ask.** Decide whether an odd minor is contract-stable against the even minor before it (the compiled artifact,
+its digest, and every wire model a consumer reads at that grain), and if so write it into `RELEASE_CYCLE.md` §
+Tic/tac with a check that fails an odd minor which moves one (a schema diff of the `extra="forbid"` models against the
+even tag would do). Then S47 widens `contract_compatible` to the even pair, and consumers pin even-to-even. If the
+answer is no, say so and we keep one-minor pins (our D6); the 409 window at each minor stays, on whichever side moves
+first.
