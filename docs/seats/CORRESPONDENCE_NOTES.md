@@ -188,6 +188,10 @@ Open, in order:
    inbox whole into 55d9a293 (its bytes unchanged; said in 8fa8a86c). Read `git diff` of the inbox right before
    committing it; stage only own hunks where another seat writes the same file (RM654/655/657 were the lead's).
    RM619/RM621/RM622 shipped in v0.12.3 but RM_TOC still says open: told the lead (654341331).
+0aw. **S254 answered 2026-12-23** (56577e3c): module-creator's tester, online `enrich` without the `dbsnp_history`
+   lane writing an unsupported rsID `live` silently. Not reproduced on main (live probe, scratchpad `s254/`): it warns
+   in the log, `rsid_warnings` and the `rsid_currency` record. RM515's decision stands; nothing filed. The pm placed
+   RM658 in 0.14 (654384890, 5cbf88e7): a field of outcomes per allele, never a new finding kind.
 0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.
