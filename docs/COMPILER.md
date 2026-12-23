@@ -2462,12 +2462,23 @@ PLACEMENTS_DISAGREE_PHRASE     = "two placement sets for this one rsID"   # reso
 UNDECIDED_PHRASE               = "could not decide whether either is the same event"   # resolution.py, RM449
 ```
 
+**Diplotypes that need phase (RM649).** `diplotype_phase_ambiguous` retains “indistinguishable
+without phase — same unphased genotype, different conclusions” and “must withhold rather than
+pick one”. The last clause now reads “a phased consumer resolves it where the sites share one
+phase set”. The [consumer checks the calls](CONSUMING.md#choosing-between-diplotypes).
+
 **A missing haplotype reference (RM593, 0.13).** After positional fill, `validate` and `compile`
 warn once per gene and reason with `haplotype_site_without_ref`, even under `strict`. The text says
 “haplotypes that omit each site lack a reference base in the artifact”. A caller reading REF from
 a VCF has its own base. The line gives the total number of affected sites and up to three examples.
 For each, `(33 of 36)` means 33 distinct names out of 36 defined for that gene in `haplotypes.csv`
-omit the site. A site every haplotype lists needs no implied base and stays silent.
+omit the site. Only definitions from accepted rows count, even when validation reports an error
+elsewhere in the table (RM635). A site every haplotype lists needs no implied base and stays silent.
+
+When the compiler has no resolution rows, resolution is disabled or the module build prevents
+the fill, the same code says “site(s) with null ref (no fill ran)” once for the module (RM636).
+It totals the affected sites across genes and names the gene beside each example. An unreadable
+resolution file raises its own error and withholds this count.
 
 `resolve_positional_rows` returns `PositionalFill.ref_gaps`, mapping zero-based input row indices
 to the reason the fill left `ref` empty. “No base on the resolution row”, “several hosting loci”
@@ -2604,15 +2615,16 @@ computed per table, so no example is invented here:
 a VCF whose ID column is empty matches none of them. {detail}.{partial_note}
 ```
 
-`{detail}` is one of exactly three sentences, and the distinction between them is the whole point —
-*not consulted*, *consulted and found nothing*, and *consulted and refused to guess* are three
-different situations a consumer must not collapse:
+`{detail}` distinguishes a skipped lookup, a missing placement and a placement the fill withheld.
+In the last case the sentence counts rows separately for each reason present (RM632).
 
 - `the resolution table was not consulted for this table — see the skip reported above` (or
   `resolution.csv names N of them and was not consulted for this table — …`);
 - ``no resolution.csv row places them — run `just-dna-enricher enrich` first``;
-- `resolution.csv names N of them, but at more than one locus or at one the row's own allele
-  contradicts, so the compiler leaves them unplaced rather than picking`.
+- `resolution.csv names N of them:` followed by counts for “at more than one locus”, “the row's
+  own allele contradicts every candidate locus” or “the authored identity differs from the
+  placement”. For a conflicting half-coordinate the examples give the key, `authored start=…`
+  and `placement chrom:start`. The separate half-coordinate note only counts incomplete positions.
 
 **Rows that name no variant at all** (no `rsid` and no `chrom`+`start`; only `heteroplasmy.csv` can hold
 one, since its identity columns are optional) are counted apart since RM491 (S170), because neither

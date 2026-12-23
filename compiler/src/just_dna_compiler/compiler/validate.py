@@ -42,6 +42,7 @@ from just_dna_compiler.compiler.allele_checks import (
     _check_p_value_num,
     _check_study_effect_alleles,
     _check_symbolic_alleles,
+    _symbolic_findings,
 )
 from just_dna_compiler.compiler.binning_checks import (
     _check_binning_deprecations,
@@ -477,6 +478,7 @@ def _validate_spec(
 
     # Validate each present 0.4 table kind against its model.
     kind_row_counts: dict[str, int] = {}
+    refused_haplotypes: set[int] = set()
     loaded_kinds: dict[str, list[BaseModel]] = {}
     kinds: tuple[tuple[str, str, type[BaseModel]], ...] = TABLE_KINDS
     for csv_name, _parquet, model in kinds:
@@ -498,7 +500,9 @@ def _validate_spec(
         elif not kind_errors:
             # Table-level coherence (bin overlap/gap, single sentinel, duplicate keys) — only when
             # every row validated, so the checks run on a complete, trustworthy set.
-            tbl_errors, tbl_warnings = _validate_table_kind(csv_name, model, rows)
+            tbl_errors, tbl_warnings = _validate_table_kind(
+                csv_name, model, rows, duplicate_indices=refused_haplotypes if model is HaplotypeRow else None
+            )
             all_errors.extend(tbl_errors)
             all_warnings.extend(tbl_warnings)
 
@@ -857,8 +861,31 @@ def _validate_spec(
             citations, membership_table, declared_build, warnings=other_warnings
         )
         other_warnings.extend(_other_ambiguous_warnings(citations, membership_table, declared_build))
+    # The loader already excludes malformed rows. A composite definition cannot be dropped
+    # (RM5), so later refusals leave it in survivors for diagnostics, but not for RM593's count.
+    haplotypes = _model_rows(survivors.get("haplotypes.csv", []), HaplotypeRow)
+    refused_haplotypes.update(f.index for f in _symbolic_findings({"haplotypes.csv": haplotypes}))
+    if other_refusals:
+        # Only recheck keys carrying a withdrawal. Its placement can be on a sibling row,
+        # so the refusal still has to read the whole table.
+        withdrawn = {
+            key
+            for key, loci in membership_table.items()
+            if any(locus.rsid_status == "withdrawn" for locus in loci)
+            and withdrawn_key_refusals([key], membership_table, declared_build)
+        }
+        refused_haplotypes.update(
+            i
+            for i, row in enumerate(haplotypes)
+            if row.variant_key and key_variant(row.variant_key) in withdrawn
+        )
     fill_warnings, fill_applied = _apply_positional_resolution(
-        survivors, membership_table, declared_build, resolve=resolve_with_ensembl
+        survivors,
+        membership_table,
+        declared_build,
+        resolve=resolve_with_ensembl,
+        refused_haplotypes=frozenset(refused_haplotypes),
+        resolution_unread=injected.unread,
     )
     all_warnings.extend(fill_warnings)
     # Two definitions read as one where the row that separates them did not load.
@@ -867,7 +894,7 @@ def _validate_spec(
     if not_fully_read.isdisjoint({"haplotypes.csv", "resolution.csv"}):
         all_warnings.extend(
             _cross_validate_phase_ambiguity(
-                _model_rows(survivors.get("haplotypes.csv", []), HaplotypeRow),
+                haplotypes,
                 _model_rows(survivors.get("diplotypes.csv", []), DiplotypeRow),
             )
         )

@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM632: compiler warnings explain withheld placements, missing bases and phase (a patch, for 0.13.1)
+
+`positional_rows_unjoinable` keeps “have no chrom+start”. Its detail now separates several loci,
+an allele that fits none of them and an authored coordinate that disagrees with the placement
+(RM632). `haplotype_site_without_ref` counts only accepted definitions (RM635) and says “no fill
+ran” once per module when a skipped fill leaves a needed reference empty (RM636).
+`diplotype_phase_ambiguous` qualifies “a phased consumer resolves it” with “where the sites share
+one phase set” (RM649). The warning codes and the compiled tables stay the same.
+
 ## 2026-12-23 — RM659 (S255): `enrich_expression`'s plan counts the window inclusively (a patch, for 0.13.1)
 
 `enrich_expression` priced its window as `end - start` bases, while the query it prices asks the Atlas for the

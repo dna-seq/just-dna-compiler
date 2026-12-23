@@ -313,6 +313,7 @@ def test_several_loci_are_left_unplaced_rather_than_picked(tmp_path: Path) -> No
     finding = [w for w in result.warnings if w.startswith("pharm_variants.csv:")]
     assert len(finding) == 1
     assert "at more than one locus" in finding[0]
+    assert "allele" not in finding[0]
 
 
 def test_a_locus_the_genotype_contradicts_is_not_used(tmp_path: Path) -> None:
@@ -777,3 +778,69 @@ def test_the_positional_set_includes_scoring_loci() -> None:
     }
     assert "model_terms.csv" in positional
     assert positional.isdisjoint({"repeat_alleles.csv", "copynumbers.csv"})
+
+
+@pytest.mark.parametrize("placement", ["matching", "absent", "conflicting"])
+def test_metaprs_half_coordinate(tmp_path: Path, placement: str) -> None:
+    example = _EXAMPLES / "metaprs_cad"
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    for name in ("module_spec.yaml", "meta.csv"):
+        (spec / name).write_bytes((example / name).read_bytes())
+    term = _rows(example / "model_terms.csv")[0]
+    (locus,) = [r for r in _rows(example / "resolution.csv") if r["variant_key"] == term["rsid"]]
+    assert locus["genome_build"] == "GRCh38" and term["effect_allele"] == locus["alts"]
+    start = int(locus["start"]) + int(placement == "conflicting")
+    term["start"] = str(start)
+    for name, row in (("model_terms.csv", term), ("resolution.csv", locus)):
+        if placement == "absent" and name == "resolution.csv":
+            continue
+        with (spec / name).open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(row))
+            writer.writeheader()
+            writer.writerow(row)
+    out = tmp_path / "out"
+    checked = validate_spec(spec)
+    built = compile_module(spec, out)
+    assert checked.valid, checked.errors
+    assert built.success and built.manifest is not None, built.errors
+    frame = pl.read_parquet(out / "model_terms.parquet")
+    assert frame["start"].item() == start
+    assert frame["chrom"].item() == (locus["chrom"] if placement == "matching" else None)
+    reverse_module(out, tmp_path / "back")
+    (restored,) = _rows(tmp_path / "back" / "model_terms.csv")
+    assert {k: v for k, v in restored.items() if v} == {k: v for k, v in term.items() if v}
+    second = compile_module(tmp_path / "back", tmp_path / "second")
+    assert second.success and second.manifest is not None, second.errors
+    assert built.manifest.artifact.digest == second.manifest.artifact.digest
+    assert built.manifest.content_signature == second.manifest.content_signature
+    for result in (checked, built, built.manifest.compilation, second.manifest.compilation):
+        assert result.warnings_summary.get("positional_identity_contradicted", 0) == int(
+            placement == "conflicting"
+        )
+        lines = [w for w in result.warnings if "have no chrom+start" in w]
+        if placement == "matching":
+            assert not lines
+            continue
+        (warning,) = lines
+        assert "one half of a coordinate" in warning
+        if placement == "absent":
+            assert "no resolution.csv row places them" in warning
+        else:
+            assert f"authored start={start}" in warning
+            assert f"{locus['chrom']}:{locus['start']}" in warning
+            assert "more than one locus" not in warning and "allele" not in warning
+
+
+def test_no_host_is_not_a_choice_between_loci(tmp_path: Path) -> None:
+    spec = _pharm_module(
+        tmp_path / "spec",
+        pharm="rs999,,,,SLCO1B1,C/G,simvastatin,c\n",
+        resolution=(
+            "rs999,rs999,5,500,A,T,GRCh38,0,manual,resolved,\n"
+            "rs999,rs999,6,600,A,T,GRCh38,1,manual,resolved,\n"
+        ),
+    )
+    checked = validate_spec(spec)
+    (line,) = [w for w in checked.warnings if "have no chrom+start" in w]
+    assert "allele" in line and "more than one locus" not in line

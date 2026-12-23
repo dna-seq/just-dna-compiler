@@ -3854,6 +3854,14 @@ single hosting locus whose position disagrees with the authored one, the last na
 placement. The warning code and its pinned fragment stay; only the detail sentence moves. To check at the build:
 whether the third reason is already decided elsewhere (the half-coordinate note) and only the wording lags.
 
+**Built (2026-12-23, on the `main` branch).** The fill already checked the authored coordinate. The
+half-coordinate note counted incomplete rows without explaining the refusal. The detail now
+separates multiple candidates, an allele that rules out every candidate and a conflict with the
+remaining placement. The metaPRS tests reverse the matching, absent and conflicting cases.
+Neither the placement decision nor the pinned phrase changed.
+
+**Residuals** none
+
 ## RM633 — `RsidStatus.live_asked` reads `True` for an rsID the answer store replayed, so a caller cannot tell a stored answer from a request that went out
 
 **Severity** low · **Status** open — **a minor, decided: the even minor after 0.12 (0.14), candidate 1** (sized by the pm 2026-12-22: a new public field) (S245, just-module-creator, 2026-12-22, its tester's F297; read at `v0.12.3` 192a2c51; the docstring half is a patch on `main`, landed with the answer) · **Owner** enricher (`identifiers.RsidStatus`, `identifiers._check_rsids_with_history`, `eutils.EutilsClient.esummary`) · *related* RM529, `@unreachable-not-absent`, `@the-tier-that-answered-is-part-of-the-answer`
@@ -3894,6 +3902,13 @@ including a row validation refused. A refused row has no standing in the artifac
 says the gene is less complete than what ships. Withhold such rows from the count (or name them apart), and test it
 with a module where one haplotype row fails validation.
 
+**Built (2026-12-23, on the `main` branch).** The count now excludes a refused definition from both the
+gene's names and the names listing a site. The loader already leaves malformed rows out. Tests
+also cover a duplicate, an unusable symbolic allele, an impossible coordinate and a withdrawn
+identifier. The refusals still stand and no definition is rewritten.
+
+**Residuals** none
+
 ## RM636 — a haplotype site with no `ref` is silent when resolution was absent, disabled or skipped for another build
 
 **Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: the first patch after 0.13.0; the existing warn-only code fires in a case it missed, as RM596 did; one sentence per module where no fill ran, never one per site) · proposed (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593, `@unreachable-not-absent`
@@ -3903,6 +3918,13 @@ RM593 warns `haplotype_site_without_ref` from the reasons the positional fill re
 recorded and a haplotype site with an empty `ref` says nothing. An unread resolution table and a fill that ran and
 left `ref` empty are different states (nobody-asked is a third state beside asked-and-absent): record the first as
 its own reason so the site is still named, and test the three ways the fill can be skipped.
+
+**Built (2026-12-23, on the `main` branch).** A missing table, disabled resolution and the build gate now
+give one “no fill ran” warning across all genes with sites that need an implied base. The examples
+name the gene and site and count the haplotypes that omit it. A fill that ran keeps its per-gene
+reasons. No base is inferred and a table that failed to load keeps its own error.
+
+**Residuals** none
 
 ## RM637 — after reverse, a manual coordinate-only placement in `resolution.csv` cannot be told from RM601's copied haplotype ALTs, so the membership union withholds on both
 
@@ -4114,6 +4136,12 @@ compiler holds no calls.
 
 **Tests.** The warning still matches its published phrase and carries the new clause.
 
+**Built (2026-12-23, on the `main` branch).** The warning now limits the phased reading to a shared phase
+set. CONSUMING gives the five haplotype-name rules and USE_CASES § 1c separates the diplotype
+table from the consumer's check. The compiler gained neither a column nor a sample check.
+
+**Residuals** none
+
 ## RM650 — `content_signature` hashes a gene symbol as spelled, so two modules differing only by a gene's case differ in identity
 
 **Severity** low · **Status** open — **a minor, parked** (RM545's parked residual, filed as its own item at the 0.13.0 cut, 2026-12-23, on the pm's word) · **Owner** format, compiler · *related* RM545, RM543, D5, `@anything-keyed-is-normalized`
@@ -4270,6 +4298,16 @@ either today, so nothing in the corpus showed it.
 (`@sidecar-name-and-place`). The codes (`source_row_unused`, `source_terms_unrecorded`) do not change; the pinned
 phrases in COMPILER.md's catalogue and the tests keep their shape with the file name filled in. A test over both
 spellings for each warning.
+
+**Built (2026-12-23, on the `main` branch).** Reproduction only. Tested both warnings on a copy of
+`apoe_epsilon` with each roster spelling under `derived/`. Both messages name `sources.csv`
+when the file is `licensing.csv`. The layout prefers `licensing.csv` and deprecates `sources.csv`.
+The compiler's second call in `pipeline.py` also needs the resolved filename. That caller was
+outside this item's edit list. The two failing cases were run locally and left out of the suite.
+
+**Residuals** to file: pass the resolved roster name to both calls of `_source_checks` for
+`source_row_unused` and `source_terms_unrecorded`, pin both spellings in validation and
+compilation, and publish the corrected phrases in COMPILER and the changelog.
 
 ## RM656 — `symbolic_deletion_spellable` reaches a host only as a log line, so a publisher on a server never sees it
 

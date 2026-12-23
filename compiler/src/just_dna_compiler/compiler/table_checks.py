@@ -317,24 +317,33 @@ def _cross_validate_phase_ambiguity(
                 "diplotype_phase_ambiguous",
                 f"{gene}: {len(groups)} group(s) of diplotype rows are indistinguishable without phase — "
                 f"same unphased genotype, different conclusions. A consumer with unphased calls must "
-                f"withhold rather than pick one; a phased consumer resolves it. {_examples(groups)}",
+                f"withhold rather than pick one; a phased consumer resolves it where the sites share "
+                f"one phase set. {_examples(groups)}",
             )
         )
     return warnings
 
 
-def _haplotype_reference_gaps(rows: list[HaplotypeRow], *, ref_gaps: dict[int, str]) -> list[str]:
-    """Count distinct definitions relying on an implied ref, once the fill has run (RM593).
+def _haplotype_reference_gaps(
+    rows: list[HaplotypeRow], *, ref_gaps: dict[int, str] | None, refused: frozenset[int]
+) -> list[str]:
+    """Count distinct definitions relying on an implied ref after the fill or its skip (RM593, RM636).
 
     S221 counts places, so a back-filled rsID and a coordinate-only row at the same position
     list one site. Fall back to the rsID where the coordinate is incomplete. As in the phase
-    check, an unstated gene's definitions apply to each stated gene.
+    check, an unstated gene's definitions apply to each stated gene. Keep the fill's original
+    indices when excluding refused rows. None means no fill ran (RM636), whereas an empty
+    mapping means the fill ran and left no gaps.
     """
+    skipped = ref_gaps is None
+    if ref_gaps is None:
+        ref_gaps = {i: "no fill ran" for i, row in enumerate(rows) if row.ref is None}
     by_gene: dict[str | None, list[int]] = defaultdict(list)
     for index, row in enumerate(rows):
-        by_gene[gene_key(row.gene) if row.gene is not None else None].append(index)
+        if index not in refused:
+            by_gene[gene_key(row.gene) if row.gene is not None else None].append(index)
 
-    warnings: list[str] = []
+    groups: dict[tuple[str | None, str], list[str]] = defaultdict(list)
     for gene in sorted(g for g in by_gene if g is not None):
         spelling = rows[by_gene[gene][0]].gene
         names: set[str] = set()
@@ -358,14 +367,22 @@ def _haplotype_reference_gaps(rows: list[HaplotypeRow], *, ref_gaps: dict[int, s
                 for site, label in sorted(sites.items())
                 if len(listed[site]) < len(names)
             ]
-            if details:
-                warnings.append(
-                    CodedWarning(
-                        "haplotype_site_without_ref",
-                        f"haplotypes.csv: {spelling}: {len(details)} site(s) with null ref ({reason}) — "
-                        f"haplotypes that omit each site lack a reference base in the artifact: {_examples(details)}",
-                    )
+            if skipped:
+                groups[None, reason].extend(f"{spelling}: {detail}" for detail in details)
+            else:
+                groups[spelling, reason].extend(details)
+
+    warnings: list[str] = []
+    for (gene_label, reason), details in groups.items():
+        if details:
+            prefix = f"{gene_label}: " if gene_label is not None else ""
+            warnings.append(
+                CodedWarning(
+                    "haplotype_site_without_ref",
+                    f"haplotypes.csv: {prefix}{len(details)} site(s) with null ref ({reason}) — "
+                    f"haplotypes that omit each site lack a reference base in the artifact: {_examples(details)}",
                 )
+            )
     return warnings
 
 
@@ -621,7 +638,11 @@ def _check_population_without_ancestry(studies: list[StudyRow]) -> list[str]:
 
 
 def _validate_table_kind(
-    csv_name: str, model: type[BaseModel], rows: Sequence[BaseModel]
+    csv_name: str,
+    model: type[BaseModel],
+    rows: Sequence[BaseModel],
+    *,
+    duplicate_indices: set[int] | None = None,
 ) -> tuple[list[str], list[str]]:
     """Table-level coherence for one table, after per-row validation has passed.
 
@@ -686,10 +707,12 @@ def _validate_table_kind(
         # canonically, so there the refusal above has caught them and this never runs.
         canonical: dict[_RowKey, list[BaseModel]] = {}
         spelled_twice: list[tuple[_RowKey, _RowKey]] = []
-        for r in rows:
+        for index, r in enumerate(rows):
             key = keyfn(r)
             earlier = seen.setdefault(key, [])
             if same_row(r, earlier) is not None:
+                if duplicate_indices is not None:
+                    duplicate_indices.add(index)
                 errors.append(f"{csv_name}: duplicate row for key {key}")
             elif not key_is_canonical(model):
                 twins = canonical.setdefault(row_key(r, _key_fields(r)), [])
