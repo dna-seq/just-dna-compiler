@@ -202,6 +202,17 @@ Open, in order:
    in plain text through desk-winternewt/secretary by direct message (654416695); all of it is public. Until lite's
    correspondence imports our key, send lite plain text through the secretary, never `--encrypt` alone.
    Seating check 2026-12-23 ~18:40 UTC: forge #53 to #59 open, all cited; desk #957 still unanswered; inbox empty.
+0ay. **S256 answered and fixed 2026-12-23** (5f806cea fix, archive after it; filed f25f5795): module-creator, the online
+   `rsid_currency` record (and, found by an AST walk, `variant_impact`) published findings with `detail: null` while the
+   compile says to read `detail`. **RM662**, built by this seat as a patch on main for 0.13.1 (worktree `rm662` unlocked,
+   landed); a guard test now requires `detail=` on every `ran()` call. Reporter told (654442893), lead/pm (654442964).
+   **Owed at 0.13.1's publish, to module-creator:** S255/RM659 (their pin 60 → 63), S256/RM662, and the lead's 654436099:
+   RM603 changes `draft --allele`'s kept reference (`*1` no longer always kept; the gene's unique CPIC reference allele
+   is, CYP2C19's `*38`); their `skills/module-draft/GUIDE.md:236`, `skills/module-tables/references/diplotypes.md:243`
+   and `src/just_module_creator/tools/passes.py:1800` restate the old rule. Check RM603 made the cut first.
+   **On october now:** run uv with `UV_CACHE_DIR=$HOME/.cache/uv` (/data writes crawl); test a worktree without syncing it:
+   `UV_PROJECT_ENVIRONMENT=/sources/just-dna-compiler/.venv PYTHONPATH=<wt>/schema/src:<wt>/compiler/src:<wt>/enricher/src
+   uv run --no-sync pytest ...`, after copying the git-ignored `enricher/src/just_dna_enricher/generated/` into the worktree.
 0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.
