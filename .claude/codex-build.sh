@@ -279,8 +279,11 @@ accept-run)
         return 1
     }
     suite_secs=${ACCEPT_SUITE_SECS:-7200} step_secs=${ACCEPT_STEP_SECS:-1200}
+    # Its own --basetemp: pytest keeps only the three newest /tmp/pytest-of-USER/pytest-N folders, so another session's
+    # run started meanwhile deletes this one's under it (2026-12-23: RM628's acceptance lost 8538 tests that way).
     # shellcheck disable=SC2086
     step suite "$suite_secs" nice -n 18 uv run pytest -n 4 -q $deselect -p no:cacheprovider -o addopts=--import-mode=importlib \
+        --basetemp "$logs/pytest-basetemp" \
         && step lint "$step_secs" nice -n 18 uv run ruff check . \
         && step format "$step_secs" nice -n 18 uv run ruff format --check . \
         && { [ ! -f "$wt/.github/scripts/key_type_gate.py" ] \
