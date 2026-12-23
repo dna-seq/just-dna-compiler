@@ -35,7 +35,9 @@ Review bundles live in `data/interim/review-014-*.md`; item briefs in `data/inte
     C (an image-only PDF page makes the file unread), D (no re-ask arm: only `--rederive`), E (null media type is an
     unknown file, the preprint body comes back), F (half 1's Residuals restored; half 2's three written `to file`:
     **the lead files them as RMs at landing**), G (nits). Then a check, then acceptance.
-  - **014-rm625** (G6PD plain names, spaces dropped, skips by reason) and **014-rm533** (F508del carriers, spelling C,
+  - **014-rm625**: raw build committed b263d046; Opus review running (`data/interim/review-014-rm625-r1.md`). Ruled:
+    HLA names the model accepts are written (the entry wrongly said the model refuses `*57:01`); the build's invented
+    HLA skip goes in round 2. Was: **014-rm625** (G6PD plain names, spaces dropped, skips by reason) and **014-rm533** (F508del carriers, spelling C,
     placed on the deletion locus) raw builds, started ~22:45 UTC. Review each (Opus first read fine; judge P3/P7 and
     `content_signature` yourself: RM533 must not respell the shipped `CTT/CTT` rows).
 - **014-rm658** (sides of an impact threshold, `items014/item-rm658.md`) and **014-rm642** (one activity-score
