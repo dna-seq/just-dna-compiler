@@ -85,8 +85,19 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   files). **Building in Codex since 03:20 UTC** (base c674ddea, items in the scratchpad `items014/`): RM633
   (`.worktrees/014-rm633`), RM628 (`014-rm628`), RM626 `--packed` (`014-rm626`); RM620 waits on RM626 (one file).
   Acceptance is one at a time (~12 min unloaded tonight; the registry's suite is loading the machine).
-- **0.13 review round 1 running** (three-leaf consensus, started 03:30 UTC, on 9ebfd412): brief and output in
-  `.worktrees/review-013-r1/` (CLASSES.md when done); its classes go to the pm to place before any fix.
+- **0.13 review round 1 done** (`.worktrees/review-013-r1/CLASSES.md`); the pm placed every class in 0.13
+  (654162966): C1 blocker **landed** (d537508f on 0.13: six old private spellings kept as aliases until the major;
+  `schema/tests/test_last_release_cross_tier_imports.py`; v0.12.3's enricher source imports against it, checked);
+  **K1+C2+C3** one class finishing RM646 (Codex `.worktrees/013-r1k1`, started 03:55 UTC); **C4+C5** (CIViC
+  `stat_significance=unknown` + a walk over VariantRow drafters; no `assert` under `*/src/`; Codex
+  `.worktrees/013-r1c4c5`). Then round 2 once, on the diff since 9ebfd412, beside the sweep and the docs pass; no new
+  blocker means cut and release (the person, via the pm 654162506: go straight through 0.13's cut and release, then
+  0.14's build and cut; publishing 0.14 stays the person's).
+- **0.14 builds:** RM626 accepted next (`014-rm626`, eda9bc84, acceptance started 04:00 UTC); RM628 round 2 running
+  (round 1 ceb1507c had 20 causes, one per site; round 2 collapses them to one per remediation); RM633 run 2 (the
+  brief now lists `orchestration._RecordedEutils`); RM583 running. RM620 after RM626 lands.
+- **RM647 part 1 landed on main** (115b1324, a patch; its Built paragraph went into the pm's 856219a2 through the shared
+  index). Parts 2 and 3 are 0.14's.
 - **0.13: who may set `pathogenic`/`benign` recorded** (c3627bb7 on 0.13, merged into 0.14 436def2b): SCHEMAS.md lists
   the author, the three drafters and `upgraded()`; `test_clin_sig_flag_writers.py` holds the list to the code. The
   pm's answer relay: option 1 as built.
