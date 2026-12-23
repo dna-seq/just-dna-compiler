@@ -46,7 +46,9 @@ having said it.
 | `rebuild` | ✅ | the unattended adapter, or `None` with `unbuilt` stated |
 | `ensure` | ✅ | the pull, or `None` with `unpublished` stated |
 | `publish_repo` | ✅ | the HF dataset, or `None` |
-| `terms` | ✅ | the `SourceTerms`, or `None`. Drives the `declared_use` gate, and nothing else: it is **not the lane's licence**. `None` means this field gates nothing (a lane may still gate inside its `ensure`, as `ensembl`'s groups do), never that no terms apply (MITOMAP is CC BY 3.0 and `None` here). No lane field names the licence yet (S219, RM583) |
+| `terms` | ✅ | the `SourceTerms`, or `None`. Drives the `declared_use` gate, and nothing else. `None` means this field gates nothing (a lane may still gate inside its `ensure`, as `ensembl`'s groups do), never that no terms apply (MITOMAP is CC BY 3.0 and `None` here). Read the licence through `licence_sources` (S219, RM583) |
+| `licence_sources` | ✅ | tuple of keys into `licensing.TERMS_BY_SOURCE`. Read every key (`mitomap_miss` names both parents), including notices with no named licence (`mane`). For Ensembl groups, `snapshot_group_terms` refines the core terms |
+| `no_licence_sources_reason` | — | required exactly when the tuple is empty. The ACMG workbook states no licence, so `acmg` explains the gap here |
 | `publish_command` | — | needed **only** when the lane has a `publish_repo` and no `rebuild` (RM202) |
 | `unpublished` / `unbuilt` | — | stated iff the stage is absent |
 | `release_label` | — | override only if `release.json`'s `dataset` is not the label. **No lane overrides it** since RM303: write `dataset` through `SnapshotRelease` instead |
@@ -143,7 +145,11 @@ The tests below check each part of the lane. The last two steps also exercise th
       and a run of it in `test_a_build_withdraws_its_description_first.py::_RUNS`, RM369)
 - [ ] any `release.json` key a reader acts on is a typed `SnapshotRelease` field
       (`test_release_json_through_the_model.py::test_no_reader_acts_on_an_untyped_release_key`, RM369)
-- [ ] `terms` is a `SourceTerms` whose permission axes are each either **documented** or recorded as
+- [ ] name the lane's `licence_sources` or give a nonblank `no_licence_sources_reason`
+      (`test_every_lane_names_registered_licence_sources_or_explains_their_absence`). Check the keys
+      against producer declarations (`test_licence_sources_match_the_producers_release_lanes`) and
+      any `SnapshotRelease.license` the builder writes in its fixture test.
+- [ ] when the lane gates declared use, `terms` is a `SourceTerms` whose permission axes are each either **documented** or recorded as
       a **reading**, and the difference is written down somewhere — `sources.csv` shows only booleans
       (`test_the_three_permission_axes_each_rest_on_a_different_kind_of_ground`, IPD: `test_enrich_outcomes_and_attribution`)
 - [ ] `release.json` records the source digest and the label a currency check will compare

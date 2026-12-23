@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM583: a host can read each cache lane's licence sources (a minor, for 0.14)
+
+The enricher's `CacheLane.licence_sources` names the keys to look up in `licensing.TERMS_BY_SOURCE`.
+A host can now show MITOMAP's attribution requirement even though `terms`, the declared-use gate,
+is `None`. Where the tuple is empty, `no_licence_sources_reason` explains why. No cache rebuild is needed.
+
 ## 2026-12-23 — RM628: consumers can read the Hub's release and tell why cache verification withheld an answer (a minor, for 0.14)
 
 `download.published_release(lane)` returns the label the Hub publishes before a consumer spends

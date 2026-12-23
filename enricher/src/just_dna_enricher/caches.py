@@ -113,11 +113,20 @@ from just_dna_enricher.lane_io import (
 from just_dna_enricher.licensing import (
     _DBSNP_TERMS,
     ALPHAGENOME_AVI_TERMS,
+    CIVIC_TERMS,
     CLINPGX_TERMS,
+    CLINVAR_GKM_TERMS,
+    CLINVAR_TERMS,
     CPIC_TERMS,
+    ENSEMBL_TERMS,
+    GNOMAD_TERMS,
     IPD_IMGT_HLA_TERMS,
+    MANE_TERMS,
+    MITOMAP_TERMS,
+    OPENTARGETS_TERMS,
     PHARMVAR_TERMS,
     PUBMIND_TERMS,
+    STRCHIVE_TERMS,
     LicenseRefusal,
     SourceTerms,
     check_declared_use,
@@ -367,6 +376,8 @@ class CacheLane:
     #: uploads that slice, so a publish command here would be this repository claiming another's
     #: artifact. A per-host lane can also acquire directly from its curators without a publisher.
     publish_repo: str | None
+    #: The declared-use gate. `None` makes no statement about terms. For the lane's licence,
+    #: look up each key in `licence_sources` in `licensing.TERMS_BY_SOURCE`.
     terms: SourceTerms | None
     #: Why there is no `ensure`/`publish_repo`. Stated iff there is none — the guard asserts the
     #: biconditional, because a lane that gained a publish command and kept its excuse would go on
@@ -456,6 +467,17 @@ class CacheLane:
     per_host: bool = False
     #: Explain a failed resolution at an occupied path when the lane can identify the bad file.
     occupied_reason: Callable[[Path], str | None] | None = None
+
+    #: Keys in `TERMS_BY_SOURCE` for the lane, including notices without a named licence.
+    #: Ensembl groups refine the core's terms through `snapshot_group_terms`.
+    licence_sources: tuple[str, ...] = ()
+    #: Why the lane has no registered licence sources. Stated iff `licence_sources` is empty.
+    no_licence_sources_reason: str | None = None
+
+    def __post_init__(self) -> None:
+        reason = self.no_licence_sources_reason
+        if (reason is None) != bool(self.licence_sources) or (reason is not None and not reason.strip()):
+            raise ValueError(f"{self.name}: state licence sources or a reason for their absence")
 
     @property
     def inspect(self) -> CacheResolver:
@@ -1236,6 +1258,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_snapshot,
         publish_repo=None,
         terms=None,
+        licence_sources=(ENSEMBL_TERMS.source,),
         unbuilt=(
             "built by prepare-annotations, not here: the snapshot is cut from Ensembl's variation VCF "
             "by that repository's pipeline, and this tier only consumes it"
@@ -1258,6 +1281,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=None,
         publish_repo=None,
         terms=None,
+        licence_sources=(ENSEMBL_TERMS.source,),
         # Local only by the registry's answer (the pm, 2026-11-16): both proxy boxes hold the Ensembl lane
         # and build their own, and a pulled index would pin a core its holder may not have.
         unpublished=(
@@ -1287,6 +1311,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_clinvar_snapshot,
         publish_repo=DEFAULT_CLINVAR_REPO_ID,
         terms=None,
+        licence_sources=(CLINVAR_TERMS.source,),
     ),
     CacheLane(
         name="constraint",
@@ -1301,6 +1326,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_constraint_snapshot,
         publish_repo=DEFAULT_CONSTRAINT_REPO_ID,
         terms=None,
+        licence_sources=(GNOMAD_TERMS.source,),
     ),
     CacheLane(
         name="dbsnp_history",
@@ -1315,6 +1341,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_dbsnp_history_snapshot,
         publish_repo=DEFAULT_DBSNP_HISTORY_REPO_ID,
         terms=_DBSNP_TERMS,
+        licence_sources=(_DBSNP_TERMS.source,),
     ),
     CacheLane(
         name="clinpgx",
@@ -1329,6 +1356,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_clinpgx_snapshot,
         publish_repo=DEFAULT_CLINPGX_REPO_ID,
         terms=CLINPGX_TERMS,
+        licence_sources=(CLINPGX_TERMS.source,),
     ),
     CacheLane(
         name="cpic",
@@ -1343,6 +1371,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_cpic_snapshot,
         publish_repo=DEFAULT_CPIC_REPO_ID,
         terms=CPIC_TERMS,
+        licence_sources=(CPIC_TERMS.source,),
     ),
     CacheLane(
         name="drug_labels",
@@ -1357,6 +1386,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_drug_labels_snapshot,
         publish_repo=DEFAULT_DRUG_LABELS_REPO_ID,
         terms=CLINPGX_TERMS,
+        licence_sources=(CLINPGX_TERMS.source,),
     ),
     CacheLane(
         name="pharmvar",
@@ -1371,6 +1401,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=None,
         publish_repo=None,
         terms=PHARMVAR_TERMS,
+        licence_sources=(PHARMVAR_TERMS.source,),
         unpublished=(
             "refused: the bulk data is pulled under a key PharmVar's terms §2 make personal and "
             "non-transferable, and no axis SourceTerms records covers passing that on. Build your "
@@ -1390,6 +1421,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=None,
         publish_repo=None,
         terms=PUBMIND_TERMS,
+        licence_sources=(PUBMIND_TERMS.source,),
         unpublished=(
             "refused: the ANNOVAR-distributed table is CC BY-NC-ND 4.0, and the snapshot is "
             "adapted material NoDerivatives forbids sharing. Build your own with `pubmind build`"
@@ -1408,6 +1440,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_civic_snapshot,
         publish_repo=DEFAULT_CIVIC_REPO_ID,
         terms=None,
+        licence_sources=(CIVIC_TERMS.source,),
     ),
     CacheLane(
         name="strchive",
@@ -1422,6 +1455,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_strchive_snapshot,
         publish_repo=DEFAULT_STRCHIVE_REPO_ID,
         terms=None,
+        licence_sources=(STRCHIVE_TERMS.source,),
         payload_filename=STRCHIVE_CATALOGUE_FILENAME,
     ),
     CacheLane(
@@ -1442,6 +1476,7 @@ CACHE_LANES: list[CacheLane] = [
         # gate that cannot refuse is a gate nobody should have to read. ClinVar and STRchive have
         # terms constants and a `None` here for the same reason.
         terms=None,
+        licence_sources=(MITOMAP_TERMS.source,),
     ),
     CacheLane(
         name="mitomap_miss",
@@ -1459,6 +1494,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=None,
         publish_repo=None,
         terms=None,
+        licence_sources=(MITOMAP_TERMS.source, CLINVAR_TERMS.source),
         # **A fourth reason, and it is neither a refusal nor an unestablished permission.** Both
         # parents are redistributable — ClinVar is public domain, MITOMAP is CC BY 3.0 — so nothing
         # in the licensing bars publishing this. What bars it is what the artifact *is*: its
@@ -1488,6 +1524,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=None,
         publish_repo=None,
         terms=None,
+        licence_sources=(MANE_TERMS.source,),
         unpublished=(
             "unestablished: NCBI states a policy rather than a licence, so whether a snapshot of "
             "these bytes may be redistributed has never been answered — which is neither CIViC's "
@@ -1507,6 +1544,9 @@ CACHE_LANES: list[CacheLane] = [
         ensure=None,
         publish_repo=None,
         terms=None,
+        no_licence_sources_reason=(
+            "The ACMG/Elsevier SF v3.3 supplementary workbook states no licence or redistribution grant."
+        ),
         payload_filename=ACMG_SNAPSHOT_FILENAME,
         unpublished=(
             "unestablished: the SF v3.3 list is ACMG/Elsevier supplementary material and nothing "
@@ -1532,6 +1572,7 @@ CACHE_LANES: list[CacheLane] = [
         # None, as for CIViC's CC0 lane: a CC0 mark gates no declared use, so there is nothing for
         # `cache rebuild` to check. The terms a module records are written by the pass, per table.
         terms=None,
+        licence_sources=(OPENTARGETS_TERMS.source,),
     ),
     CacheLane(
         name="alphagenome_avi",
@@ -1547,6 +1588,7 @@ CACHE_LANES: list[CacheLane] = [
         publish_repo=DEFAULT_ALPHAGENOME_AVI_REPO_ID,
         publish_command="alphagenome publish",
         terms=ALPHAGENOME_AVI_TERMS,
+        licence_sources=(ALPHAGENOME_AVI_TERMS.source,),
         # **The lane that cannot acquire its own bytes.** Every other buildable lane's adapter starts
         # with a download; this one's input is 88.5 GB behind a sign-in whose eligibility clause is a
         # bar on *who may hold the data at all* — "the AlphaGenome Services aren't available for any
@@ -1586,6 +1628,7 @@ CACHE_LANES: list[CacheLane] = [
         # `terms=None` although `CLINVAR_GKM_TERMS` exists, for MITOMAP's reason: this field is the
         # declared-use gate, and CC0 over public-domain ClinVar refuses no declaration.
         terms=None,
+        licence_sources=(CLINVAR_GKM_TERMS.source,),
     ),
     CacheLane(
         name=IPD_IMGT_HLA_TERMS.source,
@@ -1601,6 +1644,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure_takes_declared_use=True,
         publish_repo=None,
         terms=IPD_IMGT_HLA_TERMS,
+        licence_sources=(IPD_IMGT_HLA_TERMS.source,),
         per_host=True,
         unpublished="refused: the curators ask hosts not to mirror the lists and apply CC BY-ND.",
         approx_mb=1,
