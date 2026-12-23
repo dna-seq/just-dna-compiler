@@ -404,7 +404,7 @@ class MetaRow(CitationPair, AuthoredModel):
     lead, 2026-11-04) plus the outcome `phenotype` where stated (D11), so `A & B` and `B & A` are one key, refused as a duplicate, while a `male` row and
     a `female` row for one member set are two statements, and so are an azathioprine row and a
     mercaptopurine row for one TPMT × NUDT15 phenotype pair (CPIC states one recommendation per
-    thiopurine).
+    thiopurine). Rule keys also include each stated `rule_set`, `min_count` and `phase`.
 
     Inherits `AuthoredModel` (reserved-namespace guard, and the shared `trait_efo_id`/`direction`
     validators).
@@ -418,9 +418,10 @@ class MetaRow(CitationPair, AuthoredModel):
         "phenotype",
         "rule_set",
         "min_count",
+        "phase",
     )
     #: Existing meta keys have four cells, including any empty trait, sex and drug slots (D11).
-    _KEY_OMIT_WHEN_ABSENT: ClassVar[tuple[str, ...]] = ("phenotype", "rule_set", "min_count")
+    _KEY_OMIT_WHEN_ABSENT: ClassVar[tuple[str, ...]] = ("phenotype", "rule_set", "min_count", "phase")
     #: A column meaningless without a companion (RM366, `base.Companion`), new in 0.8. The converse is
     #: not a rule: a trait with no role is an effect.
     #:
@@ -778,7 +779,7 @@ def evaluate_rule(
         if min_count is None:
             if True in member.values():
                 continue
-            unknown = {key for key, value in member.items() if value is None}
+            unknown = {key_variant(key) for key, value in member.items() if value is None}
             if not unknown:
                 return False, set()
             missing.update(unknown)
@@ -811,7 +812,7 @@ def evaluate_rules(
             if truth is True:
                 certain.setdefault(key, label)
             elif truth is None:
-                at_rank.setdefault(key, set()).update(sites)
+                at_rank.setdefault(key, set()).update(key_variant(site) for site in sites)
         # An earlier hit can hide a conflict even if its label agrees with one side.
         may_hide_conflict = len(certain) > 1 and bool(possible)
         for key, sites in at_rank.items():

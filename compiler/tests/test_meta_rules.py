@@ -7,6 +7,8 @@ from pathlib import Path
 import polars as pl
 import pytest
 from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
+from just_dna_format.keys import cell_key
+from just_dna_format.meta import MetaRow, evaluate_rule, evaluate_rules, split_members
 from just_dna_format.vrs import par_partner
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
@@ -230,3 +232,45 @@ def test_phase_in_y_par(tmp_path: Path) -> None:
     )
     (spec / "studies.csv").write_text(f"rsid,pmid\n{variant['rsid']},{study['pmid']}\n")
     _round_trip(spec)
+
+
+def test_selector_counts_join_ordinary_rows(tmp_path: Path) -> None:
+    single = "variants[variant_key=rs118203998]"
+    spec = _module(
+        tmp_path, _RULE, {"members": single}, {"min_count": "2"}, {"members": f"{_OTHER} & {single}"}
+    )
+    out = tmp_path / "out"
+    built = compile_module(spec, out, strict=True)
+    assert built.success and built.manifest, built.errors
+    counts = built.manifest.meta_selectors
+    assert counts is not None
+    assert [(item.row, item.selector, item.matches) for item in counts] == [
+        (index, text, sum(match["member"] == position for match in row["matches"]))
+        for index, row in enumerate(pl.read_parquet(out / "meta.parquet").to_dicts())
+        for position, text in enumerate(split_members(row["members"]))
+    ]
+
+
+def test_count_and_trans_are_distinct(tmp_path: Path) -> None:
+    spec = _module(tmp_path, {"min_count": "2"}, {"min_count": "2", "phase": "trans"})
+    rules = pl.read_parquet(_round_trip(spec) / "meta_rules.parquet")
+    assert rules["phase"].to_list() == [None, "trans"]
+
+
+def test_one_set_with_two_spellings(tmp_path: Path) -> None:
+    spec = _module(tmp_path, _RULE, dict(_RULE, rule_set="SCREEN", members=_OTHER, min_count="2"))
+    rules = pl.read_parquet(_round_trip(spec) / "meta_rules.parquet").to_dicts()
+    assert [r["rule_set"] for r in rules] == ["Screen", "SCREEN"]
+    assert {cell_key(MetaRow, "rule_set", r["rule_set"]) for r in rules} == {"screen"}
+    site, other = sorted(set.intersection(*[{m["key"][0] for m in r["matches"]} for r in rules]))[:2]
+    evidence = []
+    for row in rules:
+        member = (
+            {site.upper(): None}
+            if row["min_count"] is None
+            else {site: None, site.upper(): None, other: True}
+        )
+        result = evaluate_rule([member], min_count=row["min_count"])
+        assert result == (None, {site})
+        evidence.append((row["rule_rank"], row["phenotype"], result))
+    assert evaluate_rules(evidence) == (None, {site})

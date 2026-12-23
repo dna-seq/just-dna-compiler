@@ -231,6 +231,7 @@ def test_the_row_key_includes_phenotype_and_the_cell_stays_verbatim() -> None:
         "phenotype",
         "rule_set",
         "min_count",
+        "phase",
     )
 
 

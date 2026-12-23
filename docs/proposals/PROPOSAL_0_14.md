@@ -65,6 +65,12 @@ A set with no `otherwise` and no rule true says "no rule fired", never a reassur
 `just_dna_format.meta` carries steps 3 to 5 as one pure function over the members' truth values, so three consumers do
 not each write the unknown case. It takes no genotype and reads no sample.
 
+**Addendum (2026-12-23).** The evaluator departs from § 3 step 4 when an earlier unknown
+could pre-empt a later conflict. If rank 1 might give green and rank 2 gives both green
+and brown, the earlier label already occurs among the true outcomes. Yet a hit at rank 1
+would remove brown by stopping the search. `evaluate_rules` therefore withholds the
+conflict until that earlier rank is settled.
+
 ## 4. The artifact: rule rows get their own parquet
 
 A row stating `rule_set` or `min_count` is written to a new **`meta_rules.parquet`** and left out of `meta.parquet`.

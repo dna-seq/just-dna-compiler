@@ -42,7 +42,7 @@ import polars as pl
 from just_dna_format.alleles import split_genotype
 from just_dna_format.base import DEFAULT_GENOME_BUILD
 from just_dna_format.findings import CodedWarning
-from just_dna_format.keys import KeyPart, cell_key
+from just_dna_format.keys import KeyPart, cell_key, key_variant
 from just_dna_format.manifest import MetaSelectorCount
 from just_dna_format.meta import (
     LOCUS_TABLES,
@@ -67,7 +67,7 @@ from just_dna_format.vocab import MULTI_SEP
 from just_dna_format.vrs import in_pseudoautosomal_region, normalize_chrom
 from pydantic import BaseModel
 
-from just_dna_compiler.compiler.subjects import ResolutionTable, _placement_rows
+from just_dna_compiler.compiler.subjects import ResolutionTable
 from just_dna_compiler.compiler.tables import (
     META_CSV,
     _key_fields,
@@ -78,7 +78,7 @@ from just_dna_compiler.compiler.tables import (
     _variant_key,
 )
 from just_dna_compiler.ladder import LadderFinding, route
-from just_dna_compiler.resolution import site_verdicts
+from just_dna_compiler.resolution import LocusSpelling, site_verdicts, usable_loci
 
 _Resolved = dict[str, str | float | bool | None | list[str] | list[str | None] | list[int]]
 
@@ -163,13 +163,15 @@ class MetaBuild:
     counted_alleles: dict[int, list[str | None]] = field(default_factory=dict)
 
     def selector_counts(self) -> list[MetaSelectorCount]:
-        """Every member of every row with its match count, in authored order, for the manifest."""
+        """Every ordinary member and its match count, in the authored order of meta.parquet."""
         return [
             MetaSelectorCount(
-                row=index, selector=text, matches=sum(1 for m in self.matches[index] if m.member == position)
+                row=index,
+                selector=text,
+                matches=sum(1 for m in self.matches[authored] if m.member == position),
             )
-            for index, texts in enumerate(self.texts)
-            for position, text in enumerate(texts)
+            for index, authored in enumerate(_meta_indices(self.rows))
+            for position, text in enumerate(self.texts[authored])
         ]
 
 
@@ -470,15 +472,27 @@ def meta_scale_errors(rows: list[MetaRow], tier_scale: str | None) -> list[str]:
     ]
 
 
-def _is_rule(row: MetaRow) -> bool:
-    return row.rule_set is not None or row.min_count is not None
+def _meta_indices(rows: Sequence[MetaRow], *, rules: bool = False) -> list[int]:
+    """Authored indices in file order, shared by the writer and both references to meta.parquet."""
+    return [
+        i for i, row in enumerate(rows) if (row.rule_set is not None or row.min_count is not None) == rules
+    ]
 
 
 def _phase_target(
     variant: VariantRow, *, resolution: ResolutionTable | None, genome_build: str
 ) -> tuple[str | None, str | None]:
     """A single non-reference allele or unknown, and any incompatible contig."""
-    loci = [(r.chrom, r.start, r.ref, r.alts) for r in _placement_rows(variant, resolution, genome_build)]
+    # Members use the pre-expansion VariantRow. Its key is the rsID whenever one
+    # exists, so there is only one identity to look up, even for a multi-locus hit.
+    placed = (
+        resolution.get(key_variant(variant.variant_key))
+        if resolution and genome_build == DEFAULT_GENOME_BUILD and variant.variant_key
+        else None
+    )
+    loci: list[LocusSpelling] = [
+        (r.chrom, r.start, r.ref, r.alts) for r in usable_loci(placed, genome_build) if r.start is not None
+    ]
     if not loci or (variant.chrom is not None and variant.ref is not None):
         loci = [(variant.chrom, variant.start, variant.ref, variant.alts)]
     refs: set[str | None] = set()
@@ -668,7 +682,7 @@ def build_meta(
 
     # Resolve against the compact ordinary file so meta_rows still indexes that file, even
     # when a rule preceded an ordinary row or spelled its drug scope differently.
-    ordinary = [i for i, row in enumerate(rows) if not _is_rule(row)]
+    ordinary = _meta_indices(rows)
     return MetaBuild(
         rows=rows,
         members=all_members,
@@ -697,7 +711,7 @@ def meta_frame(build: MetaBuild, module_name: str, *, rules: bool = False) -> pl
     `reverse` writes back), the stamped key, and what the compile derived: the match count, the matches
     as `(member, table, key)` structs, whether the row replaces the findings it names, and `withheld`."""
     schema: _Schema = {"module": pl.Utf8}
-    selected = [i for i, row in enumerate(build.rows) if _is_rule(row) == rules]
+    selected = _meta_indices(build.rows, rules=rules)
     for name, model_field in MetaRow.model_fields.items():
         # Preserve the ordinary file byte for byte until an author uses a new scored field.
         if not rules and name in RULE_COLUMNS:

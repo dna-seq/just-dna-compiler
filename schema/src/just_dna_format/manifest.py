@@ -1961,7 +1961,7 @@ class Weighting(BaseModel):
 
 
 class MetaSelectorCount(BaseModel):
-    """How many rows one member of one `meta.csv` row matched at compile (0.8, RM28).
+    """How many rows one member of one `meta.parquet` row matched at compile (0.8, RM28).
 
     The compiler expands every selector into the rows it matches and would otherwise discard the count
     (`@dont-discard-computed`); a consumer or a catalog reads it here without opening `meta.parquet`. A
@@ -1970,7 +1970,7 @@ class MetaSelectorCount(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    row: int = Field(description="0-based index of the authored row in `meta.csv` (and `meta.parquet`).")
+    row: int = Field(description="0-based row index in `meta.parquet`, excluding rules.")
     selector: str = Field(description="The member, verbatim as authored in the row's `members` cell.")
     matches: int = Field(ge=0, description="How many rows of the member's table it matched.")
 
@@ -2051,8 +2051,8 @@ class ModuleManifest(BaseModel):
     meta_selectors: list[MetaSelectorCount] | None = Field(
         default=None,
         description=(
-            "Every member of every `meta.csv` row with the number of rows it matched at compile, in "
-            "authored order (0.8, RM28). `None` when the module carries no meta.csv."
+            "Every member in `meta.parquet` with the number of rows it matched at compile, in "
+            "authored order (0.8, RM28). Empty for rules alone, `None` without meta.csv."
         ),
     )
 

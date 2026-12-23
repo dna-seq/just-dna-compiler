@@ -7,7 +7,8 @@ from pathlib import Path
 
 import polars as pl
 from just_dna_compiler.compiler import compile_module, reverse_module
-from just_dna_format.meta import evaluate_rule, evaluate_rules
+from just_dna_format.keys import cell_key
+from just_dna_format.meta import MetaRow, evaluate_rule, evaluate_rules
 
 _HART = Path(__file__).resolve().parents[2] / "reference_examples" / "hart_2013"
 _SITES = (
@@ -62,6 +63,10 @@ def test_hart(tmp_path: Path) -> None:
     out = tmp_path / "out"
     first = compile_module(spec, out, strict=True)
     assert first.success and first.manifest, first.errors
+    assert first.manifest.meta_selectors == []
+    assert "source_row_unused" not in first.manifest.compilation.warnings_summary
+    sources = pl.read_parquet(out / "sources.parquet")
+    assert "ensembl" in sources.filter(pl.col("layer") == "resolution")["source"]
     rev = reverse_module(out, tmp_path / "rev")
     second = compile_module(rev, tmp_path / "again", strict=True)
     assert second.success and second.manifest, second.errors
@@ -70,16 +75,20 @@ def test_hart(tmp_path: Path) -> None:
     for name in ("meta", "meta_resolved"):
         assert pl.read_parquet(out / f"{name}.parquet").is_empty()
     rules = pl.read_parquet(out / "meta_rules.parquet").to_dicts()
-    assert {r["rule_set"] for r in rules} == set(_tree([g[0] for g in _GENOTYPES]))
+    groups: dict[str, list[int]] = {}
+    for index, rule in enumerate(rules):
+        key = cell_key(MetaRow, "rule_set", rule["rule_set"])
+        assert isinstance(key, str)
+        groups.setdefault(key, []).append(index)
+    assert set(groups) == set(_tree([g[0] for g in _GENOTYPES]))
     assert {m["key"][0] for r in rules for m in r["matches"]} == set(_SITES)
-    for handle in sorted({r["rule_set"] for r in rules}):
-        group = [r for r in rules if r["rule_set"] == handle]
-        relevant = {m["key"][0] for r in group for m in r["matches"]}
+    for handle, indices in groups.items():
+        relevant = {m["key"][0] for i in indices for m in rules[i]["matches"]}
 
         def answer(
             calls: tuple[str | None, ...], *, rule_set: str = handle
         ) -> tuple[set[str] | None, set[str]]:
-            rows = [r for r in rules if r["rule_set"] == rule_set]
+            rows = [rules[i] for i in groups[rule_set]]
             fallback = next((r["otherwise"] for r in rows if r["otherwise"]), None)
             sample = dict(zip(_SITES, calls, strict=True))
             evidence = []
@@ -98,8 +107,16 @@ def test_hart(tmp_path: Path) -> None:
                 )
             return evaluate_rules(evidence, otherwise=fallback)
 
+        # Keep each conflict and each independent skin answer, including the cases
+        # where only the second skin set classifies. Compare the actual genotypes
+        # in each class so two mistakes cannot cancel out in a count.
+        expected: dict[frozenset[str] | None, set[tuple[str | None, ...]]] = {}
+        observed: dict[frozenset[str] | None, set[tuple[str | None, ...]]] = {}
         for complete in product(*_GENOTYPES):
-            assert answer(complete) == (_tree(complete)[handle], set())
+            labels, missing = answer(complete)
+            assert not missing and labels is not None
+            expected.setdefault(frozenset(_tree(complete)[handle]), set()).add(complete)
+            observed.setdefault(frozenset(labels), set()).add(complete)
         # Project every partial genotype onto the sites this set actually reads.
         for partial in product(
             *[(*g, None) if site in relevant else (g[0],) for site, g in zip(_SITES, _GENOTYPES, strict=True)]
@@ -108,11 +125,17 @@ def test_hart(tmp_path: Path) -> None:
                 continue
             result, missing = answer(partial)
             absent = {site for site, gt in zip(_SITES, partial, strict=True) if gt is None}
+            possibilities = {
+                frozenset(_tree(filled)[handle])
+                for filled in product(
+                    *[g if gt is None else (gt,) for g, gt in zip(_GENOTYPES, partial, strict=True)]
+                )
+            }
+            settled = possibilities.pop() if len(possibilities) == 1 else None
+            expected.setdefault(settled, set()).add(partial)
+            observed.setdefault(None if result is None else frozenset(result), set()).add(partial)
             if result is None:
                 assert missing and missing <= absent
-                continue
-            assert not missing
-            for filled in product(
-                *[g if gt is None else (gt,) for g, gt in zip(_GENOTYPES, partial, strict=True)]
-            ):
-                assert result == _tree(filled)[handle], (partial, filled)
+            else:
+                assert not missing
+        assert observed == expected, handle

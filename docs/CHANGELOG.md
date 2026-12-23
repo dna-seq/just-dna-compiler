@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM587: selector counts join the ordinary meta rows even among rules (a minor, for 0.14)
+
+The manifest now indexes `meta.parquet` directly, skipping rule rows. A count and a
+trans condition can share the same members (RM28). Both evaluators return canonical
+site keys. The Hart example credits its Ensembl placements, and the consumer join
+now checks all eight loci.
+
 ## 2026-12-23 — RM587: Hart’s eye and skin rules retain their order and ties (a minor, for 0.14)
 
 A `meta.csv` rule can wait for earlier rules to fail, count distinct variants or require

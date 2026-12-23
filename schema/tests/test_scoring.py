@@ -1,5 +1,6 @@
 """Scored outcomes, additive terms, published distributions, and Catalog bindings (RM542)."""
 
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -270,31 +271,33 @@ def test_shown_meta_key_omits_only_the_absent_phenotype() -> None:
     assert any(message.endswith(f"same key {legacy}") for message in messages)
 
 
-@pytest.mark.parametrize(
-    "example",
-    # A module that carries a model authors 0.12 tables, so its identity moves with them by design.
-    sorted(p.parent for p in EXAMPLES.glob("*/meta.csv") if not (p.parent / "model_terms.csv").is_file()),
-    ids=lambda p: p.name,
-)
 def test_unscored_reference_keeps_its_published_content_signature(
-    example: Path,
+    git_output: Callable[[*tuple[str, ...]], str | None],
+    release_tags: list[str],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    result = compile_module(example, tmp_path)
-    assert result.success and result.manifest is not None, result.errors
+    # Compare only modules published before scoring added the 0.12 columns.
+    if "v0.11.0" not in release_tags:
+        pytest.skip("need the pre-scoring release to identify published examples")
+    listing = git_output("ls-tree", "-r", "--name-only", "v0.11.0", "--", EXAMPLES.name)
+    assert listing
+    published = {Path(path).parent.name for path in listing.splitlines() if Path(path).name == "meta.csv"}
+    assert published
 
     def without_scoring_columns(model: type[BaseModel]) -> set[str]:
         excluded = set(content_identity_exclusions(model))
         if model in (MetaRow, PgsRow):
             excluded.update(name for name, version in field_first_seen(model).items() if version == "0.12.0")
-        if model is MetaRow and (tmp_path / "meta_rules.parquet").is_file():
-            # An unscored module can now use phenotype as a required rule outcome.
-            excluded.discard("phenotype")
         return excluded
 
-    monkeypatch.setattr(integrity, "content_identity_exclusions", without_scoring_columns)
-    assert result.manifest.content_signature == content_signature(example)
+    for name in sorted(published):
+        example = EXAMPLES / name
+        result = compile_module(example, tmp_path / name)
+        assert result.success and result.manifest is not None, result.errors
+        with monkeypatch.context() as patch:
+            patch.setattr(integrity, "content_identity_exclusions", without_scoring_columns)
+            assert result.manifest.content_signature == content_signature(example), name
 
 
 @pytest.mark.parametrize(

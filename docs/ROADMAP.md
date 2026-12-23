@@ -2917,10 +2917,12 @@ default A.** **Decided: A, plus a `min_count` column (the person, 2026-12-22, D2
 **Built (2026-12-23, on the `0.14` branch).** The Hart example uses ranked eye outcomes and two
 independent skin sets. Its two-of-five rule takes one row. Strict compile and reverse preserve
 the example, and the compiled rules agree with the direct tree on every complete biallelic
-genotype. Every reported partial answer survives all completions. This tests the encoding,
-not the paper’s accuracy. The module makes no commercial licence claim.
+genotype. The test checks both reporting and withholding against all completions of
+each partial call. The consumer-join fixture covers all eight loci with GRCh38 windows
+and the normalized ClinVar slice. The trial supplies no per-step rates and does not
+measure the paper’s accuracy. The module makes no commercial licence claim.
 
-**Residuals** to file: extend the consumer-join reference windows and normalized ClinVar slice to the eight Hart loci.
+**Residuals** none.
 
 ## RM590 — the `resolution_not_injected` warning says "No resolution.csv" for a header-only table too
 

@@ -2347,7 +2347,7 @@ one-condition selector (the legacy tag) it is incomparable and a disagreeing fac
 
 ### The key, and what a row must say
 
-The key is `(members_key, trait_efo_id, sex, drug)` with `phenotype`, `rule_set` and `min_count` appended only where stated. `members_key` is stamped from `members`: members
+The key is `(members_key, trait_efo_id, sex, drug)` with `phenotype`, `rule_set`, `min_count` and `phase` appended only where stated. `members_key` is stamped from `members`: members
 sorted, conditions sorted within each, so `A & B` and `B & A` are one key and are refused as a duplicate.
 Since 0.12 (RM543, D5) each value is in its column's canonical shape too (`canonical_value`, through
 `MetaMember.key`, `MetaMember.as_stored` and `MetaMember.swapped`): a closed vocabulary's declared member, a gene, drug or contig
@@ -2385,6 +2385,12 @@ a positive integer `rule_rank`. Every row has the same sex and drug scope. An op
 statements must agree. Neither rank nor fallback can stand without a set. Put outcomes
 the source leaves unordered in separate sets.
 
+Group the parquet rows by `just_dna_format.keys.cell_key(MetaRow, "rule_set", value)`.
+The file preserves the author's spelling for reverse, so `Screen` and `SCREEN` can occur in
+one set. A set row already states a finding through its required outcome. Since 0.14
+`rule_set` satisfies `MetaRow.REQUIRED_ANY_OF` and exempts the row from the “states no
+finding” refusal even without a conclusion or per-locus fact.
+
 `min_count` is an integer of at least two, with or without a set. All members must select
 variants. Pool their matches by authored variant key, counting overlapping selectors,
 genotypes of one variant and placements of one rsID only once. A count above the distinct
@@ -2404,7 +2410,8 @@ rank as an independent finding.
    false and a no-call unknown (`None`). A member needs one true match. Without a count, any
    false member settles the conjunction as false. With a count, enough true variants settle
    it as true and too few even including unknowns settle it as false. The return pair holds
-   truth and the unresolved site keys needed for an unknown answer.
+   truth and the unresolved site keys needed for an unknown answer. Both evaluators return
+   site keys normalized by `just_dna_format.keys.key_variant`.
 2. Give `evaluate_rules(rules, otherwise=…)` the triples (rank, phenotype, return pair) for
    **one** set. Read ranks in ascending order through the first with a true rule, keeping
    every true outcome there. If none fires, use the fallback if supplied. An additional
@@ -2436,11 +2443,15 @@ reference class in `versus`, and the reference class leaves that cell empty. An 
 describes an additive score. Either can state sorted, unique `training_ancestry` and a
 `weight_coverage_floor`, the matched share of total absolute weight excluding the constant.
 An empty floor means full coverage. A multinomial model requires every term.
+Agreement on `weight_coverage_floor` includes every row, even blanks, while agreement
+on `call_floor` compares only rows stating a value.
 
 Since 0.14, `MetaRow.call_floor` optionally sets the minimum class probability for a
 `multinomial_logit` set. Name no outcome below it. Equality qualifies. Values are finite
 numbers in [0, 1]. All stated values for the model must agree numerically. A blank makes
 no statement, and a model with no statement has no call floor. This is independent of coverage.
+The compiler adds the `call_floor` column to `meta.parquet` only if some row states it.
+Omitting the column otherwise preserves the bytes of every existing module.
 
 A term is matched when its genotype was observed, or when the site is proven callable and the reference is known.
 It is never matched by frequency fill, an LD proxy or an assumed homozygous reference. Its dosage is the number of

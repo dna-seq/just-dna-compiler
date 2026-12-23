@@ -1906,7 +1906,9 @@ at least one recognized table".
   of authored variant keys before resolution. Two members can match one variant, and one rsID
   can expand to several loci, without adding another vote.
   For `phase=trans`, `MetaBuild.counted_alleles` supplies the list parallel to `matches`.
-  The compiler compares the genotype with the reference of the compatible placements.
+  The compiler looks up the authored variant key through `resolution.usable_loci`
+  before expansion, when an rsID still identifies all its placements. It compares
+  the genotype with the reference of the compatible placements.
   A single non-reference allele is the target. A missing reference, two non-reference
   alleles or opposite readings of an insertion and deletion leave it null. Read the
   allele even for a homozygote when the listed row is heterozygous. One variant can
@@ -1934,8 +1936,10 @@ only. A `mediator` row counts (its direction is still a benefit or a harm);
 list of the traits an allele touches, so one sign alone is null. The name is refused on every authored
 table with its own reason (`vocab.MISPLACED_COLUMN_REASONS`).
 
-**The manifest** records every member's match count as `meta_selectors` (`{row, selector, matches}`,
-in authored order) and the module's `tier_scale`. `reverse` writes `meta.csv` back from `meta.parquet`
+**The manifest** records each `meta.parquet` member's match count as `meta_selectors`
+(`{row, selector, matches}`, in authored order) and the module's `tier_scale`.
+Like `meta_rows`, `row` indexes the compact ordinary file from zero. Rules contribute no
+entries. Their own `matches` in `meta_rules.parquet` identify each member. `reverse` writes `meta.csv` back from `meta.parquet`
 and `meta_rules.parquet` when present (fill the unoccupied positions with ordinary rows
 in order, then drop the derived columns) and `tier_scale` back from the manifest.
 

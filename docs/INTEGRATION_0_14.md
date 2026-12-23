@@ -25,8 +25,13 @@ moves to this note and to the `v0.13.0` tag once 0.13 is cut.
 
 Upgrade format before reading new specs or warnings. Older `MetaRow` readers forbid
 unknown fields and refuse `rule_set`, `rule_rank`, `otherwise`, `min_count`, `phase` and
-`call_floor`. A multinomial consumer reads the optional `call_floor` in `meta.parquet`
-and names no class below that probability.
+`call_floor`. For RM653 part 2, read `call_floor` in `meta.parquet` only if the column
+exists. The compiler omits it when every row leaves it blank. A multinomial consumer
+names no class below the stated probability.
+
+A `rule_set` row satisfies `MetaRow.REQUIRED_ANY_OF` through its set membership and
+escapes the “states no finding” refusal. It still needs a rank and phenotype.
+Join `meta_selectors.row` to zero-based `meta.parquet` order instead of `meta.csv` order because rules are excluded.
 
 **RM587 and RM28.** Include optional `meta_rules.parquet` in storage and integrity checks.
 Existing combination readers see no rule rows in either ordinary file. just-dna-lite renders
