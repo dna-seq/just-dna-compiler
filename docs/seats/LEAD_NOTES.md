@@ -5,6 +5,18 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
+- **19:20 UTC (all pushed; october may reboot 20:15-21:15).** uv: `UV_CACHE_DIR=$HOME/.cache/uv` (the sysadmin's
+  way round /data, until /cache exists); `data/interim/uv-cache-tmp` is mine to delete once nothing uses it.
+  - **Acceptance queue:** RM656 running since 18:45 (fe500adc); then **meta.csv lane** (78494abe: round 1 857911c1,
+    lead's round b63f30fc with the pm's call_floor ruling and the signature guard by property, 0.14 merged, Codex's
+    § 3 addendum dropped for the pm's § 11). At its landing: file RM28's residual (the phase probe's 17 original
+    inputs; the 12 reconstructed cases are marked in `test_meta_phase.py`) as a new RMn; RM587's residual is built.
+    A rebooted acceptance is restarted (`codex-build.sh accept NAME`).
+  - **0.13.1:** clients in Codex round 2; compiler raw da0060c9 and enricher raw fd910765 pushed, Opus reviews
+    running (`data/interim/review-0131-{compiler,enricher}-r1.md`), then one Codex round each. Compiler: widen
+    RM655's scope to `pipeline.py:759`; `_withheld_detail` restates the fill's selection. Enricher: a private
+    cross-tier import (`_StudyIndex`), stale `draft --allele` help. The cut owes INTEGRATION_0_13 a 0.13.1 section
+    and the plan hygiene below.
 - **18:50 UTC.** /data hangs since its reformat (btrfs, D-state reads): every uv call of mine runs with
   `UV_CACHE_DIR=/sources/just-dna-compiler/data/interim/uv-cache-tmp` (and `--no-sync --offline` for tests); delete
   that folder once /data answers. **RM620 landed** on 0.14 (a86f81d2; touched tests 119 passed); residual filed as
