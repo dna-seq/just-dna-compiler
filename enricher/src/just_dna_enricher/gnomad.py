@@ -56,6 +56,7 @@ from just_dna_enricher.net import (
     attempt_floor,
     batched,
     check_batch_size,
+    could_not_ask_reason,
     dedupe,
     raise_if_retired,
     retry_if_transient,
@@ -597,7 +598,7 @@ class GnomadClient:
                     node = _json_object(data.get(alias), expected="a variant", null_as_empty=True)
                     variant = _json_text(node.get("variant_id"), expected="a variant identifier")
                 except UnexpectedJsonShape as exc:
-                    self.unanswered[rsid] = UNREACHABLE
+                    self.unanswered[rsid] = could_not_ask_reason(exc)
                     failure = (f"gnomAD variant for {rsid}", exc)
                     continue
                 if variant:
@@ -628,7 +629,7 @@ class GnomadClient:
                         if variant:
                             ids.append(variant)
                 except UnexpectedJsonShape as exc:
-                    self.unanswered[rsid] = UNREACHABLE
+                    self.unanswered[rsid] = could_not_ask_reason(exc)
                     failure = (f"gnomAD search for {rsid}", exc)
                     continue
                 if ids:
@@ -687,7 +688,7 @@ class GnomadClient:
                         "rsid": rsids[0] if len(rsids) == 1 else None,
                     }
                 except UnexpectedJsonShape as exc:
-                    self.unanswered[vid] = UNREACHABLE
+                    self.unanswered[vid] = could_not_ask_reason(exc)
                     failure = (f"gnomAD frequency for {vid}", exc)
                     continue
         self._raise_if_unreadable(wanted, failure)
@@ -768,7 +769,7 @@ class GnomadClient:
                         "constraint_flags": normalize_constraint_flags(flags),
                     }
                 except UnexpectedJsonShape as exc:
-                    self.unanswered[symbol] = UNREACHABLE
+                    self.unanswered[symbol] = could_not_ask_reason(exc)
                     failure = (f"gnomAD constraint for {symbol}", exc)
                     continue
         self._raise_if_unreadable(wanted, failure)

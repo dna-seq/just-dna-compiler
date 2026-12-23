@@ -71,6 +71,7 @@ from just_dna_enricher.sequences import (
     DEFAULT_SEQREPO_URI,
     SequenceProxy,
     SequenceReference,
+    _UnreadableStoredInterval,
     _window_length_problem,
     held_by_one_run,
 )
@@ -471,13 +472,13 @@ class VrsMinter:
         # reason to fail the enrichment — a null id degrades exactly like an unresolved position does.
         try:
             window = self._window_for(proxy, accession, start, ref)
-            if window is None:
-                return None
             minted: str = ga4gh_identify(normalize(allele, data_proxy=window))
         except Exception as exc:
             sequences = self._sequences()
             self._failures.pop(key, None)
-            if sequences.local_fasta and isinstance(exc, OSError):
+            if isinstance(exc, _UnreadableStoredInterval):
+                self._failures[key] = str(exc)
+            elif sequences.local_fasta and isinstance(exc, OSError):
                 self._failures[key] = sequences.local_io_problem(exc)
             elif sequences.local_fasta:
                 self._failures[key] = f"local FASTA could not normalize an allele on {chrom} ({exc})"
@@ -498,7 +499,7 @@ class VrsMinter:
 
     def _window_for(
         self, proxy: SequenceReference, accession: str, start: int, ref: str
-    ) -> _WindowedReference | None:
+    ) -> _WindowedReference:
         """The data proxy one mint normalizes against: `_MINT_WINDOW` bases each side of the locus, read once
         through the run's `SequenceProxy` (memoized), clipped at the contig's ends, never shifted (RM407)."""
         alias = f"ga4gh:{accession}"
@@ -510,12 +511,10 @@ class VrsMinter:
         if isinstance(length, int):
             hi = min(hi, length)
         sequences = self._sequences()
-        window = sequences.subsequence(accession, lo, hi) if lo < hi else None
-        # A missing seqrepo window is an unread answer. Falling through to individual
-        # slices would bypass that decision. A readable window can still need more
-        # slices for a long repeat, and local FASTA keeps its own read diagnostics.
-        if window is None and sequences.answering_source(accession) == "seqrepo":
-            return None
+        # A proxy may hold just the slices normalization needs, or a long repeat may
+        # extend past a readable window. An unreadable stored answer raises before
+        # slices can bypass the refusal. Local FASTA keeps its own read diagnostics.
+        window = sequences._read_interval(accession, lo, hi) if lo < hi else None
         return _WindowedReference(proxy, alias, lo, window, self._metadata)
 
 

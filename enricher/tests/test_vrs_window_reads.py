@@ -104,7 +104,11 @@ def _ids_from_the_raw_proxy() -> list[str]:
     return ids
 
 
-def test_corrupt_stored_window_withholds_vrs_id(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+@pytest.mark.parametrize("read_first", [False, True])
+@pytest.mark.parametrize("via_fasta", [False, True])
+def test_corrupt_stored_window_withholds_vrs_id(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, read_first: bool, via_fasta: bool, fasta: Path
+) -> None:
     reference = _CountingReference()
     sequences = _Sequences(reference)
     assert VrsMinter(sequences=sequences).mint(*INDELS[0])[1] == "normalized"
@@ -113,7 +117,17 @@ def test_corrupt_stored_window_withholds_vrs_id(tmp_path: Path, caplog: pytest.L
     store.write(sequences.uri, ACCESSION, {f"{start}:{end}": (7, False)})
     replay = _CountingReference()
     with answer_run(store):
-        assert VrsMinter(sequences=_Sequences(replay)).mint(*INDELS[0]) == (None, None)
+        remote = _Sequences(replay)
+        source = SequenceProxy(uri="fasta+" + fasta.as_uri()) if via_fasta else remote
+        if via_fasta:
+            source._remote = remote
+        minter = VrsMinter(sequences=source)
+        # The run must remember the refusal even if another reader asked for the window first.
+        if read_first:
+            assert minter.sequences is not None and start is not None and end is not None
+            assert minter.sequences.subsequence(ACCESSION, start, end) is None
+        assert minter.mint(*INDELS[0]) == (None, None)
+        assert "stored sequence text" in minter.why_not(*INDELS[0])
     assert replay.sequence_reads == []
     assert any(
         r.name == "just_dna_enricher.sequences" and "Unreadable seqrepo interval" in r.message

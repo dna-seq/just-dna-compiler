@@ -7617,8 +7617,9 @@ the expected node and the type received. A raising client chains it as `__cause_
 client's own error at the call site.
 
 **One malformed subject in a batch (RM651, 0.13.1).** gnomAD resolution, variant search,
-frequency and constraint calls keep readable answers across all batches. E-utilities
-`esummary` omits the unreadable UID from the returned mapping, whether it came from the store
+frequency and constraint calls keep readable answers across all batches. For each malformed
+subject, gnomAD checks the exception chain for a retired endpoint before recording `unreachable`.
+E-utilities `esummary` omits the unreadable UID from the returned mapping, whether it came from the store
 or the live service. It stores only readable replies and sends only store misses to the service.
 For a partial PubMed reply, the literature pass names unanswered PMIDs in a warning in both
 modes. Strict mode raises `LiteratureUnavailable` before writing. Best effort writes no new
@@ -7644,9 +7645,10 @@ The same checks apply on replay. An unreadable stored variation, anchor, GRCh37 
 sequence leaves the answer unchecked. An unreadable stored LD pair raises `LdError`.
 The client remembers the failed lookup for that run, so it neither serves the entry again
 nor repeats the request. Other keys remain usable. The store itself is unchanged.
-A stored seqrepo interval must contain text. A different type logs a warning and returns
-`None` before a remote read (RM651). The reference readers withhold the bases and VRS leaves
-the id unset if the seqrepo window is unreadable.
+A stored seqrepo interval must contain text. A different type logs a warning and leaves
+`subsequence` with no bases (`None`). VRS records the failure and leaves the id unset
+without requesting individual slices (RM651). When the proxy simply lacks the full window,
+VRS can still normalize the allele using shorter slices from that proxy.
 
 When HGNC or OLS4 cannot answer, `hint gene` or `hint trait` respectively writes one line
 to stderr naming the service, reporting unknown status and including the exception text,

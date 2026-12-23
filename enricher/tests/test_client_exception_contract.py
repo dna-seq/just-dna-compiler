@@ -1126,8 +1126,8 @@ _SHAPE_SITES = {
         "literature.CrossrefClient._registered_elsewhere",
     },
     "return ''": {"litvar._detail"},
+    "_UnreadableStoredInterval": {"sequences.SequenceProxy._subsequence"},
     "return None": {
-        "sequences.SequenceProxy._subsequence",
         "eutils.EutilsClient.esummary.summary_record",
         "remote._ProxyReply._withheld_unless_text",
         "remote._ProxyReply._withheld_unless_bool",

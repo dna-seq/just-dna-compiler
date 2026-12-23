@@ -53,7 +53,9 @@ A repeat request for only unreadable UIDs raises `EutilsError`.
 The gene pass and its command distinguish unanswered requests from confirmed absences.
 Strict mode raises `GeneMetricsUnavailable` for unanswered constraint requests.
 The frequency pass names unanswered alleles separately and bounds the examples in both modes.
-A non-text seqrepo interval in the answer store warns and leaves the sequence unread.
+gnomAD reads the exception chain when recording why a subject went unanswered.
+A non-text seqrepo interval in the answer store warns and leaves the VRS id unset.
+When a proxy lacks the full window, VRS can still mint the id from shorter slices.
 Ensembl prefers a readable direct match even if a malformed neighbour names it as a synonym.
 Other names of the malformed record are withheld without a GET.
 

@@ -4166,8 +4166,10 @@ subjects across batches, including stored summaries. Malformed subjects use the 
 unanswered path or drop out of the UID mapping. The frequency pass caps its examples in both
 modes. The gene pass distinguishes unanswered requests from confirmed absences and raises
 `GeneMetricsUnavailable` under strict mode for the former. All answer-store readers were
-checked. A non-text seqrepo interval warns and returns `None`. VRS leaves the id unset instead
-of fetching slices past that refusal. Ensembl takes a readable record under its own name
+checked. The four gnomAD handlers use `could_not_ask_reason` to classify each exception.
+A non-text seqrepo interval warns and raises a private exception. Reference readers withhold
+the bases and VRS records the failure without fetching slices. A proxy that lacks the full
+window can still supply individual slices. Ensembl takes a readable record under its own name
 before withholding a malformed neighbour's aliases. Non-records still go to GET.
 
 The literature pass warns in both modes. Strict mode raises `LiteratureUnavailable` before
