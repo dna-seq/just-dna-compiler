@@ -19,7 +19,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **0131-clients** reviewed (Opus r1 + Codex r2 + lead fix 0bd13b74: the partial currency record names withheld ids).
   - **0131-enricher round 1 committed** (then main with RM662 merged in 7dd79a32, pushed to
     `build/0131-enricher`): read and accepted, the help wording the lead's. **Acceptance queue now: meta.csv lane
-    (running) → 0131-clients → 0131-enricher.**
+    (running) → 0131-clients → 0131-enricher → 014-rm647 (d9721aa7, reviewed; wire text the lead's).**
   - (superseded) **0131-enricher**: Opus review `data/interim/review-0131-enricher-r1.md`; Codex round 1 running
     (`items0131/item-enricher-r1.md`, out `data/interim/codex-out/0131-enricher-r1`): the three private cross-tier
     imports replaced by the public `identity_placements` (lead's call, option C) plus an AST guard, the allele list
