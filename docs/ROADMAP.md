@@ -4921,6 +4921,14 @@ narrowing `True` to "a request went out" would read a replay as an outage, and i
 includes an answer the store replayed under the build `einfo` reported this run, and point at `AnswerRun`'s usage for
 whether an `esummary` request went out.
 
+**Built (2026-12-23, on the `0.14` branch).** Candidate 1 adds `RsidStatus.replayed` beside
+`live_asked`. The batch reads the stored UIDs from `esummary` and marks each answer separately.
+An offline, unasked or failed batch leaves the field unset. The merge check keeps the source of
+the placement witness's first read, as do history verdicts that replace the live classification.
+The meaning of `live_asked`, the store format and the resolution table are unchanged.
+
+**Residuals** none
+
 ## RM634 — `lookup_citation`'s not-open-access finding predicts what the caller can check against, and carries no code
 
 **Severity** low · **Status** open — **a minor, decided: 0.13, candidate 1** (sized by the pm 2026-12-22: a wrong statement, reworded and coded in one step so the reporter moves once) (S246, just-module-creator, 2026-12-22, its tester's F290; read at `v0.12.3` 192a2c51) · **Owner** enricher (`lookup._check_availability`), compiler (`hints.Finding`) · *related* RM257, `@warning-text-is-api`, `@warning-code-names-the-finding`, `@finding-loses-its-code-at-a-boundary`

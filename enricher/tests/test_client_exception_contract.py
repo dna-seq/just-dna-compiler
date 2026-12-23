@@ -1058,7 +1058,7 @@ _SHAPE_SITES = {
         "literature.PmcBiocClient.fetch_fulltext",
     },
     "CivicApiError": {"civic_api.CivicApiClient._fetch_all"},
-    "EutilsError": {"eutils.EutilsClient._get", "eutils.EutilsClient.esummary.summary_record"},
+    "EutilsError": {"eutils.EutilsClient._get", "eutils.EutilsClient._fetch_summary.summary_record"},
     "GnomadError": {
         "gnomad.GnomadClient._post",
         "gnomad.GnomadClient.resolve_rsids",

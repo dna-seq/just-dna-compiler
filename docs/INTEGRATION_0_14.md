@@ -32,6 +32,7 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Name | Package | What it answers |
 | --- | --- | --- |
+| `RsidStatus.replayed` (RM633) | enricher | For this rsID, `True` means the answer store supplied the record, `False` means `esummary.fcgi` did and `None` means no batch completed. Both sources still give `live_asked=True`. |
 
 ### Corrected derivations
 

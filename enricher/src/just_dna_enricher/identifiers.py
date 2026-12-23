@@ -183,9 +183,12 @@ class RsidStatus:
     warning: CodedWarning | None = None
     history_targets: tuple[str, ...] = ()
     #: True for a completed live batch, False for an outage, None without a live batch. True includes an
-    #: answer the answer store replayed under the build eutils reported this run; whether an esummary
-    #: request went out for this id is only in the run's answer-store usage (RM633).
+    #: answer the answer store replayed under the build eutils reported this run. The run's usage
+    #: counts stored and live answers per source and release. See replayed for this id (RM633).
     live_asked: bool | None = None
+    #: True if the answer store supplied this id, False if esummary.fcgi did, None without a
+    #: completed live batch. Reusing the placement witness's record keeps its original source.
+    replayed: bool | None = None
 
     @property
     def is_current(self) -> bool:
@@ -692,8 +695,9 @@ def check_rsids(
     A failed live batch returns history answers with `live_asked=False` if they cover every id.
     Otherwise it raises `IdentifierUnavailable`. A completed batch sets `live_asked=True` even
     when history supplies the verdict, and even when the answer store replayed the answer under the
-    build `einfo` reported this run, so no `esummary` request went out for that id. `AnswerRun`'s
-    usage (`stored`/`live`) says whether one did, per source and release.
+    build `einfo` reported this run, so no `esummary` request went out for that id. `replayed` is
+    True for that id, False for a fetched one and None if the batch failed. `AnswerRun`'s usage
+    (`stored`/`live`) gives the totals per source and release.
 
     **Report, never repair — and here that is load-bearing rather than tidy.** `weights.parquet`
     carries both `variant_key` and `rsid`, and for an rsid-authored row they are the same label.
@@ -737,7 +741,9 @@ class _CurrencyBatch:
     live_records: dict[str, Mapping[str, object]] = field(default_factory=dict)
     failure: IdentifierUnavailable | None = None
     unconfirmed: set[str] = field(default_factory=set)
-    unplaced_merges: set[str] = field(default_factory=set)
+    # A recorded withdrawal can withhold the merge from statuses until placement confirms it.
+    # Keep the source with the pending merge so that confirmation still has it (RM633).
+    unplaced_merges: dict[str, RsidStatus] = field(default_factory=dict)
     archive: HistoryAnswers = field(default_factory=HistoryAnswers)
 
     def _placements(
@@ -784,6 +790,7 @@ class _CurrencyBatch:
                         current=self.archive.current.get(rs),
                         source_release=self.history.release,
                         live_asked=self.failure is None,
+                        replayed=self.unplaced_merges[rs].replayed,
                     )
             else:
                 self.archive = place_unsupported(
@@ -825,7 +832,7 @@ class _CurrencyBatch:
                 if (status.state, status.current) != (historical.state, historical.current):
                     return status, historical
                 if status.state == "merged":
-                    return replace(historical, live_asked=True), None
+                    return replace(historical, live_asked=True, replayed=status.replayed), None
         return status, None
 
 
@@ -841,11 +848,11 @@ def _check_rsids_with_history(
     """Keep the currency verdict, the contributing records and any live failure together for each run."""
     wanted = dedupe(r for r in rsids if r)
     batch = _CurrencyBatch(currency_history(wanted, dbsnp_history_cache) if wanted else None)
-    records = {}
+    summary = EutilsClient._Summary(records={}, replayed_uids=frozenset())
     if wanted and ask_live:
         eutils = client or EutilsClient()
         try:
-            records = eutils.esummary("snp", [r.removeprefix("rs") for r in wanted])
+            summary = EutilsClient._read_summary(eutils, "snp", [r.removeprefix("rs") for r in wanted])
         except EutilsError as exc:
             # dbSNP is a *different* module's client, so `EutilsError` is not this module's type
             # and `except IdentifierCheckError` around `check_rsids` never fired for a 5xx.
@@ -859,8 +866,9 @@ def _check_rsids_with_history(
         status: RsidStatus | None
         uid = rs.removeprefix("rs")
         if ask_live and batch.failure is None:
-            record = records.get(uid, {})
+            record = summary.records.get(uid, {})
             status = _classify_rsid(rs, record, batch.history, placed=rs in placed)
+            status.replayed = uid in summary.replayed_uids
             # A served target with no placement can still be current. Only the same merge in
             # the lane, with an unsupported target, warrants the Ensembl target check (RM506).
             if (
@@ -871,7 +879,7 @@ def _check_rsids_with_history(
                 and status.current in batch.history.merged.get(rs, ())
                 and status.current in batch.history.unsupported
             ):
-                batch.unplaced_merges.add(rs)
+                batch.unplaced_merges[rs] = status
             if rs in recorded_withdrawn and status.state != "withdrawn":
                 # Neither an absent record nor one served without a placement clears a recorded withdrawal.
                 if not (status.is_current and (record.get("chrpos") or record.get("spdi"))):
@@ -888,14 +896,14 @@ def _check_rsids_with_history(
                 and status.state == "merged"
                 and any(t in batch.history.unsupported for t in status.history_targets)
             ):
-                batch.unplaced_merges.add(rs)
+                batch.unplaced_merges[rs] = status
         if status is not None:
             status.live_asked = batch.failure is None if ask_live else None
             batch.statuses[rs] = status
             if status.warning is not None:
                 findings[status.warning].append(rs)
                 if status.warning.code == "rsid_currency_disagrees":
-                    batch.live_records[rs] = records[uid]
+                    batch.live_records[rs] = summary.records[uid]
     for warning, ids in findings.items():
         logger.warning(
             "%s: %s (%d rsID(s): %s)",

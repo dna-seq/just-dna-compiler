@@ -227,6 +227,7 @@ class _RecordedEutils(EutilsClient):
     The dbSNP witness reads the merge check's `esummary db=snp` records before the merge check runs, so
     both are served one fetch: the merge check is handed this client and asks only what the witness did
     not. Every uid asked is remembered, a missing one as `{}`, which `check_rsids` already reads as absent.
+    A memo hit keeps the first answer's source. Only a read from the answer store counts as a replay.
 
     **`inner` is a caller's client (RM404)**, asked through its public `esummary`, so its pacing and its
     transport are the ones used. The wrapper is the run's and the run closes it; `close` reaches only the
@@ -235,13 +236,22 @@ class _RecordedEutils(EutilsClient):
 
     inner: EutilsClient | None = None
     _recorded: dict[tuple[str, str], dict[str, JsonValue]] = field(default_factory=dict, repr=False)
+    _replayed: set[tuple[str, str]] = field(default_factory=set, repr=False)
 
-    def esummary(self, db: str, ids: list[str]) -> dict[str, dict[str, JsonValue]]:
+    def _fetch_summary(self, db: str, ids: list[str]) -> EutilsClient._Summary:
         wanted = [uid for uid in dict.fromkeys(ids) if (db, uid) not in self._recorded]
         if wanted:
-            fetched = (self.inner.esummary if self.inner is not None else super().esummary)(db, wanted)
-            self._recorded.update({(db, uid): fetched.get(uid, {}) for uid in wanted})
-        return {uid: self._recorded[(db, uid)] for uid in ids}
+            fetched = (
+                self._read_summary(self.inner, db, wanted)
+                if self.inner is not None
+                else super()._fetch_summary(db, wanted)
+            )
+            self._recorded.update({(db, uid): fetched.records.get(uid, {}) for uid in wanted})
+            self._replayed.update((db, uid) for uid in fetched.replayed_uids)
+        return self._Summary(
+            records={uid: self._recorded[(db, uid)] for uid in ids},
+            replayed_uids=frozenset(uid for uid in ids if (db, uid) in self._replayed),
+        )
 
 
 @runtime_checkable

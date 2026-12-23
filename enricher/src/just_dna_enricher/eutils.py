@@ -21,13 +21,15 @@ read from the environment and simply omitted when unset — inventing a plausibl
 be worse than sending none, because it would misattribute the traffic to someone.
 """
 
+import inspect
 import logging
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import Literal, overload
 
 import httpx
-from pydantic.config import JsonDict, JsonValue
+from pydantic.config import JsonDict
 from tenacity import retry
 
 from just_dna_enricher.answer_store import AnswerRun, SourceAnswers, answer_run
@@ -335,17 +337,49 @@ class EutilsClient:
 
         return AnswerRun.current().release(self._source(db), probe)
 
-    def esummary(self, db: str, ids: list[str]) -> dict[str, dict[str, JsonValue]]:
+    @dataclass(frozen=True)
+    class _Summary:
+        records: dict[str, JsonDict]
+        replayed_uids: frozenset[str]
+
+    @staticmethod
+    def _read_summary(client: "EutilsClient", db: str, ids: list[str]) -> _Summary:
+        """Keep injected clients implementing only the original two-argument esummary working."""
+        if "with_replay" in inspect.signature(client.esummary).parameters:
+            return client.esummary(db, ids, with_replay=True)
+        return EutilsClient._Summary(records=client.esummary(db, ids), replayed_uids=frozenset())
+
+    @overload
+    def esummary(
+        self, db: str, ids: list[str], *, with_replay: Literal[False] = False
+    ) -> dict[str, JsonDict]: ...
+
+    @overload
+    def esummary(self, db: str, ids: list[str], *, with_replay: Literal[True]) -> _Summary: ...
+
+    @overload
+    def esummary(self, db: str, ids: list[str], *, with_replay: bool) -> dict[str, JsonDict] | _Summary: ...
+
+    def esummary(
+        self, db: str, ids: list[str], *, with_replay: bool = False
+    ) -> dict[str, JsonDict] | _Summary:
         """`uid -> record` across as many batches as `ids` needs, in first-occurrence order.
+
+        With `with_replay=True`, return the same mapping as `records` alongside `replayed_uids`,
+        the UIDs the answer store supplied for this call.
 
         Records carrying an `error` key are **kept, not dropped**: "NCBI has no summary for this uid"
         is the answer both callers came for, and discarding it would turn a detectable absence into an
         indistinguishable silence. Use `is_missing` to read it.
         """
+        result = self._fetch_summary(db, ids)
+        return result if with_replay else result.records
+
+    def _fetch_summary(self, db: str, ids: list[str]) -> _Summary:
         self.settings._check()  # a field may have been set since the settings were built (RM455)
         wanted = dedupe(i for i in ids if i)
         if not wanted:
-            return {}
+            return self._Summary(records={}, replayed_uids=frozenset())
         with answer_run() as run:
             release = self.db_build(db) if run.store is not None else None
             answers = SourceAnswers(run, self._source(db), release)
@@ -356,7 +390,8 @@ class EutilsClient:
             except UnexpectedJsonShape as exc:
                 raise EutilsError(f"eutils esummary for {db}: {exc}") from exc
 
-        out = {uid: summary_record(value) for uid, value in answers.read(wanted).items()}
+        stored = answers.read(wanted)
+        out = {uid: summary_record(value) for uid, value in stored.items()}
         missing = [uid for uid in wanted if uid not in out]
         for batch in batched(missing, self.settings.batch_size):
             answers.asked(len(batch))
@@ -393,7 +428,7 @@ class EutilsClient:
                         storable[uid] = (missing_record, True)
             if "error" not in payload and "error" not in result:
                 answers.write(storable)
-        return {uid: out[uid] for uid in wanted}
+        return self._Summary(records={uid: out[uid] for uid in wanted}, replayed_uids=frozenset(stored))
 
 
 def _invalid_uid_envelope(payload: object) -> bool:

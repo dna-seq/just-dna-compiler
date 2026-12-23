@@ -5870,13 +5870,23 @@ module perfectly well-formed and quietly out of date.
   `RsidStatus.live_asked`. A completed live batch sets it to `True`, even when the history lane
   establishes the withdrawal, and even when the answer store replayed the id's answer: with a store on,
   the batch asks NCBI's `einfo` for dbSNP's current build once per run and replays only an answer stored
-  under that build, so no `esummary` request goes out for that id. Whether one did is in the run's
-  answer-store usage (`stored`/`live`), per source and release, not per id (RM633 proposes a per-id
-  field). If eutils could not be asked and history answers every requested
-  id, each answer carries `False`. If any id is still unanswered, the call raises
+  under that build, so no `esummary` request goes out for that id. If eutils could not be asked
+  and history answers every requested id, each answer carries `False`. If any id is still unanswered, the call raises
   `IdentifierUnavailable` as before. The default `None` means there was no live batch, as in
   `classify_rsid`, `history_status` or an offline lookup. Test for `False` explicitly to detect an
   outage. The marker leaves `warning` available for the finding about the id itself.
+
+  Since 0.14 (RM633), `RsidStatus.replayed` says how dbSNP answered **this rsID**. It is `True`
+  for an answer read from the store and `False` for one fetched from `esummary.fcgi`. Both can
+  occur in one batch. Without a completed batch, including offline and during an outage, it is
+  `None`. When the merge check reuses the placement witness's record in `enrich()`, it keeps the
+  source of the first read. The run's answer-store usage (`stored`/`live`) still gives totals per
+  source and release. For the UIDs behind those totals, `EutilsClient.esummary` accepts
+  `with_replay=True` and returns the usual UID mapping in `records` alongside `replayed_uids`,
+  the set read from the store on that call. By default it still returns the mapping alone.
+  An injected client that implements only the original two-argument `esummary` supplies its
+  records as fresh answers. A client that delegates to the store can forward `with_replay`
+  to preserve attribution.
 - **Traits and gene symbols** are module-level with no sidecar column to fill, so they get their own
   command, `just-dna-enricher check-identifiers`. HGNC uses the **exact** `fetch/symbol` and
   `fetch/prev_symbol` endpoints, never `search/` — `search/BRCA1` is fuzzy and returns 19 hits including

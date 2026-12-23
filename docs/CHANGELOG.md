@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM633: each rsID says whether the answer store replayed dbSNP's answer (a minor, for 0.14)
+
+`check_rsids` now returns `RsidStatus.replayed` for each id. It is `True` for a stored answer,
+`False` for a fresh request and `None` when the batch failed or never ran. Both kinds of answer
+still set `live_asked=True`. When the placement witness and the merge check share a record,
+`enrich()` reports how the witness first got it.
+
 ## 2026-12-23 — RM646: clients handle a 200 with the wrong JSON shape (a minor, for 0.13)
 
 A malformed JSON reply, including a wrong-shaped nested record, now raises the client's own error
