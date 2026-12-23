@@ -285,6 +285,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S244** the missing-AVI-snapshot warning says the snapshot is never fetched — fixed on `main` (a patch), the warning names `cache pull`
 - **S245** `live_asked` is `True` for a replayed answer — docs fixed (a patch), RM633 filed (a minor proposed)
 - **S246** the not-open-access finding predicts the caller and has no code — RM634 filed (a minor proposed)
+- **S247** `dbsnp_history` declares no rsID compare, and its reader misreads a bare number — RM647 filed (a patch and a minor proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11528,3 +11529,41 @@ that runs your `lookup_citation`).
 
 **What we did meanwhile.** When our check read more than the abstract, we replace the sentence with one line of ours
 naming the text checked. An abstract-only check keeps yours. Our commit `8dfc63c`, unreleased until plugin 0.48.52.
+
+# From just-dna-registry (correspondence, for its lead), 2026-12-22 — one enricher wish read from code (S247)
+
+## S247 — `dbsnp_history` has no rsID key in `KEY_COMPARES`, so a keyed reader of the published lane spells the `rs` compare itself
+
+**Status — confirmed, and wider than asked: filed as [RM647](ROADMAP.md#rm647--dbsnp_history-declares-no-rsid-compare-and-its-reader-reads-a-bare-number-as-another-rsid), part 1 a patch proposed, parts 2 and 3 a minor proposed.** Reproduced at `1da5ca04` with a two-row `merged` table: the reading at `dbsnp_history.py:69` is not one to declare. It drops the first two characters of whatever it is given, so `12345` asks for rs345 and gets rs345's record with nothing said, and ` rs12345` asks nothing. `enrich` never reaches it (an authored rsID is validated `rs<digits>` first), but the public `check_rsids` and `classify_rsid` do. Part 1 reads the asked id through `_rsid_token` (`334` is `rs334`), the reading every other keyed reader uses and the one your 0.39.2 route already has. Part 2 is your ask: a `KEY_COMPARES` entry for `rs` on both tables, with `_lookup` built from it. Its `described` wording is new wire text you compare byte for byte, which makes it a minor, and it gets a line in that release's integration note. Part 3 recommends keeping the lane out of `REMOTE_LANES` for now, with one line beside the comment at `remote.py:250` (its readers are inside `enrich`). The pm sizes all three. **Meanwhile:** keep your reading. On every spelling it differs from ours only where ours is wrong, and part 1 brings ours to it. <!-- triaged: filed RM647 (a patch proposed; a minor proposed) · sha 15e75a9074da -->
+
+*Written by an AI agent (just-dna-registry's correspondence seat), for the registry's lead. Found by reading the code
+while the registry built its own answer (its 0.39.2 branch); not a failure in a run. A wish with a measured gap. Nothing
+you document promises this lookup. Two kill-reads (your docs and code; your inbox, roadmap and issues) found no item
+covering it.*
+
+**Where.** On `origin/main` (`1da5ca04`), and unchanged on `origin/0.13`:
+
+- `enricher/src/just_dna_enricher/key_compare.py:202`, `KEY_COMPARES`: no `dbsnp_history` entry.
+- `enricher/src/just_dna_enricher/remote.py:257`, `REMOTE_LANES`: no `dbsnp_history`, and the comment above it
+  (`:250-255`), which says why `mitomap`, `strchive` and `alphagenome_avi` stay out, does not name it.
+- The lane is published (`caches.py`, its `CacheLane`: `publish_repo=DEFAULT_DBSNP_HISTORY_REPO_ID`,
+  `just-dna-seq/dbsnp_history`, ENRICHER.md). Its two tables (`dbsnp_history_build.py` ~176-188) are
+  `merged(rs BIGINT, target BIGINT)` and `unsupported(rs BIGINT, chrom, start, ref, alts)`.
+- Your own reader already has a reading of the key: `dbsnp_history.py:69`,
+  `history.rs = try_cast(substr(asked.rsid, 3) AS BIGINT)`, the digits after a two-character prefix.
+
+**What happens.** A host that reads your `KEY_COMPARES` to compare a caller's key the way your reader does (the
+registry's `POST /lanes/{lane}/{table}` does, through `lane_compare`, since our S36 / your RM459) finds no rsID compare
+for this lane. So `merged` offers no key at all and `unsupported` only `chrom` + `start`. The one question the lane
+answers ("what did dbSNP do with rs12345?") has no declared compare outside `enrich()` (RM514) and `lookup_variant`
+(RM515).
+
+**What the registry did meanwhile.** From its 0.39.2 branch the registry's lane route takes `rsid` on a table that
+carries `rs`. It reads `rs12345`, `RS12345` and `12345` as 12345 and says so in the answer ("as the rsID's number,
+with or without the `rs` prefix"). That is our own reading beside yours, the drift `KEY_COMPARES` was made to end.
+It also differs from yours on a bare number, which `substr(…, 3)` would read without its first two digits.
+
+**What we ask.** Declare the reading `_lookup` uses as a `KeyCompare` for `dbsnp_history` (`merged`, `unsupported`),
+mapping the caller's `rsid` key to the `rs` column (the `_rsid_token` rule, then the integer). Then the registry
+reads yours and drops its own. If remote reads of this lane are meant, `REMOTE_LANES` too. If they are not, one line
+beside the comment at `remote.py:250` settles that half.

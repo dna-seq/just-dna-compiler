@@ -4960,6 +4960,48 @@ reader's `TypeError` at each client's parse site into that client's own unavaila
 since some may be load-bearing. The test runs the contract over every client from a recorded wrong-shaped reply, not one
 method on one client.
 
+## RM647 — `dbsnp_history` declares no rsID compare, and its reader reads a bare number as another rsID
+
+**Severity** low · **Status** open — **a patch, proposed** (part 1; parts 2 and 3 a minor, proposed; the pm sizes) (S247, just-dna-registry's correspondence seat, 2026-12-22, read from code while building its 0.39.2 lane route; reproduced 2026-12-23 at 1da5ca04) · **Owner** enricher (`dbsnp_history._lookup`, `key_compare.KEY_COMPARES`, `remote.REMOTE_LANES`) · *related* RM430, RM431, RM459, RM514, RM515, `@anything-keyed-is-normalized`, `@roster-is-as-wide-as-the-tables-it-reads`
+
+**What happens.** The published `dbsnp_history` lane (`just-dna-seq/dbsnp_history`) keys both of its tables,
+`merged(rs, target)` and `unsupported(rs, chrom, start, ref, alts)`, on `rs` as a BIGINT. Its one reader,
+`dbsnp_history._lookup` (`enricher/src/just_dna_enricher/dbsnp_history.py:63`), joins on
+`history.rs = try_cast(substr(asked.rsid, 3) AS BIGINT)`: it drops the first two characters of whatever it is given.
+Two consequences:
+
+1. **A bare number is read as a different rsID.** Probed with a two-row `merged` table (`rs` 12345 → 999, 345 → 777):
+   `rs12345` and `RS12345` answer 999; `12345` answers **777**, rs345's record, with nothing said; ` rs12345` (a
+   leading space) answers nothing. Every other keyed reader reads an asked rsID through `key_compare._rsid_token`
+   (`334` is `rs334`), so this lane alone reads the same key two ways. Not reachable from `enrich`: an authored rsID
+   is validated `rs<digits>` first. Reachable through the public `identifiers.check_rsids` and
+   `identifiers.classify_rsid`, which pass a caller's id straight through.
+2. **No compare is declared.** `KEY_COMPARES` (`key_compare.py:202`) has no `dbsnp_history` entry, so
+   `lane_compare("dbsnp_history", "merged", "rs")` is `EXACT`, which is not what the reader does. `KEY_COMPARES` exists
+   so that a local reader and a remote holder cannot compare apart (RM430's follow-up), and here the reader does not
+   build its SQL from it. The registry's lane route has spelled its own `rs` reading since its 0.39.2, and it differs
+   from ours on the bare number: the drift that `KEY_COMPARES` was made to end.
+3. **`REMOTE_LANES`** (`remote.py:257`) does not list the lane, and the comment above it (`:250-255`), which names
+   the lanes kept out on purpose and why, does not name this one.
+
+**Candidates.**
+
+1. **Part 1, a patch:** `_lookup` reads each asked id through `_rsid_token` and asks with the digits after it, so a
+   bare number is the rsID it names and surrounding space is not a miss. No new surface. A test over the spellings
+   above, the wrong-record case first.
+2. **Part 2, a minor** (recommended with part 1): declare the reading. A `KEY_COMPARES["dbsnp_history"]` entry for
+   `rs` on both tables, whose compare reads the key as an rsID and compares its number with the BIGINT cell, and
+   `_lookup` built from that entry as the other keyed readers are. A new compare means a new `KeyCompare.described`
+   wording, which is wire text the registry compares byte for byte: a cross-repository change, so a minor, with a
+   line in that release's integration note. The registry then reads ours and drops its own reading.
+3. **Part 3, with part 2:** say whether a holder reads the lane remotely. Recommended: **not yet**, as one line in the
+   comment at `remote.py:250` (its readers are the rsID currency check and the placement fallback, both inside
+   `enrich`), until a reader outside `enrich` asks for it. Listing it adds the remote route and its tests, a minor of
+   its own.
+
+Refused: answering the registry's question by documenting `substr(…, 3)` as the compare. That writes the misread into
+the contract.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
