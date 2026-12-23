@@ -4419,6 +4419,25 @@ and compare them with the test's. Where one differs, add the probe's case beside
 answer the one the probe wrote first, and say in § 2 which cases the suite carries. If they cannot be recovered, say
 so in § 2 ("the suite's 12 others are reconstructed") and close this as that.
 
+## RM664 — a module compiled with an injected authority key gets a signature its own reverse does not reproduce
+
+**Severity** medium · **Status** open — **a patch, proposed** (RM652's residual, the lead, 2026-12-23: a defect against `content_signature`'s own "a registry strip does not change it") · **Owner** compiler (`compile_module`, `load.content_signature`) · *related* RM652, RM241
+
+**What happens.** `compile_module(..., authority_keys=...)` strips the registry-owned keys (`namespace`, ...) from
+`module_spec.yaml`'s `module:` block before it validates, but the signature it stamps comes from
+`content_signature(spec_dir)`, which reads the file again without the strip. That read fails on the key, so the
+signature falls back to the format's defaults: build `GRCh38`, the default `curator`/`method`. Reverse writes the
+stripped spec back with its real build and defaults, and the recompile hashes those. Probed on `main` at 53161a43:
+`reference_examples/grch37_build` with `module.namespace: curator`, compiled with `authority_keys={"namespace"}`,
+reversed and recompiled: `content_signature` differs between the two laps, `artifact.digest` does not. Only a module
+whose YAML carries an authority key **and** a non-default build or defaults is reached; the rest hash the same either
+way. RM652 (on `0.14`) keeps the fallback for a module stating no species, so no published signature moves there, and
+hashes a species-stating module from the stripped config.
+
+**Fix.** Hash the config the compile validated (RM652's `_signature_for_config`) on every path, and drop the
+fallback branch in `compile_module`. That moves the stamped signature of the modules above to the value their reverse
+already reproduces; the patch's sweep names them, and the round-trip gate gets the probe above as a test.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
