@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 21:05 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 21:27 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -19,14 +19,15 @@ work; /data writes normally again (october-mx sysadmin, 21:36 CET), so the worka
      handlers skip `could_not_ask_reason`. Codex round 3 running (`items0131/item-clients-r3.md`, out
      `codex-out/0131-clients-r3`): read its diff, commit, rerun those test files, then acceptance.
 - **Codex builds running or to read** (items `data/interim/items014/`, outs `data/interim/codex-out/014-*`):
-  - **014-rm652** (species): stopped once at the manifest-bytes rule; the lead ruled (appended to its brief): omit
-    `species`/`species_name` from manifest.json when absent. Rerun out `codex-out/014-rm652-2`. Then review (Opus first
-    read is fine; check content_signature omit-when-absent, the round trip, compare-builds nothing moved).
+  - **014-rm652** (species): **reviewed and committed d029ce2a** (283 touched tests green, mypy/ruff/key gate clean,
+    compare-builds 0 of 25 moved). Its residual filed as **RM664** on main (b13babfa, probed on main: an injected
+    authority key moves `content_signature` across compile→reverse→compile, a patch). Joins the acceptance queue (5th).
   - **014-rm594** (RM594 + RM592's typed counter): raw build **uncommitted** in its worktree; round 1 running on top
     (out `codex-out/014-rm594-r1`): the lead authorized the reverse registry and `VERIFICATION_FACT_FIELDS` edits.
     Review the whole diff against the branch base.
-  - **014-rm496** (half 2, supplement search): the lead's setup 5bf7e502 adds the locked `[supplements]` extra; raw
-    build running (out `codex-out/014-rm496`).
+  - **014-rm496** (half 2, supplement search): raw build ended exit 0, **uncommitted**; an Opus first read is running
+    (report `data/interim/review-014-rm496-r1.md`). Codex names three residuals to file (Europe PMC negative flags,
+    backfill coverage past the batch, 0.11 review-build false negatives): judge each from the review, then a round 1.
   - **014-pgs** (RM551+RM552+RM574): Opus first read `data/interim/review-014-pgs-r1.md` (classes A-I); Codex round 1
     with the lead's rulings running (`items014/item-pgs-r1.md`, out `codex-out/014-pgs-r1`). Then read the diff.
 - **Landed this session:** the meta.csv lane on 0.14 (dfb96ae0); RM663 filed on main (5031a852), RM28's Residuals names
