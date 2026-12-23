@@ -22,12 +22,12 @@ import polars as pl
 import pytest
 from just_dna_enricher.caches import LANES_BY_NAME
 from just_dna_enricher.civic_build import (
-    CivicBuildResult,
     CIVIC_COLUMNS,
     CIVIC_DIRECTION_MAP,
     CIVIC_DROP_REASONS,
     CIVIC_IDENTITY_DERIVATIONS,
     CivicBuildError,
+    CivicBuildResult,
     assert_curation_closes,
     assert_registry_closes,
     build_snapshot,

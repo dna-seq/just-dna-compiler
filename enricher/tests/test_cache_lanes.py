@@ -273,9 +273,7 @@ def test_licence_sources_and_a_reason_are_mutually_exclusive_and_one_is_required
     sources: tuple[str, ...], reason: str | None
 ) -> None:
     with pytest.raises(ValueError, match="state licence sources or a reason for their absence"):
-        dataclasses.replace(
-            LANES_BY_NAME["mane"], licence_sources=sources, no_licence_sources_reason=reason
-        )
+        dataclasses.replace(LANES_BY_NAME["mane"], licence_sources=sources, no_licence_sources_reason=reason)
 
 
 def test_licence_sources_distinguish_a_notice_from_no_registered_terms() -> None:
@@ -294,9 +292,7 @@ def test_licence_sources_match_the_producers_release_lanes() -> None:
         for producer in producers:
             for source, name in producer.release_lanes:
                 by_lane.setdefault(name, set()).add(source)
-    assert {
-        lane.name: set(lane.licence_sources) for lane in CACHE_LANES if lane.name in by_lane
-    } == by_lane
+    assert {lane.name: set(lane.licence_sources) for lane in CACHE_LANES if lane.name in by_lane} == by_lane
 
 
 def test_the_licence_gated_lanes_are_the_ones_carrying_terms() -> None:
