@@ -123,9 +123,11 @@ run)
     wt=$(cd "$1" && pwd) brief=$2 out=$3
     in_worktrees "$wt" || die "$wt is not under $CLONE/.worktrees/"
     [ -f "$brief" ] || die "no brief $brief"
-    mkdir -p "$out"
-    out=$(cd "$out" && pwd)
+    # Refused before anything is made: an OUT inside the worktree once left an empty directory where the
+    # pointer file data/interim/codex-out goes, and the next run could not write it (2026-12-23).
+    out=$(realpath -m "$out")
     case "$out" in "$wt" | "$wt"/*) die "OUT must be outside the worktree (the seat's scratchpad)" ;; esac
+    mkdir -p "$out"
     [ -d "$wt/data/interim" ] || die "$wt/data/interim is missing: run prepare first"
     # One build per OUT: a retry into a used OUT goes to OUT-2, OUT-3, ..., the first without a log, so the
     # earlier attempt's log stays readable (the lead's retro of 2026-12-19: a retry was refused here).
