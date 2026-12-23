@@ -4941,6 +4941,13 @@ plus a code later is two.
 2. **Reword now as a patch, code later.** Refused as the default: it ships no new information for any reader but
    forces the reporter's constant to change twice.
 
+**Built (2026-12-23, on the `0.13` branch).** Candidate 1. `lookup_citation` reports Europe PMC's flag
+and abstract without predicting what text a caller can check. The info finding carries
+`citation_not_open_access` on its `CodedWarning` message. `Finding` gains no field and JSON still
+carries only the text. The conditions for issuing the finding are unchanged.
+
+**Residuals** none.
+
 ## RM635 — `haplotype_site_without_ref` counts the haplotypes that omit a site over rows validation already rejected
 
 **Severity** low · **Status** open — **a minor, proposed** (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593

@@ -27,7 +27,7 @@ every new closed member of `just-dna-format`. The field row also identifies a st
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM593) | `haplotype_site_without_ref` |
 | Compiler `RowOutcome.status` (RM562) | `repeated_in_batch` for a valid partial repeating a key first accepted in this batch. Consumers branching on `already_present` should count file matches and batch repeats separately. |
 | `VerificationRecord` (RM560, `extra="forbid"`) | Optional `drafted_copies` appears even when null. A 0.12 reader refuses every verification record a 0.13 enricher writes, on drafted and undrafted modules alike. Upgrade format first. |
-
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM634) | `citation_not_open_access` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM601) | `symbolic_deletion_spellable` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM605) | `study_effect_units_disagree` |
 
@@ -227,6 +227,12 @@ Each item of the row, as it merged into the `0.13` branch.
   same records. Re-drafting leaves existing rows untouched. Once placeholders are filled, those
   ClinVar and MITOMAP rows report `needs_upgrade=False`. PubMind rows still report `True` because
   `upgraded()` also sets a ClinVar flag (`pathogenic` or `benign`) that PubMind cannot attest.
+
+- **RM634 (S246).** In just-module-creator, replace the `quotes.NOT_OPEN_ACCESS` text comparison with
+  `isinstance(finding.message, CodedWarning) and finding.message.code == "citation_not_open_access"`.
+  Import `CodedWarning` from `just_dna_format.findings`. Upgrade format first because older readers
+  reject the new code. Match it on the Python result of `lookup_citation` before JSON serialization,
+  which keeps the text and drops the code.
 
 ### Planned surfaces a consumer calls
 

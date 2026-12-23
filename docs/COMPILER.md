@@ -2325,10 +2325,13 @@ each is on this side:
 | `gene_validity_currency_undecidable` | the source published several curations of one claim and not enough to order them |
 | `rsid_currency_disagrees` | live dbSNP places an id the history lane lists unsupported: the source re-supported it after the lane's build, a change at the source no authored edit answers |
 | `rsid_retracted_but_placed` | dbSNP retracted the rsID and a resolution row still places it. For an Ensembl coordinate the warning says `The compile used Ensembl's placement.` |
+| `citation_not_open_access` | Europe PMC controls its open-access listing. The enricher reports it at lookup time only. |
 
 **Every published code**, by the surface it comes from. Everything not in the table above is
 actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 
+- **Citation lookup** (enricher) — `citation_not_open_access` carries the info message
+  “Europe PMC does not list this paper as open access but serves the abstract.”
 - **rsID currency** (enricher) — `rsid_served_without_placement` means eutils serves the requested
   id without a placement and the history lane has supplied no unsupported record for it; its text says
   whether no lane was readable (install it) or the lane was read and does not list the id (its release

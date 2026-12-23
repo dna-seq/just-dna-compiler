@@ -718,7 +718,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("lookup", "carries no PubMed id", "test_literature_terms.py"),
     Text("lookup", "name different articles", "test_literature_terms.py", context=" written beside it"),
     Text("lookup", "Europe PMC could not be asked:"),
-    Text("lookup", "not a verdict", "test_lookup.py"),
+    Text("lookup", "Europe PMC does not list this paper as open access", "test_lookup.py"),
     Carried("lookup", "the ClinVar snapshot read over ", "test_remote_snapshots.py"),
     Text("lookup", "are one pseudoautosomal place spelled on two contigs"),
     Text("lookup", "clin_sig unchecked: no allele to ask ClinVar at", "test_remote_snapshots.py"),
