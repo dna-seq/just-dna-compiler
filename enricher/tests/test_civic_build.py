@@ -20,7 +20,9 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+from just_dna_enricher.caches import LANES_BY_NAME
 from just_dna_enricher.civic_build import (
+    CivicBuildResult,
     CIVIC_COLUMNS,
     CIVIC_DIRECTION_MAP,
     CIVIC_DROP_REASONS,
@@ -41,6 +43,7 @@ from just_dna_enricher.civic_identities import (
     CURATED_DERIVATION,
 )
 from just_dna_enricher.civic_vcf import CIVIC_EVIDENCE_STATUSES, VCF_DERIVATION
+from just_dna_enricher.licensing import CIVIC_TERMS, TERMS_BY_SOURCE
 from just_dna_enricher.locations import RELEASE_FILENAME, SNAPSHOT_DATA_DIRNAME
 
 SLICE = Path(__file__).resolve().parents[2] / "assets" / "civic_slice"
@@ -326,7 +329,7 @@ def test_column_order_is_fixed_rather_than_whatever_the_dict_produced(built):
     assert _frame(built).columns == list(CIVIC_COLUMNS)
 
 
-def test_release_json_records_the_status_basis_and_the_licence(built):
+def test_release_json_records_the_status_basis_and_the_licence(built: CivicBuildResult) -> None:
     """The bulk file is `accepted`-only and the API default is not, so the basis must be stated.
 
     Two published surfaces of one source differ 2.35x; a count that does not name its basis is a
@@ -336,6 +339,9 @@ def test_release_json_records_the_status_basis_and_the_licence(built):
     assert release["status_basis"] == "accepted"
     assert release["genome_build"] == "GRCh38"
     assert release["license"] == "CC0-1.0"
+    (source,) = LANES_BY_NAME["civic"].licence_sources
+    assert source == CIVIC_TERMS.source
+    assert release["license"] == TERMS_BY_SOURCE[source].license
     assert "licence" not in release  # the old spelling is read, never written (RM303)
     assert release["redistributable"] is True, "CC0 — the first snapshot here that may be published"
     assert release["dataset"] == "civic_01-Aug-2026"

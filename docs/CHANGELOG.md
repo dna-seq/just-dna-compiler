@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM583: a host can read each cache lane's licence sources (a minor, for 0.14)
+
+The enricher's `CacheLane.licence_sources` names the keys to look up in `licensing.TERMS_BY_SOURCE`.
+A host can now show MITOMAP's attribution requirement even though `terms`, the declared-use gate,
+is `None`. Where the tuple is empty, `no_licence_sources_reason` explains why. No cache rebuild is needed.
+
 ## 2026-12-23 — SCHEMAS.md records who may set `pathogenic` and `benign` (docs, for 0.13)
 
 The maintainer chose that the flags repeat the row's clinical call, whoever made it (RM640, RM641), and asked that the

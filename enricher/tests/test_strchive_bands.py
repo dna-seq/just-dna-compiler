@@ -25,7 +25,9 @@ from pathlib import Path
 
 import pytest
 from just_dna_enricher import strchive
+from just_dna_enricher.caches import LANES_BY_NAME
 from just_dna_enricher.drafting import DRAFT_PROJECTIONS
+from just_dna_enricher.licensing import STRCHIVE_TERMS, TERMS_BY_SOURCE
 from just_dna_enricher.strchive import (
     Band,
     BandFinding,
@@ -562,6 +564,9 @@ def test_a_snapshot_built_from_a_release_tag_records_a_verifiable_digest(tmp_pat
     assert built.source_sha256 == hashlib.sha256(_SLICE.read_bytes()).hexdigest()
 
     release = _json.loads(built.release_file.read_text(encoding="utf-8"))
+    (source,) = LANES_BY_NAME["strchive"].licence_sources
+    assert source == STRCHIVE_TERMS.source
+    assert release["license"] == TERMS_BY_SOURCE[source].license
     assert set(release) >= {
         "source_url",
         "source_sha256",
