@@ -7597,6 +7597,23 @@ The shape readers raise `just_dna_enricher.net.UnexpectedJsonShape`, a `TypeErro
 the expected node and the type received. A raising client chains it as `__cause__`. Catch the
 client's own error at the call site.
 
+This includes the individual values a client uses. A GWAS Catalog page with a malformed
+`next.href` raises `GwasError` before the caller can mistake that page for the last one.
+OLS4 must send a boolean for `is_obsolete`. The string `"false"` would otherwise mark a term
+obsolete. A number cannot stand in for a boolean or vice versa. A field that allows `null`
+still accepts it. An unreadable Ensembl allele string withholds that rsID, and an unreadable
+yes/no flag leaves that literature finding unknown.
+
+ClinVar-GKM raises `ClinVarGkmError` for a non-object index or manifest, or a manifest whose
+`license` or `source` is present but is not an object. `latest_release_or_none()` logs that
+the index could not be read and leaves the lag unknown. An index that simply omits the
+latest release needs no such warning.
+
+The same checks apply on replay. An unreadable stored variation, anchor, GRCh37 overlap or
+sequence leaves the answer unchecked. An unreadable stored LD pair raises `LdError`.
+The client remembers the failed lookup for that run, so it neither serves the entry again
+nor repeats the request. Other keys remain usable. The store itself is unchanged.
+
 | you call | catch | and for "the source could not be reached" |
 | --- | --- | --- |
 | `enrich_frequencies` | `FrequencyEnrichmentError` | `FrequencyUnavailable` |

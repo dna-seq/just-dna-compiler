@@ -85,7 +85,10 @@ Each item of the row, as it merged into the `0.13` branch.
 - **RM646.** If you caught `TypeError` or `AttributeError` on a malformed JSON reply, catch the
   client's own error instead. The client chains `just_dna_enricher.net.UnexpectedJsonShape` (a
   `TypeError` subclass) as the cause or withholds the answer. The PMC ID converter omits unreadable
-  records and withholds the batch on invalid JSON.
+  records and withholds the batch on invalid JSON. This includes checks on individual values.
+  A malformed GWAS paging link raises `GwasError`. An unreadable ClinVar-GKM index raises
+  `ClinVarGkmError` or leaves the lag unknown with a warning. A corrupt Ensembl answer in the
+  store is withheld on replay (LD raises `LdError`), including on repeat lookups in that run.
 
 <!-- no-integration: RM638: a test-only change (the strand test's stub narrowing); nothing a consumer calls moved -->
 

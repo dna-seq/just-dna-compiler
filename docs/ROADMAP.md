@@ -5178,6 +5178,13 @@ bad record in a PMC ID conversion batch leaves the other answers intact. It also
 local catalogue. An AST guard checks the handlers. Snapshot text errors, the wire format and the
 retry policies are unchanged.
 
+**Built (2026-12-23, on the `0.13` branch, review round 1).** The shared readers now check
+text, numbers and booleans where clients use them, including the GWAS next link and OLS4's
+obsolete flag. The ClinVar-GKM index and manifest refuse malformed metadata. Ensembl clients
+remember unreadable stored answers for the run. The contract test changes individual values
+in recorded replies, checks that good neighbours survive a bad record and replays corrupt
+entries twice. This adds no retries, store migration or change to the wire format.
+
 **Residuals** none.
 
 # Not format scope

@@ -89,7 +89,10 @@ from just_dna_enricher.net import (
     UnexpectedJsonShape,
     _jittered_backoff,
     _json_array,
+    _json_bool,
+    _json_number,
     _json_object,
+    _json_text,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -97,7 +100,6 @@ from just_dna_enricher.net import (
     dedupe,
     raise_if_retired,
 )
-from just_dna_enricher.parquet_reads import _json_text
 from just_dna_enricher.pgs import (
     PGS_SOURCE,
     CatalogRelease,
@@ -1010,22 +1012,30 @@ class OntologyClient:
         if response.status_code == 404:
             return TraitStatus(curie=curie, state="absent")
         payload = _json(response)
-        embedded = payload.get("_embedded")
-        terms = embedded.get("terms") if isinstance(embedded, dict) else None
-        if not isinstance(terms, list):
-            # HAL omits `_embedded` for an empty page, and then the page's own count says so; a body
-            # with neither is a shape this client cannot read, never "no such term" (RM361).
-            page = payload.get("page")
-            if not (isinstance(page, dict) and page.get("totalElements") == 0):
-                raise IdentifierUnavailable(
-                    f"OLS4 answered for {curie} with no terms block and no page count"
-                )
-            terms = []
-        if not terms:
-            return TraitStatus(curie=curie, state="absent")
         try:
+            embedded = _json_object(payload.get("_embedded", {}), expected="OLS4 _embedded")
+            if "terms" not in embedded:
+                # HAL omits `_embedded` for an empty page, and then the page's own count says so; a body
+                # with neither is a shape this client cannot read, never "no such term" (RM361).
+                # Only an integer zero establishes absence. JSON false also compares equal to zero.
+                page = _json_object(payload.get("page", {}), expected="OLS4 page")
+                if (
+                    _json_number(
+                        page.get("totalElements"),
+                        expected="OLS4 page.totalElements",
+                        integer=True,
+                        nullable=False,
+                    )
+                    != 0
+                ):
+                    raise IdentifierUnavailable(
+                        f"OLS4 answered for {curie} with no terms block and no page count"
+                    )
+            terms = _json_array(embedded.get("terms", []), expected="OLS4 terms")
+            if not terms:
+                return TraitStatus(curie=curie, state="absent")
             term = _json_object(terms[0], expected="an OLS4 term")
-            if term.get("is_obsolete"):
+            if _json_bool(term.get("is_obsolete"), expected="OLS4 is_obsolete"):
                 return TraitStatus(
                     curie=curie,
                     state="obsolete",
@@ -1106,13 +1116,11 @@ def _json(response: httpx.Response) -> JsonDict:
 def _consider_curies(term: JsonDict) -> list[str]:
     """An OLS4 term's `annotation.consider` IRIs as CURIEs, in the record's order; `[]` when absent.
 
-    OLS4 lists them as IRIs; a value that is not a string, or reduces to nothing, is skipped rather
-    than guessed at: a candidate this cannot name is no candidate."""
-    annotation = term.get("annotation")
-    values = annotation.get("consider") if isinstance(annotation, dict) else None
-    if not isinstance(values, list):
-        return []
-    curies = (_curie_from_iri(value) for value in values if isinstance(value, str))
+    OLS4 lists them as IRIs. Skip a spelling that reduces to nothing rather than guessing
+    at a candidate, but refuse a wrong-shaped value before it can shorten the list."""
+    annotation = _json_object(term.get("annotation"), expected="OLS4 annotation", null_as_empty=True)
+    values = _json_array(annotation.get("consider"), expected="OLS4 consider", null_as_empty=True)
+    curies = (_curie_from_iri(_json_text(value, expected="consider IRI", nullable=False)) for value in values)
     return [curie for curie in curies if curie]
 
 
@@ -1298,18 +1306,22 @@ def classify_pgs_accession(pgs_id: str, payload: JsonDict) -> PgsStatus:
         return PgsStatus(pgs_id=accession, state="unrecognised")
     try:
         traits = tuple(
-            str(t.get("id"))
+            identifier
             for t in _json_array(payload.get("trait_efo"), expected="a trait_efo list", null_as_empty=True)
-            if isinstance(t, dict) and t.get("id")
+            if (
+                identifier := _json_text(
+                    _json_object(t, expected="a trait_efo entry").get("id"), expected="trait_efo.id"
+                )
+            )
         )
-        number = payload.get("variants_number")
+        number = _json_number(payload.get("variants_number"), expected="variants_number", integer=True)
         return PgsStatus(
             pgs_id=accession,
             state="known",
             name=_json_text(payload.get("name"), expected="name JSON text") or None,
             date_release=_json_text(payload.get("date_release"), expected="date_release JSON text") or None,
             trait_efo_ids=traits,
-            variants_number=number if isinstance(number, int) else None,
+            variants_number=number,
             license=_json_text(payload.get("license"), expected="license JSON text") or None,
         )
     except UnexpectedJsonShape as exc:
