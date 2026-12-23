@@ -74,7 +74,7 @@ from just_dna_enricher.dbsnp_history import (
     currency_history,
     place_unsupported,
 )
-from just_dna_enricher.eutils import EutilsClient, EutilsError, is_missing
+from just_dna_enricher.eutils import EutilsClient, EutilsError, SummaryAnswers, _read_summary, is_missing
 from just_dna_enricher.licensing import (
     PGS_TERMS,
     merge_sources_file,
@@ -187,7 +187,8 @@ class RsidStatus:
     #: counts stored and live answers per source and release. See replayed for this id (RM633).
     live_asked: bool | None = None
     #: True if the answer store supplied this id, False if esummary.fcgi did, None without a
-    #: completed live batch. Reusing the placement witness's record keeps its original source.
+    #: completed live batch or when the client cannot say. Reusing the placement witness's
+    #: record keeps its original source, including an unknown one.
     replayed: bool | None = None
 
     @property
@@ -696,8 +697,8 @@ def check_rsids(
     Otherwise it raises `IdentifierUnavailable`. A completed batch sets `live_asked=True` even
     when history supplies the verdict, and even when the answer store replayed the answer under the
     build `einfo` reported this run, so no `esummary` request went out for that id. `replayed` is
-    True for that id, False for a fetched one and None if the batch failed. `AnswerRun`'s usage
-    (`stored`/`live`) gives the totals per source and release.
+    True for that id, False for a fetched one and None if the batch failed or the client
+    supplied only records. `AnswerRun`'s usage (`stored`/`live`) gives the totals per source and release.
 
     **Report, never repair — and here that is load-bearing rather than tidy.** `weights.parquet`
     carries both `variant_key` and `rsid`, and for an rsid-authored row they are the same label.
@@ -848,11 +849,11 @@ def _check_rsids_with_history(
     """Keep the currency verdict, the contributing records and any live failure together for each run."""
     wanted = dedupe(r for r in rsids if r)
     batch = _CurrencyBatch(currency_history(wanted, dbsnp_history_cache) if wanted else None)
-    summary = EutilsClient._Summary(records={}, replayed_uids=frozenset())
+    summary = SummaryAnswers(records={}, replayed={})
     if wanted and ask_live:
         eutils = client or EutilsClient()
         try:
-            summary = EutilsClient._read_summary(eutils, "snp", [r.removeprefix("rs") for r in wanted])
+            summary = _read_summary(eutils, "snp", [r.removeprefix("rs") for r in wanted])
         except EutilsError as exc:
             # dbSNP is a *different* module's client, so `EutilsError` is not this module's type
             # and `except IdentifierCheckError` around `check_rsids` never fired for a 5xx.
@@ -868,7 +869,7 @@ def _check_rsids_with_history(
         if ask_live and batch.failure is None:
             record = summary.records.get(uid, {})
             status = _classify_rsid(rs, record, batch.history, placed=rs in placed)
-            status.replayed = uid in summary.replayed_uids
+            status.replayed = summary.replayed.get(uid)
             # A served target with no placement can still be current. Only the same merge in
             # the lane, with an unsupported target, warrants the Ensembl target check (RM506).
             if (

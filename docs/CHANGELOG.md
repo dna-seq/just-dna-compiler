@@ -44,9 +44,10 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 ## 2026-12-23 — RM633: each rsID says whether the answer store replayed dbSNP's answer (a minor, for 0.14)
 
 `check_rsids` now returns `RsidStatus.replayed` for each id. It is `True` for a stored answer,
-`False` for a fresh request and `None` when the batch failed or never ran. Both kinds of answer
-still set `live_asked=True`. When the placement witness and the merge check share a record,
-`enrich()` reports how the witness first got it.
+`False` for a fresh request and `None` when the batch failed, never ran or the client supplied
+only records. A completed batch still sets `live_asked=True`. When the placement witness and the
+merge check share a record, `enrich()` keeps the source of the first read. For the same detail by
+UID, `EutilsClient.esummary_answers` returns `SummaryAnswers` with the records and their sources.
 
 ## 2026-12-23 — RM646: clients handle a 200 with the wrong JSON shape (a minor, for 0.13)
 

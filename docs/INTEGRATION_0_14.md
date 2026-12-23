@@ -32,7 +32,9 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Name | Package | What it answers |
 | --- | --- | --- |
-| `RsidStatus.replayed` (RM633) | enricher | For this rsID, `True` means the answer store supplied the record, `False` means `esummary.fcgi` did and `None` means no batch completed. Both sources still give `live_asked=True`. |
+| `RsidStatus.replayed` (RM633) | enricher | For this rsID, `True` means the answer store supplied the record and `False` means `esummary.fcgi` did. It is `None` if no batch completed or the client cannot say. Every completed batch still gives `live_asked=True`. |
+| `EutilsClient.esummary_answers(db, ids)` (RM633) | enricher | Returns each record with its source. The original `esummary(db, ids)` still returns the records dictionary. |
+| `SummaryAnswers` (RM633) | enricher | Frozen dataclass with two mappings keyed by UID. `SummaryAnswers.records` holds the summaries and `SummaryAnswers.replayed` holds the store, request or unknown result for each. |
 
 ### Corrected derivations
 

@@ -4922,10 +4922,12 @@ includes an answer the store replayed under the build `einfo` reported this run,
 whether an `esummary` request went out.
 
 **Built (2026-12-23, on the `0.14` branch).** Candidate 1 adds `RsidStatus.replayed` beside
-`live_asked`. The batch reads the stored UIDs from `esummary` and marks each answer separately.
-An offline, unasked or failed batch leaves the field unset. The merge check keeps the source of
-the placement witness's first read, as do history verdicts that replace the live classification.
-The meaning of `live_asked`, the store format and the resolution table are unchanged.
+`live_asked`. `EutilsClient.esummary_answers` returns a frozen `SummaryAnswers` with the records
+and a replay flag per UID. `esummary` keeps its signature and returns just the records. An offline,
+unasked or failed batch leaves `replayed=None`, as does a client supplying only records even when
+`live_asked=True`. The merge check keeps the source of the placement witness's first read, including
+an unknown source, as do history verdicts that replace the live classification. The meaning of
+`live_asked`, the store format and the resolution table are unchanged.
 
 **Residuals** none
 

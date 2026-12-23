@@ -5879,14 +5879,16 @@ module perfectly well-formed and quietly out of date.
   Since 0.14 (RM633), `RsidStatus.replayed` says how dbSNP answered **this rsID**. It is `True`
   for an answer read from the store and `False` for one fetched from `esummary.fcgi`. Both can
   occur in one batch. Without a completed batch, including offline and during an outage, it is
-  `None`. When the merge check reuses the placement witness's record in `enrich()`, it keeps the
-  source of the first read. The run's answer-store usage (`stored`/`live`) still gives totals per
-  source and release. For the UIDs behind those totals, `EutilsClient.esummary` accepts
-  `with_replay=True` and returns the usual UID mapping in `records` alongside `replayed_uids`,
-  the set read from the store on that call. By default it still returns the mapping alone.
-  An injected client that implements only the original two-argument `esummary` supplies its
-  records as fresh answers. A client that delegates to the store can forward `with_replay`
-  to preserve attribution.
+  `None`. An injected client that supplies only `esummary` records also leaves `replayed=None`,
+  even though its completed batch sets `live_asked=True`. When the merge check reuses the placement
+  witness's record in `enrich()`, it keeps the source of the first read, including an unknown source.
+
+  The run's answer-store usage (`stored`/`live`) gives totals per source and release.
+  For the individual answers, `EutilsClient.esummary_answers(db, ids)` returns a frozen
+  `eutils.SummaryAnswers` dataclass. `SummaryAnswers.records` maps each UID to its record,
+  including a per-record error. `SummaryAnswers.replayed` maps the same UIDs to the three
+  values above. A forwarding client can forward this method to preserve attribution.
+  `EutilsClient.esummary(db, ids)` still returns the records dictionary alone.
 - **Traits and gene symbols** are module-level with no sidecar column to fill, so they get their own
   command, `just-dna-enricher check-identifiers`. HGNC uses the **exact** `fetch/symbol` and
   `fetch/prev_symbol` endpoints, never `search/` — `search/BRCA1` is fuzzy and returns 19 hits including
