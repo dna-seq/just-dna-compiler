@@ -22,10 +22,11 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     imports replaced by the public `identity_placements` (lead's call, option C) plus an AST guard, the allele list
     whole, a non-zero count test, the help text, docs; the overlay question reproduced first. Correspondence told of
     the downstream `*1` rule change (654436099). Then commit, read the diff, acceptance.
-  - **0131-compiler**: raw da0060c9; an Opus review was running at the reset (report to
-    `data/interim/review-0131-compiler-r1.md`; if absent, re-run it: brief = item-compiler.md, the five items, RM655
-    stopped at `pipeline.py:759` outside its scope, and `positional._withheld_detail` restating the fill's selection
-    through six private imports). Then one Codex round with RM655's scope widened.
+  - **0131-compiler**: raw da0060c9; Opus review done (`data/interim/review-0131-compiler-r1.md`, classes A-E). **Codex
+    round 1 running since 19:44 UTC** (`items0131/item-compiler-r1.md`, out `data/interim/codex-out/0131-compiler-r1`):
+    one private `_positional_outcome` shared by fill and detail (A1), refused rows recorded where refused (A2), RM655
+    built with its premise corrected (`licensing.csv` is the current spelling), pinned phrases and stale READMEs (C),
+    one example shape (D), a header-only `resolution.csv` named apart (E, lead's call). Then read the diff, acceptance.
   - **The 0.13.1 cut owes:** INTEGRATION_0_13's 0.13.1 section; the plan hygiene below; RM657's sweep note (eight
     examples' currency `detail` moves on re-enrich).
 - **0.13.1 building on main (2026-12-23 ~16:40 UTC, after a /clear; the notes' earlier "UTC" stamps read about an hour
