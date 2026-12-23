@@ -803,17 +803,29 @@ _WindowReader = Callable[[str, int, int], str | None]
 
 def _deletion_spelling(
     chrom: str, start: int, length: int, read_window: _WindowReader
-) -> tuple[str, str] | None:
-    """A precise symbolic deletion's (REF, ALT), REF including the VCF padding base before the deleted interval."""
+) -> tuple[tuple[str, str] | None, bool]:
+    """A precise symbolic deletion's (REF, ALT), and whether the reference was read for it.
+
+    REF includes the VCF padding base before the deleted interval. The second member is three-valued
+    with the first: a spelling (read), `None` and read (the interval lies outside a contig of known
+    length, or the reference holds a base other than ACGT there: the reference answered, and it
+    spells no deletion), or `None` and not read (an unknown contig, or no complete window).
+    """
     end = start + length
+    if start < 1 or length < 1:
+        return None, True
     limit = contig_length(chrom)
-    if start < 1 or length < 1 or limit is None or end > limit:
-        return None
+    if limit is None:
+        return None, False
+    if end > limit:
+        return None, True
     bases = _read_exact_window(read_window, chrom, start, end)
-    if not bases or not _ACGT.issuperset(bases.upper()):
-        return None
+    if not bases:
+        return None, False
+    if not _ACGT.issuperset(bases.upper()):
+        return None, True
     bases = bases.upper()
-    return bases, bases[0]
+    return (bases, bases[0]), True
 
 
 def _indel_payload(locus: _Allele) -> str | None:

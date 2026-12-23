@@ -44,9 +44,9 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 ## 2026-12-23 — RM656: hosts can read every spellable symbolic deletion from `enrich` (a minor, for 0.14)
 
 `EnrichmentResult.spellable_deletions` gives a host the position, symbolic token and spelled
-REF and ALT for each distinct deletion in the request. When the list is empty,
-`spellable_deletions_not_checked` distinguishes a missing reference window from a module
-with nothing to check. The same warning still shows only the first few examples.
+REF and ALT for each distinct deletion in the request. `spellable_deletions_not_checked`
+says whether that list is whole: it names a reason whenever some candidate's reference window
+could not be read, so an empty or short list is never mistaken for a complete answer. The same warning still shows only the first few examples.
 
 ## 2026-12-23 — RM583: a host can read each cache lane's licence sources (a minor, for 0.14)
 

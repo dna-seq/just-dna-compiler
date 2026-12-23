@@ -228,8 +228,9 @@ def test_spellable_deletions_match_the_warning(
         for pos, ref in refs.items()
     ]
     assert result.spellable_deletions_not_checked is None
-    with pytest.raises(FrozenInstanceError):
-        setattr(result.spellable_deletions[0], "start", 0)
+    for name in ("start", "ref"):  # every field is frozen; through setattr so the type check lets it be tried
+        with pytest.raises(FrozenInstanceError):
+            setattr(result.spellable_deletions[0], name, 0)
 
 
 def test_one_capped_finding(tmp_path: Path, fasta: Path, caplog: pytest.LogCaptureFixture) -> None:
@@ -243,9 +244,7 @@ def test_one_capped_finding(tmp_path: Path, fasta: Path, caplog: pytest.LogCaptu
     spec = _spec(tmp_path, rows)
     result = enrich(spec, offline=True, sequences=proxy, mint_vrs=False)
     [line] = _findings(caplog)
-    details = ", ".join(
-        f"MT:8470 <DEL:{n}> {bases[: n + 1]}>{bases[0]}" for n in lengths[:DETAIL_LIMIT]
-    )
+    details = ", ".join(f"MT:8470 <DEL:{n}> {bases[: n + 1]}>{bases[0]}" for n in lengths[:DETAIL_LIMIT])
     assert line == (
         f"{len(lengths)} symbolic deletion(s) the reference spells at the stated anchor. "
         f"Check POS and use the spelled alleles: {details} (+{len(lengths) - DETAIL_LIMIT} more)"
@@ -253,6 +252,35 @@ def test_one_capped_finding(tmp_path: Path, fasta: Path, caplog: pytest.LogCaptu
     assert [(d.chrom, d.start, d.token, d.ref, d.alt) for d in result.spellable_deletions] == [
         ("MT", 8470, f"<DEL:{n}>", bases[: n + 1], bases[0]) for n in lengths
     ]
+    assert result.spellable_deletions_not_checked is None
+
+
+def test_an_unread_candidate_marks_the_list_partial(
+    tmp_path: Path, fasta: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # The MT FASTA reads MT; chromosome 10's window has no file behind it, so that candidate goes unread.
+    proxy = SequenceProxy(uri="fasta+" + fasta.as_uri(), offline=True)
+    bases = _grch38_window(proxy.subsequence)("MT", 8470, 8471)
+    assert bases
+    rows = f"*1,,MT,8470,{bases[0]},<DEL:1>,MT-ATP8\n*2,,10,{_CPIC[0]},{_CPIC[2]},<DEL:10>,CYP2C9\n"
+    result = enrich(_spec(tmp_path, rows), offline=True, sequences=proxy, mint_vrs=False, write=False)
+    assert [(d.chrom, d.start) for d in result.spellable_deletions] == [("MT", 8470)]
+    assert result.spellable_deletions_not_checked == "no_reference"
+
+
+def test_a_read_candidate_the_reference_cannot_spell_is_checked(
+    tmp_path: Path, fasta: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Read, and answered: the deleted interval runs past the end of MT, so no spelling exists.
+    proxy = SequenceProxy(uri="fasta+" + fasta.as_uri(), offline=True)
+    length = contig_length("MT")
+    assert length is not None
+    bases = _grch38_window(proxy.subsequence)("MT", length - 1, length - 1)
+    assert bases
+    rows = f"*1,,MT,{length - 1},{bases[0]},<DEL:5>,MT-ATP8\n"
+    result = enrich(_spec(tmp_path, rows), offline=True, sequences=proxy, mint_vrs=False, write=False)
+    assert not _findings(caplog)
+    assert result.spellable_deletions == []
     assert result.spellable_deletions_not_checked is None
 
 

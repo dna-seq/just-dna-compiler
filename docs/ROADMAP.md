@@ -4328,8 +4328,10 @@ meanwhile.
 
 **Built (2026-12-23, on the `0.14` branch).** `enrich` returns all distinct spellings as frozen
 `SpellableDeletion` records in `EnrichmentResult.spellable_deletions`. The accompanying
-`spellable_deletions_not_checked` distinguishes an unsupported build or unavailable sequence from
-no precise deletion. The warning keeps its code, text and example limit. No authored allele,
+`spellable_deletions_not_checked` is set whenever a candidate went unread (an unsupported build, an
+unknown contig, no complete window), so a list beside it is partial; `None` means every candidate
+was read, a candidate past its contig's end or over a non-ACGT base counting as read and unspellable
+(the lead's review, 2026-12-23). The warning keeps its code, text and example limit. No authored allele,
 resolution row or manifest changes. The registry owns display on its check and publish reports.
 
 **Residuals** none.

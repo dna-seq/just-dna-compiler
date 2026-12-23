@@ -822,9 +822,15 @@ def _leftovers(recorded: Iterable[ResolutionRow], subjects: Iterable[Subject]) -
 def _warn_spellable_deletions(
     rows: Iterable[Subject], *, read_window: ReadWindow | None
 ) -> tuple[list[SpellableDeletion], str | None]:
-    """Spell precise VCF deletions at the stated anchor, without guessing the intended POS."""
+    """Spell precise VCF deletions at the stated anchor, without guessing the intended POS.
+
+    Returns the spelled deletions and why some candidate could not be checked: `unsupported` when the
+    build has no window reader, `no_reference` when at least one candidate's window could not be read
+    (the list then holds only the others), `None` when every candidate was read.
+    """
     seen: set[RowKey] = set()
     records: list[SpellableDeletion] = []
+    unread = False
     for row in rows:
         if row.chrom is None or row.start is None:
             continue
@@ -843,7 +849,9 @@ def _warn_spellable_deletions(
             if key in seen:
                 continue
             seen.add(key)
-            spelled = _deletion_spelling(row.chrom, row.start, deletion.length, read_window=read_window)
+            spelled, read = _deletion_spelling(row.chrom, row.start, deletion.length, read_window=read_window)
+            if not read:
+                unread = True
             if spelled is None:
                 continue
             ref, alt = spelled
@@ -863,7 +871,9 @@ def _warn_spellable_deletions(
                 f"Check POS and use the spelled alleles: {examples(shown)}{tail}",
             )
         )
-    return records, "no_reference" if seen and not records else None
+    # The reason speaks for the list: set whenever one candidate went unread, so a list beside it is
+    # partial, never whole; `None` means every candidate was read (`@unreachable-not-absent`).
+    return records, "no_reference" if unread else None
 
 
 def _run_enrichment(

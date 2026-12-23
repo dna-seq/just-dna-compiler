@@ -406,7 +406,7 @@ class EnrichmentResult:
     """Every distinct deletion the reference spelled, in the warning's encounter order."""
 
     spellable_deletions_not_checked: str | None = None
-    """Why no candidate could be checked, or None if any was spelled or none needed checking."""
+    """Why some candidate could not be checked; set, the list beside it is partial. None: every candidate was read."""
 
     @property
     def fully_resolved(self) -> bool:

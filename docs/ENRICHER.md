@@ -1346,11 +1346,14 @@ Each frozen `SpellableDeletion` from `just_dna_enricher.enrich.outcome` carries 
 1-based `start`, the upper-case symbolic `token`, the full `ref` including the anchor and the
 one-base `alt` that remains.
 
-Read `EnrichmentResult.spellable_deletions_not_checked` alongside the list. An empty list with
-`None` means there was no precise deletion to check. With candidates, `unsupported` means the
-build has no window reader and `no_reference` means no candidate yielded a complete, unambiguous
-window. If any window supplied a spelling, the reason is `None` and the list includes only the
-deletions the reference could spell.
+Read `EnrichmentResult.spellable_deletions_not_checked` alongside the list: it says whether the
+list is whole. `None` means every candidate was read, so the list is every deletion the reference
+spells (empty when there was no precise deletion, or when the reference spelled none of them).
+`unsupported` means the build has no window reader, so nothing was read. `no_reference` means at
+least one candidate's window could not be read (an unknown contig, or no complete window); the
+list then holds only the candidates that were read and spelled, so it is partial. A candidate
+whose interval runs past the end of its contig, or whose reference holds a base other than ACGT,
+was read: the reference answered, and it spells no deletion there.
 
 **`heteroplasmy.csv` joined the list in 0.5.3, and it is the one row here that is build-dependent.**
 Its coordinates are optional exactly as the PGx ones are, so an rsid-authored heteroplasmy module
