@@ -16,6 +16,11 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     moves only a minor's items. Move each shipped one to ROADMAP_HISTORY with the 0.13.1 ones (after the builds land:
     they edit ROADMAP entries).
   - Kit pin v0.1.409 (moved 16:45 UTC; vendored triage tools equal).
+  - **0.14 at 17:15 UTC:** main merged into 0.14 (6e901cae, schema suite green). RM656 reviewed and committed
+    (9e9b28c2: lead fix, `_deletion_spelling` returns (REF, ALT)), 0.14 merged in, Built paragraph under main's entry
+    (2ca2f391, pushed). RM620 has 0.14 merged in (a7443766, pushed). **Acceptance queue: RM633 (running), RM620,
+    RM656**, then the meta.csv lane when its Codex build ends. `0131-compiler`'s uv sync crawled 30 min at load 185;
+    `0131-enricher` prepares after it (one background loop); start both builds when it ends.
 - **STATE AT 2026-12-23 14:45 UTC** (after the power returned; the 06:52 handoff is superseded by this bullet).
   - **0.13.0 published** (05:56 UTC). Step 10 left: **the docs refresh**, delegated to a subagent in
     `.worktrees/docs-013` (branch `docs/0.13-refresh` off main, locked): live sentences (RELEASE_CYCLE's "none is
