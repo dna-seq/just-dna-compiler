@@ -2,6 +2,7 @@
 
 import csv
 import json
+from dataclasses import FrozenInstanceError
 from pathlib import Path
 
 import polars as pl
@@ -10,6 +11,7 @@ from ga4gh.vrs.dataproxy import _DataProxy
 from just_dna_compiler.compiler import compile_module, reverse_module
 from just_dna_compiler.compiler.allele_checks import _resolved_allele_verdict
 from just_dna_enricher.enrich import enrich
+from just_dna_enricher.enrich.outcome import SpellableDeletion
 from just_dna_enricher.sequences import SequenceProxy, _grch38_window, contig_length
 from just_dna_enricher.verification import DETAIL_LIMIT
 from just_dna_enricher.vrs import VrsMinter
@@ -78,12 +80,12 @@ def test_the_recorded_window_holds_both_spellings(grch38: SequenceProxy) -> None
         assert read("10", start, start + len(ref) - 1) == ref
 
 
-def _spec(root: Path, rows: str) -> Path:
+def _spec(root: Path, rows: str, *, build: str = "GRCh38") -> Path:
     spec = root / "spec"
     spec.mkdir(parents=True)
     (spec / "module_spec.yaml").write_text(
         "schema_version: '1.0'\nmodule:\n  name: cyp2c9\n  title: CYP2C9\n  description: d\n"
-        "  report_title: CYP2C9\ngenome_build: GRCh38\n",
+        f"  report_title: CYP2C9\ngenome_build: {build}\n",
         encoding="utf-8",
     )
     (spec / "haplotypes.csv").write_text(
@@ -186,11 +188,48 @@ def test_membership_withholds_self_evidence() -> None:
     assert _resolved_allele_verdict("C", row.variant_key, {row.variant_key: [row, independent]}) is False
 
 
-def test_no_sequence_no_spelling(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
-    spec = _spec(tmp_path, "*1,,10,94942212,A,<DEL:10>,CYP2C9\n")
-    [row] = enrich(spec, offline=True).rows
+@pytest.mark.parametrize(("build", "reason"), [("GRCh38", "no_reference"), ("GRCh37", "unsupported")])
+def test_no_sequence_no_spelling(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, build: str, reason: str
+) -> None:
+    spec = _spec(tmp_path, "*1,,10,94942212,A,<DEL:10>,CYP2C9\n", build=build)
+    result = enrich(spec, offline=True)
+    [row] = result.rows
     assert not _findings(caplog)
     assert row.alts == "<DEL:10>" and row.vrs_id is None
+    assert result.spellable_deletions_not_checked == reason
+    assert result.spellable_deletions == []
+
+
+def test_no_deletion_needs_no_reference(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    spec = _spec(tmp_path, "*1,,10,94942212,A,<DUP:10>,CYP2C9\n")
+    result = enrich(spec, offline=True)
+    assert not _findings(caplog)
+    assert result.spellable_deletions == []
+    assert result.spellable_deletions_not_checked is None
+
+
+def test_spellable_deletions_match_the_warning(
+    tmp_path: Path, grch38: SequenceProxy, caplog: pytest.LogCaptureFixture
+) -> None:
+    starts = (_CPIC[0], _LEFT[0])
+    refs = {pos: _BASES[pos - _FIRST : pos - _FIRST + 11] for pos in starts}
+    rows = "".join(
+        f"*{i},,10,{pos},{ref[0]},<del:10>,CYP2C9\n" for i, (pos, ref) in enumerate(refs.items(), 1)
+    )
+    result = enrich(_spec(tmp_path, rows), offline=True, sequences=grch38, write=False)
+    details = ", ".join(f"10:{pos} <DEL:10> {ref}>{ref[0]}" for pos, ref in refs.items())
+    assert _findings(caplog) == [
+        f"{len(refs)} symbolic deletion(s) the reference spells at the stated anchor. "
+        f"Check POS and use the spelled alleles: {details}"
+    ]
+    assert result.spellable_deletions == [
+        SpellableDeletion(chrom="10", start=pos, token="<DEL:10>", ref=ref, alt=ref[0])
+        for pos, ref in refs.items()
+    ]
+    assert result.spellable_deletions_not_checked is None
+    with pytest.raises(FrozenInstanceError):
+        setattr(result.spellable_deletions[0], "start", 0)
 
 
 def test_one_capped_finding(tmp_path: Path, fasta: Path, caplog: pytest.LogCaptureFixture) -> None:
@@ -202,13 +241,19 @@ def test_one_capped_finding(tmp_path: Path, fasta: Path, caplog: pytest.LogCaptu
     rows = "".join(f"*{n},,MT,8470,{bases[0]},<DEL:{n}>,MT-ATP8\n" for n in lengths)
     rows += f"*20,,MT,8470,{bases[0]},<del:1>,MT-ATP8\n*21,,MT,8470,{bases[0]},<DUP:2>,MT-ATP8\n"
     spec = _spec(tmp_path, rows)
-    enrich(spec, offline=True, sequences=proxy, mint_vrs=False)
+    result = enrich(spec, offline=True, sequences=proxy, mint_vrs=False)
     [line] = _findings(caplog)
-    assert f"{len(lengths)} symbolic deletion(s)" in line
-    assert "the reference spells" in line
-    assert f"{bases[:2]}>{bases[0]}" in line
-    assert line.count("MT:8470") == DETAIL_LIMIT
-    assert f"(+{len(lengths) - DETAIL_LIMIT} more)" in line
+    details = ", ".join(
+        f"MT:8470 <DEL:{n}> {bases[: n + 1]}>{bases[0]}" for n in lengths[:DETAIL_LIMIT]
+    )
+    assert line == (
+        f"{len(lengths)} symbolic deletion(s) the reference spells at the stated anchor. "
+        f"Check POS and use the spelled alleles: {details} (+{len(lengths) - DETAIL_LIMIT} more)"
+    )
+    assert [(d.chrom, d.start, d.token, d.ref, d.alt) for d in result.spellable_deletions] == [
+        ("MT", 8470, f"<DEL:{n}>", bases[: n + 1], bases[0]) for n in lengths
+    ]
+    assert result.spellable_deletions_not_checked is None
 
 
 @pytest.fixture

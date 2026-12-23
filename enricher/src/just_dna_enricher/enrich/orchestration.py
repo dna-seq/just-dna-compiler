@@ -89,6 +89,7 @@ from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.enrich.outcome import (
     EnrichmentError,
     EnrichmentResult,
+    SpellableDeletion,
     SubjectDrift,
     _rederived_drift,
     _subject_key,
@@ -818,13 +819,12 @@ def _leftovers(recorded: Iterable[ResolutionRow], subjects: Iterable[Subject]) -
     return _Leftovers(tuple(kept), tuple(dropped), tuple(rekeyed))
 
 
-def _warn_spellable_deletions(rows: Iterable[Subject], *, read_window: ReadWindow | None) -> None:
+def _warn_spellable_deletions(
+    rows: Iterable[Subject], *, read_window: ReadWindow | None
+) -> tuple[list[SpellableDeletion], str | None]:
     """Spell precise VCF deletions at the stated anchor, without guessing the intended POS."""
-    if read_window is None:
-        return
     seen: set[RowKey] = set()
-    shown: list[str] = []
-    total = 0
+    records: list[SpellableDeletion] = []
     for row in rows:
         if row.chrom is None or row.start is None:
             continue
@@ -837,6 +837,8 @@ def _warn_spellable_deletions(rows: Iterable[Subject], *, read_window: ReadWindo
             deletion = parse_symbolic_allele(token)
             if deletion is None or deletion.kind != "DEL" or not deletion.length:
                 continue
+            if read_window is None:
+                return [], "unsupported"
             key = key_of(key_compared("chrom", row.chrom), key_int(row.start), key_int(deletion.length))
             if key in seen:
                 continue
@@ -844,10 +846,15 @@ def _warn_spellable_deletions(rows: Iterable[Subject], *, read_window: ReadWindo
             spelled = _deletion_spelling(row.chrom, row.start, deletion.length, read_window=read_window)
             if spelled is None:
                 continue
-            total += 1
-            if len(shown) < DETAIL_LIMIT:
-                shown.append(f"{row.chrom}:{row.start} {key_allele('allele', token)} {spelled}")
+            ref, alt = spelled
+            records.append(
+                SpellableDeletion(
+                    chrom=row.chrom, start=row.start, token=key_allele("allele", token), ref=ref, alt=alt
+                )
+            )
+    total = len(records)
     if total:
+        shown = [f"{d.chrom}:{d.start} {d.token} {d.ref}>{d.alt}" for d in records[:DETAIL_LIMIT]]
         tail = f" (+{total - len(shown)} more)" if total > len(shown) else ""
         logger.warning(
             CodedWarning(
@@ -856,6 +863,7 @@ def _warn_spellable_deletions(rows: Iterable[Subject], *, read_window: ReadWindo
                 f"Check POS and use the spelled alleles: {examples(shown)}{tail}",
             )
         )
+    return records, "no_reference" if seen and not records else None
 
 
 def _run_enrichment(
@@ -2479,7 +2487,7 @@ def _run_enrichment(
     checked_keys = {r.variant_key for r in check_rows} if verify_written_only else None
     row_scope = [checked_keys is None or v.variant_key in checked_keys for v in variants]
     check_variants = [v for v, included in zip(variants, row_scope, strict=True) if included]
-    _warn_spellable_deletions(
+    spellable_deletions, spellable_deletions_not_checked = _warn_spellable_deletions(
         (row for row in authored_rows if checked_keys is None or row.variant_key in checked_keys),
         read_window=read_window,
     )
@@ -3111,6 +3119,8 @@ def _run_enrichment(
         build_not_diagnosed=build.not_checked,
         stale_rsids=stale_rsids,
         rsid_warnings=rsid_warnings,
+        spellable_deletions=spellable_deletions,
+        spellable_deletions_not_checked=spellable_deletions_not_checked,
         par_twins_dropped=sorted(par_twins_dropped),
         vrs=mint_result,
         unreachable_rsids=sorted(

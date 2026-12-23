@@ -801,8 +801,10 @@ _Allele = tuple[str, int, str, str]
 _WindowReader = Callable[[str, int, int], str | None]
 
 
-def _deletion_spelling(chrom: str, start: int, length: int, read_window: _WindowReader) -> str | None:
-    """A precise symbolic deletion includes the VCF padding base before the deleted interval."""
+def _deletion_spelling(
+    chrom: str, start: int, length: int, read_window: _WindowReader
+) -> tuple[str, str] | None:
+    """A precise symbolic deletion's (REF, ALT), REF including the VCF padding base before the deleted interval."""
     end = start + length
     limit = contig_length(chrom)
     if start < 1 or length < 1 or limit is None or end > limit:
@@ -811,7 +813,7 @@ def _deletion_spelling(chrom: str, start: int, length: int, read_window: _Window
     if not bases or not _ACGT.issuperset(bases.upper()):
         return None
     bases = bases.upper()
-    return f"{bases}>{bases[0]}"
+    return bases, bases[0]
 
 
 def _indel_payload(locus: _Allele) -> str | None:

@@ -969,7 +969,7 @@ def test_an_injected_short_window_withholds(fasta: Path, consumer: Callable[...,
     elif consumer is indel_spellings:
         assert consumer("MT", start, anchor, anchor + "A", read_window) is None
     elif consumer is _deletion_spelling:
-        assert consumer("MT", start, 1, read_window) == f"{bases[-2:]}>{anchor}"
+        assert consumer("MT", start, 1, read_window) == (bases[-2:], anchor)
         assert (
             consumer("MT", start, 1, lambda chrom, first, last: read_window(chrom, first, last - 1)) is None
         )

@@ -38,6 +38,9 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Name | Package | What it answers |
 | --- | --- | --- |
+| `enrich.outcome.SpellableDeletion` (RM656) | enricher | A frozen record of `chrom`, `start`, symbolic `token`, spelled `ref` and `alt` at the stated anchor. |
+| `EnrichmentResult.spellable_deletions` | enricher | Every distinct spelling behind this run's `symbolic_deletion_spellable` warning, including those beyond the log limit. |
+| `EnrichmentResult.spellable_deletions_not_checked` | enricher | `unsupported` for a build without a reader or `no_reference` when no candidate window yielded a spelling. Otherwise `None`. |
 | `download.published_release(lane)` (RM628) | enricher | The Hub's label, or `None` if unstated. A failed query raises `OSError`. |
 | `download.VERIFY_CAUSES` | enricher | The closed set of causes listed above. |
 | `CacheFileVerification.cause` | enricher | Why `verify_lane` answered `cannot_say`, otherwise `None`. |
