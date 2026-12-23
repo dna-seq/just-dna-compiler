@@ -4185,6 +4185,15 @@ and `cyp2c9_warfarin_grch37` validate on purpose, so it breaks Principle 3; and 
 answer wrongly. **Not gated on RM15:** stating a species and checking it against the build needs no multi-build
 resolution, so this does not wait for that undated major.
 
+**What the field must keep, beyond legality.** The reporter asks for a statement that is *checked*, and
+`artifact.digest` does not attest it: it covers the parquet bytes, which a build or species label does not move.
+So `species` is part of what the rows mean, as a non-default `genome_build` is, and feeds `content_signature` the same
+way (only when stated, so every published signature stays byte for byte; Principle 4, `integrity.content_signature`'s
+"Build-aware, by omitting the default"). `reverse_module` must write it back into `module_spec.yaml`, or the round trip
+drops it (Principle 7; `@build-in-manifest-only` is the precedent, where three paths lost the build). The
+unknown-build warning needs a code of its own, a new member of the closed `VALID_WARNING_CODES`: an old-reader break,
+listed in the minor's upgrade note.
+
 **Downstream.** just-module-creator's `scaffold_module` and dossiers take the field when `describe_table` returns it;
 just-dna-lite filters on it.
 
@@ -4199,15 +4208,15 @@ refused by `validate_link` as ambiguous. An equation without its intercept is re
 and at least one locus term; found 0 constant and 6 locus term(s)"). So nothing is read wrongly today; three published
 model facts have no home.
 
-1. **A one-versus-rest ensemble.** Walsh et al. 2017's skin model (PMID 28500464, Table 2's footnote) is five
+1. **A one-versus-rest ensemble.** By the reporter's reading of Walsh et al. 2017 (PMID 28500464, Table 2's footnote; not read here), the skin model is five
    binomial fits, each class against the rest, presented together. The same betas read as one softmax give other
    probabilities. Needs its own `link` member (a closed-vocabulary addition, so an old-reader break), with its own
    rules: every class carries an equation and an intercept, no `versus`. How a consumer turns five independent
    probabilities into one call (normalise, or take the largest) is a fact of the published model, so the member's
    definition must state it, or a further column must.
-2. **A call floor.** IrisPlex's authors name no outcome below 0.7. An optional `meta.csv` number in [0, 1]: a consumer
+2. **A call floor.** IrisPlex's authors name no outcome below 0.7 (the reporter's citation, not read here). An optional `meta.csv` number in [0, 1]: a consumer
    names no outcome below it; empty means no floor. Optional, so minor-legal.
-3. **Accuracy per outcome class** (the skin model's AUC runs 0.72 for pale to 0.97 for dark-black). Widening
+3. **Accuracy per outcome class** (by the reporter, the skin model's AUC runs 0.72 for pale to 0.97 for dark-black). Widening
    `ScoreReferenceRow.statistic` does not fit on its own: the row has no class column, and `value` is defined "in the
    model's score units", which an AUC is not. Needs a class column in the key and an accuracy member (AUC), or a small
    table of its own; the pm picks.
