@@ -5693,12 +5693,40 @@ a licence**: the service's own note says the file is "available for text mining"
 terms, so `is_open_access` and `license` stay what Europe PMC said. A BioC hit is `quote_source=fulltext`,
 because that column records how far the search reached and not which host served it.
 
-**A body miss settles only on an authored `supplementary_files=false` (RM496, 0.11).**
+**A body search alone settles a miss only on an authored `supplementary_files=false` (RM496, 0.11).**
 The literature pass writes `true` when Europe PMC returns `hasSuppl=Y` in a PMID or DOI search,
 when a preprint file listing carries `metadata.hasSupplements=true`, or when the JATS body contains
 a `<supplementary-material>` element. A search flag of `N`, a preprint flag of `false`, and silence
 all leave the field blank. None establishes that the body was the whole work. Body and abstract hits
 still count. The report names articles whose body misses remain unchecked.
+
+**Searching supplements (RM496, 0.14).** With `just-dna-enricher[supplements]` installed,
+the online literature pass follows a positive supplement flag on a quoted open-access article.
+Europe PMC must say the article is open, even when BioC served its body. The pass reads the
+PMCID's `supplementaryFiles` ZIP without inline images. For a DOI-only preprint it asks the
+repository for the files listed as supplements. `ArticleText.supplement_links` carries the
+names seen in JATS or the preprint listing, paired with MIME types where available.
+
+The pass reads cells across worksheets with `openpyxl`, UTF-8 CSV, TSV and plain text, and
+the text layer of PDFs with `pypdf`. It applies the body's literal and process-isolated regex
+matcher separately to each document. A study counts once even if several files match. The
+article's terms still apply. Neither files nor extracted text go to the cache or the module.
+
+`enrich_literature(supplement_max_bytes=…)` and `literature --supplement-max-bytes` set a
+positive download budget per article. `DEFAULT_SUPPLEMENT_MAX_BYTES` is 100 MB (100,000,000
+bytes). The ZIP or the individual preprint downloads, including retries, share that budget.
+The pass checks the length and counts bytes as they arrive. If an unknown-length stream reaches
+the cap it stops there, since another read could cross it. It never searches a partial file.
+
+Only a search of the body and every supplement earns `quote_source=supplement`. Otherwise a
+body search stays at `fulltext` and only hits settle. `LiteratureResult.unread_supplements`
+groups filenames by citation and reason. The coverage report gives totals and examples. It
+distinguishes missing readers, unconfirmed open access, a client without download support,
+an unavailable listing, failed or retired requests, invalid archives, missing members, the
+size cap, unsupported types, unreadable files and PDFs without text. Where names are unknown
+it identifies the archive as `supplementaryFiles`. On another online run the pass can retry
+an incomplete open-access body search with a PMCID, for instance after installing the extra
+or raising the cap. A completed search stays pinned. `--no-fulltext` skips the search.
 
 Cited pins with a blank flag can share spare places in a PMID search the pass already needs.
 A complete pre-0.11 pin costs no supplement request. If the shared search fails, the pass retries

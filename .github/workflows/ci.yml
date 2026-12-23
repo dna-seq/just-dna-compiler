@@ -38,7 +38,7 @@ jobs:
           enable-cache: true
       # `--locked` fails when uv.lock does not match pyproject.toml, which makes a forgotten `uv lock`
       # a CI failure rather than a difference between two developers' environments.
-      - run: uv sync --locked
+      - run: uv sync --locked --extra supplements
       - run: uv run ruff check .
       # The formatter is a gate, not a suggestion: 308 files were brought to `line-length` in one
       # pass on 2026-09-11, and without this step they drift back one commit at a time. Markdown and
@@ -74,7 +74,7 @@ jobs:
         with:
           enable-cache: true
           python-version: ${{ matrix.python-version }}
-      - run: uv sync --locked
+      - run: uv sync --locked --extra supplements
       # duckdb's `httpfs`, installed ahead of time as a deployment installs it (RM430): the remote snapshot
       # holder loads it with auto-install off, and its loopback tests skip where it is missing.
       - run: uv run python -c "import duckdb; duckdb.connect().install_extension('httpfs')"

@@ -892,7 +892,8 @@ VALID_RSID_STATUS: frozenset[str] = frozenset({"live", "merged", "absent", "with
 # body. Collapsing the two would let "not in the 200-word abstract" read as "not in the paper". And a
 # fulltext miss is conclusive only when the article explicitly has no supplementary files (RM496): a
 # quote may sit in a supplement the pass never searched, so unknown withholds as "has some" does.
-VALID_QUOTE_SOURCE: frozenset[str] = frozenset({"fulltext", "abstract"})
+# supplement means a wider search: the body and every file, so its misses settle too.
+VALID_QUOTE_SOURCE: frozenset[str] = frozenset({"fulltext", "abstract", "supplement"})
 
 # How the literature pass's fulltext question ended for one article (RM258). Three answers the two
 # clients used to fold into one `None`: the text was **retrieved**; the article has no copy either

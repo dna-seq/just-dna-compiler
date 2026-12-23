@@ -306,7 +306,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_INHERITANCE_MODE` | 9 (closed) |  |
   | `VALID_LD_PAIR_STATUS` | 6 (closed) | what `ld_pairs.csv.status` says about a (proxy, lead, panel) pair; only `resolved` carries an r² (RM331) |
   | `VALID_PHENOTYPE_CATEGORIES` | 6 (closed) |  |
-  | `VALID_QUOTE_SOURCE` | 2 (closed) |  |
+  | `VALID_QUOTE_SOURCE` | 3 (closed) |  |
   | `VALID_PLACEMENT_VERDICTS` | 3 (closed) | what a second authority answered about a `resolution.csv` row's placement — `same_event`, `undecided`, `unplaced`; no `different_event`, because a contradicted placement is withheld (RM267) |
   | `VALID_AUTHORED_EVENT_VERDICTS` | 3 (closed) | whether a module's authored coordinate spells the same event as the `resolution.csv` locus written for it, judged by the enricher against the reference — `same_event`, `different_event`, `undecided` (RM375) |
   | `VALID_RECOMMENDATION_STRENGTH` | 4 (closed) |  |
@@ -416,7 +416,7 @@ is what makes it checkable. **When adding a field that answers a question, find 
 | `Sources.commercial_use` / `.redistribution` (manifest) | `null` = undetermined, never permitted |
 | `LiteratureRow.exists`, `.doi_exists` | `False` is a fact — the citation does not resolve. `None` is never-checked |
 | `LiteratureRow.quotes_found` | `None` = nothing retrievable to check against; `0` = something *was* read and the quote was not in it |
-| `LiteratureRow.quote_source`, `.supplementary_files` | A hit settles in either text. A miss settles only against `fulltext` with `supplementary_files=false`. A blank flag means the source has given no answer. |
+| `LiteratureRow.quote_source`, `.supplementary_files` | A hit settles anywhere. A miss settles for `supplement` or for `fulltext` with `supplementary_files=false`. A blank flag means the source has given no answer. |
 | `VALID_FREQUENCY_STATUS` | `not_found` (locus covered, allele absent) vs `not_covered` (the source's scope excludes the locus) |
 | `CatalogScoreTermRow.hm_match_pos` | `False` records a disagreement. An empty flag leaves the score’s disagreement count unknown. |
 | `FrequencyRow.allele_frequency` | `None` when `AN` is 0 — "no information", not "frequency zero" |
@@ -1757,7 +1757,9 @@ the one that keeps the file readable by the human the DSL exists for. Facts: `pm
 - **`quote_source` records how far the search reached**, because a hit and a miss are not symmetric: a
   phrase found in an abstract is in the paper, while a phrase absent from a 200-word abstract says
   nothing about the body. Without the column a `quotes_found` of 0 would read as a verdict when it was
-  only a partial look.
+  only a partial look. The closed values are `abstract`, `fulltext` and, since 0.14, `supplement`.
+  The last records a search of the body and every supplementary file. One unread file leaves a
+  body search at `fulltext` with `supplementary_files=true`, even if another file supplied a hit.
 - **`fulltext_status` records how the fulltext question ended** (0.8, RM258): `retrieved`, `absent` (no
   service holds a copy, permanent) or `unreachable` (never answered, asked again next run). Null is the
   fourth reading, *not asked*. Outside `literature_signature`, like every other column here but the four
@@ -1770,8 +1772,9 @@ the one that keeps the file readable by the human the DSL exists for. Facts: `pm
   abstract-only `0` is the third state, and the manifest missed it until RM256** (S109): it is neither
   null nor a verdict, so `quotes_unchecked`, which counts null *citations*, could not see it. The block
   now publishes `quotes_checked`, the quotes a retrieved text settled, from the one rule both tiers read
-  (`LiteratureRow.quotes_checked`). A hit settles in either text. A miss settles only for
-  `quote_source=fulltext` and `supplementary_files=false`.
+  (`LiteratureRow.quotes_checked`, via `settled_quotes`). A hit anywhere counts once per study.
+  A miss settles for `quote_source=supplement` or for `quote_source=fulltext` with
+  `supplementary_files=false`. A null found count settles nothing.
 - **`supplementary_files` records what the source says about the article** (0.11, RM496). True means
   the source flags supplementary material, false means it explicitly reports none, and a blank means
   unknown, including on rows written before 0.11. The flag is independent of which text was searched

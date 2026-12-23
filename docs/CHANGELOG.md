@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM496: the literature pass searches open-access supplements (a minor, for 0.14)
+
+With `just-dna-enricher[supplements]` installed, the literature pass checks quoted passages in
+spreadsheets, delimited tables, plain text and PDFs with a text layer. It reports unread files
+by article and reason. Raise the 100 MB per-article download cap with `--supplement-max-bytes`.
+A hit counts wherever it occurs. The new `quote_source=supplement` settles misses after a
+complete body and supplement search. Upgrade format readers before writing that value.
+
 ## 2026-12-23 — RM587: selector counts join the ordinary meta rows even among rules (a minor, for 0.14)
 
 The manifest now indexes `meta.parquet` directly, skipping rule rows. A count and a

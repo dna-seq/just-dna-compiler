@@ -92,18 +92,17 @@ with no PMID lookup has no supplement lookup either. The pass records affirmativ
 or JATS evidence and preserves a stored true when a later lookup returns `N`. Both article routes
 use the public client surface and accept 0.10 text-only implementations.
 
-**Residuals** A reliable search or preprint negative still needs a recorded real payload checked
-against the article. Pins beyond the spare batch capacity, or handled by a client without a known
-batch size, can remain blank. A false written by the unreleased RM496 build is indistinguishable
-from an authored false. Anyone who ran that build must clear or correct that cell if its absence
-claim came only from Europe PMC. Half 2 is sized for 0.12. Fetching and searching supplements,
-choosing PDF and spreadsheet readers and their runtime dependencies, setting archive size limits, checking reuse
-terms per supplement, adding `supplement` to `quote_source`, and recording the search source when
-body and supplement both yield hits all remain for that minor. The 0.11 cut owes the upgrade note
-for pre-0.11 rows and manifests, and the release records for the corrected literature derivation.
-Full-suite verification of the regex workers, local HTTP fixtures and loopback reachability needs
-a host that permits Unix-domain and loopback sockets. The asynchronous HTTPX network-fence
-check also timed out in this sandbox.
+**Built (2026-12-23, on the `0.14` branch).** The optional supplements extra searches open-access
+Europe PMC archives and listed preprint supplements with the body matcher. The pass reports
+unread files by article and reason, and limits downloads to 100 MB per article unless the
+caller changes the cap. Only the verdict travels with the article's terms. A complete search
+writes `supplement` and settles misses. An incomplete body and file search keeps its hits and
+withholds misses. This adds neither OCR nor storage of the files. It leaves the 0.11 rule for
+negative and unknown flags in place.
+
+**Residuals** to file: Verify Europe PMC negative flags against recorded articles before treating
+them as absence. Cover cited pins beyond spare batch capacity or without a known batch size.
+Identify and correct any false negatives from the unreleased 0.11 review build.
 
 # After 0.10: the methylation minor, undated
 

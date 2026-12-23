@@ -24,7 +24,12 @@ from just_dna_enricher.grch37 import summarize_build_diagnoses
 from just_dna_enricher.gwas import GwasError, enrich_gwas
 from just_dna_enricher.ld_pairs import LD_PAIRS_CSV, LdError, LdUnavailable, enrich_ld_pairs
 from just_dna_enricher.licensing import LicenseRefusal, sidecar_path, sources_path
-from just_dna_enricher.literature import DoiCitation, LiteratureEnrichmentError, enrich_literature
+from just_dna_enricher.literature import (
+    DEFAULT_SUPPLEMENT_MAX_BYTES,
+    DoiCitation,
+    LiteratureEnrichmentError,
+    enrich_literature,
+)
 from just_dna_enricher.pgx import PgxEnrichmentError, enrich_pgx
 from just_dna_enricher.sequences import summarize_ref_mismatches
 from just_dna_enricher.strchive_validity import enrich_strchive_validity
@@ -647,6 +652,12 @@ def literature_(
         "--doi/--no-doi",
         help="Also confirm the authored DOI resolves in Crossref (covers preprints/books).",
     ),
+    supplement_max_bytes: int = typer.Option(
+        DEFAULT_SUPPLEMENT_MAX_BYTES,
+        "--supplement-max-bytes",
+        min=1,
+        help="Maximum supplementary download in bytes per open-access article.",
+    ),
 ) -> None:
     """Fill literature.csv from a module's citations (pass 4, online only).
 
@@ -659,6 +670,7 @@ def literature_(
             spec_dir,
             mode=_mode(strict),
             offline=offline,
+            supplement_max_bytes=supplement_max_bytes,
             check_fulltext=check_fulltext,
             check_doi=check_doi,
         )

@@ -22,6 +22,7 @@ moves to this note and to the `v0.13.0` tag once 0.13 is cut.
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM28) | `meta_count_unreachable` |
 | `VALID_PHASES` (field binding `phase`, RM28) | `trans` |
+| `VALID_QUOTE_SOURCE` (field binding `quote_source`, RM496) | `supplement` |
 
 Upgrade format before reading new specs or warnings. Older `MetaRow` readers forbid
 unknown fields and refuse `rule_set`, `rule_rank`, `otherwise`, `min_count`, `phase` and
@@ -74,7 +75,20 @@ A program that branches on one of these meets a value it did not know. No manife
 | `draft_model_terms(class_column=…, reference_class=…)`, `draft-model-terms --class-column CLASS=HEADER --reference-class CLASS` | enricher | RM620. Bind each non-reference class to a wide coefficient column and name the reference outcome. |
 | `draft_model_terms(class_sign=…, intercept_row=…)`, `draft-model-terms --class-sign`, `--intercept-row VALUE` | enricher | RM620. State the direction of every equation and optionally identify the intercept row. |
 | `SupplementDraftResult.class_counts` | enricher | RM620. Term counts by append status for each non-reference class. Empty for identity scores. |
+| `DEFAULT_SUPPLEMENT_MAX_BYTES`, `enrich_literature(supplement_max_bytes=…)`, `--supplement-max-bytes` | enricher | RM496. Per-article download budget, 100 MB by default. |
+| `ArticleText.supplement_links`, `LiteratureResult.unread_supplements` | enricher | RM496. Listed files and the run's unread files grouped by citation and reason. |
 
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.13 wrote one we no longer stand behind (Principle 3).
+
+## Per-consumer check / change lists
+
+- **just-dna-registry and just-dna-lite**. Upgrade format before accepting `literature.csv`
+  rows carrying `quote_source=supplement` (RM496). Use `LiteratureRow.quotes_checked()`
+  for coverage. The new value means the body and every file were searched.
+- **just-dna-pipelines**. Install `just-dna-enricher[supplements]` where the literature pass runs.
+  Pass `supplement_max_bytes` to raise the per-article limit and show the unread-file report.
+- **just-module-creator and just-dna-curation**. Accept the new source when displaying quote
+  checks. A flagged `fulltext` miss remains unchecked. Rerun the pass after supplying missing
+  readers or increasing the cap.
