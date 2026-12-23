@@ -415,3 +415,17 @@ we have in process - skip them, the reset is available until 25 dec so no downti
 quiet windows, no wait for a consumer to answer a preview, for these two minors. The checks stay (acceptance, reviews, the
 sweep, CI, the lane gates), and publishing 0.14 stays the person's, as an even minor. Amends D28 in that 0.14 lands on 0.13's
 cut. Rejected: the usual pacing, which would leave the quota unspent.
+
+## D31 — 0.14 names the species and the build, and every module before it is human (2026-12-23)
+
+The person, in the pm's session: "Anton wants to add pets to -lite, which is a significant change. Just-vcf now supports
+37-38-t2t for humans, but non-human species were not planned initially. Basically: we need to explicitly name species and
+ref/build now. Can we squeeze it into 0.14? All pre 0.14 modules are considered homo-sapiens w/o exception". So 0.14 takes
+non-human modules, and a module compiled before it reads as human whatever its build says. This amends the pm's reading in
+RM652, where a module with an unknown build and no species stayed unknown.
+
+How it is built is the pm's: RM652 as amended, RM666 (a module may use its own species' chromosomes) and RM667 (the
+enricher refuses to write human facts into another species' module), all in 0.14. From 0.14 a spec that leaves out either
+key is warned, not refused. Rejected: refusing it now, which would invalidate every spec that validates today (Principles 3
+and 8; it can come at 1.0); and the field alone, since a dog module could then not name chromosome 30 and would be given
+human gene scores. Not promised: looking up a non-human variant or position, which is RM15.
