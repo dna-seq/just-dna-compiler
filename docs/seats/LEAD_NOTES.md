@@ -5,6 +5,16 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
+- **18:50 UTC.** /data hangs since its reformat (btrfs, D-state reads): every uv call of mine runs with
+  `UV_CACHE_DIR=/sources/just-dna-compiler/data/interim/uv-cache-tmp` (and `--no-sync --offline` for tests); delete
+  that folder once /data answers. **RM620 landed** on 0.14 (a86f81d2; touched tests 119 passed); residual filed as
+  RM660, plus RM661 (identity stub), both on main (54407970), pm told (654423110); main merged into 0.14 (ff4393dd).
+  **RM656**: lead fix fe500adc (the reason says whether the list is whole), acceptance running. **0131-clients**: Codex
+  round 2 running (`items0131/item-clients-r2.md`, review `data/interim/review-0131-clients-r1.md`; my call in E4: a
+  corrupt stored interval withholds with a warning, no raise). **meta.csv** round 1 running; then the pm's ruling
+  (654418234): `call_floor` agreement counts a blank as a value (a mix refused; SCHEMAS, COMPILER, the Field
+  description) and INTEGRATION_0_14 says an older reader ignores a stated floor: by hand after the round.
+  `prep0131.sh` relaunched on the temp cache.
 - **18:40 UTC (after /data's reformat, ~17:50-18:20; the person had every process on /data stopped):** RM620's
   acceptance rerun (my /data sweep killed the first one's pytest). `0131-clients` round 1 committed 94081d41, pushed;
   an Opus reviewer reads the whole build (report `data/interim/review-0131-clients-r1.md`), then acceptance.
