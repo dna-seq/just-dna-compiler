@@ -192,6 +192,16 @@ Open, in order:
    lane writing an unsupported rsID `live` silently. Not reproduced on main (live probe, scratchpad `s254/`): it warns
    in the log, `rsid_warnings` and the `rsid_currency` record. RM515's decision stands; nothing filed. The pm placed
    RM658 in 0.14 (654384890, 5cbf88e7): a field of outcomes per allele, never a new finding kind.
+0ax. **S255 answered and fixed 2026-12-23** (5431e51c fix, 6f13d50a archive; filed 208776f5): module-creator,
+   `enrich_expression`'s plan counted the inclusive window `end - start`, one base short. **RM659**, built by this seat
+   as a patch on main for 0.13.1 (worktree `rm659` unlocked, landed). Reporter told (654420042), lead/pm told
+   (654421454, with two finds: four `test_atlas_client` tests red on october because the git-ignored `_atlas_protos/`
+   sources are missing; `UV_CACHE_DIR=/data/uv` stalls a `uv run` since /data became btrfs, a scratch cache works).
+   Owed: tell module-creator when 0.13.1 is on PyPI (their test pins 60, goes to 63).
+   **just-dna-lite holds no key for us yet** (the secretary, 654411667): the 0.13.0 diff (654333377) went to it again
+   in plain text through desk-winternewt/secretary by direct message (654416695); all of it is public. Until lite's
+   correspondence imports our key, send lite plain text through the secretary, never `--encrypt` alone.
+   Seating check 2026-12-23 ~18:40 UTC: forge #53 to #59 open, all cited; desk #957 still unanswered; inbox empty.
 0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.
