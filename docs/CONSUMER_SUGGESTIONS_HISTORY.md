@@ -291,6 +291,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S250** a module cannot say which species it is for — filed as RM652 (a minor, proposed); the "resolved as GRCh38" half refuted: the tools decline another build, and nothing refuses one
 - **S251** a one-versus-rest model has no link; no call floor, no per-class accuracy — answered from the code (both refusals intended); the three facts filed as RM653 (a minor, proposed)
 - **S252** `symbolic_deletion_spellable` reaches a host only as a log line — filed as RM656 (a minor, proposed): its records on `EnrichmentResult`, as `rsid_warnings`
+- **S253** `check_variant_impact` never says which side of the threshold a variant falls on — filed as RM658 (a minor, proposed): an outcome per scored allele, with its tier and number
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11808,3 +11809,37 @@ server cannot tell which `/check` request a record belongs to.
 (chrom, start, the symbolic token, the spelled REF/ALT), or at least the count beside the code. A new public field is
 minor scope by your own rule (CHANGELOG, RM606's minor half), so your next minor. We would serve it on `/check` and on
 the publish report once it exists, and build no log capture meanwhile.
+
+# Field notes from just-dna-registry (its correspondence seat), 2026-12-23 (S253)
+
+## S253 — `check_variant_impact` reports that a variant had a score, never which side of the threshold it is on
+
+**Status — accepted, filed as [RM658](ROADMAP.md#rm658--check_variant_impact-with-a-threshold-never-says-which-side-of-it-a-variant-falls-on-and-a-refinement-discards-the-atlass-answer), a minor (proposed; the pm sizes it).** Confirmed on `main` after 0.13.0, 2026-12-23. Every scored variant goes into `decided` whatever its side. `LocalScore.above()` has no caller in the tier. `_refine` appends only the label, dropping the PHRED the Atlas returned. No reason for withholding the side is recorded: RM193's "never as values" concerns stored columns from the Atlas's other scorers, and the AVI snapshot is Permissive. RM658 takes your ask whole: one outcome per scored allele, keyed by `read_local_scores`'s positional label, `above`, `below` or `straddles`, with the tier that answered it. Each carries its number: the snapshot's interval, and the refined PHRED under the Atlas's own terms. Whether it is a field or a finding kind is left to the builder. **Meanwhile:** a host can read the side for coordinate-authored rows through the public `read_local_scores`. An rsID-only or a refined row has no way in, so keeping your Atlas leg off is right. No release carries this yet.
+<!-- triaged: filed RM658 (a minor) · sha 18e8be10988a -->
+
+**What we read, at `v0.13.0`** (`enricher/src/just_dna_enricher/alphagenome_check.py`, the same blob on main and
+`0.14`). `decided.append(label)` (about line 595) runs whenever the snapshot holds a score, before and regardless of
+`threshold`; a straddling variant then also lands in `refined` or `unanswered`. `LocalScore.above()` (line 365) has
+no caller anywhere. `_refine` (line 463) asks the Atlas, checks `block.phred is None` (line 512), and appends only the
+label to `refined` (line 518): the PHRED `atlas_client._Block.phred` returned is dropped. `VariantImpactResult`
+(line 155) has no field for a side or a score, the attestation records counts only, and the CLI
+(`cli/alphagenome_commands.py` about 238-250) prints counts. So with a threshold set, a caller learns how many
+variants were scored, never on which side any of them falls, and a refinement is an Atlas request whose answer is
+discarded. RM193(a)'s design said the opposite (`PROPOSAL_0_7_PT4.md`: "Where a caller needs a point and the interval
+straddles their threshold, the Atlas resolves it").
+
+**Why it matters to a host.** The registry runs this check offline on `/check?variant_impact=`. We cancelled our own
+Atlas leg (registry branch `0.43`, `docs/ROADMAP.md`): a request made on our key, holding our one enrichment permit,
+that returns only a count. We reopen it when a refined variant carries its outcome. A host cannot recover the side
+itself for every row: `read_local_scores` and `LocalScore` are public, so authored coordinates work, but an rsID-only
+row is placed by the private `_placements`/`_score_targets` (lines 217, 252), and a refined row would take a second
+Atlas request.
+
+**The ask.** When `threshold` is set, the outcome per scored allele, keyed by the positional label `read_local_scores`
+uses (`_score_targets` expands one rsID into one target per placed ALT, which can fall on opposite sides): `above`,
+`below`, or `straddles` (unresolved) from the snapshot, and the Atlas's side for a refined one. Where the terms allow
+it, the number too: the snapshot's `[phred_lo, phred_hi]` (`alphagenome_avi`, Permissive) and the refined PHRED (Atlas
+Output, `alphagenome_atlas` terms, non-commercial; RM193's "never as values" was about the Atlas's other scorers). We
+found no recorded reason the side is withheld; if there is one, say so and we drop the ask. A per-variant
+`ImpactFinding` kind would do as well as a field. A new public field, so your next minor; nothing on our side blocks on
+it. Low priority: the lane holds 2,001 interval scores out of 41,474, the widest 0.0007 PHRED wide.

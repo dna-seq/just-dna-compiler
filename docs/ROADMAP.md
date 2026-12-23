@@ -4302,6 +4302,31 @@ same sentence goes into the verification record's `detail`.
 **Fix.** Name the layer in each entry (`clinvar/resolution clinvar_2026-06-27`); `DatasetCurrency.layer` is already
 there. The count stays per leg. A test with two layers of one source at one release.
 
+## RM658 — `check_variant_impact` with a threshold never says which side of it a variant falls on, and a refinement discards the Atlas's answer
+
+**Severity** low · **Status** open — **a minor, proposed** (a new public field or finding kind on `VariantImpactResult`; the pm sizes which minor) (S253, just-dna-registry's correspondence seat, 2026-12-23, at v0.13.0) · **Owner** enricher (`alphagenome_check`) · *related* RM193, RM630, `@dont-discard-computed`, `@the-tier-that-answered-is-part-of-the-answer`, `@pgx-research-only`
+
+**What is missing, confirmed on main after 0.13.0.** With `threshold` set, `check_variant_impact` puts every scored
+variant into `decided` whatever its side, `LocalScore.above()` has no caller anywhere in the tier, and `_refine` asks the
+Atlas and appends only the label to `refined`: the PHRED the Atlas returned is dropped. `VariantImpactResult` has no
+field for a side or a score, and the attestation and CLI print counts. So a caller who set a threshold learns how many
+variants were scored, never on which side any falls, and a refinement is a request on the caller's key whose answer is
+discarded. RM193(a)'s design said the Atlas resolves a straddling interval for a caller who needs a point.
+
+**Not a recorded withholding.** RM193's "never as values" is about stored columns from the Atlas's other 21 scorers
+(Output, non-commercial). The AVI snapshot (`alphagenome_avi`) is Permissive. A reported outcome on the result
+object is no stored column.
+
+**Recommended.** When `threshold` is set, one outcome per scored allele, keyed by the positional label
+`read_local_scores` uses: one rsID expands to one target per placed ALT, and those can fall on opposite sides. The outcome
+is `above` or `below` from the snapshot, `straddles` while unresolved, and the Atlas's side once refined. Each outcome
+carries the tier that answered it (snapshot or Atlas). The number too: the snapshot's `[phred_lo, phred_hi]`, and
+the refined PHRED under the Atlas's own terms (`declared_use` decides whether it travels, as for any Output). A field
+or a per-variant `ImpactFinding` kind; the builder picks, the attestation's counts stay as they are.
+
+**Downstream.** The registry reopens its Atlas leg on `/check?variant_impact=` once a refined variant carries its
+outcome.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
