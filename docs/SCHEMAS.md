@@ -321,7 +321,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_CHECKS` | 29 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 109 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 110 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -2931,7 +2931,7 @@ RM130, which added two more — and the count is gone rather than corrected a th
 | Hash (`integrity.py`) | Over | Order | Reference-dependent | Purpose |
 |---|---|---|---|---|
 | `artifact_digest(files)` | compiled parquet file set (Merkle root of `{name,sha256,size}`) | row order preserved in each file | yes (GRCh38 coords) | the version's immutable **byte** identity — *these bytes, from this compiler* (P4). Not its content identity; that is the row below, and conflating the two is what sends a reader hunting a content change that did not happen |
-| `content_signature(tables, genome_build)` | raw authored rows, `model_dump(mode="json", exclude_none=True)` minus any column marked `OUTSIDE_CONTENT_IDENTITY` (the overlay's `reason`/`decided_by`/`decided_at`, RM180), with any column marked `CASE_INSENSITIVE_ALLELE` upper-cased (RM215), drugs in lower case (RM543) and DOIs and ontology CURIEs in key form (RM545), plus `genome_build` when non-default | order-independent (sorted) | no (pre-resolution) | content-dedup key surviving recompile/metadata-strip. **Reference-independent, not build-independent** (RM36): identical rows on two assemblies are two different loci, so the declared build is content. Omitting the default keeps every GRCh38 module's signature unchanged. **Allele case is canonicalized, not preserved** (RM215): `ALLELE_PATTERN` is case-insensitive and the cell is stored verbatim, so `A/G`/`a/G`/`A/g`/`a/g` used to be four content identities for one heterozygote. The fold reaches the four columns whose validator *is* that grammar — walk `base.case_insensitive_allele_fields`, never a list — and deliberately not `ref`/`alts`, which are not grammar-checked at all. Upper-case preserved every published signature at RM215. **DOIs and ontology CURIEs** (RM545, 0.13) use the bare lower-case DOI token and sorted, comma-joined `PREFIX:accession` tokens. The prefix is upper-cased and its separator is always `:`. This [corrected derivation](INTEGRATION_0_13.md#corrected-derivations) changes signatures where the authored spelling differs. Only the hash input changes. Gene symbols keep their case. |
+| `content_signature(tables, genome_build, *, species=None)` | raw authored rows, `model_dump(mode="json", exclude_none=True)` minus any column marked `OUTSIDE_CONTENT_IDENTITY` (the overlay's `reason`/`decided_by`/`decided_at`, RM180), with any column marked `CASE_INSENSITIVE_ALLELE` upper-cased (RM215), drugs in lower case (RM543) and DOIs and ontology CURIEs in key form (RM545), plus `genome_build` when non-default and `species` when stated | order-independent (sorted) | no (pre-resolution) | content-dedup key surviving recompile/metadata-strip. **Reference-independent, not build-independent** (RM36): identical rows on two assemblies are two different loci, so the declared build is content. Omitting the default build and an unstated species preserves earlier signatures. **Allele case is canonicalized, not preserved** (RM215): `ALLELE_PATTERN` is case-insensitive and the cell is stored verbatim, so `A/G`/`a/G`/`A/g`/`a/g` used to be four content identities for one heterozygote. The fold reaches the four columns whose validator *is* that grammar — walk `base.case_insensitive_allele_fields`, never a list — and deliberately not `ref`/`alts`, which are not grammar-checked at all. Upper-case preserved every published signature at RM215. **DOIs and ontology CURIEs** (RM545, 0.13) use the bare lower-case DOI token and sorted, comma-joined `PREFIX:accession` tokens. The prefix is upper-cased and its separator is always `:`. This [corrected derivation](INTEGRATION_0_13.md#corrected-derivations) changes signatures where the authored spelling differs. Only the hash input changes. Gene symbols keep their case. |
 | `resolution_signature(rows)` | resolution **facts** only (`RESOLUTION_FACT_FIELDS`) | order-independent | n/a | pins the resolved facts; producer-independent |
 | `frequency_signature(rows)` | frequency **facts** (`FREQUENCY_FACT_FIELDS`) | order-independent | n/a | pins the allele-frequency table |
 | `gene_metrics_signature(rows)` | gene-constraint **facts** (`GENE_METRICS_FACT_FIELDS`) | order-independent | n/a | pins the gene-constraint table |
@@ -2993,10 +2993,34 @@ consumer it is for.
   the ordered `Version` dataclass, `canonical_id(namespace, name, version)` → `namespace/name@version`,
   and the legacy `vN → N.0.0` coercion.
 
+### Module species (0.14, RM652)
+
+`ModuleSpecConfig` and `ModuleManifest` accept two optional fields beside `genome_build`.
+`species` is a positive integer NCBI taxon id, such as `9606` for human. `species_name` requires
+a stated id. Write a capitalized genus and lower-case epithet, optionally followed by a
+lower-case subspecies, with single spaces (`Homo sapiens`, `Canis lupus familiaris`).
+The label is checked for form only. A stated id contributes to `content_signature` even
+when the assembly implies the same id. The label never does. Neither changes `artifact.digest`.
+
+`manifest.write_manifest` omits each unstated key from the JSON. Only a module stating a
+species needs a newer reader to retain it. A 0.13 spec reader refuses the new fields and
+its manifest reader silently drops them. Reverse writes back only what the author stated.
+
+`manifest.ASSEMBLY_TAXA` maps `GRCh38`, `GRCh37` and `T2T-CHM13` to `9606` by exact spelling.
+`manifest.module_species(manifest)` returns a `SpeciesResult` without changing the manifest.
+`SpeciesResult.source` is bound to the three closed members of `VALID_SPECIES_SOURCES`
+(`species_source`). Read the first applicable row.
+
+| Evidence | `SpeciesResult.source` | `SpeciesResult.species` |
+| --- | --- | --- |
+| The author stated an id | `stated` | The author's id |
+| The assembly is known | `genome_build` | The id from the table |
+| Neither supplies an id | `unknown` | `None` |
+
 ## The output half — manifest models
 
 `manifest.py` holds the `manifest.json` contract. `ModuleManifest` is the root: `manifest_version` /
-`schema_version` (both `"1.0"`), `identity`, `display`, `genome_build`, curator/method/license/owner,
+`schema_version` (both `"1.0"`), `identity`, `display`, `genome_build`, `species?`, `species_name?`, curator/method/license/owner,
 `authors` + `authorship` (`Contribution`: `who`/`role`/`kind`), timestamps, `stats`, `compilation`,
 `inputs`, `content_signature?`, `artifact`, `logs`, `derived`, `provenance?`, `verification?`,
 `panel?`, `logo?`, `readme?`, `signature?`, and

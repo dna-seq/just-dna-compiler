@@ -32,7 +32,7 @@ from pathlib import Path
 import just_dna_format
 import pytest
 from just_dna_format.base import AuthoredModel, field_first_seen, since
-from just_dna_format.manifest import ModuleManifest, ProvenanceDoc, VerificationDoc
+from just_dna_format.manifest import ModuleManifest, ProvenanceDoc, SpeciesResult, VerificationDoc
 from just_dna_format.reference import _ALL_MODELS
 from just_dna_format.release_records import ReleaseRecord
 from just_dna_format.snapshot import SnapshotRelease
@@ -202,16 +202,20 @@ def test_the_registry_really_covers_the_authored_surface() -> None:
     which a new row model left out of the registry satisfies forever, and which the registry had
     already outgrown by seven models and a hundred fields. Now every model the package defines is
     accounted for exactly once: in the registry, inside a document the tooling writes, or a named
-    abstract base.
+    abstract base, or a read-time result that must stay out of the documents.
     """
     defined = _every_model_the_package_defines()
     registry = set(_ALL_MODELS.values())
     written = _reachable(_WRITTEN_DOCUMENTS)
     bases = {model for model in defined if model.__name__ in _ABSTRACT_BASES}
     assert {model.__name__ for model in bases} == set(_ABSTRACT_BASES), "a named base no longer exists"
-    unaccounted = defined - registry - written - bases
+    # A reading of a manifest is neither authored nor serialized. Keep that category disjoint
+    # so storing a derived answer in a document would fail this guard too.
+    readings = {SpeciesResult}
+    assert readings <= defined and readings.isdisjoint(registry | written | bases)
+    unaccounted = defined - registry - written - bases - readings
     assert not unaccounted, (
-        f"models in neither `_ALL_MODELS`, a written document, nor the named bases: "
+        f"models in neither `_ALL_MODELS`, a written document, the named bases or the read-time results: "
         f"{sorted(m.__name__ for m in unaccounted)} — add a table model to the registry"
     )
     assert registry <= defined, "the registry holds a model the package does not define"

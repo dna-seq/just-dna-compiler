@@ -295,3 +295,12 @@ Feature: The spec directory and the cells inside it
     And it states that "from 1.0 this is a compile refusal under strict"
     # Never a refusal before 1.0 (D9, Principle 3): the table predates 0.8, so a published module may hold
     # both rows. A table new in 0.8 or later keys canonically and refuses the pair as a duplicate.
+
+  # source: compiler/src/just_dna_compiler/compiler/validate.py
+  # anchor: _validate_spec
+  @code:unknown_genome_build @actionable @both_modes
+  Scenario: the format has no taxon for this assembly spelling
+    Given a module on CanFam3.1 with or without a stated species
+    When the author validates or compiles it in either mode
+    Then a warning says "unknown genome_build" and lists the known spellings
+    And the unfamiliar spelling alone never prevents compilation

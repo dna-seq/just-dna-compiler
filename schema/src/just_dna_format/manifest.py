@@ -17,8 +17,17 @@ extends it) can share one definition without pulling heavy transitive dependenci
 import re
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from just_dna_format.base import since, vocabulary
 from just_dna_format.identity import (
@@ -1994,6 +2003,43 @@ class Scoring(BaseModel):
     catalog_terms_signature: str | None = None
 
 
+#: Exact assembly spellings whose NCBI taxon the format knows, independent of resolution support.
+ASSEMBLY_TAXA: Mapping[str, int] = {"GRCh38": 9606, "GRCh37": 9606, "T2T-CHM13": 9606}
+
+#: Which evidence answered module_species, including the case where neither source answered.
+VALID_SPECIES_SOURCES: frozenset[str] = frozenset({"stated", "genome_build", "unknown"})
+
+
+def _species_name(value: str, info: ValidationInfo[object]) -> str:
+    # Both models declare species first so a label can only qualify an author's statement.
+    if info.data.get("species") is None:
+        raise ValueError("species_name requires species (the NCBI taxon id)")
+    if not re.fullmatch(r"[A-Z][a-z]+ [a-z]+(?: [a-z]+)?", value):
+        raise ValueError(
+            "species_name must have a capitalized genus, a lower-case epithet and optionally "
+            "a lower-case subspecies, separated by single spaces"
+        )
+    return value
+
+
+_TaxonId = Annotated[int, Field(strict=True, gt=0)]
+_SpeciesName = Annotated[str, AfterValidator(_species_name)]
+
+
+class SpeciesResult(BaseModel):
+    """The module's NCBI taxon and the source of that reading, never written back."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    species: _TaxonId | None
+    source: str = Field(json_schema_extra=vocabulary("species_source", VALID_SPECIES_SOURCES))
+
+    @field_validator("source")
+    @classmethod
+    def _check_source(cls, value: str) -> str:
+        return check_vocab(value, VALID_SPECIES_SOURCES, "source")
+
+
 class ModuleManifest(BaseModel):
     """Full module manifest (SPEC §4). Written next to the parquets as `manifest.json`."""
 
@@ -2008,6 +2054,22 @@ class ModuleManifest(BaseModel):
         description=(
             "Reference genome build. The reference compiler is GRCh38-bound — the digest is "
             "GRCh38-relative; other builds are recorded but not honored (RM15)."
+        ),
+    )
+    species: _TaxonId | None = Field(
+        default=None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Positive NCBI taxon id (9606 for human). Omitted from manifest.json when unstated "
+            "so only modules stating a species need a species-aware reader for this field."
+        ),
+    )
+    species_name: _SpeciesName | None = Field(
+        default=None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Optional binomial label for species, with an optional subspecies. Only its form is "
+            "checked. Omitted from manifest.json when unstated."
         ),
     )
     curator: str | None = None
@@ -2263,6 +2325,14 @@ class ModuleManifest(BaseModel):
     )
 
 
+def module_species(manifest: ModuleManifest) -> SpeciesResult:
+    """Read the stated taxon first, then the assembly's taxon, withholding an unknown answer."""
+    if manifest.species is not None:
+        return SpeciesResult(species=manifest.species, source="stated")
+    taxon = ASSEMBLY_TAXA.get(manifest.genome_build)
+    return SpeciesResult(species=taxon, source="genome_build" if taxon is not None else "unknown")
+
+
 def read_manifest(path: Path) -> ModuleManifest:
     """Load and validate a `manifest.json` from disk."""
     return ModuleManifest.model_validate_json(Path(path).read_text(encoding="utf-8"))
@@ -2274,10 +2344,13 @@ def write_manifest(manifest: ModuleManifest, path: Path) -> Path:
     # Reverse restores the authored keys, including an explicitly unknown digest. Preserve
     # which keys were omitted when the manifest crosses the JSON boundary.
     panel = manifest.panel_provenance
-    exclude = (
-        {"panel_provenance": set(PanelProvenance.model_fields) - panel.model_fields_set}
-        if panel is not None
-        else None
-    )
+    exclude: dict[str, set[str] | bool] = {}
+    if panel is not None:
+        exclude["panel_provenance"] = set(PanelProvenance.model_fields) - panel.model_fields_set
+    # Only the two new keys disappear when absent. Older fields retain their explicit nulls.
+    if manifest.species is None:
+        exclude["species"] = True
+    if manifest.species_name is None:
+        exclude["species_name"] = True
     path.write_text(manifest.model_dump_json(indent=2, exclude=exclude) + "\n", encoding="utf-8")
     return path

@@ -70,8 +70,9 @@ looks the name up, not the package.
   `pydantic` + `cryptography` by charter. **It does not fold `defaults:`** — that is per row and is
   `spec_tables` below; the pairing is `load_spec` for the yaml's blocks, `spec_tables` for the rows.
 - **`spec_tables(spec_dir) -> tuple[dict[str, list[BaseModel]], str]`** — the parsed, **defaults-folded**
-  rows `content_signature` hashes, plus the declared build. `content_signature` is exactly this plus the
-  hash, so anything finer than a whole-module digest — per-table, per-row, *what moved between two
+  rows `content_signature` hashes, plus the declared build. To reproduce the digest with the format
+  helper, also pass `species=load_spec(spec_dir / "module_spec.yaml").species` (0.14, RM652).
+  Anything finer than a whole-module digest — per-table, per-row, *what moved between two
   versions* — builds on these rows instead of restating the roster and the fold (S53). Same
   `ValueError`-on-invalid-CSV contract. **The fold is why this returns the finished mapping rather than
   exporting the pieces:** a caller hashing `load_csv_rows` output directly gets a *different* digest for
@@ -2119,7 +2120,8 @@ A bare parquet directory, an older manifest or an explicit change of build suppl
 - **Recovered from `manifest.json` (RM241): every spec field the artifact carries.**
   `REVERSE_RECONSTRUCTED` in `compiler/reverse.py` lists them — the `module:` block's display fields
   (`manifest.display`), `version` (`identity`, pre-coercion spelling first, RM103), `genome_build`,
-  the defaults' `curator`/`method`, `license`, `weighting`, `authorship`, `authority_precedence` and
+  `species` and `species_name` when stated, the defaults' `curator`/`method`, `license`, `weighting`,
+  `authorship`, `authority_precedence` and
   `panel` — and `REVERSE_EXCLUDED` names the rest with a reason, under a test that walks the spec
   models and asserts the two sets cover every field. The README, logo, `provenance.json` and every
   shipped log (`reverse.shipped_files`, RM364 for the last two) are copied byte for byte after a hash
@@ -2282,6 +2284,18 @@ the concrete form of the standing rule: never derive an emitted row or a manifes
 
 ## Warning texts a consumer keys on
 
+### Species and assembly (0.14, RM652)
+
+Validate and compile use the same checks before creating the output directory. The format
+matches the stored `genome_build` exactly, including the default `GRCh38`. Knowing a build's
+species does not extend resolution beyond GRCh38.
+
+| Finding | Pinned fragment | Effect in both modes |
+|---|---|---|
+| `unknown_genome_build` | “unknown genome_build” | Warn once and list the known spellings, even with a stated species. Check for a typo. A real unlisted assembly can still compile under `strict`. |
+| Conflicting taxon | “disagrees with genome_build” | Refuse a stated `species` that differs from the assembly's taxon. The message gives both ids. |
+| Label alone | “species_name requires species” | Refuse at load. A build inference cannot supply the author's missing id. |
+
 ### Scored models (0.12, RM542)
 
 | Code | Pinned fragment | Meaning in both modes |
@@ -2367,7 +2381,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **spec directory / `module_spec.yaml`** — `table_file_misplaced`, `table_file_near_miss`,
   `sidecar_spelling_deprecated`, `module_version_coerced`, `panel_block_deprecated`,
   `panel_unmatched_not_requested`, `panel_unmatched_has_rows`, `log_file_not_shipped`
-- **coordinates and the build** — `non_grch38_variant_keys`, `contig_ploidy_undecidable`,
+- **coordinates and the build** — `unknown_genome_build`, `non_grch38_variant_keys`, `contig_ploidy_undecidable`,
   `contig_ploidy_mismatch`
 - **resolution** — `resolution_disabled`, `resolution_not_injected`, `resolution_skipped_cross_build`,
   `positional_identity_contradicted`, `positional_rows_unjoinable`, `rsid_unresolved`,

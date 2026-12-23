@@ -4294,6 +4294,15 @@ with no recompile, a consumer that wants only an author's statement can tell the
 `species` stays unknown (`@derived-not-stored`). The species is the taxon id; the binomial label is outside
 `content_signature`, so respelling it moves nothing.
 
+**Built (2026-12-23, on the `0.14` branch).** The spec and manifest carry an optional taxon id and
+label. Reverse restores both when stated. Only the stated id enters content identity. Validate and
+compile refuse a conflict with a known assembly and warn on an unknown spelling in either mode.
+`module_species` reports the stated id, the assembly's id or unknown without writing an inference.
+The change adds neither label-to-id verification nor resolution on other assemblies.
+
+**Residuals** RM664 (a module compiled with an injected authority key is stamped with a signature its
+reverse does not reproduce; this build keeps that fallback for a module stating no species).
+
 ## RM653 — a published classification model cannot state a one-versus-rest fit, the probability below which it makes no call, or its accuracy per class
 
 **Severity** low · **Status** open — **a minor, decided: part 2 in 0.14, parts 1 and 3 in the even minor after it (0.16)** (sized by the pm 2026-12-23: the call floor is one optional column and rides the `meta.csv` lane; no published model in hand can use the other two) · proposed (a new `link` member, an optional `meta.csv` column, and a per-class reference statistic; a feature, so an even minor; the pm sizes which) (S251, antonkulaga on [dna-seq/just-dna-compiler#55](https://github.com/dna-seq/just-dna-compiler/issues/55), 2026-12-23, for just-dna-curation) · **Owner** format (`scoring`, `MetaRow`), compiler (the model checks and the round trip) · *related* RM542, `@vocabulary-on-field`, `@optional-column-legal`, `@field-description-is-a-claim`

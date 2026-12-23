@@ -1464,6 +1464,8 @@ def _build_manifest(
             color=module.color,
         ),
         genome_build=config.genome_build,
+        species=config.species,
+        species_name=config.species_name,
         curator=config.defaults.curator,
         method=config.defaults.method,
         stats=Stats(

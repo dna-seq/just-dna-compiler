@@ -90,6 +90,8 @@ REVERSE_RECONSTRUCTED: frozenset[str] = frozenset(
     {
         "schema_version",
         "genome_build",
+        "species",
+        "species_name",
         "panel",
         "panel_provenance",
         "authorship",
@@ -136,6 +138,8 @@ REVERSE_MANIFEST_RECONSTRUCTED: frozenset[str] = frozenset(
         "identity",
         "display",
         "genome_build",
+        "species",
+        "species_name",
         "curator",
         "method",
         "license",
@@ -521,7 +525,8 @@ def reverse_module(
     **Every `module_spec.yaml` field the artifact carries is written back (RM241)**, and
     `REVERSE_RECONSTRUCTED` / `REVERSE_EXCLUDED` say which those are. The spec's metadata reaches the
     artifact through `manifest.json` and no parquet column: the `module:` block's display fields
-    (`manifest.display`), `version` (`identity`), `genome_build`, the defaults' `curator`/`method`,
+    (`manifest.display`), `version` (`identity`), `genome_build`, stated `species` and `species_name`,
+    the defaults' `curator`/`method`,
     `license`, `weighting`, `authorship`, `authority_precedence` and `panel`. The README and logo the
     compile shipped beside the parquets are copied back byte for byte, after a hash check against the
     manifest. Each value is taken in the same order: **an explicit argument, then the manifest, then
@@ -583,7 +588,9 @@ def reverse_module(
     if module_name is None:
         module_name = _module_name_from_parquets(parquet_dir) or parquet_dir.name
     if genome_build is None:
-        genome_build = (manifest.genome_build if manifest is not None else None) or "GRCh38"
+        # Even an empty spelling is an unknown build. Substituting GRCh38 could turn a
+        # nonhuman statement into a contradiction on the next compile.
+        genome_build = manifest.genome_build if manifest is not None else "GRCh38"
     if version is None and manifest is not None:
         version = manifest.identity.version_coerced_from or manifest.identity.version
 
@@ -650,6 +657,10 @@ def reverse_module(
     # The advisory blocks, copied through from the manifest the compile copied them into, and each
     # written only when the module carried it, so a module without one reverses to a spec without one.
     if manifest is not None:
+        if manifest.species is not None:
+            spec["species"] = manifest.species
+        if manifest.species_name is not None:
+            spec["species_name"] = manifest.species_name
         if manifest.panel_provenance is not None:
             spec["panel_provenance"] = manifest.panel_provenance.model_dump(mode="json", exclude_unset=True)
         if manifest.panel is not None:

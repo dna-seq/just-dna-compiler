@@ -78,7 +78,13 @@ from just_dna_compiler.compiler.fact_checks import (
     _cross_check_opentargets,
     split_cited_literature,
 )
-from just_dna_compiler.compiler.load import _load_csv_rows, _load_yaml, content_signature, load_authored_table
+from just_dna_compiler.compiler.load import (
+    _load_csv_rows,
+    _load_yaml,
+    _signature_for_config,
+    content_signature,
+    load_authored_table,
+)
 from just_dna_compiler.compiler.manifest import (
     UNCLOSED_PHRASE,
     _build_manifest,
@@ -1141,7 +1147,14 @@ def compile_module(
         provenance=provenance,
         logo=logo,
         readme=readme,
-        content_sig=content_signature(spec_dir),
+        # Before 0.14 the signature reader saw the original YAML even when compilation stripped
+        # registry keys. Preserve that fallback for legacy inputs. A stated taxon must travel with
+        # the validated build and defaults or the unstripped read would silently lose all three.
+        content_sig=(
+            content_signature(spec_dir)
+            if authority_keys is not None and config.species is None
+            else _signature_for_config(spec_dir, config=config)
+        ),
         resolution_mode=resolution_mode,
         fully_resolved=fully_resolved,
         resolution_subjects=resolution_subjects,

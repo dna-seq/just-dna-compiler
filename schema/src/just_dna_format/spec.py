@@ -52,6 +52,8 @@ from just_dna_format.manifest import (
     GenePanelSpec,
     PanelProvenance,
     Weighting,
+    _SpeciesName,
+    _TaxonId,
 )
 from just_dna_format.normalize import normalize_version, reject_authority_keys
 from just_dna_format.spelling import DOI_PATTERN, VALID_CHROMOSOMES, ChromCell, doi_key
@@ -476,6 +478,22 @@ class ModuleSpecConfig(BaseModel):
             "`artifact.digest` is GRCh38-relative. A GRCh37/T2T build is recorded verbatim but not "
             "honored (positions are not re-resolved per build, and rsid↔coord consistency is not "
             "checked cross-build). Build-aware identity/resolution is RM15 (other-builds-support)."
+        ),
+    )
+    species: _TaxonId | None = Field(
+        default=None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Positive NCBI taxon id (9606 for human). Omitted from manifest.json when unstated "
+            "so only modules stating a species need a species-aware reader for this field."
+        ),
+    )
+    species_name: _SpeciesName | None = Field(
+        default=None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Optional binomial label for species, with an optional subspecies. Only its form is "
+            "checked. Omitted from manifest.json when unstated."
         ),
     )
     panel: GenePanelSpec | None = Field(

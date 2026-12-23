@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM652: a module can state its species and an unknown build warns (a minor, for 0.14)
+
+Authors can give an NCBI taxon id in `species` and a display label in `species_name`.
+Validate and compile refuse an id that disagrees with a known assembly. An unknown spelling
+warns in both modes. The manifest and reverse preserve each stated value and omit absent
+keys. Only the id enters `content_signature`. Readers can ask `manifest.module_species`
+for the taxon and tell an author's statement from an assembly inference or an unknown answer.
+
 ## 2026-12-23 — RM587: selector counts join the ordinary meta rows even among rules (a minor, for 0.14)
 
 The manifest now indexes `meta.parquet` directly, skipping rule rows. A count and a

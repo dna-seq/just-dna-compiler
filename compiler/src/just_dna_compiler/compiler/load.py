@@ -434,7 +434,8 @@ def spec_tables(spec_dir: Path) -> tuple[dict[str, list[BaseModel]], str]:
     hand-editable table a licence audit sends an author looking for.
 
     Raises `ValueError` if a present data CSV fails validation, exactly as `content_signature` does:
-    the contract carries over unchanged, because that function is now this one plus the hash.
+    the contract carries over unchanged. For the full hash also pass the stated species from
+    `load_spec` to the format helper. This public pair keeps its original shape.
     """
     spec_dir = Path(spec_dir)
     # The declared build is part of the content, not metadata about it: identical coordinate rows on
@@ -442,6 +443,12 @@ def spec_tables(spec_dir: Path) -> tuple[dict[str, list[BaseModel]], str]:
     # format default — this function raises on an invalid *data* CSV, and an unreadable yaml is
     # `validate_spec`'s finding to report, not this one's.
     config, _, _ = _load_yaml(spec_dir / "module_spec.yaml")
+    return _spec_tables(spec_dir, config=config)
+
+
+def _spec_tables(
+    spec_dir: Path, *, config: ModuleSpecConfig | None
+) -> tuple[dict[str, list[BaseModel]], str]:
     declared_build = config.genome_build if config else DEFAULT_GENOME_BUILD
     kinds: list[tuple[str, type[BaseModel]]] = [
         ("variants.csv", VariantRow),
@@ -485,7 +492,15 @@ def content_signature(spec_dir: Path) -> str:
     folded into each variant row first (`_resolve_spec_defaults`, RM37), because a value written once
     under `defaults:` and the same value written on every row are the same content.
 
-    This is `spec_tables` plus the hash and nothing else, so a consumer wanting the rows behind the
-    digest — per-table or per-row work — calls that instead of restating the roster and the fold (S53).
+    This hashes the `spec_tables` pair plus a stated species. A consumer wanting the rows behind
+    the digest calls that instead of restating the roster and the fold (S53).
     """
-    return _content_signature(*spec_tables(spec_dir))
+    spec_dir = Path(spec_dir)
+    config, _, _ = _load_yaml(spec_dir / "module_spec.yaml")
+    return _signature_for_config(spec_dir, config=config)
+
+
+def _signature_for_config(spec_dir: Path, *, config: ModuleSpecConfig | None) -> str:
+    """Use the same YAML reading for the defaults, build and species, including after authority stripping."""
+    tables, build = _spec_tables(spec_dir, config=config)
+    return _content_signature(tables, build, species=config.species if config is not None else None)

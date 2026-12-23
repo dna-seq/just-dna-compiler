@@ -16,7 +16,7 @@ from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.keys import KeyVariant, key_variant
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
-from just_dna_format.manifest import PanelProvenance
+from just_dna_format.manifest import ASSEMBLY_TAXA, PanelProvenance
 from just_dna_format.meta import MetaRow
 from just_dna_format.overrides import (
     LOSSY_OVERLAY_TABLES,
@@ -451,6 +451,22 @@ def _validate_spec(
     # failed to load, and the format's own default is the honest answer there — `validate` reports every
     # problem it can rather than stopping at the first, so the rows still have to be loaded somehow.
     declared_build = config.genome_build if config else DEFAULT_GENOME_BUILD
+    if config is not None:
+        taxon = ASSEMBLY_TAXA.get(declared_build)
+        if taxon is None:
+            all_warnings.append(
+                CodedWarning(
+                    "unknown_genome_build",
+                    f"module_spec.yaml: unknown genome_build {declared_build!r}. "
+                    f"Known spellings ({len(ASSEMBLY_TAXA)}): {', '.join(sorted(ASSEMBLY_TAXA))}. "
+                    "Check the spelling. The format cannot verify the species for this build.",
+                )
+            )
+        elif config.species is not None and config.species != taxon:
+            all_errors.append(
+                f"module_spec.yaml: species {config.species} disagrees with genome_build "
+                f"{declared_build!r} (NCBI taxon {taxon})."
+            )
 
     # A module composes from optional table kinds (RM2): variants.csv is no longer mandatory — a PGx /
     # PharmGKB / PRS module carries only its own table(s). Load whatever is present.
