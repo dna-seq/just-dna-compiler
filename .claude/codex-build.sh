@@ -188,7 +188,10 @@ accept)
     : > "$logs/accept.out"
     CODEX_BUILD_CLONE="$CLONE" LOGS="$logs" WT="$wt" setsid nohup sh -c '
         echo $$ > "$LOGS/accept.pid"
-        sh "$LOGS/accept-run.sh" accept-run "$WT" "$@" > "$LOGS/accept.out" 2>&1
+        # The first line names this run, so .claude/watch-builds.sh keys its ending on the run, not on the
+        # log'"'"'s mtime (2026-12-22: a finished red log was said again, as new, when the next acceptance began).
+        echo "accept start $(date -u +%Y-%m-%dT%H:%M:%SZ) pid $$" > "$LOGS/accept.out"
+        sh "$LOGS/accept-run.sh" accept-run "$WT" "$@" >> "$LOGS/accept.out" 2>&1
         echo "accept exit $?" >> "$LOGS/accept.out"
         rm -f "$LOGS/accept.pid"
     ' sh "$@" > /dev/null 2>&1 < /dev/null &
