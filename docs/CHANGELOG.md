@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM647 part 1: the dbSNP history lane reads a bare number as the rsID it names (a patch)
+
+`dbsnp_history._lookup` dropped the first two characters of whatever it was asked, so `12345` answered rs345's
+record through `check_rsids`, `classify_rsid` and `lookup_variant` (the registry met it in production). It now
+reads an asked id as every other keyed reader does, so `12345`, `RS12345` and ` rs12345` are rs12345. Declaring
+the compare in `KEY_COMPARES` (parts 2 and 3) stays for 0.14.
+
 ## 2026-12-23 — a 0.12.x enricher still imports under the 0.13 format and compiler (review round 1 C1, for 0.13)
 
 RM544 made six private cross-tier names public (`bin_groups`, `release_from_object`, `restamp_for_build`,
