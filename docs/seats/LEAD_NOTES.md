@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 23:24 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 23:24 UTC; In flight updated 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -11,13 +11,16 @@ Reviews in `data/interim/review-014-*.md`; item briefs in `data/interim/items014
 
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept NAME`; refuses while another runs; the
   `builds` watcher says when one ends). Land 0131-* on main, 014-* on 0.14 with `.claude/land-build.sh WT TARGET_WT
-  MSGFILE PATH...`; ff `.worktrees/014` to `origin/0.14` first, push `git push origin HEAD:0.14`; rerun the merge's
-  touched tests to a file, test `$?`, then push.
-  1. **014-rm647** (d9721aa7): acceptance suite/lint/format/keytypes/mypy green, docs step running at 23:24. Green → land.
-  2. **0131-compiler** (839ef1c3, accepted on read): merge main in first.
-  3. **0131-clients** (977a0c2f, round 3 read).
-  4. **014-rm594** (60ad749d, reviewed).
-  5. **014-pgs** (round 2 a9b43d10 + doc fixes 5d29305e, checked ready: `review-014-pgs-r3.md`; Residuals none).
+  MSGFILE PATH...` (a committed build still needs one PATH, e.g. docs/ROADMAP.md); ff `.worktrees/014` to `origin/0.14`
+  first, push `git push origin HEAD:0.14`; rerun the merge's touched tests to a file, test `$?`, then push.
+  0. **014-rm647 landed** on 0.14 (20068926, 2026-12-23 23:46 UTC).
+  1. **0131-compiler** (main merged in, 39969008): acceptance running since 23:39 UTC. Green → land on main.
+  2. **0131-clients** (977a0c2f, round 3 read).
+  3. **014-rm594** (60ad749d, reviewed).
+  4. **014-pgs** (round 2 a9b43d10 + doc fixes 5d29305e, checked ready: `review-014-pgs-r3.md`; Residuals none).
+  5. **014-rm642** (1eecb11a, read; cpic tests 332 passed). 6. **014-rm658** (0ba867e6, read; residual filed as
+     RM668 on main 3746c978, pm asked to size it, 654502147): merge main into 0.14 before landing it, or
+     `test_closure_residuals` finds RM668 unhomed.
 - **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it; rm652 HELD by the pm):**
   - **014-rm652 round 2** running (`items014/item-rm652-r2.md`, brief `.worktrees/014-rm652/data/interim/brief-r2.md`,
     out `codex-out/014-rm652-r2`): RM652's four amendments + RM666; contigs from `items014/assemblies-ncbi-2026-12-24.json`.
@@ -25,12 +28,12 @@ Reviews in `data/interim/review-014-*.md`; item briefs in `data/interim/items014
   - The § 12 proof example (a dog variant above chr22) waits on the pm's pick (asked 654493753); default: built
     without it, added when named.
 - **Raw builds to review** (Opus first read, brief it like `review-014-rm625` was; judge P3/P7/content_signature yourself):
-  - **014-rm625** b263d046: review running → `review-014-rm625-r1.md`. Ruled: an HLA name the model accepts is written
-    (the entry wrongly said the model refuses `*57:01`); the build's invented HLA skip (pgx_draft.py ~263) and its
-    `to file` residual go in round 2.
-  - **014-rm533** 6a207a25 (just ended): residual = the ClinPGx evidence-level check does not match carrier rows to
-    ClinPGx's `del` spellings (one conflict, two unmatched): judge whether it is RM533's or a new RM. Must not respell
-    shipped `CTT/CTT` rows.
+  - **014-rm625 round 2 running** (`items014/item-rm625-r2.md`, out `codex-out/014-rm625-r2`): review r1's H, A, B,
+    C, E, F, and D ruled: the CPIC slice in `assets/` the r1 brief asked for. Correspondence told S238's reply is wrong on
+    `*57:01` (654502463).
+  - **014-rm533** 6a207a25: Opus review running → `review-014-rm533-r1.md`. Ruled: the evidence-level check's miss of
+    the carrier spellings is RM533's own (a widening is not done while a caller matches the narrow thing), so it goes
+    in round 2 with the review's findings. Must not respell shipped `CTT/CTT` rows.
 - **Codex builds running:** 014-rm496 round 1 (`items014/item-rm496-r1.md`; its half-2 Residuals are `to file`: file
   each with `.claude/file-item.py` on main before landing); 014-rm658, 014-rm642 (started 22:55); 014-rm665 and
   **0131-patches** off main (RM661 + RM664; RM664 touches the hash rm652 r2 touches: expect a conflict merging main
