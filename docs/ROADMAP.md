@@ -3909,8 +3909,7 @@ by table and index, including TPMT *2 when the SNP core also cites its withdrawn
 compile uses the same exclusions. The loader already leaves malformed rows out. The symbolic
 and coordinate checks still run again for the count. No definition is rewritten.
 
-**Residuals** to file: record refused row indices in `_check_symbolic_alleles` to remove the
-extra symbolic scan, and in `_check_build_coordinates` to remove the per-row coordinate checks.
+**Residuals** won't fix — the second symbolic scan calls the very predicate the refusal calls, so the two cannot drift · won't fix — the per-row coordinate check reads the rows after the fill, which the load-time check never sees
 
 ## RM636 — a haplotype site with no `ref` is silent when resolution was absent, disabled or skipped for another build
 
