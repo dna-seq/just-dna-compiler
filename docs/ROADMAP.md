@@ -4178,11 +4178,11 @@ stale-pin wording remains for a changed quote count.
 
 The shared dbSNP client remembers omitted UIDs and raises when a later call contains only
 those UIDs. Currency consults history for each omission as on a failed request. A partial
-check counts every requested rsID and warns once in both modes about those still unanswered.
-The record's detail is unchanged. No public fields, statuses or storage formats changed.
+check counts every requested rsID, warns once in both modes about those still unanswered, and
+names them in the `rsid_currency` record's existing `detail` (the lead, review round 2). No
+public fields, statuses or storage formats changed.
 
-**Residuals** to file: Name unanswered rsIDs in the detail of a partially answered
-`rsid_currency` record in `enrich/verification_records.py`.
+**Residuals** none.
 
 
 ## RM652 — a module cannot state its species, and any `genome_build` string compiles

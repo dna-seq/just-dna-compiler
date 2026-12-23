@@ -317,6 +317,7 @@ def test_partial_summary_withholds_dbsnp_verdict(
             checks = {r.check: r for r in read_verification(spec / "verification.json").records}
             assert checks["rsid_currency"].subjects == len(rsids)
             assert checks["rsid_currency"].findings == 0
+            assert checks["rsid_currency"].detail == f"dbSNP left 1 rsID(s) unanswered: {rsids[1]}"
             assert [msg for msg in caplog.messages if "dbSNP left" in msg] == [
                 f"dbSNP left 1 rsID(s) unanswered in the currency check: {rsids[1]}"
             ]

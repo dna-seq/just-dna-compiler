@@ -120,6 +120,7 @@ def _verification_records(
     placement: PlacementCheck,
     currency: CurrencyCheck | None,
     rsid_unanswered: tuple[str, str] | None = None,
+    rsid_partial: str | None = None,
     hla: HlaAssignmentCheck | None = None,
     written_only: bool = False,
     clin_sig_misses: Sequence[tuple[str, str]] = (),
@@ -438,6 +439,7 @@ def _verification_records(
                 subjects=rsid_subjects,
                 findings=rsid_findings,
                 source="dbsnp",
+                detail=rsid_partial,
             )
         )
     # rsID ↔ coordinate. This tier's half of a question the compiler asks too (`resolution._verify`

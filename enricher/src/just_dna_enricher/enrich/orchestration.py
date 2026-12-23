@@ -2791,6 +2791,9 @@ def _run_enrichment(
     # Why dbSNP never answered, when it did not (RM361): the record is then a skip, never `ran` over
     # subjects nobody asked about with zero findings.
     rsid_unanswered: tuple[str, str] | None = None
+    # The rsIDs dbSNP withheld from an otherwise answered batch (RM651): the record ran, and its
+    # detail names what it could not ask, so a partial check never reads as a whole one.
+    rsid_partial: str | None = None
     if verify_rsids and not offline:
         # The rows the table carries, and every rsID a meta.csv member names (0.8): one variant under
         # two keys is a meta-table disagreement hidden as a difference, and NCBI is the merge oracle.
@@ -2815,6 +2818,7 @@ def _run_enrichment(
             statuses = [by_id[rs] for rs in asked if rs in by_id]
             unanswered = [rs for rs in asked if rs not in by_id and rs not in undecided]
             if unanswered:
+                rsid_partial = f"dbSNP left {len(unanswered)} rsID(s) unanswered: {examples(unanswered)}"
                 logger.warning(
                     "dbSNP left %d rsID(s) unanswered in the currency check: %s",
                     len(unanswered),
@@ -3497,6 +3501,7 @@ def _run_enrichment(
                 rsid_subjects=len(asked),
                 rsid_findings=len({s.rsid for s in [*stale_rsids, *rsid_warnings]} & set(asked)),
                 rsid_unanswered=rsid_unanswered,
+                rsid_partial=rsid_partial,
                 written_only=verify_written_only,
                 pairs=pair_check,
                 pair_release=run_label(cache_release, check_rows, "cache"),
