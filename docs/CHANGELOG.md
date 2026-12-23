@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM628: consumers can read the Hub's release and tell why cache verification withheld an answer (a minor, for 0.14)
+
+`download.published_release(lane)` returns the label the Hub publishes before a consumer spends
+a pull. An unstated label gives `None` and a failed query raises `OSError`. Each `cannot_say` row
+from `verify_lane` now carries a `cause` from `VERIFY_CAUSES`. When the Hub changes `release.json`,
+the row's `published` label distinguishes another release from a rewrite under the same label
+without a second query by the caller. The CLI still prints the human-readable reason.
+
 ## 2026-12-23 — RM626: `draft-model-terms` reads an estimate and its interval in one cell (a minor, for 0.14)
 
 Use `--packed coefficient` to draft `-0.12` from Bell 2021’s `-0.12 (-0.14, -0.097)`. Repeat the

@@ -27,11 +27,22 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Set | New member | What it was before |
 | --- | --- | --- |
+| `download.VERIFY_CAUSES` | `another_release` | new set |
+| `download.VERIFY_CAUSES` | `hub_unavailable` | new set |
+| `download.VERIFY_CAUSES` | `local_unreadable` | new set |
+| `download.VERIFY_CAUSES` | `no_pull_record` | new set |
+| `download.VERIFY_CAUSES` | `release_rewritten` | new set |
+| `download.VERIFY_CAUSES` | `unattested` | new set |
 
 ### New public names and fields
 
 | Name | Package | What it answers |
 | --- | --- | --- |
+| `download.published_release(lane)` (RM628) | enricher | The Hub's label, or `None` if unstated. A failed query raises `OSError`. |
+| `download.VERIFY_CAUSES` | enricher | The closed set of causes listed above. |
+| `CacheFileVerification.cause` | enricher | Why `verify_lane` answered `cannot_say`, otherwise `None`. |
+| `CacheFileVerification.published` | enricher | The pinned Hub label for `another_release` and `release_rewritten`, otherwise `None`. |
+
 | `draft_model_terms(packed=…)`, `draft-model-terms --packed FIELD`, `SupplementDraftResult.packed_cells` | enricher | RM626. Name each numeric field that may contain an estimate with its interval. The count covers checked intervals only. Plain numbers still read as usual. |
 
 ### Corrected derivations

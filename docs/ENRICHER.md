@@ -3329,6 +3329,28 @@ of frozen `download.CacheFileVerification` results, each with the cache-relative
 `reason` and `reference`. An absent lane yields an empty tuple. The answers in
 `download.VERIFY_ANSWERS` are `equal`, `differs`, `missing` and `cannot_say`.
 
+To check the Hub before pulling, pass the same `CacheLane` to
+`download.published_release(lane) -> str | None` (0.14, RM628). It uses the lane's label reader
+on the published description, including Ensembl's fallback to `manifest.json`. It returns
+`None` when the repository states no label and raises `OSError` when the Hub could not be asked.
+A lane with no repository in `SNAPSHOT_REPO_IDS` raises `ValueError` before any Hub access.
+
+On every `cannot_say` row from `verify_lane`, `CacheFileVerification.cause` names the finding
+and `reason` explains it for a person. `CacheFileVerification.published` holds the Hub label
+only for `another_release` and `release_rewritten`. When the description digest changes, verify
+reads the published label once for the lane at the same commit as the listing. Both fields
+default to `None` and stay `None` for definite answers and for a lookup failure reported by
+`verify_lanes` before it can check any file.
+
+| `download.VERIFY_CAUSES` member | What prevented verification and what to do |
+| --- | --- |
+| `another_release` | The Hub publishes a different label. Pull again to follow that release. |
+| `hub_unavailable` | The Hub query failed. Check access and retry. |
+| `local_unreadable` | A local path, file or group record cannot be read safely, or an interrupted pull left the wrong description on disk. Repair the local copy or finish the pull. |
+| `no_pull_record` | No usable record identifies the files pulled. Use `cache pull` in a fresh directory to obtain a recorded copy. |
+| `release_rewritten` | The Hub changed `release.json` under the same label. Inspect the revised description. |
+| `unattested` | The listing, manifest or pull record lacks a usable digest, release label or attestation for the files. Withhold judgment until that evidence is available. |
+
 
 ## The drafting scaffold — what every provider shares, and what it is allowed to differ on (RM228)
 
