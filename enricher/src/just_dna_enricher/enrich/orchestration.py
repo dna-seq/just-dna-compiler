@@ -1005,7 +1005,7 @@ def _run_enrichment(
         )
 
     # Every table that can ask for a coordinate, not just variants.csv (a PGx module has none).
-    authored_rows = _subject_rows(spec_dir, variants, genome_build)
+    authored_rows = _subject_rows(spec_dir, variants, genome_build, recorded_rows=recorded_rows)
     subjects = _deduplicated(authored_rows)
     haplotype_alts = _haplotype_alts(authored_rows)
     # Read off the recorded rows before anything below edits one, and out of every count below (RM569).
