@@ -93,9 +93,11 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   `.worktrees/013-r1c4c5`). Then round 2 once, on the diff since 9ebfd412, beside the sweep and the docs pass; no new
   blocker means cut and release (the person, via the pm 654162506: go straight through 0.13's cut and release, then
   0.14's build and cut; publishing 0.14 stays the person's).
-- **0.14 builds:** RM626 accepted next (`014-rm626`, eda9bc84, acceptance started 04:00 UTC); RM628 round 2 running
-  (round 1 ceb1507c had 20 causes, one per site; round 2 collapses them to one per remediation); RM633 run 2 (the
-  brief now lists `orchestration._RecordedEutils`); RM583 running. RM620 after RM626 lands.
+- **0.14 builds** (state at 03:55 UTC, whole in the handoff `data/interim/lead-handoff-2026-12-23.md`): main merged in
+  (10e974f8). RM626 committed eda9bc84, acceptance running; RM583 committed 44fa8b03, acceptance next; RM628 round 2
+  (collapse 20 site causes to one per remediation); RM633 round 2 (a public `esummary_answers`, `replayed None` for a
+  client that cannot say); the meta.csv lane's item is written (`items014/item-meta.md`), held for load. RM620 after
+  RM626 lands.
 - **RM647 part 1 landed on main** (115b1324, a patch; its Built paragraph went into the pm's 856219a2 through the shared
   index). Parts 2 and 3 are 0.14's.
 - **0.13: who may set `pathogenic`/`benign` recorded** (c3627bb7 on 0.13, merged into 0.14 436def2b): SCHEMAS.md lists
