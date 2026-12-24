@@ -229,7 +229,8 @@ Open, in order:
    (0.15), RM681 (patch after 0.13.2), just-prs told. S266 just-prs jdf1: RM682 (a minor proposed) + its PGS mapping
    question with the pm (654778956), owed back to just-prs. S267 lite per-species sources + S268 forge #63 (Ensembl
    by species): RM683 (a minor proposed), RM684 (fully_resolved True on all-declined, 0.14 preview triage). Owed: the
-   pm's placements to just-prs, both lite seats and the curators. **longevity-loci** added to the subscriber list on
+   pm's placements to just-prs, both lite seats and the curators. **Done 2026-12-24 ~21:10 CET** (the pm 654779731, 9d0fb702; Update lines 994d967c): just-prs
+   654781139, lite 654781224 (secretary) + 654781250, curators via module-creator 654781301. **longevity-loci** added to the subscriber list on
    desk #925's default (e6fe74d9); it got 0.13.1 and the 0.14 preview late (654777525); #925 updated.
 0bi. **Desk #571 answered 1 (2026-12-24)**: status comments posted on forge #53, #54 (open: RM496 0.14, RM497 parked), #56, #57, #58 (shipped, closed); recorded on #571, taken.
 0bh. **S264 placements relayed 2026-12-24** (654735859 → 654736694): RM679 holds the 0.14 cut (items 2, 4-7); page fixed (1, 3, 8).
@@ -238,7 +239,9 @@ Open, in order:
    (02:00 UTC):** read desk #957 and #996 for any word; then post #957's two drafts (#59 as closing comment, closing it
    as a duplicate; #55) and #996's four (#60, #61, #62 in its body; #63 in its comment 8043880988) with `gh issue comment`, record each with
    `post.py --issue N --upstream URL`, take both items. A background timer was set in this session; a new holder acts
-   from this line. #996 needed `--override`: ask.py's not-a-question filter refuses this pattern; filed as kit #1801.
+   from this line. The #63 draft was revised to the pm's sizing in #996 comment 8044114506 (the old one said RM684 withholds
+   the flag); the 03:00 run posts the revision. Drafts extracted verbatim to session 733c4cea's scratchpad `forge/`, re-extract
+   at the deadline (`extract.py`) and guard each post on no seat comment yet. #996 needed `--override`: ask.py's not-a-question filter refuses this pattern; filed as kit #1801.
 0bf. **lite asked ETAs 2026-12-24** (654690230): the lead's (654690959) relayed (654691171): rm652 on 0.14 ~15:30 UTC,
    rm667 ~17:30 UTC, 242dc246 still fine; 0.14.0 no earlier than ~12-29, likely early January. Species merged: 0.14 tip
    537133a5 sent to both lite seats (654765443, 654765472) as untested. **Owed:** confirm to both when the lead says its
