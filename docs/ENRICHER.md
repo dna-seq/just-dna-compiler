@@ -9142,6 +9142,11 @@ On plans and queries alike, `ExpressionResult.estimated_snvs` and `ExpressionRes
 price the full interval at three substitutions per base and the measured throughput of 1,091 SNVs/s.
 Both are `None` when the interval could not be resolved or the run stopped before resolving it.
 
+If no Atlas client is available, both the plan and the query raise `ExpressionError` after pricing
+the interval (RM665). Catch it as `error` and read `error.result` for the interval, `estimated_snvs`,
+`estimated_seconds` and warnings so far. This `ExpressionResult` has `planned=False` because the
+query could not run. For every other refusal, `ExpressionError.result` is `None`.
+
 ### `atlas generate` — the bindings, and why neither the sources nor the generated code is committed (RM192, RM196)
 
 `uv add alphagenome` costs **550 MB and 47 packages** against a tier whose entire runtime list is

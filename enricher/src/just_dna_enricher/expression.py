@@ -151,6 +151,10 @@ WITHHELD_REASONS: tuple[str, ...] = (
 class ExpressionError(RuntimeError):
     """This pass could not do its job. The local half — bad input, an unreadable sidecar, a refusal."""
 
+    def __init__(self, *args: object, result: "ExpressionResult | None" = None) -> None:
+        super().__init__(*args)
+        self.result = result
+
 
 class ExpressionUnavailable(ExpressionError):
     """The Atlas did not answer. Retryable, and **its own type** rather than a bare `ExpressionError`.
@@ -533,7 +537,7 @@ def enrich_expression(
         # and the generator in one sentence, which sent a wheel user missing `[atlas]` off to
         # `atlas generate` and into "grpcio-tools is not installed" — a third error about a fourth
         # thing, when their fix was one `pip install`.
-        raise ExpressionError(f"no Atlas client, so nothing was queried: {client_absence()}")
+        raise ExpressionError(f"no Atlas client, so nothing was queried: {client_absence()}", result=result)
     if plan_only:
         result.planned = True
         return result
