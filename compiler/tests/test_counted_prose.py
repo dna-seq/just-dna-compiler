@@ -63,6 +63,7 @@ _WORDS: dict[str, int] = {
     "thirty-two": 32,
     "thirty-five": 35,
     "thirty-six": 36,
+    "thirty-seven": 37,
 }
 
 

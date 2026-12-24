@@ -211,6 +211,17 @@ A page without text or a formula without a cached value leaves misses unchecked.
 A hit counts wherever it occurs. The new `quote_source=supplement` settles misses after a
 complete body and supplement search. Upgrade format readers before writing that value.
 
+## 2026-12-23 — RM609: harmonised GWAS tests compile and reverse (a minor, for 0.14)
+
+A module can carry `gwas_summary_stats.csv` alongside curated associations. Each test retains the
+study's allele orientation, harmonisation code and licence link, including when the result is null.
+The compiler hashes the facts separately and leaves the curated standard error alone. It refuses
+`overrides.csv` entries for these tests because a single update could put the same signed effect on
+opposite allele pairs. Supply the table until the study file reader is available.
+When a test names a variant missing from the module, the `derived_row_orphan` warning now tells
+you to regenerate the table or restore the variant. The table index lists it under “Awaiting an
+enricher pass”.
+
 ## 2026-12-23 — RM647: dbSNP history declares how both tables compare rsIDs (a minor, for 0.14)
 
 The registry can read the same `KEY_COMPARES` entry the local reader uses for each of

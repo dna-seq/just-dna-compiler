@@ -174,6 +174,11 @@ _MERGED = (
 #: The author answers the question; they do not get to rewrite what an archive published. An overlay
 #: over the detail table would let a module ship ClinVar's name above a classification ClinVar never
 #: made, and the parent's overlay records the disagreement without needing that.
+#: `ld_pairs.csv` records the reference panel's r². An author can correct the study's ancestry,
+#: but substituting a cohort's r² would attribute that number to the panel.
+#: `gwas_summary_stats.csv` likewise records the study's published tests. A study and variant can
+#: have several ordered allele pairs, so one update could put the same signed effect on opposite
+#: orientations and pass the author's number off as the study's.
 #: catalog_score_terms.csv is outside too: authored model_terms.csv rows are its single override mechanism.
 #: Both field descriptions below enumerate which column an overlay's `subject` and `member` land in,
 #: and both are **derived from the registry rather than restated beside it** (`@registry-completeness`,

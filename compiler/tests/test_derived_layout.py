@@ -66,6 +66,7 @@ _MOVABLE = (
     "gene_validity.csv",
     "clinical_assertions.csv",
     "gwas_effects.csv",
+    "gwas_summary_stats.csv",
     "clin_sig_concordance.csv",
     "clin_sig_authority_calls.csv",
     "expression_effects.csv",

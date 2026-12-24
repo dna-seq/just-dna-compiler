@@ -1929,6 +1929,10 @@ lanes each command's code reads equal that field plus `LANES_READ_WITHOUT_A_LICE
 no derived pass writes a licence row any other way. Since RM379 the concordance record writes one per
 consulted authority its call rows name, at the `clin_sig_authority_call` layer.
 
+`producers.TABLES_AWAITING_A_PRODUCER` maps each derived table the compiler can read before its
+pass exists to the reason it needs an injected file. The table page shows that reason. RM609 wave 4
+will register the pass that writes `gwas_summary_stats.csv` and remove its entry from this mapping.
+
 **A derived table's release moving never makes `strict` refuse.** A filled `clinvar`/`clinvar_gkm`
 licence row is a release `--verify-datasets` compares, and both have a currency probe. A source
 publishing past the release that answered is the source working and no authored edit clears it
@@ -5519,7 +5523,7 @@ warning and the CLI's counts are the only record, so a reader of `consequences.c
 supplied allele from an authored one. A row-level column would say it; that is a P5 question left open.
 A withheld key's `gwas_effects.csv` rows keep their posterior and are counted `allele_withheld`.
 
-The author's remedy for either side is `overrides.csv`, as for every derived table: a consequence row
+For derived tables covered by the overlay, the author can use `overrides.csv` in either case. A consequence row
 the fallback wrote is suppressed or corrected by `(variant_key, transcript)`, and a withheld site gets
 the rows the author vouches for as `insert`s, one per field (a `consequences.csv` row by
 `(variant_key, transcript)`, an L2G row by `(study_locus_id, gene_id)` with its `variant_key` among the

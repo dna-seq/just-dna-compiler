@@ -940,6 +940,14 @@ class ExpressionEffects(BaseModel):
     )
 
 
+class GwasSummaryStats(BaseModel):
+    """Harmonised GWAS tests carried by this module, including non-significant results."""
+
+    signature: str = Field(description="Fact hash of the harmonised summary statistics.")
+    sources: list[str] = Field(description="Sorted distinct licence sources named by these tests.")
+    row_count: int = Field(ge=0, description="Number of harmonised tests in the table.")
+
+
 class GwasEffects(BaseModel):
     """Summary of a module's injected GWAS-effect sidecar (0.6, RM90).
 
@@ -2205,6 +2213,10 @@ class ModuleManifest(BaseModel):
             "single-submitter call and a practice guideline is the whole reason the table exists and a "
             "row count alone would discard it."
         ),
+    )
+    gwas_summary_stats: GwasSummaryStats | None = Field(
+        default=None,
+        description="Harmonised GWAS tests, null when the module carries none.",
     )
     gwas_effects: GwasEffects | None = Field(
         default=None,

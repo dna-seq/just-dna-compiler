@@ -101,6 +101,16 @@ combinations and must read the new file separately. Every consumer evaluating ru
 for phase, then `evaluate_rules` once per set. Keep conflicting outcomes and withhold unknown
 answers. The [schema reference](SCHEMAS.md#ordered-and-counted-rules-014) gives the inputs.
 
+### New derived tables
+
+| Table | Compiled file | Consumer action |
+| --- | --- | --- |
+| `gwas_summary_stats.csv` (RM609) | `gwas_summary_stats.parquet` | Include the file in integrity checks when present. Join by study and module variant, checking both alleles in order. Read each study's licence separately. |
+
+Every manifest the 0.14 compiler writes includes `gwas_summary_stats`. Its value is `null` when
+the module has no such table. The 0.13.0 reader ignores the key because `ModuleManifest` allows
+extra keys. For a module without the table, RM609 changes neither the parquets nor `content_signature`.
+
 ### New members of sets that only the enricher holds
 
 A program that branches on one of these meets a value it did not know. No manifest carries them, so no reader refuses a file.
@@ -157,6 +167,11 @@ A program that branches on one of these meets a value it did not know. No manife
 | `alphagenome check --use` (RM668) | enricher | CLI spelling of `declared_use`. Pass `--use non-commercial` if it describes your use. The check saves no declaration. |
 
 | `cpic_notation.draft_name_refusal(raw)` (RM625) | enricher | Why the name grammar withholds a spelling, or `None` if it passes. The drafter checks HLA nomenclature and collisions separately. |
+
+| `producers.TABLES_AWAITING_A_PRODUCER` (RM609) | enricher | Each derived table awaiting its pass and the reason it needs an injected file. |
+| `gwas.GwasSummaryStatRow` (RM609) | format | One harmonised study test, with its own orientation and optional statistics. |
+| `gwas.GWAS_SUMMARY_STAT_FACT_FIELDS`, `integrity.gwas_summary_stat_signature(rows)` (RM609) | format | The facts and their order-independent hash, excluding the licence link. |
+| `manifest.GwasSummaryStats`, `ModuleManifest.gwas_summary_stats` (RM609) | format | Optional summary with `signature`, `sources` and `row_count`. |
 | `enrich.outcome.SpellableDeletion` (RM656) | enricher | A frozen record of `chrom`, `start`, symbolic `token`, spelled `ref` and `alt` at the stated anchor. |
 | `EnrichmentResult.spellable_deletions` | enricher | Every distinct spelling behind this run's `symbolic_deletion_spellable` warning, including those beyond the log limit. |
 | `EnrichmentResult.spellable_deletions_not_checked` | enricher | `unsupported` for a build without a reader, or `no_reference` when at least one candidate's window could not be read, the list then partial. `None` when every candidate was read. |

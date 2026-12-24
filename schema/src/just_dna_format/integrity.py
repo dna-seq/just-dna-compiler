@@ -34,7 +34,7 @@ from just_dna_format.expression import EXPRESSION_FACT_FIELDS
 from just_dna_format.frequency import FREQUENCY_FACT_FIELDS
 from just_dna_format.gene_metrics import GENE_METRICS_FACT_FIELDS
 from just_dna_format.gene_validity import GENE_VALIDITY_FACT_FIELDS
-from just_dna_format.gwas import GWAS_FACT_FIELDS
+from just_dna_format.gwas import GWAS_FACT_FIELDS, GWAS_SUMMARY_STAT_FACT_FIELDS, GwasSummaryStatRow
 from just_dna_format.keys import identity_spelling
 from just_dna_format.ld_pairs import LD_PAIR_FACT_FIELDS
 from just_dna_format.literature import LITERATURE_FACT_FIELDS
@@ -415,6 +415,11 @@ def gwas_effect_signature(rows: Sequence[BaseModel]) -> str:
     the source said rather than of what the module knew.
     """
     return fact_signature(rows, GWAS_FACT_FIELDS)
+
+
+def gwas_summary_stat_signature(rows: Sequence[GwasSummaryStatRow]) -> str:
+    """Hash harmonised GWAS tests in canonical key spelling, independent of row order and licence names."""
+    return fact_signature([row._canonical_fact() for row in rows], GWAS_SUMMARY_STAT_FACT_FIELDS)
 
 
 def expression_effect_signature(rows: Sequence[BaseModel]) -> str:

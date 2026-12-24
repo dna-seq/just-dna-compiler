@@ -1558,9 +1558,10 @@ def validate_allele(value: str | None, field_name: str = "allele") -> str | None
     """Validate an optional allele: a nucleotide string (`^[ACGT]+$`, case-insensitive), or a
     symbolic/structural allele carrying its length (`<DEL:1500>`, `<CNV:TR:30>`) since 0.6 (RM5).
 
-    **Two users, not one** — `HaplotypeRow.allele` and `VariantRow.effect_allele`. (`alleles.py` and
-    CLAUDE.md both said "exactly one" until RM5; the count is what an author of a grammar change reads
-    to size the blast radius.)
+    A grammar change affects every field whose validator calls `validate_allele`, including
+    `HaplotypeRow.allele` and `VariantRow.effect_allele`. Search for `validate_allele(` to find
+    all affected fields before changing the grammar. A written count went stale in both
+    `alleles.py` and CLAUDE.md before RM5.
 
     A *lengthless* symbolic allele passes here and is refused later, by the compiler. That split is
     forced, not chosen: rejecting it at load makes the row fail to parse, which is fatal in **both**

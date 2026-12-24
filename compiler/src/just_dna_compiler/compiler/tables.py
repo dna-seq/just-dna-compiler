@@ -31,7 +31,7 @@ from just_dna_format.findings import CodedWarning
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
-from just_dna_format.gwas import GwasEffectRow
+from just_dna_format.gwas import GwasEffectRow, GwasSummaryStatRow
 from just_dna_format.integrity import newline_normalized_file_entries
 from just_dna_format.keys import RowKey, row_key
 from just_dna_format.layout import VERIFICATION_JSON, SidecarCollision, deprecation_notice, resolve_sidecar
@@ -506,6 +506,7 @@ _FACT_TABLES: tuple[tuple[str, str, type[BaseModel]], ...] = (
     ("gene_validity.csv", "gene_validity.parquet", GeneValidityRow),
     ("clinical_assertions.csv", "clinical_assertions.parquet", ClinicalAssertionRow),
     ("gwas_effects.csv", "gwas_effects.parquet", GwasEffectRow),
+    ("gwas_summary_stats.csv", "gwas_summary_stats.parquet", GwasSummaryStatRow),
     ("clin_sig_concordance.csv", "clin_sig_concordance.parquet", ClinSigConcordanceRow),
     ("clin_sig_authority_calls.csv", "clin_sig_authority_calls.parquet", ClinSigAuthorityCallRow),
     ("expression_effects.csv", "expression_effects.parquet", ExpressionEffectRow),

@@ -21,7 +21,7 @@ from just_dna_format.findings import CodedWarning, classify
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import SUPERSEDED, GeneValidityRow, classify_currency
-from just_dna_format.gwas import GwasEffectRow
+from just_dna_format.gwas import GwasEffectRow, GwasSummaryStatRow
 from just_dna_format.identity import is_valid_version
 from just_dna_format.integrity import (
     build_artifact,
@@ -31,6 +31,7 @@ from just_dna_format.integrity import (
     consequence_signature,
     file_entries,
     file_entry,
+    gwas_summary_stat_signature,
     ld_pair_signature,
     locus_to_gene_signature,
     sha256_file,
@@ -62,6 +63,7 @@ from just_dna_format.manifest import (
     GeneMetrics,
     GeneValidity,
     GwasEffects,
+    GwasSummaryStats,
     Identity,
     LdPairs,
     Literature,
@@ -740,6 +742,17 @@ def _ld_pairs_block(rows: list[LdPairRow]) -> LdPairs | None:
         populations=sorted({r.ld_population for r in rows if r.ld_population}),
         row_count=len(rows),
         with_r2=sum(1 for r in rows if r.r2 is not None),
+    )
+
+
+def _gwas_summary_stats_block(rows: list[GwasSummaryStatRow]) -> GwasSummaryStats | None:
+    """Summarize the injected tests independently of curated associations."""
+    if not rows:
+        return None
+    return GwasSummaryStats(
+        signature=gwas_summary_stat_signature(rows),
+        sources=sorted({row.source for row in rows}),
+        row_count=len(rows),
     )
 
 
@@ -1429,6 +1442,7 @@ def _build_manifest(
     gene_validity: GeneValidity | None = None,
     clinical_assertions: ClinicalAssertions | None = None,
     gwas_effects: GwasEffects | None = None,
+    gwas_summary_stats: GwasSummaryStats | None = None,
     expression_effects: ExpressionEffects | None = None,
     locus_to_gene: OpenTargetsTable | None = None,
     colocalisations: OpenTargetsTable | None = None,
@@ -1520,6 +1534,7 @@ def _build_manifest(
         gene_validity=gene_validity,
         clinical_assertions=clinical_assertions,
         gwas_effects=gwas_effects,
+        gwas_summary_stats=gwas_summary_stats,
         expression_effects=expression_effects,
         locus_to_gene=locus_to_gene,
         colocalisations=colocalisations,

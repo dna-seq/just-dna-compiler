@@ -2181,7 +2181,7 @@ weights  annotations  studies                                    ← the SNP cor
 activity_phenotype  copynumbers  repeat_alleles  heteroplasmy
 haplotypes  allele_function  diplotypes  pgs  pharm_variants  model_terms   ← the table kinds
 frequencies  gene_metrics  literature  gene_validity
-clinical_assertions  gwas_effects
+clinical_assertions  gwas_effects  gwas_summary_stats
 clin_sig_concordance  clin_sig_authority_calls  expression_effects
 locus_to_gene  colocalisations  consequences  ld_pairs             ← the derived-fact sidecars (the Open Targets three and ld_pairs: 0.8)
 catalog_score_terms                                               ← harmonized Catalog base
@@ -2201,7 +2201,7 @@ late it sits in the tuple. What the position does govern is the order a consumer
 listing, not the hash; what keeps an already-published digest still is that the module has no such
 file at all.
 
-Thirty-six names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
+Thirty-seven names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
 per table kind — which is the publisher's *is this a module* rule and what discovery probes.
 
 **The per-parquet column lists are deliberately not reproduced here.** They are derivable from the
@@ -2845,7 +2845,15 @@ derived_row_orphan (the Open Targets arm, RM573, the first patch after 0.12.0): 
 variant(s) no table in this module names: {orphans}. `opentargets enrich` neither answers nor removes them, and a run
 leaves the table's release unknown while one is there. Delete them if the variant is gone for good. ({table} is
 locus_to_gene.csv, colocalisations.csv or consequences.csv.)
+
+derived_row_orphan (harmonised GWAS tests, RM609, 0.14): gwas_summary_stats.csv carries statistics for
+{n} identity(ies) no variant in this module carries. First unmatched key: {key}.
+Regenerate the table or restore the variant the row names
 ```
+
+For harmonised tests, `{n}` counts distinct unmatched variant keys. Only the first is shown.
+Check the injected table against the module's keys before expansion. A matching rsID alone cannot
+repair the join. Restore a missing variant or regenerate the table without tests for removed variants.
 
 Every `derived_row_orphan` arm, and `study_variant_orphan`, withholds while a table it reads the module's
 subjects from has a row that did not load (RM564): that row's variant is still the module's, so its sidecar
@@ -3398,6 +3406,7 @@ modules silently vanishing from a catalogue.
 | **`recommendation_strength` (0.5)** | ✅ closed CPIC vocabulary, distinct axis from `evidence_level` | ✅ `diplotypes.parquet` | — | complete |
 | **dosage sensitivity (0.5)** | ✅ `haploinsufficiency`/`triplosensitivity` against `VALID_DOSAGE_SENSITIVITY` | ✅ `gene_metrics.parquet` (in digest, fact-hashed) | — | complete (ClinGen route in the enricher) |
 | **`redistribution` (0.5, settled 0.6)** | ✅ tri-state; `None` ≠ `False` | ✅ `sources.parquet`; per-layer facet + module-wide verdict → **manifest** | ✅ most-restrictive-wins | complete — **recorded here, enforced downstream** (RM27; the ask is in SCHEMAS.md) |
+| **Harmonised GWAS summary statistics (0.14, RM609)** | `gwas_summary_stats.csv` carries each study's tests by module variant and ordered allele pair. Both commands check the injected rows and refuse overrides for this table. | `gwas_summary_stats.parquet` participates in the digest and reverses in row order. The manifest carries a separate fact signature. | `derived_row_orphan` warns on unmatched variant keys. Conflicting results and missing study terms in a present licence table use the usual fact-table warnings. | Injected only. Compiling it leaves `gwas_effects.parquet` unchanged. |
 | **GWAS effect sizes (0.6, RM90)** | ✅ `effect_direction` closed; `effect_measure` open; `effect_unit` free text and **inside the fact hash** | ✅ `gwas_effects.parquet` (in digest, fact-hashed) | ✅ orphan rows warn, never fail | complete (Catalog route in the enricher; fills no `weight` — see MODULE_LIFECYCLE § Stage 3) |
 | **Expression effects (0.7, RM194+RM200)** | ✅ `effect_direction` closed (shared with `GwasEffectRow` — same axis); `effect_measure` open; `effect_unit` null on every AlphaGenome row and **stated rather than invented**; `gene` and `gene_id` both inside the fact hash | ✅ `expression_effects.parquet` (in digest, fact-hashed) | ✅ **no orphan check, deliberately** — the rows are locus-wide by construction, so `gwas_effects`' check would fire on nearly every row | complete (`alphagenome expression`; non-commercial, gated at compile via `sources.csv`) |
 | **weighting declaration (0.6, RM92)** | ✅ three free-text strings, `extra="forbid"` | ✅ `manifest.weighting`; moves neither identity half | — | complete; reversed from the manifest since RM241, like `license`/`panel`/`authorship` |

@@ -157,6 +157,7 @@ REVERSE_MANIFEST_RECONSTRUCTED: frozenset[str] = frozenset(
         "gene_validity",
         "clinical_assertions",
         "gwas_effects",
+        "gwas_summary_stats",
         "expression_effects",
         "locus_to_gene",
         "colocalisations",
