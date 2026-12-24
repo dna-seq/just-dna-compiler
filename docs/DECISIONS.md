@@ -507,3 +507,21 @@ snapshot already works this way. Rejected: a builder here for each animal source
 
 As the pm reads it, this is about the animal sources. The lanes already built here, and the two the person put in 0.14 by
 name (GTEx, D19; the GWAS Catalog, D23), are not moved by it.
+
+## D39 — 0.14 ships early: strict triage, and bug fixing goes to 0.15 (2026-12-24)
+
+The person, in the pm's session: "expedite 0.14, be picky on triage, offload bugfixing to 0.15 in favor of early 0.14 release".
+As the pm applies it:
+
+- **What still holds the cut**, from a review or a consumer's preview: a normal run that gives a wrong answer without saying
+  so, loses an author's data or crashes; a valid 0.13 module that 0.14 refuses or that no longer round-trips; a published name, column or code
+  that is wrong and could not be changed after the release; a leaked secret or a breach of a source's terms. Everything else is a known issue with
+  its item in 0.15.
+- **One review round** over the whole branch. A second runs only if a blocker's fix changes a public surface. Otherwise a
+  blocker's fix is checked by its own tests and the lead's read.
+- **Scope is closed.** What is merged or staged on `build/014-fix2` ships. RM687 and RM688, not started, move to 0.15.
+- **Not relaxed:** a green full suite, the sweep, CI and the publish gates (D7, D32).
+
+Why: the consumers' species and offline work waits on this release. Cost, accepted: 0.14 ships with more known issues than 0.13 did, and
+0.15 starts larger. Amends D36, which kept two rounds, and for these two items the pm's use of D4. Rejected: moving features that are already
+built, which RELEASE_CYCLE forbids.

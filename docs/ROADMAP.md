@@ -4182,7 +4182,7 @@ says which of the two it is.
 
 ## RM687 — a study of a non-human module has no field for the breed it was measured in, so the breed travels as `population` prose
 
-**Severity** low · **Status** open — **a minor, sized: 0.14, not holding the cut** (the pm, 2026-12-24, by D4) (S269, the forge's issue #64, raised by antonkulaga for just-dna-curation, 2026-12-24, at v0.13.1 and the merged `0.14` branch) · **Owner** format (`StudyRow`), compiler (the studies parquet, reverse, `table_checks`) · *related* RM652, RM679, RM328, `@optional-column-legal`, `@three-touch-points`, `@field-description-is-a-claim`, `@a-shared-separator-constant-is-not-a-sources-separator`, `@absent-is-not-different`
+**Severity** low · **Status** open — **a minor, decided: 0.15** (the pm, 2026-12-24, D39) (S269, the forge's issue #64, raised by antonkulaga for just-dna-curation, 2026-12-24, at v0.13.1 and the merged `0.14` branch) · **Owner** format (`StudyRow`), compiler (the studies parquet, reverse, `table_checks`) · *related* RM652, RM679, RM328, `@optional-column-legal`, `@three-touch-points`, `@field-description-is-a-claim`, `@a-shared-separator-constant-is-not-a-sources-separator`, `@absent-is-not-different`
 
 **What happens.** `StudyRow` carries `population` (free text, since 0.2.0) and `ancestry` (the 1000 Genomes
 superpopulation codes, closed and multi-valued, since 0.8.0, RM328). A breed fits neither: a dog study in Collies can
@@ -4223,8 +4223,8 @@ Candidates:
 - **Release.** It rides with RM652's species block; whether 0.14, whose features are being built (D37), or 0.16 is the
   pm's call.
 
-**Sized (the pm, 2026-12-24): 0.14, candidate 1, not holding the cut.** D4 puts a consumer's ask that arrives before a
-cut into the release still uncut. If it is not merged when the cut is otherwise ready, it moves to 0.16.
+**Sized (the pm, 2026-12-24): 0.15, candidate 1.** First placed in 0.14 by D4; moved the same evening, not started, when the
+person asked for an early 0.14 (D39). It is decided work, so an odd minor takes it.
 
 - **The separator is `|` or `;`, never a comma.** *Measured* on the Vertebrate Breed Ontology (`vbo.obo`, read
   2026-12-24): of 19,977 breed names, 15,336 hold a comma ("Broholmeren, Denmark (Dog)"), and none holds `;` or `|`. So the
@@ -4236,7 +4236,7 @@ cut into the release still uncut. If it is not merged when the cut is otherwise 
 
 ## RM688 — a structural-variant row cannot say how exact its extent is, and the format states no rule for when a sample's call is that row's variant
 
-**Severity** medium · **Status** open — **a minor, sized: 0.14, not holding the cut; designed, ready to build** (the pm, 2026-12-24, by D4) (S270, just-dna-lite's correspondence for its maintainer, through the embassy, 2026-12-24, read on 0.13.1) · **Owner** format (the allele grammar's semantics, a new optional table or columns), docs (SCHEMAS.md "The allele grammar") · *related* RM5, RM65, RM314, RM315, RM537, `@symbolic-alleles`, `@hosting-tri-state`, `@measure-tiling`, `@one-normalizer-two-spellings`, the three-valued algebra
+**Severity** medium · **Status** open — **a minor, decided: 0.15, designed** (the pm, 2026-12-24, D39) (S270, just-dna-lite's correspondence for its maintainer, through the embassy, 2026-12-24, read on 0.13.1) · **Owner** format (the allele grammar's semantics, a new optional table or columns), docs (SCHEMAS.md "The allele grammar") · *related* RM5, RM65, RM314, RM315, RM537, `@symbolic-alleles`, `@hosting-tri-state`, `@measure-tiling`, `@one-normalizer-two-spellings`, the three-valued algebra
 
 **What happens.** A row can carry a symbolic allele with its length in the token (`<DEL:1500>`, RM5), and SCHEMAS.md
 says how a sample's extent is read (`FORMAT/LEN` first, `INFO/END` only where it is absent, RM314). Nothing says when
@@ -4282,9 +4282,8 @@ rule once it is positional (RM65's implementation half). The asker's facts: thei
 carry no symbolic alleles, only spelled-out indels (404 and 753 over 50 bases), and structural calls arrive in a
 separate file per sample, read on their side.
 
-**Sized (the pm, 2026-12-24): 0.14 by D4, candidate 1's direction, and it does not hold the cut.** **The build follows § 9 of
-[PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md)** (the pm, the same day), which wins over this entry where they differ. If it
-is not merged when the cut is otherwise ready, the item moves to 0.16. § 9 settles:
+**Sized (the pm, 2026-12-24): 0.15, candidate 1's direction** (first 0.14 by D4, moved the same evening by D39). **The build follows § 9 of
+[PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md)** (the pm, the same day), which wins over this entry where they differ. § 9 settles:
 
 - **The default's numbers, measured.** Truvari's defaults compare two callsets. The case here is a paper's stated extent
   against one sample's call, so the numbers were tried on published deletions beside called ones: truvari's accept 7 % of them, reciprocal

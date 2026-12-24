@@ -280,8 +280,8 @@ an unpublished lane.
 
 ## 9. RM688: a structural variant's extent, and when a sample's call is that variant
 
-Added 2026-12-24 after § 8's order was set. It joins 0.14 by [D4](../DECISIONS.md), does not hold the cut, and moves to 0.16
-if it is not merged when the cut is otherwise ready.
+Added 2026-12-24 after § 8's order was set. It is built in 0.15, not 0.14 ([D39](../DECISIONS.md)); the design stands
+as written.
 
 **The rule everyone would copy is too strict here.** Truvari's defaults (both ends within 500 bases, size similarity 0.7)
 compare two sets of calls. *Measured* 2026-12-24 on seven common deletions (at LCE3B/C, GSTM1, UGT2B17, APOBEC3B, IRGM, NEGR1 and HBA):
