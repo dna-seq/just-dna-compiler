@@ -40,10 +40,10 @@ Reviews in `data/interim/review-014-*.md`; item briefs in `data/interim/items014
   - **014-rm533** 6a207a25: Opus review running → `review-014-rm533-r1.md`. Ruled: the evidence-level check's miss of
     the carrier spellings is RM533's own (a widening is not done while a caller matches the narrow thing), so it goes
     in round 2 with the review's findings. Must not respell shipped `CTT/CTT` rows.
-- **Codex builds running:** 014-rm496 round 1 (`items014/item-rm496-r1.md`; its half-2 Residuals are `to file`: file
-  each with `.claude/file-item.py` on main before landing); 014-rm658, 014-rm642 (started 22:55); 014-rm665 and
-  **0131-patches** off main (RM661 + RM664; RM664 touches the hash rm652 r2 touches: expect a conflict merging main
-  into 0.14), started ~23:15.
+- **014-rm496**: round 1's fixes committed (ce7bb2f2); residuals filed as RM670, RM671 on main (f9e674ae) and named
+  (c2f765f0). Opus check of the fixes running → `review-014-rm496-r2.md`. Green → acceptance queue.
+- **Codex builds running:** 014-rm665 (started ~23:15), 014-rm625 r2, 014-rm609, 014-rm668. RM664 (0131-patches)
+  touches the hash rm652 r2 touches: expect a conflict merging main into 0.14.
 - **014-rm609 (row model + compiler half) running** since 23:5x UTC (`items014/item-rm609-model.md`, out
   `codex-out/014-rm609`), beside rm652 (different files; conflicts are the landing's). Its pass is wave 4.
 - **Next 0.14 builds:** RM669 (sized 0.14 by the pm 4e78e683, candidate 1, the optional open-positions table) after
