@@ -3715,6 +3715,14 @@ and compare them with the test's. Where one differs, add the probe's case beside
 answer the one the probe wrote first, and say in § 2 which cases the suite carries. If they cannot be recovered, say
 so in § 2 ("the suite's 12 others are reconstructed") and close this as that.
 
+**Built (2026-12-24, on the `0.14` branch).** The probe's script survived in the pm session's transcript.
+[Section 2](probes/VCF_PHASING.md#the-17-cases) lists its genotypes and original answers.
+`schema/tests/test_meta_phase.py` checks all 17 under their original names and keeps the additional
+reconstructed cases outside that score. The tests supply parsed allele values to `in_trans`.
+No VCF reader was added and the phase rule did not change.
+
+**Residuals** none.
+
 ## RM665 — a plan without an Atlas client raises after pricing the interval, so the estimate it computed is lost
 
 **Severity** low · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: candidate 1, the optional result on the error, in the lanes column, any wave; S257, just-module-creator's liaison, 2026-12-23, at v0.13.0; the pm sizes) · **Owner** enricher (`expression.enrich_expression`) · *related* RM610, RM659, `@dont-discard-computed`, `@unreachable-not-absent`

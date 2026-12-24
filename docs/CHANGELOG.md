@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM663: the phase tests reproduce all 17 answers from the VCF probe (a minor, for 0.14)
+
+The format suite now checks `in_trans` against the [original 17 cases](probes/VCF_PHASING.md#the-17-cases)
+under the probe's own names. Each answer agrees with the one written before the probe ran.
+The extra reconstructed cases run separately from that comparison. The phase rule is unchanged.
+
 ## 2026-12-23 — RM594: the manifest counts diplotype pairs placeable from the artifact alone (a minor, for 0.14)
 
 For each gene, `compilation.diplotype_pairs` counts distinct pairs and those whose two

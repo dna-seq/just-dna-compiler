@@ -2433,6 +2433,9 @@ or mixed ploidy gives unknown. In diploids a listed allele on both copies suffic
 even unphased. Equal names mean one copy. Different names prove opposite copies only
 if they occur together on one diploid record. A single hit with the rest called is false.
 Withhold if missing calls or incomparable names could change the answer.
+For example, with `PSL=A,B` on `1|2` and `PSL=B,A` on `0|1`, both hits for allele `1`
+carry the name `A`. They occupy different slots on the same copy, so `in_trans` returns
+`False`. See [the 17 phase cases](probes/VCF_PHASING.md#the-17-cases) for the full set of examples.
 
 ### Published prediction models (0.12)
 
