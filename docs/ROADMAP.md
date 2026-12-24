@@ -4931,8 +4931,9 @@ by design. For the pm: `breed` does not narrow `duplicate_study_citation` or the
 sameness test (`table_checks._narrowing_cells`), so two rows of one paper on one variant that differ only in breed
 warn as one claim written twice, and a drafter would not append the second. PROPOSAL_0_8_PT2 § 3 item 16 decided the
 narrowing set "these three and no more" and left `ancestry` out, and the sizing above says nothing either way, so this
-build does not add it; a breed-stratified estimate can say so today with `stratum: breed` and `stratum_level`, which
-does narrow. Strain stays unfiled, as the entry says.
+build does not add it. *Probed* on the dog example: two rows differing only in breed draw `duplicate_study_citation`
+once, as a warning in both modes, never escalated under `--strict`; written with `stratum: breed` and
+`stratum_level: Collie` / `Basenji` they draw nothing, so a breed-stratified estimate can say so today. Strain stays unfiled, as the entry says.
 
 # Not format scope
 
