@@ -41,6 +41,22 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM664: a registry-stamped module keeps its content signature through reverse (a patch, for 0.13.1)
+
+`compile_module` now hashes the authored rows with the build and defaults it validated after stripping
+the supplied authority keys. Previously, a key such as `module.namespace` could make the hash use
+GRCh38 or the format's variant defaults. Recompile affected modules to recover the same
+`content_signature` as the unstamped spec. The parquet bytes stay the same.
+
+## 2026-12-24 — RM661: a drafted scored outcome's conclusion is left empty (a patch, for 0.13.1)
+
+`draft-model-terms` (`prs_supplement_draft.draft_model_terms`) no longer writes a `<<REPLACE>>`
+placeholder into the `identity` outcome's `conclusion`. A scored outcome may not assert a finding, so
+the placeholder protected no decision and every author deleted it by hand. A complete draft now
+validates without that edit. The compiler scaffold already left the cell empty, and its tests now
+say so; an unfilled conclusion on a claim still blocks compilation. A re-draft over a module whose
+outcome row still holds the old placeholder matches it as before and adds nothing.
+
 ## 2026-12-23 — RM651: gnomAD and E-utilities keep readable answers across batches (a patch, for 0.13.1)
 
 A malformed record now withholds just its subject, including on E-utilities replay. A readable

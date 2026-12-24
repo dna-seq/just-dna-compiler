@@ -6211,8 +6211,8 @@ for every declared use. The outcome in `meta.csv` holds the optional phenotype a
 model has one outcome and its terms carry an empty phenotype. The drafter writes identity models only. A class model
 (`link` `multinomial_logit`: an outcome row per class, the reference class's `versus` empty, and per other class an
 intercept and a coefficient per counted allele) has no drafter and is authored by hand, as
-`reference_examples/hirisplex` was ([RM620](ROADMAP.md#rm620--no-drafter-reads-a-class-multinomial-model-draft_model_terms-writes-one-additive-score-with-an-identity-outcome-so-a-class-models-intercepts-per-class-coefficients-and-outcome-rows-are-typed-by-hand)). Clear the outcome’s conclusion
-placeholder after review, since a scored row cannot assert a finding. Fill the allele stubs from
+`reference_examples/hirisplex` was ([RM620](ROADMAP.md#rm620--no-drafter-reads-a-class-multinomial-model-draft_model_terms-writes-one-additive-score-with-an-identity-outcome-so-a-class-models-intercepts-per-class-coefficients-and-outcome-rows-are-typed-by-hand)). The outcome’s `conclusion`
+is left empty, since a scored row cannot assert a finding (RM661). Fill the allele stubs from
 independent evidence. A later draft can append missing terms while preserving a curated cell or an
 earlier offline stub.
 

@@ -501,7 +501,8 @@ def _outcome(model: str, phenotype: str | None, citation: str | None) -> Partial
         MetaRow.model_validate(cells)
     except ValidationError as exc:
         raise DraftError(f"invalid outcome: {exc.errors()[0]['msg']}") from exc
-    return PartialRow(MetaRow, cells, ("conclusion",), ("members", "phenotype"))
+    # A scored outcome forbids a finding, so `conclusion` protects no decision and stays empty (RM661).
+    return PartialRow(MetaRow, cells, (), ("members", "phenotype"))
 
 
 def _existing_outcome(spec_dir: Path, outcome: PartialRow) -> bool:

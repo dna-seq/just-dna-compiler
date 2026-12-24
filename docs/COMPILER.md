@@ -890,7 +890,9 @@ and still publishes `manifest.sources`. Both of those are renames only a major m
    Since RM367 the pre-flight runs the compile's own resolution step and every check the compile asks
    (`compiler/check_paths.py` names the exceptions, asserted against both function bodies), so the
    compile's own refusals below are defensive except on the deprecated `ensembl_cache` path.
-2. **Load** `module_spec.yaml` (authority-key pre-strip), then `variants.csv` / `studies.csv` if present.
+2. **Load** `module_spec.yaml`, stripping the supplied `authority_keys` from `module:` before validation,
+   then `variants.csv` / `studies.csv` if present. The compiler keeps the validated configuration for
+   the manifest's `content_signature` (RM664).
 3. **Load `resolution.csv`** if present, through `resolution_step.read_resolution` — the reader
    `validate_spec` uses — into the **active view**: post-overlay rows, empty under `--no-resolve` (a
    row-parse error fails the compile either way). Then **verify every stored `vrs_id`** (below), and stamp
@@ -968,10 +970,14 @@ and still publishes `manifest.sources`. Both of those are renames only a major m
     identical sentence from `validate_spec` de-duplicates against it. Absence is the only thing said
     here, because the reason (never closed, closed then edited, no document at all) is already carried
     by whichever other warning applies.
-12. **Build the manifest** (`content_signature` re-read from raw disk, the resolution fields, the
+12. **Build the manifest** (`content_signature`, the resolution fields, the
     `frequency` / `gene_metrics` / `literature` / `verification` blocks, and `derived[]` — byte hashes
     of the sidecars *where they live beside the spec*, transport-only and never their identity) and
-    write `manifest.json`.
+    write `manifest.json`. For `content_signature` the compiler rereads the authored CSVs without
+    applying resolution and uses the build and variant defaults from step 2. A registry key such as
+    `namespace` therefore leaves the signature unchanged across reverse and recompile. When using
+    standalone `content_signature(spec_dir)`, supply the stripped spec. That reader takes no
+    authority keys and falls back to format defaults if the YAML fails validation.
 
 ### The VRS verify pass (0.5)
 
@@ -1823,7 +1829,9 @@ outcome contributes no row to `meta_resolved.parquet`. The consumer evaluates th
   in `versus` and joins the terms for its own phenotype, exactly one constant and at least one locus.
   The reference has no terms and its zero selector count is expected. Any other empty join warns.
   An identity model has one outcome and joins every term of its model. Its terms leave phenotype and
-  covariate empty.
+  covariate empty. When scaffolding a local model, fill the `members` and `link` placeholders in
+  `meta.csv`. The scaffold leaves `conclusion` empty because a scored outcome cannot assert a finding.
+  A claim scaffold still requires the author to replace its `conclusion` placeholder.
 * Each local model's terms and outcomes must name one another. A zero coefficient is reserved for a
   deletion on a Catalog-bound model. Once placed, a local class equation may name each chromosome
   and start only once, including when one term was authored by rsID and another by position.

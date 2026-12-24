@@ -78,7 +78,12 @@ from just_dna_compiler.compiler.fact_checks import (
     _cross_check_opentargets,
     split_cited_literature,
 )
-from just_dna_compiler.compiler.load import _load_csv_rows, _load_yaml, content_signature, load_authored_table
+from just_dna_compiler.compiler.load import (
+    _load_csv_rows,
+    _load_yaml,
+    _signature_for_config,
+    load_authored_table,
+)
 from just_dna_compiler.compiler.manifest import (
     UNCLOSED_PHRASE,
     _build_manifest,
@@ -253,6 +258,9 @@ def compile_module(
     """
     spec_dir = Path(spec_dir)
     output_dir = Path(output_dir)
+    # Pre-flight and the compile's own YAML load must strip the same keys, even from a one-shot iterable.
+    if authority_keys is not None:
+        authority_keys = frozenset(authority_keys)
 
     # The pre-flight runs in THIS compile's mode (RM359). It used to run in best_effort whatever the
     # mode, so it seeded `all_warnings` with every mode-ladder sentence and a `strict` compile then
@@ -1145,7 +1153,7 @@ def compile_module(
         provenance=provenance,
         logo=logo,
         readme=readme,
-        content_sig=content_signature(spec_dir),
+        content_sig=_signature_for_config(spec_dir, config=config),
         resolution_mode=resolution_mode,
         fully_resolved=fully_resolved,
         resolution_subjects=resolution_subjects,

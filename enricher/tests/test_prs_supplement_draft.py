@@ -217,7 +217,7 @@ def test_published_slice(spec: Path, sites: Sites) -> None:
     assert (outcome["link"], outcome["members"], outcome["conclusion"], outcome["pmid"]) == (
         "identity",
         "model_terms[model=metaPRS]",
-        TEMPLATE_PLACEHOLDER,
+        "",
         "12345",
     )
     before = contents(spec)
@@ -415,9 +415,6 @@ def test_default_half_coordinate(spec: Path, supplement: tuple[Path, dict[str, s
     assert (term["rsid"], term["chrom"], term["start"]) == (locus["rsid"], "", published["Position"])
     assert term["effect_allele"] == published["EA"]
 
-    (meta,) = read(spec / "meta.csv")
-    meta["conclusion"] = ""
-    write(spec / "meta.csv", [meta])
     if placement != "absent":
         write(spec / "resolution.csv", [locus])
     checked = validate_spec(spec, strict=True)
@@ -491,8 +488,6 @@ def test_laps_and_compile(spec: Path, sites: Sites) -> None:
     assert contents(spec) == before
     (meta,) = read(spec / "meta.csv")
     assert meta["phenotype"] == "CAD" and meta["doi"] == "10.1234/test"
-    meta["conclusion"] = ""  # A scored outcome forbids a finding.
-    write(spec / "meta.csv", [meta])
     refused = compile_module(spec, spec.parent / "out")
     assert not refused.success and any(
         TEMPLATE_PLACEHOLDER in str(e) and "model_terms" in str(e) for e in refused.errors
