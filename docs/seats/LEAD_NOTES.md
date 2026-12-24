@@ -18,15 +18,19 @@ Reviews in `data/interim/review-014-*.md`; item briefs in `data/interim/items014
   2. **0131-clients** (977a0c2f, round 3 read).
   3. **014-rm594** (60ad749d, reviewed).
   4. **014-pgs** (round 2 a9b43d10 + doc fixes 5d29305e, checked ready: `review-014-pgs-r3.md`; Residuals none).
-  5. **014-rm642** (1eecb11a, read; cpic tests 332 passed). 6. **014-rm658** (0ba867e6, read; residual filed as
-     RM668 on main 3746c978, pm asked to size it, 654502147): merge main into 0.14 before landing it, or
-     `test_closure_residuals` finds RM668 unhomed.
+  5. **014-rm642** (1eecb11a, read; cpic tests 332 passed).
+  6. **0131-patches** (b39a5a1e: RM664 as built, read; RM661 finished by the lead in the enricher, 590 passed).
+  7. **014-rm658 + RM668** land together from `build/014-rm668` once RM668 is built: the pm took reading (b), 0.14,
+     before the cut (80721ef2); RM668 building off 0ba867e6 (`items014/item-rm668.md`). Merge main into 0.14 first
+     (RM668's entry lives on main).
 - **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it; rm652 HELD by the pm):**
   - **014-rm652 round 2** running (`items014/item-rm652-r2.md`, brief `.worktrees/014-rm652/data/interim/brief-r2.md`,
     out `codex-out/014-rm652-r2`): RM652's four amendments + RM666; contigs from `items014/assemblies-ncbi-2026-12-24.json`.
   - **014-rm667** running off 1f9dffbd (`items014/item-rm667.md`). Lands after rm652 (merge build/014-rm652 in first).
-  - The § 12 proof example (a dog variant above chr22) waits on the pm's pick (asked 654493753); default: built
-    without it, added when named.
+  - **014-rm667** dbd7c28e committed raw; Opus review running → `review-014-rm667-r1.md`.
+  - The § 12 proof example: the pm named it (654502991, text in 6cb59c82's PROPOSAL_0_14 § 12): FGF5 C95F,
+    rs851828354, ROS_Cfam_1.0 32:4533621 G>T (CanFam3.1 32:4509367 G>T), OMIA 000439-9615, PMIDs 16879338, 19713490.
+    A small build after rm652 r2 and rm667 land.
 - **Raw builds to review** (Opus first read, brief it like `review-014-rm625` was; judge P3/P7/content_signature yourself):
   - **014-rm625 round 2 running** (`items014/item-rm625-r2.md`, out `codex-out/014-rm625-r2`): review r1's H, A, B,
     C, E, F, and D ruled: the CPIC slice in `assets/` the r1 brief asked for. Correspondence told S238's reply is wrong on
