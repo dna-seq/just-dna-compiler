@@ -35,8 +35,6 @@ pl = pytest.importorskip("polars")
 
 _SPEC = """schema_version: "0.5"
 module: mt_probe
-version: 1
-title: A probe module
 genome_build: GRCh38
 """
 

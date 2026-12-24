@@ -190,8 +190,10 @@ def test_an_unreadable_spec_exits_cleanly_rather_than_tracebacking(tmp_path: Pat
         result = CliRunner().invoke(app, argv)
         assert result.exit_code == 1, (argv, result.output)
         assert result.exception is None or isinstance(result.exception, SystemExit), argv
-        assert "DRAFT FAILED" in result.output, (argv, result.output)
-        assert "genome_build" in result.output, (argv, result.output)
+        # RM667: `name:` is not a top-level key of `ModuleSpecConfig` (it belongs under `module:`),
+        # so the species gate now refuses the file by naming the key, before any drafter runs.
+        assert "UNREADABLE" in result.output, (argv, result.output)
+        assert "unknown top-level key(s): name" in result.output, (argv, result.output)
 
 
 # ── S103: the build is read at the answerer, so a scaffold's unfilled cells elsewhere do not refuse ──
