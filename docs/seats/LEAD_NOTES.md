@@ -37,8 +37,13 @@ repeat"; "Build the four rest in parallel with opus subagents". Full forward: bu
   path, quoting the pm's yes; then a fresh `cache pull --only <lane>`.
 - **When green:** tell correspondence the tip is green for lite (242dc246 stops being their start; told it is
   untested, 654765295), tell the pm (two review rounds, then D32: the lead publishes 0.14 once cut+audit pass).
-- **RM687 (breed) and RM688 (SV extents, PT2 § 9) sized into 0.14 by the pm, not holding the cut: building (Opus)
-  in `.worktrees/014-rm687`, `014-rm688`.** RM686 is 0.15.
+- **D39 (the person, via the pm: "expedite 0.14, be picky on triage, offload bugfixing to 0.15 in favor of early 0.14
+  release"): 0.14's scope is closed** at what is merged or staged on `build/014-fix2`; one review round over the whole
+  branch (a second only if a blocker's fix changes a public surface); only blockers hold the cut (a silent wrong
+  answer, lost data, a crash, a valid 0.13 module refused or not round-tripping, a wrong published name/column/code,
+  a leaked secret or terms breach); green suite, sweep, CI and publish gates still required. **RM687 and RM688 go to
+  0.15**: their Opus builds finish on `build/014-rm687`, `014-rm688` as 0.15 work, merged when 0.15 opens. RM686 is 0.15.
+  The person also told the pm "If any uploads are pending on me, you have my go" (654812829).
 - **The person back ~22:20 UTC: "gogo", "and request autorules fix for these"**: the GTEx upload then ran (detached,
   `/data/just-dna-repro/014pub/gtex_eqtl.log`, last line `exit N`; then pull fresh and repeat 97/36/38 on the pulled
   copy); the auto-mode gap filed as kit [#1811](https://github.com/winternewt/agent-seat-blueprints/issues/1811)
