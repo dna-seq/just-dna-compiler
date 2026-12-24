@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 00:27 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 00:55 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -8,21 +8,23 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 **State at 2026-12-24 00:27 UTC** (reset at 320k; everything pushed; the bullets before this rewrite are in git at
 9ff3df1c and earlier). The person is away (unattended). uv: `UV_CACHE_DIR=$HOME/.cache/uv` and
 `uv run --no-sync --offline`. Reviews in `data/interim/review-014-*.md`; item briefs in `data/interim/items014/` and
-`items0131/`. **Four Opus reviews were running at the reset; their notifications die with the old session, so read
-each report file when it appears** (listed below with its path).
+`items0131/`. Every review the old sessions started is written and acted on (below).
 
-- **Since the rewrite (00:35 UTC): all four reviews are written; act on each** (the handoff's list is done):
-  - `review-014-rm667-r1.md`: round 2 = A (ENRICHER module map + error roster), B (guard walk derived from the code,
-    keyed on the callee's `spec_dir`, private helpers followed, the 5 IO helpers out of `PASS_SPECIES`, no closed taxa
-    assertion), C (`EnrichmentResult.declined`, the CLI reads it), D (species read as the model does, one enricher error
-    type for an unreadable YAML). Lead rulings: E keep (the decline writes nothing); F name the OLS4/EFO leg in
-    `check_identifiers`' source text; G the CLI root catches only the new types, never every `SpecError`; H and I in.
-  - `review-014-rm533-r1.md`: round 2 = A (evidence check compares a cited `del` row to its annotation's one level),
-    C, D, E, F, G. **B needs a ruling first:** the change reaches 27 rsIDs in 22 genes, 13 mirrored sites where
-    `A/A` is also the insertion's hom-ref. Ask the pm whether the F508del spelling decision covers every mirrored site
-    (default: yes where ClinPGx's text names the deletion, with an INTEGRATION warning for the hom case).
-  - `review-014-rm652-r2.md` → round 3; `review-014-rm496-r2.md` → acceptance or round 3. Read each verdict first.
-  - **014-rm625 round 2 ended** (`codex-out/014-rm625-r2`): read, commit, then a short check against item-rm625-r2.
+- **Rounds running since 00:50 UTC (all Codex; read each end, commit in its worktree, then the next step):**
+  - **014-rm652 r3** (`items014/item-rm652-r3.md`, out `codex-out/014-rm652-r3`): review r2's B-H as ruled (one fold
+    rule on every table; MT arm for every species, Y says undecidable; the human refusal per row with its tail; one stamp
+    parse via `release_version`; the whole build list). **Then the lead's A:** re-run `enrich --verify-*` on every
+    example (offline with snapshots located, then online for `rsid_currency`/`dataset_currency`), re-close, drop the
+    synthetic record in `test_warning_codes.py`.
+  - **014-rm496 r3** (`item-rm496-r3.md`): the E and B siblings, optional 3 in. Then the lead runs `enricher/tests` and
+    `schema/tests` whole → acceptance queue.
+  - **014-rm667 r2** (`item-rm667-r2.md`; rm652 r2 merged in, aee60083): A-D, rulings E keep, F name every leg, G
+    narrow catch, H and I in. Lands after rm652.
+  - **014-rm533 r2** (`item-rm533-r2.md`): A, C-G, rs3832043 asset case; B under the default (every mirrored site,
+    both het and hom warnings). Asked the pm (654514601); a no means a round 3 limiting it to CFTR. Same message gave
+    the pm RM652 § J (species 9606 on a closed module un-closes it).
+  - **014-rm625 r2** committed (7f9bee1a, + a ROADMAP sentence fix); touched tests running → `check-014-rm625-r2.txt`.
+    Green → acceptance queue (the review of r1 found nothing else; r2 is as ruled on a read of the source diff).
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
   the `builds` watcher says when one ends). Land 0131-* on main, 014-* on 0.14 with `.claude/land-build.sh WT
   TARGET_WT MSGFILE PATH...` (a committed build still needs one PATH, e.g. docs/ROADMAP.md); ff `.worktrees/014` to
@@ -32,25 +34,15 @@ each report file when it appears** (listed below with its path).
      the lead in the enricher, 590 passed).
   4. **014-rm594** (60ad749d, reviewed). 5. **014-pgs** (round 2 a9b43d10 + doc fixes 5d29305e, ready:
      `review-014-pgs-r3.md`). 6. **014-rm642** (1eecb11a, read). 7. **014-rm665** (c4899e76, read).
-  8. **014-rm496** after its check: fixes ce7bb2f2, residuals RM670/RM671 filed on main (f9e674ae) and named
-     (c2f765f0). Opus check running → `review-014-rm496-r2.md` (full enricher+schema suites).
+  8. **014-rm496** after round 3 (above) and the lead's whole-suite run.
   9. **014-rm658 + RM668** together from `build/014-rm668` once RM668 is built (Codex running off 0ba867e6,
      `items014/item-rm668.md`; the pm took reading (b), 80721ef2). Merge main into 0.14 first: RM668's entry is on main.
 - **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it):**
-  - **014-rm652 round 2** raw f7c18361; Opus review running → `review-014-rm652-r2.md`. Round 3 carries its residuals:
-    reclosing the reference examples retired 9-10 verification checks each (no example may ship with fewer
-    attestations: re-run them, with the network where needed), and `keys.key_variant` does not normalize animal
-    contigs (`chrA1:12:A` vs `A1:12:A`), RM652's own.
-  - **014-rm667** raw dbd7c28e (off 1f9dffbd, rm652's round-1 base); Opus review running → `review-014-rm667-r1.md`.
-    Lands after rm652 (merge build/014-rm652 in first).
+  - **014-rm652** round 3 and **014-rm667** round 2 running (above); rm667 lands after rm652.
   - The § 12 proof example, named by the pm (654502991; text in 6cb59c82's PROPOSAL_0_14 § 12): FGF5 C95F,
     rs851828354, ROS_Cfam_1.0 32:4533621 G>T (CanFam3.1 32:4509367 G>T), OMIA 000439-9615, PMIDs 16879338, 19713490.
     A small build after rm652 and rm667 land.
 - **Other reviews and rounds:**
-  - **014-rm533** raw 6a207a25: Opus review running → `review-014-rm533-r1.md`. Ruled: the evidence-level check's miss of
-    the carrier spellings is RM533's own, so it goes in round 2 with the review's findings. Never respell `CTT/CTT` rows.
-  - **014-rm625 round 2** Codex running (`items014/item-rm625-r2.md`, out `codex-out/014-rm625-r2`): r1's H, A, B, C, E,
-    F, and D (the CPIC slice in `assets/`). Correspondence corrected S238's `*57:01` claim (374b9660).
   - **014-rm609** (row model + compiler half) Codex running (`items014/item-rm609-model.md`). Its pass is wave 4.
 - **Next 0.14 builds:** RM669 (0.14, candidate 1, pm 4e78e683) after RM625 lands, then RM266 (after RM594 and RM669);
   RM607 and RM555 after 014-pgs lands, then RM608; RM609's pass after RM607; RM378 last. `git log -S` the named surface
