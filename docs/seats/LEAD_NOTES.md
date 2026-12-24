@@ -30,8 +30,7 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
     Opus review of r4+r5.
   - **014-rm496** r4 committed (a0bec906; the builder's test-only CHANGELOG entry dropped); touched tests green
     outside the sandbox. → acceptance queue.
-  - **014-rm609** r3 committed (dbe5bbf0, read; rulings in `items014/item-rm609-r3.md`). Touched tests running
-    → `/tmp/claude-1000/s/519257100923/scratchpad/rm609-r3-tests.log`; green → acceptance queue.
+  - **014-rm609** r3 committed (dbe5bbf0, read; rulings in `items014/item-rm609-r3.md`). Touched tests green (600 passed) → acceptance queue.
   - **014-rm672** Codex running, cut from `build/014-rm668` (`items014/item-rm672.md`); lands right after rm668.
   - **014-rm668** (r2 433559be, touched tests green), **014-rm625** (r2 7f9bee1a, green): acceptance queue.
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
