@@ -53,6 +53,37 @@ The five are not all harmless:
 It needs no knowledge of which notation was used, so a source outside the spec (Complete Genomics' `hapLink`, one id per
 haplotype) is read by naming its haplotypes.
 
+The format suite runs all 17 cases under the names below in `schema/tests/test_meta_phase.py`.
+It supplies the parsed allele values to `in_trans`. The extra cases reconstructed for RM28
+are outside the score above. If the table shows `\|`, read it as `|`. The backslash escapes
+the Markdown column separator and is not part of the genotype.
+
+### The 17 cases
+
+Added 2026-12-24 from the probe's own script (RM663). Each case is two records, or three where stated, the hit being allele `1` at
+every one; records are split by `;`, and one written without `PS` or `PSL` carried neither. `in_trans` as it stands on `0.14`
+(f681d06f) answers all 17 as written.
+
+| Case | Genotypes | Answer |
+|---|---|---|
+| PS, opposite slots | `0\|1 PS=10; 1\|0 PS=10` | true |
+| PS, same slot | `0\|1 PS=10; 0\|1 PS=10` | false |
+| PS, two blocks | `0\|1 PS=10; 1\|0 PS=90` | unknown |
+| pipe, no PS at all (one set) | `0\|1; 1\|0` | true |
+| one with PS, one without | `0\|1 PS=10; 1\|0` | unknown |
+| one hit's site hom, unphased | `1/1; 0/0` | true |
+| unphased | `0/1; 0/1` | unknown |
+| PSL same name, other slots: CIS | `1\|2 PSL=A,B; 0\|1 PSL=B,A` | false |
+| PSL two names shown opposite, same slot: TRANS | `1\|2 PSL=A,B; 0\|1 PSL=A,B; 1\|0 PSL=B,A` | true |
+| PSL, unlinked names | `0\|1 PSL=.,A; 1\|0 PSL=C,.` | unknown |
+| half phased \|0/1: hit unphased | `\|0/1 PS=10; 1\|0 PS=10` | unknown |
+| prefix \|0\|1 | `\|0\|1 PS=10; \|1\|0 PS=10` | true |
+| three copies, dup | `/0/0\|1 PS=10; /0/0\|1 PS=10` | unknown |
+| three copies, two marked | `0\|0\|1 PS=10; 0\|1\|0 PS=10` | unknown |
+| haploid X, one hit | `1; 0` | false |
+| haploid X, two hits: one copy | `1; 1` | false |
+| no-call second site | `0\|1 PS=10; ./.` | unknown |
+
 ## 3. Findings
 
 **A. § 7's reading rule is replaced by § 2's (0.14, the `meta.csv` lane).** The rule becomes a pure function in the
