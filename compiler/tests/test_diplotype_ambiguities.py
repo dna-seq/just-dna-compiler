@@ -175,7 +175,9 @@ def _small_gene(
         for rsid, start, ref in _SITES:
             alt = rng.choice([base for base in "ACGT" if base != ref])
             if name in open_names and rng.random() < 0.6:
-                allowed = {ref, alt} if rng.random() < 0.7 else {alt, rng.choice("ACGT"), ref}
+                # Some open sets leave the reference out, so a base outside `allowed` must rule a pair out.
+                other = rng.choice([base for base in "ACGT" if base not in (ref, alt)])
+                allowed = rng.choice([{ref, alt}, {alt, other}, {alt, other, ref}])
                 opens.append(
                     _OpenPosition(
                         haplotype_name=name, allowed=frozenset(allowed), rsid=rsid, ref=ref, gene="TEST"
