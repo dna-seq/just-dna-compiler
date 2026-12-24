@@ -4275,6 +4275,86 @@ starts with `_`, and to any imported module path with a `_`-prefixed segment; pr
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
 
 
+## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
+
+**Severity** low · **Status** open — **a minor, proposed** (S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview; the pm sizes, the species and passes first are the person's to decide) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
+
+**What happens on 0.14 as built.** RM667's `pass_species` refuses the human-only sources (dbSNP, ClinVar, gnomAD, the
+GWAS Catalog, PharmGKB and the rest) for a module stating another species, and only the literature pass runs. That is
+right as a guard: a dog is never answered from a human source. The asker's maintainer asks that the refusal be the
+fallback, not the end state: each pass should have a source per species where one exists.
+
+**Sources the asker names** (not checked by them or here for licence or coverage): the European Variation Archive (rs
+identifiers and allele frequencies for dog, cat, cow, horse and mouse; where non-human dbSNP went), Ensembl Variation and
+VEP per species (the same lane shape as the human Ensembl lane), OMIA (variant to trait or disorder, the nearest thing to
+ClinVar), MGI for mouse, Animal QTLdb for livestock traits. Today their curators place dog and cat variants by hand and
+lift between builds with NCBI chains. They offer to test on their dog module and five public animal VCFs.
+
+**What it needs first** (before any candidate): a probe of each named source's real files and terms (`@probe-the-real-file`,
+`@no-named-licence`), and the person's choice of which species and which passes come first.
+
+Candidates:
+
+1. **A per-pass source table keyed by species**, `pass_species` reading it: a pass runs where its table names a source
+   for the module's species and is refused, as now, where it names none; each source a cache lane with its licence row.
+   The first rows from the probe, the asker's dog first. Cost: a lane per source per species, each with the three stages
+   and a licence row; a feature minor of its own.
+2. **One source first, no table**: EVA for placement and frequency (the dbSNP pass's non-human half), the rest refused.
+   Cost: a second species-aware pass later means the table anyway.
+
+**Measured the same day (S268, the forge's issue #63, the curators, on the merged `0.14` branch; a person's words:
+"The enrichment step MUST LOOK IN SPECIES SPECIFIC databases").** Ensembl is species-aware: `info/variation/
+canis_lupus_familiaris` lists EVA, dbSNP, Archive dbSNP, DGVa and OMIA. A curated dog row (SLC2A9, CanFam3.1 chr3
+69,456,869 G>T, the reference base checked), lifted to ROS_Cfam_1.0 by UCSC's chain to chr3 70,212,531, gets exactly
+one record from `overlap/region/canis_lupus_familiaris/...?feature=variation`: rs1152388406, G/T, source EVA,
+`missense_variant`. So candidate 1's first row can be **the Ensembl resolution link with the species in its path**,
+for every species the 0.14 assembly table names (dog, cat, cattle, horse, mouse are Ensembl species), the refusal kept
+for the human-only sources (ClinVar, gnomAD, PGS Catalog, CIViC, IPD-IMGT/HLA, the GRCh38 reference). An old-assembly
+position needs lifting first; until a lift exists, the refusal says so (`@published-identity-not-liftover` governs
+which lift, if any, is legal). The `fully_resolved: True` beside the refusal is RM684.
+
+
+**The pm's sizing (2026-12-24, 654779731), which the entry on main does not carry yet:** "RM683 part 1 is planned for
+0.14: enrich places an animal's rsID through Ensembl's own species, for dog, cat, cattle, horse and mouse, on the newest
+build of each only. An older build such as CanFam3.1 is declined by name; nothing is lifted. It does not hold the cut,
+and goes to 0.16 if it is not ready. OMIA, EVA's files, MGI and Animal QTLdb: 0.16, after a probe of their files and
+terms." Build part 1 only.
+
+**Built (2026-12-24, on the 0.14 branch) — part 1.** `enrich` places an animal module's rsIDs through
+Ensembl's own species. `ensembl_species.ENSEMBL_SPECIES` maps each non-human taxon of the format's
+`ASSEMBLIES` to its Ensembl species (dog, cat, cattle, horse, mouse; a test holds the two equal), and
+which assembly a species is served on is read in band from `/info/assembly/<species>` on every run that
+asks. Probed that day, all five served assemblies are `ASSEMBLIES` keys with the same accession:
+ROS_Cfam_1.0, F.catus_Fca126_mat1.0, ARS-UCD2.0, EquCab3.0, GRCm39. A module on the served assembly gets
+its rsID-only subjects asked by batch POST, with each omission asked again by GET. A placement is a
+`resolution.csv` row with `source=ensembl-rest`, `authority=ensembl`, `genome_build` set to the module's
+build and `source_release` set to Ensembl's data release, and the Ensembl licence row lands inside the
+table's commit. An answered absence is a `not_found` row. That means only the 400 whose body names the
+rsID as not found for the species: a misspelled species is a 400 too, and that one is could-not-ask.
+Nothing else writes a row. An unreachable rsID is named on `unreachable_rsids`. A record mapped only on
+another assembly or off the table's chromosomes is withheld with its reason. So is an indel whose anchor
+base cannot be read; the base read is kept only when the reply's `id` names the module's assembly,
+because Ensembl answers a `coord_system_version` it does not serve from the one it does. Loci the
+genotype cannot host become an `AlleleMismatch`. A module on an older build (CanFam3.1, ARS-UCD1.2,
+GRCm38, …) is declined by name, with both assemblies and accessions, and nothing is lifted. Under
+`--offline` the rsIDs are nobody-asked (`unconsulted_rsids`), because the `ensembl` snapshot lane is
+human. `EnrichmentResult.species_link` (`SpeciesLink`: species, build, served assembly, outcome
+`asked`/`other_build`/`not_asked`/`unreachable`) says which of these happened. Only `asked` writes, and
+both CLI commands print the link and stop saying "resolution unchanged" when it did. The client
+`EnsemblSpeciesClient` follows the contract (`EnsemblSpeciesError` > `EnsemblSpeciesUnavailable` >
+`EnsemblSpeciesRetired`) and joins the rosters. No new `source` member: it is the same service as the
+human live link, and the row's `genome_build` names the species.
+
+**Residuals.** These are RM683's own, with no new id. (1) **0.16, after a probe of their files and
+terms**: OMIA, EVA's files, MGI and Animal QTLdb. (2) The compiler's table fill is GRCh38-bound
+(`resolution_skipped_cross_build`), so a compile of an enriched animal module warns and leaves the
+placed rsIDs unfilled. The rows are recorded for when the fill reads another build. (3) Pairs (an
+authored rsID and coordinate) are not compared with Ensembl's placement, and a coordinate-only row gets
+no rsID back-filled; part 1 is rsID → place only. (4) The records say "Short variant data imported from
+EVA". The row carries `ENSEMBL_TERMS` (the brief's terms constant), and EVA's own terms are unprobed
+(`@a-hosts-terms-are-not-its-contents-terms`). (5) A reverse-strand mapping is withheld rather than
+complemented, since the probe saw none.
+
 ## RM7 — Evaluation-output / report-card schema
 
 **Severity** — · **Status** **not format scope** — a consumer contract · **Owner** consumer

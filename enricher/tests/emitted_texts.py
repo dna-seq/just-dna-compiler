@@ -601,6 +601,19 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Carried("enrich.resolution_csv", "Repair the Ensembl core", "test_corrupt_loci_snapshot.py"),
     Carried("enrich.resolution_csv", "Repair the ClinVar snapshot", "test_corrupt_loci_snapshot.py"),
+    Text("enrich.species_placement", "Nobody asked about ", "test_ensembl_species.py"),
+    Text(
+        "enrich.species_placement", "which assembly it serves could not be learned", "test_ensembl_species.py"
+    ),
+    Text("enrich.species_placement", "nothing is lifted between builds", "test_ensembl_species.py"),
+    Text("enrich.species_placement", "with no placement on", "test_ensembl_species.py"),
+    Text("enrich.species_placement", "only as indels whose anchor base on", "test_ensembl_species.py"),
+    Text(
+        "enrich.species_placement",
+        "only at loci the authored genotype cannot host",
+        "test_ensembl_species.py",
+    ),
+    Text("enrich.species_placement", "could not be asked about", "test_ensembl_species.py"),
     Text("enrich.subjects", "invalid row(s)", "test_study_proxy_subjects.py"),
     Carried(
         "ensembl",
@@ -623,6 +636,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("ensembl", "rsID(s) could not be reached"),
     Text("ensembl", "one-sided indel locus/loci withheld"),
     Text("ensembl", "Ensembl REST did not state its data release"),
+    Text("ensembl_species", "Ensembl did not state its data release", "test_ensembl_species.py"),
     Text("ensembl_rsid_index_build", " rsID loci of ", "test_ensembl_rsid_index.py"),
     Text("ensembl_rsid_index_build", "Built the rsID index of ", "test_ensembl_rsid_index.py"),
     Text("ensembl_rsid_index_build", "rsID index, pass 1: ", "test_ensembl_rsid_index.py"),

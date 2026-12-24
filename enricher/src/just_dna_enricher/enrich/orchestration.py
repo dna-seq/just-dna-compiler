@@ -110,6 +110,7 @@ from just_dna_enricher.enrich.releases import (
     witness_releases,
 )
 from just_dna_enricher.enrich.resolution_csv import _write_resolution_csv
+from just_dna_enricher.enrich.species_placement import place_species_rsids
 from just_dna_enricher.enrich.subjects import (
     Subject,
     _authored_alt,
@@ -1064,9 +1065,25 @@ def _run_enrichment(
     # currency, for instance). Stop before even resuming a journal of human answers.
     if mismatch is not None:
         logger.warning("Resolver declined human links. %s", mismatch)
-        declined_subjects = _deduplicated(
-            _subject_rows(spec_dir, variants, genome_build, recorded_rows=recorded_rows)
-        )
+        species_subjects = _subject_rows(spec_dir, variants, genome_build, recorded_rows=recorded_rows)
+        if mismatch.declined is not None:
+            # RM683: an animal's rsIDs through Ensembl's own species, where its assembly is served.
+            placed = place_species_rsids(
+                spec_dir,
+                authored=species_subjects,
+                recorded_rows=recorded_rows,
+                genome_build=genome_build,
+                species_taxon=mismatch.declined.species,
+                declined=mismatch.declined,
+                mode=mode,
+                offline=offline,
+                write=write,
+                rederive=rederive,
+                rederive_subjects=rederive_subjects,
+            )
+            if placed is not None:
+                return placed
+        declined_subjects = _deduplicated(species_subjects)
         unresolved_keys = [
             subject.variant_key
             for subject in declined_subjects
