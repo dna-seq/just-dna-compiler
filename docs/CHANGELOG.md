@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM668: Atlas refinement requires a declared non-commercial use (a minor, for 0.14)
+
+`check_variant_impact` and `alphagenome check` now take the Atlas use from `declared_use`
+(`--use`) or the module's Atlas annotation licence row. Without a declaration the check
+reports the local AVI comparison in full and warns once about the alleles it could not ask
+about. Each stays `straddles` at the snapshot tier with reason `undeclared_use`.
+A commercial declaration refuses refinement before any request.
+
 ## 2026-12-23 — RM658: each scored allele reports its side of a PHRED threshold (a minor, for 0.14)
 
 With a threshold, `check_variant_impact` now returns each scored ALT's side and snapshot interval

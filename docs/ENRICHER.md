@@ -51,7 +51,7 @@ the mode** (`best_effort` warns and carries on; `strict` refuses). What exists t
 | **A drafted table's licence row** | does `sources.csv` record what licensed the rows this append is landing? | `drafting.licence_commit`, handed to every `append_*` as `before_commit` (RM232) | — | — | refuses the run — the table is not committed, so a module never carries drafted rows with no licence record |
 | **Source coverage** | is the locus inside the source's callset at all? `not_covered` ≠ `not_found` | `gnomad.covers_locus` → `frequencies.enrich_frequencies` (**not** a `strict` failure) | — | — | — *(a recording pass: coverage is a fact about the callset)* |
 | **Dataset currency** | a recorded `SourceRow.dataset` vs the release that source publishes **now** (0.7) | `currency.check_dataset_currency` → `enrich()` (reports; `strict` refuses over a superseded release, never over an unreachable source) | `recorded_source` | `recorded_source` | `dataset_currency` |
-| **Variant impact** | an authored variant against the score AlphaGenome published for it — the three questions the local AVI artifact provably cannot answer (0.7, RM193) | `alphagenome_check.check_variant_impact` (**warns in both modes**; non-commercial, so an undeclared run asks nothing. Its own member rather than a second writer of `reference_allele`, which the Atlas also answers — two registries answering an overlapping question get two names, or one source's outage writes a skip against the other's) | `authored` | `alphagenome_avi` | `variant_impact_agreement` |
+| **Variant impact** | an authored variant against the score AlphaGenome published for it — the three questions the local AVI artifact provably cannot answer (0.7, RM193) | `alphagenome_check.check_variant_impact` (**warns in both modes**. The local AVI comparison runs without a declaration. Only a non-commercial use from `--use` or the Atlas licence row permits a request for a straddling allele. Its own member rather than a second writer of `reference_allele`, which the Atlas also answers — two registries answering an overlapping question get two names, or one source's outage writes a skip against the other's) | `authored` | `alphagenome_avi` | `variant_impact_agreement` |
 
 **The last column is the join, and it is asserted rather than promised.** `vocab.py`'s own comment
 says `VALID_VERIFICATION_CHECKS` was audited against *this table* — so a member with an emitter and no
@@ -8017,6 +8017,8 @@ just-dna-enricher litvar gene HFE                   # every node under a gene, s
 just-dna-enricher dosage spec/ --offline           # no-op with a warning (ClinGen has no snapshot)
 just-dna-enricher gene-validity spec/              # RM24: ClinGen expert-panel gene-disease assertions
 just-dna-enricher gene-validity spec/ --source gencc  # …or GenCC's aggregate of nineteen submitters
+just-dna-enricher alphagenome check spec/         # compare against the local AVI snapshot
+just-dna-enricher alphagenome check spec/ --threshold 3 --use non-commercial  # refine straddling alleles
 just-dna-enricher assertions spec/                 # RM25: ClinVar's call + review tier per allele
 just-dna-enricher assertions spec/ --offline       # snapshot only; no snapshot → no-op with a warning
 
@@ -8121,6 +8123,7 @@ directly to compose passes, inject clients, or run in-process.
 | `check-identifiers` | `identifiers.check_identifiers` |
 | `check-acmg` | `acmg.verify_acmg_sf` (+ `AcmgReport.by_gene` for the grouped view) |
 | `check-repeat-bands` | `strchive.check_repeat_bands` |
+| `alphagenome check` | `alphagenome_check.check_variant_impact` maps `--threshold` to `threshold` and `--use` to `declared_use`. |
 | `cache status` / `cache pull` / `prepare` / `rebuild` | `locations.resolve_*_reference` / `download.ensure_*_snapshot` / `caches.prepare_caches` / `caches.rebuild_lane` (+ `publish_reference_snapshot` under `--publish`) |
 | `cpic build` / `publish` | `cpic_build.build_snapshot` / `upload.publish_reference_snapshot` |
 | `pharmvar build` | `pharmvar_build.build_snapshot` (no publish — see *The caches*) |
@@ -9065,7 +9068,9 @@ Attests as **`variant_impact_agreement`**, its own member rather than a second w
 get two names, or one source's outage writes a skip against the other's
 (`@one-registrys-outage-may-not-speak-for-another`). Reports, never repairs. Mostly offline: without
 `--threshold` there is no question the local snapshot cannot answer, so the live leg is the exception
-rather than the path. Raises `VariantImpactError` only, never an `*Unavailable` — see *Exception contract*.
+rather than the path. The pass raises `VariantImpactError` for structural errors and
+`licensing.LicenseRefusal` for a commercial Atlas request. A transport failure returns an
+`unreachable` reason.
 
 The check uses the chromosome, position, REF and first ALT authored in `variants.csv`. If any
 is missing, including on an rsID-only row, it looks up the variant key in `resolution.csv`, with corrections from
@@ -9090,21 +9095,35 @@ come from `THRESHOLD_SIDES` and `THRESHOLD_TIERS`.
 
 `alphagenome check --threshold` prints these entries after the counts. An offline run, an unavailable
 client or an unusable score, including a saturated quantile, leaves a straddling allele undecided.
-Exceeding `refinement_cap` still raises before any request or attestation. In that case
-`VariantImpactError.result` holds the snapshot result and the command prints its sides before exiting
-with an error. Other errors leave `result` at `None`.
+The sides and refined scores stay on the result and in command output. The lists `decided`,
+`straddling` and `refined` keep the authored labels, including the rsID when a placement supplied
+the coordinates.
 
-The check reads no `declared_use`. The sides and refined scores stay on the result and in command
-output. The attestation and its counts are unchanged. `decided`, `straddling` and `refined` keep
-the authored labels, including the rsID when a placement supplied the coordinates.
+**Atlas use (0.14, RM668).** When an online check needs to refine an interval, it resolves
+`declared_use` just as `enrich_expression` does. An explicit `--use non-commercial` or
+`--use commercial` takes precedence. With `--use unstated` (the default), the check reads the
+module's `alphagenome_atlas` licence row at layer `annotation`. A declaration for the AVI snapshot
+does not cover the Atlas. Without a threshold, every use gives the same local check.
 
-`VariantImpactResult.unanswered` pairs each label with a reason. Five common cases call for
-different responses.
+- With `declared_use="non_commercial"`, the check can ask the Atlas up to `refinement_cap`.
+  The CLI passes a `client_factory` that opens a client only after the check finds straddling
+  alleles and checks the licence and cap. A supplied `client` takes precedence over the factory.
+- With no declaration, the check keeps every snapshot side, warns once with the number of
+  straddling alleles and records the skip as `not_permitted`. The cap does not apply.
+- A commercial declaration refuses refinement before the client opens.
+
+An explicit `--offline` keeps the offline path and its cap check. Exceeding the cap raises before
+any request or attestation. In that case `VariantImpactError.result` holds the snapshot result
+and the command prints its sides before exiting with an error. Other `VariantImpactError` instances
+leave `result` at `None`.
+
+`VariantImpactResult.unanswered` pairs each label with a reason. These cases call for different responses.
 
 | Reason | What happened | What to check |
 | --- | --- | --- |
 | `unplaced` (0.13) | The check had no complete authored site and could place no ALT named by the genotype. It could not ask the snapshot. | Read the placement warning below. |
 | `absent_from_snapshot` | The check looked up an allele and found no local score. | Check the snapshot's coverage of that allele. |
+| `undeclared_use` (0.14) | The Atlas was never asked. The allele stays `straddles` at tier `snapshot`. | Pass `--use non-commercial` if it describes your use. |
 | `offline` | The threshold needed refinement and the run made no request. | Run online if the interval is insufficient. |
 | `unreachable` | The Atlas did not answer. | Retry later. |
 | `not_scored` | The Atlas supplied no usable score. | Leave the score unknown. A zero is a measured score. |

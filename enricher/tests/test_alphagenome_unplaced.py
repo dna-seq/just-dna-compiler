@@ -124,12 +124,16 @@ def test_unanswered_reasons_across_placement_lookup_and_refinement(tmp_path: Pat
         AtlasRefused("refused"),
         AtlasRetired("retired"),
     )
+    reports.append(
+        ac.check_variant_impact(tmp_path, reference=reference, threshold=STRADDLED_THRESHOLD, write=False)
+    )
     for offline, client in [(True, None), (False, None), (False, stub)]:
         reports.append(
             ac.check_variant_impact(
                 tmp_path,
                 reference=reference,
                 threshold=STRADDLED_THRESHOLD,
+                declared_use="non_commercial",
                 offline=offline,
                 client=client,
                 write=False,
@@ -139,6 +143,7 @@ def test_unanswered_reasons_across_placement_lookup_and_refinement(tmp_path: Pat
         "unplaced",
         "absent_from_snapshot",
         "offline",
+        "undeclared_use",
         "unreachable",
         "not_scored",
         "no_client",

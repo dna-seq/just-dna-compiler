@@ -86,6 +86,13 @@ A program that branches on one of these meets a value it did not know. No manife
 **just-dna-registry** can read each scored allele's side and tier from `VariantImpactResult.sides`
 for `/check?variant_impact=`. Keep `straddles` unknown. Verification counts still use authored labels.
 
+**Behaviour change (RM668).** For Atlas refinement, **just-dna-registry** must pass
+`declared_use="non_commercial"` on its `/check?variant_impact=` leg when that use is declared,
+unless the module already records it on the Atlas annotation licence row. Otherwise undeclared
+straddling alleles come back unasked (`undeclared_use`, `straddles` at tier `snapshot`).
+Handle `licensing.LicenseRefusal` for commercial use. The CLI takes `--use` and supplies
+`client_factory` to defer opening the client until refinement is allowed.
+
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.13 wrote one we no longer stand behind (Principle 3).

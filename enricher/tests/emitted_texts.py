@@ -51,6 +51,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Forwarded("alphagenome_check", "note"),
     Forwarded("alphagenome_check", "%s"),
     Text("alphagenome_check", "Unplaced rows", "test_alphagenome_unplaced.py"),
+    Text("alphagenome_check", "Atlas not asked about", "test_alphagenome_threshold.py"),
+    Text("alphagenome_check", "Atlas use", "test_alphagenome_threshold.py"),
     Forwarded("alphagenome_check", "note"),
     Forwarded("alphagenome_check", "note"),
     Text("alphagenome_check", "atlas refinement failed for"),
