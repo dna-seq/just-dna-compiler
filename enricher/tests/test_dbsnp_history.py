@@ -48,6 +48,7 @@ from just_dna_format.vrs import REFSEQ_GRCh38
 from typer.testing import CliRunner
 
 from enricher.tests.test_a_position_rsid_is_narrowed_by_the_genotype import _snapshot, _spec
+from enricher.tests.test_answer_store import _SUMMARIES
 from enricher.tests.test_enrich_takes_clients import _Bases, _online
 
 SAMPLE = Path(__file__).resolve().parents[2] / "assets/tests/dbsnp_history"
@@ -927,6 +928,26 @@ class _EnsemblMiss:
 class _SnpOutage(EutilsClient):
     def esummary(self, db: str, ids: list[str]) -> dict[str, dict]:
         raise EutilsError("test outage")
+
+
+@pytest.mark.parametrize("kind", ["merged", "unsupported"])
+def test_partial_summary_uses_the_same_history_as_an_outage(history: Path, kind: str) -> None:
+    bad = next(iter(records(kind)))
+    good = _SUMMARIES["snp"]["uids"][0]
+    uid = bad.removeprefix("rs")
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, json={"result": {"uids": [good, uid], good: _SUMMARIES["snp"][good], uid: {"snp_id": {}}}}
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(serve)) as http:
+        client = EutilsClient(_client=http)
+        mixed = check_rsids([f"rs{good}", bad], client=client, dbsnp_history_cache=history)
+        [alone] = check_rsids([bad], client=client, dbsnp_history_cache=history)
+    assert alone.live_asked is False
+    assert [status for status in mixed if status.rsid == bad] == [alone]
+    assert {s.rsid for s in mixed if s.live_asked is True} == {f"rs{good}"}
 
 
 class _NeverAsked(EutilsClient):

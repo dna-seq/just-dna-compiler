@@ -197,6 +197,27 @@ with 2,579 such rows queued into a genome's pathogenic section, caught before re
 rows and how many. Both are `None` where resolution did not run — never `0`, which would claim someone
 looked and found none.
 
+## Choosing between diplotypes
+
+Two rows can give different conclusions for the same unphased genotype. To choose between them,
+check that the sites that distinguish the pairs share a phase set. A pipe in each call alone
+cannot link two sets. Compare **haplotype names** for the sample, assigning a name to each phased
+allele. With `PSL`, read the allele's own name even if it changes slots. With `PS`, use the
+chromosome, phase set and genotype slot together. Phased calls without `PS` share an implicit set
+on that chromosome. An unphased allele has no name. Keep the two naming systems separate.
+
+For a diploid call, ask whether the variants occur on opposite copies.
+
+1. The same name at both sites puts the variants on the same copy (cis).
+2. Two names seen together in the two slots of one diploid record establish opposite copies (trans).
+3. Otherwise the relationship is unknown. Withhold any conclusion that depends on it.
+4. A variant present on both copies of a diploid genotype counts on both, even without phase.
+5. If every site is haploid, there is only one copy and trans is false. For other departures
+   from diploidy, including mixed ploidy, withhold the two-copy conclusion.
+
+See the [phasing examples](probes/VCF_PHASING.md#2-what-our-plan-said-run-against-it) for calls
+where comparing slots alone reverses the answer.
+
 ## 4. Check what you are allowed to do with it
 
 Licensing is **data**, carried in the module's own licence table and summarised in the manifest — it is

@@ -30,8 +30,10 @@ from just_dna_enricher.clinvar_build import build_snapshot as build_clinvar
 from just_dna_enricher.enrich import EnrichmentError, _write_resolution_csv, enrich
 from just_dna_enricher.enrich.orchestration import OFFLINE_OUTRANKS_SEQUENCES, _RecordedEutils
 from just_dna_enricher.ensembl import BatchResolver, EnsemblResolver, EnsemblSettings, RsidAnswer
-from just_dna_enricher.eutils import EutilsClient, EutilsSettings
+from just_dna_enricher.eutils import EutilsClient, EutilsError, EutilsSettings
+from just_dna_enricher.identifiers import check_rsids
 from just_dna_enricher.net import PacingGate
+from just_dna_enricher.placement import _dbsnp_witness
 from just_dna_enricher.sequences import (
     _MEMO_SIZE,
     SequenceProxy,
@@ -40,6 +42,8 @@ from just_dna_enricher.sequences import (
 )
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.verification import read_verification
+
+from enricher.tests.test_answer_store import _SUMMARIES
 
 _YAML = (
     "schema_version: '1.0'\nmodule:\n  name: demo\n  title: Demo\n  description: d\n  report_title: Demo\n"
@@ -260,6 +264,64 @@ def test_an_unset_eutils_field_is_built_and_closed_by_enrich_and_never_stored_on
     assert clients.eutils is None
     (owned,) = built
     assert owned.closes == 1 and asked
+
+
+@pytest.mark.parametrize("caller", ["currency", "witness", "enrich", "strict", "repeat"])
+def test_partial_summary_withholds_dbsnp_verdict(
+    tmp_path: Path, caller: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    records = _SUMMARIES["snp"]
+    good, bad = records["uids"][:2]
+    ids = [good, bad]
+    rsids = [f"rs{uid}" for uid in ids]
+    asked: list[list[str]] = []
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.params["id"].split(","))
+        return httpx.Response(200, json={"result": {**records, bad: {**records[bad], "snp_id": {}}}})
+
+    with httpx.Client(transport=httpx.MockTransport(serve)) as http:
+        client = EutilsClient(gate=PacingGate(0.0), _client=http)
+        if caller == "currency":
+            statuses = check_rsids(rsids, client=client)
+            assert {s.rsid: s.state for s in statuses} == {rsids[0]: "live"}
+        elif caller == "repeat":
+            wrapper = _RecordedEutils(inner=client)
+            assert wrapper.esummary("snp", ids) == {good: records[good]}
+            with pytest.raises(EutilsError, match="no readable records for"):
+                wrapper.esummary("snp", [bad])
+        elif caller == "witness":
+            wrapper = _RecordedEutils(inner=client)
+            absent = next(uid for uid in records["uids"] if "error" in records[uid])
+            ids.append(absent)
+            answers = wrapper.esummary("snp", ids)
+            placed, unanswered = _dbsnp_witness(answers, rsids, lambda *_: None)
+            assert set(placed) == {rsids[0]} and unanswered == [rsids[1]]
+            assert wrapper.esummary("snp", ids) == {good: records[good], absent: records[absent]}
+        else:
+            spec = _spec(tmp_path)
+            (spec / "variants.csv").write_text(
+                "rsid,chrom,start,genotype,state,conclusion\n"
+                + "".join(f"rs{uid},{records[uid]['chrpos'].replace(':', ',')},A/T,risk,c\n" for uid in ids)
+            )
+            (spec / "studies.csv").write_text("rsid,pmid\n")
+            result = _online(
+                spec,
+                tmp_path,
+                clients=LookupClients(eutils=client),
+                verify_rsids=True,
+                mode="strict" if caller == "strict" else "best_effort",
+            )
+            statuses_by_id = {r.rsid: r.rsid_status for r in result.rows}
+            assert statuses_by_id == {rsids[0]: "live", rsids[1]: None}
+            checks = {r.check: r for r in read_verification(spec / "verification.json").records}
+            assert checks["rsid_currency"].subjects == len(rsids)
+            assert checks["rsid_currency"].findings == 0
+            assert checks["rsid_currency"].detail == f"dbSNP left 1 rsID(s) unanswered: {rsids[1]}"
+            assert [msg for msg in caplog.messages if "dbSNP left" in msg] == [
+                f"dbSNP left 1 rsID(s) unanswered in the currency check: {rsids[1]}"
+            ]
+    assert asked == [sorted(ids) if caller in {"enrich", "strict"} else ids]
 
 
 def test_the_wrapper_fetches_each_record_once_through_the_callers_client_and_never_closes_it() -> None:

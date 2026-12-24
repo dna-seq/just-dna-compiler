@@ -9,6 +9,7 @@ recompile fixed point.
 
 import csv
 import io
+import shutil
 from pathlib import Path
 
 import pytest
@@ -76,7 +77,7 @@ def _fill_csv(path: Path) -> None:
         if row.get("unresolved") == "false" and not row.get("measure_min"):
             row["measure_min"] = "1"
         if path.name == "meta.csv" and path.with_name("model_terms.csv").exists():
-            row.update(members="model_terms[model=1]", link="identity", conclusion="")
+            row.update(members="model_terms[model=1]", link="identity")
         if path.name == "score_references.csv":
             row.update(statistic="quantile", level="0.5")
         if path.name == OVERRIDES_CSV:
@@ -606,6 +607,19 @@ def test_the_outcome_stub_asks_for_a_link_and_asserts_no_finding(tmp_path: Path)
     )
     errors = validate_spec(spec_dir).errors
     assert errors and all(TEMPLATE_PLACEHOLDER in e for e in errors)
+
+
+def test_a_scaffolded_claim_still_needs_a_conclusion(tmp_path: Path) -> None:
+    """RM661: once the claim names its members, the conclusion alone must still block compilation."""
+    spec = shutil.copytree(_HFE, tmp_path / "spec")
+    scaffold_module(spec, kinds=["meta.csv"])
+    path = spec / "meta.csv"
+    (row,) = csv.DictReader(io.StringIO(path.read_text()))
+    assert row["conclusion"] == TEMPLATE_PLACEHOLDER
+    path.write_text(path.read_text().replace(TEMPLATE_PLACEHOLDER, "variants[gene=HFE]", 1))
+    result = compile_module(spec, tmp_path / "out")
+    assert not result.success
+    assert any("unreplaced template placeholder" in e and "conclusion" in e for e in result.errors)
 
 
 def test_meta_beside_a_bound_model_keeps_the_claim_stub(tmp_path: Path) -> None:
