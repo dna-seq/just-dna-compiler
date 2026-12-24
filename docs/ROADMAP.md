@@ -4024,6 +4024,57 @@ Candidates:
 **Downstream, 2026-12-24:** just-prs tests its reader on v0.13.1's hirisplex and metaprs_cad and on a hand-edited copy
 with five overrides compiled by 0.13.1 (its 031e040); the two examples would replace that copy.
 
+## RM682 — `scoring_digest` takes a row model per term, so a whole-catalog `jdf1` pass takes weeks: a frame-wise digest with the same bytes
+
+**Severity** low · **Status** open — **a minor, proposed** (S266, just-prs's lead, 2026-12-24, at v0.13.1; the pm sizes) · **Owner** format (`pgs.scoring_digest`) · *related* RM676, `@anything-keyed-is-normalized`, `@hash-the-probe`
+
+**Measured by the asker.** `just_dna_format.pgs.scoring_digest(rows: Sequence[CatalogScoreTermRow])` needs one
+validated row model per term. On PGS000018 (1,745,179 terms) building the rows took 166 s and hashing them 440 s, at
+3.0 GB RSS. just-prs means to publish `scoring_digest` beside each of its runtime rows (its plan's B3), over the PGS
+Catalog's about 4.5 billion scoring rows: weeks for one publish. It will not copy the canonical-cell rules, since a copy
+that drifts gives a wrong pin.
+
+Candidates:
+
+1. **A frame-wise digest in the format package** (the asker's): a function taking a columnar table (an Arrow table or
+   a polars frame; which one, and as an optional dependency, is part of sizing, since the format tier is pydantic and
+   cryptography only, Goal 2) and returning the same `jdf1:` string bit for bit, the canonical-cell rules applied per
+   column; a test asserts equality with `scoring_digest` over RM676's pinned vector and a sample of real scores.
+   Cost: the rules then exist twice (row-wise and column-wise) inside the format, kept equal by that test, and a
+   columnar dependency must be optional or the tier grows.
+2. **Make the row path fast**: build the six canonical strings without a pydantic model per term (one validator per
+   column), same function, same signature. Cost: perhaps a few times faster, not the hundredfold the catalog needs,
+   and still one Python object per term.
+3. **Nothing; just-prs digests only the scores it publishes, lazily.** Cost: the pin it wants beside every runtime row
+   is missing for most of the catalog.
+
+## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
+
+**Severity** low · **Status** open — **a minor, proposed** (S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview; the pm sizes, the species and passes first are the person's to decide) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
+
+**What happens on 0.14 as built.** RM667's `pass_species` refuses the human-only sources (dbSNP, ClinVar, gnomAD, the
+GWAS Catalog, PharmGKB and the rest) for a module stating another species, and only the literature pass runs. That is
+right as a guard: a dog is never answered from a human source. The asker's maintainer asks that the refusal be the
+fallback, not the end state: each pass should have a source per species where one exists.
+
+**Sources the asker names** (not checked by them or here for licence or coverage): the European Variation Archive (rs
+identifiers and allele frequencies for dog, cat, cow, horse and mouse; where non-human dbSNP went), Ensembl Variation and
+VEP per species (the same lane shape as the human Ensembl lane), OMIA (variant to trait or disorder, the nearest thing to
+ClinVar), MGI for mouse, Animal QTLdb for livestock traits. Today their curators place dog and cat variants by hand and
+lift between builds with NCBI chains. They offer to test on their dog module and five public animal VCFs.
+
+**What it needs first** (before any candidate): a probe of each named source's real files and terms (`@probe-the-real-file`,
+`@no-named-licence`), and the person's choice of which species and which passes come first.
+
+Candidates:
+
+1. **A per-pass source table keyed by species**, `pass_species` reading it: a pass runs where its table names a source
+   for the module's species and is refused, as now, where it names none; each source a cache lane with its licence row.
+   The first rows from the probe, the asker's dog first. Cost: a lane per source per species, each with the three stages
+   and a licence row; a feature minor of its own.
+2. **One source first, no table**: EVA for placement and frequency (the dbSNP pass's non-human half), the rest refused.
+   Cost: a second species-aware pass later means the table anyway.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
