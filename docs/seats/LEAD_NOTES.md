@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 16:05 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -18,10 +18,11 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   pins them): never delete build/014-rm652, build/014-rm667 or 0.14 on origin before then.
 - **0.14 tip: f681d06f** (RM594 landed 11:55 UTC on acceptance run 2 green; the landing dropped 36 blank lines the build
   left in ROADMAP). `.worktrees/014` holds it.
-- **Acceptance now: 014-rm652** (started 13:44 UTC, pid 3975196; `builds` watcher says its end). rm652 carries 0.14 with
-  RM594 (501a12b3) and the fix of the two local-FASTA reds that merge made (d923fe36: each test unlinks the copied
-  example's verification.json, since a skip never displaces an earlier answer, RM72; just-dna-registry's lead found the
-  same, 654692902, answered). If green: land on 0.14 (`land-build.sh`), push.
+- **Acceptance now: 014-rm652, run 3** (started ~16:02 UTC; `builds` watcher says its end). Run 2 (13:44) was red on 4
+  tests, all fixture drift from RM652's own changes, fixed in a3e821ee (the four files 176 passed): two lap tests now
+  state genome_build+species (reverse writes the build back, so `missing_genome_build` fires on lap 1 only; told the
+  pm, 654726888, my reading "acceptable"), shox_par1 now carries rs1569493663's split natively, hfe rows now name
+  clinvar_gkm. If green: land on 0.14 (`land-build.sh`), push.
 - **Then 014-rm667**: it already has rm652's branch merged in by hand (f259a41c: gene_metrics keeps both imports,
   emitted_texts keeps both sets of texts, docs keep-both; 2232 touched tests and mypy green, pushed). After rm652
   lands, merge origin/0.14 into it (only the landing's delta), touched tests, accept, land. **Then post the 0.14 tip
@@ -36,11 +37,10 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   after rm668, then 014-rm533 (at landing: RM673's status line, `**Residuals** RM674, RM677`; Q1 left, the lead's call).
   A precheck at 10:30 (`data/interim/precheck-014/`) found guard tests and lint/format/keytypes/mypy green on all
   eleven before rm594 landed. **Expect reds like rm594's and pgs's: walked registries a build added to without naming.**
-- **RM678 (0.13.2, main): reviewed and fixed by the lead, uncommitted at 15:10 UTC** in `.worktrees/0132-rm678`
-  (raw build 56d4eafe): roster uncapped (Codex capped it at three), hidden files left out, the S16 contract paragraph
-  restored in COMPILER, the `_KNOWN_SPEC_FILES` comment fixed (Residuals none), test for >3 strays; 12 tests green and
-  three mutations red; CLI probe: `compile` prints no INFO line (pm told, 654718488). Compiler suite + mypy + ruff ran
-  to `scratchpad/rm678-*.log`. If green: commit, accept after rm652's run, land on main.
+- **RM678 (0.13.2, main): reviewed, committed 9fd95a71 on build/0132-rm678 (pushed)**: roster uncapped, hidden files
+  left out, S16 paragraph restored, comment residual fixed; compiler suite 3269 passed, mypy, ruff green; three
+  mutations red. `compile` prints no INFO line (pm told, 654718488). Next: acceptance after rm652's run 3, land on main.
+  (`ruff check .` was red on `.claude/section-merge.py`, fixed on main c1fa5dab.)
 - **RM663 (0.14, tests only): Codex build running** since ~15:12 UTC in `.worktrees/014-rm663` (off origin/0.14); the
   item file carries main's VCF_PHASING § 2 "The 17 cases" subsection, which 0.14 lacks, to copy in verbatim.
 - **Sized by the pm 2026-12-24 (821cc4f0):** RM671 0.14 and **holds the cut** (one live run per supplement route,
