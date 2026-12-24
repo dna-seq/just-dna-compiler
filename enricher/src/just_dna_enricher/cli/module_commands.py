@@ -8,9 +8,11 @@ import typer
 from just_dna_compiler.compiler import compile_module
 
 from just_dna_enricher.cli._shared import _mode, app
+from just_dna_enricher.cli.pass_commands import _decline_line
 from just_dna_enricher.enrich import EnrichmentError, enrich
 from just_dna_enricher.frequencies import FrequencyEnrichmentError, enrich_frequencies
 from just_dna_enricher.gene_metrics import GeneMetricsEnrichmentError, enrich_gene_metrics
+from just_dna_enricher.pass_species import SpeciesDeclarationError
 from just_dna_enricher.upload import DEFAULT_REPO_ID
 
 
@@ -39,7 +41,7 @@ def enrich_and_compile(
 ) -> None:
     """Enrich, then compile from the produced resolution.csv (offline, deterministic). Exit 1 on failure."""
     try:
-        enrich(
+        enrichment = enrich(
             spec_dir,
             mode=_mode(strict),
             offline=offline,
@@ -48,6 +50,8 @@ def enrich_and_compile(
             use_clinvar=use_clinvar,
             use_gnomad=use_gnomad,
         )
+        if enrichment.declined is not None:
+            typer.echo(_decline_line(len(enrichment.unresolved)))
         # The sidecar passes run between enrich and compile so one command produces every input the
         # compile then consumes. Each is opt-in: a frequency pass costs real requests against a
         # 10-per-minute budget, so it must never be something a plain compile does by surprise.
@@ -55,6 +59,8 @@ def enrich_and_compile(
             enrich_frequencies(spec_dir, mode=_mode(strict), offline=offline)
         if gene_metrics:
             enrich_gene_metrics(spec_dir, mode=_mode(strict), offline=offline)
+    except SpeciesDeclarationError:
+        raise
     except (EnrichmentError, FrequencyEnrichmentError, GeneMetricsEnrichmentError) as exc:
         typer.secho(f"ENRICH FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc

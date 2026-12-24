@@ -20,6 +20,7 @@ from just_dna_enricher.identifiers import unreachable_records as identifier_unre
 from just_dna_enricher.identifiers import verification_records as identifier_records
 from just_dna_enricher.licensing import sidecar_path
 from just_dna_enricher.net import could_not_ask_reason
+from just_dna_enricher.pass_species import SpeciesDeclarationError, SpeciesMismatch, require_species
 from just_dna_enricher.pgx_draft import draft_gene
 from just_dna_enricher.prs_supplement_draft import draft_model_terms
 from just_dna_enricher.sequences import SequenceProxy, held_by_one_run
@@ -111,6 +112,8 @@ def draft_(
                 cpic_cache=cpic_cache,
                 sequences=sequences,
             )
+        except SpeciesDeclarationError:
+            raise
         except pgx_draft.ERRORS as exc:
             typer.secho(f"DRAFT FAILED ({name}): {exc}", fg=typer.colors.RED, err=True)
             raise typer.Exit(code=1) from exc
@@ -201,6 +204,8 @@ def check_identifiers_(
             check_pgs=pgs,
             declared_use=use,
         )
+    except SpeciesMismatch:
+        raise
     except ValueError as exc:
         # A module whose rows will not load: nothing is attested, because there are no bytes for an
         # attestation to bind to and no question was reached.
@@ -427,6 +432,7 @@ def vrs_mint_(
     sequence_uri: SequenceURI = None,
 ) -> None:
     """Stamp ga4gh:VA.… allele ids onto resolution.csv using the selected reference."""
+    require_species(spec_dir, pass_name=vrs_mint_.__name__)
     path = sidecar_path(spec_dir, "resolution.csv", error=EnrichmentError)
     if not path.exists():
         typer.secho(f"no resolution.csv in {spec_dir} — run `enrich` first.", fg=typer.colors.RED, err=True)
@@ -514,6 +520,8 @@ def draft_model_terms_(
             offline=offline,
             dry_run=dry_run,
         )
+    except SpeciesDeclarationError:
+        raise
     except (DraftError, EnrichmentError) as exc:
         typer.secho(f"DRAFT FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc

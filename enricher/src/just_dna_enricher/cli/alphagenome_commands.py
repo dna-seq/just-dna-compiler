@@ -28,6 +28,7 @@ from just_dna_enricher.locations import (
     repro_out,
     resolve_alphagenome_avi_reference,
 )
+from just_dna_enricher.pass_species import SpeciesDeclarationError, require_species
 from just_dna_enricher.upload import DEFAULT_ALPHAGENOME_AVI_REPO_ID
 
 # ── the AlphaGenome Atlas (RM192) ───────────────────────────────────────────────────────────────
@@ -214,6 +215,7 @@ def alphagenome_check_(
     try:
         client = None
         if threshold is not None and not offline:
+            require_species(spec, pass_name=check_variant_impact.__name__)
             client = _atlas_client_or_none()
         result = check_variant_impact(
             spec,
@@ -420,6 +422,8 @@ def alphagenome_expression_(
             write=not dry_run,
             plan_only=plan,
         )
+    except SpeciesDeclarationError:
+        raise
     except (ExpressionError, EnrichmentError) as exc:
         typer.secho(f"EXPRESSION FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc

@@ -3828,6 +3828,28 @@ write, naming the species and the source. The gate reads the stated species only
 - The refusal has a type of its own, so a host can tell it from an outage.
 - **Rejected:** a warning beside the rows. The rows are wrong, and a consumer joins on the gene symbol.
 
+**Built (2026-12-23, on the `0.14` branch).** `PASS_SPECIES` declares coverage for each pass.
+A walk from CLI commands through their helpers checks the registry against the public
+functions taking a spec, including calls through simple local aliases. `require_species`
+asks the model to validate the top-level keys before checking the species value. It
+identifies non-string keys, points misplaced module fields to `module:` and suggests
+the nearest declared top-level key within two edits without rewriting it. It distinguishes
+`SpeciesDeclarationError` from `SpeciesMismatch`. Human-only passes refuse before fetching
+or writing, including offline. The CLI passes both errors to the root handler, which
+prints `UNREADABLE` or `REFUSED` and exits 1. `civic citations` checks species before
+the snapshot and build readers. `check-acmg` checks before looking for `variants.csv`.
+Tests follow spec arguments through CLI helpers and simple assignments, reject untraceable
+arguments and check handlers whose calls reach a gate or cannot be resolved. The handler
+check follows typed loop and comprehension targets and rebindings that agree on a type.
+It names the first unresolved call and its line, including inside a CLI helper. A shadowed
+name no longer inherits a global's meaning. The draft tests cover both the species gate
+and the drafter's build refusal. `enrich` warns, records the decline on `EnrichmentResult.declined` and
+writes nothing. Both CLI entry points share the decline formatter. The `enrich` report gives the
+unresolved total and capped examples for every species. `literature` still runs. This adds no animal lookup
+and infers no species from a build.
+
+**Residuals** none
+
 ## RM668 — `check_variant_impact` asks the Atlas with no `declared_use`, while ENRICHER's check table says an undeclared run asks nothing
 
 **Severity** low · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: reading (b); a residual of RM658's build, filed by the lead 2026-12-24; the pm sizes it and picks the reading) · **Owner** enricher (`alphagenome_check.check_variant_impact`, `alphagenome check`) · *related* RM658, RM193, `@declared-use-third-axis`, `@acquisition-gate-is-not-a-read-gate`, `@pgx-research-only`

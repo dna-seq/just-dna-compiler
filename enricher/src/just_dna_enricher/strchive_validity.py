@@ -15,6 +15,7 @@ from just_dna_enricher.gene_validity import (
 )
 from just_dna_enricher.licensing import STRCHIVE_TERMS
 from just_dna_enricher.locations import resolve_strchive_reference
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.strchive import StrchiveError, load_strchive_catalogue
 
 
@@ -27,6 +28,7 @@ def enrich_strchive_validity(
     write: bool = True,
 ) -> GeneValidityResult:
     """Read the STRchive lane, matching loci by gene and keeping their published assertion IDs."""
+    require_species(spec_dir, pass_name=enrich_strchive_validity.__name__)
     source = STRCHIVE_TERMS.source
 
     def read_catalogue(genes: list[str], unmapped: set[str]) -> tuple[list[ValidityAssertion], str]:

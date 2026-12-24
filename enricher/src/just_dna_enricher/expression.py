@@ -67,6 +67,7 @@ from just_dna_enricher.licensing import (
 )
 from just_dna_enricher.locations import env_value, missing_credential_reason
 from just_dna_enricher.net import release_dataset, stated_release
+from just_dna_enricher.pass_species import require_species
 
 # Guarded at module scope rather than imported inside the function, which is the documented exception
 # to this workspace's no-inline-imports rule and the shape `alphagenome_check` uses. The fallback
@@ -452,6 +453,7 @@ def enrich_expression(
     gap-fills. Delete the file to re-derive it, which costs nothing because no authored judgement
     lives in it.
     """
+    require_species(spec_dir, pass_name=enrich_expression.__name__)
     spec_dir = Path(spec_dir)
     result = ExpressionResult(gene=gene)
     output_path = sidecar_path(spec_dir, SIDECAR_NAME, error=ExpressionError)

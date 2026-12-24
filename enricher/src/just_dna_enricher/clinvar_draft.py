@@ -91,6 +91,7 @@ from just_dna_enricher.licensing import (
 )
 from just_dna_enricher.locations import resolve_clinvar_reference
 from just_dna_enricher.parquet_reads import SnapshotRow, _required_text, _text_cell
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -979,6 +980,7 @@ def draft_gene_panel(
     make a drafted panel compilable at all (`studies.csv` is mandatory and the VCF carries no PMIDs) and
     which now travel with the published snapshot.
     """
+    require_species(spec_dir, pass_name=draft_gene_panel.__name__)
     declared_use, declared_from = effective_declared_use(spec_dir, CLINVAR_TERMS, declared_use)  # S105
     skip_reason = check_declared_use(CLINVAR_TERMS, declared_use)
     if skip_reason:

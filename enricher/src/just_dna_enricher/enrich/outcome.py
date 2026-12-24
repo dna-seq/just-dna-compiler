@@ -22,14 +22,12 @@ from just_dna_enricher.events import Mint, ReadWindow, alleles_of, covers, no_mi
 from just_dna_enricher.grch37 import BuildDiagnosis
 from just_dna_enricher.identifiers import RsidStatus
 from just_dna_enricher.ipd_imgt_hla import HlaAssignmentCheck
+from just_dna_enricher.pass_species import EnrichmentError as EnrichmentError
+from just_dna_enricher.pass_species import SpeciesDecline
 from just_dna_enricher.placement import PlacementCheck
 from just_dna_enricher.resolver import AlleleMismatch, PairCheck
 from just_dna_enricher.sequences import RefCheck, RefMismatch, SpellingCheck
 from just_dna_enricher.vrs import MintResult
-
-
-class EnrichmentError(RuntimeError):
-    """Raised in strict mode when the chain cannot fully resolve the module."""
 
 
 @dataclass(frozen=True)
@@ -407,6 +405,9 @@ class EnrichmentResult:
 
     spellable_deletions_not_checked: str | None = None
     """Why some candidate could not be checked; set, the list beside it is partial. None: every candidate was read."""
+
+    declined: SpeciesDecline | None = None
+    """The pass and source declined for the stated species, even if all positions were known."""
 
     @property
     def fully_resolved(self) -> bool:

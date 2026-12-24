@@ -158,6 +158,7 @@ from just_dna_enricher.locations import (
     resolve_pubmind_reference,
 )
 from just_dna_enricher.net import RETIRED, could_not_ask_reason, retired_mark, withheld_reason
+from just_dna_enricher.pass_species import SpeciesMismatch, require_species
 from just_dna_enricher.pgs import PgsCatalogClient
 from just_dna_enricher.placement import (
     _DBSNP_WITNESS,
@@ -936,6 +937,13 @@ def _run_enrichment(
     Split out rather than indented under a `with` so the chain below reads as one straight sequence of
     links and passes, which is how every comment in it is written.
     """
+    # Read the species before the build reader validates the whole spec, so an invalid
+    # taxon reaches the host as a declaration error even without a build override.
+    mismatch = None
+    try:
+        require_species(spec_dir, pass_name=enrich.__name__)
+    except SpeciesMismatch as exc:
+        mismatch = exc
     if genome_build is None:
         genome_build = spec_genome_build(spec_dir)
     # The meta-table's member rsIDs (0.8), read here at the start of the run and never inside the late
@@ -986,6 +994,31 @@ def _run_enrichment(
     # the worklist and the recorded rows supply the drift baseline, the prior back-filled rsID,
     # and the carry-forward for a subject this run cannot ask about.
     covered: Mapping[RowKey, list[ResolutionRow]] = {} if rederive else existing
+    # Unlike an assembly mismatch this also rules out build-free human checks (dbSNP
+    # currency, for instance). Stop before even resuming a journal of human answers.
+    if mismatch is not None:
+        logger.warning("Resolver declined human links. %s", mismatch)
+        declined_subjects = _deduplicated(
+            _subject_rows(spec_dir, variants, genome_build, recorded_rows=recorded_rows)
+        )
+        unresolved_keys = [
+            subject.variant_key
+            for subject in declined_subjects
+            if (subject.chrom is None or subject.start is None)
+            and not any(
+                row.chrom is not None and row.start is not None
+                for row in existing.get(_subject_key(subject), ())
+            )
+        ]
+        if mode == "strict" and unresolved_keys:
+            raise EnrichmentError(
+                f"strict enrichment: {len(unresolved_keys)} variant(s) unresolved for this species. "
+                f"{examples(unresolved_keys)}. {mismatch}"
+            ) from mismatch
+        return EnrichmentResult(
+            rows=recorded_rows, unresolved=unresolved_keys, mode=mode, declined=mismatch.declined
+        )
+
     # The staged answers, in the target's own directory. `write=False` stages nothing: a caller that
     # touches no file has nothing to commit toward, and staging would leave droppings behind instead.
     journal = ResolutionJournal(resolution_path, genome_build=genome_build, enabled=write, rederive=rederive)

@@ -58,6 +58,7 @@ from just_dna_enricher.drafting import (
 )
 from just_dna_enricher.licensing import CLINPGX_TERMS, check_declared_use, effective_declared_use
 from just_dna_enricher.locations import SNAPSHOT_LICENSE_FILENAME
+from just_dna_enricher.pass_species import require_species
 
 #: This provider's registry entry (RM228).
 _PROVIDER = DRAFT_PROVIDERS["clinpgx"]
@@ -412,6 +413,7 @@ def draft_pharm_variants(
     `just-dna-enricher clinpgx build`). Re-runnable — narrow by `--drug` and run again as a module
     grows; a row already present is reported, not replaced.
     """
+    require_species(spec_dir, pass_name=draft_pharm_variants.__name__)
     declared_use, declared_from = effective_declared_use(spec_dir, CLINPGX_TERMS, declared_use)  # S105
     skip_reason = check_declared_use(CLINPGX_TERMS, declared_use)
     if skip_reason:

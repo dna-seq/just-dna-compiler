@@ -41,6 +41,39 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
+
+The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the
+nearest top-level field within two edits and still refuses the draft. A misplaced module
+field such as `name` keeps its `(a module: field)` hint.
+
+## 2026-12-23 — RM667: a misplaced module field tells the author where it belongs (a minor, for 0.14)
+
+When a draft has `name: x` at the top of `module_spec.yaml`, the species check now reports
+`name (a module: field)`. It asks the spec model which keys it accepts and shows a non-string
+key by its YAML value. A draft with declared keys can still reach the drafter's own build
+check. Both `draft` and `draft-panel` report an unreadable build with `DRAFT FAILED`.
+
+## 2026-12-23 — RM667: human sources refuse a module that states another species (a minor, for 0.14)
+
+A dog module could receive human gnomAD constraint scores because both species have a gene
+called IGF1. Human-only passes now raise `SpeciesMismatch` before a fetch or write, including
+when a local snapshot can answer. The CLI names the taxon, pass and source and exits 1.
+An unknown top-level key in `module_spec.yaml` (including `specie` or `Species`), a malformed
+taxon or broken YAML raises `SpeciesDeclarationError`. The CLI labels this
+`UNREADABLE` and a mismatch `REFUSED` across commands. In particular, `civic citations`
+checks species before opening the snapshot or reading the build, so a malformed taxon
+no longer looks like a build error. `check-acmg` checks even before looking for
+`variants.csv`. Hosts can check a
+draft with `require_species` and read `EnrichmentResult.declined` to tell when `enrich`
+skipped its human links, even if all positions were known. Such a run warns and writes
+nothing. Both `enrich` and `enrich-and-compile` report that resolution stayed unchanged.
+Citation lookup with `literature` still runs. For every module, including human ones,
+`enrich` now prints the unresolved total and a capped list of examples, as in
+`unresolved: 2 (rs2152382691, rs332)`.
+
+
+
 ## 2026-12-24 — RM652: a module can state its species and readers recognize legacy human modules (a minor, for 0.14)
 
 Authors can give an NCBI taxon id in `species` and a display label in `species_name`.

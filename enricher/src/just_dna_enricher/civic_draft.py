@@ -62,6 +62,7 @@ from just_dna_enricher.lane_io import LaneInspectionError, is_directory, readabl
 from just_dna_enricher.licensing import CIVIC_TERMS, CLINGEN_ALLELE_REGISTRY_TERMS
 from just_dna_enricher.locations import resolve_civic_reference
 from just_dna_enricher.parquet_reads import SnapshotRow, _integer_cell, _required_text, _text_cell
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.resolver import _typed_rows_connection
 from just_dna_enricher.sequences import (
     SequenceProxy,
@@ -763,6 +764,7 @@ def draft_panel_from_civic(
     somatic majority it dropped; this records what it withheld on top, and
     `accounts_for_every_candidate()` is an equality over both.
     """
+    require_species(spec_dir, pass_name=draft_panel_from_civic.__name__)
     result = CivicDraftResult(withheld=dict.fromkeys(CIVIC_WITHHELD_REASONS, 0))
     try:
         reference = snapshot if snapshot is not None else resolve_civic_reference()

@@ -65,6 +65,7 @@ from just_dna_enricher.locations import (
     resolve_alphagenome_avi_reference,
 )
 from just_dna_enricher.net import could_not_ask_reason
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
 # The guarded optional import (CLAUDE.md), and here it guards **most of this module**: everything
@@ -558,6 +559,7 @@ def check_variant_impact(
     disagreeing with an author's expectation is not a `strict` matter; what `strict` still refuses is
     structural, and that refuses in `best_effort` too.
     """
+    require_species(spec_dir, pass_name=check_variant_impact.__name__)
     spec_dir = Path(spec_dir)
     result = VariantImpactResult(mode=mode, threshold=threshold)
 

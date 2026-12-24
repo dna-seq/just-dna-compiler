@@ -25,10 +25,15 @@ from just_dna_enricher.gwas import GwasError, enrich_gwas
 from just_dna_enricher.ld_pairs import LD_PAIRS_CSV, LdError, LdUnavailable, enrich_ld_pairs
 from just_dna_enricher.licensing import LicenseRefusal, sidecar_path, sources_path
 from just_dna_enricher.literature import DoiCitation, LiteratureEnrichmentError, enrich_literature
+from just_dna_enricher.pass_species import SpeciesDeclarationError
 from just_dna_enricher.pgx import PgxEnrichmentError, enrich_pgx
 from just_dna_enricher.sequences import summarize_ref_mismatches
 from just_dna_enricher.strchive_validity import enrich_strchive_validity
 from just_dna_enricher.verification import examples
+
+
+def _decline_line(unresolved_count: int) -> str:
+    return f"resolution unchanged. Unresolved subjects: {unresolved_count}"
 
 
 @app.command("enrich")
@@ -156,16 +161,22 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
             verify_written_only=verify_written_only,
             keep_staging=keep_staging,
         )
+    except SpeciesDeclarationError:
+        raise  # The root group gives an unreadable declaration its own label.
     except EnrichmentError as exc:
         typer.secho(f"ENRICH FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
-    # The path the pass actually wrote, not `spec_dir / <name>` (RM99) — a module keeping its
-    # sidecars under `derived/` is written there, and a guess sends the author to a file that
-    # did not change.
-    typer.secho(
-        f"enriched: {sidecar_path(spec_dir, 'resolution.csv', error=EnrichmentError)}",
-        fg=typer.colors.GREEN,
-    )
+    # A species decline leaves even an existing table untouched. Do not announce it as a write.
+    if result.declined is not None:
+        typer.echo(_decline_line(len(result.unresolved)))
+    else:
+        # The path the pass actually wrote, not `spec_dir / <name>` (RM99) — a module keeping its
+        # sidecars under `derived/` is written there, and a guess sends the author to a file that
+        # did not change.
+        typer.secho(
+            f"enriched: {sidecar_path(spec_dir, 'resolution.csv', error=EnrichmentError)}",
+            fg=typer.colors.GREEN,
+        )
     typer.echo(
         f"rows: {len(result.rows)}  fully_resolved: {result.fully_resolved}  sources: {result.sources}"
     )
@@ -182,7 +193,13 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
     for line in answer_usage_lines(result.answer_usage):
         typer.echo(line)
     if result.unresolved:
-        typer.secho(f"  unresolved: {result.unresolved}", fg=typer.colors.YELLOW, err=True)
+        # Keep the count and opening parenthesis together in the registered output template.
+        unresolved = "  unresolved: %s (%s)"
+        typer.secho(
+            unresolved % (len(result.unresolved), examples(result.unresolved)),
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
     if result.par_twins_dropped:
         # Cyan, not yellow: this is not a finding about the module. It is the table being half the size
         # an author might expect, said out loud so the selection is never silent.

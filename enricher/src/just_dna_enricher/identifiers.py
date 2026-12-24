@@ -100,6 +100,7 @@ from just_dna_enricher.net import (
     dedupe,
     raise_if_retired,
 )
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.pgs import (
     PGS_SOURCE,
     CatalogRelease,
@@ -1659,6 +1660,7 @@ def check_identifiers(
     caller that already holds the rows, and `spec_dir=` is the shape every other pass in this tier has.
     Exactly one, never both: two answers in mind, and silently preferring one is a guess.
     """
+    require_species(spec_dir, pass_name=check_identifiers.__name__)
     if spec_dir is not None and variants is None:
         # **An absent `variants.csv` is a module shape, not an error** — the format has never made the
         # table mandatory, and the four PGx kinds a module can be built entirely out of are among the

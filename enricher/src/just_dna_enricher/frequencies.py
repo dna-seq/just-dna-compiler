@@ -51,6 +51,7 @@ from just_dna_enricher.licensing import (
     table_datasets,
 )
 from just_dna_enricher.model_frequencies import model_frequencies
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -200,6 +201,7 @@ def enrich_frequencies(
     to `resolution.csv`, and it is what makes a hand-corrected number survive a re-run. Note the same
     consequence, too: to regenerate after a machinery change you must delete the file first.
     """
+    require_species(spec_dir, pass_name=enrich_frequencies.__name__)
     with nullcontext(client) if client is not None or offline else GnomadClient() as gnomad:
         return _enrich_frequencies(
             Path(spec_dir), mode, populations, dataset, write, None if offline else gnomad

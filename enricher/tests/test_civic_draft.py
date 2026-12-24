@@ -46,8 +46,7 @@ def spec(tmp_path):
     spec_dir = tmp_path / "spec"
     spec_dir.mkdir()
     (spec_dir / "module_spec.yaml").write_text(
-        "schema_version: '0.7'\nid: civic-probe\nname: CIViC probe\nversion: 1\n"
-        "genome_build: GRCh38\ndescription: a probe\n",
+        "schema_version: '0.7'\nmodule:\n  name: CIViC probe\ngenome_build: GRCh38\n",
         encoding="utf-8",
     )
     return spec_dir

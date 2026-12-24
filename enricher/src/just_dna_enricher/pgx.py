@@ -74,6 +74,7 @@ from just_dna_enricher.licensing import (
 )
 from just_dna_enricher.locations import resolve_cpic_reference, resolve_pharmvar_reference
 from just_dna_enricher.net import could_not_ask_reason
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.pharmvar import PharmVarClient, PharmVarError, PharmVarSnapshotClient
 from just_dna_enricher.verification import ran, record_verification, skipped
 
@@ -358,6 +359,7 @@ def enrich_pgx(
     reason** (`skipped_offline`), never a silent pass and never a failure — a source the deployment
     cannot reach is not a finding about the module.
     """
+    require_species(spec_dir, pass_name=enrich_pgx.__name__)
     spec_dir = Path(spec_dir)
     result = PgxResult(mode=mode, declared_use=declared_use)
 
