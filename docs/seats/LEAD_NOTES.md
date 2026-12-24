@@ -37,7 +37,12 @@ repeat"; "Build the four rest in parallel with opus subagents". Full forward: bu
   path, quoting the pm's yes; then a fresh `cache pull --only <lane>`.
 - **When green:** tell correspondence the tip is green for lite (242dc246 stops being their start; told it is
   untested, 654765295), tell the pm (two review rounds, then D32: the lead publishes 0.14 once cut+audit pass).
-- **Open with the pm (nothing blocks):** RM687 (breed, correspondence filed), RM688 (SV extent tolerance), RM686 (0.15).
+- **RM687 (breed) and RM688 (SV extents, PT2 § 9) sized into 0.14 by the pm, not holding the cut: building (Opus)
+  in `.worktrees/014-rm687`, `014-rm688`.** RM686 is 0.15.
+- **The person back ~22:20 UTC: "gogo", "and request autorules fix for these"**: the GTEx upload then ran (detached,
+  `/data/just-dna-repro/014pub/gtex_eqtl.log`, last line `exit N`; then pull fresh and repeat 97/36/38 on the pulled
+  copy); the auto-mode gap filed as kit [#1811](https://github.com/winternewt/agent-seat-blueprints/issues/1811)
+  and to `@*tooling*` (654812313).
 - **RM678 (0.13.2)** waits on `build/0132-rm678` (9fd95a71, reviewed, compiler suite green): its acceptance and
   landing on main come after the 0.14 loop. `codex-build.sh` now syncs the extras each worktree's own ci.yml names.
 - **Keep 20068926, 242dc246, 29e8eb90 reachable on origin until 0.14 is published** (D34).
