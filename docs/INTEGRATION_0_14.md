@@ -98,6 +98,13 @@ For consumers matching warning text, each line now gives nonzero counts followed
 | “carry copy-number notation and were skipped — CPIC writes `x≥3`” | `skipped — copy-number notation (≥) has no defining nucleotide event` |
 | “name one allele rather than a pair … haploid gene” | `skipped — one call, not a pair for diplotypes.csv` |
 
+### Registry comparison text
+
+For `dbsnp_history`, read `KEY_COMPARES` for `merged.rs` and `unsupported.rs` (RM647). Both use the
+following `KeyCompare.described` wire text, compared byte for byte. The lane stays outside `REMOTE_LANES`.
+
+``as an rsID's number (`RS334` and `334` are 334)``
+
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.13 wrote one we no longer stand behind (Principle 3).
