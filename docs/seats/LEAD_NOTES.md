@@ -48,6 +48,8 @@ tests then test and build fixes in parallel, rinse repeat". Full forward: build 
   onto RM607's reader: an Opus agent in `.worktrees/014-wire608`. **Lane builds owed for real, then the pm's sign-off to
   publish:** `cache rebuild --only gwas_catalog` (~200 MB; check contexts 2,405,441 and PT2 § 2's in-gene counts) and
   `gtex-eqtl build` (1.6 GB; the num_var recount over all 1,207,976 pairs; 97/36/38 of the 171 Longevity Map variants).
+  **Both real lane builds running since ~22:50 UTC, detached, onto the data disk** (the root disk is 92 % full):
+  `/data/just-dna-repro/014/{gwas_catalog,gtex_eqtl}.log`, last line `exit N`; output under `/data/just-dna-repro/014/`.
   **Still out:** RM669's review, RM685's build, RM378's changes, the RM608 wiring. Then full run 2.
   **RM608 built (547b9c95), held until RM607 lands**: then merge RM607, merge RM608, and point RM608's seam
   (`gwas_draft.open_gwas_lane`, `_ParquetLane`, `_LaneClient`, `GwasLane.pass_client`) at RM607's real reader
