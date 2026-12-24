@@ -295,7 +295,13 @@ _UNCARRIED_FILES_PREFIX = "Files not carried into the artifact and not uploaded"
 
 
 def _uncarried_files_info(spec_dir: Path, *, shipped: Iterable[Path | None]) -> str | None:
-    """Report only immediate files in the two input locations. Logs under logs/ have their own report."""
+    """Name every file directly in the spec root or `derived/` that is neither read nor carried (RM678).
+
+    A roster, not a finding: every name is listed, because a cap at a few sorted examples hides the one
+    file the author meant to publish behind notes that sort first. Hidden files (`.gitignore`,
+    `.DS_Store`) are a repository's or an editor's, never module content, and are left out so a
+    git-backed module does not print one every run. Logs under `logs/` have their own report.
+    """
     root = spec_dir.resolve()
     # Provenance, like the README and logo, can be displaced by an explicit source. Compare the
     # selected paths, not their basenames: an external file can have the same name as a local one.
@@ -309,13 +315,13 @@ def _uncarried_files_info(spec_dir: Path, *, shipped: Iterable[Path | None]) -> 
         for directory in (root, root / DERIVED_SUBDIR)
         if directory.is_dir()
         for path in directory.iterdir()
-        if path not in known and path.is_file()
+        if path not in known and path.is_file() and not path.name.startswith(".")
     )
     if not names:
         return None
     # Keep the notice on one line even when a filename contains a newline.
     labels = [name if name.isprintable() else repr(name) for name in names]
-    return f"{_UNCARRIED_FILES_PREFIX} ({len(names)}): {_examples(labels, separator=', ')}"
+    return f"{_UNCARRIED_FILES_PREFIX} ({len(names)}): {', '.join(labels)}"
 
 
 def validate_spec(

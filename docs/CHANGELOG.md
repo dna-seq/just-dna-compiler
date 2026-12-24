@@ -43,10 +43,13 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-24 — RM678: validate and compile report files that stay behind (a patch, for 0.13.2)
 
-A spec with an extra table such as `heritability.csv` could pass both commands without telling the
-author that the registry would never serve it. `validate` now prints one info line and `compile`
-logs it at INFO, giving the total and up to three names from the spec root and `derived/`.
-The files remain local. Warnings, manifest contents and digests are unchanged.
+A spec with an extra table such as `heritability.csv` passed both commands without telling the author
+that the registry would never serve it (S261). `validate` now prints one info line and `compile` logs it
+at INFO, naming every file directly in the spec root or `derived/` that is neither read nor carried
+(hidden files left out): `Files not carried into the artifact and not uploaded (2): heritability.csv,
+notes.md`. The `compile` command itself prints no INFO line (nor the shipped-log one beside it), so at a terminal the
+line is read from `validate`. The files still stay local, as S16 has it; warnings, the manifest and every digest are
+unchanged.
 
 ## 2026-12-24 — RM676: SCHEMAS states how a `jdf1` coefficient is spelled, and prints the vector's bytes (a patch, for 0.13.2)
 

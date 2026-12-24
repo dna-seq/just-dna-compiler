@@ -29,7 +29,7 @@ def spec(tmp_path: Path) -> Path:
 
 
 def _line(names: set[str]) -> str:
-    return f"{_NOTICE} ({len(names)}): e.g. {', '.join(sorted(names))}"
+    return f"{_NOTICE} ({len(names)}): {', '.join(sorted(names))}"
 
 
 def _logged(caplog: pytest.LogCaptureFixture) -> list[str]:
@@ -126,13 +126,14 @@ def test_misplaced_and_misspelled_files_keep_their_warnings(spec: Path) -> None:
     assert _line(names) in result.info
 
 
-def test_roster_is_sorted_and_bounded(spec: Path) -> None:
-    names = [f"note-{index}.md" for index in reversed(range(9))]
-    for name in names:
+def test_roster_names_every_file_and_leaves_hidden_ones_out(spec: Path) -> None:
+    # S261's file sorts after the author's notes: a roster capped at a few examples hid it.
+    notes = [f"Note-{index}.md" for index in reversed(range(9))]
+    for name in (*notes, "heritability.csv", ".gitignore", ".DS_Store", "derived/.keep"):
         (spec / name).touch()
-    shown = sorted(names)[:3]
-    expected = f"{_NOTICE} ({len(names)}): e.g. {', '.join(shown)} (+{len(names) - len(shown)} more)"
-    assert [line for line in validate_spec(spec).info if _NOTICE in line] == [expected]
+    roster = [line for line in validate_spec(spec).info if _NOTICE in line]
+    assert roster == [_line({*notes, "heritability.csv"})]
+    assert roster[0].endswith("heritability.csv")
 
 
 def test_a_filename_cannot_start_another_line(spec: Path) -> None:

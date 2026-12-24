@@ -823,20 +823,27 @@ gets no analytic reference. The `multiple_counted_alleles_at_site` warning names
 the affected sites because their allele dosages are dependent. The compiler withholds a summary
 whose mean or SD exceeds the finite double range. Recompiling a reversed module regenerates the parquet.
 
-**A spec directory may hold files the compiler ignores** (S16, RM678). Curation notes, a publisher's
-receipt or an extra table such as `heritability.csv` stay on the author's machine. The compiler
-neither reads nor hashes their contents, so they cannot move `artifact.digest` or `content_signature`.
-The publisher does not upload them. A receipt can therefore record the identity a registry stamps
-without putting registry-owned keys in `module_spec.yaml`, where `extra="forbid"` rejects them.
+**A file the compiler has no meaning for is ignored, and that is a contract** (S16). A spec directory
+may carry curation notes, an extra table the format has no kind for, or a publisher's receipt
+recording the identity a registry stamps — those keys cannot live in `module_spec.yaml`, where
+`extra="forbid"` rejects them precisely because the registry owns them. Such a file is not read, not
+hashed, and not in `artifact.files`, so it **cannot move `artifact.digest`** or `content_signature`,
+and the publisher, whose allowlist is derived from what the manifest attests, never uploads it;
+pinned by a test that compiles the same spec with and without unknown files and compares digests.
+(The README and logo `manifest.readme` and `manifest.logo` name, the provenance document and the logs
+are not unknown: they travel.)
 
-When files stay behind, `validate` prints one line from `ValidationResult.info`. A compile sends the
-same notice to the `just_dna_compiler.compiler` logger at INFO. It gives the total and up to three
-paths in sorted order, relative to the spec root. Only files directly in the root or `derived/`
-count. The selected README, logo, provenance document and logs travel with the module. An explicit
-selection can leave a default file behind. The notice never enters the manifest or changes the verdict.
+**What stays behind is named, once, as information** (RM678, 0.13.2). `validate` prints one line from
+`ValidationResult.info`, and `compile` sends the same line to the `just_dna_compiler.compiler` logger
+at INFO: `Files not carried into the artifact and not uploaded (N): heritability.csv, notes.md`. Every
+such file directly in the spec root or `derived/` is listed, sorted, relative to the spec root; hidden
+files (`.gitignore`, `.DS_Store`) are left out, and a file in a subdirectory is not looked at. The
+names come from the same derived sets the compiler reads by, so a table kind it reads cannot be listed,
+and an explicit README, logo or provenance path leaves the default one behind and named. It is never a
+`Finding`, carries no warning code, never enters the manifest and never changes the verdict: a warning
+per file would fire on every module that keeps notes, and one that always fires stops being read.
 
-The separate **near miss** warning still applies. An unknown `.csv` within one small edit of a
-table name (`varaints.csv`) warns, because
+The one exception is a **near miss**: an unknown `.csv` within one small edit of a table name (`varaints.csv`) warns, because
 "ignored" is the wrong answer for a typo — every row in that file is being silently dropped from a green
 compile. The check is edit-distance-keyed rather than "any unknown csv" on purpose, so it cannot undo the
 tolerance above. It reads `.json` as well as `.csv` since 0.6, which covers `verification.json` and

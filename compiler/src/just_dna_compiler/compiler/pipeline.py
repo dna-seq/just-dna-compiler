@@ -112,10 +112,10 @@ from just_dna_compiler.compiler.manifest import (
     _verification_block,
     ancillary_errors,
     build_disagreement_error,
+    logger,
     module_stats,
     sources_in_use,
 )
-from just_dna_compiler.compiler.manifest import logger as _logger
 from just_dna_compiler.compiler.meta import (
     build_meta,
     member_tables,
@@ -296,7 +296,7 @@ def compile_module(
     # keys and non-reserved flags to the author through ValidationResult.info.
     for note in validation.info:
         if note.startswith(_UNCARRIED_FILES_PREFIX):
-            _logger.info("%s", note)
+            logger.info("%s", note)
     if not validation.valid:
         # The classified list, not `validation.warnings` — a failed compile publishes the same
         # readable channel a successful one does, and the model's copy has lost its codes.

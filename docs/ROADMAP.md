@@ -3917,14 +3917,19 @@ Candidates:
 `validate` prints it, and `compile` names a shipped log on the compiler's info log the same way. One info line in each, listing the
 files neither read nor carried. A public field for the list would be a new name, so a minor's; nobody asked for one.
 
-**Built (2026-12-24, on the `main` branch).** The shared pre-flight reports the total and up to three
-sorted relative paths from the spec root and `derived/`. It uses the legal table locations and the
-files selected for shipping, including explicit overrides. `validate` prints the notice from
-`ValidationResult.info` and `compile` logs it once at INFO. No public field or warning was added.
-The files stay outside the artifact and upload, and the manifest and digests are unchanged.
+**Built (2026-12-24, on the `main` branch, by the lead).** The shared pre-flight names every file directly in the spec
+root or `derived/` that is neither read nor carried, sorted, relative to the spec root, in one line of
+`ValidationResult.info`: `validate` prints it, `compile` logs it once at INFO on `just_dna_compiler.compiler`. The known set
+is the compiler's own (`_KNOWN_SPEC_FILES`, every legal place of each derived table, and the README, logo, provenance and
+logs the run selects, explicit paths included), so no read table can be listed. No public name, warning, code or
+manifest field; digests unchanged. Two calls of the lead's, recorded with the rejected alternative: the list is whole,
+not capped at three examples as the build first had it (a cap hides the one file the author meant behind notes that sort
+first), and hidden files are left out (a git-backed module would otherwise print `.gitignore` on every run). Run by hand:
+validate over all 24 reference examples names nothing; a copied example with five strays names the four visible ones at
+`validate`. The `compile` command prints no INFO log line, this one as little as the shipped-log line beside it, so at a
+terminal the author reads it from `validate`; a library caller with INFO logging gets it from both (pm told).
 
-**Residuals** to file: Update the comment on `_KNOWN_SPEC_FILES` in `table_checks.py` to cover
-the file notice alongside the near-miss check.
+**Residuals** none.
 
 # Not format scope
 
