@@ -823,13 +823,20 @@ gets no analytic reference. The `multiple_counted_alleles_at_site` warning names
 the affected sites because their allele dosages are dependent. The compiler withholds a summary
 whose mean or SD exceeds the finite double range. Recompiling a reversed module regenerates the parquet.
 
-**A file the compiler has no meaning for is ignored, and that is a contract** (S16). A spec directory
-may carry a README (every `reference_examples/` module does), curation notes, or a publisher's receipt
-recording the identity a registry stamps — those keys cannot live in `module_spec.yaml`, where
-`extra="forbid"` rejects them precisely because the registry owns them. Such a file is not read, not
-hashed, and not in `artifact.files`, so it **cannot move `artifact.digest`**; pinned by a test that
-compiles the same spec with and without two unknown files and compares digests. The one exception is a
-**near miss**: an unknown `.csv` within one small edit of a table name (`varaints.csv`) warns, because
+**A spec directory may hold files the compiler ignores** (S16, RM678). Curation notes, a publisher's
+receipt or an extra table such as `heritability.csv` stay on the author's machine. The compiler
+neither reads nor hashes their contents, so they cannot move `artifact.digest` or `content_signature`.
+The publisher does not upload them. A receipt can therefore record the identity a registry stamps
+without putting registry-owned keys in `module_spec.yaml`, where `extra="forbid"` rejects them.
+
+When files stay behind, `validate` prints one line from `ValidationResult.info`. A compile sends the
+same notice to the `just_dna_compiler.compiler` logger at INFO. It gives the total and up to three
+paths in sorted order, relative to the spec root. Only files directly in the root or `derived/`
+count. The selected README, logo, provenance document and logs travel with the module. An explicit
+selection can leave a default file behind. The notice never enters the manifest or changes the verdict.
+
+The separate **near miss** warning still applies. An unknown `.csv` within one small edit of a
+table name (`varaints.csv`) warns, because
 "ignored" is the wrong answer for a typo — every row in that file is being silently dropped from a green
 compile. The check is edit-distance-keyed rather than "any unknown csv" on purpose, so it cannot undo the
 tolerance above. It reads `.json` as well as `.csv` since 0.6, which covers `verification.json` and

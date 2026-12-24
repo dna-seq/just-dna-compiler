@@ -3917,6 +3917,15 @@ Candidates:
 `validate` prints it, and `compile` names a shipped log on the compiler's info log the same way. One info line in each, listing the
 files neither read nor carried. A public field for the list would be a new name, so a minor's; nobody asked for one.
 
+**Built (2026-12-24, on the `main` branch).** The shared pre-flight reports the total and up to three
+sorted relative paths from the spec root and `derived/`. It uses the legal table locations and the
+files selected for shipping, including explicit overrides. `validate` prints the notice from
+`ValidationResult.info` and `compile` logs it once at INFO. No public field or warning was added.
+The files stay outside the artifact and upload, and the manifest and digests are unchanged.
+
+**Residuals** to file: Update the comment on `_KNOWN_SPEC_FILES` in `table_checks.py` to cover
+the file notice alongside the near-miss check.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

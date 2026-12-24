@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM678: validate and compile report files that stay behind (a patch, for 0.13.2)
+
+A spec with an extra table such as `heritability.csv` could pass both commands without telling the
+author that the registry would never serve it. `validate` now prints one info line and `compile`
+logs it at INFO, giving the total and up to three names from the spec root and `derived/`.
+The files remain local. Warnings, manifest contents and digests are unchanged.
+
 ## 2026-12-24 — RM676: SCHEMAS states how a `jdf1` coefficient is spelled, and prints the vector's bytes (a patch, for 0.13.2)
 
 SCHEMAS said a `jdf1` fingerprint renders numbers "in canonical decimal form", which reads as `0`, `1`
