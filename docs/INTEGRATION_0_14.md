@@ -88,6 +88,12 @@ leaves the taxon unknown. Withhold a species-specific match in that case.
 | `VALID_DIPLOTYPE_AMBIGUITY_KINDS` (field binding `diplotype_ambiguity_kind`, RM266) | `identical` |
 | `VALID_DIPLOTYPE_AMBIGUITY_KINDS` (field binding `diplotype_ambiguity_kind`, RM266) | `open` |
 
+`VALID_ERROR_CODES` (RM378) is a new closed set left out of this table, by the pm's ruling (2026-12-24): no
+manifest, spec or verification field binds it, since `errors_summary` is a compiler result field and a
+refused compile writes no manifest; its members are in [COMPILER.md § Error
+codes](COMPILER.md#error-codes-014-rm378), and a host that validates `errors_summary` keys reads the set
+from the format it pins.
+
 Upgrade format before reading new specs or warnings. Older `MetaRow` readers forbid
 unknown fields and refuse `rule_set`, `rule_rank`, `otherwise`, `min_count`, `phase` and
 `call_floor`. For RM653 part 2, read `call_floor` in `meta.parquet` only if the column
@@ -181,6 +187,8 @@ A program that branches on one of these meets a value it did not know. No manife
 | `verification.ran(..., missing_ref_count=...)`, `verification.skipped(..., missing_ref_count=...)` (RM592) | enricher | Pass the count from `RefCheck` only for `reference_allele`. |
 
 | `cpic.recommendation_score(row, gene)` (RM642) | enricher | The requested gene's activity score as trimmed text, or `None` for a missing or blank entry. |
+| `ValidationResult.errors_summary`, `CompilationResult.errors_summary`, `ClosureResult.errors_summary` (RM378) | compiler | `errors` counted by code, summing to `len(errors)`, or empty for plain strings. Keys come from `VALID_ERROR_CODES`, or from `VALID_WARNING_CODES` for a warning `strict` raised to an error. Not in the manifest. |
+| `findings.CodedError`, `findings.CodedRefusal`, `findings.restate_error`, `findings.error_code`, `findings.classify_errors`, `vocab.VALID_ERROR_CODES`, `vocab.RETIRED_ERROR_CODES` (RM378) | format | A coded error sentence (a `str`), a `ValueError` carrying one, the restating route, the code of either kind of coded sentence, and the summary derivation. The table is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378). `pgs.scoring_digest` and `binning.validate_bins` now raise `CodedRefusal`, still a `ValueError`. |
 
 | `ExpressionError.result` (RM665) | enricher | When a plan or query lacks an Atlas client, read the interval, cost estimates and warnings from this `ExpressionResult`. `planned` stays false. Other errors leave `result` at `None`. |
 
@@ -395,6 +403,13 @@ after the edit. A human module published before 0.14 already reads as human and 
 
 Modules published before 0.14 read as human whatever their build. Human modules need no edit.
 If an author adds `species` to a closed module, ask them to run `close` again after the edit.
+
+A host grading a spec can key on `errors_summary` instead of an error's wording (RM378, S129, S213). The
+three published phrases keep working and carry `unresolved_positions`, `genome_build_disagreement` and
+`catalog_terms_missing`. A host validating the keys reads `VALID_ERROR_CODES` from the format it pins,
+plus `VALID_WARNING_CODES` for a warning `strict` raised to an error. A contig some build names and the
+module's build lacks is `contig_not_in_build` whether the author wrote it or `resolution.csv` filled it;
+a contig no build names, or a scaffold both builds carry, stays `row_rejected`.
 
 ## Per-consumer check / change lists
 

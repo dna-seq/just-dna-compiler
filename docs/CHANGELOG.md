@@ -201,6 +201,22 @@ and refuses otherwise. GTEx states no named licence: commercial use is unknown a
 carries the required acknowledgement and the notice that v8 is not GTEx's most current data. The lane is
 not yet published; the whole build and the upload are the lead's, after the pm's sign-off.
 
+## 2026-12-24 — RM378: every error carries a code, and `errors_summary` counts them (a minor, for 0.14)
+
+`ValidationResult`, `CompilationResult` and `ClosureResult` gain `errors_summary`, `errors` counted by
+code: complete, or empty for a caller passing plain strings, never partial. Each error is a
+`findings.CodedError` naming a member of the new closed `vocab.VALID_ERROR_CODES`; a warning that
+`strict` raises to an error keeps its warning code. The messages are unchanged, and the three refusals
+published by phrase (S129, S213) carry the codes their tables name: `unresolved_positions`,
+`genome_build_disagreement`, `catalog_terms_missing`. Not in the manifest. The CLI prints
+`error codes: …` after the error lines. New: `CodedError`, `CodedRefusal`, `restate_error`,
+`error_code`, `classify_errors`, `RETIRED_ERROR_CODES`. The code table is
+[COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378): 65 codes after the pm's read. A contig some
+build names and the module's build lacks is `contig_not_in_build` whether authored or filled by
+`resolution.csv`, a scaffold only another build names included; a contig no build names is `row_rejected`. `species_without_genome_build` and
+`haplotype_position_defining_and_open` are published for the sites RM679 and RM669 add. The set is left
+out of INTEGRATION_0_14 § 1's table, since no manifest, spec or verification field binds it.
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the

@@ -17,7 +17,7 @@ from just_dna_format.assertions import ClinicalAssertionRow
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.consequences import ConsequenceRow
 from just_dna_format.expression import ExpressionEffectRow
-from just_dna_format.findings import CodedWarning, classify
+from just_dna_format.findings import CodedError, CodedWarning, classify
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import SUPERSEDED, GeneValidityRow, classify_currency
@@ -414,7 +414,9 @@ def _extension_error(what: str, src: Path, allowed: frozenset[str]) -> str | Non
     ext = src.suffix.lower().lstrip(".")
     if ext in allowed:
         return None
-    return f"{what} must be one of {sorted(allowed)}, got: {src.name!r}"
+    return CodedError(
+        "ancillary_extension_unsupported", f"{what} must be one of {sorted(allowed)}, got: {src.name!r}"
+    )
 
 
 def ancillary_errors(
@@ -438,9 +440,9 @@ def ancillary_errors(
         try:
             ProvenanceDoc.model_validate_json(provenance.read_bytes())
         except ValidationError as exc:
-            errors.append(f"{_PROVENANCE_FILE} is invalid: {exc}")
+            errors.append(CodedError("provenance_invalid", f"{_PROVENANCE_FILE} is invalid: {exc}"))
         except OSError as exc:
-            errors.append(f"{_PROVENANCE_FILE} could not be read: {exc}")
+            errors.append(CodedError("provenance_unreadable", f"{_PROVENANCE_FILE} could not be read: {exc}"))
     logo = _logo_source(spec_dir, logo_file)
     if logo is not None:
         errors.extend(e for e in [_extension_error("logo", logo, LOGO_EXTENSIONS)] if e is not None)
@@ -929,11 +931,14 @@ def _check_license_gate(rows: list[SourceRow]) -> list[str]:
     if not undeclared:
         return []
     return [
-        f"licensing: {undeclared} contribute annotation-layer content under terms that forbid sale, "
-        f"and this module records no non-commercial declaration for them. Re-run the enricher with "
-        f"a declared use (`--use non-commercial`) to record one, or remove the affected content. "
-        f"Declaring it is an assertion about how the module will be used — the compiler records that "
-        f"assertion, it does not verify it."
+        CodedError(
+            "no_sale_terms_undeclared",
+            f"licensing: {undeclared} contribute annotation-layer content under terms that forbid sale, "
+            f"and this module records no non-commercial declaration for them. Re-run the enricher with "
+            f"a declared use (`--use non-commercial`) to record one, or remove the affected content. "
+            f"Declaring it is an assertion about how the module will be used — the compiler records that "
+            f"assertion, it does not verify it.",
+        )
     ]
 
 
@@ -1308,13 +1313,14 @@ def build_disagreement_error(block: Verification | None) -> str | None:
         return None
     total = sum(r.findings for r in found)
     subjects = sum(r.subjects for r in found)
-    return (
+    return CodedError(
+        "genome_build_disagreement",
         f"strict compile: verification.json records {total} row(s) of {subjects} whose coordinates "
         f"the enricher diagnosed as another assembly's ({BUILD_AGREEMENT_CHECK}). The module declares "
         f"a genome_build its own rows contradict, so the artifact would be internally consistent and "
         f"about the wrong locus. Read the record's `detail` for which rows and the rs-numbers to "
         f"author instead, fix the coordinates and re-run the checks — or compile without strict, "
-        f"which builds it and says so."
+        f"which builds it and says so.",
     )
 
 

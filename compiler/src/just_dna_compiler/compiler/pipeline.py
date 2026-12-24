@@ -10,7 +10,7 @@ from just_dna_format.assertions import ClinicalAssertionRow
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.consequences import ConsequenceRow
 from just_dna_format.expression import ExpressionEffectRow
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
@@ -300,8 +300,14 @@ def compile_module(
     )
     if not validation.valid:
         # The classified list, not `validation.warnings` — a failed compile publishes the same
-        # readable channel a successful one does, and the model's copy has lost its codes.
-        return CompilationResult(success=False, errors=validation.errors, warnings=validation_findings)
+        # readable channel a successful one does, and the model's copy has lost its codes. Its errors
+        # have lost theirs too, so their summary travels beside them (RM378).
+        return CompilationResult(
+            success=False,
+            errors=validation.errors,
+            errors_summary=validation.errors_summary,
+            warnings=validation_findings,
+        )
 
     config, config_errors, _ = _load_yaml(spec_dir / "module_spec.yaml", authority_keys)
     if config is None:
@@ -533,9 +539,12 @@ def compile_module(
                 return CompilationResult(
                     success=False,
                     errors=[
-                        "ensembl_cache resolution now lives in just-dna-enricher (the network tier). "
-                        "Install just-dna-enricher, or precompute resolution.csv and recompile without "
-                        "ensembl_cache."
+                        CodedError(
+                            "enricher_not_installed",
+                            "ensembl_cache resolution now lives in just-dna-enricher (the network tier). "
+                            "Install just-dna-enricher, or precompute resolution.csv and recompile without "
+                            "ensembl_cache.",
+                        )
                     ],
                     warnings=all_warnings,
                 )
@@ -1274,10 +1283,20 @@ def close_module(
         return ClosureResult(
             closed=False,
             errors=[
-                "This spec does not validate, so its authoring set cannot be declared finished. "
-                "Fix the errors below and close it afterwards.",
+                CodedError(
+                    "closure_spec_invalid",
+                    "This spec does not validate, so its authoring set cannot be declared finished. "
+                    "Fix the errors below and close it afterwards.",
+                ),
                 *validation.errors,
             ],
+            # The pre-flight's errors arrive as plain `str` (a pydantic field), so the summary is the
+            # pre-flight's own plus this refusal's code (RM378), or withheld where the pre-flight withheld.
+            errors_summary=(
+                dict(sorted({**validation.errors_summary, "closure_spec_invalid": 1}.items()))
+                if validation.errors_summary
+                else {}
+            ),
             # Everything the pre-flight found, except its reminder to run *this command* — which is
             # what an author was being told, as the first line of output, while running it. The
             # pre-flight is right to say it and this caller is the one context where it is answered
@@ -1289,7 +1308,7 @@ def close_module(
     try:
         path = sidecar_write_path(spec_dir, VERIFICATION_JSON)
     except SidecarCollision as exc:
-        return ClosureResult(closed=False, errors=[str(exc)])
+        return ClosureResult(closed=False, errors=[CodedError("sidecar_two_copies", str(exc))])
 
     binding = _module_binding(spec_dir)
     stamp = now or now_utc_iso()

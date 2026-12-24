@@ -42,7 +42,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `snapshot` | The reference-snapshot layout (`data/`, sidecars, `LICENSE.txt`, `release.json`), the `SnapshotRelease` record, `read_release`/`write_release` and the content parser `parse_release` (0.9), the write order (`begin_snapshot_write`/`begin_block_write`, RM369), the block reader `release_block` (0.12) and the payload predicate (0.8, RM303) | `layout` |
 | `base` | `AuthoredModel` + `derive_variant_key` | `vocab`, `vrs` |
 | `manifest` | The `manifest.json` contract | `identity`, `vocab` |
-| `findings` | `CodedWarning` — a `str` subclass carrying the code its emission site named, and the carried/actionable split (0.7, RM131) | `vocab` |
+| `findings` | `CodedWarning` — a `str` subclass carrying the code its emission site named, and the carried/actionable split (0.7, RM131). Its error-channel twin `CodedError` over `VALID_ERROR_CODES` (`CodedError.restated` for a reformat), with `CodedRefusal` (a `ValueError` carrying one), `restate_error`, `error_code` and `classify_errors`, the `errors_summary` derivation (0.14, RM378) | `vocab` |
 | `release_records` | What each release changed about compiled output + `needs_recompile` + the recomputation roster (0.7, RM126) | `base`, `identity`, `vocab` |
 | `resolution` | `ResolutionRow` (the 0.5 resolution table) | `spelling`, `vocab`, `vrs` |
 | `frequency` | `FrequencyRow` (the 0.5 allele-frequency table) | `spelling`, `vocab`, `vrs` |
@@ -325,6 +325,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
   | `VALID_WARNING_CODES` | 113 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_ERROR_CODES` | closed | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet

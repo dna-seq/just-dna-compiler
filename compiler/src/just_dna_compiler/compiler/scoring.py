@@ -3,7 +3,7 @@
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.keys import cell_key, key_text
 from just_dna_format.meta import MetaRow, parse_members
 from just_dna_format.pgs import PgsRow
@@ -20,7 +20,7 @@ def _outcome_model(row: MetaRow) -> str:
 
 
 def _agreement(label: str, rows: Sequence[MetaRow | PgsRow], columns: Sequence[str]) -> list[str]:
-    errors = []
+    errors: list[str] = []
     for column in columns:
         values: dict[object, str] = {}
         for row in rows:
@@ -33,7 +33,10 @@ def _agreement(label: str, rows: Sequence[MetaRow | PgsRow], columns: Sequence[s
             values.setdefault(key, repr(value))
         if len(values) > 1:
             errors.append(
-                f"{label} disagrees on {column} ({len(values)} values): {_examples(list(values.values()))}."
+                CodedError(
+                    "score_rows_disagree",
+                    f"{label} disagrees on {column} ({len(values)} values): {_examples(list(values.values()))}.",
+                )
             )
     return errors
 
@@ -46,7 +49,7 @@ def binding_errors(rows: Sequence[PgsRow]) -> list[str]:
         by_id[row.pgs_id].append(row)
         if row.model is not None:
             by_handle[key_text(row.model)].add(row.pgs_id)
-    errors = []
+    errors: list[str] = []
     for pgs_id, group in by_id.items():
         # Before 0.12 a pleiotropic Catalog entry could state different ancestry and count floors
         # per trait. Enforce agreement once a row opts into the new scoring contract (P3).
@@ -68,7 +71,10 @@ def binding_errors(rows: Sequence[PgsRow]) -> list[str]:
     for handle, ids in by_handle.items():
         if len(ids) > 1:
             errors.append(
-                f"pgs.csv model {handle!r} binds multiple pgs_id values ({len(ids)}): {_examples(sorted(ids))}."
+                CodedError(
+                    "pgs_model_bound_twice",
+                    f"pgs.csv model {handle!r} binds multiple pgs_id values ({len(ids)}): {_examples(sorted(ids))}.",
+                )
             )
     return errors
 
@@ -93,20 +99,29 @@ def _class_errors(label: str, outcomes: Sequence[MetaRow]) -> list[str]:
         if len(outcomes) == 1:
             return []
         return [
-            f"{label} with link identity needs exactly one outcome row, found {len(outcomes)} "
-            f"phenotype values: {_examples([repr(row.phenotype) for row in outcomes])}."
+            CodedError(
+                "score_identity_outcome_count_invalid",
+                f"{label} with link identity needs exactly one outcome row, found {len(outcomes)} "
+                f"phenotype values: {_examples([repr(row.phenotype) for row in outcomes])}.",
+            )
         ]
     references = [r.phenotype for r in outcomes if r.versus is None]
     if not references:
         comparisons = [f"phenotype {row.phenotype!r} versus {row.versus!r}" for row in outcomes]
         return [
-            f"{label} needs one reference class with empty versus; all {len(outcomes)} outcomes state versus: "
-            f"{_examples(comparisons)}."
+            CodedError(
+                "score_outcome_reference_class_invalid",
+                f"{label} needs one reference class with empty versus; all {len(outcomes)} outcomes state versus: "
+                f"{_examples(comparisons)}.",
+            )
         ]
     if len(references) != 1:
         return [
-            f"{label} needs one reference class with empty versus, found {len(references)}: "
-            f"{_examples([repr(ref) for ref in references])}."
+            CodedError(
+                "score_outcome_reference_class_invalid",
+                f"{label} needs one reference class with empty versus, found {len(references)}: "
+                f"{_examples([repr(ref) for ref in references])}.",
+            )
         ]
     reference = references[0]
     for row in outcomes:
@@ -114,37 +129,63 @@ def _class_errors(label: str, outcomes: Sequence[MetaRow]) -> list[str]:
             MetaRow, "phenotype", reference
         ):
             return [
-                f"{label} phenotype {row.phenotype!r} states versus {row.versus!r}; the reference class is {reference!r}."
+                CodedError(
+                    "score_outcome_reference_class_invalid",
+                    f"{label} phenotype {row.phenotype!r} states versus {row.versus!r}; the reference class is {reference!r}.",
+                )
             ]
     if len(outcomes) == 1:
-        return [f"{label} reference class {reference!r} has no outcome whose versus names it."]
+        return [
+            CodedError(
+                "score_outcome_reference_class_invalid",
+                f"{label} reference class {reference!r} has no outcome whose versus names it.",
+            )
+        ]
     return []
 
 
 def _local_term_errors(label: str, outcomes: Sequence[MetaRow], terms: Sequence[ModelTermRow]) -> list[str]:
     if not terms:
-        return [f"{label} has no terms in model_terms.csv."]
+        return [CodedError("score_terms_missing", f"{label} has no terms in model_terms.csv.")]
     identity = outcomes[0].link == "identity"
     equations = {cell_key(MetaRow, "phenotype", r.phenotype): r for r in outcomes if r.versus is not None}
     constants: Counter[object] = Counter()
     loci: Counter[object] = Counter()
     positions: dict[tuple[object, str, int], str] = {}
-    errors = []
+    errors: list[str] = []
     for term in terms:
         phenotype = cell_key(ModelTermRow, "phenotype", term.phenotype)
         key = f"{term.variant_key or term.covariate} (phenotype {term.phenotype!r}, effect_allele {term.effect_allele!r})"
         if term.coefficient == 0:
-            errors.append(f"{label} {key}: coefficient 0 means deletion only on a bound model.")
+            errors.append(
+                CodedError(
+                    "score_term_zero_coefficient",
+                    f"{label} {key}: coefficient 0 means deletion only on a bound model.",
+                )
+            )
         if identity and term.phenotype is not None:
-            errors.append(f"{label}: identity term cannot state phenotype {term.phenotype!r} at {key}.")
+            errors.append(
+                CodedError(
+                    "score_identity_term_extra_field",
+                    f"{label}: identity term cannot state phenotype {term.phenotype!r} at {key}.",
+                )
+            )
         if not identity and phenotype not in equations:
             errors.append(
-                f"{label}: term phenotype {term.phenotype!r} at {key} needs a non-reference outcome."
+                CodedError(
+                    "score_term_phenotype_unmatched",
+                    f"{label}: term phenotype {term.phenotype!r} at {key} needs a non-reference outcome.",
+                )
             )
         if not names_locus(term):
             constants[phenotype] += 1
             if identity:
-                errors.append(f"{label}: identity term cannot state covariate {term.covariate!r}.")
+                errors.append(
+                    CodedError(
+                        "score_identity_term_extra_field",
+                        f"{label}: identity term cannot state covariate {term.covariate!r}.",
+                    )
+                )
             continue
         loci[phenotype] += 1
         chrom = normalize_chrom(term.chrom)
@@ -152,15 +193,21 @@ def _local_term_errors(label: str, outcomes: Sequence[MetaRow], terms: Sequence[
             place = (phenotype, chrom, term.start)
             if place in positions:
                 errors.append(
-                    f"{label} has two terms at placed locus {chrom}:{term.start}: {_examples([positions[place], key])}."
+                    CodedError(
+                        "score_term_locus_repeated",
+                        f"{label} has two terms at placed locus {chrom}:{term.start}: {_examples([positions[place], key])}.",
+                    )
                 )
             else:
                 positions[place] = key
     for phenotype, outcome in equations.items():
         if constants[phenotype] != 1 or not loci[phenotype]:
             errors.append(
-                f"{label} phenotype {outcome.phenotype!r} needs exactly one constant and at least one locus term; "
-                f"found {constants[phenotype]} constant and {loci[phenotype]} locus term(s)."
+                CodedError(
+                    "score_equation_incomplete",
+                    f"{label} phenotype {outcome.phenotype!r} needs exactly one constant and at least one locus term; "
+                    f"found {constants[phenotype]} constant and {loci[phenotype]} locus term(s).",
+                )
             )
     return errors
 
@@ -181,7 +228,11 @@ def _check_scoring(
         by_model[key_text(term.model)].append(term)
     errors = binding_errors(pgs)
     for model in sorted(by_model.keys() - outcomes.keys() - bound):
-        errors.append(f"model_terms.csv model {model!r} has no outcome row in meta.csv.")
+        errors.append(
+            CodedError(
+                "score_model_undeclared", f"model_terms.csv model {model!r} has no outcome row in meta.csv."
+            )
+        )
     for model, rows in outcomes.items():
         label = f"model {model!r}"
         errors.extend(
@@ -207,7 +258,12 @@ def _check_scoring(
                 for field in ("training_ancestry", "weight_coverage_floor"):
                     value = getattr(row, field)
                     if value is not None:
-                        errors.append(f"Bound {label} takes {field} from pgs.csv; meta.csv states {value!r}.")
+                        errors.append(
+                            CodedError(
+                                "score_field_on_bound_model",
+                                f"Bound {label} takes {field} from pgs.csv; meta.csv states {value!r}.",
+                            )
+                        )
         else:
             errors.extend(_local_term_errors(label, rows, by_model.get(model, [])))
     for model in dict.fromkeys(key_text(row.model) for row in references):
@@ -216,9 +272,19 @@ def _check_scoring(
         # Catalog entry is the score, and the reference describes its scale.
         if model not in outcomes:
             if model not in bound:
-                errors.append(f"{label} has no outcome row in meta.csv and no pgs.csv row binds it.")
+                errors.append(
+                    CodedError(
+                        "score_model_undeclared",
+                        f"{label} has no outcome row in meta.csv and no pgs.csv row binds it.",
+                    )
+                )
         elif outcomes[model][0].link != "identity":
-            errors.append(f"{label} requires link identity; found {outcomes[model][0].link!r}.")
+            errors.append(
+                CodedError(
+                    "score_link_not_identity",
+                    f"{label} requires link identity; found {outcomes[model][0].link!r}.",
+                )
+            )
         # Catalog models check ploidy over the effective terms after applying deletions.
         if model in bound:
             continue
@@ -229,8 +295,11 @@ def _check_scoring(
                 and normalize_chrom(term.chrom) in {"X", "Y", "MT"}
             ):
                 errors.append(
-                    f"{label} has term {term.variant_key} on chrom {term.chrom} at {term.start}; "
-                    "sex and X dosage coding have no reference columns yet and can be added later."
+                    CodedError(
+                        "score_reference_non_autosomal",
+                        f"{label} has term {term.variant_key} on chrom {term.chrom} at {term.start}; "
+                        "sex and X dosage coding have no reference columns yet and can be added later.",
+                    )
                 )
                 break
     return errors, _deprecated_floors(pgs)

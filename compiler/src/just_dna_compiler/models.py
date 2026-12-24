@@ -4,8 +4,9 @@
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from just_dna_format.findings import classify
+from just_dna_format.findings import classify, classify_errors
 from just_dna_format.manifest import ModuleManifest
+from just_dna_format.vocab import VALID_ERROR_CODES, VALID_WARNING_CODES
 from pydantic import BaseModel, Field, model_validator
 
 # The compiler produces counts, labels, label lists and counts by label. The public
@@ -104,7 +105,58 @@ class _Findings(BaseModel):
         return self
 
 
-class ValidationResult(_Findings):
+class _Refusals(_Findings):
+    """`errors_summary`, derived from `errors` the way `warnings_summary` is from `warnings` (RM378).
+
+    Its own `mode="before"` validator, because `_derive_from_warnings` returns early on a result with
+    no warnings, and a refused spec often has none. Same three cases as the warnings half: a coded
+    channel is summarised whole, plain prose from an outside caller is withheld (`{}`), and a
+    part-coded channel raises. A caller passing `errors_summary` explicitly — a result rebuilt from a
+    dump of itself, or one rebuilt from another result's errors, which pydantic has already turned to
+    plain `str` — is left alone and then checked.
+
+    Each subclass declares `errors` itself, keeping the field order every caller has dumped since 0.6.
+    """
+
+    if TYPE_CHECKING:
+        errors: list[str]
+
+    errors_summary: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "`errors` counted by refusal — keys from VALID_ERROR_CODES, or the warning code of a finding "
+            "`strict` raised to an error. Either empty (the channel was not classified, which a caller "
+            "passing plain prose gets) or summing to `len(errors)`. Never partial."
+        ),
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _derive_from_errors(cls, data: object) -> object:
+        if not isinstance(data, dict) or not data.get("errors") or "errors_summary" in data:
+            return data
+        return {**data, "errors_summary": classify_errors(data["errors"])}
+
+    @model_validator(mode="after")
+    def _the_summary_accounts_for_the_errors(self) -> "_Refusals":
+        """A supplied summary is a claim: its keys are published codes and it counts the whole channel."""
+        unknown = sorted(set(self.errors_summary) - VALID_ERROR_CODES - VALID_WARNING_CODES)
+        if unknown:
+            raise ValueError(
+                f"errors_summary names {unknown}, which no vocabulary publishes. A key is a member of "
+                f"VALID_ERROR_CODES, or of VALID_WARNING_CODES for a finding strict raised to an error."
+            )
+        counted = sum(self.errors_summary.values())
+        if self.errors_summary and counted != len(self.errors):
+            raise ValueError(
+                f"errors_summary counts {counted} error(s) and errors holds {len(self.errors)}. A "
+                f"non-empty summary accounts for the whole channel; leave it empty to say the channel "
+                f"was not classified."
+            )
+        return self
+
+
+class ValidationResult(_Refusals):
     """Result of spec validation."""
 
     valid: bool = Field(description="Whether the spec is valid")
@@ -136,7 +188,7 @@ class ValidationResult(_Findings):
     )
 
 
-class ClosureResult(_Findings):
+class ClosureResult(_Refusals):
     """Result of closing a module's authoring phase (RM73).
 
     Closing is refused rather than reported-and-done when the spec does not validate: the phase
@@ -164,7 +216,7 @@ class ClosureResult(_Findings):
     errors: list[str] = Field(default_factory=list)
 
 
-class CompilationResult(_Findings):
+class CompilationResult(_Refusals):
     """Result of spec compilation, including the emitted manifest."""
 
     success: bool = Field(description="Whether compilation succeeded")

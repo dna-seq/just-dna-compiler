@@ -1579,7 +1579,36 @@ has a warning code, which is dropped on the error path today, so part of this is
    model, a classification axis under P5, which the reporter named as the reason it might be wrong. With
    codes, each consumer draws its own line.
 
-**Residuals** none yet.
+**Built (2026-12-24, on the 0.14 branch)**, by [PROPOSAL_0_14_PT2 § 7](proposals/PROPOSAL_0_14_PT2.md), which wins
+over the open questions above. Question 1 took its default: `row_rejected` names every row a model
+refused, so the summary is never partial. Question 3 stays refused. `errors_summary` sits beside
+`warnings_summary` on the three result types, summing to `len(errors)` or empty. It is not in the
+manifest. Each error is a `CodedError` over the closed `VALID_ERROR_CODES`;
+a strict-raised warning keeps its warning code, and the two sets share no member. A helper's refusal
+caught by a caller is a `CodedRefusal`, a `ValueError` subclass. `test_error_codes.py` walks every
+error site (none uncoded, as an equality), holds the named codes equal to the vocabulary, reaches every
+code in a test and holds COMPILER.md's table equal to it. The code table is in
+[COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378), for the pm's read before the merge.
+
+**The pm read the 64 codes and approved with changes (2026-12-24), all applied:** `contig_of_other_build`
+merged into `contig_not_in_build` (one fix, so one code), and `_authored_contig_errors` moved to it from
+`row_rejected`, since the row model accepted the contig and the build refused it (a contig in no build
+stays `row_rejected`, and the loader codes a scaffold only another build names, `GL000209.1` in a GRCh38
+module, as `contig_not_in_build` too, found by the code review); four renames, to name the finding rather than a topic, and MT is not a sex
+chromosome: `score_identity_outcome_count_invalid`, `score_outcome_reference_class_invalid`,
+`score_identity_term_extra_field`, `score_reference_non_autosomal`. Two codes added for sites other
+builds bring: `species_without_genome_build` (RM679, on the merged 0.14, after this branch's base) and
+`haplotype_position_defining_and_open` (RM669, not merged yet). Neither site is on this branch, so
+`test_error_codes.py` keeps them in `_SITE_ON_ANOTHER_BRANCH`, excluded from the named-site and reach
+equalities; **the walk will name each site at the merge**, which turns that test red until the entry
+comes out and a reach goes in. RM679's `species_name` naming another taxon is a model refusal and
+travels as `module_spec_rejected`. 65 codes. INTEGRATION_0_14 § 1 lists no rows for the set: the
+exemption is `NOT_IN_THE_UPGRADE_NOTE` in `schema/tests/closed_vocabularies.py`, and
+`test_old_reader_breaks.py` asserts its reason by walking every format model's vocabulary bindings.
+
+**Residuals** to file: a `features/` scenario per error code (the corpus walks `VALID_WARNING_CODES`
+only, and widening its scope is a corpus decision); the error sites the other 0.14 builds add, which
+`test_error_codes.py` refuses until each names a code.
 
 ## RM28 — Meta-conclusions (the predicate half)
 

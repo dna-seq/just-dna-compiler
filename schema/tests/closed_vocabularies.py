@@ -21,6 +21,18 @@ _NON_VOCABULARIES = {
     "ACTIONABLE_WARNING_CODES",
 }
 
+#: Closed sets the upgrade note's § 1 table leaves out, each with the reason. A set belongs here only when
+#: no field of a manifest, a spec row or a verification document binds it, so no reader of a published file
+#: meets a member; `test_old_reader_breaks` asserts that reason by walking every model's fields. The note
+#: keeps one line naming the set and where its own table is.
+NOT_IN_THE_UPGRADE_NOTE: dict[str, str] = {
+    "VALID_ERROR_CODES": (
+        "RM378's error codes key `errors_summary`, a field of the compiler's result models only; a refused "
+        "compile writes no manifest, and no manifest, spec or verification field binds the set (the pm, "
+        "2026-12-24). Its table is COMPILER.md § Error codes (0.14, RM378)."
+    ),
+}
+
 
 def _validated_sets(module: ModuleType) -> set[str]:
     """Include direct check_vocab bindings even outside field metadata (e.g. OverlayTarget)."""

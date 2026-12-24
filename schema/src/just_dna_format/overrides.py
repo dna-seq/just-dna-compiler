@@ -57,7 +57,7 @@ from just_dna_format.base import OUTSIDE_CONTENT_IDENTITY, AuthoredModel, since,
 from just_dna_format.concordance import ClinSigConcordanceRow
 from just_dna_format.consequences import ConsequenceRow
 from just_dna_format.expression import ExpressionEffectRow
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
@@ -600,10 +600,13 @@ def overlay_coherence_errors(overrides: Sequence[OverrideRow]) -> list[str]:
         if len(operations[key]) > 1:
             table, subject, member = key
             errors.append(
-                f"overrides.csv: {table} subject={subject!r} member={member!r} carries more than "
-                f"one operation ({sorted(operations[key])}). An insert is written as several rows "
-                f"sharing that key, one per field, so a key names one decision — mixing operations "
-                f"under it has no defined order."
+                CodedError(
+                    "overlay_operations_mixed",
+                    f"overrides.csv: {table} subject={subject!r} member={member!r} carries more than "
+                    f"one operation ({sorted(operations[key])}). An insert is written as several rows "
+                    f"sharing that key, one per field, so a key names one decision — mixing operations "
+                    f"under it has no defined order.",
+                )
             )
     return errors
 
@@ -668,10 +671,13 @@ def _spelling_errors(table: str, groups: Sequence[_KeyGroup]) -> list[str]:
         operations = sorted({row.operation for row in rows})
         if len(operations) > 1:
             errors.append(
-                f"overrides.csv: {table} {stored} is written under more than one spelling "
-                f"({spelled}) and the spellings carry more than one operation ({', '.join(operations)}). "
-                f"The table stores the key as {stored}, so they are one key group, and a key group "
-                f"carries exactly one operation."
+                CodedError(
+                    "overlay_operations_mixed",
+                    f"overrides.csv: {table} {stored} is written under more than one spelling "
+                    f"({spelled}) and the spellings carry more than one operation ({', '.join(operations)}). "
+                    f"The table stores the key as {stored}, so they are one key group, and a key group "
+                    f"carries exactly one operation.",
+                )
             )
             continue
         fields: dict[str, int] = {}
@@ -681,9 +687,12 @@ def _spelling_errors(table: str, groups: Sequence[_KeyGroup]) -> list[str]:
         for field_name, count in fields.items():
             if count > 1:
                 errors.append(
-                    f"overrides.csv: {table} {stored} field={field_name!r} is stated by {count} rows "
-                    f"under different spellings of the key ({spelled}). The table stores the key as "
-                    f"{stored}, so the later row would silently win; state each cell once."
+                    CodedError(
+                        "overlay_field_stated_twice",
+                        f"overrides.csv: {table} {stored} field={field_name!r} is stated by {count} rows "
+                        f"under different spellings of the key ({spelled}). The table stores the key as "
+                        f"{stored}, so the later row would silently win; state each cell once.",
+                    )
                 )
     return errors
 
@@ -780,8 +789,11 @@ def apply_overrides(
                 except ValidationError as exc:
                     refusals[str(exc)] = refusals.get(str(exc), 0) + 1
             errors.extend(
-                f"overrides.csv: update of {table} subject={subject!r} member={member!r} produces "
-                f"a row the table refuses, on {count} of {len(matched)} row(s) it reaches: {reason}"
+                CodedError(
+                    "overlay_update_invalid",
+                    f"overrides.csv: update of {table} subject={subject!r} member={member!r} produces "
+                    f"a row the table refuses, on {count} of {len(matched)} row(s) it reaches: {reason}",
+                )
                 for reason, count in refusals.items()
             )
         elif operation == "suppress":
@@ -815,9 +827,12 @@ def apply_overrides(
                 built = target.model.model_validate(data)
             except ValidationError as exc:
                 errors.append(
-                    f"overrides.csv: insert into {table} subject={subject!r} member={member!r} "
-                    f"does not make a valid row: {exc}. An insert supplies every column the table "
-                    f"requires, one overlay row per field."
+                    CodedError(
+                        "overlay_insert_invalid",
+                        f"overrides.csv: insert into {table} subject={subject!r} member={member!r} "
+                        f"does not make a valid row: {exc}. An insert supplies every column the table "
+                        f"requires, one overlay row per field.",
+                    )
                 )
                 continue
             # Off the BUILT row, not off the overlay's raw `subject`: the model has just canonicalized
