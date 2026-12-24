@@ -3632,7 +3632,7 @@ name carrying `,` `;` `|` `/` or `&`, each of which already means something in a
 **Candidates.**
 
 1. **Recommended: write a CPIC name verbatim when it fits the pattern and carries no separator (`/ , ; | &`) and no
-   copy-number notation (`≥`).** HLA names then reach `hla_allele_refusal` and are skipped with the model's reason.
+   copy-number notation (`≥`).** HLA names then reach `hla_allele_refusal`: one it accepts is written, one it refuses is skipped with the model's reason.
    Measured with `draft_name` rebound this way: G6PD drafts 138 `allele_function.csv`, 142 `haplotypes.csv` and **9,591
    `diplotypes.csv`** rows (pairs of two plain names, not only the 187 singles RM269 keeps out), and compiles `--strict`;
    its warnings are 9 alleles whose `DEL` notation needs the reference (offline) and one phase-ambiguous group. CFTR
