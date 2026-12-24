@@ -77,23 +77,39 @@ def draft_name(raw: str | None) -> str | None:
     return _spelling(raw)[0]
 
 
-def _spelling(raw: str | None) -> tuple[str | None, str]:
+def draft_name_refusal(raw: str | None) -> str | None:
+    """Why the CPIC name grammar withholds `raw`, or `None` if it has a spelling.
+
+    The drafter separately checks the written name against the gene's HLA rule and its other names.
+    """
+    return _spelling(raw)[1]
+
+
+_NAME_REFUSALS: dict[str, str] = {
+    "empty": "no haplotype name remains after removing whitespace",
+    "copy_number": "copy-number notation (≥) has no defining nucleotide event",
+    "aliases": "a comma separates aliases, and writing & would claim an HGVS compound",
+    "separator": "a reserved separator (/ ; | &) occurs in a plain allele name",
+}
+
+
+def _spelling(raw: str | None) -> tuple[str | None, str | None]:
     """The spelling and, only when withheld, its reason. Both callers use this same decision."""
     compact = "".join((raw or "").split())
     if not HAPLOTYPE_NAME_PATTERN.fullmatch(compact):
-        return None, "no haplotype name remains after removing whitespace"
+        return None, _NAME_REFUSALS["empty"]
     if STAR_ALLELE_PATTERN.fullmatch(compact) or compact == REFERENCE_NAME:
-        return compact, ""
+        return compact, None
     if "≥" in compact:
-        return None, "copy-number notation (≥) has no defining nucleotide event"
+        return None, _NAME_REFUSALS["copy_number"]
     written = compact.replace(",", "&")
     if all(_HGVS_VARIANT.fullmatch(part) for part in written.split("&")):
-        return written, ""
+        return written, None
     if "," in compact:
-        return None, "a comma separates aliases, and writing & would claim an HGVS compound"
+        return None, _NAME_REFUSALS["aliases"]
     if any(separator in compact for separator in "/;|&"):
-        return None, "a reserved separator (/ ; | &) occurs in a plain allele name"
-    return compact, ""
+        return None, _NAME_REFUSALS["separator"]
+    return compact, None
 
 
 #: `read_window(chrom, start, end)` → the reference bases over 1-based inclusive `[start, end]`, or

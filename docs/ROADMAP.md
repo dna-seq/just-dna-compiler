@@ -3626,7 +3626,7 @@ spelling collides with another name of its gene. Probes `s238_probe.py`, `s238_p
 correspondence session 366aae65's scratchpad.
 
 **Why "whatever the pattern accepts" is not the rule.** The pattern admits CYP2D6's copy-number names (RM5's
-structural alleles, no defining event), HLA's `*57:01` (refused by the model, RM334, with its own message), and a
+structural alleles, no defining event), HLA's `*5701` or `*58` (RM334 refuses both and accepts `*57:01`), and a
 name carrying `,` `;` `|` `/` or `&`, each of which already means something in a drafted cell.
 
 **Candidates.**
@@ -3650,17 +3650,19 @@ reason. The reporter's ask 3.
 
 **Tests.** Over the snapshot, the set of names written equals the set the rule admits, per gene, with each refusal
 bucketed; `draft_name` stays a fixed point over every name it writes; a G6PD draft compiles `--strict`; CYP2D6's
-copy-number names and HLA's colon names stay skipped with their own reasons.
+copy-number names and malformed HLA names such as `*5701` or `*58` stay skipped with their own reasons.
+The model accepts `*57:01` and the drafter writes it.
 
 **Built (2026-12-23, on the `0.14` branch).** The CPIC drafter writes plain names without
 whitespace, including G6PD's `B(reference)`, and checks for collisions across the gene before
-filtering. It keeps the RM253 spellings and reports skips by reason with counts and capped
-examples. Comma aliases and `≥` copy numbers stay out. No schema or warning code changed.
-The model accepts `HLA-B` `*57:01`, so its skip states the drafter's policy. Malformed HLA
-names get the model's own diagnostic.
+filtering. It keeps the RM253 spellings and writes valid HLA names even when CPIC supplies
+only the gene and allele. Comma aliases, `≥` copy numbers and single calls stay out of pairs.
+Each reason gets one line with nonzero counts and capped, quoted examples. The RM334 line
+quotes the model once for the first example. A four-gene CPIC slice runs the name and skip
+checks on CI, including strict round trips and repeat drafts for G6PD and HLA-B. No schema
+or warning code changed.
 
-**Residuals** to file: reconcile the requested model refusal for valid HLA names with RM334,
-which accepts them.
+**Residuals** none
 
 ## RM626 — the supplement drafter refuses a coefficient printed with its interval in one cell (`-0.12 (-0.14, -0.097)`) or with a typeset minus sign (U+2212), so a supplement printed for a reader drafts nothing
 

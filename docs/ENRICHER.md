@@ -509,7 +509,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `clients` | **0.9**: `LookupClients`, the network-client bundle a session holds, and its derived `CLIENT_FIELDS`. A leaf that imports only the client types it names, so `enrich` can import the bundle at module level; `lookup` re-exports both names | the clients it bundles |
 | `pharmvar` | star-allele definitions + function (`Api-Key` header, 2 rps) | `httpx`, `tenacity` |
 | `cpic` | allele function, diplotype→phenotype, defining variants (PostgREST) | `httpx`, `tenacity` |
-| `cpic_notation` | CPIC's `DEL<bases>`/`INS<bases>`/`UNIT(n)` → a VCF-anchored, left-normalized REF/ALT (RM253); never reads on its own, the caller passes the reference reader | `sequences` |
+| `cpic_notation` | `draft_name(raw)` gives the written spelling. `draft_name_refusal(raw)` gives the grammar's reason for withholding it, or `None` if writable before gene-specific checks (RM625). CPIC's `DEL<bases>`/`INS<bases>`/`UNIT(n)` → a VCF-anchored, left-normalized REF/ALT (RM253); never reads on its own, the caller passes the reference reader | `sequences` |
 | `pgx` | pass 5: cross-check star-allele tables, write the licence table | the three above |
 | `clinpgx_build` | `[dev]`: `summaryAnnotations.zip` → snapshot parquet + pinned `LICENSE.txt`; refuses the retired `clinicalAnnotations.zip` by name | `polars`, `httpx` |
 | `clinpgx` | pass 6: evidence-level cross-check over the snapshot (offline). **0.9** (RM431): the keyed functions `lookup_rsids` and `lookup_genes` | `duckdb` (core, not polars) |
@@ -7542,14 +7542,16 @@ separate step.
   and ABCG2's `rs2231142 reference (G)` as `rs2231142reference(G)`. The function check reads these
   spellings back unchanged. Before applying `--allele`, the drafter checks the gene's names across
   functions, definitions and pairs. If distinct names would be written alike, it withholds both.
-- **Name skips are counted once per reason.** Each line gives the numbers of alleles, defining rows
-  and diplotypes skipped, with the first names and calls. Reasons include an empty name after
-  removing whitespace, a comma between aliases, a reserved separator (`/`, `;`, `|` or `&`),
-  copy-number notation (`≥` in CYP2D6's `*1x≥3`) and a collision. An invalid HLA name gets the
-  model's IPD-IMGT/HLA diagnostic. The drafter also leaves out valid HLA names such as `*57:01`
-  by policy. CPIC's positive and negative HLA calls, MT-RNR1's haploid calls and G6PD's single
-  calls lack a second half. They are counted separately from pairs with a refused name or
-  entries with extra `/` separators. A pair with two refused names counts once, under the first.
+- **Name skips are counted once per reason.** Each line counts the affected alleles, defining
+  rows and diplotypes, omits zero counts and quotes a few names and calls. Reasons include
+  an empty name after removing whitespace, a comma between aliases, a reserved separator
+  (`/`, `;`, `|` or `&`), copy-number notation (`≥` in CYP2D6's `*1x≥3`) and a collision.
+  The drafter writes valid HLA names such as `*57:01`. Where CPIC supplies neither a function
+  nor an activity value, only `gene` and `allele` are filled in `allele_function.csv`.
+  Names such as `*5701` and `*58` share one RM334 refusal line, with the model's IPD-IMGT/HLA
+  diagnostic for the first example. CPIC's positive and negative HLA calls, MT-RNR1's haploid
+  calls and G6PD's single calls lack a second half. They are counted separately from pairs
+  with a refused name or entries with extra `/` separators. A pair with two refused names counts once, under the first.
 - **A large star-allele gene needs `--allele` (RM34).** `draft --gene CYP2D6` unfiltered is 16,290
   diplotype rows, 73% `Indeterminate`: faithful, and unreadable. `--allele` takes the set the consumer's
   caller can actually emit (*n* alleles is *n(n+1)/2* pairs, so six make 21 diplotypes) and applies it to

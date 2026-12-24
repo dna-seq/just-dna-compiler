@@ -47,7 +47,6 @@ from just_dna_format.pgx import (
     DiplotypeRow,
     HaplotypeRow,
     hla_allele_refusal,
-    is_hla_gene,
 )
 from just_dna_format.vrs import UnsupportedBuildError, refget_accession
 
@@ -65,9 +64,9 @@ from just_dna_enricher.cpic_notation import (
     Notation,
     ReadWindow,
     Spelled,
-    _spelling,
     delins_partner,
     draft_name,
+    draft_name_refusal,
     parse_notation,
     spell,
 )
@@ -237,48 +236,72 @@ class _Skipped:
     diplotypes: list[str] = field(default_factory=list)
 
 
+_DRAFT_REFUSALS: dict[str, str] = {
+    "hla": "the model requires IPD-IMGT/HLA nomenclature (RM334)",
+    "collision": "spaceless collision with another name of this gene",
+    "single": "one call, not a pair for diplotypes.csv",
+    "multiple": "more than one / separator in a diplotype",
+}
+
+
 @dataclass
 class _Names:
     written: dict[str, str]
     refused: dict[str, str]
+    hla_errors: dict[str, str]
 
 
 def _gene_names(gene: str, names: Iterable[str]) -> _Names:
     """Decide before filtering. Two source names with one spelling must never pick a winner."""
     refused: dict[str, str] = {}
     originals: dict[str, str] = {}
-    first_hla_error: str | None = None
+    hla_errors: dict[str, str] = {}
     for raw in dict.fromkeys(names):
-        name, reason = _spelling(raw)
+        name = draft_name(raw)
         if name is None:
+            reason = draft_name_refusal(raw)
+            assert reason is not None
             refused[raw] = reason
             continue
         # Ask the model on the written name. It refuses *5701 but accepts *57:01 (RM334).
-        # Use the first model diagnostic for the group, since it includes the individual name.
+        # Its diagnostic quotes an individual name, so keep it apart from the shared reason
+        # until we know the first example the filter leaves in the report.
         hla_error = hla_allele_refusal(gene, name)
         if hla_error is not None:
-            first_hla_error = first_hla_error or hla_error
-            refused[raw] = first_hla_error
-        elif is_hla_gene(gene):
-            refused[raw] = "the CPIC drafter skips IPD-IMGT/HLA names even when the model accepts them"
+            hla_errors[raw] = hla_error
+            refused[raw] = _DRAFT_REFUSALS["hla"]
         else:
             previous = originals.setdefault(name, raw)
             if previous != raw:
-                refused[previous] = refused[raw] = "spaceless collision with another name of this gene"
-    return _Names({raw: name for name, raw in originals.items() if raw not in refused}, refused)
+                refused[previous] = refused[raw] = _DRAFT_REFUSALS["collision"]
+    written = {raw: name for name, raw in originals.items() if raw not in refused}
+    return _Names(written=written, refused=refused, hla_errors=hla_errors)
 
 
-def _report_skips(gene: str, skipped: dict[str, _Skipped], warnings: list[str]) -> None:
+def _report_skips(
+    gene: str, skipped: dict[str, _Skipped], warnings: list[str], *, hla_errors: dict[str, str]
+) -> None:
     for reason, group in sorted(skipped.items()):
         # A reference name can cover every site. Count each lost row, show each name only once.
         names = list(dict.fromkeys([*group.functions, *group.definitions]))
         detail = f" Names: {examples([repr(n) for n in names])}." if names else ""
         if group.diplotypes:
-            detail += f" Calls: {examples(group.diplotypes)}."
-        warnings.append(
-            f"{gene}: {len(group.functions)} allele(s), {len(group.definitions)} defining row(s), "
-            f"{len(group.diplotypes)} diplotype(s) skipped — {reason}.{detail}"
-        )
+            detail += f" Calls: {examples([repr(call) for call in group.diplotypes])}."
+        if reason == _DRAFT_REFUSALS["hla"]:
+            # A refused name can occur only in a pair, even when --allele filters out its row.
+            candidates = names or [part.strip() for part in group.diplotypes[0].split(_DIPLOTYPE_SEP)]
+            diagnostic = next(hla_errors[n] for n in candidates if n in hla_errors)
+            detail += f" First example: {diagnostic}."
+        counts = [
+            f"{len(rows)} {label}"
+            for rows, label in (
+                (group.functions, "allele(s)"),
+                (group.definitions, "defining row(s)"),
+                (group.diplotypes, "diplotype(s)"),
+            )
+            if rows
+        ]
+        warnings.append(f"{gene}: {', '.join(counts)} skipped — {reason}.{detail}")
 
 
 def _haplotype_rows(
@@ -388,7 +411,7 @@ def _haplotype_rows(
                 row = original
         rows.append(row)
     if skipped is None:
-        _report_skips(gene, groups, warnings)
+        _report_skips(gene, groups, warnings, hla_errors=names.hla_errors)
     if no_locus:
         shown = ", ".join(no_locus[:3])
         rest = f" (+{len(no_locus) - 3} more)" if len(no_locus) > 3 else ""
@@ -442,9 +465,9 @@ def _pair_or_reason(diplotype: str, *, names: _Names) -> tuple[str, str] | str:
     """
     parts = diplotype.split(_DIPLOTYPE_SEP)
     if len(parts) == 1:
-        return "one call, not a pair for diplotypes.csv"
+        return _DRAFT_REFUSALS["single"]
     if len(parts) != 2:
-        return "more than one / separator in a diplotype"
+        return _DRAFT_REFUSALS["multiple"]
     first, second = (part.strip() for part in parts)
     for raw in (first, second):
         if raw in names.refused:
@@ -700,10 +723,9 @@ def draft_gene(
             for part in parts:
                 pair_names[part.strip()] = None
     # RM334 validates the gene CPIC supplies to AlleleFunctionRow, even if the query was lowercase.
-    # The model's refusal quotes a name. Take its example from rows we actually report, then
-    # include the filtered-out names for collision detection. Unparsable pairs are always reported.
-    reported = [n for n in raw_names if selected is None or (draft_name(n) or n) in selected]
-    names = _gene_names(published[0].gene if published else gene, [*reported, *pair_names, *raw_names])
+    # Keep filtered-out names for collision detection. Unparsable pairs are always reported,
+    # so choose the model's example only when reporting the rows that actually survived.
+    names = _gene_names(published[0].gene if published else gene, [*raw_names, *pair_names])
     skipped: dict[str, _Skipped] = {}
     # Filter only parsable pairs, once for both phenotype and drug rows. Counting every row used to
     # read "567 of 16836 drafted" for six alleles: 546 CYP2D6 copy-number pairs (*4x≥3/*95) counted
@@ -769,7 +791,7 @@ def draft_gene(
     unscorable: dict[str, list[str]] = {}
     # S106: DPYD's HGVS pairs used to be reported as CYP2D6 copy numbers. Share each actual
     # reason with the function and definition rows instead of guessing from a failed parse.
-    _report_skips(gene, skipped, warnings)
+    _report_skips(gene, skipped, warnings, hla_errors=names.hla_errors)
     for entry, pair in kept:
         if entry.phenotype is None:
             continue  # nothing to conclude; a row whose only content is the pair says nothing

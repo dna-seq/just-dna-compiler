@@ -13,6 +13,7 @@ from pathlib import Path
 import httpx
 import pytest
 from just_dna_compiler.compiler import _load_csv_rows, compile_module, reverse_module, validate_spec
+from just_dna_enricher import cpic_notation, pgx_draft
 from just_dna_enricher.cli import app
 from just_dna_enricher.cpic import (
     CpicClient,
@@ -906,20 +907,58 @@ def test_an_unparsable_diplotype_is_reported_by_its_own_rule_not_hidden_by_the_f
 
 def test_an_unparsable_pair_is_bucketed_by_why_it_did_not_parse() -> None:
     """S106: a haploid call, a separator, a copy bound and a collision have distinct causes."""
-    raw = ["A", "A- 202A_376G", "*1x2", "*2", "B (reference)", "B(reference)", " ", "A&B", "*4x≥3"]
-    names = _gene_names("G6PD", [n.strip() for n in raw])
+    calls = [
+        "m.1555A>G",
+        "A/B (reference)",
+        "B(reference)/A",
+        "A&B/A",
+        "*4x≥3/*2",
+        "A/ ",
+        "A/A/A",
+        "Mediterranean, Dallas/B (reference)",
+        "A- 202A_376G/A",
+        "*1x2/*2",
+    ]
+    names = _gene_names("G6PD", (part.strip() for call in calls for part in call.split("/")))
+    buckets: dict[str, list[str]] = {}
+    for call in calls:
+        result = _pair_or_reason(call, names=names)
+        if isinstance(result, str):
+            buckets.setdefault(result, []).append(call)
+    grammar = cpic_notation._NAME_REFUSALS
+    draft = pgx_draft._DRAFT_REFUSALS
+    assert buckets == {
+        draft["single"]: ["m.1555A>G"],
+        draft["collision"]: ["A/B (reference)", "B(reference)/A"],
+        grammar["separator"]: ["A&B/A"],
+        grammar["copy_number"]: ["*4x≥3/*2"],
+        grammar["empty"]: ["A/ "],
+        draft["multiple"]: ["A/A/A"],
+        grammar["aliases"]: ["Mediterranean, Dallas/B (reference)"],
+    }
     assert _pair_or_reason("A- 202A_376G/A", names=names) == ("A-202A_376G", "A")
     assert _pair_or_reason("*1x2/*2", names=names) == ("*1x2", "*2")
-    for call, reason in [
-        ("m.1555A>G", "not a pair"),
-        ("A/B (reference)", "spaceless collision"),
-        ("A&B/A", "reserved separator"),
-        ("*4x≥3/*2", "copy-number notation"),
-        ("A/ ", "no haplotype name"),
-        ("A/A/A", "more than one / separator"),
-    ]:
-        result = _pair_or_reason(call, names=names)
-        assert isinstance(result, str) and reason in result
+
+
+def test_every_unparsable_bucket_has_a_sentence() -> None:
+    # Include shapes absent from the snapshot, in particular collisions and malformed HLA names.
+    raw = [" ", "*4x≥3", "F508C,S1251N", "A&B", "B (reference)", "B(reference)"]
+    names = _gene_names("G6PD", raw)
+    seen = set(names.refused.values())
+    seen.update(_gene_names("HLA-B", ["*5701", "*58"]).refused.values())
+    for call in ("m.1555A>G", "A/A/A"):
+        reason = _pair_or_reason(call, names=names)
+        assert isinstance(reason, str)
+        seen.add(reason)
+    assert seen == set(cpic_notation._NAME_REFUSALS.values()) | set(pgx_draft._DRAFT_REFUSALS.values())
+
+
+def test_draft_name_refusal_explains_only_the_name_grammar() -> None:
+    for raw in (None, " ", "*4x≥3", "F508C,S1251N", "A&B", "*5701", "B (reference)", "c.1A>T,c.2C>G"):
+        refusal = cpic_notation.draft_name_refusal(raw)
+        assert (refusal is None) == (cpic_notation.draft_name(raw) is not None)
+        if refusal is not None:
+            assert refusal in cpic_notation._NAME_REFUSALS.values()
 
 
 def test_an_hgvs_named_pair_is_drafted_under_its_written_names(tmp_path: Path) -> None:
@@ -971,6 +1010,7 @@ def test_a_name_that_is_not_hgvs_is_still_told_why_it_was_skipped(tmp_path: Path
     client = CpicClient(client=httpx.Client(transport=httpx.MockTransport(handler)))
     result = draft_gene(_spec(tmp_path), "CYP2C19", declared_use="non_commercial", client=client)
     [line] = [w for w in result.warnings if "diplotype(s)" in w and "skipped" in w]
+    assert "Calls: 'Mediterranean, Dallas, Panama/B (reference)'." in line
     assert "comma separates aliases" in line
     assert "copy-number" not in line
 
@@ -1111,9 +1151,10 @@ def test_an_hla_allele_the_format_refuses_is_skipped_by_the_drafter_not_raised(
     `STAR_ALLELE_PATTERN` accepts the colon-less pre-2010 spelling `*5701` and the one-field `*58`, and
     since 0.8 `AlleleFunctionRow` refuses both for an `HLA-` gene. Guarded by the star pattern alone, a
     CPIC allele table carrying either ended the whole draft on a pydantic traceback, the
-    `draft --gene CYP2C9` failure one rule over. Each row is skipped with the model's own reason.
+    `draft --gene CYP2C9` failure one rule over. The group quotes the model once, for the first reported name.
     """
     hla_alleles = [
+        {"genesymbol": "HLA-B", "name": "*57:01", "activityvalue": None, "clinicalfunctionalstatus": None},
         {"genesymbol": "HLA-B", "name": "*5701", "activityvalue": None, "clinicalfunctionalstatus": None},
         {"genesymbol": "HLA-B", "name": "*58", "activityvalue": None, "clinicalfunctionalstatus": None},
     ]
@@ -1132,12 +1173,13 @@ def test_an_hla_allele_the_format_refuses_is_skipped_by_the_drafter_not_raised(
     spec = _spec(tmp_path)
     result = draft_gene(spec, asked, declared_use="non_commercial", client=client)
 
-    skipped = [w for w in result.warnings if "IPD-IMGT/HLA" in w]
-    assert len(skipped) == 1
+    [line] = [w for w in result.warnings if "IPD-IMGT/HLA" in w]
+    assert "model requires IPD-IMGT/HLA nomenclature (RM334)" in line
+    assert "Names: '*5701', '*58'." in line
     reason = hla_allele_refusal("HLA-B", "*5701")
-    assert reason is not None and reason in skipped[0]
-    assert {name for name in ("*5701", "*58") if any(repr(name) in w for w in skipped)} == {"*5701", "*58"}
-    assert not (spec / "allele_function.csv").exists()
+    assert reason is not None and line.count(reason) == 1 and line.count("Got:") == 1
+    [row] = _rows(spec, "allele_function.csv", AlleleFunctionRow)
+    assert (row.gene, row.allele, row.activity_value, row.function_status) == ("HLA-B", "*57:01", None, None)
 
     filtered = draft_gene(spec, asked, alleles=["*58"], declared_use="non_commercial", client=client)
     [line] = [w for w in filtered.warnings if "IPD-IMGT/HLA" in w]
@@ -1146,10 +1188,29 @@ def test_an_hla_allele_the_format_refuses_is_skipped_by_the_drafter_not_raised(
     assert "*5701" not in line
 
 
+def test_an_hla_name_seen_only_in_a_pair_gets_its_own_example(tmp_path: Path) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/diplotype"):
+            return httpx.Response(200, json=[{"genesymbol": "HLA-B", "diplotype": "*57:01/*58"}])
+        return httpx.Response(200, json=[])
+
+    client = CpicClient(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    result = draft_gene(_spec(tmp_path), "HLA-B", declared_use="non_commercial", client=client)
+    [line] = [w for w in result.warnings if "IPD-IMGT/HLA" in w]
+    assert line.startswith("HLA-B: 1 diplotype(s) skipped — ")
+    reason = hla_allele_refusal("HLA-B", "*58")
+    assert reason is not None and reason in line
+    assert "Calls: '*57:01/*58'." in line
+
+
 def test_the_drafter_distinguishes_a_valid_hla_name_from_a_model_error() -> None:
     assert hla_allele_refusal("HLA-B", "*57:01") is None
     names = _gene_names("HLA-B", ["*57:01"])
-    assert "skips IPD-IMGT/HLA names" in names.refused["*57:01"]
+    assert names.written == {"*57:01": "*57:01"}
+    assert not names.refused
+    refused = _gene_names("HLA-B", ["*5701", "*58"]).refused
+    assert set(refused.values()) == {pgx_draft._DRAFT_REFUSALS["hla"]}
+    assert all(name not in reason for name, reason in refused.items())
 
 
 def test_the_grammar_names_the_separator_and_empty_name_refusals() -> None:
