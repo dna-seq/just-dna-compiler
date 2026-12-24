@@ -4644,6 +4644,37 @@ shapes make an old reader answer worse, and because today's answer is wrong in o
 RM266, whose phase-confusable pairs are computed from the haplotype definitions and must read an open position as no
 constraint. INTEGRATION_0_14 states the matcher's half: without reading the table, a consumer keeps today's answer.
 
+## RM670 — the supplement search reads text, CSV, TSV, XLSX and text-layer PDFs only, so a quote in a scanned page, a Word file or a nested archive stays unsettled
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM496 half 2's build, filed by the lead 2026-12-24; the pm sizes it) · **Owner** enricher (`literature`, the supplements extra) · *related* RM496, `@quote-attestation`, `@unreachable-not-absent`
+
+**What is missing, read on 0.14 at RM496 half 2's review round 1.** The supplement search reads UTF-8 text, CSV, TSV,
+XLSX and PDFs with a text layer. Every other file is reported unread with its reason, so the article stays `fulltext`
+and its misses stay unsettled: this is withholding, not a wrong answer. Two classes stay unread today: (1) PDF pages
+with no text layer (scanned supplements), which would need OCR; (2) Word documents, older and macro-enabled
+spreadsheets, images, and archives nested inside an archive.
+
+**Each needs its own runtime dependency and its own licence read**, and each widens the optional extra. Measure how often
+each class blocks a settled miss on a real module's citations before picking any.
+
+**Residuals** none yet.
+
+## RM671 — the supplement search's two retrieval routes are verified against recorded fixtures only, never a live response
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM496 half 2's build, filed by the lead 2026-12-24; the pm sizes it, and whether it holds the 0.14 cut) · **Owner** enricher (`literature`, `epmc`) · *related* RM496, `@probe-the-real-file`, `@network-tests-optin`
+
+**What is unverified.** RM496 half 2 fetches supplements by two routes: Europe PMC's `supplementaryFiles` archive for an
+open-access article, and a preprint's listed `type=FILE` entries. Both were built and tested against offline fixtures
+(the recorded search, JATS and preprint metadata). Neither was checked against a live response, because the sandbox
+has no network. A live response may differ from the recorded one (a redirect, a media type, an empty archive, a
+listing shape) in a way that turns every search into an unread file.
+
+**Direction.** One `@pytest.mark.network` test per route, against an article known to carry a supplement, asserting
+that the files are listed, fetched within the cap and searched. A route that answers differently gets its fix in the
+same item.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
