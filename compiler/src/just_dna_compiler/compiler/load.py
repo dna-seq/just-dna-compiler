@@ -280,9 +280,10 @@ def load_spec_variants(spec_dir: Path) -> tuple[list[VariantRow], list[str], lis
     build out of `module_spec.yaml`, inject it into every row, and then re-stamp the identities, since
     `VariantRow._freeze_identity` runs at construction where the yaml is not in scope.
 
-    Missing or unreadable yaml falls back to `DEFAULT_GENOME_BUILD`, matching what compiling that
-    directory would assume — this is a read-only check helper, not the enrichment path, which refuses
-    rather than choose a build for a module whose declaration cannot be read (it writes facts back).
+    Missing or unreadable yaml falls back to `DEFAULT_GENOME_BUILD` (compiling that directory refuses
+    it, and `validate` reads a refused file's stated build raw instead, RM679) — this is a read-only
+    check helper, not the enrichment path, which refuses rather than choose a build for a module
+    whose declaration cannot be read (it writes facts back).
 
     Returns `(variants, errors, warnings)`; an absent `variants.csv` is an empty list and one error,
     exactly as `load_csv_rows` reports it.
