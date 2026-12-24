@@ -11,6 +11,18 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 `items0131/`. **Four Opus reviews were running at the reset; their notifications die with the old session, so read
 each report file when it appears** (listed below with its path).
 
+- **Since the rewrite (00:35 UTC): all four reviews are written; act on each** (the handoff's list is done):
+  - `review-014-rm667-r1.md`: round 2 = A (ENRICHER module map + error roster), B (guard walk derived from the code,
+    keyed on the callee's `spec_dir`, private helpers followed, the 5 IO helpers out of `PASS_SPECIES`, no closed taxa
+    assertion), C (`EnrichmentResult.declined`, the CLI reads it), D (species read as the model does, one enricher error
+    type for an unreadable YAML). Lead rulings: E keep (the decline writes nothing); F name the OLS4/EFO leg in
+    `check_identifiers`' source text; G the CLI root catches only the new types, never every `SpecError`; H and I in.
+  - `review-014-rm533-r1.md`: round 2 = A (evidence check compares a cited `del` row to its annotation's one level),
+    C, D, E, F, G. **B needs a ruling first:** the change reaches 27 rsIDs in 22 genes, 13 mirrored sites where
+    `A/A` is also the insertion's hom-ref. Ask the pm whether the F508del spelling decision covers every mirrored site
+    (default: yes where ClinPGx's text names the deletion, with an INTEGRATION warning for the hom case).
+  - `review-014-rm652-r2.md` → round 3; `review-014-rm496-r2.md` → acceptance or round 3. Read each verdict first.
+  - **014-rm625 round 2 ended** (`codex-out/014-rm625-r2`): read, commit, then a short check against item-rm625-r2.
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
   the `builds` watcher says when one ends). Land 0131-* on main, 014-* on 0.14 with `.claude/land-build.sh WT
   TARGET_WT MSGFILE PATH...` (a committed build still needs one PATH, e.g. docs/ROADMAP.md); ff `.worktrees/014` to
