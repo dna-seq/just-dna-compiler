@@ -41,13 +41,17 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
-## 2026-12-23 — RM673: unplaced carrier rows at mirrored sites raise a warning (a minor, for 0.14)
+## 2026-12-24 — RM673: unplaced carrier rows at mirrored sites raise a warning (a minor, for 0.14)
 
 When an insertion and deletion exchange the same strings at one position, an unplaced
 `pharm_variants.csv` row can match the wrong event. `validate` and `compile` warn in both
 modes. The manifest carries `unplaced_mirrored_genotype` once, with separate counts for
-homozygotes and heterozygotes. Strict `enrich` refuses without writing. Run with the
-placement witnesses, identify the event by coordinate and alleles, or remove the rows.
+the insertion's reference homozygote, the longer-string homozygote, heterozygotes and
+single-allele calls. The compiler's `unplaced_mirrored_genotypes` previews the fill.
+`EnrichmentResult.unplaced_mirrored` keeps the same coded warning. Strict `enrich`
+refuses without writing. Run `enrich` with the witness lanes and `--rederive`. If they
+answer `unplaced`, author `chrom`, `start` and `ref` on the affected `pharm_variants.csv`
+rows or remove them. The compiler fills `alts`.
 
 ## 2026-12-23 — RM533: ClinPGx drafts carrier rows for deletions with known bases (a minor, for 0.14)
 
@@ -66,7 +70,8 @@ four of the 13 mirrored sites pass, bringing the draft to 82 carrier rows at 18 
 
 `clinpgx check` can compare the level of a cited deletion even when the genotype
 spelling changed. A stale level fails `strict`. This check needs only the ClinPGx snapshot.
-The unmatched warning now says “no matching genotype in the ClinPGx snapshot”.
+The unmatched warning now gives two lines when both kinds of miss occur. Each puts
+“cited” or “uncited” before “authored annotation(s)” and says “no matching genotype in the ClinPGx snapshot”.
 Only uncited misses carry the reminder that a curator may annotate what ClinPGx has not.
 
 ## 2026-12-23 — RM587: selector counts join the ordinary meta rows even among rules (a minor, for 0.14)

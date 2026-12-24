@@ -1461,6 +1461,9 @@ zero egress**). Every filled row records the link that won in `source`, so the c
 genome is a worse diagnosis than a row the chain could not find, so it should be the error the author
 sees. `EnrichmentResult` carries `rows`,
 `unresolved` (variant_keys with no position), `sources`, `mode`, and a `fully_resolved` property.
+Since 0.14, `EnrichmentResult.unplaced_mirrored` holds the compiler's `CodedWarning`
+for unplaced genotypes at mirrored sites, including its `code`, or `None` if there is
+no finding. Strict mode checks this after unresolved variants and before dataset currency.
 
 **A `not_found` row is written only where a source actually answered (S20, 0.5.4).** `enrich()` used to
 write `ResolutionRow(status="not_found", source="ensembl")` for a request that *failed*, stating in the
@@ -7723,17 +7726,18 @@ so the drafter skips its carriers.
 **When a witness is lost (RM673, 0.14).** A drafted row can outlive its placement.
 Before writing, `enrich` tries the compiler's positional fill on the proposed resolution
 table. At a mirrored site it reports `unplaced_mirrored_genotype` for unplaced rows spelled
-entirely in the two exchanged strings. The warning counts homozygous and heterozygous rows
-separately and names the rsIDs and genotypes. Single-allele calls have their own count.
+entirely in the two exchanged strings. The counts distinguish rows homozygous for the
+insertion's reference from those homozygous for the longer string. Heterozygotes and
+single-allele calls have their own counts. Only the first group triggers the warning
 “When matched on rsID and genotype, a non-carrier reads as homozygous for the deletion
 because the insertion's reference homozygote has the same spelling.” The heterozygote reads the same for
 either event. Strict enrichment refuses and commits nothing. Even strict compilation only warns.
 
-Run `enrich` with the witness lanes (`--clinvar-cache` and `--clinvar-gkm-cache`). Use
-`--rederive` to ask again about recorded loci. If the witnesses answered `unplaced`,
-author the event's `chrom`, `start`, `ref` and `alts` in `resolution.csv` and its coordinate
-and `ref` in `pharm_variants.csv`, or remove the rows. The compiler fills `alts` on the
-pharm row. A consumer should compare the placed event before using the genotype.
+Select the witnesses with `--clinvar-cache` and `--clinvar-gkm-cache`.
+To place the rows, run `enrich` with the witness lanes and `--rederive`.
+If they answer `unplaced`, author the event's `chrom`, `start` and `ref` on the
+`pharm_variants.csv` rows (the compiler fills `alts`), or remove the rows.
+A consumer should compare the placed event before using the genotype.
 
 **But the rule beside it was narrower than the schema it writes into, and that cost two whole families
 (S44).** `_authored_genotype` took only `CC` — two unseparated bases — on the argument that the general

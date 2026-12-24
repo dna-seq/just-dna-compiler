@@ -2505,7 +2505,7 @@ warning. Other skips distinguish unavailable evidence and ambiguous or absent ma
 The offline evidence check compares a respelled carrier to its cited deletion annotation's
 single level. It never extends that match to uncited rows.
 
-This build adds neither a compile-time carrier finding nor a per-ALT mirror check.
+The compile-time finding is RM673, built on this branch. The per-ALT check is RM674.
 
 **Residuals** RM674
 
@@ -4681,13 +4681,16 @@ which are the 30 carrier rows and nothing else of the table's 61.
 **Rejected:** documentation alone, since the harm is a wrong statement about a person and the generic line names neither
 the rows nor the sites; and a finding in `enrich` alone, since the module may be compiled on a machine that never ran it.
 
-**Built (2026-12-23, on the `0.14` branch).** One compiler check reads each ALT after
+**Built (2026-12-24, on the `0.14` branch).** One compiler check reads each ALT after
 positional fill. Validation and compilation warn in both modes and the manifest records
-`unplaced_mirrored_genotype` once. The warning separates homozygous and heterozygous
-counts by rsID and genotype. Enrichment checks the proposed table before committing,
-gives the witness and coordinate remedies and refuses under `strict`. No placement is
+`unplaced_mirrored_genotype` once. The warning counts each genotype by rsID and
+distinguishes the insertion's reference homozygote from the longer-string homozygote.
+Enrichment calls the same public compiler step before committing, keeps the coded warning
+on `EnrichmentResult.unplaced_mirrored`, gives the remedies and refuses under `strict`. No placement is
 inferred and no authored row changes. RM674 remains the separate question of how a
 witness judges a multi-ALT locus.
+Without a prior `enrich` run there is no `resolution.csv` to judge, so only “have no chrom+start”
+is reported for these rows — run `enrich` with the witness lanes before compiling.
 
 **Residuals** none
 

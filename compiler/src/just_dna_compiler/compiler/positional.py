@@ -3,7 +3,7 @@ the placement count.
 """
 
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Iterable, Sequence
 from functools import cache
 
 from just_dna_format.alleles import split_genotype
@@ -14,6 +14,7 @@ from just_dna_format.pgx import HaplotypeRow, PharmVariantRow
 from just_dna_format.resolution import ResolutionRow
 from pydantic import BaseModel
 
+from just_dna_compiler.compiler.resolution_step import _by_key, _canonical_rows
 from just_dna_compiler.compiler.subjects import MODULE_GENE_TABLES, MODULE_LOCUS_TABLES
 from just_dna_compiler.compiler.table_checks import _examples, _haplotype_reference_gaps
 from just_dna_compiler.compiler.tables import TABLE_KINDS, _model_rows, _Tables
@@ -73,17 +74,33 @@ _GENE_BEARING_TABLE_KINDS: tuple[tuple[str, type[BaseModel]], ...] = tuple(
 )
 
 
+def unplaced_mirrored_genotypes(
+    pharm_rows: Sequence[PharmVariantRow],
+    resolution_rows: Iterable[ResolutionRow],
+    genome_build: str,
+) -> CodedWarning | None:
+    """Preview the positional fill on copies and report unplaced mirrored calls (RM673).
+
+    Supply the asserted resolution rows, after any overlay. As in the compile, there is no
+    positional fill to judge off GRCh38.
+    """
+    if genome_build != DEFAULT_GENOME_BUILD:
+        return None
+    table = _by_key(_canonical_rows(resolution_rows))
+    copies = [row.model_copy() for row in pharm_rows]
+    resolve_positional_rows(copies, table, genome_build)
+    return _unplaced_mirrored_genotypes(copies, table, genome_build)
+
+
 def _unplaced_mirrored_genotypes(
     rows: Sequence[PharmVariantRow],
     resolution_table: dict[str, list[ResolutionRow]],
     genome_build: str,
-    *,
-    examples: Callable[[list[str], int], str] = _locus_examples,
 ) -> CodedWarning | None:
     """Count each unplaced annotation once, even if several ALT pairs spell its genotype (RM673)."""
 
     @cache
-    def mirrors(rsid: str) -> set[frozenset[str]]:
+    def mirrors(rsid: str) -> set[tuple[str, str]]:
         # RM449 can settle a whole locus. Here the strings themselves must trade places,
         # including when only one ALT of a multi-allelic insertion mirrors the deletion.
         changes = {
@@ -99,12 +116,13 @@ def _unplaced_mirrored_genotypes(
             if alt.strip()
         }
         return {
-            frozenset((ref, alt))
+            (ref, alt)
             for chrom, start, ref, alt in changes
             if len(ref) < len(alt) and (chrom, start, alt, ref) in changes
         }
 
-    homo: Counter[tuple[str, str]] = Counter()
+    short_homo: Counter[tuple[str, str]] = Counter()
+    long_homo: Counter[tuple[str, str]] = Counter()
     hetero: Counter[tuple[str, str]] = Counter()
     single: Counter[tuple[str, str]] = Counter()
     for row in rows:
@@ -114,16 +132,24 @@ def _unplaced_mirrored_genotypes(
         genotype = key_allele("genotype", row.genotype)
         call = split_genotype(genotype)
         alleles = set(call)
-        if not any(alleles <= pair for pair in mirrors(rsid)):
+        # An allele can be short in one pair and long in another. Count it once,
+        # with the at-risk group if any insertion has it as its reference.
+        references = {short for short, long in mirrors(rsid) if alleles <= {short, long}}
+        if not references:
             continue
         if len(call) == 1:
             single[rsid, genotype] += 1
         elif len(alleles) == 1:
-            homo[rsid, genotype] += 1
+            group = short_homo if call[0] in references else long_homo
+            group[rsid, genotype] += 1
         else:
             hetero[rsid, genotype] += 1
 
-    categories = [("homozygous", homo), ("heterozygous", hetero)]
+    categories = [
+        ("homozygous for the insertion's reference", short_homo),
+        ("homozygous for the longer string", long_homo),
+        ("heterozygous", hetero),
+    ]
     if single:
         categories.append(("single-allele", single))
     total = sum(counts.total() for _, counts in categories)
@@ -132,14 +158,16 @@ def _unplaced_mirrored_genotypes(
     groups = []
     for label, counts in categories:
         details = [f"{rsid} {gt} ×{n}" for (rsid, gt), n in sorted(counts.items())]
-        groups.append(f"{counts.total()} {label}" + (f" ({examples(details, 5)})" if details else ""))
-    return CodedWarning(
-        "unplaced_mirrored_genotype",
-        f"pharm_variants.csv: {total} unplaced row(s) at mirrored sites, {', '.join(groups)}. "
-        "When matched on rsID and genotype, a non-carrier reads as homozygous for the deletion "
-        "because the insertion's reference homozygote has the same spelling. "
-        "The heterozygote reads the same for either event.",
-    )
+        groups.append(f"{counts.total()} {label}" + (f" ({_locus_examples(details, 5)})" if details else ""))
+    message = f"pharm_variants.csv: {total} unplaced row(s) at mirrored sites, {', '.join(groups)}."
+    if short_homo:
+        message += (
+            " When matched on rsID and genotype, a non-carrier reads as homozygous for the deletion "
+            "because the insertion's reference homozygote has the same spelling."
+        )
+    if hetero:
+        message += " The heterozygote reads the same for either event."
+    return CodedWarning("unplaced_mirrored_genotype", message)
 
 
 def _apply_positional_resolution(
@@ -199,13 +227,15 @@ def _apply_positional_resolution(
     for csv_name, rows in positional:
         if not rows:
             continue
-        report = resolve_positional_rows(rows, resolution_table, genome_build)
         if csv_name == "pharm_variants.csv":
-            finding = _unplaced_mirrored_genotypes(
-                _model_rows(rows, PharmVariantRow), resolution_table, genome_build
+            finding = unplaced_mirrored_genotypes(
+                pharm_rows=_model_rows(rows, PharmVariantRow),
+                resolution_rows=(locus for loci in resolution_table.values() for locus in loci),
+                genome_build=genome_build,
             )
             if finding is not None:
                 warnings.append(finding)
+        report = resolve_positional_rows(rows, resolution_table, genome_build)
         if csv_name == "haplotypes.csv" and report.ref_gaps:
             warnings.extend(
                 _haplotype_reference_gaps(_model_rows(rows, HaplotypeRow), ref_gaps=report.ref_gaps)

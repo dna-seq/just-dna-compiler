@@ -14,14 +14,12 @@ from typing import Optional, Protocol, runtime_checkable
 
 from just_dna_compiler.compiler import load_csv_rows, restamp_for_build
 from just_dna_compiler.compiler.manifest import sources_in_use
-from just_dna_compiler.compiler.positional import _unplaced_mirrored_genotypes
-from just_dna_compiler.compiler.resolution_step import _by_key, _canonical_rows
+from just_dna_compiler.compiler.positional import unplaced_mirrored_genotypes
 from just_dna_compiler.resolution import (
     LocusSpelling,
     contradiction_reason,
     hosting_verdict,
     placed_withdrawals,
-    resolve_positional_rows,
     site_verdicts,
     undecided_reason,
 )
@@ -892,10 +890,11 @@ def _warn_spellable_deletions(
 
 
 def _check_mirrored_placements(
-    spec_dir: Path, rows: list[ResolutionRow], genome_build: str, *, strict: bool
+    spec_dir: Path, rows: list[ResolutionRow], genome_build: str, *, result: EnrichmentResult
 ) -> None:
     """Preview the compiler's positional fill on the proposed table, before any file commits."""
     path = spec_dir / "pharm_variants.csv"
+    # Match the compiler’s resolution_skipped_cross_build return in positional.py off GRCh38.
     if genome_build != DEFAULT_GENOME_BUILD or not rows or not path.exists():
         return
     # Subjects collapse drugs and annotations. Read the actual rows for the count and
@@ -904,19 +903,19 @@ def _check_mirrored_placements(
     if errors:
         raise EnrichmentError(f"pharm_variants.csv is invalid: {errors[0]}")
     asserted = overlaid_input_rows(spec_dir, "resolution.csv", rows, error=EnrichmentError)
-    table = _by_key(_canonical_rows(asserted))
-    resolve_positional_rows(pharm, table, genome_build)
-    finding = _unplaced_mirrored_genotypes(pharm, table, genome_build, examples=examples)
+    finding = unplaced_mirrored_genotypes(
+        pharm_rows=pharm, resolution_rows=asserted, genome_build=genome_build
+    )
+    result.unplaced_mirrored = finding
     if finding is None:
         return
-    message = (
-        f"{finding} To place the rows, run enrich with the witness lanes "
-        "(--clinvar-cache and --clinvar-gkm-cache), using --rederive for recorded loci. "
-        "If the witnesses were asked and answered unplaced, author the event's chrom, start, ref and alts "
-        "in resolution.csv and the coordinate and ref in pharm_variants.csv, or remove the rows."
+    message = finding.restated(
+        f"{finding} To place the rows, run enrich with the witness lanes and --rederive. "
+        "If they answer unplaced, author the event's chrom, start and ref on the pharm_variants.csv rows "
+        "(the compiler fills alts), or remove the rows."
     )
-    if strict:
-        raise EnrichmentError(f"strict enrichment: {message}")
+    if result.mode == "strict":
+        raise EnrichmentError(message.restated(f"strict enrichment: {message}"))
     logger.warning("%s", message)
 
 
@@ -3294,7 +3293,6 @@ def _run_enrichment(
             ", ".join(sorted(unconsulted_rsids)),
         )
 
-    _check_mirrored_placements(spec_dir, out, genome_build, strict=mode == "strict")
     if mode == "strict" and ref_mismatches:
         # Deliberately checked BEFORE the unresolved gate: a wrong `ref` is a worse diagnosis than a
         # missing position (it can mint a well-formed id for the wrong allele), so it should be the
@@ -3385,9 +3383,11 @@ def _run_enrichment(
             )
         )
 
+    _check_mirrored_placements(spec_dir, out, genome_build, result=result)
+
     drafted_superseded = _split_by_layer(dataset_currency.behind)[0] if dataset_currency is not None else []
     if mode == "strict" and dataset_currency is not None and drafted_superseded:
-        # Last of the gates, because it is the mildest diagnosis of the five: nothing here contradicts
+        # Last of the gates, because it is the mildest diagnosis: nothing here contradicts
         # the genome or leaves a variant unplaced, it says the module is describing an older release
         # than the one its source serves today.
         #

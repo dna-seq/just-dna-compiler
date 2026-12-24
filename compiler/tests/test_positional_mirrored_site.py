@@ -5,12 +5,23 @@ from pathlib import Path
 
 import polars as pl
 import pytest
-from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
+from just_dna_compiler.compiler import (
+    compile_module,
+    load_csv_rows,
+    positional,
+    reverse_module,
+    validate_spec,
+)
 from just_dna_compiler.compiler.reverse import reconstructed_projection
-from just_dna_format.resolution import authored_coordinate_key
+from just_dna_format.pgx import PharmVariantRow
+from just_dna_format.resolution import ResolutionRow, authored_coordinate_key
 from just_dna_format.vrs import VRS_SPEC_VERSION
 
-from compiler.tests.test_a_mirrored_indel_genotype_names_one_event import _RES_HEADER, _YAML, _locus
+from compiler.tests.test_a_mirrored_indel_genotype_names_one_event import (
+    _RES_HEADER,
+    _YAML,
+    _locus,
+)
 
 _RSID = "rs113993960"
 _SITE = ("7", 117559590)
@@ -227,6 +238,8 @@ def test_unplaced_mirror_requires_both_strings_at_one_site(tmp_path: Path, verdi
     assert result.warnings_summary.get(code) == 1
     [warning] = [w for w in result.warnings if "unplaced row(s) at mirrored sites" in w]
     assert "matched on rsID and genotype, a non-carrier reads as homozygous for the deletion" in warning
+    assert f"1 homozygous for the insertion's reference ({_RSID} A/A ×1)" in warning
+    assert f"1 homozygous for the longer string ({_RSID} ATCT/ATCT ×1)" in warning
     expected = {*_GENOTYPES[1:], "ATCT|A"}
     assert f"{len(expected)} unplaced row(s)" in warning
     assert all(f"{_RSID} {gt} ×1" in warning for gt in expected)
@@ -244,5 +257,69 @@ def test_a_single_allele_at_a_mirror_is_not_a_homozygote(tmp_path: Path) -> None
     _write(table, [dict(row, genotype="A")])
     check = validate_spec(spec)
     [warning] = [w for w in check.warnings if "unplaced row(s) at mirrored sites" in w]
-    assert "0 homozygous, 0 heterozygous" in warning
+    assert (
+        "0 homozygous for the insertion's reference, 0 homozygous for the longer string, 0 heterozygous"
+        in warning
+    )
+    assert "a non-carrier reads" not in warning
     assert f"1 single-allele ({_RSID} A ×1)" in warning
+
+
+def test_longer_string_alone_does_not_warn_about_non_carriers(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, "", "")
+    table = spec / "pharm_variants.csv"
+    _write(table, [row for row in _read(table) if row["genotype"] == "ATCT/ATCT"])
+    [warning] = [w for w in validate_spec(spec).warnings if "unplaced row(s) at mirrored sites" in w]
+    assert f"1 homozygous for the longer string ({_RSID} ATCT/ATCT ×1)" in warning
+    assert "a non-carrier reads" not in warning
+
+
+def test_mirror_preview_canonicalises_without_placing_the_callers_rows(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    pharm, errors, _ = load_csv_rows(spec / "pharm_variants.csv", PharmVariantRow, "pharm_variants.csv")
+    assert not errors and pharm
+    loci, errors, _ = load_csv_rows(spec / "resolution.csv", ResolutionRow, "resolution.csv")
+    assert not errors and loci
+    raw = [r.model_copy(update={"variant_key": r.variant_key.upper()}) for r in loci]
+    before = [r.model_dump() for r in [*pharm, *raw]]
+    assert positional.unplaced_mirrored_genotypes(pharm, raw, genome_build="GRCh38") is None
+    assert [r.model_dump() for r in [*pharm, *raw]] == before
+    unasked = [r.model_copy(update={"placement_verdict": None, "placement_witness": None}) for r in raw]
+    finding = positional.unplaced_mirrored_genotypes(pharm, unasked, genome_build="GRCh38")
+    assert finding is not None and finding.code == "unplaced_mirrored_genotype"
+    assert positional.unplaced_mirrored_genotypes(pharm, unasked, genome_build="GRCh37") is None
+
+
+def test_six_mirror_pairs_show_five_and_count_the_rest(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, "", "")
+    resolution = spec / "resolution.csv"
+    loci = _read(resolution)
+    # The ClinVar slice records both directions of the NUDT15 mirror.
+    source = Path(__file__).resolve().parents[2] / "assets" / "clinpgx_f508del" / "clinvar_mirrors.tsv"
+    events = pl.read_csv(source, separator="\t", schema_overrides={"chrom": pl.String}).filter(
+        pl.col("rsid") == "rs746071566"
+    )
+    records = "".join(
+        _locus(rsid, i, start, ref, alt, "", chrom)
+        for i, (chrom, start, ref, alt, rsid) in enumerate(
+            events.select("chrom", "start", "ref", "alt", "rsid").iter_rows()
+        )
+    )
+    nudt = list(csv.DictReader((_RES_HEADER + records).splitlines()))
+    _write(resolution, loci + nudt)
+    table = spec / "pharm_variants.csv"
+    row = _read(table)[0]
+    # Each real mirror has an unphased heterozygote and two distinct phased orders.
+    rows = []
+    for site, gene, drug in ((loci, "CFTR", row["drug"]), (nudt, "NUDT15", "thioguanine")):
+        short, long = sorted((r["ref"] for r in site), key=len)
+        for call in (f"{short}/{long}", f"{short}|{long}", f"{long}|{short}"):
+            rows.append(dict(row, rsid=site[0]["rsid"], gene=gene, drug=drug, genotype=call))
+    _write(table, rows)
+    result = validate_spec(spec)
+    assert result.valid, result.errors
+    [warning] = [w for w in result.warnings if "unplaced row(s) at mirrored sites" in w]
+    pairs = sorted(f"{r['rsid']} {r['genotype']} ×1" for r in rows)
+    assert f"{len(pairs)} heterozygous ({', '.join(pairs[:5])} … and 1 more)" in warning
+    assert pairs[-1] not in warning
+    assert "a non-carrier reads" not in warning

@@ -5,6 +5,7 @@ report (RM260 split this out of the former single-file `enrich.py`).
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from just_dna_format.findings import CodedWarning
 from just_dna_format.keys import RowKey, cell_key, key_of, merge_key
 from just_dna_format.manifest import VerificationRecord
 from just_dna_format.resolution import RESOLUTION_FACT_FIELDS, ResolutionRow
@@ -407,6 +408,9 @@ class EnrichmentResult:
 
     spellable_deletions_not_checked: str | None = None
     """Why some candidate could not be checked; set, the list beside it is partial. None: every candidate was read."""
+
+    unplaced_mirrored: CodedWarning | None = None
+    """The compiler's finding for unplaced mirrored genotypes on the proposed resolution table, if any."""
 
     @property
     def fully_resolved(self) -> bool:

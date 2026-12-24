@@ -119,6 +119,8 @@ and now reports `unplaced_mirrored_genotype` in the manifest alongside “have n
 Check this code before matching RM533 rows by rsID and genotype. A non-carrier can match
 a homozygous deletion. Run `enrich --strict --rederive` with the witness lanes. If the row
 still lacks a placement, [identify the event or remove the row](ENRICHER.md).
+Without a prior `enrich` run there is no `resolution.csv` to judge, so only “have no chrom+start”
+is reported for these rows — run `enrich` with the witness lanes before compiling.
 
 **The verdict covers the whole locus (RM674).** At rs746071566 both witnesses above
 hold the deletion and its mirror. Neither holds the second ALT at the insertion locus,

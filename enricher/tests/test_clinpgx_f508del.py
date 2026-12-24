@@ -1,5 +1,6 @@
 """RM533. Draft the record's deletion in the frame that a consumer queries."""
 
+import ast
 import csv
 import shutil
 from collections import Counter
@@ -13,7 +14,7 @@ from just_dna_enricher.clinpgx import ClinPgxEnrichmentError, ClinPgxResult, enr
 from just_dna_enricher.clinpgx_draft import ClinPgxDraftResult, draft_pharm_variants
 from just_dna_enricher.clinvar_gkm import WITNESS_PARQUET
 from just_dna_enricher.currency import check_dataset_currency
-from just_dna_enricher.enrich import EnrichmentError, enrich
+from just_dna_enricher.enrich import EnrichmentError, EnrichmentResult, enrich
 from just_dna_enricher.enrich.orchestration import _split_by_layer
 from just_dna_enricher.licensing import read_sources_file
 from just_dna_enricher.locations import (
@@ -623,7 +624,8 @@ def test_multi_alt_mirror_verdict_is_for_the_whole_locus(spec: Path, witnesses: 
         }
     draft = draft_pharm_variants(spec, snapshot=snapshot, declared_use="non_commercial")
     assert not draft.warnings
-    enrich(spec, offline=True, ensembl_cache=reference)
+    enriched = enrich(spec, offline=True, ensembl_cache=reference)
+    assert enriched.unplaced_mirrored is None
     assert {
         (r["ref"], frozenset(r["alts"].split(",")), r["placement_verdict"])
         for r in _read(spec / "resolution.csv")
@@ -634,6 +636,7 @@ def test_multi_alt_mirror_verdict_is_for_the_whole_locus(spec: Path, witnesses: 
     out = spec.parent / "out"
     compiled = compile_module(spec, out, strict=True)
     assert compiled.success, compiled.errors
+    assert _UNPLACED not in compiled.warnings_summary
     rows = pl.read_parquet(out / "pharm_variants.parquet")
     carriers = rows.filter(pl.col("genotype") != "GGAGTC/GGAGTC")
     assert set(carriers.select("annotation_id", "drug", "genotype").iter_rows()) == {
@@ -693,6 +696,7 @@ def test_cli_drafts_one_base_mirror_twice(
     out = spec.parent / "out"
     compiled = compile_module(spec, out, strict=True)
     assert compiled.success and compiled.manifest, compiled.errors
+    assert _UNPLACED not in compiled.warnings_summary
     rows = pl.read_parquet(out / "pharm_variants.parquet")
     carriers = rows.filter(pl.col("genotype") != "G/G")
     assert set(carriers["genotype"]) == {"C/C", "C/CG"}
@@ -792,8 +796,8 @@ _UNPLACED = "unplaced_mirrored_genotype"
 _DANGER = "matched on rsID and genotype, a non-carrier reads as homozygous for the deletion"
 
 
-def _without_witnesses(spec: Path, reference: Path, *, strict: bool = False) -> None:
-    enrich(
+def _without_witnesses(spec: Path, reference: Path, *, strict: bool = False) -> EnrichmentResult:
+    return enrich(
         spec,
         offline=True,
         ensembl_cache=reference,
@@ -807,10 +811,12 @@ def _assert_carrier_warning(spec: Path, carriers: pl.DataFrame, caplog: pytest.L
     counts = Counter(carriers.select("rsid", "genotype").iter_rows())
     assert counts
     groups = []
-    for label, homo in (("homozygous", True), ("heterozygous", False)):
+    for label, homo in (("homozygous for the insertion's reference", True), ("heterozygous", False)):
         selected = {k: n for k, n in counts.items() if (len(set(k[1].split("/"))) == 1) == homo}
         details = ", ".join(f"{rsid} {gt} ×{n}" for (rsid, gt), n in sorted(selected.items()))
         groups.append(f"{sum(selected.values())} {label} ({details})")
+        if homo:
+            groups.append("0 homozygous for the longer string")
     expected = f"pharm_variants.csv: {len(carriers)} unplaced row(s) at mirrored sites, " + ", ".join(groups)
     for strict in (False, True):
         check = validate_spec(spec, strict=strict)
@@ -832,9 +838,12 @@ def _assert_carrier_warning(spec: Path, carriers: pl.DataFrame, caplog: pytest.L
     assert lap.manifest.content_signature == result.manifest.content_signature
     [logged] = [line for line in caplog.messages if _DANGER in line]
     assert warning in logged
-    assert "run enrich with the witness lanes" in logged
-    assert "answered unplaced" in logged and "chrom, start, ref and alts" in logged
-    assert "or remove the rows" in logged
+    assert "run enrich with the witness lanes and --rederive" in logged
+    assert (
+        "If they answer unplaced, author the event's chrom, start and ref on the pharm_variants.csv rows "
+        in logged
+    )
+    assert "(the compiler fills alts), or remove the rows." in logged
 
 
 def test_unplaced_multi_alt_carriers(
@@ -842,7 +851,10 @@ def test_unplaced_multi_alt_carriers(
 ) -> None:
     records, snapshot, reference = _mirror_snapshots(spec, "rs746071566")
     draft_pharm_variants(spec, snapshot=snapshot, declared_use="non_commercial")
-    _without_witnesses(spec, reference)
+    result = _without_witnesses(spec, reference)
+    finding = result.unplaced_mirrored
+    assert finding is not None and finding.code == _UNPLACED
+    assert [w for w in validate_spec(spec).warnings if _DANGER in w] == [finding]
     assert any("," in r["alts"] for r in _read(spec / "resolution.csv"))
     expected = (
         records.filter(pl.col("genotype").str.contains("del"))
@@ -857,12 +869,15 @@ def test_unplaced_multi_alt_carriers(
     _assert_carrier_warning(spec, expected, caplog)
 
 
+@pytest.mark.parametrize("recorded", [True, False])
 def test_strict_refuses_unplaced_before_commit(
-    spec: Path, events: pl.DataFrame, records: pl.DataFrame, caplog: pytest.LogCaptureFixture
+    recorded: bool, spec: Path, events: pl.DataFrame, records: pl.DataFrame, caplog: pytest.LogCaptureFixture
 ) -> None:
     reference = _install(spec, events)
     _draft(spec, records)
-    _without_witnesses(spec, reference)
+    if recorded:
+        _without_witnesses(spec, reference)
+    assert (spec / "resolution.csv").exists() == recorded
 
     def contents() -> dict[Path, bytes]:
         return {p: p.read_bytes() for p in spec.rglob("*") if p.is_file()}
@@ -872,7 +887,8 @@ def test_strict_refuses_unplaced_before_commit(
     with pytest.raises(EnrichmentError) as caught:
         _without_witnesses(spec, reference, strict=True)
     assert _DANGER in str(caught.value)
-    assert "run enrich with the witness lanes" in str(caught.value)
+    assert "run enrich with the witness lanes and --rederive" in str(caught.value)
+    assert (spec / "resolution.csv").exists() == recorded
     assert not any(_DANGER in line for line in caplog.messages)
     assert contents() == before
 
@@ -892,3 +908,32 @@ def test_authored_deletion_clears_the_finding(
     _without_witnesses(spec, reference, strict=True)
     result = compile_module(spec, spec.parent / "out", strict=True)
     assert result.success and _UNPLACED not in result.warnings_summary, result.errors
+
+
+def test_enricher_imports_no_compiler_privates() -> None:
+    src = Path(__file__).resolve().parents[1] / "src"
+    imports = {
+        (path.relative_to(src), node.lineno, name.name)
+        for path in src.rglob("*.py")
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.ImportFrom)
+        and node.module
+        and node.module.split(".")[0] == "just_dna_compiler"
+        for name in node.names
+        if name.name.startswith("_")
+    }
+    assert not imports
+
+
+def test_strict_unresolved_precedes_mirror_refusal(
+    spec: Path, events: pl.DataFrame, records: pl.DataFrame
+) -> None:
+    reference = _install(spec, events)
+    _draft(spec, records)
+    # The other site is absent from this CFTR-only Ensembl slice.
+    other = pl.read_csv(_SLICE / "clinpgx_rs3832043.tsv", separator="\t", infer_schema=False)
+    draft_pharm_variants(spec, snapshot=_snapshot(spec, other), declared_use="non_commercial")
+    with pytest.raises(EnrichmentError, match="unresolved after the chain") as caught:
+        _without_witnesses(spec, reference, strict=True)
+    assert "rs3832043" in str(caught.value)
+    assert not (spec / "resolution.csv").exists()
