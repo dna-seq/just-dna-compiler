@@ -222,8 +222,9 @@ Open, in order:
    (654470320). Owed: the release that carries it once the pm sizes.
 0ba. **S258 answered 2026-12-23** (d2f37a93): module-creator's lead, on the maintainer's word to them ("clamp between even
    minors"): may an odd minor move the contract? Conflicts with D24, so **desk #972** (three options, recommended 3: even
-   readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377). Owed: the
-   answer to module-creator and the registry (its S47 follows); file the RM it implies. Relay any chat answer to #972 first.
+   readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
+   **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
+   already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
 0bb. **S259 answered 2026-12-24** (ef9375fc filed, 514d71dc archived): module-creator (its #19), CPIC's IUPAC positions
    skipped by the drafter, read as reference by lite's matcher. **RM669**, a minor proposed, medium (53 positions, 21
    haplotypes, 5 genes on the cached snapshot); recommended a new optional open-positions table. Reporter told (654502680,

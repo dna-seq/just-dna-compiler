@@ -438,3 +438,15 @@ passed. Read by the pm as: both review rounds over the whole 0.14 branch done, e
 acceptance, the sweep, CI and the publish gates green on the merged cut. A red check or an open blocking class holds the
 publish. This is for 0.14 only: later even minors stay the person's to publish. Amends D30's last clause. Rejected: waiting
 for the person at the cut, the usual rule for an even minor.
+
+## D33 — an odd (fix) minor may move the contract; consumers pin one minor at a time (2026-12-24)
+
+The person, on [desk #972](https://github.com/fogbank-isles/desk/issues/972): "A: 2"; and, as just-module-creator's
+liaison relays their words: "clamping should be as it were. Between two minors." So an odd minor may add a field to a strictly read model
+or a member to a closed list (warning codes included), as D24 sends minor-sized fixes to it, and a consumer pins one
+minor at a time; the registry keeps refusing a client one minor away. Why: D24's fix minor exists to carry exactly such
+surface changes, and the window at each minor where registry and clients refuse each other until both move is the
+accepted cost. Asked by S258 (just-module-creator's lead); just-dna-registry withdrew its matching S47. Rejected: odd
+minors contract-stable with a CI check against the even tag (option 1, moving D24's fixes a release later), and even
+readers taught to tolerate the next odd minor's optional fields and members (option 3, the seat's recommendation; a
+feature of its own, and readers lose the strict guard against a misspelled field).
