@@ -11,6 +11,7 @@ silently resolved. Signatures are compared against the same module under the oth
 the test, never against a recorded constant.
 """
 
+import csv
 import json
 import shutil
 from pathlib import Path
@@ -427,3 +428,39 @@ def test_asking_by_the_preferred_filename_still_follows_the_deprecated_copy(
     assert {sidecar_write_path(fresh, asked).name for asked in (SOURCES_CSV, LICENSING_CSV)} == {
         LICENSING_CSV
     }
+
+
+@pytest.mark.parametrize("name", sidecar_spellings(SOURCES_CSV))
+@pytest.mark.parametrize("directory", ["", DERIVED_SUBDIR])
+def test_roster_warnings_name_the_file_once(tmp_path: Path, name: str, directory: str) -> None:
+    spec = shutil.copytree(_EXAMPLES / "apoe_epsilon", tmp_path / "spec")
+    roster = spec / LICENSING_CSV
+    with roster.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    with (spec / "resolution.csv").open(newline="", encoding="utf-8") as stream:
+        authorities = {row["authority"] for row in csv.DictReader(stream)}
+    assert authorities and authorities <= {row["source"] for row in rows}
+    roster.unlink()
+    target = spec / directory / name
+    target.parent.mkdir(exist_ok=True)
+    unused = "gnomad"
+    with target.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(row for row in rows if row["source"] not in authorities)
+        writer.writerow({"source": unused, "layer": "frequency"})
+    checked = validate_spec(spec)
+    built = compile_module(spec, tmp_path / "out")
+    assert checked.valid, checked.errors
+    assert built.success and built.manifest is not None, built.errors
+    expected = {
+        "source_row_unused": f"{name} declares 1 source(s) no table in this module uses: {[unused]}",
+        "source_terms_unrecorded": (
+            f"{name} has no row for {len(authorities)} source(s) the module's fact tables cite: "
+            f"{sorted(authorities)} — their terms are unrecorded."
+        ),
+    }
+    for result in (checked, built, built.manifest.compilation):
+        for code, line in expected.items():
+            assert result.warnings_summary.get(code) == 1
+            assert result.warnings.count(line) == 1, result.warnings

@@ -3891,6 +3891,15 @@ single hosting locus whose position disagrees with the authored one, the last na
 placement. The warning code and its pinned fragment stay; only the detail sentence moves. To check at the build:
 whether the third reason is already decided elsewhere (the half-coordinate note) and only the wording lags.
 
+**Built (2026-12-23, for 0.13.1).** The fill and joinability report now share the placement
+decision. The report counts each reason separately, including a missing placement among other
+reasons and a spelling the enricher left undecided. Conflict examples give the key, authored
+field and value, and placement. A resolution row with a chromosome alone still supplies it
+but counts as unplaced when the start is missing. The metaPRS tests reverse the matching,
+absent and conflicting cases. The authored cells and the pinned phrase are unchanged.
+
+**Residuals** none
+
 ## RM633 — `RsidStatus.live_asked` reads `True` for an rsID the answer store replayed, so a caller cannot tell a stored answer from a request that went out
 
 **Severity** low · **Status** open — **a minor, decided: the even minor after 0.12 (0.14), candidate 1** (sized by the pm 2026-12-22: a new public field) (S245, just-module-creator, 2026-12-22, its tester's F297; read at `v0.12.3` 192a2c51; the docstring half is a patch on `main`, landed with the answer) · **Owner** enricher (`identifiers.RsidStatus`, `identifiers._check_rsids_with_history`, `eutils.EutilsClient.esummary`) · *related* RM529, `@unreachable-not-absent`, `@the-tier-that-answered-is-part-of-the-answer`
@@ -3931,6 +3940,14 @@ including a row validation refused. A refused row has no standing in the artifac
 says the gene is less complete than what ships. Withhold such rows from the count (or name them apart), and test it
 with a module where one haplotype row fails validation.
 
+**Built (2026-12-23, for 0.13.1).** The count excludes a refused definition from both the
+gene's names and the names listing a site. Validation records duplicate and withdrawn rows
+by table and index, including TPMT *2 when the SNP core also cites its withdrawn rsID. The
+compile uses the same exclusions. The loader already leaves malformed rows out. The symbolic
+and coordinate checks still run again for the count. No definition is rewritten.
+
+**Residuals** won't fix — the second symbolic scan calls the very predicate the refusal calls, so the two cannot drift · won't fix — the per-row coordinate check reads the rows after the fill, which the load-time check never sees
+
 ## RM636 — a haplotype site with no `ref` is silent when resolution was absent, disabled or skipped for another build
 
 **Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: the first patch after 0.13.0; the existing warn-only code fires in a case it missed, as RM596 did; one sentence per module where no fill ran, never one per site) · proposed (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593, `@unreachable-not-absent`
@@ -3940,6 +3957,14 @@ RM593 warns `haplotype_site_without_ref` from the reasons the positional fill re
 recorded and a haplotype site with an empty `ref` says nothing. An unread resolution table and a fill that ran and
 left `ref` empty are different states (nobody-asked is a third state beside asked-and-absent): record the first as
 its own reason so the site is still named, and test the three ways the fill can be skipped.
+
+**Built (2026-12-23, for 0.13.1).** A missing table, disabled resolution and the build gate now
+give one “no fill ran” warning across all genes with sites that need an implied base. The examples
+name the gene and site and count the haplotypes that omit it. A header-only table gets its own
+module-wide reason, “resolution.csv was read and holds no rows”. A fill with rows keeps its
+per-gene reasons. No base is inferred and a table that failed to load keeps its own error.
+
+**Residuals** none
 
 ## RM637 — after reverse, a manual coordinate-only placement in `resolution.csv` cannot be told from RM601's copied haplotype ALTs, so the membership union withholds on both
 
@@ -4151,6 +4176,12 @@ compiler holds no calls.
 
 **Tests.** The warning still matches its published phrase and carries the new clause.
 
+**Built (2026-12-23, for 0.13.1).** The warning now limits the phased reading to a shared phase
+set. CONSUMING gives the five haplotype-name rules and USE_CASES § 1c separates the diplotype
+table from the consumer's check. The compiler gained neither a column nor a sample check.
+
+**Residuals** none
+
 ## RM650 — `content_signature` hashes a gene symbol as spelled, so two modules differing only by a gene's case differ in identity
 
 **Severity** low · **Status** open — **a minor, parked** (RM545's parked residual, filed as its own item at the 0.13.0 cut, 2026-12-23, on the pm's word) · **Owner** format, compiler · *related* RM545, RM543, D5, `@anything-keyed-is-normalized`
@@ -4310,12 +4341,13 @@ answer is unknown, not that the symbol or term is retired. No `--offline`: there
 answer from (RM650 parks the HGNC one), so an offline run could only say unknown. A test per command with a client
 that raises the lane's type.
 
-## RM655 — the two licence-roster warnings name `sources.csv` on a module whose roster is the deprecated `licensing.csv`
+## RM655 — the two licence-roster warnings name `sources.csv` on a module whose roster is `licensing.csv`
 
 **Severity** low · **Status** open — **a patch, decided: 0.13.1** (sized by the pm 2026-12-23: the codes stay; the changed text gets a CHANGELOG line, since a consumer greps it) · proposed (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** compiler (`compiler/manifest.py`) · *related* `@sidecar-name-and-place`, `@warning-text-is-api`
 
-**What happens.** A copy of `reference_examples/apoe_epsilon` (which keeps its roster in `licensing.csv`) with one
-unused `gnomad,frequency` row appended validates with `sources.csv declares 1 source(s) no table in this module uses:
+**What happens.** A copy of `reference_examples/apoe_epsilon` uses the current roster name, `licensing.csv`.
+The deprecated spelling is `sources.csv`. Appending an unused `gnomad,frequency` row gives the warning
+`sources.csv declares 1 source(s) no table in this module uses:
 ['gnomad']`. The module has no `sources.csv`; the author is sent to a file that is not there. The sibling
 `source_terms_unrecorded` ("sources.csv has no row for ...") spells the name the same way. No reference module fires
 either today, so nothing in the corpus showed it.
@@ -4324,6 +4356,12 @@ either today, so nothing in the corpus showed it.
 (`@sidecar-name-and-place`). The codes (`source_row_unused`, `source_terms_unrecorded`) do not change; the pinned
 phrases in COMPILER.md's catalogue and the tests keep their shape with the file name filled in. A test over both
 spellings for each warning.
+
+**Built (2026-12-23, for 0.13.1).** Both warnings name the file the compiler read. Tests
+check each line appears once in validation, compilation and the manifest for both spellings
+at the root and under `derived/`. The warning codes and the licence gate are unchanged.
+
+**Residuals** none
 
 ## RM656 — `symbolic_deletion_spellable` reaches a host only as a log line, so a publisher on a server never sees it
 
