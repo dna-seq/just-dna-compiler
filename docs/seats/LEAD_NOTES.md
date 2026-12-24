@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 00:55 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 01:50 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -21,8 +21,8 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     parse via `release_version`; the whole build list). **Then the lead's A:** re-run `enrich --verify-*` on every
     example (offline with snapshots located, then online for `rsid_currency`/`dataset_currency`), re-close, drop the
     synthetic record in `test_warning_codes.py`.
-  - **014-rm496 r3** (`item-rm496-r3.md`): the E and B siblings, optional 3 in. Then the lead runs `enricher/tests` and
-    `schema/tests` whole → acceptance queue.
+  - **014-rm496 r3** committed; the lead's whole `enricher/tests`+`schema/tests` run → `check-014-rm496-r3.txt`.
+    Green → acceptance queue.
   - **014-rm667 r3 running** (`item-rm667-r3.md`: r2's two residuals ruled its own: command-local handlers, the
     gate before the build reader). r2 committed 9e507022. After r3: one Opus review of r2+r3.
   - (done) **014-rm667 r2** (`item-rm667-r2.md`; rm652 r2 merged in, aee60083): A-D, rulings E keep, F name every leg, G
@@ -43,8 +43,8 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   the `builds` watcher says when one ends). Land 0131-* on main, 014-* on 0.14 with `.claude/land-build.sh WT
   TARGET_WT MSGFILE PATH...` (a committed build still needs one PATH, e.g. docs/ROADMAP.md); ff `.worktrees/014` to
   `origin/0.14` first, push `git push origin HEAD:0.14`; rerun the merge's touched tests to a file, test `$?`, push.
-  1. **0131-compiler** (main merged in, 39969008): acceptance running since 23:39 UTC. Green → land on main.
-  2. **0131-clients** (977a0c2f, round 3 read). 3. **0131-patches** (b39a5a1e: RM664 as built, read; RM661 finished by
+  1. **0131-compiler landed on main** (28f898e2, pushed).
+  2. **0131-clients** acceptance running (main merged in, 3f457e4c). 3. **0131-patches** (b39a5a1e: RM664 as built, read; RM661 finished by
      the lead in the enricher, 590 passed).
   4. **014-rm594** (60ad749d, reviewed). 5. **014-pgs** (round 2 a9b43d10 + doc fixes 5d29305e, ready:
      `review-014-pgs-r3.md`). 6. **014-rm642** (1eecb11a, read). 7. **014-rm665** (c4899e76, read).
@@ -57,9 +57,8 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     rs851828354, ROS_Cfam_1.0 32:4533621 G>T (CanFam3.1 32:4509367 G>T), OMIA 000439-9615, PMIDs 16879338, 19713490.
     A small build after rm652 and rm667 land.
 - **Other reviews and rounds:**
-  - **014-rm609** raw fe33d5aa (row model + compiler half); Opus review running → `review-014-rm609-r1.md`. Two
-    producer-registry tests red (no `DERIVED_PRODUCERS` entry until wave 4's pass): the review proposes a declared
-    no-producer-yet entry with its reason; that goes in round 2.
+  - **014-rm609 r2 running** (`item-rm609-r2.md`): `TABLES_AWAITING_A_PRODUCER`, the table out of the overlay, a
+    hand-kept fact tuple, `null` in the manifest (examples' manifests move, `content_signature` must not), E-G.
 - **Next 0.14 builds:** RM669 (0.14, candidate 1, pm 4e78e683) after RM625 lands, then RM266 (after RM594 and RM669);
   RM607 and RM555 after 014-pgs lands, then RM608; RM609's pass after RM607; RM378 last. `git log -S` the named surface
   first. Brief: `codex-build.sh prepare NAME origin/0.14`, `brief WT ITEM CLASS=minor RELEASE=0.14 BRANCH=0.14
