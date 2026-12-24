@@ -28,7 +28,7 @@ from just_dna_format.overrides import (
     update_targets,
 )
 from just_dna_format.pgs import CatalogScoreTermRow, PgsRow
-from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeRow
+from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeOpenPositionRow, HaplotypeRow
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
@@ -120,6 +120,7 @@ from just_dna_compiler.compiler.table_checks import (
     _check_study_effect_directions,
     _check_variant_without_study,
     _cross_validate_haplotype_definitions,
+    _cross_validate_open_positions,
     _cross_validate_studies,
     _diplotype_ambiguities,
     _examples,
@@ -1013,6 +1014,16 @@ def _validate_spec(
                 )
             )
         )
+    # RM669: an open position against the definitions, after the fill so an rsID-only row and a
+    # coordinate-only row at one place meet. Both tables must have loaded whole: a definition that did
+    # not load is not established absent, and a refusal over half a table would name the wrong rows.
+    if not_fully_read.isdisjoint({"haplotypes.csv", "haplotype_open_positions.csv"}):
+        open_errors, open_warnings = _cross_validate_open_positions(
+            haplotypes,
+            _model_rows(survivors.get("haplotype_open_positions.csv", []), HaplotypeOpenPositionRow),
+        )
+        all_errors.extend(open_errors)
+        all_warnings.extend(w for w in open_warnings if w not in all_warnings)
     # Which rows the table would have placed is unknown where it did not load whole.
     if "resolution.csv" not in not_fully_read:
         all_warnings.extend(

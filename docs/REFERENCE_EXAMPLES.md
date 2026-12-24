@@ -295,7 +295,8 @@ first-level types and the length inside the token (`<DEL:1500>`, `<CNV:TR:30>`; 
 `reference_examples/mt_common_deletion/`) — and the case itself dissolved on the way: 5-HTTLPR is a
 plain indel whose `ref`/`alts` state the two alleles directly, so `S`/`L` are names for sequences
 `variants.csv` already carries. (It is usually read phased with `rs25531`, so it is really a
-mini-diplotype.) What stays unexpressible after RM5 is deliberate: CPIC's IUPAC ambiguity codes.
+mini-diplotype.) CPIC's IUPAC ambiguity codes are no allele after RM5 either; since 0.14 each is an open position,
+a row of `haplotype_open_positions.csv` (RM669).
 The complex-VNTR motif-path form (DAT1 `A-A-B-C-D-…`) is reserved as the home for the sanctioned
 declarative-grammar escape hatch (a regex over an allele string) if a plain count proves too coarse.
 

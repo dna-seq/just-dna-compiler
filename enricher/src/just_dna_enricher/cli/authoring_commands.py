@@ -41,8 +41,8 @@ def draft_(
         [],
         "--allele",
         help=(
-            "Draft only these alleles, in all three tables (repeatable). The gene's one CPIC reference "
-            "allele, the one stating every site, is kept too (`*38` for CYP2C19, `*1` for CYP2C9). "
+            "Draft only these alleles, in all four tables, open positions included (repeatable). The "
+            "gene's one CPIC reference allele, the one stating every site, is kept too (`*38` for CYP2C19, `*1` for CYP2C9). "
             "A star allele, or an HGVS-named one as CPIC spells it or as it is "
             "written (`c.1003G>T(*11)`). "
             "A caller emits a bounded allele set, and n alleles is n(n+1)/2 pairs — CYP2D6 is 16,290 "

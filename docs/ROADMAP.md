@@ -4252,6 +4252,39 @@ shapes make an old reader answer worse, and because today's answer is wrong in o
 RM266, whose phase-confusable pairs are computed from the haplotype definitions and must read an open position as no
 constraint. INTEGRATION_0_14 states the matcher's half: without reading the table, a consumer keeps today's answer.
 
+**Built (2026-12-24, on the `0.14` branch).** To PROPOSAL_0_14_PT2 § 5. The Codex build stopped before editing
+anything, so the lead's Opus seat built it whole. `pgx.HaplotypeOpenPositionRow` is the last `TABLE_KINDS`
+entry (`haplotype_open_positions.csv`): `haplotype_name`, `gene?`, `rsid?` or `chrom?` with `start?`,
+`ref?`, `allowed`, with `HaplotypeRow`'s stamped `variant_key`, `authored_ident` and filled `alts`, so the
+positional fill, `reverse` and `resolution.csv`'s rebuild treat it as they treat `haplotypes.csv`. Key
+`(haplotype_name, variant_key)`, `gene` distinct when stated. `allowed` is stored as plain bases, upper-cased
+and sorted; a code letter is refused naming its bases (`alleles.IUPAC_BASES`, the map the drafter decodes
+with too). `validate` refuses a position both defining and open for one haplotype, after the fill, and warns
+under `star_allele_undefined` about an undefined one when `haplotypes.csv` has rows (a pre-flight check, so
+`compile` refuses and warns through it). The CPIC drafter writes the table where it skipped (53 positions,
+21 haplotypes, five genes on the cached snapshot, run offline; two by position), filters it with `--allele`,
+and withholds, naming them, the open positions the module already defines by one base. The client no longer
+reports an ambiguity as skipped. `table_checks.open_positions(rows)` is the accessor RM266 reads:
+`(gene, name)` → one `OpenSite` per position (its `site_keys`, rsID and place through `just_dna_format.keys`,
+and its allowed bases), with `OpenSite.names(row)` to find the one a defining row names. The refusal
+and the drafter share one rule, `open_position_conflict` (a single-base defining event only: an indel
+anchored at the position is another event), and the drafter asks it of defining rows filled from the
+module's `resolution.csv`, as the compile sees them. The enricher's subject collection asks for the table's rsID-only rows. Decided in
+the build: the table is a table kind, so a directory carrying only it counts as a module by `LEAD_PARQUETS`,
+as `model_terms.csv` does; the undefined warning follows the existing check and stays silent without
+`haplotypes.csv`; a reference base outside `allowed` is legal (a haplotype may exclude the reference there). Beyond § 5's words:
+only a single-base defining event conflicts with an open position (an indel or symbolic allele anchored at
+the position is another `variant_key`), a narrowing taken from the code review's hypothetical case, not from
+CPIC data, where no such pair occurs.
+
+**Residuals** to file: the `cyp2c19_star_alleles` reference example defines `*2` by rs12769205 and rs3758581
+`G` where the current CPIC snapshot writes `R`, and its README (with `cyp2c9_warfarin_grch37`'s and
+REFERENCE_EXAMPLES.md's paragraph on it) still says ambiguity rows are skipped, so a re-draft withholds two
+open positions there; re-draft or curate the example. To file: the matcher half is
+just-dna-lite's (read `haplotype_open_positions.parquet` beside `haplotypes.parquet`), handed over through
+module-creator as the entry says. To file: nothing compares `allowed` with the site's `ref`/`alts` from
+`resolution.csv`, so an open position naming a base the locus does not carry is not caught.
+
 ## RM670 — the supplement search reads text, CSV, TSV, XLSX and text-layer PDFs only, so a quote in a scanned page, a Word file or a nested archive stays unsettled
 
 **Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm 2026-12-24: the measurement first, a reader only for a class it shows blocking settled misses; a residual of RM496 half 2's build, filed by the lead 2026-12-24) · **Owner** enricher (`literature`, the supplements extra) · *related* RM496, `@quote-attestation`, `@unreachable-not-absent`

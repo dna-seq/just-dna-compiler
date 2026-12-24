@@ -217,6 +217,23 @@ build names and the module's build lacks is `contig_not_in_build` whether author
 `haplotype_position_defining_and_open` are published for the sites RM679 and RM669 add. The set is left
 out of INTEGRATION_0_14 § 1's table, since no manifest, spec or verification field binds it.
 
+## 2026-12-24 — RM669: a star allele can say "either base fits here" (a minor, for 0.14)
+
+A new optional authored table, `haplotype_open_positions.csv`, lists the positions a named haplotype leaves
+open: any base in `allowed`, or no call, fits there, and a base outside it still rules the haplotype out.
+CPIC writes such a position as an IUPAC code (CYP2C19 `*2` is `rs4244285 A` plus three positions written
+`R`). The drafter used to drop them, and a matcher then read each as the reference base. `draft --gene` now
+writes them, decoding the code into its plain bases: 53 positions in 21 haplotypes of five genes on the
+cached snapshot, two of them by position because CPIC gives no rsID. The compile fills their positions
+from `resolution.csv` like `haplotypes.csv`'s, and `reverse` gives the authored cells back.
+
+`allowed` holds plain bases only, stored sorted (`G,A` is `A,G`); a code letter is refused with the bases it
+stands for. The compiler refuses a position that is both defining and open for one haplotype, and warns,
+under the existing `star_allele_undefined`, about a haplotype given open positions that `haplotypes.csv`
+does not define. A draft withholds an open position the module already defines by one base, and says so.
+A module without the table is unchanged, and a consumer that does not read it keeps today's answer.
+`table_checks.open_positions(rows)` is the one accessor for the loaded rows.
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the

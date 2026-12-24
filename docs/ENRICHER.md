@@ -8018,9 +8018,19 @@ separate step.
   precedence. Appending leaves older rows and their keys alone, so replace those rows with a
   fresh draft to pick up the base.
 - **CPIC `variantallele` carries two shapes that are not plain bases, and they are different
-  findings.** IUPAC ambiguity codes (`R` at CYP2C19 `*2`, `Y` at `*4`) are an *uncertainty CPIC
-  recorded* — expanding `R` would invent two defining variants where CPIC recorded one — and will never
-  be expressible; they are skipped and reported by the client. Deletion/insertion and repeat notations
+  findings.** IUPAC ambiguity codes (`R` at CYP2C19 `*2`, `Y` at `*4`) say that either base fits the
+  allele there. Expanding `R` would invent two defining variants where CPIC recorded one, so no
+  `haplotypes.csv` row can hold one. **Since 0.14 (RM669) the drafter writes each as a row of
+  `haplotype_open_positions.csv`**, the code decoded into its plain bases (`alleles.IUPAC_BASES`), with the
+  same name decision, identification guard and reference base (`ref` from the allele stating every site)
+  as a defining row; the client classifies it and no longer reports it as skipped. 53 positions in 21
+  haplotypes of five genes on the 2026-12-24 snapshot, two of them (CYP2D6 `*4`) by position, having no
+  rsID. `--allele` filters them with the defining rows. An open position the module's `haplotypes.csv`
+  already defines by one base for the same haplotype is **withheld and named** ("open position(s)
+  withheld"), since the compiler refuses a position both defining and open and the drafter never rewrites
+  an authored row. It asks the compiler's own rule (`table_checks.open_position_conflict`) of the defining
+  rows as the compile sees them, an rsID-only row first given its place from the module's `resolution.csv`
+  by the compiler's positional fill (on rows loaded for the question, never written back); one with neither an rsID nor a locus is named too ("open position(s) not drafted"). Deletion/insertion and repeat notations
   (`DELTCT`, `INSCGGG`, `AAAGGGGCG(2)`, UGT1A1's `TA(8)`) are **spelled by the drafter since 0.8
   (RM253)**, as the VCF-anchored, left-normalized indel every measured caller writes: UGT1A1 `*28` is
   `2:233760233 C>CAT`, `*36` is `CAT>C`, `*37` is `C>CATAT`, and the reference count (`*1`'s `TA(7)`) is

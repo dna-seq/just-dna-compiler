@@ -2187,7 +2187,8 @@ A bare parquet directory, an older manifest or an explicit change of build suppl
 ```
 weights  annotations  studies                                    ← the SNP core
 activity_phenotype  copynumbers  repeat_alleles  heteroplasmy
-haplotypes  allele_function  diplotypes  pgs  pharm_variants  model_terms   ← the table kinds
+haplotypes  allele_function  diplotypes  pgs  pharm_variants  model_terms
+haplotype_open_positions                                          ← the table kinds (open positions: 0.14)
 frequencies  gene_metrics  literature  gene_validity
 clinical_assertions  gwas_effects  gwas_summary_stats
 clin_sig_concordance  clin_sig_authority_calls  expression_effects
@@ -2209,7 +2210,7 @@ late it sits in the tuple. What the position does govern is the order a consumer
 listing, not the hash; what keeps an already-published digest still is that the module has no such
 file at all.
 
-Thirty-seven names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
+Thirty-eight names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
 per table kind — which is the publisher's *is this a module* rule and what discovery probes.
 
 **The per-parquet column lists are deliberately not reproduced here.** They are derivable from the
@@ -2227,9 +2228,9 @@ including which columns the compiler stamps rather than reads, is in
   has to agree with it**: `just_dna_enricher.upload` derives its allow-patterns from this tuple, after a
   hand-kept copy covering three of the sixteen names silently dropped the rest at upload (S35/RM89).
   `LEAD_PARQUETS` beside it names the parquets that carry a module's own annotation rows, including
-  `model_terms.parquet` since 0.12. Discovery and the publisher use this roster to identify a module.
+  `model_terms.parquet` since 0.12 and `haplotype_open_positions.parquet` since 0.14 (RM669). Discovery and the publisher use this roster to identify a module.
 - **`_INPUT_FILES`** (feed `manifest.inputs`, raw-bytes hashed): `module_spec.yaml` + `variants.csv` +
-  `studies.csv` + the 10 table-kind CSVs + `overrides.csv` (0.7 — every row of it is written by a
+  `studies.csv` + the 11 table-kind CSVs + `overrides.csv` (0.7 — every row of it is written by a
   human, which is what puts it here) + `meta.csv` and `model_organisms.csv` (0.8) + `score_references.csv` (0.12) — the authored
   surface, and the reason only the *other* files gained a second legal name and location in 0.6. **`resolution.csv` is deliberately NOT here** (nor in
   `ARTIFACT_PARQUETS`) — it is a multi-producer artifact hashed only by the normalized `resolution_signature`
@@ -2638,6 +2639,20 @@ diplotypes name has an open position. The warning for this kind is a sentence of
 a base the definition leaves open can give either reading”. Its examples read `*2/*3 fits *1/*4`. Over the
 limit it says the groups “would list more than 5000 pairs, so none is listed”. Until RM669's table
 is loaded, no haplotype has an open position, and the warnings are byte for byte what they were before RM266.
+
+**Open positions (RM669, 0.14).** `haplotype_open_positions.csv` is a table kind, so the positional fill,
+the parquet and `reverse` treat it as they treat `haplotypes.csv` (it is filled from `resolution.csv`, and its
+reversed CSV gives the authored identity back). `validate` checks it against `haplotypes.csv` after the fill,
+and `compile` inherits the check through its pre-flight (`check_paths.PREFLIGHT_ONLY`,
+`_cross_validate_open_positions`): it refuses a position both defining and open for one haplotype, and warns
+under `star_allele_undefined` about a haplotype given open positions that `haplotypes.csv` does not define,
+only when that table has rows. Neither runs while either table failed to load whole. For a reader of the
+loaded rows, `table_checks.open_positions(rows)` gives `(gene, name)` (the `table_checks.HaplotypeKey` type)
+→ one `table_checks.OpenSite` per position, holding its `keys` (`table_checks.site_keys(row)`: its rsID and
+its contig with `start`, each when stated) and its `allowed` bases as `keys.KeyAllele`; `OpenSite.names(row)`
+says whether a defining row names that position. `table_checks.open_position_conflict(opened, defining)` is the refusal's
+rule: same name, genes not differing when both are stated, a shared site key, and a single-base defining
+event (an indel anchored at the position is another `variant_key`).
 
 **Missing or empty resolution table (RM590).** When resolution runs without an injected cache
 and a variant needs a position, `validate` and `compile` report `resolution_not_injected` once
@@ -3078,8 +3093,8 @@ do not. A code used once is fine where its fix is its own. The set is permanent 
 uncoded, asserts the codes the source names equal `VALID_ERROR_CODES`, reaches every code in a test, and
 asserts this table lists every member. A site that restates a refusal under a prefix (`resolution: …`,
 `post-resolution: …`, `<table>: …`) carries the code it was built with and is listed after the sites
-that build it. Two members' sites arrive with other 0.14 builds, and their emission-site cell names the
-build that adds it ("(RM679, on 0.14)", "(RM669)"); the walk names each at the merge.
+that build it. A member whose site arrives with another 0.14 build names that build in its emission-site
+cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 
 | Code | The finding it names | Remediation | Emission sites (file:function) |
 |---|---|---|---|
@@ -3101,7 +3116,7 @@ build that adds it ("(RM679, on 0.14)", "(RM669)"); the walk names each at the m
 | `bin_sentinel_repeated` | more than one `unresolved` sentinel in one bin group | Keep one `unresolved` sentinel row per bin group. | `table_checks.py:_validate_table_kind` |
 | `bins_overlap` | two bins select a phenotype for one measurement | Adjust `measure_min`/`measure_max` so no two bins of the group select one measurement. | `binning.py:validate_bins`, `table_checks.py:_validate_table_kind` (`<table>: …`) |
 | `bin_tiling_conflict` | one bin group declares two tilings | State one `measure_tiling` for the group, or leave it empty on the rows that do not state it. | `binning.py:validate_bins`, `table_checks.py:_validate_table_kind` (`<table>: …`) |
-| `haplotype_position_defining_and_open` | a position both defining (`haplotypes.csv`) and open (`haplotype_open_positions.csv`) for one haplotype | Keep the row that states what the source says: drop the position from `haplotypes.csv` or from `haplotype_open_positions.csv`. | (RM669) |
+| `haplotype_position_defining_and_open` | a position both defining (`haplotypes.csv`) and open (`haplotype_open_positions.csv`) for one haplotype | Keep the row that states what the source says: drop the position from `haplotypes.csv` or from `haplotype_open_positions.csv`. | `table_checks.py:_cross_validate_open_positions` |
 | `variant_position_inconsistent` | one variant key at two positions | Give the variant key one position across its rows. | `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
 | `variant_ref_inconsistent` | one variant key with two reference alleles | Give the position one reference allele across its rows. | `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
 | `conclusion_wording_conflict` | two wordings of one claim in one register | State one wording of the claim in that register. | `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |

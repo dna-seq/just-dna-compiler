@@ -25,7 +25,7 @@ from just_dna_compiler.compiler import compile_module, reverse_module, validate_
 from just_dna_compiler.draft import append_rows, natural_key
 from just_dna_compiler.hints import inspect_rows, key_fields
 from just_dna_format.base import authored_field_names
-from just_dna_format.pgx import HaplotypeRow
+from just_dna_format.pgx import HaplotypeOpenPositionRow, HaplotypeRow
 from just_dna_format.reference import _ALL_MODELS
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
@@ -191,7 +191,10 @@ def test_every_distinct_when_stated_column_is_an_optional_authored_field_outside
     declaring = {
         name: model for name, model in _ALL_MODELS.items() if getattr(model, "_KEY_DISTINCT_WHEN_STATED", ())
     }
-    assert set(declaring) == {name for name, model in _ALL_MODELS.items() if model is HaplotypeRow}
+    # RM669's open positions declare it for the same reason, so a defining row and an open one compare alike.
+    assert set(declaring) == {
+        name for name, model in _ALL_MODELS.items() if model in (HaplotypeRow, HaplotypeOpenPositionRow)
+    }
     for name, model in declaring.items():
         for column in model._KEY_DISTINCT_WHEN_STATED:
             assert column in authored_field_names(model), (name, column)

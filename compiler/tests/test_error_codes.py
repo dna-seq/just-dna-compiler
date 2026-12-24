@@ -41,7 +41,7 @@ from just_dna_compiler.compiler.manifest import (
 from just_dna_compiler.compiler.meta import meta_scale_errors
 from just_dna_compiler.compiler.resolution_step import unplaced_refusal
 from just_dna_compiler.compiler.scoring import _check_scoring
-from just_dna_compiler.compiler.table_checks import _validate_table_kind
+from just_dna_compiler.compiler.table_checks import _cross_validate_open_positions, _validate_table_kind
 from just_dna_compiler.compiler.tables import _locate_sidecar, _reference_group_errors
 from just_dna_compiler.compiler.variant_checks import (
     _check_build_coordinates,
@@ -60,6 +60,7 @@ from just_dna_format.manifest import Verification, VerificationRecord
 from just_dna_format.meta import MetaRow
 from just_dna_format.overrides import OverrideRow, apply_overrides, overlay_coherence_errors
 from just_dna_format.pgs import CatalogScoreTermRow, PgsRow
+from just_dna_format.pgx import HaplotypeOpenPositionRow, HaplotypeRow
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
@@ -419,9 +420,7 @@ def test_every_error_site_names_a_code_rather_than_a_bare_message() -> None:
 #: read, 2026-12-24). The codes are published here so the table the pm read is whole; the site is never
 #: invented on this branch. At the merge the walk names each one, the test below goes red, and the entry
 #: comes out in the same commit as its `_REACHES` way.
-_SITE_ON_ANOTHER_BRANCH: dict[str, str] = {
-    "haplotype_position_defining_and_open": "RM669",
-}
+_SITE_ON_ANOTHER_BRANCH: dict[str, str] = {}
 
 
 def test_every_error_code_declared_is_a_code_some_site_names() -> None:
@@ -708,6 +707,13 @@ def _reach_sentinel(tmp: Path) -> set[str]:
     return _codes(_validate_table_kind("copynumbers.csv", CopyNumberRow, rows)[0])
 
 
+def _reach_defining_and_open(tmp: Path) -> set[str]:
+    """RM669: one haplotype requires G at rs3758581 and leaves the same position open."""
+    defining = HaplotypeRow(haplotype_name="*2", gene="CYP2C19", rsid="rs3758581", allele="G")
+    opened = HaplotypeOpenPositionRow(haplotype_name="*2", gene="CYP2C19", rsid="rs3758581", allowed="A,G")
+    return _codes(_cross_validate_open_positions([defining], [opened])[0])
+
+
 def _reach_wording(tmp: Path) -> set[str]:
     first = _variant(rsid="rs1", conclusion_lay="one wording")
     second = _variant(rsid="rs1", conclusion_lay="another wording")
@@ -888,6 +894,7 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
             ],
         )[0]
     ),
+    "haplotype_position_defining_and_open": _reach_defining_and_open,
     "variant_position_inconsistent": lambda tmp: _codes(
         _cross_validate_variants(
             [
