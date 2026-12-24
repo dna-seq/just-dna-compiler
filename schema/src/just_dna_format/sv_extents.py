@@ -35,7 +35,7 @@ from just_dna_format.alleles import (
     is_symbolic_allele,
     parse_symbolic_allele,
 )
-from just_dna_format.base import CASE_INSENSITIVE_ALLELE, AuthoredModel, Companion, both_or_neither, since
+from just_dna_format.base import AuthoredModel, Companion, both_or_neither, since
 from just_dna_format.keys import key_allele
 from just_dna_format.spelling import ChromCell, fold_chrom
 
@@ -109,12 +109,18 @@ class SvExtentRow(AuthoredModel):
     """
 
     _KEY_FIELDS: ClassVar[tuple[str, ...]] = ("rsid", "chrom", "start", "allele")
-    #: The one allele column. The model already refuses an allele with no usable length, so the compiler's
-    #: symbolic-allele drop (which reads this declaration) never reaches this table.
-    ALLELE_COLUMNS: ClassVar[tuple[str, ...]] = ("allele",)
-    REQUIRED_ANY_OF: ClassVar[tuple[frozenset[str], ...]] = (
-        frozenset({"rsid"}),
-        frozenset({"chrom", "start"}),
+    #: The variant (`rsid`, or `chrom` + `start`) and at least one statement (`contained_counts`, a start
+    #: range, a length range), as the cross product of the two choices: a row with its variant and nothing
+    #: else says nothing the default rule does not. `contained_counts` with `rsid` first, the group a stub
+    #: offers (the `ModelTermRow` precedent for a group wider than identity).
+    REQUIRED_ANY_OF: ClassVar[tuple[frozenset[str], ...]] = tuple(
+        identity | statement
+        for identity in (frozenset({"rsid"}), frozenset({"chrom", "start"}))
+        for statement in (
+            frozenset({"contained_counts"}),
+            frozenset({"start_min", "start_max"}),
+            frozenset({"length_min", "length_max"}),
+        )
     )
     _PAIRED_FIELDS: ClassVar[tuple[Companion, ...]] = (
         *both_or_neither("start_min", "start_max", "a range for `start` needs both bounds"),
@@ -141,7 +147,7 @@ class SvExtentRow(AuthoredModel):
         ),
     )
     allele: str = Field(
-        json_schema_extra={**CASE_INSENSITIVE_ALLELE, **since("0.15.0")},
+        json_schema_extra=since("0.15.0"),
         description=(
             "The symbolic allele this extent describes, with its length, exactly as the variant row's "
             "`alts` spells it, e.g. <DEL:1500>"
