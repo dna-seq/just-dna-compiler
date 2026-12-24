@@ -12,13 +12,17 @@ tests then test and build fixes in parallel, rinse repeat". Full forward: build 
 
 - **0.14 tip 537133a5** (pushed): all eleven earlier builds merged untested (rm652, rm667, batch1 = rm642 rm665 rm663
   rm658 rm668 rm672 rm625, pgs, rm496, rm609, rm533; code conflicts resolved keep-both, named in each merge message).
-- **Full acceptance over 537133a5 running** in `.worktrees/014` (`data/interim/accept.out`, started ~17:40). Its reds =
+- **Full acceptance over 537133a5 running** in `.worktrees/014` (`data/interim/accept.out`, started 18:13). Its reds =
   fix round 1: group by cause, one parallel build per group, merge, re-run. Told correspondence the tip is untested
   until green (654765295); post again when green (242dc246 stays lite's start until then).
 - **Wave 1, building in parallel** (Codex, `data/interim/codex-out/014-rmN/`; `builds` watcher says each end): RM679
   (lite's species fixes, holds the cut), RM669, RM555, RM607, RM677, RM671 (live tests; the lead runs them with
   `JUST_DNA_NETWORK_TESTS=1` after merge). § 12 FGF5 dog example: an Opus subagent in `.worktrees/014-s12dog`.
-  Per finished unit: an Opus review subagent (diff vs item, touched tests, commit), then merge into 0.14 untested.
+  Per finished unit: an Opus review subagent (diff vs item, touched tests, commit), then merge untested into the
+  **integration branch `build/014-next`** (`.worktrees/014-next`, off 537133a5), never into `.worktrees/014` while its
+  acceptance runs; when the run ends, merge 014-next into 0.14 and start the next full run there.
+  Merged in 014-next so far: § 12 dog example (4c229fc2). RM679: Opus review running. RM671: live run going in its tree
+  (needs `uv sync --all-extras`: the supplements extra).
 - **Wave 2 after wave 1 merges, briefed from the pm's PROPOSAL_0_14_PT2** (the person: "make a proposal for all unbuilt
   features into 0.14"; on main within the hour of 18:00): RM266 (after RM669; pairwise site compare, never expand),
   RM608 (after RM607; drafts variants.csv stubs, runs RM607's pass), RM609's pass (tabix range reads, stream fallback),
