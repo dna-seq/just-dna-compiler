@@ -4650,6 +4650,48 @@ neither scores nor declarations. No closed vocabulary changed. The lookup still 
 
 **Residuals** RM672
 
+## RM672 — no tool writes the licence row the Atlas passes read a declared use from, and the one expression writes is on another layer
+
+**Severity** medium · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: both readers look at the layer `expression` writes; found by the review of RM668's build, filed by the lead 2026-12-24) · **Owner** enricher (`expression`, `alphagenome_check`, `licensing`) · *related* RM668, RM658, `@write-the-sourcerow`, `@declared-use-third-axis`, `@a-hosts-terms-are-not-its-contents-terms`
+
+**What is wrong.** Since RM668, `alphagenome check` reads a declared use from `--use` or from the module's
+`alphagenome_atlas` licence row, through the same resolver `expression` uses, and both passes read that row at layer
+`annotation`. But `expression.SOURCE_LAYER` is `expression_effect`, so the row `expression` writes is never the one
+either pass reads: on a module holding it the resolver answers `unstated`, and the check reports the use as
+undeclared. No tool writes an `alphagenome_atlas,annotation` row at all; RM668's licence-row test writes one by hand.
+So the licence-row half of RM668's declaration ("needs no new flag", the pm's reading (b)) is reachable by no tool
+path, only `--use` is.
+
+**Why a plain fix is not obvious.** A faithful `annotation` row for the Atlas would carry `commercial_use=false`, and
+`taints_commercial_use` would then mark a module that used only the AVI scores (the one commercially usable Atlas
+artifact, `docs/probes/ALPHAGENOME_ATLAS.md` § 2.6) unsellable. Writing a row for a source a run did not contribute
+breaks the converse of `@write-the-sourcerow`, and the orphan check cannot see it.
+
+**Decided, the pm (2026-12-24): the readers move, and no row is added.** The artifacts are already told apart by source
+name: the AVI scores are `alphagenome_avi`, and `alphagenome_atlas` names only the non-commercial Atlas, whose one writer
+is `expression`, at `expression_effect`. So both readers (`enrich_expression` and `check_variant_impact`) look for the
+declaration at `expression.SOURCE_LAYER` first, then at `annotation`, where a row written by hand is honoured today and
+stays honoured. Run on `main` with a licence file holding the row `expression` writes: the resolver answers `unstated` at
+its default layer and `non_commercial` at `expression_effect`. It also ends a fault `expression` has alone: a second run
+without `--use` skips as undeclared over the row its first run wrote. `taints_commercial_use` is untouched, since it reads
+`annotation` rows only and none is written, and the check still writes no licence row.
+
+**Test.** A module filled by `expression` under `--use non-commercial` resolves the declared use from the written row in a
+second `expression` run and in `alphagenome check`, both without `--use`; a module holding only an `alphagenome_avi` row
+stays undeclared; an explicit `--use` still outranks the file. The docs RM668 reworded to name `--use` alone say the row
+works too. It lands before the 0.14 cut, with RM668 or right after it, and does not hold RM668's acceptance.
+
+**Rejected:** an `annotation` row for the Atlas, which would mark an AVI-only module unsellable for a source that
+contributed nothing to it.
+
+**Built (2026-12-24, on the `0.14` branch).** Both Atlas passes read the declaration on the
+`expression_effect` row written by `expression`. They fall back to a hand-written `annotation`
+declaration when the first is missing or unstated. An explicit use outranks both, and an AVI
+declaration covers neither pass. No licence row was added. The check still writes none and
+`taints_commercial_use` is unchanged.
+
+**Residuals** none
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

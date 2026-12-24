@@ -1356,7 +1356,12 @@ def check_declared_use(terms: SourceTerms, declared_use: str) -> str | None:
 
 
 def effective_declared_use(
-    spec_dir: Path, terms: SourceTerms, declared_use: str, layer: str = "annotation"
+    spec_dir: Path,
+    terms: SourceTerms,
+    declared_use: str,
+    layer: str = "annotation",
+    *,
+    preferred_layer: str | None = None,
 ) -> tuple[str, str | None]:
     """The declaration a gate should judge, and where it came from (S105, RM252).
 
@@ -1366,6 +1371,9 @@ def effective_declared_use(
     with `--use non-commercial` was saying *"no use was declared"* about CPIC while the declaration sat
     in the file it had just read, and asking the author to assert the same position a second time —
     which is the fabrication risk the draft's own message warns about, arriving at check time.
+
+    With `preferred_layer`, look there first and fall back to `layer` only if no use was stated
+    there. Both Atlas passes prefer the row expression writes over a hand-written annotation.
 
     Three things this is not. It is not a default: with nothing recorded the answer is still
     `unstated`, and the tool asserts no purpose (`@declared-use-third-axis`). It is not per module: a
@@ -1379,9 +1387,13 @@ def effective_declared_use(
     stated = check_vocab(declared_use, VALID_DECLARED_USE, "declared_use") or declared_use
     if stated != "unstated":
         return stated, None
-    for row in read_sources_file(spec_dir):
-        recorded = row.declared_use or "unstated"
-        if row.source == terms.source and row.layer == layer and recorded != "unstated":
+    rows = read_sources_file(spec_dir)
+    layers = (layer,) if preferred_layer is None else (preferred_layer, layer)
+    for candidate in layers:
+        for row in rows:
+            recorded = row.declared_use or "unstated"
+            if row.source != terms.source or row.layer != candidate or recorded == "unstated":
+                continue
             try:
                 origin = sidecar_write_path(spec_dir, SOURCES_CSV).name
             except SidecarCollision:  # pragma: no cover - read_sources_file already returned [] here

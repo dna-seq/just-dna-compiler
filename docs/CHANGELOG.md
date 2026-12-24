@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM672: both Atlas passes reuse the declaration expression records (a minor, for 0.14)
+
+After `alphagenome expression --use non-commercial` writes scores, a second expression run
+and `alphagenome check` can use the same declaration without repeating the flag. Both read
+the `alphagenome_atlas` row at `expression_effect` first, then a hand-written `annotation`
+row if the first states no use. An explicit use still wins. The check writes no licence row.
+
 ## 2026-12-24 — RM668: Atlas refinement requires a declared non-commercial use (a minor, for 0.14)
 
 Declare the Atlas use with `declared_use` on `check_variant_impact` or `--use` on

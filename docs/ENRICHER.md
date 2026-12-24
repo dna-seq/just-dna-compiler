@@ -6887,6 +6887,10 @@ to the flag, which outranks the file in both directions — `--use commercial` a
 the flag alone, and `test_declared_use_recorded.py` walks every `check_declared_use` call site to keep
 the two sets exact.
 
+With `licensing.effective_declared_use(..., preferred_layer=…)` (0.14, RM672), a stated use on
+that layer takes precedence over one on `layer` (default `annotation`). An absent or `unstated`
+declaration leaves the fallback in place. Only the two Atlas passes set `preferred_layer`.
+
 ### Where the terms come from
 
 The per-source `SourceTerms` constants (`CPIC_TERMS`, `PHARMVAR_TERMS`, …, collected in
@@ -9016,8 +9020,9 @@ with candidates chosen for their terms first, which is the opposite of how this 
 AlphaGenome is the only source in this tier reached on **two surfaces that are not the same source**.
 One is a bulk artifact an operator already holds, re-encoded into a cache lane and read offline; the
 other is a gRPC service queried per variant. They answer different questions, carry different terms,
-and — since RM200 — write **two different `sources.csv` rows**, because one `(source, layer)` key
-cannot carry two licence classes.
+and — since RM200 — go by **two different source names** in the licence table, because one
+`(source, layer)` key cannot carry two licence classes. Only the Atlas pass writes a row
+(`alphagenome expression`, `alphagenome_atlas` at `expression_effect`); the AVI check writes none.
 
 | Surface | Module | What it answers | Licence class |
 |---|---|---|---|
@@ -9026,8 +9031,9 @@ cannot carry two licence classes.
 
 **The split is not a convenience.** `ALPHAGENOME_AVI_TERMS` and `ALPHAGENOME_ATLAS_TERMS` are separate
 `SourceTerms` constants under separate source names, and a module that used both would declare both
-rows — which is the only way `sources.taints_commercial_use` can reach the right verdict. Reading the
-Atlas under `--use unstated` is refused at acquisition, not at write time (`@acquisition-gate-is-not-a-read-gate`).
+rows — which is the only way `sources.taints_commercial_use` can reach the right verdict. With no
+Atlas use declared on the command line or in the licence table, the pass skips the request before
+acquisition (`@acquisition-gate-is-not-a-read-gate`).
 
 ### `alphagenome build` — the artifact, re-encoded (RM191, RM197, RM198)
 
@@ -9100,12 +9106,13 @@ The sides and refined scores stay on the result and in command output. The lists
 `straddling` and `refined` keep the authored labels, including the rsID when a placement supplied
 the coordinates.
 
-**Atlas use (0.14, RM668).** Declare the use for this run with `--use` or the Python argument
-`declared_use`. The check records no declaration. An explicit commercial or non-commercial use
-takes precedence. With `unstated` (the default), the check and `enrich_expression` both look
-for `alphagenome_atlas` at layer `annotation`. No tool writes that row. Expression writes at
-`expression_effect`, which the check does not read. RM672 leaves open which licence row should
-supply a declaration for refinement. A declaration for the AVI snapshot does not cover the Atlas.
+**Atlas use (0.14, RM668 and RM672).** An explicit commercial or non-commercial use from
+`--use` or the Python argument `declared_use` takes precedence. With `unstated` (the default),
+both the check and `enrich_expression` read the `alphagenome_atlas` declaration at
+`expression_effect` first. This is the licence row `alphagenome expression` writes when it
+contributes scores. If it states no use or is absent, both passes honour a hand-written
+`alphagenome_atlas` declaration at `annotation`. The check writes no licence row.
+A declaration for the AVI snapshot (`alphagenome_avi`) does not cover the Atlas.
 Without a threshold, every use gives the same local check.
 
 - With `declared_use="non_commercial"`, the check can ask the Atlas up to `refinement_cap`.
