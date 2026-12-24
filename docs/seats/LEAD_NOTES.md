@@ -19,7 +19,11 @@ tests then test and build fixes in parallel, rinse repeat". Full forward: build 
   (lite's species fixes, holds the cut), RM669, RM555, RM607, RM677, RM671 (live tests; the lead runs them with
   `JUST_DNA_NETWORK_TESTS=1` after merge). § 12 FGF5 dog example: an Opus subagent in `.worktrees/014-s12dog`.
   Per finished unit: an Opus review subagent (diff vs item, touched tests, commit), then merge into 0.14 untested.
-- **Wave 2 after wave 1 merges:** RM266 (after RM669), RM608 (after RM607), RM609's part waiting on RM607 if any, RM378 last.
+- **Wave 2 after wave 1 merges, briefed from the pm's PROPOSAL_0_14_PT2** (the person: "make a proposal for all unbuilt
+  features into 0.14"; on main within the hour of 18:00): RM266 (after RM669; pairwise site compare, never expand),
+  RM608 (after RM607; drafts variants.csv stubs, runs RM607's pass), RM609's pass (tabix range reads, stream fallback),
+  RM378 last. **Plus an RM607 follow-up on its branch before RM608**: the lane keeps genomic-contexts.parquet reduced
+  (the pm's fact 1, 654767745). If PT2 changes RM669 or RM555, build the difference on their branches.
 - **Then:** green full run → RM671 live → tell the pm (two review rounds, D32 publish gates). RM678 (0.13.2) waits on
   `build/0132-rm678` (9fd95a71, reviewed, compiler suite green), landed on main after the loop.
 - **Keep 20068926, 242dc246, 29e8eb90 reachable on origin until 0.14 is published** (the pm, D34): never delete
