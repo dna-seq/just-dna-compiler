@@ -225,6 +225,12 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0bg. **D35, 2026-12-24** (1d620ad8): replies to outside contributors on our own issues are drafted in a desk item,
+   deadline next day 03:00 CET, posted as drafted on silence (priming, liaison grant). **Due 2026-12-25 03:00 CET
+   (02:00 UTC):** read desk #957 and #996 for any word; then post #957's two drafts (#59 as closing comment, closing it
+   as a duplicate; #55) and #996's three (#60, #61, #62) with `gh issue comment`, record each with
+   `post.py --issue N --upstream URL`, take both items. A background timer was set in this session; a new holder acts
+   from this line. #996 needed `--override`: ask.py's not-a-question filter refuses this pattern (to file on the kit).
 0bf. **lite asked ETAs 2026-12-24** (654690230): the lead's (654690959) relayed (654691171): rm652 on 0.14 ~15:30 UTC,
    rm667 ~17:30 UTC, 242dc246 still fine; 0.14.0 no earlier than ~12-29, likely early January. **Owed:** send lite the
    species-merge commit when the lead posts it. The pm took the lead's 0.14.0 estimate as the one answer (654693636);
