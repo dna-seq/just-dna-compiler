@@ -97,18 +97,24 @@ def _receiver(node: ast.AST) -> bool:
     return isinstance(node, ast.Attribute) and _is_error_name(node.attr)
 
 
-def _participating_modules() -> list[Path]:
-    """Modules that build into the error channel, i.e. the ones naming one of the coded routes.
+#: The tiers whose errors reach the three result types. The enricher's own `errors` lists feed its own
+#: reports (`EnrichmentResult`, a builder's refusal), not this channel.
+_ERROR_ROOTS = _SOURCE_ROOTS[:2]
 
-    Derived as `test_warning_codes._participating_modules` is: a module cannot put a coded refusal into
-    the channel without naming the class or a restating route, so this is the set of emitters. A new
-    module emitting a bare string is outside it, which is the same limit the warnings guard states.
+
+def _participating_modules() -> list[Path]:
+    """Modules that build into the error channel, i.e. the ones naming a coded class or route.
+
+    Derived as `test_warning_codes._participating_modules` is: a module cannot put a coded sentence into
+    the channel without naming `CodedError`, `CodedRefusal`, `restate_error`, or `CodedWarning` (a
+    strict-raised warning keeps its own code), so this is the set of emitters. A helper living in a
+    module outside it is what `test_no_error_producer_lives_outside_the_walked_modules` catches.
     """
     found = []
-    for root in _SOURCE_ROOTS:
+    for root in _ERROR_ROOTS:
         for path in sorted(root.rglob("*.py")):
             text = path.read_text(encoding="utf-8")
-            if "CodedError" in text or "CodedRefusal" in text or "restate_error" in text:
+            if any(name in text for name in ("CodedError", "CodedRefusal", "restate_error", "CodedWarning")):
                 found.append(path)
     return found
 
@@ -178,11 +184,16 @@ def _error_slots(trees: dict[Path, ast.Module]) -> dict[str, int]:
     return {name: next(iter(slots)) for name, slots in agreed.items() if len(slots) == 1}
 
 
-def _producers(trees: dict[Path, ast.Module], slots: dict[str, int]) -> set[str]:
-    """Functions whose result reaches an error receiver, closed over the returns of those already found.
+def _producers(
+    trees: dict[Path, ast.Module], slots: dict[str, int], defining: dict[Path, ast.Module] | None = None
+) -> dict[str, list[Path]]:
+    """`{function: [modules defining it]}` for every function whose result reaches an error receiver,
+    closed over the returns of those already found.
 
-    Seeded from what is appended, extended or assigned into a refusal-named target, from a tuple unpack
-    naming one, and from an `errors=`/`refusals=` keyword.
+    Seeded, in `trees`, from what is appended, extended or assigned into a refusal-named target, from a
+    tuple unpack naming one, and from an `errors=`/`refusals=` keyword. Definitions are looked up in
+    `defining` (default: `trees` itself), which is how the guard below sees a helper that lives in a
+    module the participating set does not reach.
     """
     seeds: set[str] = set(slots)
     for tree in trees.values():
@@ -205,22 +216,22 @@ def _producers(trees: dict[Path, ast.Module], slots: dict[str, int]) -> set[str]
                 and node.arg in {"errors", "refusals"}
             ):
                 seeds |= _callees(node.value)
-    defined = {
-        function.name: function
-        for tree in trees.values()
-        for function in ast.walk(tree)
-        if isinstance(function, ast.FunctionDef)
-    }
+    defined: dict[str, list[tuple[Path, ast.FunctionDef]]] = {}
+    for path, tree in (defining or trees).items():
+        for function in ast.walk(tree):
+            if isinstance(function, ast.FunctionDef):
+                defined.setdefault(function.name, []).append((path, function))
     producers = seeds & set(defined)
     while True:
         grown = set(producers)
         for name in producers:
-            for statement in ast.walk(defined[name]):
-                if isinstance(statement, ast.Return) and statement.value is not None:
-                    for returned in _returned(statement.value, slots.get(name)):
-                        grown |= _callees(returned) & set(defined)
+            for _path, function in defined[name]:
+                for statement in ast.walk(function):
+                    if isinstance(statement, ast.Return) and statement.value is not None:
+                        for returned in _returned(statement.value, slots.get(name)):
+                            grown |= _callees(returned) & set(defined)
         if grown == producers:
-            return producers
+            return {name: [path for path, _function in defined[name]] for name in sorted(producers)}
         producers = grown
 
 
@@ -367,7 +378,31 @@ def test_the_walk_finds_the_error_surface_it_claims_to() -> None:
         "meta_scale_errors",
         "unplaced_refusal",
         "withdrawn_key_refusals",
-    } <= producers
+    } <= set(producers)
+
+
+def test_no_error_producer_lives_outside_the_walked_modules() -> None:
+    """Close the walk's one blind spot, as an equality: the offending list is empty.
+
+    The walked set is the modules that name a coded route, so a helper whose result reaches an error
+    list but which lives in a module naming none (a new module, a sibling build's) would be walked by
+    nobody, and its plain sentence would reach `classify_errors` at run time. So every function whose
+    result reaches a receiver in a walked module is looked up across the whole format and compiler
+    trees, and each must have a definition inside the walked set.
+    """
+    walked = _trees()
+    everything = {
+        path: ast.parse(path.read_text(encoding="utf-8"))
+        for root in _ERROR_ROOTS
+        for path in sorted(root.rglob("*.py"))
+    }
+    producers = _producers(walked, _error_slots(walked), defining={**everything, **walked})
+    outside = sorted(
+        f"{name} ({', '.join(str(path.relative_to(_REPO)) for path in paths)})"
+        for name, paths in producers.items()
+        if not set(paths) & set(walked)
+    )
+    assert outside == [], "error producers defined only in modules the walk does not reach"
 
 
 def test_every_error_site_names_a_code_rather_than_a_bare_message() -> None:
@@ -988,6 +1023,20 @@ def test_a_refused_close_counts_its_own_refusal_and_the_pre_flights(tmp_path: Pa
     closed = close_module(tmp_path)
     assert not closed.closed
     assert closed.errors_summary == {"closure_spec_invalid": 1, "no_recognized_table": 1}
+
+
+def test_a_refused_close_withholds_where_its_pre_flight_withheld(tmp_path: Path) -> None:
+    """`close_module` adds its own code to the pre-flight's summary only when that summary is complete:
+    a pre-flight that withheld (`{}`) leaves nothing to add a count to without claiming the rest."""
+    _yaml_file(tmp_path, _YAML)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            "just_dna_compiler.compiler.pipeline._validate_spec",
+            lambda spec_dir: (ValidationResult(valid=False, errors=["a host's plain refusal"]), []),
+        )
+        closed = close_module(tmp_path)
+    assert not closed.closed and len(closed.errors) == 2
+    assert closed.errors_summary == {}
 
 
 def test_a_strict_compile_counts_a_raised_warning_under_its_warning_code(tmp_path: Path) -> None:

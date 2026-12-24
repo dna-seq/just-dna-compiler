@@ -1285,8 +1285,12 @@ def close_module(
                 *validation.errors,
             ],
             # The pre-flight's errors arrive as plain `str` (a pydantic field), so the summary is the
-            # pre-flight's own plus this refusal's code (RM378).
-            errors_summary=dict(sorted({**validation.errors_summary, "closure_spec_invalid": 1}.items())),
+            # pre-flight's own plus this refusal's code (RM378), or withheld where the pre-flight withheld.
+            errors_summary=(
+                dict(sorted({**validation.errors_summary, "closure_spec_invalid": 1}.items()))
+                if validation.errors_summary
+                else {}
+            ),
             # Everything the pre-flight found, except its reminder to run *this command* — which is
             # what an author was being told, as the first line of output, while running it. The
             # pre-flight is right to say it and this caller is the one context where it is answered

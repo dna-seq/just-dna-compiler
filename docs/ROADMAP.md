@@ -1583,8 +1583,8 @@ code in a test and holds COMPILER.md's table equal to it. The code table is in
 [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378), for the pm's read before the merge.
 
 **Residuals** to file: a `features/` scenario per error code (the corpus walks `VALID_WARNING_CODES`
-only, and widening its scope is a corpus decision); the error sites the other 0.14 builds add, which the
-walk refuses until each names a code.
+only, and widening its scope is a corpus decision); the error sites the other 0.14 builds add, which
+`test_error_codes.py` refuses until each names a code.
 
 ## RM28 — Meta-conclusions (the predicate half)
 

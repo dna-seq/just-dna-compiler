@@ -1968,7 +1968,7 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         "variant_position_inconsistent",  # one variant key at two positions
         "variant_ref_inconsistent",  # one variant key with two reference alleles
         "conclusion_wording_conflict",  # two wordings of one claim in one register
-        "contig_not_in_build",  # a contig the module's genome_build does not have
+        "contig_not_in_build",  # a resolution-filled coordinate on a contig the module's build lacks
         "coordinate_beyond_contig",  # a position past the end of its contig on the build
         "contig_of_other_build",  # a contig only another build names
         "table_emptied_by_drop",  # dropping unusable symbolic alleles would leave a table with no rows
