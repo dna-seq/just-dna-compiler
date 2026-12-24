@@ -20,7 +20,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     `schema/tests` whole → acceptance queue.
   - **014-rm667 r2** (`item-rm667-r2.md`; rm652 r2 merged in, aee60083): A-D, rulings E keep, F name every leg, G
     narrow catch, H and I in. Lands after rm652.
-  - **014-rm533 r2** (`item-rm533-r2.md`): A, C-G, rs3832043 asset case; B under the default (every mirrored site,
+  - **014-rm533 r3 running** (`item-rm533-r3.md`: the pm's three conditions, the drafter asks RM536's witness, the
+    13-site measurement). r2 committed 028ab07e. After r3: one Opus review of r2+r3.
+  - (was) **014-rm533 r2** (`item-rm533-r2.md`): A, C-G, rs3832043 asset case; B under the default (every mirrored site,
     both het and hom warnings). Asked the pm (654514601); a no means a round 3 limiting it to CFTR. Same message gave
     the pm RM652 § J (species 9606 on a closed module un-closes it). **The pm said yes on three conditions
     (654515308, 6fcd4fec), for rm533 round 3:** (1) every one of the 13 mirrored sites through a real enrich and
