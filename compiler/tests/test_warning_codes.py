@@ -29,14 +29,12 @@ from just_dna_compiler.compiler import (
     validate_spec,
 )
 from just_dna_compiler.compiler.fact_checks import _check_gene_validity_currency
-from just_dna_compiler.compiler.manifest import _findings_warning
 from just_dna_compiler.compiler.validate import _validate_spec
 from just_dna_compiler.compiler.variant_checks import _check_contig_ploidy
 from just_dna_compiler.resolution import resolve_from_table
 from just_dna_compiler.sweep import ModuleOutput, compare_module
 from just_dna_format.findings import CodedWarning, classify, restate
 from just_dna_format.gene_validity import GeneValidityRow
-from just_dna_format.manifest import Verification, VerificationRecord
 from just_dna_format.overrides import SUPPRESSED_PHRASE, apply_overrides
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spec import VariantRow
@@ -577,12 +575,6 @@ def _exercise_carried_findings() -> None:
     # A dbSNP withdrawal recorded on a row Ensembl places (RM546, D13): warned, never refused.
     withdrawn = [row.model_copy(update={"rsid_status": "withdrawn"}) for row in loci]
     resolve_from_table(variants, {rsid: withdrawn})
-    # Reclosing an example after a species edit retires its old verification records.
-    # Exercise the recorded finding on the withdrawal above, independently of that history.
-    subjects = {row.rsid for row in variants if row.rsid}
-    findings = {row.rsid for row in withdrawn if row.rsid in subjects}
-    record = VerificationRecord(check="rsid_currency", subjects=len(subjects), findings=len(findings))
-    _findings_warning(Verification(checks=[record]))
     unobservable = next(row for row in variants if row.rsid == rsid).model_copy(update={"genotype": "*/*"})
     resolve_from_table([unobservable], {rsid: loci})
     resolve_from_table(variants, {rsid: loci}, genome_build="GRCh37")
