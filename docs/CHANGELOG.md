@@ -53,7 +53,7 @@ naming RM601. Format moves only because the release record it carries gained thi
 - **Old-reader breaks:** none. No closed vocabulary gained a member and no public name is new.
 - **The release record** (`RELEASE_RECORDS["0.13.1"]`): the warnings axis moved in 2 of 24 reference modules,
   cyp2c9_warfarin_grch37 (RM636's "no fill ran") and hfe_compound_het (RM649's rewording), declared; no other axis
-  moved. RM664 reaches no reference module, since none carries an authority key.
+  moved. RM664 changes only a compile given authority keys to strip, which the sweep does not pass.
 - **The derivation record** (`DERIVATION_RECORDS["0.13.1"]`): one corrected derivation, `resolution.csv` (RM602).
   `needs_rederive("0.13.0", "0.13.1", table)` is `False` for every other table. RM651 corrects no row written before:
   no real reply has carried a malformed value.

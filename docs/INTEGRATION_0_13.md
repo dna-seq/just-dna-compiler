@@ -297,8 +297,9 @@ closed member is new and no public name is added, so no reader breaks. What a co
 
 `RELEASE_RECORDS["0.13.1"]` declares one moved axis, `warnings`, in two reference modules: cyp2c9_warfarin_grch37
 (RM636's new finding) and hfe_compound_het (RM649's rewording). The warnings axis is outside the recompile drivers,
-so `needs_recompile(stamp, "0.13.1")` answers no move; recompile a module RM664 reaches (an authority key beside a
-non-default build or defaults) to recover its unstamped signature.
+so `needs_recompile(stamp, "0.13.1")` reports `warnings` moved with `output_differs` `False`. RM664 is invisible to
+the sweep, which passes no authority keys: recompile a module compiled with them (`--strip-identity` or
+`authority_keys=`) to recover its unstamped signature.
 `DERIVATION_RECORDS["0.13.1"]` declares one corrected derivation, `resolution.csv` (RM602), so
 `needs_rederive("0.13.0", "0.13.1", "resolution.csv")` is `True` and every other table answers `False`.
 

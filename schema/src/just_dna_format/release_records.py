@@ -2300,7 +2300,7 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
                 kind="addition",
                 detail=(
                     "RM636: `haplotype_site_without_ref` now fires where a skipped fill leaves a needed reference "
-                    "empty, once per module, saying \"no fill ran\": cyp2c9_warfarin_grch37 names its two CYP2C9 "
+                    'empty, once per module, saying "no fill ran": cyp2c9_warfarin_grch37 names its two CYP2C9 '
                     "sites. The code is not new, so no reader breaks; the warnings axis stays outside the recompile "
                     "drivers."
                 ),
@@ -2311,9 +2311,9 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
                 target="compilation.warnings",
                 kind="addition",
                 detail=(
-                    "RM649: `diplotype_phase_ambiguous` qualifies \"a phased consumer resolves it\" with \"where the "
-                    "sites share one phase set\"; hfe_compound_het carries the reworded finding (`carried`, same "
-                    "code)."
+                    'RM649: `diplotype_phase_ambiguous` qualifies "a phased consumer resolves it" with "where the '
+                    'sites share one phase set"; hfe_compound_het carries the reworded finding, same code, which the '
+                    "sweep reads as one finding removed and one added."
                 ),
                 item="RM649",
             ),
@@ -2322,9 +2322,10 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "24 reference module(s) compiled under 0.13.0 and 0.13.1 from one spec root, so the compiler is the "
             "only variable; modules moved per axis: content_signature 0/24, manifest_fields 0/24, parquet_bytes "
             "0/24, parquet_schema 0/24, warnings 2/24. The warnings are cyp2c9_warfarin_grch37 (RM636) and "
-            "hfe_compound_het (RM649). RM664 reaches no reference module, since none carries an authority key; "
-            "RM632 and RM655 reword findings no reference module carries; RM635's recount leaves cpic_gene_pairs' "
-            "`haplotype_site_without_ref` as it was, since no row there is refused; RM657's wording reaches no "
+            "hfe_compound_het (RM649). RM664 changes only a compile given authority keys to strip, and the sweep "
+            "passes none. cyp2c9_warfarin_grch37's `positional_rows_unjoinable` and cpic_gene_pairs' "
+            "`haplotype_site_without_ref` findings read the same on both sides (RM632, RM635); no module carries "
+            "`source_row_unused` or `source_terms_unrecorded` (RM655). RM657's wording reaches no "
             "`manifest.verification.checks` until a module is re-enriched, and none was. The rest are enricher-only."
         ),
     ),
