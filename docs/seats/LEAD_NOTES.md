@@ -1,47 +1,46 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last edited 2026-12-24 08:56 UTC (main into 0.14 and every build branch); rewritten 07:53 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 10:15 UTC; previously 07:53 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-24 08:00 UTC** (reset at ~380k; everything pushed; the 05:37 state is in git at 1fa5ac03).
+**State at 2026-12-24 10:15 UTC** (reset at ~400k; everything pushed; the 08:00 state is in git at 78b2f1db).
 The person is away (unattended); no question of the lead's is open in chat or on the desk. uv:
 `UV_CACHE_DIR=$HOME/.cache/uv` and `uv run --no-sync --offline`. Reviews in `data/interim/review-014-*.md`; round items
 in `data/interim/items014/item-<rm>-rN.md`. A round's brief: `head -85` of the worktree's `data/interim/brief.md` plus
 the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-file data/interim/codex-out/014-<rm>-rN`.
 
-- **0.13.1 is published** (D3, 2026-12-24 07:4x UTC): tag `v0.13.1` on 12949e7a, GitHub release up, six SHA-256 match
-  PyPI, docs marked (c439dd6e), README (a02dbec1), pm told and announced (654611905, 654611978), hold lifted. The cut
-  and rm676 worktrees are unlocked. **Open from the after-publish formula:** none needed beyond these (a patch takes
-  no docs refresh subagent; README was the one live sentence).
-- **Main now carries 0.13.2's first item, RM676** (landed 0da99964). RM677 filed (9a09e493, rm533's F2, a minor, the
-  pm sizes it).
-- **No version bump on 0.14** (the pm, 654582704). The pm's `docs/PREVIEW_0_14.md` and its nav line go at the 0.14 cut.
+- **0.13.1 is published** (2026-12-24, tag `v0.13.1` on 12949e7a). Main carries RM676 for 0.13.2. Kit pin v0.1.411
+  (moved 2026-12-24 ~09:40 UTC; vendored triage tools equal the kit's).
+- **No version bump on 0.14** (the pm, 654582704). The pm's `docs/PREVIEW_0_14.md` is on main and in the nav already.
 - **Keep 20068926, 242dc246, 29e8eb90 reachable on origin until 0.14 is published** (the pm, 654583925, D34's preview
   pins them): never delete build/014-rm652, build/014-rm667 or 0.14 on origin before then.
-- **Main is merged into 0.14** (f4df93f4, pushed 2026-12-24 ~08:15 UTC: RM651's withheld UIDs kept beside RM633's
-  `SummaryAnswers`; RM661's empty conclusion over RM620's stub). **Every build branch but rm667 has origin/0.14 merged
-  in and pushed** (08:20-08:55 UTC). Hand merges worth knowing: rm594 folds RM636's `refused` into its
-  `_haplotype_sites` walk; rm652 drops its unstripped-YAML signature fallback (RM664 fixed exactly that) and keeps
-  species in `_signature_for_config`; rm533's mirrored-genotype preview runs only where the fill applies (`applied`).
-  **rm667's merge was aborted**: it hits rm652's load/pipeline conflict again, so merge 0.14 into it after rm652 lands.
-  ROADMAP conflicts that keep-both refuses: `.claude/section-merge.py` (a 3-way merge per `#`/`## ` section; a section
-  both sides changed is reported and kept as ours, so read those by hand). **014-rm594 accepting** since 08:36 UTC.
-- **Per item, what is next** (2026-12-24 08:00 UTC):
-  - **014-rm652** ready for acceptance (343f69aa, 7a01c3c1, 242dc246; see git log for the round's detail).
-  - **014-rm667** r6 committed and pushed (085cba59: the four handler sites typed, the guard names what it cannot
-    place, the near-miss hint). Ready for acceptance; lands after rm652.
-  - **014-rm533** r6 reviewed to **land** (review-014-rm533-r6.md: rulings met, census equal on every row: 18,908 /
-    18,960 / 18,990, 82 carriers at 18 rsIDs, p13's 30). F1/F3/F4 fixed (72a05678). At landing: RM673's status line,
-    `**Residuals** RM674, RM677` (RM677 must mention RM533 back: it does). Q1 left (the lead's call).
-  - **014-rm496** r4 (a0bec906), **014-rm609** r3 (dbe5bbf0), **014-rm672** (9a5ecd4d + f8070323), **014-rm668**
-    (433559be + 534d7329), **014-rm625** (7f9bee1a): acceptance queue.
+- **Main is merged into 0.14** (f4df93f4, ~08:15 UTC). **Every build branch but rm667 has origin/0.14 merged in and
+  pushed** (08:20-08:55 UTC), each with its touched tests run. Hand merges worth knowing: rm594 folds RM636's `refused`
+  into its `_haplotype_sites` walk; rm652 drops its unstripped-YAML signature fallback (RM664 fixed exactly that) and
+  keeps species in `_signature_for_config`; rm533's mirrored-genotype preview runs only where the fill applies.
+  **rm667's merge was aborted on purpose**: it hits rm652's load/pipeline conflict again, so merge 0.14 into it after
+  rm652 lands. ROADMAP blocks keep-both refuses: `.claude/section-merge.py` (b3dfa549), then read any section it
+  reports as changed on both sides by hand (rm533's RM533 entry needed the pm's paragraphs put back).
+- **Per item, what is next** (10:15 UTC):
+  - **014-rm594 accepting, run 2** (started 10:13 UTC). Run 1 was red on two of rm594's own misses, both fixed in
+    f8524587: `diplotype_pairs` unclassified in `upload.COMPILATION_COMPARED`, and the 0.8.10
+    byte golden lacking RM592's `missing_ref_count` (now a declared substitution derived from the golden's
+    `resolution.csv`). If green: land on 0.14 with `.claude/land-build.sh`, then the next in the queue.
+  - **014-rm652**: merged and fixed (5cce8eb7: the species authority-key test pins RM664's rule;
+    `_authored_contig_errors` in `check_paths.PREFLIGHT_ONLY`; the resolution-matrix fixture states its build, since
+    `missing_genome_build` is not lap-stable by design: reverse always writes the build). Touched tests green.
+  - **014-rm533** merged (237bf204), 1390 touched tests green. At landing: RM673's status line,
+    `**Residuals** RM674, RM677`. Q1 left (the lead's call).
+  - **014-rm667** r6 (085cba59): merge 0.14 after rm652 lands, then accept.
+  - **014-pgs**, **rm642**, **rm665**, **rm496**, **rm658**, **rm668**, **rm625**, **rm609**, **rm672**: merged and pushed,
+    waiting their acceptance. **Expect reds like rm594's**: no Codex build here had a full suite before; run 1 is the first.
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
   the `builds` watcher says when one ends). Land 014-* on 0.14 with `.claude/land-build.sh WT TARGET_WT MSGFILE
   PATH...`; ff `.worktrees/014` to `origin/0.14` first, push `git push origin HEAD:0.14`; rerun the merge's touched
-  tests to a file, test `$?`, push. **Merge main into 0.14 first** (RM668's entry, RM672, RM674, 0.13.1's patches).
-  Order: 014-rm594 (60ad749d), 014-pgs (a9b43d10 + 5d29305e), 014-rm642 (1eecb11a), 014-rm665 (c4899e76), 014-rm496,
+  tests to a file, test `$?`, push. Main is in 0.14 (f4df93f4); merge it again only if main moves.
+  Order: 014-rm594, 014-pgs, 014-rm642 (1eecb11a), 014-rm665 (c4899e76), 014-rm496,
   014-rm658 + RM668 from `build/014-rm668`, 014-rm625, 014-rm609, 014-rm672 right after rm668, 014-rm652, 014-rm667,
   then 014-rm533.
 - **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it):**
