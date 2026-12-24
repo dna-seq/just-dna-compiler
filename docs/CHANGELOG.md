@@ -72,13 +72,9 @@ Citation lookup with `literature` still runs. For every module, including human 
 `enrich` now prints the unresolved total and a capped list of examples, as in
 `unresolved: 2 (rs2152382691, rs332)`.
 
-## 2026-12-23 — RM666: variants can name their assembly's chromosomes (a minor, for 0.14)
 
-Dog, cat, cattle, horse and mouse modules accept the contigs recorded for their assembly.
-Validate and compile check the same set before writing anything. A dog row on chromosome
-30 and a cat row on A1 now round-trip. Human and unknown builds keep the human limit.
 
-## 2026-12-23 — RM652: a module can state its species and readers recognize legacy human modules (a minor, for 0.14)
+## 2026-12-24 — RM652: a module can state its species and readers recognize legacy human modules (a minor, for 0.14)
 
 Authors can give an NCBI taxon id in `species` and a display label in `species_name`.
 Validate and compile refuse an id that disagrees with a known assembly. An unknown spelling
@@ -87,6 +83,36 @@ state both keys. The manifest and reverse preserve the stated species and label.
 Only a stated id other than 9606 enters `content_signature`. Readers ask `manifest.module_species`
 for the stated id, the human default for an absent or pre-0.14 compiler stamp, the assembly's
 taxon or an unknown answer, in that order.
+
+A dog study on `chr30` now joins the variant on `30`. All tables and coordinate keys use
+the same spelling (RM666). Human contig errors again quote each authored cell and its line.
+Two alleles on MT warn for any species, and a non-human Y without a pseudoautosomal table
+gets an undecidable finding. Unknown builds show every spelling and suggest a case match
+first. Species lookup reads pre-releases as their release and quotes malformed stamps in full.
+
+Validate and compile now tell authors to run `close` again if they add `species` to a closed
+module. A module published before 0.14 needs no edit because it already reads as human.
+
+`needs_recompile` and `release_version` again refuse a stamp such as `0.14.0rc1`. Only
+`module_species` reads it as 0.14.0. The missing species warning limits the advice
+about leaving a published module alone to human builds. A shifted CSV row gets one
+diagnosis, even when the extra cell looks like an invalid chromosome.
+
+The reference examples were re-verified online: their `artifact.digest` moves on 18 of 25, their
+`content_signature` on none, and the same 18 now carry a `dataset_currency` finding that `validate` and `compile` print.
+
+## 2026-12-23 — RM666: variants can name their assembly's chromosomes (a minor, for 0.14)
+
+Dog, cat, cattle, horse and mouse modules accept the contigs recorded for their assembly.
+Validate and compile check the same set before writing anything. A dog row on chromosome
+30 and a cat row on A1 now round-trip. Human and unknown builds keep the human limit.
+
+## 2026-12-23 — RM647: dbSNP history declares how both tables compare rsIDs (a minor, for 0.14)
+
+The registry can read the same `KEY_COMPARES` entry the local reader uses for each of
+`merged.rs` and `unsupported.rs`. Both compare the number in an rsID with the stored `BIGINT`
+and return the row under the requested spelling. This also keeps DuckDB from rounding
+`rs345.1` into a match for rs345. The lane stays local.
 
 ## 2026-12-23 — RM587: selector counts join the ordinary meta rows even among rules (a minor, for 0.14)
 
@@ -149,12 +175,102 @@ option for other numeric fields or pass their names as `packed` to `draft_model_
 checks that the bounds contain the estimate, counts the intervals read and writes only the estimates.
 A lone standard error in brackets still costs the row. The default reading is unchanged.
 
-## 2026-12-23 — RM647 part 1: the dbSNP history lane reads a bare number as the rsID it names (a patch)
+## 2026-12-24 — RM676: SCHEMAS states how a `jdf1` coefficient is spelled, and prints the vector's bytes (a patch, for 0.13.2)
 
-`dbsnp_history._lookup` dropped the first two characters of whatever it was asked, so `12345` answered rs345's
-record through `check_rsids`, `classify_rsid` and `lookup_variant` (the registry met it in production). It now
-reads an asked id as every other keyed reader does, so `12345`, `RS12345` and ` rs12345` are rs12345. Declaring
-the compare in `KEY_COMPARES` (parts 2 and 3) stays for 0.14.
+SCHEMAS said a `jdf1` fingerprint renders numbers "in canonical decimal form", which reads as `0`, `1`
+and `0.00001`. The bytes hash Python's float repr: 0 and -0 are `0.0`, 1 is `1.0`, 0.00001 is `1e-05`,
+1e16 is `1e+16`, and `start` is a plain integer. A second implementation written from the old sentence
+got another digest for every score with a whole-number or very small weight. The paragraph now says how
+each slot is written and prints the pinned vector's exact bytes beside its digest; a test hashes those
+bytes from the page with plain SHA-256, so the page cannot drift from the pin. No digest changes:
+`jdf1` is frozen.
+
+## 2026-12-24 — `v0.13.1`: format, compiler, enricher 0.13.1 (a patch, on `main`)
+
+**Cut on 2026-12-24** on `cut/0.13.1` off `main`, merged at `12949e7a`, **published** to PyPI on 2026-12-24 (the lead,
+under D3), tag `v0.13.1`; the six files' SHA-256 match PyPI's. Sixteen items since 0.13.0: RM651 (0.13.0's known issue: one malformed
+reply no longer costs a whole gnomAD or E-utilities call), RM664 (a registry-stamped module's `content_signature`),
+RM602 (a study lead's placement kept across `enrich --offline`), five compiler warnings explained (RM632, RM635, RM636,
+RM649, RM655), RM603, RM657, RM662 (S256), RM659 (S255), RM661, RM419, RM654 and RM645, plus the 0.13.0 derivation record
+naming RM601. Format moves only because the release record it carries gained this release's entry.
+
+- **Versions and floors (one number per cut):** format 0.13.1, compiler 0.13.1, enricher 0.13.1; floors compiler `just-dna-format>=0.13.1`, enricher `just-dna-format>=0.13.1`, enricher `just-dna-compiler>=0.13.1`, enricher `just-dna-compiler[compat]>=0.13.1`. No third-party floor moved. PyPI's latest at the cut is 0.13.0 for all three.
+- **Old-reader breaks:** none. No closed vocabulary gained a member and no public name is new.
+- **The release record** (`RELEASE_RECORDS["0.13.1"]`): the warnings axis moved in 2 of 24 reference modules,
+  cyp2c9_warfarin_grch37 (RM636's "no fill ran") and hfe_compound_het (RM649's rewording), declared; no other axis
+  moved. RM664 changes only a compile given authority keys to strip, which the sweep does not pass.
+- **The derivation record** (`DERIVATION_RECORDS["0.13.1"]`): one corrected derivation, `resolution.csv` (RM602).
+  `needs_rederive("0.13.0", "0.13.1", table)` is `False` for every other table. RM651 corrects no row written before:
+  no real reply has carried a malformed value.
+- **Known issues:** INTEGRATION_0_13 § 4 stands, with RM651 marked fixed.
+- **Residuals:** none from the sixteen; RM676 (a docs patch the pm placed in 0.13.1 if ready) was not built
+  before the cut and goes to the next patch.
+- **Gates at the cut:** the full suite on the cut branch (12900 passed, 157 skipped; three red: the two tests
+  reading the unfilled gates line, and `test_every_residual_is_homed` on seven moved entries' `none.`, fixed in the next
+  commit and every test reading the release record, the changelog, the upgrade note or the history rerun green there);
+  the release sweep's gate; ruff, ruff format, mypy, the key type gate and the strict docs build green.
+
+## 2026-12-23 — RM664: a registry-stamped module keeps its content signature through reverse (a patch, for 0.13.1)
+
+`compile_module` now hashes the authored rows with the build and defaults it validated after stripping
+the supplied authority keys. Previously, a key such as `module.namespace` could make the hash use
+GRCh38 or the format's variant defaults. Recompile affected modules to recover the same
+`content_signature` as the unstamped spec. The parquet bytes stay the same.
+
+## 2026-12-24 — RM661: a drafted scored outcome's conclusion is left empty (a patch, for 0.13.1)
+
+`draft-model-terms` (`prs_supplement_draft.draft_model_terms`) no longer writes a `<<REPLACE>>`
+placeholder into the `identity` outcome's `conclusion`. A scored outcome may not assert a finding, so
+the placeholder protected no decision and every author deleted it by hand. A complete draft now
+validates without that edit. The compiler scaffold already left the cell empty, and its tests now
+say so; an unfilled conclusion on a claim still blocks compilation. A re-draft over a module whose
+outcome row still holds the old placeholder matches it as before and adds nothing.
+
+## 2026-12-23 — RM651: gnomAD and E-utilities keep readable answers across batches (a patch, for 0.13.1)
+
+A malformed record now withholds just its subject, including on E-utilities replay. A readable
+absence counts as an answer. With no readable subject the client still raises its own error.
+The literature pass warns in both modes and refuses a partial PubMed reply under `strict`.
+Best effort keeps existing pins and can still retry fulltext and fill supplement flags.
+An omitted dbSNP record supplies no placement witness. Currency checks consult history,
+count every requested rsID in a partial check and warn about those still unanswered.
+A repeat request for only unreadable UIDs raises `EutilsError`.
+The gene pass and its command distinguish unanswered requests from confirmed absences.
+Strict mode raises `GeneMetricsUnavailable` for unanswered constraint requests.
+The frequency pass names unanswered alleles separately and bounds the examples in both modes.
+gnomAD reads the exception chain when recording why a subject went unanswered.
+A non-text seqrepo interval in the answer store warns and leaves the VRS id unset.
+When a proxy lacks the full window, VRS can still mint the id from shorter slices.
+Ensembl prefers a readable direct match even if a malformed neighbour names it as a synonym.
+Other names of the malformed record are withheld without a GET.
+
+## 2026-12-23 — RM645: the supplement draft test checks each empty map separately (a patch, for 0.13.1)
+
+The group and group-kind assertions now type-check. The same sweep separated the re-asked and
+re-derived lists and the comparisons of report keys with their frozen vocabularies. Tests only.
+
+## 2026-12-23 — RM654: gene and trait hints report an unavailable service in one line (a patch, for 0.13.1)
+
+When HGNC or OLS4 cannot answer, `hint gene` and `hint trait` name the service on stderr, say the
+status is unknown, include the service error and exit 1. The commands still require a live lookup.
+
+## 2026-12-23 — RM419: the resolver and LD client share Ensembl’s request budget (a patch, for 0.13.1)
+
+At their default interval the two clients now use one pacing gate per process for `rest.ensembl.org`.
+GRCh37 clients share their own host’s gate. An injected gate still takes precedence.
+
+## 2026-12-23 — RM632, RM635, RM636, RM649, RM655: compiler warnings explain placement, reference gaps, phase and licensing (a patch, for 0.13.1)
+
+`positional_rows_unjoinable` keeps “have no chrom+start”. It counts missing placements, several
+loci, an allele that fits none, a conflicting authored cell and an undecided spelling separately
+(RM632). `haplotype_site_without_ref` excludes refused rows even when `variants.csv` shares
+a withdrawn rsID with a haplotype (RM635). It says “no fill
+ran” once per module when a skipped fill leaves a needed reference empty. A header-only table
+gets “resolution.csv was read and holds no rows” instead (RM636).
+`diplotype_phase_ambiguous` qualifies “a phased consumer resolves it” with “where the sites share
+one phase set” (RM649). `source_row_unused` and `source_terms_unrecorded` name the roster
+the compiler read, `licensing.csv` or the deprecated `sources.csv`, and show up to three names
+beside the total (RM655). The warning codes and the compiled tables stay the same.
 
 ## 2026-12-23 — RM602: `enrich` keeps placements used only by a study lead (a patch, for 0.13.1)
 
@@ -477,6 +593,13 @@ softer or stronger one. A lay wording may give an action aimed at a professional
 leaves detail to the detailed wording. No value, check or key changes.
 
 
+
+## 2026-12-23 — RM647 part 1: the dbSNP history lane reads a bare number as the rsID it names (a patch)
+
+`dbsnp_history._lookup` dropped the first two characters of whatever it was asked, so `12345` answered rs345's
+record through `check_rsids`, `classify_rsid` and `lookup_variant` (the registry met it in production). It now
+reads an asked id as every other keyed reader does, so `12345`, `RS12345` and ` rs12345` are rs12345. Declaring
+the compare in `KEY_COMPARES` (parts 2 and 3) stays for 0.14.
 
 ## 2026-12-22 — S245: `RsidStatus.live_asked` says that `True` includes a stored answer (docs only, for the next enricher patch)
 

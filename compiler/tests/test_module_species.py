@@ -4,6 +4,7 @@ import json
 import shutil
 from pathlib import Path
 
+import polars as pl
 import pytest
 import yaml
 from just_dna_compiler.compiler import (
@@ -17,6 +18,7 @@ from just_dna_compiler.compiler import (
 from just_dna_format import integrity, manifest, spelling
 from just_dna_format.base import field_vocabularies
 from just_dna_format.manifest import ModuleManifest, read_manifest
+from just_dna_format.release_records import release_version
 from pydantic import ValidationError
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
@@ -109,7 +111,8 @@ def test_unknown_build_is_never_a_refusal(tmp_path: Path, strict: bool, species:
         warnings = [w for w in result.warnings if "unknown genome_build 'unlisted'" in w]
         assert len(warnings) == 1
         assert f"Known spellings ({len(spelling.ASSEMBLIES)})" in warnings[0]
-        assert "more)" in warnings[0]
+        assert ", ".join(sorted(spelling.ASSEMBLIES)) in warnings[0]
+        assert "did you mean" not in warnings[0]
     saved.compilation.compiler_version = "0.14.0"
     answer = manifest.module_species(saved)
     assert (answer.species, answer.source) == (species, "unknown" if species is None else "stated")
@@ -125,7 +128,37 @@ def test_known_builds_and_exact_spelling(tmp_path: Path) -> None:
         answer = manifest.module_species(saved)
         assert (answer.species, answer.source) == (assembly.taxon, "genome_build")
         assert saved.species is None
-    assert _UNKNOWN in validate_spec(_spec(tmp_path / "alias", genome_build="grch38")).warnings_summary
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("build", ["GRCh37", "CanFam3.1", "unlisted"])
+def test_missing_species_advises_when_to_close_again(tmp_path: Path, build: str, strict: bool) -> None:
+    spec = _spec(tmp_path / "spec", genome_build=build)
+    advice = (
+        "Add the NCBI taxon id of your organism."
+        if build == "unlisted"
+        else f"Add 'species: {spelling.ASSEMBLIES[build].taxon}' or the NCBI taxon id for your organism."
+    )
+    expected = (
+        f"module_spec.yaml: missing species. {advice} "
+        "If the module was closed, run 'close' again after the edit."
+    )
+    if build == "GRCh37":
+        expected += " A module published before 0.14 needs no edit because it already reads as human."
+    checked = validate_spec(spec, strict=strict)
+    compiled = compile_module(spec, tmp_path / "out", strict=strict)
+    assert checked.valid and compiled.success, (checked.errors, compiled.errors)
+    saved = read_manifest(tmp_path / "out" / "manifest.json")
+    for report in (checked, compiled, saved.compilation):
+        assert expected in report.warnings
+
+
+def test_unknown_build_suggests_case_match_first(tmp_path: Path) -> None:
+    report = validate_spec(_spec(tmp_path / "alias", genome_build="grch38"))
+    assert _UNKNOWN in report.warnings_summary
+    assert any(
+        "unknown genome_build 'grch38', did you mean 'GRCh38'? Known spellings" in w for w in report.warnings
+    )
 
 
 def test_species_source_is_closed(compiled_example: ModuleManifest) -> None:
@@ -184,7 +217,7 @@ def test_species_round_trip(tmp_path: Path, fields: dict[str, object]) -> None:
 
 
 @pytest.mark.parametrize("stated", [False, True])
-def test_injected_authority_keys_preserve_legacy_identity_and_new_taxa(tmp_path: Path, stated: bool) -> None:
+def test_injected_authority_keys_keep_the_unstamped_identity(tmp_path: Path, stated: bool) -> None:
     fields = {"species": 9606} if stated else {}
     spec = _spec(tmp_path / "spec", **fields)
     clean = content_signature(spec)
@@ -192,16 +225,14 @@ def test_injected_authority_keys_preserve_legacy_identity_and_new_taxa(tmp_path:
     data = yaml.safe_load(path.read_bytes())
     data["module"]["namespace"] = "curator"
     path.write_text(yaml.safe_dump(data))
-    # Earlier compilers hashed the unstripped input, using the YAML fallback. A new species
-    # statement has no legacy digest and must survive stripping and reverse on its own build.
-    expected = clean if stated else integrity.content_signature(*spec_tables(spec))
+    # RM664: the compile hashes under the config it validated after stripping, so a registry key
+    # moves neither the digest nor, with RM652, the stated species. Reverse drops the key again.
     result = compile_module(spec, tmp_path / "out", authority_keys={"namespace"})
     if not result.success or result.manifest is None:
         pytest.fail(str(result.errors))
-    assert result.manifest.content_signature == expected
-    if stated:
-        reverse_module(tmp_path / "out", tmp_path / "rev")
-        assert content_signature(tmp_path / "rev") == expected
+    assert result.manifest.content_signature == clean
+    reverse_module(tmp_path / "out", tmp_path / "rev")
+    assert content_signature(tmp_path / "rev") == clean
 
 
 def test_unknown_empty_build_stays_unknown_on_reverse(tmp_path: Path) -> None:
@@ -226,7 +257,9 @@ def test_empty_build_cannot_become_a_human_inference(tmp_path: Path) -> None:
     assert manifest.module_species(second).source == "unknown"
 
 
-@pytest.mark.parametrize("version", [None, "", "0.9.0", "just-dna-compiler 0.13.99", "0.14.0", "1.0.0"])
+@pytest.mark.parametrize(
+    "version", [None, "", "   ", "0.9.0", "just-dna-compiler 0.13.99", "0.14.0", "1.0.0"]
+)
 @pytest.mark.parametrize("build", ["CanFam3.1", "unlisted"])
 def test_species_precedence(compiled_example: ModuleManifest, version: str | None, build: str) -> None:
     module = compiled_example.model_copy(deep=True, update={"genome_build": build, "species": None})
@@ -239,6 +272,36 @@ def test_species_precedence(compiled_example: ModuleManifest, version: str | Non
     assert (answer.species, answer.source) == expected
     stated = manifest.module_species(module.model_copy(update={"species": 9615}))
     assert (stated.species, stated.source) == (9615, "stated")
+
+
+@pytest.mark.parametrize("suffix", ["a1", "b2", "rc1", ".dev2", "rc1.dev2"])
+def test_only_species_uses_the_release_of_a_prerelease(compiled_example: ModuleManifest, suffix: str) -> None:
+    module = compiled_example.model_copy(deep=True, update={"genome_build": "CanFam3.1", "species": None})
+    stamp = f"just-dna-compiler 0.14.0{suffix}"
+    module.compilation.compiler_version = stamp
+    answer = manifest.module_species(module)
+    assert (answer.species, answer.source) == (spelling.ASSEMBLIES[module.genome_build].taxon, "genome_build")
+    with pytest.raises(ValueError) as caught:
+        release_version(stamp)
+    assert repr(stamp) in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    "stamp",
+    [
+        "just-dna-pipelines 2.1",
+        "just-dna-compiler",
+        "just-dna-compiler 0.6.6 (marketplace-server)",
+        "0.14",
+        "0.14.0rc1junk",
+    ],
+)
+def test_unreadable_stamp_quotes_whole_input(compiled_example: ModuleManifest, stamp: str) -> None:
+    module = compiled_example.model_copy(deep=True, update={"species": None})
+    module.compilation.compiler_version = stamp
+    with pytest.raises(ValueError, match="a compiler version stamp must end in MAJOR.MINOR.PATCH") as caught:
+        manifest.module_species(module)
+    assert repr(stamp) in str(caught.value)
 
 
 def test_hfe_published_signature(tmp_path: Path) -> None:
@@ -322,14 +385,110 @@ def test_build_rejects_foreign_contig(tmp_path: Path, build: str) -> None:
     assert not (tmp_path / "out").exists()
     assert validation.errors == compiled.errors
     if build in {"ARS-UCD2.0", "CanFam3.1"}:
-        assert any(build in error and repr(chrom) in error for error in validation.errors)
+        assert (
+            f"variants.csv line 2 [chrom]: Value error, chrom must be a contig of {build!r}, got: {chrom!r}"
+            in validation.errors
+        )
     else:
         assert any("chrom must be one of 1-22, X, Y, MT, got: '30'" in error for error in validation.errors)
 
 
+def test_dog_studies_join_their_variants(tmp_path: Path) -> None:
+    spec = _spec(tmp_path / "spec", genome_build="CanFam3.1", species=9615)
+    for name in ("variants.csv", "studies.csv"):
+        path = spec / name
+        path.write_text(path.read_text().replace("\n6,", "\nchr30,"))
+    first = _compile(spec, tmp_path / "out")
+    validation = validate_spec(spec, strict=True)
+    assert validation.valid, validation.errors
+    for report in (validation, first.compilation):
+        assert not any(
+            "Studies reference variants not in variants.csv" in w or "have no studies.csv row" in w
+            for w in report.warnings
+        )
+    for name in ("studies.parquet", "weights.parquet"):
+        assert set(pl.read_parquet(tmp_path / "out" / name, columns=["chrom"])["chrom"]) == {"30"}
+    reverse_module(tmp_path / "out", tmp_path / "rev")
+    second = _compile(tmp_path / "rev", tmp_path / "again")
+    assert first.content_signature == second.content_signature
+    assert first.artifact.digest == second.artifact.digest
+
+
+def test_resolved_foreign_contig_has_no_authored_chrom_to_quote(tmp_path: Path) -> None:
+    spec = shutil.copytree(_EXAMPLES / "hfe_hemochromatosis", tmp_path / "spec")
+    path = spec / "resolution.csv"
+    path.write_text(path.read_text().replace("rs776994377,rs776994377,6,", "rs776994377,rs776994377,chr30,"))
+    validation = validate_spec(spec)
+    compiled = compile_module(spec, tmp_path / "out")
+    assert not validation.valid and not compiled.success
+    assert validation.errors == compiled.errors
+    assert any(
+        e.startswith("variants.csv: chrom must be one of 1-22, X, Y, MT, got: '30'. A 'chr'/'CHR' prefix")
+        for e in validation.errors
+    )
+
+
+def test_shifted_row_has_only_the_loaders_diagnosis(tmp_path: Path) -> None:
+    spec = _spec(tmp_path / "spec", genome_build="GRCh38")
+    path = spec / "variants.csv"
+    header, first, *rest = path.read_text().splitlines()
+    assert header.startswith("chrom,")
+    path.write_text("\n".join([header, f"30,{first}", *rest]) + "\n")
+    errors = validate_spec(spec).errors
+    assert errors == compile_module(spec, tmp_path / "out").errors
+    (diagnosis,) = [error for error in errors if error.startswith("variants.csv line 2")]
+    assert "more values than header columns" in diagnosis
+    assert "check for a shifted or extra column" in diagnosis
+
+
+def test_build_error_survives_another_error_on_the_same_row(tmp_path: Path) -> None:
+    spec = _on_contig(tmp_path / "spec", "GRCh38", "chr30", None)
+    path = spec / "variants.csv"
+    path.write_text(path.read_text().replace(",A/A,", ",0/1,"))
+    errors = validate_spec(spec).errors
+    assert any("variants.csv line 2 [genotype]" in error for error in errors)
+    assert any("variants.csv line 2 [chrom]" in error and "'chr30'" in error for error in errors)
+
+
+@pytest.mark.parametrize("build", ["GRCh38", "unlisted"])
+def test_human_limit_keeps_every_authored_cell_and_location(tmp_path: Path, build: str) -> None:
+    spec = _spec(tmp_path / "spec", genome_build=build)
+    path = spec / "variants.csv"
+    header, *rows = path.read_text().splitlines()
+    cells = ("chr30", "23", "chr30")
+    authored = [f"{cell},{row.split(',', 1)[1]}" for cell, row in zip(cells, rows, strict=True)]
+    authored.insert(1, "39," + rows[1].split(",", 1)[1])
+    path.write_text("\n".join([header, *authored]) + "\n")
+    validation = validate_spec(spec)
+    compiled = compile_module(spec, tmp_path / "out")
+    assert validation.errors == compiled.errors
+    expected = [
+        f"variants.csv line {line} [chrom]: Value error, chrom must be one of 1-22, X, Y, MT, got: {cell!r}. "
+        "A 'chr'/'CHR' prefix is accepted and stripped, and 'M'/'chrM' is accepted as a spelling of MT; "
+        "an alt contig, scaffold, patch or decoy is not — this format keys on the primary assembly only"
+        for line, cell in zip((2, 4, 5), cells, strict=True)
+    ]
+    assert [e for e in validation.errors if "got: '39'" not in e and "chrom must be" in e] == expected
+    assert any(
+        "chrom must be one of 1-22, X, Y, MT, got: '39'. A non-human module may also use the contigs of its genome_build."
+        in e
+        for e in validation.errors
+    )
+
+
 @pytest.mark.parametrize("chrom", ["X", "Y", "MT"])
 @pytest.mark.parametrize("build,taxon", [("ROS_Cfam_1.0", 9615), ("ROS_Cfam_1.0", None), ("unlisted", 9615)])
-def test_no_human_ploidy_on_dog(tmp_path: Path, chrom: str, build: str, taxon: int | None) -> None:
+def test_dog_ploidy(tmp_path: Path, chrom: str, build: str, taxon: int | None) -> None:
     spec = _on_contig(tmp_path / "spec", build, chrom, taxon)
+    expected = {"X": set(), "Y": {"contig_ploidy_undecidable"}, "MT": {"contig_ploidy_mismatch"}}
     for report in (validate_spec(spec), _compile(spec, tmp_path / "out").compilation):
-        assert {"contig_ploidy_mismatch", "contig_ploidy_undecidable"}.isdisjoint(report.warnings_summary)
+        assert {code for code in report.warnings_summary if code.startswith("contig_ploidy_")} == expected[
+            chrom
+        ]
+        if chrom == "Y":
+            (warning,) = [w for w in report.warnings if "chrom=Y with two alleles" in w]
+            assert "has no pseudoautosomal table here" in warning
+            assert "whether two alleles are valid here could not be decided" in warning
+            assert "PAR1" not in warning and "PAR2" not in warning
+        if chrom == "MT":
+            assert any("chrom=MT is not diploid here" in w for w in report.warnings)

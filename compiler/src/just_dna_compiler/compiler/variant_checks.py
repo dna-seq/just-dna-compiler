@@ -9,7 +9,7 @@ from just_dna_format.base import ConclusionRegisters, derive_variant_key
 from just_dna_format.findings import CodedWarning
 from just_dna_format.keys import RowKey, row_key
 from just_dna_format.spec import VariantRow
-from just_dna_format.spelling import ASSEMBLIES, VALID_CHROMOSOMES
+from just_dna_format.spelling import ASSEMBLIES
 from just_dna_format.vrs import (
     builds_containing_position,
     contig_length,
@@ -241,11 +241,13 @@ def restamp_for_build(variants: list[VariantRow], genome_build: str) -> list[str
 
 def _check_variant_contigs(variants: list[VariantRow], genome_build: str) -> list[str]:
     """Only variants.csv has a closed chromosome vocabulary. Unknown builds keep the human limit."""
-    assembly = ASSEMBLIES.get(genome_build)
-    allowed = assembly.contigs if assembly is not None else VALID_CHROMOSOMES
-    invalid = sorted({v.chrom for v in variants if v.chrom is not None and v.chrom not in allowed})
-    requirement = "one of 1-22, X, Y, MT" if allowed == VALID_CHROMOSOMES else f"a contig of {genome_build!r}"
-    return [f"variants.csv: chrom must be {requirement}, got: {chrom!r}" for chrom in invalid]
+    errors: list[str] = []
+    for chrom in sorted({v.chrom for v in variants if v.chrom is not None}):
+        try:
+            VariantRow.validate_chrom(chrom, genome_build=genome_build)
+        except ValueError as exc:
+            errors.append(f"variants.csv: {exc}")
+    return errors
 
 
 def _check_contig_ploidy(
@@ -280,8 +282,6 @@ def _check_contig_ploidy(
     assembly = ASSEMBLIES.get(genome_build)
     if species is None and assembly is not None:
         species = assembly.taxon
-    if species is not None and species != 9606:
-        return []
     warnings: list[str] = []
     for row in variants:
         if row.chrom not in {"MT", "Y"} or not ("/" in row.genotype or "|" in row.genotype):
@@ -300,13 +300,17 @@ def _check_contig_ploidy(
             # `chrom` at all and never reaches here. The message therefore names the *build* rather
             # than inventing a missing coordinate, and asserts neither reading — the same shape the
             # `absent` rsID message uses.
+            advice = (
+                "whether two alleles are valid here could not be decided."
+                if species is not None and species != 9606
+                else "whether this locus is diploid could not be decided. Outside PAR1/PAR2 Y is hemizygous "
+                "and this should be a single allele (e.g. 'G'); inside them the genotype is right."
+            )
             warnings.append(
                 CodedWarning(
                     "contig_ploidy_undecidable",
                     f"{row.variant_key} genotype {row.genotype}: chrom=Y with two alleles on build "
-                    f"{genome_build!r}, which has no pseudoautosomal table here — so whether this locus "
-                    f"is diploid could not be decided. Outside PAR1/PAR2 Y is hemizygous and this should "
-                    f"be a single allele (e.g. 'G'); inside them the genotype is right.",
+                    f"{genome_build!r}, which has no pseudoautosomal table here — so {advice}",
                 )
             )
             continue

@@ -31,7 +31,7 @@ from just_dna_compiler.compiler import compile_module, content_signature, revers
 from just_dna_format.base import derive_variant_key
 from just_dna_format.vrs import derive_vrs_allele_id
 
-_YAML = "schema_version: '1.0'\nmodule:\n  name: demo\n  title: D\n  description: d\n  report_title: D\n"
+_YAML = "schema_version: '1.0'\nmodule:\n  name: demo\n  title: D\n  description: d\n  report_title: D\ngenome_build: GRCh38\n"
 _RES_HEADER = (
     "variant_key,rsid,chrom,start,ref,alts,genome_build,locus_index,source,status,"
     "rsid_alternates,fetched_at,authored_event,judged_coordinate,rsid_status,rsid_current,dbsnp_history_release\n"

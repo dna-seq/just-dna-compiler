@@ -230,10 +230,11 @@ just-dna-compiler compile reference_examples/apoe_klvs_meta ./apoe_klvs_meta
 ```
 
 ```text
+  warning: verification.json records 2 finding(s) across 1 check(s): dataset_currency (2 of 2). A finding is a disagreement between this module and a source, not a defect — the archive is the stale side often enough that this never fails a build. Read the record's `detail` for which rows, and record why the module is right in `provenance.json`'s `outranks` where it is.
   warning: 4 of 4 studies.csv rows state population without ancestry (e.g. rs429358 (PMID 31413261); rs7412 (PMID 31413261); rs10455872 (PMID 30642433) (+1 more)). Fill ancestry with the 1000 Genomes superpopulation codes the paper states. Several codes are allowed, and population keeps the text a code cannot say. A cohort no superpopulation covers stays uncoded by design and needs no edit.
   warning: 1 of 2 variants have no studies.csv row naming them by rsID or chrom:start:ref (e.g. rs2075650). Find a paper or drop the variant.
 compiled: apoe_klvs_meta
-digest: sha256:871e07660c592da0c37f9f0f729a45f9788082e82ccb291ad0996aeeab37bfc8
+digest: sha256:629a39e67f1644e10d5ea01d0820c9398525015134fcf3164dc211963d28d55e
 content_signature: sha256:79305ea43a8773e6325f73441b4c0858c3a7669565f8cdaf9f3e13a840a32663
 resolution_mode: best_effort  fully_resolved: True (over 6 variant row(s))
 resolution_signature: sha256:576b454c5050039c6c36f70cbfb1e5c2e91ffb38af5097167662a5636c283c00
@@ -341,9 +342,10 @@ just-dna-compiler compile reference_examples/metaprs_cad out/ --strict
 ```
 
 ```text
+  warning: verification.json records 3 finding(s) across 2 check(s): dataset_currency (2 of 2), rsid_currency (1 of 510). A finding is a disagreement between this module and a source, not a defect — the archive is the stale side often enough that this never fails a build. Read the record's `detail` for which rows, and record why the module is right in `provenance.json`'s `outranks` where it is.
   warning: model_terms.csv: 23 strand-ambiguous term(s) lack effect_allele_frequency: e.g. model 'metaprs_cad_supplement' phenotype None rs12027135; model 'metaprs_cad_supplement' phenotype None rs9309245; model 'metaprs_cad_supplement' phenotype None rs2861568 (+20 more).
 compiled: out
-digest: sha256:2f0e9f3c7a9331c205ca788295803f7568c88050146f6dc1b3dc7e37d2e20041
+digest: sha256:ee1ee4f38a569648f804f677d5becf8e318a9a848c5da580f16998145e3a340a
 content_signature: sha256:5339da2b43c3db4fb6425a37296ae8786221b39bff2274b3e8f8269e34c49316
 resolution_mode: None  fully_resolved: True (over 0 variant row(s))
 resolution_signature: sha256:e454e571877a14ea4aa1bce247c53809ee8d64486cef226c33174d04f36d7eaf
@@ -410,7 +412,7 @@ just-dna-compiler verify ./out --public-key 'GGorZF2yf8gKfK1XlPoh1c4toqVZmsxoNm3
 
 ```text
 verified: out
-digest: sha256:2356656945f4673e74a11f80d094d9f5034d0a6b85d0e8c80e0ced9b10f8d96c  files: 3
+digest: sha256:1327bdd9a9578c3e2796dbd30c24e6dd2c6721f598872ca2c0bc404902497976  files: 3
 signature: verified against the pinned key
 ```
 

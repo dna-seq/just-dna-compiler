@@ -1,5 +1,6 @@
 """`validate_spec` and the validation pass behind it, plus the overlay loader and its targets."""
 
+import csv
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -32,7 +33,7 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import RESERVED_FLAGS, StudyRow, VariantRow
-from just_dna_format.spelling import ASSEMBLIES, distinct_spellings, gene_key
+from just_dna_format.spelling import ASSEMBLIES, ASSEMBLY_CONTIGS, distinct_spellings, fold_chrom, gene_key
 from pydantic import BaseModel
 
 from just_dna_compiler.compiler.allele_checks import (
@@ -42,6 +43,7 @@ from just_dna_compiler.compiler.allele_checks import (
     _check_p_value_num,
     _check_study_effect_alleles,
     _check_symbolic_alleles,
+    _symbolic_findings,
 )
 from just_dna_compiler.compiler.binning_checks import (
     _check_binning_deprecations,
@@ -67,7 +69,13 @@ from just_dna_compiler.compiler.fact_checks import (
     _cross_check_opentargets,
     _cross_check_resolution,
 )
-from just_dna_compiler.compiler.load import _load_csv_rows, _load_yaml, load_authored_table
+from just_dna_compiler.compiler.load import (
+    _cells_as_loaded,
+    _load_csv_rows,
+    _load_yaml,
+    load_authored_table,
+    surplus_cells,
+)
 from just_dna_compiler.compiler.manifest import (
     _check_declared_license_agrees,
     _check_license_gate,
@@ -343,6 +351,27 @@ def validate_spec(
     )[0]
 
 
+def _authored_contig_errors(path: Path, *, genome_build: str) -> list[str]:
+    """Recover the loader's locations and original spellings on a build or row refusal.
+
+    Loaded rows have already lost both the prefix and any rows that failed another field's
+    validation. A contig outside the union already has the loader's own field error.
+    """
+    errors: list[str] = []
+    with path.open(encoding="utf-8", newline="") as stream:
+        for line, raw in enumerate(csv.DictReader(stream), start=2):
+            if surplus_cells(raw):
+                continue
+            cell = _cells_as_loaded(raw).get("chrom")
+            if fold_chrom(cell) not in ASSEMBLY_CONTIGS:
+                continue
+            try:
+                VariantRow.validate_chrom(cell, genome_build=genome_build)
+            except ValueError as exc:
+                errors.append(f"variants.csv line {line} [chrom]: Value error, {exc}")
+    return errors
+
+
 def _validate_spec(
     spec_dir: Path,
     authority_keys: Iterable[str] | None = None,
@@ -355,6 +384,7 @@ def _validate_spec(
     provenance_file: Path | None = None,
     logo_file: Path | None = None,
     readme_file: Path | None = None,
+    refused: dict[str, set[int]] | None = None,
 ) -> tuple[ValidationResult, list[str]]:
     """`validate_spec`'s body, plus the findings list the result cannot carry back out.
 
@@ -456,14 +486,18 @@ def _validate_spec(
         assembly = ASSEMBLIES.get(declared_build)
         taxon = assembly.taxon if assembly is not None else None
         if config.species is None:
-            example = taxon if taxon is not None else 9606
-            all_warnings.append(
-                CodedWarning(
-                    "missing_species",
-                    f"module_spec.yaml: missing species. Add 'species: {example}' "
-                    "or the NCBI taxon id for your organism.",
-                )
+            advice = (
+                f"Add 'species: {taxon}' or the NCBI taxon id for your organism."
+                if taxon is not None
+                else "Add the NCBI taxon id of your organism."
             )
+            message = (
+                f"module_spec.yaml: missing species. {advice} "
+                "If the module was closed, run 'close' again after the edit."
+            )
+            if taxon == 9606:
+                message += " A module published before 0.14 needs no edit because it already reads as human."
+            all_warnings.append(CodedWarning("missing_species", message))
         if "genome_build" not in config.model_fields_set:
             all_warnings.append(
                 CodedWarning(
@@ -473,11 +507,14 @@ def _validate_spec(
                 )
             )
         if taxon is None:
+            names = sorted(ASSEMBLIES)
+            match = next((name for name in names if name.casefold() == declared_build.casefold()), None)
+            suggestion = f", did you mean {match!r}?" if match else "."
             all_warnings.append(
                 CodedWarning(
                     "unknown_genome_build",
-                    f"module_spec.yaml: unknown genome_build {declared_build!r}. "
-                    f"Known spellings ({len(ASSEMBLIES)}): {_examples(sorted(ASSEMBLIES))}. "
+                    f"module_spec.yaml: unknown genome_build {declared_build!r}{suggestion} "
+                    f"Known spellings ({len(names)}): {', '.join(names)}. "
                     "Check the spelling. The format cannot verify the species for this build.",
                 )
             )
@@ -502,7 +539,8 @@ def _validate_spec(
             variants_path, VariantRow, "variants.csv", genome_build=declared_build
         )
         all_errors.extend(var_errors)
-        all_errors.extend(_check_variant_contigs(variants, declared_build))
+        if var_errors or _check_variant_contigs(variants, declared_build):
+            all_errors.extend(_authored_contig_errors(variants_path, genome_build=declared_build))
         all_warnings.extend(var_warnings)
         if var_errors or not variants:
             not_fully_read.add("variants.csv")
@@ -513,6 +551,8 @@ def _validate_spec(
 
     # Validate each present 0.4 table kind against its model.
     kind_row_counts: dict[str, int] = {}
+    if refused is None:
+        refused = {}
     loaded_kinds: dict[str, list[BaseModel]] = {}
     kinds: tuple[tuple[str, str, type[BaseModel]], ...] = TABLE_KINDS
     for csv_name, _parquet, model in kinds:
@@ -534,7 +574,9 @@ def _validate_spec(
         elif not kind_errors:
             # Table-level coherence (bin overlap/gap, single sentinel, duplicate keys) — only when
             # every row validated, so the checks run on a complete, trustworthy set.
-            tbl_errors, tbl_warnings = _validate_table_kind(csv_name, model, rows)
+            tbl_errors, tbl_warnings = _validate_table_kind(
+                csv_name, model, rows, duplicate_indices=refused.setdefault(csv_name, set())
+            )
             all_errors.extend(tbl_errors)
             all_warnings.extend(tbl_warnings)
 
@@ -559,6 +601,7 @@ def _validate_spec(
     # Filled from `literature.csv` below; cross-checked once `studies.csv` is loaded further down.
     literature_rows: list[LiteratureRow] = []
     source_rows: list[SourceRow] = []
+    roster_name: str | None = None
     #: Every sidecar's post-overlay rows, by model, for `sources_in_use` after the loop.
     fact_rows: dict[type[BaseModel], list[BaseModel]] = {}
     # The two gene-keyed orphan checks' rows, held until the module's subjects are known below (RM362).
@@ -757,6 +800,7 @@ def _validate_spec(
             # Stashed for the `panel:` deprecation below, which cannot fire until it knows whether
             # the replacement field is actually filled (S69) — the same reason `literature_rows` is
             # held rather than checked in place.
+            roster_name = injected_path.name
             source_rows = _model_rows(injected_rows, SourceRow)
             # The licence gate, run here for the same reason. It refuses in **both** modes and is pure
             # computation over injected bytes (the compiler holds no source→licence map, P2), so there
@@ -771,12 +815,13 @@ def _validate_spec(
     # reason, since that set is complete only once every sidecar has been read. The compile asks the same
     # two functions; this pass did not, so `source_row_unused` reached an author only at compile (RM367).
     # On a present, parsed `sources.csv`, header-only included, as the compile's closure asks it.
-    if SourceRow in fact_rows:
+    if roster_name is not None:
         derived = {"resolution.csv", *(name for name, _parquet, _model in _FACT_TABLES)}
         all_warnings.extend(
             _source_checks(
                 source_rows,
                 sources_in_use(injected.asserted, fact_rows),
+                roster_name=roster_name,
                 all_tables_read=not_fully_read.isdisjoint(derived),
             )
         )
@@ -880,21 +925,43 @@ def _validate_spec(
     other_warnings: list[str] = []
     other_refusals: list[str] = []
     if membership_table and declared_build == "GRCh38":
-        # The SNP resolver checks the variants. Ask both independent questions for the remaining
-        # subjects before the positional fill, including a study's proxy under its own rsID.
-        variant_keys = {v.variant_key for v in authored_survivors}
-        other_tables: _Tables = {**survivors, "studies.csv": studies}
+        # The SNP resolver owns ambiguity for variants. Ask it independently for the remaining
+        # subjects, including a study's proxy under its own rsID. A withdrawal, however, refuses
+        # every row citing that key, even when the SNP core and a positional table share it.
+        variant_keys = {key_variant(v.variant_key) for v in authored_survivors if v.variant_key}
+        subject_tables: _Tables = {"variants.csv": authored_survivors, **survivors, "studies.csv": studies}
         citations: dict[str, list[tuple[str, object]]] = {}
+        indices: dict[KeyVariant, list[tuple[str, int]]] = {}
         for name, field in RESOLUTION_SUBJECT_KEYS.items():
-            for row in other_tables.get(name, ()):
-                if names_locus(row) and (key := getattr(row, field)) and key not in variant_keys:
-                    citations.setdefault(key, []).append((name, row))
+            for index, row in enumerate(subject_tables.get(name, ())):
+                if names_locus(row) and (key := getattr(row, field)):
+                    normalized = key_variant(key)
+                    indices.setdefault(normalized, []).append((name, index))
+                    if normalized not in variant_keys:
+                        citations.setdefault(key, []).append((name, row))
+
+        def _record_withdrawal(key: str) -> None:
+            for table_name, index in indices[key_variant(key)]:
+                refused.setdefault(table_name, set()).add(index)
+
         other_refusals = withdrawn_key_refusals(
-            citations, membership_table, declared_build, warnings=other_warnings
+            indices, membership_table, declared_build, warnings=other_warnings, _on_refusal=_record_withdrawal
         )
         other_warnings.extend(_other_ambiguous_warnings(citations, membership_table, declared_build))
+    # The loader already excludes malformed rows. A composite definition cannot be dropped
+    # (RM5), so later refusals leave it in survivors for diagnostics, but not for RM593's count.
+    haplotypes = _model_rows(survivors.get("haplotypes.csv", []), HaplotypeRow)
+    refused.setdefault("haplotypes.csv", set()).update(
+        f.index for f in _symbolic_findings({"haplotypes.csv": haplotypes})
+    )
     fill_warnings, fill_applied = _apply_positional_resolution(
-        survivors, membership_table, declared_build, resolve=resolve_with_ensembl
+        survivors,
+        membership_table,
+        declared_build,
+        resolve=resolve_with_ensembl,
+        refused_haplotypes=frozenset(refused.get("haplotypes.csv", ())),
+        resolution_unread=injected.unread,
+        resolution_consulted=injected.consulted,
     )
     all_warnings.extend(fill_warnings)
     # Two definitions read as one where the row that separates them did not load.
@@ -903,7 +970,7 @@ def _validate_spec(
     if not_fully_read.isdisjoint({"haplotypes.csv", "resolution.csv"}):
         all_warnings.extend(
             _cross_validate_phase_ambiguity(
-                _model_rows(survivors.get("haplotypes.csv", []), HaplotypeRow),
+                haplotypes,
                 _model_rows(survivors.get("diplotypes.csv", []), DiplotypeRow),
             )
         )
@@ -1152,14 +1219,16 @@ def _validate_spec(
             membership_table,
             declared_build,
             table_present=injected.present,
+            _withdrawals_checked=True,
             strict=strict,
         )
         all_errors.extend(resolved.refusals)
         all_warnings.extend(w for w in resolved.warnings if w not in all_warnings)
         resolved_variants = resolved.variants
-        all_errors.extend(
-            e for e in _check_variant_contigs(resolved_variants, declared_build) if e not in all_errors
-        )
+        # A filled coordinate has no authored chrom cell. Keep the line-specific errors above
+        # for authored coordinates instead of reporting them again under the stored spelling.
+        filled = [row for row in resolved_variants if "chrom" not in (row.authored_ident or ())]
+        all_errors.extend(_check_variant_contigs(filled, declared_build))
     # `strict`'s aggregate over the rows resolution left unplaced — under `--no-resolve` and on a
     # non-GRCh38 build too, where the compile refuses them and this pass used to say valid.
     if strict and variants and not legacy_resolves and not resolution_unread:

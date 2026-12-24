@@ -150,6 +150,9 @@ def test_the_compile_forwards_every_preflight_option_it_takes() -> None:
     shared -= {"spec_dir", "authority_keys"}  # positional
     # `ensembl_cache` reaches it as `legacy_reference`: the pre-flight needs only to know one is held.
     shared |= {"legacy_reference"}
+    # The pre-flight returns refused row indices through this private argument. The compile
+    # must carry them to its own count even if a refusal is later demoted to a warning.
+    shared |= {"refused"}
     assert _keywords_passed(_function(pipeline, "compile_module"), "_validate_spec") == shared
 
 

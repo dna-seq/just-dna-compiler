@@ -891,7 +891,9 @@ and still publishes `manifest.sources`. Both of those are renames only a major m
    Since RM367 the pre-flight runs the compile's own resolution step and every check the compile asks
    (`compiler/check_paths.py` names the exceptions, asserted against both function bodies), so the
    compile's own refusals below are defensive except on the deprecated `ensembl_cache` path.
-2. **Load** `module_spec.yaml` (authority-key pre-strip), then `variants.csv` / `studies.csv` if present.
+2. **Load** `module_spec.yaml`, stripping the supplied `authority_keys` from `module:` before validation,
+   then `variants.csv` / `studies.csv` if present. The compiler keeps the validated configuration for
+   the manifest's `content_signature` (RM664).
 3. **Load `resolution.csv`** if present, through `resolution_step.read_resolution` — the reader
    `validate_spec` uses — into the **active view**: post-overlay rows, empty under `--no-resolve` (a
    row-parse error fails the compile either way). Then **verify every stored `vrs_id`** (below), and stamp
@@ -969,10 +971,14 @@ and still publishes `manifest.sources`. Both of those are renames only a major m
     identical sentence from `validate_spec` de-duplicates against it. Absence is the only thing said
     here, because the reason (never closed, closed then edited, no document at all) is already carried
     by whichever other warning applies.
-12. **Build the manifest** (`content_signature` re-read from raw disk, the resolution fields, the
+12. **Build the manifest** (`content_signature`, the resolution fields, the
     `frequency` / `gene_metrics` / `literature` / `verification` blocks, and `derived[]` — byte hashes
     of the sidecars *where they live beside the spec*, transport-only and never their identity) and
-    write `manifest.json`.
+    write `manifest.json`. For `content_signature` the compiler rereads the authored CSVs without
+    applying resolution and uses the build and variant defaults from step 2. A registry key such as
+    `namespace` therefore leaves the signature unchanged across reverse and recompile. When using
+    standalone `content_signature(spec_dir)`, supply the stripped spec. That reader takes no
+    authority keys and falls back to format defaults if the YAML fails validation.
 
 ### The VRS verify pass (0.5)
 
@@ -1322,12 +1328,12 @@ maintainer's action rather than the consumer's.
 
 **The joinability warning now reports the residue.** Every positional table is still checked for rows
 with no `chrom`+`start`, after the fill has run, and the finding is one aggregated line per table
-carrying how many rows cannot be joined by position plus *why*. Three readings: the injected table
-names the key at more than one locus (or at one the row's own allele contradicts), so the compiler
-leaves it rather than picking; nothing in the table names the key at all, which an enrich run fixes;
-or the fill **never ran** — `--no-resolve`, or a non-GRCh38 module — in which case the coordinates may
-be right there and untried. The third branch is why the check is *told* whether the join happened
-rather than inferring it: this sentence ships inside `manifest.compilation.warnings` beside
+carrying how many rows cannot be joined by position plus *why*. The report counts missing
+placements, several possible loci, alleles that rule out every candidate, conflicting authored
+cells and undecided spellings separately. The same line can carry several reasons. When the fill
+**never ran** because of `--no-resolve` or a non-GRCh38 module, the coordinates may be right
+there and untried. That is why the check is *told* whether the join happened. In particular,
+this sentence ships inside `manifest.compilation.warnings` beside
 `UNJOINABLE_PHRASE`, so asserting "the compiler looked and would not pick" about a lookup that never
 happened puts a fabricated diagnosis into a document a catalog reads. A half-coordinate (`start` with
 no `chrom`, the shape a CPIC-drafted `haplotypes.csv` carries) is counted apart, because it reads as a
@@ -1824,7 +1830,9 @@ outcome contributes no row to `meta_resolved.parquet`. The consumer evaluates th
   in `versus` and joins the terms for its own phenotype, exactly one constant and at least one locus.
   The reference has no terms and its zero selector count is expected. Any other empty join warns.
   An identity model has one outcome and joins every term of its model. Its terms leave phenotype and
-  covariate empty.
+  covariate empty. When scaffolding a local model, fill the `members` and `link` placeholders in
+  `meta.csv`. The scaffold leaves `conclusion` empty because a scored outcome cannot assert a finding.
+  A claim scaffold still requires the author to replace its `conclusion` placeholder.
 * Each local model's terms and outcomes must name one another. A zero coefficient is reserved for a
   deletion on a Catalog-bound model. Once placed, a local class equation may name each chromosome
   and start only once, including when one term was authored by rsID and another by position.
@@ -2293,17 +2301,28 @@ and `genome_build: GRCh38`. Change both for another organism.
 
 The row validator accepts the union of [known contigs](SCHEMAS.md#module-species-014-rm652).
 Validate and compile check the authored and resolved `variants.csv` rows against the module's
-assembly. Human and unlisted builds retain the same refusal, for example
-`chrom must be one of 1-22, X, Y, MT, got: '30'`. A known animal assembly gives its name,
-for example `chrom must be a contig of 'ARS-UCD2.0', got: '30'`. Other tables keep their
-existing rules. The human MT and Y ploidy warnings are withheld for a non-human taxon
-stated in the spec or identified by its assembly.
+assembly. On human and unlisted builds each authored contig refusal identifies the line and original cell,
+for example `variants.csv line 2 [chrom]: Value error, chrom must be one of 1-22, X, Y, MT, got: 'chr30'`.
+The message explains accepted prefixes and excluded sequences. A contig outside every
+assembly also prompts the author to check `genome_build`. A known animal assembly gives
+its name, for example `chrom must be a contig of 'ARS-UCD2.0', got: '30'`. Other tables
+use the same contig spellings and keep their existing acceptance rules. A coordinate supplied
+by resolution has no authored `chrom` cell, so its refusal names the stored contig.
+
+`compiler.load.surplus_cells(raw_row)` returns the nonblank cells past the CSV header
+in input order. When it finds any, the loader reports a shifted or extra column.
+The contig check skips that row because the cell under `chrom` may belong to another column.
+
+Two alleles on MT trigger `contig_ploidy_mismatch` for every species. On a non-human Y,
+the compiler reports `contig_ploidy_undecidable` because the format lacks the build’s
+pseudoautosomal table and cannot tell whether two alleles are valid at that position.
 
 | Finding | Pinned fragment | Effect in both modes |
 |---|---|---|
-| `missing_species` | “missing species” | Suggest a line such as `species: 9615` for CanFam3.1. No id is written for the author. |
+| `missing_species` | “missing species” and “If the module was closed, run 'close' again after the edit.” | Suggest a line such as `species: 9615` for CanFam3.1. For an unknown build ask for the organism’s NCBI taxon id without suggesting a number. Only a known human build adds “A module published before 0.14 needs no edit because it already reads as human.” |
+| `contig_ploidy_undecidable` on a non-human Y | “whether two alleles are valid here could not be decided.” | Withhold a ploidy verdict when the build lacks a pseudoautosomal table. Omit the human PAR1/PAR2 advice. |
 | `missing_genome_build` | “missing genome_build” | Suggest `genome_build: GRCh38`. The default applies until the author states a build. |
-| `unknown_genome_build` | “unknown genome_build” | Warn once with the number of known spellings and examples, even with a stated species. Check for a typo. A real unlisted assembly can still compile under `strict`. |
+| `unknown_genome_build` | “unknown genome_build” | Warn once with the count and every known spelling, even with a stated species. A case-only match comes first as “did you mean” advice. A real unlisted assembly can still compile under `strict`. |
 | Conflicting taxon | “disagrees with genome_build” | Refuse a stated `species` that differs from the assembly's taxon. The message gives both ids. |
 | Label alone | “species_name requires species” | Refuse at load. A build inference cannot supply the author's missing id. |
 
@@ -2524,12 +2543,32 @@ PLACEMENTS_DISAGREE_PHRASE     = "two placement sets for this one rsID"   # reso
 UNDECIDED_PHRASE               = "could not decide whether either is the same event"   # resolution.py, RM449
 ```
 
+**Licence roster (RM655).** `source_row_unused` starts with “{filename} declares N source(s)
+no table in this module uses”. `source_terms_unrecorded` starts with “{filename} has no row for
+N source(s) the module's fact tables cite”. Both give the total and up to three names in sorted
+order. Validation, compilation and the manifest use the name of the file read, `licensing.csv`
+or the deprecated `sources.csv`, even under `derived/`.
+
+**Diplotypes that need phase (RM649).** `diplotype_phase_ambiguous` retains “indistinguishable
+without phase — same unphased genotype, different conclusions” and “must withhold rather than
+pick one”. The last clause now reads “a phased consumer resolves it where the sites share one
+phase set”. The [consumer checks the calls](CONSUMING.md#choosing-between-diplotypes).
+
 **A missing haplotype reference (RM593, 0.13).** After positional fill, `validate` and `compile`
 warn once per gene and reason with `haplotype_site_without_ref`, even under `strict`. The text says
 “haplotypes that omit each site lack a reference base in the artifact”. A caller reading REF from
 a VCF has its own base. The line gives the total number of affected sites and up to three examples.
 For each, `(33 of 36)` means 33 distinct names out of 36 defined for that gene in `haplotypes.csv`
-omit the site. A site every haplotype lists needs no implied base and stays silent.
+omit the site. Only definitions from accepted rows count, even when validation reports an error
+elsewhere in the table (RM635). A withdrawn key excludes every definition that cites it, even
+when the SNP core reports the same withdrawal. A site every haplotype lists needs no implied
+base and stays silent.
+
+When the resolution file is absent, resolution is disabled or the module build prevents
+the fill, the same code says “site(s) with null ref (no fill ran)” once for the module (RM636).
+A header-only file instead gives “resolution.csv was read and holds no rows” under the same
+code. Both lines total the affected sites across genes and name the gene beside each example. An unreadable
+resolution file raises its own error and withholds this count.
 
 `resolve_positional_rows` returns `PositionalFill.ref_gaps`, mapping zero-based input row indices
 to the reason the fill left `ref` empty. “No base on the resolution row”, “several hosting loci”
@@ -2666,15 +2705,20 @@ computed per table, so no example is invented here:
 a VCF whose ID column is empty matches none of them. {detail}.{partial_note}
 ```
 
-`{detail}` is one of exactly three sentences, and the distinction between them is the whole point —
-*not consulted*, *consulted and found nothing*, and *consulted and refused to guess* are three
-different situations a consumer must not collapse:
+`{detail}` distinguishes a skipped lookup, a missing placement and a placement the fill withheld.
+A skipped lookup says `the resolution table was not consulted for this table — see the skip
+reported above` or `resolution.csv names N of them and was not consulted for this table — …`.
+Otherwise the line gives the count for each reason present, separated by semicolons (RM632).
 
-- `the resolution table was not consulted for this table — see the skip reported above` (or
-  `resolution.csv names N of them and was not consulted for this table — …`);
-- ``no resolution.csv row places them — run `just-dna-enricher enrich` first``;
-- `resolution.csv names N of them, but at more than one locus or at one the row's own allele
-  contradicts, so the compiler leaves them unplaced rather than picking`.
+- “no resolution.csv row places them” includes a chromosome without the start needed for a join.
+- “at more than one locus” explains why the compiler leaves the rows unplaced “rather than picking”.
+- “the row's own allele contradicts every candidate locus” means the hosting filter ruled them all out.
+- “the authored identity differs from the placement” identifies a conflicting cell.
+- “spelling recorded as undecided” leaves open whether the spellings describe one event.
+
+The last two clauses show up to three comma-separated examples in the form
+`{key}: authored {field}={value}, placement {chrom}:{start}`. The separate half-coordinate
+note only counts incomplete positions.
 
 **Rows that name no variant at all** (no `rsid` and no `chrom`+`start`; only `heteroplasmy.csv` can hold
 one, since its identity columns are optional) are counted apart since RM491 (S170), because neither

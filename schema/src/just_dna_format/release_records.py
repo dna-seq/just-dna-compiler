@@ -46,7 +46,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from just_dna_format.base import vocabulary
 from just_dna_format.identity import parse_version
-from just_dna_format.manifest import ModuleManifest
+from just_dna_format.manifest import ModuleManifest, compiler_release
 from just_dna_format.vocab import (
     VALID_RELEASE_CHANGE_KINDS,
     VALID_RELEASE_OUTPUT_AXES,
@@ -326,6 +326,8 @@ def release_version(stamp: str) -> str:
     question is the kind of unstated convention that ends up implemented three different ways in
     three different registries, so this accepts either spelling and returns the canonical one.
 
+    A pre-release may lack corrections in the final release, so it cannot identify that release.
+
     Raises on anything else — `just-dna-compiler unknown` included. A malformed version is a caller
     bug, not an unknown *fact*: the tri-state in this module is about whether the table covers an
     interval, and quietly answering `unknown` here would hide a typo behind the same silence a real
@@ -337,15 +339,7 @@ def release_version(stamp: str) -> str:
     caller wrote. The package name is deliberately not checked — one version across the workspace
     is the rule, so `just-dna-format 0.6.6` names the same release.
     """
-    token = stamp.strip().rsplit(" ", 1)[-1]
-    try:
-        parse_version(token)
-    except ValueError as exc:
-        raise ValueError(
-            f"a compiler version stamp must end in MAJOR.MINOR.PATCH "
-            f"(`0.7.0` or `just-dna-compiler 0.7.0`), got: {stamp!r}"
-        ) from exc
-    return token
+    return str(compiler_release(stamp, allow_prerelease=False))
 
 
 @dataclass(frozen=True)
@@ -2278,6 +2272,55 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "is `verification.checks`; the warnings are cpic_gene_pairs (RM593) and longevity_studies (RM605). "
             "RM601's ALTs and `symbolic_deletion_spellable`, RM634's code and RM639 reach no reference module. "
             "RM544 and review round 1's C5 retype and replace asserts with the same checks, and moved nothing."
+        ),
+    ),
+    # Measured at the 0.13.1 cut (2026-12-24). `previous` is 0.13.0, the newest published compiler; BEFORE was compiled by
+    # it from this tree's `reference_examples/` under the lock's third-party versions, the same on both sides.
+    "0.13.1": ReleaseRecord(
+        version="0.13.1",
+        previous="0.13.0",
+        axes={
+            "parquet_schema": False,
+            "parquet_bytes": False,
+            "content_signature": False,
+            "manifest_fields": False,
+            "warnings": True,
+        },
+        manifest_fields=[],
+        declared=[
+            DeclaredChange(
+                axis="warnings",
+                target="compilation.warnings",
+                kind="addition",
+                detail=(
+                    "RM636: `haplotype_site_without_ref` now fires where a skipped fill leaves a needed reference "
+                    'empty, once per module, saying "no fill ran": cyp2c9_warfarin_grch37 names its two CYP2C9 '
+                    "sites. The code is not new, so no reader breaks; the warnings axis stays outside the recompile "
+                    "drivers."
+                ),
+                item="RM636",
+            ),
+            DeclaredChange(
+                axis="warnings",
+                target="compilation.warnings",
+                kind="addition",
+                detail=(
+                    'RM649: `diplotype_phase_ambiguous` qualifies "a phased consumer resolves it" with "where the '
+                    'sites share one phase set"; hfe_compound_het carries the reworded finding, same code, which the '
+                    "sweep reads as one finding removed and one added."
+                ),
+                item="RM649",
+            ),
+        ],
+        evidence=(
+            "24 reference module(s) compiled under 0.13.0 and 0.13.1 from one spec root, so the compiler is the "
+            "only variable; modules moved per axis: content_signature 0/24, manifest_fields 0/24, parquet_bytes "
+            "0/24, parquet_schema 0/24, warnings 2/24. The warnings are cyp2c9_warfarin_grch37 (RM636) and "
+            "hfe_compound_het (RM649). RM664 changes only a compile given authority keys to strip, and the sweep "
+            "passes none. cyp2c9_warfarin_grch37's `positional_rows_unjoinable` and cpic_gene_pairs' "
+            "`haplotype_site_without_ref` findings read the same on both sides (RM632, RM635); no module carries "
+            "`source_row_unused` or `source_terms_unrecorded` (RM655). RM657's wording reaches no "
+            "`manifest.verification.checks` until a module is re-enriched, and none was. The rest are enricher-only."
         ),
     ),
 }

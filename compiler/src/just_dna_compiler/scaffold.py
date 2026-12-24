@@ -175,6 +175,7 @@ def module_spec_template(*, name: str | None = None) -> str:
     spec: dict[str, object] = {}
     for field_name in ModuleSpecConfig.model_fields:
         category = field_category(ModuleSpecConfig, field_name)
+        # D31: state the human default in a new scaffold even though species is optional.
         if field_name == "species":
             spec[field_name] = 9606
             continue

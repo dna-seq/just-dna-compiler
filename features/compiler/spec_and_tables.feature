@@ -302,7 +302,8 @@ Feature: The spec directory and the cells inside it
   Scenario: the format has no taxon for this assembly spelling
     Given a module on an unlisted assembly with or without a stated species
     When the author validates or compiles it in either mode
-    Then a warning says "unknown genome_build" and lists the known spellings
+    Then a warning says "unknown genome_build" and lists every known spelling
+    And a spelling differing only in case gets a "did you mean" suggestion first
     And the unfamiliar spelling alone never prevents compilation
 
   # source: compiler/src/just_dna_compiler/compiler/validate.py
@@ -311,7 +312,9 @@ Feature: The spec directory and the cells inside it
   Scenario: the author omitted the taxon
     Given a module with no species statement
     When the author validates or compiles it in either mode
-    Then a warning says "missing species" and shows the line to add
+    Then a warning says "missing species" and suggests an id only for a known assembly
+    And it says "If the module was closed, run 'close' again after the edit."
+    And only for a known human assembly it says "A module published before 0.14 needs no edit because it already reads as human."
 
   # source: compiler/src/just_dna_compiler/compiler/validate.py
   # anchor: _validate_spec

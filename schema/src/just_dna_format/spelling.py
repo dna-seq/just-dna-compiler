@@ -113,21 +113,13 @@ _DOI_TRAILING = ".,;\"'"
 _DOI_CLOSERS: dict[str, str] = {")": "(", "]": "[", ">": "<"}
 
 
-def _assembly_chrom(value: str | None) -> str | None:
-    """The shared spelling for a variant or selector, preserving unrecognized names for diagnostics."""
+def fold_chrom(value: str | None) -> str | None:
+    """A `chrom` cell as stored: a spelling of a primary-assembly contig becomes its member (`chr12` →
+    `12`, `chrM` → `MT`); anything else is returned as written, refused or kept by the model's own rule."""
     normalized = normalize_chrom(value)
     if normalized is not None and (member := normalized.upper()) in ASSEMBLY_CONTIGS:
         return member
     return value
-
-
-def fold_chrom(value: str | None) -> str | None:
-    """A `chrom` cell as stored: a spelling of a primary-assembly contig becomes its member (`chr12` →
-    `12`, `chrM` → `MT`); anything else is returned as written, refused or kept by the model's own rule."""
-    if value is None:
-        return None
-    folded = _assembly_chrom(value)
-    return folded if folded in VALID_CHROMOSOMES else value
 
 
 #: The type of every `chrom` field: the fold runs on input, so the stored cell is the key.
@@ -183,7 +175,7 @@ COMPARISON_KEYS: dict[str, Callable[[str], str | None]] = {
     "modifier_gene": gene_key,
     "drug": drug_key,
     "doi": doi_key,
-    "chrom": _assembly_chrom,
+    "chrom": fold_chrom,
 }
 
 

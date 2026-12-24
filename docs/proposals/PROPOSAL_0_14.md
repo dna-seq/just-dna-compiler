@@ -313,7 +313,19 @@ published can. Nothing here fetches in the format or the compiler (Principle 2).
 validates, compiles, reverses and recompiles to the same digests; `module_species` reads 9615 as stated; and every
 human-only pass refuses it.
 
+**The variant (the pm, probed 2026-12-24): `FGF5` C95F, long hair, rs851828354.** `ROS_Cfam_1.0` 32:4533621 G>T, which is
+`CanFam3.1` 32:4509367 G>T; both from OMIA 000439-9615. Checked: UCSC's canFam3 reads `TGC` (Cys) at 4509366-4509368, and
+Ensembl's ROS_Cfam_1.0 transcript `ENSCAFT00845031580` maps c.290, the middle base of its Cys97 codon, to 4533621. The
+residue is 95 on `NP_001041594.1` and 97 on Ensembl's protein, so the row names the first. Author it on `ROS_Cfam_1.0`, the
+long-haired genotype `T/T`, citing PMID 16879338 (Housley and Venta 2006) and 19713490 (Cadieu 2009); read each abstract
+before wording a conclusion.
+
 **Consumer contract (INTEGRATION_0_14 § 1).** Ask `module_species` for the taxon and its source.
 The manifest carries the integer NCBI taxon id in `species` and the assembly in `genome_build`, both at the top level. just-dna-lite's reader
 (`species.module_requirement`, 6607b3e) takes text only and looks for `assembly`, so it reads `species: 9615` as human
 on GRCh38; run 2026-12-23.
+
+**Stating the species re-opens a closed module (RM652's review, § J).** Adding `species: 9606` to a closed spec edits an
+authored file, so the closure drops, as for any edit. That stays: the closure attests bytes. The missing-key warning and
+INTEGRATION_0_14's per-consumer list both say to run `close` again afterwards, and that a published module needs no edit
+at all, since it already reads as human. Before the cut, in RM652's round 3.

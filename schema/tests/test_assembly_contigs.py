@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from just_dna_format import spelling
 from just_dna_format.base import field_vocabularies
-from just_dna_format.keys import cell_key
+from just_dna_format.keys import cell_key, key_variant
 from just_dna_format.spec import StudyRow, VariantRow
 
 
@@ -45,4 +45,9 @@ def test_live_assembly_reports() -> None:
 @pytest.mark.parametrize("spelling_of_contig,member", [("chrA1", "A1"), ("a1", "A1"), ("chr30", "30")])
 def test_variant_selector_and_stored_contig_agree(spelling_of_contig: str, member: str) -> None:
     assert cell_key(VariantRow, "chrom", spelling_of_contig) == cell_key(VariantRow, "chrom", member)
-    assert StudyRow(chrom=spelling_of_contig, start=1, ref="C", pmid="30642433").chrom == spelling_of_contig
+    assert StudyRow(chrom=spelling_of_contig, start=1, ref="C", pmid="30642433").chrom == member
+
+
+def test_coordinate_keys_fold_every_assembly_member() -> None:
+    for member in sorted(spelling.ASSEMBLY_CONTIGS):
+        assert key_variant(f"chr{member.lower()}:12:A") == key_variant(f"{member}:12:A")

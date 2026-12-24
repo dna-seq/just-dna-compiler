@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+from just_dna_enricher.answer_store import AnswerStore, answer_run
 from just_dna_enricher.civic_build import build_snapshot
 from just_dna_enricher.civic_draft import (
     CIVIC_WITHHELD_REASONS,
@@ -19,7 +20,7 @@ from just_dna_enricher.civic_draft import (
     lookup_genes,
 )
 from just_dna_enricher.clingen_allele import AlleleIdentity
-from just_dna_enricher.sequences import SequenceProxy
+from just_dna_enricher.sequences import DEFAULT_SEQREPO_URI, SequenceProxy
 from just_dna_format.vocab import validate_trait_ids
 from just_dna_format.vrs import refget_accession
 
@@ -408,6 +409,26 @@ def test_a_one_sided_indel_is_anchored_into_a_vcf_row(
     assert not [r for r in rows if r["start"] == "10142013"]
     placed = [r for r in rows if r["start"] == "10142012"]
     assert placed and all(r["ref"] == "A" and r["alts"] == "AG" for r in placed)
+    assert result.accounts_for_every_candidate()
+
+
+def test_corrupt_stored_anchor_withholds_civic_row(spec: Path, snapshot: Path, tmp_path: Path) -> None:
+    caid = _caid_rows(snapshot)["allele_registry_id"][0]
+    chrom, pos = "3", 10142013
+    registry = _StubRegistry(
+        {
+            caid: AlleleIdentity(caid=caid, outcome="needs_anchor", unanchored=(chrom, pos, "A", "")),
+        }
+    )
+    accession = refget_accession(chrom)
+    assert accession is not None
+    store = AnswerStore(tmp_path / "answers.sqlite")
+    store.write(DEFAULT_SEQREPO_URI, accession, {f"{pos - 1}:{pos}": (7, False)})
+    with answer_run(store):
+        result = draft_panel_from_civic(
+            spec, snapshot=snapshot, registry=registry, sequences=SequenceProxy(uri=DEFAULT_SEQREPO_URI)
+        )
+    assert result.withheld["anchor_base_unreadable"] > 0
     assert result.accounts_for_every_candidate()
 
 
