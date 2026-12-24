@@ -11,6 +11,8 @@ The person is away (unattended); no question of the lead's is open in chat or on
 in `data/interim/items014/item-<rm>-rN.md`. A round's brief: `head -85` of the worktree's `data/interim/brief.md` plus
 the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-file data/interim/codex-out/014-<rm>-rN`.
 
+- **First: bump 0.14 to `0.14.0.dev0`** (the pm, 654578803; answered 654580347 with the cost: release comparisons
+  refuse a pre-release stamp). build/014-rm652 and build/014-rm667 are pushed for -lite's preview.
 - **Per item, what is next** (2026-12-24 05:36 UTC):
   - **0131-patches landed on main** (922d78a7, pushed; touched tests 285 passed). **Next: the 0.13.1 cut** (§ How a
     patch is cut; D3 lets the lead publish it). All three 0.13.1 builds are on main.
