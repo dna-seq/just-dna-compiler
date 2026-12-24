@@ -27,7 +27,8 @@ Indexed in [RM_TOC.md](RM_TOC.md), which is the complete list and the place to l
 # 0.14's scope
 
 An even minor: features and the maintainer's decisions (RELEASE_CYCLE.md § Tic/tac). The table's **0.14** row lists
-them, each with its entry in [ROADMAP.md](ROADMAP.md); the build order is PROPOSAL_0_14 § 10.
+them, each with its entry in [ROADMAP.md](ROADMAP.md); the build order is PROPOSAL_0_14 § 10,
+and the seven items not yet built follow [PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md).
 
 ## RM496 — the literature pass searches an article's body and never its supplementary files, then settles a supplement quote as missed
 

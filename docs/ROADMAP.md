@@ -1247,6 +1247,8 @@ argument for leaving this at a warning.
 
 ## RM266 — the phase-confusable diplotype-pair set is computed at compile and dropped: it reaches the artifact only as a capped warning string
 
+**The build follows [PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md) § 6** (the pm, 2026-12-24), which wins over this entry where they differ: the field is `compilation.diplotype_ambiguities`, with kinds `phase`, `identical` and `open`; open positions are compared site by site, never expanded.
+
 **Unparked into 0.14, the pm (2026-12-23).** The shape: an optional `manifest.json` field keyed by gene, listing every group in full. Not a parquet: it is small, and a consumer reads it before it joins anything. The warning and its cap stay.
 
 **Parked, the pm (2026-11-05)**, out of `ROADMAP_0_9.md`, under the maintainer's rule that a minor takes the zones they name and nothing by default ("'Auto-next minor' was a policy when we didn't have a dedicated decision maker for this"). It reached 0.9 by the 2026-11-03 sweep that moved everything outside 0.8's scope to 0.9. **Unparks when** S116's reporter or another consumer asks for the phase-confusable pairs as data rather than as a warning, when a scope the maintainer highlights touches it, or when the roadmap is empty.
@@ -1527,6 +1529,8 @@ just-dna-lite wants per-tissue eQTL effects read at report time from a lane, wit
 entry waits on exists now; the shape it would build does not, so the entry stays parked and RM555 carries the lane.
 
 ## RM378 — errors carry no code, so a consumer grading a spec tells one refusal from another by its wording
+
+**The build follows [PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md) § 7** (the pm, 2026-12-24), which wins over this entry where they differ. It does not merge until the pm has read its table of codes.
 
 **Parked, the pm (2026-11-05)**, out of `ROADMAP_0_9.md`, under the maintainer's rule that a minor takes the zones they name and nothing by default ("'Auto-next minor' was a policy when we didn't have a dedicated decision maker for this"). It reached 0.9 by the pm's placement of 2026-11-05 (below). **Unparks when** a consumer needs to tell apart refusals that RM377's two phrases do not cover, when a scope the maintainer highlights touches it, or when the roadmap is empty.
 
@@ -2523,6 +2527,8 @@ The item adds a local-file input to the materializer, read by the same parser an
 
 ## RM555 — no cache lane holds per-tissue eQTL effects, so a consumer cannot say which gene's expression a variant moves
 
+**The build follows [PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md) § 4** (the pm, 2026-12-24), which wins over this entry where they differ: three files, a reader with three states, and a build that proves its tested set against `num_var`.
+
 **Severity** medium · **Status** open — **a minor, decided: 0.14** (D19, 2026-12-15; proposed by triage 2026-12-14, from S199)
 · **Owner** enricher (a lane in `CACHE_LANES`, its builder, `locations`) · **Motivating case** S199 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-lite's lead, 2026-12-14: its report's expression half, waiting on its own
@@ -2838,6 +2844,8 @@ RM592's typed counter. RM593's warning in 0.13 carries the signal meanwhile.
 
 ## RM607 — an offline GWAS Catalog lane: the `gwas` pass answers from a stated release under `--offline` (D23)
 
+**The build follows [PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md) § 1** (the pm, 2026-12-24), which wins over this entry where they differ. New there: the lane also keeps the reduced `genomic-contexts.parquet`, all files come from one release folder, and the pass takes an explicit list of rsIDs.
+
 **Severity** medium · **Status** open — **a minor, the even minor after 0.12, decided** (the person, 2026-12-20, D23; its shape goes to that minor's interview with the pm's default) · **Owner** enricher (a new lane `gwas_catalog`, `gwas.enrich_gwas`) · *related* D23, RM90, RM354, `docs/probes/GWAS_CATALOG_BULK.md`, `CACHE_SURFACE.md`
 
 **What D23 asks.** Today `gwas --offline` means nobody is asked. The Catalog publishes its curated associations as bulk
@@ -2875,6 +2883,8 @@ pass on and off the lane over one fixture release and asserts equal rows.
 
 ## RM608 — draft `gwas_effects.csv` rows by gene or by trait from the GWAS Catalog lane, not only for the variants a module names (D23)
 
+**The build follows [PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md) § 2** (the pm, 2026-12-24), which wins over this entry where they differ. Changed there: it drafts `variants.csv` stubs and the RM607 pass writes the effects; the author-reported reading is dropped; a haplotype or interaction row drafts nothing.
+
 **Severity** low · **Status** open — **a minor, the even minor after 0.12, decided** (the person, 2026-12-20, D23; its shape goes to that minor's interview with the pm's default) · **Owner** enricher (a drafting provider over the `gwas_catalog` lane, `drafting.DRAFT_PROVIDERS`) · *related* D23, RM607 (the offline lane), `docs/probes/GWAS_CATALOG_BULK.md` § 4, `DRAFTING_MATURITY.md`
 
 **What D23 asks.** A query by whole gene or by trait. It drafts variants and their effects into a module, which makes it
@@ -2898,6 +2908,8 @@ EFO id only, since the files carry no ontology closure. A trait is large: LDL ch
 `DRAFTING_MATURITY.md`'s patterns, read before the provider is written.
 
 ## RM609 — the GWAS Catalog's harmonised summary statistics, fetched per study, as a derived table of their own (D23)
+
+**The build follows [PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md) § 3** (the pm, 2026-12-24), which wins over this entry where they differ. Changed there: the pass reads by the study file's tabix index where there is one, and streams only otherwise; the licence comes from the live study record.
 
 **Severity** low · **Status** open — **a minor, the even minor after 0.12, decided** (the person, 2026-12-20, D23; its shape goes to that minor's interview with the pm's default) · **Owner** enricher (format for the new row model) · *related* D23, RM607 (the offline lane), `docs/probes/GWAS_CATALOG_BULK.md` §§ 4 and 6, `@a-hosts-terms-are-not-its-contents-terms`
 
@@ -3641,6 +3653,8 @@ tier's one non-commercial fetch with no gate.
 **Residuals** none yet.
 
 ## RM669 — a haplotype cannot state "either base here", so the CPIC drafter drops CPIC's ambiguity positions and a matcher reads them as reference
+
+**The build follows [PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md) § 5** (the pm, 2026-12-24), which wins over this entry where they differ: the table is `haplotype_open_positions.csv`, with its columns, key and refusals.
 
 **Severity** medium · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: candidate 1; S259, just-module-creator's liaison on its issue #19, 2026-12-24, at v0.13.0; the pm sizes) · **Owner** format (`pgx.HaplotypeRow`, a new optional table), enricher (`cpic` drafter) · *related* RM70, RM5, `@non-nucleotide-spelling`, `@unreachable-not-absent`
 

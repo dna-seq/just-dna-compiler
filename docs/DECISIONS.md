@@ -487,3 +487,11 @@ It is for 0.14 only. What stands before the publish does not move (D32): two rev
 green acceptance, sweep, CI and publish gates on the merged cut. Cost, accepted: until the first full run is green the
 tip of `0.14` is untested, and a red is harder to trace to its branch. Rejected: one acceptance per branch (1.5 to 2
 hours each, most red the first time), and the pm's proposal of the same hour, two batches after the species branches.
+
+## D37 — 0.14 keeps its seven unbuilt features, each with a written design (2026-12-24)
+
+The person, in the pm's session, answering [desk #999](https://github.com/fogbank-isles/desk/issues/999): "make a proposal for all unbuilt features into 0.14". So
+RM607, RM608, RM609's pass, RM555, RM669, RM266 and RM378 stay in 0.14, and their designs are
+[PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md). Why: they asked for these features in 0.14 (D19, D23), and authors can already write
+non-human modules on the preview. Cost, accepted: 0.14 waits for them to be built and reviewed. Rejected: moving the seven to
+0.16 and publishing a few days sooner. Items already sized into 0.15 or 0.16 are not touched.
