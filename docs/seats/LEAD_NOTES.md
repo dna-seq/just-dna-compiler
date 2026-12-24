@@ -11,8 +11,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 `items0131/`. Every review the old sessions started is written and acted on (below).
 
 - **Rounds running since 00:50 UTC (all Codex; read each end, commit in its worktree, then the next step):**
-  - **014-rm652 r4 running** (`item-rm652-r4.md`: the pm's § J texts only). r3 committed 17eccaf6. After r4: the
-    lead's A: merge origin/0.14 in, then `sh data/interim/rm652-reverify.sh OUT` with the 19 examples review r2
+  - **014-rm652 r4 committed**, origin/0.14 merged in (83317233). **The lead's A running** (`rm652-reverify.sh`,
+    sequence URI `fasta+file://`, out `data/interim/rm652-reverify/`; started ~02:45 UTC). Three RM652 CHANGELOG
+    entries: merge into one at landing. The A step: merge origin/0.14 in, then `sh data/interim/rm652-reverify.sh OUT` with the 19 examples review r2
     item 3 lists (online, snapshots located, then `close`); read each sidecar diff as a refresh; the 47 runs with
     subjects and the 3 findings back or shown cleared; drop the synthetic record in `test_warning_codes.py`. Then one
     Opus review of r3+r4+A.
@@ -23,8 +24,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     synthetic record in `test_warning_codes.py`.
   - **014-rm496 r3** committed; the lead's whole `enricher/tests`+`schema/tests` run → `check-014-rm496-r3.txt`.
     Green → acceptance queue.
-  - **014-rm667 r3 running** (`item-rm667-r3.md`: r2's two residuals ruled its own: command-local handlers, the
-    gate before the build reader). r2 committed 9e507022. After r3: one Opus review of r2+r3.
+  - **014-rm667 r3 committed** (6751aec3); Opus review of r2+r3 running → `review-014-rm667-r2.md`.
   - (done) **014-rm667 r2** (`item-rm667-r2.md`; rm652 r2 merged in, aee60083): A-D, rulings E keep, F name every leg, G
     narrow catch, H and I in. Lands after rm652.
   - **014-rm533 r3 committed** (b8bf9da4): 4 of 13 mirrored sites place (82 rows at 18 rsIDs now; told the pm,
