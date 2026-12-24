@@ -2858,8 +2858,12 @@ Symbolic claims stay outside that count. With no stated base to compare the reco
 `nothing_to_check`, so a reader cannot mistake it for a clean run. Only the internal `RefCheck`
 carries the keys and count. The record schema is unchanged.
 
-**Residuals** RM592's own second half, the typed counter on the `reference_allele` record, stays open in this entry
-for the even minor after 0.12.
+**Built (2026-12-23, on the `0.14` branch).** The `reference_allele` record now carries
+`missing_ref_count` from the same `RefCheck` as the detail. All missing gives the count with
+`nothing_to_check`. A reported count enters the verification signature. The check still
+fills no bases and changes no comparison or skip reason.
+
+**Residuals** none
 
 ## RM594 — the manifest does not say how many of a gene's diplotypes the artifact alone can place
 
@@ -2887,6 +2891,14 @@ read off this entry; a module with no `diplotypes.csv` carries no field.
 
 **Sized (the pm, 2026-12-20): the even minor after 0.12.** A new statistic is a feature, so the even minor takes it, with
 RM592's typed counter. RM593's warning in 0.13 carries the signal meanwhile.
+
+**Built (2026-12-23, on the `0.14` branch).** `compilation.diplotype_pairs` reports distinct
+pairs per gene and the subset placeable from the artifact alone. The count and RM593 share
+the compiled site definitions. A caller reading REF from a VCF can place more. No authored
+column or parquet changed, and a module without diplotypes carries no field. The round-trip
+check compares the counts recomputed from the restored tables, including their absence.
+
+**Residuals** none
 
 ## RM607 — an offline GWAS Catalog lane: the `gwas` pass answers from a stated release under `--offline` (D23)
 

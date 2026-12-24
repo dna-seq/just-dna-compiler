@@ -294,6 +294,21 @@ class Stats(BaseModel):
         return value
 
 
+class DiplotypeCounts(BaseModel):
+    """Distinct pairs for one gene and the subset placeable from the artifact alone."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    total: int = Field(ge=0, json_schema_extra=since("0.14.0"))
+    placeable: int = Field(ge=0, json_schema_extra=since("0.14.0"))
+
+    @model_validator(mode="after")
+    def _check_subset(self) -> "DiplotypeCounts":
+        if self.placeable > self.total:
+            raise ValueError("placeable diplotype pairs cannot exceed the total")
+        return self
+
+
 class Compilation(BaseModel):
     """Provenance of the compile that produced this artifact (SPEC §5 trust fields)."""
 
@@ -457,6 +472,16 @@ class Compilation(BaseModel):
     )
     vrs_alleles_identified: int = Field(
         default=0, description="Of those, how many carry a ga4gh:VA. allele id"
+    )
+    diplotype_pairs: dict[str, DiplotypeCounts] | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Distinct pairs per normalized gene and how many are placeable from the artifact alone. "
+            "Both haplotypes must be defined and list every site with a missing ref. "
+            "A caller reading REF from a VCF can place more. Absent without diplotypes.csv."
+        ),
     )
     # RM304, the module-wide half of "which VRS minted this id"; the per-row half is
     # `ResolutionRow.vrs_spec`. A pin alone cannot survive a merge-not-clobber table mixing runs, and a
@@ -1604,6 +1629,19 @@ class VerificationRecord(BaseModel):
         ),
     )
 
+    missing_ref_count: int | None = Field(
+        default=None,
+        ge=0,
+        exclude_if=lambda value: value is None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Located rows outside reference_allele subjects because they state no reference base. "
+            "This count is a fact in the verification signature, including a reported zero. "
+            "Includes the all-missing case (nothing_to_check). Unset when the check did not run "
+            f"or the producer did not record this count. {UNTRUSTED_NOTE}"
+        ),
+    )
+
     drafted_copies: int | None = Field(
         json_schema_extra=since("0.13.0"),
         default=None,
@@ -1653,6 +1691,10 @@ class VerificationRecord(BaseModel):
         # which is the class the compiler treats as fatal wherever else it appears (an id recorded
         # against no coordinate, two rows disagreeing about `ref`). Refusing at load keeps the two
         # fields' meanings from blurring into "how far did it get".
+        if self.missing_ref_count is not None and (
+            self.check != "reference_allele" or self.skipped not in (None, "nothing_to_check")
+        ):
+            raise ValueError("missing_ref_count requires a reference_allele run or nothing_to_check")
         if self.skipped is not None and (self.subjects or self.findings):
             raise ValueError(
                 f"check {self.check!r} is recorded as skipped ({self.skipped!r}) and also as having "

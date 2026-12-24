@@ -654,3 +654,33 @@ def test_a_copy_of_one_of_several_witnesses_withholds() -> None:
         check="allele_function", subjects=2, checked_source=AUTHORED_SOURCE, witness_source="cpic+pharmvar"
     )
     assert both.independence == "independent"
+
+
+def test_missing_ref_count_is_specific_to_reference_comparisons() -> None:
+    old = VerificationRecord(check="reference_allele")
+    assert old.missing_ref_count is None
+    assert "missing_ref_count" not in old.model_dump()
+    for invalid in (
+        {"check": "reference_allele", "missing_ref_count": -1},
+        {"check": "genome_build_agreement", "missing_ref_count": 0},
+        {"check": "reference_allele", "skipped": "not_requested", "missing_ref_count": 0},
+    ):
+        with pytest.raises(ValueError, match="missing_ref_count"):
+            VerificationRecord.model_validate(invalid)
+
+
+def test_missing_ref_count_is_a_verification_fact() -> None:
+    record = VerificationRecord(check="reference_allele", subjects=1, missing_ref_count=0)
+    assert verification_signature([record]) != verification_signature(
+        [record.model_copy(update={"missing_ref_count": 1})]
+    )
+
+
+@pytest.mark.parametrize("skipped", [None, "nothing_to_check"])
+def test_unreported_missing_ref_count_preserves_the_old_signature(skipped: str | None) -> None:
+    old = VerificationRecord(check="reference_allele", skipped=skipped)
+    previous_fields = tuple(name for name in VERIFICATION_FACT_FIELDS if name != "missing_ref_count")
+    before = integrity.fact_signature([old], previous_fields)
+    assert verification_signature([old]) == before
+    reported = VerificationRecord(check="reference_allele", skipped=skipped, missing_ref_count=0)
+    assert verification_signature([reported]) != before

@@ -554,6 +554,7 @@ def ran(
     detail: str | None = None,
     witness_source: str | None = None,
     undecided: int | None = None,
+    missing_ref_count: int | None = None,
     drafted_copies: int | None = None,
     reported_by: Collection[str] | None = None,
     now: str | None = None,
@@ -574,6 +575,7 @@ def ran(
         subjects=subjects,
         findings=findings,
         drafted_copies=drafted_copies,
+        missing_ref_count=missing_ref_count,
         source=source,
         release=release,
         detail=detail,
@@ -591,6 +593,7 @@ def skipped(
     source: str | None = None,
     witness_source: str | None = None,
     undecided: int | None = None,
+    missing_ref_count: int | None = None,
     reported_by: Collection[str] | None = None,
     now: str | None = None,
 ) -> VerificationRecord:
@@ -608,6 +611,7 @@ def skipped(
     return VerificationRecord(
         check=check,
         skipped=reason,
+        missing_ref_count=missing_ref_count,
         detail=detail,
         source=source,
         checked_at=now or now_utc_iso(),
