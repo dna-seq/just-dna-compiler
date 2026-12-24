@@ -7,6 +7,7 @@ from pathlib import Path
 
 import typer
 
+from just_dna_enricher import gwas_catalog_build
 from just_dna_enricher.answer_store import answer_usage_lines
 from just_dna_enricher.assertions import (
     ASSERTION_GENOME_BUILD,
@@ -37,6 +38,7 @@ from just_dna_enricher.literature import (
     LiteratureEnrichmentError,
     enrich_literature,
 )
+from just_dna_enricher.locations import repro_out
 from just_dna_enricher.pass_species import SpeciesDeclarationError
 from just_dna_enricher.pgx import PgxEnrichmentError, enrich_pgx
 from just_dna_enricher.sequences import summarize_ref_mismatches
@@ -598,6 +600,31 @@ def gene_validity_(
         )
 
 
+@app.command("gwas-catalog-build")
+def gwas_catalog_build_(
+    release: str | None = typer.Option(
+        None,
+        "--release",
+        help="Release to build (YYYY-MM-DD). Default: the newest release folder holding the experimental parquet.",
+    ),
+    source: Path | None = typer.Option(
+        None,
+        "--source",
+        exists=True,
+        file_okay=False,
+        help="A local release folder (…/YYYY/MM/DD) holding the three inputs at their published paths.",
+    ),
+    out: Path = typer.Option(repro_out("gwas_catalog"), "--out", file_okay=False),
+) -> None:
+    """Build the gwas_catalog lane from one dated GWAS Catalog release, for `gwas --offline`."""
+    try:
+        label = gwas_catalog_build.build_snapshot(out, source=source, pin=release)
+    except (gwas_catalog_build.GwasCatalogBuildError, OSError) as exc:
+        typer.secho(f"GWAS Catalog build failed: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"{label} in {out}")
+
+
 @app.command("gwas")
 def gwas_(
     spec_dir: Path = typer.Argument(..., exists=True, file_okay=False, help="Module spec directory"),
@@ -605,7 +632,10 @@ def gwas_(
         False, "--strict/--best-effort", help="Severity ladder for findings; see the pass docstring."
     ),
     offline: bool = typer.Option(
-        False, "--offline", help="No-op with a warning: this pass reads the REST API, not a snapshot."
+        False,
+        "--offline",
+        help="Read only the local gwas_catalog lane (one dated release); skip, asking nobody, without one. "
+        "Online the pass asks the live Catalog and never reads the lane.",
     ),
     use: str = typer.Option(
         "unstated",
@@ -642,9 +672,7 @@ def gwas_(
         typer.secho(f"GWAS FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
     if result.skipped_offline:
-        typer.secho(
-            "skipped: --offline (the GWAS Catalog pass has no offline snapshot)", fg=typer.colors.YELLOW
-        )
+        typer.secho(f"skipped: --offline ({result.skipped_reason})", fg=typer.colors.YELLOW)
         return
     unanswered = result.unanswered
     detail = f" ({examples(unanswered)})" if unanswered else ""

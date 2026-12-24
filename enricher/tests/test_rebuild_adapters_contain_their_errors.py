@@ -26,6 +26,7 @@ from just_dna_enricher import (
     dbsnp_history_build,
     drug_labels_build,
     ensembl_rsid_index_build,
+    gwas_catalog_build,
     ipd_imgt_hla_build,
     mane_build,
     mitomap,
@@ -82,6 +83,15 @@ _FAILURES: dict[str, list[tuple[object, str, Exception]]] = {
     "opentargets": [(opentargets_build, "download_release", opentargets_build.OpenTargetsUnavailable("x"))],
     "ensembl_rsid_index": [
         (ensembl_rsid_index_build, "build_rsid_index", ensembl_rsid_index_build.RsidIndexError("x"))
+    ],
+    "gwas_catalog": [
+        (
+            gwas_catalog_build,
+            "build_snapshot",
+            gwas_catalog_build.GwasCatalogBuildError("no release holds the parquet"),
+        ),
+        (gwas_catalog_build, "build_snapshot", gwas_catalog_build.GwasCatalogRetired("the export moved")),
+        (gwas_catalog_build, "build_snapshot", OSError("local write failed")),
     ],
 }
 

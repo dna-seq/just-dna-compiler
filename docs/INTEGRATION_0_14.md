@@ -134,6 +134,7 @@ A program that branches on one of these meets a value it did not know. No manife
 | `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `local_cache` | new set |
 | `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `stored_table` | new set |
 | `CACHE_LANES`, `lane_status` (RM551) | `pgs` | No local score lane. An empty lane counts as unavailable in `cache prepare` because only a binding can populate it. |
+| `CACHE_LANES`, `lane_status` (RM607) | `gwas_catalog` | No GWAS Catalog lane. It is unpublished until the pm signs off, so `cache pull --only gwas_catalog` finds nothing until then. |
 | `download.VERIFY_CAUSES` | `another_release` | new set |
 | `download.VERIFY_CAUSES` | `hub_unavailable` | new set |
 | `download.VERIFY_CAUSES` | `local_unreadable` | new set |
@@ -233,6 +234,11 @@ A program that branches on one of these meets a value it did not know. No manife
 | `PgsMirrorClient.revision`, `PgsMirrorClient.fetch`, `PgsMirrorUnavailable`, `PgsMirrorRetired` (RM551) | enricher | Inject the client with `enrich(pgs_mirror=…)` or `prepare_catalog_terms(mirror=…)`. The latter also accepts `write` and `download`. |
 | `enrich-and-compile --rederive` (RM552) | enricher | Required on both commands to replace stored rows with an explicit file. |
 | `max_frequency_terms` on `enrich_frequencies` and `model_frequencies` (RM574) | enricher | `--max-frequency-terms` limits uncovered model terms before placement. It defaults to unlimited. |
+| `CACHE_LANES` entry `gwas_catalog` (RM607) | enricher | One dated GWAS Catalog release: `data/associations.parquet` and `data/genomic-contexts.parquet` (`locations.GWAS_CATALOG_ASSOCIATIONS_FILE`, `GWAS_CATALOG_CONTEXTS_FILE`). `GWAS_CATALOG_SUBDIR`, `GWAS_CATALOG_CACHE_VAR`, `default_gwas_catalog_cache_dir`, `resolve_gwas_catalog_reference` locate it; `download.ensure_gwas_catalog_snapshot` pulls it from `upload.DEFAULT_GWAS_CATALOG_REPO_ID` (`just-dna-seq/gwas-catalog`). |
+| `gwas_catalog.open_gwas_catalog`, `GwasCatalogLane`, `GwasCatalogLaneError`, `read_associations`, `read_gene_contexts`, `GenomicContext` (RM607) | enricher | The lane's reader. `None` is no lane; the error is a lane that cannot answer, never an empty answer. `GWAS_CATALOG_LANE`, `ASSOCIATION_COLUMNS`, `ASSOCIATIONS_SCHEMA`, `LINKED_RSID_COLUMN`, `ANCESTRAL_GROUPS_COLUMN`, `CONTEXT_COLUMNS` name the columns. |
+| `gwas_catalog_build.build_snapshot`, `discover_release`, `download_gwas_catalog_file`, `GWAS_CATALOG_RELEASES_URL`, `GwasCatalogBuildError`, `GwasCatalogRetired`; `gwas-catalog-build` (RM607) | enricher | Build the lane from the newest release folder holding the experimental parquet, a pinned one (`--release`), or a local folder (`--source`). |
+| `GwasResult.skipped_reason` (RM607) | enricher | Why an offline run asked nobody: no lane, or one that cannot answer. `None` when `skipped_offline` is false. |
+| `enrich_gwas(rsids=…)` (RM608) | enricher | Ask the named rsIDs instead of the module's subjects; an empty list asks nothing. |
 
 ### Behaviour changes since the first 0.14 build
 
@@ -241,6 +247,7 @@ A program that branches on one of these meets a value it did not know. No manife
 | `enrich`, `enrich-and-compile` on an animal module (RM683) | On the assembly Ensembl serves for its species, the rsIDs are now placed and `resolution.csv` written; the CLI prints `Ensembl <species>: asked …` and the write in place of `resolution unchanged`. On an older build the run declines it by name and writes nothing; under `--offline` the rsIDs are reported as nobody-asked. The compiler's fill is still GRCh38-bound and does not apply these rows. |
 | `enrich` (RM574) | No longer takes `max_frequency_terms`. Pass it to `enrich_frequencies`. On `enrich-and-compile`, `--max-frequency-terms` requires `--frequencies`. The pass checks the newly committed rows and leaves enrichment intact on refusal. |
 | `enrich(download=False)`, `prepare_catalog_terms(download=False)` (RM551) | For bound scores this withholds only the Hub mirror. EBI can still supply scores and licences. Use `offline=True` to ask neither service. |
+| `gwas --offline`, `enrich_gwas(offline=True)` (RM607) | Was a no-op with a warning. Now reads the `gwas_catalog` lane and writes rows labelled with its release, or skips with `skipped_reason` when no lane can answer. Online runs are unchanged: they ask the live Catalog and never read the lane. |
 
 ### Changed diagnostics for RM652 and RM666
 
@@ -350,6 +357,10 @@ following `KeyCompare.described` wire text, compared byte for byte. The lane sta
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.13 wrote one we no longer stand behind (Principle 3).
+
+`gwas_effects.csv` (RM607): `trait_efo_id` and `trait` of a multi-trait association are now sorted by EFO id,
+the label kept with its id, on both the online and the offline route. A table written before 0.14 with such a row
+can change `gwas_effect_signature` on a fresh run; a merge keeps the old rows, so delete the file and re-run.
 
 A non-variant `chrom` cell spelled `chr23`–`chr38` or in cat style (`chrA1`, `a1`) now stores
 the folded member and can change `content_signature`, though no module in `reference_examples/`

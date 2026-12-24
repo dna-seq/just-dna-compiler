@@ -65,6 +65,7 @@ from just_dna_enricher import (
     dbsnp_history_build,
     drug_labels_build,
     ensembl_rsid_index_build,
+    gwas_catalog_build,
     ipd_imgt_hla_build,
     mane_build,
     mitomap,
@@ -92,6 +93,7 @@ from just_dna_enricher.download import (
     ensure_cpic_snapshot,
     ensure_dbsnp_history_snapshot,
     ensure_drug_labels_snapshot,
+    ensure_gwas_catalog_snapshot,
     ensure_ipd_imgt_hla_snapshot,
     ensure_mitomap_snapshot,
     ensure_opentargets_snapshot,
@@ -120,6 +122,7 @@ from just_dna_enricher.licensing import (
     CPIC_TERMS,
     ENSEMBL_TERMS,
     GNOMAD_TERMS,
+    GWAS_CATALOG_TERMS,
     IPD_IMGT_HLA_TERMS,
     MANE_TERMS,
     MITOMAP_TERMS,
@@ -158,6 +161,8 @@ from just_dna_enricher.locations import (
     ENSEMBL_RSID_INDEX_CACHE_VAR,
     ENSEMBL_RSID_INDEX_SUBDIR,
     ENSEMBL_SUBDIR,
+    GWAS_CATALOG_CACHE_VAR,
+    GWAS_CATALOG_SUBDIR,
     IPD_IMGT_HLA_CACHE_VAR,
     IPD_IMGT_HLA_SUBDIR,
     MANE_CACHE_VAR,
@@ -191,6 +196,7 @@ from just_dna_enricher.locations import (
     default_drug_labels_cache_dir,
     default_ensembl_cache_dir,
     default_ensembl_rsid_index_cache_dir,
+    default_gwas_catalog_cache_dir,
     default_ipd_imgt_hla_cache_dir,
     default_mane_cache_dir,
     default_mitomap_cache_dir,
@@ -215,6 +221,7 @@ from just_dna_enricher.locations import (
     resolve_drug_labels_reference,
     resolve_ensembl_reference,
     resolve_ensembl_rsid_index_reference,
+    resolve_gwas_catalog_reference,
     resolve_ipd_imgt_hla_reference,
     resolve_mane_reference,
     resolve_mitomap_miss_reference,
@@ -236,6 +243,7 @@ from just_dna_enricher.upload import (
     DEFAULT_CPIC_REPO_ID,
     DEFAULT_DBSNP_HISTORY_REPO_ID,
     DEFAULT_DRUG_LABELS_REPO_ID,
+    DEFAULT_GWAS_CATALOG_REPO_ID,
     DEFAULT_MITOMAP_REPO_ID,
     DEFAULT_STRCHIVE_REPO_ID,
 )
@@ -926,6 +934,15 @@ def _rebuild_mane(request: RebuildRequest) -> RebuildOutcome:
     )
 
 
+def _rebuild_gwas_catalog(request: RebuildRequest) -> RebuildOutcome:
+    name = GWAS_CATALOG_TERMS.source
+    try:
+        label = gwas_catalog_build.build_snapshot(request.out_dir, source=request.source, pin=request.pin)
+    except (gwas_catalog_build.GwasCatalogBuildError, OSError) as exc:
+        return RebuildOutcome(name, False, str(exc))
+    return RebuildOutcome(name, True, label, request.out_dir)
+
+
 def _rebuild_ipd_imgt_hla(request: RebuildRequest) -> RebuildOutcome:
     name = IPD_IMGT_HLA_TERMS.source
     try:
@@ -1437,6 +1454,23 @@ CACHE_LANES: list[CacheLane] = [
         ),
     ),
     CacheLane(
+        name=GWAS_CATALOG_TERMS.source,
+        # NOT yet measured: the pm's 20 MB of reduced contexts plus the projected associations, from
+        # the 2026-11-19 sources (52 MB and 98 MB). The real build re-measures it (RM229's test).
+        approx_mb=50,
+        build_command="gwas-catalog-build",
+        subdir=GWAS_CATALOG_SUBDIR,
+        env_var=GWAS_CATALOG_CACHE_VAR,
+        serves="one dated release's curated associations, study ancestry and Ensembl gene contexts (gwas --offline)",
+        resolve=resolve_gwas_catalog_reference,
+        default_dir=default_gwas_catalog_cache_dir,
+        rebuild=_rebuild_gwas_catalog,
+        ensure=ensure_gwas_catalog_snapshot,
+        publish_repo=DEFAULT_GWAS_CATALOG_REPO_ID,
+        terms=None,
+        licence_sources=(GWAS_CATALOG_TERMS.source,),
+    ),
+    CacheLane(
         name="civic",
         approx_mb=1,
         build_command="civic build",
@@ -1822,7 +1856,17 @@ def rebuild_lane(lane: CacheLane, request: RebuildRequest) -> RebuildOutcome:
 #: `clinvar_gkm` reads it as a check: ClinVar-GKM serves only its current set, and a pin naming another
 #: refuses the build.
 _PINNABLE: frozenset[str] = frozenset(
-    {"acmg", "civic", "clinvar_gkm", "constraint", "ipd_imgt_hla", "mane", "opentargets", "strchive"}
+    {
+        "acmg",
+        "civic",
+        "clinvar_gkm",
+        "constraint",
+        "gwas_catalog",
+        "ipd_imgt_hla",
+        "mane",
+        "opentargets",
+        "strchive",
+    }
 )
 
 

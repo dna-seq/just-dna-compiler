@@ -45,6 +45,7 @@ from just_dna_enricher.locations import (
     CORE_IS_NOT_A_GROUP,
     ENSEMBL_CORE_GROUP,
     ENSEMBL_GROUPS_DIRNAME,
+    GWAS_CATALOG_CACHE_VAR,
     IPD_IMGT_HLA_CACHE_VAR,
     PULL_RECORD_FILENAME,
     PULL_RECORD_GROUPS_KEY,
@@ -72,6 +73,7 @@ from just_dna_enricher.locations import (
     default_dbsnp_history_cache_dir,
     default_drug_labels_cache_dir,
     default_ensembl_cache_dir,
+    default_gwas_catalog_cache_dir,
     default_ipd_imgt_hla_cache_dir,
     default_mitomap_cache_dir,
     default_opentargets_cache_dir,
@@ -136,6 +138,8 @@ _CPIC_FILES = "*.parquet"
 # together, and one repo holding both would date the pair from whichever was published last.
 _CIVIC_FILES = "*.parquet"
 _DRUG_LABELS_FILES = "*.parquet"
+#: Both payload files of the GWAS Catalog lane, the associations and the reduced genomic contexts (RM607).
+_GWAS_CATALOG_FILES = "*.parquet"
 
 #: MITOMAP, added with the lane itself (RM171) rather than as a later repair — the roster's own
 #: biconditional says a lane this tier builds is publishable exactly when it is pullable, and CC BY
@@ -184,6 +188,7 @@ SNAPSHOT_FILE_GLOBS: dict[str, str] = {
     "dbsnp_history": "*.parquet",
     "cpic": _CPIC_FILES,
     "drug_labels": _DRUG_LABELS_FILES,
+    "gwas_catalog": _GWAS_CATALOG_FILES,
     "civic": _CIVIC_FILES,
     "mitomap": _MITOMAP_FILES,
     "alphagenome_avi": _ALPHAGENOME_AVI_FILES,
@@ -2283,6 +2288,28 @@ def ensure_cpic_snapshot(cpic_cache: Path | None = None, *, _follow_hub: HubComp
         label="CPIC",
         error_cls=GatedSnapshotError,
         filename_glob=SNAPSHOT_FILE_GLOBS["cpic"],
+        _follow_hub=_follow_hub,
+    )
+
+
+def ensure_gwas_catalog_snapshot(
+    gwas_catalog_cache: Path | None = None, *, _follow_hub: HubComparison | None = None
+) -> Path:
+    """Provision the `gwas_catalog` lane (RM607): both payload files and the `release.json` naming their release.
+
+    Called by `cache pull` and `cache prepare`, never by the `gwas` pass: the pass reads the lane only
+    under `--offline`, where nothing may be fetched, and asks the live Catalog otherwise, because the
+    lane is weeks behind it (PROPOSAL_0_14_PT2 § 1, § 8).
+    """
+    directory = Path(
+        gwas_catalog_cache or env_value(GWAS_CATALOG_CACHE_VAR) or default_gwas_catalog_cache_dir()
+    )
+    return _provision_snapshot(
+        directory,
+        SNAPSHOT_REPO_PREFIXES["gwas_catalog"],
+        label="GWAS Catalog",
+        error_cls=OpenSnapshotError,
+        filename_glob=SNAPSHOT_FILE_GLOBS["gwas_catalog"],
         _follow_hub=_follow_hub,
     )
 

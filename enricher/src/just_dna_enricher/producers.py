@@ -191,6 +191,7 @@ DERIVED_PRODUCERS: dict[str, tuple[DerivedProducer, ...]] = {
             command="gwas",
             module="gwas",
             sources=(GWAS_CATALOG_TERMS.source,),
+            release_lanes=((GWAS_CATALOG_TERMS.source, GWAS_CATALOG_TERMS.source),),
             shares_table_because=(
                 "writes the association rows; `opentargets enrich` fills two columns on them "
                 "(`posterior_probability`, `fine_mapping_method`, RM239) and adds no row"

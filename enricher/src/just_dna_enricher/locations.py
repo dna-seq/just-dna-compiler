@@ -185,6 +185,15 @@ ACMG_SUBDIR: str = "acmg_sf"
 #: Per-score materializations, populated only by enrich.
 PGS_SUBDIR: str = "pgs"
 
+#: The GWAS Catalog lane (RM607): one dated EBI release's curated associations, with each study's
+#: ancestry folded in, and the Ensembl genomic contexts reduced to whether a variant lies inside a
+#: gene. Both payload files keep the names the release folder gives them (PROPOSAL_0_14_PT2 § 1), so
+#: a reader and the folder they came from say the same thing.
+GWAS_CATALOG_ASSOCIATIONS_FILE: str = "associations.parquet"
+GWAS_CATALOG_CONTEXTS_FILE: str = "genomic-contexts.parquet"
+GWAS_CATALOG_SUBDIR: str = "gwas_catalog"
+GWAS_CATALOG_CACHE_VAR: str = "JUST_DNA_GWAS_CATALOG_CACHE"
+
 #: Directory for the host's IPD-IMGT/HLA allele-name snapshot under the cache base.
 IPD_IMGT_HLA_SUBDIR: str = "ipd_imgt_hla"
 #: Environment variable that selects the host's IPD-IMGT/HLA snapshot directory.
@@ -366,6 +375,7 @@ SNAPSHOT_REPO_IDS: dict[str, str] = {
     "clinpgx": "just-dna-seq/clinpgx",
     "cpic": "just-dna-seq/cpic",
     "drug_labels": "just-dna-seq/clinpgx_drug_labels",
+    "gwas_catalog": "just-dna-seq/gwas-catalog",
     "civic": "just-dna-seq/civic",
     "strchive": "just-dna-seq/strchive",
     "mitomap": "just-dna-seq/mitomap",
@@ -1248,6 +1258,24 @@ def resolve_pharmvar_reference(
         pharmvar_cache,
         PHARMVAR_CACHE_VAR,
         default_pharmvar_cache_dir(load_dotenv_file=load_dotenv_file),
+        load_dotenv_file=load_dotenv_file,
+    )
+
+
+def default_gwas_catalog_cache_dir(*, load_dotenv_file: bool = True) -> Path:
+    """Default directory for the curated GWAS Catalog."""
+    return _cache_dir(GWAS_CATALOG_SUBDIR, load_dotenv_file=load_dotenv_file)
+
+
+@LaneResolver
+def resolve_gwas_catalog_reference(
+    gwas_catalog_cache: str | Path | None = None, *, load_dotenv_file: bool = True
+) -> Path | None:
+    """Resolve the GWAS Catalog parquet without fetching."""
+    return _resolve_parquet_cache(
+        gwas_catalog_cache,
+        GWAS_CATALOG_CACHE_VAR,
+        default_gwas_catalog_cache_dir(load_dotenv_file=load_dotenv_file),
         load_dotenv_file=load_dotenv_file,
     )
 

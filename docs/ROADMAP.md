@@ -2967,6 +2967,43 @@ leaves empty, is a second question: a new optional column, defaulting to no.
 **Build.** The `CACHE_SURFACE.md` checklist whole: builder, `release.json`, `ensure`, `cache status`. A test runs the
 pass on and off the lane over one fixture release and asserts equal rows.
 
+**Built (2026-12-24, on the `0.14` branch).** Built by Codex from this entry, then brought to
+PROPOSAL_0_14_PT2 § 1, which came later and wins. `gwas --offline` reads the new `gwas_catalog` lane
+and writes what the REST API writes for that release, `dataset` naming it; an rsID the lane lacks is
+`not_found` at that release; no lane, or one that cannot answer (no or a contradictory `release.json`,
+a missing file, a missing column, a row count the record does not state), writes nothing and says
+which (`GwasResult.skipped_reason`). Online the pass asks the live Catalog as before and never reads or
+provisions the lane (§ 8). The lane keeps three files of one release folder: the experimental
+associations parquet, every association one row per SNP link with `linked_rsid` (null for a bare
+position, so those associations stay rows for RM608's counts) and the study's `groups` from the
+ancestry TSV, the shape RM608's drafter reads; and the
+genomic contexts reduced to Ensembl's `rs_id`, `gene`, `is_intergenic`, `is_closest_gene`. Its reader
+is `gwas_catalog.open_gwas_catalog`, with `read_associations` and `read_gene_contexts`, and
+`enrich_gwas(rsids=…)` takes RM608's stubbed rsIDs (`Sequence[str] | None`, RM608's own hunk copied
+verbatim, so the two branches conflict only on neighbouring lines). Both routes sort multi-trait cells, a declared corrected derivation.
+**What the FTP probe showed** (HTTPS listings and range-read footers, 2026-12-24): `releases/2026/12/08/`
+has the TSVs and no `experimental/`; `2026/11/19/` has `experimental/parquet/associations.parquet`
+(49 MB, 1,206,717 rows in ten row groups), `genomic-contexts.parquet` (94 MB) and the ancestry TSV, so
+the builder walks the listings newest first and takes the first folder holding all three; `_links.snp`
+is a list of links, `snp_allele` a list of `(rs_id, effect_allele)`, and Float32 ORs read back as their
+curated decimals. The fixture is ten real associations (a haplotype, an interaction, a multi-trait row,
+19317440's merged-rsID shape, a bare position) with v2's answers for the same ten: the two routes give
+equal rows and one `gwas_effect_signature`. **What the equality does not cover: a true dbSNP merge.** No
+row in the probed groups links a merged rsID; 19317440 and 27199141 (names rs220818, links rs220826)
+are rows whose allele text names another current rsID, and v2 asked `rs_id=rs220818` answers nothing,
+as the lane does, so both list the association under the link only. The first contexts row group repeats 333 of its 55,114
+Ensembl rows; the lane keeps them, and the real build shows whether the pm's 2,405,441 did. **Still to run, by the
+lead:** the real build (`cache rebuild --only gwas_catalog`, which should pick 2026-11-19), checking
+the contexts count against 2,405,441, the in-gene counts against § 2's table and the lane's size
+against `approx_mb=50` (an estimate until then); and the publish to `just-dna-seq/gwas-catalog`, after
+the pm's sign-off.
+
+**Residuals** to file: run a merged rsID (a v2 SNP record with `merged` set) through both routes, since
+the fixture has none and the equality is unshown for one | give `gwas` a `--rederive` whose offline run keeps rows of a later release than
+the lane's and names them (§ 1's sentence; the pass has no `--rederive`, and today's merge keeps every
+row) | ask EBI for an association id in the TSV or a scheduled experimental parquet (the pm's (c)) |
+record the corrected `gwas_effects.csv` derivation in `DERIVATION_RECORDS["0.14.0"]` at the cut.
+
 ## RM608 — draft `gwas_effects.csv` rows by gene or by trait from the GWAS Catalog lane, not only for the variants a module names (D23)
 
 **Severity** low · **Status** open — **a minor, the even minor after 0.12, decided** (the person, 2026-12-20, D23; its shape goes to that minor's interview with the pm's default) · **Owner** enricher (a drafting provider over the `gwas_catalog` lane, `drafting.DRAFT_PROVIDERS`) · *related* D23, RM607 (the offline lane), `docs/probes/GWAS_CATALOG_BULK.md` § 4, `DRAFTING_MATURITY.md`

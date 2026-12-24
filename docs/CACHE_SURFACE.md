@@ -57,7 +57,7 @@ checks the requested score's digest. There is no bulk pull record for `cache ver
 | `mirror_repo` | — | Hub repository for individual fallback files. Only `pgs` sets it. |
 | `on_demand` | — | The pass acquires individual files as needed. The total size depends on the bindings. |
 | `rebuild` | ✅ | the unattended adapter, or `None` with `unbuilt` stated |
-| `ensure` | ✅ | the pull, or `None` with `unpublished` stated |
+| `ensure` | ✅ | the pull, or `None` with `unpublished` stated. `cache pull` and `cache prepare` always call it; whether the lane's own pass calls it too is the pass's decision, stated where the pass is documented. `gwas_catalog`'s does not (RM607): `gwas` reads the lane only under `--offline`, where nothing may be fetched, and asks the live Catalog otherwise (PROPOSAL_0_14_PT2 § 8) |
 | `publish_repo` | ✅ | the HF dataset, or `None` |
 | `terms` | ✅ | the `SourceTerms`, or `None`. Drives the `declared_use` gate, and nothing else. `None` means this field gates nothing (a lane may still gate inside its `ensure`, as `ensembl`'s groups do), never that no terms apply (MITOMAP is CC BY 3.0 and `None` here). Read the licence through `licence_sources` (S219, RM583) |
 | `licence_sources` | ✅ | tuple of keys into `licensing.TERMS_BY_SOURCE`. Read every key (`mitomap_miss` names both parents), including notices with no named licence (`mane`). For Ensembl groups, `snapshot_group_terms` refines the core terms |
@@ -75,8 +75,8 @@ checks the requested score's digest. There is no bulk pull record for `cache ver
 
 ## The two routes to publishing, and the trap between them
 
-`cache rebuild --publish` walks lanes **that have a `rebuild` adapter**. That is eleven of the twelve
-publishable lanes, so it reads like the universal route and is not.
+`cache rebuild --publish` walks lanes **that have a `rebuild` adapter**. That is every publishable lane
+but one (count them from `CACHE_LANES`), so it reads like the universal route and is not.
 
 **A lane can be publishable without being rebuildable.** `alphagenome_avi` is: its source is 88.5 GB
 behind a sign-in whose eligibility clause bars classes of holder, so there is nothing for an
