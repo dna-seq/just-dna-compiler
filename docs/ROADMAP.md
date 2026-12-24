@@ -4026,7 +4026,7 @@ with five overrides compiled by 0.13.1 (its 031e040); the two examples would rep
 
 ## RM682 — `scoring_digest` takes a row model per term, so a whole-catalog `jdf1` pass takes weeks: a frame-wise digest with the same bytes
 
-**Severity** low · **Status** open — **a minor, proposed** (S266, just-prs's lead, 2026-12-24, at v0.13.1; the pm sizes) · **Owner** format (`pgs.scoring_digest`) · *related* RM676, `@anything-keyed-is-normalized`, `@hash-the-probe`
+**Severity** low · **Status** open — **a minor, decided: 0.15, a column-wise path with no new dependency** (sized by the pm 2026-12-24; S266, just-prs's lead, 2026-12-24, at v0.13.1) · **Owner** format (`pgs.scoring_digest`) · *related* RM676, `@anything-keyed-is-normalized`, `@hash-the-probe`
 
 **Measured by the asker.** `just_dna_format.pgs.scoring_digest(rows: Sequence[CatalogScoreTermRow])` needs one
 validated row model per term. On PGS000018 (1,745,179 terms) building the rows took 166 s and hashing them 440 s, at
@@ -4048,9 +4048,20 @@ Candidates:
 3. **Nothing; just-prs digests only the scores it publishes, lazily.** Cost: the pin it wants beside every runtime row
    is missing for most of the catalog.
 
+**Decided, the pm (2026-12-24): between candidates 1 and 2.** A public function in the format package takes the six columns as plain
+sequences, which an Arrow table or a polars frame both give, and returns the same `jdf1:`. So the format tier gains no
+dependency. **Measured** on 100,000 made-up terms whose cells were already canonical: 23.0 s through the row models (4.5 s
+building, 18.5 s hashing), 1.8 s straight from the columns, the same digest. That is about 13 times faster. At that rate 4.5
+billion rows are roughly 22 hours of one core, and scores can be hashed in parallel.
+
+- A cell that is not already canonical goes through the row path's own rule for that column (`cell_key`), never a second copy
+  of it. The refusals are the row path's: a repeated term, a term with no key, two scores in one call.
+- **Test:** equal to `scoring_digest` on RM676's vector, on real scores holding an indel, a multi-allelic site, an unplaced
+  term, a zero and a negative zero, and on random dirty spellings of the same terms.
+
 ## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
 
-**Severity** low · **Status** open — **a minor, proposed** (S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview; the pm sizes, the species and passes first are the person's to decide) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
+**Severity** low · **Status** open — **a minor, decided: part 1 in 0.14, not holding the cut; part 2 in 0.16 after a probe** (sized by the pm 2026-12-24, the person told and free to change it; S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
 
 **What happens on 0.14 as built.** RM667's `pass_species` refuses the human-only sources (dbSNP, ClinVar, gnomAD, the
 GWAS Catalog, PharmGKB and the rest) for a module stating another species, and only the literature pass runs. That is
@@ -4086,9 +4097,29 @@ for the human-only sources (ClinVar, gnomAD, PGS Catalog, CIViC, IPD-IMGT/HLA, t
 position needs lifting first; until a lift exists, the refusal says so (`@published-identity-not-liftover` governs
 which lift, if any, is legal). The `fully_resolved: True` beside the refusal is RM684.
 
+**Sized, the pm (2026-12-24), in two parts.** No choice of species is needed for the first: one Ensembl link serves all five.
+
+**Part 1, 0.14: `enrich` places an rsID of a non-human module through Ensembl's own species.** If it is not green when the rest of
+0.14 is, it goes whole to 0.16.
+
+- **Measured 2026-12-24** (`info/assembly/<species>`): Ensembl serves exactly the newest build of each species in our table, name
+  and accession alike: `ROS_Cfam_1.0`, `F.catus_Fca126_mat1.0`, `ARS-UCD2.0`, `EquCab3.0`, `GRCm39`. Each has EVA release 8.
+  `variation/canis_lupus_familiaris/rs851828354` answers `32:4533621 G/T` on `ROS_Cfam_1.0`, the FGF5 variant of the dog example.
+- **The guard:** a row is written only when the answer's `assembly_name` equals the module's `genome_build`. An older build
+  (`CanFam3.1`) is declined, and the message names the build Ensembl serves. Nothing is lifted.
+- The species goes in the path from the module's taxon, so a human endpoint is never asked. The other links stay declined.
+- The alleles are read on the forward strand, and the reference base is checked against `sequence/region/<species>`. A
+  mismatch writes no row. Unreachable is reported as not asked. The licence row is Ensembl's.
+- **Tests:** a recorded answer for each species; the older-build refusal; an answer on another assembly withheld; a
+  minus-strand answer; no request to a human path, asserted on the URLs; one live test marked `network`.
+
+**Part 2, 0.16, a probe first:** real files and terms of OMIA, EVA's bulk files, MGI and Animal QTLdb, then candidate 1's table
+of sources by pass and species. Ensembl already lists OMIA (all five species but mouse), Animal QTLdb (cattle, horse) and MGI (mouse) among
+its variation sources, which may be the cheaper way in. The probe is the pm's.
+
 ## RM684 — a resolution that declined every source for a non-human species reports `fully_resolved: True` with no rows
 
-**Severity** medium · **Status** open — **a minor, proposed: for the pm to place in 0.14's preview triage** (S268, the forge's issue #63, raised by antonkulaga for just-dna-curation, 2026-12-24, measured on the merged `0.14` branch; D25) · **Owner** enricher (resolution's report under RM667's species refusal) · *related* RM667, RM683, `@unreachable-not-absent`, `@tautology-zero`, the three-valued algebra
+**Severity** medium · **Status** open — **a minor, decided: 0.14, the printed line only, not holding the cut** (sized by the pm 2026-12-24: the flag is right, see below; S268, the forge's issue #63, raised by antonkulaga for just-dna-curation, 2026-12-24, measured on the merged `0.14` branch; D25) · **Owner** enricher (resolution's report under RM667's species refusal) · *related* RM667, RM683, `@unreachable-not-absent`, `@tautology-zero`, the three-valued algebra
 
 **What happens.** On the merged `0.14` branch, `enrich` on a dog module (`species: 9615`, `genome_build: CanFam3.1`)
 prints that the resolver declined every human link for species 9615, then `rows: 0  fully_resolved: True  sources: []`.
@@ -4102,6 +4133,20 @@ Candidates:
    a bool must handle `None` (a published field, so its type is part of sizing).
 2. **`False` with a reason**: simpler for readers. Cost: conflates declined with failed, the distinction the house
    algebra keeps.
+
+**Reproduced and read differently, the pm (2026-12-24), on 0.14 at 537133a5.** Two dog modules, both declined for every source:
+
+| Module | `unresolved` | `fully_resolved` |
+|---|---|---|
+| the variant by rsID only | `['rs851828354']` | **False** |
+| the variant by its own position | empty | True |
+
+So an unplaced rsID does read as unresolved. The report's `True` is a module whose author already stated every position:
+nothing was missing. The flag keeps its meaning and its type, as `manifest.fully_resolved` does for the same case.
+
+**Decided:** neither candidate. The printed line is what misleads. When a source was declined, it says so in the same line and says
+what `True` rests on: positions the author stated, checked against no source. `EnrichmentResult.declined` already carries the fact.
+**Test:** both modules above, by the printed words.
 
 # Not format scope
 
