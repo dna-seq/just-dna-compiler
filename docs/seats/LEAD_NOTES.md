@@ -1,44 +1,34 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 01:50 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 02:34 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-24 00:27 UTC** (reset at 320k; everything pushed; the bullets before this rewrite are in git at
-9ff3df1c and earlier). The person is away (unattended). uv: `UV_CACHE_DIR=$HOME/.cache/uv` and
-`uv run --no-sync --offline`. Reviews in `data/interim/review-014-*.md`; item briefs in `data/interim/items014/` and
-`items0131/`. Every review the old sessions started is written and acted on (below).
+**State at 2026-12-24 02:34 UTC** (reset at 320k; everything pushed; earlier bullets in git at 91c8f4c0 and before).
+The person is away (unattended); no question of the lead's is open in chat or on the desk. uv:
+`UV_CACHE_DIR=$HOME/.cache/uv` and `uv run --no-sync --offline`. Reviews in `data/interim/review-014-*.md`; round items
+in `data/interim/items014/item-<rm>-rN.md`. A round's brief: `head -85` of the worktree's `data/interim/brief.md` plus
+the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-file data/interim/codex-out/014-<rm>-rN`.
 
-- **Rounds running since 00:50 UTC (all Codex; read each end, commit in its worktree, then the next step):**
-  - **014-rm652 r4 committed**, origin/0.14 merged in (83317233). **The lead's A running** (`rm652-reverify.sh`,
-    sequence URI `fasta+file://`, out `data/interim/rm652-reverify/`; started ~02:45 UTC). Three RM652 CHANGELOG
-    entries: merge into one at landing. The A step: merge origin/0.14 in, then `sh data/interim/rm652-reverify.sh OUT` with the 19 examples review r2
-    item 3 lists (online, snapshots located, then `close`); read each sidecar diff as a refresh; the 47 runs with
-    subjects and the 3 findings back or shown cleared; drop the synthetic record in `test_warning_codes.py`. Then one
-    Opus review of r3+r4+A.
-  - (done) **014-rm652 r3** (`items014/item-rm652-r3.md`, out `codex-out/014-rm652-r3`): review r2's B-H as ruled (one fold
-    rule on every table; MT arm for every species, Y says undecidable; the human refusal per row with its tail; one stamp
-    parse via `release_version`; the whole build list). **Then the lead's A:** re-run `enrich --verify-*` on every
-    example (offline with snapshots located, then online for `rsid_currency`/`dataset_currency`), re-close, drop the
-    synthetic record in `test_warning_codes.py`.
-  - **014-rm496 r3** committed; the lead's whole `enricher/tests`+`schema/tests` run → `check-014-rm496-r3.txt`.
-    Green → acceptance queue.
-  - **014-rm667 r3 committed** (6751aec3); Opus review of r2+r3 running → `review-014-rm667-r2.md`.
-  - (done) **014-rm667 r2** (`item-rm667-r2.md`; rm652 r2 merged in, aee60083): A-D, rulings E keep, F name every leg, G
-    narrow catch, H and I in. Lands after rm652.
-  - **014-rm533 r3 committed** (b8bf9da4): 4 of 13 mirrored sites place (82 rows at 18 rsIDs now; told the pm,
-    654531532). Opus review of r2+r3 running → `review-014-rm533-r2.md`.
-  - (was) **014-rm533 r2** (`item-rm533-r2.md`): A, C-G, rs3832043 asset case; B under the default (every mirrored site,
-    both het and hom warnings). Asked the pm (654514601); a no means a round 3 limiting it to CFTR. Same message gave
-    the pm RM652 § J (species 9606 on a closed module un-closes it). **The pm said yes on three conditions
-    (654515308, 6fcd4fec), for rm533 round 3:** (1) every one of the 13 mirrored sites through a real enrich and
-    compile, one whose witness is not `same_event` not drafted; (2) a test that a placed carrier row carries the
-    deletion's ref and differs from a hom-ref record there; (3) INTEGRATION: compare ref too, never match an unplaced
-    carrier row on rsID and genotype. **§ J, for rm652 after round 3:** the closure drop stays; the missing-key warning
-    and INTEGRATION's per-consumer list say to run `close` again, and that a published module needs no edit.
-  - **014-rm625 r2** committed (7f9bee1a, + a ROADMAP sentence fix); touched tests green (593 passed,
-    the slice variants ran; `check-014-rm625-r2.txt`). In the acceptance queue, after 014-rm665.
+- **Per item, what is next:**
+  - **014-rm652** (r3 17eccaf6, r4, origin/0.14 merged 83317233, **re-verify committed raw 7ce00525**: all 19 examples
+    `enrich`+`close` exit 0, logs `data/interim/rm652-reverify/`). Next: read the example diffs against review r2 item 3
+    (the 47 runs with subjects and the 3 findings back, or shown cleared; sidecar moves are a refresh, say so); drop the
+    synthetic record in `compiler/tests/test_warning_codes.py`; then one Opus review of r3+r4+A. Merge the three RM652
+    CHANGELOG entries into one at landing. The script is `data/interim/rm652-reverify.sh`.
+  - **014-rm667** (r3 6751aec3): Opus review of r2+r3 running → `review-014-rm667-r2.md`; lands after rm652.
+  - **014-rm533** (r3 b8bf9da4): Opus review of r2+r3 running → `review-014-rm533-r2.md`. The pm (654538822): ship if
+    the review reproduces 82 rows at 18 rsIDs; the 9 unplaced sites stay skipped and do not hold the cut.
+  - **014-rm609** (r2 5d5c014a, raw, unread): read the diff against `item-rm609-r2.md`, then an Opus check (r1's review
+    is `review-014-rm609-r1.md`).
+  - **014-rm496** (r3 committed): the lead's whole `enricher/tests`+`schema/tests` run → `check-014-rm496-r3.txt`
+    (it may have died with the reset: if the file ends without a pytest summary line, rerun it). Green → acceptance queue.
+  - **014-rm668** (r2 433559be, touched tests green): acceptance queue, with rm658, once main is merged into 0.14.
+  - **014-rm625** (r2 7f9bee1a, green): acceptance queue.
+  - **RM672** (on main, ce4581f0; the pm's direction f27d01d2: both readers look at `expression.SOURCE_LAYER` first, then
+    `annotation`; no new row; tests are in the entry): 0.14, small, lands before the cut, does not hold RM668. Brief it
+    off build/014-rm668 once rm668 lands on 0.14 (or off origin/0.14 after main is merged in).
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
   the `builds` watcher says when one ends). Land 0131-* on main, 014-* on 0.14 with `.claude/land-build.sh WT
   TARGET_WT MSGFILE PATH...` (a committed build still needs one PATH, e.g. docs/ROADMAP.md); ff `.worktrees/014` to
@@ -52,6 +42,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   9. **014-rm658 + RM668** together from `build/014-rm668`: RM668 r2 committed (433559be, + the `--use` help
      fixed by the lead); touched tests green (503 passed). Ready for acceptance once main is merged into 0.14
      (RM668's entry and RM672 are on main). RM672 filed (ce4581f0), the pm told (654527966). Merge main into 0.14 first.
+  10. **014-rm625** (7f9bee1a, touched tests green).
 - **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it):**
   - **014-rm652** round 3 and **014-rm667** round 2 running (above); rm667 lands after rm652.
   - The § 12 proof example, named by the pm (654502991; text in 6cb59c82's PROPOSAL_0_14 § 12): FGF5 C95F,
