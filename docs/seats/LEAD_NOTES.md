@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 03:50 UTC; previously 2026-12-24 03:32 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 04:30 UTC; previously 2026-12-24 03:50 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -11,7 +11,7 @@ The person is away (unattended); no question of the lead's is open in chat or on
 in `data/interim/items014/item-<rm>-rN.md`. A round's brief: `head -85` of the worktree's `data/interim/brief.md` plus
 the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-file data/interim/codex-out/014-<rm>-rN`.
 
-- **Per item, what is next** (2026-12-24 03:50 UTC):
+- **Per item, what is next** (2026-12-24 04:30 UTC):
   - **0131-clients landed on main** (80195e45, pushed). **0131-patches**: main merged in (6ca4d575), acceptance
     running (`.worktrees/0131-patches/data/interim/accept.out`); green → land on main, then the 0.13.1 cut.
   - **014-rm652**: r5 committed (51bdb893, read). **A + E running** (detached, pgid 1795221):
@@ -32,8 +32,12 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   - **014-rm496** r4 committed (a0bec906; the builder's test-only CHANGELOG entry dropped); touched tests green
     outside the sandbox. → acceptance queue.
   - **014-rm609** r3 committed (dbe5bbf0, read; rulings in `items014/item-rm609-r3.md`). Touched tests green (600 passed) → acceptance queue.
-  - **014-rm672** Codex running, cut from `build/014-rm668` (`items014/item-rm672.md`); lands right after rm668.
-  - **014-rm668** (r2 433559be, touched tests green), **014-rm625** (r2 7f9bee1a, green): acceptance queue.
+  - **014-rm672** committed (9a5ecd4d, read) + rm668 merged in (f8070323). Its builder's two "residuals to file"
+    settled: the declared-use roster fix is RM668's (534d7329 on `build/014-rm668`), the ENRICHER overview corrected;
+    `**Residuals** none`. Touched tests running → `/tmp/claude-1000/s/519257100923/scratchpad/rm672-tests.log`
+    (last line `rc=`). Lands right after rm668.
+  - **014-rm668** (r2 433559be + the lead's roster fix 534d7329; touched tests were green before the fix, the roster
+    test 10 passed after), **014-rm625** (r2 7f9bee1a, green): acceptance queue.
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
   the `builds` watcher says when one ends). Land 0131-* on main, 014-* on 0.14 with `.claude/land-build.sh WT
   TARGET_WT MSGFILE PATH...` (a committed build still needs one PATH, e.g. docs/ROADMAP.md); ff `.worktrees/014` to
@@ -48,6 +52,7 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
      fixed by the lead); touched tests green (503 passed). Ready for acceptance once main is merged into 0.14
      (RM668's entry and RM672 are on main). RM672 filed (ce4581f0), the pm told (654527966). Merge main into 0.14 first.
   10. **014-rm625** (7f9bee1a, touched tests green).
+  11. **014-rm609** (r3 dbe5bbf0, touched tests green). 12. **014-rm672** right after rm668.
 - **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it):**
   - **014-rm652** r5 and **014-rm667** r4 (above); rm667 lands after rm652.
   - The § 12 proof example, named by the pm (654502991; text in 6cb59c82's PROPOSAL_0_14 § 12): FGF5 C95F,
