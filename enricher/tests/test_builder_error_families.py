@@ -156,6 +156,14 @@ def test_the_drafter_raises_only_its_family(tmp_path: Path) -> None:
         pgx_draft.draft_gene(_spec(tmp_path / "a", _YAML), "CYP2C9", declared_use="commercial", client=client)
     # A typo in the key now stops at the species gate. A declared key with an unreadable
     # build value still reaches `source_build_mismatch` and exercises the drafter's refusal.
+    with pytest.raises(pgx_draft.ERRORS) as typo:
+        pgx_draft.draft_gene(
+            _spec(tmp_path / "typo", _YAML + "genome_bild: GRCh37\n"),
+            "CYP2C9",
+            declared_use="non_commercial",
+            client=client,
+        )
+    assert "genome_bild (did you mean genome_build?)" in str(typo.value)
     with pytest.raises(pgx_draft.ERRORS) as unreadable:
         pgx_draft.draft_gene(
             _spec(tmp_path / "b", _YAML + "genome_build: [GRCh37]\n"),

@@ -5,10 +5,11 @@ import builtins
 import importlib
 import inspect
 import pkgutil
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from functools import cache, partial
 from pathlib import Path
-from typing import get_type_hints
+from types import GenericAlias
+from typing import get_args, get_origin, get_type_hints
 
 import just_dna_enricher.cli as cli
 import pytest
@@ -18,7 +19,7 @@ from just_dna_compiler.compiler import SpecError, compile_module, reverse_module
 from just_dna_enricher import locations, pass_species
 from just_dna_enricher.caches import CACHE_LANES, CacheLane
 from just_dna_enricher.civic_citations import read_module
-from just_dna_enricher.cli import alphagenome_commands, app, pass_commands
+from just_dna_enricher.cli import alphagenome_commands, app, authoring_commands, cache_commands, pass_commands
 from just_dna_enricher.cli._shared import _EnricherGroup
 from just_dna_enricher.clingen import enrich_dosage_sensitivity, parse_curation_list
 from just_dna_enricher.constraint_build import build_snapshot
@@ -135,7 +136,7 @@ def test_gate_agrees_with_model_on_top_level_keys(tmp_path: Path, source: Path |
             assert extras
             _, marker, names = str(refusal).partition(f"{len(extras)} unknown top-level key(s): ")
             assert marker
-            assert {name.removesuffix(" (a module: field)") for name in names.split(", ")} == extras
+            assert {name.partition(" (")[0] for name in names.split(", ")} == extras
         else:
             assert not extras
 
@@ -152,6 +153,16 @@ def test_misplaced_module_key_names_its_section(tmp_path: Path) -> None:
     with pytest.raises(SpeciesDeclarationError) as caught:
         pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
     assert "name (a module: field)" in str(caught.value)
+
+
+def test_near_miss_names_the_declared_field(tmp_path: Path) -> None:
+    (tmp_path / "module_spec.yaml").write_text("genome_bild: GRCh37\nspecisx: 9606\nspecxxx: 9606\n")
+    with pytest.raises(SpeciesDeclarationError) as caught:
+        pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
+    assert "genome_bild (did you mean genome_build?)" in str(caught.value)
+    assert "specisx (did you mean species?)" in str(caught.value)
+    assert "specxxx" in str(caught.value)
+    assert "specxxx (" not in str(caught.value)
 
 
 def test_unknown_keys_are_capped_before_taxon_validation(tmp_path: Path) -> None:
@@ -325,29 +336,51 @@ def _own_nodes(body: list[ast.stmt]) -> Iterator[ast.AST]:
             stack.extend(reversed(list(ast.iter_child_nodes(node))))
 
 
-def _bindings(definition: ast.FunctionDef) -> dict[str, ast.expr | ast.alias | None]:
-    """Only a single plain assignment can establish an alias. Other stores shadow globals."""
-    bindings: dict[str, ast.expr | ast.alias | None] = {}
-    simple: dict[ast.Name, ast.expr] = {}
+def _stores(definition: ast.FunctionDef) -> dict[str, list[ast.AST | None]]:
+    """Keep every binding, including unsupported stores that shadow a global."""
+    bindings: dict[str, list[ast.AST | None]] = {}
+    sources: dict[ast.expr, ast.AST] = {}
     for node in _own_nodes(definition.body):
         match node:
-            case ast.Assign(targets=[ast.Name() as target], value=value):
-                simple[target] = value
+            case ast.Assign(targets=[ast.Tuple(elts=items)]) if all(isinstance(t, ast.Name) for t in items):
+                for item in items:
+                    sources[item] = node
+            case (
+                ast.Assign(targets=[target])
+                | ast.AnnAssign(target=target)
+                | ast.For(target=target)
+                | ast.comprehension(target=target)
+            ):
+                sources[target] = node
             case ast.Name(id=name, ctx=ast.Store()):
-                bindings[name] = None if name in bindings else simple.get(node)
+                bindings.setdefault(name, []).append(sources.get(node))
             case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.ClassDef():
-                bindings[node.name] = None
+                bindings.setdefault(node.name, []).append(None)
             case (
                 ast.ExceptHandler(name=str(name))
                 | ast.MatchAs(name=str(name))
                 | ast.MatchStar(name=str(name))
                 | ast.MatchMapping(rest=str(name))
             ):
-                bindings[name] = None
+                bindings.setdefault(name, []).append(None)
             case ast.Import() | ast.ImportFrom():
                 for alias in node.names:
                     name = alias.asname or alias.name.split(".")[0]
-                    bindings[name] = None if name in bindings else alias
+                    bindings.setdefault(name, []).append(alias)
+    return bindings
+
+
+def _bindings(definition: ast.FunctionDef) -> dict[str, ast.expr | ast.alias | None]:
+    """Only a single plain assignment or import can establish an alias. Other stores shadow globals."""
+    bindings: dict[str, ast.expr | ast.alias | None] = {}
+    for name, stores in _stores(definition).items():
+        match stores:
+            case [ast.Assign(targets=[ast.Name()], value=value)]:
+                bindings[name] = value
+            case [ast.alias() as alias]:
+                bindings[name] = alias
+            case _:
+                bindings[name] = None
     return bindings
 
 
@@ -408,7 +441,8 @@ def _cli_scope(module_name: str, tree: ast.Module | ast.FunctionDef) -> dict[str
 
 @cache
 def _cli_body(function: Callable[..., object]) -> tuple[ast.FunctionDef, dict[str, object]]:
-    tree = ast.parse(inspect.getsource(function))
+    lines, start = inspect.getsourcelines(function)
+    tree = ast.increment_lineno(ast.parse("".join(lines)), start - 1)
     definition = tree.body[0]
     assert isinstance(definition, ast.FunctionDef)
     return definition, _cli_scope(function.__module__, definition)
@@ -499,26 +533,85 @@ def _method_owner(expr: ast.expr, definition: ast.FunctionDef, scope: dict[str, 
     whitelist a method by spelling alone: another object could dispatch it to a pass.
     """
 
-    bindings = _bindings(definition)
+    bindings = _stores(definition)
     parameters = _parameters(definition)
+    containers = (list, set, frozenset, Iterable, Sequence)
 
-    def infer(value: ast.expr, seen: frozenset[str] = frozenset()) -> object:
+    def infer(value: ast.expr, seen: dict[str, object]) -> object:
         match value:
             case ast.Constant():
                 return type(value.value)
-            case ast.Name(id=name) if name not in seen:
-                seen = seen | {name}
-                if name in bindings:
-                    bound = bindings[name]
-                    return (
-                        infer(bound, seen) if isinstance(bound, ast.expr) and name not in parameters else None
-                    )
+            case ast.Name(id=name):
+                if name in seen:
+                    return seen[name]
+                if name not in parameters and name not in bindings:
+                    return scope.get(name)
+                # On a self-reference such as p = p.resolve(), use only what the
+                # preceding bindings established. An untyped parameter counts too.
+                seen = seen | {name: None}
                 if name in parameters:
                     annotation = parameters[name].annotation
-                    return infer(annotation, seen) if annotation is not None else None
-                return scope.get(name)
-            case ast.List(elts=[item]) | ast.Subscript(value=ast.Name(id="list"), slice=item):
-                return list[infer(item, seen)]
+                    if annotation is None or (declared := infer(annotation, seen)) is None:
+                        return None
+                    seen[name] = declared
+                stores = bindings.get(name, [])
+                for store in stores:
+                    match store:
+                        case ast.AnnAssign(annotation=annotation):
+                            bound = infer(annotation, seen)
+                        case ast.Assign(targets=[ast.Name()], value=rhs):
+                            bound = infer(rhs, seen)
+                        case ast.Assign(targets=[ast.Tuple(elts=items)], value=rhs):
+                            # A fixed return tuple can place lanes in wanted, lanes = _selected(only).
+                            result = infer(rhs, seen)
+                            parts = get_args(result)
+                            if (
+                                get_origin(result) is not tuple
+                                or len(parts) != len(items)
+                                or Ellipsis in parts
+                            ):
+                                return None
+                            bound = next(
+                                part
+                                for item, part in zip(items, parts, strict=True)
+                                if isinstance(item, ast.Name) and item.id == name
+                            )
+                        case ast.For(iter=source) | ast.comprehension(iter=source):
+                            if len(stores) != 1 or name in parameters:
+                                return None
+                            iterable = infer(source, seen)
+                            origin, args = get_origin(iterable), get_args(iterable)
+                            if origin in containers and len(args) == 1:
+                                return args[0]
+                            if origin is tuple and len(args) == 2 and args[1] is Ellipsis:
+                                return args[0]
+                            return None
+                        case _:
+                            return None
+                    if bound is None or (seen[name] is not None and bound != seen[name]):
+                        return None
+                    seen[name] = bound
+                return seen[name]
+            case ast.List(elts=items) | ast.Set(elts=items) | ast.Tuple(elts=items) if items:
+                element = infer(items[0], seen)
+                if element is None or any(infer(item, seen) != element for item in items[1:]):
+                    return None
+                if isinstance(value, ast.Tuple):
+                    return GenericAlias(tuple, (element, ...))
+                return GenericAlias(list if isinstance(value, ast.List) else set, element)
+            case ast.Subscript(value=base, slice=ast.Tuple(elts=[item, ast.Constant(value=ellipsis)])) if (
+                ellipsis is Ellipsis and _callee(base, scope) is tuple
+            ):
+                return GenericAlias(tuple, (infer(item, seen), ...))
+            case ast.Subscript(value=base, slice=item) if not isinstance(item, ast.Slice):
+                container = _callee(base, scope)
+                origin = get_origin(container) or container
+                if origin in containers:
+                    return GenericAlias(origin, infer(item, seen))
+            case ast.BinOp(left=base, op=ast.BitOr(), right=ast.Constant(value=None)) if (
+                infer(base, seen) is Path
+            ):
+                return Path | None
             case ast.Subscript(value=base, slice=ast.Slice()):
                 return infer(base, seen)
             case ast.Call(func=func):
@@ -544,7 +637,7 @@ def _method_owner(expr: ast.expr, definition: ast.FunctionDef, scope: dict[str, 
                 return Path
         return None
 
-    return infer(expr)
+    return infer(expr, {})
 
 
 def _reaches_gate(
@@ -552,8 +645,13 @@ def _reaches_gate(
     scope: dict[str, object],
     definition: ast.FunctionDef | None,
     seen: set[Callable[..., object]],
+    *,
+    unresolved: list[ast.Call] | None = None,
 ) -> bool:
     """Unknown calls count, including dict dispatch, partials and unplaced method receivers."""
+    if unresolved is None:
+        unresolved = []
+    reaches = False
     for call in _own_nodes(body):
         if not isinstance(call, ast.Call):
             continue
@@ -568,81 +666,141 @@ def _reaches_gate(
             targets = [target]
         for callee in targets:
             if not callable(callee) or callee is partial or isinstance(callee, partial):
+                unresolved.append(call)
                 return True
             if callee is pass_species.require_species or callee in _called_passes().values():
-                return True
+                reaches = True
+                continue
             if inspect.isfunction(callee) and callee.__module__.startswith(cli.__name__ + "."):
                 if callee in seen:
                     continue
                 seen.add(callee)
                 helper, declared = _cli_body(callee)
                 local = _local_scope(declared, helper)
-                if _reaches_gate(helper.body, local, helper, seen):
-                    return True
-    return False
+                if _reaches_gate(helper.body, local, helper, seen, unresolved=unresolved):
+                    if unresolved:
+                        return True
+                    reaches = True
+    return reaches
 
 
 @pytest.mark.parametrize(
-    ("body", "reaches"),
+    ("body", "reaches", "parameters"),
     [
-        ("run = passes.enrich_gene_metrics\nrun(module)", True),
-        ("run = passes._mode\nrun(strict)", False),
-        ("for _mode in (passes.enrich_gene_metrics,):\n    _mode(module)", True),
-        ("_mode, other = passes.enrich_gene_metrics, 1\n_mode(module)", True),
-        ("if (_mode := passes.enrich_gene_metrics):\n    _mode(module)", True),
-        ("lane = Path(module)\nlane = module\nlane.exists()", True),
-        ("with ctx as _mode:\n    _mode(module)", True),
-        ("try:\n    pass\nexcept Exception as _mode:\n    _mode(module)", True),
-        ("_mode += module\n_mode(module)", True),
-        ("def _mode(): pass\n_mode()", True),
-        ("class _mode: pass\n_mode()", True),
-        ("import pathlib as _mode\n_mode(module)", True),
-        ("from pathlib import Path as _mode\n_mode(module)", True),
-        ("dispatch[key](module)", True),
-        ("run = partial(passes.enrich_gene_metrics, module)\nrun()", True),
-        ("client.unknown(module)", True),
-        ("def unused():\n    passes.enrich_gene_metrics(module)", False),
+        ("run = passes.enrich_gene_metrics\nrun(module)", True, "module"),
+        ("run = passes._mode\nrun(strict)", False, "module"),
+        ("for _mode in (passes.enrich_gene_metrics,):\n    _mode(module)", True, "module"),
+        ("_mode, other = passes.enrich_gene_metrics, 1\n_mode(module)", True, "module"),
+        ("if (_mode := passes.enrich_gene_metrics):\n    _mode(module)", True, "module"),
+        ("lane = Path(module)\nlane = module\nlane.exists()", True, "module"),
+        *[
+            ("for item in items:\n    item.strip()", False, f"items: {annotation}")
+            for annotation in (
+                "list[str]",
+                "tuple[str, ...]",
+                "set[str]",
+                "frozenset[str]",
+                "Iterable[str]",
+                "Sequence[str]",
+            )
+        ],
+        ("groups: list[str] = []\n[item.strip() for item in groups]", False, "module"),
+        ("_mint_record(result, witness)", False, "result, witness"),
+        ("[item.split(',') for item in groups]", False, "groups: list[str]"),
+        ("groups = ['a']\n[item.strip() for item in groups]", False, "module"),
+        ("wanted, lanes = _selected(only)\nfor lane in lanes:\n    lane.ensure()", False, "only"),
+        ("for item in items:\n    item.strip()", "item.strip()", "items"),
+        ("[item.strip() for item in items]", "item.strip()", "items"),
+        ("for item, other in items:\n    item.strip()", "item.strip()", "items: list[str]"),
+        ("[item.strip() for item, other in items]", "item.strip()", "items: list[str]"),
+        ("snapshot = Path(module)\nsnapshot = snapshot.resolve()\nsnapshot.stat()", False, "module"),
+        ("snapshot = snapshot.resolve()\nsnapshot.stat()", False, "snapshot: Path"),
+        ("snapshot = Path(module)\n(snapshot / name).stat()", False, "module, snapshot: Path"),
+        ("snapshot = Path(module)\nsnapshot.stat()", "snapshot.stat()", "module, snapshot: str"),
+        ("snapshot = Path(module)\nsnapshot = 'x'\nsnapshot.stat()", "snapshot.stat()", "module"),
+        ("with ctx as _mode:\n    _mode(module)", True, "module"),
+        ("try:\n    pass\nexcept Exception as _mode:\n    _mode(module)", True, "module"),
+        ("_mode += module\n_mode(module)", True, "module"),
+        ("def _mode(): pass\n_mode()", True, "module"),
+        ("class _mode: pass\n_mode()", True, "module"),
+        ("import pathlib as _mode\n_mode(module)", True, "module"),
+        ("from pathlib import Path as _mode\n_mode(module)", True, "module"),
+        ("dispatch[key](module)", True, "module"),
+        ("run = partial(passes.enrich_gene_metrics, module)\nrun()", True, "module"),
+        ("client.unknown(module)", True, "module"),
+        ("def unused():\n    passes.enrich_gene_metrics(module)", False, "module"),
     ],
 )
-def test_handler_reachability(body: str, reaches: bool) -> None:
-    definition = ast.parse("def command(module):\n    " + body.replace("\n", "\n    ")).body[0]
+def test_handler_reachability(body: str, reaches: bool | str, parameters: str) -> None:
+    definition = ast.parse(f"def command({parameters}):\n    " + body.replace("\n", "\n    ")).body[0]
     assert isinstance(definition, ast.FunctionDef)
     scope = _local_scope(
-        {"passes": pass_commands, "partial": partial, "_mode": pass_commands._mode, "Path": Path}, definition
+        vars(builtins)
+        | {
+            "Iterable": Iterable,
+            "Sequence": Sequence,
+            "_selected": cache_commands._selected,
+            "_mint_record": authoring_commands._mint_record,
+            "passes": pass_commands,
+            "partial": partial,
+            "_mode": pass_commands._mode,
+            "Path": Path,
+        },
+        definition,
     )
-    assert _reaches_gate(definition.body, scope, definition, set()) is reaches
+    assert _reaches_gate(definition.body, scope, definition, set()) is bool(reaches)
+    if isinstance(reaches, str):
+        # Exercise the diagnostic through the same module walk as a real handler.
+        source = f"def command({parameters}):\n    try:\n        " + body.replace("\n", "\n        ")
+        source += "\n        later()\n    except ValueError:\n        pass"
+        problems = _handler_problems(cli.__name__, ast.parse(source))
+        line = next(n for n, text in enumerate(source.splitlines(), 1) if reaches in text)
+        handler = len(source.splitlines()) - 1
+        assert (
+            f"{cli.__name__}:{handler} catches SpeciesMismatch: cannot place {reaches} at line {line}"
+            in problems
+        )
+
+
+def _handler_problems(name: str, tree: ast.Module) -> list[str]:
+    problems = []
+    root, start = inspect.getsourcelines(_EnricherGroup.invoke)
+    globals_ = _cli_scope(name, tree)
+    owners = {node: fn for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef) for node in ast.walk(fn)}
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Try, ast.TryStar)):
+            continue
+        definition = owners.get(node)
+        scope = _local_scope(globals_, definition) if definition else globals_
+        declared = _cli_scope(name, definition) if definition else globals_
+        for error in (SpeciesDeclarationError, SpeciesMismatch):
+            for handler in node.handlers:
+                if not _catches(handler.type, error, declared):
+                    continue
+                # Only the root group translates these two types. Python picks the first
+                # matching arm, even when a more specific handler follows it.
+                if name == _EnricherGroup.__module__ and start <= handler.lineno < start + len(root):
+                    break
+                unresolved: list[ast.Call] = []
+                if _reaches_gate(node.body, scope, definition, set(), unresolved=unresolved) and not (
+                    len(handler.body) == 1
+                    and isinstance(handler.body[0], ast.Raise)
+                    and handler.body[0].exc is None
+                ):
+                    problem = f"{name}:{handler.lineno} catches {error.__name__}"
+                    if unresolved:
+                        call = unresolved[0]
+                        problem += f": cannot place {ast.unparse(call)} at line {call.lineno}"
+                    problems.append(problem)
+                break
+    return problems
 
 
 def test_cli_handlers_leave_species_errors_to_the_root() -> None:
     problems = []
-    root, start = inspect.getsourcelines(_EnricherGroup.invoke)
     for name in [cli.__name__, *(m.name for m in pkgutil.walk_packages(cli.__path__, cli.__name__ + "."))]:
         tree = ast.parse(inspect.getsource(importlib.import_module(name)))
-        globals_ = _cli_scope(name, tree)
-        owners = {
-            node: fn for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef) for node in ast.walk(fn)
-        }
-        for node in ast.walk(tree):
-            if not isinstance(node, (ast.Try, ast.TryStar)):
-                continue
-            definition = owners.get(node)
-            scope = _local_scope(globals_, definition) if definition else globals_
-            declared = _cli_scope(name, definition) if definition else globals_
-            for error in (SpeciesDeclarationError, SpeciesMismatch):
-                for handler in node.handlers:
-                    if not _catches(handler.type, error, declared):
-                        continue
-                    # Only the root group translates these two types. Python picks the first
-                    # matching arm, even when a more specific handler follows it.
-                    if name == _EnricherGroup.__module__ and start <= handler.lineno < start + len(root):
-                        break
-                    if _reaches_gate(node.body, scope, definition, set()) and not (
-                        len(handler.body) == 1
-                        and isinstance(handler.body[0], ast.Raise)
-                        and handler.body[0].exc is None
-                    ):
-                        problems.append(f"{name}:{handler.lineno} catches {error.__name__}")
-                    break
+        problems.extend(_handler_problems(name, tree))
     assert not problems, f"{len(problems)} intercepted errors: {examples(problems)}"
 
 

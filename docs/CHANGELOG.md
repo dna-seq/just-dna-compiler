@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
+
+The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the
+nearest top-level field within two edits and still refuses the draft. A misplaced module
+field such as `name` keeps its `(a module: field)` hint.
+
 ## 2026-12-23 — RM667: a misplaced module field tells the author where it belongs (a minor, for 0.14)
 
 When a draft has `name: x` at the top of `module_spec.yaml`, the species check now reports

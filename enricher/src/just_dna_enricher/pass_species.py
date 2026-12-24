@@ -95,6 +95,26 @@ PASS_SPECIES: dict[str, _Coverage] = {
 _SPECIES: TypeAdapter[int | None] = TypeAdapter(ModuleSpecConfig.model_fields["species"].rebuild_annotation())
 
 
+def _edit_distance(key: str, field: str) -> int:
+    """Levenshtein distance, retaining only the previous row of prefix distances."""
+    previous = list(range(len(field) + 1))
+    for i, char in enumerate(key, 1):
+        row = [i]
+        for j, other in enumerate(field, 1):
+            row.append(min(previous[j] + 1, row[-1] + 1, previous[j - 1] + (char != other)))
+        previous = row
+    return previous[-1]
+
+
+def _unknown_key(key: str) -> str:
+    if key in ModuleInfo.model_fields:
+        return f"{key} (a module: field)"
+    # A longer length gap alone costs more than two edits. Break ties by field name.
+    candidates = (field for field in ModuleSpecConfig.model_fields if abs(len(field) - len(key)) <= 2)
+    distance, field = min(((_edit_distance(key, field), field) for field in candidates), default=(3, ""))
+    return f"{key} (did you mean {field}?)" if distance <= 2 else key
+
+
 def _unknown_keys(raw: dict[object, object]) -> list[str]:
     """Let the model judge keys without running draft values through its placeholder checks."""
     unknown = []
@@ -106,8 +126,7 @@ def _unknown_keys(raw: dict[object, object]) -> list[str]:
                 # Pydantic can stringify a non-string location. Its input is the YAML key itself.
                 unknown.append(f"non-string key {error['input']!r}")
             elif error["type"] == "extra_forbidden":
-                key = str(error["loc"][0])
-                unknown.append(f"{key} (a module: field)" if key in ModuleInfo.model_fields else key)
+                unknown.append(_unknown_key(str(error["loc"][0])))
     return sorted(unknown)
 
 

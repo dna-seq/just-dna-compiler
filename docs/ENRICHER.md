@@ -403,6 +403,9 @@ the top-level keys in `module_spec.yaml` against `ModuleSpecConfig` before valid
 `species` field. An unknown key such as `specie` makes the declaration unreadable. The error
 names the file, counts the unknown keys and shows examples. It marks a misplaced field
 such as `name` with `(a module: field)` and identifies non-string YAML keys by value.
+For other unknown keys it suggests the nearest declared top-level field within two
+insertions, deletions or substitutions, as in `genome_bild (did you mean genome_build?)`.
+It leaves the spelling in the file for the author to correct.
 The gate accepts scaffold stubs because it leaves unrelated values to the compiler.
 In a spec with only declared top-level keys, an omitted or null taxon and a stated
 `9606` keep the previous behaviour. A bare table directory also works as before.
