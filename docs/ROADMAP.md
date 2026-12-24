@@ -4236,7 +4236,7 @@ cut into the release still uncut. If it is not merged when the cut is otherwise 
 
 ## RM688 — a structural-variant row cannot say how exact its extent is, and the format states no rule for when a sample's call is that row's variant
 
-**Severity** medium · **Status** open — **a minor, sized: 0.14, not holding the cut; the pm's design comes before any build** (the pm, 2026-12-24, by D4) (S270, just-dna-lite's correspondence for its maintainer, through the embassy, 2026-12-24, read on 0.13.1) · **Owner** format (the allele grammar's semantics, a new optional table or columns), docs (SCHEMAS.md "The allele grammar") · *related* RM5, RM65, RM314, RM315, RM537, `@symbolic-alleles`, `@hosting-tri-state`, `@measure-tiling`, `@one-normalizer-two-spellings`, the three-valued algebra
+**Severity** medium · **Status** open — **a minor, sized: 0.14, not holding the cut; designed, ready to build** (the pm, 2026-12-24, by D4) (S270, just-dna-lite's correspondence for its maintainer, through the embassy, 2026-12-24, read on 0.13.1) · **Owner** format (the allele grammar's semantics, a new optional table or columns), docs (SCHEMAS.md "The allele grammar") · *related* RM5, RM65, RM314, RM315, RM537, `@symbolic-alleles`, `@hosting-tri-state`, `@measure-tiling`, `@one-normalizer-two-spellings`, the three-valued algebra
 
 **What happens.** A row can carry a symbolic allele with its length in the token (`<DEL:1500>`, RM5), and SCHEMAS.md
 says how a sample's extent is read (`FORMAT/LEN` first, `INFO/END` only where it is absent, RM314). Nothing says when
@@ -4282,14 +4282,15 @@ rule once it is positional (RM65's implementation half). The asker's facts: thei
 carry no symbolic alleles, only spelled-out indels (404 and 753 over 50 bases), and structural calls arrive in a
 separate file per sample, read on their side.
 
-**Sized (the pm, 2026-12-24): 0.14 by D4, candidate 1's direction, and it does not hold the cut.** Nothing is built until
-the pm's design is written, as § 9 of [PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md). If the design is not settled when
-the cut is otherwise ready, the item moves to 0.16. The design owes:
+**Sized (the pm, 2026-12-24): 0.14 by D4, candidate 1's direction, and it does not hold the cut.** **The build follows § 9 of
+[PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md)** (the pm, the same day), which wins over this entry where they differ. If it
+is not merged when the cut is otherwise ready, the item moves to 0.16. § 9 settles:
 
 - **The default's numbers, measured.** Truvari's defaults compare two callsets. The case here is a paper's stated extent
-  against one sample's call, so the numbers are tried on published deletions beside real structural calls.
-- **Which tables first**, `variants.csv` alone or `haplotypes.csv` with it (CYP2D6 `*5`), and whether RM65's copy-number rows
-  can join later without a second rule.
+  against one sample's call, so the numbers were tried on published deletions beside called ones: truvari's accept 7 % of them, reciprocal
+  overlap at 0.7 accepts 65 %.
+- **Which tables first:** `variants.csv` alone. `haplotypes.csv` (CYP2D6 `*5`) and RM65's copy-number rows can join later under
+  the same rule.
 - **The unknown arm in full:** a call with no length, a type written differently, and a containing call where the row does
   not say whether it counts.
 
