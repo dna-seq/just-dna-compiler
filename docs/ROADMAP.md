@@ -4102,11 +4102,12 @@ supplement download now has a wall-clock limit spanning its retries and any requ
 wait up to `SUPPLEMENT_READ_SECONDS` (120 s) instead of `timeout`, which is also the most it can overrun the limit.
 
 The live tests pin PMC10638443 (one PDF, a 255 kB archive) and PPR1355706, and assert that nothing is unread. They
-keep PPR1129025's Word file only as a one-byte check that the request by name still answers. Run live four times
-that evening, the last on the committed code, both passed each time: the archive test took 112, 56, 112 and 67 s,
-the preprint test 11, 25, 36 and 10 s, and the runs 2 min 5 s, 1 min 23 s, 2 min 30 s and 1 min 18 s. The last two
-ran with redirects off on the listed route, so PPR1355706's listed address serves its PDF without one: a redirect
-would have fallen back to the by-name 403 and failed the test.
+keep PPR1129025's Word file only as a one-byte check that the request by name still answers. Run live five times
+that evening, the last on the committed code, both passed each time: the archive test took 112, 56, 112, 67 and
+162 s, the preprint test 11, 25, 36, 10 and 100 s, and the runs 2 min 5 s, 1 min 23 s, 2 min 30 s, 1 min 18 s and
+4 min 24 s (the last at a slow hour for Europe PMC). The last three ran with redirects off on the listed route, so
+PPR1355706's listed address serves its PDF without one: a redirect would have fallen back to the by-name 403 and
+failed the test.
 
 **Residuals** to file: the time limit has no `literature` flag or `enrich_literature` argument yet, only the client
 field, so an operator whose articles carry large archives (PMC9729111 is one) gets `time limit` under the default and

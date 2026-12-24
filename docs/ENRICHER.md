@@ -5823,7 +5823,7 @@ https on a Europe PMC host, and otherwise asks for the file by name (`type=FILE`
 answers 403 `PDF link has expired or is invalid` for every PDF: all 11 PDF supplements among 25
 files probed from 20 open preprints on 2026-12-24, while the listed address served all 25 and the
 by-name request served the 14 of other types. An address on any other host is ignored. A redirect
-from the listed address is not followed, since it could leave Europe PMC. A redirect or a 4xx there
+from the listed address is not followed, since it could leave Europe PMC. A redirect or a 4xx there (a 410 too, since it names one file's address, not the route)
 counts as a refusal, and the pass then asks by name. A 5xx there, after its retries, is an outage and
 leaves the file unread as `could not fetch`.
 
@@ -5842,7 +5842,7 @@ The two live checks in `enricher/tests/test_literature_supplements_live.py` requ
 and compares its members with the JATS listing. The other reads PPR1355706's PDF supplement from its
 listed address. It also asks for PPR1129025's Word file by name with a one-byte allowance, to see that
 request answer. Both require nothing unread and a passage found in a supplement but not in the body.
-On 2026-12-24 they passed in four runs, taking 1.3 to 2.5 minutes each. An offline skip leaves the
+On 2026-12-24 they passed in five runs, taking 1.3 to 4.4 minutes each. An offline skip leaves the
 routes unverified.
 
 The pass reads XLSX cells across worksheets with `openpyxl`, UTF-8 CSV, TSV and plain text,

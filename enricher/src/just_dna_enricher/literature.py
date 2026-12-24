@@ -616,9 +616,10 @@ class EuropePmcClient:
     batch_size: int = 25
     min_request_interval: float = 0.5
     timeout: float = 30.0
-    supplement_seconds: float = DEFAULT_SUPPLEMENT_SECONDS
     gate: PacingGate | None = None
     _client: httpx.Client | None = None
+    # Last, so a caller passing the fields above by position is unaffected (RM671).
+    supplement_seconds: float = DEFAULT_SUPPLEMENT_SECONDS
 
     def __post_init__(self) -> None:
         self._pace()
@@ -768,11 +769,12 @@ class EuropePmcClient:
             return self._stream_supplement(url, params, max_bytes=max_bytes, deadline=deadline, listed=listed)
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code
-            if status == GONE:
-                raise FulltextRetired(retired_message("Europe PMC", exc.response)) from exc
-            # A redirect or a refusal from the listed address; an outage there is not a refusal.
+            # A redirect or a refusal from the listed address, a 410 included: that names one file's
+            # address, not the route. An outage there is not a refusal.
             if listed and status < TRANSIENT_STATUS_FLOOR and status != THROTTLED:
                 raise _NotServedThere from exc
+            if status == GONE:
+                raise FulltextRetired(retired_message("Europe PMC", exc.response)) from exc
             raise FulltextUnavailable from exc
         except httpx.HTTPError as exc:
             raise FulltextUnavailable from exc

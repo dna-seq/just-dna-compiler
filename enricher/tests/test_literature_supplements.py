@@ -379,7 +379,7 @@ def test_a_preprint_pdf_is_read_from_its_listed_address(tmp_path: Path, address:
         assert "could not fetch" in result.coverage and "appendix.pdf" in result.coverage
 
 
-@pytest.mark.parametrize("reply", ["refused", "redirected", "outage"])
+@pytest.mark.parametrize("reply", ["refused", "gone", "redirected", "outage"])
 def test_a_listed_address_that_does_not_serve_falls_back_to_the_name(
     tmp_path: Path, reply: str, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -399,7 +399,7 @@ def test_a_listed_address_that_does_not_serve_falls_back_to_the_name(
             asked.append("listed")
             if reply == "redirected":
                 return httpx.Response(302, headers={"Location": "https://example.com/table.tsv"})
-            return httpx.Response(403 if reply == "refused" else 503, json=_PDF_REFUSED)
+            return httpx.Response({"refused": 403, "gone": 410}.get(reply, 503), json=_PDF_REFUSED)
         assert request.url.host == "europepmc.org", request.url
         if request.url.params["type"] == "METADATA":
             return httpx.Response(200, json={**_REPO_METADATA, "files": files})
