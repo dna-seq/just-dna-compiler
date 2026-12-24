@@ -25,6 +25,13 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   reports as changed on both sides by hand (rm533's RM533 entry needed the pm's paragraphs put back).
 - **Per item, what is next** (10:15 UTC):
   - **014-rm594 landed** on 0.14 (f681d06f, pushed ~11:55 UTC), acceptance run 2 green.
+  - **014-rm652** has 0.14 with RM594 merged (501a12b3) and the two local-FASTA reds that merge made fixed (d923fe36,
+    also reported by just-dna-registry's lead, 654692902). **014-rm667** has rm652 merged in by hand ahead of time
+    (f259a41c: gene_metrics imports, emitted_texts, docs keep-both; 2232 touched tests and mypy green). After rm652
+    lands, merge 0.14 into rm667 (only pgs's delta then), accept, land, and post the 0.14 commit to correspondence.
+  - **RM678 (0.13.2, main)** Codex build running: `.worktrees/0132-rm678`, out `data/interim/codex-out/0132-rm678`.
+  - **Sized by the pm 2026-12-24 (821cc4f0):** RM671 0.14 and **holds the cut** (one live run per supplement route,
+    after rm496 lands); RM663 0.14, tests only; RM670 0.16.
   - **014-pgs accepting** (0.14 with rm594 merged in at 8df9fa68, touched tests 323 green, pushed). If green: land, then
     merge origin/0.14 into the next branch before its acceptance, never after.
   - **Precheck 2026-12-24** (`data/interim/precheck-014/`): guard tests and lint/format/keytypes/mypy green on all
