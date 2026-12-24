@@ -120,6 +120,10 @@ PyPI's JSON; announce; merge main into the minor. 0.12.3 took about 1 h 40 from 
 
 ## Standing rules from the person
 
+- **0.14.0 is the lead's to publish (D32, the person through the pm, 2026-12-24: "you have a grant to publish 0.14 as
+  soon as 0.14 cut+audit passes").** Once both review rounds over the whole branch are done, every blocking class is
+  fixed, and acceptance, the sweep, CI and the publish gates are green on the merged cut. Send the pm the rounds'
+  classes; the pm places them and says when the audit has passed. 0.14 only; a later tic minor stays the person's.
 - **A desk item's Taken goes with its step (desk #650, default applied 2026-12-11):** when a step a desk question asked
   of the lead is done, post its `**Taken:**` line in the same turn; `land-build.sh` names the desk items a landing's
   message cites.
