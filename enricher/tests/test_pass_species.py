@@ -236,7 +236,7 @@ def test_enrich_cli_never_claims_a_write(tmp_path: Path, caplog: pytest.LogCaptu
     assert result.exit_code == 0
     assert "enriched:" not in result.output
     assert "resolution unchanged. Unresolved subjects:" in result.output
-    assert "fully_resolved: False (nothing was looked up: sources declined for species 9615)" in result.output
+    assert "fully_resolved: False (left unresolved: sources declined for species 9615)" in result.output
     assert "unresolved: 1 (rs1)" in result.stderr
     # The mismatch sentence is logged once, and the flag's line names the species once (RM684).
     assert caplog.text.count("species 9615") == 1
@@ -247,7 +247,7 @@ _AUTHORED = "chrom,start,ref,alts,genotype,state,conclusion,gene\n1,123,A,G,A/G,
 _RECORDED = "variant_key,rsid,chrom,start,ref,alts,source,status\nrs1,rs1,1,123,A,G,cache,resolved\n"
 
 
-@pytest.mark.parametrize("arm", ["declined-authored", "declined-recorded", "human"])
+@pytest.mark.parametrize("arm", ["declined-authored", "declined-empty", "declined-recorded", "human"])
 def test_the_flag_line_says_why_it_is_true(tmp_path: Path, arm: str) -> None:
     """RM684: `True` beside a decline read as "the sources answered"; the line names the reason instead.
 
@@ -259,20 +259,23 @@ def test_the_flag_line_says_why_it_is_true(tmp_path: Path, arm: str) -> None:
         (spec / "module_spec.yaml").write_text(_YAML + "species: 9606\n")
     if arm == "declined-recorded":
         (spec / "resolution.csv").write_text(_RECORDED)
+    elif arm == "declined-empty":
+        # No subject at all: the words must not claim an authored position exists.
+        (spec / "variants.csv").unlink()
     else:
         (spec / "variants.csv").write_text(_AUTHORED)
     result = CliRunner().invoke(app, ["enrich", str(spec), "--offline"])
     assert result.exit_code == 0, result.output
     out = result.output.splitlines()
-    if arm == "declined-authored":
+    if arm in ("declined-authored", "declined-empty"):
         assert (
-            "rows: 0  fully_resolved: True (every position was authored, so nothing needed resolving; "
+            "rows: 0  fully_resolved: True (nothing needed resolving: no subject lacked an authored position; "
             "sources declined for species 9615)  sources: []"
         ) in out
     elif arm == "declined-recorded":
         assert (
-            "rows: 1  fully_resolved: True (every position was authored or already recorded, so nothing "
-            "needed resolving; sources declined for species 9615)  sources: []"
+            "rows: 1  fully_resolved: True (nothing needed resolving: no subject lacked an authored or "
+            "recorded position; sources declined for species 9615)  sources: []"
         ) in out
     else:
         # A run the species gate allowed prints the flag bare, as before RM684.

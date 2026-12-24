@@ -46,11 +46,11 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 On a dog module whose author stated every position, `enrich` declined its human sources and
 printed `fully_resolved: True`, which read as though the sources had answered. The flag keeps
 its value; the line now says what it rests on and which species the sources were declined for:
-`rows: 0  fully_resolved: True (every position was authored, so nothing needed resolving; sources
-declined for species 9615)  sources: []`, or `fully_resolved: False (nothing was looked up:
+`rows: 0  fully_resolved: True (nothing needed resolving: no subject lacked an authored position;
+sources declined for species 9615)  sources: []`, or `fully_resolved: False (left unresolved:
 sources declined for species 9615)` when a subject has no position. With an earlier
-`resolution.csv` row the words are `every position was authored or already recorded`. A run the
-species gate allowed prints the flag bare. `just-dna-compiler compile` appends `, every position
+`resolution.csv` row kept the words are `no subject lacked an authored or recorded position`. A
+run the species gate allowed prints the flag bare. `just-dna-compiler compile` appends `, every position
 authored, so nothing needed resolving` inside the `(over N variant row(s))` parenthesis when no
 resolution table and no `--ensembl-cache` filled a position. No field and no manifest change; a
 script grepping `fully_resolved: True` or `(over N variant row(s)` still matches.

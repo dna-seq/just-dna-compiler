@@ -442,11 +442,12 @@ to `declined=None`. Strict mode still refuses unresolved subjects.
 Both `enrich` and `enrich-and-compile` report a decline with `resolution unchanged` and
 the unresolved count. Since RM684, `enrich`'s `rows:` line says why the flag reads as it does
 after a decline, naming the species the sources were declined for. The flag's value does not
-change. `fully_resolved: True (every position was authored, so nothing needed resolving; sources
-declined for species 9615)` when no row was recorded, `(every position was authored or already
-recorded, …)` when an earlier `resolution.csv` row places a subject, and `fully_resolved: False
-(nothing was looked up: sources declined for species 9615)` otherwise. A run the gate allowed
-prints the flag bare. For all modules, including human ones, the `enrich` report prints
+change. `fully_resolved: True (nothing needed resolving: no subject lacked an authored position;
+sources declined for species 9615)` when no row was recorded, `(… no subject lacked an authored or
+recorded position; …)` when an earlier `resolution.csv` row is kept, and `fully_resolved: False
+(left unresolved: sources declined for species 9615)` otherwise. The result carries no subject
+count, so the words claim no position exists: they read the same over zero subjects. A run the
+gate allowed prints the flag bare. For all modules, including human ones, the `enrich` report prints
 `unresolved: N (examples)` when any subjects remain unresolved, capping the examples.
 An optional human pass requested through `enrich-and-compile` still refuses the mismatch.
 

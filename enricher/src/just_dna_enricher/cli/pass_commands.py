@@ -46,22 +46,26 @@ def _fully_resolved_reason(result: EnrichmentResult) -> str:
 
     `fully_resolved` only says no subject lacks a position. Beside a decline, `True` alone read as "the
     sources answered", when nobody was asked: the author had stated every position. The flag keeps its
-    value; the words name the reason and the declined species, read off the run's own decision rather
-    than the spec. A run the species gate allowed prints the flag bare, as before. A declined run keeps
-    the recorded rows only, so with none every position present came from the author.
+    value; the words name what it rests on and the declined species, read off the run's own decision
+    rather than the spec. A run the species gate allowed prints the flag bare, as before.
+
+    A declined run keeps only the rows already recorded, so with none every position present came from
+    the author. The result carries no subject count, so the words make no claim that a position exists:
+    "no subject lacked one" is as true of a module with no subjects as of one whose author stated all.
     """
     if result.declined is None:
         return ""
     species = result.declined.species
     if not result.fully_resolved:
-        return f" (nothing was looked up: sources declined for species {species})"
+        return f" (left unresolved: sources declined for species {species})"
     if result.rows:
         return (
-            " (every position was authored or already recorded, so nothing needed resolving; "
+            " (nothing needed resolving: no subject lacked an authored or recorded position; "
             f"sources declined for species {species})"
         )
     return (
-        f" (every position was authored, so nothing needed resolving; sources declined for species {species})"
+        " (nothing needed resolving: no subject lacked an authored position; "
+        f"sources declined for species {species})"
     )
 
 

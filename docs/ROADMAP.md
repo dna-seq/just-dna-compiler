@@ -4303,20 +4303,27 @@ what `True` rests on: positions the author stated, checked against no source. `E
 
 **Built (2026-12-24, on the `0.14` branch).** The decided reading: the flag keeps its value and type, and the printed
 lines say what it rests on. `enrich`'s line after a species decline reads
-`rows: 0  fully_resolved: True (every position was authored, so nothing needed resolving; sources declined for species 9615)  sources: []`
-for the dog module by its own position, and `fully_resolved: False (nothing was looked up: sources declined for species 9615)`
+`rows: 0  fully_resolved: True (nothing needed resolving: no subject lacked an authored position; sources declined for species 9615)  sources: []`
+for the dog module by its own position, and `fully_resolved: False (left unresolved: sources declined for species 9615)`
 for the one by rsID only. A declined run keeps only the rows already recorded, so a run carrying an earlier
-`resolution.csv` row reads `every position was authored or already recorded, …` instead: the result cannot tell the two
-apart, and the words are true for both. The species is read off `EnrichmentResult.declined`, the run's own decision, never
-the spec. A run the gate allowed prints the flag bare, as before. The compile CLI's line says the same where the compiler
-knows it: `fully_resolved: True (over 3 variant row(s), every position authored, so nothing needed resolving)` when no
-resolution table (no `resolution_signature`) and no `--ensembl-cache` could have filled a position; over 0 rows and
-beside a table read it keeps its old words. `enrich-and-compile` prints no flag line, so it is unchanged. No field, no
-public name, no manifest change. Pinned in `enricher/tests/test_pass_species.py` (`test_the_flag_line_says_why_it_is_true`,
-`test_enrich_cli_never_claims_a_write`) and `compiler/tests/test_resolution_subjects.py`, and registered in
-`enricher/tests/emitted_texts.py`.
+`resolution.csv` row reads `no subject lacked an authored or recorded position` instead: the result cannot tell the two
+apart. The words claim no position exists, because `EnrichmentResult` carries no subject count and a declined module
+with no subjects prints the same line (the review's catch: "every position was authored" was the vacuous-`True` shape
+again). The `False` arm does not say "nothing was looked up", because the run prepares PGS Catalog terms before the
+species check returns (see Residuals). The species is read off `EnrichmentResult.declined`, the run's own decision,
+never the spec. A run the gate allowed prints the flag bare, as before. The compile CLI's line says the same where the
+compiler knows it: `fully_resolved: True (over 3 variant row(s), every position authored, so nothing needed resolving)`
+when no resolution table (no `resolution_signature`) and no `--ensembl-cache` could have filled a position, a count
+that is never 0 there; over 0 rows and beside a table read it keeps its old words. `enrich-and-compile` prints no flag
+line, so it is unchanged. No field, no public name, no manifest change. Pinned in `enricher/tests/test_pass_species.py`
+(`test_the_flag_line_says_why_it_is_true`, four arms including no subjects, and `test_enrich_cli_never_claims_a_write`)
+and `compiler/tests/test_resolution_subjects.py`, and registered in `enricher/tests/emitted_texts.py`.
 
-**Residuals** none.
+**Residuals** to file: `_run_enrichment` calls `prepare_catalog_terms` (which may ask PGS Catalog online) before the
+species decline returns, so a declined non-human run with score terms can still query a source `PASS_SPECIES["enrich"]`
+lists as declined (RM667's ordering, found by RM684's review, not reproduced online). The enrich line carries no subject
+count, so a declined run over zero subjects and one over authored positions print the same words; telling them apart
+needs a count on `EnrichmentResult`, a field RM684 was sized without.
 
 # Not format scope
 
