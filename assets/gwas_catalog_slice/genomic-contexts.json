@@ -1,0 +1,322 @@
+[
+ {
+  "genomic_context_id": 229824976,
+  "rs_id": "rs7772063",
+  "is_upstream": false,
+  "is_downstream": true,
+  "is_intergenic": true,
+  "is_closest_gene": false,
+  "distance": 76173,
+  "source": "Ensembl",
+  "mapping_method": "Ensembl_pipeline",
+  "gene": {
+   "gene_name": "C4B",
+   "ensembl_gene_ids": [
+    "ENSG00000224389"
+   ],
+   "entrez_gene_ids": [
+    "721"
+   ]
+  },
+  "location": {
+   "chromosome_name": "6",
+   "chromosome_position": 31938557,
+   "region": {
+    "name": "6p21.33"
+   }
+  },
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs7772063/genomic-contexts/229824976"
+   }
+  }
+ },
+ {
+  "genomic_context_id": 229824986,
+  "rs_id": "rs7772063",
+  "is_upstream": false,
+  "is_downstream": true,
+  "is_intergenic": true,
+  "is_closest_gene": true,
+  "distance": 7093,
+  "source": "Ensembl",
+  "mapping_method": "Ensembl_pipeline",
+  "gene": {
+   "gene_name": "CFB",
+   "ensembl_gene_ids": [
+    "ENSG00000243649"
+   ],
+   "entrez_gene_ids": [
+    "629"
+   ]
+  },
+  "location": {
+   "chromosome_name": "6",
+   "chromosome_position": 31938557,
+   "region": {
+    "name": "6p21.33"
+   }
+  },
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs7772063/genomic-contexts/229824986"
+   }
+  }
+ },
+ {
+  "genomic_context_id": 229824987,
+  "rs_id": "rs7772063",
+  "is_upstream": false,
+  "is_downstream": false,
+  "is_intergenic": false,
+  "is_closest_gene": false,
+  "distance": 0,
+  "source": "Ensembl",
+  "mapping_method": "Ensembl_pipeline",
+  "gene": {
+   "gene_name": "C2",
+   "ensembl_gene_ids": [
+    "ENSG00000166278"
+   ],
+   "entrez_gene_ids": [
+    "717"
+   ]
+  },
+  "location": {
+   "chromosome_name": "6",
+   "chromosome_position": 31938557,
+   "region": {
+    "name": "6p21.33"
+   }
+  },
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs7772063/genomic-contexts/229824987"
+   }
+  }
+ },
+ {
+  "genomic_context_id": 229824989,
+  "rs_id": "rs7772063",
+  "is_upstream": false,
+  "is_downstream": false,
+  "is_intergenic": false,
+  "is_closest_gene": false,
+  "distance": 0,
+  "source": "NCBI",
+  "mapping_method": "Ensembl_pipeline",
+  "gene": {
+   "gene_name": "C2",
+   "ensembl_gene_ids": [
+    "ENSG00000166278"
+   ],
+   "entrez_gene_ids": [
+    "717"
+   ]
+  },
+  "location": {
+   "chromosome_name": "6",
+   "chromosome_position": 31938557,
+   "region": {
+    "name": "6p21.33"
+   }
+  },
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs7772063/genomic-contexts/229824989"
+   }
+  }
+ },
+ {
+  "genomic_context_id": 229824994,
+  "rs_id": "rs7772063",
+  "is_upstream": true,
+  "is_downstream": false,
+  "is_intergenic": true,
+  "is_closest_gene": true,
+  "distance": 36471,
+  "source": "NCBI",
+  "mapping_method": "Ensembl_pipeline",
+  "gene": {
+   "gene_name": "ZBTB12",
+   "ensembl_gene_ids": [
+    "ENSG00000204366"
+   ],
+   "entrez_gene_ids": [
+    "221527"
+   ]
+  },
+  "location": {
+   "chromosome_name": "6",
+   "chromosome_position": 31938557,
+   "region": {
+    "name": "6p21.33"
+   }
+  },
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs7772063/genomic-contexts/229824994"
+   }
+  }
+ },
+ {
+  "genomic_context_id": null,
+  "rs_id": "rs1800562",
+  "is_upstream": true,
+  "is_downstream": false,
+  "is_intergenic": true,
+  "is_closest_gene": false,
+  "distance": 70066,
+  "source": "Ensembl",
+  "mapping_method": "Ensembl_pipeline",
+  "gene": {
+   "gene_name": "H4C1",
+   "ensembl_gene_ids": [
+    "ENSG00000278637"
+   ],
+   "entrez_gene_ids": [
+    "8359"
+   ]
+  },
+  "location": {
+   "chromosome_name": "6",
+   "chromosome_position": 26092913,
+   "region": {
+    "name": "6p22.2"
+   }
+  },
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs1800562/genomic-contexts"
+   }
+  }
+ },
+ {
+  "genomic_context_id": null,
+  "rs_id": "rs1800562",
+  "is_upstream": false,
+  "is_downstream": false,
+  "is_intergenic": false,
+  "is_closest_gene": false,
+  "distance": 0,
+  "source": "Ensembl",
+  "mapping_method": "Ensembl_pipeline",
+  "gene": {
+   "gene_name": "H2BC4",
+   "ensembl_gene_ids": [
+    "ENSG00000180596"
+   ],
+   "entrez_gene_ids": [
+    "8347"
+   ]
+  },
+  "location": {
+   "chromosome_name": "6",
+   "chromosome_position": 26092913,
+   "region": {
+    "name": "6p22.2"
+   }
+  },
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs1800562/genomic-contexts"
+   }
+  }
+ },
+ {
+  "genomic_context_id": null,
+  "rs_id": "rs1800562",
+  "is_upstream": false,
+  "is_downstream": false,
+  "is_intergenic": false,
+  "is_closest_gene": false,
+  "distance": 0,
+  "source": "NCBI",
+  "mapping_method": "Ensembl_pipeline",
+  "gene": {
+   "gene_name": "HFE",
+   "ensembl_gene_ids": [
+    "ENSG00000010704"
+   ],
+   "entrez_gene_ids": [
+    "3077"
+   ]
+  },
+  "location": {
+   "chromosome_name": "6",
+   "chromosome_position": 26092913,
+   "region": {
+    "name": "6p22.2"
+   }
+  },
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs1800562/genomic-contexts"
+   }
+  }
+ },
+ {
+  "genomic_context_id": null,
+  "rs_id": "rs1800562",
+  "is_upstream": false,
+  "is_downstream": true,
+  "is_intergenic": true,
+  "is_closest_gene": true,
+  "distance": 11020,
+  "source": "Ensembl",
+  "mapping_method": "Ensembl_pipeline",
+  "gene": {
+   "gene_name": "H4C3",
+   "ensembl_gene_ids": [
+    "ENSG00000197061"
+   ],
+   "entrez_gene_ids": [
+    "8364"
+   ]
+  },
+  "location": {
+   "chromosome_name": "6",
+   "chromosome_position": 26092913,
+   "region": {
+    "name": "6p22.2"
+   }
+  },
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs1800562/genomic-contexts"
+   }
+  }
+ },
+ {
+  "genomic_context_id": null,
+  "rs_id": "rs1800562",
+  "is_upstream": false,
+  "is_downstream": false,
+  "is_intergenic": false,
+  "is_closest_gene": false,
+  "distance": 0,
+  "source": "Ensembl",
+  "mapping_method": "Ensembl_pipeline",
+  "gene": {
+   "gene_name": "HFE",
+   "ensembl_gene_ids": [
+    "ENSG00000010704"
+   ],
+   "entrez_gene_ids": [
+    "3077"
+   ]
+  },
+  "location": {
+   "chromosome_name": "6",
+   "chromosome_position": 26092913,
+   "region": {
+    "name": "6p22.2"
+   }
+  },
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs1800562/genomic-contexts"
+   }
+  }
+ }
+]

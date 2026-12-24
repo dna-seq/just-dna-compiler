@@ -43,6 +43,7 @@ from just_dna_enricher import (
     dbsnp_history_build,
     drug_labels_build,
     ensembl_rsid_index_build,
+    gwas_catalog_build,
     ipd_imgt_hla_build,
     mane_build,
     mitomap_build,
@@ -61,6 +62,8 @@ from just_dna_enricher.pharmvar import PharmVarClient
 from just_dna_format import snapshot
 from just_dna_format.snapshot import RELEASE_FILENAME, SnapshotRelease, write_release
 from typer.testing import CliRunner
+
+from enricher.tests.test_gwas_catalog import release_tree
 
 _ROOT = Path(__file__).resolve().parents[2]
 _ASSETS = _ROOT / "assets"
@@ -235,6 +238,7 @@ def _clinvar_citations(inputs: Path, out_dir: Path, request: pytest.FixtureReque
 
 #: builder module → how to run it, given an inputs directory, the snapshot directory and the request.
 _RUNS: dict[str, Callable[[Path, Path, pytest.FixtureRequest], object]] = {
+    "gwas_catalog_build": lambda i, o, r: gwas_catalog_build.build_snapshot(o, source=release_tree(i)),
     "ipd_imgt_hla_build": lambda i, o, r: ipd_imgt_hla_build.build_snapshot(
         o,
         source=r.getfixturevalue("ipd_files") / "Allelelist.txt",

@@ -522,7 +522,9 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `clingen` | ClinGen dosage sensitivity → `gene_metrics.csv` rows (CC0, so a module stays sellable) | `httpx`, format |
 | `gene_validity` | RM24: curated gene–disease assertions → `gene_validity.csv` (ClinGen expert panels, GenCC's aggregate; both CC0) | `httpx`, format |
 | `assertions` | RM25: `resolution.csv` + the ClinVar snapshot → `clinical_assertions.csv` (the call **and** the review tier) | `duckdb` via `clinvar`, format |
-| `gwas` | RM90: the GWAS Catalog REST API (v2 since RM354) → `gwas_effects.csv` (published effect sizes **with their units**). Fills no `weight` | `httpx`, format |
+| `gwas` | RM90: the GWAS Catalog REST API (v2 since RM354), or under `--offline` the `gwas_catalog` lane (RM607) → `gwas_effects.csv` (published effect sizes **with their units**). Fills no `weight` | `httpx`, `gwas_catalog`, format |
+| `gwas_catalog` | **0.14** (RM607): the `gwas_catalog` lane's reader. `open_gwas_catalog` (no lane, a lane, or `GwasCatalogLaneError` for one that cannot answer), `read_associations` by linked rsID, `read_gene_contexts` by gene. Never fetches | `duckdb`, `locations`, `lane_io` |
+| `gwas_catalog_build` | **0.14** (RM607): builds the lane from the newest EBI release folder holding the experimental parquet (`discover_release`), a pinned one, or a local folder; the `gwas-catalog-build` command (`cli.pass_commands.gwas_catalog_build_`) | `httpx`, `polars`, `gwas_catalog` |
 | `expression` | RM194/RM200: the Atlas `ListDenseVariantScores` RNA_SEQ interval → `expression_effects.csv` (per-gene direction, **with the distance beside it**). Non-commercial, so an undeclared run writes nothing | `atlas_client`, `gene_spans`, format |
 | `ld_pairs` | **0.8** (RM331): Ensembl REST pairwise LD → `ld_pairs.csv`, r² between each study's `proxy_rsid` and its lead in the study's one superpopulation. Online only | `httpx`, `tenacity`, format |
 | `opentargets` | **0.8** (RM333/RM239/RM236): the Open Targets snapshot → `locus_to_gene.csv`, `colocalisations.csv`, `consequences.csv`, and the fine-mapping posterior on `gwas_effects.csv`. Reads only the snapshot; coordinates from `resolution.csv`. **0.9** (RM431): the keyed functions `lookup_variants` (chrom + position) and `lookup_consequences` (`variant_id`) | `duckdb`, `opentargets` lane, format |
@@ -2261,6 +2263,7 @@ service* below). Pre-provisioning is therefore a deployment step, not an optimiz
 | **CPIC** 🔒 | `cpic/` | `$JUST_DNA_CPIC_CACHE` | `ensure_cpic_snapshot` | `just-dna-seq/cpic` | alleles / diplotypes / recommendations (`pgx`, `draft`) |
 | **PharmVar** 🔒 | `pharmvar/` | `$JUST_DNA_PHARMVAR_CACHE` | **none, by design** | **never published** | star alleles (`pgx`) |
 | **PubMind** 🔒 | `pubmind/` | `$JUST_DNA_PUBMIND_CACHE` | **none, by design** | **never published** | literature-derived verdicts (RM134) |
+| **GWAS Catalog** ❓ | `gwas_catalog/` | `$JUST_DNA_GWAS_CATALOG_CACHE` | `ensure_gwas_catalog_snapshot` | `just-dna-seq/gwas-catalog` (EBI terms; unpublished until the pm signs off) | one dated release's associations, study ancestry and Ensembl gene contexts (`gwas --offline`, RM607; RM608's drafter) |
 | **CIViC** ✅ | `civic/` | `$JUST_DNA_CIVIC_CACHE` | `ensure_civic_snapshot` | `just-dna-seq/civic` — CC0 | curated cancer interpretations, **`direction` axis only** (RM152); `--submitted` widens the basis from the release's own VCF (RM169) |
 | **MANE** ❓ | `mane/` | `$JUST_DNA_MANE_CACHE` | **none, by design** | **never published** | the transcript numbering frame — summary, changed Select accessions, excluded genes (RM168) |
 | **ClinPGx drug labels** 🔒 | `drug_labels/` | `$JUST_DNA_DRUG_LABELS_CACHE` | `ensure_drug_labels_snapshot` | `just-dna-seq/clinpgx_drug_labels` | what five regulators say about a gene/drug pair (`clinpgx check-labels`) |
@@ -3015,6 +3018,7 @@ at all:
 | Pass | With a snapshot | Without one, online | Without one, `--offline` |
 |---|---|---|---|
 | `enrich` | cache | provision, else live Ensembl/ClinVar/gnomAD | cache only |
+| `gwas` | REST v2; the `gwas_catalog` lane is read only under `--offline` (RM607) | REST v2 | the lane, else skipped with a reason |
 | `gene-metrics` | snapshot (4.1.2 since RM410) | provision, else live API (`gnomad_api_constraint`, no release named: RM417) | snapshot only |
 | `pgx` | snapshot | live PharmVar/CPIC | **skipped, with a reason** |
 | `draft` | snapshot | live CPIC | skipped, with a reason |
@@ -8247,6 +8251,8 @@ and `EnsemblResolver` are the latter, and are exempt from the contract suite for
 | `gene_metrics` | `GeneMetricsEnrichmentError` | `GeneMetricsUnavailable` |
 | `gene_validity` | `GeneValidityError` | `GeneValidityUnavailable`, `GeneValidityRetired` (under the one before it; a 410, RM361) |
 | `gwas` | `GwasError` | `GwasNotFound`, `GwasRetired` |
+| `gwas_catalog` | `GwasCatalogLaneError` (a lane on this machine that cannot answer; the pass reports it as nobody asked) | — |
+| `gwas_catalog_build` | `GwasCatalogBuildError` | `GwasCatalogRetired` (under the one before it; a 410 on a release path) |
 | `identifiers` | `IdentifierCheckError` | `IdentifierUnavailable`, `IdentifierRetired` (under the one before it) |
 | `ld_pairs` | `LdError` | `LdUnavailable`, `LdRetired` (under the one before it) |
 | `literature` | `LiteratureEnrichmentError` | `LiteratureUnavailable`, `FulltextUnavailable` (RM258: the fulltext clients' unanswered request), `FulltextRetired` (under the one before it; a fulltext route's 410, RM361), `_OverCap` (under `FulltextUnavailable` for a supplement over the byte limit), `LiteratureRetired` (under `LiteratureUnavailable`) |
@@ -8838,12 +8844,100 @@ Each of these files also carries an opt-in live probe (`JUST_DNA_NETWORK_TESTS=1
 services the same questions, so a recording that has drifted away from reality fails loudly instead of
 letting the unit tests pass against a fiction.
 
-## GWAS effect sizes (`gwas.py`, online only) — RM90
+## GWAS effect sizes (`gwas.py`) — RM90, RM607
 
 `just-dna-enricher gwas <spec-dir>` fills `gwas_effects.csv` with the NHGRI-EBI GWAS Catalog's
 published effect sizes for every rsID the module names. **One row per published association**, not
 per variant — rs1800562 alone carries 191 (v2, 2026-11-04) — keyed on the Catalog's own `association_id` and merged
 never clobbered.
+
+**Offline, from one dated release (0.14, RM607).** `gwas --offline` reads the `gwas_catalog` lane
+and asks nobody else. What it writes follows PROPOSAL_0_14_PT2 § 1:
+
+| The lane holds | The row |
+|---|---|
+| associations linked to the rsID | written through the same `_build_row` as v2's, `dataset` naming the lane's release (`gwas_catalog_2026-11-19`) |
+| none | `not_found` at that release |
+| no lane on this machine, or one that cannot answer | no row: `GwasResult.skipped_offline`, with `GwasResult.skipped_reason` saying which, and a warning |
+
+A lane cannot answer when `release.json` is missing or labels another release than it states, a
+payload file is missing, lacks a column the reader names, or holds another row count than the record
+states. Each is the could-not-ask arm (`@unreachable-not-absent`): a truncated or foreign file never
+writes `not_found`. The run reports zero requests. A `dataset=` that contradicts the lane's release
+raises `GwasError`. An injected `client` still wins in both modes.
+
+**Online the pass never reads the lane, and never provisions it.** It asks the REST API as before,
+because the lane is weeks behind the live Catalog (the newest release with the parquet was 2026-11-19
+when the API answered 2026-12-08), and a run never mixes the two. This departs from
+`@ensure-must-be-called`'s shape on purpose (PROPOSAL_0_14_PT2 § 8, the pm's call):
+`ensure_gwas_catalog_snapshot` is called by `cache pull` and `cache prepare`, not by the pass.
+
+**Rows of a later release survive an offline run.** The pass has no `--rederive`; it merges on
+`association_id`, so a row an online run wrote at `gwas_catalog_2026-12-08` is kept byte for byte by an
+offline run at 2026-11-19, and an association the older release lacks is never removed.
+
+`enrich_gwas(rsids=…)` (RM608) asks the named rsIDs instead of the module's subjects: folded, deduped
+and sorted, each its own `variant_key`. An empty list asks nothing and never falls back to the module;
+a value that is not an rsID raises `GwasError` before anything is read. RM608's drafter hands it the
+rsIDs it stubbed, since a placeholder `variants.csv` row makes the module-wide read refuse.
+
+```bash
+just-dna-enricher cache rebuild --only gwas_catalog --out caches   # or: cache pull --only gwas_catalog
+JUST_DNA_GWAS_CATALOG_CACHE=caches/gwas_catalog just-dna-enricher gwas spec/ --offline
+```
+
+**The lane.** `gwas-catalog-build` (`gwas_catalog_build.build_snapshot`, taking `out_dir`, `source=None`
+and `pin=None`; default `--out data/repro/gwas_catalog`) reads three files from **one** release folder
+under `gwas_catalog_build.GWAS_CATALOG_RELEASES_URL`: `experimental/parquet/associations.parquet` (the
+only file carrying `association_id`), `gwas-catalog-ancestry.tsv`, and
+`experimental/parquet/genomic-contexts.parquet`. The experimental export has no schedule and is not in
+every release (on 2026-12-24 `2026/12/08/` had none and `2026/11/19/` had both files), so with no
+`--release` the builder takes `gwas_catalog_build.discover_release()`: the newest folder whose listings
+name all three. A folder whose `experimental/parquet/` answers 404 is skipped; a listing that fails any
+other way refuses the build rather than falling back to an older release. `--release YYYY-MM-DD` (or
+`cache rebuild --pin gwas_catalog=…`) is checked against the folder's listing before any download, and
+`--source` takes a local `…/YYYY/MM/DD/` folder holding the three files at their published paths. Each
+download goes through `gwas_catalog_build.download_gwas_catalog_file` (`.part`, retried on transport).
+`GwasCatalogBuildError` is every failure to find, fetch or read a release, its subclass
+`GwasCatalogRetired` a 410. `release.json` records `source_release`, `dataset`
+(`gwas_catalog_<date>`), each input's URL (downloads only) and digest, and `row_counts` per payload file.
+
+The lane holds, under `data/` (`locations.GWAS_CATALOG_ASSOCIATIONS_FILE`,
+`locations.GWAS_CATALOG_CONTEXTS_FILE`):
+
+- `associations.parquet`: **every** association of the release, **one row per `_links.snp` entry**
+  (a nine-SNP haplotype is nine rows sharing one `association_id`). `linked_rsid` is that link's rsID,
+  lower-cased, and null for a link naming a bare position (`chr21:19483180`; about one association in
+  six links nothing else), so those associations are rows a drafter can count; an association with no
+  link at all is one null row. The other columns are `gwas_catalog.ASSOCIATION_COLUMNS` verbatim from
+  the export and `groups` (`BROAD ANCESTRAL CATEGORY` over every stage, split on commas outside
+  parentheses, `NR` kept). This is the shape RM608's drafter reads. The Float32
+  `or_per_copy_num` is stored as its shortest decimal (`0.43`, never `0.4300000071525574`). The rsID
+  index is `_links.snp` because v2's `rs_id=` matches the linked SNP: association 19317440 names
+  `rs1800562-?` and links rs1408272, and both routes list it under rs1408272 only, its allele withheld.
+- `genomic-contexts.parquet`: Ensembl's rows only, reduced to `gwas_catalog.CONTEXT_COLUMNS`
+  (`rs_id`, `gene`, `is_intergenic`, `is_closest_gene`). `mapped_genes` is a bare list, so "inside
+  APOE" and "between APOC1 and APOE" look the same there; `is_intergenic` false is the variant inside
+  the gene, and true with `is_closest_gene` a flank. Rows are kept as published, duplicates included.
+
+The public reader is `gwas_catalog`: `open_gwas_catalog(reference=None)` returns a
+`GwasCatalogLane` (`directory`, `release`, `dataset`, and the payload paths
+`GwasCatalogLane.associations` and `GwasCatalogLane.contexts`),
+`None` when no lane is on this machine, or raises `GwasCatalogLaneError` when one cannot answer;
+`read_associations(lane, rsids)` gives each asked rsID's associations in v2's shape (an rsID absent from
+the mapping has none at that release); `read_gene_contexts(lane, genes)` gives `GenomicContext` rows for
+genes compared case-insensitively. `GWAS_CATALOG_LANE`, `ASSOCIATIONS_SCHEMA`, `LINKED_RSID_COLUMN`
+and `ANCESTRAL_GROUPS_COLUMN` name the rest. `resolve_gwas_catalog_reference` and
+`default_gwas_catalog_cache_dir` locate the lane through `GWAS_CATALOG_CACHE_VAR` and
+`GWAS_CATALOG_SUBDIR`; `cache rebuild --only gwas_catalog --publish` targets
+`DEFAULT_GWAS_CATALOG_REPO_ID` (`just-dna-seq/gwas-catalog`, unpublished until the pm signs off); the
+terms are `GWAS_CATALOG_TERMS`.
+
+**Corrected derivation.** Both routes sort a multi-trait association's `trait_efo_id` and `trait` by
+EFO id, the label travelling with its id, because v2 and the export serve the same set in different
+orders (17836 and 34656695 in the fixture). That moves `gwas_effect_signature` for a table holding a
+multi-trait row written before 0.14. A merge keeps existing rows, so delete `gwas_effects.csv` and
+re-run to adopt it, then recompile; repeat `opentargets enrich` if it filled the fine-mapping columns.
 
 **The subjects come from `enrich.collect_subjects` since RM158, not from `variants.csv` alone.** Five
 authored models carry `rsid`, so a module whose rsIDs live in `haplotypes.csv` or `pharm_variants.csv`
@@ -8860,6 +8954,8 @@ module's variant.
 consumer asked for exactly that (S36); `MODULE_LIFECYCLE` § Stage 3 names the cell, and every check
 here reports rather than repairs. The effect sits beside the authored column and a consumer picks one
 wholesale.
+
+### GWAS effect sizes (`gwas.py`, online only) — RM90
 
 **The pass reads REST API v2 since RM354, because the legacy API is gone.** Probed by hand on
 2026-11-04:

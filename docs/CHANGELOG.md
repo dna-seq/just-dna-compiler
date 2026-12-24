@@ -41,6 +41,27 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM607: `gwas --offline` answers from one dated GWAS Catalog release (a minor, for 0.14)
+
+`gwas --offline` used to ask nobody. It now reads the new `gwas_catalog` lane, built by
+`gwas-catalog-build` or fetched by `cache pull --only gwas_catalog`, and writes the same rows the
+REST API gives for that release, each `dataset` naming it (`gwas_catalog_2026-11-19`). An rsID the
+lane holds nothing for gets `not_found` at that release. With no lane, or one that cannot answer, the
+pass writes nothing and says which (`GwasResult.skipped_reason`). Without `--offline` the pass asks the
+live Catalog exactly as before and never reads the lane, because the lane is weeks behind it.
+
+The lane takes three files from one EBI release folder: the experimental associations parquet (the
+only file carrying `association_id`), the ancestry TSV and the genomic contexts, reduced to Ensembl's
+reading of whether a variant lies inside a gene. The builder takes the newest folder that has the
+parquet; on 2026-12-24 that is 2026-11-19, since 2026-12-08 has none. The reader is
+`gwas_catalog.open_gwas_catalog`, and `enrich_gwas(rsids=…)` asks named rsIDs instead of the module's,
+for RM608's drafter.
+
+**Corrected derivation.** Both routes now sort a multi-trait association's `trait_efo_id` and `trait`
+by EFO id, the label kept with its id. This can move `gwas_effect_signature` for a table with
+multi-trait rows. A merge keeps existing rows: delete `gwas_effects.csv`, re-run and recompile to
+adopt it.
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the
