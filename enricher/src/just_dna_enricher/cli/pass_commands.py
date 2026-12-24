@@ -1,5 +1,6 @@
 """The enrichment passes: `enrich`, `frequencies`, `gene-metrics`, `dosage`, `gene-validity`, `gwas`,
-`assertions`, `literature`, `pgx` and `ld-pairs` (RM260 split this out of the former single-file `cli.py`).
+`gwas-summary-stats`, `assertions`, `literature`, `pgx` and `ld-pairs` (RM260 split this out of the former
+single-file `cli.py`).
 """
 
 from pathlib import Path
@@ -22,6 +23,12 @@ from just_dna_enricher.gene_validity import CLINGEN_SOURCE as CLINGEN_VALIDITY_S
 from just_dna_enricher.gene_validity import GeneValidityError, enrich_gene_validity
 from just_dna_enricher.grch37 import summarize_build_diagnoses
 from just_dna_enricher.gwas import GwasError, enrich_gwas
+from just_dna_enricher.gwas_sumstats import (
+    DEFAULT_MAX_STREAM_MB,
+    SUMMARY_STATS_TABLE,
+    SummaryStatsError,
+    enrich_gwas_summary_stats,
+)
 from just_dna_enricher.ld_pairs import LD_PAIRS_CSV, LdError, LdUnavailable, enrich_ld_pairs
 from just_dna_enricher.licensing import LicenseRefusal, sidecar_path, sources_path
 from just_dna_enricher.literature import (
@@ -609,6 +616,82 @@ def gwas_(
         f"gwas effects: {sidecar_path(spec_dir, 'gwas_effects.csv', error=GwasError)}",
         fg=typer.colors.GREEN,
     )
+
+
+@app.command("gwas-summary-stats")
+def gwas_summary_stats_(
+    spec_dir: Path = typer.Argument(..., exists=True, file_okay=False, help="Module spec directory"),
+    study: list[str] = typer.Option(
+        ..., "--study", help="A GWAS Catalog study accession (GCST…). Repeat it for several studies."
+    ),
+    strict: bool = typer.Option(
+        False,
+        "--strict/--best-effort",
+        help="Refuse, writing nothing, when a study cannot be read or a matched line cannot be held.",
+    ),
+    offline: bool = typer.Option(
+        False,
+        "--offline",
+        help="No-op with a warning: each study's file is read from the Catalog's FTP host.",
+    ),
+    use: str = typer.Option(
+        "unstated",
+        "--use",
+        help="Declared use recorded on each study's licence row: unstated|non-commercial|commercial.",
+    ),
+    max_stream_mb: int = typer.Option(
+        DEFAULT_MAX_STREAM_MB,
+        "--max-stream-mb",
+        min=1,
+        help="Largest file read whole when a study has no index (MB of 1,000,000 bytes). A larger one is "
+        "refused before its first byte.",
+    ),
+) -> None:
+    """Fill gwas_summary_stats.csv with each named study's harmonised tests of this module's variants.
+
+    Null results included: a row says the study tested the variant, whatever it found. Matched by GRCh38
+    position from resolution.csv and the unordered allele pair; the file's own effect and other allele
+    are kept. A study with a tabix index is read by byte ranges, a few MB; one without is streamed and
+    never kept. Each study's licence comes from its live study record.
+    """
+    try:
+        result = enrich_gwas_summary_stats(
+            spec_dir,
+            study,
+            mode=_mode(strict),
+            offline=offline,
+            declared_use=_use(use),
+            max_stream_mb=max_stream_mb,
+        )
+    except SummaryStatsError as exc:
+        typer.secho(f"GWAS SUMMARY STATISTICS FAILED: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    if result.skipped_offline:
+        typer.secho(
+            "skipped: --offline (summary statistics have no offline snapshot)", fg=typer.colors.YELLOW
+        )
+        return
+    read = ", ".join(f"{s} ({how})" for s, how in sorted(result.read.items())) or "none"
+    typer.secho(
+        f"gwas-summary-stats: studies read: {read}; {len(result.found)} variant test(s) found, "
+        f"{len(result.rows)} row(s) in the table, {result.bytes_read / 1_000_000:.1f} MB read",
+        fg=typer.colors.GREEN,
+    )
+    for label, keys in (
+        ("not in the study (never 'no effect')", result.not_in_study),
+        ("position present with other alleles only", result.other_alleles),
+        ("not asked, resolved off GRCh38", result.off_build),
+        ("not asked, no GRCh38 position and allele in resolution.csv", result.unplaced),
+    ):
+        if keys:
+            typer.secho(f"  {label}: {examples(keys)}", fg=typer.colors.YELLOW)
+    for accession, why in sorted(result.unread.items()):
+        typer.secho(f"  not read, so not asked: {accession}: {why}", fg=typer.colors.YELLOW, err=True)
+    if result.read:
+        typer.secho(
+            f"gwas summary statistics: {sidecar_path(spec_dir, SUMMARY_STATS_TABLE, error=SummaryStatsError)}",
+            fg=typer.colors.GREEN,
+        )
 
 
 @app.command("assertions")

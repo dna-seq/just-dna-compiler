@@ -3026,7 +3026,46 @@ repair the mismatch.
 The enricher does not yet stream study files or write their licence rows. Wave 4 of RM609 deletes
 the table's entry in `TABLES_AWAITING_A_PRODUCER` when it registers that pass.
 
-**Residuals** none yet.
+**Built (2026-12-24, on the 0.14 branch): the pass** (PROPOSAL_0_14_PT2 § 3). `just-dna-enricher
+gwas-summary-stats SPEC --study GCST…` (`gwas_sumstats.enrich_gwas_summary_stats`) fills
+`gwas_summary_stats.csv` for the module's variants, null results included, and the table's entry in
+`TABLES_AWAITING_A_PRODUCER` is gone. *Probed 2026-12-24 over HTTPS:* GCST90448601's harmonised file is
+166 MB with a 1.4 MB tabix index, contigs `1`..`22` (also GCST90476442 and GCST90019508); rs429358 and
+rs4149056 each sat in one 64 KB block, read by range with the standard library. The legacy layout
+(GCST006696, GCST003044) is named `<pmid>-<accession>-<efo>.h.tsv.gz`, single-member gzip, unsorted, no
+index, and its unprefixed `beta`/`effect_allele` are the submitted orientation (rs2476601 in GCST003044:
+submitted A, −0.18506; harmonised G, +0.18506), so the pass reads `hm_*` for position, alleles, beta,
+odds ratio and frequency and the unprefixed columns for SE and p. The study records give
+`terms_of_license` as a URL: the CC0 deed (GCST90448601) or the EBI terms (GCST006696, GCST90476442,
+GCST003044); `license_sha256` is left empty, since a hash of a URL pins no terms. Lines end CRLF, and
+14,302 of GCST003044's 124,885 lines carry an `NA` harmonised position (skipped). The FTP host refused 5
+of 20 HTTPS connects and closed a 6 MB stream after 2.6 MB, so every request has eight attempts and a
+broken stream resumes by range from the byte it broke at. The file is
+found from the `harmonised/` listing (exactly one `*.h.tsv.gz`, never a pick); with a `.tbi` the pass
+reads the index, the header block and walks the sorted file from the index's start for each run of
+positions (two 64 KB blocks a request, kept per study); without one, or when the host answers a range
+with 200, it streams under `--max-stream-mb` (1,000 MB, refused before the first byte when the size is
+stated). A truncated or misplaced range, a moved size or ETag, an index pointing mid-line or at another
+contig, and a stream cut off inside a member are could-not-read. Matching is by GRCh38 position from
+`resolution.csv` and the unordered, trimmed allele pair; the file's orientation and `hm_code` are kept.
+Each study ends per variant in a row, a window holding a line of the wrong width (`unreadable`, on both
+paths), other alleles in the window, not in the study, or not read (reported, and `strict` refuses
+writing nothing); lines the format cannot hold are withheld and counted by column, two different lines
+for one key are withheld as `contested`, a zero p-value keeps its text, and a `neg_log_10_p_value` file
+gives the number without verbatim text. A 410 on the study records stops the run asking and keeps what
+it read; a 410 on one study's files makes that study unread. **Licence:** one `sources.csv` row per study that gave a row, `gwas_catalog:<accession>` at the
+`gwas_effect` layer (reused rather than a new closed member, which every older reader would refuse),
+CC0 → `CC0-1.0` with all three rights, EBI terms → the `GWAS_CATALOG_TERMS` reading, anything else
+unknown on every axis with the text in `notice`, warned and never gated; a record that cannot be read
+withholds the study and fetches no byte of its file. It commits inside the table's write through
+`record_table_sources(source_terms=)`. **Non-human and non-GRCh38:** human only through
+`PASS_SPECIES["enrich_gwas_summary_stats"]` and `require_species`, refused before any read; a resolution
+row on another build is skipped, counted and warned (the `assertions`/`opentargets` rule), so a GRCh37
+module asks nothing and writes nothing. *End to end:* `longevity_studies` with GCST90448601 (indexed,
+2.2 MB) and GCST003044 (streamed, 6.2 MB) wrote two null rows (rs429358 p = 0.056, rs646776 p = 0.199)
+and both licence rows, and the module compiles with them.
+
+**Residuals** none.
 
 
 

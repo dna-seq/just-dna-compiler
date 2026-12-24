@@ -41,6 +41,19 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM609: a pass fills each named study's summary statistics, nulls included (a minor, for 0.14)
+
+`just-dna-enricher gwas-summary-stats SPEC --study GCST…` writes `gwas_summary_stats.csv`: each named
+study's harmonised test of each module variant, a null result included. A study with a tabix index is
+read by byte ranges (GCST90448601: a 1.4 MB index and one 64 KB block per variant, against a 166 MB
+file), and one without is streamed, filtered and never kept, refused over `--max-stream-mb` (1,000 MB)
+before its first byte. Rows match by GRCh38 position from `resolution.csv` and the unordered allele pair,
+and keep the file's orientation and `hm_code`. The legacy layout is read from its `hm_*` columns. Each
+study that gives a row gets its own licence row, `gwas_catalog:<accession>` at the `gwas_effect` layer,
+from the live study record's `terms_of_license`; a record that cannot be read withholds the study. The
+pass is human and GRCh38 only. `producers.TABLES_AWAITING_A_PRODUCER` is now empty, and
+`licensing.record_table_sources` takes `source_terms`.
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the

@@ -191,6 +191,7 @@ def test_every_pass_that_records_a_licence_row_does_so_inside_its_tables_commit(
         "frequencies.py",
         "gene_validity.py",
         "gwas.py",
+        "gwas_sumstats.py",  # RM609 (0.14): each study's row commits with `gwas_summary_stats.csv`
         "clingen.py",
         "expression.py",
         "civic_citations.py",

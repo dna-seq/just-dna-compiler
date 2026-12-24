@@ -988,6 +988,7 @@ def test_refusal_precedes_even_local_input_validation(tmp_path: Path, name: str)
         "model": "IGF1",
         "source": "paper",
         "declared_use": "unstated",
+        "studies": ["GCST90448601"],
     }
     kwargs = {
         k: values[k]

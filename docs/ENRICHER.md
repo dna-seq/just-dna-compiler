@@ -523,6 +523,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `gene_validity` | RM24: curated gene–disease assertions → `gene_validity.csv` (ClinGen expert panels, GenCC's aggregate; both CC0) | `httpx`, format |
 | `assertions` | RM25: `resolution.csv` + the ClinVar snapshot → `clinical_assertions.csv` (the call **and** the review tier) | `duckdb` via `clinvar`, format |
 | `gwas` | RM90: the GWAS Catalog REST API (v2 since RM354) → `gwas_effects.csv` (published effect sizes **with their units**). Fills no `weight` | `httpx`, format |
+| `gwas_sumstats` | **0.14** (RM609): each named study's harmonised summary statistics → `gwas_summary_stats.csv`, null results included. Range reads through the study's tabix index, or a capped stream; matched by GRCh38 position from `resolution.csv`; one licence row per study from its live record | `httpx`, `tenacity`, `gwas`, format |
 | `expression` | RM194/RM200: the Atlas `ListDenseVariantScores` RNA_SEQ interval → `expression_effects.csv` (per-gene direction, **with the distance beside it**). Non-commercial, so an undeclared run writes nothing | `atlas_client`, `gene_spans`, format |
 | `ld_pairs` | **0.8** (RM331): Ensembl REST pairwise LD → `ld_pairs.csv`, r² between each study's `proxy_rsid` and its lead in the study's one superpopulation. Online only | `httpx`, `tenacity`, format |
 | `opentargets` | **0.8** (RM333/RM239/RM236): the Open Targets snapshot → `locus_to_gene.csv`, `colocalisations.csv`, `consequences.csv`, and the fine-mapping posterior on `gwas_effects.csv`. Reads only the snapshot; coordinates from `resolution.csv`. **0.9** (RM431): the keyed functions `lookup_variants` (chrom + position) and `lookup_consequences` (`variant_id`) | `duckdb`, `opentargets` lane, format |
@@ -5653,6 +5654,86 @@ crediting only the aggregator credits nobody who did the work.
 > overload the axis (P5). The row shape holds an HPO row perfectly well; what is missing is a link this
 > tier may take the data over.
 
+## Harmonised summary statistics (`gwas_sumstats.py`, online only) — RM609
+
+`just-dna-enricher gwas-summary-stats SPEC --study GCST90448601 [--study …]` fills
+`gwas_summary_stats.csv` with each named study's harmonised test of each module variant, a null result
+included. It is the pass half of RM609 (PROPOSAL_0_14_PT2 § 3); the table, its parquet and its checks
+shipped first. The Python entry is `gwas_sumstats.enrich_gwas_summary_stats`, called with the spec
+directory, the studies and `mode`, `offline`, `write`, `client`, `declared_use` and `max_stream_mb`. It
+returns a `SummaryStatsResult`: the committed rows and every per-study and per-variant outcome below.
+The CLI callback is `gwas_summary_stats_`.
+
+**Finding the file.** The pass reads the study's live record with `SummaryStatsClient.study`, which
+returns a `StudyRecord` (its `terms_of_license` and its folder). It then lists `harmonised/` with
+`SummaryStatsClient.harmonised_files`. Exactly one `*.h.tsv.gz` must be there. None, or more than one,
+means the study could not be read, and the pass never picks one. The two layouts name the file
+differently: GWAS-SSF uses `<accession>.h.tsv.gz`, the legacy layout `<pmid>-<accession>-<efo>.h.tsv.gz`.
+
+**Reading it.** When a `.tbi` sits beside the file, the pass reads the index whole
+(`SummaryStatsClient.read_bytes`, parsed by `TabixIndex.parse`). It reads the header from the first
+64 KB, and then only the byte ranges `TabixIndex.chunks` names for the module's positions
+(`SummaryStatsClient.read_range`). `TabixIndex.contig` finds a chromosome under either spelling,
+through `canonical_contig`, which maps `23`/`24`/`25`/`M` to `X`/`Y`/`MT`. A file without an index,
+or a server that answers a range request with 200, is streamed with `SummaryStatsClient.iter_bytes`,
+inflated, filtered and never kept. `--max-stream-mb` (`DEFAULT_MAX_STREAM_MB`, 1,000 MB of 1,000,000
+bytes) refuses a stated size before the body's first byte (`SummaryStatsStreamRefused`). Any of these
+makes the study could-not-read (`SummaryStatsMismatch`): a range reply that names another range or
+is shorter than it says, a size or ETag that moves between ranges, a block that does not inflate, a
+stream cut off inside a gzip member, an index that points mid-line, at another contig or at a line
+with no readable position, or a header neither layout names. File reads ask for the stored bytes
+(`Accept-Encoding: identity`, read undecoded). A stream that breaks off is asked again by range from the
+byte it broke at, up to eight times (the FTP host closed a 6 MB stream after 2.6 MB on 2026-12-24). `SummaryStatsClient.close` releases the
+transport.
+
+**The two layouts.** The layout is read off the header line. GWAS-SSF columns are read as they are.
+In the legacy layout, position, alleles, beta, odds ratio and frequency come from the `hm_*` columns.
+The unprefixed `beta`, `effect_allele` and `effect_allele_frequency` beside them are the submitted
+values, often in the opposite orientation (rs2476601 in GCST003044: submitted effect A, beta −0.18506;
+harmonised effect G, +0.18506). The standard error and p-value come from the unprefixed columns,
+because an orientation does not change them. `NA` and empty cells are absences, and a line whose
+position harmonisation left `NA` is skipped (14,302 of GCST003044's 124,885 lines). A GWAS-SSF file
+stating `neg_log_10_p_value` in place of `p_value` gives `p_value_num = 10 ** -x` and no verbatim text.
+
+**Matching.** By GRCh38 position from `resolution.csv` (`enrich.subjects.module_resolution_rows`, the
+overlay applied), then by the unordered allele pair, each side trimmed alone. The row keeps the file's
+own effect and other allele and its `hm_code`; nothing is flipped to agree with a curated row. A study
+and a module variant end in one of four outcomes, kept apart in the result: a row (`found`), the
+position held with other alleles only (`other_alleles`), not in the study (`not_in_study`, which is
+never "no effect"), and the study could not be read (`unread`, with its reason). A fifth, `unreadable`,
+is a variant whose window holds a line of another width than the header: on both paths it is neither
+found nor absent, and the line is counted under `withheld` as `line width`. Every outcome reads the same
+window, one base before the variant to past its span. A variant on another
+build (`off_build`) or with no GRCh38 position and ALT (`unplaced`) is not asked. Lines the format
+cannot hold are withheld and counted by column in `withheld`, and so are two different lines one study
+gives for one allele pair (`contested`). A p-value of zero keeps its text and withholds `p_value_num`
+(`p_value_underflows`).
+
+**Species and assembly.** Human only (`PASS_SPECIES["enrich_gwas_summary_stats"]`, refused before any
+read through `require_species`). The files are GRCh38 (`SUMMARY_STATS_GENOME_BUILD`), so a resolution
+row on another build is skipped, counted and warned about. A GRCh37 module therefore asks nothing,
+writes nothing, and says so.
+
+**Licence.** One `sources.csv` row per study that gave a row, `source=gwas_catalog:<accession>`
+(`study_source`) at the `gwas_effect` layer (`SUMMARY_STATS_LAYER`), written inside the table's commit
+through `licensing.record_table_sources(..., source_terms=)`. `study_terms` reads the
+record's `terms_of_license`. The CC0 deed is `CC0-1.0` with every right granted; the EMBL-EBI terms are
+`GWAS_CATALOG_TERMS`' reading (redistribution yes, the rest unknown); anything else, "Please Refer to
+ReadMe File" included, is unknown on every axis, kept verbatim in `notice`, warned about and never
+gated. `license_sha256` stays empty: the record states a URL or a pointer sentence, not terms text, and
+a hash of a link would pin nothing. A record that cannot be read withholds the whole study, and no byte
+of its file is fetched.
+
+**Severity.** `best_effort` records what it can and warns once per reason. `strict` refuses, writing
+nothing, when a study could not be read or a matched line was withheld; the refusal names each study's
+reason and is not also logged as a warning. A 410 on the study-record endpoint is `SummaryStatsRetired`:
+the pass stops asking, reports the remaining studies as not asked and keeps the studies already read. A
+410 on one study's folder or file makes that study unread. `--offline` is a no-op with a warning.
+
+**Cost, measured 2026-12-24.** GCST90448601's file is 166 MB, its index 1.4 MB, and each variant one
+64 KB block. The FTP host refused 5 of 20 HTTPS connects (about 50 ms each), so every request gets eight
+attempts. Requests are paced at `gwas_sumstats.DEFAULT_REQUEST_INTERVAL` (0.5 s).
+
 ## Clinical assertions (`assertions.py`, offline capable) — RM25
 
 `enrich_clinical_assertions(spec_dir, *, mode, offline, clinvar_cache, download, write, sequences=None)` reads
@@ -8081,6 +8162,7 @@ Neither command has a local source for an offline lookup.
 | `enrich_gene_validity` | `GeneValidityError` | `GeneValidityUnavailable` |
 | `verify_acmg_sf` | `AcmgSfError` | `AcmgListUnavailable` (carries `skip`) |
 | `enrich_gwas` | `GwasError` | — client and pass share the type; a 410 is `GwasRetired` |
+| `enrich_gwas_summary_stats` | `SummaryStatsError` | `SummaryStatsUnavailable`; a study that could not be read is reported in `unread`, not raised, unless `strict` |
 | `enrich_pgx` | `PgxEnrichmentError` | — degrades per leg instead of raising |
 | `enrich()` | — | — degrades and withholds; see below |
 
@@ -8135,6 +8217,8 @@ three or four times first. Since RM354:
 | `identifiers.OntologyClient` | an answer: no such term / symbol | `absent` |
 | `gwas.GwasCatalogClient.follow` | an answer: no such study record | that row's ancestry withheld |
 | `gwas.GwasCatalogClient.association_pages` | a failure since v2 — the search answers an unknown rsID with an empty 200 | `GwasNotFound`, a `GwasError` |
+| `gwas_sumstats.SummaryStatsClient.harmonised_files` | an answer: the study publishes no `harmonised/` folder | `None`, the study unread |
+| `gwas_sumstats.SummaryStatsClient.study` | a failure: the Catalog has no such study record | `SummaryStatsError`, the study unread |
 | `literature.EuropePmcClient.fulltext` | no retrievable fulltext | `None`, the withhold |
 | `literature.EuropePmcClient.lookup` | a failure | `LiteratureUnavailable` |
 | `pgs.PgsCatalogClient` | a failure — the Catalog says "no such score" with an empty 200 | `PgsCatalogUnavailable` |
@@ -8247,6 +8331,7 @@ and `EnsemblResolver` are the latter, and are exempt from the contract suite for
 | `gene_metrics` | `GeneMetricsEnrichmentError` | `GeneMetricsUnavailable` |
 | `gene_validity` | `GeneValidityError` | `GeneValidityUnavailable`, `GeneValidityRetired` (under the one before it; a 410, RM361) |
 | `gwas` | `GwasError` | `GwasNotFound`, `GwasRetired` |
+| `gwas_sumstats` | `SummaryStatsError` | `SummaryStatsUnavailable`, `SummaryStatsRetired` (under the one before it; a 410), `SummaryStatsMismatch` (bytes that cannot be read as asked: a truncated or misplaced range, a block that does not inflate, an index of another file), `SummaryStatsStreamRefused` (an unindexed file over `--max-stream-mb`) |
 | `identifiers` | `IdentifierCheckError` | `IdentifierUnavailable`, `IdentifierRetired` (under the one before it) |
 | `ld_pairs` | `LdError` | `LdUnavailable`, `LdRetired` (under the one before it) |
 | `literature` | `LiteratureEnrichmentError` | `LiteratureUnavailable`, `FulltextUnavailable` (RM258: the fulltext clients' unanswered request), `FulltextRetired` (under the one before it; a fulltext route's 410, RM361), `_OverCap` (under `FulltextUnavailable` for a supplement over the byte limit), `LiteratureRetired` (under `LiteratureUnavailable`) |
