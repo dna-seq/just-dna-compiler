@@ -78,7 +78,12 @@ from just_dna_compiler.compiler.fact_checks import (
     _cross_check_opentargets,
     split_cited_literature,
 )
-from just_dna_compiler.compiler.load import _load_csv_rows, _load_yaml, content_signature, load_authored_table
+from just_dna_compiler.compiler.load import (
+    _load_csv_rows,
+    _load_yaml,
+    _signature_for_config,
+    load_authored_table,
+)
 from just_dna_compiler.compiler.manifest import (
     UNCLOSED_PHRASE,
     _build_manifest,
@@ -254,6 +259,9 @@ def compile_module(
     """
     spec_dir = Path(spec_dir)
     output_dir = Path(output_dir)
+    # Pre-flight and the compile's own YAML load must strip the same keys, even from a one-shot iterable.
+    if authority_keys is not None:
+        authority_keys = frozenset(authority_keys)
 
     # The pre-flight runs in THIS compile's mode (RM359). It used to run in best_effort whatever the
     # mode, so it seeded `all_warnings` with every mode-ladder sentence and a `strict` compile then
@@ -269,12 +277,14 @@ def compile_module(
     # a pre-flight answering that differently would seed `all_warnings` with a finding this compile
     # contradicts.
     # `legacy_reference` tells it the deprecated `ensembl_cache` will place rows it cannot see.
+    refused: dict[str, set[int]] = {}
     validation, validation_findings = _validate_spec(
         spec_dir,
         authority_keys,
         strict=strict,
         resolve_with_ensembl=resolve_with_ensembl,
         legacy_reference=ensembl_cache is not None,
+        refused=refused,
         ba1_threshold=ba1_threshold,
         log_files=log_files,
         provenance_file=provenance_file,
@@ -487,7 +497,12 @@ def compile_module(
             # The step `validate_spec` runs too (RM367): fill/expand from the active table, or say once
             # that nothing was injected. Its refusals are the pre-flight's, so this return is defensive.
             resolved = resolve_variants(
-                variants, resolution_table, config.genome_build, table_present=injected.present, strict=strict
+                variants,
+                resolution_table,
+                config.genome_build,
+                table_present=injected.present,
+                _withdrawals_checked=True,
+                strict=strict,
             )
             variants = resolved.variants
             expanded_keys, expanded_rows = resolved.expanded_keys, resolved.expanded_rows
@@ -617,7 +632,13 @@ def compile_module(
     # Before `mkdir` since RM362 met RM367: the orphan checks below ask `module_subjects` over the
     # filled positional tables, and those checks refuse before the first write.
     fill_warnings, fill_applied = _apply_positional_resolution(
-        kind_rows, resolution_table, config.genome_build, resolve=resolve_with_ensembl
+        kind_rows,
+        resolution_table,
+        config.genome_build,
+        resolve=resolve_with_ensembl,
+        refused_haplotypes=frozenset(refused.get("haplotypes.csv", ())),
+        resolution_unread=injected.unread,
+        resolution_consulted=injected.consulted,
     )
     all_warnings.extend(w for w in fill_warnings if w not in all_warnings)
     # The count must describe the same post-fill rows as the pre-flight's copy (RM596).
@@ -754,7 +775,11 @@ def compile_module(
         # The set is `sources_in_use`, which the pre-flight asks too (RM367), over every resolution row
         # the file holds: a source row is about the module's files, whatever `--no-resolve` says.
         # `fact_rows` holds every other sidecar by now, since `sources.csv` is last in `_FACT_TABLES`.
-        warns = _source_checks(rows, sources_in_use(injected.asserted, fact_rows))
+        if sources_path is None:
+            return [], []
+        warns = _source_checks(
+            rows, sources_in_use(injected.asserted, fact_rows), roster_name=sources_path.name
+        )
         warns.extend(_check_declared_license_agrees(rows, config.license if config else None))
         return [], warns
 
@@ -1138,7 +1163,7 @@ def compile_module(
         provenance=provenance,
         logo=logo,
         readme=readme,
-        content_sig=content_signature(spec_dir),
+        content_sig=_signature_for_config(spec_dir, config=config),
         resolution_mode=resolution_mode,
         fully_resolved=fully_resolved,
         resolution_subjects=resolution_subjects,

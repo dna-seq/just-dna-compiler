@@ -144,6 +144,7 @@ def _verification_records(
     placement: PlacementCheck,
     currency: CurrencyCheck | None,
     rsid_unanswered: tuple[str, str] | None = None,
+    rsid_partial: str | None = None,
     hla: HlaAssignmentCheck | None = None,
     written_only: bool = False,
     clin_sig_misses: Sequence[tuple[str, str]] = (),
@@ -468,7 +469,8 @@ def _verification_records(
                 subjects=rsid_subjects,
                 findings=len(rsid_found),
                 source="dbsnp",
-                detail=_rsid_detail(rsid_found),
+                # The ids dbSNP disagreed about (RM662), then the ids it left unanswered (RM651).
+                detail="; ".join(part for part in (_rsid_detail(rsid_found), rsid_partial) if part) or None,
             )
         )
     # rsID ↔ coordinate. This tier's half of a question the compiler asks too (`resolution._verify`

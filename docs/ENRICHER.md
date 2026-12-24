@@ -614,9 +614,13 @@ callers get N slots spaced one interval apart and no worker is blocked by anothe
 per client, and the rsID check and the literature pass each built a client with a gate of its own, so two
 enrichments on two threads paced each to the full rate. An `EutilsClient` built without a gate now takes
 `net._service_gate("ncbi-eutils", interval)`, one gate per (service, interval) in the process; a gate handed in is
-used as handed. The other clients still build a gate each, the two Ensembl REST ones included (RM419), and separate
-processes still pace apart (RM404).
-Single-threaded behaviour is unchanged, and `test_net.py` proves the spacing on a frozen clock without
+used as handed.
+
+**Ensembl REST clients share a gate by host and interval** (RM419, 0.13.1). With the defaults,
+`EnsemblResolver` and `LdClient` spend one request every 0.1 seconds between them at
+`rest.ensembl.org`. The GRCh37 clients share a separate gate at `grch37.rest.ensembl.org`.
+An injected gate still takes precedence. Separate processes still pace apart (RM404).
+`test_net.py` proves the spacing on a frozen clock without
 really sleeping. **It is a pace, not a concurrency limit.** If what you need is one request in flight
 per service, put a semaphore around your call site; the gate will not give you that.
 
@@ -635,7 +639,7 @@ per service, put a semaphore around your call site; the gate will not give you t
 | **ClinGen Allele Registry** (`reg.clinicalgenome.org/allele`) | `clingen_allele` → the identity-from-a-name procedure (0.7, RM153) | none published | `_REQUEST_INTERVAL=0.1` (courtesy) | none |
 | **Ensembl GRCh37 REST** (`grch37.rest.ensembl.org`) | `grch37.diagnose_wrong_build` (0.6), `hint recover` | Ensembl publishes **15 req/s** | `_REQUEST_INTERVAL=0.1` — keeps a whole panel inside it while still interactive | none |
 | **ClinVar release probe** | `currency.ClinVarReleaseClient` — one bounded read of the VCF's header (`HEADER_PROBE_BYTES`) per `--verify-datasets` run (0.7) | NCBI asks for no particular pacing on the FTP-over-HTTPS mirror | `CLINVAR_MIN_INTERVAL=0.5` — this tier paces every service it touches, and one probe per run is inside any budget | none |
-| **Ensembl REST** (`rest.ensembl.org`) | `ensembl` (the live link); until RM398 also the placement witness (0.8, RM267), for each snapshot indel no loaded witness holds. The link asks 20 rsIDs per `POST /variation/:species` since RM401 (`EnsemblSettings.batch_size` since 0.9, RM404; fixed in the 0.8 patch line; above Ensembl's ceiling of 200 or below 1 it is refused), with the POST's own read timeout (`EnsemblSettings.batch_timeout`, 120 s), and one GET for an rsID a batch leaves out | **15 req/s** per IP, **~55 000 / rolling hour**; 429 + `Retry-After` / `X-RateLimit-*` | `_REQUEST_INTERVAL=0.1` (`EnsemblSettings.interval`), one `PacingGate` per resolver, waited once per attempt (since 2026-11-04); tenacity on transport, 5xx and 429, waiting at least the answer's `Retry-After` (`net.wait_retry_after`); one longer than `net.RETRY_AFTER_CEILING` (10 s) is not retried, and the resolver asks nothing until it passes | none |
+| **Ensembl REST** (`rest.ensembl.org`) | `ensembl` (the live link); until RM398 also the placement witness (0.8, RM267), for each snapshot indel no loaded witness holds. The link asks 20 rsIDs per `POST /variation/:species` since RM401 (`EnsemblSettings.batch_size` since 0.9, RM404; fixed in the 0.8 patch line; above Ensembl's ceiling of 200 or below 1 it is refused), with the POST's own read timeout (`EnsemblSettings.batch_timeout`, 120 s), and one GET for an rsID a batch leaves out | **15 req/s** per IP, **~55 000 / rolling hour**; 429 + `Retry-After` / `X-RateLimit-*` | `_REQUEST_INTERVAL=0.1` (`EnsemblSettings.interval`), one default `PacingGate` shared with LD at that interval, waited once per attempt (since 2026-11-04); tenacity on transport, 5xx and 429, waiting at least the answer's `Retry-After` (`net.wait_retry_after`); one longer than `net.RETRY_AFTER_CEILING` (10 s) is not retried, and the resolver asks nothing until it passes | none |
 | **CPIC** (`api.cpicpgx.org`) | `cpic` / `pgx_draft` | unpublished | **no `PacingGate`** — coarse PostgREST GETs (gene-scoped), not per-allele loops | none |
 | **ClinPGx** | `clinpgx` / `clinpgx_draft` | n/a at runtime | **offline snapshot only** for the check/draft path — no live poll budget | none (live API retired → snapshot) |
 | **seqrepo REST** (`services.genomicmedlab.org`) | `sequences` / VRS indel mint | unpublished | **no `PacingGate`**; in-process memo of window reads, one window per indel mint (RM407) | none |
@@ -673,7 +677,7 @@ Org limits apply **per member**, not shared. Source of truth:
 
 - **Pace before retry.** `tenacity` backs off on transport / 429, but a blind retry spends the same
   budget that caused the 429; every gated client waits first.
-- **Reuse clients.** A `PacingGate` is per-client state, except NCBI's since RM418 — constructing a fresh gnomAD
+- **Reuse clients.** A `PacingGate` is per-client state, except for E-utilities and Ensembl REST — constructing a fresh gnomAD
   client per lookup throws the interval away (`lookup` holds them for that reason).
 - **Batch where the API allows it.** gnomAD aliases (20) and NCBI esummary (200) exist because the
   published ceilings make one-id-per-request unusable; PharmVar is the opposite — 2 rps forces
@@ -682,7 +686,10 @@ Org limits apply **per member**, not shared. Source of truth:
   rsID with no record is **left out** (an all-unknown batch is `200 {}`), and a **merged** rsID is keyed
   by its current id with the asked one in `synonyms` (`rs8192284` → `rs2228145`). So the asked rsID is
   matched by name, then by the one record whose `synonyms` name it, and an rsID still unmatched is asked
-  by GET, whose 400 is the only "no record" (RM361). An omission is never a negative. A batch that
+  by GET, whose 400 is the only "no record" (RM361). A non-record value also goes to GET.
+  A malformed `synonyms` list withholds the record under its own name and every readable alias
+  without a GET (RM651). A readable record under the asked name takes precedence over that
+  withhold. An omission is never a negative. A batch that
   fails, a POST 400 included, is could-not-ask for every rsID in it. A batch size of 1 is one GET per
   rsID, as before. The batching was private in the 0.8 patch line; **0.9 publishes it (RM404)**: an
   injected resolver that implements `ensembl.BatchResolver` (`runtime_checkable`, one method,
@@ -1273,6 +1280,12 @@ all; repairing a stale label is a re-draft, which is an author's decision and a 
   `None` is never `False`. `--offline` is where that bites: an offline run makes no request, so every
   recorded release is `unchecked`, and a check that reported a clean bill for a source it never reached
   would be S4's defect wearing the badge of the mechanism S4 built.
+  The CLI and the verification record's `detail` group unchecked entries by reason and count each
+  `sources.csv` layer separately. Each example names the layer, as in
+  `clinvar/resolution clinvar_2026-06-27` and `clinvar/clin_sig_authority_call clinvar_2026-06-27`.
+  Re-enriching and recompiling carries a refreshed `detail` into `manifest.verification.checks`.
+  On unchanged authored inputs, an offline skip preserves an earlier completed comparison,
+  including its wording. Run the comparison again to refresh that text.
 * **The denominator is what was compared.** `subjects` counts the legs asked *and answered comparably*;
   an unreachable or unaskable source is named in the record's `detail` instead of being counted, because
   counting it would publish coverage of a fraction the record does not state. With no leg settled the
@@ -1361,6 +1374,13 @@ resolved to nothing at all — the same gap PGx had before 0.5, found from the o
 compiler started reporting which tables a VCF cannot join (COMPILER.md § Scope). Because its
 `variant_key` carries `alts`, it can mint a `ga4gh:VA.…`, so that load **passes the module's
 `genome_build`** where the two PGx loads rightly do not — the RM36 trap, one call site further on.
+
+**A study lead can be the only user of a placement (0.13.1, RM602).** When rewriting
+`resolution.csv`, `enrich` also keeps the keys the compiler's study join consulted. For example,
+when a variant gives coordinates and a study gives its rsID, the placement filed under that rsID
+survives repeated offline runs. The join reads the table with `overrides.csv` applied. If an update
+places a lead recorded as `not_found`, the rewrite keeps that original row so the update still has
+a target on the next run. A lead with no recorded row adds no lookup of its own.
 
 **A study's LD proxy joined the list in 0.8 (RM331).** `StudyRow.proxy_rsid` names the variant a study
 measured in place of the row's lead, and the compiler checks the row's `effect_allele` against the
@@ -3155,6 +3175,10 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     `KeyCompare.normalize` callable reads an input key when the snapshot already stores the comparison
     spelling. For example, Ensembl accepts an rsID in another case and preserves a COSV identifier verbatim.
     `key_compare.EXACT` compares the whole cell byte for byte.
+    In 0.14, `dbsnp_history` declares a numeric rsID comparison for `merged.rs` and `unsupported.rs`.
+    Both joins read the optional `rs` prefix without regard to case, trim surrounding space and compare
+    the digits as a number against the stored `BIGINT`. A sign, decimal point or exponent makes the
+    key a miss. Each row comes back under the spelling requested. The lane stays local.
   - **Direct lookups.** `gene_metrics.lookup_snapshot` accepts alternate gene spellings and returns
     the records keyed by the snapshot's gene symbols. Ensembl and ClinVar
     `lookup_loci` accept padded rsIDs and primary contigs such as `chr11` and `chrM`. The dictionaries
@@ -3856,7 +3880,14 @@ Europe PMC and PMC ID converter clients refuse it the same way.
 
 **Partial failures never sink a batch.** GraphQL puts per-alias errors in `errors[]` and still returns
 `data` for the rest (a probed 20-alias batch came back `resolved=17, errors=3`), so every parser reads
-both halves. An error with no alias path is different — that is *our* broken query, and it raises.
+both halves. Since 0.13.1 a malformed value in one alias also leaves that subject in
+`GnomadClient.unanswered` (RM651). The frequency pass lists the affected allele keys in
+`FrequencyResult.unanswered`, writes no row for them and keeps the other answers in best-effort
+mode. The warning and the strict refusal give the total and a few examples.
+The gene pass writes no row for an unanswered gene. It remains in `GeneMetricsResult.missing`
+for the strict coverage gate and in `unconsulted` so the command can exclude it from confirmed
+absences. Both modes warn. Strict mode raises `GeneMetricsUnavailable` for unanswered requests.
+An error with no alias path is different — that is *our* broken query, and it raises.
 
 **A multi-allelic rsID cannot be looked up by rsID.** `variant(rsid: "rs334")` answers only
 "Multiple variants found, query using variant ID to select one." — and `rs334` is sickle-cell, exactly
@@ -5922,11 +5953,16 @@ module perfectly well-formed and quietly out of date.
   `cache pull --only dbsnp_history`. The coded findings travel on the returned rsID status and
   in `EnrichmentResult.rsid_warnings`.
   Since 0.12 (RM529), `identifiers.check_rsids` returns each verdict with
-  `RsidStatus.live_asked`. A completed live batch sets it to `True`, even when the history lane
+  `RsidStatus.live_asked`. A readable live record sets it to `True`, even when the history lane
   establishes the withdrawal, and even when the answer store replayed the id's answer: with a store on,
   the batch asks NCBI's `einfo` for dbSNP's current build once per run and replays only an answer stored
-  under that build, so no `esummary` request goes out for that id. If eutils could not be asked
-  and history answers every requested id, each answer carries `False`. If any id is still unanswered, the call raises
+  under that build, so no `esummary` request goes out for that id. For an omitted UID the history
+  lane can still establish a withdrawal or merge, with `live_asked=False` (RM651). The shared client
+  remembers the omission for the run. A repeat request containing only withheld UIDs raises
+  `EutilsError`. The placement witness lists an omitted rsID as unanswered. The currency check counts
+  all requested rsIDs in a partial batch and warns in both modes about any left without a verdict. If
+  the whole request fails and history answers every requested id, each answer carries `False`. If
+  history cannot cover that failed request, the call raises
   `IdentifierUnavailable` as before. The default `None` means there was no live batch, as in
   `classify_rsid`, `history_status` or an offline lookup. Test for `False` explicitly to detect an
   outage. The marker leaves `warning` available for the finding about the id itself.
@@ -6294,9 +6330,9 @@ a flip. An explicit `--frequency-of minor` withholds even an effect-named column
 
 Each append commits the paper’s annotation licence row. Unknown article terms are recorded as unknown
 for every declared use. The outcome in `meta.csv` holds the optional phenotype and citation. An identity
-model has one outcome and its terms carry an empty phenotype. For an identity score,
-clear the outcome’s conclusion placeholder after review, since a scored row cannot assert a finding.
-Fill the allele stubs from independent evidence. A later draft can append missing terms while preserving a curated cell or an
+model has one outcome and its terms carry an empty phenotype. The outcome’s `conclusion` is left empty,
+since a scored row cannot assert a finding (RM661). Fill the allele stubs from
+independent evidence. A later draft can append missing terms while preserving a curated cell or an
 earlier offline stub.
 
 Python callers use `prs_supplement_draft.draft_model_terms` with an optional `LookupClients` bundle.
@@ -7536,10 +7572,14 @@ separate step.
   diplotype rows, 73% `Indeterminate`: faithful, and unreadable. `--allele` takes the set the consumer's
   caller can actually emit (*n* alleles is *n(n+1)/2* pairs, so six make 21 diplotypes) and applies it to
   **all three** tables at once, because a module that names an allele it never defines is what
-  `_cross_validate_haplotype_definitions` exists to warn about. The filter always keeps `*1` so that
-  `*1/*2` can be drafted. This keeps any sites `*1` states, including its variant in CYP2C19.
-  The filter also keeps CPIC's `Reference` where published, and matches a name as CPIC spells it
-  or as it is written. An unknown
+  `_cross_validate_haplotype_definitions` exists to warn about. The filter adds the unique allele
+  stating every site in the unfiltered gene (RM595, RM603). In CYP2C9 this keeps `*1/*2` available
+  when you request `*2`. In CYP2C19 it keeps `*38` and includes `*1` only on request. If no allele
+  qualifies or several do, the draft reports that it kept only the requested alleles. The warning
+  lists every kept name in sorted order. That count includes G6PD's `B (reference)` and CFTR's
+  `ivacaftor non-responsive CFTR sequence` in their respective drafts. Neither name fits the
+  grammar, so each gives one skip warning for its defining sites and another for its function row.
+  The filter matches a name as CPIC spells it or as it is written. An unknown
   allele refuses with the list CPIC publishes; the flag needs a single `--gene`, since `*2` in CYP2C9 and
   `*2` in CYP2C19 are different alleles.
 - **CPIC activity scores are inequality strings** (`"≥3.0"`, `"n/a"`), not numbers, so they do not drop
@@ -7704,13 +7744,26 @@ a pass, so the pass's type is the one to write in an `except`; before RM101 five
 client's type through and the documented handler was silent for exactly the failure it was written for.
 
 **An unreadable 200 gets one attempt (RM646).** When a shape reader rejects a JSON node,
-the client handles it just like a body it cannot decode. A list in place of a gnomAD variant raises
-`GnomadError`, while an unreadable Ensembl mapping withholds the answer for that rsID.
+the client handles it just like a body it cannot decode. An unreadable Ensembl mapping withholds
+the answer for that rsID.
 The PMC ID converter omits a malformed record and keeps the other answers in the batch.
 If it cannot read the reply itself, it withholds the whole batch and continues with the next one.
 The shape readers raise `just_dna_enricher.net.UnexpectedJsonShape`, a `TypeError` subclass naming
 the expected node and the type received. A raising client chains it as `__cause__`. Catch the
 client's own error at the call site.
+
+**One malformed subject in a batch (RM651, 0.13.1).** gnomAD resolution, variant search,
+frequency and constraint calls keep readable answers across all batches. For each malformed
+subject, gnomAD checks the exception chain for a retired endpoint before recording `unreachable`.
+E-utilities `esummary` omits the unreadable UID from the returned mapping, whether it came from the store
+or the live service. It stores only readable replies and sends only store misses to the service.
+For a partial PubMed reply, the literature pass names unanswered PMIDs in a warning in both
+modes. Strict mode raises `LiteratureUnavailable` before writing. Best effort writes no new
+row for them and keeps an existing pin even when the quote count changed. An unanswered
+title lookup still allows an independent fulltext retry or supplement backfill on the pin. A citation with no verdict stays outside the existence check's denominator. Quotes
+with no matching row count as unexamined. The next online run can retry the lookup.
+An explicit absence still counts as an answer. If malformed records leave no readable answer
+in the call, the client raises `GnomadError` or `EutilsError`. Whole-request errors still raise.
 
 This includes the individual values a client uses. A GWAS Catalog page with a malformed
 `next.href` raises `GwasError` before the caller can mistake that page for the last one.
@@ -7728,6 +7781,15 @@ The same checks apply on replay. An unreadable stored variation, anchor, GRCh37 
 sequence leaves the answer unchecked. An unreadable stored LD pair raises `LdError`.
 The client remembers the failed lookup for that run, so it neither serves the entry again
 nor repeats the request. Other keys remain usable. The store itself is unchanged.
+A stored seqrepo interval must contain text. A different type logs a warning and leaves
+`subsequence` with no bases (`None`). VRS records the failure and leaves the id unset
+without requesting individual slices (RM651). When the proxy simply lacks the full window,
+VRS can still normalize the allele using shorter slices from that proxy.
+
+When HGNC or OLS4 cannot answer, `hint gene` or `hint trait` respectively writes one line
+to stderr naming the service, reporting unknown status and including the exception text,
+then exits 1 (RM654, 0.13.1).
+Neither command has a local source for an offline lookup.
 
 | you call | catch | and for "the source could not be reached" |
 | --- | --- | --- |
