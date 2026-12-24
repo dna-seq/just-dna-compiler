@@ -88,7 +88,8 @@ prepare)
     git -C "$CLONE" worktree add -q -b "build/$name" "$wt" "$base"
     git -C "$CLONE" worktree lock --reason "just-dna-compiler/lead: Codex build $name" "$wt"
     mkdir -p "$wt/data/interim"
-    (cd "$wt" && nice -n 18 uv sync -q --all-packages --group dev --group docs)
+    # The extras CI installs (`.github/workflows/ci.yml`: `--extra supplements`), so mypy and the suite see pypdf.
+    (cd "$wt" && nice -n 18 uv sync -q --all-packages --extra supplements --group dev --group docs)
     printf '%s\n' "$wt"
     ;;
 brief)
@@ -285,6 +286,9 @@ accept-run)
     # WT/data/interim it reached the clone root's real one (2026-12-23: `test_no_key_anywhere_refuses` red in every
     # acceptance since the basetemp moved into the worktree, green alone).
     basetemp="${XDG_CACHE_HOME:-$HOME/.cache}/just-dna-accept/$(basename "$wt")/pytest-basetemp"
+    # Sync as CI does before any step (2026-12-24: the first full 0.14 run would have gone red on mypy alone, for
+    # want of the `supplements` extra CI installs; `uv run` syncs inexactly, so the extra stays for every step).
+    (cd "$wt" && nice -n 18 uv sync -q --all-packages --extra supplements --group dev --group docs) || die "uv sync with the CI extras failed in $wt"
     mkdir -p "$(dirname "$basetemp")"
     # shellcheck disable=SC2086
     step suite "$suite_secs" nice -n 18 uv run pytest -n 4 -q $deselect -p no:cacheprovider -o addopts=--import-mode=importlib \
