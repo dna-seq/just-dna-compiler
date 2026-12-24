@@ -25,6 +25,7 @@ _PACKAGE = Path(just_dna_enricher.__file__).resolve().parent
 _FENCED = frozenset({"HfFileSystem", "hf_hub_download"})
 #: The names the enricher imports that fetch nothing into a local path, each with why.
 _NOT_A_LOCAL_FETCH = {
+    "ENDPOINT": "the Hub URL, no fetch. PgsMirrorClient uses an injectable httpx transport for both legs",
     "HfApi": "the publisher's client; its tests stub `_hf_api` and `get_token`, and `HF_TOKEN` is blanked",
     "get_token": "reads a credential; the autouse `_no_ambient_hf_token` blanks the environment's",
     "DEFAULT_IGNORE_PATTERNS": "a constant",

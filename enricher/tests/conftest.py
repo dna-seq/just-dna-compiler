@@ -266,7 +266,7 @@ def no_ambient_caches(
     nowhere = tmp_path / "no-ambient-caches"
     monkeypatch.setenv(locations.CACHE_BASE_VAR, str(nowhere))
     for lane in CACHE_LANES:
-        monkeypatch.setenv(lane.env_var, str(nowhere))
+        monkeypatch.setenv(lane.env_var, str(nowhere / lane.subdir))
     return nowhere
 
 

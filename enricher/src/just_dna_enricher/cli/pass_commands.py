@@ -42,6 +42,15 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
     strict: bool = typer.Option(False, "--strict/--best-effort", help="Fail unless every variant resolves."),
     offline: bool = typer.Option(False, "--offline", help="Cache-only: never touch the network."),
     sequence_uri: SequenceURI = None,
+    pgs_file: Path | None = typer.Option(
+        None,
+        "--pgs-file",
+        exists=True,
+        help="Harmonized <id>_hmPOS_<build>.txt.gz or a directory of these files.",
+    ),
+    max_score_terms: int | None = typer.Option(
+        None, "--max-score-terms", min=0, help="Refuse larger Catalog scores in full (terms per score)."
+    ),
     ensembl_cache: Path | None = typer.Option(
         None, "--ensembl-cache", help="Explicit Ensembl cache dir/.duckdb."
     ),
@@ -140,6 +149,8 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
             spec_dir,
             mode=_mode(strict),
             offline=offline,
+            pgs_file=pgs_file,
+            max_score_terms=max_score_terms,
             sequences=sequence_source(sequence_uri, offline),
             answer_store=False if no_answer_store else None,
             ensembl_cache=ensembl_cache,
@@ -305,6 +316,9 @@ def frequencies_(
     offline: bool = typer.Option(
         False, "--offline", help="No-op with a warning: gnomAD frequency has no offline snapshot."
     ),
+    max_frequency_terms: int | None = typer.Option(
+        None, "--max-frequency-terms", min=0, help="Limit uncovered model terms needing gnomAD requests."
+    ),
     populations: str | None = typer.Option(
         None,
         "--populations",
@@ -324,6 +338,7 @@ def frequencies_(
             mode=_mode(strict),
             offline=offline,
             populations=groups,
+            max_frequency_terms=max_frequency_terms,
             dataset=dataset or FREQUENCY_DATASET_LABEL,
         )
     except FrequencyEnrichmentError as exc:

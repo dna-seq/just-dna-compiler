@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeGuard
 
+import polars as pl
 from dotenv import dotenv_values, find_dotenv, load_dotenv
 from just_dna_format.integrity import sha256_file
 from just_dna_format.snapshot import ACMG_SNAPSHOT_FILENAME as ACMG_SNAPSHOT_FILENAME
@@ -181,6 +182,9 @@ CIVIC_SUBDIR: str = "civic"
 #: like STRchive's.
 ACMG_SUBDIR: str = "acmg_sf"
 
+#: Per-score materializations, populated only by enrich.
+PGS_SUBDIR: str = "pgs"
+
 #: Directory for the host's IPD-IMGT/HLA allele-name snapshot under the cache base.
 IPD_IMGT_HLA_SUBDIR: str = "ipd_imgt_hla"
 #: Environment variable that selects the host's IPD-IMGT/HLA snapshot directory.
@@ -273,6 +277,7 @@ PHARMVAR_CACHE_VAR: str = "JUST_DNA_PHARMVAR_CACHE"
 PUBMIND_CACHE_VAR: str = "JUST_DNA_PUBMIND_CACHE"
 CIVIC_CACHE_VAR: str = "JUST_DNA_CIVIC_CACHE"
 ACMG_CACHE_VAR: str = "JUST_DNA_ACMG_CACHE"
+PGS_CACHE_VAR: str = "JUST_DNA_PGS_CACHE"
 STRCHIVE_CACHE_VAR: str = "JUST_DNA_STRCHIVE_CACHE"
 DRUG_LABELS_CACHE_VAR: str = "JUST_DNA_DRUG_LABELS_CACHE"
 MANE_CACHE_VAR: str = "JUST_DNA_MANE_CACHE"
@@ -343,7 +348,8 @@ def snapshot_record_missing(cache_dir: Path) -> list[str] | None:
 #: nothing tying the pair, and the Ensembl lane had only the private prefix, so a consumer pinning
 #: `manifest.compilation.ensembl_reference` (`org/repo@<rev>`) took the `org/repo` half by stripping
 #: `datasets/` and `/data` off it (S130). The keys equal the lanes in `caches.CACHE_LANES` with an
-#: `ensure`, asserted by test, and an AST walk refuses a repo id written as a literal anywhere else.
+#: `ensure` and no per-host acquisition, asserted by test. An AST walk refuses a snapshot repo id
+#: written as a literal anywhere else. An on-demand fallback belongs on the lane as `mirror_repo`.
 #: Here rather than in `download` because both the provisioner and the publisher read it, and this is
 #: the leaf they both import: the publisher must not load the resolver stack to name a repo.
 #:
@@ -1046,6 +1052,45 @@ def _resolve_parquet_cache(
         ):
             return search_dir
     return None
+
+
+def default_pgs_cache_dir(*, load_dotenv_file: bool = True) -> Path:
+    """Default directory for individual bound scores."""
+    return _cache_dir(PGS_SUBDIR, load_dotenv_file=load_dotenv_file)
+
+
+def pgs_directory(explicit: str | Path | None = None, *, load_dotenv_file: bool = True) -> Path:
+    """Where the PGS lane belongs, including when it has not yet been populated."""
+    return _parquet_cache_place(
+        explicit,
+        PGS_CACHE_VAR,
+        default_pgs_cache_dir(load_dotenv_file=load_dotenv_file),
+        load_dotenv_file=load_dotenv_file,
+    )
+
+
+@LaneResolver
+def resolve_pgs_reference(
+    pgs_cache: str | Path | None = None, *, load_dotenv_file: bool = True, score_file: str | None = None
+) -> Path | None:
+    """Inspect one requested file in isolation, or every score footer for a lane-wide status."""
+    root = pgs_directory(pgs_cache, load_dotenv_file=load_dotenv_file)
+    data = root / SNAPSHOT_DATA_DIRNAME
+    if score_file is not None:
+        return root if readable_file(data / score_file) else None
+    found = False
+    with inspecting(root):
+        for path in sorted(parquet_files(data)):
+            if not path.match("PGS*_hmPOS_*.parquet"):
+                continue
+            try:
+                metadata = pl.read_parquet_metadata(path)
+            except pl.exceptions.PolarsError as exc:
+                raise OSError(f"could not read {path}: {exc}") from exc
+            if not metadata.get("origin") or not metadata.get("scoring_digest"):
+                raise OSError(f"invalid cached score or digest at {path}")
+            found = True
+    return root if found else None
 
 
 def default_clinvar_cache_dir(*, load_dotenv_file: bool = True) -> Path:

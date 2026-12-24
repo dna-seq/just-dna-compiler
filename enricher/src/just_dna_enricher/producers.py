@@ -321,6 +321,9 @@ SOURCES_WITHOUT_TERMS: dict[str, str] = {
 #: the reason (RM373; keyed by command since RM379, because one run reads in one module and writes in another). The complement of `DerivedProducer.release_lanes` in the walk over each
 #: module's lane reads, so a lane a pass starts reading is named in one place or the other.
 LANES_READ_WITHOUT_A_LICENCE_ROW: dict[tuple[str, str], str] = {
+    ("enrich", "pgs"): (
+        "Catalog licences are recorded per score from the cached metadata. The lane has no shared release."
+    ),
     ("enrich", "civic"): (
         "read for two checks (`published_refutation`, `evidence_status_currency`) that compare authored "
         "cells with CIViC and write no row of any table, so no licence row is owed for a derived fact"

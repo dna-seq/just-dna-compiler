@@ -517,6 +517,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `producers` | **0.7**: which pass fills each machine-produced table, from which source, checking what — the derived counterpart to `drafting.DRAFT_PROVIDERS`, and what lets the docs site's per-table reference name a writer instead of hand-keeping one | `licensing` |
 | `catalog_terms` | Reads the harmonized scoring file for a bound PGS model, stages its rows and compares the author’s fingerprint. | PGS client, format `scoring_digest` |
 | `pgs` | **0.7** (RM163): the PGS Catalog REST client, its release record, and the per-score shape `identifiers` compares against | `httpx`, `tenacity` |
+| `pgs_mirror` | **0.14** (RM551): the read-only Hub client for just-prs's `pgs-catalog` mirror, asked only when the Catalog is unreachable (`PgsCatalogUnreachable`) | `httpx`, `tenacity`, `huggingface-hub` |
 | `licensing` | per-source terms + the declared-use gate; emits `SourceRow` | format `SourceRow` |
 | `clingen` | ClinGen dosage sensitivity → `gene_metrics.csv` rows (CC0, so a module stays sellable) | `httpx`, format |
 | `gene_validity` | RM24: curated gene–disease assertions → `gene_validity.csv` (ClinGen expert panels, GenCC's aggregate; both CC0) | `httpx`, format |
@@ -2264,6 +2265,7 @@ service* below). Pre-provisioning is therefore a deployment step, not an optimiz
 | **AlphaGenome AVI** 🔑 | `alphagenome_avi/` | `$JUST_DNA_ALPHAGENOME_AVI_CACHE` | `ensure_alphagenome_avi_snapshot` | `just-dna-seq/alphagenome_avi` — Permissive Use (RM195); `cache pull --only alphagenome_avi` provisions it, and only the 88.5 GB source is behind the sign-in | variant-impact scores for 8.8 B SNVs, `Int32`×10⁵ plus a 466 KB knot table (`alphagenome build --input`, RM191/RM198) |
 | **ClinVar-GKM** ✅ | `clinvar_gkm/` | `$JUST_DNA_CLINVAR_GKM_CACHE` | `ensure_clinvar_gkm_snapshot` | `just-dna-seq/clinvar_gkm` — CC0 (ClinGen's transformation) | the GRCh38 indels of ClinVar-GKM with VRS id, VCF spelling, ClinVar variation and rsID: a **placement witness** a check names (RM305; `clinvar-gkm build`, `currency`, `lookup`, and since 0.9 `publish` for a snapshot already built, RM412) |
 | **Open Targets** ✅ | `opentargets/` | `$JUST_DNA_OPENTARGETS_CACHE` | `ensure_opentargets_snapshot` (public since 0.9, RM412; `_ensure_opentargets_snapshot` in the 0.8 line) | `just-dna-seq/opentargets` — CC0-marked, published by `cache rebuild --only opentargets --publish` or, for a snapshot already built, `opentargets publish` (0.9, RM412) | Platform 26.09 trimmed: GWAS credible sets and members, L2G, GWAS × molecular-QTL coloc, per-transcript consequences (`opentargets enrich`, RM333) |
+| **PGS Catalog** ❓ | `pgs/` | `$JUST_DNA_PGS_CACHE` | **none**, populated per score by `enrich` | local only, redistribution depends on each score and just-prs already maintains a mirror | bound Catalog models, one parquet per score and build |
 
 🔒 = licence-gated (`commercial_use=False`). ❓ = terms **unestablished** (`commercial_use=None`), which
 is a different state and not a weaker one: unknown is not permissive. ⛓ = **derived**: this lane has
@@ -6191,12 +6193,83 @@ reason `EnrichmentResult.clin_sig_not_checked` exists — an empty conflict list
 
 ### Materialize a bound PGS model with `enrich` (RM542, 0.12)
 
-For each `pgs.csv` row with a model, `enrich` reads the build-specific harmonized positions
-URL from the score’s REST record. It downloads the gzip over HTTPS, checks the adjacent EBI
-MD5 before opening the file, and reads the columns by name. A missing build entry, a missing
-file, a failed download or a header naming another score or build leaves that score unanswered.
-An offline run reports which scores nobody asked. A normal run fills gaps. A full `--rederive`
-refreshes complete scores and carries the prior terms of a score it could not read.
+For each `pgs.csv` row with a model, `enrich` fills gaps in the stored terms. A full
+`--rederive` also refreshes complete scores, keeping the previous rows for any score it
+could not read. Since 0.14 each materialization looks in this order.
+
+1. **An author's file.** Give `enrich` or `enrich-and-compile` the option
+   `--pgs-file PATH` (`pgs_file` on `enrich` and `prepare_catalog_terms`). The path can name
+   `<id>_hmPOS_<build>.txt.gz` or a directory of these files. The reader checks a neighbouring
+   `.txt.gz.md5` against the compressed bytes and filename. The verification record says
+   `MD5 absent` when there is no sidecar. A bad checksum refuses the file. If the module already
+   holds terms for a supplied score, both commands require `--rederive` before writing anything.
+   An explicit file takes precedence even during a refresh. It never seeds the shared lane.
+2. **The local `pgs` lane.** Each successful fetch stores the validated terms, score licence,
+   fingerprint and origin together in `data/<id>_hmPOS_<build>.parquet`. The next materialization
+   can use that file even for a different module. `locations.default_pgs_cache_dir` uses
+   `PGS_SUBDIR` under the cache base. `PGS_CACHE_VAR` names the override above.
+   `locations.resolve_pgs_reference` and `cache status` report a lane holding at least one score.
+   `locations.pgs_directory` gives the configured directory even before the first write.
+   Status checks every score footer. The materializer passes `score_file` to the resolver
+   to isolate the requested file, then checks its rows and fingerprint. It names a damaged
+   file by path and continues to EBI when online. `CacheLane.on_demand` means the size
+   depends on the scores requested, so `approx_mb` is unknown. `CacheLane.no_builder_reason`
+   explains why this tier has no bulk builder. There is no bulk pull or publication.
+3. **EBI.** The score's REST record names the build-specific harmonized positions URL.
+   The client downloads the gzip over HTTPS and checks EBI's MD5. Both gzip routes read
+   the columns by name and check the score and build in the header. Both use `pgs.expected_md5`
+   to check the sidecar's digest syntax and filename.
+4. **The just-prs mirror.** Only `PgsCatalogUnreachable`, a subclass of `PgsCatalogUnavailable`,
+   triggers fallback. This covers exhausted transport, HTTP 429 and server failures, and a
+   maintenance page or unreadable JSON response. A missing build, permanent HTTP refusal,
+   checksum failure or rejected term ends the attempt. The reader pins the
+   revision of `just-dna-seq/pgs-catalog` from `CacheLane.mirror_repo` (unset on other lanes),
+   reads `pgs_catalog_header` from the score parquet
+   under `data/scores/` and applies the same term checks. The `scoring_digest` record names
+   the answering source and includes the mirror date even on a cache hit. The score's
+   own licence applies. If neither the header nor the score record supplies terms,
+   previously recorded terms stand and otherwise permission remains unknown.
+
+A full online `--rederive` without a supplied file bypasses the lane and uses
+`PgsCatalogClient.refresh_score` to re-ask REST even on a reused client. A successful
+fetch replaces the cached copy atomically. If neither source can answer, the old copy
+and module rows stand. After a mirror answer, the next online run asks REST for the
+score's licence, even with a stored table. The fingerprints must agree before the lane
+can supply terms for that table. Unknown rights stay unknown until the score supplies them.
+`prepare_catalog_terms(pinned_licenses=…)` takes the set of annotation sources with a
+licence hash so a shared lane can fill a missing pin without rewriting an already pinned table.
+
+`enrich(pgs_mirror=…)` and `prepare_catalog_terms(mirror=…)` accept a `PgsMirrorClient`
+with an injectable HTTP transport. `PgsMirrorClient.revision` reads the commit and date,
+and `PgsMirrorClient.fetch` streams the pinned file into temporary storage. A missing
+file is a `PgsCatalogError`. A failed request raises `PgsMirrorUnavailable`, including
+`PgsMirrorRetired` for HTTP 410. The record retains EBI's reason alongside the mirror result.
+The mirror client honours `HF_ENDPOINT`, ignores `HF_HUB_OFFLINE` and `HF_TOKEN`, and
+is gated by both `--offline` and `download=False`.
+
+`ScoreReport.source` identifies what answered this run. Its closed `catalog_terms.SCORE_SOURCES`
+vocabulary distinguishes `ebi_rest`, `just_prs_mirror`, `pgs_file` (the supplied gzip),
+`local_cache` (the shared lane) and `stored_table` (the module's own rows). No answer gives
+`None`. The optional `ScoreReport.source_release` carries EBI's score `date_release` or the
+mirror revision's modification date, including on a lane hit where known. The two are different
+dates (one score's publication against a whole snapshot's), so a `source_release` never compares across
+sources: read it beside `source`. `ScoreReport` is a pydantic dataclass, so a `source` outside the vocabulary
+raises on construction and on assignment. The record groups
+scores by source and caps the examples within each group.
+
+On `enrich` and `prepare_catalog_terms`, `download=False` withholds Hub fetches. EBI can still
+supply the score or recover a pending licence. If EBI is unreachable the report gives its
+reason and says `mirror not asked: download=False`. Only `--offline` stops after local inputs.
+With `write=False` neither the
+module nor the score lane is written. An offline miss skips the digest check. A local
+answer or a failed local read records a run, with unverifiable scores counted separately.
+
+`max_score_terms` on `enrich` and `prepare_catalog_terms` (`--max-score-terms` on both commands)
+limits each materialization separately. The client checks the REST count before downloading.
+The reader checks the gzip header's `variants_number` and parquet row counts before loading.
+It also stops at the first excess row if the header understates the size or omits it.
+A score over budget is unverifiable and contributes no partial rows. Omitting the limit
+preserves unlimited reads.
 
 `catalog_score_terms.csv` retains zero weights and unplaced rsIDs. Placement comes from
 `hm_chr` and `hm_pos` on `HmPOS_build`. An empty `hm_rsID` falls back to `rsID`. The training
@@ -6233,6 +6306,17 @@ among them `metaPRS`, `posterior beta` and `weights.HC132`), so only a label tha
 outside a log refuses the score; any other unknown label is read as the additive `effect_weight` the
 scoring-file format defines, and named. A score the Catalog cannot serve is the
 withhold, never a raise: `prepare_catalog_terms` catches the client's errors per score.
+
+`max_frequency_terms` on `enrich_frequencies` and `model_frequencies` is optional.
+Use `--max-frequency-terms` on `frequencies` or on `enrich-and-compile` with `--frequencies`.
+The combined command rejects the option without that pass. Its count depends on the
+resolution and Catalog rows that `enrich` commits. A refusal leaves that work intact and
+writes no frequency rows. Each GRCh38 model term counts once if it needs rsID placement or adds
+an allele the pass would ask gnomAD about. Existing frequency keys, alleles already
+requested by resolution and loci outside coverage add no frequency cost. Above the cap
+the pass reports the count before the first placement request. Offline comparisons and
+fully covered reruns work even at zero. A resolved frequency row fixes the orientation
+of an unordered Catalog pair, so a rerun skips the opposite orientation.
 
 The frequency compare lives in `model_frequencies.py`. `model_frequencies` collects the placed
 alleles of `model_terms.csv` and the GRCh38 Catalog terms (each a `model_frequencies.Allele`) into a
@@ -8071,7 +8155,8 @@ caller and `except` order never matters. RM310 was the list shape failing: `cach
 | `eutils` | `EutilsError` | `EutilsRateLimitedError`, `EutilsRetired` |
 | `gene_spans` | `GeneSpanError` | — |
 | `gnomad` | `GnomadError` | `RateLimitedError`, `GnomadRetired` |
-| `pgs` | `PgsCatalogError` | `PgsCatalogUnavailable`, `PgsCatalogRetired` (under the one before it) |
+| `pgs` | `PgsCatalogError` | `PgsCatalogUnavailable`, then under it `PgsCatalogRetired` and `PgsCatalogUnreachable` (no usable reply or a transport outage, the one failure that permits the mirror, RM551) |
+| `pgs_mirror` | `PgsCatalogError` (the `pgs` base, so one handler catches either source) | `PgsMirrorUnavailable`, `PgsMirrorRetired` (under the one before it) |
 | `pharmvar` | `PharmVarError` | `PharmVarRetired` |
 | `remote` | `SnapshotRouteUnavailable` | `SnapshotRouteRetired` (a route answered 410; RM430's one type for every remote route, the 410 named under it) |
 

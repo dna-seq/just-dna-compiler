@@ -113,6 +113,22 @@ The format suite now checks `in_trans` against the [original 17 cases](probes/VC
 under the probe's own names. Each answer agrees with the one written before the probe ran.
 The extra reconstructed cases run separately from that comparison. The phase rule is unchanged.
 
+## 2026-12-23 — RM552, RM551 and RM574: materialize bound Catalog scores offline and limit their size (a minor, for 0.14)
+
+`enrich` and `enrich-and-compile` accept a harmonized gzip with `--pgs-file` and check its MD5
+when supplied. Replacing stored terms with a file requires `--rederive`. Without a file,
+an online refresh re-asks EBI and keeps the previous copy if neither source can answer.
+The local `pgs` lane keeps fetched scores by build. Its fallback mirror supplies individual
+files and has no lane-wide release. `download=False` still allows EBI to answer and withholds
+the Hub mirror. A later online run can recover a missing licence even for a different module.
+`ScoreReport.source` names the input and `ScoreReport.source_release` gives its date when known.
+
+`--max-score-terms` refuses a larger score without truncation, including on a cache hit.
+Only the frequency pass applies `--max-frequency-terms` to model terms still needing gnomAD
+requests. On `enrich-and-compile` it requires `--frequencies`. A resolved Catalog pair
+keeps its orientation, so the pass no longer asks gnomAD about the wrong orientation on
+a rerun. Both limits default to unlimited.
+
 ## 2026-12-23 — RM594: the manifest counts diplotype pairs placeable from the artifact alone (a minor, for 0.14)
 
 For each gene, `compilation.diplotype_pairs` counts distinct pairs and those whose two

@@ -223,7 +223,11 @@ def cache_status_() -> None:
     # answer over HTTP reads the same function rather than re-deriving this loop (S91, RM204).
     for status in lane_status():
         lane = status.lane
-        publish_note = f" — {lane.unpublished}" if lane.per_host else ""
+        publish_note = (
+            f" — {lane.unpublished}"
+            if lane.per_host or (lane.ensure is None and lane.rebuild is None)
+            else ""
+        )
         if status.state == "absent":
             # The lane's own command, taken from the registry rather than composed from its name:
             # two lanes are not `<name> build` (`clinpgx build-labels`, `gnomad constraint build`)

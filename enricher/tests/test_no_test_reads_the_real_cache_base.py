@@ -25,23 +25,28 @@ def _fenced_vars() -> list[str]:
     return [locations.CACHE_BASE_VAR, *(lane.env_var for lane in CACHE_LANES)]
 
 
+def _expected(base: Path) -> dict[str, str]:
+    return {
+        locations.CACHE_BASE_VAR: str(base),
+        **{lane.env_var: str(base / lane.subdir) for lane in CACHE_LANES},
+    }
+
+
 def test_every_lane_and_the_base_point_nowhere_by_default(no_ambient_caches: Path) -> None:
     assert not no_ambient_caches.exists()
-    assert {name: os.environ.get(name) for name in _fenced_vars()} == dict.fromkeys(
-        _fenced_vars(), str(no_ambient_caches)
-    )
+    assert {name: os.environ.get(name) for name in _fenced_vars()} == _expected(no_ambient_caches)
 
 
 def test_a_test_that_never_names_the_fence_stands_behind_it_too(tmp_path: Path) -> None:
     """The case RM503 exists for: no fixture requested, and still nothing ambient is read."""
-    nowhere = str(tmp_path / "no-ambient-caches")
-    assert {name: os.environ.get(name) for name in _fenced_vars()} == dict.fromkeys(_fenced_vars(), nowhere)
+    nowhere = tmp_path / "no-ambient-caches"
+    assert {name: os.environ.get(name) for name in _fenced_vars()} == _expected(nowhere)
 
 
 @pytest.mark.ambient_caches(reason="the opt-out itself is the subject: nothing may be blanked under it")
 def test_the_marker_with_a_reason_leaves_the_base_as_the_developer_set_it(no_ambient_caches: None) -> None:
     assert no_ambient_caches is None
-    assert not any(os.environ.get(name, "").endswith("no-ambient-caches") for name in _fenced_vars())
+    assert not any("no-ambient-caches" in Path(os.environ.get(name, "")).parts for name in _fenced_vars())
 
 
 def test_the_marker_without_a_reason_fails_the_test(tmp_path: Path) -> None:

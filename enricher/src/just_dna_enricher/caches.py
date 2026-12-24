@@ -124,6 +124,7 @@ from just_dna_enricher.licensing import (
     MANE_TERMS,
     MITOMAP_TERMS,
     OPENTARGETS_TERMS,
+    PGS_TERMS,
     PHARMVAR_TERMS,
     PUBMIND_TERMS,
     STRCHIVE_TERMS,
@@ -167,6 +168,8 @@ from just_dna_enricher.locations import (
     MITOMAP_SUBDIR,
     OPENTARGETS_CACHE_VAR,
     OPENTARGETS_SUBDIR,
+    PGS_CACHE_VAR,
+    PGS_SUBDIR,
     PHARMVAR_CACHE_VAR,
     PHARMVAR_SUBDIR,
     PUBMIND_CACHE_VAR,
@@ -193,6 +196,7 @@ from just_dna_enricher.locations import (
     default_mitomap_cache_dir,
     default_mitomap_miss_cache_dir,
     default_opentargets_cache_dir,
+    default_pgs_cache_dir,
     default_pharmvar_cache_dir,
     default_pubmind_cache_dir,
     default_strchive_cache_dir,
@@ -216,6 +220,7 @@ from just_dna_enricher.locations import (
     resolve_mitomap_miss_reference,
     resolve_mitomap_reference,
     resolve_opentargets_reference,
+    resolve_pgs_reference,
     resolve_pharmvar_reference,
     resolve_pubmind_reference,
     resolve_strchive_reference,
@@ -473,6 +478,9 @@ class CacheLane:
     licence_sources: tuple[str, ...] = ()
     #: Why the lane has no registered licence sources. Stated iff `licence_sources` is empty.
     no_licence_sources_reason: str | None = None
+    no_builder_reason: str | None = None
+    on_demand: bool = False
+    mirror_repo: str | None = None
 
     def __post_init__(self) -> None:
         reason = self.no_licence_sources_reason
@@ -1247,6 +1255,7 @@ def _rebuild_clinvar_gkm(request: RebuildRequest) -> RebuildOutcome:
 CACHE_LANES: list[CacheLane] = [
     CacheLane(
         name="ensembl",
+        no_builder_reason="prepare-annotations builds the Ensembl snapshot outside this tier",
         approx_mb=15000,
         build_command=None,
         subdir=ENSEMBL_SUBDIR,
@@ -1648,6 +1657,26 @@ CACHE_LANES: list[CacheLane] = [
         per_host=True,
         unpublished="refused: the curators ask hosts not to mirror the lists and apply CC BY-ND.",
         approx_mb=1,
+    ),
+    CacheLane(
+        name="pgs",
+        on_demand=True,
+        # The fallback dataset holds individual scores, never a pullable lane snapshot.
+        mirror_repo="just-dna-seq/pgs-catalog",
+        no_builder_reason="enrich fills this lane per score on demand, with no bulk snapshot",
+        build_command="enrich",
+        subdir=PGS_SUBDIR,
+        env_var=PGS_CACHE_VAR,
+        serves="bound Catalog score terms, per build",
+        resolve=resolve_pgs_reference,
+        default_dir=default_pgs_cache_dir,
+        rebuild=None,
+        ensure=None,
+        publish_repo=None,
+        terms=None,
+        licence_sources=(PGS_TERMS.source,),
+        unbuilt="enrich caches individual bound scores on demand, with no bulk build",
+        unpublished="unestablished: redistribution terms are per score and just-prs already provides a mirror",
     ),
 ]
 

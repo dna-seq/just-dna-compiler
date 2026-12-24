@@ -160,6 +160,7 @@ from just_dna_enricher.locations import (
 from just_dna_enricher.net import RETIRED, could_not_ask_reason, retired_mark, withheld_reason
 from just_dna_enricher.pass_species import SpeciesMismatch, require_species
 from just_dna_enricher.pgs import PgsCatalogClient
+from just_dna_enricher.pgs_mirror import PgsMirrorClient
 from just_dna_enricher.placement import (
     _DBSNP_WITNESS,
     CLINVAR_GKM_WITNESS,
@@ -317,6 +318,9 @@ def enrich(
     mode: str = "best_effort",
     offline: bool = False,
     pgs_client: PgsCatalogClient | None = None,
+    pgs_mirror: PgsMirrorClient | None = None,
+    pgs_file: Path | None = None,
+    max_score_terms: int | None = None,
     declared_use: str = "unstated",
     ensembl_cache: Path | None = None,
     rsid_index: Path | None = None,
@@ -350,6 +354,9 @@ def enrich(
     answer_store: StoreSetting = None,
 ) -> EnrichmentResult:
     """Resolve a spec's variants into `resolution.csv`. See the module docstring for the chain/modes.
+
+    `download=False` disables Hub fetches, including the PGS mirror. Live services such as
+    EBI REST can still answer. Use `offline=True` to restrict the run to local inputs.
 
     Online answers use the configured per-host SQLite store. `answer_store` accepts an AnswerStore,
     a file or existing directory, or False to disable it. Each call checks fresh release labels
@@ -507,6 +514,9 @@ def enrich(
             mode=mode,
             offline=offline,
             pgs_client=pgs_client,
+            pgs_mirror=pgs_mirror,
+            pgs_file=pgs_file,
+            max_score_terms=max_score_terms,
             declared_use=declared_use,
             ensembl_cache=ensembl_cache,
             rsid_index=rsid_index,
@@ -896,6 +906,9 @@ def _run_enrichment(
     spec_dir: Path,
     *,
     pgs_client: PgsCatalogClient | None,
+    pgs_mirror: PgsMirrorClient | None,
+    pgs_file: Path | None,
+    max_score_terms: int | None,
     declared_use: str,
     mode: str,
     offline: bool,
@@ -975,9 +988,29 @@ def _run_enrichment(
     # root or `derived/`, whatever it is called. Reading one copy and writing another would leave the
     # module carrying two, which is the collision (RM49/RM51).
     resolution_path = sidecar_path(spec_dir, "resolution.csv", error=EnrichmentError)
+    recorded_annotations: dict[str, str | None] = {}
     if write:
         # Fail on a placeholder or half-edited licence table now, before the fetch (S98, RM231).
-        require_sources_file(spec_dir, error=EnrichmentError)
+        recorded_annotations = {
+            row.source: row.license_sha256
+            for row in require_sources_file(spec_dir, error=EnrichmentError)
+            if row.layer == "annotation"
+        }
+    catalog = prepare_catalog_terms(
+        spec_dir,
+        genome_build,
+        offline=offline,
+        rederive=rederive and rederive_subjects is None,
+        strict=mode == "strict",
+        client=pgs_client,
+        mirror=pgs_mirror,
+        pinned_licenses=frozenset(source for source, pin in recorded_annotations.items() if pin),
+        write=write,
+        download=download,
+        error=EnrichmentError,
+        pgs_file=pgs_file,
+        max_score_terms=max_score_terms,
+    )
     recorded_rows: list[ResolutionRow] = []
     if resolution_path.exists():
         recorded_rows, errors, _ = load_csv_rows(resolution_path, ResolutionRow, resolution_path.name)
@@ -3425,15 +3458,6 @@ def _run_enrichment(
             "check off."
         )
 
-    catalog = prepare_catalog_terms(
-        spec_dir,
-        genome_build,
-        offline=offline,
-        rederive=rederive and rederive_subjects is None,
-        strict=mode == "strict",
-        client=pgs_client,
-        error=EnrichmentError,
-    )
     result.catalog_scores = catalog.reports
 
     # ── the commit ─────────────────────────────────────────────────────────────────────────────
@@ -3443,6 +3467,12 @@ def _run_enrichment(
     if write:
         # Said here, after the last refusal: a run that refused, or that writes nothing, moved no row.
         leftovers.report()
+        # A local file without licence text cannot supersede terms already read for this score.
+        score_licenses = {
+            source: text
+            for source, text in catalog.licenses.items()
+            if (text or "").strip() or source not in recorded_annotations
+        }
         commit_catalog_terms(
             catalog,
             before_commit=lambda: record_table_sources(
@@ -3452,7 +3482,7 @@ def _run_enrichment(
                 error=EnrichmentError,
                 answered_every_row=False,
                 declared_use=declared_use,
-                score_licenses=catalog.licenses,
+                score_licenses=score_licenses,
             ),
         )
         if clin_sig_record is not None:

@@ -110,6 +110,13 @@ A program that branches on one of these meets a value it did not know. No manife
 | `alphagenome_check.THRESHOLD_SIDES` | `straddles` | new set |
 | `alphagenome_check.THRESHOLD_TIERS` | `snapshot` | new set |
 | `alphagenome_check.THRESHOLD_TIERS` | `atlas` | new set |
+
+| `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `ebi_rest` | new set |
+| `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `just_prs_mirror` | new set |
+| `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM552) | `pgs_file` | new set |
+| `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `local_cache` | new set |
+| `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `stored_table` | new set |
+| `CACHE_LANES`, `lane_status` (RM551) | `pgs` | No local score lane. An empty lane counts as unavailable in `cache prepare` because only a binding can populate it. |
 | `download.VERIFY_CAUSES` | `another_release` | new set |
 | `download.VERIFY_CAUSES` | `hub_unavailable` | new set |
 | `download.VERIFY_CAUSES` | `local_unreadable` | new set |
@@ -164,6 +171,28 @@ A program that branches on one of these meets a value it did not know. No manife
 | `draft_model_terms(class_column=…, reference_class=…)`, `draft-model-terms --class-column CLASS=HEADER --reference-class CLASS` | enricher | RM620. Bind each non-reference class to a wide coefficient column and name the reference outcome. |
 | `draft_model_terms(class_sign=…, intercept_row=…)`, `draft-model-terms --class-sign`, `--intercept-row VALUE` | enricher | RM620. State the direction of every equation and optionally identify the intercept row. |
 | `SupplementDraftResult.class_counts` | enricher | RM620. Term counts by append status for each non-reference class. Empty for identity scores. |
+| `enrich(pgs_file=…)`, `prepare_catalog_terms(pgs_file=…)`, `--pgs-file` (RM552) | enricher | Supply one harmonized gzip or a directory of them to `enrich` or `enrich-and-compile`, including offline. |
+| `CACHE_LANES` entry `pgs` (RM551) | enricher | Local scores by accession and build, populated on demand. `locations.PGS_SUBDIR`, `PGS_CACHE_VAR`, `default_pgs_cache_dir` and `resolve_pgs_reference` locate the lane. |
+| `enrich(max_score_terms=…)`, `prepare_catalog_terms(max_score_terms=…)`, `--max-score-terms` (RM574) | enricher | Set an optional per-score materialization limit on either command. |
+| `ScoreReport.source`, `catalog_terms.SCORE_SOURCES` (RM551, RM552) | enricher | The closed set above distinguishes a module's stored table from a shared lane hit. No answer gives `None`. |
+| `ScoreReport.source_release` (RM551) | enricher | The mirror's snapshot date, or EBI's release date for that one score, including on a cache hit where known; otherwise `None`. **The two dates do not compare across sources**: read it beside `source`. |
+| `ScoreReport` (RM551) | enricher | Now a pydantic dataclass, so `source` is validated on construction and assignment; a value outside `SCORE_SOURCES` raises. |
+| `CacheLane.mirror_repo` (RM551) | enricher | The fallback Hub repository for individual scores. Other lanes return `None`. The mirror has no snapshot entry in `SNAPSHOT_REPO_IDS`. |
+| `resolve_pgs_reference(score_file=…)` (RM551) | enricher | Inspect the requested file in the lane independently of other scores. |
+| `prepare_catalog_terms(pinned_licenses=…)` (RM551) | enricher | Identify existing licence pins so a stored table can recover missing terms without replacing its pins. |
+| Offline `scoring_digest` (RM551, RM552) | enricher | Formerly skipped. A local answer or failed local read now records a run. A miss still skips. |
+| `CacheLane.on_demand`, `CacheLane.no_builder_reason`, `locations.pgs_directory` (RM551) | enricher | Distinguish per-file storage and an absent builder. Locate the configured path before a score exists. |
+| `PgsCatalogClient.refresh_score`, `PgsCatalogUnreachable`, `pgs.expected_md5` (RM551, RM552) | enricher | Re-ask REST, distinguish outages that permit fallback and parse the checksum sidecar. |
+| `PgsMirrorClient.revision`, `PgsMirrorClient.fetch`, `PgsMirrorUnavailable`, `PgsMirrorRetired` (RM551) | enricher | Inject the client with `enrich(pgs_mirror=…)` or `prepare_catalog_terms(mirror=…)`. The latter also accepts `write` and `download`. |
+| `enrich-and-compile --rederive` (RM552) | enricher | Required on both commands to replace stored rows with an explicit file. |
+| `max_frequency_terms` on `enrich_frequencies` and `model_frequencies` (RM574) | enricher | `--max-frequency-terms` limits uncovered model terms before placement. It defaults to unlimited. |
+
+### Behaviour changes since the first 0.14 build
+
+| Call | Behaviour |
+| --- | --- |
+| `enrich` (RM574) | No longer takes `max_frequency_terms`. Pass it to `enrich_frequencies`. On `enrich-and-compile`, `--max-frequency-terms` requires `--frequencies`. The pass checks the newly committed rows and leaves enrichment intact on refusal. |
+| `enrich(download=False)`, `prepare_catalog_terms(download=False)` (RM551) | For bound scores this withholds only the Hub mirror. EBI can still supply scores and licences. Use `offline=True` to ask neither service. |
 
 ### Changed diagnostics for RM652 and RM666
 

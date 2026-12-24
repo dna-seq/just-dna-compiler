@@ -107,7 +107,22 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("caches", " cache raised"),
     Carried("catalog_terms", "weight_type unknown", "test_catalog_materialization.py"),
     Carried("catalog_terms", " hm_match_pos=False, ", "test_catalog_materialization.py"),
+    Carried("catalog_terms", "terms exceed max_score_terms", "test_catalog_materialization.py"),
     Carried("catalog_terms", "repeated term", "test_catalog_materialization.py"),
+    Carried("catalog_terms", "MD5 mismatch", "test_catalog_materialization.py"),
+    Carried("catalog_terms", "missing pgs_catalog_header", "test_catalog_materialization.py"),
+    Carried("catalog_terms", "EBI could not be asked", "test_catalog_materialization.py"),
+    Carried("catalog_terms", "mirror not asked: download=False", "test_catalog_materialization.py"),
+    Carried("catalog_terms", "invalid cached score or digest", "test_catalog_materialization.py"),
+    Text("catalog_terms", "Could not cache Catalog score", "test_catalog_materialization.py"),
+    Carried("catalog_terms", "could not read", "test_catalog_materialization.py"),
+    Carried("catalog_terms", "EBI terms unavailable", "test_catalog_materialization.py"),
+    Carried("catalog_terms", "score terms unknown", "test_catalog_materialization.py"),
+    Carried("catalog_terms", "has a stored table", "test_catalog_materialization.py"),
+    Carried(
+        "catalog_terms", "expected a harmonized file for a bound score", "test_catalog_materialization.py"
+    ),
+    Carried("catalog_terms", "nobody asked (--offline)", "test_catalog_materialization.py"),
     Text("catalog_terms", "score(s) report weight_type NR", "test_catalog_materialization.py"),
     Text(
         "catalog_terms",
@@ -240,6 +255,11 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Carried(
         "cli.clinvar_commands", "assertion-method column was not filled", "test_clinvar_assertion_method.py"
+    ),
+    Carried(
+        "cli.module_commands",
+        "--max-frequency-terms requires --frequencies",
+        "test_model_term_frequencies.py",
     ),
     Carried(
         "cli.lookup_commands",
@@ -798,6 +818,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "declared_use=declared_use, error=MitomapDraftError)",
     ),
     Text("mitomap_miss_build", "Built the MITOMAP-miss snapshot"),
+    Carried("model_frequencies", "uncovered model terms exceed", "test_model_term_frequencies.py"),
+    Carried("model_frequencies", "gnomAD was not asked", "test_model_term_frequencies.py"),
     Text("net", "is not an integer"),
     Text("net", "retrying in", "test_retry_logging.py"),
     Text("net", "gave up after", "test_retry_logging.py"),
@@ -829,7 +851,13 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("pass_species", "unknown top-level key", "test_pass_species.py"),
     Carried("pass_species", "Cannot read species from", "test_pass_species.py"),
     Carried("pass_species", "cannot use", "test_pass_species.py"),
+    Carried("pgs", "invalid scoring file MD5", "test_catalog_materialization.py"),
     Text("pgs", "The PGS Catalog served ancestry category"),
+    Carried("pgs", "scoring file MD5 mismatch", "test_catalog_materialization.py"),
+    Carried("pgs_mirror", "mirror has no file", "test_catalog_materialization.py"),
+    Carried("pgs_mirror", "PGS mirror unavailable", "test_catalog_materialization.py"),
+    Carried("pgs_mirror", "no repository configured", "test_catalog_materialization.py"),
+    Carried("pgs_mirror", "undated or unpinned PGS mirror", "test_catalog_materialization.py"),
     Forwarded("pgx", "note"),
     Forwarded("pgx", "%s"),
     Text("pgx", "recorded by an earlier run"),

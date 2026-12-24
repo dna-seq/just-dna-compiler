@@ -645,6 +645,9 @@ def test_every_live_client_reads_the_floor_rather_than_a_frozen_constant(
         # `PgsCatalogUnavailable`.
         "pgs.PgsCatalogClient._request",
         "pgs.PgsCatalogClient._download",
+        # RM551. The just-prs mirror on the Hub, asked only after `PgsCatalogUnreachable`: the retried
+        # inner GETs (transport, 5xx and 429 only), the outer (`_get`) translates into `PgsMirrorUnavailable`.
+        "pgs_mirror.PgsMirrorClient._request",
         "pharmvar.PharmVarClient._request",
     }, sorted(found)
     assert all(isinstance(p.stop, attempt_floor) for p in found.values()), [

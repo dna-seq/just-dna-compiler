@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import polars as pl
 import pytest
 from just_dna_enricher import ipd_imgt_hla_build, locations
 from just_dna_enricher.caches import CACHE_LANES, LANES_BY_NAME, CacheLane, _lane_verdict, lane_status
@@ -29,10 +30,17 @@ def _payload(directory: Path, lane: CacheLane, ipd_files: Path) -> dict[str, obj
         names = (
             (locations.HISTORY_MERGED, locations.HISTORY_UNSUPPORTED)
             if lane.resolve is locations.resolve_dbsnp_history_reference
+            else ("PGS000001_hmPOS_GRCh38.parquet",)
+            if lane.resolve is locations.resolve_pgs_reference
             else ("probe.parquet",)
         )
         for name in names:
-            (data / name).write_bytes(b"PAR1PAR1")
+            if lane.on_demand:
+                pl.DataFrame({"term": [1]}).write_parquet(
+                    data / name, metadata={"origin": "EBI", "scoring_digest": "probe"}
+                )
+            else:
+                (data / name).write_bytes(b"PAR1PAR1")
     return {}
 
 
