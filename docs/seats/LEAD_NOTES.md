@@ -24,8 +24,10 @@ Reviews in `data/interim/review-014-*.md`; item briefs in `data/interim/items014
      before the cut (80721ef2); RM668 building off 0ba867e6 (`items014/item-rm668.md`). Merge main into 0.14 first
      (RM668's entry lives on main).
 - **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it; rm652 HELD by the pm):**
-  - **014-rm652 round 2** running (`items014/item-rm652-r2.md`, brief `.worktrees/014-rm652/data/interim/brief-r2.md`,
-    out `codex-out/014-rm652-r2`): RM652's four amendments + RM666; contigs from `items014/assemblies-ncbi-2026-12-24.json`.
+  - **014-rm652 round 2 committed raw** (f7c18361); Opus review running → `review-014-rm652-r2.md`. Its residuals,
+    for round 3: reclosing the reference examples retired 9-10 verification checks each (no example may ship with
+    fewer attestations: re-run them, with the network where needed), and `keys.key_variant` does not normalize animal
+    contigs (`chrA1:12:A` vs `A1:12:A`): RM652's own.
   - **014-rm667** running off 1f9dffbd (`items014/item-rm667.md`). Lands after rm652 (merge build/014-rm652 in first).
   - **014-rm667** dbd7c28e committed raw; Opus review running → `review-014-rm667-r1.md`.
   - The § 12 proof example: the pm named it (654502991, text in 6cb59c82's PROPOSAL_0_14 § 12): FGF5 C95F,
@@ -44,7 +46,8 @@ Reviews in `data/interim/review-014-*.md`; item briefs in `data/interim/items014
   into 0.14), started ~23:15.
 - **014-rm609 (row model + compiler half) running** since 23:5x UTC (`items014/item-rm609-model.md`, out
   `codex-out/014-rm609`), beside rm652 (different files; conflicts are the landing's). Its pass is wave 4.
-- **Next 0.14 builds:** RM266 after RM594 lands; RM607 and RM555 after 014-pgs lands, then RM608; RM609's pass after RM607;
+- **Next 0.14 builds:** RM669 (sized 0.14 by the pm 4e78e683, candidate 1, the optional open-positions table) after
+  RM625 lands (both touch the CPIC drafter), then RM266 (after RM594 and RM669); RM607 and RM555 after 014-pgs lands, then RM608; RM609's pass after RM607;
   RM378 last. `git log -S` the named surface first. Brief: `codex-build.sh prepare NAME origin/0.14`, `brief WT ITEM
   CLASS=minor RELEASE=0.14 BRANCH=0.14 PARALLEL=N DATE=$(date -u +%F) ROADMAP=docs/ROADMAP.md`, `run WT
   WT/data/interim/brief.md data/interim/codex-out/NAME`. A round's brief: `head -85` of the item's brief.md (the
