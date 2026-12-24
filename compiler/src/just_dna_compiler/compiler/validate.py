@@ -120,9 +120,10 @@ from just_dna_compiler.compiler.table_checks import (
     _check_study_effect_directions,
     _check_variant_without_study,
     _cross_validate_haplotype_definitions,
-    _cross_validate_phase_ambiguity,
     _cross_validate_studies,
+    _diplotype_ambiguities,
     _examples,
+    _phase_ambiguity_warnings,
     _validate_table_kind,
 )
 from just_dna_compiler.compiler.tables import (
@@ -992,9 +993,11 @@ def _validate_spec(
     # intact, but if the table failed to load we cannot know which other refs it would have filled.
     if not_fully_read.isdisjoint({"haplotypes.csv", "resolution.csv"}):
         all_warnings.extend(
-            _cross_validate_phase_ambiguity(
-                haplotypes,
-                _model_rows(survivors.get("diplotypes.csv", []), DiplotypeRow),
+            _phase_ambiguity_warnings(
+                _diplotype_ambiguities(
+                    haplotypes,
+                    _model_rows(survivors.get("diplotypes.csv", []), DiplotypeRow),
+                )
             )
         )
     # Which rows the table would have placed is unknown where it did not load whole.

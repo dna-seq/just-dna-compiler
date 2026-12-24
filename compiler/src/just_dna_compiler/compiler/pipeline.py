@@ -153,7 +153,12 @@ from just_dna_compiler.compiler.subjects import (
     _StudyIndex,
     module_subjects,
 )
-from just_dna_compiler.compiler.table_checks import _cross_validate_phase_ambiguity, _diplotype_pairs
+from just_dna_compiler.compiler.table_checks import (
+    _diplotype_ambiguities,
+    _diplotype_ambiguities_field,
+    _diplotype_pairs,
+    _phase_ambiguity_warnings,
+)
 from just_dna_compiler.compiler.tables import (
     _FACT_TABLES,
     ANALYTIC_REFERENCES_PARQUET,
@@ -652,9 +657,9 @@ def compile_module(
     # The count must describe the same post-fill rows as the pre-flight's copy (RM596).
     haplotypes = _model_rows(kind_rows.get("haplotypes.csv", []), HaplotypeRow)
     diplotypes = _model_rows(kind_rows.get("diplotypes.csv", []), DiplotypeRow)
-    all_warnings.extend(
-        w for w in _cross_validate_phase_ambiguity(haplotypes, diplotypes) if w not in all_warnings
-    )
+    # One computation behind the phase warnings and `compilation.diplotype_ambiguities` (RM266).
+    ambiguities = _diplotype_ambiguities(haplotypes, diplotypes)
+    all_warnings.extend(w for w in _phase_ambiguity_warnings(ambiguities) if w not in all_warnings)
 
     # "What the module carries" is asked once, of `module_subjects` (RM362), over the resolved variants
     # and the filled positional tables — the rows the artifact holds — so every orphan check below, the
@@ -1187,6 +1192,7 @@ def compile_module(
         vrs_alleles=vrs_alleles,
         vrs_alleles_identified=vrs_identified,
         diplotype_pairs=_diplotype_pairs(haplotypes=haplotypes, diplotypes=diplotypes),
+        diplotype_ambiguities=_diplotype_ambiguities_field(ambiguities),
         vrs_version=vrs_version,
         resolution_sig=resolution_sig,
         resolution_sources=resolution_sources,

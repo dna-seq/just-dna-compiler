@@ -1149,6 +1149,7 @@ COMPILATION_COMPARED: frozenset[str] = frozenset(
         "positional_rows",
         "positional_rows_placed",
         "diplotype_pairs",
+        "diplotype_ambiguities",
         "toolchain",
     }
 )
