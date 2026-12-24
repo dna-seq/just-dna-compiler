@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 06:10 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 06:26 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -19,7 +19,13 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
     three 0.13.1, release record: warnings 2/24 declared RM636/RM649, derivation record resolution.csv RM602, INTEGRATION
     § 1 0.13.1 section, coverage 40/40, 16 items moved to ROADMAP_HISTORY "# The 0.13.x patch line"). **Acceptance
     running** (started 05:57 UTC). Then: gates line, merge into main, dists, `publish.sh gates`, push, CI, publish (D3), tag,
-    release, announce, merge main into 0.14. RM676 (the pm, 654583925) not in it: next patch, never holding the cut.
+    release, announce, merge main into 0.14. Clauses re-checked after the advisor (d12453ab: hfe not `carried`; RM664 needs
+    authority keys; no new public name; needs_recompile/needs_rederive run). pm/correspondence told to hold main
+    (654589398). The docs build is still owed by hand after the suite (acceptance ran with no --known-red, so it stops
+    at the gates-line tests). On the merge: re-run coverage, `check`, test_closure_residuals (main's 44c5fa95 touched
+    ROADMAP and RM_TOC_600_699).
+  - **RM676 built** (build/rm676, 31d760ff, pushed; worktree `.worktrees/rm676` locked): land on main right after the
+    cut's merge, as 0.13.2's first item; the pm told (654592397).
   - **Keep 20068926, 242dc246, 29e8eb90 reachable on origin until 0.14 is published** (the pm, 654583925: D34's early
     preview page pins them): never delete build/014-rm652, build/014-rm667 or 0.14 on origin before then.
   - **014-rm652** ready for acceptance: the online `--rederive` refresh committed (343f69aa: `placement_agreement` back
