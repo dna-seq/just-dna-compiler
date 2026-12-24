@@ -998,7 +998,8 @@ read each as the reference base, the one convention it has for a site a haplotyp
   stating none, which reaches that name in every gene and which the caller lays over each gene's list; the
   name through `keys.key_text`, so case-folded) → a list of `table_checks.OpenSite`, one per position:
   `keys` (the row's `table_checks.site_keys(row)`, its rsID and its folded contig with `start`, each when
-  stated) and `allowed` (a frozenset of `keys.KeyAllele`). A reader comparing definitions (RM266) iterates
+  stated), `allowed` (a frozenset of `keys.KeyAllele`) and `ref` (the row's reference base as a `KeyAllele`,
+  stated or filled, else `None`; not part of `keys`). A reader comparing definitions (RM266) iterates
   the list to count positions and asks `OpenSite.names(defining_row)` to find the one a defining row names,
   under whichever half the two share. `table_checks.open_position_conflict(opened, defining)` is the
   refusal's rule, which the CPIC drafter asks too.

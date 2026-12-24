@@ -22,11 +22,11 @@ from just_dna_compiler.compiler.table_checks import (
     _cross_validate_phase_ambiguity,
     _diplotype_ambiguities,
     _diplotype_ambiguities_field,
-    _OpenPosition,
     _phase_ambiguity_warnings,
+    open_positions,
 )
 from just_dna_format.manifest import Compilation, DiplotypeAmbiguities, read_manifest
-from just_dna_format.pgx import DiplotypeRow, HaplotypeRow
+from just_dna_format.pgx import DiplotypeRow, HaplotypeOpenPositionRow, HaplotypeRow
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
 _COUNT = re.compile(r"^(\S+): (\d+) group\(s\)")
@@ -146,6 +146,13 @@ def test_warning_order_is_first_occurrence_per_kind() -> None:
 # ── the open kind ───────────────────────────────────────────────────────────────────────────────
 
 
+def _open(name: str, allowed: set[str], **cells: str | int | None) -> HaplotypeOpenPositionRow:
+    """One `haplotype_open_positions.csv` row, its bases written as the CSV cell spells them."""
+    return HaplotypeOpenPositionRow.model_validate(
+        {"haplotype_name": name, "allowed": ",".join(sorted(allowed)), **cells}
+    )
+
+
 _SITES = (("rs10", 100, "C"), ("rs20", 200, "G"), ("rs30", 300, "T"))
 #: A site every haplotype defines as the reference, so each is defined however its other sites fall.
 _ANCHOR = ("rs99", 999, "A")
@@ -153,7 +160,9 @@ _ANCHOR = ("rs99", 999, "A")
 
 def _small_gene(
     seed: int,
-) -> tuple[list[HaplotypeRow], list[DiplotypeRow], list[_OpenPosition], dict[str, dict[str, set[str]]]]:
+) -> tuple[
+    list[HaplotypeRow], list[DiplotypeRow], list[HaplotypeOpenPositionRow], dict[str, dict[str, set[str]]]
+]:
     """A random gene: five haplotypes over three sites, two with open positions, every pair a row.
 
     Returns each haplotype's allowed bases per site too, the oracle's input.
@@ -162,7 +171,7 @@ def _small_gene(
     names = ["*1", "*2", "*3", "*4", "*5"]
     rows: list[HaplotypeRow] = []
     choices: dict[str, dict[str, set[str]]] = {name: {} for name in names}
-    opens: list[_OpenPosition] = []
+    opens: list[HaplotypeOpenPositionRow] = []
     open_names = set(rng.sample(names[1:], 2))
     for name in names:
         rsid, start, ref = _ANCHOR
@@ -178,11 +187,7 @@ def _small_gene(
                 # Some open sets leave the reference out, so a base outside `allowed` must rule a pair out.
                 other = rng.choice([base for base in "ACGT" if base not in (ref, alt)])
                 allowed = rng.choice([{ref, alt}, {alt, other}, {alt, other, ref}])
-                opens.append(
-                    _OpenPosition(
-                        haplotype_name=name, allowed=frozenset(allowed), rsid=rsid, ref=ref, gene="TEST"
-                    )
-                )
+                opens.append(_open(name, allowed, rsid=rsid, ref=ref, gene="TEST"))
                 choices[name][rsid] = allowed
                 continue
             allele = rng.choice([ref, alt, None])
@@ -235,7 +240,7 @@ def _oracle(
 @pytest.mark.parametrize("seed", range(40))
 def test_site_by_site_agrees_with_brute_force(seed: int) -> None:
     haplotypes, diplotypes, opens, choices = _small_gene(seed)
-    found = _diplotype_ambiguities(haplotypes, diplotypes, open_positions=opens)
+    found = _diplotype_ambiguities(haplotypes, diplotypes, open_sites=open_positions(opens))
     assert found is not None
     opened = {o.haplotype_name for o in opens}
     expected = _oracle(diplotypes, choices, opened)
@@ -267,8 +272,8 @@ def test_an_open_pair_leaves_phase_and_is_listed_only_as_open() -> None:
     assert [(g.kind, g.pairs) for g in before["g"].groups] == [("phase", [("*1", "*4"), ("*2", "*3")])]
 
     # `*3` open at rs10: either base fits. The pair it names is listed only under `open`.
-    opens = [_OpenPosition(haplotype_name="*3", allowed=frozenset({ref, "A"}), rsid="rs10", gene="G")]
-    found = _diplotype_ambiguities(hfe, diplotypes, open_positions=opens)
+    opens = [_open("*3", {ref, "A"}, rsid="rs10", gene="G")]
+    found = _diplotype_ambiguities(hfe, diplotypes, open_sites=open_positions(opens))
     after = _diplotype_ambiguities_field(found)
     assert after is not None
     assert [(g.kind, g.pairs) for g in after["g"].groups] == [("open", [("*2", "*3"), ("*1", "*4")])]
@@ -281,24 +286,41 @@ def test_an_open_pair_leaves_phase_and_is_listed_only_as_open() -> None:
     assert _warned_groups(warnings) == _data_groups(after, {"g": "G"})
 
 
+@pytest.mark.parametrize(("gene", "name"), [("G", "*3A"), ("g", "*3a"), ("g", "*3A"), (None, "*3a")])
+def test_an_open_row_meets_its_haplotype_by_rm669s_name_and_gene_keys(gene: str | None, name: str) -> None:
+    """RM669 keys a haplotype by `key_text(name)` and `key_compared` gene; the lookup folds the same way,
+    and a gene-less open row reaches the haplotype in every gene."""
+    rows = [
+        HaplotypeRow(haplotype_name="*1", rsid="rs10", ref="C", allele="C", gene="G"),
+        HaplotypeRow(haplotype_name="*2", rsid="rs10", ref="C", allele="A", gene="G"),
+        HaplotypeRow(haplotype_name="*3A", rsid="rs20", ref="G", allele="T", gene="G"),
+        HaplotypeRow(haplotype_name="*4", rsid="rs20", ref="G", allele="T", gene="G"),
+        HaplotypeRow(haplotype_name="*4", rsid="rs10", ref="C", allele="A", gene="G"),
+    ]
+    diplotypes = [
+        DiplotypeRow(gene="G", haplotype_a="*2", haplotype_b="*3A", conclusion="trans"),
+        DiplotypeRow(gene="G", haplotype_a="*4", haplotype_b="*1", conclusion="cis"),
+    ]
+    found = _diplotype_ambiguities(
+        rows, diplotypes, open_sites=open_positions([_open(name, {"A", "C"}, rsid="rs10", gene=gene)])
+    )
+    assert found is not None and found["g"].open == [[("*2", "*3A"), ("*1", "*4")]]
+
+
 def test_the_site_key_contract_of_the_seam() -> None:
     """A coordinate-only open row finds the rsID-keyed site; a gene-less one reaches every gene; a
     base equal to the reference reads as what an unmentioned site carries."""
     haplotypes, diplotypes, opens, _ = _small_gene(3)
-    by_rsid = _diplotype_ambiguities(haplotypes, diplotypes, open_positions=opens)
+    by_rsid = _diplotype_ambiguities(haplotypes, diplotypes, open_sites=open_positions(opens))
     starts = {rsid: start for rsid, start, _ in _SITES}
     by_place = [
-        _OpenPosition(
-            haplotype_name=o.haplotype_name,
-            allowed=o.allowed,
-            chrom="chr1",
-            start=starts[o.rsid or ""],
-            ref=o.ref,
+        _open(
+            o.haplotype_name, set(o.allowed.split(",")), chrom="chr1", start=starts[o.rsid or ""], ref=o.ref
         )
         for o in opens
     ]
     assert by_rsid is not None and by_rsid["test"].open
-    assert _diplotype_ambiguities(haplotypes, diplotypes, open_positions=by_place) == by_rsid
+    assert _diplotype_ambiguities(haplotypes, diplotypes, open_sites=open_positions(by_place)) == by_rsid
 
 
 def test_an_unknown_reference_cannot_rule_the_implied_reference_out() -> None:
@@ -313,11 +335,11 @@ def test_an_unknown_reference_cannot_rule_the_implied_reference_out() -> None:
         DiplotypeRow(gene="G", haplotype_a="*2", haplotype_b="*2", conclusion="a"),
         DiplotypeRow(gene="G", haplotype_a="*3", haplotype_b="*3", conclusion="b"),
     ]
-    opens = [_OpenPosition(haplotype_name="*2", allowed=frozenset({"C", "T"}), rsid="rs20")]
-    unknown = _diplotype_ambiguities(rows, diplotypes, open_positions=opens)
+    opens = [_open("*2", {"C", "T"}, rsid="rs20")]
+    unknown = _diplotype_ambiguities(rows, diplotypes, open_sites=open_positions(opens))
     assert unknown is not None and unknown["g"].open == [[("*2", "*2"), ("*3", "*3")]]
     rows[2] = rows[2].model_copy(update={"ref": "G"})
-    known = _diplotype_ambiguities(rows, diplotypes, open_positions=opens)
+    known = _diplotype_ambiguities(rows, diplotypes, open_sites=open_positions(opens))
     assert known is not None and known["g"].open == [] and known["g"].open_complete is True
 
 
@@ -333,20 +355,20 @@ def test_a_site_both_defined_and_open_keeps_the_defined_base() -> None:
         DiplotypeRow(gene="G", haplotype_a="*1", haplotype_b="*3", conclusion="b"),
     ]
     # `*3`'s own base A still fits `*3/*3` against itself; `{G, T}` alone would not reach A.
-    opens = [_OpenPosition(haplotype_name="*1", allowed=frozenset({"G", "T"}), rsid="rs10", ref="C")]
-    found = _diplotype_ambiguities(rows, diplotypes, open_positions=opens)
+    opens = [_open("*1", {"G", "T"}, rsid="rs10", ref="C")]
+    found = _diplotype_ambiguities(rows, diplotypes, open_sites=open_positions(opens))
     assert found is not None
     # `*1` allows C (defined), G or T at rs10, so `*1/*3` reads C/A, and `*3/*3` reads A/A: no fit.
     assert found["g"].open == []
-    opens = [_OpenPosition(haplotype_name="*1", allowed=frozenset({"A", "T"}), rsid="rs10", ref="C")]
-    found = _diplotype_ambiguities(rows, diplotypes, open_positions=opens)
+    opens = [_open("*1", {"A", "T"}, rsid="rs10", ref="C")]
+    found = _diplotype_ambiguities(rows, diplotypes, open_sites=open_positions(opens))
     assert found is not None and found["g"].open == [[("*1", "*3"), ("*3", "*3")]]
 
 
 def test_open_pairs_disagree_per_context_never_across_their_own_rows() -> None:
     """A pair's rows for two drugs differ by design. Two pairs stating the same per-drug claims agree."""
     rows = [_row("*1", "rs10", "C", "C"), _row("*2", "rs20", "T", "G"), _row("*3", "rs30", "A", "T")]
-    opens = [_OpenPosition(haplotype_name="*3", allowed=frozenset({"A", "T"}), rsid="rs30", ref="T")]
+    opens = [_open("*3", {"A", "T"}, rsid="rs30", ref="T")]
 
     def pairs(second: str) -> list[DiplotypeRow]:
         return [
@@ -355,9 +377,9 @@ def test_open_pairs_disagree_per_context_never_across_their_own_rows() -> None:
             for drug, conclusion in (("codeine", "PM"), ("tamoxifen", second if b == "*1" else "IM"))
         ]
 
-    agreeing = _diplotype_ambiguities(rows, pairs("IM"), open_positions=opens)
+    agreeing = _diplotype_ambiguities(rows, pairs("IM"), open_sites=open_positions(opens))
     assert agreeing is not None and agreeing["g"].open == [] and agreeing["g"].open_complete is True
-    differing = _diplotype_ambiguities(rows, pairs("NM"), open_positions=opens)
+    differing = _diplotype_ambiguities(rows, pairs("NM"), open_sites=open_positions(opens))
     assert differing is not None and differing["g"].open == [[("*1", "*3"), ("*1", "*1")]]
 
 
@@ -374,20 +396,24 @@ def test_buckets_and_sites_read_one_allele_space() -> None:
         DiplotypeRow(gene="G", haplotype_a="*5", haplotype_b="*5", conclusion="a"),
         DiplotypeRow(gene="G", haplotype_a="*6", haplotype_b="*6", conclusion="b"),
     ]
-    opens = [_OpenPosition(haplotype_name="*6", allowed=frozenset({"A", "G"}), rsid="rs50", ref="A")]
-    found = _diplotype_ambiguities(rows, diplotypes, open_positions=opens)
+    opens = [_open("*6", {"A", "G"}, rsid="rs50", ref="A")]
+    found = _diplotype_ambiguities(rows, diplotypes, open_sites=open_positions(opens))
     assert found is not None and found["g"].open == [[("*6", "*6"), ("*5", "*5")]]
 
 
 def test_over_the_limit_lists_none_and_says_so() -> None:
     haplotypes, diplotypes, opens, _ = _small_gene(3)
-    whole = _diplotype_ambiguities(haplotypes, diplotypes, open_positions=opens)
+    whole = _diplotype_ambiguities(haplotypes, diplotypes, open_sites=open_positions(opens))
     assert whole is not None
     listed = sum(len(group) for group in whole["test"].open)
     assert listed > 1
-    at_limit = _diplotype_ambiguities(haplotypes, diplotypes, open_positions=opens, open_limit=listed)
+    at_limit = _diplotype_ambiguities(
+        haplotypes, diplotypes, open_sites=open_positions(opens), open_limit=listed
+    )
     assert at_limit is not None and at_limit["test"].open == whole["test"].open
-    over = _diplotype_ambiguities(haplotypes, diplotypes, open_positions=opens, open_limit=listed - 1)
+    over = _diplotype_ambiguities(
+        haplotypes, diplotypes, open_sites=open_positions(opens), open_limit=listed - 1
+    )
     assert over is not None
     assert over["test"].open == [] and over["test"].open_complete is False
     field = _diplotype_ambiguities_field(over)
@@ -400,7 +426,7 @@ def test_over_the_limit_lists_none_and_says_so() -> None:
 def test_no_open_positions_leaves_every_warning_unchanged() -> None:
     haplotypes, diplotypes, opens, _ = _small_gene(5)
     plain = _cross_validate_phase_ambiguity(haplotypes, diplotypes)
-    assert _cross_validate_phase_ambiguity(haplotypes, diplotypes, open_positions=()) == plain
+    assert _cross_validate_phase_ambiguity(haplotypes, diplotypes, open_sites={}) == plain
     assert not any(OPEN_POSITIONS_PHRASE in w for w in plain)
 
 

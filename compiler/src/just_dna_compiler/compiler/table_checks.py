@@ -4,7 +4,7 @@ keys, and misspelled table names.
 
 import difflib
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -151,6 +151,9 @@ def _cross_validate_haplotype_definitions(
 #: through `keys.key_text`.
 type HaplotypeKey = tuple[KeyCompared | None, KeyText]
 
+#: The table RM669's open positions are authored in.
+_OPEN_POSITIONS_CSV: str = "haplotype_open_positions.csv"
+
 
 def site_keys(row: HaplotypeRow | HaplotypeOpenPositionRow) -> tuple[RowKey, ...]:
     """Every key the row's position answers to: its rsID and its whole coordinate, each when stated (RM669).
@@ -211,12 +214,15 @@ class OpenSite:
     """One position a haplotype leaves open, as `open_positions` returns it (RM669).
 
     `keys` is the position's `site_keys` (its rsID and its contig with `start`, each when stated) and
-    `allowed` the bases that fit, each a `keys.key_allele`. One `OpenSite` per authored row, so a list of them
-    counts positions, never keys.
+    `allowed` the bases that fit, each a `keys.key_allele`. `ref` is the row's reference base (authored or
+    filled), `None` when unknown: a reader comparing bases needs it to read an allowed base equal to the
+    reference as what an unmentioned site carries, and it is never part of `keys`. One `OpenSite` per
+    authored row, so a list of them counts positions, never keys.
     """
 
     keys: tuple[RowKey, ...]
     allowed: frozenset[KeyAllele]
+    ref: KeyAllele | None = None
 
     def names(self, row: HaplotypeRow | HaplotypeOpenPositionRow) -> bool:
         """Whether `row` names this position: it shares any of `keys` (`site_keys(row)`)."""
@@ -239,8 +245,24 @@ def open_positions(rows: Sequence[HaplotypeOpenPositionRow]) -> dict[HaplotypeKe
     by_haplotype: dict[HaplotypeKey, list[OpenSite]] = {}
     for row in rows:
         bases = frozenset(key_allele("allowed", base) for base in row.allowed.split(ALLOWED_SEP))
-        by_haplotype.setdefault(_haplotype_key(row), []).append(OpenSite(site_keys(row), bases))
+        ref = None if row.ref is None else key_allele("ref", row.ref)
+        by_haplotype.setdefault(_haplotype_key(row), []).append(OpenSite(site_keys(row), bases, ref))
     return by_haplotype
+
+
+def _open_sites_after_fill(
+    tables: Mapping[str, Sequence[BaseModel]], refused: Mapping[str, set[int]]
+) -> dict[HaplotypeKey, list[OpenSite]]:
+    """`open_positions` over `haplotype_open_positions.csv`'s surviving rows, refused ones left out (RM266).
+
+    The one input both RM266 call sites hand `_diplotype_ambiguities`: the pre-flight's (`validate`) and
+    the compile's (`pipeline`). Called after the positional fill, which sets the rows' missing site half in
+    place, so an rsID-only row and a coordinate-only one meet the defining rows at one place. A row some
+    check refused (a duplicate key, a withdrawn rsID) is not a position the module states.
+    """
+    skipped = refused.get(_OPEN_POSITIONS_CSV, set())
+    rows = [row for index, row in enumerate(tables.get(_OPEN_POSITIONS_CSV, ())) if index not in skipped]
+    return open_positions(_model_rows(rows, HaplotypeOpenPositionRow))
 
 
 def _cross_validate_open_positions(
@@ -373,25 +395,6 @@ OPEN_POSITIONS_PHRASE: str = (
 )
 
 
-@dataclass(frozen=True)
-class _OpenPosition:
-    """One open position of one star allele: any base in `allowed` fits there (RM669 → RM266).
-
-    The seam between RM669's `haplotype_open_positions.csv` rows (post-fill, refused rows left out) and
-    the phase check. `allowed` holds plain bases, at least two. `gene` is as authored (`None` reaches
-    every gene, as on `haplotypes.csv`). The position is matched to the haplotype rows' own site key
-    here, so a coordinate-only row finds the rsID-keyed site at the same place.
-    """
-
-    haplotype_name: str
-    allowed: frozenset[str]
-    gene: str | None = None
-    rsid: str | None = None
-    chrom: str | None = None
-    start: int | None = None
-    ref: str | None = None
-
-
 @dataclass
 class _GeneAmbiguities:
     """One gene's confusable diplotype pairs, each kind's groups whole (RM266)."""
@@ -484,14 +487,16 @@ def _diplotype_ambiguities(
     haplotypes: Sequence[HaplotypeRow],
     diplotypes: Sequence[DiplotypeRow],
     *,
-    open_positions: Sequence[_OpenPosition] = (),
+    open_sites: Mapping[HaplotypeKey, Sequence[OpenSite]] | None = None,
     open_limit: int = OPEN_PAIR_LIMIT,
 ) -> dict[str, _GeneAmbiguities] | None:
     """Per gene key, the diplotype pairs an unphased genotype cannot tell apart (RM266).
 
     The one computation behind the `diplotype_phase_ambiguous` and `diplotype_definitions_identical`
     warnings and `manifest.compilation.diplotype_ambiguities`, so their counts cannot drift apart.
-    `None` without diplotypes. A gene appears when it has a group or an open haplotype.
+    `None` without diplotypes. A gene appears when it has a group or an open haplotype. `open_sites` is
+    RM669's `open_positions` (both callers build it with `_open_sites_after_fill`); an open site is placed
+    on a haplotype row's site when the two share any `site_keys` key, the rule `OpenSite.names` states.
     """
     if not diplotypes:
         return None
@@ -505,7 +510,8 @@ def _diplotype_ambiguities(
     variants: list[str] = []
     seen_variants: set[str] = set()
     site_ref: dict[str, str] = {}
-    by_place: dict[str, str] = {}
+    # Every site key a haplotype row answers to, onto the site the phase check keys it under.
+    by_site_key: dict[RowKey, str] = {}
     for row in haplotypes:
         # Position-level, and *without* `alts`: a haplotype names one allele at a locus, so the key
         # must be the place. Passing `alts` would mint a per-allele VRS id and put each haplotype's
@@ -518,40 +524,43 @@ def _diplotype_ambiguities(
             variants.append(variant)
         if row.ref is not None:
             site_ref.setdefault(variant, row.ref.upper())
-        if row.chrom is not None and row.start is not None:
-            by_place.setdefault(authored_coordinate_key(row.chrom, row.start, None), variant)
+        for site_key in site_keys(row):
+            by_site_key.setdefault(site_key, variant)
         allele = _IMPLIED_REFERENCE if row.ref is not None and row.allele == row.ref else row.allele
         gene = None if row.gene is None else gene_key(row.gene)
         by_haplotype.setdefault((gene, row.haplotype_name), {})[variant] = allele
 
-    # RM669's open positions, on the haplotype rows' own site keys. An open site no haplotype row
-    # names is a site of its own, where every other haplotype carries the reference.
-    by_open: dict[tuple[str | None, str], dict[str, frozenset[str]]] = {}
-    for position in open_positions:
-        matched: str | None = None
-        if position.rsid is not None:
-            keyed = derive_variant_key(position.rsid, None, None, None)
-            matched = keyed if keyed in seen_variants else None
-        if matched is None and position.chrom is not None and position.start is not None:
-            matched = by_place.get(authored_coordinate_key(position.chrom, position.start, None))
-        variant = matched or derive_variant_key(position.rsid, position.chrom, position.start, position.ref)
-        ref = position.ref.upper() if position.ref is not None else site_ref.get(variant)
-        if ref is not None:
-            site_ref.setdefault(variant, ref)
-        bases = frozenset(base.upper() for base in position.allowed)
-        # The reference base reads as the implied reference. With no reference base known anywhere,
-        # an unmentioned haplotype may carry any of these bases, so the open set cannot rule it out.
-        allowed = (
-            frozenset(_IMPLIED_REFERENCE if base == ref else base for base in bases)
-            if ref is not None
-            else bases | {_IMPLIED_REFERENCE}
-        )
-        gene = None if position.gene is None else gene_key(position.gene)
-        by_open.setdefault((gene, position.haplotype_name), {})[variant] = allowed
+    # RM669's open positions, on the haplotype rows' own sites: an open site sharing any site key with a
+    # haplotype row is that row's site. One no haplotype row names is a site of its own, where every
+    # other haplotype carries the reference, and its keys are registered so a later open row sharing
+    # any of them lands on the same site.
+    by_open: dict[HaplotypeKey, dict[str, frozenset[str]]] = {}
+    for haplotype, sites in (open_sites or {}).items():
+        for site in sites:
+            if not site.keys:
+                continue
+            named = next((by_site_key[k] for k in site.keys if k in by_site_key), None)
+            place = named if named is not None else "open:" + ":".join(str(part) for part in site.keys[0])
+            for site_key in site.keys:
+                by_site_key.setdefault(site_key, place)
+            reference = site.ref if site.ref is not None else site_ref.get(place)
+            if reference is not None:
+                site_ref.setdefault(place, reference)
+            # The reference base reads as the implied reference. With no reference base known anywhere,
+            # an unmentioned haplotype may carry any of these bases, so the open set cannot rule it out.
+            allowed = (
+                frozenset(_IMPLIED_REFERENCE if base == reference else base for base in site.allowed)
+                if reference is not None
+                else site.allowed | {_IMPLIED_REFERENCE}
+            )
+            by_open.setdefault(haplotype, {})[place] = allowed
     open_only = sorted({site for sites in by_open.values() for site in sites} - seen_variants)
 
     def open_for(gene: str, name: str) -> dict[str, frozenset[str]]:
-        return {**by_open.get((None, name), {}), **by_open.get((gene, name), {})}
+        # RM669 keys a haplotype by `key_text(name)` and its gene through `key_compared`; a gene-less
+        # open row reaches that name in every gene, under the gene's own, as `_defined_for` lays definitions.
+        named = key_text(name)
+        return {**by_open.get((None, named), {}), **by_open.get((key_compared("gene", gene), named), {})}
 
     # A diplotype naming a haplotype `haplotypes.csv` never defines has no signature to compute —
     # every one of its variants would read as reference, which is a claim rather than a computation.
@@ -813,7 +822,7 @@ def _cross_validate_phase_ambiguity(
     haplotypes: Sequence[HaplotypeRow],
     diplotypes: Sequence[DiplotypeRow],
     *,
-    open_positions: Sequence[_OpenPosition] = (),
+    open_sites: Mapping[HaplotypeKey, Sequence[OpenSite]] | None = None,
 ) -> list[str]:
     """Warn when two diplotype rows are indistinguishable without phase and disagree. Warnings only.
 
@@ -848,9 +857,7 @@ def _cross_validate_phase_ambiguity(
     base is known, whether authored or filled from `resolution.csv` (RM596). A site whose `ref` stays
     null can still hide a collision. RM593 names those sites.
     """
-    return _phase_ambiguity_warnings(
-        _diplotype_ambiguities(haplotypes, diplotypes, open_positions=open_positions)
-    )
+    return _phase_ambiguity_warnings(_diplotype_ambiguities(haplotypes, diplotypes, open_sites=open_sites))
 
 
 @dataclass

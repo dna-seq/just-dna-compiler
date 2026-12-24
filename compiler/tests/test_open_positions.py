@@ -13,7 +13,9 @@ from pathlib import Path
 import polars as pl
 import pytest
 from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
+from just_dna_compiler.compiler.reverse import reconstructed_projection
 from just_dna_compiler.compiler.table_checks import (
+    OPEN_POSITIONS_PHRASE,
     OpenSite,
     open_position_conflict,
     open_positions,
@@ -22,6 +24,7 @@ from just_dna_compiler.compiler.table_checks import (
 from just_dna_compiler.compiler.tables import ARTIFACT_PARQUETS, LEAD_PARQUETS, TABLE_KINDS
 from just_dna_format.alleles import IUPAC_AMBIGUITY_CODES, IUPAC_BASES
 from just_dna_format.keys import key_allele, key_compared, key_int, key_of, key_rsid, key_text
+from just_dna_format.manifest import read_manifest
 from just_dna_format.pgx import HaplotypeOpenPositionRow, HaplotypeRow
 from pydantic import ValidationError
 
@@ -278,3 +281,78 @@ def test_no_warning_when_every_open_haplotype_is_defined(tmp_path: Path) -> None
     checked = validate_spec(_spec(tmp_path, open_rows=_star2_open()))
     assert checked.valid, checked.errors
     assert not [w for w in checked.warnings if "given open positions" in w]
+
+
+# ── RM266 reads the table: the open kind of `compilation.diplotype_ambiguities` ─────────────────────
+
+
+def _open_sentences(warnings: list[str]) -> list[str]:
+    return [w for w in warnings if OPEN_POSITIONS_PHRASE in w]
+
+
+def test_open_positions_make_pairs_open_the_same_in_validate_and_compile(tmp_path: Path) -> None:
+    """`*2`'s three open positions take every pair naming it out of the equality groups and into `open`.
+
+    The pre-flight and the compile each build the open sites from the filled table, and both publish one
+    open sentence for the gene, the same bytes; its group count is the manifest's.
+    """
+    spec = _spec(tmp_path, open_rows=_star2_open())
+    checked = validate_spec(spec)
+    compiled = compile_module(spec, tmp_path / "out")
+    assert checked.valid and compiled.success, compiled.errors
+    assert compiled.manifest is not None
+    field = compiled.manifest.compilation.diplotype_ambiguities
+    assert field is not None
+    entry = field["cyp2c19"]
+    groups = [group.pairs for group in entry.groups if group.kind == "open"]
+    assert groups and entry.open_complete is True
+    assert all(any("*2" in pair for pair in group[:1]) for group in groups)
+    assert not any("*2" in pair for group in entry.groups if group.kind != "open" for pair in group.pairs)
+    (sentence,) = _open_sentences(compiled.warnings)
+    assert _open_sentences(checked.warnings) == [sentence]
+    assert sentence.startswith(f"CYP2C19: {len(groups)} group(s) of diplotype rows name a haplotype")
+    first, *rest = groups[0]
+    assert f"{first[0]}/{first[1]} fits " + ", ".join(f"{a}/{b}" for a, b in rest) in sentence
+
+    # Without the table nothing is open and no open sentence is published by either command.
+    plain = _spec(tmp_path / "plain", open_rows=None)
+    without = compile_module(plain, tmp_path / "plain-out")
+    assert without.success and without.manifest is not None
+    assert not _open_sentences(without.warnings) and not _open_sentences(validate_spec(plain).warnings)
+    plain_field = without.manifest.compilation.diplotype_ambiguities or {}
+    assert all(g.kind != "open" for e in plain_field.values() for g in e.groups)
+
+
+def test_an_open_row_placed_by_coordinate_opens_the_same_pairs(tmp_path: Path) -> None:
+    """The site rule is RM669's `site_keys`: a row naming the place by `chrom`+`start` (here `chr10`) meets
+    the rsID-keyed definitions after the fill exactly as the rsID row does."""
+    by_rsid = compile_module(_spec(tmp_path / "a", open_rows=_star2_open()), tmp_path / "a-out")
+    with (_EXAMPLE / "resolution.csv").open() as handle:
+        starts = {row["rsid"]: row["start"] for row in csv.DictReader(handle) if row["rsid"] in _STAR2_OPEN}
+    assert set(starts) == set(_STAR2_OPEN)
+    rows = "".join(f'*2,CYP2C19,chr10,{starts[rsid]},"A,G"\n' for rsid in _STAR2_OPEN)
+    by_place = compile_module(
+        _spec(tmp_path / "b", open_rows="haplotype_name,gene,chrom,start,allowed\n" + rows),
+        tmp_path / "b-out",
+    )
+    assert by_rsid.success and by_place.success, by_place.errors
+    assert by_rsid.manifest is not None and by_place.manifest is not None
+    one = by_rsid.manifest.compilation.diplotype_ambiguities
+    assert one is not None and any(g.kind == "open" for g in one["cyp2c19"].groups)
+    assert by_place.manifest.compilation.diplotype_ambiguities == one
+    assert _open_sentences(by_place.warnings) == _open_sentences(by_rsid.warnings)
+
+
+def test_the_open_groups_survive_reverse_and_recompile(tmp_path: Path) -> None:
+    """P7: the field lives only in the manifest, so it is compared beside the digests, lap against lap."""
+    first = tmp_path / "first"
+    assert compile_module(_spec(tmp_path, open_rows=_star2_open()), first).success
+    reverse_module(first, tmp_path / "reversed")
+    second = tmp_path / "second"
+    assert compile_module(tmp_path / "reversed", second).success
+    one, two = read_manifest(first / "manifest.json"), read_manifest(second / "manifest.json")
+    assert one.compilation.diplotype_ambiguities is not None
+    assert any(g.kind == "open" for g in one.compilation.diplotype_ambiguities["cyp2c19"].groups)
+    assert one.compilation.diplotype_ambiguities == two.compilation.diplotype_ambiguities
+    assert reconstructed_projection(one) == reconstructed_projection(two)
+    assert one.artifact.digest == two.artifact.digest

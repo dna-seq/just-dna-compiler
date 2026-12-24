@@ -41,6 +41,20 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM266 reads RM669's open positions: the `open` kind is filled (a minor, for 0.14)
+
+`compilation.diplotype_ambiguities` now reads `haplotype_open_positions.csv`. A module with open
+positions gets `open` groups and their warning sentence under `diplotype_phase_ambiguous`, and the
+pairs naming an open haplotype leave `phase` and `identical`. `validate` and `compile` read the same
+filled rows, leaving out a refused row, so both publish the same sentences. An open row is placed on a
+haplotype's site when the two share an rsID or a coordinate, the rule `OpenSite.names` states, and the
+haplotype is found by RM669's keys (name case-folded, gene compared as a gene). A pre-flight whose open
+table did not load whole publishes no phase sentence, as it already did for `haplotypes.csv`.
+`table_checks.OpenSite` gains `ref`, the row's reference base, when stated or filled. A module without
+the table publishes what it did before. On CYP2D6 drafted offline from the CPIC snapshot, with its
+`resolution.csv` filled, the field lists 243 `identical`, 15 `phase` and 228 `open` groups (662 pairs),
+`open_complete` true; CYP2C19 lists 6 `open` groups.
+
 ## 2026-12-24 — RM685: a declined `enrich` run asks no human-only source (a minor, for 0.14)
 
 A module stating a non-human species and binding a PGS score had `enrich` ask the PGS Catalog for the score's terms and

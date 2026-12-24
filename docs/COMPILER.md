@@ -2637,8 +2637,16 @@ pairs, each group's first included, are listed for one gene. Over that none is, 
 diplotypes name has an open position. The warning for this kind is a sentence of its own under
 `diplotype_phase_ambiguous`, and it carries `OPEN_POSITIONS_PHRASE`: “Phase may not settle it, since
 a base the definition leaves open can give either reading”. Its examples read `*2/*3 fits *1/*4`. Over the
-limit it says the groups “would list more than 5000 pairs, so none is listed”. Until RM669's table
-is loaded, no haplotype has an open position, and the warnings are byte for byte what they were before RM266.
+limit it says the groups “would list more than 5000 pairs, so none is listed”. The open positions are
+`haplotype_open_positions.csv`'s rows after the fill, a refused row left out, read through
+`table_checks.open_positions` by one helper both commands call, so the pre-flight and the compile publish
+the same sentences; a pre-flight whose open table did not load whole publishes none, as for
+`haplotypes.csv`. An open row is placed on a haplotype row's site when the two share any
+`site_keys` key (an rsID, or the folded contig with `start`), the rule `OpenSite.names` states, and finds
+its haplotype by RM669's keys: the name through `keys.key_text`, the gene through `keys.key_compared`, a
+gene-less row reaching that name in every gene. One no haplotype row names is a site of its own. Its
+reference base is the open row's `ref`, else a haplotype row's at that site. A module without the table
+gets the warnings byte for byte as they were before RM266.
 
 **Open positions (RM669, 0.14).** `haplotype_open_positions.csv` is a table kind, so the positional fill,
 the parquet and `reverse` treat it as they treat `haplotypes.csv` (it is filled from `resolution.csv`, and its
@@ -2649,8 +2657,9 @@ under `star_allele_undefined` about a haplotype given open positions that `haplo
 only when that table has rows. Neither runs while either table failed to load whole. For a reader of the
 loaded rows, `table_checks.open_positions(rows)` gives `(gene, name)` (the `table_checks.HaplotypeKey` type)
 → one `table_checks.OpenSite` per position, holding its `keys` (`table_checks.site_keys(row)`: its rsID and
-its contig with `start`, each when stated) and its `allowed` bases as `keys.KeyAllele`; `OpenSite.names(row)`
-says whether a defining row names that position. `table_checks.open_position_conflict(opened, defining)` is the refusal's
+its contig with `start`, each when stated), its `allowed` bases as `keys.KeyAllele` and its `ref` (stated or
+filled, else `None`, never part of `keys`); `OpenSite.names(row)` says whether a defining row names that
+position. RM266's `diplotype_ambiguities` is that reader (above). `table_checks.open_position_conflict(opened, defining)` is the refusal's
 rule: same name, genes not differing when both are stated, a shared site key, and a single-base defining
 event (an indel anchored at the position is another `variant_key`).
 

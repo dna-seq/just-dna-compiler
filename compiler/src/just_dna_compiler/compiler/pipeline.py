@@ -157,6 +157,7 @@ from just_dna_compiler.compiler.table_checks import (
     _diplotype_ambiguities,
     _diplotype_ambiguities_field,
     _diplotype_pairs,
+    _open_sites_after_fill,
     _phase_ambiguity_warnings,
 )
 from just_dna_compiler.compiler.tables import (
@@ -667,7 +668,9 @@ def compile_module(
     haplotypes = _model_rows(kind_rows.get("haplotypes.csv", []), HaplotypeRow)
     diplotypes = _model_rows(kind_rows.get("diplotypes.csv", []), DiplotypeRow)
     # One computation behind the phase warnings and `compilation.diplotype_ambiguities` (RM266).
-    ambiguities = _diplotype_ambiguities(haplotypes, diplotypes)
+    ambiguities = _diplotype_ambiguities(
+        haplotypes, diplotypes, open_sites=_open_sites_after_fill(kind_rows, refused)
+    )
     all_warnings.extend(w for w in _phase_ambiguity_warnings(ambiguities) if w not in all_warnings)
 
     # "What the module carries" is asked once, of `module_subjects` (RM362), over the resolved variants

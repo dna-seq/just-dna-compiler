@@ -124,6 +124,7 @@ from just_dna_compiler.compiler.table_checks import (
     _cross_validate_studies,
     _diplotype_ambiguities,
     _examples,
+    _open_sites_after_fill,
     _phase_ambiguity_warnings,
     _validate_table_kind,
 )
@@ -1005,12 +1006,15 @@ def _validate_spec(
     # Two definitions read as one where the row that separates them did not load.
     # Count collisions only after the fill (RM596). A missing or disabled table leaves authored refs
     # intact, but if the table failed to load we cannot know which other refs it would have filled.
-    if not_fully_read.isdisjoint({"haplotypes.csv", "resolution.csv"}):
+    # RM669's open positions join the same computation: half a table would publish other counts than the
+    # compile's, so the check waits for that table to load whole too.
+    if not_fully_read.isdisjoint({"haplotypes.csv", "resolution.csv", "haplotype_open_positions.csv"}):
         all_warnings.extend(
             _phase_ambiguity_warnings(
                 _diplotype_ambiguities(
                     haplotypes,
                     _model_rows(survivors.get("diplotypes.csv", []), DiplotypeRow),
+                    open_sites=_open_sites_after_fill(survivors, refused),
                 )
             )
         )
