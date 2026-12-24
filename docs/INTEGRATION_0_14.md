@@ -81,6 +81,8 @@ leaves the taxon unknown. Withhold a species-specific match in that case.
 | `Compilation.diplotype_pairs` (RM594) | A strict reader forbidding extra fields rejects it. The 0.13 format's `Compilation` ignores it and loses the counts on rewrite. Upgrade before relying on coverage. |
 | `VerificationRecord.missing_ref_count` (RM592) | The 0.13 record forbids extra fields and rejects the new key in verification documents and manifests. Upgrade format before enriching. |
 
+| `VALID_QUOTE_SOURCE` (field binding `quote_source`, RM496) | `supplement` |
+
 Upgrade format before reading new specs or warnings. Older `MetaRow` readers forbid
 unknown fields and refuse `rule_set`, `rule_rank`, `otherwise`, `min_count`, `phase` and
 `call_floor`. For RM653 part 2, read `call_floor` in `meta.parquet` only if the column
@@ -249,6 +251,11 @@ For consumers matching warning text, each line now gives nonzero counts followed
 | “carry copy-number notation and were skipped — CPIC writes `x≥3`” | `skipped — copy-number notation (≥) has no defining nucleotide event` |
 | “name one allele rather than a pair … haploid gene” | `skipped — one call, not a pair for diplotypes.csv` |
 
+| `DEFAULT_SUPPLEMENT_MAX_BYTES`, `enrich_literature(supplement_max_bytes=…)`, `--supplement-max-bytes` | enricher | RM496. Per-article limit on downloads and uncompressed files, 100 MB by default. |
+| `EuropePmcClient.download_supplement` | enricher | RM496. Read a bounded Europe PMC archive or listed preprint file. |
+| `LiteratureResult.unread_supplements` | enricher | RM496. Unread files grouped by citation and reason. |
+| `enrich_literature(rederive=True)`, `literature --rederive` | enricher | RM496. Repeat pinned quote searches. |
+
 ### Registry comparison text
 
 For `dbsnp_history`, read `KEY_COMPARES` for `merged.rs` and `unsupported.rs` (RM647). Both use the
@@ -280,3 +287,14 @@ after the edit. A human module published before 0.14 already reads as human and 
 
 Modules published before 0.14 read as human whatever their build. Human modules need no edit.
 If an author adds `species` to a closed module, ask them to run `close` again after the edit.
+
+## Per-consumer check / change lists
+
+- **just-dna-registry and just-dna-lite**. Upgrade format before accepting `literature.csv`
+  rows carrying `quote_source=supplement` (RM496). Use `LiteratureRow.quotes_checked()`
+  for coverage. The new value means the body and every file were searched.
+- **just-dna-pipelines**. Install `just-dna-enricher[supplements]` where the literature pass runs.
+  Pass `supplement_max_bytes` to raise the per-article limit and show the unread-file report.
+- **just-module-creator and just-dna-curation**. Accept the new source when displaying quote
+  checks. A flagged `fulltext` miss remains unchecked. Rerun with `--rederive` after supplying
+  missing readers or increasing the cap.

@@ -105,6 +105,25 @@ Full-suite verification of the regex workers, local HTTP fixtures and loopback r
 a host that permits Unix-domain and loopback sockets. The asynchronous HTTPX network-fence
 check also timed out in this sandbox.
 
+**Built (2026-12-23, on the `0.14` branch).** The optional supplements extra searches open-access
+Europe PMC archives and listed preprint files when quotes remain unfound. Citations of one
+article share the search and the 100 MB limit per run. The pass reports unread files and
+retains hits even when a page or cell is unreadable. It checks the uncompressed parts of
+each workbook against the remaining allowance before opening it. Malformed preprint entries
+count as gaps without losing the XML body. Downloads stop once all quotes match, and a
+second citation can resume the search. Only a complete body and file search
+writes `supplement` and settles misses. Use `--rederive` to repeat a pinned search.
+Only the verdict travels with the article's terms. The pass stores no files and leaves
+the 0.11 rule for negative and unknown flags in place.
+
+**Built (2026-12-23, on the `0.14` branch).** The client exception tests now check the
+recorded JATS body and one unread entry for each malformed file descriptor. They still
+require `FulltextUnavailable` for a broken listing or `files` array. This round changed
+no client behaviour.
+
+**Residuals** RM670 (OCR and the file formats the readers do not cover), RM671 (the Europe PMC
+archive route and the preprint `type=FILE` route verified live).
+
 # After 0.10: the methylation minor, undated
 
 Its own minor, after 0.10, undated until the PacBio samples are reported in hand ([desk #329](https://github.com/winternewt/desk/issues/329), its default). RM317–RM319, RM433, and the PacBio zone's RM56, RM65 and RM66. The sections below also keep the three items that are not work (RM67, RM84's consumer half, RM149).

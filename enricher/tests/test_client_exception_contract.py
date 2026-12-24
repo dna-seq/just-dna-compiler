@@ -81,6 +81,7 @@ from enricher.tests.test_ensembl_rest_batch import _RECORDS
 from enricher.tests.test_grch37 import _BRAF_OVERLAP
 from enricher.tests.test_gwas import _ANCESTRIES, _ASSOCIATIONS, _STATS
 from enricher.tests.test_ld_pairs import _EUR, _UNKNOWN
+from enricher.tests.test_literature_doi_only import _PREPRINT_NXML, _REPO_METADATA
 from enricher.tests.test_pgx_draft import _ALLELES, _DEFINITIONS, _LOCATIONS
 from enricher.tests.test_pgx_licensing import _PHARMVAR_GENE
 
@@ -796,6 +797,45 @@ def _preprint(handler: _Handler) -> Callable[[], object]:
     return lambda: client.fetch_preprint_fulltext("PPR1129025")
 
 
+_XML = next(entry for entry in _REPO_METADATA["files"] if entry["type"] == "xml")
+_SUPPLEMENT = next(entry for entry in _REPO_METADATA["files"] if entry["type"] == "supplement")
+_BODY = literature.extract_text(_PREPRINT_NXML)
+
+
+def _preprint_entry(handler: _Handler) -> Callable[[], object]:
+    """Count listing requests separately from the one legitimate JATS download."""
+
+    def read() -> object:
+        downloads: list[str] = []
+
+        def serve(request: httpx.Request) -> httpx.Response:
+            params = request.url.params
+            if params["type"] == "METADATA":
+                return handler(request)
+            assert params["type"] == "FILE"
+            downloads.append(params["fileName"])
+            return httpx.Response(200, text=_PREPRINT_NXML)
+
+        with httpx.Client(transport=httpx.MockTransport(serve)) as http:
+            client = EuropePmcClient(gate=_instant_gate(), _client=http)
+            identifier = _REPO_METADATA["id"]
+            article = client.fetch_article(identifier, preprint=True)
+            assert article is not None
+            report = literature._SupplementReport(remaining=literature.DEFAULT_SUPPLEMENT_MAX_BYTES)
+            # Missing names and MIME types are counted before any optional file reader runs.
+            # Exercise that path on the lean install too.
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setattr(literature, "_SUPPLEMENTS_AVAILABLE", True)
+                texts = report.texts(
+                    client, pmcid=None, preprint_id=identifier, is_open=True, article=article
+                )
+                assert list(texts) == []
+            assert downloads == [_XML["filename"]]
+            return article.text, report.unread
+
+    return read
+
+
 def _bioc_article(handler: _Handler) -> Callable[[], object]:
     client = PmcBiocClient(gate=_instant_gate(), _client=httpx.Client(transport=httpx.MockTransport(handler)))
     return lambda: client.fetch_fulltext("PMC6463297")
@@ -851,7 +891,7 @@ _NESTED_REPLIES = [
         "fullTextId",
     ),
     ("europepmc.files", _preprint, FulltextUnavailable, b'{"files":42}', "files"),
-    ("europepmc.file", _preprint, FulltextUnavailable, b'{"files":[[]]}', "file"),
+    ("europepmc.listing", _preprint, FulltextUnavailable, b"[]", "preprint listing"),
     ("pmc_bioc.documents", _bioc_article, FulltextUnavailable, b'[{"documents":[[]]}]', "document"),
     (
         "pmc_bioc.infons",
@@ -915,6 +955,13 @@ def _agency(handler: _Handler) -> Callable[[], object]:
 
 _WITHHELD_REPLIES = [
     *((label, builder, withheld, _WRONG_SHAPES[label]) for label, builder, withheld in WITHHOLDING_CLIENTS),
+    # RM496 round 3: skip the malformed member, count it once and read the named XML beside it.
+    (
+        "europepmc.file",
+        _preprint_entry,
+        (_BODY, {"malformed listing entry": ["entry 1"]}),
+        json.dumps({"files": [[], _XML]}).encode(),
+    ),
     ("pmc_bioc.passages", _pmc_bioc, None, b'{"documents":[{"passages":[[]]}]}'),
     ("grch37.feature", _grch37, None, b"[[]]"),
     (
@@ -1372,7 +1419,7 @@ def _leaf_call(client: str, body: object, calls: list[httpx.Request], tmp_path: 
 _BUILDERS: dict[str, _Builder] = {label: build for label, build, _ in [*CLIENTS, *WITHHOLDING_CLIENTS]}
 _BUILDERS.update(
     pharmvar=_pharmvar_alleles,
-    preprint=_preprint,
+    preprint=_preprint_entry,
     doi=_doi_record,
     hub=_hub_listing,
     pmc_bioc=_bioc_article,
@@ -1397,6 +1444,9 @@ _PUBMED = _fixture("pubmed_esummary_payload")
 _GENE = _fixture("gnomad_gene_constraint_payload")
 _GENE["data"]["v0"]["gnomad_constraint"]["flags"] = ["lof_z_outlier"]
 _WORK = _fixture("crossref_works_payload")["10.1038/ng826"]
+# Mutate the supplement, leaving the recorded XML independently retrievable. Its own
+# missing MIME type would use the XML default instead of leaving a supplement unread.
+_PREPRINT_LISTING = {**_REPO_METADATA, "files": [_SUPPLEMENT, _XML]}
 # Each group gives (entry point, record, failure outcome, path prefix, children).
 _WRONG_SHAPES_BY_LEAF = [
     ("stats", _STATS, None, "", "date?"),
@@ -1648,10 +1698,31 @@ _WRONG_SHAPES_BY_LEAF = [
     ),
     (
         "preprint",
-        _fixture("europepmc_preprint_repo_metadata_PPR1129025"),
+        _REPO_METADATA,
         FulltextUnavailable,
-        "",
-        "metadata.hasSupplements files.0.type files.0.filename files.0.mimeType",
+        "metadata.",
+        "hasSupplements",
+    ),
+    (
+        "preprint",
+        _PREPRINT_LISTING,
+        (_BODY, {"malformed listing entry": [_SUPPLEMENT["filename"]]}),
+        "files.0.",
+        "type",
+    ),
+    (
+        "preprint",
+        _PREPRINT_LISTING,
+        (_BODY, {"missing filename": ["unnamed supplement"]}),
+        "files.0.",
+        "filename",
+    ),
+    (
+        "preprint",
+        _PREPRINT_LISTING,
+        (_BODY, {"unknown file type": [_SUPPLEMENT["filename"]]}),
+        "files.0.",
+        "mimeType",
     ),
     (
         "pmc_bioc",
