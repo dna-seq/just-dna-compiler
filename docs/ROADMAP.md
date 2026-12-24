@@ -3261,7 +3261,7 @@ Part 1 ships in 0.13.0, whose cut took `main` in; the entry stays open for parts
 
 ## RM648 — a module has nowhere to state how heritable its trait is
 
-**Severity** low · **Status** open — **a minor, decided: the even minor after 0.14 (0.16), candidate 2** (sized by the pm 2026-12-23: a new authored table kind, the dearest shape, asked for the night 0.14's build began; the curators keep their own table and nothing waits) (S248, just-module-creator's liaison seat for just-dna-curation, raised by antonkulaga on just-module-creator#15, 2026-12-23) · **Owner** format (a new table kind and its row model), compiler (its parquet and the round trip) · *related* `@rm47-bin-cites`, `@pmid-vs-pmcid`, `@an-absent-input-is-the-unknown-arm-and-a-malformed-one-is-the-refusal`, `@optional-column-legal`
+**Severity** low · **Status** open — **a minor, decided: the even minor after 0.14 (0.16), candidate 2** (sized by the pm 2026-12-23: a new authored table kind, the dearest shape, asked for the night 0.14's build began; the curators keep their own table and nothing waits; 2026-12-24: the four facts of S260 and S263 below are in its scope, a `section` key, three kinds, a `caption` and a `bound`) (S248, just-module-creator's liaison seat for just-dna-curation, raised by antonkulaga on just-module-creator#15, 2026-12-23) · **Owner** format (a new table kind and its row model), compiler (its parquet and the round trip) · *related* `@rm47-bin-cites`, `@pmid-vs-pmcid`, `@an-absent-input-is-the-unknown-arm-and-a-malformed-one-is-the-refusal`, `@optional-column-legal`
 
 **What is missing.** A module's report section shows an effect ("five times the odds") with nothing beside it to say
 whether the trait is 1 % or 70 % heritable. Neither `ModuleInfo` nor `ModuleSpecConfig` has a field for it, both are
@@ -3510,7 +3510,7 @@ with one model drafted from both shapes, asserting the two drafts equal.
 
 ## RM663 — twelve of the phase rule's seventeen test cases are reconstructed, not the probe's own
 
-**Severity** low · **Status** open — **a minor, proposed** (RM28's residual, the lead, 2026-12-23; the test exists on `0.14` only until its cut) · **Owner** format (`schema/tests/test_meta_phase.py`) · *related* RM28, RM649
+**Severity** low · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: tests only, the probe's 17 inputs recovered below; it does not hold the cut; RM28's residual, the lead, 2026-12-23; the test exists on `0.14` only until its cut) · **Owner** format (`schema/tests/test_meta_phase.py`) · *related* RM28, RM649
 
 **What happens.** `docs/probes/VCF_PHASING.md` § 2 measured the "in trans" rule on 17 small cases built from the VCF
 spec's rules, each with its answer written first: a slot-and-block reader got 5 wrong, the haplotype-name reader 0.
@@ -3523,6 +3523,12 @@ probe's 12, so the "0 of 17" in § 2 is not yet a claim the suite holds.
 and compare them with the test's. Where one differs, add the probe's case beside the reconstructed one, its expected
 answer the one the probe wrote first, and say in § 2 which cases the suite carries. If they cannot be recovered, say
 so in § 2 ("the suite's 12 others are reconstructed") and close this as that.
+
+**The inputs are recovered (the pm, 2026-12-24).** The probe's script was in the pm session's transcript. Its 17 records, named by
+the probe's own rule and passed to `in_trans` as it stands on `0.14` (f681d06f), give the 17 answers the probe wrote
+first: 0 wrong. They are listed as genotypes in `docs/probes/VCF_PHASING.md` § 2, "The 17 cases". What is left is to
+put those 17 in `test_meta_phase.py` under the probe's names, keeping any reconstructed case they do not cover
+(`names-never-paired`, `pair-on-third-record`, `mixed-ploidy`).
 
 ## RM665 — a plan without an Atlas client raises after pricing the interval, so the estimate it computed is lost
 
@@ -3683,7 +3689,7 @@ constraint. INTEGRATION_0_14 states the matcher's half: without reading the tabl
 
 ## RM670 — the supplement search reads text, CSV, TSV, XLSX and text-layer PDFs only, so a quote in a scanned page, a Word file or a nested archive stays unsettled
 
-**Severity** low · **Status** open — **a minor, proposed** (a residual of RM496 half 2's build, filed by the lead 2026-12-24; the pm sizes it) · **Owner** enricher (`literature`, the supplements extra) · *related* RM496, `@quote-attestation`, `@unreachable-not-absent`
+**Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm 2026-12-24: the measurement first, a reader only for a class it shows blocking settled misses; a residual of RM496 half 2's build, filed by the lead 2026-12-24) · **Owner** enricher (`literature`, the supplements extra) · *related* RM496, `@quote-attestation`, `@unreachable-not-absent`
 
 **What is missing, read on 0.14 at RM496 half 2's review round 1.** The supplement search reads UTF-8 text, CSV, TSV,
 XLSX and PDFs with a text layer. Every other file is reported unread with its reason, so the article stays `fulltext`
@@ -3698,7 +3704,7 @@ each class blocks a settled miss on a real module's citations before picking any
 
 ## RM671 — the supplement search's two retrieval routes are verified against recorded fixtures only, never a live response
 
-**Severity** low · **Status** open — **a minor, proposed** (a residual of RM496 half 2's build, filed by the lead 2026-12-24; the pm sizes it, and whether it holds the 0.14 cut) · **Owner** enricher (`literature`, `epmc`) · *related* RM496, `@probe-the-real-file`, `@network-tests-optin`
+**Severity** low · **Status** open — **a minor, decided: 0.14, and it holds the cut** (sized by the pm 2026-12-24: 0.14 does not ship a fetch route no live response has met; one live run per route, green before the audit is called passed; a residual of RM496 half 2's build, filed by the lead 2026-12-24) · **Owner** enricher (`literature`, `epmc`) · *related* RM496, `@probe-the-real-file`, `@network-tests-optin`
 
 **What is unverified.** RM496 half 2 fetches supplements by two routes: Europe PMC's `supplementaryFiles` archive for an
 open-access article, and a preprint's listed `type=FILE` entries. Both were built and tested against offline fixtures
@@ -3880,7 +3886,7 @@ starts with `_`, and to any imported module path with a `_`-prefixed segment; pr
 
 ## RM678 — a file in the spec directory that the format does not carry passes validate and compile with nothing said, and is missing from what the registry serves
 
-**Severity** low · **Status** open — **a patch, proposed** (S261, the forge's issue #61, raised by antonkulaga for just-dna-curation, 2026-12-24, at v0.13.1; the pm sizes) · **Owner** compiler (`validate`, `compile` reports) · *related* S16, `@misspelled-tables`, `@roster-is-as-wide-as-the-tables-it-reads`, `@publisher-allowlist-derived`
+**Severity** low · **Status** open — **a patch, decided: 0.13.2** (sized by the pm 2026-12-24: candidate 1 through the channels that exist, `ValidationResult.info` and the compiler's info log, so no new public name; S261, the forge's issue #61, raised by antonkulaga for just-dna-curation, 2026-12-24, at v0.13.1) · **Owner** compiler (`validate`, `compile` reports) · *related* S16, `@misspelled-tables`, `@roster-is-as-wide-as-the-tables-it-reads`, `@publisher-allowlist-derived`
 
 **What happens.** A spec directory may hold files the format does not know (S16, `@misspelled-tables`): curation notes,
 a registry's receipt. None is read, hashed or in `artifact.files`, so none moves a digest, and the publisher's allowlist
@@ -3906,6 +3912,10 @@ Candidates:
 2. **A warning per unknown file, no code.** Refused: above.
 3. **Docs only** (the FAQ and COMPILING say an unknown file does not travel). Cost: the author in the report read the
    docs' signal, two green runs, not the docs; nothing at the step they were looking at would change.
+
+**What the pm decided (2026-12-24).** Candidate 1, without its new report field: `ValidationResult.info` already exists and
+`validate` prints it, and `compile` names a shipped log on the compiler's info log the same way. One info line in each, listing the
+files neither read nor carried. A public field for the list would be a new name, so a minor's; nobody asked for one.
 
 # Not format scope
 
