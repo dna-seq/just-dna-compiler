@@ -1,64 +1,57 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 23:24 UTC; In flight updated 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 00:27 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 23:25 UTC 2026-12-23** (reset at 312k; everything pushed; the bullets before this rewrite are in git at
-6875afdb). The person is away (unattended). uv: `UV_CACHE_DIR=$HOME/.cache/uv` and `uv run --no-sync --offline`.
-Reviews in `data/interim/review-014-*.md`; item briefs in `data/interim/items014/` and `items0131/`.
+**State at 2026-12-24 00:27 UTC** (reset at 320k; everything pushed; the bullets before this rewrite are in git at
+9ff3df1c and earlier). The person is away (unattended). uv: `UV_CACHE_DIR=$HOME/.cache/uv` and
+`uv run --no-sync --offline`. Reviews in `data/interim/review-014-*.md`; item briefs in `data/interim/items014/` and
+`items0131/`. **Four Opus reviews were running at the reset; their notifications die with the old session, so read
+each report file when it appears** (listed below with its path).
 
-- **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept NAME`; refuses while another runs; the
-  `builds` watcher says when one ends). Land 0131-* on main, 014-* on 0.14 with `.claude/land-build.sh WT TARGET_WT
-  MSGFILE PATH...` (a committed build still needs one PATH, e.g. docs/ROADMAP.md); ff `.worktrees/014` to `origin/0.14`
-  first, push `git push origin HEAD:0.14`; rerun the merge's touched tests to a file, test `$?`, then push.
-  0. **014-rm647 landed** on 0.14 (20068926, 2026-12-23 23:46 UTC).
+- **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
+  the `builds` watcher says when one ends). Land 0131-* on main, 014-* on 0.14 with `.claude/land-build.sh WT
+  TARGET_WT MSGFILE PATH...` (a committed build still needs one PATH, e.g. docs/ROADMAP.md); ff `.worktrees/014` to
+  `origin/0.14` first, push `git push origin HEAD:0.14`; rerun the merge's touched tests to a file, test `$?`, push.
   1. **0131-compiler** (main merged in, 39969008): acceptance running since 23:39 UTC. Green → land on main.
-  2. **0131-clients** (977a0c2f, round 3 read).
-  3. **014-rm594** (60ad749d, reviewed).
-  4. **014-pgs** (round 2 a9b43d10 + doc fixes 5d29305e, checked ready: `review-014-pgs-r3.md`; Residuals none).
-  5. **014-rm642** (1eecb11a, read; cpic tests 332 passed).
-  6. **0131-patches** (b39a5a1e: RM664 as built, read; RM661 finished by the lead in the enricher, 590 passed).
-  7. **014-rm658 + RM668** land together from `build/014-rm668` once RM668 is built: the pm took reading (b), 0.14,
-     before the cut (80721ef2); RM668 building off 0ba867e6 (`items014/item-rm668.md`). Merge main into 0.14 first
-     (RM668's entry lives on main).
-- **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it; rm652 HELD by the pm):**
-  - **014-rm652 round 2 committed raw** (f7c18361); Opus review running → `review-014-rm652-r2.md`. Its residuals,
-    for round 3: reclosing the reference examples retired 9-10 verification checks each (no example may ship with
-    fewer attestations: re-run them, with the network where needed), and `keys.key_variant` does not normalize animal
-    contigs (`chrA1:12:A` vs `A1:12:A`): RM652's own.
-  - **014-rm667** running off 1f9dffbd (`items014/item-rm667.md`). Lands after rm652 (merge build/014-rm652 in first).
-  - **014-rm667** dbd7c28e committed raw; Opus review running → `review-014-rm667-r1.md`.
-  - The § 12 proof example: the pm named it (654502991, text in 6cb59c82's PROPOSAL_0_14 § 12): FGF5 C95F,
+  2. **0131-clients** (977a0c2f, round 3 read). 3. **0131-patches** (b39a5a1e: RM664 as built, read; RM661 finished by
+     the lead in the enricher, 590 passed).
+  4. **014-rm594** (60ad749d, reviewed). 5. **014-pgs** (round 2 a9b43d10 + doc fixes 5d29305e, ready:
+     `review-014-pgs-r3.md`). 6. **014-rm642** (1eecb11a, read). 7. **014-rm665** (c4899e76, read).
+  8. **014-rm496** after its check: fixes ce7bb2f2, residuals RM670/RM671 filed on main (f9e674ae) and named
+     (c2f765f0). Opus check running → `review-014-rm496-r2.md` (full enricher+schema suites).
+  9. **014-rm658 + RM668** together from `build/014-rm668` once RM668 is built (Codex running off 0ba867e6,
+     `items014/item-rm668.md`; the pm took reading (b), 80721ef2). Merge main into 0.14 first: RM668's entry is on main.
+- **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it):**
+  - **014-rm652 round 2** raw f7c18361; Opus review running → `review-014-rm652-r2.md`. Round 3 carries its residuals:
+    reclosing the reference examples retired 9-10 verification checks each (no example may ship with fewer
+    attestations: re-run them, with the network where needed), and `keys.key_variant` does not normalize animal
+    contigs (`chrA1:12:A` vs `A1:12:A`), RM652's own.
+  - **014-rm667** raw dbd7c28e (off 1f9dffbd, rm652's round-1 base); Opus review running → `review-014-rm667-r1.md`.
+    Lands after rm652 (merge build/014-rm652 in first).
+  - The § 12 proof example, named by the pm (654502991; text in 6cb59c82's PROPOSAL_0_14 § 12): FGF5 C95F,
     rs851828354, ROS_Cfam_1.0 32:4533621 G>T (CanFam3.1 32:4509367 G>T), OMIA 000439-9615, PMIDs 16879338, 19713490.
-    A small build after rm652 r2 and rm667 land.
-- **Raw builds to review** (Opus first read, brief it like `review-014-rm625` was; judge P3/P7/content_signature yourself):
-  - **014-rm625 round 2 running** (`items014/item-rm625-r2.md`, out `codex-out/014-rm625-r2`): review r1's H, A, B,
-    C, E, F, and D ruled: the CPIC slice in `assets/` the r1 brief asked for. Correspondence told S238's reply is wrong on
-    `*57:01` (654502463).
-  - **014-rm533** 6a207a25: Opus review running → `review-014-rm533-r1.md`. Ruled: the evidence-level check's miss of
-    the carrier spellings is RM533's own (a widening is not done while a caller matches the narrow thing), so it goes
-    in round 2 with the review's findings. Must not respell shipped `CTT/CTT` rows.
-- **014-rm496**: round 1's fixes committed (ce7bb2f2); residuals filed as RM670, RM671 on main (f9e674ae) and named
-  (c2f765f0). Opus check of the fixes running → `review-014-rm496-r2.md`. Green → acceptance queue.
-- **Codex builds running:** 014-rm665 (started ~23:15), 014-rm625 r2, 014-rm609, 014-rm668. RM664 (0131-patches)
-  touches the hash rm652 r2 touches: expect a conflict merging main into 0.14.
-- **014-rm609 (row model + compiler half) running** since 23:5x UTC (`items014/item-rm609-model.md`, out
-  `codex-out/014-rm609`), beside rm652 (different files; conflicts are the landing's). Its pass is wave 4.
-- **Next 0.14 builds:** RM669 (sized 0.14 by the pm 4e78e683, candidate 1, the optional open-positions table) after
-  RM625 lands (both touch the CPIC drafter), then RM266 (after RM594 and RM669); RM607 and RM555 after 014-pgs lands, then RM608; RM609's pass after RM607;
-  RM378 last. `git log -S` the named surface first. Brief: `codex-build.sh prepare NAME origin/0.14`, `brief WT ITEM
-  CLASS=minor RELEASE=0.14 BRANCH=0.14 PARALLEL=N DATE=$(date -u +%F) ROADMAP=docs/ROADMAP.md`, `run WT
-  WT/data/interim/brief.md data/interim/codex-out/NAME`. A round's brief: `head -85` of the item's brief.md (the
-  preamble) plus the round's item file.
-- **Sized by the pm 2026-12-24 (5f702938):** RM661, RM664 → 0.13.1 (building); RM665 → 0.14 (building); RM660 → 0.16.
-  S258 (may an odd minor move the contract) is on desk #972, correspondence's; nothing changes until answered.
-- **Landed this session:** main (D31) into 0.14 (b4b67e18). Earlier: 0131-enricher on main (14c54bb7).
+    A small build after rm652 and rm667 land.
+- **Other reviews and rounds:**
+  - **014-rm533** raw 6a207a25: Opus review running → `review-014-rm533-r1.md`. Ruled: the evidence-level check's miss of
+    the carrier spellings is RM533's own, so it goes in round 2 with the review's findings. Never respell `CTT/CTT` rows.
+  - **014-rm625 round 2** Codex running (`items014/item-rm625-r2.md`, out `codex-out/014-rm625-r2`): r1's H, A, B, C, E,
+    F, and D (the CPIC slice in `assets/`). Correspondence corrected S238's `*57:01` claim (374b9660).
+  - **014-rm609** (row model + compiler half) Codex running (`items014/item-rm609-model.md`). Its pass is wave 4.
+- **Next 0.14 builds:** RM669 (0.14, candidate 1, pm 4e78e683) after RM625 lands, then RM266 (after RM594 and RM669);
+  RM607 and RM555 after 014-pgs lands, then RM608; RM609's pass after RM607; RM378 last. `git log -S` the named surface
+  first. Brief: `codex-build.sh prepare NAME origin/0.14`, `brief WT ITEM CLASS=minor RELEASE=0.14 BRANCH=0.14
+  PARALLEL=N DATE=$(date -u +%F) ROADMAP=docs/ROADMAP.md`, `run WT WT/data/interim/brief.md data/interim/codex-out/NAME`.
+  A round's brief: `head -85` of the item's brief.md (the preamble) plus the round's item file.
+- **Landed this session:** 014-rm647 on 0.14 (20068926). Filed on main: RM668 (3746c978), RM670, RM671 (f9e674ae).
+- **Sized by the pm:** RM661, RM664 → 0.13.1; RM665, RM668, RM669 → 0.14; RM660 → 0.16. S258 is on desk #972, correspondence's.
 - **The 0.13.1 cut owes:** INTEGRATION_0_13's 0.13.1 section; RM657's sweep note; plan hygiene (RM577-579, RM585,
   RM590-592's patch half, RM595-597, RM614, RM617-619, RM621-623, RM627, RM629, RM631 shipped in 0.12.x but open in
   ROADMAP.md: move each to ROADMAP_HISTORY with the 0.13.1 ones). Waits on 0131-compiler, 0131-clients, 0131-patches.
-- **Published:** 0.13.0 (2026-12-23), all three. Kit pin v0.1.409. Daily line posted 2026-12-23 23:0x.
+- **Published:** 0.13.0 (2026-12-23), all three. Kit pin v0.1.409. Daily line posted 2026-12-23 23:0x UTC; the next is
+  owed at the first turn after 2026-12-24 00:00 UTC, naming RM647 landed and RM661/RM664 ready.
 - **Cache base** at `/just-dna-cache`. Never wait, gate or relaunch on machine load (the person, 2026-12-23).
 
 ## How a patch is cut
