@@ -71,6 +71,20 @@ The assembly table links `T2T-CHM13v2.0` to `T2T-CHM13` and preserves both spell
 content identity. Registry cards can use `manifest.species_from_fields` to get the same
 answer as `module_species` without constructing a manifest.
 
+## 2026-12-24 — RM684: the `fully_resolved` line says why it is true after a species decline (a minor, for 0.14)
+
+On a dog module whose author stated every position, `enrich` declined its human sources and
+printed `fully_resolved: True`, which read as though the sources had answered. The flag keeps
+its value; the line now says what it rests on and which species the sources were declined for:
+`rows: 0  fully_resolved: True (nothing needed resolving: no subject lacked an authored position;
+sources declined for species 9615)  sources: []`, or `fully_resolved: False (left unresolved:
+sources declined for species 9615)` when a subject has no position. With an earlier
+`resolution.csv` row kept the words are `no subject lacked an authored or recorded position`. A
+run the species gate allowed prints the flag bare. `just-dna-compiler compile` appends `, every position
+authored, so nothing needed resolving` inside the `(over N variant row(s))` parenthesis when no
+resolution table and no `--ensembl-cache` filled a position. No field and no manifest change; a
+script grepping `fully_resolved: True` or `(over N variant row(s)` still matches.
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the

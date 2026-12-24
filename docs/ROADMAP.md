@@ -4323,6 +4323,61 @@ written. `manifest.species_from_fields` answers from the three values and `modul
 
 **Residuals** none.
 
+## RM684 — a resolution that declined every source for a non-human species reports `fully_resolved: True` with no rows
+
+**Severity** medium · **Status** open — **a minor, decided: 0.14, the printed line only, not holding the cut** (sized by the pm 2026-12-24: the flag is right, see below; S268, the forge's issue #63, raised by antonkulaga for just-dna-curation, 2026-12-24, measured on the merged `0.14` branch; D25) · **Owner** enricher (resolution's report under RM667's species refusal) · *related* RM667, RM683, `@unreachable-not-absent`, `@tautology-zero`, the three-valued algebra
+
+**What happens.** On the merged `0.14` branch, `enrich` on a dog module (`species: 9615`, `genome_build: CanFam3.1`)
+prints that the resolver declined every human link for species 9615, then `rows: 0  fully_resolved: True  sources: []`.
+Every subject was nobody-asked, not resolved: `True` beside the refusal reads to anything checking the flag alone as a
+complete answer. This is the nobody-asked state `@unreachable-not-absent` names, reported as success.
+
+Candidates:
+
+1. **`fully_resolved` withholds (`None`, the unknown arm) when a source was declined for the species and nothing was
+   asked**, with the refusal's reason beside it; `False` stays for asked-and-failed. Cost: a reader treating the flag as
+   a bool must handle `None` (a published field, so its type is part of sizing).
+2. **`False` with a reason**: simpler for readers. Cost: conflates declined with failed, the distinction the house
+   algebra keeps.
+
+**Reproduced and read differently, the pm (2026-12-24), on 0.14 at 537133a5.** Two dog modules, both declined for every source:
+
+| Module | `unresolved` | `fully_resolved` |
+|---|---|---|
+| the variant by rsID only | `['rs851828354']` | **False** |
+| the variant by its own position | empty | True |
+
+So an unplaced rsID does read as unresolved. The report's `True` is a module whose author already stated every position:
+nothing was missing. The flag keeps its meaning and its type, as `manifest.fully_resolved` does for the same case.
+
+**Decided:** neither candidate. The printed line is what misleads. When a source was declined, it says so in the same line and says
+what `True` rests on: positions the author stated, checked against no source. `EnrichmentResult.declined` already carries the fact.
+**Test:** both modules above, by the printed words.
+
+**Built (2026-12-24, on the `0.14` branch).** The decided reading: the flag keeps its value and type, and the printed
+lines say what it rests on. `enrich`'s line after a species decline reads
+`rows: 0  fully_resolved: True (nothing needed resolving: no subject lacked an authored position; sources declined for species 9615)  sources: []`
+for the dog module by its own position, and `fully_resolved: False (left unresolved: sources declined for species 9615)`
+for the one by rsID only. A declined run keeps only the rows already recorded, so a run carrying an earlier
+`resolution.csv` row reads `no subject lacked an authored or recorded position` instead: the result cannot tell the two
+apart. The words claim no position exists, because `EnrichmentResult` carries no subject count and a declined module
+with no subjects prints the same line (the review's catch: "every position was authored" was the vacuous-`True` shape
+again). The `False` arm does not say "nothing was looked up", because the run prepares PGS Catalog terms before the
+species check returns (see Residuals). The species is read off `EnrichmentResult.declined`, the run's own decision,
+never the spec. A run the gate allowed prints the flag bare, as before. The compile CLI's line says the same where the
+compiler knows it: `fully_resolved: True (over 3 variant row(s), every position authored, so nothing needed resolving)`
+when no resolution table (no `resolution_signature`) and no `--ensembl-cache` could have filled a position, a count
+that is never 0 there; over 0 rows and beside a table read it keeps its old words. `enrich-and-compile` prints no flag
+line, so it is unchanged. No field, no public name, no manifest change. Pinned in `enricher/tests/test_pass_species.py`
+(`test_the_flag_line_says_why_it_is_true`, four arms including no subjects, and `test_enrich_cli_never_claims_a_write`)
+and `compiler/tests/test_resolution_subjects.py`, and registered in `enricher/tests/emitted_texts.py`.
+
+**Residuals** to file: `_run_enrichment` calls `prepare_catalog_terms` (which may ask PGS Catalog online) before the
+species decline returns, so a declined non-human run with score terms can still query a source `PASS_SPECIES["enrich"]`
+lists as declined (RM667's ordering, found by RM684's review, not reproduced online). The enrich line carries no subject
+count, so a declined run over zero subjects and one over authored positions print the same words; telling them apart
+needs a count on `EnrichmentResult`, a field RM684 was sized without.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

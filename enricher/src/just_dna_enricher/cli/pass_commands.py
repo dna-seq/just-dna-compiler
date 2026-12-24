@@ -15,7 +15,7 @@ from just_dna_enricher.assertions import (
 from just_dna_enricher.cli._shared import NoAnswerStore, SequenceURI, _mode, _use, app, sequence_source
 from just_dna_enricher.clingen import DEFAULT_CLINGEN_URL, ClinGenError, enrich_dosage_sensitivity
 from just_dna_enricher.currency import unchecked_sentences
-from just_dna_enricher.enrich import EnrichmentError, enrich
+from just_dna_enricher.enrich import EnrichmentError, EnrichmentResult, enrich
 from just_dna_enricher.frequencies import FrequencyEnrichmentError, enrich_frequencies
 from just_dna_enricher.gene_metrics import GeneMetricsEnrichmentError, enrich_gene_metrics
 from just_dna_enricher.gene_validity import CLINGEN_SOURCE as CLINGEN_VALIDITY_SOURCE
@@ -39,6 +39,34 @@ from just_dna_enricher.verification import examples
 
 def _decline_line(unresolved_count: int) -> str:
     return f"resolution unchanged. Unresolved subjects: {unresolved_count}"
+
+
+def _fully_resolved_reason(result: EnrichmentResult) -> str:
+    """Why the flag reads as it does when the run declined its sources for the stated species (RM684).
+
+    `fully_resolved` only says no subject lacks a position. Beside a decline, `True` alone read as "the
+    sources answered", when nobody was asked: the author had stated every position. The flag keeps its
+    value; the words name what it rests on and the declined species, read off the run's own decision
+    rather than the spec. A run the species gate allowed prints the flag bare, as before.
+
+    A declined run keeps only the rows already recorded, so with none every position present came from
+    the author. The result carries no subject count, so the words make no claim that a position exists:
+    "no subject lacked one" is as true of a module with no subjects as of one whose author stated all.
+    """
+    if result.declined is None:
+        return ""
+    species = result.declined.species
+    if not result.fully_resolved:
+        return f" (left unresolved: sources declined for species {species})"
+    if result.rows:
+        return (
+            " (nothing needed resolving: no subject lacked an authored or recorded position; "
+            f"sources declined for species {species})"
+        )
+    return (
+        " (nothing needed resolving: no subject lacked an authored position; "
+        f"sources declined for species {species})"
+    )
 
 
 @app.command("enrich")
@@ -194,7 +222,8 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
             fg=typer.colors.GREEN,
         )
     typer.echo(
-        f"rows: {len(result.rows)}  fully_resolved: {result.fully_resolved}  sources: {result.sources}"
+        f"rows: {len(result.rows)}  fully_resolved: {result.fully_resolved}"
+        f"{_fully_resolved_reason(result)}  sources: {result.sources}"
     )
     if result.catalog_scores:
         summaries = [
