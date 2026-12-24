@@ -111,6 +111,28 @@ def _load_yaml(
         return None, errors, dropped
 
 
+def _stated_build_and_species(path: Path) -> tuple[str, int | None]:
+    """The build and taxon a refused `module_spec.yaml` still states, else the defaults (RM679).
+
+    A refusal elsewhere in the file (a `species_name` naming another taxon, say) leaves no config.
+    Loading a dog module's rows on the human default would then refuse every row on a contig humans
+    lack, one cause reported once per row. Only well-typed values are taken; anything else is the
+    model's to refuse, and the default stands.
+    """
+    try:
+        raw: object = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return DEFAULT_GENOME_BUILD, None
+    if not isinstance(raw, dict):
+        return DEFAULT_GENOME_BUILD, None
+    build: object = raw.get("genome_build")
+    species: object = raw.get("species")
+    return (
+        build if isinstance(build, str) and build.strip() else DEFAULT_GENOME_BUILD,
+        species if isinstance(species, int) and not isinstance(species, bool) and species > 0 else None,
+    )
+
+
 def surplus_cells(raw_row: Mapping[str | None, str | list[str] | None]) -> list[str]:
     """Return the nonblank cells beyond the CSV header, in their original order."""
     # DictReader buckets any cells past the header under the `None` key (a list). Silently
@@ -271,7 +293,8 @@ def load_spec_variants(spec_dir: Path) -> tuple[list[VariantRow], list[str], lis
     variants, errors, warnings = load_csv_rows(
         spec_dir / "variants.csv", VariantRow, "variants.csv", genome_build=build
     )
-    warnings.extend(restamp_for_build(variants, build))
+    # The stated species decides whether the warning carries the human join advice (RM679).
+    warnings.extend(restamp_for_build(variants, build, species=config.species if config else None))
     return variants, errors, warnings
 
 

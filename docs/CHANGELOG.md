@@ -41,6 +41,21 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM679: species checks and warnings follow the stated taxon (a minor, for 0.14)
+
+A known scientific name must agree with the stated taxon: `spelling.SPECIES_NAMES` lists each
+assembly taxon's scientific name and its NCBI synonyms (`Canis familiaris` for dog, `Felis
+silvestris catus` for cat), checked against NCBI Taxonomy. An unfamiliar name still passes the
+spelling check. A dog module refused for its label, or missing its assembly, now gets one error
+instead of one per row on a dog chromosome; the second lists the known dog builds. For a stated
+non-human species the compiler and `load_spec_variants` drop the human ancestry and GRCh38
+publishing advice. The coordinate warning counts every coordinate-keyed row, including rows that
+already had coordinate keys, so a human GRCh37 module with an indel may report a higher count.
+
+The assembly table links `T2T-CHM13v2.0` to `T2T-CHM13` and preserves both spellings for
+content identity. Registry cards can use `manifest.species_from_fields` to get the same
+answer as `module_species` without constructing a manifest.
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the

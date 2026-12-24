@@ -44,6 +44,7 @@ class Assembly(NamedTuple):
     taxon: int
     contigs: frozenset[str]
     accession: str | None = None
+    same_as: str | None = None
 
 
 def _numbered(last: int, *extra: str) -> frozenset[str]:
@@ -77,12 +78,35 @@ _CAT = frozenset(
     ]
 )
 
+#: Scientific names by NCBI taxon id: each taxon's scientific name and those of its NCBI
+#: `synonym` names that fit the `species_name` grammar, read from NCBI Taxonomy (efetch,
+#: 2026-12-24). Only an exact match is evidence against a different id. A parent taxon
+#: (e.g. Canis lupus) is not a synonym for its subspecies.
+SPECIES_NAMES: Mapping[int, frozenset[str]] = {
+    9606: frozenset({"Homo sapiens"}),
+    9615: frozenset(
+        {
+            "Canis lupus familiaris",
+            "Canis familiaris",
+            "Canis borealis",
+            "Canis canis",
+            "Canis domesticus",
+            "Canis lupus borealis",
+        }
+    ),
+    9685: frozenset({"Felis catus", "Felis domesticus", "Felis silvestris catus"}),
+    9913: frozenset({"Bos taurus", "Bos bovis", "Bos primigenius taurus"}),
+    9796: frozenset({"Equus caballus", "Equus ferus caballus"}),
+    10090: frozenset({"Mus musculus"}),
+}
+
 #: Exact assembly spellings, independent of reference lookup support. Human builds keep
 #: the historical chromosome set even where a particular assembly omits a molecule.
 ASSEMBLIES: Mapping[str, Assembly] = {
     "GRCh38": Assembly(9606, VALID_CHROMOSOMES),
     "GRCh37": Assembly(9606, VALID_CHROMOSOMES),
     "T2T-CHM13": Assembly(9606, VALID_CHROMOSOMES),
+    "T2T-CHM13v2.0": Assembly(9606, VALID_CHROMOSOMES, same_as="T2T-CHM13"),
     "ROS_Cfam_1.0": Assembly(9615, _numbered(38, "Y"), "GCA_014441545.1"),
     "UU_Cfam_GSD_1.0": Assembly(9615, _numbered(38), "GCA_011100685.1"),
     "CanFam3.1": Assembly(9615, _numbered(38), "GCF_000002285.3"),

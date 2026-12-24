@@ -68,7 +68,7 @@ moves to this note and to the `v0.13.0` tag once 0.13 is cut.
 | RM652 and RM666 surface | What a 0.13 reader does |
 | --- | --- |
 | `species`, `species_name` | Only a module stating a species crosses this field boundary. The writer omits each absent key. A 0.13 spec reader refuses the fields and a 0.13 manifest reader drops them, losing the statement on reverse. |
-| `compilation.warnings_summary` | An unknown build produces `unknown_genome_build` even without a species statement. An omitted key produces `missing_species` or `missing_genome_build`. A 0.13 manifest reader refuses all three codes. Upgrade format first. |
+| `compilation.warnings_summary` | An unknown build produces `unknown_genome_build` even without a species statement. An omitted key produces `missing_species` or `missing_genome_build`, except that a stated non-human species with no `genome_build` is refused (RM679). A 0.13 manifest reader refuses all three codes. Upgrade format first. |
 | `SpeciesResult.source` | The four new members occur only in the function result. No file carries them. |
 | `VariantRow.chrom` | A 0.13 reader refuses a row on a newly accepted contig, including dog `30` and cat `A1`. |
 
@@ -145,12 +145,16 @@ A program that branches on one of these meets a value it did not know. No manife
 | `pass_species.SpeciesMismatch`, `pass_species.SpeciesDeclarationError` (RM667) | enricher | A host's `except ValueError` now catches a species refusal. Catch `SpeciesMismatch` first to report it separately. Unreadable YAML, an unknown top-level key in `module_spec.yaml` or an invalid taxon raises `SpeciesDeclarationError`, a subclass of `pass_species.EnrichmentError` (the same class as `enrich.EnrichmentError`). Neither calls for a retry. The CIViC and MITOMAP drafters now refuse a half-authored spec with flat top-level keys such as `name` and `version`, as `validate` and `compile` already did. |
 | `EnrichmentResult.declined`, `SpeciesMismatch.declined`, `pass_species.SpeciesDecline` (RM667) | enricher | Read `pass_name`, `source` and `species` to see what the run declined. A fully resolved `enrich` result can still carry a decline. The field is `None` when the gate allowed the run. Both `enrich` and `enrich-and-compile` report a decline. For all modules, including human ones, `enrich` now prints `unresolved: N (examples)` with a capped list in place of the full list. |
 | `ModuleSpecConfig.species`, `ModuleManifest.species` (RM652) | format | Optional NCBI taxon id, included in `integrity.content_signature` via `species=` only when stated and different from 9606. |
-| `ModuleSpecConfig.species_name`, `ModuleManifest.species_name` | format | Optional display label for a stated taxon. |
+| `ModuleSpecConfig.species_name`, `ModuleManifest.species_name` | format | Optional display label for a stated taxon. Both models refuse a name `spelling.SPECIES_NAMES` gives to another taxon (RM679), so a `manifest.json` stating `species: 9615` with `species_name: Felis catus` raises `ValidationError` on read. No published module states a species. |
+| `spelling.SPECIES_NAMES` (RM679) | format | Exact scientific names and NCBI synonyms by taxon id, for the six assembly taxa. Only an exact match is evidence; a name outside it passes. |
 | `VariantRow.validate_chrom(v, genome_build=…)` (RM666) | format | Check and fold a variant contig against the specified build, or the union with `None`. |
 | `spelling.ASSEMBLIES`, `Assembly`, `ASSEMBLY_CONTIGS` (RM666) | format | Taxon, contigs and report accession by exact assembly spelling, and the union of accepted contigs. |
+| `Assembly.same_as`, `ASSEMBLIES["T2T-CHM13v2.0"]` (RM679) | format | `T2T-CHM13v2.0` is a known human build, stored as written; its `same_as` is `T2T-CHM13`, `None` elsewhere. Compare builds with `ASSEMBLIES[b].same_as or b` on known builds; never rewrite the stored spelling, which `content_signature` covers. `Assembly` gained a fourth field, so unpack it by name, not by position. |
 | `manifest.compiler_release(stamp, *, allow_prerelease)` (RM652) | format | Parse the compiler stamp as a `Version`. Only species lookup accepts a pre-release as its release. Release comparisons still refuse it. |
 | `compiler.load.surplus_cells(raw_row)` (RM652) | compiler | The nonblank cells beyond the header that make a row unsafe to interpret by column. |
 | `manifest.module_species`, `SpeciesResult.species`, `SpeciesResult.source`, `VALID_SPECIES_SOURCES` | format | The stated taxon, the legacy human default, the assembly's taxon or an unknown answer, with its source. |
+| `manifest.species_from_fields(*, species, genome_build, compiler_version)` (RM679) | format | The same answer as `module_species` from the three values a registry card holds. `module_species` calls it. |
+| `restamp_for_build(variants, genome_build, *, species=None)` (RM679) | compiler | Pass the stated taxon so a non-human module's `non_grch38_variant_keys` omits the gnomAD/ClinVar advice. `load_spec_variants` passes it. |
 
 | `Compilation.diplotype_pairs`, `manifest.DiplotypeCounts` (RM594) | format | Per normalized gene, `total` distinct pairs and the subset `placeable` from the artifact alone. A caller reading REF from a VCF can place more. Absent without `diplotypes.csv`. |
 | `VerificationRecord.missing_ref_count` (RM592) | format | Located rows stating no reference base. All missing gives the count beside `nothing_to_check`. Older records and unrequested checks give `None`. |
@@ -226,6 +230,15 @@ A program that branches on one of these meets a value it did not know. No manife
 | `Known spellings (15): e.g. … (+12 more)` | `Known spellings (15):` followed by every name, preceded by `did you mean 'GRCh38'?` for a case match such as `grch38`. |
 | `version must be MAJOR.MINOR.PATCH, got: '(marketplace-server)'` | `a compiler version stamp must end in MAJOR.MINOR.PATCH` with the entire stamp after `got:`. |
 | `whether this locus is diploid could not be decided. Outside PAR1/PAR2 …` on a non-human Y | `whether two alleles are valid here could not be decided.` Human advice stays unchanged. |
+
+### Changed diagnostics for RM679
+
+| Earlier text | Replacement |
+| --- | --- |
+| A stated non-human species with no `genome_build`: `species 9615 disagrees with genome_build 'GRCh38'`, a `chrom` refusal per row on a contig humans lack, and `missing genome_build. Add 'genome_build: GRCh38'` | One error, `module_spec.yaml: the module states species 9615 and no genome_build. The default is human GRCh38. State the assembly in genome_build. Known assemblies (3): CanFam3.1, ROS_Cfam_1.0, UU_Cfam_GSD_1.0.` No `missing_genome_build` beside it. Human and unstated species keep the warning. |
+| A refused `module_spec.yaml` on a dog module: the refusal plus a `chrom` refusal per row on a dog contig | The refusal alone. The rows are loaded on the build the file states. |
+| `non_grch38_variant_keys`: `N variant(s)` counted rows whose key changed on re-stamping | `N` counts every coordinate-keyed row, so a human GRCh37 module with an indel or a row on a contig without a VRS id may report a higher number, or the warning where it had none. For a stated non-human species the closing `Publish GRCh38 coordinates …` sentence is omitted. |
+| `population_without_ancestry` on a stated non-human species | Not emitted. The 1000 Genomes codes describe human cohorts. |
 
 ### Behaviour changes
 

@@ -2319,6 +2319,12 @@ by resolution has no authored `chrom` cell, so its refusal names the stored cont
 in input order. When it finds any, the loader reports a shifted or extra column.
 The contig check skips that row because the cell under `chrom` may belong to another column.
 
+On a build other than GRCh38, `restamp_for_build(variants, genome_build, *, species=None)`
+counts each coordinate-keyed row for `non_grch38_variant_keys`, even when its key already
+had that form. Validate, compile and `load_spec_variants` pass the stated species. For a stated non-human species
+the warning keeps “build-relative” and omits the advice to publish GRCh38 coordinates
+for joins to gnomAD, ClinVar or ClinGen.
+
 Two alleles on MT trigger `contig_ploidy_mismatch` for every species. On a non-human Y,
 the compiler reports `contig_ploidy_undecidable` because the format lacks the build’s
 pseudoautosomal table and cannot tell whether two alleles are valid at that position.
@@ -2327,7 +2333,9 @@ pseudoautosomal table and cannot tell whether two alleles are valid at that posi
 |---|---|---|
 | `missing_species` | “missing species” and “If the module was closed, run 'close' again after the edit.” | Suggest a line such as `species: 9615` for CanFam3.1. For an unknown build ask for the organism’s NCBI taxon id without suggesting a number. Only a known human build adds “A module published before 0.14 needs no edit because it already reads as human.” |
 | `contig_ploidy_undecidable` on a non-human Y | “whether two alleles are valid here could not be decided.” | Withhold a ploidy verdict when the build lacks a pseudoautosomal table. Omit the human PAR1/PAR2 advice. |
-| `missing_genome_build` | “missing genome_build” | Suggest `genome_build: GRCh38`. The default applies until the author states a build. |
+| `missing_genome_build` | “missing genome_build” | Suggest `genome_build: GRCh38` for human or unstated species. |
+| Missing assembly for a stated non-human species | “no genome_build” and “State the assembly” | Refuse before reading coordinates against the human default. List every known assembly for the stated taxon, when any are known. |
+| Conflicting label | “disagrees with species” | Refuse a `species_name` known to name another taxon. Give both ids. The rows are still loaded on the build the file states, so a dog module gets no per-row contig refusal beside it. |
 | `unknown_genome_build` | “unknown genome_build” | Warn once with the count and every known spelling, even with a stated species. A case-only match comes first as “did you mean” advice. A real unlisted assembly can still compile under `strict`. |
 | Conflicting taxon | “disagrees with genome_build” | Refuse a stated `species` that differs from the assembly's taxon. The message gives both ids. |
 | Label alone | “species_name requires species” | Refuse at load. A build inference cannot supply the author's missing id. |
@@ -2384,7 +2392,7 @@ each is on this side:
 
 | Code | Why no authored edit clears it |
 |---|---|
-| `non_grch38_variant_keys` | VRS allele identity is GRCh38-only, so a non-GRCh38 module is coordinate-keyed |
+| `non_grch38_variant_keys` | VRS allele identity is GRCh38-only. On other builds each authored variant row without an rsID uses a build-relative coordinate key. |
 | `resolution_skipped_cross_build` | resolution and the positional fill are GRCh38-bound (RM15) |
 | `contig_ploidy_undecidable` | the build carries no pseudoautosomal table here, so ploidy cannot be decided |
 | `rsid_expanded_to_multiple_loci` | the source maps one rsID onto several loci and the resolver emits multiple rows |
@@ -2674,7 +2682,8 @@ def disagreeing_sites(spec, artifact, *, resolve=True):
 ```
 
 **Population without ancestry (RM557, 0.12).** `population_without_ancestry` says
-“studies.csv rows state population without ancestry”. In both modes, validation and compilation report
+“studies.csv rows state population without ancestry”. A stated non-human species suppresses
+this warning because the codes describe human populations. Otherwise, in both modes, validation and compilation report
 one warning per affected module with the count out of all study rows. It names up to three in file order by
 variant (or `module`) and PMID or DOI. Fill `ancestry` with the 1000 Genomes superpopulation codes the
 paper states and keep any further detail in `population`. A cohort outside all five superpopulations

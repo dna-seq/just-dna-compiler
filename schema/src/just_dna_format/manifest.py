@@ -37,7 +37,7 @@ from just_dna_format.identity import (
     validate_name,
     validate_namespace,
 )
-from just_dna_format.spelling import ASSEMBLIES
+from just_dna_format.spelling import ASSEMBLIES, SPECIES_NAMES
 from just_dna_format.vocab import (
     RECOMMENDED_AUTHOR_KINDS,
     VALID_AUTHOR_ROLES,
@@ -2062,13 +2062,17 @@ VALID_SPECIES_SOURCES: frozenset[str] = frozenset({"stated", "pre_0_14_default",
 
 def _species_name(value: str, info: ValidationInfo[object]) -> str:
     # Both models declare species first so a label can only qualify an author's statement.
-    if info.data.get("species") is None:
+    species = info.data.get("species")
+    if species is None:
         raise ValueError("species_name requires species (the NCBI taxon id)")
     if not re.fullmatch(r"[A-Z][a-z]+ [a-z]+(?: [a-z]+)?", value):
         raise ValueError(
             "species_name must have a capitalized genus, a lower-case epithet and optionally "
             "a lower-case subspecies, separated by single spaces"
         )
+    for taxon, names in SPECIES_NAMES.items():
+        if value in names and species != taxon:
+            raise ValueError(f"species_name {value!r} (NCBI taxon {taxon}) disagrees with species {species}")
     return value
 
 
@@ -2118,8 +2122,8 @@ class ModuleManifest(BaseModel):
         default=None,
         json_schema_extra=since("0.14.0"),
         description=(
-            "Optional binomial label for species, with an optional subspecies. Only its form is "
-            "checked. Omitted from manifest.json when unstated."
+            "Optional binomial label for species, with an optional subspecies. A known name "
+            "must agree with the taxon id. Omitted from manifest.json when unstated."
         ),
     )
     curator: str | None = None
@@ -2399,13 +2403,24 @@ def compiler_release(stamp: str, *, allow_prerelease: bool) -> Version:
 
 
 def module_species(manifest: ModuleManifest) -> SpeciesResult:
+    """Read the species evidence from a manifest using the same rule as a registry card."""
+    return species_from_fields(
+        species=manifest.species,
+        genome_build=manifest.genome_build,
+        compiler_version=manifest.compilation.compiler_version,
+    )
+
+
+def species_from_fields(
+    *, species: int | None, genome_build: str, compiler_version: str | None
+) -> SpeciesResult:
     """Prefer a statement, then the legacy human default, then the assembly, else withhold."""
-    if manifest.species is not None:
-        return SpeciesResult(species=manifest.species, source="stated")
-    stamp = manifest.compilation.compiler_version
+    if species is not None:
+        return SpeciesResult(species=species, source="stated")
+    stamp = compiler_version
     if not stamp or not stamp.strip() or compiler_release(stamp, allow_prerelease=True).as_tuple < (0, 14, 0):
         return SpeciesResult(species=9606, source="pre_0_14_default")
-    assembly = ASSEMBLIES.get(manifest.genome_build)
+    assembly = ASSEMBLIES.get(genome_build)
     taxon = assembly.taxon if assembly is not None else None
     return SpeciesResult(species=taxon, source="genome_build" if taxon is not None else "unknown")
 

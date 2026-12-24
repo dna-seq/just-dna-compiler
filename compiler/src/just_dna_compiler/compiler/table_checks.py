@@ -675,8 +675,10 @@ def _check_phenotype_classes(studies: list[StudyRow]) -> list[str]:
     ]
 
 
-def _check_population_without_ancestry(studies: list[StudyRow]) -> list[str]:
+def _check_population_without_ancestry(studies: list[StudyRow], *, species: int | None) -> list[str]:
     """Count uncoded study lines in authored order without inferring ancestry from prose (RM557)."""
+    if species is not None and species != 9606:
+        return []
     missing = [
         f"{row.variant_key or 'module'} (PMID {cited_as(row.pmid, row.doi)})"
         for row in studies

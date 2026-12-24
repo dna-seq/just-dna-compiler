@@ -671,8 +671,8 @@ row whose `n_cases` exceeds its `sample_size` is refused. **`phenotype_class?`**
 **`ancestry?`** (RM328) — the 1000 Genomes superpopulation code(s) the estimate was measured in,
 multi-valued and closed over `VALID_SUPERPOPULATIONS` (`AFR`, `AMR`, `EAS`, `EUR`, `SAS`); a
 trans-ethnic study lists its codes, never `multi`, and `population` stays free text beside it.
-Text alone draws `population_without_ancestry` in both modes (RM557), which clears when `ancestry`
-lists the codes the paper states.
+Text alone draws `population_without_ancestry` in both modes (RM557) unless the module states a
+non-human species. The warning clears when `ancestry` lists the codes the paper states.
 `PgsRow.training_ancestry`'s set is now derived from the same constant plus `multi`.
 **`age_min?`/`age_max?`/`age_of?`** (RM329) — the age band an age-stratified estimate covers, in years
 (finite, ≥ 0; either bound may be empty for an open band), and whose age it is (`VALID_AGE_OF`:
@@ -3034,7 +3034,13 @@ consumer it is for.
 `species` is a positive integer NCBI taxon id, such as `9606` for human. `species_name` requires
 a stated id. Write a capitalized genus and lower-case epithet, optionally followed by a
 lower-case subspecies, with single spaces (`Homo sapiens`, `Canis lupus familiaris`).
-The label is checked for form only. A stated id other than `9606` contributes to
+Both models refuse a label that `spelling.SPECIES_NAMES` assigns to a different id (RM679).
+The table maps each assembly taxon to a set of exact scientific names: NCBI Taxonomy's
+scientific name and those of its synonyms that fit the label's form (read 2026-12-24). For dog,
+`Canis lupus familiaris`, `Canis familiaris` and four older synonyms name 9615. A well-formed
+name outside the table passes. Neither model infers an id from a label.
+
+A stated id other than `9606` contributes to
 `content_signature` even when the assembly implies the same id. The literal human id and
 an absent id hash alike, independently of the assembly table. The label never contributes.
 Neither field changes `artifact.digest`, which covers the parquet files.
@@ -3043,17 +3049,23 @@ Neither field changes `artifact.digest`, which covers the parquet files.
 species needs a newer reader to retain it. A 0.13 spec reader refuses the new fields and
 its manifest reader silently drops them. Reverse writes back only what the author stated.
 
-Omitting a key in the spec produces `missing_species` or `missing_genome_build` in either
-mode. The build defaults to `GRCh38`. Only a known assembly supplies a suggested taxon id.
+An unstated species draws `missing_species` in either mode. Only a known assembly supplies
+a suggested taxon id. Omitting the build draws `missing_genome_build` and defaults to
+`GRCh38` for a human or unstated species. For a stated non-human species the compiler
+refuses that default and asks for the assembly.
 
 `spelling.ASSEMBLIES` maps each exact build spelling to an `Assembly`. Its `taxon` is an
 integer, its `contigs` are the accepted names, and its `accession` identifies the NCBI
 Datasets v2 assembled-molecule report for each animal assembly (2026-12-24). The human
 sets follow the existing format contract and have no report accession here.
+For build comparisons use `ASSEMBLIES[build].same_as or build` on known builds.
+`Assembly.same_as` names the equivalent spelling `T2T-CHM13` for `T2T-CHM13v2.0`
+and is otherwise `None`. The manifest, reverse and `content_signature` keep the authored
+spelling. Changing it changes the signature.
 
 | Genome build | Taxon | Contigs |
 | --- | --- | --- |
-| `GRCh38`, `GRCh37`, `T2T-CHM13` | 9606 | 1–22, X, Y, MT |
+| `GRCh38`, `GRCh37`, `T2T-CHM13`, `T2T-CHM13v2.0` | 9606 | 1–22, X, Y, MT |
 | `ROS_Cfam_1.0` | 9615 | 1–38, X, Y, MT |
 | `UU_Cfam_GSD_1.0`, `CanFam3.1` | 9615 | 1–38, X, MT |
 | `F.catus_Fca126_mat1.0`, `Felis_catus_9.0` | 9685 | A1–A3, B1–B4, C1–C2, D1–D4, E1–E3, F1–F2, X, MT |
@@ -3072,6 +3084,9 @@ returns the folded member or raises `ValueError`. Pass `None` for the build to c
 before the module is known, or a build string to check the module's set.
 
 `manifest.module_species(manifest)` returns a `SpeciesResult` without changing the manifest.
+It calls `manifest.species_from_fields(*, species, genome_build, compiler_version)`.
+A registry card can call this function directly with the stated id or `None`, the stored
+build and the compiler stamp or `None`. Both entry points use the same precedence.
 `SpeciesResult.source` is bound to the four closed members of `VALID_SPECIES_SOURCES`
 (`species_source`). Read the first applicable row.
 
@@ -3083,7 +3098,7 @@ before the module is known, or a build string to check the module's set.
 | Neither supplies an id | `unknown` | `None` |
 
 `manifest.compiler_release(stamp, *, allow_prerelease)` reads a bare or package-prefixed
-compiler stamp and returns a `Version`. Only `module_species` passes `allow_prerelease=True`.
+compiler stamp and returns a `Version`. Only `species_from_fields` passes `allow_prerelease=True`.
 It counts `0.14.0rc1` and `0.14.0.dev2` as 0.14.0 when choosing the species rule.
 `release_records.release_version` passes `False` because a pre-release can lack corrections
 that shipped in the final release. Both it and `needs_recompile` refuse a pre-release with

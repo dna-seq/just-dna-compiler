@@ -320,6 +320,7 @@ Feature: The spec directory and the cells inside it
   # anchor: _validate_spec
   @code:missing_genome_build @actionable @both_modes
   Scenario: the author omitted the assembly
-    Given a module relying on the default genome build
+    Given a module relying on the default genome build, with a human or unstated species
     When the author validates or compiles it in either mode
     Then a warning says "missing genome_build" and shows the line to add
+    And a stated non-human species is refused instead, with one error listing the taxon's known assemblies (RM679)
