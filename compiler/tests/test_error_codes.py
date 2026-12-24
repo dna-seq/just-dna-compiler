@@ -1043,6 +1043,38 @@ def test_an_authored_contig_no_build_names_stays_a_rejected_row(tmp_path: Path) 
     assert validate_spec(spec).errors_summary == {"row_rejected": 1}
 
 
+@pytest.mark.parametrize(
+    ("chrom", "build", "code"),
+    [
+        ("GL000209.1", "GRCh38", "contig_not_in_build"),  # a scaffold only GRCh37 names
+        ("GL000209.1", "GRCh37", "row_rejected"),  # its own build's scaffold: refused as a scaffold
+        ("GL000194.1", "GRCh38", "row_rejected"),  # a scaffold both builds carry settles no build
+    ],
+)
+def test_an_authored_scaffold_is_a_wrong_build_only_when_another_build_alone_names_it(
+    chrom: str, build: str, code: str, tmp_path: Path
+) -> None:
+    """The row model refuses every scaffold in variants.csv, so this refusal arrives as a field error;
+    the loader codes it as the wrong build only where `sole_build_naming_contig` names another build."""
+    _write_csv(
+        tmp_path / "variants.csv",
+        [
+            {
+                "chrom": chrom,
+                "start": "1000",
+                "ref": "G",
+                "genotype": "G/T",
+                "state": "risk",
+                "conclusion": "c",
+            }
+        ],
+    )
+    _rows, errors, _ = load_csv_rows(
+        tmp_path / "variants.csv", VariantRow, "variants.csv", genome_build=build
+    )
+    assert [error_code(e) for e in errors] == [code], errors
+
+
 def test_a_contig_only_another_build_names_is_counted_as_not_in_the_build() -> None:
     """The site that was `contig_of_other_build` before the pm merged it: same fix, so the same code."""
     errors = _check_build_coordinates(

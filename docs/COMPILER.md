@@ -3016,7 +3016,9 @@ published artifact meets one.
   after `line N [column]`, says which. `module_spec_rejected` is the same for `module_spec.yaml`'s keys,
   a `species_name` the model refuses included. One row refusal is not `row_rejected`: a `chrom` some build
   names that the module's build lacks is `contig_not_in_build`, authored or filled, so a consumer looking
-  for a wrong build finds both; a contig no build names stays `row_rejected`.
+  for a wrong build finds both; that includes a scaffold only another build names (`GL000209.1` in a
+  GRCh38 module), which the row model refuses as a scaffold. A contig no build names, or a scaffold both
+  builds carry, stays `row_rejected`.
 - **Plain strings are accepted and withheld on.** `CompilationResult(errors=["..."])` has been legal since
   0.6; it gives an empty `errors_summary`. A channel holding some coded and some plain errors raises,
   because no emission site here builds a plain one. A message reformatted after it was built goes
@@ -3058,7 +3060,7 @@ build that adds it ("(RM679, on 0.14)", "(RM669)"); the walk names each at the m
 | `variant_position_inconsistent` | one variant key at two positions | Give the variant key one position across its rows. | `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
 | `variant_ref_inconsistent` | one variant key with two reference alleles | Give the position one reference allele across its rows. | `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
 | `conclusion_wording_conflict` | two wordings of one claim in one register | State one wording of the claim in that register. | `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
-| `contig_not_in_build` | a contig some build names and the module's build lacks, authored or filled by `resolution.csv` | Correct `chrom` or `genome_build`, or re-run `just-dna-enricher enrich` for the module's build when `resolution.csv` filled the contig. | `validate.py:_authored_contig_errors`, `variant_checks.py:_check_variant_contigs`, `variant_checks.py:_check_build_coordinates`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
+| `contig_not_in_build` | a contig the module's build lacks and another build names, authored or filled by `resolution.csv` | Correct `chrom` or `genome_build`, or re-run `just-dna-enricher enrich` for the module's build when `resolution.csv` filled the contig. | `load.py:load_csv_rows` (a scaffold only another build names), `validate.py:_authored_contig_errors`, `variant_checks.py:_check_variant_contigs`, `variant_checks.py:_check_build_coordinates`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
 | `coordinate_beyond_contig` | a position past the end of its contig on the build | Correct the position (often an un-lifted coordinate from another build), or declare the build the rows are on. | `variant_checks.py:_check_build_coordinates`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
 | `table_emptied_by_drop` | dropping unusable symbolic alleles would leave a table with no rows | Give the symbolic alleles their lengths, or remove the table. | `allele_checks.py:_emptied_table_errors` |
 | `rsid_withdrawn` | dbSNP withdrew the rsID and nothing places it; fatal in both modes | Remove the row, or re-key it onto a coordinate. | `resolution.py:withdrawn_key_refusals`, `validate.py:_validate_spec` (`resolution: …`), `resolution_step.py:resolve_variants` (`resolution: …`) |

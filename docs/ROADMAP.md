@@ -1585,7 +1585,8 @@ code in a test and holds COMPILER.md's table equal to it. The code table is in
 **The pm read the 64 codes and approved with changes (2026-12-24), all applied:** `contig_of_other_build`
 merged into `contig_not_in_build` (one fix, so one code), and `_authored_contig_errors` moved to it from
 `row_rejected`, since the row model accepted the contig and the build refused it (a contig in no build
-stays `row_rejected`); four renames, to name the finding rather than a topic, and MT is not a sex
+stays `row_rejected`, and the loader codes a scaffold only another build names, `GL000209.1` in a GRCh38
+module, as `contig_not_in_build` too, found by the code review); four renames, to name the finding rather than a topic, and MT is not a sex
 chromosome: `score_identity_outcome_count_invalid`, `score_outcome_reference_class_invalid`,
 `score_identity_term_extra_field`, `score_reference_non_autosomal`. Two codes added for sites other
 builds bring: `species_without_genome_build` (RM679, on the merged 0.14, after this branch's base) and

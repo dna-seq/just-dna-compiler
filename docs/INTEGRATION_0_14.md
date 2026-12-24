@@ -348,7 +348,7 @@ three published phrases keep working and carry `unresolved_positions`, `genome_b
 `catalog_terms_missing`. A host validating the keys reads `VALID_ERROR_CODES` from the format it pins,
 plus `VALID_WARNING_CODES` for a warning `strict` raised to an error. A contig some build names and the
 module's build lacks is `contig_not_in_build` whether the author wrote it or `resolution.csv` filled it;
-a contig no build names stays `row_rejected`.
+a contig no build names, or a scaffold both builds carry, stays `row_rejected`.
 
 ## Per-consumer check / change lists
 

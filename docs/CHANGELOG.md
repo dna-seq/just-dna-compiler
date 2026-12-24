@@ -53,7 +53,7 @@ published by phrase (S129, S213) carry the codes their tables name: `unresolved_
 `error_code`, `classify_errors`, `RETIRED_ERROR_CODES`. The code table is
 [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378): 65 codes after the pm's read. A contig some
 build names and the module's build lacks is `contig_not_in_build` whether authored or filled by
-`resolution.csv`; a contig no build names is `row_rejected`. `species_without_genome_build` and
+`resolution.csv`, a scaffold only another build names included; a contig no build names is `row_rejected`. `species_without_genome_build` and
 `haplotype_position_defining_and_open` are published for the sites RM679 and RM669 add. The set is left
 out of INTEGRATION_0_14 § 1's table, since no manifest, spec or verification field binds it.
 

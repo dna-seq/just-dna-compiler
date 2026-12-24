@@ -14,6 +14,7 @@ from just_dna_format.findings import CodedError
 from just_dna_format.integrity import content_signature as _content_signature
 from just_dna_format.normalize import strip_authority_keys
 from just_dna_format.spec import Defaults, ModuleSpecConfig, StudyRow, VariantRow, extract_pmids
+from just_dna_format.vrs import sole_build_naming_contig
 from pydantic import BaseModel, ValidationError
 
 from just_dna_compiler.compiler.binning_checks import _BINNING_TABLE_KINDS, _CITING_TABLE_KINDS
@@ -202,10 +203,29 @@ def load_csv_rows[T: BaseModel](
             except ValidationError as exc:
                 for err in exc.errors():
                     loc = " → ".join(str(x) for x in err["loc"])
-                    errors.append(
-                        CodedError("row_rejected", f"{file_label} line {line_num} [{loc}]: {err['msg']}")
-                    )
+                    text = f"{file_label} line {line_num} [{loc}]: {err['msg']}"
+                    if _names_another_builds_contig(row_model, err["loc"], err["input"], genome_build):
+                        errors.append(CodedError("contig_not_in_build", text))
+                    else:
+                        errors.append(CodedError("row_rejected", text))
     return rows, errors, []
+
+
+def _names_another_builds_contig(
+    row_model: type[BaseModel], loc: tuple[int | str, ...], cell: object, genome_build: str
+) -> bool:
+    """Whether a refused `chrom` cell is a contig only another build names (`GL000209.1` in a GRCh38
+    module), which is a wrong build and not a malformed row (RM378, the pm's read).
+
+    The row model refuses an unplaced scaffold whatever the build, so the refusal arrives here as a field
+    error. `vrs.sole_build_naming_contig` withholds on every name its tables cannot settle, so a contig no
+    build names, or one both builds carry, stays `row_rejected`. A table carrying its own `genome_build`
+    column (a sidecar) is loaded at the default build, so the module's build says nothing about its rows.
+    """
+    if loc != ("chrom",) or not isinstance(cell, str) or "genome_build" in row_model.model_fields:
+        return False
+    elsewhere = sole_build_naming_contig(cell)
+    return elsewhere is not None and elsewhere != genome_build
 
 
 #: The pre-0.5.1 spelling. Kept because it is imported across a package boundary and by consumers
