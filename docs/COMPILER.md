@@ -2307,7 +2307,7 @@ pseudoautosomal table and cannot tell whether two alleles are valid at that posi
 
 | Finding | Pinned fragment | Effect in both modes |
 |---|---|---|
-| `missing_species` | “missing species” | Suggest a line such as `species: 9615` for CanFam3.1. For an unknown build ask for the organism’s NCBI taxon id without suggesting a number. |
+| `missing_species` | “missing species” and “If the module was closed, run 'close' again after the edit. A module published before 0.14 needs no edit because it already reads as human.” | Suggest a line such as `species: 9615` for CanFam3.1. For an unknown build ask for the organism’s NCBI taxon id without suggesting a number. |
 | `missing_genome_build` | “missing genome_build” | Suggest `genome_build: GRCh38`. The default applies until the author states a build. |
 | `unknown_genome_build` | “unknown genome_build” | Warn once with the count and every known spelling, even with a stated species. A case-only match comes first as “did you mean” advice. A real unlisted assembly can still compile under `strict`. |
 | Conflicting taxon | “disagrees with genome_build” | Refuse a stated `species` that differs from the assembly's taxon. The message gives both ids. |

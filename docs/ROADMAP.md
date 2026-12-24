@@ -4345,6 +4345,10 @@ Pre-release stamps count as their release. An unreadable stamp is quoted in full
 The unknown-build warning lists every spelling and suggests a case match first.
 An unknown assembly supplies no suggested taxon id.
 
+**Built (2026-12-23, on the `0.14` branch).** For known and unknown builds, `missing_species`
+now tells authors to run `close` again after adding the key to a closed module. Modules
+published before 0.14 already read as human and need no edit. The closure rules are unchanged.
+
 **Residuals** RM664 (injected authority keys)
 
 ## RM653 — a published classification model cannot state a one-versus-rest fit, the probability below which it makes no call, or its accuracy per class

@@ -130,10 +130,26 @@ def test_known_builds_and_exact_spelling(tmp_path: Path) -> None:
         assert saved.species is None
 
 
-def test_missing_species_does_not_guess_a_taxon(tmp_path: Path) -> None:
-    spec = _spec(tmp_path / "spec", genome_build="unlisted")
-    for report in (validate_spec(spec), _compile(spec, tmp_path / "out").compilation):
-        assert "module_spec.yaml: missing species. Add the NCBI taxon id of your organism." in report.warnings
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("build", ["GRCh37", "CanFam3.1", "unlisted"])
+def test_missing_species_advises_when_to_close_again(tmp_path: Path, build: str, strict: bool) -> None:
+    spec = _spec(tmp_path / "spec", genome_build=build)
+    advice = (
+        "Add the NCBI taxon id of your organism."
+        if build == "unlisted"
+        else f"Add 'species: {spelling.ASSEMBLIES[build].taxon}' or the NCBI taxon id for your organism."
+    )
+    expected = (
+        f"module_spec.yaml: missing species. {advice} "
+        "If the module was closed, run 'close' again after the edit. "
+        "A module published before 0.14 needs no edit because it already reads as human."
+    )
+    checked = validate_spec(spec, strict=strict)
+    compiled = compile_module(spec, tmp_path / "out", strict=strict)
+    assert checked.valid and compiled.success, (checked.errors, compiled.errors)
+    saved = read_manifest(tmp_path / "out" / "manifest.json")
+    for report in (checked, compiled, saved.compilation):
+        assert expected in report.warnings
 
 
 def test_unknown_build_suggests_case_match_first(tmp_path: Path) -> None:

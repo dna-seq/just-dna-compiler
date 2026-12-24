@@ -140,7 +140,8 @@ A program that branches on one of these meets a value it did not know. No manife
 | `variants.csv: chrom must be one of 1-22, X, Y, MT, got: '30'` | `variants.csv line 2 [chrom]: Value error, chrom must be one of 1-22, X, Y, MT, got: 'chr30'` followed by the prefix, primary assembly and applicable build diagnosis. Each row quotes its own spelling. A filled coordinate retains the `variants.csv:` prefix and gains the same diagnosis. |
 | `variants.csv: chrom must be a contig of 'ARS-UCD2.0', got: '30'` | `variants.csv line 2 [chrom]: Value error, chrom must be a contig of 'ARS-UCD2.0', got: '30'` |
 | `chrom must be one of the known assembly contigs, got: '39'` | `chrom must be one of 1-22, X, Y, MT, got: '39'. A non-human module may also use the contigs of its genome_build.` The prefix and primary assembly advice follows. |
-| `missing species. Add 'species: 9606' or the NCBI taxon id for your organism.` on an unknown build | `missing species. Add the NCBI taxon id of your organism.` |
+| `module_spec.yaml: missing species. Add 'species: 9606' or the NCBI taxon id for your organism.` on GRCh37 | `module_spec.yaml: missing species. Add 'species: 9606' or the NCBI taxon id for your organism. If the module was closed, run 'close' again after the edit. A module published before 0.14 needs no edit because it already reads as human.` Other known builds use their own taxon id. |
+| On an unknown build, `missing species. Add 'species: 9606' or the NCBI taxon id for your organism.` and later `module_spec.yaml: missing species. Add the NCBI taxon id of your organism.` | `module_spec.yaml: missing species. Add the NCBI taxon id of your organism. If the module was closed, run 'close' again after the edit. A module published before 0.14 needs no edit because it already reads as human.` |
 | `Known spellings (15): e.g. … (+12 more)` | `Known spellings (15):` followed by every name, preceded by `did you mean 'GRCh38'?` for a case match such as `grch38`. |
 | `version must be MAJOR.MINOR.PATCH, got: '(marketplace-server)'` | `a compiler version stamp must end in MAJOR.MINOR.PATCH` with the entire stamp after `got:`. |
 | `whether this locus is diploid could not be decided. Outside PAR1/PAR2 …` on a non-human Y | `whether two alleles are valid here could not be decided.` Human advice stays unchanged. |
@@ -152,3 +153,15 @@ A re-derive or a re-run writes another value where 0.13 wrote one we no longer s
 A non-variant `chrom` cell spelled `chr23`–`chr38` or in cat style (`chrA1`, `a1`) now stores
 the folded member and can change `content_signature`, though no module in `reference_examples/`
 or `assets/` contains such a cell (RM666).
+
+## 2. Per-consumer check / change lists
+
+### Module authors and compiler operators (including just-module-creator)
+
+If you add `species` to a closed module, run `just-dna-compiler close <spec-dir>` again
+after the edit. A module published before 0.14 needs no edit because it already reads as human.
+
+### just-dna-registry (spec storage, catalog, serving)
+
+Leave modules published before 0.14 as they are. They already read as human.
+If an author adds `species` to a closed module, ask them to run `close` again after the edit.

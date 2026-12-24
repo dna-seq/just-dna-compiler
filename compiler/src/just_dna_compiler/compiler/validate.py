@@ -484,7 +484,9 @@ def _validate_spec(
             all_warnings.append(
                 CodedWarning(
                     "missing_species",
-                    f"module_spec.yaml: missing species. {advice}",
+                    f"module_spec.yaml: missing species. {advice} "
+                    "If the module was closed, run 'close' again after the edit. "
+                    "A module published before 0.14 needs no edit because it already reads as human.",
                 )
             )
         if "genome_build" not in config.model_fields_set:

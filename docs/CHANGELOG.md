@@ -41,6 +41,11 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM652: the missing species warning says when to close a module again (a minor, for 0.14)
+
+Validate and compile now tell authors to run `close` again if they add `species` to a closed
+module. A module published before 0.14 needs no edit because it already reads as human.
+
 ## 2026-12-23 — RM652: studies join animal variants across contig spellings (a minor, for 0.14)
 
 A dog study on `chr30` now joins the variant on `30`. All tables and coordinate keys use

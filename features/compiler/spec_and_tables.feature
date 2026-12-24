@@ -313,6 +313,8 @@ Feature: The spec directory and the cells inside it
     Given a module with no species statement
     When the author validates or compiles it in either mode
     Then a warning says "missing species" and suggests an id only for a known assembly
+    And it says "If the module was closed, run 'close' again after the edit."
+    And it says "A module published before 0.14 needs no edit because it already reads as human."
 
   # source: compiler/src/just_dna_compiler/compiler/validate.py
   # anchor: _validate_spec
