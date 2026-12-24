@@ -41,6 +41,16 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM676: SCHEMAS states how a `jdf1` coefficient is spelled, and prints the vector's bytes (a patch, for 0.13.2)
+
+SCHEMAS said a `jdf1` fingerprint renders numbers "in canonical decimal form", which reads as `0`, `1`
+and `0.00001`. The bytes hash Python's float repr: 0 and -0 are `0.0`, 1 is `1.0`, 0.00001 is `1e-05`,
+1e16 is `1e+16`, and `start` is a plain integer. A second implementation written from the old sentence
+got another digest for every score with a whole-number or very small weight. The paragraph now says how
+each slot is written and prints the pinned vector's exact bytes beside its digest; a test hashes those
+bytes from the page with plain SHA-256, so the page cannot drift from the pin. No digest changes:
+`jdf1` is frozen.
+
 ## 2026-12-24 — `v0.13.1`: format, compiler, enricher 0.13.1 (a patch, on `main`)
 
 **Cut on 2026-12-24** on `cut/0.13.1` off `main`, merged at `12949e7a`, **published** to PyPI on 2026-12-24 (the lead,
