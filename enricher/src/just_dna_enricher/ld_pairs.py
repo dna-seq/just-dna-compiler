@@ -81,6 +81,7 @@ from just_dna_enricher.net import (
     _json_text,
     _log_give_up,
     _log_retry,
+    _service_gate,
     attempt_floor,
     raise_if_retired,
     retry_if_transient,
@@ -162,7 +163,7 @@ class LdClient:
 
     def _pace(self) -> PacingGate:
         if self.gate is None:
-            self.gate = PacingGate(LD_MIN_INTERVAL)
+            self.gate = _service_gate(httpx.URL(self.endpoint).host, LD_MIN_INTERVAL)
         return self.gate
 
     def _http(self) -> httpx.Client:

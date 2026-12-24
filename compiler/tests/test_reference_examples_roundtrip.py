@@ -21,6 +21,7 @@ Three signatures, because they answer different questions and only one of them i
 * `artifact.digest` — the parquet bytes, hence row order and column types. The strictest of the three.
 """
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -124,6 +125,27 @@ def test_reference_example_round_trips_to_a_fixed_point(spec: Path, tmp_path: Pa
     # each row's key. So the exemption, derived from the declared build, is gone, and the projection
     # above compares the signature from the first lap on every example.
     assert _resolution_signature(first) == _resolution_signature(second)
+
+
+@pytest.mark.parametrize("one_shot", [False, True], ids=["set", "iterator"])
+def test_authority_strip_preserves_the_declared_build_and_defaults(tmp_path: Path, one_shot: bool) -> None:
+    """RM664: the registry key disappears on reverse, but the signature must hold from lap one."""
+    original = _EXAMPLES / "grch37_build"
+    spec = shutil.copytree(original, tmp_path / "stamped")
+    path = spec / "module_spec.yaml"
+    path.write_text(path.read_text().replace("module:\n", "module:\n  namespace: curator\n", 1))
+    assert not validate_spec(spec).valid
+
+    keys = {"namespace"}
+    first = compile_module(spec, tmp_path / "first", authority_keys=iter(keys) if one_shot else keys)
+    assert first.success and first.manifest, first.errors
+    reverse_module(tmp_path / "first", tmp_path / "reversed")
+    second = compile_module(tmp_path / "reversed", tmp_path / "second")
+    assert second.success and second.manifest, second.errors
+    assert (
+        first.manifest.content_signature == second.manifest.content_signature == content_signature(original)
+    )
+    assert first.manifest.artifact.digest == second.manifest.artifact.digest
 
 
 @pytest.mark.parametrize("spec", _specs(), ids=lambda p: p.name)

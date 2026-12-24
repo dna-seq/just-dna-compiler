@@ -811,7 +811,8 @@ def test_selected_keys_leave_unasked_gaps_unresolved_and_unanswered_recordings_i
             spec, tmp_path, resolver=resolver, rederive_subjects=selection, verify_written_only=True
         )
         assert resolver.asked == selection
-        assert result.reasked == result.rederived == []
+        assert result.reasked == []
+        assert result.rederived == []
         assert set(result.unresolved) == set(_ANSWERS) - {old.variant_key}
         assert _table(spec).read_bytes() == before
 

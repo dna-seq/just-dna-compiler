@@ -37,6 +37,7 @@ from just_dna_compiler.compiler import (
     validate_spec,
 )
 from just_dna_format.binning import RepeatAlleleRow
+from just_dna_format.layout import LICENSING_CSV, SOURCES_CSV, resolve_sidecar
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.pgx import PharmVariantRow
 from just_dna_format.sources import SourceRow
@@ -366,14 +367,14 @@ def test_an_uncorroborable_layer_is_never_an_orphan(layer: str) -> None:
     uncorroborable rather than stale — and for `literature` that is now unconditional (RM46), since
     `literature.csv`'s `source` names a bibliographic registry rather than a licensed source."""
     rows = [SourceRow(source="pubmed", layer=layer)]
-    assert _source_checks(rows, set()) == []
+    assert _source_checks(rows, set(), roster_name=LICENSING_CSV) == []
 
 
 def test_a_frequency_declaration_nothing_uses_still_warns() -> None:
     """The exemption is narrow by construction: `frequencies.csv` IS machine-written with a `source`
     column naming a licensed source, so a stale declaration there really is stale."""
     rows = [SourceRow(source="gnomad", layer="frequency")]
-    warnings = _source_checks(rows, set())
+    warnings = _source_checks(rows, set(), roster_name=LICENSING_CSV)
     assert any("no table in this module uses" in w for w in warnings)
 
 
@@ -725,3 +726,21 @@ def test_every_call_site_hands_the_pharm_rows_to_the_literature_checks(tmp_path:
     # row dropped.
     kept = pl.read_parquet(out / "literature.parquet")
     assert set(kept["pmid"].to_list()) == {grounding, _PGX_PMID}
+
+
+def test_both_roster_warnings_cap_names() -> None:
+    sources = sorted(
+        {
+            row["source"]
+            for spec in _EXAMPLES.iterdir()
+            if spec.is_dir() and (path := resolve_sidecar(spec, SOURCES_CSV)) is not None
+            for row in csv.DictReader(path.read_text().splitlines())
+        }
+    )
+    assert len(sources) > 3
+    rows = [SourceRow(source=name, layer="frequency") for name in sources]
+    for declared, used in ((rows, set()), ([], set(sources))):
+        (line,) = _source_checks(declared, used, roster_name=LICENSING_CSV)
+        assert f"{len(sources)} source(s)" in line
+        assert all(repr(name) in line for name in sources[:3])
+        assert all(repr(name) not in line for name in sources[3:])

@@ -220,6 +220,21 @@ Open, in order:
    pricing the interval (the registry polygon; their F316, the registry's S46). The refusal is RM610's rule; the lost
    estimate is **RM665**, a minor proposed (candidate 1: `ExpressionError.result`). Reporter told (654470204), pm/lead
    (654470320). Owed: the release that carries it once the pm sizes.
+0ba. **S258 answered 2026-12-23** (d2f37a93): module-creator's lead, on the maintainer's word to them ("clamp between even
+   minors"): may an odd minor move the contract? Conflicts with D24, so **desk #972** (three options, recommended 3: even
+   readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
+   **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
+   already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0bc. **0.14 early preview sent 2026-12-24 05:50 UTC** (D34, the person via the pm, 654583176): PREVIEW_0_14 at 99eb40de,
+   start commit 242dc246, to registry + module-creator (654583566) and lite via the secretary (654583625). All three
+   confirmed (654613558, 654613520, lite via genie 654584869); pm told. **0.13.1 published 2026-12-24**: notice sent to
+   all three, with module-creator's owed S255/S256/RM603 words (654613477, 654613568, 654613637); 0ax/0ay owed words done. just-prs asks a jdf1 test vector from us (654560668), passed to the pm.
+0bb. **S259 answered 2026-12-24** (ef9375fc filed, 514d71dc archived): module-creator (its #19), CPIC's IUPAC positions
+   skipped by the drafter, read as reference by lite's matcher. **RM669**, a minor proposed, medium (53 positions, 21
+   haplotypes, 5 genes on the cached snapshot); recommended a new optional open-positions table. Reporter told (654502680,
+   with RM665 sized 0.14 candidate 1 by the pm, 5f702938), pm/lead (654502804). Owed: the releases carrying RM665, RM669.
+   The 0.14 species heads-up (the pm, 654492548) went to lite through the secretary (654492874, relayed encrypted by it,
+   654493051) and to module-creator (654492982).
 0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.

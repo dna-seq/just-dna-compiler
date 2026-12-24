@@ -100,6 +100,13 @@ Use `--use` on the CLI. The default lookup reads `alphagenome_atlas` at layer `a
 a row no tool writes. Expression writes its row at `expression_effect`. Which row should supply
 a declaration for this check remains open in RM672.
 
+### Registry comparison text
+
+For `dbsnp_history`, read `KEY_COMPARES` for `merged.rs` and `unsupported.rs` (RM647). Both use the
+following `KeyCompare.described` wire text, compared byte for byte. The lane stays outside `REMOTE_LANES`.
+
+``as an rsID's number (`RS334` and `334` are 334)``
+
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.13 wrote one we no longer stand behind (Principle 3).
