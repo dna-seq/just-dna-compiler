@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 06:35 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 07:10 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -15,17 +15,13 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   moves at the cut). The pm's `docs/PREVIEW_0_14.md` and its nav line are removed at the 0.14 cut. build/014-rm652 and
   build/014-rm667 are pushed for -lite's preview.
 - **Per item, what is next** (2026-12-24 05:36 UTC):
-  - **The 0.13.1 cut** (worktree `.worktrees/0131-cut`, branch `cut/0.13.1`, locked): committed f23701ea (versions all
-    three 0.13.1, release record: warnings 2/24 declared RM636/RM649, derivation record resolution.csv RM602, INTEGRATION
-    § 1 0.13.1 section, coverage 40/40, 16 items moved to ROADMAP_HISTORY "# The 0.13.x patch line"). **Acceptance
-    running** (started 05:57 UTC). Then: gates line, merge into main, dists, `publish.sh gates`, push, CI, publish (D3), tag,
-    release, announce, merge main into 0.14. Clauses re-checked after the advisor (d12453ab: hfe not `carried`; RM664 needs
-    authority keys; no new public name; needs_recompile/needs_rederive run). pm/correspondence told to hold main
-    (654589398). The docs build is still owed by hand after the suite (acceptance ran with no --known-red, so it stops
-    at the gates-line tests). On the merge: re-run coverage, `check`, test_closure_residuals (main's 44c5fa95 touched
-    ROADMAP and RM_TOC_600_699).
-  - **RM676 built** (build/rm676, 31d760ff, pushed; worktree `.worktrees/rm676` locked): land on main right after the
-    cut's merge, as 0.13.2's first item; the pm told (654592397).
+  - **The 0.13.1 cut: merged into main (12949e7a, pushed 07:05 UTC), CI running** (run 51533034834). Acceptance: 12900
+    passed, 3 red fixed in 02508a4a (gates line; seven `none.`), reading tests 596 passed, docs strict green. Dists in
+    `data/interim/dist-0.13.1` (SHA256SUMS, GATES at 12949e7a). `publish.sh check 0.13.1 data/interim/dist-0.13.1
+    12949e7a2f8bc7e4e8e0d061da1b7afd308d587f`: all ok but CI. Then `publish.sh publish` (same args), tag v0.13.1 on
+    12949e7a, `gh release create v0.13.1 --notes-file data/interim/release/v0.13.1-notes.md` (filled), SHA-256 against
+    PyPI, announce, lift the hold (654589398), merge main into 0.14 (expect test_first_seen conflict), land RM676, file
+    rm533's F2. **No push to main while CI runs.**
   - **Keep 20068926, 242dc246, 29e8eb90 reachable on origin until 0.14 is published** (the pm, 654583925: D34's early
     preview page pins them): never delete build/014-rm652, build/014-rm667 or 0.14 on origin before then.
   - **014-rm652** ready for acceptance: the online `--rederive` refresh committed (343f69aa: `placement_agreement` back
