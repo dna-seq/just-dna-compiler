@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 02:57 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 03:21 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -15,17 +15,17 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   - **014-rm652** (re-verify 7ce00525): read 2026-12-24 02:58 UTC. Records back: 64 runs with subjects (47 before), the
     3 old findings back plus 15 new `dataset_currency` ones (sources released since); resolution moves are a refresh
     (0.14's `source_loci` column, `rsid_status` filled online). `test_verification_record` green (44). Synthetic record
-    dropped from `compiler/tests/test_warning_codes.py` (uncommitted until its test is green). Next: one Opus review of
-    r3+r4+A. Merge the three RM652 CHANGELOG entries into one at landing.
+    dropped (c4bb186f, 61 passed). Opus review of r3+r4+A running → `review-014-rm652-r3.md`. Merge the three RM652 CHANGELOG entries into one at landing.
   - **014-rm667** r4 Codex running (`items014/item-rm667-r4.md`: J model key set, L, K fail-closed + N, M keep cap, P,
     Q, O withdrawn); review r2 is `review-014-rm667-r2.md`. Lands after rm652.
   - **014-rm533** r4 Codex running (`items014/item-rm533-r4.md`: A no witness row, B → RM673 + known issue, C 4 of 13
     reworded → RM674, D rs56392308, E witness flags, G-I). The pm asked (654543445, wait:) whether RM673 ships with
-    RM533 in 0.14; default: after.
-  - **014-rm609** (r2 5d5c014a, raw, unread): read the diff against `item-rm609-r2.md`, then an Opus check (r1's review
-    is `review-014-rm609-r1.md`).
-  - **014-rm496** (r3 committed): the lead's whole `enricher/tests`+`schema/tests` run → `check-014-rm496-r3.txt`,
-    alive at 02:40 UTC (pgid 836495). Green → acceptance queue.
+    RM533 in 0.14: **ruled by the pm (8091abfd): RM673 is 0.14, blocks the cut**; fallback, the four mirrored sites leave
+    the drafter. RM674 → 0.16. Build RM673 as rm533 **round 5** in the same worktree once r4 is read (its fixtures).
+  - **014-rm609** (r2 5d5c014a): read, matches A-G; Opus check running → `review-014-rm609-r2.md`.
+  - **014-rm496** r3's whole enricher+schema run: 13 failed, all `test_client_exception_contract` (preprint listing
+    rows still expect a raise round 3 removed). r4 Codex running (`items014/item-rm496-r4.md`). Then the touched tests
+    → acceptance queue.
   - **014-rm668** (r2 433559be, touched tests green): acceptance queue, with rm658, once main is merged into 0.14.
   - **014-rm625** (r2 7f9bee1a, green): acceptance queue.
   - **RM672** (on main, ce4581f0; the pm's direction f27d01d2: both readers look at `expression.SOURCE_LAYER` first, then
