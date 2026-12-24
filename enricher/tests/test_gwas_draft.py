@@ -19,6 +19,7 @@ import polars as pl
 import pytest
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_compiler.compiler.validate import validate_spec
+from just_dna_enricher import drafting
 from just_dna_enricher.cli import app
 from just_dna_enricher.drafting import DRAFT_PROVIDERS
 from just_dna_enricher.gwas import GwasError, enrich_gwas
@@ -360,8 +361,9 @@ def test_the_stubs_do_not_compile(spec: Path, lane: Path) -> None:
     assert any("placeholder" in error for error in validation.errors)
 
 
-def test_filled_stubs_leave_a_module_wide_pass_nothing_to_add(spec: Path, lane: Path) -> None:
+def test_filled_stubs_give_a_module_wide_pass_the_rows_the_draft_wrote(spec: Path, lane: Path) -> None:
     draft_from_gwas(spec, gene="APOE", reference=lane)
+    drafted = {row.association_id: row.model_dump(exclude={"fetched_at"}) for row in _effects(spec)}
     rows = _variants(spec)
     for row in rows:
         row.update(genotype="C/C", state="risk", conclusion="filled by a person")
@@ -369,10 +371,25 @@ def test_filled_stubs_leave_a_module_wide_pass_nothing_to_add(spec: Path, lane: 
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    before = (spec / "gwas_effects.csv").read_bytes()
+    # Regenerated from scratch, so the merge cannot hide a different `variant_key` behind an id.
+    (spec / "gwas_effects.csv").unlink()
     opened = open_gwas_lane(lane)
     enrich_gwas(spec, client=opened.pass_client([r["rsid"] for r in rows]), dataset=_DATASET)
-    assert (spec / "gwas_effects.csv").read_bytes() == before
+    enriched = {row.association_id: row.model_dump(exclude={"fetched_at"}) for row in _effects(spec)}
+    assert enriched == drafted
+
+
+def test_the_licence_row_commits_with_the_stubs_or_neither_lands(
+    spec: Path, lane: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refused(*args: object, **kwargs: object) -> None:
+        raise GwasDraftError("licence write refused")
+
+    monkeypatch.setattr(drafting, "record_source_terms", refused)
+    with pytest.raises(GwasDraftError, match="licence write refused"):
+        draft_from_gwas(spec, gene="APOE", reference=lane)
+    assert not (spec / "variants.csv").exists()
+    assert not (spec / "gwas_effects.csv").exists()
 
 
 def test_the_licence_row_is_refused_before_any_stub(spec: Path, lane: Path) -> None:

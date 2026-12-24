@@ -274,7 +274,7 @@ class _ParquetLane:
         return out
 
     def gene_contexts(self, gene: str) -> list[GeneContext]:
-        found = self._contexts("lower(trim(gene)) = $probe", gene.strip().lower())
+        found = self._contexts("lower(trim(gene)) = $probe", gene_key(gene))
         return [context for context in found if gene_key(context.gene) == gene_key(gene)]
 
     def rsid_contexts(self, rsids: Sequence[str]) -> list[GeneContext]:
@@ -551,13 +551,13 @@ def draft_from_gwas(
     )
 
     spelling: dict[str, str] = {}
-    if gene is not None:
+    readings: dict[str, str] = {}
+    associations: list[LaneAssociation] = []
+    if trait_id is not None:
+        associations = lane.associations_for_trait(trait_id)
+    elif gene is not None:
         readings, spelling = _draw_gene(lane, gene, include_flank=include_flank, result=result)
         associations = lane.associations_for_rsids(sorted(readings)) if readings else []
-    else:
-        assert trait_id is not None
-        readings = {}
-        associations = lane.associations_for_trait(trait_id)
     result.associations = len(associations)
 
     survivors: set[str] = set()
