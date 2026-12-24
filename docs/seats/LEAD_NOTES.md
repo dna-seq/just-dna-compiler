@@ -39,6 +39,10 @@ tests then test and build fixes in parallel, rinse repeat". Full forward: build 
   only. **RM685 now 0.14 and holds the cut** (building, Opus, `.worktrees/014-rm685`; told to merge 0.14 in and
   test the RM683/RM684 interplay); RM686 is 0.15. RM683 part 1 merged (c14fcd78; its code conflict with RM684 in
   the enrich summary resolved by `_species_asked`, the RM684 reason empty when Ensembl's species was asked).
+  **RM378 built (18a3d9d9, pushed), held for the pm's read of its code table** (asked 654797254): 64 closed error
+  codes. At its merge, the walk (`compiler/tests/test_error_codes.py`) refuses every error site the sibling builds
+  added without a code (RM669's two appends at least): give each a code in the fix round, send the pm that delta.
+  A part-coded error channel raises a pydantic ValidationError (as RM131 for warnings), so run that test first.
   **RM608 built (547b9c95), held until RM607 lands**: then merge RM607, merge RM608, and point RM608's seam
   (`gwas_draft.open_gwas_lane`, `_ParquetLane`, `_LaneClient`, `GwasLane.pass_client`) at RM607's real reader
   (`_read_catalog`); reconcile `enrich_gwas(rsids=...)` (RM607's reviewer told to use RM608's exact signature). RM608's
