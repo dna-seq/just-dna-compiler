@@ -202,7 +202,10 @@ def open_gwas_catalog(reference: Path | None = None) -> GwasCatalogLane | None:
 
 #: Hash-joined on the probe (`@hash-the-probe`): one scan of the payload however many rsIDs are asked.
 _ASSOCIATIONS_QUERY = (
-    f"SELECT p.rsid AS asked, {', '.join(f'a.{c}' for c in ASSOCIATIONS_SCHEMA)} "
+    # DISTINCT ON the asked rsID and the association: an association linking the same rsID twice in
+    # `_links.snp` (none in the probed row groups, nothing in the export forbids it) is one record,
+    # or `strict`'s counts over unreadable effects would count it twice.
+    f"SELECT DISTINCT ON (asked, a.association_id) p.rsid AS asked, {', '.join(f'a.{c}' for c in ASSOCIATIONS_SCHEMA)} "
     f"FROM read_parquet(?) a JOIN (SELECT unnest(?::VARCHAR[]) AS rsid) p ON a.{LINKED_RSID_COLUMN} = p.rsid "
     "ORDER BY asked, a.association_id"
 )

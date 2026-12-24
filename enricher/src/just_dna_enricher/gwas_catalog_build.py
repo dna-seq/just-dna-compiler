@@ -371,7 +371,8 @@ def build_snapshot(out_dir: Path, *, source: Path | None = None, pin: str | None
                 source_release=release,
                 source_url=urls or None,
                 source_sha256=digests,
-                row_count=counts[GWAS_CATALOG_ASSOCIATIONS_FILE],
+                # The snapshot's total, as `SnapshotRelease` documents it; the per-file counts beside it.
+                row_count=sum(counts.values()),
                 row_counts=counts,
                 built_at=now_utc_iso(),
                 builder_version=version("just-dna-enricher"),

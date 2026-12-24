@@ -235,6 +235,7 @@ def test_the_build_keeps_every_association_and_reads_float32_as_published(tmp_pa
     assert release.row_counts == {
         p.name: pl.scan_parquet(p).select(pl.len()).collect().item() for p in (out / "data").glob("*.parquet")
     }
+    assert release.row_count == sum(release.row_counts.values())
 
 
 def test_the_contexts_are_reduced_to_ensembls_reading(tmp_path: Path) -> None:
@@ -545,6 +546,28 @@ def test_explicit_rsids_ask_only_those(tmp_path: Path, monkeypatch: pytest.Monke
     assert enrich_gwas(spec, offline=True, rsids=[]).rows == result.rows
     with pytest.raises(GwasError, match="explicit GWAS subjects"):
         enrich_gwas(spec, offline=True, rsids=["chr21:19483180"])
+
+
+def test_an_association_linking_one_rsid_twice_is_one_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing in the export forbids a repeated `_links.snp` entry; the reader and the pass see one record."""
+    source = release_tree(tmp_path)
+    raw = source / "experimental/parquet/associations.parquet"
+    records = _asset("parquet_associations.json")
+    doubled = next(r for r in records if r["association_id"] == _FLOAT32)
+    doubled["_links"]["snp"] = doubled["_links"]["snp"] * 2
+    pl.DataFrame(records, schema=ASSOCIATIONS_SCHEMA).write_parquet(raw)
+    out = tmp_path / "gwas_catalog"
+    gwas_catalog_build.build_snapshot(out, source=source)
+    lane = open_gwas_catalog(out)
+    assert lane is not None
+    found = read_associations(lane, ["rs1800562"])
+    ids = [r["association_id"] for r in found["rs1800562"]]
+    assert ids.count(_FLOAT32) == 1 and ids == sorted(ids)
+    monkeypatch.setenv(_LANE_VAR, str(out))
+    rows = enrich_gwas(_spec(tmp_path, rsids=("rs1800562",)), offline=True).rows
+    assert [row.association_id for row in rows].count(str(_FLOAT32)) == 1
 
 
 def test_the_lane_reader_hashes_its_probe(tmp_path: Path) -> None:
