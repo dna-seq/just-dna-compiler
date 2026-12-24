@@ -234,8 +234,9 @@ Open, in order:
    `post.py --issue N --upstream URL`, take both items. A background timer was set in this session; a new holder acts
    from this line. #996 needed `--override`: ask.py's not-a-question filter refuses this pattern; filed as kit #1801.
 0bf. **lite asked ETAs 2026-12-24** (654690230): the lead's (654690959) relayed (654691171): rm652 on 0.14 ~15:30 UTC,
-   rm667 ~17:30 UTC, 242dc246 still fine; 0.14.0 no earlier than ~12-29, likely early January. **Owed:** send lite the
-   species-merge commit when the lead posts it. The pm took the lead's 0.14.0 estimate as the one answer (654693636);
+   rm667 ~17:30 UTC, 242dc246 still fine; 0.14.0 no earlier than ~12-29, likely early January. Species merged: 0.14 tip
+   537133a5 sent to both lite seats (654765443, 654765472) as untested. **Owed:** confirm to both when the lead says its
+   first full run is green, naming the commit to move to. The pm took the lead's 0.14.0 estimate as the one answer (654693636);
    sent to lite (654694087). RM678 sized 0.13.2; curators told via module-creator (654694151).
 0be. **S262 and S263 answered 2026-12-24** (047dbafc): S262, just-prs's lead found the HIrisPlex README's eye blue
    0.858156 is 0.858155 by its intercepts; fixed in the README (131 tests of the example pass). S263 (forge #62), a
