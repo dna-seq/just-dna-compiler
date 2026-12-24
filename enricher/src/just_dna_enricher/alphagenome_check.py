@@ -62,6 +62,7 @@ from just_dna_enricher.lane_io import LaneInspectionError, parquet_files, readab
 from just_dna_enricher.licensing import (
     ALPHAGENOME_ATLAS_TERMS,
     ALPHAGENOME_AVI_TERMS,
+    LicenseRefusal,
     check_declared_use,
     effective_declared_use,
     overlaid_input_rows,
@@ -218,7 +219,7 @@ class VariantImpactResult:
     #: no answer), `absent_from_snapshot` (the local lookup found no score), `unplaced` (no allele
     #: to look up, see the warning for why). Five histories, five remedies, and none is a zero.
     #: Refinement can also name a specific failure: `no_client`, `ref_mismatch`, `refused` or `retired`.
-    #: `undeclared_use` means the Atlas needed a use declaration before it could be asked.
+    #: `not_permitted` means the terms did not allow asking the Atlas under the resolved use.
     unanswered: list[tuple[str, str]] = field(default_factory=list)
     #: Variants whose knot spans the threshold — computed offline, before any request.
     straddling: list[str] = field(default_factory=list)
@@ -594,10 +595,11 @@ def check_variant_impact(
     `threshold` is what makes the network leg possible at all: without one there is no question the
     local artifact cannot answer, so the pass stays entirely offline. With one, the knot table says
     — before any request — which variants sit inside an interval spanning it, and only those are
-    asked about. Atlas refinement requires a non-commercial `declared_use` from the caller or
-    the module's Atlas licence row. A commercial declaration raises `LicenseRefusal`. With no
-    declaration the comparison stops at the snapshot. When no client was supplied, `client_factory`
-    opens one only once the check has an allowed, bounded request to make.
+    asked about. Pass `declared_use="non_commercial"` for Atlas refinement under that use.
+    A commercial declaration raises `LicenseRefusal` before refinement. With no declaration the
+    comparison stops at the snapshot. When no client was supplied, `client_factory` opens one
+    only once the check has an allowed, bounded request to make. It must handle its own failures
+    and return None for no client. Exceptions from the factory propagate unchanged.
 
     `mode` is carried for the report and is **not** a severity ladder here. A model's score
     disagreeing with an author's expectation is not a `strict` matter; what `strict` still refuses is
@@ -728,9 +730,22 @@ def check_variant_impact(
     # the cap, even if the caller supplied a client.
     if not offline:
         use, declared_from = effective_declared_use(spec_dir, ALPHAGENOME_ATLAS_TERMS, declared_use)
-        refusal = check_declared_use(ALPHAGENOME_ATLAS_TERMS, use)
+        try:
+            refusal = check_declared_use(ALPHAGENOME_ATLAS_TERMS, use)
+        except LicenseRefusal as exc:
+            if declared_from is None:
+                raise
+            raise LicenseRefusal(f"Commercial use read from {declared_from}. {exc}") from exc
         if refusal is not None:
-            result.unanswered.extend((label, "undeclared_use") for label in result.straddling)
+            # The check writes no licence row. Give advice for this run only, keeping the gate's
+            # explanation intact for unknown terms, which no declaration can clear.
+            if ALPHAGENOME_ATLAS_TERMS.commercial_use is False:
+                refusal = (
+                    f"{ALPHAGENOME_ATLAS_TERMS.source} forbids sale and no use was declared. "
+                    "Pass --use non-commercial if that describes your use for this run "
+                    f"({ALPHAGENOME_ATLAS_TERMS.license_url})."
+                )
+            result.unanswered.extend((label, "not_permitted") for label in result.straddling)
             result.warnings.append(f"Atlas not asked about {len(requests)} straddling allele(s). {refusal}")
             return _attest(
                 result,

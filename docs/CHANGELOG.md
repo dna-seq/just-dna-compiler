@@ -43,11 +43,12 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-24 — RM668: Atlas refinement requires a declared non-commercial use (a minor, for 0.14)
 
-`check_variant_impact` and `alphagenome check` now take the Atlas use from `declared_use`
-(`--use`) or the module's Atlas annotation licence row. Without a declaration the check
-reports the local AVI comparison in full and warns once about the alleles it could not ask
-about. Each stays `straddles` at the snapshot tier with reason `undeclared_use`.
-A commercial declaration refuses refinement before any request.
+Declare the Atlas use with `declared_use` on `check_variant_impact` or `--use` on
+`alphagenome check`. Without a declaration an online check still reports the full local AVI
+comparison and warns once if any intervals straddle the threshold. Each such allele stays
+`straddles` at the snapshot tier with reason `not_permitted`, matching the verification skip.
+A commercial declaration raises `LicenseRefusal` before refinement and the refusal names
+the licence file if the check read the declaration there.
 
 ## 2026-12-23 — RM658: each scored allele reports its side of a PHRED threshold (a minor, for 0.14)
 

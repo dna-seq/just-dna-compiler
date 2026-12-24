@@ -7814,12 +7814,13 @@ whose body catches an ancestor of a type its decorator retries. It walks the pac
 client roster on purpose: both offenders sat in `test_client_exception_contract.py`'s `exempt` set, and
 a guard that iterates a roster inherits the roster's exemptions.
 
-**`alphagenome check` raises `VariantImpactError` only** (RM193), the pass half of the pair above — a
-consumer calls the pass, so this is the type to write in an `except`. There is deliberately no
-`VariantImpactUnavailable`: the pass has no run it cannot complete.
-Note that a *transport* failure inside it is neither: the pass records the variant as
-`unreachable` and produces no finding, because a service that did not answer has said nothing about
-the caller's data.
+**Callers of `check_variant_impact` (`alphagenome check`) catch two independent exceptions.**
+`VariantImpactError` covers structural errors and the refinement cap (RM193). When an online
+check would ask the Atlas, a commercial declaration raises `licensing.LicenseRefusal` before
+any request (RM668). There is no `VariantImpactUnavailable`. A transport failure during scoring
+leaves the variant `unreachable` and produces no finding, because a service that did not answer
+has said nothing about the caller's data. Exceptions from a caller's `client_factory` propagate
+unchanged.
 
 **The Atlas client has its own ladder, and it is a client rather than a pass** (RM192). It is listed
 apart because its third arm is not a failure at all:
@@ -7898,7 +7899,7 @@ and `EnsemblResolver` are the latter, and are exempt from the contract suite for
 | module | base type | narrowed by |
 |---|---|---|
 | `acmg` | `AcmgSfError` | `AcmgListUnavailable`, `AcmgRetired` (under the one before it; a 410, RM361) |
-| `alphagenome_check` | `VariantImpactError` | — |
+| `alphagenome_check` | `VariantImpactError`, `licensing.LicenseRefusal` (commercial Atlas refinement) | — |
 | `assertions` | `ClinicalAssertionError` | — |
 | `civic_citations` | `CivicCitationsError` | — |
 | `clingen` | `ClinGenError` | `ClinGenUnavailable`, `ClinGenRetired` (under the one before it; a 410, RM361) |
@@ -9069,7 +9070,7 @@ get two names, or one source's outage writes a skip against the other's
 (`@one-registrys-outage-may-not-speak-for-another`). Reports, never repairs. Mostly offline: without
 `--threshold` there is no question the local snapshot cannot answer, so the live leg is the exception
 rather than the path. The pass raises `VariantImpactError` for structural errors and
-`licensing.LicenseRefusal` for a commercial Atlas request. A transport failure returns an
+`licensing.LicenseRefusal` for a commercial Atlas request. A transport failure during scoring returns an
 `unreachable` reason.
 
 The check uses the chromosome, position, REF and first ALT authored in `variants.csv`. If any
@@ -9099,18 +9100,23 @@ The sides and refined scores stay on the result and in command output. The lists
 `straddling` and `refined` keep the authored labels, including the rsID when a placement supplied
 the coordinates.
 
-**Atlas use (0.14, RM668).** When an online check needs to refine an interval, it resolves
-`declared_use` just as `enrich_expression` does. An explicit `--use non-commercial` or
-`--use commercial` takes precedence. With `--use unstated` (the default), the check reads the
-module's `alphagenome_atlas` licence row at layer `annotation`. A declaration for the AVI snapshot
-does not cover the Atlas. Without a threshold, every use gives the same local check.
+**Atlas use (0.14, RM668).** Declare the use for this run with `--use` or the Python argument
+`declared_use`. The check records no declaration. An explicit commercial or non-commercial use
+takes precedence. With `unstated` (the default), the check and `enrich_expression` both look
+for `alphagenome_atlas` at layer `annotation`. No tool writes that row. Expression writes at
+`expression_effect`, which the check does not read. RM672 leaves open which licence row should
+supply a declaration for refinement. A declaration for the AVI snapshot does not cover the Atlas.
+Without a threshold, every use gives the same local check.
 
 - With `declared_use="non_commercial"`, the check can ask the Atlas up to `refinement_cap`.
   The CLI passes a `client_factory` that opens a client only after the check finds straddling
   alleles and checks the licence and cap. A supplied `client` takes precedence over the factory.
+  A factory must handle its own failures and return `None` for no client (`no_client`).
+  A transport exception it raises reaches the caller unchanged.
 - With no declaration, the check keeps every snapshot side, warns once with the number of
   straddling alleles and records the skip as `not_permitted`. The cap does not apply.
-- A commercial declaration refuses refinement before the client opens.
+- A commercial declaration raises `licensing.LicenseRefusal` before the client opens. If the
+  declaration came from a licence file, the refusal names the file.
 
 An explicit `--offline` keeps the offline path and its cap check. Exceeding the cap raises before
 any request or attestation. In that case `VariantImpactError.result` holds the snapshot result
@@ -9123,7 +9129,7 @@ leave `result` at `None`.
 | --- | --- | --- |
 | `unplaced` (0.13) | The check had no complete authored site and could place no ALT named by the genotype. It could not ask the snapshot. | Read the placement warning below. |
 | `absent_from_snapshot` | The check looked up an allele and found no local score. | Check the snapshot's coverage of that allele. |
-| `undeclared_use` (0.14) | The Atlas was never asked. The allele stays `straddles` at tier `snapshot`. | Pass `--use non-commercial` if it describes your use. |
+| `not_permitted` (0.14) | The Atlas was never asked. The allele stays `straddles` at tier `snapshot`. | Pass `--use non-commercial` if it describes your use. |
 | `offline` | The threshold needed refinement and the run made no request. | Run online if the interval is insufficient. |
 | `unreachable` | The Atlas did not answer. | Retry later. |
 | `not_scored` | The Atlas supplied no usable score. | Leave the score unknown. A zero is a measured score. |

@@ -203,7 +203,7 @@ def alphagenome_check_(
         "--use",
         help=(
             "Declared use: unstated|non-commercial|commercial. Atlas refinement requires "
-            "--use non-commercial or a non-commercial declaration on the module's Atlas licence row. "
+            "--use non-commercial. "
             "Without a declaration the check reports the local AVI intervals."
         ),
     ),

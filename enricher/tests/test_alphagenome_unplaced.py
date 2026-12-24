@@ -143,7 +143,7 @@ def test_unanswered_reasons_across_placement_lookup_and_refinement(tmp_path: Pat
         "unplaced",
         "absent_from_snapshot",
         "offline",
-        "undeclared_use",
+        "not_permitted",
         "unreachable",
         "not_scored",
         "no_client",

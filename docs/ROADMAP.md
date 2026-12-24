@@ -4642,11 +4642,13 @@ tier's one non-commercial fetch with no gate.
 **Built (2026-12-24, on the `0.14` branch).** The check resolves `declared_use` from the caller
 or the Atlas annotation licence row, as expression does. The CLI takes `--use` and opens its client
 only for a permitted refinement within the cap. Without a declaration the online check keeps the
-whole AVI comparison, names each unasked allele with `undeclared_use` and warns once. A commercial
-declaration refuses refinement. No threshold still means a local check. No score is stored and no
-closed vocabulary changed.
+whole AVI comparison, names each unasked allele with `not_permitted` to match the verification
+skip and warns once. A commercial declaration raises `LicenseRefusal`, naming the licence file
+when it supplied the declaration. No threshold still means a local check. The check stores
+neither scores nor declarations. No closed vocabulary changed. The lookup still misses the
+`expression_effect` row that expression writes.
 
-**Residuals** to file: reconcile the Atlas declaration layer expression writes with the one both passes read. Correct the exception contract's `VariantImpactError`-only claim for commercial use.
+**Residuals** RM672
 
 # Not format scope
 

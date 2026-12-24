@@ -17,7 +17,7 @@ from just_dna_enricher.atlas_client import (
     AtlasUnavailable,
 )
 from just_dna_enricher.cli import alphagenome_commands
-from just_dna_format.layout import VERIFICATION_JSON
+from just_dna_format.layout import SOURCES_CSV, VERIFICATION_JSON, resolve_sidecar, sidecar_spellings
 from just_dna_format.verification import read_verification
 from just_dna_format.vocab import VALID_DECLARED_USE
 from typer.testing import CliRunner
@@ -286,7 +286,7 @@ def test_invalid_threshold_vocabulary() -> None:
 
 
 @pytest.mark.parametrize("cap", [1, ac.DEFAULT_REFINEMENT_CAP])
-def test_undeclared_use_keeps_the_whole_snapshot(avi: Path, tmp_path: Path, cap: int) -> None:
+def test_not_permitted_keeps_the_whole_snapshot(avi: Path, tmp_path: Path, cap: int) -> None:
     rows = _rows_at(avi, straddling=True) + _rows_at(avi, straddling=False)
     spec = _module(tmp_path, rows)
     scores = ac.read_local_scores(avi, ac.load_module_variants(spec))
@@ -299,13 +299,14 @@ def test_undeclared_use_keeps_the_whole_snapshot(avi: Path, tmp_path: Path, cap:
     assert not stub.calls and not result.refined and not result.findings
     assert set(result.decided) == set(scores)
     assert result.straddling == expected
-    assert result.unanswered == [(label, "undeclared_use") for label in expected]
+    assert result.unanswered == [(label, "not_permitted") for label in expected]
     assert {(s.variant, s.side, s.tier, s.phred) for s in result.sides} == {
         (key, _expected(score), "snapshot", None) for key, score in scores.items()
     }
     (warning,) = result.warnings
     assert f"Atlas not asked about {len(expected)} straddling allele(s)" in warning
-    assert "no use was declared" in warning and "--use non-commercial" in warning
+    assert "forbids sale and no use was declared" in warning and "--use non-commercial" in warning
+    assert licensing.ALPHAGENOME_ATLAS_TERMS.license_url in warning
     (record,) = read_verification(spec / VERIFICATION_JSON).records
     assert (record.skipped, record.detail) == ("not_permitted", warning)
 
@@ -342,6 +343,52 @@ def test_commercial_use_refuses_before_refinement(avi: Path, tmp_path: Path) -> 
     assert not stub.calls and not (spec / VERIFICATION_JSON).exists()
 
 
+@pytest.mark.parametrize("filename", sidecar_spellings(SOURCES_CSV))
+def test_commercial_refusal_names_the_licence_file(avi: Path, tmp_path: Path, filename: str) -> None:
+    spec = _module(tmp_path, _rows_at(avi, straddling=True))
+    (spec / filename).write_text("source,layer,declared_use\nalphagenome_atlas,annotation,commercial\n")
+    with pytest.raises(licensing.LicenseRefusal, match="commercial declaration") as caught:
+        ac.check_variant_impact(spec, reference=avi, threshold=STRADDLED_THRESHOLD, client_factory=_no_atlas)
+    assert f"Commercial use read from {filename}" in str(caught.value)
+    assert not (spec / VERIFICATION_JSON).exists()
+
+
+def test_skip_advice_declares_use_for_this_run(avi: Path, tmp_path: Path) -> None:
+    spec = _module(tmp_path, _rows_at(avi, straddling=True))
+    result = ac.check_variant_impact(spec, reference=avi, threshold=STRADDLED_THRESHOLD)
+    (warning,) = result.warnings
+    assert "--use non-commercial if that describes your use for this run" in warning
+    assert "to record a declaration" not in warning
+    assert resolve_sidecar(spec, SOURCES_CSV) is None
+
+
+def test_factory_failure_propagates_unless_the_factory_handles_it(avi: Path, tmp_path: Path) -> None:
+    spec = _module(tmp_path, _rows_at(avi, straddling=True))
+    failure = AtlasUnavailable("connection failed")
+
+    def connect() -> ac.ImpactClient:
+        raise failure
+
+    with pytest.raises(AtlasUnavailable) as caught:
+        ac.check_variant_impact(
+            spec,
+            reference=avi,
+            threshold=STRADDLED_THRESHOLD,
+            declared_use="non_commercial",
+            client_factory=connect,
+        )
+    assert caught.value is failure
+    result = ac.check_variant_impact(
+        spec,
+        reference=avi,
+        threshold=STRADDLED_THRESHOLD,
+        declared_use="non_commercial",
+        client_factory=lambda: None,
+    )
+    assert result.straddling
+    assert result.unanswered == [(label, "no_client") for label in result.straddling]
+
+
 @pytest.mark.parametrize("use", ["unstated", "commercial"])
 def test_cli_use_blocks_client(avi: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, use: str) -> None:
     spec = _module(tmp_path, _rows_at(avi, straddling=True))
@@ -355,9 +402,10 @@ def test_cli_use_blocks_client(avi: Path, tmp_path: Path, monkeypatch: pytest.Mo
     run = CliRunner().invoke(alphagenome_commands.alphagenome_app, args)
     if use == "commercial":
         assert run.exit_code == 1 and "commercial declaration" in run.stderr
+        assert "read from sources.csv" not in run.stderr
     else:
         assert run.exit_code == 0, run.exception
-        assert "undeclared_use" in run.stdout and "straddles snapshot" in run.stdout
+        assert "not_permitted" in run.stdout and "straddles snapshot" in run.stdout
         assert "--use non-commercial" in run.stderr
 
 
