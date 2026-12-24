@@ -3861,6 +3861,35 @@ starts with `_`, and to any imported module path with a `_`-prefixed segment; pr
 
 **Residuals** none yet.
 
+## RM678 — a file in the spec directory that the format does not carry passes validate and compile with nothing said, and is missing from what the registry serves
+
+**Severity** low · **Status** open — **a patch, proposed** (S261, the forge's issue #61, raised by antonkulaga for just-dna-curation, 2026-12-24, at v0.13.1; the pm sizes) · **Owner** compiler (`validate`, `compile` reports) · *related* S16, `@misspelled-tables`, `@roster-is-as-wide-as-the-tables-it-reads`, `@publisher-allowlist-derived`
+
+**What happens.** A spec directory may hold files the format does not know (S16, `@misspelled-tables`): curation notes,
+a registry's receipt. None is read, hashed or in `artifact.files`, so none moves a digest, and the publisher's allowlist
+(derived from what the manifest attests, plus the README and logo `manifest.readme` and `manifest.logo` name) never
+uploads one. That is the contract and stays. What the report adds: nothing in either run says so. The curators placed
+a heritability table there (S260), saw validate and compile green and the content signature unchanged, and told other
+teams to read a file the registry then answered 404 for. Only `.csv` and `.json` names one small edit from a known
+table get a word (`_check_misspelled_tables`).
+
+**Why a warning per unknown file was refused before, and still is.** The tolerance exists for files an author keeps on
+purpose; a warning on each of them fires on every module that keeps notes, under both modes and in the manifest's
+published warnings, and a warning that always fires stops being read (the S16 entry's own argument).
+
+Candidates:
+
+1. **A roster, not a finding** (recommended). `validate` and `compile` name, once, the files in the spec directory
+   (and `derived/`) that are neither read nor carried: "not carried into the artifact and not uploaded: notes.md,
+   heritability.csv". Logged at info level and returned in the report's own field, never a `Finding`, never a warning
+   code, never in the manifest, so the tolerance and every digest stay as they are. The names come from the same
+   derived set `_KNOWN_SPEC_FILES` and `README_CANDIDATES`/`LOGO_EXTENSIONS` give, so a new table kind cannot be listed
+   as uncarried. Cost: a report field is a public name, so its shape wants settling once; and a line an author sees on
+   every run of a module with notes.
+2. **A warning per unknown file, no code.** Refused: above.
+3. **Docs only** (the FAQ and COMPILING say an unknown file does not travel). Cost: the author in the report read the
+   docs' signal, two green runs, not the docs; nothing at the step they were looking at would change.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
