@@ -429,3 +429,36 @@ enricher refuses to write human facts into another species' module), all in 0.14
 key is warned, not refused. Rejected: refusing it now, which would invalidate every spec that validates today (Principles 3
 and 8; it can come at 1.0); and the field alone, since a dog module could then not name chromosome 30 and would be given
 human gene scores. Not promised: looking up a non-human variant or position, which is RM15.
+
+## D32 — 0.14 is published by the seats, once its cut and audit pass (2026-12-24)
+
+The person, in the pm's session: "you have a grant to publish 0.14 as soon as 0.14 cut+audit passes". So 0.14.0 goes to PyPI
+without a further word from them. The lead publishes, as it does the fix releases (D3); the pm says when the audit has
+passed. Read by the pm as: both review rounds over the whole 0.14 branch done, every class placed as blocking fixed, and
+acceptance, the sweep, CI and the publish gates green on the merged cut. A red check or an open blocking class holds the
+publish. This is for 0.14 only: later even minors stay the person's to publish. Amends D30's last clause. Rejected: waiting
+for the person at the cut, the usual rule for an even minor.
+
+## D33 — an odd (fix) minor may move the contract; consumers pin one minor at a time (2026-12-24)
+
+The person, on [desk #972](https://github.com/fogbank-isles/desk/issues/972): "A: 2"; and, as just-module-creator's
+liaison relays their words: "clamping should be as it were. Between two minors." So an odd minor may add a field to a strictly read model
+or a member to a closed list (warning codes included), as D24 sends minor-sized fixes to it, and a consumer pins one
+minor at a time; the registry keeps refusing a client one minor away. Why: D24's fix minor exists to carry exactly such
+surface changes, and the window at each minor where registry and clients refuse each other until both move is the
+accepted cost. Asked by S258 (just-module-creator's lead); just-dna-registry withdrew its matching S47. Rejected: odd
+minors contract-stable with a CI check against the even tag (option 1, moving D24's fixes a release later), and even
+readers taught to tolerate the next odd minor's optional fields and members (option 3, the seat's recommendation; a
+feature of its own, and readers lose the strict guard against a misspelled field).
+
+## D34 — 0.14's consumers get an early preview page now, before the last planned merge (2026-12-24)
+
+The person, in the pm's session: "I assume rm673 doesn't change integration path much, so it's a good time to give all
+concerned parties below (-registry -creator -lite) a doc to build preview branches." So `docs/PREVIEW_0_14.md`
+goes to the three by the correspondence seat today, naming what is on the `0.14` branch, what is built and in review, and
+what is not built, each with the commit to install. Reports go through the pm's triage until the cut, as D25 says.
+
+It amends D25 for 0.14 only: the preview opens before the last planned feature merges. The INTEGRATION file keeps its
+deadline and is sent then as the complete note, and the page is removed at the cut. Why: the three meet the species
+change (D31) whatever else lands, and it is theirs to build for. Rejected: waiting for the last merge, which holds the
+consumers' work behind items they do not touch.

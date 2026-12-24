@@ -426,7 +426,7 @@ class LiteratureResult:
     quotes_found: int = 0
     quotes_checked: int = 0  # quotes a retrieved text settled
     quotes_unchecked: int = 0  # unretrievable + never examined
-    quotes_unexamined: int = 0  # authored after the sidecar pinned the row
+    quotes_unexamined: int = 0  # authored after the sidecar pinned the row, or no row could be fetched
     quotes_without_pmid: int = 0  # quotes on `pmid=NONE` study rows, which no PMID reaches (RM336)
     citations_without_pmid: int = 0  # `pmid=NONE` rows on any citing table: cited by DOI alone (RM336)
     doi_citations: list[DoiCitation] = field(default_factory=list)  # what this run asked about them (RM349)
@@ -489,6 +489,10 @@ class LiteratureResult:
         parts.extend(_fulltext_gap_details(self))
         return "; ".join(parts)
 
+    def _missing_pins(self) -> bool:
+        """A withheld summary may leave no row at all, so a stale pin cannot explain every gap."""
+        return bool(set(self.cited) - {row.pmid for row in self.rows})
+
     def _pmid_coverage(self) -> str:
         """The coverage sentence for the quotes a PubMed id reaches, as it read before RM349."""
         if not self.fulltext_requested:
@@ -509,10 +513,15 @@ class LiteratureResult:
                 f"{unretrievable} with nothing retrievable (or only an abstract, where a miss is not "
                 f"a verdict)"
             )
-        if self.quotes_unexamined:
+        if self.quotes_unexamined and not self._missing_pins():
             parts.append(
                 f"{self.quotes_unexamined} not looked up, because literature.csv pins their citation "
                 f"at another quote count — re-run the pass online to re-derive it"
+            )
+        elif self.quotes_unexamined:
+            parts.append(
+                f"{self.quotes_unexamined} not looked up because there was no matching literature row "
+                f"for the current quote count — re-run the pass online"
             )
         return "; ".join(parts)
 
@@ -1776,7 +1785,7 @@ def enrich_literature(
     }
     fetched_at = now_utc_iso()
     result = LiteratureResult(
-        rows=[row for row in existing.values() if row.pmid not in stale_pins],
+        rows=list(existing.values()),
         mode=mode,
         cited=sorted(citations, key=int),
         quotes_authored=authored_total,
@@ -1801,6 +1810,7 @@ def enrich_literature(
     result.doi_citations = [
         DoiCitation(doi=key, quotes_authored=_quote_count(doi_cited[key])) for key in sorted(doi_cited)
     ]
+    unanswered: list[str] = []
     if wanted or titled or reask or ask_dois:
         owned_eutils = eutils is None
         client = eutils or EutilsClient()
@@ -1814,6 +1824,23 @@ def enrich_literature(
             if owned_eutils:
                 client.close()
 
+        # A withheld summary cannot replace a pin, even one due for a new quote count.
+        # Keep the cited set intact so the attestation still counts unanswered questions.
+        unanswered = sorted(set(wanted + titled) - summaries.keys(), key=int)
+        if unanswered:
+            logger.warning(
+                "PubMed left %d PMID(s) unanswered: %s. No new literature row for them. "
+                "Re-run the pass to retry.",
+                len(unanswered),
+                examples(unanswered),
+            )
+            wanted = [pmid for pmid in wanted if pmid in summaries]
+            titled = [pmid for pmid in titled if pmid in summaries]
+            # Fulltext retries and supplement backfills use the pin independently of its title.
+        replaced = stale_pins.intersection(summaries)
+        if replaced:
+            result.rows = [row for row in result.rows if row.pmid not in replaced]
+
         owned_epmc = europepmc is None
         epmc = europepmc or EuropePmcClient()
         owned_crossref = crossref is None
@@ -1826,7 +1853,7 @@ def enrich_literature(
         try:
             indexed = _lookup_with_backfill(epmc, wanted, backfill, fetched_at)
             for pmid in wanted:
-                summary = summaries.get(pmid, {})
+                summary = summaries[pmid]
                 exists = not is_missing(summary)
                 ids = _identifiers(summary)
                 epmc_record = indexed.get(pmid, {})
@@ -1950,7 +1977,7 @@ def enrich_literature(
             for pmid in titled:
                 if _quote_is_the_title(
                     [s for s in citations[pmid] if s.provenance_quote or s.provenance_regex],
-                    summaries.get(pmid, {}),
+                    summaries[pmid],
                 ):
                     result.titles_as_quotes.append(pmid)
             if ask_dois:
@@ -1995,6 +2022,11 @@ def enrich_literature(
     _compare_identifiers(result, citations)
     logger.info("Literature: %s", result.coverage)
 
+    if mode == "strict" and unanswered:
+        raise LiteratureUnavailable(
+            f"strict literature enrichment: PubMed left {len(unanswered)} PMID(s) unanswered: "
+            f"{examples(unanswered)}. Retry the pass."
+        )
     if mode == "strict" and result.missing:
         raise LiteratureEnrichmentError(
             f"strict literature enrichment: PubMed has no record of {len(result.missing)} cited "
@@ -2213,9 +2245,9 @@ def _tally_quotes(result: LiteratureResult, citations: dict[str, list[StudyRow]]
     reached over, and the rest is unchecked — for one of **two** reasons that must not be rendered as
     one sentence, since only the second is about the article being unreadable.
 
-    * `quotes_unexamined` — the pinned row does not describe the quotes the module carries now.
-      Since RM277 an online run re-fetches such a row before this tally, so the arm is a guard: it
-      fires only if a stale pin reaches the tally anyway. Calling that "no fulltext could be
+    * `quotes_unexamined` — there is no row or the pin does not describe the current quotes.
+      Since RM277 an online run re-fetches such a row before this tally, but a withheld
+      summary leaves it missing or stale. Calling that "no fulltext could be
       retrieved" would state a retrievability failure that never happened, and for an open-access
       article it is flatly false.
     * the remainder — the article's text could not be read, or only its abstract could, where a
@@ -2238,7 +2270,10 @@ def _tally_quotes(result: LiteratureResult, citations: dict[str, list[StudyRow]]
     attestation's own binding, which perishes the moment `studies.csv` changes.
     """
     result.fulltext_misses = []
-    found = checked = unchecked = unexamined = 0
+    found = checked = unchecked = 0
+    unexamined = sum(
+        _quote_count(citations[pmid]) for pmid in citations.keys() - {r.pmid for r in result.rows}
+    )
     noncommercial: list[str] = []
     for row in result.subject_rows:
         authored_now = sum(
@@ -2839,10 +2874,15 @@ def _quote_gap_detail(result: LiteratureResult) -> str:
             f"{unretrievable} in articles whose fulltext could not be read (or only an abstract "
             f"could, where a miss is not a verdict, or a provenance_regex could not be evaluated)"
         )
-    if result.quotes_unexamined:
+    if result.quotes_unexamined and not result._missing_pins():
         parts.append(
             f"{result.quotes_unexamined} never looked up, because literature.csv pinned their "
             f"citation at another quote count — re-run the pass online to re-derive it"
+        )
+    elif result.quotes_unexamined:
+        parts.append(
+            f"{result.quotes_unexamined} never looked up because there was no matching literature row "
+            f"for the current quote count — re-run the pass online"
         )
     return "; ".join(parts)
 

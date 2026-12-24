@@ -119,7 +119,8 @@ _CARRY_REMEDY = {
 
 
 def test_every_carry_reason_has_one_sentence_naming_its_remedy() -> None:
-    assert set(CARRY_SENTENCES) == CARRY_REASONS == set(_CARRY_REMEDY)
+    assert set(CARRY_SENTENCES) == CARRY_REASONS
+    assert set(_CARRY_REMEDY) == CARRY_REASONS
     _distinct(CARRY_SENTENCES)
     for reason, remedy in _CARRY_REMEDY.items():
         assert remedy in CARRY_SENTENCES[reason], reason
@@ -215,7 +216,9 @@ _CURRENCY_EXAMPLES = {
 
 
 def test_every_currency_case_has_one_remedy_and_the_right_one() -> None:
-    assert set(CURRENCY_REMEDIES) == CURRENCY_CASES == set(_CURRENCY_REMEDY) == set(_CURRENCY_EXAMPLES)
+    assert set(CURRENCY_REMEDIES) == CURRENCY_CASES
+    assert set(_CURRENCY_REMEDY) == CURRENCY_CASES
+    assert set(_CURRENCY_EXAMPLES) == CURRENCY_CASES
     _distinct(CURRENCY_REMEDIES)
     for case, (named, absent) in _CURRENCY_REMEDY.items():
         text = currency_remedy(case, lane="clinvar", local="clinvar_2026-06-27")

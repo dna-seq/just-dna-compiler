@@ -200,6 +200,11 @@ def test_it_fires_on_the_real_reference_example_and_never_blocks() -> None:
         phase = [w for w in result.warnings if "indistinguishable without phase" in w]
         assert len(phase) == 1, result.warnings
         assert "C282Y/H63D" in phase[0]
+        assert "indistinguishable without phase — same unphased genotype, different conclusions" in phase[0]
+        assert (
+            "withhold rather than pick one; a phased consumer resolves it where the sites share one phase set"
+            in phase[0]
+        )
 
 
 @pytest.mark.parametrize("example", ["apoe_epsilon", "cyp2c19_star_alleles"])
