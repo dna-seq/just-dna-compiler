@@ -307,6 +307,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S266** just-prs: scoring_digest too slow for a whole-catalog pass; a PGS mapping to confirm — RM682 (a minor proposed), mapping to the pm
 - **S267** just-dna-lite: a source per species for a non-human module's passes — RM683 (a minor proposed)
 - **S268** a stated non-human species declines every source, where Ensembl serves it (forge #63) — RM683, RM684
+- **S269** a study of a non-human module cannot state its breed as a field (forge #64) — RM687 (a minor proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12297,3 +12298,33 @@ So a dog variant resolved to an identifier, its alleles and its consequence, fro
 3. Consider the build: a position written on an older assembly (nearly every dog paper states CanFam3.1) needs lifting before a current-build service can be asked. If that is out of scope, saying so explicitly in the refusal would be enough — the caller can lift and ask again.
 
 **One smaller thing in the same output.** It prints `fully_resolved: True` with `rows: 0` and `sources: []`. True beside the refusal line, and a trap for anything reading the flag alone: an empty answer reads as a successful one. A resolution that resolved nothing because every source was declined might say so in that flag.
+
+# From the forge, issue #64 (just-dna-curation, filed by antonkulaga's seat), 2026-12-24
+
+## S269 — a study of a non-human module cannot state its breed as a field
+
+**Status — filed as [RM687](ROADMAP.md#rm687--a-study-of-a-non-human-module-has-no-field-for-the-breed-it-was-measured-in-so-the-breed-travels-as-population-prose), a minor proposed, for the pm to size beside the species block (RM652).** Agreed on every point of the shape, which the item takes as its recommended candidate: `breed` on `StudyRow`, free text and multi-valued as `ancestry` is, never on the variant row, no closed vocabulary, no frequency, and strain kept out of it. Checked here on main and the merged `0.14` branch: the study row has `population` (free text) and `ancestry` (closed 1000 Genomes codes), and neither holds a breed; RM679 rightly stops `population_without_ancestry` firing for a non-human species, so on 0.14 nothing asks for the breed at all. The column is legal in a minor and moves no published module's `content_signature`, since an unset optional field is left out of it. Your rule of use (context, never a filter) goes into the field's description, beside "absent means unstated, never any breed". Two things are open for sizing: the separator, since breed names may carry a comma where 1000 Genomes codes never do, so real registry spellings are measured before the split is chosen; and the release, 0.14 or 0.16. Strain is not filed until someone asks for it.
+
+<!-- triaged: filed RM687 · sha a180a30f2940 -->
+
+**From:** [dna-seq/just-dna-compiler#64](https://github.com/dna-seq/just-dna-compiler/issues/64), 2026-12-24 21:08 UTC.
+
+**Asked by:** a person, in their words: "I think for animals we have strains and breeds which we do not have for humans. Can be useful to have such fields in the sample ui"
+
+**A study of a non-human module should be able to state the breed it was done in, as a field rather than as prose.**
+
+This comes with the species field (RM652) and is small beside it, but without it a species module cannot do the one thing its readers most need.
+
+**Why it matters more for an animal than ancestry does for a person.** A breed is a closed population. A variant can be ordinary in one breed, absent from every other, and mapped in a third. Our dog rows today rest on studies in Dalmatians, Collies, Sloughis and American Staffordshire Terriers; a single row can rest on three studies in three breeds, which is why this belongs on the study rather than on the row.
+
+Today the breed lives in the reader's sentence and in `population`, where no report can read it. As a field, a report could pair a sample's breed with each study's and tell a Weimaraner's owner that a finding was mapped in Collies — rather than leaving them to guess what a Collie result means for their dog.
+
+**The ask, in the format's terms**
+
+- `breed` on a study row: free text, repeatable, no closed vocabulary. Breed registries disagree with one another, a landrace is not a registry breed, and a mixed dog belongs to none of them — a closed list would force a curator to write something false.
+- Not on the variant row, for the reason above.
+- A strain is not a breed and should not share the field: a strain is an inbred line, so it describes a line rather than an animal, and a row about one does not generalise the way a breed row does.
+
+**One rule about its use, which belongs in the field's own description.** A sample's breed is what its owner says it is. So it is context and never a filter: a report may say which breeds a finding was mapped in, and must not hide a row because the sample's stated breed is not among them.
+
+**What it does not need to carry.** No frequency. There is no counted cohort for most breeds, so nothing in our ladder may say how common a variant is within one; a field that invited a frequency would invite an invented one.
