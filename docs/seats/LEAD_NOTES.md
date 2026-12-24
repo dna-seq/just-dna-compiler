@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 03:21 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 03:23 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -28,9 +28,8 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
     → acceptance queue.
   - **014-rm668** (r2 433559be, touched tests green): acceptance queue, with rm658, once main is merged into 0.14.
   - **014-rm625** (r2 7f9bee1a, green): acceptance queue.
-  - **RM672** (on main, ce4581f0; the pm's direction f27d01d2: both readers look at `expression.SOURCE_LAYER` first, then
-    `annotation`; no new row; tests are in the entry): 0.14, small, lands before the cut, does not hold RM668. Brief it
-    off build/014-rm668 once rm668 lands on 0.14 (or off origin/0.14 after main is merged in).
+  - **014-rm672** Codex running, worktree cut from `build/014-rm668` (`items014/item-rm672.md`); lands right after
+    rm668. RM673's brief is ready as `items014/item-rm533-r5.md` (launch after reading rm533 r4).
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
   the `builds` watcher says when one ends). Land 0131-* on main, 014-* on 0.14 with `.claude/land-build.sh WT
   TARGET_WT MSGFILE PATH...` (a committed build still needs one PATH, e.g. docs/ROADMAP.md); ff `.worktrees/014` to
@@ -51,8 +50,7 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
     rs851828354, ROS_Cfam_1.0 32:4533621 G>T (CanFam3.1 32:4509367 G>T), OMIA 000439-9615, PMIDs 16879338, 19713490.
     A small build after rm652 and rm667 land.
 - **Other reviews and rounds:**
-  - **014-rm609 r2 running** (`item-rm609-r2.md`): `TABLES_AWAITING_A_PRODUCER`, the table out of the overlay, a
-    hand-kept fact tuple, `null` in the manifest (examples' manifests move, `content_signature` must not), E-G.
+  - (none beyond the per-item list)
 - **Next 0.14 builds:** RM669 (0.14, candidate 1, pm 4e78e683) after RM625 lands, then RM266 (after RM594 and RM669);
   RM607 and RM555 after 014-pgs lands, then RM608; RM609's pass after RM607; RM378 last. `git log -S` the named surface
   first. Brief: `codex-build.sh prepare NAME origin/0.14`, `brief WT ITEM CLASS=minor RELEASE=0.14 BRANCH=0.14
