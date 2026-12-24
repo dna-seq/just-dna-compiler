@@ -184,7 +184,10 @@ children. Haplotype and interaction associations, and associations with no rsID 
 and are counted. `--max-p` filters associations before variants are counted, and `--max-variants`
 (200) refuses with the count before anything is written. The `gwas` pass gains `rsids=`, an explicit
 subject list that reads no authored table, because a stub's placeholder makes the module-wide read
-refuse. The lane itself is RM607's; this build reads PROPOSAL_0_14_PT2 § 1's shape behind one seam.
+refuse. The lane is RM607's, read through RM607's reader only (`gwas_catalog`, which gains
+`read_rsid_contexts`, `read_association_links` and `read_trait_association_links`), and the pass runs
+offline over the same lane directory (`enrich_gwas(gwas_catalog_cache=…)`), so a drafted module's
+`gwas_effects.csv` holds the rows `gwas --offline` writes and the run makes no request.
 
 ## 2026-12-24 — RM555: a consumer can ask which gene's expression a variant moves, per tissue, or learn it was tested and moves none (a minor, for 0.14)
 

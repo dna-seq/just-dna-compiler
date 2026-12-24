@@ -1,17 +1,19 @@
 """Start a module from a gene or a trait from the GWAS Catalog lane (RM608, PROPOSAL_0_14_PT2 § 2).
 
-The lane is RM607's, built on another branch, so these tests write a small one in the shape PT2 § 1
-specifies: `data/associations.parquet` holding the v2 association columns, one row per (association,
-linked rsID) and a null `linked_rsid` for an association naming a bare position, plus
-`data/genomic-contexts.parquet` reduced to `rs_id, gene, is_intergenic, is_closest_gene`. The
-association payloads follow the v2 shapes `test_gwas.py` recorded (a composite `beta`, a
-mantissa/exponent pair beside a `p_value` that underflows to 0.0).
+The lane is RM607's, built here by RM607's own builder (`gwas_catalog_build.build_snapshot`) from a
+release folder written in the experimental export's schema (`test_gwas_catalog.ASSOCIATIONS_SCHEMA`
+and `CONTEXTS_SCHEMA`), so the reader the drafter calls is the one that checks every real lane:
+`release.json`'s per-file row counts, its `dataset`, the columns. The rows are made up to carry the
+cases the real slice has none of (a gene's flank, an unstated `is_intergenic`, an unstated p-value, a
+p-value below float64's range, a bare-position link beside an rsID one); the one-shape test at the
+end runs on the real slice.
 
 Expected sets are derived from the fixture's own rows at runtime, never typed as counts.
 """
 
 import csv
 import hashlib
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,25 +21,23 @@ import polars as pl
 import pytest
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_compiler.compiler.validate import validate_spec
-from just_dna_enricher import drafting
+from just_dna_enricher import drafting, gwas, gwas_catalog_build
 from just_dna_enricher.cli import app
 from just_dna_enricher.drafting import DRAFT_PROVIDERS
 from just_dna_enricher.gwas import GwasError, enrich_gwas
-from just_dna_enricher.gwas_draft import (
-    DEFAULT_MAX_VARIANTS,
-    GwasDraftError,
-    _ParquetLane,
-    draft_from_gwas,
-    open_gwas_lane,
-)
+from just_dna_enricher.gwas_catalog import GwasCatalogLaneError
+from just_dna_enricher.gwas_draft import DEFAULT_MAX_VARIANTS, GwasDraftError, draft_from_gwas
 from just_dna_enricher.licensing import sources_path
 from just_dna_format.gwas import GwasEffectRow
-from just_dna_format.snapshot import SnapshotRelease, begin_snapshot_write
+from just_dna_format.snapshot import read_release
 from just_dna_format.sources import SourceRow
 from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
 from typer.testing import CliRunner
 
-_RELEASE = "2026-11-19"
+from enricher.tests.test_gwas_catalog import ASSOCIATIONS_SCHEMA, CONTEXTS_SCHEMA, PIN
+from enricher.tests.test_gwas_catalog import _build as _build_slice
+
+_RELEASE = PIN
 _DATASET = f"gwas_catalog_{_RELEASE}"
 _LDL = "EFO_0004611"
 _ALZ = "EFO_0000249"
@@ -92,69 +92,76 @@ _CONTEXTS: tuple[tuple[str, str, bool | None, bool | None], ...] = (
 _ANCESTRY = {"GCST001": ["European"], "GCST002": ["European", "East Asian"]}
 
 
-def _lane_rows() -> list[dict[str, object]]:
+_SNP = "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/"
+_TSV_HEADER = (
+    "STUDY ACCESSION\tPUBMEDID\tFIRST AUTHOR\tDATE\tINITIAL SAMPLE DESCRIPTION\tREPLICATION SAMPLE "
+    "DESCRIPTION\tSTAGE\tNUMBER OF INDIVDUALS\tBROAD ANCESTRAL CATEGORY\tCOUNTRY OF ORIGIN\tCOUNTRY OF "
+    "RECRUITMENT\tADDITONAL ANCESTRY DESCRIPTION"
+)
+
+
+def _export_rows() -> list[dict[str, object]]:
+    """The associations as the experimental export holds them: one row each, its SNPs in `_links.snp`."""
     rows: list[dict[str, object]] = []
     for a in _ASSOCIATIONS:
         mantissa, exponent = a.p or (None, None)
-        payload: dict[str, object] = {
-            "association_id": a.association_id,
-            "multi_snp_haplotype": a.haplotype,
-            "snp_interaction": a.interaction,
-            "efo_traits": [{"efo_id": a.trait, "efo_trait": f"trait {a.trait}"}],
-            "p_value": float(f"{mantissa}e{exponent}") if a.p else None,
-            "pvalue_mantissa": mantissa,
-            "pvalue_exponent": exponent,
-            "accession_id": a.accession,
-            "snp_effect_allele": [f"{r}-C" for r in a.rsids] or ["chr11:10407656-C"],
-            "beta": "0.2 mg/dl increase",
-            "or_per_copy_num": None,
-            "range": "[0.1-0.3]",
-            "risk_frequency": "0.15",
-            "pubmed_id": "19414484",
-            "groups": _ANCESTRY.get(a.accession),
-        }
-        for rsid in (*a.rsids, None) if a.bare_snp else a.rsids or (None,):
-            rows.append({"linked_rsid": rsid, **payload})
+        links = [f"{_SNP}{r}" for r in a.rsids]
+        if a.bare_snp or not a.rsids:
+            links.append(f"{_SNP}chr11:10407656")
+        rows.append(
+            {
+                "association_id": a.association_id,
+                "multi_snp_haplotype": a.haplotype,
+                "snp_interaction": a.interaction,
+                "efo_traits": [{"efo_id": a.trait, "efo_trait": f"trait {a.trait}"}],
+                "p_value": float(f"{mantissa}e{exponent}") if a.p else None,
+                "pvalue_mantissa": mantissa,
+                "pvalue_exponent": exponent,
+                "accession_id": a.accession,
+                "snp_effect_allele": [f"{r}-C" for r in a.rsids] or ["chr11:10407656-C"],
+                "beta": "0.2 mg/dl increase",
+                "or_per_copy_num": None,
+                "range": "[0.1-0.3]",
+                "risk_frequency": "0.15",
+                "pubmed_id": "19414484",
+                "mapped_genes": [],
+                "_links": {"self": None, "loci": None, "snp": [{"href": href} for href in links]},
+            }
+        )
     return rows
 
 
-_SCHEMA = {
-    "linked_rsid": pl.String,
-    "association_id": pl.Int64,
-    "multi_snp_haplotype": pl.Boolean,
-    "snp_interaction": pl.Boolean,
-    "efo_traits": pl.List(pl.Struct({"efo_id": pl.String, "efo_trait": pl.String})),
-    "p_value": pl.Float64,
-    "pvalue_mantissa": pl.Float64,
-    "pvalue_exponent": pl.Int64,
-    "accession_id": pl.String,
-    "snp_effect_allele": pl.List(pl.String),
-    "beta": pl.String,
-    "or_per_copy_num": pl.Float64,
-    "range": pl.String,
-    "risk_frequency": pl.String,
-    "pubmed_id": pl.String,
-    "groups": pl.List(pl.String),
-}
+def _export_contexts() -> list[dict[str, object]]:
+    return [
+        {
+            "rs_id": rsid,
+            "source": "Ensembl",
+            "gene": {"gene_name": gene, "ensembl_gene_ids": [], "entrez_gene_ids": []},
+            "is_intergenic": intergenic,
+            "is_closest_gene": closest,
+        }
+        for rsid, gene, intergenic, closest in _CONTEXTS
+    ]
 
 
 def _build_lane(root: Path) -> Path:
+    """RM607's lane, built by RM607's builder from a release folder holding these rows."""
+    folder = root.joinpath("release", *_RELEASE.split("-"))
+    parquet = folder / "experimental" / "parquet"
+    parquet.mkdir(parents=True)
+    pl.DataFrame(_export_rows(), schema=ASSOCIATIONS_SCHEMA).write_parquet(parquet / "associations.parquet")
+    pl.DataFrame(_export_contexts(), schema=CONTEXTS_SCHEMA).write_parquet(
+        parquet / "genomic-contexts.parquet"
+    )
+    stages = [
+        f"{accession}\t\t\t\t\t\tinitial\t1000\t{', '.join(groups)}\tNR\tNR\t"
+        for accession, groups in _ANCESTRY.items()
+    ]
+    (folder / "gwas-catalog-ancestry.tsv").write_text(
+        "\n".join([_TSV_HEADER, *stages]) + "\n", encoding="utf-8"
+    )
     lane = root / "gwas_catalog"
-    data = lane / "data"
-    data.mkdir(parents=True)
-    write = begin_snapshot_write(lane)
-    pl.DataFrame(_lane_rows(), schema=_SCHEMA).write_parquet(data / "associations.parquet")
-    pl.DataFrame(
-        _CONTEXTS,
-        schema={
-            "rs_id": pl.String,
-            "gene": pl.String,
-            "is_intergenic": pl.Boolean,
-            "is_closest_gene": pl.Boolean,
-        },
-        orient="row",
-    ).write_parquet(data / "genomic-contexts.parquet")
-    write.commit(SnapshotRelease(dataset=_DATASET, source_release=_RELEASE, row_count=len(_lane_rows())))
+    assert gwas_catalog_build.build_snapshot(lane, source=folder) == _DATASET
     return lane
 
 
@@ -373,8 +380,7 @@ def test_filled_stubs_give_a_module_wide_pass_the_rows_the_draft_wrote(spec: Pat
         writer.writerows(rows)
     # Regenerated from scratch, so the merge cannot hide a different `variant_key` behind an id.
     (spec / "gwas_effects.csv").unlink()
-    opened = open_gwas_lane(lane)
-    enrich_gwas(spec, client=opened.pass_client([r["rsid"] for r in rows]), dataset=_DATASET)
+    enrich_gwas(spec, offline=True, gwas_catalog_cache=lane)
     enriched = {row.association_id: row.model_dump(exclude={"fetched_at"}) for row in _effects(spec)}
     assert enriched == drafted
 
@@ -417,10 +423,23 @@ def test_a_lane_without_its_contexts_file_cannot_answer_a_gene(spec: Path, lane:
         draft_from_gwas(spec, gene="APOE", reference=lane)
 
 
-def test_the_seam_reads_the_release_off_the_lane(lane: Path) -> None:
-    opened = open_gwas_lane(lane)
-    assert isinstance(opened, _ParquetLane)
-    assert opened.release == _RELEASE
+def test_a_lane_whose_record_disagrees_with_its_file_refuses_naming_the_reason(
+    spec: Path, lane: Path
+) -> None:
+    """RM607's reader decides what a lane is; the draft refuses with its reason and writes nothing."""
+    record = lane / "release.json"
+    stated = json.loads(record.read_text(encoding="utf-8"))
+    stated["row_counts"]["associations.parquet"] += 1
+    record.write_text(json.dumps(stated), encoding="utf-8")
+    with pytest.raises(GwasDraftError, match="cannot answer.*associations.parquet holds .* row\\(s\\)"):
+        draft_from_gwas(spec, gene="APOE", reference=lane)
+    assert _tree(spec) == {}
+
+
+def test_the_draft_names_the_release_the_lane_records(lane: Path, spec: Path) -> None:
+    release = read_release(lane)
+    assert release is not None and release.dataset == _DATASET
+    assert draft_from_gwas(spec, gene="APOE", reference=lane, dry_run=True).dataset == release.dataset
 
 
 @pytest.mark.parametrize(
@@ -451,25 +470,43 @@ def test_explicit_rsids_never_read_the_module(spec: Path, lane: Path) -> None:
         f"rsid,genotype,state,conclusion\nrs429358,{TEMPLATE_PLACEHOLDER},{TEMPLATE_PLACEHOLDER},{TEMPLATE_PLACEHOLDER}\n",
         encoding="utf-8",
     )
-    client = open_gwas_lane(lane).pass_client(["rs429358"])
     with pytest.raises(GwasError, match="variants.csv is invalid"):
-        enrich_gwas(spec, client=client, dataset=_DATASET)
-    result = enrich_gwas(spec, client=client, dataset=_DATASET, rsids=["RS429358"])
+        enrich_gwas(spec, offline=True, gwas_catalog_cache=lane)
+    result = enrich_gwas(spec, offline=True, gwas_catalog_cache=lane, rsids=["RS429358"])
     assert {row.association_id for row in result.rows} == _linked_ids({"rs429358"})
     assert {row.variant_key for row in result.rows} == {"rs429358"}
 
 
 def test_an_empty_explicit_list_asks_for_nothing(spec: Path, lane: Path) -> None:
-    client = open_gwas_lane(lane).pass_client([])
-    result = enrich_gwas(spec, client=client, dataset=_DATASET, rsids=[])
+    result = enrich_gwas(spec, offline=True, gwas_catalog_cache=lane, rsids=[])
     assert result.rows == [] and result.covered == [] and result.missing == []
     assert not (spec / "gwas_effects.csv").exists()
 
 
 def test_an_explicit_value_that_is_not_an_rsid_refuses(spec: Path, lane: Path) -> None:
-    client = open_gwas_lane(lane).pass_client([])
     with pytest.raises(GwasError, match="explicit GWAS subjects"):
-        enrich_gwas(spec, client=client, rsids=["chr11:10407656"])
+        enrich_gwas(spec, offline=True, gwas_catalog_cache=lane, rsids=["chr11:10407656"])
+
+
+def test_the_lane_directory_is_an_offline_knob_only(spec: Path, lane: Path) -> None:
+    with pytest.raises(GwasError, match="the online pass and an injected client never read it"):
+        enrich_gwas(spec, gwas_catalog_cache=lane, rsids=["rs429358"])
+    client = gwas.GwasCatalogClient()
+    try:
+        with pytest.raises(GwasError, match="the online pass and an injected client never read it"):
+            enrich_gwas(spec, offline=True, client=client, gwas_catalog_cache=lane, rsids=[])
+    finally:
+        client.close()
+
+
+def test_a_lane_flag_naming_no_lane_says_which_directory(spec: Path, tmp_path: Path) -> None:
+    empty = tmp_path / "not_a_lane"
+    empty.mkdir()
+    with pytest.raises(
+        GwasDraftError, match=f"no GWAS Catalog lane at {empty}: it holds no readable payload"
+    ):
+        draft_from_gwas(spec, gene="APOE", reference=empty)
+    assert _tree(spec) == {}
 
 
 # ── the command ───────────────────────────────────────────────────────────────────────────────
@@ -507,13 +544,70 @@ def test_a_bare_position_snp_row_makes_an_association_multi_snp(spec: Path, lane
     assert result.multi_snp == [str(a.association_id) for a in _ASSOCIATIONS if a.bare_snp]
 
 
-def test_an_unreadable_pass_slice_refuses_before_any_stub(
+def test_a_lane_read_that_fails_refuses_before_any_stub(
     spec: Path, lane: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def unreadable(self: _ParquetLane, rsids: object) -> None:
-        raise GwasDraftError("the GWAS Catalog lane's associations.parquet holds a non-JSON cell")
+    """Every read the draft makes precedes the first write, so a lane that fails mid-draft moves nothing."""
 
-    monkeypatch.setattr(_ParquetLane, "pass_client", unreadable)
-    with pytest.raises(GwasDraftError, match="non-JSON cell"):
+    def unreadable(*args: object, **kwargs: object) -> None:
+        raise GwasCatalogLaneError("The gwas_catalog lane's associations could not be read: torn page")
+
+    monkeypatch.setattr("just_dna_enricher.gwas_draft.read_association_links", unreadable)
+    with pytest.raises(GwasDraftError, match="cannot answer, so nothing was drafted: .*torn page"):
         draft_from_gwas(spec, gene="APOE", reference=lane)
     assert _tree(spec) == {}
+
+
+def test_a_pass_that_asked_nobody_fails_the_run_and_lap_two_asks_again(
+    spec: Path, lane: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pass reads after the stubs commit; a skipped pass is a failed run, never zero effects."""
+
+    def gone(*args: object, **kwargs: object) -> None:
+        raise GwasCatalogLaneError("The gwas_catalog lane at X has no associations.parquet")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(gwas._LaneClient, "reading", gone)
+        first = draft_from_gwas(spec, gene="APOE", reference=lane)
+    assert first.added > 0 and first.effects is None
+    assert first.effects_error is not None and "has no associations.parquet" in first.effects_error
+    assert not (spec / "gwas_effects.csv").exists()
+    assert any("the gwas pass then failed" in note for note in first.notes)
+
+    second = draft_from_gwas(spec, gene="APOE", reference=lane)
+    assert second.added == 0 and second.effects_error is None
+    assert second.handed == first.handed
+    assert {row.association_id for row in _effects(spec)} == _linked_ids(set(second.handed))
+
+
+# ── one reader, one shape ─────────────────────────────────────────────────────────────────────
+
+
+def test_a_draft_writes_the_rows_gwas_offline_writes_alone(tmp_path: Path) -> None:
+    """On the real slice: the draft's effects are the offline pass's, byte for byte bar `fetched_at`.
+
+    HFE draws rs1800562, whose associations carry the two cells a second reader got wrong: 35793892's
+    Float32 odds ratio (read as its shortest decimal) and 17836's two traits. 19317440 names rs1800562
+    in its risk-allele text but links rs1408272, so neither route may record it.
+    """
+    lane = _build_slice(tmp_path / "cache")
+    drafted_spec = tmp_path / "drafted"
+    drafted_spec.mkdir()
+    drafted = draft_from_gwas(drafted_spec, gene="HFE", reference=lane)
+    assert drafted.handed == ["rs1800562"] and drafted.effects is not None
+    assert drafted.effects.requests_made == 0
+
+    alone = tmp_path / "alone"
+    alone.mkdir()
+    (alone / "variants.csv").write_text(
+        "rsid,genotype,state,conclusion,gene\nrs1800562,A/A,risk,authored,HFE\n", encoding="utf-8"
+    )
+    passed = enrich_gwas(alone, offline=True, gwas_catalog_cache=lane)
+    assert passed.requests_made == 0
+
+    def rows(spec: Path) -> list[dict[str, object]]:
+        return [row.model_dump(exclude={"fetched_at"}) for row in _effects(spec)]
+
+    assert rows(drafted_spec) == rows(alone)
+    ids = {row["association_id"] for row in rows(alone)}
+    assert {"35793892", "17836"} <= ids and "19317440" not in ids
