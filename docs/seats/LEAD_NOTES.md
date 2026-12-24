@@ -26,8 +26,9 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   - **014-rm667** r4 committed (1c2ad39a) + the lead's fixture fix (9fca15fb: two fixtures held top-level keys the
     model forbids). Opus review running → `review-014-rm667-r4.md`. Known red `test_verification_record` is rm652's.
     Lands after rm652.
-  - **014-rm533** r4 committed (c15f3c8b, read). **r5 = RM673 Codex running** (`codex-out/014-rm533-r5`). Then one
-    Opus review of r4+r5.
+  - **014-rm533** r4 (c15f3c8b) and r5 = RM673 (1148f248) committed, read. Opus review of both running →
+    `review-014-rm533-r45.md` (the lead's own doubts sent to it: enrich imports compiler privates, the enrich check
+    skips off GRCh38, its non-strict finding is only logged).
   - **014-rm496** r4 committed (a0bec906; the builder's test-only CHANGELOG entry dropped); touched tests green
     outside the sandbox. → acceptance queue.
   - **014-rm609** r3 committed (dbe5bbf0, read; rulings in `items014/item-rm609-r3.md`). Touched tests green (600 passed) → acceptance queue.
