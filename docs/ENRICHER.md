@@ -7728,10 +7728,10 @@ Before writing, `enrich` tries the compiler's positional fill on the proposed re
 table. At a mirrored site it reports `unplaced_mirrored_genotype` for unplaced rows spelled
 entirely in the two exchanged strings. The counts distinguish rows homozygous for the
 insertion's reference from those homozygous for the longer string. Heterozygotes and
-single-allele calls have their own counts. Only the first group triggers the warning
-“When matched on rsID and genotype, a non-carrier reads as homozygous for the deletion
-because the insertion's reference homozygote has the same spelling.” The heterozygote reads the same for
-either event. Strict enrichment refuses and commits nothing. Even strict compilation only warns.
+single-allele calls have their own counts. The warning fires for any of these groups; only
+the first adds “When matched on rsID and genotype, a non-carrier reads as homozygous for the deletion
+because the insertion's reference homozygote has the same spelling.”, and only a heterozygote
+adds “The heterozygote reads the same for either event.” Strict enrichment refuses and commits nothing. Even strict compilation only warns.
 
 Select the witnesses with `--clinvar-cache` and `--clinvar-gkm-cache`.
 To place the rows, run `enrich` with the witness lanes and `--rederive`.

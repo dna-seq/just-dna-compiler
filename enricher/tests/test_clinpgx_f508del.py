@@ -27,6 +27,7 @@ from just_dna_enricher.locations import (
     resolve_ensembl_reference,
 )
 from just_dna_enricher.resolver import lookup_loci
+from just_dna_format.findings import CodedWarning
 from just_dna_format.layout import SOURCES_CSV, preferred_spelling
 from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME, SNAPSHOT_LICENSE_FILENAME
 from typer.testing import CliRunner
@@ -887,6 +888,9 @@ def test_strict_refuses_unplaced_before_commit(
     with pytest.raises(EnrichmentError) as caught:
         _without_witnesses(spec, reference, strict=True)
     assert _DANGER in str(caught.value)
+    # The refusal keeps the finding's code through `restated` (F4 of the round-6 review).
+    assert isinstance(caught.value.args[0], CodedWarning)
+    assert caught.value.args[0].code == "unplaced_mirrored_genotype"
     assert "run enrich with the witness lanes and --rederive" in str(caught.value)
     assert (spec / "resolution.csv").exists() == recorded
     assert not any(_DANGER in line for line in caplog.messages)
