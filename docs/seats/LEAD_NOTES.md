@@ -27,8 +27,8 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     gate before the build reader). r2 committed 9e507022. After r3: one Opus review of r2+r3.
   - (done) **014-rm667 r2** (`item-rm667-r2.md`; rm652 r2 merged in, aee60083): A-D, rulings E keep, F name every leg, G
     narrow catch, H and I in. Lands after rm652.
-  - **014-rm533 r3 running** (`item-rm533-r3.md`: the pm's three conditions, the drafter asks RM536's witness, the
-    13-site measurement). r2 committed 028ab07e. After r3: one Opus review of r2+r3.
+  - **014-rm533 r3 committed** (b8bf9da4): 4 of 13 mirrored sites place (82 rows at 18 rsIDs now; told the pm,
+    654531532). Opus review of r2+r3 running → `review-014-rm533-r2.md`.
   - (was) **014-rm533 r2** (`item-rm533-r2.md`): A, C-G, rs3832043 asset case; B under the default (every mirrored site,
     both het and hom warnings). Asked the pm (654514601); a no means a round 3 limiting it to CFTR. Same message gave
     the pm RM652 § J (species 9606 on a closed module un-closes it). **The pm said yes on three conditions
