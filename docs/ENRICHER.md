@@ -432,7 +432,8 @@ the snapshot or reading the build, and `check-acmg` checks before looking for `v
 
 `enrich` warns and names the human links it declines, including build-independent checks
 such as dbSNP currency. It returns before opening the journal and writes nothing because
-the compiler can use authored coordinates without a `resolution.csv` row. The decision comes
+the compiler can use authored coordinates without a `resolution.csv` row (the one exception is
+the module's own Ensembl species answering, below). The decision comes
 before any human-only source is asked: the PGS Catalog terms of a bound score are prepared only
 after it, so a declined run sends the Catalog and its Hub mirror nothing and reads neither
 `pgs.csv` nor `catalog_score_terms.csv` (RM685). The one source it may ask is the module's own
