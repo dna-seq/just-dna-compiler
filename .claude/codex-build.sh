@@ -73,6 +73,11 @@ worktree() {
     esac
 }
 
+# The `--extra` flags CI's workflow syncs, read from WT's own copy, so a base that predates an extra (main has no
+# `supplements`, which RM496 added on 0.14) syncs without it instead of failing (2026-12-24, a reviewer's finding).
+ci_extras() {
+    sed -n 's/.*uv sync[^#]*\(--extra [a-z0-9_-]*\).*/\1/p' "$1/.github/workflows/ci.yml" 2>/dev/null | sort -u | tr '\n' ' '
+}
 USAGE="prepare|brief|run|wait|accept|accept-wait|accept-run|probe"
 cmd=${1:-}
 [ -n "$cmd" ] || die "usage: codex-build.sh $USAGE ..."
@@ -89,7 +94,7 @@ prepare)
     git -C "$CLONE" worktree lock --reason "just-dna-compiler/lead: Codex build $name" "$wt"
     mkdir -p "$wt/data/interim"
     # The extras CI installs (`.github/workflows/ci.yml`: `--extra supplements`), so mypy and the suite see pypdf.
-    (cd "$wt" && nice -n 18 uv sync -q --all-packages --extra supplements --group dev --group docs)
+    (cd "$wt" && nice -n 18 uv sync -q --all-packages $(ci_extras "$wt") --group dev --group docs)
     printf '%s\n' "$wt"
     ;;
 brief)
@@ -288,7 +293,7 @@ accept-run)
     basetemp="${XDG_CACHE_HOME:-$HOME/.cache}/just-dna-accept/$(basename "$wt")/pytest-basetemp"
     # Sync as CI does before any step (2026-12-24: the first full 0.14 run would have gone red on mypy alone, for
     # want of the `supplements` extra CI installs; `uv run` syncs inexactly, so the extra stays for every step).
-    (cd "$wt" && nice -n 18 uv sync -q --all-packages --extra supplements --group dev --group docs) || die "uv sync with the CI extras failed in $wt"
+    (cd "$wt" && nice -n 18 uv sync -q --all-packages $(ci_extras "$wt") --group dev --group docs) || die "uv sync with the CI extras failed in $wt"
     mkdir -p "$(dirname "$basetemp")"
     # shellcheck disable=SC2086
     step suite "$suite_secs" nice -n 18 uv run pytest -n 4 -q $deselect -p no:cacheprovider -o addopts=--import-mode=importlib \
