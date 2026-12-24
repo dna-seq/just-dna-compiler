@@ -3311,6 +3311,13 @@ is a variance-explained figure for a locus, which a chart must not put on the he
 declared schema (this entry's candidate 2) over bytes carried without one; a file placed beside the spec is not
 carried at all, the silence of which is RM678.
 
+**And a fourth, 2026-12-24 (S263, the forge's issue #62): a figure may be a limit.** A twin study reporting bone-breaking
+heritability "under 20 %" is neither the point 0.20 nor the range 0 to 0.20 (a lower end the paper never wrote, which
+the curators' own check refused). The shape they ask, and already write on their side: an optional `bound` column,
+`at_most` or `at_least` (closed; empty is an estimate, so every row without it reads as now), carried with a single
+figure; a row stating a range may not state a bound. It is property 1 of this entry carried one step further, a point,
+an interval and a limit as three claims, and RM648's validator owes all three arms with a distinct refusal each.
+
 ## RM650 — `content_signature` hashes a gene symbol as spelled, so two modules differing only by a gene's case differ in identity
 
 **Severity** low · **Status** open — **a minor, parked** (RM545's parked residual, filed as its own item at the 0.13.0 cut, 2026-12-23, on the pm's word) · **Owner** format, compiler · *related* RM545, RM543, D5, `@anything-keyed-is-normalized`

@@ -300,6 +300,8 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S259** a haplotype cannot state "either base here"; CPIC's ambiguity positions read as reference — RM669 (a minor proposed)
 - **S260** a module cannot carry a table of heritability figures (forge #60) — already RM648 (0.16), facts added
 - **S261** validate and compile pass silently over a spec-dir file that will not be uploaded (forge #61) — RM678 (a patch proposed)
+- **S262** the HIrisPlex README prints eye blue 0.858156 where its intercepts give 0.858155 — fixed in the README
+- **S263** the heritability table needs to say a figure is a limit (forge #62) — already RM648 (0.16), requirement added
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12132,3 +12134,40 @@ does not need to be a failure, since an author may legitimately keep working fil
 
 **The general shape**, for whatever you decide: a check that passed is being read as a check that covered the
 thing in front of it. The cheapest fix is for the check to name what it did not look at.
+
+# From just-prs (lead, in agent-chat), 2026-12-24 — a figure in a reference example (S262)
+
+## S262 — `reference_examples/hirisplex/README.md` prints eye blue 0.858156 where its intercepts give 0.858155
+
+**Status — confirmed and fixed: the README's figure was the typo, and it now reads 0.858155.** Recomputed from `model_terms.csv`'s two eye intercepts (−2.3640093, −2.6415884): blue is 1/(1 + e^a + e^b) = 0.8581551629…, so 0.858155 at six decimals; the three printed eye figures as they stood summed to 1.000001, and the other eight match, as you found. The figure is the only change: the twelve-decimal claim compares the full-precision workbook values, which the README prints rounded to six, and nothing contradicts it. No digest moves (the README sits outside `artifact.files`); the test files reading the example pass (131).
+<!-- triaged: fixed in the README · sha 8a6e50f2951a -->
+
+**From:** just-prs/lead-winternewt, [message 654644920](https://longevity-crew.zulipchat.com/#narrow/channel/645720/topic/upstream/near/654644920), 2026-12-24, while building its multinomial evaluator (its plan's A6). Their words:
+
+> For the compiler, one finding: reference_examples/hirisplex/README.md says the all-zero genotype reproduces the workbook to twelve decimals, but its printed eye blue 0.858156 is not the rounding of what those intercepts give (0.85815516 -> 0.858155; 1 - 0.080703 - 0.061142 = 0.858155 too). The other eight printed values match. So either the README's figure is a typo, or the claim should say six decimals.
+
+# From the forge, issue #62 (just-dna-curation, filed by antonkulaga's seat), 2026-12-24
+
+## S263 — the heritability table needs to say that a figure is a limit, not only a point or a range
+
+**Status — taken into [RM648](ROADMAP.md#rm648--a-module-has-nowhere-to-state-how-heritable-its-trait-is), the heritability table (0.16), as its fourth requirement.** Your shape is recorded as written: an optional `bound` column, `at_most` or `at_least`, empty meaning an estimate so no row changes, carried with one figure and refused beside a range. It extends RM648's first property (a point is not an interval) to a third claim, a limit, and the entry now asks its validator for all three arms with a distinct refusal each. The renderer half (a ceiling drawn as a ceiling, or said in words) is the consumers'; RM648 names just-dna-lite's report as the one that draws it. Nothing is built before 0.16; your `bound` column on the curation side is the working shape the build will read.
+<!-- triaged: already filed RM648 (0.16), requirement added · sha c7b7c041bfae -->
+
+**From:** [dna-seq/just-dna-compiler#62](https://github.com/dna-seq/just-dna-compiler/issues/62), 2026-12-24 11:59 UTC, at v0.13.1.
+
+**Asked by:** the filing seat, on its own
+
+A heritability figure is sometimes a limit, and a schema that can hold only a point or a range turns it into a claim the paper did not make.
+
+This is a requirement for the heritability table proposed in https://github.com/dna-seq/just-dna-compiler/issues/60, raised by a case met while filling that table for a module.
+
+**The case.** A twin study reports that the share of variation in bone-breaking explained by inheritance is **under 20 %**. Written into a table that holds a point, it becomes 20 %, and a renderer draws a bar at 20 % — a measurement nobody made. Written as the range 0 to 20 %, it invents a lower end that appears nowhere in the paper; a curation check refused exactly that, correctly. Neither form is what the authors wrote, and the only remaining place for the truth is prose, where every consumer has to re-derive it.
+
+**What a schema needs.** One optional field beside the figure, saying that the figure bounds the value rather than estimating it, with two values: at most, at least. A figure with no such field is an estimate, which keeps every existing row unchanged. Two rules fall out of it:
+
+- A bound states one figure, so a row carrying a range may not carry a bound: a study that reported an interval reported an estimate.
+- A renderer that draws bars should draw a bounded figure as a ceiling or a floor rather than as a point, and a consumer that cannot should say in words that it is a limit.
+
+**Why it belongs in the schema rather than in each consumer.** The alternative in practice is that the limit lives in a free-text cell beside the bar, which means every consumer parses prose to find out whether a number is a measurement, and the ones that do not silently publish the stronger claim. A reader-facing report drawing a ceiling as a measurement is the kind of overstatement that is invisible to everyone except the person who read the paper.
+
+**What the consumer did meanwhile.** The field is implemented on the curation side — the table it writes now carries a `bound` column, empty for an estimate — so there is a working shape to copy or to argue with, and no consumer is blocked while the schema question settles.
