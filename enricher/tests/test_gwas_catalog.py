@@ -398,6 +398,25 @@ def test_a_download_builds_what_a_local_folder_builds(
         ],
     )
     assert "does not hold" in run.output and not requested, run.output
+    # The operator's no-network route: `cache rebuild --source` takes a file, the folder's ancestry TSV.
+    requested.clear()
+    tsv = tree.joinpath(*PIN.split("-")) / "gwas-catalog-ancestry.tsv"
+    run = CliRunner().invoke(
+        app,
+        [
+            "cache",
+            "rebuild",
+            "--only",
+            "gwas_catalog",
+            "--source",
+            f"gwas_catalog={tsv}",
+            "--out",
+            str(tmp_path / "held"),
+        ],
+    )
+    assert run.exit_code == 0 and not requested, (run.output, run.exception)
+    held_by_rebuild = read_release(tmp_path / "held" / "gwas_catalog")
+    assert held_by_rebuild is not None and held_by_rebuild.source_sha256 == remote.source_sha256
     local = _build(tmp_path / "local")
     held = read_release(local)
     assert held is not None and held.source_sha256 == remote.source_sha256 and held.dataset == remote.dataset

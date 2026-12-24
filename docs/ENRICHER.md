@@ -8896,7 +8896,9 @@ every release (on 2026-12-24 `2026/12/08/` had none and `2026/11/19/` had both f
 name all three. A folder whose `experimental/parquet/` answers 404 is skipped; a listing that fails any
 other way refuses the build rather than falling back to an older release. `--release YYYY-MM-DD` (or
 `cache rebuild --pin gwas_catalog=…`) is checked against the folder's listing before any download, and
-`--source` takes a local `…/YYYY/MM/DD/` folder holding the three files at their published paths. Each
+`--source` takes a local `…/YYYY/MM/DD/` folder holding the three files at their published paths
+(`cache rebuild --source gwas_catalog=…`, which takes a file, names that folder's
+`gwas-catalog-ancestry.tsv`). Each
 download goes through `gwas_catalog_build.download_gwas_catalog_file` (`.part`, retried on transport).
 `GwasCatalogBuildError` is every failure to find, fetch or read a release, its subclass
 `GwasCatalogRetired` a 410. `release.json` records `source_release`, `dataset`

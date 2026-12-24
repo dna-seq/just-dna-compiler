@@ -314,11 +314,15 @@ def build_snapshot(out_dir: Path, *, source: Path | None = None, pin: str | None
     """Build the lane into `out_dir` and return its label, `gwas_catalog_<release>`.
 
     `source` is a local release folder (`…/YYYY/MM/DD/` holding the three inputs at their published
-    paths) and reaches no network. Without it the release is `pin`, checked against the folder's
+    paths), or that folder's `gwas-catalog-ancestry.tsv` (what `cache rebuild --source`, which takes a
+    file, passes), and reaches no network. Without it the release is `pin`, checked against the folder's
     listing, or else `discover_release()`; the file set is settled from the listings before the first
     download, and each download is staged through `.part`. The live snapshot is withdrawn only once all
     three inputs are read, so a failed build leaves the previous one whole.
     """
+    if source is not None and source.is_file() and source.name == _ANCESTRY.name:
+        # `cache rebuild --source` takes a file: the release folder's ancestry TSV names the folder.
+        source = source.parent
     if source is not None:
         release = _local_release(source, pin)
     elif pin is not None:
