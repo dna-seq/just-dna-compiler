@@ -1,6 +1,6 @@
 # Integrating 0.13 — what changed against the 0.12 surfaces
 
-**Published** to PyPI on 2026-12-23 as 0.13.0, all three packages, tag `v0.13.0` on 7c204034; 0.13.1, the first patch, is in § 1. **Complete for the release** (the 0.13.0 cut); it was complete for the preview at the merge of the row's last item, RM646, into the `0.13` branch, and § 5 names what changed since. It was
+**Published** to PyPI on 2026-12-23 as 0.13.0, all three packages, tag `v0.13.0` on 7c204034; 0.13.1, the first patch, published 2026-12-24 (tag `v0.13.1`), is in § 1. **Complete for the release** (the 0.13.0 cut); it was complete for the preview at the merge of the row's last item, RM646, into the `0.13` branch, and § 5 names what changed since. It was
 reopened there on 2026-12-21, after the 0.12.0 re-cut (D22) shipped everything the branch had built, and grew as
 each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). It is written in the shape of
 [INTEGRATION_0_12.md](history/INTEGRATION_0_12.md), for the four consumers named there, **just-dna-registry**,
@@ -255,6 +255,8 @@ Each item of the row, as it merged into the `0.13` branch.
   which keeps the text and drops the code.
 
 ### 0.13.1, the first patch (2026-12-24)
+
+Published as 0.13.1 on 2026-12-24, tag `v0.13.1` on `12949e7a`.
 
 All three packages move to 0.13.1. Format moves only because its release record gained this release's entry; no
 closed member is new and no public name is added, so no reader breaks. What a consumer may see:

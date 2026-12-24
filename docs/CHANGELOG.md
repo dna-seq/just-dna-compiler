@@ -43,7 +43,8 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-24 — `v0.13.1`: format, compiler, enricher 0.13.1 (a patch, on `main`)
 
-**Cut on 2026-12-24** on `cut/0.13.1` off `main`. Sixteen items since 0.13.0: RM651 (0.13.0's known issue: one malformed
+**Cut on 2026-12-24** on `cut/0.13.1` off `main`, merged at `12949e7a`, **published** to PyPI on 2026-12-24 (the lead,
+under D3), tag `v0.13.1`; the six files' SHA-256 match PyPI's. Sixteen items since 0.13.0: RM651 (0.13.0's known issue: one malformed
 reply no longer costs a whole gnomAD or E-utilities call), RM664 (a registry-stamped module's `content_signature`),
 RM602 (a study lead's placement kept across `enrich --offline`), five compiler warnings explained (RM632, RM635, RM636,
 RM649, RM655), RM603, RM657, RM662 (S256), RM659 (S255), RM661, RM419, RM654 and RM645, plus the 0.13.0 derivation record
