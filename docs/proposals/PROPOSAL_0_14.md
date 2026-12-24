@@ -324,3 +324,8 @@ before wording a conclusion.
 manifest's top level, and a consumer asks `module_species` rather than reading the keys. just-dna-lite's reader
 (`species.module_requirement`, 6607b3e) takes text only and looks for `assembly`, so it reads `species: 9615` as human
 on GRCh38; run 2026-12-23.
+
+**Stating the species re-opens a closed module (RM652's review, § J).** Adding `species: 9606` to a closed spec edits an
+authored file, so the closure drops, as for any edit. That stays: the closure attests bytes. The missing-key warning and
+INTEGRATION_0_14's per-consumer list both say to run `close` again afterwards, and that a published module needs no edit
+at all, since it already reads as human. Before the cut, in RM652's round 3.

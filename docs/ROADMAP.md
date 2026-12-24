@@ -2481,6 +2481,22 @@ as before; rsIDs commonest first, ties by id, ten named and the rest counted (18
 whole-database draft). Tests on F508del's real records, red on the old words. The rows are still skipped; this item
 stays open for them.
 
+**The F508del spelling covers every site the rule reaches, on three conditions (the pm, 2026-12-24, on round 1's
+review).** On `clinpgx_2026-08-05` that is 27 rsIDs and 114 rows, 13 of the rsIDs with an insertion of the same bases filed
+at the same position. ClinPGx's text names the deletion at each. The danger is the homozygous row: `A/A` is also what a
+person **without** the deletion reads there. A placed row is safe, because it carries `ref` `ATCT`: just-dna-lite's
+position join drops a record whose `ref` differs (`hf_logic.py`, `ref_agrees`, read 2026-12-24). An unplaced row has no
+`ref`, that join keeps it, and its fallback on rsID and genotype never looks.
+
+1. All 13 mirrored sites go through a real `enrich` and `compile`, not F508del alone. A site whose witness does not say
+   `same_event` on the deletion is not drafted; its rows stay skipped, with their reason.
+2. A test holds the reason this is safe: every placed carrier row carries the deletion's `ref`, and a homozygous-reference
+   record at that position differs from it.
+3. INTEGRATION_0_14 tells a consumer to compare `ref` as well as the genotype, and never to match an unplaced carrier row
+   on rsID and genotype, naming the result: a non-carrier reported homozygous for the deletion.
+
+Rejected: CFTR only, since the danger is the same at every site and the conditions remove it at every site.
+
 ## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
 
 **Severity** low · **Status** open — **a patch, built on `main` 2026-12-16, uncut** (one docs sentence; RM547's residual,
