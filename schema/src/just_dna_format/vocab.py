@@ -1814,6 +1814,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "study_effect_allele_not_at_locus",  # a study's `effect_allele` is not among the resolved alleles
         "phenotype_class_unrecognized",  # a study's `phenotype_class` outside the recommended set (RM326)
         "population_without_ancestry",  # a study states population text without an ancestry code (RM557)
+        "breed_on_human_module",  # a study states a breed on a module that is human (RM687)
         "paired_field_half_stated",  # a stated column whose advisory companion is empty
         "citation_not_in_pubmed",  # a `pmid` PubMed has no record of
         "citation_not_open_access",  # Europe PMC serves an abstract and marks the paper non-OA

@@ -310,6 +310,13 @@ superpopulation codes and nothing else, listing each one a trans-ethnic study po
 name (an Ashkenazi study is `EUR` there) goes in `population`. An unstated `ancestry` is unknown, which
 is why a locus whose evidence is partly unstated is never reported as European-only.
 
+**`breed` is for an animal study, and it describes, never filters.** Write each breed the paper names,
+separated by `;` or `|`: never by a comma, because a breed name often holds one ("Broholmeren, Denmark
+(Dog)"), and a comma-separated cell is read as one breed. An animal's breed is what its owner says, so a
+report may say which breeds a finding was mapped in and must not hide a row on it; an empty cell says
+nothing, not "any breed". A strain or inbred line is not a breed. The symptom of writing one on a human
+module is `breed_on_human_module`: either the module's `species`/`genome_build` or the cell is wrong.
+
 **An age-stratified estimate is one row per band.** `age_min`/`age_max` bound the band in years, an
 empty bound leaves it open (Timmers 2019's top parental band is 80 and over), and `age_of` says whose
 age it is: a parental-lifespan study bands by the parent's age at death, not the participant's.

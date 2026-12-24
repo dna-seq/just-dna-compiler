@@ -4855,6 +4855,85 @@ result does not carry how many subjects the run considered. The count is compute
 **What is wanted.** An optional `subjects` count on `EnrichmentResult` (a new public field, minor-legal), and the line
 says which of the two it is.
 
+## RM687 — a study of a non-human module has no field for the breed it was measured in, so the breed travels as `population` prose
+
+**Severity** low · **Status** open — **a minor, decided: 0.15** (the pm, 2026-12-24, D39) (S269, the forge's issue #64, raised by antonkulaga for just-dna-curation, 2026-12-24, at v0.13.1 and the merged `0.14` branch) · **Owner** format (`StudyRow`), compiler (the studies parquet, reverse, `table_checks`) · *related* RM652, RM679, RM328, `@optional-column-legal`, `@three-touch-points`, `@field-description-is-a-claim`, `@a-shared-separator-constant-is-not-a-sources-separator`, `@absent-is-not-different`
+
+**What happens.** `StudyRow` carries `population` (free text, since 0.2.0) and `ancestry` (the 1000 Genomes
+superpopulation codes, closed and multi-valued, since 0.8.0, RM328). A breed fits neither: a dog study in Collies can
+only write "Collie" into `population`, where no reader can key on it. RM679 (0.14) stops `population_without_ancestry`
+firing on a stated non-human species, which is right (its advice is 1000 Genomes codes), so on 0.14 nothing asks an
+animal module's curator for the breed either.
+
+**The asker's shape** (their words in S269). `breed` on the study row, free text, repeatable, no closed vocabulary:
+registries disagree, a landrace is in no registry, and a mixed dog belongs to none, so a closed list forces a false
+cell. On the study, not the variant row, because one row can rest on three studies in three breeds. Not shared with a
+strain, an inbred line, whose rows do not generalise as a breed's do. No frequency, since most breeds have no counted
+cohort. One rule of use in the field's description: a sample's breed is what its owner says, so the field is context
+and never a filter; a report may say which breeds a finding was mapped in and must not hide a row on it.
+
+**Checked here.** Legal as an optional authored column (P3, P8): an unset optional field is left out of
+`content_signature` (`model_dump(exclude_none=True)`), so no published module's identity moves (`@optional-column-legal`).
+Three touch points: the model, the studies parquet's row dict and schema, and reverse's field list (`@three-touch-points`).
+The asker's no-frequency point needs nothing: no field here invites one.
+
+Candidates:
+
+1. **`breed: list[str] | None` on `StudyRow`** (recommended), free text, multi-valued as `ancestry` is, a list column in
+   the studies parquet, carried by reverse. Its description states the asker's rule (context, never a filter) and that
+   absent means unstated, never "any breed". A `breed` on a module whose species is human, stated or derived from a human build (RM652), warns
+   (a new closed code): a contradiction an author can fix, not a refusal. Cost: one authored column; the
+   separator question below.
+2. **A wider `subpopulation`** for breed, strain and human sub-cohorts in one column. Cost: it mixes the claims the
+   asker separates (a strain describes a line, not an animal), and a reader keying on it must parse which kind it is.
+3. **Keep it in `population`, with a documented `breed:` prefix.** Cost: prose parsing, the thing the ask exists to end.
+
+**Open for sizing.**
+
+- **The separator.** `ancestry` splits on the shared `,;|`. Codes have no comma; breed names may (an inverted index
+  spelling such as "Retriever, Labrador"; parentheses for varieties). Measure real registry spellings before choosing
+  the split (`@a-shared-separator-constant-is-not-a-sources-separator`).
+- **Strain** is not filed: the asker keeps it out of this field, and no one has asked for it yet. A mouse module (GRCm39
+  is C57BL/6J's assembly) is where that request would come from.
+- **Release.** It rides with RM652's species block; whether 0.14, whose features are being built (D37), or 0.16 is the
+  pm's call.
+
+**Sized (the pm, 2026-12-24): 0.15, candidate 1.** First placed in 0.14 by D4; moved the same evening, not started, when the
+person asked for an early 0.14 (D39). It is decided work, so an odd minor takes it.
+
+- **The separator is `|` or `;`, never a comma.** *Measured* on the Vertebrate Breed Ontology (`vbo.obo`, read
+  2026-12-24): of 19,977 breed names, 15,336 hold a comma ("Broholmeren, Denmark (Dog)"), and none holds `;` or `|`. So the
+  field does not use the shared `MULTI_SEP`, its description says so, and a test keeps a name with a comma whole.
+- **Reverse writes `|`.** Order is kept as authored, blanks are dropped, an exact repeat is stated once.
+- The warning is for a `breed` on a module whose species is human, stated or derived. An animal study with no breed draws
+  no warning: absent means unstated.
+- Strain stays out, as the entry says.
+
+**Built (2026-12-24, on a branch off 0.14, placed in 0.15 by D39).** `StudyRow.breed: list[str] | None`, `since
+0.15.0`, split by its own declared rule (`spec._BREED_SEP`, `;` or `|`) in a `before` validator and tidied in an
+`after` one (authored order, blanks dropped, exact repeats once, nothing left is `None`), so a list handed in directly
+gets the same rule. Three touch points: the model, `_build_studies` (a `List(Utf8)` column, dropped through
+`_omit_unstated_columns` when no row states one, beside `effect_direction`), and reverse (`STUDIES_CSV_FIELDS` and the
+row dict, `|`-joined). `content_signature` follows `ancestry`: the authored list when stated, nothing when not. The
+warning `breed_on_human_module` (`table_checks._check_breed_on_human_module`, pre-flight only, beside RM557's check)
+fires when the stated `species` is 9606 or, with none stated, the build's taxon is; it names the basis, counts the rows
+out of all study rows and names up to three. `compiler/tests/test_study_breed.py` holds both separators, a real comma
+name kept whole, the tidy rule, the signature, the dog example with `German Shepherd Dog;Labrador Retriever` and
+`Broholmeren, Denmark (Dog)|Collie` through compile → reverse → compile with equal `artifact.digest` and
+`content_signature` in both modes, the absent column, and the warning on both human bases, both modes, plus its two
+withholds. *Measured* with `.claude/compare-builds.py` against the `0.14` worktree: 26 of 26 reference examples, no move,
+no file digest moved.
+
+**Residuals** — at the 0.15 merge: INTEGRATION_0_15 § 1 lists `VALID_WARNING_CODES` / `breed_on_human_module` as an
+old-reader break and the surface table names `StudyRow.breed`; until 0.15 opens, `test_first_seen` (whose uncut
+release is still 0.14.0) and `test_old_reader_breaks` (comparing v0.13.0 against INTEGRATION_0_14) fail on this branch
+by design. For the pm: `breed` does not narrow `duplicate_study_citation` or the drafting
+sameness test (`table_checks._narrowing_cells`), so two rows of one paper on one variant that differ only in breed
+warn as one claim written twice, and a drafter would not append the second. PROPOSAL_0_8_PT2 § 3 item 16 decided the
+narrowing set "these three and no more" and left `ancestry` out, and the sizing above says nothing either way, so this
+build does not add it; a breed-stratified estimate can say so today with `stratum: breed` and `stratum_level`, which
+does narrow. Strain stays unfiled, as the entry says.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

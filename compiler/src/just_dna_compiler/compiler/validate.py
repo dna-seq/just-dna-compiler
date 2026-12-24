@@ -114,6 +114,7 @@ from just_dna_compiler.compiler.subjects import (
     module_subjects,
 )
 from just_dna_compiler.compiler.table_checks import (
+    _check_breed_on_human_module,
     _check_misspelled_tables,
     _check_phenotype_classes,
     _check_population_without_ancestry,
@@ -1364,6 +1365,9 @@ def _validate_spec(
     all_warnings.extend(_check_phenotype_classes(studies))
     # RM557, beside it and outside `if variants:` for the same reason.
     all_warnings.extend(_check_population_without_ancestry(studies, species=species))
+    # RM687, beside it for the same reason; it reads the build too, because a module stating no
+    # species is human only when its assembly is.
+    all_warnings.extend(_check_breed_on_human_module(studies, species=species, genome_build=declared_build))
     # The two gene-keyed orphan checks, over `kept` (above): the compile's view, so one sentence each.
     # Called by name, one branch each, so RM367's path roster (`check_paths`) sees both on this path.
     for table, rows in gene_keyed_rows:

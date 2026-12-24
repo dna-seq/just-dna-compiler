@@ -36,6 +36,7 @@ COMPILE_ONLY: dict[str, str] = {
 PREFLIGHT_ONLY: frozenset[str] = frozenset(
     {
         "_authored_contig_errors",
+        "_check_breed_on_human_module",
         "_check_build_coordinates",
         "_check_composite_gene_cells",
         "_check_conclusion_genotypes",

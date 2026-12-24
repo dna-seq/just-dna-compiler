@@ -2446,7 +2446,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **studies and literature** — `variant_without_study`, `study_variant_orphan`, `duplicate_study_citation`,
   `study_effect_units_disagree`,
   `p_value_encodings_disagree`, `study_effect_allele_not_at_locus`, `phenotype_class_unrecognized`,
-  `population_without_ancestry`,
+  `population_without_ancestry`, `breed_on_human_module`,
   `study_effect_direction_disagrees_with_size`, `paired_field_half_stated`, `citation_not_in_pubmed`,
   `literature_row_uncited`, `quote_counter_stale`, `quoted_article_license_restrictive`
 - **sources and licensing** — `source_row_unused`, `source_terms_unrecorded`,
@@ -2724,6 +2724,14 @@ one warning per affected module with the count out of all study rows. It names u
 variant (or `module`) and PMID or DOI. Fill `ancestry` with the 1000 Genomes superpopulation codes the
 paper states and keep any further detail in `population`. A cohort outside all five superpopulations
 counts toward the total and needs no edit.
+
+**A breed on a human module (RM687, 0.15).** `breed_on_human_module` says “studies.csv rows state a
+breed on a human module”. It fires when the module is human by its stated `species`, or, with no species
+stated, by the taxon of its `genome_build`; an unknown build with no species withholds it. In both modes,
+validation and compilation report one warning per module with the count out of all study rows, naming up
+to three in file order by variant (or `module`) and PMID or DOI, and the basis it judged human on. An
+animal study with no breed draws nothing: absent means unstated. Either cell may be the wrong one, so
+the warning names both edits and refuses nothing.
 
 **Duplicate labels for one variant (RM502).** `rsid_ambiguous_one_variant` says “dbSNP's unmerged
 duplicate rsID” and “not an identity fact”. It gives the total number of affected rows and up to three
