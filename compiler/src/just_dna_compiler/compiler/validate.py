@@ -42,6 +42,7 @@ from just_dna_compiler.compiler.allele_checks import (
     _check_p_value_num,
     _check_study_effect_alleles,
     _check_symbolic_alleles,
+    _symbolic_findings,
 )
 from just_dna_compiler.compiler.binning_checks import (
     _check_binning_deprecations,
@@ -354,6 +355,7 @@ def _validate_spec(
     provenance_file: Path | None = None,
     logo_file: Path | None = None,
     readme_file: Path | None = None,
+    refused: dict[str, set[int]] | None = None,
 ) -> tuple[ValidationResult, list[str]]:
     """`validate_spec`'s body, plus the findings list the result cannot carry back out.
 
@@ -477,6 +479,8 @@ def _validate_spec(
 
     # Validate each present 0.4 table kind against its model.
     kind_row_counts: dict[str, int] = {}
+    if refused is None:
+        refused = {}
     loaded_kinds: dict[str, list[BaseModel]] = {}
     kinds: tuple[tuple[str, str, type[BaseModel]], ...] = TABLE_KINDS
     for csv_name, _parquet, model in kinds:
@@ -498,7 +502,9 @@ def _validate_spec(
         elif not kind_errors:
             # Table-level coherence (bin overlap/gap, single sentinel, duplicate keys) — only when
             # every row validated, so the checks run on a complete, trustworthy set.
-            tbl_errors, tbl_warnings = _validate_table_kind(csv_name, model, rows)
+            tbl_errors, tbl_warnings = _validate_table_kind(
+                csv_name, model, rows, duplicate_indices=refused.setdefault(csv_name, set())
+            )
             all_errors.extend(tbl_errors)
             all_warnings.extend(tbl_warnings)
 
@@ -523,6 +529,7 @@ def _validate_spec(
     # Filled from `literature.csv` below; cross-checked once `studies.csv` is loaded further down.
     literature_rows: list[LiteratureRow] = []
     source_rows: list[SourceRow] = []
+    roster_name: str | None = None
     #: Every sidecar's post-overlay rows, by model, for `sources_in_use` after the loop.
     fact_rows: dict[type[BaseModel], list[BaseModel]] = {}
     # The two gene-keyed orphan checks' rows, held until the module's subjects are known below (RM362).
@@ -721,6 +728,7 @@ def _validate_spec(
             # Stashed for the `panel:` deprecation below, which cannot fire until it knows whether
             # the replacement field is actually filled (S69) — the same reason `literature_rows` is
             # held rather than checked in place.
+            roster_name = injected_path.name
             source_rows = _model_rows(injected_rows, SourceRow)
             # The licence gate, run here for the same reason. It refuses in **both** modes and is pure
             # computation over injected bytes (the compiler holds no source→licence map, P2), so there
@@ -735,12 +743,13 @@ def _validate_spec(
     # reason, since that set is complete only once every sidecar has been read. The compile asks the same
     # two functions; this pass did not, so `source_row_unused` reached an author only at compile (RM367).
     # On a present, parsed `sources.csv`, header-only included, as the compile's closure asks it.
-    if SourceRow in fact_rows:
+    if roster_name is not None:
         derived = {"resolution.csv", *(name for name, _parquet, _model in _FACT_TABLES)}
         all_warnings.extend(
             _source_checks(
                 source_rows,
                 sources_in_use(injected.asserted, fact_rows),
+                roster_name=roster_name,
                 all_tables_read=not_fully_read.isdisjoint(derived),
             )
         )
@@ -844,21 +853,43 @@ def _validate_spec(
     other_warnings: list[str] = []
     other_refusals: list[str] = []
     if membership_table and declared_build == "GRCh38":
-        # The SNP resolver checks the variants. Ask both independent questions for the remaining
-        # subjects before the positional fill, including a study's proxy under its own rsID.
-        variant_keys = {v.variant_key for v in authored_survivors}
-        other_tables: _Tables = {**survivors, "studies.csv": studies}
+        # The SNP resolver owns ambiguity for variants. Ask it independently for the remaining
+        # subjects, including a study's proxy under its own rsID. A withdrawal, however, refuses
+        # every row citing that key, even when the SNP core and a positional table share it.
+        variant_keys = {key_variant(v.variant_key) for v in authored_survivors if v.variant_key}
+        subject_tables: _Tables = {"variants.csv": authored_survivors, **survivors, "studies.csv": studies}
         citations: dict[str, list[tuple[str, object]]] = {}
+        indices: dict[KeyVariant, list[tuple[str, int]]] = {}
         for name, field in RESOLUTION_SUBJECT_KEYS.items():
-            for row in other_tables.get(name, ()):
-                if names_locus(row) and (key := getattr(row, field)) and key not in variant_keys:
-                    citations.setdefault(key, []).append((name, row))
+            for index, row in enumerate(subject_tables.get(name, ())):
+                if names_locus(row) and (key := getattr(row, field)):
+                    normalized = key_variant(key)
+                    indices.setdefault(normalized, []).append((name, index))
+                    if normalized not in variant_keys:
+                        citations.setdefault(key, []).append((name, row))
+
+        def _record_withdrawal(key: str) -> None:
+            for table_name, index in indices[key_variant(key)]:
+                refused.setdefault(table_name, set()).add(index)
+
         other_refusals = withdrawn_key_refusals(
-            citations, membership_table, declared_build, warnings=other_warnings
+            indices, membership_table, declared_build, warnings=other_warnings, _on_refusal=_record_withdrawal
         )
         other_warnings.extend(_other_ambiguous_warnings(citations, membership_table, declared_build))
+    # The loader already excludes malformed rows. A composite definition cannot be dropped
+    # (RM5), so later refusals leave it in survivors for diagnostics, but not for RM593's count.
+    haplotypes = _model_rows(survivors.get("haplotypes.csv", []), HaplotypeRow)
+    refused.setdefault("haplotypes.csv", set()).update(
+        f.index for f in _symbolic_findings({"haplotypes.csv": haplotypes})
+    )
     fill_warnings, fill_applied = _apply_positional_resolution(
-        survivors, membership_table, declared_build, resolve=resolve_with_ensembl
+        survivors,
+        membership_table,
+        declared_build,
+        resolve=resolve_with_ensembl,
+        refused_haplotypes=frozenset(refused.get("haplotypes.csv", ())),
+        resolution_unread=injected.unread,
+        resolution_consulted=injected.consulted,
     )
     all_warnings.extend(fill_warnings)
     # Two definitions read as one where the row that separates them did not load.
@@ -867,7 +898,7 @@ def _validate_spec(
     if not_fully_read.isdisjoint({"haplotypes.csv", "resolution.csv"}):
         all_warnings.extend(
             _cross_validate_phase_ambiguity(
-                _model_rows(survivors.get("haplotypes.csv", []), HaplotypeRow),
+                haplotypes,
                 _model_rows(survivors.get("diplotypes.csv", []), DiplotypeRow),
             )
         )
@@ -1110,6 +1141,7 @@ def _validate_spec(
             membership_table,
             declared_build,
             table_present=injected.present,
+            _withdrawals_checked=True,
             strict=strict,
         )
         all_errors.extend(resolved.refusals)

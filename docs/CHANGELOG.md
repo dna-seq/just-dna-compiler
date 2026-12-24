@@ -74,6 +74,47 @@ status is unknown, include the service error and exit 1. The commands still requ
 At their default interval the two clients now use one pacing gate per process for `rest.ensembl.org`.
 GRCh37 clients share their own host’s gate. An injected gate still takes precedence.
 
+## 2026-12-23 — RM632, RM635, RM636, RM649, RM655: compiler warnings explain placement, reference gaps, phase and licensing (a patch, for 0.13.1)
+
+`positional_rows_unjoinable` keeps “have no chrom+start”. It counts missing placements, several
+loci, an allele that fits none, a conflicting authored cell and an undecided spelling separately
+(RM632). `haplotype_site_without_ref` excludes refused rows even when `variants.csv` shares
+a withdrawn rsID with a haplotype (RM635). It says “no fill
+ran” once per module when a skipped fill leaves a needed reference empty. A header-only table
+gets “resolution.csv was read and holds no rows” instead (RM636).
+`diplotype_phase_ambiguous` qualifies “a phased consumer resolves it” with “where the sites share
+one phase set” (RM649). `source_row_unused` and `source_terms_unrecorded` name the roster
+the compiler read, `licensing.csv` or the deprecated `sources.csv`, and show up to three names
+beside the total (RM655). The warning codes and the compiled tables stay the same.
+
+## 2026-12-23 — RM602: `enrich` keeps placements used only by a study lead (a patch, for 0.13.1)
+
+When a study names a variant by rsID and the variant gives only coordinates, the compiler can
+join the two through `resolution.csv`. Repeated `enrich --offline` runs now preserve the placement
+under the study's rsID. When `overrides.csv` supplies the placement, the original `not_found` row
+survives for that correction to apply to. If an earlier run dropped it, restore the row from a
+previous copy first.
+
+## 2026-12-23 — RM603: `draft --allele` keeps CPIC's reference for the gene (a patch, for 0.13.1)
+
+A fresh filtered CYP2C19 draft writes haplotype definitions and function rows for the requested
+alleles plus `*38`, and diplotypes whose two alleles are in that set. It includes `*1` only on
+request. In CYP2C9 the reference remains `*1`. The filter lists every kept name, including
+G6PD's `B (reference)` or CFTR's `ivacaftor non-responsive CFTR sequence` when drafting those
+genes. Each counts as kept but cannot be written as an allele name, so the draft adds two
+“skipped” warnings, one for the haplotype definitions and one for the function row. The same
+name now warns once across all its defining sites. If no single allele states every site, the
+filter keeps only the requested names and says so. Drafting still appends. To review the
+difference without retaining earlier rows, draft into empty tables.
+
+## 2026-12-23 — RM657: unchecked releases name their layer (a patch, for 0.13.1)
+
+The dataset currency line and verification record's `detail` now show entries such as
+`clinvar/resolution clinvar_2026-06-27`. A second layer at that release has its own label and
+still counts separately. Re-enrich and recompile to carry the new wording into
+`manifest.verification.checks`. An offline skip preserves an earlier completed comparison on
+unchanged authored inputs, so refreshing that text takes a new comparison.
+
 ## 2026-12-23 — RM662 (S256): every verification record with findings names its rows (a patch, for 0.13.1)
 
 The compile's `verification_findings_recorded` warning tells the author to read the record's `detail` for which rows.

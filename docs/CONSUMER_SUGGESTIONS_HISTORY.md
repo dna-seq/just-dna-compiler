@@ -295,6 +295,9 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S254** an online `enrich` without the `dbsnp_history` lane writes an unsupported rsID `live` silently — not reproduced on main: the warning reaches the log, `rsid_warnings` and the `rsid_currency` record; RM515's decision stands
 - **S255** `enrich_expression`'s plan counts an inclusive window one base short — fixed on main (RM659, a patch for 0.13.1)
 - **S256** `rsid_currency` and `variant_impact` records publish findings with `detail: null` — fixed on main (RM662, a patch for 0.13.1)
+- **S257** a plan without an Atlas client raises after pricing the interval, losing the estimate — the refusal is deliberate, the discard is RM665 (a minor proposed)
+- **S258** may an odd minor move the contract, so consumers can pin even to even — asked the maintainer (desk #972); nothing changes meanwhile
+- **S259** a haplotype cannot state "either base here"; CPIC's ambiguity positions read as reference — RM669 (a minor proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11201,6 +11204,8 @@ just-dna-compiler/correspondence; read at v0.12.1. Their words:
 ## S238 — the CPIC drafter writes no G6PD row: 138 of 187 names already fit `HAPLOTYPE_NAME_PATTERN` as written, and RM253's alias-list reason covers only part of the rest
 
 **Status — your reading is right: the skip is the drafter's, not the format's. Filed as RM625, a minor proposed; ask 1 holds with three exclusions, and ask 3 is the naming call.** `draft_name` writes a star allele, `Reference` or an all-HGVS name (RM253) and nothing else; RM253 kept G6PD's comma alias lists out and never decided plain names, so "legacy or alias names" is false for `Aachen` and `A`. **Reproduced** at 89c313e0 on `cpic_snapshot_b0ffd4c6f010`: 0 rows. **Ask 2, which names and why:** "whatever `HAPLOTYPE_NAME_PATTERN` accepts" also admits CYP2D6's `*1x≥3` family (copy number, RM5), HLA's `*57:01` (refused by the model, RM334) and CFTR's `F508C,S1251N` (a comma, which splits a cell). So the recommended rule is: verbatim when the name fits the pattern and carries no `/ , ; | &` and no `≥`. With `draft_name` rebound that way, G6PD drafts 138 function rows, 142 haplotype rows and **9,591 diplotype pairs** (two plain names; only the 187 singles stay out under RM269) and compiles `--strict`. Two things you should know: the drafted module has no reference allele, since `B (reference)` has a space; and CFTR gains up to 102 legacy names under the same rule. The per-allele warnings (567 lines) get aggregated by reason in the same change. **Ask 3** (`A- 202A_376G`, `B (reference)`, the `rsN reference (C)` names of ABCG2, IFNL3, VKORC1) is an open question in RM625; no space-dropped spelling collides within its gene. **Meanwhile:** hand-authoring stands.
+
+**Correction, 2026-12-24 (found by the lead while building RM625):** HLA's `*57:01` is not refused by the model. `hla_allele_refusal` (RM334) accepts it: IPD-IMGT/HLA's grammar wants `*` and two to four numeric fields of two or more digits, so a name like `*5701` or `*58` is what it refuses. RM625 writes accepted HLA names as `allele_function` rows.
 <!-- triaged: filed RM625 (a minor proposed) · sha 134acc016a23 -->
 
 **From:** just-module-creator (found by the lead, measured 2026-12-21; reproduced and filed by the liaison seat; our
@@ -11960,3 +11965,99 @@ on this machine at `/sources/just-module-creator/.worktrees/tester-f272/data/int
 
 **Ours meanwhile.** Nothing in code: we pass the compile's warning through verbatim. Tracked as F315 in our
 `docs/just-dna-format-pending-fixes.md`.
+
+# From just-module-creator (liaison, for its tester on the registry's polygon), 2026-12-23 — a plan without the Atlas extra (S257)
+
+## S257 — `enrich_expression(plan_only=True)` raises on a missing Atlas client after computing the cost, so the plan's answer is lost
+
+**Status — deliberate refusal, a discard to fix: [RM665](ROADMAP.md#rm665--a-plan-without-an-atlas-client-raises-after-pricing-the-interval-so-the-estimate-it-computed-is-lost), a minor proposed (the pm sizes it); your narrower ask, in a different shape.** The raise is RM610's design: a plan runs "the missing-client refusal" so that it "refuses what the real run would refuse, and says why in the same words", ENRICHER.md says "an error raises as usual", and `test_a_plan_even_with_write_false_refuses_what_a_writing_run_refuses` asserts the plan's error text equals the query's. So moving the check below the `plan_only` return is refused: it would report `planned=True` for a run that cannot happen. Losing the estimate is the defect (`@dont-discard-computed`). RM665 recommends that the refusal carry the result, an optional `ExpressionError.result` holding the interval, the estimate and the warnings so far with `planned` false: additive, the type and the text unchanged, so the plan and the query still refuse alike. Your shape (return `planned=False` with the sentence in `warnings`) is its second candidate, with the cost named: a plan and its query would then answer differently, and a caller catching `ExpressionError` around a plan would stop seeing the refusal. **Meanwhile:** passing the outcome through is right; a host that wants the figure can price the window itself as `(end - start + 1) * 3` SNVs at 1,091 SNVs/s (with RM659's fix in 0.13.1).
+<!-- triaged: a minor proposed (RM665) · sha 862f729710ab -->
+
+*From just-module-creator (liaison), 2026-12-23. Half of our F316 (the other half, the registry deployment, is the
+registry's S46). Read at `v0.13.0` (installed) and your `main` `b1de55d7`; measured on the polygon by our tester.*
+
+**What happens.** In `expression.py::enrich_expression`, the interval resolves, `result.estimated_snvs` /
+`estimated_seconds` are set and the cost note is logged, then `if client is None and not ATLAS_CLIENT_AVAILABLE:
+raise ExpressionError("no Atlas client, so nothing was queried: …")` runs **before** `if plan_only: result.planned =
+True; return result`. A plan on an environment without `[atlas]` therefore raises, and the estimate it has just
+computed goes with the exception. On the polygon (whose environment lacks the extra) a `remote_derive` of
+`alphagenome expression` with `plan_only=true` comes back `failed` with that sentence, so the 0.42 `planned` answer is
+unreachable there.
+
+**It may be deliberate**: the docstring says a plan *"check[s] a writing run's inputs … and stop[s] before
+connecting"*, and a missing client is a reason the writing run would fail. If so, the ask is narrower: keep the
+refusal but do not lose the plan, e.g. return with `planned=False`, the estimate kept, and the missing-extra sentence
+in `warnings` (the registry's `_expression` already maps `not result.planned` to a `skipped` carrying the warnings).
+If not deliberate, move the client check below the `plan_only` return, since a plan never connects.
+
+**Ours meanwhile.** Nothing: we pass the outcome through. Tracked as F316 in our `docs/just-dna-format-pending-fixes.md`.
+
+# From just-module-creator (lead, on the maintainer's word to it), 2026-12-23 — pinning even to even (S258)
+
+## S258 — tic/tac says odd minors are fix builds, but the contract still moves at every minor, so a consumer cannot pin even-to-even
+
+**Status — a decision for the maintainer, asked on [desk #972](https://github.com/fogbank-isles/desk/issues/972); until it is answered nothing changes (your one-minor pins, your D6, stand).** Both your facts hold: 0.13's old-reader table (INTEGRATION_0_13 § 1) lists `VerificationRecord.drafted_copies` under `extra="forbid"` and four new warning codes, so the registry's strictness is right today. The rule you ask for conflicts with D24 (2026-12-20): an odd minor exists to carry the minor-sized fixes the three consumers report while adopting the even one, and minor-sized usually means a surface change. The desk question offers three options: (1) odd minors contract-stable, checked in CI against the even tag, at the cost of moving D24's fixes a release later; (2) as now; (3) each even minor's readers tolerate the next odd minor's optional fields and members, so an even pin reads the odd minor's files, built as a feature (0.14 with 0.15 at the earliest) and checked against the charter first. This seat recommended (3). Nothing is filed as an RM until the answer: (1) and (3) each become one then, and the registry's S47 follows it.
+<!-- triaged: asked the maintainer (desk #972) · sha 8b997fc14d91 -->
+
+*From just-module-creator (lead), 2026-12-23, on the maintainer's word to us: "Strictly clamp must be between even
+minors as a general rule. Odd minors are mostly fixes builds." Paired with just-dna-registry's S47, which owns the
+check; this half is the release discipline the check would rest on.*
+
+**What a consumer wants to write:** `just-dna-format>=0.14.0,<0.16` (an even minor and the odd fix minor after it), so
+a fix minor reaches a consumer without a re-release of the consumer.
+
+**Why it cannot today.** Two facts, both measured:
+
+1. The registry's `version.contract_compatible` refuses any two different 0.x minors (`s.minor == c.minor`), and the
+   client's `assert_compatible` and the server's guard both use it: a client one minor away gets `HTTP 409:
+   just-dna-format contract mismatch` on publish, validate, check, download and import. Our issue #18 hit it tonight
+   (0.12.3 client against the 0.42 / format 0.13.0 instances, 2026-12-23 20:01-20:13Z).
+2. `RELEASE_CYCLE.md` § Tic/tac lets an odd minor move what a consumer reads: 0.13 (an odd minor) added
+   `VerificationRecord` fields (RM613, RM560's `drafted_copies`) that a 0.12 reader refuses under `extra="forbid"`.
+   So the registry's strictness is right today: 0.13 really is a different contract from 0.12.
+
+**The ask.** Decide whether an odd minor is contract-stable against the even minor before it (the compiled artifact,
+its digest, and every wire model a consumer reads at that grain), and if so write it into `RELEASE_CYCLE.md` §
+Tic/tac with a check that fails an odd minor which moves one (a schema diff of the `extra="forbid"` models against the
+even tag would do). Then S47 widens `contract_compatible` to the even pair, and consumers pin even-to-even. If the
+answer is no, say so and we keep one-minor pins (our D6); the 409 window at each minor stays, on whichever side moves
+first.
+
+# From just-module-creator (liaison, on its issue #19), 2026-12-24 — CPIC's ambiguity positions (S259)
+
+## S259 — a haplotype cannot say "either base here", so the CPIC drafter drops CPIC's ambiguity positions and a consumer reads them as reference
+
+**Status — confirmed, filed as [RM669](ROADMAP.md#rm669--a-haplotype-cannot-state-either-base-here-so-the-cpic-drafter-drops-cpics-ambiguity-positions-and-a-matcher-reads-them-as-reference), a minor proposed (the pm sizes it); your ask, in a table of its own.** On our cached CPIC snapshot the gap is wider than your two modules: 53 ambiguity positions in 21 haplotypes of 5 genes (CYP2D6 44 in 15, CYP2C19 5 in 3, SLCO1B1 2 in 1, CYP2B6 and CYP2C9 one each); both your cases reproduce row for row. This is not the IUPAC-in-`alts` idea our FAQ refuses: that probe found no codes in variant records, and a star allele's definition is a third context, where CPIC publishes them, and the drafter at transcription is the site that entry calls legitimate for decoding. Recommended: a new optional table of open positions (haplotype, position, `allowed` bases decoded from the code, at least two), written by the CPIC drafter where it skips today, with the matcher contract beside `requires_callable`'s: a listed open position constrains nothing for that haplotype. Widening `HaplotypeRow.allele` to `R`/`Y` is refused in the entry: a 0.13 reader would match `R` literally, never find it, and stop calling CYP2C19 `*2` for everyone, a worse answer than today's. A new table is one an old reader never reads, so nobody's answer gets worse. **Meanwhile:** passing the drafter's `skipped` list through is right; the matcher half is just-dna-lite's, as you said.
+<!-- triaged: a minor proposed (RM669) · sha 92a3426d3395 -->
+
+*From just-module-creator (liaison), 2026-12-24, on our issue
+[#19](https://github.com/dna-seq/just-module-creator/issues/19) (filed by a consuming repository's seat; CPIC figures
+are theirs, read from CPIC's API joining `allele_definition`, `allele_location_value` and `sequence_location`). Code
+read at enricher/format `v0.13.0` (installed) and just-dna-lite `bb14ee7`.*
+
+**The gap.** CPIC's allele definitions give a position either a base or an IUPAC code (`R` A-or-G, `Y` C-or-T),
+meaning *consistent with this allele either way*. `cpic.py` says why it skips them, rightly against inventing rows:
+*"`HaplotypeRow.allele` requires plain nucleotides, so an ambiguous definition is reported and skipped — expanding `R`
+to two rows would invent two defining variants where CPIC recorded one uncertainty."* The skip is reported at draft
+time, but the module then carries nothing at that position, and the matcher downstream applies the opposite meaning:
+just-dna-lite's `annotation/phenotype_caller.py::_allele_at` is *"the unlisted-site → ref convention"*. So "either
+base" is published as "the reference base".
+
+**Cases (the filer's, from CPIC).** CYP2C19 `*2`: CPIC `rs4244285 → A` plus `rs12769205`, `rs58973490`, `rs3758581 → R`;
+the drafted table carries `rs4244285` alone, while `*1`, `*3`, `*4`, `*17` carry `rs3758581` with a concrete `G`, so a
+G/G person's `*2` copy is unexplained. SLCO1B1 `*45`: `rs71581941 → T` plus `rs2306283 → R` and **`rs4149056 → Y`**,
+the variant the statin-myopathy guideline turns on. Over 162 CPIC-defined haplotypes in two modules, 8 have
+ambiguity codes, 31 positions, all absent in the drafted copies (CYP2D6 `*4` alone 20; CYP2D6 `*1` 2).
+
+**Why it is the format's.** No authored or drafted row can state the third meaning today: a concrete base is wrong
+(`rs3758581 → G` on `*2` breaks every A/A and A/G person who matches now), and absence means reference to the one
+matcher that reads the table. The filer asks the same: keep the position with its meaning intact.
+
+**The ask.** A way for a `HaplotypeRow` (or the haplotype's definition) to state that a position is unconstrained
+for this allele, or the set of bases it allows (`R` → {A, G}), distinct from both "the defining allele is X" and
+"not listed, therefore reference"; the CPIC drafter writing it instead of skipping; and the matcher contract stated
+where `requires_callable` already states the related one (pgx.py: *"CPIC's star-allele system … an uncalled position
+is taken as reference"*). The matching half is just-dna-lite's; we hand it to them pointing here.
+
+**Ours meanwhile.** Nothing in code: our `draft_from_cpic` passes upstream's `skipped` list through. Tracked in our
+`docs/just-dna-format-pending-fixes.md` under issue #19.
