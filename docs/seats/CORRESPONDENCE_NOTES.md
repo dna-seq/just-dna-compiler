@@ -225,6 +225,10 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0bo. **S271 answered 2026-12-25** (6a3adccd: filed, answered, archived): module-creator's liaison, alphagenome check
+   with egress and no key writes skipped=offline → **RM689**, a minor proposed for the pm (recommends a `no_credential`
+   member). Rider done in the same commit (ENRICHER.md: `rsid_currency`'s release null by design). Replied 654832759,
+   pm told 654832778. Owed: the pm's placement back to module-creator's liaison. Daily line posted 654832793.
 0bn. **D39 (2026-12-24, the person via the pm): 0.14 ships early, scope closed**; RM687 and RM688 move to 0.15. Relayed
    (302fc754 Update lines): curators via module-creator 654813494, lite 654813437 (secretary) + 654813465 (RM688's
    § 9 rule). #64 forge draft revised (#996 comment 8047841460: separator `|`/`;`, release 0.15). S269's and S270's
@@ -253,7 +257,7 @@ Open, in order:
 0bg. **D35, 2026-12-24** (1d620ad8): replies to outside contributors on our own issues are drafted in a desk item,
    deadline next day 03:00 CET, posted as drafted on silence (priming, liaison grant). **Due 2026-12-25 03:00 CET
    (02:00 UTC):** read desk #957 and #996 for any word; then post #957's two drafts (#59 as closing comment, closing it
-   as a duplicate; #55) and #996's five (#64 in comment 8047841460, the revision; the four below) (#60, #61, #62 in its body; #63 in its comment 8045725810, the D38 revision; never the superseded 8043880988 or 8044114506) with `gh issue comment`, record each with
+   as a duplicate: gh 2.46 has no duplicate reason, so `gh api -X PATCH …/issues/59 -f state=closed -f state_reason=duplicate`, else `--reason "not planned"`; #55) and #996's five (#64 in comment 8047841460, the revision; the four below) (#60, #61, #62 in its body; #63 in its comment 8045725810, the D38 revision; never the superseded 8043880988 or 8044114506) with `gh issue comment`, record each with
    `post.py --issue N --upstream URL`, take both items. A background timer was set in this session; a new holder acts
    from this line. The #63 draft was revised to the pm's sizing in #996 comment 8044114506 (the old one said RM684 withholds
    the flag); the 03:00 run posts the revision. Drafts extracted verbatim to session 733c4cea's scratchpad `forge/`, re-extract
