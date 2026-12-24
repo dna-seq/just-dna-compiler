@@ -727,8 +727,15 @@ rows: 2  fully_resolved: True  sources: ['cache']
 …
 ```
 
-It writes the same table as above. Pointed at an empty directory instead, the same run places neither rsID
-(`rows: 0  fully_resolved: False`, `unresolved: ['rs2152382691', 'rs332']`), since the run asks no other copy.
+It writes the same table as above. Pointed at an empty directory instead, the same run on a fresh
+copy of the module places neither rsID, since the run asks no other copy of the history lane.
+
+```text
+enriched: history_demo/resolution.csv
+rows: 0  fully_resolved: False  sources: []
+  unresolved: 2 (rs2152382691, rs332)
+```
+
 [ENRICHER.md § Identifier currency](ENRICHER.md#identifier-currency-identifierspy-online) has the order
 in which a path is chosen.
 

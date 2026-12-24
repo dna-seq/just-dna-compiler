@@ -17,7 +17,7 @@ from just_dna_enricher.acmg import verification_record as acmg_record
 from just_dna_enricher.cli._shared import _attest_on_the_way_out, _mode, app
 from just_dna_enricher.enrich import EnrichmentError
 from just_dna_enricher.locations import repro_out
-from just_dna_enricher.pass_species import SpeciesDeclarationError, require_species
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.verification import record_verification, skipped
 
 
@@ -103,8 +103,6 @@ def check_acmg_(
     # the message says which of the two failed, because saying "the check failed" would be false.
     try:
         record_verification([acmg_record(report)], spec_dir, error=EnrichmentError)
-    except SpeciesDeclarationError:
-        raise
     except EnrichmentError as exc:
         typer.secho(f"CHECKED, BUT NOT ATTESTED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc

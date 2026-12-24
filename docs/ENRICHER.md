@@ -398,9 +398,11 @@ lazy import* on its deprecated `ensembl_cache` path — it declares no dependenc
 
 A shared gene symbol does not establish species. For example, a human gnomAD constraint for
 `IGF1` would join to a dog's `IGF1`. Before looking in a snapshot, fetching or writing, each
-human-only pass calls `pass_species.require_species(spec_dir, pass_name=...)`. It validates
-the top-level `species` in `module_spec.yaml` against the `ModuleSpecConfig` field, without
-requiring a finished draft. An omitted or null taxon, a bare table directory and a stated
+human-only pass calls `pass_species.require_species(spec_dir, pass_name=...)`. It checks
+the top-level keys in `module_spec.yaml` against `ModuleSpecConfig` before validating the
+`species` field. An unknown key such as `specie` makes the declaration unreadable. The error
+names the file and shows examples of the unknown keys. The gate accepts scaffold stubs
+because it leaves unrelated values to the compiler. An omitted or null taxon, a bare table directory and a stated
 `9606` keep the previous behaviour. Neither the assembly nor a build override supplies a
 taxon. The usual assembly checks still apply.
 
@@ -430,7 +432,11 @@ The result keeps recorded rows and reports unresolved subjects. Even when every 
 is known, `EnrichmentResult.declined` carries the same `pass_species.SpeciesDecline` as
 `SpeciesMismatch.declined`. Its `pass_name`, `source` and `species` identify the skipped
 pass, the sources it would consult and the stated taxon. The field is `None` when the
-species gate allowed the run. Strict mode still refuses unresolved subjects.
+species gate allowed the run. A manually constructed `SpeciesMismatch` also defaults
+to `declined=None`. Strict mode still refuses unresolved subjects.
+Both `enrich` and `enrich-and-compile` report a decline with `resolution unchanged` and
+the unresolved count. For all modules, including human ones, the `enrich` report prints
+`unresolved: N (examples)` when any subjects remain unresolved, capping the examples.
 An optional human pass requested through `enrich-and-compile` still refuses the mismatch.
 
 ## Read beside this: the 2026-09-11 code-first re-derivation

@@ -342,8 +342,6 @@ def check_identifiers_(
             spec_dir,
             error=EnrichmentError,
         )
-    except SpeciesDeclarationError:
-        raise
     except EnrichmentError as exc:
         # The check did not fail — the report is above and it is complete. What failed is the
         # attestation, so the message says which, in the `vrs mint` shape.
@@ -461,8 +459,6 @@ def vrs_mint_(
         typer.secho(f"  mismatch: {mismatch}", fg=typer.colors.YELLOW, err=True)
     try:
         record_verification([_mint_record(result, sequences.source)], spec_dir, error=EnrichmentError)
-    except SpeciesDeclarationError:
-        raise
     except EnrichmentError as exc:
         # The mint did **not** fail — the ids are on disk and the line above says so. What failed is
         # the attestation, and the only way this raises is a module carrying `verification.json` in

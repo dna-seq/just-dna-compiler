@@ -4696,14 +4696,16 @@ write, naming the species and the source. The gate reads the stated species only
 
 **Built (2026-12-23, on the `0.14` branch).** `PASS_SPECIES` declares coverage for each pass.
 A walk from CLI commands through their helpers checks the registry against the public
-functions taking a spec. `require_species` uses the model's species field and distinguishes
+functions taking a spec, including calls through simple local aliases. `require_species`
+checks the model's top-level keys before validating its species field and distinguishes
 `SpeciesDeclarationError` from `SpeciesMismatch`. Human-only passes refuse before fetching
 or writing, including offline. The CLI passes both errors to the root handler, which
 prints `UNREADABLE` or `REFUSED` and exits 1. `civic citations` checks species before
 the snapshot and build readers. `check-acmg` checks before looking for `variants.csv`.
-Tests walk CLI handlers and check the order of reads across commands and passes. `enrich` warns,
-records the decline on `EnrichmentResult.declined` and writes nothing. The CLI uses that
-result and still prints the report. `literature` still runs. This adds no animal lookup
+Tests follow spec arguments into passes and check handlers whose calls reach a gate or
+cannot be resolved. `enrich` warns, records the decline on `EnrichmentResult.declined` and
+writes nothing. Both CLI entry points report the decline. The `enrich` report gives the
+unresolved total and capped examples for every species. `literature` still runs. This adds no animal lookup
 and infers no species from a build.
 
 **Residuals** none.

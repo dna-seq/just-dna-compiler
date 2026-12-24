@@ -6,13 +6,17 @@ import importlib
 import inspect
 import pkgutil
 from collections.abc import Callable, Iterator
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
+from typing import get_args, get_origin, get_type_hints
 
 import just_dna_enricher.cli as cli
 import pytest
+import yaml
+from just_dna_compiler.cli import app as compiler_app
 from just_dna_compiler.compiler import SpecError, compile_module, reverse_module
 from just_dna_enricher import locations, pass_species
+from just_dna_enricher.caches import CACHE_LANES, CacheLane
 from just_dna_enricher.civic_citations import read_module
 from just_dna_enricher.cli import alphagenome_commands, app, pass_commands
 from just_dna_enricher.cli._shared import _EnricherGroup
@@ -27,6 +31,8 @@ from just_dna_enricher.pass_species import PASS_SPECIES, SpeciesDeclarationError
 from just_dna_enricher.transaction import spec_lock
 from just_dna_enricher.verification import DETAIL_LIMIT, examples, record_verification
 from just_dna_format.layout import SOURCES_CSV, sidecar_spellings
+from just_dna_format.spec import ModuleSpecConfig
+from pydantic import ValidationError
 from typer import Typer
 from typer.testing import CliRunner
 
@@ -68,6 +74,86 @@ def test_gene_metrics_refuses_before_writing(tmp_path: Path, snapshot: Path, exi
     assert "species 9615" in result.output
     assert "REFUSED: gene-metrics" in result.output
     assert "gnomAD" in result.output
+
+
+@pytest.mark.parametrize("key", ["specie", "Species"])
+def test_gene_metrics_refuses_misspelled_species(tmp_path: Path, snapshot: Path, key: str) -> None:
+    spec = _spec(tmp_path, gene="BRCA1")
+    path = spec / "module_spec.yaml"
+    path.write_text(path.read_text().replace("species:", f"{key}:"))
+    before = _files(spec)
+    result = CliRunner().invoke(
+        app, ["gene-metrics", str(spec), "--offline", "--constraint-cache", str(snapshot)]
+    )
+    assert _files(spec) == before
+    assert result.exit_code == 1
+    assert "UNREADABLE: Cannot read species from" in result.stderr
+    assert str(path) in result.stderr and "unknown top-level key" in result.stderr
+    assert key in result.stderr
+
+
+_EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
+
+
+@pytest.mark.parametrize(
+    "source",
+    [*sorted(_EXAMPLES.glob("*/module_spec.yaml")), None],
+    ids=lambda path: path.parent.name if path else "scaffold",
+)
+def test_gate_agrees_with_model_on_top_level_keys(tmp_path: Path, source: Path | None) -> None:
+    path = tmp_path / "module_spec.yaml"
+    if source is None:
+        result = CliRunner().invoke(compiler_app, ["scaffold", str(tmp_path)])
+        assert result.exit_code == 0
+    else:
+        path.write_bytes(source.read_bytes())
+    pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
+    raw = yaml.safe_load(path.read_text())
+    # Compare keys alone. A scaffold's placeholders stop whole-model validation before
+    # extra keys are checked. None lets us ignore every unrelated field's value errors.
+    for keys in (raw.keys(), ModuleSpecConfig.model_fields.keys(), raw.keys() | {"genome_bild"}):
+        data = dict.fromkeys(keys)
+        path.write_text(yaml.safe_dump(data))
+        extras = set()
+        try:
+            ModuleSpecConfig.model_validate(data)
+        except ValidationError as exc:
+            extras = {e["loc"][0] for e in exc.errors() if e["type"] == "extra_forbidden"}
+        try:
+            pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
+        except SpeciesDeclarationError:
+            assert extras
+        else:
+            assert not extras
+
+
+def test_unknown_keys_are_capped_before_taxon_validation(tmp_path: Path) -> None:
+    keys = sorted(f"typo_{key}" for key in ModuleSpecConfig.model_fields)
+    (tmp_path / "module_spec.yaml").write_text(yaml.safe_dump(dict.fromkeys(keys) | {"species": False}))
+    with pytest.raises(SpeciesDeclarationError) as caught:
+        pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
+    assert f"{len(keys)} unknown top-level key(s): {examples(keys)}" in str(caught.value)
+    assert keys[-1] not in str(caught.value)
+
+
+def test_mismatch_always_has_a_decline_attribute() -> None:
+    assert SpeciesMismatch("outside coverage").declined is None
+    decline = pass_species.SpeciesDecline("enrich", PASS_SPECIES["enrich"].source, 9615)
+    assert SpeciesMismatch("outside coverage", declined=decline).declined is decline
+
+
+def test_combined_command_reports_the_same_decline(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    for table in ("variants.csv", "studies.csv"):
+        (spec / table).write_bytes((_EXAMPLES / "grch37_build" / table).read_bytes())
+    runner = CliRunner()
+    single = runner.invoke(app, ["enrich", str(spec), "--offline"])
+    combined = runner.invoke(app, ["enrich-and-compile", str(spec), str(tmp_path / "out"), "--offline"])
+    assert single.exit_code == combined.exit_code == 0, combined.output
+    line = next(line for line in single.stdout.splitlines() if "resolution unchanged" in line)
+    assert "resolution unchanged. Unresolved subjects:" in line
+    assert line in combined.stdout.splitlines()
+    assert combined.stdout.index(line) < combined.stdout.index("compiled:")
 
 
 @pytest.mark.parametrize("species", [None, 9606])
@@ -114,7 +200,7 @@ def test_enrich_cli_never_claims_a_write(tmp_path: Path, caplog: pytest.LogCaptu
     assert "enriched:" not in result.output
     assert "resolution unchanged. Unresolved subjects:" in result.output
     assert "fully_resolved: False" in result.output
-    assert "unresolved: 1" in result.output and "rs1" in result.output
+    assert "unresolved: 1 (rs1)" in result.stderr
     assert (caplog.text + result.output).count("species 9615") == 1
 
 
@@ -216,13 +302,49 @@ def _cli_scope(module_name: str, tree: ast.Module) -> dict[str, object]:
     return scope
 
 
+def _own_nodes(body: list[ast.stmt]) -> Iterator[ast.AST]:
+    """A nested function runs later, but its defaults and decorators run here."""
+    stack: list[ast.AST] = list(reversed(body))
+    while stack:
+        node = stack.pop()
+        yield node
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            stack.append(node.args)
+            if not isinstance(node, ast.Lambda):
+                stack.extend(node.decorator_list)
+        else:
+            stack.extend(reversed(list(ast.iter_child_nodes(node))))
+
+
+def _local_scope(scope: dict[str, object], definition: ast.FunctionDef) -> dict[str, object]:
+    """Keep aliases local to the function. Ambiguous assignments stay unresolved."""
+    local = scope.copy()
+    assigned = set()
+    for arg in (*definition.args.posonlyargs, *definition.args.args, *definition.args.kwonlyargs):
+        local.pop(arg.arg, None)
+    for node in _own_nodes(definition.body):
+        if isinstance(node, ast.Assign):
+            for name in node.targets:
+                if isinstance(name, ast.Name):
+                    local[name.id] = None if name.id in assigned else _callee(node.value, local)
+                    assigned.add(name.id)
+    return local
+
+
+@cache
+def _cli_body(function: Callable[..., object]) -> tuple[ast.FunctionDef, dict[str, object]]:
+    tree = ast.parse(inspect.getsource(function))
+    definition = tree.body[0]
+    assert isinstance(definition, ast.FunctionDef)
+    return definition, _local_scope(_cli_scope(function.__module__, tree), definition)
+
+
 @cache
 def _cli_calls(function: Callable[..., object]) -> set[Callable[..., object]]:
-    tree = ast.parse(inspect.getsource(function))
-    scope = _cli_scope(function.__module__, tree)
+    definition, scope = _cli_body(function)
     return {
         target
-        for node in ast.walk(tree)
+        for node in _own_nodes(definition.body)
         if isinstance(node, ast.Call)
         and inspect.isfunction(target := _callee(node.func, scope))
         and target.__module__.startswith("just_dna_enricher.")
@@ -240,7 +362,12 @@ def _commands(group: Typer) -> Iterator[Callable[..., object]]:
 
 @cache
 def _called_passes() -> dict[str, Callable[..., object]]:
-    """Follow CLI helpers to public passes. Only the callee's signature identifies a spec."""
+    """Follow CLI helpers and simple local name or attribute aliases to public passes.
+
+    Only the callee's signature identifies a spec. The walk stops outside the CLI and cannot
+    enumerate dynamic dispatch, partials or ambiguous aliases. The handler guard treats an
+    unresolved call as reaching a gate.
+    """
     found: dict[str, Callable[..., object]] = {}
     local: set[Callable[..., object]] = set()
     for command in _commands(app):
@@ -290,15 +417,136 @@ def _catches(clause: ast.expr | None, error: type[Exception], scope: dict[str, o
     return issubclass(error, target)
 
 
+def _method_owner(expr: ast.expr, definition: ast.FunctionDef, scope: dict[str, object]) -> object:
+    """Resolve the typed receivers used inside CLI try blocks, without calling a factory.
+
+    Follow the binding back to its parameter, constructor or annotated return. Do not
+    whitelist a method by spelling alone: another object could dispatch it to a pass.
+    """
+
+    def infer(value: ast.expr, seen: frozenset[str] = frozenset()) -> object:
+        match value:
+            case ast.Constant():
+                return type(value.value)
+            case ast.Name(id=name) if name not in seen:
+                seen = seen | {name}
+                for node in _own_nodes(definition.body):
+                    if isinstance(node, ast.Assign) and len(node.targets) == 1:
+                        target = node.targets[0]
+                        if isinstance(target, ast.Name) and target.id == name:
+                            return infer(node.value, seen)
+                        if isinstance(target, ast.Tuple):
+                            for index, part in enumerate(target.elts):
+                                if isinstance(part, ast.Name) and part.id == name:
+                                    items = get_args(infer(node.value, seen))
+                                    return items[index] if index < len(items) else None
+                    if (
+                        isinstance(node, (ast.For, ast.comprehension))
+                        and isinstance(node.target, ast.Name)
+                        and node.target.id == name
+                    ):
+                        sequence = infer(node.iter, seen)
+                        return get_args(sequence)[0] if get_origin(sequence) is list else None
+                for arg in (*definition.args.args, *definition.args.kwonlyargs):
+                    if arg.arg == name and arg.annotation:
+                        return infer(arg.annotation, seen)
+                return scope.get(name)
+            case ast.List(elts=[item]) | ast.Subscript(value=ast.Name(id="list"), slice=item):
+                return list[infer(item, seen)]
+            case ast.Subscript(value=base, slice=ast.Slice()):
+                return infer(base, seen)
+            case ast.Call(func=func):
+                factory = _callee(func, scope)
+                if factory is next and value.args and isinstance(value.args[0], ast.GeneratorExp):
+                    return infer(value.args[0].elt, seen)
+                if factory == Path.cwd:
+                    return Path
+                if inspect.isclass(factory):
+                    return factory
+                if inspect.ismethod(factory) or inspect.isfunction(factory):
+                    return get_type_hints(factory).get("return")
+                if isinstance(func, ast.Attribute):
+                    receiver = infer(func.value, seen)
+                    if receiver is Path and func.attr == "resolve":
+                        return Path
+                    method = getattr(receiver, func.attr, None)
+                    if inspect.isfunction(method):
+                        return get_type_hints(method).get("return")
+            case ast.Attribute(value=base, attr="parents") if infer(base, seen) is Path:
+                return list[Path]
+            case ast.BinOp(left=base, op=ast.Div()) if infer(base, seen) in (Path, Path | None):
+                return Path
+        return None
+
+    return infer(expr)
+
+
+def _reaches_gate(
+    body: list[ast.stmt],
+    scope: dict[str, object],
+    definition: ast.FunctionDef | None,
+    seen: set[Callable[..., object]],
+) -> bool:
+    """Unknown calls count, including dict dispatch, partials and unplaced method receivers."""
+    for call in _own_nodes(body):
+        if not isinstance(call, ast.Call):
+            continue
+        target = _callee(call.func, scope)
+        if target is None and isinstance(call.func, ast.Attribute) and definition is not None:
+            receiver = _method_owner(call.func.value, definition, scope)
+            if receiver is CacheLane and call.func.attr == "ensure":
+                targets = [lane.ensure for lane in CACHE_LANES if lane.ensure is not None]
+            else:
+                targets = [getattr(receiver, call.func.attr, None) if receiver else None]
+        else:
+            targets = [target]
+        for callee in targets:
+            if not callable(callee) or callee is partial or isinstance(callee, partial):
+                return True
+            if callee is pass_species.require_species or callee in _called_passes().values():
+                return True
+            if inspect.isfunction(callee) and callee.__module__.startswith(cli.__name__ + "."):
+                if callee in seen:
+                    continue
+                seen.add(callee)
+                helper, local = _cli_body(callee)
+                if _reaches_gate(helper.body, local, helper, seen):
+                    return True
+    return False
+
+
+@pytest.mark.parametrize(
+    ("body", "reaches"),
+    [
+        ("run = passes.enrich_gene_metrics\nrun(module)", True),
+        ("run = passes._mode\nrun(strict)", False),
+        ("dispatch[key](module)", True),
+        ("run = partial(passes.enrich_gene_metrics, module)\nrun()", True),
+        ("client.unknown(module)", True),
+        ("def unused():\n    passes.enrich_gene_metrics(module)", False),
+    ],
+)
+def test_handler_reachability(body: str, reaches: bool) -> None:
+    definition = ast.parse("def command(module):\n    " + body.replace("\n", "\n    ")).body[0]
+    assert isinstance(definition, ast.FunctionDef)
+    scope = _local_scope({"passes": pass_commands, "partial": partial}, definition)
+    assert _reaches_gate(definition.body, scope, definition, set()) is reaches
+
+
 def test_cli_handlers_leave_species_errors_to_the_root() -> None:
     problems = []
     root, start = inspect.getsourcelines(_EnricherGroup.invoke)
     for name in [cli.__name__, *(m.name for m in pkgutil.walk_packages(cli.__path__, cli.__name__ + "."))]:
         tree = ast.parse(inspect.getsource(importlib.import_module(name)))
-        scope = _cli_scope(name, tree)
+        globals_ = _cli_scope(name, tree)
+        owners = {
+            node: fn for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef) for node in ast.walk(fn)
+        }
         for node in ast.walk(tree):
             if not isinstance(node, (ast.Try, ast.TryStar)):
                 continue
+            definition = owners.get(node)
+            scope = _local_scope(globals_, definition) if definition else globals_
             for error in (SpeciesDeclarationError, SpeciesMismatch):
                 for handler in node.handlers:
                     if not _catches(handler.type, error, scope):
@@ -307,7 +555,7 @@ def test_cli_handlers_leave_species_errors_to_the_root() -> None:
                     # matching arm, even when a more specific handler follows it.
                     if name == _EnricherGroup.__module__ and start <= handler.lineno < start + len(root):
                         break
-                    if not (
+                    if _reaches_gate(node.body, scope, definition, set()) and not (
                         len(handler.body) == 1
                         and isinstance(handler.body[0], ast.Raise)
                         and handler.body[0].exc is None
@@ -342,37 +590,48 @@ def test_species_gate_is_the_first_pass_read(name: str) -> None:
 
 
 def test_commands_hand_the_spec_to_a_gate_or_pass_first() -> None:
+    """Track each parameter passed as a spec, regardless of its name in the command.
+
+    A snapshot or client opened without using the spec is left to the point tests.
+    """
     targets = {*_called_passes().values(), pass_species.require_species}
     early = []
     for command in (*_commands(app), enrich):
-        tree = ast.parse(inspect.getsource(command))
-        scope = _cli_scope(command.__module__, tree)
-        definition = tree.body[0]
-        assert isinstance(definition, ast.FunctionDef)
-        spec_args = {"spec", "spec_dir"} & inspect.signature(command).parameters.keys()
+        definition, scope = _cli_body(command)
+        parameters = inspect.signature(command).parameters
+        accepted = {_run_enrichment} if command is enrich else targets
+        passed: set[ast.Name] = set()
         # enrich converts the path and locks the directory before _run_enrichment reads it.
         # Neither operation reads the spec. An earlier build or table read would bypass the gate.
-        calls = {
-            arg: _callee(call.func, scope)
-            for call in ast.walk(definition)
-            if isinstance(call, ast.Call)
-            for arg in [*call.args, *(k.value for k in call.keywords)]
-            if isinstance(arg, ast.Name) and arg.id in spec_args
-        }
-        uses = [
-            node
-            for stmt in definition.body
-            for node in ast.walk(stmt)
-            if isinstance(node, ast.Name)
-            and node.id in spec_args
-            and isinstance(node.ctx, ast.Load)
-            and not (command is enrich and calls.get(node) in (Path, spec_lock))
-        ]
-        if not uses:
-            continue
-        first = min(uses, key=lambda n: (n.lineno, n.col_offset))
-        if calls.get(first) not in ({_run_enrichment} if command is enrich else targets):
-            early.append(command.__name__)
+        setup: set[ast.expr] = set()
+        for call in _own_nodes(definition.body):
+            if not isinstance(call, ast.Call):
+                continue
+            target = _callee(call.func, scope)
+            if command is enrich and target in (Path, spec_lock):
+                setup.update(call.args)
+            if not inspect.isfunction(target) or target not in accepted:
+                continue
+            keywords = {kw.arg: kw.value for kw in call.keywords if kw.arg is not None}
+            arguments = inspect.signature(target).bind_partial(*call.args, **keywords).arguments
+            for key in ("spec", "spec_dir"):
+                arg = arguments.get(key)
+                if isinstance(arg, ast.Name) and arg.id in parameters:
+                    passed.add(arg)
+        for name in {arg.id for arg in passed}:
+            first = min(
+                (
+                    node
+                    for node in _own_nodes(definition.body)
+                    if isinstance(node, ast.Name)
+                    and node.id == name
+                    and isinstance(node.ctx, ast.Load)
+                    and node not in setup
+                ),
+                key=lambda n: (n.lineno, n.col_offset),
+            )
+            if first not in passed:
+                early.append(command.__name__)
     assert not early, f"{len(early)} commands read before the gate: {examples(early)}"
 
 

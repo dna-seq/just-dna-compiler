@@ -189,8 +189,10 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
     for line in answer_usage_lines(result.answer_usage):
         typer.echo(line)
     if result.unresolved:
+        # Keep the count and opening parenthesis together in the registered output template.
+        unresolved = "  unresolved: %s (%s)"
         typer.secho(
-            f"  unresolved: {len(result.unresolved)} ({examples(result.unresolved)})",
+            unresolved % (len(result.unresolved), examples(result.unresolved)),
             fg=typer.colors.YELLOW,
             err=True,
         )

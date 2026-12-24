@@ -40,7 +40,7 @@ def enrich_and_compile(
 ) -> None:
     """Enrich, then compile from the produced resolution.csv (offline, deterministic). Exit 1 on failure."""
     try:
-        enrich(
+        enrichment = enrich(
             spec_dir,
             mode=_mode(strict),
             offline=offline,
@@ -49,6 +49,8 @@ def enrich_and_compile(
             use_clinvar=use_clinvar,
             use_gnomad=use_gnomad,
         )
+        if enrichment.declined is not None:
+            typer.echo(f"resolution unchanged. Unresolved subjects: {len(enrichment.unresolved)}")
         # The sidecar passes run between enrich and compile so one command produces every input the
         # compile then consumes. Each is opt-in: a frequency pass costs real requests against a
         # 10-per-minute budget, so it must never be something a plain compile does by surprise.

@@ -46,15 +46,18 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 A dog module could receive human gnomAD constraint scores because both species have a gene
 called IGF1. Human-only passes now raise `SpeciesMismatch` before a fetch or write, including
 when a local snapshot can answer. The CLI names the taxon, pass and source and exits 1.
-A malformed taxon or broken YAML raises `SpeciesDeclarationError`. The CLI labels this
+An unknown top-level key in `module_spec.yaml` (including `specie` or `Species`), a malformed
+taxon or broken YAML raises `SpeciesDeclarationError`. The CLI labels this
 `UNREADABLE` and a mismatch `REFUSED` across commands. In particular, `civic citations`
 checks species before opening the snapshot or reading the build, so a malformed taxon
 no longer looks like a build error. `check-acmg` checks even before looking for
 `variants.csv`. Hosts can check a
 draft with `require_species` and read `EnrichmentResult.declined` to tell when `enrich`
 skipped its human links, even if all positions were known. Such a run warns and writes
-nothing. Citation lookup with `literature` still runs. Human modules and specs without a
-stated species keep their previous behaviour.
+nothing. Both `enrich` and `enrich-and-compile` report that resolution stayed unchanged.
+Citation lookup with `literature` still runs. For every module, including human ones,
+`enrich` now prints the unresolved total and a capped list of examples, as in
+`unresolved: 2 (rs2152382691, rs332)`.
 
 ## 2026-12-23 — RM666: variants can name their assembly's chromosomes (a minor, for 0.14)
 

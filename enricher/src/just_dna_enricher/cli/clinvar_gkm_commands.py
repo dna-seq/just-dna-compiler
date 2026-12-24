@@ -18,7 +18,6 @@ from just_dna_enricher.clinvar_gkm import (
 from just_dna_enricher.clinvar_gkm_build import build_snapshot, download_and_build
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.locations import repro_out, resolve_clinvar_gkm_reference
-from just_dna_enricher.pass_species import SpeciesMismatch
 from just_dna_enricher.upload import DEFAULT_CLINVAR_GKM_REPO_ID
 
 clinvar_gkm_app = typer.Typer(
@@ -152,8 +151,6 @@ def clinvar_gkm_lookup_(
         raise typer.Exit(code=1) from exc
     try:
         rows = witness.lookup(key)
-    except SpeciesMismatch:
-        raise
     except ValueError as exc:
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2) from exc

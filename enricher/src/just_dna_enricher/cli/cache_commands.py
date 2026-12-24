@@ -46,7 +46,6 @@ from just_dna_enricher.download import (
 from just_dna_enricher.lane_io import LaneInspectionError, parquet_directory, readable_file
 from just_dna_enricher.licensing import LicenseRefusal, check_declared_use
 from just_dna_enricher.locations import CACHE_BASE_VAR, CACHES_DIRNAME, RELEASE_FILENAME, repro_out
-from just_dna_enricher.pass_species import SpeciesDeclarationError, SpeciesMismatch
 from just_dna_enricher.upload import DEFAULT_DBSNP_HISTORY_REPO_ID
 
 #: Why `cache rebuild --rehearse-download` is refused without `--dry-run` and `--publish` (RM412). Pinned
@@ -179,8 +178,6 @@ def _lane_names() -> list[str]:
 def _selected(only: list[str]) -> tuple[set[str], list[CacheLane]]:
     try:
         return _select_lanes(only)
-    except SpeciesMismatch:
-        raise
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
 
@@ -311,8 +308,6 @@ def cache_verify_(
     """Check local payload bytes against their manifest or the recorded Hub release."""
     try:
         results = verify_lanes(names=only, repair=repair)
-    except SpeciesMismatch:
-        raise
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
     totals: Counter[str] = Counter()
@@ -396,8 +391,6 @@ def cache_pull_(
     wanted, lanes = _selected(only)
     try:
         named_groups = list(_named_groups([name for item in groups for name in item.split(",")]))
-    except SpeciesMismatch:
-        raise
     except ValueError as exc:  # `core`, refused by the provisioner's own rule before anything runs
         raise typer.BadParameter(str(exc), param_hint="--groups") from exc
     if named_groups and wanted != {"ensembl"}:
@@ -452,8 +445,6 @@ def cache_pull_(
             typer.secho(f"  {lane.name}: not published yet — {exc}", fg=typer.colors.YELLOW, err=True)
             not_published.append(lane.name)
             continue
-        except (SpeciesDeclarationError, SpeciesMismatch):
-            raise
         except Exception as exc:
             typer.secho(f"  {lane.name}: FAILED — {exc}", fg=typer.colors.RED, err=True)
             # A named group's failure is raised after every group was tried: the others' outcomes too.
@@ -604,8 +595,6 @@ def cache_prune_(
             continue
         try:
             plan = plan_prune(lane.publish_repo, glob)
-        except (SpeciesDeclarationError, SpeciesMismatch):
-            raise
         except Exception as exc:
             typer.secho(
                 f"  {lane.name:13} FAILED   — could not read {lane.publish_repo}: {exc}",
@@ -959,8 +948,6 @@ def _published_release(repo_id: str) -> str:
             huggingface_hub.HfFileSystem(token=None).get(remote, str(Path(scratch) / RELEASE_FILENAME))
         except FileNotFoundError:
             return "nothing published"
-        except (SpeciesDeclarationError, SpeciesMismatch):
-            raise
         except Exception as exc:  # a reporting boundary: any other failure is could-not-ask
             return f"could not ask ({type(exc).__name__})"
         return snapshot_release_label(Path(scratch)) or f"a {RELEASE_FILENAME} stating no release"

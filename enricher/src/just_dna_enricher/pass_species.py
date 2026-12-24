@@ -7,11 +7,13 @@ import yaml
 from just_dna_format.spec import ModuleSpecConfig
 from pydantic import TypeAdapter
 
+from just_dna_enricher.verification import examples
+
 
 # The gate is also imported by clients used to build enrich.outcome. Keep the base here so
 # those clients can raise its subclass without importing the orchestration package in a cycle.
 class EnrichmentError(RuntimeError):
-    """Raised in strict mode when the chain cannot fully resolve the module."""
+    """An unreadable species declaration or incomplete resolution in strict mode."""
 
 
 class SpeciesDeclarationError(EnrichmentError):
@@ -29,8 +31,12 @@ class SpeciesDecline(NamedTuple):
 class SpeciesMismatch(ValueError):
     """The module states a taxon outside the source's coverage."""
 
-    declined: SpeciesDecline
+    declined: SpeciesDecline | None
     """The decision a caller can carry forward without rereading the declaration."""
+
+    def __init__(self, *args: object, declined: SpeciesDecline | None = None) -> None:
+        super().__init__(*args)
+        self.declined = declined
 
 
 class _Coverage(NamedTuple):
@@ -92,7 +98,8 @@ def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
     coverage = PASS_SPECIES[pass_name]
     if spec_dir is None or coverage.taxa is None:
         return
-    # These passes also take unfinished drafts and bare tables. Validate just the model field, without
+    # These passes also take unfinished drafts and bare tables. Check keys first so a typo cannot
+    # look like an omitted species. Validate just the model field, without
     # validating unrelated scaffold fields or inferring anything from the assembly. Importing
     # enrich.build_declaration here would also cycle through the clients enrich itself calls.
     path = Path(spec_dir) / "module_spec.yaml"
@@ -100,13 +107,20 @@ def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
         raw: object = yaml.safe_load(path.read_text(encoding="utf-8"))
         if not isinstance(raw, dict):
             raise ValueError("module_spec.yaml must be a mapping")
-        species = _SPECIES.validate_python(raw.get("species"))
+        fields = ModuleSpecConfig.model_fields
+        allowed = fields.keys() | {field.alias for field in fields.values() if field.alias is not None}
+        unknown = sorted(str(key) for key in raw.keys() - allowed)
+        if unknown:
+            raise ValueError(f"{len(unknown)} unknown top-level key(s): {examples(unknown)}")
+        alias = fields["species"].alias
+        species = _SPECIES.validate_python(raw.get(alias, raw.get("species")))
     except FileNotFoundError:
         return
     except (OSError, ValueError, yaml.YAMLError) as exc:
         raise SpeciesDeclarationError(f"Cannot read species from {path}: {exc}") from exc
     if species is not None and species not in coverage.taxa:
         label = coverage.command if coverage.command == pass_name else f"{coverage.command} ({pass_name})"
-        refusal = SpeciesMismatch(f"{label} cannot use {coverage.source} for stated species {species!r}.")
-        refusal.declined = SpeciesDecline(pass_name=pass_name, source=coverage.source, species=species)
-        raise refusal
+        raise SpeciesMismatch(
+            f"{label} cannot use {coverage.source} for stated species {species!r}.",
+            declined=SpeciesDecline(pass_name=pass_name, source=coverage.source, species=species),
+        )
