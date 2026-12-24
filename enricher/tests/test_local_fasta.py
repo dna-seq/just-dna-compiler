@@ -338,6 +338,8 @@ def test_missing_bases_are_known_even_without_sequence_access(build: str, reason
 def test_enrich_withholds_when_its_open_fasta_is_unlinked(fasta: Path, no_ambient_caches: Path) -> None:
     spec = fasta.parent / "module"
     shutil.copytree(_MODULE, spec)
+    # The example's own record ran; a skip never displaces an earlier answer (RM72), so start without it.
+    (spec / "verification.json").unlink(missing_ok=True)
     sequences = _proxy(fasta)
     assert sequences.proxy() is not None
     fasta.unlink()
@@ -561,6 +563,8 @@ def test_enrich_cli_attests_to_the_answering_source(fasta: Path, no_ambient_cach
 
 def test_unrequested_reference_check_withholds_missing_count(fasta: Path) -> None:
     spec = shutil.copytree(_MODULE, fasta.parent / "module")
+    # As above: without the example's earlier record, the record read back is this run's skip.
+    (spec / "verification.json").unlink(missing_ok=True)
     enrich(spec, sequences=_proxy(fasta), offline=True, verify_ref=False)
     record = next(
         r for r in read_verification(spec / "verification.json").records if r.check == "reference_allele"

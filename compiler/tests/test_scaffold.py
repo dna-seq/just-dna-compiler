@@ -205,6 +205,7 @@ def test_the_module_spec_template_round_trips_through_its_own_model() -> None:
     spec = yaml.safe_load(module_spec_template(name="demo"))
     assert spec["module"]["name"] == "demo"
     assert spec["genome_build"] == ModuleSpecConfig.model_fields["genome_build"].default
+    assert spec["species"] == 9606
     # an empty `authorship: []` would claim the module has no contributors — it is omitted instead
     assert "authorship" not in spec
     assert set(spec) <= set(ModuleSpecConfig.model_fields)

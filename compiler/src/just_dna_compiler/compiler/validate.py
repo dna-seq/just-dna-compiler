@@ -1,5 +1,6 @@
 """`validate_spec` and the validation pass behind it, plus the overlay loader and its targets."""
 
+import csv
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -32,7 +33,7 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import RESERVED_FLAGS, StudyRow, VariantRow
-from just_dna_format.spelling import distinct_spellings, gene_key
+from just_dna_format.spelling import ASSEMBLIES, ASSEMBLY_CONTIGS, distinct_spellings, fold_chrom, gene_key
 from pydantic import BaseModel
 
 from just_dna_compiler.compiler.allele_checks import (
@@ -68,7 +69,13 @@ from just_dna_compiler.compiler.fact_checks import (
     _cross_check_opentargets,
     _cross_check_resolution,
 )
-from just_dna_compiler.compiler.load import _load_csv_rows, _load_yaml, load_authored_table
+from just_dna_compiler.compiler.load import (
+    _cells_as_loaded,
+    _load_csv_rows,
+    _load_yaml,
+    load_authored_table,
+    surplus_cells,
+)
 from just_dna_compiler.compiler.manifest import (
     _check_declared_license_agrees,
     _check_license_gate,
@@ -135,6 +142,7 @@ from just_dna_compiler.compiler.variant_checks import (
     _check_build_coordinates,
     _check_conclusion_genotypes,
     _check_contig_ploidy,
+    _check_variant_contigs,
     _CoordinateTable,
     _cross_validate_variants,
     restamp_for_build,
@@ -343,6 +351,27 @@ def validate_spec(
     )[0]
 
 
+def _authored_contig_errors(path: Path, *, genome_build: str) -> list[str]:
+    """Recover the loader's locations and original spellings on a build or row refusal.
+
+    Loaded rows have already lost both the prefix and any rows that failed another field's
+    validation. A contig outside the union already has the loader's own field error.
+    """
+    errors: list[str] = []
+    with path.open(encoding="utf-8", newline="") as stream:
+        for line, raw in enumerate(csv.DictReader(stream), start=2):
+            if surplus_cells(raw):
+                continue
+            cell = _cells_as_loaded(raw).get("chrom")
+            if fold_chrom(cell) not in ASSEMBLY_CONTIGS:
+                continue
+            try:
+                VariantRow.validate_chrom(cell, genome_build=genome_build)
+            except ValueError as exc:
+                errors.append(f"variants.csv line {line} [chrom]: Value error, {exc}")
+    return errors
+
+
 def _validate_spec(
     spec_dir: Path,
     authority_keys: Iterable[str] | None = None,
@@ -453,6 +482,47 @@ def _validate_spec(
     # failed to load, and the format's own default is the honest answer there — `validate` reports every
     # problem it can rather than stopping at the first, so the rows still have to be loaded somehow.
     declared_build = config.genome_build if config else DEFAULT_GENOME_BUILD
+    if config is not None:
+        assembly = ASSEMBLIES.get(declared_build)
+        taxon = assembly.taxon if assembly is not None else None
+        if config.species is None:
+            advice = (
+                f"Add 'species: {taxon}' or the NCBI taxon id for your organism."
+                if taxon is not None
+                else "Add the NCBI taxon id of your organism."
+            )
+            message = (
+                f"module_spec.yaml: missing species. {advice} "
+                "If the module was closed, run 'close' again after the edit."
+            )
+            if taxon == 9606:
+                message += " A module published before 0.14 needs no edit because it already reads as human."
+            all_warnings.append(CodedWarning("missing_species", message))
+        if "genome_build" not in config.model_fields_set:
+            all_warnings.append(
+                CodedWarning(
+                    "missing_genome_build",
+                    f"module_spec.yaml: missing genome_build. Add 'genome_build: {declared_build}' "
+                    "or the assembly used for your coordinates.",
+                )
+            )
+        if taxon is None:
+            names = sorted(ASSEMBLIES)
+            match = next((name for name in names if name.casefold() == declared_build.casefold()), None)
+            suggestion = f", did you mean {match!r}?" if match else "."
+            all_warnings.append(
+                CodedWarning(
+                    "unknown_genome_build",
+                    f"module_spec.yaml: unknown genome_build {declared_build!r}{suggestion} "
+                    f"Known spellings ({len(names)}): {', '.join(names)}. "
+                    "Check the spelling. The format cannot verify the species for this build.",
+                )
+            )
+        elif config.species is not None and config.species != taxon:
+            all_errors.append(
+                f"module_spec.yaml: species {config.species} disagrees with genome_build "
+                f"{declared_build!r} (NCBI taxon {taxon})."
+            )
 
     # A module composes from optional table kinds (RM2): variants.csv is no longer mandatory — a PGx /
     # PharmGKB / PRS module carries only its own table(s). Load whatever is present.
@@ -469,6 +539,8 @@ def _validate_spec(
             variants_path, VariantRow, "variants.csv", genome_build=declared_build
         )
         all_errors.extend(var_errors)
+        if var_errors or _check_variant_contigs(variants, declared_build):
+            all_errors.extend(_authored_contig_errors(variants_path, genome_build=declared_build))
         all_warnings.extend(var_warnings)
         if var_errors or not variants:
             not_fully_read.add("variants.csv")
@@ -1153,6 +1225,10 @@ def _validate_spec(
         all_errors.extend(resolved.refusals)
         all_warnings.extend(w for w in resolved.warnings if w not in all_warnings)
         resolved_variants = resolved.variants
+        # A filled coordinate has no authored chrom cell. Keep the line-specific errors above
+        # for authored coordinates instead of reporting them again under the stored spelling.
+        filled = [row for row in resolved_variants if "chrom" not in (row.authored_ident or ())]
+        all_errors.extend(_check_variant_contigs(filled, declared_build))
     # `strict`'s aggregate over the rows resolution left unplaced — under `--no-resolve` and on a
     # non-GRCh38 build too, where the compile refuses them and this pass used to say valid.
     if strict and variants and not legacy_resolves and not resolution_unread:
@@ -1340,13 +1416,16 @@ def _validate_spec(
         # see produces the same string twice, which compile de-duplicates.
         # `config` is None when the spec itself failed to load; default rather than crash, since
         # the point of `validate` is to report every problem it can, not to stop at the first.
-        all_warnings.extend(_check_contig_ploidy(variants, config.genome_build if config else "GRCh38"))
+        species = config.species if config else None
+        all_warnings.extend(_check_contig_ploidy(variants, declared_build, species=species))
         # And the resolved rows' answers, which the compile asks after resolution (RM367): ploidy on the
         # `chrom` resolution filled, and the identity checks an expansion can break. A post-resolution
         # error restating one the authored rows already drew (resolution changed nothing at that row) is
         # not listed twice; every other one is, whatever else this pass found.
         all_warnings.extend(
-            w for w in ploidy_after_resolution(resolved_variants, declared_build) if w not in all_warnings
+            w
+            for w in ploidy_after_resolution(resolved_variants, declared_build, species=species)
+            if w not in all_warnings
         )
         if resolution_ran:
             all_errors.extend(

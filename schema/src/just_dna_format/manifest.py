@@ -17,15 +17,27 @@ extends it) can share one definition without pulling heavy transitive dependenci
 import re
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from just_dna_format.base import since, vocabulary
 from just_dna_format.identity import (
+    Version,
     is_valid_version,
+    parse_version,
     validate_name,
     validate_namespace,
 )
+from just_dna_format.spelling import ASSEMBLIES
 from just_dna_format.vocab import (
     RECOMMENDED_AUTHOR_KINDS,
     VALID_AUTHOR_ROLES,
@@ -2036,6 +2048,40 @@ class Scoring(BaseModel):
     catalog_terms_signature: str | None = None
 
 
+#: Which evidence answered module_species, including the case where neither source answered.
+VALID_SPECIES_SOURCES: frozenset[str] = frozenset({"stated", "pre_0_14_default", "genome_build", "unknown"})
+
+
+def _species_name(value: str, info: ValidationInfo[object]) -> str:
+    # Both models declare species first so a label can only qualify an author's statement.
+    if info.data.get("species") is None:
+        raise ValueError("species_name requires species (the NCBI taxon id)")
+    if not re.fullmatch(r"[A-Z][a-z]+ [a-z]+(?: [a-z]+)?", value):
+        raise ValueError(
+            "species_name must have a capitalized genus, a lower-case epithet and optionally "
+            "a lower-case subspecies, separated by single spaces"
+        )
+    return value
+
+
+_TaxonId = Annotated[int, Field(strict=True, gt=0)]
+_SpeciesName = Annotated[str, AfterValidator(_species_name)]
+
+
+class SpeciesResult(BaseModel):
+    """The module's NCBI taxon and the source of that reading, never written back."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    species: _TaxonId | None
+    source: str = Field(json_schema_extra=vocabulary("species_source", VALID_SPECIES_SOURCES))
+
+    @field_validator("source")
+    @classmethod
+    def _check_source(cls, value: str) -> str:
+        return check_vocab(value, VALID_SPECIES_SOURCES, "source")
+
+
 class ModuleManifest(BaseModel):
     """Full module manifest (SPEC §4). Written next to the parquets as `manifest.json`."""
 
@@ -2050,6 +2096,22 @@ class ModuleManifest(BaseModel):
         description=(
             "Reference genome build. The reference compiler is GRCh38-bound — the digest is "
             "GRCh38-relative; other builds are recorded but not honored (RM15)."
+        ),
+    )
+    species: _TaxonId | None = Field(
+        default=None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Positive NCBI taxon id (9606 for human). Omitted from manifest.json when unstated "
+            "so only modules stating a species need a species-aware reader for this field."
+        ),
+    )
+    species_name: _SpeciesName | None = Field(
+        default=None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Optional binomial label for species, with an optional subspecies. Only its form is "
+            "checked. Omitted from manifest.json when unstated."
         ),
     )
     curator: str | None = None
@@ -2305,6 +2367,37 @@ class ModuleManifest(BaseModel):
     )
 
 
+def compiler_release(stamp: str, *, allow_prerelease: bool) -> Version:
+    """Read a compiler stamp once for both species and release records, which import this module.
+
+    Species lookup needs the release line, so it accepts 0.14.0rc1 and 0.14.0.dev2 as
+    0.14.0. Release records need the exact release and refuse both. Authored versions
+    keep their strict grammar.
+    """
+    token = stamp.strip().rsplit(" ", 1)[-1]
+    if allow_prerelease:
+        token = re.sub(r"(?:(?:a|b|rc)\d+(?:\.dev\d+)?|\.dev\d+)$", "", token)
+    try:
+        return parse_version(token)
+    except ValueError as exc:
+        raise ValueError(
+            f"a compiler version stamp must end in MAJOR.MINOR.PATCH "
+            f"(`0.7.0` or `just-dna-compiler 0.7.0`), got: {stamp!r}"
+        ) from exc
+
+
+def module_species(manifest: ModuleManifest) -> SpeciesResult:
+    """Prefer a statement, then the legacy human default, then the assembly, else withhold."""
+    if manifest.species is not None:
+        return SpeciesResult(species=manifest.species, source="stated")
+    stamp = manifest.compilation.compiler_version
+    if not stamp or not stamp.strip() or compiler_release(stamp, allow_prerelease=True).as_tuple < (0, 14, 0):
+        return SpeciesResult(species=9606, source="pre_0_14_default")
+    assembly = ASSEMBLIES.get(manifest.genome_build)
+    taxon = assembly.taxon if assembly is not None else None
+    return SpeciesResult(species=taxon, source="genome_build" if taxon is not None else "unknown")
+
+
 def read_manifest(path: Path) -> ModuleManifest:
     """Load and validate a `manifest.json` from disk."""
     return ModuleManifest.model_validate_json(Path(path).read_text(encoding="utf-8"))
@@ -2316,10 +2409,13 @@ def write_manifest(manifest: ModuleManifest, path: Path) -> Path:
     # Reverse restores the authored keys, including an explicitly unknown digest. Preserve
     # which keys were omitted when the manifest crosses the JSON boundary.
     panel = manifest.panel_provenance
-    exclude = (
-        {"panel_provenance": set(PanelProvenance.model_fields) - panel.model_fields_set}
-        if panel is not None
-        else None
-    )
+    exclude: dict[str, set[str] | bool] = {}
+    if panel is not None:
+        exclude["panel_provenance"] = set(PanelProvenance.model_fields) - panel.model_fields_set
+    # Only the two new keys disappear when absent. Older fields retain their explicit nulls.
+    if manifest.species is None:
+        exclude["species"] = True
+    if manifest.species_name is None:
+        exclude["species_name"] = True
     path.write_text(manifest.model_dump_json(indent=2, exclude=exclude) + "\n", encoding="utf-8")
     return path

@@ -111,6 +111,15 @@ def _load_yaml(
         return None, errors, dropped
 
 
+def surplus_cells(raw_row: Mapping[str | None, str | list[str] | None]) -> list[str]:
+    """Return the nonblank cells beyond the CSV header, in their original order."""
+    # DictReader buckets any cells past the header under the `None` key (a list). Silently
+    # dropping them would let a shifted/surplus column slip past `extra="forbid"` — a real
+    # authoring error (a misaligned row) reported as valid. Flag a non-empty surplus instead.
+    # A second pass reading authored cells cannot trust their column names on such a row.
+    return [s for s in (raw_row.get(None) or []) if isinstance(s, str) and s.strip()]
+
+
 def _cells_as_loaded(
     raw_row: Mapping[str | None, str | list[str] | None] | Mapping[str, str],
 ) -> dict[str, str | None]:
@@ -170,10 +179,7 @@ def load_csv_rows[T: BaseModel](
         if reader.fieldnames is None:
             return [], [f"{file_label} has no header row"], []
         for line_num, raw_row in enumerate(reader, start=2):
-            # DictReader buckets any cells past the header under the `None` key (a list). Silently
-            # dropping them would let a shifted/surplus column slip past `extra="forbid"` — a real
-            # authoring error (a misaligned row) reported as valid. Flag a non-empty surplus instead.
-            surplus = [s for s in (raw_row.get(None) or []) if isinstance(s, str) and s.strip()]
+            surplus = surplus_cells(raw_row)
             if surplus:
                 errors.append(
                     f"{file_label} line {line_num}: more values than header columns "
@@ -434,7 +440,8 @@ def spec_tables(spec_dir: Path) -> tuple[dict[str, list[BaseModel]], str]:
     hand-editable table a licence audit sends an author looking for.
 
     Raises `ValueError` if a present data CSV fails validation, exactly as `content_signature` does:
-    the contract carries over unchanged, because that function is now this one plus the hash.
+    the contract carries over unchanged. For the full hash also pass the stated species from
+    `load_spec` to the format helper. This public pair keeps its original shape.
     """
     return _tables_for_config(Path(spec_dir), config=None)
 
@@ -492,12 +499,18 @@ def content_signature(spec_dir: Path) -> str:
     folded into each variant row first (`_resolve_spec_defaults`, RM37), because a value written once
     under `defaults:` and the same value written on every row are the same content.
 
-    This is `spec_tables` plus the hash and nothing else, so a consumer wanting the rows behind the
-    digest — per-table or per-row work — calls that instead of restating the roster and the fold (S53).
+    This hashes the `spec_tables` pair plus a stated species. A consumer wanting the rows behind
+    the digest calls that instead of restating the roster and the fold (S53).
     """
     return _signature_for_config(Path(spec_dir), config=None)
 
 
 def _signature_for_config(spec_dir: Path, *, config: ModuleSpecConfig | None) -> str:
-    """Hash the same authored rows on both paths, keeping any authority-key strip from compile."""
-    return _content_signature(*_tables_for_config(spec_dir, config=config))
+    """Hash the same authored rows on both paths, keeping any authority-key strip from compile.
+
+    The defaults, the build and the stated species all come from that one config (RM664, RM652).
+    """
+    if config is None:
+        config, _, _ = _load_yaml(spec_dir / "module_spec.yaml")
+    tables, build = _tables_for_config(spec_dir, config=config)
+    return _content_signature(tables, build, species=config.species if config is not None else None)

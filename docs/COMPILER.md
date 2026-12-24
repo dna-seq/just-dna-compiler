@@ -70,8 +70,9 @@ looks the name up, not the package.
   `pydantic` + `cryptography` by charter. **It does not fold `defaults:`** — that is per row and is
   `spec_tables` below; the pairing is `load_spec` for the yaml's blocks, `spec_tables` for the rows.
 - **`spec_tables(spec_dir) -> tuple[dict[str, list[BaseModel]], str]`** — the parsed, **defaults-folded**
-  rows `content_signature` hashes, plus the declared build. `content_signature` is exactly this plus the
-  hash, so anything finer than a whole-module digest — per-table, per-row, *what moved between two
+  rows `content_signature` hashes, plus the declared build. To reproduce the digest with the format
+  helper, also pass `species=load_spec(spec_dir / "module_spec.yaml").species` (0.14, RM652).
+  Anything finer than a whole-module digest — per-table, per-row, *what moved between two
   versions* — builds on these rows instead of restating the roster and the fold (S53). Same
   `ValueError`-on-invalid-CSV contract. **The fold is why this returns the finished mapping rather than
   exporting the pieces:** a caller hashing `load_csv_rows` output directly gets a *different* digest for
@@ -355,7 +356,7 @@ sequence, no network and no provisioned asset:
   points at `just-dna-enricher hint recover` — that is the whole diagnosis, and it costs a dict lookup.
 - **a contig only one build names.** The 25 primary contigs are spelled identically in both builds, so
   this is entirely about unplaced scaffolds: `GL000209.1` is GRCh37's and `KI270728.1` is GRCh38's.
-  `variants.csv` refuses either at the model (its `chrom` vocabulary is 1-22/X/Y/MT and always was —
+  `variants.csv` refuses either at the model (neither scaffold belongs to the assembly contig vocabulary —
   what 0.6 added there is that the *rejection* names the build); this reaches `studies.csv`, the PGx
   tables, `heteroplasmy.csv` and the injected `resolution.csv`, none of which validate the contig.
 
@@ -2127,7 +2128,8 @@ A bare parquet directory, an older manifest or an explicit change of build suppl
 - **Recovered from `manifest.json` (RM241): every spec field the artifact carries.**
   `REVERSE_RECONSTRUCTED` in `compiler/reverse.py` lists them — the `module:` block's display fields
   (`manifest.display`), `version` (`identity`, pre-coercion spelling first, RM103), `genome_build`,
-  the defaults' `curator`/`method`, `license`, `weighting`, `authorship`, `authority_precedence` and
+  `species` and `species_name` when stated, the defaults' `curator`/`method`, `license`, `weighting`,
+  `authorship`, `authority_precedence` and
   `panel` — and `REVERSE_EXCLUDED` names the rest with a reason, under a test that walks the spec
   models and asserts the two sets cover every field. The README, logo, `provenance.json` and every
   shipped log (`reverse.shipped_files`, RM364 for the last two) are copied byte for byte after a hash
@@ -2290,6 +2292,40 @@ the concrete form of the standing rule: never derive an emitted row or a manifes
 
 ## Warning texts a consumer keys on
 
+### Species and assembly (0.14, RM652 and RM666)
+
+Validate and compile use the same checks before creating the output directory. The format
+matches the stored `genome_build` exactly, including the default `GRCh38`. Knowing a build's
+species does not extend resolution beyond GRCh38. The scaffold writes both `species: 9606`
+and `genome_build: GRCh38`. Change both for another organism.
+
+The row validator accepts the union of [known contigs](SCHEMAS.md#module-species-014-rm652).
+Validate and compile check the authored and resolved `variants.csv` rows against the module's
+assembly. On human and unlisted builds each authored contig refusal identifies the line and original cell,
+for example `variants.csv line 2 [chrom]: Value error, chrom must be one of 1-22, X, Y, MT, got: 'chr30'`.
+The message explains accepted prefixes and excluded sequences. A contig outside every
+assembly also prompts the author to check `genome_build`. A known animal assembly gives
+its name, for example `chrom must be a contig of 'ARS-UCD2.0', got: '30'`. Other tables
+use the same contig spellings and keep their existing acceptance rules. A coordinate supplied
+by resolution has no authored `chrom` cell, so its refusal names the stored contig.
+
+`compiler.load.surplus_cells(raw_row)` returns the nonblank cells past the CSV header
+in input order. When it finds any, the loader reports a shifted or extra column.
+The contig check skips that row because the cell under `chrom` may belong to another column.
+
+Two alleles on MT trigger `contig_ploidy_mismatch` for every species. On a non-human Y,
+the compiler reports `contig_ploidy_undecidable` because the format lacks the build’s
+pseudoautosomal table and cannot tell whether two alleles are valid at that position.
+
+| Finding | Pinned fragment | Effect in both modes |
+|---|---|---|
+| `missing_species` | “missing species” and “If the module was closed, run 'close' again after the edit.” | Suggest a line such as `species: 9615` for CanFam3.1. For an unknown build ask for the organism’s NCBI taxon id without suggesting a number. Only a known human build adds “A module published before 0.14 needs no edit because it already reads as human.” |
+| `contig_ploidy_undecidable` on a non-human Y | “whether two alleles are valid here could not be decided.” | Withhold a ploidy verdict when the build lacks a pseudoautosomal table. Omit the human PAR1/PAR2 advice. |
+| `missing_genome_build` | “missing genome_build” | Suggest `genome_build: GRCh38`. The default applies until the author states a build. |
+| `unknown_genome_build` | “unknown genome_build” | Warn once with the count and every known spelling, even with a stated species. A case-only match comes first as “did you mean” advice. A real unlisted assembly can still compile under `strict`. |
+| Conflicting taxon | “disagrees with genome_build” | Refuse a stated `species` that differs from the assembly's taxon. The message gives both ids. |
+| Label alone | “species_name requires species” | Refuse at load. A build inference cannot supply the author's missing id. |
+
 ### Scored models (0.12, RM542)
 
 | Code | Pinned fragment | Meaning in both modes |
@@ -2375,7 +2411,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **spec directory / `module_spec.yaml`** — `table_file_misplaced`, `table_file_near_miss`,
   `sidecar_spelling_deprecated`, `module_version_coerced`, `panel_block_deprecated`,
   `panel_unmatched_not_requested`, `panel_unmatched_has_rows`, `log_file_not_shipped`
-- **coordinates and the build** — `non_grch38_variant_keys`, `contig_ploidy_undecidable`,
+- **coordinates and the build** — `missing_species`, `missing_genome_build`, `unknown_genome_build`, `non_grch38_variant_keys`, `contig_ploidy_undecidable`,
   `contig_ploidy_mismatch`
 - **resolution** — `resolution_disabled`, `resolution_not_injected`, `resolution_skipped_cross_build`,
   `positional_identity_contradicted`, `positional_rows_unjoinable`, `rsid_unresolved`,

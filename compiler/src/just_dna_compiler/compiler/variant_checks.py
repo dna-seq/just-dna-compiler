@@ -9,6 +9,7 @@ from just_dna_format.base import ConclusionRegisters, derive_variant_key
 from just_dna_format.findings import CodedWarning
 from just_dna_format.keys import RowKey, row_key
 from just_dna_format.spec import VariantRow
+from just_dna_format.spelling import ASSEMBLIES
 from just_dna_format.vrs import (
     builds_containing_position,
     contig_length,
@@ -238,7 +239,20 @@ def restamp_for_build(variants: list[VariantRow], genome_build: str) -> list[str
     ]
 
 
-def _check_contig_ploidy(variants: list[VariantRow], genome_build: str = "GRCh38") -> list[str]:
+def _check_variant_contigs(variants: list[VariantRow], genome_build: str) -> list[str]:
+    """Only variants.csv has a closed chromosome vocabulary. Unknown builds keep the human limit."""
+    errors: list[str] = []
+    for chrom in sorted({v.chrom for v in variants if v.chrom is not None}):
+        try:
+            VariantRow.validate_chrom(chrom, genome_build=genome_build)
+        except ValueError as exc:
+            errors.append(f"variants.csv: {exc}")
+    return errors
+
+
+def _check_contig_ploidy(
+    variants: list[VariantRow], genome_build: str = "GRCh38", *, species: int | None = None
+) -> list[str]:
     """Non-diploid guardrail (ROADMAP 0.3 item 5b): MT and Y against a two-allele genotype.
 
     **Run where `chrom` is final — after resolution, not before.** It used to live inside
@@ -265,6 +279,9 @@ def _check_contig_ploidy(variants: list[VariantRow], genome_build: str = "GRCh38
     reported rather than either asserted or swallowed — the same shape as the `absent` rsID message,
     which names both readings and commits to neither.
     """
+    assembly = ASSEMBLIES.get(genome_build)
+    if species is None and assembly is not None:
+        species = assembly.taxon
     warnings: list[str] = []
     for row in variants:
         if row.chrom not in {"MT", "Y"} or not ("/" in row.genotype or "|" in row.genotype):
@@ -283,13 +300,17 @@ def _check_contig_ploidy(variants: list[VariantRow], genome_build: str = "GRCh38
             # `chrom` at all and never reaches here. The message therefore names the *build* rather
             # than inventing a missing coordinate, and asserts neither reading — the same shape the
             # `absent` rsID message uses.
+            advice = (
+                "whether two alleles are valid here could not be decided."
+                if species is not None and species != 9606
+                else "whether this locus is diploid could not be decided. Outside PAR1/PAR2 Y is hemizygous "
+                "and this should be a single allele (e.g. 'G'); inside them the genotype is right."
+            )
             warnings.append(
                 CodedWarning(
                     "contig_ploidy_undecidable",
                     f"{row.variant_key} genotype {row.genotype}: chrom=Y with two alleles on build "
-                    f"{genome_build!r}, which has no pseudoautosomal table here — so whether this locus "
-                    f"is diploid could not be decided. Outside PAR1/PAR2 Y is hemizygous and this should "
-                    f"be a single allele (e.g. 'G'); inside them the genotype is right.",
+                    f"{genome_build!r}, which has no pseudoautosomal table here — so {advice}",
                 )
             )
             continue

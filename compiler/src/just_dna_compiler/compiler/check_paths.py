@@ -34,6 +34,7 @@ COMPILE_ONLY: dict[str, str] = {
 #: Both paths now call `_cross_validate_phase_ambiguity` directly after the positional fill (RM596).
 PREFLIGHT_ONLY: frozenset[str] = frozenset(
     {
+        "_authored_contig_errors",
         "_check_build_coordinates",
         "_check_composite_gene_cells",
         "_check_conclusion_genotypes",

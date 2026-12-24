@@ -405,4 +405,7 @@ def test_an_off_assembly_contig_is_still_refused(rejected: str) -> None:
     against a sequence the format has no accession for.
     """
     with pytest.raises(ValueError):
-        VariantRow(chrom=rejected, start=1, ref="A", alts="G", genotype="A", state="risk", conclusion="x")
+        row = VariantRow(
+            chrom=rejected, start=1, ref="A", alts="G", genotype="A", state="risk", conclusion="x"
+        )
+        VariantRow.validate_chrom(row.chrom, genome_build="GRCh38")

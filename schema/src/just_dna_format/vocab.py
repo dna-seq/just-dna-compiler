@@ -1741,6 +1741,9 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "panel_unmatched_has_rows",  # a `panel_provenance` unmatched gene that has rows in variants.csv (RM265)
         "log_file_not_shipped",  # a file under `logs/` that discovery leaves behind, with why (RM337)
         # ── coordinates and the genome build ──
+        "missing_species",
+        "missing_genome_build",
+        "unknown_genome_build",  # no known assembly has this spelling
         "non_grch38_variant_keys",  # VRS identity is GRCh38-only, so rows are coordinate-keyed
         "contig_ploidy_undecidable",  # chrom=Y on a build with no pseudoautosomal table here
         "contig_ploidy_mismatch",  # a two-allele genotype on a contig that is not diploid

@@ -52,9 +52,12 @@ from just_dna_format.manifest import (
     GenePanelSpec,
     PanelProvenance,
     Weighting,
+    _SpeciesName,
+    _TaxonId,
 )
 from just_dna_format.normalize import normalize_version, reject_authority_keys
-from just_dna_format.spelling import DOI_PATTERN, VALID_CHROMOSOMES, ChromCell, doi_key
+from just_dna_format.spelling import ASSEMBLIES, ASSEMBLY_CONTIGS, DOI_PATTERN, ChromCell, doi_key, fold_chrom
+from just_dna_format.spelling import VALID_CHROMOSOMES as VALID_CHROMOSOMES
 from just_dna_format.vocab import (
     ACTIONABILITY_SEED,
     ALLELE_PATTERN,  # noqa: F401 — re-exported for backward compat (genotype grammar moved to base)
@@ -74,7 +77,8 @@ from just_dna_format.vocab import (
     validate_finite,
 )
 from just_dna_format.vocab import MULTI_SEP as _MULTI_SEP
-from just_dna_format.vrs import normalize_chrom, sole_build_naming_contig
+from just_dna_format.vrs import normalize_chrom as normalize_chrom
+from just_dna_format.vrs import sole_build_naming_contig
 
 # The orthogonal-axis vocabularies and identifier grammars now live in `vocab` (shared across the
 # authored models). `VALID_DIRECTIONS`/`VALID_SIGNIFICANCE`/`VALID_CLIN_SIG` (and `ALLELE_PATTERN`)
@@ -478,6 +482,22 @@ class ModuleSpecConfig(BaseModel):
             "checked cross-build). Build-aware identity/resolution is RM15 (other-builds-support)."
         ),
     )
+    species: _TaxonId | None = Field(
+        default=None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Positive NCBI taxon id (9606 for human). Omitted from manifest.json when unstated "
+            "so only modules stating a species need a species-aware reader for this field."
+        ),
+    )
+    species_name: _SpeciesName | None = Field(
+        default=None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Optional binomial label for species, with an optional subspecies. Only its form is "
+            "checked. Omitted from manifest.json when unstated."
+        ),
+    )
     panel: GenePanelSpec | None = Field(
         json_schema_extra=since("0.2.0"),
         default=None,
@@ -605,7 +625,7 @@ class VariantRow(ConclusionRegisters):
     )
     chrom: ChromCell = Field(
         default=None,
-        json_schema_extra={**vocabulary("chromosome", VALID_CHROMOSOMES), **since("0.2.0")},
+        json_schema_extra={**vocabulary("chromosome", ASSEMBLY_CONTIGS), **since("0.2.0")},
         description=(
             "Chromosome. A 'chr'/'CHR' prefix is accepted and stripped, and the mitochondrion may be "
             "written MT, chrMT, M or chrM — all fold to MT, which is what gets stored"
@@ -1123,7 +1143,14 @@ class VariantRow(ConclusionRegisters):
     @field_validator("chrom")
     @classmethod
     def _validate_chrom(cls, v: str | None) -> str | None:
+        return cls.validate_chrom(v, genome_build=None)
+
+    @staticmethod
+    def validate_chrom(v: str | None, *, genome_build: str | None) -> str | None:
         """Fold the author's spelling to this format's member, or refuse and say why (RM60 + RM48).
+
+        Pass `genome_build=None` for a standalone row. A module supplies its build, with the
+        human set as the limit for unlisted builds. Keep the original cell for the refusal.
 
         **The gate and the normalizer disagreed, and the stricter one was the gate.** This did
         `removeprefix("chr")` and then required membership, while `vrs.normalize_chrom` — in the same
@@ -1156,23 +1183,33 @@ class VariantRow(ConclusionRegisters):
         """
         if v is None:
             return v
-        normalized = normalize_chrom(v)
-        if normalized is None or normalized not in VALID_CHROMOSOMES:
-            elsewhere = sole_build_naming_contig(v)
-            because = (
-                f" — that is a top-level sequence of {elsewhere} and of no other build this schema "
-                f"knows, so these rows are most likely on {elsewhere} rather than on the build the "
-                f"module declares"
-                if elsewhere
-                else ""
-            )
-            raise ValueError(
-                f"chrom must be one of 1-22, X, Y, MT, got: {v!r}. A 'chr'/'CHR' prefix is accepted "
-                f"and stripped, and 'M'/'chrM' is accepted as a spelling of MT; an alt contig, "
-                f"scaffold, patch or decoy is not — this format keys on the primary assembly "
-                f"only{because}"
-            )
-        return normalized
+        normalized = fold_chrom(v)
+        if normalized in ASSEMBLY_CONTIGS:
+            if genome_build is None:
+                return normalized
+            assembly = ASSEMBLIES.get(genome_build)
+            allowed = assembly.contigs if assembly is not None else VALID_CHROMOSOMES
+            if normalized in allowed:
+                return normalized
+            if allowed != VALID_CHROMOSOMES:
+                raise ValueError(f"chrom must be a contig of {genome_build!r}, got: {v!r}")
+            other = ""
+        else:
+            other = " A non-human module may also use the contigs of its genome_build."
+        elsewhere = sole_build_naming_contig(v)
+        because = (
+            f" — that is a top-level sequence of {elsewhere} and of no other build this schema "
+            f"knows, so these rows are most likely on {elsewhere} rather than on the build the "
+            f"module declares"
+            if elsewhere
+            else ""
+        )
+        raise ValueError(
+            f"chrom must be one of 1-22, X, Y, MT, got: {v!r}.{other} A 'chr'/'CHR' prefix is accepted "
+            f"and stripped, and 'M'/'chrM' is accepted as a spelling of MT; an alt contig, "
+            f"scaffold, patch or decoy is not — this format keys on the primary assembly "
+            f"only{because}"
+        )
 
     # `genotype`'s grammar lives on `AuthoredModel` since 0.5 — `PharmVariantRow` declares the same
     # field, and a validator shared by two models belongs on the base (see base.py).

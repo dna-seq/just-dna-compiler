@@ -481,6 +481,10 @@ def test_merged_provenance_on_both_laps(history: Path, tmp_path: Path) -> None:
     label = "ensembl-variation-2026_07_13-vep116.0"
     (snap / "release.json").write_text(json.dumps({"dataset": label}))
     spec = spec_for(tmp_path, old)
+    # Both keys stated (RM652): reverse writes the build back, so an unstated one would warn on lap 1
+    # only, and the laps are compared for the merge's provenance, not for the yaml's wording.
+    config = spec / "module_spec.yaml"
+    config.write_text(config.read_text() + "genome_build: GRCh38\nspecies: 9606\n")
     (spec / "studies.csv").write_text(f"rsid,pmid\n{old},9545397\n")
     enrich(spec, offline=True, ensembl_cache=snap)
     laps = []
