@@ -3982,6 +3982,10 @@ Candidates:
 3. **Nothing; the signature is the contract.** Cost: each consumer keeps its own replay, and a disagreement is found
    only as a refusal to score.
 
+**Downstream, 2026-12-24:** just-prs's module reader (its 031e040, f9b5756, unreleased) now replays overrides itself,
+gated on `effective_signature` and `scoring_digest`, and matched ours on v0.13.1's metaprs_cad and an edited copy with
+five overrides; it drops its replay once this ships.
+
 ## RM681 — no reference example carries a bound model with overrides or a `score_references` table, and no compiled module is published as test data
 
 **Severity** low · **Status** open — **a patch, proposed** (S265, just-prs's lead, 2026-12-24, at v0.13.1; the pm sizes) · **Owner** docs and reference examples, the release step · *related* RM542, `@probe-becomes-example`
@@ -4002,6 +4006,9 @@ Candidates:
    publish must produce and verify.
 2. **The two examples only**: a consumer vendors the spec directories at a tag and compiles them in a test fixture
    with `just-dna-compiler` as a test dependency. Cost: each consumer compiles in its tests, and pins the compiler too.
+
+**Downstream, 2026-12-24:** just-prs tests its reader on v0.13.1's hirisplex and metaprs_cad and on a hand-edited copy
+with five overrides compiled by 0.13.1 (its 031e040); the two examples would replace that copy.
 
 # Not format scope
 
