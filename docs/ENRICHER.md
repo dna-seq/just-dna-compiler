@@ -5469,9 +5469,9 @@ writes anything, `build_snapshot` recounts the listed variants in that window fo
 pair and compares each count with the eGenes file's `num_var`; one difference refuses the build with
 `GtexEqtlError`, naming how many pairs differ out of how many and the first few. It also refuses a
 significant pair whose variant is not listed or lies outside its gene's window, a member roster that
-differs from `GTEX_EQTL_TISSUES`, and a MAF01 file with no `SNP` column. `release.json` records
-`tested_pairs_checked` (the number of pairs recounted) and `tested_set_check`, the sentence saying that
-this is an equality of counts, not proof that the variants are the same ones; neither is a typed field,
+differs from `GTEX_EQTL_TISSUES`, a MAF01 file with no `SNP` column, and a corrupt gzip member.
+`release.json` records `tested_pairs_checked` (the number of pairs recounted) and `tested_set_check`,
+the sentence saying that this is an equality of counts, not proof that the variants are the same ones; neither is a typed field,
 since no reader branches on them. Measured on 2026-12-24 against the real files: the rule reproduces
 `num_var` for all 24,807 Kidney_Cortex and 20,315 Whole_Blood genes, and all 111,169 Kidney_Cortex
 significant pairs fall inside the tested set.
@@ -5504,9 +5504,13 @@ The scope is every (gene, tissue) pair unless `gene_id` (an Ensembl id, versione
 symbols, so a symbol is refused) or `tissue` (one of `GTEX_EQTL_TISSUES`, case aside) narrows it.
 Whatever the scope, the answer carries the significant rows and `tested_pairs`, the **count** of pairs
 tested, never a row per null. `effect_allele` and `other_allele` are GTEx's ALT and REF (`None` when
-the variant is not listed): every slope is on `effect_allele`. A query with REF and ALT swapped against
-GTEx's spelling finds the same variant and returns the slope unnegated, `effect_allele` then being the
-query's `ref`; the consumer orients it to the module row's effect allele (`@unknown-effect-allele`).
+the variant is not listed): every slope is on `effect_allele`. A substitution queried with REF and ALT
+swapped against GTEx's spelling finds the same variant and returns the slope unnegated, `effect_allele`
+then being the query's `ref`; the consumer orients it to the module row's effect allele
+(`@unknown-effect-allele`). An indel is never matched swapped, since the swap is the mirrored insertion or
+deletion, a different event (`@hosting-tri-state`). GTEx holds the pseudoautosomal regions on X only, so a
+chrY query inside a PAR is asked at its X partner (`par_partner`, `@par-one-place`); the rest of chrY
+was not tested.
 `chrom, start, ref, alt` on the answer are the query as compared (folded, upper-cased, trimmed), so two
 spellings of one indel give equal answers. `release` is `release.json`'s `dataset` (`gtex_v8`).
 
@@ -5514,7 +5518,8 @@ A query that is not a placed allele, or names an unknown tissue or a non-Ensembl
 `ValueError`. **A lane that cannot be read is `GtexEqtlReferenceError`, never `untested`**
 (`@unreachable-not-absent`): an absent or incomplete snapshot, a `release.json` that is missing, names
 another build or records no row counts, a file whose row count differs from `release.json`'s
-`row_counts` (a short parquet still has a footer), or bytes duckdb cannot read.
+`row_counts` (a short parquet still has a footer), a directory the account cannot list or stat, or bytes
+duckdb cannot read.
 
 **Terms.** `GTEX_EQTL_TERMS` carries the [Portal terms](https://gtexportal.org/home/license), read whole
 from the portal's bundle on 2026-12-15 and again on 2026-12-24 (unchanged): no named licence,

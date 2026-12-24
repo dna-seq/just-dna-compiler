@@ -27,6 +27,7 @@ from just_dna_enricher.net import StreamedFile
 from just_dna_enricher.upload import plan_reference_snapshot
 from just_dna_format.integrity import sha256_file
 from just_dna_format.snapshot import RELEASE_FILENAME, SNAPSHOT_LICENSE_FILENAME, read_release
+from just_dna_format.vrs import par_partner
 from typer.testing import CliRunner
 
 from enricher.tests.test_cache_pull_follows_the_hub import install_hub  # noqa: F401
@@ -277,6 +278,44 @@ def test_an_indel_spelled_two_ways_is_one_answer(lane: Path) -> None:
     assert vcf == padded and vcf.state == "significant"
     assert [(e.tissue, e.gene_id) for e in vcf.significant] == [(_KIDNEY, _ANKRD65)]
     assert vcf.effect_allele == "C"
+
+
+def test_a_swapped_indel_is_the_mirrored_event_and_not_the_variant(lane: Path) -> None:
+    deletion = gtex_eqtl.lookup_eqtl(lane, chrom="1", start=1415754, ref="CCGCT", alt="C")
+    insertion = gtex_eqtl.lookup_eqtl(lane, chrom="1", start=1415754, ref="C", alt="CCGCT")
+    assert deletion.state == "significant"
+    assert (insertion.state, insertion.tested_pairs, insertion.effect_allele, insertion.significant) == (
+        "untested", 0, None, (),
+    )  # fmt: skip
+
+
+def test_a_y_par_locus_is_asked_at_its_x_partner(tmp_path: Path) -> None:
+    """GTEx v8 holds PAR1 on X only; the same place spelled on Y gets X's answer, and a non-PAR Y locus none."""
+    source = inputs(tmp_path / "source")
+    par_x = "chrX_1000000_G_A_b38\t" + "\t".join(["0"] * 17)
+    lines = gzip.decompress((source / _MAF).read_bytes()).decode().splitlines()
+    (source / _MAF).write_bytes(_gz([*lines, par_x]))
+    out = tmp_path / "out"
+    gtex_eqtl_build.build_snapshot(out, source=source)
+    partner = par_partner("Y", 1000000)
+    assert partner == ("X", 1000000)
+    on_x = gtex_eqtl.lookup_eqtl(out, chrom="X", start=1000000, ref="G", alt="A")
+    on_y = gtex_eqtl.lookup_eqtl(out, chrom="chrY", start=1000000, ref="G", alt="A")
+    assert on_y == on_x and on_x.effect_allele == "A" and on_x.state == "untested"
+    assert on_y.chrom == "X"
+    outside = gtex_eqtl.lookup_eqtl(out, chrom="Y", start=20_000_000, ref="G", alt="A")
+    assert (outside.chrom, outside.state, outside.effect_allele) == ("Y", "untested", None)
+
+
+def test_a_corrupt_member_is_the_builders_error(tmp_path: Path) -> None:
+    source = inputs(tmp_path / "source")
+    raw = bytearray((source / _ARCHIVE).read_bytes())
+    # Flip bytes inside the first member's deflate stream, after its tar and gzip headers.
+    for offset in range(512 + 20, 512 + 60):
+        raw[offset] ^= 0xFF
+    (source / _ARCHIVE).write_bytes(bytes(raw))
+    with pytest.raises(gtex_eqtl_build.GtexEqtlError, match="Cannot read GTEx v8"):
+        gtex_eqtl_build.build_snapshot(tmp_path / "out", source=source)
 
 
 @pytest.mark.parametrize(

@@ -2618,8 +2618,9 @@ a lane ships.
 PROPOSAL_0_14_PT2 § 4. The snapshot holds three files, `significant`, `tested_genes` and `tested_variants`,
 and `gtex_eqtl.lookup_eqtl` answers one placed allele with `significant`, `tested_null` or `untested`,
 carrying the significant rows (slope, `slope_se`, p-value, the slope's allele named) and the count of tested
-(gene, tissue) pairs, never a row per null. A query with REF and ALT swapped finds the variant and names
-GTEx's ALT as the slope's allele. A lane that cannot be read (absent, incomplete, a file whose row count
+(gene, tissue) pairs, never a row per null. A substitution queried with REF and ALT swapped finds the
+variant and names GTEx's ALT as the slope's allele; a swapped indel does not (it is the mirrored event),
+and a chrY PAR locus is asked at its X partner. A lane that cannot be read (absent, incomplete, a file whose row count
 differs from `release.json`) raises `GtexEqtlReferenceError`, never `untested`. The build recounts the listed
 variants within 1 Mb of every tested gene's TSS, compares each with `num_var`, and refuses on any difference;
 `release.json` says this is an equality of counts. **The probe (HTTPS, 2026-12-24)** read the real headers

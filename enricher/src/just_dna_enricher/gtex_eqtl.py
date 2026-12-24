@@ -17,9 +17,11 @@ A lane that cannot be read is `GtexEqtlReferenceError`, never `untested` (`@unre
 incomplete snapshot, a `release.json` that is missing or names another build, a file whose row count differs from
 the one `release.json` records (a short parquet still has a footer), or bytes duckdb cannot read.
 
-Placement is by the alleles, trimmed as every reader here trims (`trim_allele`); an rsID is never the key. A query
-with REF and ALT swapped against GTEx's spelling finds the same variant: the slope is returned as GTEx published
-it, unnegated, and `effect_allele` names GTEx's ALT, which is then the query's REF. The consumer orients it.
+Placement is by the alleles, trimmed as every reader here trims (`trim_allele`); an rsID is never the key. A
+substitution queried with REF and ALT swapped against GTEx's spelling finds the same variant: the slope is returned
+as GTEx published it, unnegated, and `effect_allele` names GTEx's ALT, which is then the query's REF. The consumer
+orients it. An indel is never matched swapped, since the swap is the mirrored event. A chrY locus inside a
+pseudoautosomal region is asked at its X partner, where GTEx holds it.
 """
 
 import re
@@ -31,7 +33,9 @@ from just_dna_format.alleles import non_nucleotide_reason, trim_allele
 from just_dna_format.keys import key_allele, key_compared, key_text
 from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME, read_release
 from just_dna_format.spelling import ASSEMBLY_CONTIGS
+from just_dna_format.vrs import par_partner
 
+from just_dna_enricher.lane_io import inspecting
 from just_dna_enricher.locations import (
     GTEX_EQTL_FILES,
     GTEX_EQTL_SIGNIFICANT,
@@ -113,6 +117,11 @@ def _query_key(chrom: str, start: int, ref: str, alt: str) -> tuple[str, int, st
     ):
         raise ValueError(f"Supply one placed GRCh38 REF and ALT, not {chrom}:{start}:{ref}:{alt}")
     position, trimmed_ref, trimmed_alt = trim_allele(start, ref_key, alt_key)
+    # GTEx v8 holds the pseudoautosomal regions on X only, so a Y PAR locus is asked at its X partner
+    # (`@par-one-place`); outside the PARs, chrY was not tested and the answer is `untested`.
+    partner = par_partner(contig, position) if contig == "Y" else None
+    if partner is not None:
+        contig, position = partner
     return contig, position, trimmed_ref, trimmed_alt
 
 
@@ -135,13 +144,15 @@ def _scope(gene_id: str | None, tissue: str | None) -> tuple[str | None, str | N
 
 def _verified(reference: Path) -> tuple[dict[str, str], str]:
     """The three file paths and the release label, once the snapshot is whole and its row counts hold."""
-    root = resolve_gtex_eqtl_reference(reference, load_dotenv_file=False)
+    # A directory the account cannot list or stat is a lane that cannot be read, in this reader's own type.
+    with inspecting(reference, GtexEqtlReferenceError):
+        root = resolve_gtex_eqtl_reference(reference, load_dotenv_file=False)
+        release = read_release(root) if root is not None else None
     if root is None:
         raise GtexEqtlReferenceError(
             f"No complete GTEx v8 snapshot at {reference}: it needs {', '.join(GTEX_EQTL_FILES)} under "
             f"{SNAPSHOT_DATA_DIRNAME}/, the notice and release.json"
         )
-    release = read_release(root)
     if (
         release is None
         or not release.dataset
@@ -197,10 +208,21 @@ def lookup_eqtl(
         filters += f" AND tissue = {_literal(spelled)}"
     try:
         with duckdb.connect() as con:
+            # The swapped spelling is the same variant only for a substitution: swapping an indel's alleles turns
+            # a deletion into the mirrored insertion, a different event (`@hosting-tri-state`, RM449).
+            swap = len(query_ref) == len(query_alt)
             listed = con.execute(
-                f"SELECT ref, alt FROM read_parquet(?) WHERE {at} AND ((ref = ? AND alt = ?) OR (ref = ? AND alt = ?)) "
-                "ORDER BY (ref = ?) DESC LIMIT 1",
-                [paths[GTEX_EQTL_TESTED_VARIANTS], query_ref, query_alt, query_alt, query_ref, query_ref],
+                f"SELECT ref, alt FROM read_parquet(?) WHERE {at} "
+                "AND ((ref = ? AND alt = ?) OR (? AND ref = ? AND alt = ?)) ORDER BY (ref = ?) DESC LIMIT 1",
+                [
+                    paths[GTEX_EQTL_TESTED_VARIANTS],
+                    query_ref,
+                    query_alt,
+                    swap,
+                    query_alt,
+                    query_ref,
+                    query_ref,
+                ],
             ).fetchall()
             if not listed:
                 return GtexEqtlAnswer(

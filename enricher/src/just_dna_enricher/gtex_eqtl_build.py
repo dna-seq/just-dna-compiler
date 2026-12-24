@@ -18,6 +18,7 @@ was drawn on. The build asserts that rather than assuming it.
 import gzip
 import logging
 import tarfile
+import zlib
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
@@ -286,7 +287,14 @@ def build_snapshot(out_dir: Path, *, source: Path | None = None) -> str:
                 digests[name] = sha256_file(source / name)
         try:
             counts, pairs_checked = _project(work, source or work)
-        except (tarfile.TarError, EOFError, pl.exceptions.PolarsError, UnicodeError) as exc:
+        except (
+            tarfile.TarError,
+            EOFError,
+            zlib.error,
+            gzip.BadGzipFile,
+            pl.exceptions.PolarsError,
+            UnicodeError,
+        ) as exc:
             raise GtexEqtlError(f"Cannot read GTEx v8: {exc}") from exc
         for name in _URLS:
             if source is None:
