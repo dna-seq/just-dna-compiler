@@ -30,6 +30,12 @@ tests then test and build fixes in parallel, rinse repeat". Full forward: build 
   c58306b2), with seams for the unmerged RM607 (rm608) and RM669 (rm266) the lead wires at merge. RM378 merges only
   after the pm reads its code table (`014-rm378/data/interim/rm378-code-table.md`). RM607, RM555, RM669 (Codex, briefed
   from their entries before PT2): their PT2 differences are built on their own branches at review (PT2 §§ 1, 4, 5).
+- **Merged since run 1:** RM679 (770ba139), RM684 (33d3dd48; its residuals filed RM685, RM686 on main, 9b09eec5).
+  **RM608 built (547b9c95), held until RM607 lands**: then merge RM607, merge RM608, and point RM608's seam
+  (`gwas_draft.open_gwas_lane`, `_ParquetLane`, `_LaneClient`, `GwasLane.pass_client`) at RM607's real reader
+  (`_read_catalog`); reconcile `enrich_gwas(rsids=...)` (RM607's reviewer told to use RM608's exact signature). RM608's
+  open decisions to check: it hands the pass every drawn rsID the module names (not only new stubs); `--max-variants`
+  counts new stubs; a failure after the stubs commit still propagates (as mitomap_draft).
 - **Reviews (Opus, each builds the PT2 differences on its branch):** RM679, RM669 (§ 5), RM677, RM607 (§ 1), RM555 (§ 4);
   RM671's live fix (article route green live; preprint route red "could not fetch", 28 min). **New 0.14 items building
   (Opus):** RM683 part 1 (animal rsIDs through Ensembl's own species, newest build only; does not hold the cut) and
