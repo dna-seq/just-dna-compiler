@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 06:26 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 06:35 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -36,9 +36,10 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
     entries are one.
   - **014-rm667** r6 committed and pushed (085cba59, read: all four handler sites typed, the guard names what it
     cannot place, the near-miss hint; touched tests 648 passed). Ready for acceptance; lands after rm652.
-  - **014-rm533** r6 committed and pushed (3848204c, read; listed tests 650 passed, mypy/ruff green). **Opus review
-    running** (background agent, writes `data/interim/review-014-rm533-r6.md`, re-measures the census: the pm's ship
-    condition, 654538822). Land or round 7 on its verdict.
+  - **014-rm533** r6 reviewed: **land** (review-014-rm533-r6.md; census equal on every row). F1/F3/F4 fixed (72a05678,
+    pushed). F2 to file after the cut (body: `data/interim/items014/file-rm533-f2.md`, `.claude/file-item.py`), named
+    as a residual at landing with RM673's status line. Q1 (no explanation on a longer-string-only finding): left, the
+    lead's call: ruling 7 met, no real row has the shape. Joins the acceptance queue.
   - **014-rm496** r4 (a0bec906), **014-rm609** r3 (dbe5bbf0), **014-rm672** (9a5ecd4d + f8070323, touched tests 97
     passed), **014-rm668** (433559be + 534d7329), **014-rm625** (7f9bee1a): acceptance queue.
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
