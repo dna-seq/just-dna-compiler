@@ -327,6 +327,8 @@ def test_a_corrupt_member_is_the_builders_error(tmp_path: Path) -> None:
         ({"alt": "N"}, "REF and ALT"),
         ({"alt": "G"}, "REF and ALT"),
         ({"chrom": "chrUn"}, "REF and ALT"),
+        ({"chrom": "38"}, "REF and ALT"),
+        ({"chrom": "A1"}, "REF and ALT"),
         ({"tissue": "Kidney"}, "GTEx v8 tissues"),
         ({"gene_id": "ANKRD65"}, "Ensembl id"),
     ],

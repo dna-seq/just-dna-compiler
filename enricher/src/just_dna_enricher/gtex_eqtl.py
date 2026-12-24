@@ -32,7 +32,7 @@ import duckdb
 from just_dna_format.alleles import non_nucleotide_reason, trim_allele
 from just_dna_format.keys import key_allele, key_compared, key_text
 from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME, read_release
-from just_dna_format.spelling import ASSEMBLY_CONTIGS
+from just_dna_format.spelling import ASSEMBLIES
 from just_dna_format.vrs import par_partner
 
 from just_dna_enricher.lane_io import inspecting
@@ -49,6 +49,8 @@ from just_dna_enricher.locations import (
 #: The reader's three answers (PT2 § 4). A lane-local vocabulary, so it carries the lane's prefix.
 GTEX_EQTL_STATES: frozenset[str] = frozenset({"significant", "tested_null", "untested"})
 
+#: The human contigs only: `ASSEMBLY_CONTIGS` is the union over every species' assembly (`38`, `A1`, …).
+_GRCH38_CONTIGS = ASSEMBLIES["GRCh38"].contigs
 _GENE_ID = re.compile(r"^ENSG\d+$")
 _TISSUES_BY_KEY = {key_text(tissue): tissue for tissue in GTEX_EQTL_TISSUES}
 
@@ -106,7 +108,7 @@ def _query_key(chrom: str, start: int, ref: str, alt: str) -> tuple[str, int, st
     contig = str(key_compared("chrom", chrom))
     ref_key, alt_key = str(key_allele("ref", ref)), str(key_allele("alt", alt))
     if (
-        contig not in ASSEMBLY_CONTIGS
+        contig not in _GRCH38_CONTIGS
         or start < 1
         or not ref_key
         or not alt_key
