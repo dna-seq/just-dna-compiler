@@ -766,7 +766,8 @@ def test_group_requires_a_known_kind() -> None:
     result = SupplementDraftResult()
     with pytest.raises(ValueError, match="group kind"):
         result._group("new reason", "rs1", kind="")
-    assert result.groups == result.group_kinds == {}
+    assert result.groups == {}
+    assert result.group_kinds == {}
     result._group("new reason", "rs1", kind="note")
     with pytest.raises(ValueError, match="group kind"):
         result._group("new reason", "rs2", kind="refused")

@@ -41,6 +41,39 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM651: gnomAD and E-utilities keep readable answers across batches (a patch, for 0.13.1)
+
+A malformed record now withholds just its subject, including on E-utilities replay. A readable
+absence counts as an answer. With no readable subject the client still raises its own error.
+The literature pass warns in both modes and refuses a partial PubMed reply under `strict`.
+Best effort keeps existing pins and can still retry fulltext and fill supplement flags.
+An omitted dbSNP record supplies no placement witness. Currency checks consult history,
+count every requested rsID in a partial check and warn about those still unanswered.
+A repeat request for only unreadable UIDs raises `EutilsError`.
+The gene pass and its command distinguish unanswered requests from confirmed absences.
+Strict mode raises `GeneMetricsUnavailable` for unanswered constraint requests.
+The frequency pass names unanswered alleles separately and bounds the examples in both modes.
+gnomAD reads the exception chain when recording why a subject went unanswered.
+A non-text seqrepo interval in the answer store warns and leaves the VRS id unset.
+When a proxy lacks the full window, VRS can still mint the id from shorter slices.
+Ensembl prefers a readable direct match even if a malformed neighbour names it as a synonym.
+Other names of the malformed record are withheld without a GET.
+
+## 2026-12-23 — RM645: the supplement draft test checks each empty map separately (a patch, for 0.13.1)
+
+The group and group-kind assertions now type-check. The same sweep separated the re-asked and
+re-derived lists and the comparisons of report keys with their frozen vocabularies. Tests only.
+
+## 2026-12-23 — RM654: gene and trait hints report an unavailable service in one line (a patch, for 0.13.1)
+
+When HGNC or OLS4 cannot answer, `hint gene` and `hint trait` name the service on stderr, say the
+status is unknown, include the service error and exit 1. The commands still require a live lookup.
+
+## 2026-12-23 — RM419: the resolver and LD client share Ensembl’s request budget (a patch, for 0.13.1)
+
+At their default interval the two clients now use one pacing gate per process for `rest.ensembl.org`.
+GRCh37 clients share their own host’s gate. An injected gate still takes precedence.
+
 ## 2026-12-23 — RM632, RM635, RM636, RM649, RM655: compiler warnings explain placement, reference gaps, phase and licensing (a patch, for 0.13.1)
 
 `positional_rows_unjoinable` keeps “have no chrom+start”. It counts missing placements, several

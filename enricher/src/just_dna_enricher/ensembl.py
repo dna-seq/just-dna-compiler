@@ -45,6 +45,7 @@ from just_dna_enricher.net import (
     _json_text,
     _log_give_up,
     _log_retry,
+    _service_gate,
     attempt_floor,
     batched,
     retry_after_seconds,
@@ -322,8 +323,8 @@ class EnsemblResolver(Withholding):
     # rsIDs this resolver answered with no placeable locus because every mapping carried no nucleotide
     # allele (RM271), collected so a caller can name them (RM272). Accumulates across calls.
     non_nucleotide_rsids: set[str] = field(default_factory=set)
-    # One gate per resolver, so a host holding one resolver (just-dna-marketplace shares one across
-    # threads; the gate is thread-safe) paces every request it makes. Injectable for a test's clock.
+    # The thread-safe gate paces every request even when a host shares a resolver across threads
+    # (just-dna-marketplace) or runs LD alongside it on the same host. Injectable for a test's clock.
     gate: PacingGate | None = None
     # The gate's clock reading before which nothing is asked: set when a throttle's `Retry-After`
     # outlived the retries, so the server's "not before" is honoured across rsIDs. Under its own lock,
@@ -342,7 +343,7 @@ class EnsemblResolver(Withholding):
 
     def _pace(self) -> PacingGate:
         if self.gate is None:
-            self.gate = PacingGate(interval=self.settings.interval)
+            self.gate = _service_gate(httpx.URL(self.settings.rest_endpoint).host, self.settings.interval)
         return self.gate
 
     def _base_reader(self) -> Callable[[str, int], str | None]:
@@ -726,6 +727,7 @@ def _batch_records(payload: JsonDict, asked: Sequence[str]) -> dict[str, JsonDic
     """
     records: dict[str, JsonDict | None] = {}
     by_synonym: dict[str, list[JsonDict]] = {}
+    withheld: set[str] = set()
     for name, raw in payload.items():
         if not isinstance(raw, dict):
             continue
@@ -734,7 +736,15 @@ def _batch_records(payload: JsonDict, asked: Sequence[str]) -> dict[str, JsonDic
             synonyms = _json_array(record.get("synonyms"), expected="synonyms", null_as_empty=True)
             names = [_json_text(item, expected="a synonym", nullable=False) for item in synonyms]
         except UnexpectedJsonShape:
-            records[name] = None
+            # One malformed member invalidates the record for every name, including aliases
+            # after that member. A non-record above still leaves the question open for GET.
+            withheld.add(name)
+            current = record.get("name")
+            if isinstance(current, str):
+                withheld.add(current)
+            raw_names = record.get("synonyms")
+            if isinstance(raw_names, list):
+                withheld.update(item for item in raw_names if isinstance(item, str))
             continue
         records[name] = record
         for synonym in names:
@@ -743,6 +753,8 @@ def _batch_records(payload: JsonDict, asked: Sequence[str]) -> dict[str, JsonDic
     for rsid in asked:
         if rsid in records:
             settled[rsid] = records[rsid]
+        elif rsid in withheld:
+            settled[rsid] = None
         elif len(named := by_synonym.get(rsid, [])) == 1:
             settled[rsid] = named[0]
     return settled
@@ -757,6 +769,8 @@ def _grch38_base_reader(
         accession = refget_accession(chrom, _ASSEMBLY)
         if accession is None or pos < 1:
             return None
+        # The sequence reader withholds corrupt stored intervals like failed live reads.
+        # Unrelated errors from an injected reader must still reach the caller.
         return subsequence(accession, pos - 1, pos)
 
     return read_base
