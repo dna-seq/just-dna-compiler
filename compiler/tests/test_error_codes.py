@@ -420,7 +420,6 @@ def test_every_error_site_names_a_code_rather_than_a_bare_message() -> None:
 #: invented on this branch. At the merge the walk names each one, the test below goes red, and the entry
 #: comes out in the same commit as its `_REACHES` way.
 _SITE_ON_ANOTHER_BRANCH: dict[str, str] = {
-    "species_without_genome_build": "RM679, on 0.14",
     "haplotype_position_defining_and_open": "RM669",
 }
 
@@ -649,6 +648,17 @@ def _reach_species(tmp: Path) -> set[str]:
     return _validated(spec)
 
 
+def _reach_species_without_build(tmp: Path) -> set[str]:
+    """RM679: a non-human species with no genome_build stops before any row is read on the human default."""
+    spec = _palb2(tmp)
+    yaml_path = spec / "module_spec.yaml"
+    text = yaml_path.read_text().replace("species: 9606", "species: 9615")
+    yaml_path.write_text(
+        "".join(line for line in text.splitlines(True) if not line.startswith("genome_build:"))
+    )
+    return _validated(spec)
+
+
 def _reach_no_table(tmp: Path) -> set[str]:
     _yaml_file(tmp, _YAML)
     return _validated(tmp)
@@ -846,6 +856,7 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
     "module_spec_malformed": lambda tmp: _codes(_load_yaml(_yaml_file(tmp, "module: [\n"))[1]),
     "module_spec_rejected": lambda tmp: _codes(_load_yaml(_yaml_file(tmp, _YAML + "bogus: 1\n"))[1]),
     "species_disagrees_with_build": _reach_species,
+    "species_without_genome_build": _reach_species_without_build,
     "no_recognized_table": _reach_no_table,
     "studies_missing": _reach_studies_missing,
     "table_empty": _reach_table_empty,

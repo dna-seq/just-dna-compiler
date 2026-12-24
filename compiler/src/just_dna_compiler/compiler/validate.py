@@ -511,7 +511,7 @@ def _validate_spec(
         )
         if builds:
             message += f" Known assemblies ({len(builds)}): {', '.join(builds)}."
-        all_errors.append(message)
+        all_errors.append(CodedError("species_without_genome_build", message))
         return (
             ValidationResult(valid=False, errors=all_errors, warnings=all_warnings, info=all_info),
             all_warnings,

@@ -3088,7 +3088,7 @@ build that adds it ("(RM679, on 0.14)", "(RM669)"); the walk names each at the m
 | `module_spec_malformed` | module_spec.yaml does not parse into a mapping (bad YAML, empty, a scalar) | Rewrite `module_spec.yaml` as a YAML mapping of top-level keys (`module:`, `genome_build:` …). | `load.py:_load_yaml` |
 | `module_spec_rejected` | a module_spec.yaml field the model refuses; the sentence names the key | Correct the key the message names in `module_spec.yaml`. | `load.py:_load_yaml` |
 | `species_disagrees_with_build` | `species` is not the taxon `genome_build` belongs to | Make `species` the taxon of `genome_build`, or correct `genome_build`. | `validate.py:_validate_spec` |
-| `species_without_genome_build` | a non-human `species` with no `genome_build`, so no row can be read on the human default | State the assembly in `genome_build` (the message lists the taxon's known assemblies). | (RM679, on 0.14) |
+| `species_without_genome_build` | a non-human `species` with no `genome_build`, so no row can be read on the human default | State the assembly in `genome_build` (the message lists the taxon's known assemblies). | `validate.py:_validate_spec` |
 | `no_recognized_table` | the directory holds no table kind at all | Add `variants.csv` or a table kind (`pharm_variants.csv`, `diplotypes.csv`, `pgs.csv`, …). | `validate.py:_validate_spec` |
 | `studies_missing` | variants.csv without studies.csv: grounding is mandatory | Add `studies.csv` with a study row (a PMID) for the variants. | `validate.py:_validate_spec` |
 | `table_empty` | a table that is present with a header and no rows | Add rows to the table, or remove the file. | `load.py:load_authored_table`, `validate.py:_validate_spec` |

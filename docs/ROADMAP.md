@@ -1597,8 +1597,9 @@ stays `row_rejected`, and the loader codes a scaffold only another build names, 
 module, as `contig_not_in_build` too, found by the code review); four renames, to name the finding rather than a topic, and MT is not a sex
 chromosome: `score_identity_outcome_count_invalid`, `score_outcome_reference_class_invalid`,
 `score_identity_term_extra_field`, `score_reference_non_autosomal`. Two codes added for sites other
-builds bring: `species_without_genome_build` (RM679, on the merged 0.14, after this branch's base) and
-`haplotype_position_defining_and_open` (RM669, not merged yet). Neither site is on this branch, so
+builds bring: `species_without_genome_build` (RM679's site, coded at the merge into 0.14's fix round 2,
+with its reach test) and `haplotype_position_defining_and_open` (RM669, not merged yet). At the build neither
+site was on this branch, so
 `test_error_codes.py` keeps them in `_SITE_ON_ANOTHER_BRANCH`, excluded from the named-site and reach
 equalities; **the walk will name each site at the merge**, which turns that test red until the entry
 comes out and a reach goes in. RM679's `species_name` naming another taxon is a model refusal and
