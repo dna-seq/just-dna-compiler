@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterator
 from functools import partial
 from io import BytesIO
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import httpx
 import pytest
@@ -159,7 +159,9 @@ def test_partial_search_reports_each_reason_and_keeps_hits(tmp_path: Path) -> No
     assert "unsupported type (2)" in result.coverage and "chart.png, source.doc" in result.coverage
     assert "unreadable file" in result.coverage and "broken.xlsx" in result.coverage
     assert "supplementary files were not searched for" not in result.coverage
-    assert "chart.png" not in "".join(p.read_text() for p in tmp_path.rglob("*.json"))
+    records = list(tmp_path.rglob("verification.json"))
+    assert records and all("chart.png" not in p.read_text() for p in records)
+    assert "fulltext misses remain unchecked because" in result.coverage
 
 
 def test_stream_stops_at_cap_and_rerun_can_raise_it(tmp_path: Path) -> None:
@@ -185,6 +187,7 @@ def test_stream_stops_at_cap_and_rerun_can_raise_it(tmp_path: Path) -> None:
     assert "size cap" in result.coverage and result.rows[0].quote_source == "fulltext"
     healed = enrich_literature(
         spec,
+        rederive=True,
         eutils=_eutils(),
         europepmc=_article(lambda: httpx.Response(200, content=archive)),
         check_doi=False,
@@ -205,7 +208,7 @@ def test_missing_extra_says_so_without_download(tmp_path: Path, monkeypatch: pyt
     assert result.rows[0].quote_source == "fulltext" and result.quotes_checked == 0
 
 
-@pytest.mark.parametrize("failure", ["transport", "html", "empty", "retired"])
+@pytest.mark.parametrize("failure", ["transport", "html", "media", "empty", "retired"])
 def test_failed_archive_is_not_absence(tmp_path: Path, failure: str) -> None:
     attempts = 0
 
@@ -214,6 +217,10 @@ def test_failed_archive_is_not_absence(tmp_path: Path, failure: str) -> None:
         attempts += 1
         if failure == "transport":
             raise httpx.ReadError("broken")
+        if failure == "media":
+            return httpx.Response(
+                200, content=_zip({"valid.txt": b"maintenance"}), headers={"Content-Type": "text/html"}
+            )
         if failure == "retired":
             return httpx.Response(410)
         return httpx.Response(200, content=b"<html>maintenance</html>" if failure == "html" else _zip({}))
@@ -336,10 +343,12 @@ def test_pinned_search_retains_hits_during_body_outage(tmp_path: Path) -> None:
         spec,
         eutils=_eutils(),
         check_doi=False,
+        rederive=True,
         bioc=_bioc(),
         europepmc=_article(lambda: pytest.fail("missing body"), xml="<html/>"),
     )
-    assert "could not fetch body again" in result.coverage
+    assert "could not fetch body again" in result.coverage and _REAL in result.coverage
+    assert not result.unread_supplements and "supplementaryFiles" not in result.coverage
     assert result.quotes_found == result.quotes_checked == 1
 
 
@@ -357,7 +366,7 @@ def test_no_file_list_reports_a_gap(tmp_path: Path) -> None:
 
 
 def test_text_only_client_withholds_misses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delattr(EuropePmcClient, "_download_supplement")
+    monkeypatch.delattr(EuropePmcClient, "download_supplement")
     result = enrich_literature(
         _study(tmp_path, "unknown words"),
         eutils=_eutils(),
@@ -368,7 +377,8 @@ def test_text_only_client_withholds_misses(tmp_path: Path, monkeypatch: pytest.M
     assert result.quotes_checked == 0
 
 
-def test_a_pmid_and_a_doi_for_one_article_share_the_cap(tmp_path: Path) -> None:
+@pytest.mark.parametrize("available", [True, False])
+def test_a_pmid_and_a_doi_for_one_article_reuse_the_search(tmp_path: Path, available: bool) -> None:
     record = next(r for r in _supplement_search("Y")["resultList"]["result"] if r["pmid"] == _REAL)
     archive = _zip({"table.txt": b"table evidence"})
     downloads = 0
@@ -376,7 +386,7 @@ def test_a_pmid_and_a_doi_for_one_article_share_the_cap(tmp_path: Path) -> None:
     def reply() -> httpx.Response:
         nonlocal downloads
         downloads += 1
-        return httpx.Response(200, content=archive)
+        return httpx.Response(200, content=archive) if available else httpx.Response(410)
 
     spec = _spec(
         tmp_path,
@@ -387,11 +397,20 @@ def test_a_pmid_and_a_doi_for_one_article_share_the_cap(tmp_path: Path) -> None:
         spec, eutils=_eutils(), europepmc=_article(reply), check_doi=False, supplement_max_bytes=len(archive)
     )
     assert downloads == 1
+    [citation] = result.doi_citations
+    if not available:
+        assert result.rows[0].quotes_checked() == citation.quotes_checked() == 0
+        assert result.unread_supplements == {
+            key: {"could not fetch (route retired)": []} for key in (_REAL, citation.doi)
+        }
+        return
     assert result.rows[0].quote_source == "supplement"
-    assert result.doi_citations[0].quotes_checked() == 0 and "size cap" in result.coverage
+    assert citation.quote_source == "supplement" and citation.quotes_checked() == 1
+    assert citation.quotes_found == 0 and result.rows[0].quotes_found == 1
+    assert not result.unread_supplements
 
 
-def test_positive_backfill_searches_a_known_open_pin_this_run(tmp_path: Path) -> None:
+def test_positive_backfill_does_not_reopen_a_body_pin(tmp_path: Path) -> None:
     spec = _study(tmp_path, "table evidence")
     with (spec / "studies.csv").open("a") as stream:
         stream.write("rs334,12345678,\n")
@@ -407,8 +426,9 @@ def test_positive_backfill_searches_a_known_open_pin_this_run(tmp_path: Path) ->
         europepmc=_article(lambda: httpx.Response(200, content=archive)),
     )
     row = next(r for r in result.rows if r.pmid == _REAL)
-    assert row.supplementary_files and row.quote_source == "supplement"
-    assert row.quotes_found == row.quotes_authored and row.license == "cc by"
+    assert row.supplementary_files and row.quote_source == "fulltext"
+    assert row.quotes_found == 0 and row.license == "cc by"
+    assert not result.fulltext_checked
 
 
 @pytest.mark.parametrize("last_text", [b"more prose", b"table match"])
@@ -429,3 +449,245 @@ def test_a_supplement_regex_timeout_can_only_be_settled_by_a_hit(
         assert row.quotes_found == row.quotes_checked() == 1
     else:
         assert row.quotes_found is None and row.quotes_checked() == 0
+
+
+@pytest.mark.parametrize("recover", [True, False])
+def test_partial_transfer_does_not_spend_the_cap(tmp_path: Path, recover: bool) -> None:
+    """A file well under the cap, whose first attempt dropped mid-stream."""
+    archive = _zip({"table.txt": b"located here " + b"evidence" * 40})
+    attempts = 0
+
+    def reply() -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1 or not recover:
+
+            def broken() -> Iterator[bytes]:
+                yield archive[: len(archive) - 10]
+                raise httpx.ReadError("connection reset")
+
+            return httpx.Response(200, content=broken(), headers={"Content-Length": str(len(archive))})
+        return httpx.Response(200, content=archive)
+
+    cap = len(archive) + 100  # the file is under the cap
+    result = enrich_literature(
+        _study(tmp_path, "located here"),
+        eutils=_eutils(),
+        europepmc=_article(reply),
+        check_doi=False,
+        supplement_max_bytes=cap,
+    )
+    assert "size cap" not in result.coverage
+    if recover:
+        assert attempts == 2 and result.quotes_found == 1
+    else:
+        assert attempts == 3 and "could not fetch" in result.coverage
+        assert result.quotes_checked == 0
+
+
+def test_exactly_cap_sized_stream_is_refused(tmp_path: Path) -> None:
+    archive = _zip({"table.txt": b"located here"})
+
+    def chunks() -> Iterator[bytes]:
+        yield archive
+
+    result = enrich_literature(
+        _study(tmp_path, "located here"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=chunks())),
+        check_doi=False,
+        supplement_max_bytes=len(archive),
+    )
+    assert "size cap" in result.coverage
+
+
+def test_over_cap_member_is_never_inflated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    stream = BytesIO()
+    with ZipFile(stream, "w", compression=ZIP_DEFLATED) as zf:
+        zf.writestr("big.txt", b"located here " + b"0" * 500_000)
+    archive = stream.getvalue()
+
+    def refuse_open(*args: object, **kwargs: object) -> None:
+        pytest.fail("over-cap member opened")
+
+    monkeypatch.setattr(ZipFile, "open", refuse_open)
+    result = enrich_literature(
+        _study(tmp_path, "located here"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=archive)),
+        check_doi=False,
+        supplement_max_bytes=len(archive) + 1,
+    )
+    assert result.unread_supplements == {_REAL: {"size cap": ["big.txt"]}}
+    assert result.quotes_checked == 0
+
+
+def _two_page_pdf() -> bytes:
+    text_page = pypdf.PdfReader(BytesIO(_pdf("Supplementary Table S1 cover"))).pages[0]
+    writer = pypdf.PdfWriter()
+    writer.add_page(text_page)
+    writer.add_blank_page(width=500, height=500)  # stands in for a scanned table page
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def test_body_found_everything_skips_download(tmp_path: Path) -> None:
+    downloads = 0
+
+    def reply() -> httpx.Response:
+        nonlocal downloads
+        downloads += 1
+        return httpx.Response(200, content=_zip({"x.txt": b"nothing"}))
+
+    # "ClinVar" is in the recorded body (_FULLTEXT_XML), as the supplements test relies on.
+    enrich_literature(
+        _study(tmp_path, "ClinVar"), eutils=_eutils(), europepmc=_article(reply), check_doi=False
+    )
+    assert downloads == 0
+
+
+def test_an_incomplete_pin_waits_for_rederive(tmp_path: Path) -> None:
+    downloads = 0
+
+    def reply() -> httpx.Response:
+        nonlocal downloads
+        downloads += 1
+        return httpx.Response(200, content=_zip({"table.docx": b"x", "t.txt": b"nothing"}))
+
+    spec = _study(tmp_path, "missing phrase")
+    for _ in range(3):
+        enrich_literature(spec, eutils=_eutils(), europepmc=_article(reply), check_doi=False)
+    assert downloads == 1
+    enrich_literature(spec, eutils=_eutils(), europepmc=_article(reply), check_doi=False, rederive=True)
+    assert downloads == 2
+
+
+@pytest.mark.parametrize("defect", ["null", "missing", "unnamed"])
+def test_bad_supplement_metadata_preserves_the_preprint_body(tmp_path: Path, defect: str) -> None:
+
+    files = [dict(entry) for entry in _REPO_METADATA["files"]]
+    entry = next(f for f in files if f["type"] == "supplement")
+    if defect == "null":
+        entry["mimeType"] = None
+    elif defect == "missing":
+        entry["filename"] = "table.txt"
+        del entry["mimeType"]
+    else:
+        entry["filename"] = ""
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/search"):
+            return httpx.Response(200, json=_DOI_SEARCH[_PREPRINT])
+        if request.url.params["type"] == "METADATA":
+            return httpx.Response(200, json={**_REPO_METADATA, "files": files})
+        if request.url.params["fileName"].endswith(".nxml"):
+            return httpx.Response(200, text=_PREPRINT_NXML)
+        pytest.fail("unusable listing entry")
+
+    epmc = EuropePmcClient(
+        min_request_interval=0, _client=httpx.Client(transport=httpx.MockTransport(handle))
+    )
+    spec = _spec(tmp_path, f"rsid,pmid,doi,provenance_quote\nrs334,NONE,{_PREPRINT},preprint unique\n")
+    result = enrich_literature(spec, europepmc=epmc, check_doi=False)
+    [citation] = result.doi_citations
+    assert citation.fulltext_status == "retrieved" and citation.quote_source == "fulltext"
+    assert citation.quotes_checked() == 0
+    assert (entry["filename"] or "unnamed supplement") in result.coverage
+    assert ("missing filename" if defect == "unnamed" else "unknown file type") in result.coverage
+
+
+def _image_page_pdf() -> bytes:
+
+    text_page = pypdf.PdfReader(BytesIO(_pdf("Supplementary Table S1 cover"))).pages[0]
+    writer = pypdf.PdfWriter()
+    writer.add_page(text_page)
+    page = writer.add_blank_page(width=500, height=500)
+    image = pdf_objects.DecodedStreamObject()
+    image.set_data(b"\x00" * 4)
+    image.update(
+        {
+            pdf_objects.NameObject("/Type"): pdf_objects.NameObject("/XObject"),
+            pdf_objects.NameObject("/Subtype"): pdf_objects.NameObject("/Image"),
+            pdf_objects.NameObject("/Width"): pdf_objects.NumberObject(2),
+            pdf_objects.NameObject("/Height"): pdf_objects.NumberObject(2),
+            pdf_objects.NameObject("/ColorSpace"): pdf_objects.NameObject("/DeviceGray"),
+            pdf_objects.NameObject("/BitsPerComponent"): pdf_objects.NumberObject(8),
+        }
+    )
+    ref = writer._add_object(image)
+    page[pdf_objects.NameObject("/Resources")] = pdf_objects.DictionaryObject(
+        {
+            pdf_objects.NameObject("/XObject"): pdf_objects.DictionaryObject(
+                {pdf_objects.NameObject("/Im1"): ref}
+            )
+        }
+    )
+    content = pdf_objects.DecodedStreamObject()
+    content.set_data(b"q 400 0 0 400 50 50 cm /Im1 Do Q")
+    page.replace_contents(content)
+    out = BytesIO()
+    writer.write(out)
+    data = out.getvalue()
+    reread = pypdf.PdfReader(BytesIO(data)).pages[1]
+    assert "/Im1" in reread["/Resources"]["/XObject"] and not reread.extract_text().strip()
+    return data
+
+
+@pytest.mark.parametrize("make_pdf", [_two_page_pdf, _image_page_pdf])
+def test_mixed_pdf_keeps_hits_and_withholds_misses(tmp_path: Path, make_pdf: Callable[[], bytes]) -> None:
+    archive = _zip({"tables.pdf": make_pdf()})
+    result = enrich_literature(
+        _study(tmp_path, "rs334 OR 1.42", "Table S1 cover"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=archive)),
+        check_doi=False,
+    )
+    [row] = result.rows
+    assert row.quote_source == "fulltext" and row.quotes_checked() == row.quotes_found == 1
+    assert result.unread_supplements == {_REAL: {"no text layer on 1 of 2 pages": ["tables.pdf"]}}
+
+
+def test_uncached_formula_withholds_workbook_misses(tmp_path: Path) -> None:
+    archive = _zip({"values.xlsx": _xlsx("located here =1+1")})
+    result = enrich_literature(
+        _study(tmp_path, "located here", "unseen value"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=archive)),
+        check_doi=False,
+    )
+    assert result.unread_supplements == {_REAL: {"formula without a cached value": ["values.xlsx"]}}
+    assert result.quotes_checked == result.quotes_found == 1
+
+
+def test_members_share_the_inflated_cap(tmp_path: Path) -> None:
+    content = b"evidence " * 100
+    stream = BytesIO()
+    with ZipFile(stream, "w", compression=ZIP_DEFLATED) as archive:
+        archive.writestr("first.txt", content)
+        archive.writestr("second.txt", content)
+    result = enrich_literature(
+        _study(tmp_path, "evidence", "missing phrase"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=stream.getvalue())),
+        check_doi=False,
+        supplement_max_bytes=len(content),
+    )
+    assert result.unread_supplements == {_REAL: {"size cap": ["second.txt"]}}
+    assert result.quotes_checked == result.quotes_found == 1
+
+
+def test_cli_rederive_reopens_settled_search(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    spec = _study(tmp_path, "new evidence")
+    replies = iter([b"miss", b"new evidence"])
+    epmc = _article(lambda: httpx.Response(200, content=_zip({"table.txt": next(replies)})))
+    monkeypatch.setattr(
+        pass_commands, "enrich_literature", partial(enrich_literature, europepmc=epmc, eutils=_eutils())
+    )
+    args = ["literature", str(spec), "--no-doi"]
+    runner = CliRunner()
+    for _ in range(2):
+        run = runner.invoke(app, args)
+        assert run.exit_code == 0 and "0/1 found" in run.output
+    run = runner.invoke(app, [*args, "--rederive"])
+    assert run.exit_code == 0 and "1/1 found" in run.output, run.output

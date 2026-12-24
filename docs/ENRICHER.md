@@ -5701,32 +5701,46 @@ all leave the field blank. None establishes that the body was the whole work. Bo
 still count. The report names articles whose body misses remain unchecked.
 
 **Searching supplements (RM496, 0.14).** With `just-dna-enricher[supplements]` installed,
-the online literature pass follows a positive supplement flag on a quoted open-access article.
-Europe PMC must say the article is open, even when BioC served its body. The pass reads the
-PMCID's `supplementaryFiles` ZIP without inline images. For a DOI-only preprint it asks the
-repository for the files listed as supplements. `ArticleText.supplement_links` carries the
-names seen in JATS or the preprint listing, paired with MIME types where available.
+the online literature pass follows a positive supplement flag only if at least one quote
+remains unfound after checking the body or the available abstract. Europe PMC must say the
+article is open, even when BioC served its body. The pass reads the PMCID's `supplementaryFiles`
+ZIP without inline images. For a DOI-only preprint it requests only files listed as supplements.
+A missing filename or media type leaves that file unread and the JATS body available.
+Injected clients can provide `EuropePmcClient.download_supplement(identifier, max_bytes=…)`
+for an archive, or take `filename` and `mime_type` as well for a preprint file. The method
+returns bytes and raises `FulltextUnavailable` on failure.
 
-The pass reads cells across worksheets with `openpyxl`, UTF-8 CSV, TSV and plain text, and
-the text layer of PDFs with `pypdf`. It applies the body's literal and process-isolated regex
-matcher separately to each document. A study counts once even if several files match. The
-article's terms still apply. Neither files nor extracted text go to the cache or the module.
+The pass reads XLSX cells across worksheets with `openpyxl`, UTF-8 CSV, TSV and plain text,
+and PDF text layers with `pypdf`. Like the body reader it joins cells with one space, even
+across rows and sheets. It applies the body's literal and process-isolated regex matcher
+separately to each document. A study counts once even if several files match. A PDF page
+without extractable text or a formula without a cached value makes the file incomplete.
+Hits in readable pages or cells still count. The pass neither runs formulas nor performs OCR.
+The article's terms still apply. Neither files nor extracted text go to the cache or the module.
 
 `enrich_literature(supplement_max_bytes=…)` and `literature --supplement-max-bytes` set a
-positive download budget per article. `DEFAULT_SUPPLEMENT_MAX_BYTES` is 100 MB (100,000,000
-bytes). The ZIP or the individual preprint downloads, including retries, share that budget.
-The pass checks the length and counts bytes as they arrive. If an unknown-length stream reaches
-the cap it stops there, since another read could cross it. It never searches a partial file.
+positive limit per article per run. `DEFAULT_SUPPLEMENT_MAX_BYTES` is 100 MB (100,000,000
+bytes). The archive download and the sum of its decompressed files must each fit that limit.
+Individual preprint downloads share the allowance. A discarded partial transfer costs no
+allowance on retry. The pass checks the length and counts bytes as they arrive. It accepts
+an exactly-at-cap file with a declared length, but refuses a chunked stream of unknown length
+at exactly the cap because another read to prove EOF could cross it. It never searches a
+truncated download. Citations reaching one article share its retrieval and file search.
+Each citation gets an answer for its own quotes.
 
 Only a search of the body and every supplement earns `quote_source=supplement`. Otherwise a
 body search stays at `fulltext` and only hits settle. `LiteratureResult.unread_supplements`
-groups filenames by citation and reason. The coverage report gives totals and examples. It
+groups filenames by citation and reason. An empty list means the names were unavailable.
+Coverage gives totals and examples and reports failed body retrievals separately. It
 distinguishes missing readers, unconfirmed open access, a client without download support,
 an unavailable listing, failed or retired requests, invalid archives, missing members, the
-size cap, unsupported types, unreadable files and PDFs without text. Where names are unknown
-it identifies the archive as `supplementaryFiles`. On another online run the pass can retry
-an incomplete open-access body search with a PMCID, for instance after installing the extra
-or raising the cap. A completed search stays pinned. `--no-fulltext` skips the search.
+size cap, unsupported or unknown types, unreadable files and gaps in PDF or workbook text.
+
+A first search runs automatically. For unchanged PMID pins, both a settled `supplement`
+row and a `fulltext` row with outstanding misses stay pinned until `literature --rederive`
+(`enrich_literature(rederive=True)`). Use it after installing readers or raising the cap.
+It repeats the quote search and keeps the identifiers and licence terms. A changed quote
+count still invalidates the pin. DOI-only results last one run. `--no-fulltext` skips the search.
 
 Cited pins with a blank flag can share spare places in a PMID search the pass already needs.
 A complete pre-0.11 pin costs no supplement request. If the shared search fails, the pass retries
@@ -7926,7 +7940,7 @@ and `EnsemblResolver` are the latter, and are exempt from the contract suite for
 | `gwas` | `GwasError` | `GwasNotFound`, `GwasRetired` |
 | `identifiers` | `IdentifierCheckError` | `IdentifierUnavailable`, `IdentifierRetired` (under the one before it) |
 | `ld_pairs` | `LdError` | `LdUnavailable`, `LdRetired` (under the one before it) |
-| `literature` | `LiteratureEnrichmentError` | `LiteratureUnavailable`, `FulltextUnavailable` (RM258: the fulltext clients' unanswered request), `FulltextRetired` (under the one before it; a fulltext route's 410, RM361), `LiteratureRetired` (under `LiteratureUnavailable`) |
+| `literature` | `LiteratureEnrichmentError` | `LiteratureUnavailable`, `FulltextUnavailable` (RM258: the fulltext clients' unanswered request), `FulltextRetired` (under the one before it; a fulltext route's 410, RM361), `_OverCap` (under `FulltextUnavailable` for a supplement over the byte limit), `LiteratureRetired` (under `LiteratureUnavailable`) |
 | `opentargets` | `OpenTargetsError` | — (it never fetches) |
 | `litvar` | `LitvarError` | `LitvarUnavailable`, `LitvarRetired` (under the one before it) |
 | `mitomap` | `MitomapError` | `MitomapUnavailable`, `MitomapRetired` (under the one before it; a 410, RM361) |
@@ -8102,7 +8116,8 @@ verify toggles, not the transaction flags** — it is the offline convenience wr
 `enrich`'s alone. That distinction is the rule worth writing down; the enumeration is not, because
 a flag list restated in prose rots the moment a flag is added, and **`--help` is the authority**.
 `literature` takes
-`--strict/--best-effort`, `--offline`, `--fulltext/--no-fulltext`; `check-identifiers` takes
+`--strict/--best-effort`, `--offline`, `--fulltext/--no-fulltext`, `--doi/--no-doi`,
+`--rederive` and `--supplement-max-bytes`. `check-identifiers` takes
 `--strict`, `--traits/--no-traits`, `--genes/--no-genes`, `--pgs/--no-pgs` (RM163) and, like `check-acmg`, **writes no authored
 cell and records that the question was put**: there is no sidecar column for a module-level identifier
 and filling one from the registry being asked about it would make the comparison vacuous

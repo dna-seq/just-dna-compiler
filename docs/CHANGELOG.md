@@ -45,7 +45,10 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 With `just-dna-enricher[supplements]` installed, the literature pass checks quoted passages in
 spreadsheets, delimited tables, plain text and PDFs with a text layer. It reports unread files
-by article and reason. Raise the 100 MB per-article download cap with `--supplement-max-bytes`.
+by article and reason. Citations share one search per article when quotes remain unfound.
+Use `--rederive` to repeat a pinned search and `--supplement-max-bytes` to raise the 100 MB
+limit on the download and on the combined uncompressed files. Failed attempts cost no allowance.
+A page without text or a formula without a cached value leaves misses unchecked.
 A hit counts wherever it occurs. The new `quote_source=supplement` settles misses after a
 complete body and supplement search. Upgrade format readers before writing that value.
 

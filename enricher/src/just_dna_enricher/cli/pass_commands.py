@@ -652,6 +652,9 @@ def literature_(
         "--doi/--no-doi",
         help="Also confirm the authored DOI resolves in Crossref (covers preprints/books).",
     ),
+    rederive: bool = typer.Option(
+        False, "--rederive", help="Repeat pinned body and supplement quote searches."
+    ),
     supplement_max_bytes: int = typer.Option(
         DEFAULT_SUPPLEMENT_MAX_BYTES,
         "--supplement-max-bytes",
@@ -671,6 +674,7 @@ def literature_(
             mode=_mode(strict),
             offline=offline,
             supplement_max_bytes=supplement_max_bytes,
+            rederive=rederive,
             check_fulltext=check_fulltext,
             check_doi=check_doi,
         )

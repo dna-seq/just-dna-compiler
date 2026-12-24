@@ -225,7 +225,7 @@ def _rostered_errors() -> set[str]:
     section = doc.split(header)[1].split("\n## ")[0]
     named = set(
         re.findall(
-            r"`([A-Z]\w*(?:Error|Unavailable|Refused|NotScored|NotFound|Refusal|Mismatch"
+            r"`(_[A-Z]\w*|[A-Z]\w*(?:Error|Unavailable|Refused|NotScored|NotFound|Refusal|Mismatch"
             r"|Collision|NotPublished|NotPublishable|Retired|Shape))`",
             section,
         )

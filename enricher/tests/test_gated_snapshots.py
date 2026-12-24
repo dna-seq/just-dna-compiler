@@ -638,6 +638,9 @@ def test_every_live_client_reads_the_floor_rather_than_a_frozen_constant(
         # `_fetch`, not `_get`, since RM349: the preprint repository is a second Europe PMC host, so
         # the retried inner takes a URL and `_get` builds the REST one on top of it.
         "literature.EuropePmcClient._fetch",
+        # Retry the whole stream, including a dropped body. download_supplement translates
+        # the final transport or status failure after the retry policy has run.
+        "literature.EuropePmcClient._stream_supplement",
         "literature.PmcIdConverterClient._get",
         "literature.PmcBiocClient._get",
         # RM163's fourth registry. Same split as `identifiers.OntologyClient` above — the

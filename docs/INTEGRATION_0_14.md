@@ -75,8 +75,10 @@ A program that branches on one of these meets a value it did not know. No manife
 | `draft_model_terms(class_column=…, reference_class=…)`, `draft-model-terms --class-column CLASS=HEADER --reference-class CLASS` | enricher | RM620. Bind each non-reference class to a wide coefficient column and name the reference outcome. |
 | `draft_model_terms(class_sign=…, intercept_row=…)`, `draft-model-terms --class-sign`, `--intercept-row VALUE` | enricher | RM620. State the direction of every equation and optionally identify the intercept row. |
 | `SupplementDraftResult.class_counts` | enricher | RM620. Term counts by append status for each non-reference class. Empty for identity scores. |
-| `DEFAULT_SUPPLEMENT_MAX_BYTES`, `enrich_literature(supplement_max_bytes=…)`, `--supplement-max-bytes` | enricher | RM496. Per-article download budget, 100 MB by default. |
-| `ArticleText.supplement_links`, `LiteratureResult.unread_supplements` | enricher | RM496. Listed files and the run's unread files grouped by citation and reason. |
+| `DEFAULT_SUPPLEMENT_MAX_BYTES`, `enrich_literature(supplement_max_bytes=…)`, `--supplement-max-bytes` | enricher | RM496. Per-article limit on downloads and uncompressed files, 100 MB by default. |
+| `EuropePmcClient.download_supplement` | enricher | RM496. Read a bounded Europe PMC archive or listed preprint file. |
+| `LiteratureResult.unread_supplements` | enricher | RM496. Unread files grouped by citation and reason. |
+| `enrich_literature(rederive=True)`, `literature --rederive` | enricher | RM496. Repeat pinned quote searches. |
 
 ### Corrected derivations
 
@@ -90,5 +92,5 @@ A re-derive or a re-run writes another value where 0.13 wrote one we no longer s
 - **just-dna-pipelines**. Install `just-dna-enricher[supplements]` where the literature pass runs.
   Pass `supplement_max_bytes` to raise the per-article limit and show the unread-file report.
 - **just-module-creator and just-dna-curation**. Accept the new source when displaying quote
-  checks. A flagged `fulltext` miss remains unchecked. Rerun the pass after supplying missing
-  readers or increasing the cap.
+  checks. A flagged `fulltext` miss remains unchecked. Rerun with `--rederive` after supplying
+  missing readers or increasing the cap.
