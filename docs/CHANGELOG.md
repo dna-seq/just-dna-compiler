@@ -99,6 +99,14 @@ sentence under the existing `diplotype_phase_ambiguous`. Without open positions 
 reads as before. The field is derived, so `reverse` writes none of it and the recompile
 re-derives it.
 
+## 2026-12-24 — RM677: the enricher tests catch private compiler modules and attributes (a minor, for 0.14)
+
+The import guard now catches `positional._unplaced_mirrored_genotypes` even when the enricher
+imports `positional` under another name or assigns it to one, and it catches a write or delete
+of a compiler private as well as a read. It also checks each segment of the compiler module
+path in both `import` and `from … import`. The enricher already calls the public function, so
+the guard finds nothing today. Tests only.
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the
