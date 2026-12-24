@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 03:23 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 03:32 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -11,25 +11,32 @@ The person is away (unattended); no question of the lead's is open in chat or on
 in `data/interim/items014/item-<rm>-rN.md`. A round's brief: `head -85` of the worktree's `data/interim/brief.md` plus
 the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-file data/interim/codex-out/014-<rm>-rN`.
 
-- **Per item, what is next:**
-  - **014-rm652** (re-verify 7ce00525): read 2026-12-24 02:58 UTC. Records back: 64 runs with subjects (47 before), the
-    3 old findings back plus 15 new `dataset_currency` ones (sources released since); resolution moves are a refresh
-    (0.14's `source_loci` column, `rsid_status` filled online). `test_verification_record` green (44). Synthetic record
-    dropped (c4bb186f, 61 passed). Opus review of r3+r4+A running → `review-014-rm652-r3.md`. Merge the three RM652 CHANGELOG entries into one at landing.
-  - **014-rm667** r4 Codex running (`items014/item-rm667-r4.md`: J model key set, L, K fail-closed + N, M keep cap, P,
-    Q, O withdrawn); review r2 is `review-014-rm667-r2.md`. Lands after rm652.
-  - **014-rm533** r4 Codex running (`items014/item-rm533-r4.md`: A no witness row, B → RM673 + known issue, C 4 of 13
-    reworded → RM674, D rs56392308, E witness flags, G-I). The pm asked (654543445, wait:) whether RM673 ships with
-    RM533 in 0.14: **ruled by the pm (8091abfd): RM673 is 0.14, blocks the cut**; fallback, the four mirrored sites leave
-    the drafter. RM674 → 0.16. Build RM673 as rm533 **round 5** in the same worktree once r4 is read (its fixtures).
-  - **014-rm609** (r2 5d5c014a): read, matches A-G; Opus check running → `review-014-rm609-r2.md`.
-  - **014-rm496** r3's whole enricher+schema run: 13 failed, all `test_client_exception_contract` (preprint listing
-    rows still expect a raise round 3 removed). r4 Codex running (`items014/item-rm496-r4.md`). Then the touched tests
-    → acceptance queue.
-  - **014-rm668** (r2 433559be, touched tests green): acceptance queue, with rm658, once main is merged into 0.14.
-  - **014-rm625** (r2 7f9bee1a, green): acceptance queue.
-  - **014-rm672** Codex running, worktree cut from `build/014-rm668` (`items014/item-rm672.md`); lands right after
-    rm668. RM673's brief is ready as `items014/item-rm533-r5.md` (launch after reading rm533 r4).
+- **Per item, what is next** (2026-12-24 ~03:55 UTC):
+  - **0131-clients**: acceptance red on ONE test (error roster vs private `_UnreadableStoredInterval`); fixed by the
+    lead (6e079698, roster collector skips private classes; 12 passed). Suite otherwise 12899 passed. Lint, format,
+    key-types, mypy green by hand; the strict docs build was running →
+    `/tmp/claude-1000/s/126762940876/scratchpad/0131c/docs.log` (rerun it if the file has no end: `nice -n 18 uv run
+    --no-sync --offline --group docs properdocs build --strict -f mkdocs.yml -d <scratch>` in the worktree). Docs
+    green → land 0131-clients on main (land-build.sh), then 0131-patches' acceptance.
+  - **014-rm652**: review r3 (`review-014-rm652-r3.md`) says the code lands; r5 Codex running for C, D, F, G
+    (`items014/item-rm652-r5.md`). **The lead's own after r5:** A, re-run online WITH `--rederive` over all 19
+    examples (`data/interim/rm652-reverify.sh` lacks it; add it), then a second `--verify-datasets` pass before `close`
+    (E), read the diff as a refresh (check `rsid_status` stays `live` online; offline `--rederive` blanked it, maybe an
+    enricher defect), close; then B: declare the `artifact.digest` move (INTEGRATION + CHANGELOG) and rerun the
+    commands quoting apoe_epsilon's digest in `GETTING_STARTED.md:48/88/147`, `COMPILING.md:413`. Then accept and
+    land; merge the three RM652 CHANGELOG entries into one.
+  - **014-rm667** r4 built (exit 0, UNREAD): read the diff against `items014/item-rm667-r4.md` (J, L, K fail-closed +
+    N, M, P, Q, O withdrawn), then an Opus check. Its known red `test_verification_record` belongs to rm652. Lands after
+    rm652.
+  - **014-rm533** r4 built (exit 0, UNREAD): read against `items014/item-rm533-r4.md`, then launch r5 = RM673
+    (`items014/item-rm533-r5.md`, brief ready; RM673 is 0.14 and blocks the cut, the pm 8091abfd; fallback: the four
+    mirrored sites leave the drafter). Then one Opus review of r4+r5.
+  - **014-rm496** r4 Codex running (`items014/item-rm496-r4.md`: the contract test learns round 3's lenient listing
+    entries; r3's whole run had 13 reds, all that). Then the touched tests → acceptance queue.
+  - **014-rm609** r2: Opus check running → `review-014-rm609-r2.md` (the agent dies with a reset: if the file is
+    absent, relaunch it with the same brief: rulings A-G of `items014/item-rm609-r2.md`, the builder's 25-manifest claim).
+  - **014-rm672** Codex running, cut from `build/014-rm668` (`items014/item-rm672.md`); lands right after rm668.
+  - **014-rm668** (r2 433559be, touched tests green), **014-rm625** (r2 7f9bee1a, green): acceptance queue.
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
   the `builds` watcher says when one ends). Land 0131-* on main, 014-* on 0.14 with `.claude/land-build.sh WT
   TARGET_WT MSGFILE PATH...` (a committed build still needs one PATH, e.g. docs/ROADMAP.md); ff `.worktrees/014` to
