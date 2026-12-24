@@ -352,7 +352,9 @@ just-dna-compiler validate reference_examples/cyp2c9_warfarin_grch37 --strict
 just-dna-compiler compile  reference_examples/cyp2c9_warfarin_grch37 out/d2 --strict
 ```
 
-Green under `--strict`, with four warnings, none of which an authored edit could clear: VRS coverage
-is 0/5 on a build with no refget table, the positional fill is skipped for the same reason, and
-`pharm_variants.csv` joins by rsID only because the fill that would place it did not run. That is
-the `not_covered` class — `strict` means *reproducible artifact*, and this module reproduces exactly.
+Both commands pass under `--strict` and print six warning lines. Three report VRS coverage
+(0/5) and explain the gaps. Three alleles have no refget table for GRCh37 and two have no
+recorded ALT. The compiler skips the GRCh38-only positional fill, so `pharm_variants.csv`
+joins by rsID only. The remaining warning, `haplotype_site_without_ref`, names the two CYP2C9
+sites where a haplotype omits the site and the artifact supplies no reference base. These
+coverage gaps do not prevent the compiler from reproducing the artifact.

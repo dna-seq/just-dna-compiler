@@ -436,12 +436,19 @@ def spec_tables(spec_dir: Path) -> tuple[dict[str, list[BaseModel]], str]:
     Raises `ValueError` if a present data CSV fails validation, exactly as `content_signature` does:
     the contract carries over unchanged, because that function is now this one plus the hash.
     """
-    spec_dir = Path(spec_dir)
+    return _tables_for_config(Path(spec_dir), config=None)
+
+
+def _tables_for_config(
+    spec_dir: Path, *, config: ModuleSpecConfig | None
+) -> tuple[dict[str, list[BaseModel]], str]:
+    """Read authored rows using the compile's validated config, or load it for a standalone read."""
     # The declared build is part of the content, not metadata about it: identical coordinate rows on
     # two assemblies describe two different loci. A spec whose yaml will not load falls back to the
     # format default — this function raises on an invalid *data* CSV, and an unreadable yaml is
     # `validate_spec`'s finding to report, not this one's.
-    config, _, _ = _load_yaml(spec_dir / "module_spec.yaml")
+    if config is None:
+        config, _, _ = _load_yaml(spec_dir / "module_spec.yaml")
     declared_build = config.genome_build if config else DEFAULT_GENOME_BUILD
     kinds: list[tuple[str, type[BaseModel]]] = [
         ("variants.csv", VariantRow),
@@ -488,4 +495,9 @@ def content_signature(spec_dir: Path) -> str:
     This is `spec_tables` plus the hash and nothing else, so a consumer wanting the rows behind the
     digest — per-table or per-row work — calls that instead of restating the roster and the fold (S53).
     """
-    return _content_signature(*spec_tables(spec_dir))
+    return _signature_for_config(Path(spec_dir), config=None)
+
+
+def _signature_for_config(spec_dir: Path, *, config: ModuleSpecConfig | None) -> str:
+    """Hash the same authored rows on both paths, keeping any authority-key strip from compile."""
+    return _content_signature(*_tables_for_config(spec_dir, config=config))

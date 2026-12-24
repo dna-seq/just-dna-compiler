@@ -213,7 +213,14 @@ def _error_classes() -> dict[str, type]:
     ]:
         module = importlib.import_module(f"just_dna_enricher.{info.name}")
         for name, obj in vars(module).items():
-            if inspect.isclass(obj) and issubclass(obj, Exception) and obj.__module__ == module.__name__:
+            # A private class is the module's own control flow (`sequences._UnreadableStoredInterval` is caught
+            # before any caller sees it), never a type a consumer catches, and the roster's pattern cannot name one.
+            if (
+                inspect.isclass(obj)
+                and issubclass(obj, Exception)
+                and obj.__module__ == module.__name__
+                and not name.startswith("_")
+            ):
                 out[name] = obj
     return out
 

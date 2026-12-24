@@ -50,8 +50,8 @@ from just_dna_compiler.ladder import route
 from just_dna_compiler.resolution import (
     _examples,
     _hostable_loci,
+    _resolve_from_table,
     placement_disagreements,
-    resolve_from_table,
     usable_loci,
 )
 from just_dna_compiler.resolution_findings import resolution_not_injected
@@ -98,8 +98,9 @@ class InjectedResolution:
     def named_table(self) -> dict[str, list[ResolutionRow]]:
         """What a diagnosis may NAME: the active view, or under `--no-resolve` every row the file holds.
 
-        Only for a sentence saying what was skipped (the positional joinability report's "resolution.csv
-        names N of them and was not consulted"); nothing reads it to place, verify or count a row.
+        The positional joinability report counts the unplaced rows by reason in the active view.
+        When the switch is off it counts only the rows the table names ("resolution.csv names N
+        of them and was not consulted"). Neither use places or verifies a row.
         """
         return self.table if self.consulted else _by_key(_canonical_rows(self.loaded))
 
@@ -226,6 +227,7 @@ def resolve_variants(
     *,
     table_present: bool,
     strict: bool,
+    _withdrawals_checked: bool = False,
 ) -> ResolvedVariants:
     """Apply the active table to `variants`, or say once whether it was empty or missing.
 
@@ -233,7 +235,8 @@ def resolve_variants(
     deprecated `ensembl_cache` path, which places rows this function cannot see).
     """
     if table:
-        outcome = resolve_from_table(variants, table, genome_build=genome_build)
+        # Both commands check all original subject keys together. A standalone call still checks its own.
+        outcome = _resolve_from_table(variants, table, genome_build, withdrawals_checked=_withdrawals_checked)
         strict_refusals, warnings = outcome.channels(strict=strict)
         return ResolvedVariants(
             variants=outcome.variants,
