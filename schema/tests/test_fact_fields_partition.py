@@ -46,8 +46,10 @@ def _fact_field_lists() -> dict[str, tuple[tuple[str, ...], str]]:
                 target = node.targets[0]
             if not (isinstance(target, ast.Name) and target.id.endswith("_FACT_FIELDS")):
                 continue
-            # A tuple derived from model_fields has a call as its AST node. Check the
-            # published value so the partition guard reaches computed tuples too.
+            # A tuple derived from model_fields has a call as its AST node. Reject it rather
+            # than skipping it or checking only its published value, which would silently
+            # hash each new column without anyone deciding whether it is a fact.
+            assert isinstance(node.value, ast.Tuple), f"{target.id} must explicitly name its facts"
             fields = getattr(module, target.id)
             assert isinstance(fields, tuple), target.id
             above: list[str] = []

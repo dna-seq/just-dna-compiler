@@ -908,7 +908,7 @@ class GwasSummaryStats(BaseModel):
 
     signature: str = Field(description="Fact hash of the harmonised summary statistics.")
     sources: list[str] = Field(description="Sorted distinct licence sources named by these tests.")
-    row_count: int = Field(ge=0, description="Number of tests after applying overrides.")
+    row_count: int = Field(ge=0, description="Number of harmonised tests in the table.")
 
 
 class GwasEffects(BaseModel):
@@ -2112,7 +2112,7 @@ class ModuleManifest(BaseModel):
     )
     gwas_summary_stats: GwasSummaryStats | None = Field(
         default=None,
-        description="Harmonised GWAS tests. Omitted when absent to preserve earlier manifests.",
+        description="Harmonised GWAS tests, null when the module carries none.",
     )
     gwas_effects: GwasEffects | None = Field(
         default=None,
@@ -2286,12 +2286,10 @@ def write_manifest(manifest: ModuleManifest, path: Path) -> Path:
     # Reverse restores the authored keys, including an explicitly unknown digest. Preserve
     # which keys were omitted when the manifest crosses the JSON boundary.
     panel = manifest.panel_provenance
-    exclude: dict[str, set[str] | bool] = {}
-    if panel is not None:
-        exclude["panel_provenance"] = set(PanelProvenance.model_fields) - panel.model_fields_set
-    # Omit the new block only on the wire. Reverse compares the complete model projection,
-    # including absent sidecars, while older readers must see the same JSON as before.
-    if manifest.gwas_summary_stats is None:
-        exclude["gwas_summary_stats"] = True
+    exclude = (
+        {"panel_provenance": set(PanelProvenance.model_fields) - panel.model_fields_set}
+        if panel is not None
+        else None
+    )
     path.write_text(manifest.model_dump_json(indent=2, exclude=exclude) + "\n", encoding="utf-8")
     return path

@@ -3337,11 +3337,12 @@ positions, and the non-significant results a curated table cannot hold.
    Default: no. The two tables stay apart, and a consumer joins them.
 
 **Built (2026-12-23, on the `0.14` branch).** The row model and compiler half accept an injected
-`gwas_summary_stats.csv`, apply overrides, check keys and licence links, hash the facts and reverse the
-parquet without changing curated effects. The wave 4 pass that streams each study and writes its
-licence row remains part of RM609.
+`gwas_summary_stats.csv`, check keys and licence links, hash the declared facts and reverse the
+parquet without changing curated effects. The overlay cannot change a study's published tests.
+The enricher does not yet stream study files or write their licence rows. Wave 4 of RM609 deletes
+the table's entry in `TABLES_AWAITING_A_PRODUCER` when it registers that pass.
 
-**Residuals** to file: register `gwas_summary_stats.csv` in the enricher's producer registry with the wave 4 pass.
+**Residuals** none yet.
 
 ## RM614 — the `gwas` pass refuses its other `strict` findings after it has committed the table and its licence row
 

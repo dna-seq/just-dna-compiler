@@ -33,7 +33,14 @@ from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
-from just_dna_format.base import Companion, PairedFields, both_or_neither, since, vocabulary
+from just_dna_format.base import (
+    CASE_INSENSITIVE_ALLELE,
+    Companion,
+    PairedFields,
+    both_or_neither,
+    since,
+    vocabulary,
+)
 from just_dna_format.keys import cell_key
 from just_dna_format.normalize import normalize_utc_timestamp
 from just_dna_format.spec import CitationPair, validate_pmid_cell
@@ -43,6 +50,7 @@ from just_dna_format.vocab import (
     VALID_RESOLUTION_STATUS,
     canonical_double,
     check_vocab,
+    validate_allele,
     validate_finite,
 )
 
@@ -450,11 +458,12 @@ class GwasSummaryStatRow(BaseModel):
         description="The study file's dbSNP identifier, if stated.",
     )
     effect_allele: str = Field(
-        json_schema_extra=_SUMMARY_RELEASE,
+        json_schema_extra={**_SUMMARY_RELEASE, **CASE_INSENSITIVE_ALLELE},
         description="Allele the harmonised file measures the effect against.",
     )
     other_allele: str = Field(
-        json_schema_extra=_SUMMARY_RELEASE, description="The comparison allele in the harmonised file."
+        json_schema_extra={**_SUMMARY_RELEASE, **CASE_INSENSITIVE_ALLELE},
+        description="The comparison allele in the harmonised file.",
     )
     beta: float | None = Field(
         default=None,
@@ -507,9 +516,16 @@ class GwasSummaryStatRow(BaseModel):
     @field_validator("study_accession", mode="before")
     @classmethod
     def _accession(cls, value: object) -> object:
-        return value.strip().upper() if isinstance(value, str) else value
+        return value.strip() if isinstance(value, str) else value
 
-    @field_validator("variant_key", "effect_allele", "other_allele", "source")
+    @field_validator("effect_allele", "other_allele")
+    @classmethod
+    def _allele(cls, value: str) -> str:
+        value = value.strip()
+        validate_allele(value)
+        return value
+
+    @field_validator("variant_key", "source")
     @classmethod
     def _nonempty(cls, value: str) -> str:
         if not value.strip():
@@ -530,6 +546,17 @@ class GwasSummaryStatRow(BaseModel):
 
 
 #: The study reports the rsID and harmonisation code. Only the licence link, `source`, is outside.
-GWAS_SUMMARY_STAT_FACT_FIELDS: tuple[str, ...] = tuple(
-    name for name in GwasSummaryStatRow.model_fields if name != "source"
+GWAS_SUMMARY_STAT_FACT_FIELDS: tuple[str, ...] = (
+    "study_accession",
+    "variant_key",
+    "rsid",
+    "effect_allele",
+    "other_allele",
+    "beta",
+    "odds_ratio",
+    "standard_error",
+    "effect_allele_frequency",
+    "p_value",
+    "p_value_num",
+    "hm_code",
 )

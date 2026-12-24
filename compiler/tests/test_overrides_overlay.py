@@ -322,6 +322,8 @@ def test_the_covered_set_is_every_derived_sidecar_except_the_named_exclusions() 
     * `ld_pairs.csv` (RM331) is a reference panel's r² for a pair the author named; nothing in it is
       the author's to correct. A wrong `ancestry` is fixed on the study row and the pass asks again, and
       a cohort's own r² is a different fact from the panel's, which an overlay would pass off as it.
+    * `gwas_summary_stats.csv` (RM609) records what a study published. One update at a study and
+      variant could assign the same signed effect to opposite allele pairs.
     * `catalog_score_terms.csv` has exactly one override mechanism, the bound model's authored
       rows in `model_terms.csv`.
     """
@@ -331,6 +333,7 @@ def test_the_covered_set_is_every_derived_sidecar_except_the_named_exclusions() 
         "clin_sig_authority_calls.csv",
         "catalog_score_terms.csv",  # model_terms.csv alone overrides the Catalog base
         "ld_pairs.csv",
+        "gwas_summary_stats.csv",
     }
 
 

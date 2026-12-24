@@ -21,7 +21,6 @@ moves to this note and to the `v0.13.0` tag once 0.13 is cut.
 | Closed vocabulary and field binding | New member |
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM28) | `meta_count_unreachable` |
-| `VALID_OVERRIDE_TABLES` (field binding `overridable_table`, RM609) | `gwas_summary_stats.csv` |
 | `VALID_PHASES` (field binding `phase`, RM28) | `trans` |
 
 Upgrade format before reading new specs or warnings. Older `MetaRow` readers forbid
@@ -48,6 +47,9 @@ answers. The [schema reference](SCHEMAS.md#ordered-and-counted-rules-014) gives 
 | --- | --- | --- |
 | `gwas_summary_stats.csv` (RM609) | `gwas_summary_stats.parquet` | Include the file in integrity checks when present. Join by study and module variant, checking both alleles in order. Read each study's licence separately. |
 
+All 25 reference manifests gained `"gwas_summary_stats": null`, which the 0.13.0 `ModuleManifest`
+reader ignores, while all 124 parquets and every `content_signature` stayed unchanged.
+
 ### New members of sets that only the enricher holds
 
 A program that branches on one of these meets a value it did not know. No manifest carries them, so no reader refuses a file.
@@ -65,6 +67,7 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Name | Package | What it answers |
 | --- | --- | --- |
+| `producers.TABLES_AWAITING_A_PRODUCER` (RM609) | enricher | Each derived table awaiting its pass and the reason it needs an injected file. |
 | `gwas.GwasSummaryStatRow` (RM609) | format | One harmonised study test, with its own orientation and optional statistics. |
 | `gwas.GWAS_SUMMARY_STAT_FACT_FIELDS`, `integrity.gwas_summary_stat_signature(rows)` (RM609) | format | The facts and their order-independent hash, excluding the licence link. |
 | `manifest.GwasSummaryStats`, `ModuleManifest.gwas_summary_stats` (RM609) | format | Optional summary with `signature`, `sources` and `row_count`. |

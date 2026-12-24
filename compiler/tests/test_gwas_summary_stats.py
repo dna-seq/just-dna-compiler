@@ -52,7 +52,7 @@ def spec(tmp_path: Path) -> Path:
 def test_stats_round_trip_without_cross_fill(spec: Path, tmp_path: Path) -> None:
     before, first, second = (tmp_path / name for name in ("before", "first", "second"))
     assert compile_module(spec, before).success
-    assert "gwas_summary_stats" not in json.loads((before / "manifest.json").read_text())
+    assert json.loads((before / "manifest.json").read_text())["gwas_summary_stats"] is None
     # The example also contains real underflows with a withheld numeric p-value.
     with (_HFE / "gwas_effects.csv").open() as stream:
         associations = list(csv.DictReader(stream))
@@ -134,10 +134,13 @@ def test_stats_round_trip_without_cross_fill(spec: Path, tmp_path: Path) -> None
     "field,value",
     [
         ("study_accession", "GCST"),
+        ("study_accession", _STUDY.lower()),
         ("study_accession", ""),
         ("variant_key", ""),
         ("effect_allele", ""),
         ("other_allele", ""),
+        ("effect_allele", "zz"),
+        ("other_allele", "ZZ"),
         ("source", " "),
         ("beta", "nan"),
         ("odds_ratio", "inf"),
@@ -175,7 +178,6 @@ def test_duplicates_compare_stated_facts_within_an_oriented_key(spec: Path, tmp_
         _STAT,
         dict(
             changed,
-            study_accession=_STUDY.lower(),
             variant_key="RS1800562",
             effect_allele="a",
             other_allele="g",
@@ -215,19 +217,21 @@ def test_orphan_and_study_licence(spec: Path, tmp_path: Path, strict: bool) -> N
     assert not any(_SOURCE in w or _TABLE in w for w in checked.warnings + paired.warnings)
 
 
-def test_overlay_reaches_the_study_and_variant(spec: Path, tmp_path: Path) -> None:
-    _write(spec / _TABLE, dict(_STAT, standard_error=""))
+def test_overlay_cannot_rewrite_a_studys_oriented_estimates(spec: Path, tmp_path: Path) -> None:
+    flipped = dict(
+        _STAT, effect_allele=_STAT["other_allele"], other_allele=_STAT["effect_allele"], beta="-0.4635"
+    )
+    _write(spec / _TABLE, _STAT, flipped)
     (spec / "overrides.csv").write_text(
         "table,subject,member,operation,field,value,reason\n"
-        f"{_TABLE},{_STUDY.lower()},RS1800562,update,standard_error,{_STAT['standard_error']},HFE study file\n"
+        f"{_TABLE},{_STUDY},{_STAT['variant_key']},update,beta,0.5,HFE study file\n"
     )
     out = tmp_path / "out"
+    check = validate_spec(spec)
     compiled = compile_module(spec, out)
-    assert compiled.success, compiled.errors
-    assert pl.read_parquet(out / _PARQUET)["standard_error"].to_list() == [float(_STAT["standard_error"])]
-    reverse_module(out, tmp_path / "rev")
-    assert compile_module(tmp_path / "rev", tmp_path / "again").success
-    assert (out / _PARQUET).read_bytes() == (tmp_path / "again" / _PARQUET).read_bytes()
+    assert not check.valid and not compiled.success
+    assert any("overrides.csv" in e and _TABLE in e for e in set(check.errors) & set(compiled.errors))
+    assert not out.exists()
 
 
 def test_zero_estimates_remain_a_fixed_point(spec: Path, tmp_path: Path) -> None:

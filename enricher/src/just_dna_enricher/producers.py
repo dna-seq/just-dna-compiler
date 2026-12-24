@@ -334,6 +334,16 @@ LANES_READ_WITHOUT_A_LICENCE_ROW: dict[tuple[str, str], str] = {
 WRITTEN_BY_EVERY_PASS: frozenset[str] = frozenset({"licensing.csv", "sources.csv"})
 
 
+#: The compiler can read these tables before an enricher pass can fill them. Registering
+#: a producer requires removing its entry here, so the table page cannot keep a stale reason.
+TABLES_AWAITING_A_PRODUCER: dict[str, str] = {
+    "gwas_summary_stats.csv": (
+        "Supply the table to the compiler. RM609 wave 4 will add the pass that streams each "
+        "study's harmonised file and writes the tests for this module."
+    ),
+}
+
+
 def producers_for(csv_name: str) -> tuple[DerivedProducer, ...]:
     """The pass(es) that fill `csv_name`, or an empty tuple for a table no single pass owns."""
     return DERIVED_PRODUCERS.get(csv_name, ())

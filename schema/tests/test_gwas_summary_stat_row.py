@@ -18,7 +18,7 @@ def test_only_key_spellings_order_and_provenance_are_immaterial() -> None:
         source="GCST90476442",
     )
     same = GwasSummaryStatRow(
-        study_accession=" gcst90476442 ",
+        study_accession=" GCST90476442 ",
         variant_key="RS1800562",
         effect_allele="a",
         other_allele="g",
@@ -28,6 +28,8 @@ def test_only_key_spellings_order_and_provenance_are_immaterial() -> None:
         source="gwas_catalog:GCST90476442",
     )
     assert merge_key(same) == merge_key(row)
+    assert merge_key(same)[-2:] == (row.effect_allele, row.other_allele)
+    assert same.study_accession == row.study_accession
     assert same.effect_allele == "a" and same.other_allele == "g"
     flipped = row.model_copy(update={"effect_allele": "G", "other_allele": "A"})
     assert merge_key(flipped) != merge_key(row)

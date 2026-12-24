@@ -30,9 +30,14 @@ import mkdocs_gen_files
 from just_dna_compiler.draft import DRAFTABLE
 from just_dna_compiler.hints import DERIVED_TABLE_MODELS
 from just_dna_enricher.drafting import DRAFT_PROVIDERS
-from just_dna_enricher.producers import DERIVED_PRODUCERS, WRITTEN_BY_EVERY_PASS
+from just_dna_enricher.producers import (
+    DERIVED_PRODUCERS,
+    TABLES_AWAITING_A_PRODUCER,
+    WRITTEN_BY_EVERY_PASS,
+)
 from just_dna_format.base import field_category
 from just_dna_format.layout import DEPRECATED_SPELLINGS, sidecar_key, sidecar_spellings
+from just_dna_format.overrides import OVERRIDABLE_TABLES
 from just_dna_format.reference import authoring_reference
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -100,6 +105,8 @@ def _drafted_by(csv_name: str) -> str | None:
 def _written_by(csv_name: str) -> str | None:
     """The enricher pass(es) that fill this table, with the command, module, sources and checks."""
     for spelling in sidecar_spellings(csv_name):
+        if spelling in TABLES_AWAITING_A_PRODUCER:
+            return "**no pass writes it yet** — " + TABLES_AWAITING_A_PRODUCER[spelling]
         if spelling in WRITTEN_BY_EVERY_PASS:
             return (
                 "**every pass that consults a source** — a pass contributing nothing writes no row, so "
@@ -168,7 +175,9 @@ def _identity_rows(csv_name: str, model: type) -> list[tuple[str, str]]:
     elif authored:
         kind = "**authored** — a person writes it (a drafter may append rows)"
     else:
-        kind = "**derived** — an enricher pass writes it; an author corrects it via `overrides.csv`"
+        kind = "**derived** — machine-written"
+        if csv_name in OVERRIDABLE_TABLES:
+            kind += ". An author corrects it via `overrides.csv`."
     rows.append(("Authored or derived", kind))
     rows.append(("Draftable", "yes — `draft` can append rows" if authored else "no"))
 
@@ -324,6 +333,12 @@ def _check(cards: dict[str, list[tuple[str, str]]]) -> None:
     assert "`model_terms.csv`" in dict(cards["catalog_score_terms.csv"])["Authored or derived"], (
         "Catalog score terms must name their authored override table"
     )
+    for table, reason in TABLES_AWAITING_A_PRODUCER.items():
+        written = dict(cards[table]).get("Written and checked by", "")
+        assert reason in written, f"{table} does not explain why it has no producer"
+    for table, card in cards.items():
+        mentions_overlay = "`overrides.csv`" in dict(card)["Authored or derived"]
+        assert mentions_overlay == (table in OVERRIDABLE_TABLES), f"{table} misstates overlay coverage"
     models = _models_by_csv()
     fact_models = {model for _, _, model in compiler._FACT_TABLES}
     claimed_models = {

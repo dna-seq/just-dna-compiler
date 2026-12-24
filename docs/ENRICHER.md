@@ -1870,6 +1870,10 @@ lanes each command's code reads equal that field plus `LANES_READ_WITHOUT_A_LICE
 no derived pass writes a licence row any other way. Since RM379 the concordance record writes one per
 consulted authority its call rows name, at the `clin_sig_authority_call` layer.
 
+`producers.TABLES_AWAITING_A_PRODUCER` maps each derived table the compiler can read before its
+pass exists to the reason it needs an injected file. The table page shows that reason. RM609 wave 4
+will register the pass that writes `gwas_summary_stats.csv` and remove its entry from this mapping.
+
 **A derived table's release moving never makes `strict` refuse.** A filled `clinvar`/`clinvar_gkm`
 licence row is a release `--verify-datasets` compares, and both have a currency probe. A source
 publishing past the release that answered is the source working and no authored edit clears it

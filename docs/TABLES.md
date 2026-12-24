@@ -242,10 +242,10 @@ One row records a study's test of a module variant in the allele orientation the
 reports. A study can test several allele pairs at one rsID. It can also report a null result,
 so there may be no curated association in `gwas_effects.csv` to attach the test to.
 
-A person decides no cells here. Record a correction and its reason in `overrides.csv`. A correction
-to a study and variant reaches every allele pair for that combination. Check the orientation first.
-A sign that appears reversed against the curated association can mean the two files measure opposite
-alleles. A warning about an unmatched key means the test cannot join to a module variant.
+A person decides no cells here. If a value disagrees with the study file, check the allele order
+and replace the injected table from that file. A sign that appears reversed against the curated
+association can mean the two files measure opposite alleles. A warning about an unmatched key
+means the test cannot join to a module variant.
 
 ## gene_validity.csv
 

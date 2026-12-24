@@ -132,12 +132,15 @@ merge path and is the one derived table a human is told to write. `clin_sig_auth
 excluded for the opposite reason: it records what each archive published, and an author answers the
 question a conflict asks rather than rewriting the answer an archive gave. `ld_pairs.csv` (0.8, RM331)
 is out because there is nothing of the author's to correct: it is a reference panel's r², and a wrong
-`ancestry` is fixed on the study row, after which the pass asks again. A Catalog score takes its overrides from `model_terms.csv`. `resolution.csv` *is*
+`ancestry` is fixed on the study row, after which the pass asks again.
+`gwas_summary_stats.csv` likewise preserves the study's published numbers.
+A Catalog score takes its overrides from `model_terms.csv`. `resolution.csv` *is*
 covered — see [§ the authored overlay](#the-authored-overlay-07-rm124--overridescsv).
 
 **`sources.csv` is the one of those sixteen a human is expected to write, and 0.5.4 stopped pretending
-otherwise (S21).** The others are produced by an enricher pass, so an author never starts one by
-hand; this one the schema tells them to write — a source read **by hand** leaves no `source` cell
+otherwise (S21).** The others are machine-written, including `gwas_summary_stats.csv`, supplied
+as an injected file until its pass arrives. An author writes `sources.csv` because a source read
+**by hand** leaves no `source` cell
 anywhere for the compiler's coverage check to find, so declaring it as a row here is the only route
 (`vocab.MISPLACED_COLUMN_REASONS['source']` says exactly that), and the compile licence gate reads this
 file and nothing else. It is therefore in `just_dna_compiler.draft.DRAFTABLE` with `(source, layer)` as
@@ -2097,7 +2100,6 @@ grammar was rejected. The meaning of both is the named table's own:
 | `clinical_assertions.csv` | `variant_key` | `variation_id` |
 | `literature.csv` | `pmid` | — |
 | `gwas_effects.csv` | `association_id` | — |
-| `gwas_summary_stats.csv` | `study_accession` | `variant_key` |
 | `clin_sig_concordance.csv` | `variant_key` | `genotype` |
 | `expression_effects.csv` | `variant_key` | `gene` |
 | `locus_to_gene.csv` | `study_locus_id` | `gene_id` |
@@ -2114,6 +2116,8 @@ published, and an author answers the question a conflict asks rather than rewrit
 archive gave. Its parent record — `clin_sig_concordance.csv`, the row that *asks* — is in.
 `ld_pairs.csv` (0.8, RM331) is a reference panel's r², with nothing of the author's in it: a wrong
 `ancestry` is fixed on the study row, after which the pass asks again.
+`gwas_summary_stats.csv` records the study's published results. An update by study and variant could
+give opposite allele pairs the same signed effect.
 
 The registry is `overrides.OVERRIDABLE_TABLES`, and a test asserts it equals every derived sidecar
 minus those exclusions; `test_counted_prose.py` compares the table above to it as a set (RM392).
@@ -3687,11 +3691,13 @@ the `(opentargets, gwas_effect)` row of `sources.csv`.
 including non-significant results. A missing row says nothing about whether the study tested the variant.
 The compiler reads an injected table. The per-study download and filtering pass is separate work.
 
-`gwas.GwasSummaryStatRow` requires a `study_accession` (`GCST` followed by digits, preserving leading
+`gwas.GwasSummaryStatRow` requires a `study_accession` (uppercase `GCST` followed by digits, preserving leading
 zeros), the module's `variant_key`, both harmonised alleles and a nonblank `source` linking to the
 study's own licence row. A host's terms alone cannot establish the terms for a study.
 The key is **`(study_accession, variant_key, effect_allele, other_allele)`**. An rsID can name more
-than one allele pair. The order tells a reader which allele the estimate and frequency describe.
+than one allele pair. Both alleles follow the format's allele grammar. Keys and fact hashes use
+uppercase alleles, while the parquet and reverse preserve their spelling. The order tells a reader
+which allele the estimate and frequency describe.
 The compiler preserves the reported orientation even when the curated association uses the opposite
 allele. For HFE C282Y in GCST90476442, the harmonised file gives A and beta +0.4635 while the
 curated association reports a decrease for G.
@@ -3703,14 +3709,13 @@ be in (0, 1]. A consumer joining `gwas_effects.csv` must check orientation befor
 estimate. Compilation never copies a standard error across tables.
 
 `ModuleManifest.gwas_summary_stats` holds a `GwasSummaryStats` block with `row_count`, sorted distinct
-`sources` and `signature` for the post-overlay rows. The block is omitted when there are no tests.
-`integrity.gwas_summary_stat_signature` hashes every field except `source`, using normalized key
-spellings. Repeated keys warn under `fact_rows_contradict` only where both rows state different facts.
+`sources` and `signature` for the injected rows. The block is `null` when there are no tests.
+`integrity.gwas_summary_stat_signature` hashes the fields in `gwas.GWAS_SUMMARY_STAT_FACT_FIELDS`
+using normalized key spellings. Only the licence link `source` lies outside the fact set.
+Repeated keys warn under `fact_rows_contradict` only where both rows state different facts.
 
-The 13 members of `overrides.VALID_OVERRIDE_TABLES` include this table. An update or suppression
-for a study and variant reaches **all** its allele pairs. An update without a member covers the
-study. An insert must supply both alleles and matches on those too. Use care on multiallelic sites
-because an update cannot select just one orientation.
+Only tables in `overrides.VALID_OVERRIDE_TABLES` accept corrections through `overrides.csv`.
+The study owns these results, so the overlay refuses this table.
 
 ## The Open Targets tables (0.8, RM333 + RM236)
 

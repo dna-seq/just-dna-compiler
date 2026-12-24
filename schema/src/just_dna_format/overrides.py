@@ -61,7 +61,7 @@ from just_dna_format.findings import CodedWarning
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
-from just_dna_format.gwas import GwasEffectRow, GwasSummaryStatRow
+from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.keys import cell_key, render
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
@@ -174,6 +174,11 @@ _MERGED = (
 #: The author answers the question; they do not get to rewrite what an archive published. An overlay
 #: over the detail table would let a module ship ClinVar's name above a classification ClinVar never
 #: made, and the parent's overlay records the disagreement without needing that.
+#: `ld_pairs.csv` records the reference panel's r². An author can correct the study's ancestry,
+#: but substituting a cohort's r² would attribute that number to the panel.
+#: `gwas_summary_stats.csv` likewise records the study's published tests. A study and variant can
+#: have several ordered allele pairs, so one update could put the same signed effect on opposite
+#: orientations and pass the author's number off as the study's.
 #: catalog_score_terms.csv is outside too: authored model_terms.csv rows are its single override mechanism.
 #: Both field descriptions below enumerate which column an overlay's `subject` and `member` land in,
 #: and both are **derived from the registry rather than restated beside it** (`@registry-completeness`,
@@ -199,8 +204,6 @@ OVERRIDABLE_TABLES: dict[str, OverlayTarget] = {
     "gene_validity.csv": OverlayTarget(GeneValidityRow, "gene", "assertion_id", *_MERGED),
     "clinical_assertions.csv": OverlayTarget(ClinicalAssertionRow, "variant_key", "variation_id", *_MERGED),
     "literature.csv": OverlayTarget(LiteratureRow, "pmid", None, *_MERGED),
-    # Updates and suppressions cover the study/variant pair. Inserts also name both alleles.
-    "gwas_summary_stats.csv": OverlayTarget(GwasSummaryStatRow, "study_accession", "variant_key", *_MERGED),
     "gwas_effects.csv": OverlayTarget(GwasEffectRow, "association_id", None, *_MERGED),
     "clin_sig_concordance.csv": OverlayTarget(
         ClinSigConcordanceRow,

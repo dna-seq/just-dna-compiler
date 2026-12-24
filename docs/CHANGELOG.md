@@ -45,8 +45,9 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 A module can carry `gwas_summary_stats.csv` alongside curated associations. Each test retains the
 study's allele orientation, harmonisation code and licence link, including when the result is null.
-The compiler hashes the facts separately and leaves the curated standard error alone. The study
-file reader follows in a later build.
+The compiler hashes the facts separately and leaves the curated standard error alone. It refuses
+`overrides.csv` entries for these tests because a single update could put the same signed effect on
+opposite allele pairs. Supply the table until the study file reader is available.
 
 ## 2026-12-23 — RM647: dbSNP history declares how both tables compare rsIDs (a minor, for 0.14)
 
