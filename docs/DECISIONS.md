@@ -429,3 +429,12 @@ enricher refuses to write human facts into another species' module), all in 0.14
 key is warned, not refused. Rejected: refusing it now, which would invalidate every spec that validates today (Principles 3
 and 8; it can come at 1.0); and the field alone, since a dog module could then not name chromosome 30 and would be given
 human gene scores. Not promised: looking up a non-human variant or position, which is RM15.
+
+## D32 — 0.14 is published by the seats, once its cut and audit pass (2026-12-24)
+
+The person, in the pm's session: "you have a grant to publish 0.14 as soon as 0.14 cut+audit passes". So 0.14.0 goes to PyPI
+without a further word from them. The lead publishes, as it does the fix releases (D3); the pm says when the audit has
+passed. Read by the pm as: both review rounds over the whole 0.14 branch done, every class placed as blocking fixed, and
+acceptance, the sweep, CI and the publish gates green on the merged cut. A red check or an open blocking class holds the
+publish. This is for 0.14 only: later even minors stay the person's to publish. Amends D30's last clause. Rejected: waiting
+for the person at the cut, the usual rule for an even minor.

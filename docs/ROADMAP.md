@@ -2481,6 +2481,22 @@ as before; rsIDs commonest first, ties by id, ten named and the rest counted (18
 whole-database draft). Tests on F508del's real records, red on the old words. The rows are still skipped; this item
 stays open for them.
 
+**The F508del spelling covers every site the rule reaches, on three conditions (the pm, 2026-12-24, on round 1's
+review).** On `clinpgx_2026-08-05` that is 27 rsIDs and 114 rows, 13 of the rsIDs with an insertion of the same bases filed
+at the same position. ClinPGx's text names the deletion at each. The danger is the homozygous row: `A/A` is also what a
+person **without** the deletion reads there. A placed row is safe, because it carries `ref` `ATCT`: just-dna-lite's
+position join drops a record whose `ref` differs (`hf_logic.py`, `ref_agrees`, read 2026-12-24). An unplaced row has no
+`ref`, that join keeps it, and its fallback on rsID and genotype never looks.
+
+1. All 13 mirrored sites go through a real `enrich` and `compile`, not F508del alone. A site whose witness does not say
+   `same_event` on the deletion is not drafted; its rows stay skipped, with their reason.
+2. A test holds the reason this is safe: every placed carrier row carries the deletion's `ref`, and a homozygous-reference
+   record at that position differs from it.
+3. INTEGRATION_0_14 tells a consumer to compare `ref` as well as the genotype, and never to match an unplaced carrier row
+   on rsID and genotype, naming the result: a non-carrier reported homozygous for the deletion.
+
+Rejected: CFTR only, since the danger is the same at every site and the conditions remove it at every site.
+
 ## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
 
 **Severity** low · **Status** open — **a patch, built on `main` 2026-12-16, uncut** (one docs sentence; RM547's residual,
@@ -4607,6 +4623,134 @@ write, naming the species and the source. The gate reads the stated species only
 - `enrich` over a non-human module declines the human links by name and writes no resolution row, as it does off GRCh38.
 - The refusal has a type of its own, so a host can tell it from an outage.
 - **Rejected:** a warning beside the rows. The rows are wrong, and a consumer joins on the gene symbol.
+
+## RM668 — `check_variant_impact` asks the Atlas with no `declared_use`, while ENRICHER's check table says an undeclared run asks nothing
+
+**Severity** low · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: reading (b); a residual of RM658's build, filed by the lead 2026-12-24; the pm sizes it and picks the reading) · **Owner** enricher (`alphagenome_check.check_variant_impact`, `alphagenome check`) · *related* RM658, RM193, `@declared-use-third-axis`, `@acquisition-gate-is-not-a-read-gate`, `@pgx-research-only`
+
+**What is wrong, read on 0.14 at RM658's build.** `check_variant_impact` takes no `declared_use`, and with `threshold`
+set and a client present it asks the Atlas for every straddling allele. ENRICHER.md's check table says of this row
+"non-commercial, so an undeclared run asks nothing". The two have disagreed since 0.7. RM658 now returns the Atlas's
+PHRED to the caller on `VariantImpactResult.sides`; its entry said `declared_use` decides whether that number
+travels, and the build added no gate, since the function has no `declared_use` to read.
+
+**Two readings, each with a cost.** (a) The code is right, the table wrong: the caller asks with their own Atlas key
+under the Atlas's terms, and the answer reaches only them; correct the sentence. Cost: the one non-commercial fetch in
+the tier that no `declared_use` gates. (b) The table is right: add `declared_use` (tri-state) and ask the Atlas only
+under a declared non-commercial use, leaving each straddling allele `straddles` at the snapshot tier with a
+could-not-ask reason otherwise. Cost: an existing caller who sets a threshold and declares nothing stops getting
+refinements (the registry's `/check?variant_impact=` leg among them) until it declares.
+
+**Decided, the pm (2026-12-24): (b).** The Atlas's other pass, `enrich_expression`, already gates on `declared_use`
+(`expression.py`), and one source may not have two rules; the table has promised it since 0.7. `declared_use` goes through
+`effective_declared_use`, so a module whose licence row records a non-commercial use needs no new flag, and `alphagenome
+check` takes `--use`. A declared commercial use refuses, as it does there. An undeclared run still compares against the
+local AVI scores: only the Atlas question is skipped, with its reason. It lands before the 0.14 cut, so RM658's numbers never
+ship ungated, and INTEGRATION_0_14 tells the registry its leg must pass a use. Rejected: (a), which would make this the
+tier's one non-commercial fetch with no gate.
+
+**Residuals** none yet.
+
+## RM669 — a haplotype cannot state "either base here", so the CPIC drafter drops CPIC's ambiguity positions and a matcher reads them as reference
+
+**Severity** medium · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: candidate 1; S259, just-module-creator's liaison on its issue #19, 2026-12-24, at v0.13.0; the pm sizes) · **Owner** format (`pgx.HaplotypeRow`, a new optional table), enricher (`cpic` drafter) · *related* RM70, RM5, `@non-nucleotide-spelling`, `@unreachable-not-absent`
+
+**Confirmed on the cached CPIC snapshot** (`/just-dna-cache/cpic`, `allele_definitions.parquet`, 3,160 rows): CPIC
+writes an IUPAC code for a position that is *consistent with this allele either way* at **53 positions in 21
+haplotypes of 5 genes** (CYP2D6 44 positions in 15 haplotypes, CYP2C19 5 in 3, SLCO1B1 2 in 1, CYP2B6 and CYP2C9 one
+each), counted with `cpic.unusable_allele_reason(...) == "ambiguity"`. CYP2C19 `*2` is `rs4244285 A` plus
+`rs12769205`, `rs58973490`, `rs3758581` all `R`, while `*1`, `*10` to `*17` carry `rs3758581 G`; SLCO1B1 `*45` is
+`rs71581941 T` plus `rs2306283 R` and `rs4149056 Y`, the statin-myopathy variant. The drafter skips each such row and
+reports it (rightly: one `R` is not two defining variants), so the module carries nothing there, and the one convention a
+matcher has for an unlisted site is reference (just-dna-lite's `_allele_at`; `requires_callable`'s description: "an
+uncalled position is taken as reference"). "Either base" is published as "the reference base".
+
+**This is not the IUPAC-in-`alts` idea the 0.6 idea-book rejected** (FAQ: "Can `alts` accept IUPAC ambiguity
+codes"): that probe found zero codes in variant records' REF/ALT and named sequence and genotype contexts as where
+codes live. A star allele's *definition* is a third context, and it is instantiated: CPIC publishes 53. Decoding a code
+at the drafter, at transcription, is the site that entry calls legitimate.
+
+**No authored row can say it today**: `HaplotypeRow.allele` is required and holds one defining allele; a concrete base
+is wrong (`*2` with `rs3758581 G` stops matching every A/A and A/G person it matches now), and absence means reference.
+
+Candidates:
+
+1. **A new optional table of open positions** (`haplotype_open_positions.csv`, name to settle): one row per
+   (haplotype, position) with `haplotype_name`, `gene`, `rsid` or `chrom`+`start`, and `allowed`, the plain bases CPIC's
+   code stands for, canonical order (D5), at least two. The CPIC drafter writes it where it skips today, decoding the
+   code there. A matcher contract beside `requires_callable`'s: a listed open position constrains nothing for that
+   haplotype. A cross-check refuses a position that is both a defining row and an open position of one haplotype.
+   Old readers never read the new table, so they keep today's answer and none gets a worse one. Cost: a new table kind
+   and a second place a haplotype's definition lives. **Recommended.**
+2. **Widen `HaplotypeRow.allele` to IUPAC codes on that model only, read as "any of".** Cost: a 0.13 reader compares
+   `R` literally, never finds it in a genotype and stops calling that haplotype for everyone (CYP2C19 `*2` lost): a
+   silent wrong answer, worse than today's. It also reverses the FAQ's grammar answer for one column. Named to be refused.
+3. **A boolean column on `HaplotypeRow` marking the row open**, `allele` carrying the code. Cost: the same old-reader
+   failure as 2, since `allele` still carries a code an old reader matches literally, and it loses the base set.
+
+The matching half is the consumer's (just-dna-lite); module-creator hands it to them. Docs half: SCHEMAS.md's haplotype
+section, TABLES.md, the CPIC drafter's docstring (its "will never be expressible" becomes "a row of the open-positions
+table").
+
+**Decided, the pm (2026-12-24): candidate 1, in 0.14.** A new table kind is a high price here, paid because the two cheaper
+shapes make an old reader answer worse, and because today's answer is wrong in ordinary use: a CYP2C19 `*2` carrier with
+`rs3758581 G` can go uncalled. The table is optional and written by the drafter; an author rarely types one. It lands before
+RM266, whose phase-confusable pairs are computed from the haplotype definitions and must read an open position as no
+constraint. INTEGRATION_0_14 states the matcher's half: without reading the table, a consumer keeps today's answer.
+
+## RM670 — the supplement search reads text, CSV, TSV, XLSX and text-layer PDFs only, so a quote in a scanned page, a Word file or a nested archive stays unsettled
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM496 half 2's build, filed by the lead 2026-12-24; the pm sizes it) · **Owner** enricher (`literature`, the supplements extra) · *related* RM496, `@quote-attestation`, `@unreachable-not-absent`
+
+**What is missing, read on 0.14 at RM496 half 2's review round 1.** The supplement search reads UTF-8 text, CSV, TSV,
+XLSX and PDFs with a text layer. Every other file is reported unread with its reason, so the article stays `fulltext`
+and its misses stay unsettled: this is withholding, not a wrong answer. Two classes stay unread today: (1) PDF pages
+with no text layer (scanned supplements), which would need OCR; (2) Word documents, older and macro-enabled
+spreadsheets, images, and archives nested inside an archive.
+
+**Each needs its own runtime dependency and its own licence read**, and each widens the optional extra. Measure how often
+each class blocks a settled miss on a real module's citations before picking any.
+
+**Residuals** none yet.
+
+## RM671 — the supplement search's two retrieval routes are verified against recorded fixtures only, never a live response
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM496 half 2's build, filed by the lead 2026-12-24; the pm sizes it, and whether it holds the 0.14 cut) · **Owner** enricher (`literature`, `epmc`) · *related* RM496, `@probe-the-real-file`, `@network-tests-optin`
+
+**What is unverified.** RM496 half 2 fetches supplements by two routes: Europe PMC's `supplementaryFiles` archive for an
+open-access article, and a preprint's listed `type=FILE` entries. Both were built and tested against offline fixtures
+(the recorded search, JATS and preprint metadata). Neither was checked against a live response, because the sandbox
+has no network. A live response may differ from the recorded one (a redirect, a media type, an empty archive, a
+listing shape) in a way that turns every search into an unread file.
+
+**Direction.** One `@pytest.mark.network` test per route, against an article known to carry a supplement, asserting
+that the files are listed, fetched within the cap and searched. A route that answers differently gets its fix in the
+same item.
+
+**Residuals** none yet.
+
+## RM672 — no tool writes the licence row the Atlas passes read a declared use from, and the one expression writes is on another layer
+
+**Severity** medium · **Status** open — **a minor, proposed** (found by the review of RM668's build, filed by the lead 2026-12-24; the pm sizes it, and whether it holds the 0.14 cut) · **Owner** enricher (`expression`, `alphagenome_check`, `licensing`) · *related* RM668, RM658, `@write-the-sourcerow`, `@declared-use-third-axis`, `@a-hosts-terms-are-not-its-contents-terms`
+
+**What is wrong.** Since RM668, `alphagenome check` reads a declared use from `--use` or from the module's
+`alphagenome_atlas` licence row, through the same resolver `expression` uses, and both passes read that row at layer
+`annotation`. But `expression.SOURCE_LAYER` is `expression_effect`, so the row `expression` writes is never the one
+either pass reads: on a module holding it the resolver answers `unstated`, and the check reports the use as
+undeclared. No tool writes an `alphagenome_atlas,annotation` row at all; RM668's licence-row test writes one by hand.
+So the licence-row half of RM668's declaration ("needs no new flag", the pm's reading (b)) is reachable by no tool
+path, only `--use` is.
+
+**Why a plain fix is not obvious.** A faithful `annotation` row for the Atlas would carry `commercial_use=false`, and
+`taints_commercial_use` would then mark a module that used only the AVI scores (the one commercially usable Atlas
+artifact, `docs/probes/ALPHAGENOME_ATLAS.md` § 2.6) unsellable. Writing a row for a source a run did not contribute
+breaks the converse of `@write-the-sourcerow`, and the orphan check cannot see it.
+
+**Direction.** Decide which layer names the Atlas's terms for a declared use, per artifact, so the AVI scores and the
+non-commercial artifacts are told apart; make the writer and both readers agree on it; a test that a module enriched by
+`expression` and then checked by `alphagenome check` resolves its declared use from the written row.
+
+**Residuals** none yet.
 
 # Not format scope
 
