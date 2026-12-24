@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 05:57 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 06:10 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -18,7 +18,7 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   - **The 0.13.1 cut** (worktree `.worktrees/0131-cut`, branch `cut/0.13.1`, locked): committed f23701ea (versions all
     three 0.13.1, release record: warnings 2/24 declared RM636/RM649, derivation record resolution.csv RM602, INTEGRATION
     § 1 0.13.1 section, coverage 40/40, 16 items moved to ROADMAP_HISTORY "# The 0.13.x patch line"). **Acceptance
-    running** (06:40 UTC). Then: gates line, merge into main, dists, `publish.sh gates`, push, CI, publish (D3), tag,
+    running** (started 05:57 UTC). Then: gates line, merge into main, dists, `publish.sh gates`, push, CI, publish (D3), tag,
     release, announce, merge main into 0.14. RM676 (the pm, 654583925) not in it: next patch, never holding the cut.
   - **Keep 20068926, 242dc246, 29e8eb90 reachable on origin until 0.14 is published** (the pm, 654583925: D34's early
     preview page pins them): never delete build/014-rm652, build/014-rm667 or 0.14 on origin before then.
@@ -28,14 +28,11 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
     move, no `content_signature`; the same 18 now warn `dataset_currency` because the local ClinVar/GKM snapshots are
     behind); the derived-layout guard narrowed (242dc246). The three known reds are green. The four RM652 CHANGELOG
     entries are one.
-  - **014-rm667** r5 committed (29e8eb90, read, with the lead's fix: a name bound once by a local import of this package
-    resolves). **r6 running** (`items014/item-rm667-r6.md`: receiver types for loop/comprehension targets and a Path
-    rebound to Paths; the guard names the unresolved call; bare re-raise arms where still unknowable; the near-miss
-    hint; INTEGRATION clause). Lands after rm652.
-  - **014-rm533** r6 **ended, unread** (`codex-out/014-rm533-r6/codex-build.txt`; census reproduces 18,908 / 18,960 /
-    18,990, 82 rows at 18 rsIDs; p13 30 unplaced). Read the diff, commit, then an Opus review of r6 that re-measures
-    the census (the pm's ship condition, 654538822). Note: the builder kept the private predicate for a feature-corpus
-    anchor; check F1's AST walk (no compiler private in `enricher/src`) holds.
+  - **014-rm667** r6 committed and pushed (085cba59, read: all four handler sites typed, the guard names what it
+    cannot place, the near-miss hint; touched tests 648 passed). Ready for acceptance; lands after rm652.
+  - **014-rm533** r6 committed and pushed (3848204c, read; listed tests 650 passed, mypy/ruff green). **Opus review
+    running** (background agent, writes `data/interim/review-014-rm533-r6.md`, re-measures the census: the pm's ship
+    condition, 654538822). Land or round 7 on its verdict.
   - **014-rm496** r4 (a0bec906), **014-rm609** r3 (dbe5bbf0), **014-rm672** (9a5ecd4d + f8070323, touched tests 97
     passed), **014-rm668** (433559be + 534d7329), **014-rm625** (7f9bee1a): acceptance queue.
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
