@@ -78,19 +78,22 @@ A program that branches on one of these meets a value it did not know. No manife
 
 ### Re-drafting a ClinPGx module (RM533)
 
-Recompiling an existing module keeps its `content_signature`. Re-drafting appends carrier
-rows when ClinPGx states the bases and a single local GRCh38 Ensembl deletion matches.
-An append changes the signature. With `clinpgx_2026-08-05` and
-`ensembl-variation-2026_07_13-vep116.0`, the whole draft gains **114 rows at 27 rsIDs**,
-including **13 sites with a mirrored insertion**. At CFTR F508del, the seven `CTT/CTT`
-rows in `clinpgx_2026-08-05` stay as written alongside fourteen new `A/ATCT` and `A/A` calls.
+Recompiling an existing module keeps its `content_signature`. Re-drafting changes it
+when it appends rows. ClinPGx must state the bases and a single local GRCh38 Ensembl
+deletion must match. At a mirrored site, the drafter also requires the local placement
+witness to assign `same_event` to the deletion alone. With `clinpgx_2026-08-05` and
+`ensembl-variation-2026_07_13-vep116.0`, 114 candidate rows span 27 rsIDs. With
+`clinvar_2026-12-08` and `clinvar_gkm_2026-11-29`, four of the 13 mirrored sites pass,
+bringing the total to **82 new rows at 18 rsIDs**. At CFTR F508del, the seven `CTT/CTT`
+rows stay as written alongside fourteen new `A/ATCT` and `A/A` calls.
 
-Refresh resolution before compiling for a coordinate join. At every mirrored site, use the
-deletion only when RM536's witness assigns `same_event` to that deletion alone. Join on
-position, ordered REF and ALT, and genotype. F508del's `A/ATCT` fits both `7:117559590 ATCT>A`
-and the duplication `A>ATCT`. A genotype-only join can also mistake a non-carrier for a
-homozygous deletion carrier. At rs3832043, `del/del` becomes `A/A` on `2:233671807 AT>A`,
-which is also the homozygous reference call on the insertion `A>AT`.
+Refresh resolution before compiling for a coordinate join. At a mirrored site, require
+`same_event` on the deletion alone (RM536). **Compare `ref` as well as the genotype**
+when joining on position and ordered REF and ALT. **Never match an unplaced carrier row
+on rsID and genotype.** The result can be a non-carrier reported homozygous for the deletion.
+F508del's `A/ATCT` fits both `7:117559590 ATCT>A` and the duplication `A>ATCT`. At
+rs3832043, `A/A` spells both `del/del` on `2:233671807 AT>A` and homozygous reference
+on the insertion `A>AT`. The snapshots above leave this deletion unplaced.
 
 When the genotype spelling differs, `clinpgx check` uses the single level of a cited
 annotation containing a `del` allele. A stale carrier level can now fail `strict`.

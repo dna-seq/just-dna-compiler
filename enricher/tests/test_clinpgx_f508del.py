@@ -10,8 +10,17 @@ from just_dna_compiler.compiler import compile_module, reverse_module
 from just_dna_enricher.cli import app
 from just_dna_enricher.clinpgx import ClinPgxEnrichmentError, ClinPgxResult, enrich_clinpgx
 from just_dna_enricher.clinpgx_draft import ClinPgxDraftResult, draft_pharm_variants
-from just_dna_enricher.locations import ENSEMBL_CACHE_VAR
-from just_dna_enricher.resolver import lookup_loci
+from just_dna_enricher.clinvar_gkm import WITNESS_PARQUET
+from just_dna_enricher.enrich import enrich
+from just_dna_enricher.locations import (
+    CLINVAR_CACHE_VAR,
+    CLINVAR_GKM_CACHE_VAR,
+    ENSEMBL_CACHE_VAR,
+    resolve_clinpgx_reference,
+    resolve_clinvar_gkm_reference,
+    resolve_clinvar_reference,
+    resolve_ensembl_reference,
+)
 from just_dna_format.layout import SOURCES_CSV, preferred_spelling
 from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME, SNAPSHOT_LICENSE_FILENAME
 from typer.testing import CliRunner
@@ -45,12 +54,134 @@ def events() -> pl.DataFrame:
 
 
 @pytest.fixture
-def spec(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def spec(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, events: pl.DataFrame) -> Path:
     path = tmp_path / "spec"
     path.mkdir()
     (path / "module_spec.yaml").write_text(_YAML, encoding="utf-8")
     monkeypatch.setenv(ENSEMBL_CACHE_VAR, str(tmp_path / "ensembl"))
+    monkeypatch.setenv(CLINVAR_CACHE_VAR, str(tmp_path / "clinvar"))
+    _witness(path, events.filter(pl.col("alt") == "A"))
     return path
+
+
+def _witness(spec: Path, events: pl.DataFrame) -> None:
+    """Supply placement facts through the snapshot reader. Only enrich writes resolution."""
+    data = spec.parent / "clinvar" / SNAPSHOT_DATA_DIRNAME
+    data.mkdir(parents=True, exist_ok=True)
+    events.rename({"id": "rsid"}).write_parquet(data / "loci.parquet")
+
+
+@pytest.mark.parametrize(
+    "case", ["missing", "unreadable", "unplaced", "insertion", "undecided", "both", "disputed"]
+)
+def test_mirror_requires_a_unique_deletion_witness(
+    spec: Path, records: pl.DataFrame, events: pl.DataFrame, case: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if case == "disputed":
+        # A second ALT on the deletion locus is disputed. A substitution to the
+        # same bases at another position can be judged even without a FASTA.
+        substitution = events.head(1).with_columns(alt=pl.lit("GTCA"))
+        events = pl.concat([events, substitution])
+        _witness(
+            spec,
+            pl.concat(
+                [events.head(1), substitution.with_columns(start=pl.col("start") + 1, ref=pl.lit("TCTT"))]
+            ),
+        )
+    elif case == "missing":
+        monkeypatch.setenv(CLINVAR_CACHE_VAR, str(spec.parent / "missing"))
+    elif case == "unreadable":
+        (spec.parent / "clinvar" / SNAPSHOT_DATA_DIRNAME / "loci.parquet").write_bytes(b"PAR1")
+    elif case == "unplaced":
+        _witness(spec, events.clear())
+    elif case == "insertion":
+        _witness(spec, events.filter(pl.col("alt") != "A"))
+    elif case == "undecided":
+        # The right-shifted F508del spelling needs sequence to settle it (RM518).
+        _witness(spec, events.head(1).with_columns(start=117559591, ref=pl.lit("TCTT"), alt=pl.lit("T")))
+    else:
+        _witness(spec, events)
+    _install(spec, events)
+    result = _draft(spec, records)
+    assert {r["genotype"] for r in _read(spec / "pharm_variants.csv")} == {"CTT/CTT"}
+    assert _sources(spec) == {"clinpgx"}
+    [warning] = result.warnings
+    skipped = records.filter(pl.col("genotype").str.contains("del"))
+    assert f"{len(skipped)} annotation(s) skipped:" in warning
+    assert f"1 rsID(s): {_RSID} ×{len(skipped)}" in warning
+    if case in {"missing", "unreadable"}:
+        assert "placement witness was not asked" in warning
+        assert "unplaced" not in warning
+    elif case == "disputed":
+        assert "mirrored deletion placement withheld by disagreement" in warning
+    elif case == "both":
+        assert "same_event on both the deletion and its mirrored insertion" in warning
+    elif case == "undecided":
+        assert "mirrored deletion placement verdict: undecided" in warning
+    else:
+        assert "mirrored deletion placement verdict: unplaced" in warning
+
+
+def test_gkm_alone_can_witness_the_deletion(
+    spec: Path, records: pl.DataFrame, events: pl.DataFrame, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install(spec, events)
+    monkeypatch.setenv(CLINVAR_CACHE_VAR, str(spec.parent / "missing"))
+    root = spec.parent / "clinvar_gkm"
+    monkeypatch.setenv(CLINVAR_GKM_CACHE_VAR, str(root))
+    data = root / SNAPSHOT_DATA_DIRNAME
+    data.mkdir(parents=True)
+    # F508del as recorded by the ClinVar-GKM 2026-11-29 indel slice.
+    events.filter(pl.col("alt") == "A").rename({"start": "pos", "id": "rsid"}).with_columns(
+        vrs_id=pl.lit("ga4gh:VA.1XMYiWeH-zAzuRLwPcJGQaQ1MHV5Sf0n"),
+        gnomad=pl.lit("7-117559590-ATCT-A"),
+        spdi=pl.lit("NC_000007.14:117559590:TCTT:T"),
+        state_type=pl.lit("ReferenceLengthExpression"),
+        clinvar_variation_id=pl.lit("clinvar:7105"),
+    ).write_parquet(data / WITNESS_PARQUET)
+    label = "clinvar_gkm_2026-11-29"
+    (root / "release.json").write_text(f'{{"dataset":"{label}"}}', encoding="utf-8")
+    result = _draft(spec, records)
+    assert not result.warnings
+    assert {r["genotype"] for r in _read(spec / "pharm_variants.csv")} == set(_CALLS.values())
+    assert _sources(spec) == {"clinpgx", "ensembl", "clinvar_gkm"}
+    assert {
+        r["dataset"] for r in _read(spec / preferred_spelling(SOURCES_CSV)) if r["source"] == "clinvar_gkm"
+    } == {label}
+
+
+def test_unmirrored_deletion_needs_no_witness(
+    spec: Path, records: pl.DataFrame, events: pl.DataFrame, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(CLINVAR_CACHE_VAR, str(spec.parent / "missing"))
+    _install(spec, events.filter(pl.col("alt") == "A"))
+    result = _draft(spec, records)
+    assert not result.warnings
+    assert {r["genotype"] for r in _read(spec / "pharm_variants.csv")} == set(_CALLS.values())
+    assert _sources(spec) == {"clinpgx", "ensembl"}
+
+
+def _assert_carrier_refs(spec: Path, calls: pl.DataFrame) -> None:
+    """A homozygous reference at the insertion can share the entire deletion genotype."""
+    resolution = _read(spec / "resolution.csv")
+    assert not calls.is_empty()
+    for row in calls.iter_rows(named=True):
+        site = [
+            locus
+            for locus in resolution
+            if (locus["rsid"], locus["chrom"], int(locus["start"]))
+            == (row["rsid"], row["chrom"], row["start"])
+        ]
+        [deletion] = [locus for locus in site if locus["placement_verdict"] == "same_event"]
+        [insertion] = [
+            locus
+            for locus in site
+            if locus["ref"] == deletion["alts"] and deletion["ref"] in locus["alts"].split(",")
+        ]
+        assert len(deletion["ref"]) > len(insertion["ref"])
+        assert row["ref"] == deletion["ref"] and row["ref"] != insertion["ref"]
+        if len(set(row["genotype"].split("/"))) == 1:
+            assert row["genotype"] == "/".join([insertion["ref"]] * 2)
 
 
 def _install(spec: Path, events: pl.DataFrame) -> Path:
@@ -108,7 +239,7 @@ def test_draft_all_calls_in_source_order(spec: Path, records: pl.DataFrame, even
     assert [tuple(r[c] for c in columns) for r in rows] == expected, result.warnings
     assert not any(r.get(c) for r in rows for c in ("chrom", "start", "ref"))
     assert not result.warnings
-    assert _sources(spec) == {"clinpgx", "ensembl"}
+    assert _sources(spec) == {"clinpgx", "ensembl", "clinvar"}
 
 
 @pytest.mark.parametrize("call", ["CTT/del", "DEL/CTT"])
@@ -196,21 +327,7 @@ def test_strict_join_distinguishes_the_mirror_and_round_trips(
 ) -> None:
     reference = _install(spec, events)
     _draft(spec, records)
-    loci, _, _ = lookup_loci(reference, [_RSID], [])
-    # RM536's injected ClinVar witness. The drafter itself cannot supply a second source.
-    resolution = (
-        "variant_key,rsid,chrom,start,ref,alts,genome_build,locus_index,source,authority,status,"
-        "placement_witness,placement_verdict\n"
-    )
-    for i, locus in enumerate(loci[_RSID]):
-        chrom, start, ref, alt = locus["chrom"], locus["start"], locus["ref"], locus["alts"]
-        assert chrom and start and ref and alt
-        verdict = "same_event" if ref == "ATCT" else "unplaced"
-        resolution += (
-            f"{_RSID},{_RSID},{chrom},{start},{ref},{alt},GRCh38,{i},cache,ensembl,resolved,"
-            f"clinvar,{verdict}\n"
-        )
-    (spec / "resolution.csv").write_text(resolution, encoding="utf-8")
+    enrich(spec, offline=True, ensembl_cache=reference)
     out = spec.parent / "out"
     first = compile_module(spec, out, strict=True)
     assert first.success and first.manifest, first.errors
@@ -225,6 +342,7 @@ def test_strict_join_distinguishes_the_mirror_and_round_trips(
     # Both events host the heterozygote and A/A. Only the ordered ref/ALTs on the compiled
     # rows separate the deletion from the duplication in a consumer's join.
     assert set(calls.select("annotation_id", *keys).iter_rows()) == expected
+    _assert_carrier_refs(spec, calls)
     back = reverse_module(out, spec.parent / "back")
     lap = compile_module(back, spec.parent / "lap", strict=True)
     assert lap.success and lap.manifest, lap.errors
@@ -396,6 +514,9 @@ def test_cli_drafts_one_base_mirror_twice(spec: Path, monkeypatch: pytest.Monkey
         _SLICE / "ensembl_rs3832043.tsv", separator="\t", schema_overrides={"chrom": pl.String}
     )
     root = _install(spec, events)
+    # Neither local witness held rs3832043 in the measured release. Exercise the
+    # positive case with its actual one-base deletion as the second source's answer.
+    _witness(spec, events.filter(pl.col("alt") == "AT"))
     monkeypatch.setenv(ENSEMBL_CACHE_VAR, str(spec.parent / "absent"))
     snapshot = _snapshot(spec, records)
     args = [
@@ -420,6 +541,14 @@ def test_cli_drafts_one_base_mirror_twice(spec: Path, monkeypatch: pytest.Monkey
     lap = runner.invoke(app, args)
     assert lap.exit_code == 0 and "added 0 row(s)" in lap.output
     assert table.read_bytes() == before
+    enrich(spec, offline=True, ensembl_cache=root)
+    out = spec.parent / "out"
+    compiled = compile_module(spec, out, strict=True)
+    assert compiled.success, compiled.errors
+    rows = pl.read_parquet(out / "pharm_variants.parquet")
+    carriers = rows.filter(pl.col("genotype") != "T/T")
+    assert set(carriers["genotype"]) == {"A/A", "A/AT"}
+    _assert_carrier_refs(spec, carriers)
     _relabel(spec)
     result = _check(spec, "strict")
     assert result.compared == len(records) and not result.unmatched and not result.withheld
@@ -432,5 +561,68 @@ def test_ensembl_credits_its_own_dataset(spec: Path, records: pl.DataFrame, even
     _draft(spec, records)
     assert {(r["source"], r["dataset"]) for r in _read(spec / preferred_spelling(SOURCES_CSV))} == {
         ("ensembl", label),
+        ("clinvar", ""),
         ("clinpgx", "clinpgx_2026-08-05"),
     }
+
+
+@pytest.mark.ambient_caches(
+    reason="compare the mirrored ClinPGx sites with the provisioned placement witnesses"
+)
+def test_mirrored_snapshot_carriers_are_placed_on_the_deletion(tmp_path: Path) -> None:
+    snapshot = resolve_clinpgx_reference()
+    reference = resolve_ensembl_reference()
+    if (
+        snapshot is None
+        or reference is None
+        or not (resolve_clinvar_reference() or resolve_clinvar_gkm_reference())
+    ):
+        pytest.skip("needs local ClinPGx, Ensembl and a placement witness")
+    # The mirrored sites in the 2026-08-05 ClinPGx probe. Derive which carriers
+    # survive from this run's resolution, including the multi-ALT insertion loci.
+    sites = {
+        "rs111618861",
+        "rs113993960",
+        "rs11572078",
+        "rs144854329",
+        "rs28363170",
+        "rs3215400",
+        "rs35068180",
+        "rs3832043",
+        "rs3834939",
+        "rs56392308",
+        "rs60282872",
+        "rs71486745",
+        "rs746071566",
+    }
+    records = pl.read_parquet(snapshot / SNAPSHOT_DATA_DIRNAME / "annotations.parquet").filter(
+        pl.col("rsid").is_in(sites)
+    )
+    assert set(records["rsid"]) == sites
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    (spec / "module_spec.yaml").write_text(_YAML, encoding="utf-8")
+    source = _snapshot(spec, records)
+    draft_pharm_variants(spec, snapshot=source, ensembl_cache=reference, declared_use="non_commercial")
+    enrich(spec, offline=True, ensembl_cache=reference)
+    out = tmp_path / "out"
+    result = compile_module(spec, out, strict=True)
+    assert result.success, result.errors
+    rows = pl.read_parquet(out / "pharm_variants.parquet")
+    assert set(rows["rsid"]) == sites
+    resolution = _read(spec / "resolution.csv")
+    expected = {
+        r["rsid"]
+        for r in resolution
+        if r["placement_verdict"] == "same_event" and len(r["ref"]) > len(r["alts"])
+    }
+    # Match the original sentences to avoid assuming any particular spelling of del.
+    claims = records.filter(pl.col("genotype").str.to_lowercase().str.contains("del")).select(
+        "rsid", "annotation_id", pl.col("annotation_text").str.strip_chars().alias("conclusion")
+    )
+    carriers = rows.join(claims, on=claims.columns, how="semi")
+    assert set(carriers.select(claims.columns).iter_rows()) == set(
+        claims.filter(pl.col("rsid").is_in(expected)).iter_rows()
+    )
+    assert set(carriers["rsid"]) == expected
+    _assert_carrier_refs(spec, carriers)

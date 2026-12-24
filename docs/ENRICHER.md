@@ -7690,10 +7690,19 @@ or unreadable snapshot, another build, no match and multiple matches. A draft th
 Ensembl spelling credits Ensembl alongside ClinPGx and records Ensembl's own release when known.
 Each refusal names the most frequent rsIDs first and counts the rest.
 
-With `clinpgx_2026-08-05` and `ensembl-variation-2026_07_13-vep116.0`, the whole draft gains
-114 carrier rows at 27 rsIDs. Re-drafting changes `content_signature` when it appends rows.
-At all 13 mirrored sites in that comparison ClinPGx describes a deletion. Use the deletion
-only where RM536's witness marks that spelling alone as `same_event`.
+If Ensembl also lists the reverse change at the same position, the drafter asks the
+local ClinVar and ClinVar-GKM snapshots through the same placement check as offline
+`enrich` (RM536). It compares whole loci, including every ALT. It skips the carrier rows
+unless the deletion alone has `same_event`. The warning names the verdict, distinguishes
+agreement on both spellings and says when no readable snapshot was available to ask.
+A shifted spelling that needs reference sequence remains `undecided` in the drafter.
+A draft that uses a witness credits its source and records its release when known.
+
+With `clinpgx_2026-08-05` and `ensembl-variation-2026_07_13-vep116.0`, 114 carrier rows at
+27 rsIDs have a matching deletion. ClinPGx describes a deletion at all 13 mirrored sites.
+With `clinvar_2026-12-08` and `clinvar_gkm_2026-11-29`, four of those deletions have
+`same_event` and nine are `unplaced`. The whole draft gains 82 carrier rows at 18 rsIDs.
+Re-drafting changes `content_signature` when it appends rows.
 
 At CFTR F508del (`rs113993960`), ClinPGx's `CTT` rotates to `TCT` in `7:117559590 ATCT>A`.
 The draft writes `CTT/del` as `A/ATCT` and `del/del` as `A/A`, leaving `CTT/CTT` unchanged.
@@ -7701,7 +7710,8 @@ The authored identity stays the rsID. To place the rows, supply a `resolution.cs
 `placement_verdict=same_event` on the deletion alone (RM536). Join on the ordered REF and
 ALT as well as position and genotype. The duplication `A>ATCT` has the same heterozygous call.
 The homozygote is ambiguous too. At rs3832043, `A/A` spells both `del/del` on `AT>A` and
-homozygous reference on `A>AT`.
+homozygous reference on `A>AT`. The measured witnesses leave that deletion `unplaced`,
+so the drafter skips its carriers.
 
 **But the rule beside it was narrower than the schema it writes into, and that cost two whole families
 (S44).** `_authored_genotype` took only `CC` — two unseparated bases — on the argument that the general

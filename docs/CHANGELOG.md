@@ -41,11 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
-## 2026-12-23 — RM533: ClinPGx drafts and checks deletion carriers (a minor, for 0.14)
+## 2026-12-23 — RM533: ClinPGx skips mirrored deletions without a placement witness (a minor, for 0.14)
 
 `draft-clinpgx --ensembl-cache` uses a unique local GRCh38 deletion when ClinPGx states
-the deleted bases. On `clinpgx_2026-08-05` this adds 114 rows at 27 rsIDs. At the 13 sites
-with a mirrored insertion, use only the deletion witnessed as `same_event` (RM536).
+the deleted bases. At a mirrored site the drafter skips carrier rows unless the local
+placement witness marks the deletion alone as `same_event` (RM536). The warning names the
+verdict or says the witness was not asked. Of 114 candidate rows at 27 rsIDs on
+`clinpgx_2026-08-05`, 82 at 18 rsIDs pass with `ensembl-variation-2026_07_13-vep116.0`,
+`clinvar_2026-12-08` and `clinvar_gkm_2026-11-29`. Four of the 13 mirrored sites pass.
 Re-drafting changes `content_signature` when it appends rows. At F508del it adds `A/ATCT`
 and `A/A` and leaves `CTT/CTT` intact. A deletion of unstated length still skips with its rsID.
 

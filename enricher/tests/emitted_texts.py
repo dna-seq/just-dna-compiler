@@ -206,6 +206,16 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("clinpgx_draft", "requires GRCh38", "test_clinpgx_f508del.py"),
     Carried("clinpgx_draft", "no local Ensembl snapshot, use --ensembl-cache", "test_clinpgx_f508del.py"),
     Carried("clinpgx_draft", "could not read the local Ensembl snapshot", "test_clinpgx_f508del.py"),
+    Carried(
+        "clinpgx_draft", "mirrored deletion placement withheld by disagreement", "test_clinpgx_f508del.py"
+    ),
+    Carried("clinpgx_draft", "placement witness was not asked", "test_clinpgx_f508del.py"),
+    Carried("clinpgx_draft", "mirrored deletion placement verdict:", "test_clinpgx_f508del.py"),
+    Carried(
+        "clinpgx_draft",
+        "same_event on both the deletion and its mirrored insertion",
+        "test_clinpgx_f508del.py",
+    ),
     Carried("clinpgx_draft", "conflicting deleted bases", "test_clinpgx_f508del.py"),
     Carried("clinpgx_draft", "no matching deletion", "test_clinpgx_f508del.py"),
     Carried("clinpgx_draft", "multiple matching deletions", "test_clinpgx_f508del.py"),

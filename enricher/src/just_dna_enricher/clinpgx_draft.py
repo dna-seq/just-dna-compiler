@@ -49,9 +49,11 @@ from pathlib import Path
 from just_dna_compiler.draft import DraftReport, append_rows
 from just_dna_format.keys import key_rsid
 from just_dna_format.pgx import PharmVariantRow
+from just_dna_format.snapshot import release_label
 from just_dna_format.spelling import drug_key, gene_key
 
 from just_dna_enricher.clinpgx import ClinPgxEnrichmentError, _normalize_category, load_snapshot
+from just_dna_enricher.clinvar import clinvar_dataset_label
 from just_dna_enricher.drafting import (
     DRAFT_PROVIDERS,
     _before_draft,
@@ -60,6 +62,7 @@ from just_dna_enricher.drafting import (
 )
 from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.enrich.outcome import EnrichmentError
+from just_dna_enricher.events import Allele, alleles_of, no_mint
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     CLINPGX_TERMS,
@@ -70,7 +73,17 @@ from just_dna_enricher.licensing import (
 from just_dna_enricher.locations import (
     SNAPSHOT_LICENSE_FILENAME,
     ensembl_release_label,
+    resolve_clinvar_gkm_reference,
+    resolve_clinvar_reference,
     resolve_ensembl_reference,
+)
+from just_dna_enricher.placement import (
+    CLINVAR_GKM_WITNESS,
+    CLINVAR_WITNESS,
+    SAME_EVENT,
+    PlacementCheck,
+    compare_placements,
+    load_witnesses,
 )
 from just_dna_enricher.resolver import EnsemblReferenceError, lookup_loci
 from just_dna_enricher.sequences import ResolvedLocus, _indel_payload
@@ -278,28 +291,84 @@ def _deletion_loci(
     return loci, dataset, None
 
 
-def _matching_deletions(loci: Sequence[ResolvedLocus], bases: str) -> list[tuple[str, str]]:
+@dataclass(frozen=True)
+class _Deletion:
+    allele: Allele
+    locus: ResolvedLocus
+    mirror: ResolvedLocus | None
+
+
+def _matching_deletions(loci: Sequence[ResolvedLocus], bases: str) -> list[_Deletion]:
     """Keep each matching locus, even when two positions would write identical genotypes.
 
     ClinPGx gives no position to shift. Left alignment rotates the deleted sequence in a
     repeat (CTT → TCT), so compare equal-length rotations at this rsID and use only the
     snapshot's own per-ALT spelling. Neither a size alone nor the mirrored insertion suffices.
     """
-    matches: list[tuple[str, str]] = []
+    matches: list[_Deletion] = []
+    # Find the swapped allele after per-ALT trimming, but retain the whole locus.
+    # At rs746071566 the insertion shares its verdict with a second ALT.
     for locus in loci:
-        chrom, start, ref = locus["chrom"], locus["start"], locus.get("ref")
-        if not chrom or start is None or not ref:
-            continue
-        for alt in (locus.get("alts") or "").split(","):
-            edit = _indel_payload((chrom, start, ref, alt))
+        for allele in alleles_of([locus]):
+            edit = _indel_payload(allele.spelling)
             if (
                 edit is not None
                 and edit.startswith("-")
                 and len(edit) == len(bases) + 1
                 and edit[1:] in bases + bases
             ):
-                matches.append((ref, alt))
+                swap = Allele(allele.chrom, allele.start, allele.alt, allele.ref)
+                mirror = next((other for other in loci if swap in alleles_of([other])), None)
+                matches.append(_Deletion(allele, locus, mirror))
     return matches
+
+
+def _witness_mirrors(
+    placed: dict[str, list[ResolvedLocus]],
+) -> tuple[PlacementCheck, dict[str, dict[str, str | None]]]:
+    """Ask the same local witnesses as offline enrich once, before filtering any locus."""
+    if not placed:
+        return PlacementCheck(), {}
+    try:
+        clinvar = resolve_clinvar_reference()
+    except LaneInspectionError:
+        clinvar = None
+    try:
+        gkm = resolve_clinvar_gkm_reference()
+    except LaneInspectionError:
+        gkm = None
+    witnesses = load_witnesses(clinvar, gkm, sorted(placed))
+    # Drafting has no sequence service. A shift needing one stays undecided.
+    check = compare_placements(
+        placed,
+        dict.fromkeys(placed, ENSEMBL_TERMS.source),
+        witnesses,
+        mint=no_mint,
+        read_window=None,
+    )
+    releases = {
+        CLINVAR_WITNESS: clinvar_dataset_label(clinvar),
+        CLINVAR_GKM_WITNESS: release_label(gkm) if gkm is not None else None,
+    }
+    return check, {
+        rsid: {name: releases[name] for name, answers in witnesses.items() if answers.get(rsid)}
+        for rsid in placed
+    }
+
+
+def _mirror_refusal(check: PlacementCheck, rsid: str, deletion: _Deletion) -> str | None:
+    if deletion.mirror is None:
+        return None
+    if not check.keeps(rsid, deletion.locus):
+        return "mirrored deletion placement withheld by disagreement"
+    _, verdict = check.row_columns(rsid, deletion.locus)
+    if verdict is None:
+        return "mirrored deletion placement witness was not asked (no readable local witness snapshot)"
+    if verdict != SAME_EVENT:
+        return f"mirrored deletion placement verdict: {verdict}"
+    if check.row_columns(rsid, deletion.mirror)[1] == SAME_EVENT:
+        return "same_event on both the deletion and its mirrored insertion"
+    return None
 
 
 def _rows_from_snapshot(
@@ -328,7 +397,7 @@ def _rows_from_snapshot(
     # Read siblings across the snapshot, but only query Ensembl for calls this run could
     # write. A drug-only draft would otherwise scan the core for every unrelated deletion.
     selected: list[tuple[int, str, str | None, str | None, list[str]]] = []
-    requested: set[str] = set()
+    requested: set[tuple[str, str]] = set()
     for index, record in enumerate(records):
         # **The `--gene` filter runs first, and that ordering is the fix for R2-11.** It used to sit
         # below the rsID check, so a record with no rsID from a gene the author never asked about
@@ -370,11 +439,20 @@ def _rows_from_snapshot(
         if index in calls:
             key, declared = calls[index]
             if len(declared) == 1:
-                requested.add(key)
+                (bases,) = declared
+                requested.add((key, bases))
         selected.append((index, rsid, gene, genotype, selected_drugs))
 
     loci, ensembl_dataset, unavailable = _deletion_loci(
-        requested, spec_dir=spec_dir, ensembl_cache=ensembl_cache
+        {key for key, _ in requested}, spec_dir=spec_dir, ensembl_cache=ensembl_cache
+    )
+    candidates = {(key, bases): _matching_deletions(loci.get(key, []), bases) for key, bases in requested}
+    check, credits = _witness_mirrors(
+        {
+            key: loci[key]
+            for (key, _), hits in candidates.items()
+            if len(hits) == 1 and hits[0].mirror is not None
+        }
     )
     refused: dict[str, Counter[str]] = defaultdict(Counter)
     for index, rsid, gene, genotype, selected_drugs in selected:
@@ -388,14 +466,24 @@ def _rows_from_snapshot(
                 refused[unavailable][key] += 1
                 continue
             (bases,) = stated
-            matches = _matching_deletions(loci.get(key, []), bases)
+            matches = candidates[key, bases]
             if not matches:
                 refused["no matching deletion in the local Ensembl snapshot"][key] += 1
                 continue
             if len(matches) > 1:
                 refused["multiple matching deletions in the local Ensembl snapshot"][key] += 1
                 continue
-            ((ref, alt),) = matches
+            (deletion,) = matches
+            if reason := _mirror_refusal(check, key, deletion):
+                refused[reason][key] += 1
+                continue
+            if deletion.mirror is not None:
+                for source, dataset in credits[key].items():
+                    if extra_sources is not None:
+                        extra_sources.add(source)
+                    if extra_datasets is not None and dataset is not None:
+                        extra_datasets[source] = dataset
+            ref, alt = deletion.allele.ref, deletion.allele.alt
             raw_genotype = record.get("genotype") or ""
             genotype = "/".join(
                 sorted(alt if token.strip().lower() == "del" else ref for token in raw_genotype.split("/"))
@@ -568,6 +656,7 @@ def draft_pharm_variants(
     `just-dna-enricher clinpgx build`). Re-runnable — narrow by `--drug` and run again as a module
     grows; a row already present is reported, not replaced. For stated deletions `ensembl_cache`
     selects a local GRCh38 snapshot, defaulting to the usual Ensembl cache lookup.
+    A mirrored insertion requires a local placement witness for the deletion alone.
     """
     declared_use, declared_from = effective_declared_use(spec_dir, CLINPGX_TERMS, declared_use)  # S105
     skip_reason = check_declared_use(CLINPGX_TERMS, declared_use)
