@@ -1,0 +1,50 @@
+{
+ "_links": {
+  "ancestries": {
+   "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/studies/GCST003044/ancestries{?sort,direction}",
+   "templated": true
+  },
+  "self": {
+   "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/studies/GCST003044"
+  }
+ },
+ "accession_id": "GCST003044",
+ "array_manufacturer": [
+  "Affymetrix",
+  "Illumina"
+ ],
+ "bg_efo_traits": [],
+ "discovery_ancestry": [
+  "20883 European (NR)"
+ ],
+ "disease_trait": "Crohn's disease",
+ "efo_traits": [
+  {
+   "efo_id": "MONDO_0005011",
+   "efo_trait": "Crohn disease"
+  }
+ ],
+ "full_summary_stats": "http://ftp.ebi.ac.uk/pub/databases/gwas/summary_statistics/GCST003001-GCST004000/GCST003044",
+ "full_summary_stats_available": true,
+ "genotyping_technologies": [
+  "Genome-wide genotyping array"
+ ],
+ "gxe": false,
+ "gxg": false,
+ "imputed": true,
+ "initial_sample_size": "5,956 European ancestry cases, 14,927 European ancestry controls",
+ "platforms": "Affymetrix,Illumina [~ 9000000] (imputed)",
+ "pooled": false,
+ "pubmed_id": 26192919,
+ "qualifier": "~",
+ "replication_ancestry": [
+  "5409 East Asian (China, Japan, Republic of Korea)",
+  "493 Greater Middle Eastern (Middle Eastern, North African or Persian) (Iran (Islamic Republic of))",
+  "1174 South Asian (India, U.K.)",
+  "41309 European (Belgium, Denmark, Germany, Italy, Lithuania, Netherlands, Norway, Slovenia, Spain, Sweden, U.K.)"
+ ],
+ "replication_sample_size": "14,594 European ancestry cases, 26,715 European ancestry controls, 151 Iranian ancestry cases, 342 Iranian ancestry controls, 184 Indian ancestry cases, 990 Indian ancestry controls, 1,690 East Asian ancestry cases, 3,719 East Asian ancestry controls",
+ "snp_count": 9000000,
+ "terms_of_license": "https://www.ebi.ac.uk/about/terms-of-use/",
+ "user_requested": false
+}

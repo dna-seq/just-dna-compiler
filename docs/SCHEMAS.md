@@ -138,8 +138,8 @@ A Catalog score takes its overrides from `model_terms.csv`. `resolution.csv` *is
 covered — see [§ the authored overlay](#the-authored-overlay-07-rm124--overridescsv).
 
 **`sources.csv` is the one of those sixteen a human is expected to write, and 0.5.4 stopped pretending
-otherwise (S21).** The others are machine-written, including `gwas_summary_stats.csv`, supplied
-as an injected file until its pass arrives. An author writes `sources.csv` because a source read
+otherwise (S21).** The others are machine-written, including `gwas_summary_stats.csv`, which the
+`gwas-summary-stats` pass writes since 0.14. An author writes `sources.csv` because a source read
 **by hand** leaves no `source` cell
 anywhere for the compiler's coverage check to find, so declaring it as a row here is the only route
 (`vocab.MISPLACED_COLUMN_REASONS['source']` says exactly that), and the compile licence gate reads this
@@ -3817,7 +3817,8 @@ the `(opentargets, gwas_effect)` row of `sources.csv`.
 
 `gwas_summary_stats.csv` → `gwas_summary_stats.parquet` records a study's test of a module variant,
 including non-significant results. A missing row says nothing about whether the study tested the variant.
-The compiler reads an injected table. The per-study download and filtering pass is separate work.
+The compiler reads the table whoever wrote it. The enricher's `gwas-summary-stats` pass writes it from the
+studies an author names (ENRICHER.md, *Harmonised summary statistics*).
 
 `gwas.GwasSummaryStatRow` requires a `study_accession` (uppercase `GCST` followed by digits, preserving leading
 zeros), the module's `variant_key`, both harmonised alleles and a nonblank `source` linking to the

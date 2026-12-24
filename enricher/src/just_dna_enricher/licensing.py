@@ -1203,6 +1203,7 @@ def record_table_sources(
     owned_source: str | None = None,
     declared_use: str = "unstated",
     score_licenses: Mapping[str, str | None] | None = None,
+    source_terms: Mapping[str, SourceTerms] | None = None,
 ) -> list[SourceRow]:
     """Record the terms of every source a derived table's rows came from, `dataset` labelled by the table.
 
@@ -1223,6 +1224,11 @@ def record_table_sources(
     to limit retirement to the same source.
     `retained_sources` names sources cited by rows kept outside the run's answers (RM597).
     Those citations prevent retirement without creating a licence row or changing its label.
+
+    `source_terms` is for a table whose rows each name a work with its own terms (RM609:
+    `gwas_catalog:<accession>`, one study each, read off the study record). It reaches
+    `record_source_terms` as its registry; such a source is never a key of `TERMS_BY_SOURCE`, so no row
+    of it is relabelled or retired here.
 
     **`answered_every_row` is the caller's declaration that this commit is the pass's whole answer**
     (RM383): an `enrich --rederive`, or a table rewritten whole on every run. Then a row of the pass's own
@@ -1270,6 +1276,7 @@ def record_table_sources(
         error=error,
         declared_use=declared_use,
         datasets={source: label for source, label in labels.items() if label},
+        source_terms=source_terms,
     )
 
     def owned(row: SourceRow) -> bool:

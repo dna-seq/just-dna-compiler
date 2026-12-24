@@ -49,6 +49,12 @@ from just_dna_enricher.frequencies import FrequencyUnavailable, enrich_frequenci
 from just_dna_enricher.gnomad import GnomadClient, GnomadError, GnomadRetired, GnomadSettings
 from just_dna_enricher.grch37 import Grch37Client
 from just_dna_enricher.gwas import GwasCatalogClient, GwasError, GwasRetired
+from just_dna_enricher.gwas_sumstats import (
+    SummaryStatsClient,
+    SummaryStatsError,
+    SummaryStatsMismatch,
+    SummaryStatsRetired,
+)
 from just_dna_enricher.identifiers import IdentifierRetired, IdentifierUnavailable, OntologyClient
 from just_dna_enricher.ipd_imgt_hla_build import DEFAULT_PIN, IpdHlaClient, IpdHlaRetired, IpdHlaUnavailable
 from just_dna_enricher.ld_pairs import LD_MIN_INTERVAL, LdClient, LdError, LdRetired
@@ -243,6 +249,16 @@ def _gwas(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], ob
     return lambda: client.association_pages("rs1801133")
 
 
+def _gwas_sumstats(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
+    """RM609's study-record read, the first request of every study and the one that gates its file.
+
+    The parent type, because a 200 that is not a study record is `SummaryStatsMismatch` (an answer
+    that cannot be read), while transport and status legs are the `SummaryStatsUnavailable` subclass.
+    """
+    client = SummaryStatsClient(gate=_instant_gate(), transport=httpx.MockTransport(handler))
+    return lambda: client.study("GCST90448601")
+
+
 def _europepmc(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
     """Europe PMC's `lookup`, joined to the roster by RM230 rather than exempted from it.
 
@@ -314,6 +330,7 @@ CLIENTS = [
     # parent is the exact assertion rather than a weakened one. `GwasNotFound` is the 404 arm, and
     # since v2 (RM354) only `follow` reads it as an answer; `GwasRetired` is the 410 arm.
     ("gwas", _gwas, GwasError),
+    ("gwas_sumstats", _gwas_sumstats, SummaryStatsError),
     # The parent, because one leg this file drives (a 200 HTML page) is an answer the client cannot
     # read rather than an unreachable source; the transport and status legs are the
     # `ClinVarGkmUnavailable` subclass, asserted in `test_clinvar_gkm.py`.
@@ -332,6 +349,7 @@ _SHAPE_FAILURES: dict[str, type[Exception]] = {
     "pgs": pgs.PgsCatalogUnreachable,
     "litvar": LitvarError,
     "civic_api": CivicApiError,
+    "gwas_sumstats": SummaryStatsMismatch,
 }
 
 
@@ -543,6 +561,7 @@ RETIRED_IS_NAMED = {
     "civic_api": CivicApiRetired,
     "clinvar_gkm": ClinVarGkmRetired,
     "gwas": GwasRetired,
+    "gwas_sumstats": SummaryStatsRetired,
     # Under the one type every remote route raises (RM430), so a caller still writes one handler.
     "remote": SnapshotRouteRetired,
 }
@@ -747,6 +766,7 @@ _WRONG_SHAPES = {
     "litvar": b"{}",
     "civic_api": b'{"data":{"evidenceItems":{"nodes":{"id":1955}}}}',
     "gwas": b'{"_embedded":{"associations":{}}}',
+    "gwas_sumstats": b'{"accession_id":"GCST90448601","terms_of_license":[]}',
     "clinvar_gkm": b"[]",
     "ld_pairs": b"{}",
     "remote": b"[]",
@@ -1186,6 +1206,7 @@ _SHAPE_SITES = {
         "pharmvar.parse_genomic_variant",
     },
     "StrchiveError": {"strchive.parse_locus"},
+    "SummaryStatsMismatch": {"gwas_sumstats.SummaryStatsClient._translated"},
     "return (None, None)": {"ensembl.EnsemblResolver._record_answer"},
     "return CrossrefWork(exists=None)": {
         "literature.CrossrefClient.work",

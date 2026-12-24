@@ -208,6 +208,16 @@ DERIVED_PRODUCERS: dict[str, tuple[DerivedProducer, ...]] = {
             ),
         ),
     ),
+    "gwas_summary_stats.csv": (
+        DerivedProducer(
+            table="gwas_summary_stats.csv",
+            command="gwas-summary-stats",
+            module="gwas_sumstats",
+            # Each row names its study's own terms (`gwas_catalog:<accession>`); this is the host
+            # they come from, which is the provenance a reader of the table asks about (RM609).
+            sources=(GWAS_CATALOG_TERMS.source,),
+        ),
+    ),
     "literature.csv": (
         DerivedProducer(
             table="literature.csv",
@@ -339,12 +349,7 @@ WRITTEN_BY_EVERY_PASS: frozenset[str] = frozenset({"licensing.csv", "sources.csv
 
 #: The compiler can read these tables before an enricher pass can fill them. Registering
 #: a producer requires removing its entry here, so the table page cannot keep a stale reason.
-TABLES_AWAITING_A_PRODUCER: dict[str, str] = {
-    "gwas_summary_stats.csv": (
-        "Supply the table to the compiler. RM609 wave 4 will add the pass that streams each "
-        "study's harmonised file and writes the tests for this module."
-    ),
-}
+TABLES_AWAITING_A_PRODUCER: dict[str, str] = {}
 
 
 def producers_for(csv_name: str) -> tuple[DerivedProducer, ...]:

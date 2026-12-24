@@ -26,6 +26,7 @@ from just_dna_enricher.cli.pass_commands import frequencies_ as frequencies_
 from just_dna_enricher.cli.pass_commands import gene_metrics_ as gene_metrics_
 from just_dna_enricher.cli.pass_commands import gene_validity_ as gene_validity_
 from just_dna_enricher.cli.pass_commands import gwas_ as gwas_
+from just_dna_enricher.cli.pass_commands import gwas_summary_stats_ as gwas_summary_stats_
 from just_dna_enricher.cli.pass_commands import literature_ as literature_
 from just_dna_enricher.cli.pass_commands import pgx_ as pgx_
 from just_dna_enricher.cli.pass_commands import ld_pairs_ as ld_pairs_

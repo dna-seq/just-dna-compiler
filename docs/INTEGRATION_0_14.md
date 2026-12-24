@@ -179,7 +179,16 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | `cpic_notation.draft_name_refusal(raw)` (RM625) | enricher | Why the name grammar withholds a spelling, or `None` if it passes. The drafter checks HLA nomenclature and collisions separately. |
 
-| `producers.TABLES_AWAITING_A_PRODUCER` (RM609) | enricher | Each derived table awaiting its pass and the reason it needs an injected file. |
+| `producers.TABLES_AWAITING_A_PRODUCER` (RM609) | enricher | Empty again since the pass landed: `gwas_summary_stats.csv` now has its producer, `gwas-summary-stats`. |
+| `gwas_sumstats.enrich_gwas_summary_stats(spec_dir, studies, …)`, `gwas_sumstats.SummaryStatsResult` (RM609) | enricher | The pass and what it reports: rows, the studies `read` (indexed or streamed) and `unread` with a reason, `found`, `unreadable`, `other_alleles`, `not_in_study`, `off_build`, `unplaced`, `withheld`, `p_value_underflows`, `bytes_read`. |
+| `gwas-summary-stats SPEC --study GCST… [--strict] [--offline] [--use] [--max-stream-mb]` (RM609) | enricher | The command (`gwas_summary_stats_`). `--offline` is a no-op; `--strict` refuses, writing nothing, when a study cannot be read. |
+| `gwas_sumstats.SummaryStatsClient` (`study`, `harmonised_files`, `read_bytes`, `read_range`, `iter_bytes`, `close`), `gwas_sumstats.StudyRecord` (RM609) | enricher | The client for the Catalog's study records and the FTP host's files. Inject one with `client=`. |
+| `gwas_sumstats.SummaryStatsError`, `SummaryStatsUnavailable`, `SummaryStatsRetired`, `SummaryStatsMismatch`, `SummaryStatsStreamRefused` (RM609) | enricher | Catch the first. The second is could-not-ask, the third a 410 under it. |
+| `gwas_sumstats.TabixIndex` (`parse`, `contig`, `chunks`), `gwas_sumstats.canonical_contig` (RM609) | enricher | A standard-library tabix reader; `X`/`23`, `Y`/`24` and `MT`/`M`/`25` are one contig. |
+| `gwas_sumstats.study_terms(accession, terms_of_license)`, `gwas_sumstats.study_source(accession)` (RM609) | enricher | One study's `SourceTerms`, and its `gwas_catalog:<accession>` source. |
+| `gwas_sumstats.SUMMARY_STATS_TABLE`, `SUMMARY_STATS_GENOME_BUILD`, `SUMMARY_STATS_LAYER`, `DEFAULT_MAX_STREAM_MB`, `DEFAULT_REQUEST_INTERVAL` (RM609) | enricher | The table, `GRCh38`, the `gwas_effect` licence layer, 1,000 MB and 0.5 s. |
+| `licensing.record_table_sources(…, source_terms=)` (RM609) | enricher | Per-row terms for a table whose rows each name a work with its own licence. |
+| `PASS_SPECIES["enrich_gwas_summary_stats"]` (RM609) | enricher | Human only. |
 | `gwas.GwasSummaryStatRow` (RM609) | format | One harmonised study test, with its own orientation and optional statistics. |
 | `gwas.GWAS_SUMMARY_STAT_FACT_FIELDS`, `integrity.gwas_summary_stat_signature(rows)` (RM609) | format | The facts and their order-independent hash, excluding the licence link. |
 | `manifest.GwasSummaryStats`, `ModuleManifest.gwas_summary_stats` (RM609) | format | Optional summary with `signature`, `sources` and `row_count`. |
