@@ -14,3 +14,4 @@ defaults:
   curator: audit
   method: literature-review
 genome_build: GRCh37
+species: 9606

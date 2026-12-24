@@ -32,9 +32,11 @@ from pydantic import (
 from just_dna_format.base import since, vocabulary
 from just_dna_format.identity import (
     is_valid_version,
+    parse_version,
     validate_name,
     validate_namespace,
 )
+from just_dna_format.spelling import ASSEMBLIES
 from just_dna_format.vocab import (
     RECOMMENDED_AUTHOR_KINDS,
     VALID_AUTHOR_ROLES,
@@ -2003,11 +2005,8 @@ class Scoring(BaseModel):
     catalog_terms_signature: str | None = None
 
 
-#: Exact assembly spellings whose NCBI taxon the format knows, independent of resolution support.
-ASSEMBLY_TAXA: Mapping[str, int] = {"GRCh38": 9606, "GRCh37": 9606, "T2T-CHM13": 9606}
-
 #: Which evidence answered module_species, including the case where neither source answered.
-VALID_SPECIES_SOURCES: frozenset[str] = frozenset({"stated", "genome_build", "unknown"})
+VALID_SPECIES_SOURCES: frozenset[str] = frozenset({"stated", "pre_0_14_default", "genome_build", "unknown"})
 
 
 def _species_name(value: str, info: ValidationInfo[object]) -> str:
@@ -2326,10 +2325,18 @@ class ModuleManifest(BaseModel):
 
 
 def module_species(manifest: ModuleManifest) -> SpeciesResult:
-    """Read the stated taxon first, then the assembly's taxon, withholding an unknown answer."""
+    """Prefer a statement, then the legacy human default, then the assembly, else withhold."""
     if manifest.species is not None:
         return SpeciesResult(species=manifest.species, source="stated")
-    taxon = ASSEMBLY_TAXA.get(manifest.genome_build)
+    stamp = manifest.compilation.compiler_version
+    if (
+        not stamp
+        or not stamp.strip()
+        or parse_version(stamp.strip().rsplit(" ", 1)[-1]).as_tuple < (0, 14, 0)
+    ):
+        return SpeciesResult(species=9606, source="pre_0_14_default")
+    assembly = ASSEMBLIES.get(manifest.genome_build)
+    taxon = assembly.taxon if assembly is not None else None
     return SpeciesResult(species=taxon, source="genome_build" if taxon is not None else "unknown")
 
 

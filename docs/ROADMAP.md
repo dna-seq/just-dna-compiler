@@ -4315,15 +4315,6 @@ with no recompile, a consumer that wants only an author's statement can tell the
 `species` stays unknown (`@derived-not-stored`). The species is the taxon id; the binomial label is outside
 `content_signature`, so respelling it moves nothing.
 
-**Built (2026-12-23, on the `0.14` branch).** The spec and manifest carry an optional taxon id and
-label. Reverse restores both when stated. Only the stated id enters content identity. Validate and
-compile refuse a conflict with a known assembly and warn on an unknown spelling in either mode.
-`module_species` reports the stated id, the assembly's id or unknown without writing an inference.
-The change adds neither label-to-id verification nor resolution on other assemblies.
-
-**Residuals** RM664 (a module compiled with an injected authority key is stamped with a signature its
-reverse does not reproduce; this build keeps that fallback for a module stating no species).
-
 **Amended, the pm (2026-12-23), after the person's call (D31: every module before 0.14 is human, and from 0.14 a module
 names its species and build).** Four changes to what is built on `build/014-rm652`, all before the cut:
 
@@ -4340,6 +4331,18 @@ names its species and build).** Four changes to what is built on `build/014-rm65
 
 With it go RM666 (the contigs) and RM667 (the enricher's human-only passes): the field alone labels a module that
 cannot be written, or that carries human facts.
+
+**Built (2026-12-23, on the `0.14` branch).** The spec and manifest carry the optional taxon
+and label. Reverse preserves both. Under D31, `module_species` reports a stated id first,
+then 9606 for an absent or pre-0.14 compiler stamp, then a known assembly's id, else unknown.
+The signature omits exactly the human id and the label. Validate and compile refuse a
+taxon conflict and warn for an unknown build or either missing key. The scaffold and all
+reference examples state both keys. Reclosing the examples dropped checks over their
+previous bytes. The examples kept their signatures and parquets. This adds no verification
+of the label against the taxon and no resolution beyond GRCh38.
+
+**Residuals** RM664 (injected authority keys), to file: rerun the verification checks
+over the reclosed reference examples.
 
 ## RM653 — a published classification model cannot state a one-versus-rest fit, the probability below which it makes no call, or its accuracy per class
 
@@ -4661,6 +4664,15 @@ row to its own build's contigs. The other tables' `chrom` cells are only folded 
 
 **Not in it:** resolving a non-human rsID or position, allele ids off GRCh38, PAR tables for other species. Those are RM15,
 and the tools go on declining them.
+
+**Built (2026-12-23, on the `0.14` branch).** The format records each assembly's taxon
+and contigs. A variant row accepts their union and stores one spelling. Validate and compile
+check the module's build before writing, including after a coordinate fill. Human and
+unlisted builds retain the human limit. The compiler withholds human ploidy advice on
+animal modules. Other tables retain their existing input rules. RM15 still owns resolution
+on other builds and PAR tables for other species.
+
+**Residuals** to file: normalize animal contigs in raw coordinate strings passed to `keys.key_variant`.
 
 ## RM667 — the enricher's human-only passes write human facts into a non-human module, with exit 0
 

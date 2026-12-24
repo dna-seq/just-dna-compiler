@@ -313,7 +313,7 @@ published can. Nothing here fetches in the format or the compiler (Principle 2).
 validates, compiles, reverses and recompiles to the same digests; `module_species` reads 9615 as stated; and every
 human-only pass refuses it.
 
-**INTEGRATION_0_14 owes the consumers:** `species` is an integer taxon id and the assembly is `genome_build`, both at the
-manifest's top level, and a consumer asks `module_species` rather than reading the keys. just-dna-lite's reader
+**Consumer contract (INTEGRATION_0_14 § 1).** Ask `module_species` for the taxon and its source.
+The manifest carries the integer NCBI taxon id in `species` and the assembly in `genome_build`, both at the top level. just-dna-lite's reader
 (`species.module_requirement`, 6607b3e) takes text only and looks for `assembly`, so it reads `species: 9615` as human
 on GRCh38; run 2026-12-23.

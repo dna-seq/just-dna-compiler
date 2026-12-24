@@ -26,12 +26,55 @@ moves to this note and to the `v0.13.0` tag once 0.13 is cut.
 | `VALID_SPECIES_SOURCES` (field binding `species_source`, RM652) | `stated` |
 | `VALID_SPECIES_SOURCES` (field binding `species_source`, RM652) | `genome_build` |
 | `VALID_SPECIES_SOURCES` (field binding `species_source`, RM652) | `unknown` |
+| `VALID_SPECIES_SOURCES` (field binding `species_source`, RM652) | `pre_0_14_default` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM652) | `missing_species` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM652) | `missing_genome_build` |
+| `chromosome` (VariantRow.chrom, RM666) | `23` |
+| `chromosome` (VariantRow.chrom, RM666) | `24` |
+| `chromosome` (VariantRow.chrom, RM666) | `25` |
+| `chromosome` (VariantRow.chrom, RM666) | `26` |
+| `chromosome` (VariantRow.chrom, RM666) | `27` |
+| `chromosome` (VariantRow.chrom, RM666) | `28` |
+| `chromosome` (VariantRow.chrom, RM666) | `29` |
+| `chromosome` (VariantRow.chrom, RM666) | `30` |
+| `chromosome` (VariantRow.chrom, RM666) | `31` |
+| `chromosome` (VariantRow.chrom, RM666) | `32` |
+| `chromosome` (VariantRow.chrom, RM666) | `33` |
+| `chromosome` (VariantRow.chrom, RM666) | `34` |
+| `chromosome` (VariantRow.chrom, RM666) | `35` |
+| `chromosome` (VariantRow.chrom, RM666) | `36` |
+| `chromosome` (VariantRow.chrom, RM666) | `37` |
+| `chromosome` (VariantRow.chrom, RM666) | `38` |
+| `chromosome` (VariantRow.chrom, RM666) | `A1` |
+| `chromosome` (VariantRow.chrom, RM666) | `A2` |
+| `chromosome` (VariantRow.chrom, RM666) | `A3` |
+| `chromosome` (VariantRow.chrom, RM666) | `B1` |
+| `chromosome` (VariantRow.chrom, RM666) | `B2` |
+| `chromosome` (VariantRow.chrom, RM666) | `B3` |
+| `chromosome` (VariantRow.chrom, RM666) | `B4` |
+| `chromosome` (VariantRow.chrom, RM666) | `C1` |
+| `chromosome` (VariantRow.chrom, RM666) | `C2` |
+| `chromosome` (VariantRow.chrom, RM666) | `D1` |
+| `chromosome` (VariantRow.chrom, RM666) | `D2` |
+| `chromosome` (VariantRow.chrom, RM666) | `D3` |
+| `chromosome` (VariantRow.chrom, RM666) | `D4` |
+| `chromosome` (VariantRow.chrom, RM666) | `E1` |
+| `chromosome` (VariantRow.chrom, RM666) | `E2` |
+| `chromosome` (VariantRow.chrom, RM666) | `E3` |
+| `chromosome` (VariantRow.chrom, RM666) | `F1` |
+| `chromosome` (VariantRow.chrom, RM666) | `F2` |
 
-| RM652 surface | What a 0.13 reader does |
+| RM652 and RM666 surface | What a 0.13 reader does |
 | --- | --- |
 | `species`, `species_name` | Only a module stating a species crosses this field boundary. The writer omits each absent key. A 0.13 spec reader refuses the fields and a 0.13 manifest reader drops them, losing the statement on reverse. |
-| `compilation.warnings_summary` | An unknown build produces `unknown_genome_build` even without a species statement. A 0.13 manifest reader refuses this code. Upgrade format first. |
-| `SpeciesResult.source` | The three new members occur only in the function result. No file carries them. |
+| `compilation.warnings_summary` | An unknown build produces `unknown_genome_build` even without a species statement. An omitted key produces `missing_species` or `missing_genome_build`. A 0.13 manifest reader refuses all three codes. Upgrade format first. |
+| `SpeciesResult.source` | The four new members occur only in the function result. No file carries them. |
+| `VariantRow.chrom` | A 0.13 reader refuses a row on a newly accepted contig, including dog `30` and cat `A1`. |
+
+Read the taxon through `manifest.module_species`. At the manifest root, `species` is an integer
+NCBI taxon id and `genome_build` names the assembly. Without a stated id, a missing or pre-0.14
+compiler stamp means human even on an unfamiliar build. For later compiles an unlisted build
+leaves the taxon unknown. Withhold a species-specific match in that case.
 
 Upgrade format before reading new specs or warnings. Older `MetaRow` readers forbid
 unknown fields and refuse `rule_set`, `rule_rank`, `otherwise`, `min_count`, `phase` and
@@ -69,10 +112,10 @@ A program that branches on one of these meets a value it did not know. No manife
 | Name | Package | What it answers |
 | --- | --- | --- |
 | `pass_species.PASS_SPECIES`, `pass_species.SpeciesMismatch` (RM667) | enricher | Inspect coverage by pass name. Catch `SpeciesMismatch` to report a stated taxon outside the source's coverage without retrying it as an outage. `enrich` warns and skips human links. |
-| `ModuleSpecConfig.species`, `ModuleManifest.species` (RM652) | format | Optional NCBI taxon id, included in `integrity.content_signature` via `species=` only when stated. |
+| `ModuleSpecConfig.species`, `ModuleManifest.species` (RM652) | format | Optional NCBI taxon id, included in `integrity.content_signature` via `species=` only when stated and different from 9606. |
 | `ModuleSpecConfig.species_name`, `ModuleManifest.species_name` | format | Optional display label for a stated taxon. |
-| `manifest.ASSEMBLY_TAXA` | format | Taxon by exact assembly spelling. |
-| `manifest.module_species`, `SpeciesResult.species`, `SpeciesResult.source`, `VALID_SPECIES_SOURCES` | format | The stated taxon, the assembly's taxon or an unknown answer, with its source. |
+| `spelling.ASSEMBLIES`, `Assembly`, `ASSEMBLY_CONTIGS` (RM666) | format | Taxon, contigs and report accession by exact assembly spelling, and the union of accepted contigs. |
+| `manifest.module_species`, `SpeciesResult.species`, `SpeciesResult.source`, `VALID_SPECIES_SOURCES` | format | The stated taxon, the legacy human default, the assembly's taxon or an unknown answer, with its source. |
 | `enrich.outcome.SpellableDeletion` (RM656) | enricher | A frozen record of `chrom`, `start`, symbolic `token`, spelled `ref` and `alt` at the stated anchor. |
 | `EnrichmentResult.spellable_deletions` | enricher | Every distinct spelling behind this run's `symbolic_deletion_spellable` warning, including those beyond the log limit. |
 | `EnrichmentResult.spellable_deletions_not_checked` | enricher | `unsupported` for a build without a reader, or `no_reference` when at least one candidate's window could not be read, the list then partial. `None` when every candidate was read. |

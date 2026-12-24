@@ -11,6 +11,7 @@ module:
   icon: dna
   color: "#a333c8"
 genome_build: GRCh38
+species: 9606
 defaults:
   curator: reference-example
   method: literature-thresholds

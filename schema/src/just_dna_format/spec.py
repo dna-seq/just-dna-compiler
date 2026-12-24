@@ -56,7 +56,8 @@ from just_dna_format.manifest import (
     _TaxonId,
 )
 from just_dna_format.normalize import normalize_version, reject_authority_keys
-from just_dna_format.spelling import DOI_PATTERN, VALID_CHROMOSOMES, ChromCell, doi_key
+from just_dna_format.spelling import ASSEMBLY_CONTIGS, DOI_PATTERN, ChromCell, _assembly_chrom, doi_key
+from just_dna_format.spelling import VALID_CHROMOSOMES as VALID_CHROMOSOMES
 from just_dna_format.vocab import (
     ACTIONABILITY_SEED,
     ALLELE_PATTERN,  # noqa: F401 — re-exported for backward compat (genotype grammar moved to base)
@@ -76,7 +77,8 @@ from just_dna_format.vocab import (
     validate_finite,
 )
 from just_dna_format.vocab import MULTI_SEP as _MULTI_SEP
-from just_dna_format.vrs import normalize_chrom, sole_build_naming_contig
+from just_dna_format.vrs import normalize_chrom as normalize_chrom
+from just_dna_format.vrs import sole_build_naming_contig
 
 # The orthogonal-axis vocabularies and identifier grammars now live in `vocab` (shared across the
 # authored models). `VALID_DIRECTIONS`/`VALID_SIGNIFICANCE`/`VALID_CLIN_SIG` (and `ALLELE_PATTERN`)
@@ -623,7 +625,7 @@ class VariantRow(ConclusionRegisters):
     )
     chrom: ChromCell = Field(
         default=None,
-        json_schema_extra={**vocabulary("chromosome", VALID_CHROMOSOMES), **since("0.2.0")},
+        json_schema_extra={**vocabulary("chromosome", ASSEMBLY_CONTIGS), **since("0.2.0")},
         description=(
             "Chromosome. A 'chr'/'CHR' prefix is accepted and stripped, and the mitochondrion may be "
             "written MT, chrMT, M or chrM — all fold to MT, which is what gets stored"
@@ -1174,8 +1176,8 @@ class VariantRow(ConclusionRegisters):
         """
         if v is None:
             return v
-        normalized = normalize_chrom(v)
-        if normalized is None or normalized not in VALID_CHROMOSOMES:
+        normalized = _assembly_chrom(v)
+        if normalized not in ASSEMBLY_CONTIGS:
             elsewhere = sole_build_naming_contig(v)
             because = (
                 f" — that is a top-level sequence of {elsewhere} and of no other build this schema "
@@ -1185,7 +1187,7 @@ class VariantRow(ConclusionRegisters):
                 else ""
             )
             raise ValueError(
-                f"chrom must be one of 1-22, X, Y, MT, got: {v!r}. A 'chr'/'CHR' prefix is accepted "
+                f"chrom must be one of the known assembly contigs, got: {v!r}. A 'chr'/'CHR' prefix is accepted "
                 f"and stripped, and 'M'/'chrM' is accepted as a spelling of MT; an alt contig, "
                 f"scaffold, patch or decoy is not — this format keys on the primary assembly "
                 f"only{because}"
