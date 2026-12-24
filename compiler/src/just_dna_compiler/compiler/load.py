@@ -10,6 +10,7 @@ from typing import Protocol, runtime_checkable
 import yaml
 from just_dna_format.base import DEFAULT_GENOME_BUILD, AuthoredModel
 from just_dna_format.binning import MeasureBinRow
+from just_dna_format.findings import CodedError
 from just_dna_format.integrity import content_signature as _content_signature
 from just_dna_format.normalize import strip_authority_keys
 from just_dna_format.spec import Defaults, ModuleSpecConfig, StudyRow, VariantRow, extract_pmids
@@ -76,7 +77,7 @@ def _load_yaml(
     strict: any key NOT in the injected set still trips `extra="forbid"`. `dropped` is the sorted list
     of keys actually removed, for the caller to surface as INFO."""
     if not path.exists():
-        return None, [f"module_spec.yaml not found at {path}"], []
+        return None, [CodedError("module_spec_missing", f"module_spec.yaml not found at {path}")], []
     try:
         raw: object = yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as exc:
@@ -84,17 +85,20 @@ def _load_yaml(
         # an unhandled `yaml.parser.ParserError` traceback from inside `validate` — for the one command
         # whose whole job is to report problems in a form an author can act on. pyyaml's own message
         # locates the line and column, so it is kept verbatim and merely labelled.
-        return None, [f"module_spec.yaml is not valid YAML: {exc}"], []
+        return None, [CodedError("module_spec_malformed", f"module_spec.yaml is not valid YAML: {exc}")], []
     if raw is None:
-        return None, ["module_spec.yaml is empty"], []
+        return None, [CodedError("module_spec_malformed", "module_spec.yaml is empty")], []
     if not isinstance(raw, dict):
         # A scalar or a list parses fine and then dies in `model_validate` with a pydantic message
         # about the wrong input type, which does not name the actual problem.
         return (
             None,
             [
-                f"module_spec.yaml must be a mapping of top-level keys (module:, defaults:, …), not "
-                f"{type(raw).__name__}"
+                CodedError(
+                    "module_spec_malformed",
+                    f"module_spec.yaml must be a mapping of top-level keys (module:, defaults:, …), not "
+                    f"{type(raw).__name__}",
+                )
             ],
             [],
         )
@@ -104,10 +108,10 @@ def _load_yaml(
     try:
         return ModuleSpecConfig.model_validate(raw), [], dropped
     except ValidationError as exc:
-        errors = []
+        errors: list[str] = []
         for err in exc.errors():
             loc = " → ".join(str(x) for x in err["loc"])
-            errors.append(f"module_spec.yaml [{loc}]: {err['msg']}")
+            errors.append(CodedError("module_spec_rejected", f"module_spec.yaml [{loc}]: {err['msg']}"))
         return None, errors, dropped
 
 
@@ -172,18 +176,21 @@ def load_csv_rows[T: BaseModel](
     errors: list[str] = []
     rows: list[T] = []
     if not path.exists():
-        return [], [f"{file_label} not found at {path}"], []
+        return [], [CodedError("table_file_missing", f"{file_label} not found at {path}")], []
 
     with open(path, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         if reader.fieldnames is None:
-            return [], [f"{file_label} has no header row"], []
+            return [], [CodedError("table_header_missing", f"{file_label} has no header row")], []
         for line_num, raw_row in enumerate(reader, start=2):
             surplus = surplus_cells(raw_row)
             if surplus:
                 errors.append(
-                    f"{file_label} line {line_num}: more values than header columns "
-                    f"(surplus: {surplus}) — check for a shifted or extra column"
+                    CodedError(
+                        "row_extra_cells",
+                        f"{file_label} line {line_num}: more values than header columns "
+                        f"(surplus: {surplus}) — check for a shifted or extra column",
+                    )
                 )
                 continue
             cleaned = _cells_as_loaded(raw_row)
@@ -195,7 +202,9 @@ def load_csv_rows[T: BaseModel](
             except ValidationError as exc:
                 for err in exc.errors():
                     loc = " → ".join(str(x) for x in err["loc"])
-                    errors.append(f"{file_label} line {line_num} [{loc}]: {err['msg']}")
+                    errors.append(
+                        CodedError("row_rejected", f"{file_label} line {line_num} [{loc}]: {err['msg']}")
+                    )
     return rows, errors, []
 
 
@@ -239,7 +248,7 @@ def load_authored_table(spec_dir: Path, csv_name: str) -> tuple[list[AuthoredMod
     if errors:
         return (rows if table.cites else []), errors, warnings
     if not rows:
-        return [], [f"{table.csv} is present but has no rows."], warnings
+        return [], [CodedError("table_empty", f"{table.csv} is present but has no rows.")], warnings
     key_errors, key_warnings = _validate_table_kind(table.csv, table.model, rows)
     errors.extend(key_errors)
     warnings.extend(key_warnings)

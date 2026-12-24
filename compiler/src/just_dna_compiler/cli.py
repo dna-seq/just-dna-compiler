@@ -83,10 +83,18 @@ else:
     _Compression = str
 
 
+def _echo_error_codes(summary: dict[str, int]) -> None:
+    """One line after the errors: each refusal's code and count (RM378). The error lines are unchanged."""
+    if summary:
+        counts = ", ".join(f"{code}={count}" for code, count in summary.items())
+        typer.secho(f"  error codes: {counts}", fg=typer.colors.RED, err=True)
+
+
 def _echo_messages(result: CompilationResult | ValidationResult) -> None:
     """Print a validate/compile result's errors, warnings, and info to the right streams."""
     for e in result.errors:
         typer.secho(f"  error: {e}", fg=typer.colors.RED, err=True)
+    _echo_error_codes(result.errors_summary)
     for w in result.warnings:
         typer.secho(f"  warning: {w}", fg=typer.colors.YELLOW, err=True)
     for i in getattr(result, "info", []):
@@ -362,6 +370,7 @@ def close(
     if not result.closed:
         for message in result.errors:
             typer.secho(f"  {message}", fg=typer.colors.RED, err=True)
+        _echo_error_codes(result.errors_summary)
         raise typer.Exit(code=1)
     if result.dropped_checks:
         typer.secho(

@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from typing import NamedTuple
 
 from just_dna_format.base import ConclusionRegisters, derive_variant_key
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.keys import RowKey, row_key
 from just_dna_format.spec import VariantRow
 from just_dna_format.spelling import ASSEMBLIES
@@ -110,16 +110,24 @@ def _cross_validate_variants(variants: list[VariantRow]) -> tuple[list[str], lis
         pos = (row.chrom, row.start)
         if key in key_positions:
             if key_positions[key] != pos:
-                errors.append(f"Inconsistent positions for {key}: {key_positions[key]} vs {pos}")
+                errors.append(
+                    CodedError(
+                        "variant_position_inconsistent",
+                        f"Inconsistent positions for {key}: {key_positions[key]} vs {pos}",
+                    )
+                )
         else:
             key_positions[key] = pos
         if row.ref is not None:
             if key in key_refs:
                 if key_refs[key] != row.ref:
                     errors.append(
-                        f"Inconsistent reference allele for {key}: {key_refs[key]!r} vs {row.ref!r} "
-                        f"at {row.chrom}:{row.start} — the reference base at a position is a single "
-                        f"fact, so at most one of these is correct"
+                        CodedError(
+                            "variant_ref_inconsistent",
+                            f"Inconsistent reference allele for {key}: {key_refs[key]!r} vs {row.ref!r} "
+                            f"at {row.chrom}:{row.start} — the reference base at a position is a single "
+                            f"fact, so at most one of these is correct",
+                        )
                     )
             else:
                 key_refs[key] = row.ref
@@ -134,7 +142,11 @@ def _cross_validate_variants(variants: list[VariantRow]) -> tuple[list[str], lis
     for row in variants:
         pair_key = (row.variant_key, row.genotype)
         if pair_key in seen_keys:
-            errors.append(f"Duplicate (variant, genotype): ({row.variant_key}, {row.genotype})")
+            errors.append(
+                CodedError(
+                    "duplicate_row_key", f"Duplicate (variant, genotype): ({row.variant_key}, {row.genotype})"
+                )
+            )
         else:
             first = canonical_first.setdefault(row_key(row, ("variant_key", "genotype")), pair_key)
             if first != pair_key:
@@ -155,7 +167,10 @@ def _cross_validate_variants(variants: list[VariantRow]) -> tuple[list[str], lis
             claim_field = (*pair_key, row.conclusion, row.negatives, name)
             if stated_wordings.setdefault(claim_field, wording) != wording:
                 errors.append(
-                    f"{row.variant_key} {row.genotype}: different wordings for the same claim in {name}"
+                    CodedError(
+                        "conclusion_wording_conflict",
+                        f"{row.variant_key} {row.genotype}: different wordings for the same claim in {name}",
+                    )
                 )
 
     for row in variants:
@@ -246,7 +261,7 @@ def _check_variant_contigs(variants: list[VariantRow], genome_build: str) -> lis
         try:
             VariantRow.validate_chrom(chrom, genome_build=genome_build)
         except ValueError as exc:
-            errors.append(f"variants.csv: {exc}")
+            errors.append(CodedError("contig_not_in_build", f"variants.csv: {exc}"))
     return errors
 
 
@@ -424,16 +439,22 @@ def _check_build_coordinates(tables: Iterable[_CoordinateTable]) -> list[str]:
                 f"wrong in every frame — check the contig and the position together"
             )
         errors.append(
-            f"{label}: {len(found)} row(s) place a variant past the end of {chrom} on {build} "
-            f"({length:,} bp) — {explanation} ({_examples(found)})"
+            CodedError(
+                "coordinate_beyond_contig",
+                f"{label}: {len(found)} row(s) place a variant past the end of {chrom} on {build} "
+                f"({length:,} bp) — {explanation} ({_examples(found)})",
+            )
         )
     for (label, build, authored, chrom, elsewhere), found in misnamed.items():
         errors.append(
-            f"{label}: {len(found)} row(s) name contig {chrom}, which is a top-level sequence of "
-            f"{elsewhere} and of no other build this compiler knows, while the rows are recorded as "
-            f"{build}. A coordinate on it means nothing here: fix the contig, or "
-            + _build_remedy(authored, elsewhere)
-            + f" ({_examples(found)})"
+            CodedError(
+                "contig_of_other_build",
+                f"{label}: {len(found)} row(s) name contig {chrom}, which is a top-level sequence of "
+                f"{elsewhere} and of no other build this compiler knows, while the rows are recorded as "
+                f"{build}. A coordinate on it means nothing here: fix the contig, or "
+                + _build_remedy(authored, elsewhere)
+                + f" ({_examples(found)})",
+            )
         )
     return errors
 

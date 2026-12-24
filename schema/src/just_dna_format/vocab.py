@@ -1922,3 +1922,106 @@ CARRIED_WARNING_CODES: frozenset[str] = frozenset(
 #: deliberate carried decision lands here — the safe default, since claiming a finding is unclearable
 #: when it is not tells an author to stop looking at the one they could have fixed.
 ACTIONABLE_WARNING_CODES: frozenset[str] = VALID_WARNING_CODES - CARRIED_WARNING_CODES
+
+# ── What an error IS (RM378) ─────────────────────────────────────────────────────────────────────
+# `errors` on a `ValidationResult`/`CompilationResult`/`ClosureResult` is a list of sentences, and a
+# consumer grading a spec told one refusal from another by its wording (S129, S213). Each member
+# here names one refusal, so `errors_summary` can count them without a consumer parsing prose. The
+# rules are the warning codes' (RM131), unchanged: a member names the FINDING, never the function
+# that builds it; one member carries one remediation, so two sentences cleared by the same edit share
+# it and the sentence says which cell; and the set is a one-way door within the major (Principles 3
+# and 6). A code used once is fine where its fix is its own.
+#
+# **A warning raised to an error by `strict` keeps its warning code** (`ladder.LadderFinding`), so an
+# `errors_summary` key comes from either set, and the two sets share no member. `row_rejected` is
+# the one member covering pydantic's own messages: every row a row model refused, whatever the
+# column; the sentence says which column and why.
+#
+# No catch-all member, for RM131's reason: a summary with a bucket for the unclassified looks
+# complete while omitting what nobody classified. An emission site that cannot name its refusal is
+# a defect the registry guard over the source finds.
+#
+# Not in the manifest: a failed compile writes none, so no reader of a published artifact meets one.
+VALID_ERROR_CODES: frozenset[str] = frozenset(
+    {
+        # ── spec directory and module_spec.yaml ──
+        "spec_dir_missing",  # the path given is not a directory
+        "module_spec_missing",  # no module_spec.yaml in the spec directory
+        "module_spec_malformed",  # module_spec.yaml does not parse into a mapping (bad YAML, empty, a scalar)
+        "module_spec_rejected",  # a module_spec.yaml field the model refuses; the sentence names the key
+        "species_disagrees_with_build",  # `species` is not the taxon `genome_build` belongs to
+        "no_recognized_table",  # the directory holds no table kind at all
+        "studies_missing",  # variants.csv without studies.csv: grounding is mandatory
+        "table_empty",  # a table that is present with a header and no rows
+        "sidecar_two_copies",  # a sidecar present under two legal spellings; neither is preferred
+        # ── reading a CSV ──
+        "table_file_missing",  # a table the caller named is not at the path
+        "table_header_missing",  # a CSV with no header row
+        "row_extra_cells",  # a row with more values than the header has columns
+        "row_rejected",  # a row the row model refused, whatever the column
+        # ── keys and tilings ──
+        "duplicate_row_key",  # two rows under one key
+        "bin_sentinel_repeated",  # more than one `unresolved` sentinel in one bin group
+        "bins_overlap",  # two bins select a phenotype for one measurement
+        "bin_tiling_conflict",  # one bin group declares two tilings
+        # ── variants.csv and coordinates ──
+        "variant_position_inconsistent",  # one variant key at two positions
+        "variant_ref_inconsistent",  # one variant key with two reference alleles
+        "conclusion_wording_conflict",  # two wordings of one claim in one register
+        "contig_not_in_build",  # a contig the module's genome_build does not have
+        "coordinate_beyond_contig",  # a position past the end of its contig on the build
+        "contig_of_other_build",  # a contig only another build names
+        "table_emptied_by_drop",  # dropping unusable symbolic alleles would leave a table with no rows
+        # ── resolution and VRS ──
+        "rsid_withdrawn",  # dbSNP withdrew the rsID and nothing places it; fatal in both modes
+        "unresolved_positions",  # strict only: rows left without a coordinate after resolution
+        "vrs_id_mismatch",  # a stored `ga4gh:VA.` that is not the id recomputed from its row
+        "vrs_id_on_incomplete_row",  # a `vrs_id` on a row lacking the coordinate or allele it names
+        "enricher_not_installed",  # the deprecated `ensembl_cache` path needs just-dna-enricher
+        # ── injected facts, licensing and verification ──
+        "frequency_counts_impossible",  # allele/homozygote counts that cannot hold together
+        "no_sale_terms_undeclared",  # no-sale source terms with no non-commercial declaration
+        "genome_build_disagreement",  # strict only: verification.json records rows on another assembly
+        # ── the files shipped beside the parquets ──
+        "provenance_invalid",  # provenance.json does not validate
+        "provenance_unreadable",  # provenance.json could not be read
+        "ancillary_extension_unsupported",  # a logo or readme whose extension the manifest cannot carry
+        # ── the overlay (overrides.csv) ──
+        "overlay_operations_mixed",  # one key group carrying more than one operation
+        "overlay_field_stated_twice",  # one cell stated twice under two spellings of a key
+        "overlay_update_invalid",  # an update that produces a row the table refuses
+        "overlay_insert_invalid",  # an insert that does not make a valid row
+        # ── the meta-table ──
+        "meta_tier_without_scale",  # `tier` stated with no `tier_scale` in module_spec.yaml
+        "meta_rule_set_disagrees",  # the rows of one rule_set disagree on a scope column
+        "meta_phase_needs_one_gene",  # a phase rule whose matches are not in one gene
+        "meta_phase_impossible_contig",  # a phase rule on a contig where phase cannot hold
+        # ── scored models (meta.csv, model_terms.csv, pgs.csv, score_references.csv) ──
+        "score_rows_disagree",  # the rows of one model or one pgs_id disagree on a column
+        "pgs_model_bound_twice",  # one model handle binding more than one pgs_id
+        "score_identity_outcomes",  # an identity-link model with other than one outcome row
+        "score_reference_class",  # a model without exactly one reference class its versus names
+        "score_terms_missing",  # an unbound model with no terms in model_terms.csv
+        "score_term_zero_coefficient",  # coefficient 0, which means deletion only on a bound model
+        "score_identity_term_shape",  # an identity model's term stating a phenotype or a covariate
+        "score_term_phenotype_unmatched",  # a term phenotype with no non-reference outcome
+        "score_term_locus_repeated",  # two terms of one equation at one placed locus
+        "score_equation_incomplete",  # an equation without one constant and at least one locus term
+        "score_model_undeclared",  # terms or references for a model nothing declares
+        "score_field_on_bound_model",  # meta.csv states a field a bound model takes from pgs.csv
+        "score_link_not_identity",  # a reference or a Catalog binding on a model whose link is not identity
+        "score_reference_sex_chromosome",  # a referenced score with terms on X, Y or MT
+        "catalog_terms_missing",  # a bound score with no catalog_score_terms.csv rows: run `enrich`
+        "catalog_terms_wrong_build",  # Catalog terms on another source_build than the module's
+        "catalog_terms_repeated",  # catalog_score_terms.csv states one term twice
+        "score_override_unappliable",  # an authored override of a Catalog score that cannot be applied
+        "score_reference_mean_sd_unpaired",  # a reference group with a mean and no sd, or the reverse
+        "score_reference_quantiles_decreasing",  # reference quantiles that decrease with the level
+        # ── closure ──
+        "closure_spec_invalid",  # `close` refused: the spec does not validate
+    }
+)
+
+#: Members of `VALID_ERROR_CODES` nothing emits any more, each with the reason, the shape
+#: `RETIRED_WARNING_CODES` has (RM313). A retired code stays a member, because removing one is major.
+RETIRED_ERROR_CODES: dict[str, str] = {}

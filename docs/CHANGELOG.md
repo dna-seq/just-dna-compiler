@@ -41,6 +41,18 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM378: every error carries a code, and `errors_summary` counts them (a minor, for 0.14)
+
+`ValidationResult`, `CompilationResult` and `ClosureResult` gain `errors_summary`, `errors` counted by
+code: complete, or empty for a caller passing plain strings, never partial. Each error is a
+`findings.CodedError` naming a member of the new closed `vocab.VALID_ERROR_CODES`; a warning that
+`strict` raises to an error keeps its warning code. The messages are unchanged, and the three refusals
+published by phrase (S129, S213) carry the codes their tables name: `unresolved_positions`,
+`genome_build_disagreement`, `catalog_terms_missing`. Not in the manifest. The CLI prints
+`error codes: …` after the error lines. New: `CodedError`, `CodedRefusal`, `restate_error`,
+`error_code`, `classify_errors`, `RETIRED_ERROR_CODES`. The code table is
+[COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378).
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the

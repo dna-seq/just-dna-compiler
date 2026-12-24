@@ -10,7 +10,7 @@ from pathlib import Path
 
 from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import MeasureBinRow, format_group_key, validate_bins
-from just_dna_format.findings import CodedWarning, restate
+from just_dna_format.findings import CodedError, CodedRefusal, CodedWarning, restate
 from just_dna_format.keys import key_text, key_variant, row_key
 from just_dna_format.layout import DERIVED_SUBDIR, VERIFICATION_JSON, sidecar_spellings
 from just_dna_format.manifest import DiplotypeCounts
@@ -728,10 +728,11 @@ def _validate_table_kind(
         # so a wider block would file a missing warning code as a bin-overlap refusal on the table,
         # which is both a false diagnosis and a silencing of the one failure the codes exist to make
         # loud. Two `ValueError`s, one meaning each, kept apart by scope rather than by inspection.
+        # Since RM378 the refusal is a `CodedRefusal` naming which of its two refusals it is.
         try:
             bin_findings = validate_bins(bins)
-        except ValueError as exc:
-            errors.append(f"{csv_name}: {exc}")
+        except CodedRefusal as exc:
+            errors.append(exc.error.restated(f"{csv_name}: {exc}"))
             bin_findings = []
         # `restate`, not an f-string: the prefix would otherwise strip the code `validate_bins` named
         # — the three tiling/coverage findings are not one kind.
@@ -746,9 +747,12 @@ def _validate_table_kind(
         for group, count in sentinels.items():
             if count > 1:
                 errors.append(
-                    f"{csv_name}: {count} unresolved sentinel rows for key "
-                    f"{format_group_key(group)} — a consumer selects one when a measurement is "
-                    f"absent, so at most one is allowed"
+                    CodedError(
+                        "bin_sentinel_repeated",
+                        f"{csv_name}: {count} unresolved sentinel rows for key "
+                        f"{format_group_key(group)} — a consumer selects one when a measurement is "
+                        f"absent, so at most one is allowed",
+                    )
                 )
 
     keyfn = _TABLE_DUPE_KEYS.get(model)
@@ -771,7 +775,7 @@ def _validate_table_kind(
             if same_row(r, earlier) is not None:
                 if duplicate_indices is not None:
                     duplicate_indices.add(index)
-                errors.append(f"{csv_name}: duplicate row for key {key}")
+                errors.append(CodedError("duplicate_row_key", f"{csv_name}: duplicate row for key {key}"))
             elif not key_is_canonical(model):
                 twins = canonical.setdefault(row_key(r, _key_fields(r)), [])
                 first = same_row(r, twins)

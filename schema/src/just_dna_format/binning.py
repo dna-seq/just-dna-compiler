@@ -148,7 +148,7 @@ from typing import ClassVar, NamedTuple
 from pydantic import Field, field_validator, model_validator
 
 from just_dna_format.base import Companion, ConclusionRegisters, since, stamped_identity_field, vocabulary
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedRefusal, CodedWarning
 from just_dna_format.spec import CitationPair, validate_pmid_cell
 from just_dna_format.spelling import ChromCell
 from just_dna_format.vocab import check_vocab, validate_finite
@@ -1127,11 +1127,12 @@ def validate_bins(rows: Sequence[MeasureBinRow]) -> list[str]:
         tiling = resolve_tiling(grp)
         if tiling.disagreement is not None:
             first, second = tiling.disagreement
-            raise ValueError(
+            raise CodedRefusal(
+                "bin_tiling_conflict",
                 f"conflicting measure_tiling for key {shown_key}: the rows of one bin group are "
                 f"read under one tiling and these declare two, got {first!r} and {second!r} "
                 f"(leave the column empty on the rows that do not state it — empty means the "
-                f"kind's default, not a third answer)"
+                f"kind's default, not a third answer)",
             )
         dense = tiling.value == "continuous"
         if tiling.inferred and tiling.fractional is not None:
@@ -1160,9 +1161,10 @@ def validate_bins(rows: Sequence[MeasureBinRow]) -> list[str]:
             prev_lo, prev_hi = spans[i - 1]
             lo, hi = spans[i]
             if lo < prev_hi or (lo == prev_hi and not dense):
-                raise ValueError(
+                raise CodedRefusal(
+                    "bins_overlap",
                     f"overlapping bins for key {shown_key}: [{prev_lo}, {prev_hi}] and "
-                    f"[{lo}, {hi}] both select a phenotype for a measurement in the overlap"
+                    f"[{lo}, {hi}] both select a phenotype for a measurement in the overlap",
                 )
             if lo == prev_lo:
                 # Equal *lower* bounds, which the boundary rule cannot resolve: it selects the greatest
@@ -1171,10 +1173,11 @@ def validate_bins(rows: Sequence[MeasureBinRow]) -> list[str]:
                 # have tripped `lo < prev_hi` above) — e.g. `[0.1, 0.1]` beside `[0.1, 0.3]`, where a
                 # measurement of exactly 0.1 has two answers and no rule to pick between them. That is
                 # an ambiguous selection, so it refuses like any other overlap rather than warning.
-                raise ValueError(
+                raise CodedRefusal(
+                    "bins_overlap",
                     f"bins with the same lower bound for key {shown_key}: [{prev_lo}, {prev_hi}] and "
                     f"[{lo}, {hi}] both start at {lo}, so a measurement of {lo} selects two phenotypes "
-                    f"and the shared-endpoint rule (the higher bin owns it) cannot separate them"
+                    f"and the shared-endpoint rule (the higher bin owns it) cannot separate them",
                 )
             hole = lo - prev_hi
             # One step wide is not a hole on a grid, and any hole at all is one on a dense axis. The

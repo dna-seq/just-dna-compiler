@@ -41,7 +41,7 @@ from typing import NamedTuple, Protocol, runtime_checkable
 import polars as pl
 from just_dna_format.alleles import split_genotype
 from just_dna_format.base import DEFAULT_GENOME_BUILD
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.keys import KeyPart, cell_key, key_variant
 from just_dna_format.manifest import MetaSelectorCount
 from just_dna_format.meta import (
@@ -466,9 +466,12 @@ def meta_scale_errors(rows: list[MetaRow], tier_scale: str | None) -> list[str]:
     if not tiered or tier_scale:
         return []
     return [
-        f"{META_CSV} states `tier` on line(s) {tiered} and module_spec.yaml names no `tier_scale` — a "
-        f"tier with no scale beside it is a grade nobody can read. Name the scale once in "
-        f"module_spec.yaml as `tier_scale:` (free text, e.g. the rubric your README defines)."
+        CodedError(
+            "meta_tier_without_scale",
+            f"{META_CSV} states `tier` on line(s) {tiered} and module_spec.yaml names no `tier_scale` — a "
+            f"tier with no scale beside it is a grade nobody can read. Name the scale once in "
+            f"module_spec.yaml as `tier_scale:` (free text, e.g. the rubric your README defines).",
+        )
     ]
 
 
@@ -544,7 +547,11 @@ def build_meta(
                 continue
             value = cell_key(MetaRow, name, getattr(row, name))
             if set_values.setdefault((rule_handle, name), value) != value:
-                errors.append(f"meta.csv rule_set {row.rule_set!r} disagrees on {name}.")
+                errors.append(
+                    CodedError(
+                        "meta_rule_set_disagrees", f"meta.csv rule_set {row.rule_set!r} disagrees on {name}."
+                    )
+                )
 
     by_key: dict[str, dict[str | None, list[int]]] = {}
     alleles_by_row = _model_rows(tables.get("allele_function", ()), AlleleFunctionRow)
@@ -655,9 +662,19 @@ def build_meta(
                 if contig is not None:
                     incompatible.add(contig)
             if len(genes) != 1 or None in genes:
-                errors.append(f"meta.csv line {_line(index)}: phase requires one gene across all matches.")
+                errors.append(
+                    CodedError(
+                        "meta_phase_needs_one_gene",
+                        f"meta.csv line {_line(index)}: phase requires one gene across all matches.",
+                    )
+                )
             for contig in sorted(incompatible):
-                errors.append(f"meta.csv line {_line(index)}: phase cannot hold on {contig}.")
+                errors.append(
+                    CodedError(
+                        "meta_phase_impossible_contig",
+                        f"meta.csv line {_line(index)}: phase cannot hold on {contig}.",
+                    )
+                )
             counted_alleles[index] = targets
         elif row.min_count is not None and "variants.csv" not in not_fully_read:
             distinct = {

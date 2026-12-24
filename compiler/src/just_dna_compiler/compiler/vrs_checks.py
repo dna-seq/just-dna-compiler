@@ -3,7 +3,7 @@
 import re
 
 from just_dna_format.alleles import is_symbolic_allele, is_unobservable_allele
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.vrs import (
     VRS_SPEC_VERSION,
@@ -125,9 +125,12 @@ def _verify_vrs_ids(resolution_rows: list[ResolutionRow]) -> tuple[list[str], li
                 message = f"{where}: vrs_id {vrs_id} could not be verified — {reason}"
                 if blame == _BLAME_ROW:
                     errors.append(
-                        f"{message}. An id recorded against nothing to check it with is a "
-                        f"contradiction in the table, not a limit of this tier: resolve the row, or "
-                        f"drop the vrs_id."
+                        CodedError(
+                            "vrs_id_on_incomplete_row",
+                            f"{message}. An id recorded against nothing to check it with is a "
+                            f"contradiction in the table, not a limit of this tier: resolve the row, or "
+                            f"drop the vrs_id.",
+                        )
                     )
                 else:
                     carried.setdefault(reason or "", []).append(where)
@@ -137,9 +140,12 @@ def _verify_vrs_ids(resolution_rows: list[ResolutionRow]) -> tuple[list[str], li
                     group[1][0] += 1
                     continue
                 errors.append(
-                    f"{where}: stored vrs_id {vrs_id} does not match the id recomputed "
-                    f"from {row.chrom}:{row.start} {row.ref}>{alt} ({recomputed}) — a substitution's "
-                    f"id is deterministic here, so this is corruption, not a difference of opinion."
+                    CodedError(
+                        "vrs_id_mismatch",
+                        f"{where}: stored vrs_id {vrs_id} does not match the id recomputed "
+                        f"from {row.chrom}:{row.start} {row.ref}>{alt} ({recomputed}) — a substitution's "
+                        f"id is deterministic here, so this is corruption, not a difference of opinion.",
+                    )
                 )
     return errors, _carried_vrs_warnings(carried) + _other_version_warnings(other_version)
 

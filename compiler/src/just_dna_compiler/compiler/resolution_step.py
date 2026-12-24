@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from just_dna_format.base import DEFAULT_GENOME_BUILD
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning, restate_error
 from just_dna_format.keys import key_rsid, key_variant
 from just_dna_format.overrides import OverrideRow, apply_overrides, update_targets
 from just_dna_format.resolution import ResolutionRow
@@ -240,8 +240,8 @@ def resolve_variants(
         strict_refusals, warnings = outcome.channels(strict=strict)
         return ResolvedVariants(
             variants=outcome.variants,
-            refusals=[f"resolution: {e}" for e in outcome.errors]
-            + [f"strict resolution: {e}" for e in strict_refusals],
+            refusals=[restate_error(e, f"resolution: {e}") for e in outcome.errors]
+            + [restate_error(e, f"strict resolution: {e}") for e in strict_refusals],
             warnings=warnings,
             expanded_keys=outcome.expanded_keys,
             expanded_rows=outcome.expanded_rows,
@@ -279,7 +279,7 @@ def identity_after_resolution(variants: list[VariantRow], genome_build: str) -> 
     """
     cross_errors, _ = _cross_validate_variants(variants)
     build_errors = _check_build_coordinates([_CoordinateTable("variants.csv", genome_build, True, variants)])
-    return [f"post-resolution: {e}" for e in [*cross_errors, *build_errors]]
+    return [restate_error(e, f"post-resolution: {e}") for e in [*cross_errors, *build_errors]]
 
 
 def ploidy_after_resolution(
@@ -439,8 +439,11 @@ def unplaced_refusal(
         else:
             causes.append(words.format(count=count, examples=examples))
     return [
-        f"strict compile: {len(unresolved)} variant(s) have unresolved genomic "
-        f"positions after resolution: {_examples(unresolved)}. A partial artifact would not be "
-        f"byte-reproducible; {' '.join(causes)} "
-        "Compiling without strict publishes these rows unplaced. That is an author's choice, not a fix."
+        CodedError(
+            "unresolved_positions",
+            f"strict compile: {len(unresolved)} variant(s) have unresolved genomic "
+            f"positions after resolution: {_examples(unresolved)}. A partial artifact would not be "
+            f"byte-reproducible; {' '.join(causes)} "
+            "Compiling without strict publishes these rows unplaced. That is an author's choice, not a fix.",
+        )
     ]

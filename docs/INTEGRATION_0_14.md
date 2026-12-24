@@ -84,6 +84,78 @@ leaves the taxon unknown. Withhold a species-specific match in that case.
 
 | `VALID_QUOTE_SOURCE` (field binding `quote_source`, RM496) | `supplement` |
 
+**RM378's error codes are a new closed set, but no published field carries them.** `errors_summary` is a
+field of the compiler's result models only, and a refused compile writes no manifest, so no reader of a
+manifest, a spec or a verification document meets one. The rows below are listed because the set is
+closed: a host that validates `errors_summary` keys against an older `just-dna-format` has no such set.
+
+| Closed vocabulary and field binding | New member |
+| --- | --- |
+| `VALID_ERROR_CODES` (RM378) | `spec_dir_missing` |
+| `VALID_ERROR_CODES` (RM378) | `module_spec_missing` |
+| `VALID_ERROR_CODES` (RM378) | `module_spec_malformed` |
+| `VALID_ERROR_CODES` (RM378) | `module_spec_rejected` |
+| `VALID_ERROR_CODES` (RM378) | `species_disagrees_with_build` |
+| `VALID_ERROR_CODES` (RM378) | `no_recognized_table` |
+| `VALID_ERROR_CODES` (RM378) | `studies_missing` |
+| `VALID_ERROR_CODES` (RM378) | `table_empty` |
+| `VALID_ERROR_CODES` (RM378) | `sidecar_two_copies` |
+| `VALID_ERROR_CODES` (RM378) | `table_file_missing` |
+| `VALID_ERROR_CODES` (RM378) | `table_header_missing` |
+| `VALID_ERROR_CODES` (RM378) | `row_extra_cells` |
+| `VALID_ERROR_CODES` (RM378) | `row_rejected` |
+| `VALID_ERROR_CODES` (RM378) | `duplicate_row_key` |
+| `VALID_ERROR_CODES` (RM378) | `bin_sentinel_repeated` |
+| `VALID_ERROR_CODES` (RM378) | `bins_overlap` |
+| `VALID_ERROR_CODES` (RM378) | `bin_tiling_conflict` |
+| `VALID_ERROR_CODES` (RM378) | `variant_position_inconsistent` |
+| `VALID_ERROR_CODES` (RM378) | `variant_ref_inconsistent` |
+| `VALID_ERROR_CODES` (RM378) | `conclusion_wording_conflict` |
+| `VALID_ERROR_CODES` (RM378) | `contig_not_in_build` |
+| `VALID_ERROR_CODES` (RM378) | `coordinate_beyond_contig` |
+| `VALID_ERROR_CODES` (RM378) | `contig_of_other_build` |
+| `VALID_ERROR_CODES` (RM378) | `table_emptied_by_drop` |
+| `VALID_ERROR_CODES` (RM378) | `rsid_withdrawn` |
+| `VALID_ERROR_CODES` (RM378) | `unresolved_positions` |
+| `VALID_ERROR_CODES` (RM378) | `vrs_id_mismatch` |
+| `VALID_ERROR_CODES` (RM378) | `vrs_id_on_incomplete_row` |
+| `VALID_ERROR_CODES` (RM378) | `enricher_not_installed` |
+| `VALID_ERROR_CODES` (RM378) | `frequency_counts_impossible` |
+| `VALID_ERROR_CODES` (RM378) | `no_sale_terms_undeclared` |
+| `VALID_ERROR_CODES` (RM378) | `genome_build_disagreement` |
+| `VALID_ERROR_CODES` (RM378) | `provenance_invalid` |
+| `VALID_ERROR_CODES` (RM378) | `provenance_unreadable` |
+| `VALID_ERROR_CODES` (RM378) | `ancillary_extension_unsupported` |
+| `VALID_ERROR_CODES` (RM378) | `overlay_operations_mixed` |
+| `VALID_ERROR_CODES` (RM378) | `overlay_field_stated_twice` |
+| `VALID_ERROR_CODES` (RM378) | `overlay_update_invalid` |
+| `VALID_ERROR_CODES` (RM378) | `overlay_insert_invalid` |
+| `VALID_ERROR_CODES` (RM378) | `meta_tier_without_scale` |
+| `VALID_ERROR_CODES` (RM378) | `meta_rule_set_disagrees` |
+| `VALID_ERROR_CODES` (RM378) | `meta_phase_needs_one_gene` |
+| `VALID_ERROR_CODES` (RM378) | `meta_phase_impossible_contig` |
+| `VALID_ERROR_CODES` (RM378) | `score_rows_disagree` |
+| `VALID_ERROR_CODES` (RM378) | `pgs_model_bound_twice` |
+| `VALID_ERROR_CODES` (RM378) | `score_identity_outcomes` |
+| `VALID_ERROR_CODES` (RM378) | `score_reference_class` |
+| `VALID_ERROR_CODES` (RM378) | `score_terms_missing` |
+| `VALID_ERROR_CODES` (RM378) | `score_term_zero_coefficient` |
+| `VALID_ERROR_CODES` (RM378) | `score_identity_term_shape` |
+| `VALID_ERROR_CODES` (RM378) | `score_term_phenotype_unmatched` |
+| `VALID_ERROR_CODES` (RM378) | `score_term_locus_repeated` |
+| `VALID_ERROR_CODES` (RM378) | `score_equation_incomplete` |
+| `VALID_ERROR_CODES` (RM378) | `score_model_undeclared` |
+| `VALID_ERROR_CODES` (RM378) | `score_field_on_bound_model` |
+| `VALID_ERROR_CODES` (RM378) | `score_link_not_identity` |
+| `VALID_ERROR_CODES` (RM378) | `score_reference_sex_chromosome` |
+| `VALID_ERROR_CODES` (RM378) | `catalog_terms_missing` |
+| `VALID_ERROR_CODES` (RM378) | `catalog_terms_wrong_build` |
+| `VALID_ERROR_CODES` (RM378) | `catalog_terms_repeated` |
+| `VALID_ERROR_CODES` (RM378) | `score_override_unappliable` |
+| `VALID_ERROR_CODES` (RM378) | `score_reference_mean_sd_unpaired` |
+| `VALID_ERROR_CODES` (RM378) | `score_reference_quantiles_decreasing` |
+| `VALID_ERROR_CODES` (RM378) | `closure_spec_invalid` |
+
 Upgrade format before reading new specs or warnings. Older `MetaRow` readers forbid
 unknown fields and refuse `rule_set`, `rule_rank`, `otherwise`, `min_count`, `phase` and
 `call_floor`. For RM653 part 2, read `call_floor` in `meta.parquet` only if the column
@@ -157,6 +229,8 @@ A program that branches on one of these meets a value it did not know. No manife
 | `verification.ran(..., missing_ref_count=...)`, `verification.skipped(..., missing_ref_count=...)` (RM592) | enricher | Pass the count from `RefCheck` only for `reference_allele`. |
 
 | `cpic.recommendation_score(row, gene)` (RM642) | enricher | The requested gene's activity score as trimmed text, or `None` for a missing or blank entry. |
+| `ValidationResult.errors_summary`, `CompilationResult.errors_summary`, `ClosureResult.errors_summary` (RM378) | compiler | `errors` counted by code, summing to `len(errors)`, or empty for plain strings. Keys come from `VALID_ERROR_CODES`, or from `VALID_WARNING_CODES` for a warning `strict` raised to an error. Not in the manifest. |
+| `findings.CodedError`, `findings.CodedRefusal`, `findings.restate_error`, `findings.error_code`, `findings.classify_errors`, `vocab.VALID_ERROR_CODES`, `vocab.RETIRED_ERROR_CODES` (RM378) | format | A coded error sentence (a `str`), a `ValueError` carrying one, the restating route, the code of either kind of coded sentence, and the summary derivation. The table is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378). `pgs.scoring_digest` and `binning.validate_bins` now raise `CodedRefusal`, still a `ValueError`. |
 
 | `ExpressionError.result` (RM665) | enricher | When a plan or query lacks an Atlas client, read the interval, cost estimates and warnings from this `ExpressionResult`. `planned` stays false. Other errors leave `result` at `None`. |
 
@@ -334,6 +408,11 @@ after the edit. A human module published before 0.14 already reads as human and 
 
 Modules published before 0.14 read as human whatever their build. Human modules need no edit.
 If an author adds `species` to a closed module, ask them to run `close` again after the edit.
+
+A host grading a spec can key on `errors_summary` instead of an error's wording (RM378, S129, S213). The
+three published phrases keep working and carry `unresolved_positions`, `genome_build_disagreement` and
+`catalog_terms_missing`. A host validating the keys reads `VALID_ERROR_CODES` from the format it pins,
+plus `VALID_WARNING_CODES` for a warning `strict` raised to an error.
 
 ## Per-consumer check / change lists
 

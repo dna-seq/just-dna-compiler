@@ -1299,6 +1299,16 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   code, and only a run over every reference example proves every *message that arrives* still carries
   one.
 
+  **RM378 put the same on `errors`**, and the boundary bit there too: `compile_module` and `close_module`
+  return the pre-flight's errors, which pydantic has already made plain, so each passes the pre-flight's
+  `errors_summary` beside them. One shape was new. A helper's `ValueError` caught by a caller that adds
+  a table prefix (`validate_bins` under `_validate_table_kind`, the Catalog terms under `_check_scores`)
+  met refusals with different remediations, so the catch site could not name a code without reading the
+  words. The raiser names it (`findings.CodedRefusal`, still a `ValueError`) and the catch narrows to
+  it, so an unrelated `ValueError` is no longer filed as a table refusal. The walk in
+  `test_error_codes.py` seeds producers only from a call that IS the sentence: walking every call nested
+  in an f-string made each fragment helper (`_examples`, `_build_remedy`) a producer of "uncoded" text.
+
 - `@suppression-counts-the-overlay-not-the-effect` — **A record of a correction must be counted over
   the correction, never over what it removed (RM124 × RM131).** `suppress` was the one overlay
   operation whose effect left no trace in the build product: the row is simply absent, and a consumer

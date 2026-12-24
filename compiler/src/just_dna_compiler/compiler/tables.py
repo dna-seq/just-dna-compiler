@@ -27,7 +27,7 @@ from just_dna_format.binning import ActivityPhenotypeRow, CopyNumberRow, Heterop
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.consequences import ConsequenceRow
 from just_dna_format.expression import ExpressionEffectRow
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
@@ -183,19 +183,27 @@ def _reference_group_errors(rows: Sequence[ScoreReferenceRow]) -> list[str]:
     groups: dict[RowKey, list[ScoreReferenceRow]] = defaultdict(list)
     for row in rows:
         groups[row_key(row, ("model", "ancestry", "cohort"))].append(row)
-    errors = []
+    errors: list[str] = []
     for group, members in groups.items():
         label = f"{SCORE_REFERENCES_CSV} (model, ancestry, cohort) {group}"
         statistics = {r.statistic for r in members}
         if ("mean" in statistics) != ("sd" in statistics):
             present = "mean" if "mean" in statistics else "sd"
-            errors.append(f"{label}: mean and sd must occur together; only {present} is present.")
+            errors.append(
+                CodedError(
+                    "score_reference_mean_sd_unpaired",
+                    f"{label}: mean and sd must occur together; only {present} is present.",
+                )
+            )
         quantiles = sorted((r.level, r.value) for r in members if r.level is not None)
         for (lo, a), (hi, b) in zip(quantiles, quantiles[1:], strict=False):
             if a > b:
                 errors.append(
-                    f"{label}: quantile value must be non-decreasing; level {lo} gives {a}, "
-                    f"level {hi} gives {b}."
+                    CodedError(
+                        "score_reference_quantiles_decreasing",
+                        f"{label}: quantile value must be non-decreasing; level {lo} gives {a}, "
+                        f"level {hi} gives {b}.",
+                    )
                 )
                 break
     return errors
@@ -639,7 +647,7 @@ def _locate_sidecar(spec_dir: Path, csv_name: str) -> tuple[Path | None, list[st
     try:
         path = resolve_sidecar(spec_dir, csv_name)
     except SidecarCollision as exc:
-        return None, [], [str(exc)]
+        return None, [], [CodedError("sidecar_two_copies", str(exc))]
     if path is None:
         return None, [], []
     notice = deprecation_notice(path, csv_name, shown_as=str(path.relative_to(spec_dir)))

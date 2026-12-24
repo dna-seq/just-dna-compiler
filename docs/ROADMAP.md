@@ -1571,7 +1571,20 @@ has a warning code, which is dropped on the error path today, so part of this is
    model, a classification axis under P5, which the reporter named as the reason it might be wrong. With
    codes, each consumer draws its own line.
 
-**Residuals** none yet.
+**Built (2026-12-24, on the 0.14 branch)**, by [PROPOSAL_0_14_PT2 § 7](proposals/PROPOSAL_0_14_PT2.md), which wins
+over the open questions above. Question 1 took its default: `row_rejected` names every row a model
+refused, so the summary is never partial. Question 3 stays refused. `errors_summary` sits beside
+`warnings_summary` on the three result types, summing to `len(errors)` or empty. It is not in the
+manifest. Each error is a `CodedError` over the closed `VALID_ERROR_CODES`;
+a strict-raised warning keeps its warning code, and the two sets share no member. A helper's refusal
+caught by a caller is a `CodedRefusal`, a `ValueError` subclass. `test_error_codes.py` walks every
+error site (none uncoded, as an equality), holds the named codes equal to the vocabulary, reaches every
+code in a test and holds COMPILER.md's table equal to it. The code table is in
+[COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378), for the pm's read before the merge.
+
+**Residuals** to file: a `features/` scenario per error code (the corpus walks `VALID_WARNING_CODES`
+only, and widening its scope is a corpus decision); the error sites the other 0.14 builds add, which the
+walk refuses until each names a code.
 
 ## RM28 — Meta-conclusions (the predicate half)
 

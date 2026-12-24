@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedRefusal, CodedWarning
 from just_dna_format.integrity import catalog_score_term_signature, fact_signature
 from just_dna_format.keys import KeyAllele, RowKey, key_allele, key_compared, key_rsid, key_text, row_key
 from just_dna_format.manifest import BoundScore, Scoring
@@ -163,8 +163,9 @@ def _effective_terms(
             dict(zip(_EFFECTIVE_FIELDS, row_key(row, _EFFECTIVE_FIELDS), strict=True))
         )
         if term.effect_allele in by_place[place]:
-            raise ValueError(
-                f"repeated locus {place} with effect allele {term.effect_allele} in catalog_score_terms.csv"
+            raise CodedRefusal(
+                "catalog_terms_repeated",
+                f"repeated locus {place} with effect allele {term.effect_allele} in catalog_score_terms.csv",
             )
         by_place[place][term.effect_allele] = term
         if needs_ids and term.rsid is not None:
@@ -175,28 +176,40 @@ def _effective_terms(
     redundant = 0
     for edit in edits:
         if edit.covariate is not None or edit.phenotype is not None:
-            raise ValueError("an identity score takes only locus terms with no phenotype")
+            raise CodedRefusal(
+                "score_override_unappliable", "an identity score takes only locus terms with no phenotype"
+            )
         place = _locus(edit)
         if len(place) == 1 and edit.rsid is not None:
             matches = by_id.get(key_rsid(edit.rsid), set())
             if len(matches) > 1:
-                raise ValueError(f"unplaced rsID {edit.rsid} matches {len(matches)} Catalog loci")
+                raise CodedRefusal(
+                    "score_override_unappliable",
+                    f"unplaced rsID {edit.rsid} matches {len(matches)} Catalog loci",
+                )
             if matches:
                 place = next(iter(matches))
         if edit.effect_allele is None:
-            raise ValueError("a locus term requires effect_allele to say which allele is counted")
+            raise CodedRefusal(
+                "score_override_unappliable",
+                "a locus term requires effect_allele to say which allele is counted",
+            )
         counted = key_allele("effect_allele", edit.effect_allele)
         alleles = by_place[place]
         if len(alleles) > 1 and counted not in alleles:
             site = ":".join(map(str, place))
-            raise ValueError(
+            raise CodedRefusal(
+                "score_override_unappliable",
                 f"override effect allele {counted} cannot match: "
-                f"{site} has {len(alleles)} base effect alleles: {_examples(sorted(alleles))}"
+                f"{site} has {len(alleles)} base effect alleles: {_examples(sorted(alleles))}",
             )
         allele = next(iter(alleles)) if len(alleles) == 1 else counted
         target = (place, allele)
         if target in replacements:
-            raise ValueError(f"repeated locus {place} for effect allele {target[1]} in authored overrides")
+            raise CodedRefusal(
+                "score_override_unappliable",
+                f"repeated locus {place} for effect allele {target[1]} in authored overrides",
+            )
         original = alleles.get(allele)
         if edit.coefficient == 0:
             replacements[target] = None
@@ -277,20 +290,30 @@ def _check_scores(
             label = f"Bound model {model!r} ({binding.pgs_id})"
             if not rows:
                 result.errors.append(
-                    f"{label} needs catalog_score_terms.csv rows. Run the enricher's PGS terms pass."
+                    CodedError(
+                        "catalog_terms_missing",
+                        f"{label} needs catalog_score_terms.csv rows. Run the enricher's PGS terms pass.",
+                    )
                 )
                 continue
             if any(row.source_build != build for row in rows):
-                result.errors.append(f"{label} needs catalog_score_terms.csv source_build {build}.")
+                result.errors.append(
+                    CodedError(
+                        "catalog_terms_wrong_build",
+                        f"{label} needs catalog_score_terms.csv source_build {build}.",
+                    )
+                )
                 continue
             if outcome and outcome.link != "identity":
-                result.errors.append(f"{label} requires link identity.")
+                result.errors.append(
+                    CodedError("score_link_not_identity", f"{label} requires link identity.")
+                )
                 continue
             try:
                 digest = scoring_digest(rows)
                 by_site, redundant = _effective_terms(rows, edits)
-            except ValueError as exc:
-                result.errors.append(f"{label}: {exc}")
+            except CodedRefusal as exc:
+                result.errors.append(exc.error.restated(f"{label}: {exc}"))
                 continue
             errors, warnings = _digest_findings(binding, digest, strict)
             result.errors.extend(errors)
@@ -321,7 +344,12 @@ def _check_scores(
                     )
                 )
             elif ref_counts[model] and any(t.chrom in {"X", "Y", "MT"} for t in effective):
-                result.errors.append(f"{label}: sex and X dosage coding have no reference columns yet.")
+                result.errors.append(
+                    CodedError(
+                        "score_reference_sex_chromosome",
+                        f"{label}: sex and X dosage coding have no reference columns yet.",
+                    )
+                )
             shared_sites = sum(len(alleles) > 1 for alleles in by_site.values())
             if shared_sites:
                 result.warnings.append(
