@@ -34,6 +34,9 @@ tests then test and build fixes in parallel, rinse repeat". Full forward: build 
   RM266 (21335023; **at RM669's merge wire `open_positions=[_OpenPosition(...)]` into both call sites**, validate.py
   `_diplotype_ambiguities(...)` and pipeline.py, from RM669's rows after the fill, refused rows left out).
   codex-build.sh now syncs the extras each worktree's own ci.yml names (e0401a29; main has none).
+  Then RM677 (9d6b61fd), RM671 (7fc6ee96, green live 5 runs; residuals to file: no time-limit flag; two archives
+  answering 200 non-ZIP), RM609's pass (78f07859). **D38** (the person): no database building here; RM683 is part 1
+  only. **RM685 now 0.14 and holds the cut** (building, Opus, `.worktrees/014-rm685`); RM686 is 0.15.
   **RM608 built (547b9c95), held until RM607 lands**: then merge RM607, merge RM608, and point RM608's seam
   (`gwas_draft.open_gwas_lane`, `_ParquetLane`, `_LaneClient`, `GwasLane.pass_client`) at RM607's real reader
   (`_read_catalog`); reconcile `enrich_gwas(rsids=...)` (RM607's reviewer told to use RM608's exact signature). RM608's
