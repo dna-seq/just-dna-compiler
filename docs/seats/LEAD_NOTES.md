@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -36,11 +36,13 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   after rm668, then 014-rm533 (at landing: RM673's status line, `**Residuals** RM674, RM677`; Q1 left, the lead's call).
   A precheck at 10:30 (`data/interim/precheck-014/`) found guard tests and lint/format/keytypes/mypy green on all
   eleven before rm594 landed. **Expect reds like rm594's and pgs's: walked registries a build added to without naming.**
-- **RM678 (0.13.2, main): Codex build done, unreviewed.** `.worktrees/0132-rm678` (branch build/0132-rm678, off main):
-  pipeline.py, validate.py, CHANGELOG, COMPILER, ROADMAP, new `compiler/tests/test_uncarried_files.py`; its report
-  `data/interim/codex-out/0132-rm678/codex-build.txt` names one residual (the `_KNOWN_SPEC_FILES` comment in
-  table_checks.py). Read the diff against RM678's decision (an info line in `ValidationResult.info` and the compiler's
-  info log, no new public name), run its tests, commit, accept after the 0.14 queue's current run, land on main.
+- **RM678 (0.13.2, main): reviewed and fixed by the lead, uncommitted at 15:10 UTC** in `.worktrees/0132-rm678`
+  (raw build 56d4eafe): roster uncapped (Codex capped it at three), hidden files left out, the S16 contract paragraph
+  restored in COMPILER, the `_KNOWN_SPEC_FILES` comment fixed (Residuals none), test for >3 strays; 12 tests green and
+  three mutations red; CLI probe: `compile` prints no INFO line (pm told, 654718488). Compiler suite + mypy + ruff ran
+  to `scratchpad/rm678-*.log`. If green: commit, accept after rm652's run, land on main.
+- **RM663 (0.14, tests only): Codex build running** since ~15:12 UTC in `.worktrees/014-rm663` (off origin/0.14); the
+  item file carries main's VCF_PHASING § 2 "The 17 cases" subsection, which 0.14 lacks, to copy in verbatim.
 - **Sized by the pm 2026-12-24 (821cc4f0):** RM671 0.14 and **holds the cut** (one live run per supplement route,
   after rm496 lands); RM663 0.14, tests only, does not hold; RM670 0.16; RM678 0.13.2. Earlier: RM665, RM668, RM669 0.14.
 - **just-dna-lite's trial report on the 0.14 preview** (242dc246, ten findings, 654704844 via genie's desk secretary)
