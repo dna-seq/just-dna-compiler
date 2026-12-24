@@ -232,7 +232,7 @@ Open, in order:
    (02:00 UTC):** read desk #957 and #996 for any word; then post #957's two drafts (#59 as closing comment, closing it
    as a duplicate; #55) and #996's three (#60, #61, #62) with `gh issue comment`, record each with
    `post.py --issue N --upstream URL`, take both items. A background timer was set in this session; a new holder acts
-   from this line. #996 needed `--override`: ask.py's not-a-question filter refuses this pattern (to file on the kit).
+   from this line. #996 needed `--override`: ask.py's not-a-question filter refuses this pattern; filed as kit #1801.
 0bf. **lite asked ETAs 2026-12-24** (654690230): the lead's (654690959) relayed (654691171): rm652 on 0.14 ~15:30 UTC,
    rm667 ~17:30 UTC, 242dc246 still fine; 0.14.0 no earlier than ~12-29, likely early January. **Owed:** send lite the
    species-merge commit when the lead posts it. The pm took the lead's 0.14.0 estimate as the one answer (654693636);
