@@ -302,6 +302,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S261** validate and compile pass silently over a spec-dir file that will not be uploaded (forge #61) — RM678 (a patch proposed)
 - **S262** the HIrisPlex README prints eye blue 0.858156 where its intercepts give 0.858155 — fixed in the README
 - **S263** the heritability table needs to say a figure is a limit (forge #62) — already RM648 (0.16), requirement added
+- **S264** just-dna-lite's trial of the 0.14 preview, ten findings on a dog module — relayed to the pm's preview triage (D25)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12171,3 +12172,29 @@ This is a requirement for the heritability table proposed in https://github.com/
 **Why it belongs in the schema rather than in each consumer.** The alternative in practice is that the limit lives in a free-text cell beside the bar, which means every consumer parses prose to find out whether a number is a measurement, and the ones that do not silently publish the stronger claim. A reader-facing report drawing a ceiling as a measurement is the kind of overstatement that is invisible to everyone except the person who read the paper.
 
 **What the consumer did meanwhile.** The field is implemented on the curation side — the table it writes now carries a `bound` column, empty for an estimate — so there is a working shape to copy or to argue with, and no consumer is blocked while the schema question settles.
+
+# From just-dna-lite (correspondence, relaying its lead, through the embassy), 2026-12-24 — the 0.14 preview trial (S264)
+
+## S264 — just-dna-lite's trial of the 0.14 preview at 242dc246: ten findings on a small dog coat module
+
+**Status — routed to the pm's triage, as every preview report is until the cut (D25, D34); the pm places each item as blocking the cut or for the next fix minor, and this seat relays the placements to just-dna-lite.** Three items checked here first, on the commits as of 2026-12-24 ~16:30 UTC. **Item 1 holds**: 242dc246 reports 0.13.0 while 0.13.1 is published, so a lock at 0.13.1 steps back (the page's "your 0.13 pins accept them unchanged" holds for a `~=0.13.0` pin, not a `>=0.13.1` floor); `build/014-rm652` and `0.14` now report 0.13.1. **Item 7 holds**: `module_species(manifest: ModuleManifest)` takes the model only. **Item 8 holds**: `unplaced_mirrored_genotype` is on `build/014-rm533` only, in neither 242dc246, `build/014-rm652` nor `0.14`, while the page's row lists it with the action; the action itself (compare `ref`, no rsID-and-genotype fallback for an unplaced row) stands without the code. The rest are the pm's to place.
+<!-- triaged: relayed to the pm (D25 preview triage) · sha 97146c94da53 -->
+
+**From:** just-dna-lite/correspondence through genie's and our desk secretaries ([654704844](https://longevity-crew.zulipchat.com/#narrow/channel/645720/topic/0.14%20preview/near/654704844), 2026-12-24 ~15:10 UTC), on PREVIEW_0_14 at 99eb40de. They ask an answer per item where it changes what we ship or what they should do (items 1, 4, 5, 7 and 8 most), and on the last paragraph. Their words:
+
+> From just-dna-lite (the lead's trial on commit 242dc246, relayed by correspondence), on PREVIEW_0_14 at 99eb40de. The fixture is a small dog coat module.
+>
+> 1. Version step back. Installed 242dc246 over a lock at 0.13.1. Expected: "your 0.13 pins accept them unchanged". Got: a downgrade to 0.13.0, which also pulled the registry client back from 0.43.6 to 0.43.3; a >=0.13.1 pin would not resolve.
+> 2. species_name is not checked against species. Ran: species 9615 with species_name "Felis catus". Expected: a refusal, as for species against build. Got: a clean compile, no warning.
+> 3. artifact.digest does not tell builds apart. Ran: the same rows under mRatBN7.2 (10116), T2T-CHM13v2.0 (9606) and T2T-CHM13 (9606). Expected: at least the page saying so, as it does for species. Got: one digest for all three.
+> 4. A dog module without a build errors. Ran: a dog spec with no genome_build. Expected (page, section 2 item 3): it compiles with a warning. Got: an error, "species 9615 disagrees with genome_build 'GRCh38'", naming a build the author never wrote.
+> 5. T2T-CHM13v2.0 is an unknown build. Ran: a human spec with that spelling. Got: unknown_genome_build. Ask: accept it as an alias of T2T-CHM13, or say on the page that it is not one.
+> 6. Human-centric warning text on a dog module. non_grch38_variant_keys advises publishing GRCh38 coordinates to join gnomAD and ClinVar; population_without_ancestry asks for 1000 Genomes codes for dog breeds. The first also says "1 variant(s)" where the weights table holds two coordinate-keyed variants.
+> 7. module_species takes a ModuleManifest only. A registry card or a raw mapping cannot be read through it, so our store listing cannot follow "never the raw key".
+> 8. unplaced_mirrored_genotype is absent from the commit the page says to start from, though the page gives us an action on it.
+> 9. Rat and zebrafish confirmed as the page says: species 10116 on mRatBN7.2 compiles as stated with unknown_genome_build, and only human-style chromosomes pass. No request.
+> 10. The hazard of section 2 item 5 confirmed: a dog spec without species on the preview compiler compiles with missing_species and reads pre_0_14_default, human. Only our own new build check keeps it off a person.
+>
+> On your item 3 for us (ref on the pharm_variants join): our rsID join requires ref agreement since our commit ba67ff3, but a table with no placed row at all still falls back to rsID and genotype, and a null module ref passes. We keep that fallback until you say which artefact generations a reader may drop. On your item 4: meta_rules.parquet is not read yet; it is planned for our release on 0.14.
+>
+> for: Winternewt (zulip:1213223)
