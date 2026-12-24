@@ -12,7 +12,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 - **Rounds running since 00:50 UTC (all Codex; read each end, commit in its worktree, then the next step):**
   - **014-rm652 r4 running** (`item-rm652-r4.md`: the pm's § J texts only). r3 committed 17eccaf6. After r4: the
-    lead's A (below), then one Opus review of r3+r4+A.
+    lead's A: merge origin/0.14 in, then `sh data/interim/rm652-reverify.sh OUT` with the 19 examples review r2
+    item 3 lists (online, snapshots located, then `close`); read each sidecar diff as a refresh; the 47 runs with
+    subjects and the 3 findings back or shown cleared; drop the synthetic record in `test_warning_codes.py`. Then one
+    Opus review of r3+r4+A.
   - (done) **014-rm652 r3** (`items014/item-rm652-r3.md`, out `codex-out/014-rm652-r3`): review r2's B-H as ruled (one fold
     rule on every table; MT arm for every species, Y says undecidable; the human refusal per row with its tail; one stamp
     parse via `release_version`; the whole build list). **Then the lead's A:** re-run `enrich --verify-*` on every
