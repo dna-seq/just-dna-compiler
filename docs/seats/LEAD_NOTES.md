@@ -1,61 +1,44 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 04:50 UTC; previously 2026-12-24 04:42 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 05:37 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-24 02:34 UTC** (reset at 320k; everything pushed; earlier bullets in git at 91c8f4c0 and before).
+**State at 2026-12-24 05:37 UTC** (reset at ~310k; everything pushed; earlier bullets in git at c4460fb2 and before).
 The person is away (unattended); no question of the lead's is open in chat or on the desk. uv:
 `UV_CACHE_DIR=$HOME/.cache/uv` and `uv run --no-sync --offline`. Reviews in `data/interim/review-014-*.md`; round items
 in `data/interim/items014/item-<rm>-rN.md`. A round's brief: `head -85` of the worktree's `data/interim/brief.md` plus
 the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-file data/interim/codex-out/014-<rm>-rN`.
 
-- **Per item, what is next** (2026-12-24 04:30 UTC):
-  - **0131-clients landed on main** (80195e45, pushed). **0131-patches**: main merged in (6ca4d575), acceptance
-    running (`.worktrees/0131-patches/data/interim/accept.out`); green → land on main, then the 0.13.1 cut.
-  - **014-rm652**: r5 committed (51bdb893, read). **A + E running** (detached, pgid 1795221):
-    `data/interim/rm652-reverify2.sh` = enrich online `--rederive` + verify flags, a second `--verify-datasets` pass,
-    `close`, over every example; out `data/interim/rm652-reverify2/summary.txt` (last line `reverify2 done`). Then read
-    the diff as a refresh (`rsid_status` stays `live`?; `placement_agreement` back on 13 examples), commit; then B:
-    declare the `artifact.digest` move (INTEGRATION + CHANGELOG) and rerun the commands quoting apoe_epsilon's digest
-    in `GETTING_STARTED.md:48/88/147`, `COMPILING.md:413`. Known red `test_derived_layout.py::...non_table_document`:
-    its fixture copies an example whose re-verified `verification.json` holds a `dataset_currency` finding whose advice
-    names `provenance.json`; recheck after A, else narrow the assertion to warnings about the subdirectory's files.
-    Then accept and land; merge the three RM652 CHANGELOG entries into one.
-  - **014-rm667** r4 reviewed (`review-014-rm667-r4.md`: 33 civic tests red on fixtures, the drafter's guard lost,
-    two fail-closed gaps). **r5 running** (rulings `items014/item-rm667-r5.md`, out `codex-out/014-rm667-r5`); the review grew after launch
-    (its addendum: `test_builder_error_families`, the near-miss hint, an INTEGRATION clause): check them at the read.
-    Known red `test_verification_record` is rm652's. Lands after rm652.
-  - **014-rm533** r4 + r5 (RM673) reviewed (`review-014-rm533-r45.md`: no defect in the module; F1 public step,
-    F3 result field, F4 one text, F5 gate order, Q1 split). **r6 running** (`items014/item-rm533-r6.md`, out
-    `codex-out/014-rm533-r6`). The pm's ship condition (82 rows at 18 rsIDs, 654538822): the builder reproduced it in
-    r4; the r6 review must re-measure it before landing.
-  - **014-rm496** r4 committed (a0bec906; the builder's test-only CHANGELOG entry dropped); touched tests green
-    outside the sandbox. → acceptance queue.
-  - **014-rm609** r3 committed (dbe5bbf0, read; rulings in `items014/item-rm609-r3.md`). Touched tests green (600 passed) → acceptance queue.
-  - **014-rm672** committed (9a5ecd4d, read) + rm668 merged in (f8070323). Its builder's two "residuals to file"
-    settled: the declared-use roster fix is RM668's (534d7329 on `build/014-rm668`), the ENRICHER overview corrected;
-    `**Residuals** none`. Touched tests green (97 passed, 2 skipped). Lands right after rm668.
-  - **014-rm668** (r2 433559be + the lead's roster fix 534d7329; touched tests were green before the fix, the roster
-    test 10 passed after), **014-rm625** (r2 7f9bee1a, green): acceptance queue.
+- **Per item, what is next** (2026-12-24 05:36 UTC):
+  - **0131-patches landed on main** (922d78a7, pushed; touched tests 285 passed). **Next: the 0.13.1 cut** (§ How a
+    patch is cut; D3 lets the lead publish it). All three 0.13.1 builds are on main.
+  - **014-rm652** ready for acceptance: the online `--rederive` refresh committed (343f69aa: `placement_agreement` back
+    on all 13, nothing fewer); the six examples that gained a `verification.json` in round 2 got no first
+    `resolution.csv` (a new sidecar, not a refresh); the digest move declared and the guides re-run (7a01c3c1: 18 of 25
+    move, no `content_signature`; the same 18 now warn `dataset_currency` because the local ClinVar/GKM snapshots are
+    behind); the derived-layout guard narrowed (242dc246). The three known reds are green. The four RM652 CHANGELOG
+    entries are one.
+  - **014-rm667** r5 committed (29e8eb90, read, with the lead's fix: a name bound once by a local import of this package
+    resolves). **r6 running** (`items014/item-rm667-r6.md`: receiver types for loop/comprehension targets and a Path
+    rebound to Paths; the guard names the unresolved call; bare re-raise arms where still unknowable; the near-miss
+    hint; INTEGRATION clause). Lands after rm652.
+  - **014-rm533** r6 **ended, unread** (`codex-out/014-rm533-r6/codex-build.txt`; census reproduces 18,908 / 18,960 /
+    18,990, 82 rows at 18 rsIDs; p13 30 unplaced). Read the diff, commit, then an Opus review of r6 that re-measures
+    the census (the pm's ship condition, 654538822). Note: the builder kept the private predicate for a feature-corpus
+    anchor; check F1's AST walk (no compiler private in `enricher/src`) holds.
+  - **014-rm496** r4 (a0bec906), **014-rm609** r3 (dbe5bbf0), **014-rm672** (9a5ecd4d + f8070323, touched tests 97
+    passed), **014-rm668** (433559be + 534d7329), **014-rm625** (7f9bee1a): acceptance queue.
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
-  the `builds` watcher says when one ends). Land 0131-* on main, 014-* on 0.14 with `.claude/land-build.sh WT
-  TARGET_WT MSGFILE PATH...` (a committed build still needs one PATH, e.g. docs/ROADMAP.md); ff `.worktrees/014` to
-  `origin/0.14` first, push `git push origin HEAD:0.14`; rerun the merge's touched tests to a file, test `$?`, push.
-  1. **0131-compiler landed on main** (28f898e2, pushed).
-  2. **0131-clients landed on main** (80195e45, pushed). 3. **0131-patches** acceptance running (b39a5a1e + main
-     merged 6ca4d575; RM664 as built, read; RM661 finished by the lead in the enricher, 590 passed).
-  4. **014-rm594** (60ad749d, reviewed). 5. **014-pgs** (round 2 a9b43d10 + doc fixes 5d29305e, ready:
-     `review-014-pgs-r3.md`). 6. **014-rm642** (1eecb11a, read). 7. **014-rm665** (c4899e76, read).
-  8. **014-rm496** (r4 a0bec906, touched tests green).
-  9. **014-rm658 + RM668** together from `build/014-rm668`: RM668 r2 committed (433559be, + the `--use` help
-     fixed by the lead); touched tests green (503 passed). Ready for acceptance once main is merged into 0.14
-     (RM668's entry and RM672 are on main). RM672 filed (ce4581f0), the pm told (654527966). Merge main into 0.14 first.
-  10. **014-rm625** (7f9bee1a, touched tests green).
-  11. **014-rm609** (r3 dbe5bbf0, touched tests green). 12. **014-rm672** right after rm668.
+  the `builds` watcher says when one ends). Land 014-* on 0.14 with `.claude/land-build.sh WT TARGET_WT MSGFILE
+  PATH...`; ff `.worktrees/014` to `origin/0.14` first, push `git push origin HEAD:0.14`; rerun the merge's touched
+  tests to a file, test `$?`, push. **Merge main into 0.14 first** (RM668's entry, RM672, RM674, 0.13.1's patches).
+  Order: 014-rm594 (60ad749d), 014-pgs (a9b43d10 + 5d29305e), 014-rm642 (1eecb11a), 014-rm665 (c4899e76), 014-rm496,
+  014-rm658 + RM668 from `build/014-rm668`, 014-rm625, 014-rm609, 014-rm672 right after rm668, 014-rm652, then
+  014-rm667.
 - **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it):**
-  - **014-rm652** r5 and **014-rm667** r4 (above); rm667 lands after rm652.
+  - **014-rm652** (ready) and **014-rm667** (r6 running); rm667 lands after rm652.
   - The § 12 proof example, named by the pm (654502991; text in 6cb59c82's PROPOSAL_0_14 § 12): FGF5 C95F,
     rs851828354, ROS_Cfam_1.0 32:4533621 G>T (CanFam3.1 32:4509367 G>T), OMIA 000439-9615, PMIDs 16879338, 19713490.
     A small build after rm652 and rm667 land.
@@ -69,9 +52,9 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
 - **Landed this session:** 014-rm647 on 0.14 (20068926). Filed on main: RM668 (3746c978), RM670, RM671 (f9e674ae), RM673,
   RM674 (0665509f).
 - **Sized by the pm:** RM661, RM664 → 0.13.1; RM665, RM668, RM669 → 0.14; RM660 → 0.16. S258 is on desk #972, correspondence's.
-- **The 0.13.1 cut owes:** INTEGRATION_0_13's 0.13.1 section; RM657's sweep note; the 0.13.1 items' own move to
+- **The 0.13.1 cut owes** (next, nothing blocks it): INTEGRATION_0_13's 0.13.1 section; RM657's sweep note; the 0.13.1 items' own move to
   ROADMAP_HISTORY at the cut. The 0.12.x plan hygiene is done (19 items moved under `# The 0.12.x patch line`;
-  RM592 stays open, its typed counter ships with RM594 in 0.14). Waits on 0131-patches.
+  RM592 stays open, its typed counter ships with RM594 in 0.14).
 - **Published:** 0.13.0 (2026-12-23), all three. Kit pin v0.1.409. Daily line posted 2026-12-24 02:40 UTC; the next is
   owed at the first turn after 2026-12-25 00:00 UTC.
 - **Cache base** at `/just-dna-cache`. Never wait, gate or relaunch on machine load (the person, 2026-12-23).
