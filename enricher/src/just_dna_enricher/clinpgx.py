@@ -56,7 +56,7 @@ from just_dna_enricher.locations import (
 )
 from just_dna_enricher.net import could_not_ask_reason
 from just_dna_enricher.parquet_reads import _required_text
-from just_dna_enricher.pass_species import _require_species
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.resolver import _typed_rows_connection
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
@@ -410,7 +410,7 @@ def enrich_clinpgx(
     Unlike `pgx`, there is no live fallback and there cannot be — `api.pharmgkb.org` was retired on
     2026-07-20 — which is exactly why provisioning is automatic here and a fallback elsewhere.
     """
-    _require_species(spec_dir, pass_name=enrich_clinpgx.__name__)
+    require_species(spec_dir, pass_name=enrich_clinpgx.__name__)
     spec_dir = Path(spec_dir)
     result = ClinPgxResult(mode=mode, declared_use=declared_use)
 

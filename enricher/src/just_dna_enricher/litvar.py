@@ -123,7 +123,7 @@ from just_dna_enricher.net import (
     dedupe,
     raise_if_retired,
 )
-from just_dna_enricher.pass_species import _require_species
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.verification import examples, ran, skipped
 
 logger = logging.getLogger(__name__)
@@ -970,7 +970,7 @@ def check_literature_coverage(
     `progress` is called with `(done, total)` over **loci**, the unit `@progress-unit-is-subjects`
     fixes, because the total has to be known before the first request goes out.
     """
-    _require_species(spec_dir, pass_name=check_literature_coverage.__name__)
+    require_species(spec_dir, pass_name=check_literature_coverage.__name__)
     spec_dir = Path(spec_dir)
     roster = module_loci(spec_dir)
     report = LiteratureCoverageReport(

@@ -52,7 +52,7 @@ from just_dna_enricher.drafting import (
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import STRCHIVE_TERMS, check_declared_use, effective_declared_use
 from just_dna_enricher.locations import resolve_strchive_reference
-from just_dna_enricher.pass_species import _require_species
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.strchive import (
     REPEAT_ALLELES_CSV,
     StrchiveCatalogue,
@@ -185,7 +185,7 @@ def draft_repeat_loci(
     remove the second claimant and leave the first reading as uncontested
     (`@filter-before-the-group-picks-a-winner`).
     """
-    _require_species(spec_dir, pass_name=draft_repeat_loci.__name__)
+    require_species(spec_dir, pass_name=draft_repeat_loci.__name__)
     spec_dir = Path(spec_dir)
     result = StrchiveDraftResult(withheld=dict.fromkeys(WITHHELD_REASONS, 0))
 

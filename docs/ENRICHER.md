@@ -398,26 +398,37 @@ lazy import* on its deprecated `ensembl_cache` path — it declares no dependenc
 
 A shared gene symbol does not establish species. For example, a human gnomAD constraint for
 `IGF1` would join to a dog's `IGF1`. Before looking in a snapshot, fetching or writing, each
-human-only pass calls the species gate (`pass_species._require_species`). It reads only the
-top-level `species` in `module_spec.yaml`. An omitted taxon, a bare table directory and a
-stated `9606` keep the previous behaviour. Neither the assembly nor a build override supplies
-a taxon. The usual assembly checks still apply.
+human-only pass calls `pass_species.require_species(spec_dir, pass_name=...)`. It validates
+the top-level `species` in `module_spec.yaml` against the `ModuleSpecConfig` field, without
+requiring a finished draft. An omitted or null taxon, a bare table directory and a stated
+`9606` keep the previous behaviour. Neither the assembly nor a build override supplies a
+taxon. The usual assembly checks still apply.
 
-`just_dna_enricher.pass_species.PASS_SPECIES` maps public function names to the command,
+`just_dna_enricher.pass_species.PASS_SPECIES` maps public pass names to the command,
 source and covered NCBI taxon ids (`taxa`). A set containing only `9606` means human.
-`None` means species-neutral. The `literature` pass looks up papers by citation. In contrast,
-`litvar coverage` compares human alleles and `draft-model-terms` checks strand against human
-Ensembl. The registry also identifies the local readers, path helpers and record writer that
-serve several commands. The `vrs mint` command owns its file operations itself.
+`None` means species-neutral. The `literature` pass looks up papers by citation.
+`litvar coverage` compares human alleles. Coverage applies to the whole pass, even if
+some checks are disabled. `check-identifiers` covers HGNC, PGS Catalog and OLS4/EFO.
+`draft-model-terms` reads the supplement and checks strand against human Ensembl.
+The registry includes `vrs mint`, which owns its file operations, and excludes local
+helpers that only read, locate or record data.
 
 A mismatch raises `pass_species.SpeciesMismatch`, a `ValueError` naming the stated id, pass
-and source. A host can report the input conflict separately from source unavailability.
-The CLI exits 1 even with `--offline` or a warm cache.
+and source. A broken YAML file or a taxon other than a positive integer (for example,
+`"9606"`, `true` or `0`) raises `pass_species.SpeciesDeclarationError`, a subclass of
+`EnrichmentError`. The existing `enrich.EnrichmentError` and `enrich.outcome.EnrichmentError`
+imports refer to the same base as `pass_species.EnrichmentError`. The CLI exits 1 even with
+`--offline` or a warm cache. The root handler labels unreadable declarations `UNREADABLE`
+and mismatches `REFUSED`. Commands that catch the base error first use their own labels.
 
-`enrich` warns and names the human links it declines. Unlike the off-GRCh38 case, this also
-rules out a build-independent human check such as dbSNP currency. The run leaves the files
-untouched, returns any recorded rows and reports unresolved subjects. It writes no
-`not_found` row for a question it never put. Strict mode still refuses unresolved subjects.
+`enrich` warns and names the human links it declines, including build-independent checks
+such as dbSNP currency. It returns before opening the journal and writes nothing because
+the compiler can use authored coordinates without a `resolution.csv` row.
+The result keeps recorded rows and reports unresolved subjects. Even when every position
+is known, `EnrichmentResult.declined` carries the same `pass_species.SpeciesDecline` as
+`SpeciesMismatch.declined`. Its `pass_name`, `source` and `species` identify the skipped
+pass, the sources it would consult and the stated taxon. The field is `None` when the
+species gate allowed the run. Strict mode still refuses unresolved subjects.
 An optional human pass requested through `enrich-and-compile` still refuses the mismatch.
 
 ## Read beside this: the 2026-09-11 code-first re-derivation
@@ -470,6 +481,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | Module | Role | Notable deps |
 |---|---|---|
 | `enrich` | A package since RM260 — `__init__` re-exports every name `enrich.py` carried; the code is in `subjects`, `outcome`, `build_declaration`, `orchestration`, `verification_records` and `resolution_csv`. Orchestration: `enrich()` runs the resolver chain, writes `resolution.csv` | compiler `_load_csv_rows`, format `ResolutionRow` |
+| `pass_species` | Pass coverage registry, species gate and the reason a run declined a source | format `ModuleSpecConfig`, Pydantic, PyYAML |
 | `transaction` | **0.7** (RM128): the run's durability — staged answers beside the target, the advisory `flock` over the read-modify-write window, and the `(done, total)` progress unit | format `atomic_writer`, stdlib `fcntl` |
 | `parquet_reads` | Classifies local snapshot read failures and formats the lane’s repair instruction from the DuckDB diagnosis (RM505) | `duckdb` |
 | `resolver` | the DuckDB rsid↔coord resolver (moved from the compiler in 0.5); since 0.9 `lookup_loci` by rsID reads the `ensembl_rsid_index` lane first when it pins the core (RM431) | `duckdb`, format, `ensembl_rsid_index_build` |
@@ -7932,7 +7944,8 @@ and `EnsemblResolver` are the latter, and are exempt from the contract suite for
 | `clinvar_gkm` | `ClinVarGkmError` | `ClinVarGkmUnavailable` (could not be asked), `ClinVarGkmRetired` (under the one before it; RM354), `ClinVarGkmMismatch` (bytes that are not the file the manifest states; RM305) |
 | `currency` | `ReleaseProbeError` | `ReleaseUnavailable`, `ReleaseRetired` (under the one before it) |
 | `drug_labels` | `DrugLabelError` | `DrugLabelUnavailable`, `DrugLabelRetired` (under the one before it; a 410, RM361) |
-| `enrich` | `EnrichmentError` | — |
+| `enrich` | `EnrichmentError` | `SpeciesDeclarationError` (unreadable YAML or invalid species declaration) |
+| `pass_species` | `SpeciesMismatch` | A stated taxon outside the pass's coverage. This ValueError is never retried. |
 | `fasta` | `FastaConfigurationError` | — |
 | `expression` | `ExpressionError` | `ExpressionUnavailable` |
 | `frequencies` | `FrequencyEnrichmentError` | `FrequencyUnavailable` |

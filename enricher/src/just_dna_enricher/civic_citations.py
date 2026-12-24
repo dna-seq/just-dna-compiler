@@ -83,7 +83,7 @@ from just_dna_enricher.licensing import (
 )
 from just_dna_enricher.net import aggregate_reason, could_not_ask_reason
 from just_dna_enricher.parquet_reads import _text_cell
-from just_dna_enricher.pass_species import _require_species
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.sequences import _Allele, _event_spellings
 from just_dna_enricher.verification import examples
 
@@ -570,7 +570,7 @@ def draft_civic_citations(
     `offline` reason, and no row is written. *Nobody asked* and *the source has nothing more* are
     different facts (`@unreachable-not-absent`).
     """
-    _require_species(spec_dir, pass_name=draft_civic_citations.__name__)
+    require_species(spec_dir, pass_name=draft_civic_citations.__name__)
     spec_dir = Path(spec_dir)
     result = CivicCitationsResult(withheld=dict.fromkeys(CIVIC_CITATION_WITHHELD_REASONS, 0), offline=offline)
     subjects, unmapped, incomplete = _plan_subjects(

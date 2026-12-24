@@ -20,7 +20,7 @@ from just_dna_enricher.identifiers import unreachable_records as identifier_unre
 from just_dna_enricher.identifiers import verification_records as identifier_records
 from just_dna_enricher.licensing import sidecar_path
 from just_dna_enricher.net import could_not_ask_reason
-from just_dna_enricher.pass_species import _require_species
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.pgx_draft import draft_gene
 from just_dna_enricher.prs_supplement_draft import draft_model_terms
 from just_dna_enricher.sequences import SequenceProxy, held_by_one_run
@@ -428,7 +428,7 @@ def vrs_mint_(
     sequence_uri: SequenceURI = None,
 ) -> None:
     """Stamp ga4gh:VA.… allele ids onto resolution.csv using the selected reference."""
-    _require_species(spec_dir, pass_name=vrs_mint_.__name__)
+    require_species(spec_dir, pass_name=vrs_mint_.__name__)
     path = sidecar_path(spec_dir, "resolution.csv", error=EnrichmentError)
     if not path.exists():
         typer.secho(f"no resolution.csv in {spec_dir} — run `enrich` first.", fg=typer.colors.RED, err=True)

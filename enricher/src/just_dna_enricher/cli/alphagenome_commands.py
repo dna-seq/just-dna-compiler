@@ -28,7 +28,7 @@ from just_dna_enricher.locations import (
     repro_out,
     resolve_alphagenome_avi_reference,
 )
-from just_dna_enricher.pass_species import _require_species
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.upload import DEFAULT_ALPHAGENOME_AVI_REPO_ID
 
 # ── the AlphaGenome Atlas (RM192) ───────────────────────────────────────────────────────────────
@@ -215,7 +215,7 @@ def alphagenome_check_(
     try:
         client = None
         if threshold is not None and not offline:
-            _require_species(spec, pass_name=check_variant_impact.__name__)
+            require_species(spec, pass_name=check_variant_impact.__name__)
             client = _atlas_client_or_none()
         result = check_variant_impact(
             spec,

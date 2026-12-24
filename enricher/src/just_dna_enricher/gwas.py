@@ -106,7 +106,7 @@ from just_dna_enricher.net import (
     retry_if_transient,
     stated_release,
 )
-from just_dna_enricher.pass_species import _require_species
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.verification import examples as _examples
 
 logger = logging.getLogger(__name__)
@@ -836,7 +836,7 @@ def enrich_gwas(
     read timeout warns, leaves the rsID in `unanswered` and contributes no rows for it, even from earlier
     pages. Every `strict` refusal leaves the table and its licence row untouched.
     """
-    _require_species(spec_dir, pass_name=enrich_gwas.__name__)
+    require_species(spec_dir, pass_name=enrich_gwas.__name__)
     spec_dir = Path(spec_dir)
     output_path = sidecar_path(spec_dir, "gwas_effects.csv", error=GwasError)
     if write:

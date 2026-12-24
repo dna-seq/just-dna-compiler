@@ -46,9 +46,11 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 A dog module could receive human gnomAD constraint scores because both species have a gene
 called IGF1. Human-only passes now raise `SpeciesMismatch` before a fetch or write, including
 when a local snapshot can answer. The CLI names the taxon, pass and source and exits 1.
-`enrich` warns and skips its human links without writing a resolution row. Citation lookup
-with `literature` still runs. Human modules and specs without a stated species keep their
-previous behaviour.
+A malformed taxon or broken YAML raises `SpeciesDeclarationError`. Hosts can check a
+draft with `require_species` and read `EnrichmentResult.declined` to tell when `enrich`
+skipped its human links, even if all positions were known. Such a run warns and writes
+nothing. Citation lookup with `literature` still runs. Human modules and specs without a
+stated species keep their previous behaviour.
 
 ## 2026-12-23 — RM666: variants can name their assembly's chromosomes (a minor, for 0.14)
 

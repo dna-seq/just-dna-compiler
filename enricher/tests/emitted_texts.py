@@ -212,6 +212,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "report in reports)), declared_use=declared_use, error=ClinPgxEnrichmentError, "
         "license_texts={CLINPGX_TERMS.source: license_text} if license_text else None)",
     ),
+    Carried("cli._shared", "UNREADABLE:", "test_pass_species.py"),
+    Carried("cli._shared", "REFUSED:", "test_pass_species.py"),
     Carried("cli.alphagenome_commands", "AVI snapshot could not be read", "test_unreadable_lane.py"),
     Carried(
         "cli.authoring_commands", "An empty header leaves the field unread", "test_prs_supplement_draft.py"
@@ -227,6 +229,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried(
         "cli.clinvar_commands", "assertion-method column was not filled", "test_clinvar_assertion_method.py"
     ),
+    Carried("cli.pass_commands", "resolution unchanged. Unresolved subjects:", "test_pass_species.py"),
+    Carried("cli.pass_commands", "unresolved:", "test_pass_species.py"),
     Carried("cli.pass_commands", "ClinVar snapshot inspection failed", "test_unreadable_lane.py"),
     Text("clinvar", ": not in ", "test_remote_snapshots.py"),
     Carried("clinvar", "ClinVar citations at ", "test_clinvar_citations_unreadable.py"),
@@ -772,6 +776,9 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("parquet_reads", ", then run", "test_corrupt_loci_snapshot.py"),
     Carried("parquet_reads", "did not name a file", "test_corrupt_loci_snapshot.py"),
     Carried("parquet_reads", "snapshot could not be read", "test_corrupt_loci_snapshot.py"),
+    Carried("pass_species", "HGNC, PGS Catalog and OLS4/EFO", "test_pass_species.py"),
+    Carried("pass_species", "supplement and Ensembl strand check", "test_pass_species.py"),
+    Carried("pass_species", "module_spec.yaml must be a mapping", "test_pass_species.py"),
     Carried("pass_species", "Cannot read species from", "test_pass_species.py"),
     Carried("pass_species", "cannot use", "test_pass_species.py"),
     Text("pgs", "The PGS Catalog served ancestry category"),

@@ -3,20 +3,26 @@
 import ast
 import importlib
 import inspect
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from functools import cache
 from pathlib import Path
 
 import just_dna_enricher.cli as cli
 import pytest
-from just_dna_enricher.cli import alphagenome_commands, app
+from just_dna_compiler.compiler import SpecError, compile_module, reverse_module
+from just_dna_enricher import pass_species
+from just_dna_enricher.civic_citations import read_module
+from just_dna_enricher.cli import alphagenome_commands, app, pass_commands
 from just_dna_enricher.clingen import enrich_dosage_sensitivity, parse_curation_list
 from just_dna_enricher.constraint_build import build_snapshot
-from just_dna_enricher.enrich import EnrichmentError, enrich
+from just_dna_enricher.enrich import EnrichmentError, EnrichmentResult, enrich, spec_genome_build
 from just_dna_enricher.gene_metrics import enrich_gene_metrics
+from just_dna_enricher.licensing import sidecar_path, sources_path
 from just_dna_enricher.literature import enrich_literature
 from just_dna_enricher.pass_species import PASS_SPECIES, SpeciesMismatch
+from just_dna_enricher.verification import DETAIL_LIMIT, examples, record_verification
 from just_dna_format.layout import SOURCES_CSV, sidecar_spellings
+from typer import Typer
 from typer.testing import CliRunner
 
 from enricher.tests.test_clingen import _CURATION_TSV, _YAML
@@ -55,7 +61,7 @@ def test_gene_metrics_refuses_before_writing(tmp_path: Path, snapshot: Path, exi
     assert _files(spec) == before
     assert result.exit_code == 1
     assert "species 9615" in result.output
-    assert "gene-metrics" in result.output
+    assert "REFUSED: gene-metrics" in result.output
     assert "gnomAD" in result.output
 
 
@@ -101,80 +107,173 @@ def test_enrich_cli_never_claims_a_write(tmp_path: Path, caplog: pytest.LogCaptu
     result = CliRunner().invoke(app, ["enrich", str(_spec(tmp_path)), "--offline"])
     assert result.exit_code == 0
     assert "enriched:" not in result.output
-    assert "resolution unchanged" in result.output
+    assert "resolution unchanged. Unresolved subjects:" in result.output
+    assert "fully_resolved: False" in result.output
+    assert "unresolved: 1" in result.output and "rs1" in result.output
     assert (caplog.text + result.output).count("species 9615") == 1
+
+
+def test_decline_caps_unresolved_subjects_in_the_report(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    fixture = Path(__file__).resolve().parents[2] / "reference_examples" / "hfe_hemochromatosis"
+    (spec / "variants.csv").write_bytes((fixture / "variants.csv").read_bytes())
+    unresolved = enrich(spec, offline=True).unresolved
+    assert len(unresolved) > DETAIL_LIMIT
+    result = CliRunner().invoke(app, ["enrich", str(spec), "--offline"])
+    assert result.exit_code == 0
+    assert f"unresolved: {len(unresolved)} ({examples(unresolved)})" in result.output
+    assert unresolved[-1] not in result.output
+
+
+@pytest.mark.parametrize("species", [9615, 9606, None])
+def test_host_can_distinguish_a_decline_even_with_all_positions(tmp_path: Path, species: int | None) -> None:
+    spec = _spec(tmp_path, species)
+    if species == 9606:
+        (spec / "module_spec.yaml").write_text(_YAML + "species: 9606\n")
+    (spec / "variants.csv").write_text(
+        "chrom,start,ref,alts,genotype,state,conclusion,gene\n1,123,A,G,A/G,risk,x,IGF1\n"
+    )
+    result = enrich(spec, offline=True, write=False)
+    assert result.fully_resolved
+    if species == 9615:
+        assert result.declined is not None
+        assert result.declined.pass_name == enrich.__name__
+        assert result.declined.source == PASS_SPECIES[enrich.__name__].source
+        assert result.declined.species == species
+    else:
+        assert result.declined is None
+
+
+def test_cli_reports_the_runs_decision_even_if_the_spec_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec = _spec(tmp_path)
+    declined = enrich(spec, offline=True)
+    _spec(tmp_path, 9606)
+
+    def completed_run(*args: object, **kwargs: object) -> EnrichmentResult:
+        return declined
+
+    monkeypatch.setattr(pass_commands, "enrich", completed_run)
+    result = CliRunner().invoke(app, ["enrich", str(spec), "--offline"])
+    assert result.exit_code == 0
+    assert "resolution unchanged" in result.output and "enriched:" not in result.output
+
+
+def test_root_does_not_translate_unrelated_compiler_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*args: object, **kwargs: object) -> None:
+        raise SpecError("unrelated compiler error")
+
+    monkeypatch.setattr(pass_commands, "enrich_gene_metrics", fail)
+    result = CliRunner().invoke(app, ["gene-metrics", str(_spec(tmp_path)), "--offline"])
+    assert isinstance(result.exception, SpecError)
+
+
+def test_mixed_passes_name_their_legs() -> None:
+    assert "HGNC, PGS Catalog and OLS4/EFO" in PASS_SPECIES["check_identifiers"].source
+    assert "supplement and Ensembl strand check" in PASS_SPECIES["draft_model_terms"].source
+
+
+# These shared CLI calls only handle local data, without consulting a biological source.
+_LOCAL_IO = {
+    sidecar_path,  # Locates a table by filename.
+    sources_path,  # Locates the licence table.
+    record_verification,  # Persists the caller's records.
+    spec_genome_build,  # Reads the declared assembly.
+    read_module,  # Reads authored variants and existing placements.
+}
+
+
+def _callee(expr: ast.expr, scope: dict[str, object]) -> object:
+    if isinstance(expr, ast.Name):
+        return scope.get(expr.id)
+    if isinstance(expr, ast.Attribute):
+        return getattr(_callee(expr.value, scope), expr.attr, None)
+    return None
+
+
+@cache
+def _cli_calls(function: Callable[..., object]) -> set[Callable[..., object]]:
+    """Resolve module globals (including aliases) and imports local to this CLI function."""
+    tree = ast.parse(inspect.getsource(function))
+    scope = vars(importlib.import_module(function.__module__)).copy()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("just_dna_enricher"):
+            module = importlib.import_module(node.module)
+            for alias in node.names:
+                scope[alias.asname or alias.name] = getattr(module, alias.name)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.startswith("just_dna_enricher"):
+                    root = alias.name.split(".")[0]
+                    module = importlib.import_module(alias.name)
+                    scope[alias.asname or root] = module if alias.asname else importlib.import_module(root)
+    return {
+        target
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and inspect.isfunction(target := _callee(node.func, scope))
+        and target.__module__.startswith("just_dna_enricher.")
+    }
+
+
+def _commands(group: Typer) -> Iterator[Callable[..., object]]:
+    for command in group.registered_commands:
+        assert command.callback is not None
+        yield command.callback
+    for child in group.registered_groups:
+        assert child.typer_instance is not None
+        yield from _commands(child.typer_instance)
 
 
 @cache
 def _called_passes() -> dict[str, Callable[..., object]]:
-    """Follow positional and keyword spec arguments, including local and renamed imports."""
+    """Follow CLI helpers to public passes. Only the callee's signature identifies a spec."""
     found: dict[str, Callable[..., object]] = {}
-    for path in sorted(Path(cli.__file__).parent.rglob("*.py")):
-        tree = ast.parse(path.read_text())
-        imports = {
-            alias.asname or alias.name: (node.module, alias.name)
-            for node in ast.walk(tree)
-            if isinstance(node, ast.ImportFrom)
-            and node.module
-            and node.module.startswith("just_dna_enricher")
-            for alias in node.names
-        }
-        modules = {
-            alias.asname or alias.name: alias.name
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Import)
-            for alias in node.names
-            if alias.name.startswith("just_dna_enricher")
-        }
-        for fn in tree.body:
-            if not isinstance(fn, ast.FunctionDef) or not any(
-                isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr == "command"
-                for d in fn.decorator_list
-            ):
+    local: set[Callable[..., object]] = set()
+    for command in _commands(app):
+        todo = [command]
+        seen = set()
+        calls = set()
+        while todo:
+            caller = todo.pop()
+            if caller in seen:
                 continue
-            specs = {a.arg for a in fn.args.args + fn.args.kwonlyargs if a.arg in {"spec", "spec_dir"}}
-            if not specs:
-                continue
-            calls = set()
-            for call in ast.walk(fn):
-                if not isinstance(call, ast.Call):
-                    continue
-                args = [*call.args, *(kw.value for kw in call.keywords)]
-                if not any(isinstance(arg, ast.Name) and arg.id in specs for arg in args):
-                    continue
-                if isinstance(call.func, ast.Name) and call.func.id in imports:
-                    module, name = imports[call.func.id]
-                elif isinstance(call.func, ast.Attribute):
-                    base = ast.unparse(call.func.value)
-                    if base in modules:
-                        module = modules[base]
-                    elif base in imports:
-                        module = ".".join(imports[base])
-                    else:
-                        continue
-                    name = call.func.attr
-                else:
-                    continue
-                if not name.startswith("_"):
-                    function = getattr(importlib.import_module(module), name)
-                    if name in found:
-                        assert found[name] is function, f"two public passes share {name}"
-                    found[name] = function
-                    calls.add(name)
-            # A command doing its own work (vrs mint) has no pass behind it.
-            if not any(PASS_SPECIES[name].command for name in calls if name in PASS_SPECIES):
-                found[fn.name] = getattr(importlib.import_module(f"{cli.__name__}.{path.stem}"), fn.name)
+            seen.add(caller)
+            for target in _cli_calls(caller):
+                if target.__module__.startswith(cli.__name__ + "."):
+                    todo.append(target)
+                elif (
+                    not target.__name__.startswith("_")
+                    and target is not pass_species.require_species
+                    and {"spec", "spec_dir"} & inspect.signature(target).parameters.keys()
+                ):
+                    calls.add(target)
+        local.update(calls & _LOCAL_IO)
+        passes = calls - _LOCAL_IO
+        # A command doing its own spec IO (vrs mint) has no pass behind it.
+        if calls and not passes:
+            passes.add(command)
+        for function in passes:
+            name = function.__name__
+            assert found.setdefault(name, function) is function, f"two public passes share {name}"
+    assert local == _LOCAL_IO
     return found
 
 
 def test_every_cli_pass_declares_species() -> None:
     assert _called_passes().keys() == PASS_SPECIES.keys()
-    assert {coverage.taxa for coverage in PASS_SPECIES.values()} == {None, frozenset({9606})}
 
 
 @pytest.mark.parametrize(
     "name",
-    [name for name, coverage in PASS_SPECIES.items() if coverage.taxa is not None and name != "enrich"],
+    [
+        name
+        for name, coverage in PASS_SPECIES.items()
+        if coverage.taxa is not None and 9615 not in coverage.taxa and name != "enrich"
+    ],
 )
 def test_refusal_precedes_even_local_input_validation(tmp_path: Path, name: str) -> None:
     spec = _spec(tmp_path)
@@ -207,6 +306,9 @@ def test_refusal_precedes_even_local_input_validation(tmp_path: Path, name: str)
     assert "cannot use" in str(refused.value)
     assert PASS_SPECIES[name].command in str(refused.value)
     assert PASS_SPECIES[name].source in str(refused.value)
+    assert refused.value.declined == pass_species.SpeciesDecline(
+        pass_name=name, source=PASS_SPECIES[name].source, species=9615
+    )
     assert _files(spec) == before
 
 
@@ -238,12 +340,34 @@ def test_strict_still_refuses_unresolved_without_committing(tmp_path: Path) -> N
     assert _files(spec) == before
 
 
-def test_unreadable_declaration_is_not_an_absent_one(tmp_path: Path) -> None:
+@pytest.mark.parametrize("value", ['"9606"', "true", "0", "[", "-1", "9606.0", "[9606]"])
+def test_unreadable_declaration_is_not_an_absent_one(tmp_path: Path, value: str) -> None:
     spec = _spec(tmp_path)
-    (spec / "module_spec.yaml").write_text("species: [")
+    (spec / "module_spec.yaml").write_text(_YAML + f"species: {value}\n")
+    before = _files(spec)
     result = CliRunner().invoke(app, ["gene-metrics", str(spec), "--offline"])
     assert result.exit_code == 1
-    assert "Cannot read species from" in result.output
+    assert "UNREADABLE: Cannot read species from" in result.output
+    assert "REFUSED" not in result.output and "cannot use" not in result.output
+    for run in (enrich_gene_metrics, enrich):
+        with pytest.raises(EnrichmentError, match="Cannot read species from") as error:
+            run(spec, offline=True)
+        assert isinstance(error.value, pass_species.SpeciesDeclarationError)
+        assert error.value.__cause__ is not None
+    result = CliRunner().invoke(app, ["enrich", str(spec), "--offline"])
+    assert result.exit_code == 1 and "UNREADABLE: Cannot read species from" in result.output
+    assert _files(spec) == before
+
+
+def test_unreadable_spec_shape(tmp_path: Path) -> None:
+    (tmp_path / "module_spec.yaml").write_text("- species: 9606\n")
+    with pytest.raises(pass_species.SpeciesDeclarationError, match="module_spec.yaml must be a mapping"):
+        pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
+
+
+def test_public_gate_accepts_unfinished_drafts(tmp_path: Path) -> None:
+    (tmp_path / "module_spec.yaml").write_text("species: 9606\n")
+    pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
 
 
 def test_decline_does_not_lose_an_authored_position(tmp_path: Path) -> None:
@@ -256,6 +380,28 @@ def test_decline_does_not_lose_an_authored_position(tmp_path: Path) -> None:
     assert result.fully_resolved
     assert not result.rows
     assert _files(spec) == before
+
+
+def test_compile_needs_no_transcription_after_a_decline(tmp_path: Path) -> None:
+    # The reference example supplies authored coordinates and the matching study rows.
+    # As in the compiler's contig tests, exercise the file contract under a different build.
+    fixture = Path(__file__).resolve().parents[2] / "reference_examples" / "grch37_build"
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    _spec(spec)
+    for table in ("variants.csv", "studies.csv"):
+        (spec / table).write_bytes((fixture / table).read_bytes())
+    before = _files(spec)
+    result = enrich(spec, mode="strict", offline=True)
+    assert result.declined is not None and result.fully_resolved
+    assert not result.rows and _files(spec) == before
+    first = compile_module(spec, tmp_path / "compiled")
+    assert first.success and first.manifest is not None, first.errors
+    reverse_module(tmp_path / "compiled", tmp_path / "reversed")
+    second = compile_module(tmp_path / "reversed", tmp_path / "again")
+    assert second.success and second.manifest is not None, second.errors
+    assert first.manifest.artifact.digest == second.manifest.artifact.digest
+    assert first.manifest.content_signature == second.manifest.content_signature
 
 
 def test_decline_preserves_recorded_rows_during_rederivation(tmp_path: Path) -> None:

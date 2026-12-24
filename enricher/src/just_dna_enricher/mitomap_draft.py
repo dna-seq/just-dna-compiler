@@ -68,7 +68,7 @@ from just_dna_enricher.mitomap_miss_build import (
     stale_parents,
 )
 from just_dna_enricher.parquet_reads import SnapshotRow, _text_cell
-from just_dna_enricher.pass_species import _require_species
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -234,7 +234,7 @@ def draft_panel_from_mitomap_miss(
     no gene and is therefore never selected by a filter — which is the honest consequence of
     withholding the attribution rather than guessing it.
     """
-    _require_species(spec_dir, pass_name=draft_panel_from_mitomap_miss.__name__)
+    require_species(spec_dir, pass_name=draft_panel_from_mitomap_miss.__name__)
     spec_dir = Path(spec_dir)
     result = MitomapDraftResult(
         withheld=dict.fromkeys(

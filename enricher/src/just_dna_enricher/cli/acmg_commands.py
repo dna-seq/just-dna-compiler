@@ -17,7 +17,7 @@ from just_dna_enricher.acmg import verification_record as acmg_record
 from just_dna_enricher.cli._shared import _attest_on_the_way_out, _mode, app
 from just_dna_enricher.enrich import EnrichmentError
 from just_dna_enricher.locations import repro_out
-from just_dna_enricher.pass_species import _require_species
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.verification import record_verification, skipped
 
 
@@ -51,7 +51,7 @@ def check_acmg_(
     artifact (RM45/RM72).
     """
     if not (spec_dir / "variants.csv").exists():
-        _require_species(spec_dir, pass_name=verify_acmg_sf.__name__)
+        require_species(spec_dir, pass_name=verify_acmg_sf.__name__)
         # Nothing attested — see `check-identifiers`: `acmg_sf` is a `variants.csv` column, so with no
         # such file the check does not apply and there is no claim to have an opinion about.
         typer.secho("no variants.csv — nothing to check", fg=typer.colors.YELLOW)

@@ -4,11 +4,33 @@ from pathlib import Path
 from typing import NamedTuple
 
 import yaml
-from just_dna_compiler.compiler import SpecError
+from just_dna_format.spec import ModuleSpecConfig
+from pydantic import TypeAdapter
+
+
+# The gate is also imported by clients used to build enrich.outcome. Keep the base here so
+# those clients can raise its subclass without importing the orchestration package in a cycle.
+class EnrichmentError(RuntimeError):
+    """Raised in strict mode when the chain cannot fully resolve the module."""
+
+
+class SpeciesDeclarationError(EnrichmentError):
+    """The module's species declaration could not be read or validated."""
+
+
+class SpeciesDecline(NamedTuple):
+    """The pass, source and stated taxon for which a run declined to consult that source."""
+
+    pass_name: str
+    source: str
+    species: int
 
 
 class SpeciesMismatch(ValueError):
     """The module states a taxon outside the source's coverage."""
+
+    declined: SpeciesDecline
+    """The decision a caller can carry forward without rereading the declaration."""
 
 
 class _Coverage(NamedTuple):
@@ -21,6 +43,8 @@ _HUMAN = frozenset({9606})
 
 #: Public function name to CLI command, source and covered NCBI taxa. None means species-neutral.
 PASS_SPECIES: dict[str, _Coverage] = {
+    # Resolution links in licensing.RESOLUTION_AUTHORITY_BY_LINK, plus the human checks
+    # in enrich.orchestration._run_enrichment (including those independent of assembly).
     "enrich": _Coverage(
         "enrich",
         "Ensembl, ClinVar, ClinVar-GKM, gnomAD, dbSNP, PGS Catalog, CIViC, PubMind, GRCh38 reference sequence and IPD-IMGT/HLA",
@@ -37,7 +61,7 @@ PASS_SPECIES: dict[str, _Coverage] = {
     "enrich_ld_pairs": _Coverage("ld-pairs", "Ensembl LD", _HUMAN),
     "enrich_clinpgx": _Coverage("clinpgx check", "ClinPGx", _HUMAN),
     "check_drug_labels": _Coverage("clinpgx check-labels", "ClinPGx drug labels", _HUMAN),
-    "check_identifiers": _Coverage("check-identifiers", "HGNC and PGS Catalog", _HUMAN),
+    "check_identifiers": _Coverage("check-identifiers", "HGNC, PGS Catalog and OLS4/EFO", _HUMAN),
     "verify_acmg_sf": _Coverage("check-acmg", "ACMG secondary findings", _HUMAN),
     "check_literature_coverage": _Coverage("litvar coverage", "LitVar and ClinGen Allele Registry", _HUMAN),
     "check_repeat_bands": _Coverage("check-repeat-bands", "STRchive", _HUMAN),
@@ -52,36 +76,37 @@ PASS_SPECIES: dict[str, _Coverage] = {
     "draft_civic_citations": _Coverage("civic citations", "CIViC", _HUMAN),
     "draft_pharm_variants": _Coverage("draft-clinpgx", "ClinPGx", _HUMAN),
     "draft_repeat_loci": _Coverage("draft-repeats", "STRchive", _HUMAN),
-    "draft_model_terms": _Coverage("draft-model-terms", "Ensembl strand check", _HUMAN),
+    "draft_model_terms": _Coverage("draft-model-terms", "supplement and Ensembl strand check", _HUMAN),
     # This command itself owns the spec read and write. The minter takes rows only.
     "vrs_mint_": _Coverage("vrs mint", "GRCh38 reference sequence", _HUMAN),
     # A paper is identified by its citation, independently of the organism studied.
     "enrich_literature": _Coverage("literature", "PubMed, Europe PMC and Crossref", None),
-    # These shared CLI calls only handle local data, without consulting a biological source.
-    "sidecar_path": _Coverage("", "locates a table by filename", None),
-    "sources_path": _Coverage("", "locates the licence table", None),
-    "record_verification": _Coverage("", "persists the caller's records", None),
-    "spec_genome_build": _Coverage("", "reads the declared assembly", None),
-    "read_module": _Coverage("", "reads authored variants and existing placements", None),
 }
 
 
-def _require_species(spec_dir: Path | None, *, pass_name: str) -> None:
+_SPECIES: TypeAdapter[int | None] = TypeAdapter(ModuleSpecConfig.model_fields["species"].rebuild_annotation())
+
+
+def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
     """Refuse a stated taxon outside the pass's coverage, including for a partially drafted spec."""
     coverage = PASS_SPECIES[pass_name]
     if spec_dir is None or coverage.taxa is None:
         return
-    # These passes also take unfinished drafts and bare tables. Read just this key, without
+    # These passes also take unfinished drafts and bare tables. Validate just the model field, without
     # validating unrelated scaffold fields or inferring anything from the assembly. Importing
     # enrich.build_declaration here would also cycle through the clients enrich itself calls.
     path = Path(spec_dir) / "module_spec.yaml"
     try:
         raw: object = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            raise ValueError("module_spec.yaml must be a mapping")
+        species = _SPECIES.validate_python(raw.get("species"))
     except FileNotFoundError:
         return
-    except (OSError, UnicodeError, yaml.YAMLError) as exc:
-        raise SpecError(f"Cannot read species from {path}: {exc}") from exc
-    species: object = raw.get("species") if isinstance(raw, dict) else None
-    if species is not None and (not isinstance(species, int) or species not in coverage.taxa):
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        raise SpeciesDeclarationError(f"Cannot read species from {path}: {exc}") from exc
+    if species is not None and species not in coverage.taxa:
         label = coverage.command if coverage.command == pass_name else f"{coverage.command} ({pass_name})"
-        raise SpeciesMismatch(f"{label} cannot use {coverage.source} for stated species {species!r}.")
+        refusal = SpeciesMismatch(f"{label} cannot use {coverage.source} for stated species {species!r}.")
+        refusal.declined = SpeciesDecline(pass_name=pass_name, source=coverage.source, species=species)
+        raise refusal
