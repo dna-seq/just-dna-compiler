@@ -246,6 +246,12 @@ by code, summing to `len(errors)` or empty, never partial. The messages do not c
   (0.14 at 537133a5). A code used once is fine when its fix is its own.
 - **The pm reads the list of codes before it merges.** It is permanent until 1.0. The build hands over a table: code, sites, the fix.
 
+**The table is read (the pm, 2026-12-24, on 18a3d9d9): approved with changes.** A row on a contig its build lacks is
+`contig_not_in_build` whether the author or `resolution.csv` placed it, since the row model accepts it and the build check
+refuses it; `contig_of_other_build` merges into it. `module_spec_rejected` stands beside `row_rejected`, as the file to fix
+differs. Four names changed so that each says the finding. The set is exempt from INTEGRATION § 1's table, with its reason asserted: no
+published field binds it. Added for the sibling builds: `species_without_genome_build` and `haplotype_position_defining_and_open`.
+
 **Last to be built**, since it touches every place that adds an error and the other six add some.
 
 **Tests.** A walk over the source finds no error added without a code, with equality rather than a minimum. Every code is reached by a test.
