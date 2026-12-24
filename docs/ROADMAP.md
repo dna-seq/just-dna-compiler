@@ -4259,7 +4259,14 @@ examples) and print the pinned vector's exact bytes beside its digest. A test re
 them with plain SHA-256 to `EXPECTED`, so the page cannot drift. The digest does not change: `jdf1` is frozen, and
 published pins stand.
 
-**Residuals** none yet.
+**Built (2026-12-24, on the `main` branch, by the lead).** The `pgs.scoring_digest` paragraph says the chromosome folds
+(`chr15` is `15`), `start` is a plain integer and the coefficient is Python's float repr, with the five examples (0 and
+-0 `0.0`, 1 `1.0`, 0.50 `0.5`, 0.00001 `1e-05`, 1e16 `1e+16`), each checked against `render(row_key(...))` on the
+model. It prints the pinned vector's bytes in a marked block beside the digest.
+`test_schemas_prints_the_vector_bytes_that_hash_to_the_pin` hashes that block with plain SHA-256 to `EXPECTED`. With
+the coefficient spelled `0` on the page, the test goes red. No code or digest moves.
+
+**Residuals** none.
 
 # Not format scope
 
