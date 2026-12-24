@@ -85,6 +85,7 @@ PASS_SPECIES: dict[str, _Coverage] = {
     "draft_pharm_variants": _Coverage("draft-clinpgx", "ClinPGx", _HUMAN),
     "draft_repeat_loci": _Coverage("draft-repeats", "STRchive", _HUMAN),
     "draft_model_terms": _Coverage("draft-model-terms", "supplement and Ensembl strand check", _HUMAN),
+    "draft_from_gwas": _Coverage("draft-gwas", "GWAS Catalog", _HUMAN),
     # This command itself owns the spec read and write. The minter takes rows only.
     "vrs_mint_": _Coverage("vrs mint", "GRCh38 reference sequence", _HUMAN),
     # A paper is identified by its citation, independently of the organism studied.

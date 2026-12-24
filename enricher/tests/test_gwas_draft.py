@@ -1,0 +1,502 @@
+"""Start a module from a gene or a trait from the GWAS Catalog lane (RM608, PROPOSAL_0_14_PT2 § 2).
+
+The lane is RM607's, built on another branch, so these tests write a small one in the shape PT2 § 1
+specifies: `data/associations.parquet` holding the v2 association columns, one row per (association,
+linked rsID) and a null `linked_rsid` for an association naming a bare position, plus
+`data/genomic-contexts.parquet` reduced to `rs_id, gene, is_intergenic, is_closest_gene`. The
+association payloads follow the v2 shapes `test_gwas.py` recorded (a composite `beta`, a
+mantissa/exponent pair beside a `p_value` that underflows to 0.0).
+
+Expected sets are derived from the fixture's own rows at runtime, never typed as counts.
+"""
+
+import csv
+import hashlib
+from dataclasses import dataclass
+from pathlib import Path
+
+import polars as pl
+import pytest
+from just_dna_compiler.compiler import load_csv_rows
+from just_dna_compiler.compiler.validate import validate_spec
+from just_dna_enricher.cli import app
+from just_dna_enricher.drafting import DRAFT_PROVIDERS
+from just_dna_enricher.gwas import GwasError, enrich_gwas
+from just_dna_enricher.gwas_draft import (
+    DEFAULT_MAX_VARIANTS,
+    GwasDraftError,
+    _ParquetLane,
+    draft_from_gwas,
+    open_gwas_lane,
+)
+from just_dna_enricher.licensing import sources_path
+from just_dna_format.gwas import GwasEffectRow
+from just_dna_format.snapshot import SnapshotRelease, begin_snapshot_write
+from just_dna_format.sources import SourceRow
+from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
+from typer.testing import CliRunner
+
+_RELEASE = "2026-11-19"
+_DATASET = f"gwas_catalog_{_RELEASE}"
+_LDL = "EFO_0004611"
+_ALZ = "EFO_0000249"
+
+
+@dataclass(frozen=True)
+class _Association:
+    association_id: int
+    rsids: tuple[str, ...]
+    trait: str
+    p: tuple[float, int] | None
+    accession: str
+    haplotype: bool = False
+    interaction: bool = False
+    #: A second SNP row whose link names a bare position, with neither shape flag set.
+    bare_snp: bool = False
+
+
+_ASSOCIATIONS: tuple[_Association, ...] = (
+    # A p-value below float64's range: `p_value` reads 0.0, the pair still says 3e-493.
+    _Association(101, ("rs429358",), _LDL, (3.0, -493), "GCST001"),
+    _Association(102, ("rs7412",), _LDL, (2.0, -8), "GCST001"),
+    _Association(103, ("rs7412",), _ALZ, (1.0, -3), "GCST002"),
+    _Association(104, ("rs429358", "rs7412"), _ALZ, (5.0, -12), "GCST002", haplotype=True),
+    _Association(105, (), _LDL, (1.0, -9), "GCST001"),  # a bare position: no rsID link
+    _Association(106, ("rs405509",), _LDL, (4.0, -9), "GCST003"),
+    _Association(107, ("rs4149056",), _LDL, None, "GCST003"),  # no p-value stated
+    _Association(108, ("rs4149056",), "EFO_0004570", (7.0, -13), "GCST004"),
+    _Association(109, ("rs1111",), "EFO_0004612", (1.0, -10), "GCST004"),
+    _Association(110, ("rs2222", "rs3333"), _LDL, (1.0, -9), "GCST005", interaction=True),
+    _Association(111, ("rs4444",), _LDL, (1.0, -9), "GCST005"),
+    _Association(112, ("rs5555",), _ALZ, (1.0, -9), "GCST005"),
+    _Association(113, ("rs7777",), _ALZ, (1.0, -9), "GCST005", bare_snp=True),
+)
+
+#: (rs_id, gene, is_intergenic, is_closest_gene)
+_CONTEXTS: tuple[tuple[str, str, bool | None, bool | None], ...] = (
+    ("rs429358", "APOE", False, True),
+    ("rs7412", "APOE", False, True),
+    ("rs405509", "APOE", True, True),
+    ("rs405509", "TOMM40", True, False),
+    ("rs4149056", "SLCO1B1", False, True),
+    ("rs4444", "GENEA", False, True),
+    ("rs4444", "GENEB", False, False),
+    ("rs5555", "APOE", None, None),
+    ("rs6666", "APOE", False, True),
+    ("rs1111", "LDLR", False, True),
+    ("rs2222", "PCSK9", False, True),
+    ("rs7777", "MIXED", False, True),
+)
+
+_ANCESTRY = {"GCST001": ["European"], "GCST002": ["European", "East Asian"]}
+
+
+def _lane_rows() -> list[dict[str, object]]:
+    rows: list[dict[str, object]] = []
+    for a in _ASSOCIATIONS:
+        mantissa, exponent = a.p or (None, None)
+        payload: dict[str, object] = {
+            "association_id": a.association_id,
+            "multi_snp_haplotype": a.haplotype,
+            "snp_interaction": a.interaction,
+            "efo_traits": [{"efo_id": a.trait, "efo_trait": f"trait {a.trait}"}],
+            "p_value": float(f"{mantissa}e{exponent}") if a.p else None,
+            "pvalue_mantissa": mantissa,
+            "pvalue_exponent": exponent,
+            "accession_id": a.accession,
+            "snp_effect_allele": [f"{r}-C" for r in a.rsids] or ["chr11:10407656-C"],
+            "beta": "0.2 mg/dl increase",
+            "or_per_copy_num": None,
+            "range": "[0.1-0.3]",
+            "risk_frequency": "0.15",
+            "pubmed_id": "19414484",
+            "groups": _ANCESTRY.get(a.accession),
+        }
+        for rsid in (*a.rsids, None) if a.bare_snp else a.rsids or (None,):
+            rows.append({"linked_rsid": rsid, **payload})
+    return rows
+
+
+_SCHEMA = {
+    "linked_rsid": pl.String,
+    "association_id": pl.Int64,
+    "multi_snp_haplotype": pl.Boolean,
+    "snp_interaction": pl.Boolean,
+    "efo_traits": pl.List(pl.Struct({"efo_id": pl.String, "efo_trait": pl.String})),
+    "p_value": pl.Float64,
+    "pvalue_mantissa": pl.Float64,
+    "pvalue_exponent": pl.Int64,
+    "accession_id": pl.String,
+    "snp_effect_allele": pl.List(pl.String),
+    "beta": pl.String,
+    "or_per_copy_num": pl.Float64,
+    "range": pl.String,
+    "risk_frequency": pl.String,
+    "pubmed_id": pl.String,
+    "groups": pl.List(pl.String),
+}
+
+
+def _build_lane(root: Path) -> Path:
+    lane = root / "gwas_catalog"
+    data = lane / "data"
+    data.mkdir(parents=True)
+    write = begin_snapshot_write(lane)
+    pl.DataFrame(_lane_rows(), schema=_SCHEMA).write_parquet(data / "associations.parquet")
+    pl.DataFrame(
+        _CONTEXTS,
+        schema={
+            "rs_id": pl.String,
+            "gene": pl.String,
+            "is_intergenic": pl.Boolean,
+            "is_closest_gene": pl.Boolean,
+        },
+        orient="row",
+    ).write_parquet(data / "genomic-contexts.parquet")
+    write.commit(SnapshotRelease(dataset=_DATASET, source_release=_RELEASE, row_count=len(_lane_rows())))
+    return lane
+
+
+@pytest.fixture
+def lane(tmp_path: Path) -> Path:
+    return _build_lane(tmp_path / "cache")
+
+
+@pytest.fixture
+def spec(tmp_path: Path) -> Path:
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    return spec
+
+
+def _variants(spec: Path) -> list[dict[str, str]]:
+    with (spec / "variants.csv").open(encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def _effects(spec: Path) -> list[GwasEffectRow]:
+    rows, errors, _ = load_csv_rows(spec / "gwas_effects.csv", GwasEffectRow, "gwas_effects.csv")
+    assert not errors
+    return rows
+
+
+def _licence(spec: Path) -> list[SourceRow]:
+    rows, errors, _ = load_csv_rows(sources_path(spec, error=AssertionError), SourceRow, "sources.csv")
+    assert not errors
+    return rows
+
+
+def _tree(directory: Path) -> dict[str, str]:
+    return {
+        str(path.relative_to(directory)): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted(directory.rglob("*"))
+        if path.is_file()
+    }
+
+
+def _linked_ids(rsids: set[str]) -> set[str]:
+    """Every association the lane links to one of `rsids`: what the pass must record for them."""
+    return {str(a.association_id) for a in _ASSOCIATIONS if set(a.rsids) & rsids}
+
+
+def _single_ids(rsid: str) -> set[int]:
+    return {a.association_id for a in _ASSOCIATIONS if a.rsids == (rsid,)}
+
+
+# ── a gene ────────────────────────────────────────────────────────────────────────────────────
+
+
+def test_a_gene_drafts_stubs_inside_it_and_the_pass_writes_their_effects(spec: Path, lane: Path) -> None:
+    result = draft_from_gwas(spec, gene="apoe", reference=lane)
+
+    inside = {r for r, g, intergenic, _ in _CONTEXTS if g == "APOE" and intergenic is False}
+    drafted = {r for r in inside if any(not a.haplotype and a.rsids == (r,) for a in _ASSOCIATIONS)}
+    rows = _variants(spec)
+    assert {row["rsid"] for row in rows} == drafted
+    for row in rows:
+        assert row["gene"] == "APOE", "the lane's spelling, not the author's"
+        assert (row["genotype"], row["state"], row["conclusion"]) == (TEMPLATE_PLACEHOLDER,) * 3
+        assert not row.get("chrom") and not row.get("alts")
+    assert set(result.drawn) == drafted and set(result.drawn.values()) == {"inside"}
+    assert result.without_association == sorted(inside - drafted)
+    assert result.multi_snp == ["104"]
+    assert result.context_unknown == ["rs5555"]
+    assert result.dataset == _DATASET
+
+    # One writer for the table: the pass, every association of each handed rsID.
+    assert result.handed == sorted(drafted, key=lambda r: int(r[2:]))
+    effects = _effects(spec)
+    assert {row.association_id for row in effects} == _linked_ids(drafted)
+    assert {row.dataset for row in effects} == {_DATASET}
+    assert {row.variant_key for row in effects} <= drafted
+    ancestry = {row.association_id: row.ancestry for row in effects}
+    assert ancestry["103"] == "East Asian, European"
+
+    licence = {(row.source, row.layer): row for row in _licence(spec)}
+    assert licence[("gwas_catalog", "annotation")].dataset == _DATASET
+    assert licence[("gwas_catalog", "gwas_effect")].dataset == _DATASET
+    assert any("cannot be drawn by gene" in note for note in result.notes)
+    assert any("haplotype or interaction association(s) drafted nothing" in note for note in result.notes)
+    assert any("does not say whether" in note for note in result.notes)
+    assert any("no single-variant association left" in note for note in result.notes)
+    assert any("never what a genotype means for a person" in note for note in result.notes)
+    assert any("recorded every association of each handed rsID" in note for note in result.notes)
+
+
+def test_lap_two_adds_nothing_anywhere(spec: Path, lane: Path) -> None:
+    draft_from_gwas(spec, gene="APOE", reference=lane, include_flank=True)
+    before = _tree(spec)
+    again = draft_from_gwas(spec, gene="APOE", reference=lane, include_flank=True)
+    assert again.added == 0
+    assert again.already_present == len(again.drawn)
+    assert _tree(spec) == before
+    assert any("already carries were not stubbed again" in note for note in again.notes)
+
+
+def test_the_flank_is_drawn_only_when_asked_and_named(spec: Path, lane: Path) -> None:
+    plain = draft_from_gwas(spec, gene="APOE", reference=lane, dry_run=True)
+    flank = draft_from_gwas(spec, gene="APOE", reference=lane, include_flank=True, dry_run=True)
+    closest = {
+        r for r, g, intergenic, near in _CONTEXTS if g == "APOE" and intergenic is True and near is True
+    }
+    assert not closest & set(plain.drawn)
+    assert {r for r, reading in flank.drawn.items() if reading == "flank"} == closest
+    assert any("drawn by the flank reading" in note for note in flank.notes)
+
+
+def test_max_p_reads_the_curated_pair_not_the_underflowed_number(spec: Path, lane: Path) -> None:
+    result = draft_from_gwas(spec, gene="APOE", reference=lane, max_p=1e-300, dry_run=True)
+    # 101's p_value is 0.0 in the lane and its pair says 3e-493: it passes, the others do not.
+    assert set(result.drawn) == {"rs429358"}
+    assert result.above_max_p == len(_single_ids("rs7412"))
+    assert any("above --max-p" in note for note in result.notes)
+
+
+def test_a_dry_run_writes_nothing_and_runs_no_pass(spec: Path, lane: Path) -> None:
+    result = draft_from_gwas(spec, gene="APOE", reference=lane, dry_run=True)
+    assert result.added == len(result.drawn) > 0
+    assert result.effects is None and result.handed == []
+    assert _tree(spec) == {}
+    assert any("would carry the placeholder" in note for note in result.notes)
+
+
+# ── a trait ───────────────────────────────────────────────────────────────────────────────────
+
+
+def test_a_trait_matches_its_exact_id_in_any_spelling(spec: Path, lane: Path) -> None:
+    spellings = (_LDL, "efo:0004611", f"http://www.ebi.ac.uk/efo/{_LDL}")
+    results = [draft_from_gwas(spec, trait=t, reference=lane, dry_run=True) for t in spellings]
+    single = {
+        r for a in _ASSOCIATIONS if a.trait == _LDL and len(a.rsids) == 1 and not a.haplotype for r in a.rsids
+    }
+    for result in results:
+        assert set(result.drawn) == single
+        assert set(result.drawn.values()) == {"trait"}
+        assert result.unlinked == sum(1 for a in _ASSOCIATIONS if a.trait == _LDL and not a.rsids)
+        assert result.multi_snp == [
+            str(a.association_id) for a in _ASSOCIATIONS if a.trait == _LDL and a.interaction
+        ]
+    assert "rs1111" not in results[0].drawn, "EFO_0004612 is another id, and no hierarchy is read"
+    assert any("no ontology hierarchy" in note for note in results[0].notes)
+    assert any("name no rsID link and drafted nothing" in note for note in results[0].notes)
+
+
+def test_a_trait_stub_names_a_gene_only_where_the_variant_lies_in_one(spec: Path, lane: Path) -> None:
+    result = draft_from_gwas(spec, trait=_LDL, reference=lane)
+    genes = {row["rsid"]: row.get("gene", "") for row in _variants(spec)}
+    assert genes["rs429358"] == "APOE" and genes["rs4149056"] == "SLCO1B1"
+    assert genes["rs405509"] == "" and genes["rs4444"] == ""
+    assert result.no_single_gene == ["rs4444", "rs405509"]
+    assert any("leave gene empty" in note for note in result.notes)
+
+
+def test_an_unstated_p_value_is_withheld_from_max_p_never_passed(spec: Path, lane: Path) -> None:
+    result = draft_from_gwas(spec, trait=_LDL, reference=lane, max_p=1e-7, dry_run=True)
+    assert "rs4149056" not in result.drawn
+    assert result.p_unknown == sum(1 for a in _ASSOCIATIONS if a.trait == _LDL and a.p is None)
+    assert any("state no p-value the lane can read" in note for note in result.notes)
+
+
+def test_over_the_limit_refuses_with_the_count_and_leaves_every_file(spec: Path, lane: Path) -> None:
+    (spec / "variants.csv").write_text(
+        "rsid,genotype,state,conclusion\nrs999,A/A,risk,kept\n", encoding="utf-8"
+    )
+    before = _tree(spec)
+    wanted = draft_from_gwas(spec, trait=_LDL, reference=lane, dry_run=True).added
+    with pytest.raises(
+        GwasDraftError, match=f"{wanted} variant\\(s\\) would be drafted, over --max-variants 2"
+    ):
+        draft_from_gwas(spec, trait=_LDL, reference=lane, max_variants=2)
+    assert _tree(spec) == before
+    assert DEFAULT_MAX_VARIANTS == 200
+
+
+# ── what the module already names ─────────────────────────────────────────────────────────────
+
+
+def test_an_rsid_the_module_names_is_reported_and_not_added(spec: Path, lane: Path) -> None:
+    (spec / "variants.csv").write_text(
+        "rsid,chrom,start,ref,alts,genotype,state,conclusion,gene\n"
+        "rs7412,19,44908822,C,T,C/T,risk,authored,APOE\n",
+        encoding="utf-8",
+    )
+    (spec / "haplotypes.csv").write_text(
+        "haplotype_name,rsid,allele,gene\ne4,rs429358,C,APOE\n", encoding="utf-8"
+    )
+    result = draft_from_gwas(spec, gene="APOE", reference=lane)
+    rows = _variants(spec)
+    assert [row["rsid"] for row in rows] == ["rs7412"], "the authored row stays alone, its cells untouched"
+    assert rows[0]["conclusion"] == "authored"
+    assert result.already_present == 1
+    assert result.named_elsewhere == ["rs429358"]
+    assert set(result.handed) == {"rs429358", "rs7412"}
+    assert any("another table of this module already names" in note for note in result.notes)
+
+
+def test_the_stubs_do_not_compile(spec: Path, lane: Path) -> None:
+    draft_from_gwas(spec, gene="APOE", reference=lane)
+    validation = validate_spec(spec)
+    assert not validation.valid
+    assert any("placeholder" in error for error in validation.errors)
+
+
+def test_filled_stubs_leave_a_module_wide_pass_nothing_to_add(spec: Path, lane: Path) -> None:
+    draft_from_gwas(spec, gene="APOE", reference=lane)
+    rows = _variants(spec)
+    for row in rows:
+        row.update(genotype="C/C", state="risk", conclusion="filled by a person")
+    with (spec / "variants.csv").open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    before = (spec / "gwas_effects.csv").read_bytes()
+    opened = open_gwas_lane(lane)
+    enrich_gwas(spec, client=opened.pass_client([r["rsid"] for r in rows]), dataset=_DATASET)
+    assert (spec / "gwas_effects.csv").read_bytes() == before
+
+
+def test_the_licence_row_is_refused_before_any_stub(spec: Path, lane: Path) -> None:
+    (spec / "sources.csv").write_text("source,layer\n<<REPLACE>>,annotation\n", encoding="utf-8")
+    before = _tree(spec)
+    with pytest.raises(GwasDraftError):
+        draft_from_gwas(spec, gene="APOE", reference=lane)
+    assert _tree(spec) == before
+
+
+# ── the lane ──────────────────────────────────────────────────────────────────────────────────
+
+
+def test_no_lane_is_nobody_asked(spec: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("JUST_DNA_GWAS_CATALOG_CACHE", str(tmp_path / "absent"))
+    monkeypatch.setenv("JUST_DNA_PIPELINES_CACHE_DIR", str(tmp_path / "base"))
+    with pytest.raises(GwasDraftError, match="Nobody-asked is not the Catalog holding nothing"):
+        draft_from_gwas(spec, gene="APOE")
+    assert _tree(spec) == {}
+
+
+def test_a_lane_without_its_contexts_file_cannot_answer_a_gene(spec: Path, lane: Path) -> None:
+    (lane / "data" / "genomic-contexts.parquet").unlink()
+    with pytest.raises(GwasDraftError, match="has no genomic-contexts.parquet"):
+        draft_from_gwas(spec, gene="APOE", reference=lane)
+
+
+def test_the_seam_reads_the_release_off_the_lane(lane: Path) -> None:
+    opened = open_gwas_lane(lane)
+    assert isinstance(opened, _ParquetLane)
+    assert opened.release == _RELEASE
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({}, "exactly one of --gene and --trait"),
+        ({"gene": "APOE", "trait": _LDL}, "exactly one of --gene and --trait"),
+        ({"trait": _LDL, "include_flank": True}, "needs --gene"),
+        ({"gene": "APOE", "max_p": 0.0}, "must be a p-value"),
+        ({"gene": "APOE", "max_variants": 0}, "at least 1"),
+        ({"trait": "LDL cholesterol"}, "one ontology id"),
+    ],
+)
+def test_a_malformed_query_refuses(spec: Path, lane: Path, kwargs: dict[str, object], message: str) -> None:
+    with pytest.raises(GwasDraftError, match=message):
+        draft_from_gwas(spec, reference=lane, **kwargs)  # type: ignore[arg-type]
+
+
+def test_the_provider_matches_on_rsid_alone() -> None:
+    assert DRAFT_PROVIDERS["gwas_catalog"].match_on == ("rsid",)
+
+
+# ── the pass's explicit subjects ──────────────────────────────────────────────────────────────
+
+
+def test_explicit_rsids_never_read_the_module(spec: Path, lane: Path) -> None:
+    (spec / "variants.csv").write_text(
+        f"rsid,genotype,state,conclusion\nrs429358,{TEMPLATE_PLACEHOLDER},{TEMPLATE_PLACEHOLDER},{TEMPLATE_PLACEHOLDER}\n",
+        encoding="utf-8",
+    )
+    client = open_gwas_lane(lane).pass_client(["rs429358"])
+    with pytest.raises(GwasError, match="variants.csv is invalid"):
+        enrich_gwas(spec, client=client, dataset=_DATASET)
+    result = enrich_gwas(spec, client=client, dataset=_DATASET, rsids=["RS429358"])
+    assert {row.association_id for row in result.rows} == _linked_ids({"rs429358"})
+    assert {row.variant_key for row in result.rows} == {"rs429358"}
+
+
+def test_an_empty_explicit_list_asks_for_nothing(spec: Path, lane: Path) -> None:
+    client = open_gwas_lane(lane).pass_client([])
+    result = enrich_gwas(spec, client=client, dataset=_DATASET, rsids=[])
+    assert result.rows == [] and result.covered == [] and result.missing == []
+    assert not (spec / "gwas_effects.csv").exists()
+
+
+def test_an_explicit_value_that_is_not_an_rsid_refuses(spec: Path, lane: Path) -> None:
+    client = open_gwas_lane(lane).pass_client([])
+    with pytest.raises(GwasError, match="explicit GWAS subjects"):
+        enrich_gwas(spec, client=client, rsids=["chr11:10407656"])
+
+
+# ── the command ───────────────────────────────────────────────────────────────────────────────
+
+
+def test_the_command_drafts_and_reports(spec: Path, lane: Path) -> None:
+    result = CliRunner().invoke(app, ["draft-gwas", str(spec), "--gene", "APOE", "--lane", str(lane)])
+    assert result.exit_code == 0, result.output
+    stubs = len(_variants(spec))
+    assert f"added {stubs} stub(s), 0 already in variants.csv" in result.output
+    effects = _effects(spec)
+    assert f"gwas: {len(effects)} row(s)" in result.output
+
+
+def test_the_command_refuses_over_the_limit(spec: Path, lane: Path) -> None:
+    result = CliRunner().invoke(
+        app, ["draft-gwas", str(spec), "--trait", _LDL, "--lane", str(lane), "--max-variants", "1"]
+    )
+    assert result.exit_code == 1
+    assert "over --max-variants 1" in result.output
+    assert _tree(spec) == {}
+
+
+def test_only_a_stub_written_now_is_reported_as_leaving_gene_empty(spec: Path, lane: Path) -> None:
+    draft_from_gwas(spec, gene="APOE", reference=lane, include_flank=True)
+    result = draft_from_gwas(spec, trait=_LDL, reference=lane)
+    carried = {row["rsid"]: row.get("gene", "") for row in _variants(spec)}
+    assert carried["rs405509"] == "APOE", "the flank draft's cell is kept"
+    assert result.no_single_gene == ["rs4444"]
+
+
+def test_a_bare_position_snp_row_makes_an_association_multi_snp(spec: Path, lane: Path) -> None:
+    result = draft_from_gwas(spec, gene="MIXED", reference=lane, dry_run=True)
+    assert result.drawn == {}
+    assert result.multi_snp == [str(a.association_id) for a in _ASSOCIATIONS if a.bare_snp]
+
+
+def test_an_unreadable_pass_slice_refuses_before_any_stub(
+    spec: Path, lane: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unreadable(self: _ParquetLane, rsids: object) -> None:
+        raise GwasDraftError("the GWAS Catalog lane's associations.parquet holds a non-JSON cell")
+
+    monkeypatch.setattr(_ParquetLane, "pass_client", unreadable)
+    with pytest.raises(GwasDraftError, match="non-JSON cell"):
+        draft_from_gwas(spec, gene="APOE", reference=lane)
+    assert _tree(spec) == {}

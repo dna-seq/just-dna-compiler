@@ -60,18 +60,20 @@ The page states no page-size ceiling; RM428's 500 is measured only.
 import csv
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 import httpx
 from just_dna_compiler.compiler import load_csv_rows, load_spec_variants
+from just_dna_format.base import derive_variant_key
 from just_dna_format.gwas import GwasEffectRow
-from just_dna_format.keys import RowKey, merge_key
+from just_dna_format.keys import RowKey, key_rsid, merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.sources import SourceRow
+from just_dna_format.vocab import validate_rsid
 from pydantic import JsonValue, ValidationError
 from pydantic.config import JsonDict
 from tenacity import retry
@@ -795,6 +797,23 @@ def _module_subjects(spec_dir: Path) -> list[tuple[str, str]]:
     return sorted(seen.items())
 
 
+def _named_subjects(rsids: Sequence[str]) -> list[tuple[str, str]]:
+    """`(rsid, variant_key)` for rsIDs a caller names, folded, deduplicated and sorted (RM608).
+
+    An rsID row's `variant_key` is its rsID (`derive_variant_key`), so the key a stub will carry once
+    a human fills it is the one written here, and a later module-wide run merges onto these rows.
+    """
+    named: set[str] = set()
+    for raw in rsids:
+        folded = key_rsid(raw)
+        try:
+            validate_rsid(folded)
+        except ValueError as exc:
+            raise GwasError(f"explicit GWAS subjects: {exc}") from exc
+        named.add(folded)
+    return [(rsid, derive_variant_key(rsid, None, None, None)) for rsid in sorted(named)]
+
+
 def _page_request_count(catalog: GwasClient, *, returned: int = 0, size_refusals: int = 0) -> int:
     """Use attempts when available, otherwise the answers and refusals since the run began."""
     # Check the capability, even on a stand-in. Checking against GwasCatalogClient itself would
@@ -814,6 +833,7 @@ def enrich_gwas(
     dataset: str | None = None,
     declared_use: str = "unstated",
     study_facts: bool = True,
+    rsids: Sequence[str] | None = None,
 ) -> GwasResult:
     """Record the Catalog's published effect sizes for this module's variants.
 
@@ -835,6 +855,13 @@ def enrich_gwas(
     answer is a fact rather than a shortfall, and what `strict` reads instead. An exhausted page
     read timeout warns, leaves the rsID in `unanswered` and contributes no rows for it, even from earlier
     pages. Every `strict` refusal leaves the table and its licence row untouched.
+
+    `rsids` names the subjects explicitly instead of reading them off the module (RM608). The
+    drafter hands over the rsIDs it stubbed, because a `variants.csv` stub holds a placeholder
+    `genotype` and `_module_subjects` refuses the module on it, while `gwas_effects.csv` keeps one
+    writer. On that path no authored table is read, each rsID is its own `variant_key` (the key
+    `derive_variant_key` gives an rsID row), and an empty list asks for nothing: it never falls back
+    to the module. A value that is not an rsID refuses the run before anything is fetched.
     """
     require_species(spec_dir, pass_name=enrich_gwas.__name__)
     spec_dir = Path(spec_dir)
@@ -857,7 +884,10 @@ def enrich_gwas(
             raise GwasError(f"existing {output_path.name} is invalid: {errors[0]}")
         existing_rows = parsed
 
-    subjects = _module_subjects(spec_dir)
+    subjects = _module_subjects(spec_dir) if rsids is None else _named_subjects(rsids)
+    if not subjects and rsids is not None:
+        # The caller named nothing to ask for; there is no module question to report on.
+        return GwasResult(rows=existing_rows)
     if not subjects:
         logger.warning(
             "GWAS pass has no subjects: no row in variants.csv carries an rsID, and the Catalog is "

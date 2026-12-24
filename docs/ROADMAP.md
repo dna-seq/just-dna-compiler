@@ -2987,6 +2987,25 @@ EFO id only, since the files carry no ontology closure. A trait is large: LDL ch
 **Build.** The drafting rules (`@draft-appends`, `@drafting-scaffold`, a `SourceRow` per drafted table) and
 `DRAFTING_MATURITY.md`'s patterns, read before the provider is written.
 
+**Built (2026-12-24, on the 0.14 branch)**, to `PROPOSAL_0_14_PT2` § 2 (on main), which wins over this entry:
+`draft-gwas SPEC --gene G` / `--trait ID` (`gwas_draft.draft_from_gwas`) writes `variants.csv` **stubs**
+(`rsid`, `gene`; placeholders in `genotype`, `state`, `conclusion`) and no effect row; it hands the drawn rsIDs to
+`gwas.enrich_gwas(rsids=…)`, the pm's correction (2026-12-24), so `gwas_effects.csv` keeps one writer. The gene
+reading is inside-by-Ensembl, `--include-flank` adds intergenic-with-this-gene-closest, the author-reported reading
+is dropped, a trait is the exact id, haplotype/interaction and unlinked associations draft nothing and are counted,
+`--max-p` reads the mantissa/exponent pair, `--max-variants` (200) refuses before any write. Provider
+`DRAFT_PROVIDERS["gwas_catalog"]`, `match_on=("rsid",)`. The handed set is every drawn rsID the module now names,
+already-present ones included (not only the ones stubbed this run), so a pass that failed after the stubs committed is
+asked again on the next run. **Built against RM607's interface as PT2 § 1 states it**, behind one seam
+(`open_gwas_lane` / `GwasLane`): `data/associations.parquet` (v2 columns, one row per association and `linked_rsid`,
+`multi_snp_haplotype`, `snp_interaction`, `efo_traits`, the p-value pair, `groups`) and `data/genomic-contexts.parquet`
+(`rs_id, gene, is_intergenic, is_closest_gene`); at the merge the seam and `GwasLane.pass_client` point at RM607's
+reader. Tests: `enricher/tests/test_gwas_draft.py` on a lane cut to those columns.
+
+**Residuals** — to file: the "no rsID link" count PT2 § 2 requires reads rows with a null `linked_rsid`, which RM607's
+draft builder drops at build, so until RM607 keeps them the count reads zero; to file: `GwasLane.pass_client` is a
+second reader of the association payload beside RM607's, to be removed at the merge.
+
 ## RM609 — the GWAS Catalog's harmonised summary statistics, fetched per study, as a derived table of their own (D23)
 
 **Severity** low · **Status** open — **a minor, the even minor after 0.12, decided** (the person, 2026-12-20, D23; its shape goes to that minor's interview with the pm's default) · **Owner** enricher (format for the new row model) · *related* D23, RM607 (the offline lane), `docs/probes/GWAS_CATALOG_BULK.md` §§ 4 and 6, `@a-hosts-terms-are-not-its-contents-terms`

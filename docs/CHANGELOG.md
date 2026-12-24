@@ -41,6 +41,20 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM608: start a module from a gene or a trait (a minor, for 0.14)
+
+`just-dna-enricher draft-gwas spec/ --gene APOE` (or `--trait EFO_0004611`) reads the offline GWAS
+Catalog lane and appends one `variants.csv` stub per rsID it draws: `rsid` and `gene`, with the
+placeholder in `genotype`, `state` and `conclusion`, so the module does not compile until a person
+writes them. It then runs the `gwas` pass over those rsIDs, which stays the only writer of
+`gwas_effects.csv`. `--gene` reads variants inside the gene by Ensembl's mapping; `--include-flank`
+adds intergenic variants whose closest gene it is. `--trait` matches the exact ontology id, without
+children. Haplotype and interaction associations, and associations with no rsID link, draft nothing
+and are counted. `--max-p` filters associations before variants are counted, and `--max-variants`
+(200) refuses with the count before anything is written. The `gwas` pass gains `rsids=`, an explicit
+subject list that reads no authored table, because a stub's placeholder makes the module-wide read
+refuse. The lane itself is RM607's; this build reads PROPOSAL_0_14_PT2 § 1's shape behind one seam.
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the

@@ -63,6 +63,7 @@ from just_dna_enricher.cli.strchive_commands import strchive_app as strchive_app
 from just_dna_enricher.cli.strchive_commands import strchive_build_ as strchive_build_
 from just_dna_enricher.cli.strchive_commands import strchive_publish_ as strchive_publish_
 from just_dna_enricher.cli.clinvar_gkm_commands import clinvar_gkm_app as clinvar_gkm_app
+from just_dna_enricher.cli.gwas_commands import draft_gwas_ as draft_gwas_
 
 # isort: on
 import json as json

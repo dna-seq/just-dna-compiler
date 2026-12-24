@@ -523,6 +523,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `gene_validity` | RM24: curated gene–disease assertions → `gene_validity.csv` (ClinGen expert panels, GenCC's aggregate; both CC0) | `httpx`, format |
 | `assertions` | RM25: `resolution.csv` + the ClinVar snapshot → `clinical_assertions.csv` (the call **and** the review tier) | `duckdb` via `clinvar`, format |
 | `gwas` | RM90: the GWAS Catalog REST API (v2 since RM354) → `gwas_effects.csv` (published effect sizes **with their units**). Fills no `weight` | `httpx`, format |
+| `gwas_draft` | **0.14** (RM608): start a module from a gene or a trait — `variants.csv` **stubs** drawn from the `gwas_catalog` lane, then the `gwas` pass over their rsIDs. Writes no effect row itself | `duckdb`, `gwas`, `drafting`, compiler `draft` |
 | `expression` | RM194/RM200: the Atlas `ListDenseVariantScores` RNA_SEQ interval → `expression_effects.csv` (per-gene direction, **with the distance beside it**). Non-commercial, so an undeclared run writes nothing | `atlas_client`, `gene_spans`, format |
 | `ld_pairs` | **0.8** (RM331): Ensembl REST pairwise LD → `ld_pairs.csv`, r² between each study's `proxy_rsid` and its lead in the study's one superpopulation. Online only | `httpx`, `tenacity`, format |
 | `opentargets` | **0.8** (RM333/RM239/RM236): the Open Targets snapshot → `locus_to_gene.csv`, `colocalisations.csv`, `consequences.csv`, and the fine-mapping posterior on `gwas_effects.csv`. Reads only the snapshot; coordinates from `resolution.csv`. **0.9** (RM431): the keyed functions `lookup_variants` (chrom + position) and `lookup_consequences` (`variant_id`) | `duckdb`, `opentargets` lane, format |
@@ -8247,6 +8248,7 @@ and `EnsemblResolver` are the latter, and are exempt from the contract suite for
 | `gene_metrics` | `GeneMetricsEnrichmentError` | `GeneMetricsUnavailable` |
 | `gene_validity` | `GeneValidityError` | `GeneValidityUnavailable`, `GeneValidityRetired` (under the one before it; a 410, RM361) |
 | `gwas` | `GwasError` | `GwasNotFound`, `GwasRetired` |
+| `gwas_draft` | `GwasDraftError` | — |
 | `identifiers` | `IdentifierCheckError` | `IdentifierUnavailable`, `IdentifierRetired` (under the one before it) |
 | `ld_pairs` | `LdError` | `LdUnavailable`, `LdRetired` (under the one before it) |
 | `literature` | `LiteratureEnrichmentError` | `LiteratureUnavailable`, `FulltextUnavailable` (RM258: the fulltext clients' unanswered request), `FulltextRetired` (under the one before it; a fulltext route's 410, RM361), `_OverCap` (under `FulltextUnavailable` for a supplement over the byte limit), `LiteratureRetired` (under `LiteratureUnavailable`) |
@@ -8381,6 +8383,7 @@ just-dna-enricher check-repeat-bands spec/ --catalogue strchive/  # repeat_allel
 just-dna-enricher template repeat_alleles.csv       # header + required/one-of/never-empty defaults
 just-dna-enricher draft spec/ --gene CYP2C19        # CPIC → haplotypes/allele_function/diplotypes
 just-dna-enricher draft-repeats spec/ --catalogue strchive/  # STRchive → repeat_alleles.csv identity rows
+just-dna-enricher draft-gwas spec/ --gene APOE       # GWAS Catalog lane → variants.csv stubs + gwas_effects.csv
 just-dna-enricher draft spec/ --gene CYP2D6 --allele '*1' --allele '*4' --allele '*10'  # 21 not 16,290
 just-dna-enricher draft spec/ --gene CYP2C19 --drug clopidogrel   # + every clinical context, as rows
 just-dna-enricher draft spec/ --gene CYP2C19 --drug clopidogrel --population NVI  # one context only
@@ -8476,6 +8479,7 @@ directly to compose passes, inject clients, or run in-process.
 | `mitomap build` / `miss` / `publish` | `mitomap_build.download_mitomap_dump` + `build_snapshot` / `mitomap_miss_build.build_miss_snapshot` (+ `stale_parents`) / `upload.publish_reference_snapshot` |
 | `draft-model-terms` | `prs_supplement_draft.draft_model_terms` |
 | `draft-repeats` | `strchive_draft.draft_repeat_loci` |
+| `draft-gwas` | `gwas_draft.draft_from_gwas` → `gwas.enrich_gwas(rsids=…)`; the callback is `cli.gwas_commands.draft_gwas_` |
 | `strchive build` | `strchive_build.build_strchive_snapshot` → `strchive.load_strchive_catalogue` |
 | `clinpgx build` / `clinpgx check` | `clinpgx_build.download_clinpgx_zip` + `build_snapshot` / `clinpgx.enrich_clinpgx` |
 | `clinpgx build-labels` / `check-labels` | `drug_labels_build.download_drug_labels_zip` + `build_drug_label_snapshot` / `drug_labels.check_drug_labels` |
@@ -8989,6 +8993,69 @@ terms in prose (read 2026-08-17). `redistribution=True` is directly supported; *
 which for an aggregator of thousands of publications are not established. Unknown is neither permission
 nor refusal — `taints_commercial_use` requires an explicit `False`, so a null warns rather than gating.
 Do not tidy it to `True`; a test pins it.
+### Starting a module from a gene or a trait (`gwas_draft.py`) — `draft-gwas` (0.14, RM608)
+
+```bash
+just-dna-enricher draft-gwas spec/ --gene APOE                    # variants inside APOE
+just-dna-enricher draft-gwas spec/ --gene APOE --include-flank    # + intergenic, APOE the closest gene
+just-dna-enricher draft-gwas spec/ --trait EFO_0004611 --max-p 5e-8 --max-variants 500
+```
+
+`gwas_draft.draft_from_gwas` reads the offline `gwas_catalog` lane only (PROPOSAL_0_14_PT2 § 2), appends
+one `variants.csv` **stub** per rsID it draws, and then calls `gwas.enrich_gwas(spec, rsids=…)` with
+those rsIDs. **`gwas_effects.csv` keeps one writer**, the pass, so a drafted module and one enriched
+later hold the same rows. The pass needs the explicit list: a stub holds the template placeholder in
+`genotype`, and the module-wide subject read refuses a module carrying one (`variants.csv is invalid`).
+With `rsids` the pass reads no authored table, each rsID is its own `variant_key`, and an empty list
+asks for nothing.
+
+**A stub is identity only.** It carries `rsid` and `gene`; `genotype`, `state` and `conclusion` hold the
+placeholder, so no mode compiles it. An association says an allele goes with a trait, never what a
+genotype means for a person. The provider is `DRAFT_PROVIDERS["gwas_catalog"]`, kind `judgement`,
+`match_on=("rsid",)`: the five-column identity would never match a filled row that added a coordinate,
+and lap 2 would re-add it. Its licence row is `(gwas_catalog, annotation)` inside the table's commit;
+the pass writes its own `(gwas_catalog, gwas_effect)`.
+
+**What draws a variant.**
+
+| Query | Reading | Constant |
+| --- | --- | --- |
+| `--gene` | inside the gene by Ensembl's mapping (`is_intergenic` false in `genomic-contexts.parquet`) | `READING_INSIDE` |
+| `--gene --include-flank` | also intergenic with this gene the closest (`is_closest_gene` true) | `READING_FLANK` |
+| `--trait` | an association naming that exact ontology id, in any CURIE or URI spelling (`key_curie`) | `READING_TRAIT` |
+
+`GwasDraftResult.drawn` maps each rsID to its reading. A context row that does not state `is_intergenic`
+draws nothing (`context_unknown`). The author-reported gene reading is not offered. A trait stub names
+a gene only where the variant lies inside exactly one (`no_single_gene` lists the rest). No hierarchy
+is read, so a child term is not included, and the run says so.
+
+**What drafts nothing, each counted:** a haplotype or interaction association (`multi_snp`, by id), an
+association with no rsID link (`unlinked`; for a gene it cannot be found at all), one above `--max-p`
+(`above_max_p`), and one whose p-value the lane cannot state when `--max-p` is given (`p_unknown`,
+withheld rather than passed). `--max-p` reads the curated mantissa/exponent pair first, since `p_value`
+is 0.0 below float64's range. An rsID another authored table names is reported (`named_elsewhere`) and
+not stubbed; one `variants.csv` already carries comes back `already_present`.
+
+**The limit refuses before anything is written.** `--max-variants` (`DEFAULT_MAX_VARIANTS`, 200) counts
+the stubs the run would add; over it the run raises `GwasDraftError` with the count, and no file moves.
+
+**What the pass records.** Every association of each handed rsID, as a module-wide run would: other
+traits, multi-SNP rows and rows above `--max-p` included. The filters decide which variants are drafted,
+never which effects are recorded. `GwasDraftResult.handed` is every drawn rsID the module now names,
+already-present ones included, so a pass that failed after the stubs were committed
+(`GwasDraftResult.effects_error`, exit 1) is asked again by the next run. `GwasDraftResult.effects` is the
+pass's `GwasResult`; `GwasDraftResult.added` and `GwasDraftResult.already_present` count the stub outcomes. A dry run writes nothing and
+runs no pass.
+
+**The lane seam.** `gwas_draft.open_gwas_lane(reference)` resolves the lane (`--lane`,
+`$JUST_DNA_GWAS_CATALOG_CACHE`, then `<base>/gwas_catalog`) and returns a `GwasLane`: `GwasLane.release`,
+`GwasLane.gene_contexts`, `GwasLane.rsid_contexts` (each a list of `GeneContext`),
+`GwasLane.associations_for_rsids` and `GwasLane.associations_for_trait` (each a list of
+`LaneAssociation`), and `GwasLane.pass_client`, a `gwas.GwasClient` over the same release. No lane on the
+machine is nobody-asked and raises; a lane without `genomic-contexts.parquet` cannot answer and raises.
+RM607 builds the lane on its own branch; the reader here follows PT2 § 1's files and columns until the
+seam is pointed at RM607's reader.
+
 ## LitVar2 / PubTator3 — literature coverage, and the tier that answered (`litvar.py`, online) — RM167
 
 NCBI's LitVar2 indexes the literature **by variant**, and it does so at three tiers that sit beside

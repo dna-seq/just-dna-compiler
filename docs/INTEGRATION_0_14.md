@@ -207,6 +207,11 @@ A program that branches on one of these meets a value it did not know. No manife
 | `enrich-and-compile --rederive` (RM552) | enricher | Required on both commands to replace stored rows with an explicit file. |
 | `max_frequency_terms` on `enrich_frequencies` and `model_frequencies` (RM574) | enricher | `--max-frequency-terms` limits uncovered model terms before placement. It defaults to unlimited. |
 
+| `draft-gwas`, `gwas_draft.draft_from_gwas`, `GwasDraftResult`, `GwasDraftError`, `DEFAULT_MAX_VARIANTS` (RM608) | enricher | Start a module from `--gene` or `--trait` off the `gwas_catalog` lane: `variants.csv` stubs (`rsid`, `gene`, placeholders in `genotype`, `state`, `conclusion`), then the `gwas` pass over their rsIDs. Over `--max-variants` (200) it raises with the count and writes nothing. `GwasDraftResult.drawn` names the reading behind each rsID (`READING_INSIDE`, `READING_FLANK`, `READING_TRAIT`); `effects_error` is a pass failure after the stubs committed. |
+| `gwas_draft.open_gwas_lane`, `GwasLane`, `GeneContext`, `LaneAssociation` (RM608) | enricher | The lane seam: release, gene and rsID context rows, associations by rsID or exact trait id, and `GwasLane.pass_client`, a `GwasClient` over the same release. |
+| `enrich_gwas(rsids=…)` (RM608) | enricher | Ask for exactly these rsIDs and read no authored table, so a module holding stubs can be enriched. Each rsID is its own `variant_key`; an empty list asks for nothing; a value that is not an rsID raises `GwasError`. Omitted, the pass reads the module as before. |
+| `DRAFT_PROVIDERS["gwas_catalog"]` (RM608) | enricher | A `variants.csv` provider matched on `rsid` alone. A registry walk over `variants.csv` providers now meets one that never states `state`. |
+
 ### Behaviour changes since the first 0.14 build
 
 | Call | Behaviour |
