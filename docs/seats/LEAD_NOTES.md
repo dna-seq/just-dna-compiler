@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 20:20 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 22:45 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -43,6 +43,12 @@ tests then test and build fixes in parallel, rinse repeat". Full forward: build 
   codes. At its merge, the walk (`compiler/tests/test_error_codes.py`) refuses every error site the sibling builds
   added without a code (RM669's two appends at least): give each a code in the fix round, send the pm that delta.
   A part-coded error channel raises a pydantic ValidationError (as RM131 for warnings), so run that test first.
+  **The pm approved RM378 with changes (654797615)**; an Opus agent applies them on its branch; then merge, unseen again.
+- **Merged 22:00–22:40 UTC:** RM607 (3fee0d78), RM608 (fba14297), RM555 (1e5eeb3e). **0.14 tip 1e5eeb3e.** RM608's seam
+  onto RM607's reader: an Opus agent in `.worktrees/014-wire608`. **Lane builds owed for real, then the pm's sign-off to
+  publish:** `cache rebuild --only gwas_catalog` (~200 MB; check contexts 2,405,441 and PT2 § 2's in-gene counts) and
+  `gtex-eqtl build` (1.6 GB; the num_var recount over all 1,207,976 pairs; 97/36/38 of the 171 Longevity Map variants).
+  **Still out:** RM669's review, RM685's build, RM378's changes, the RM608 wiring. Then full run 2.
   **RM608 built (547b9c95), held until RM607 lands**: then merge RM607, merge RM608, and point RM608's seam
   (`gwas_draft.open_gwas_lane`, `_ParquetLane`, `_LaneClient`, `GwasLane.pass_client`) at RM607's real reader
   (`_read_catalog`); reconcile `enrich_gwas(rsids=...)` (RM607's reviewer told to use RM608's exact signature). RM608's
