@@ -113,11 +113,8 @@ writes `supplement` and settles misses. Use `--rederive` to repeat a pinned sear
 Only the verdict travels with the article's terms. The pass stores no files and leaves
 the 0.11 rule for negative and unknown flags in place.
 
-**Residuals** to file: Add OCR for image-only PDF pages.
-Extend the readers beyond UTF-8 text, CSV, TSV, XLSX and text-layer PDFs to cover Word
-documents, older and macro-enabled spreadsheets, images and nested archives.
-Probe the live Europe PMC `supplementaryFiles` archive route beyond the offline fixtures.
-Verify live preprint `type=FILE` supplement retrieval beyond the offline listing and JATS fixtures.
+**Residuals** RM670 (OCR and the file formats the readers do not cover), RM671 (the Europe PMC
+archive route and the preprint `type=FILE` route verified live).
 
 # After 0.10: the methylation minor, undated
 
