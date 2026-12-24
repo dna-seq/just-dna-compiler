@@ -6,6 +6,7 @@ import shutil
 from collections import Counter
 from pathlib import Path
 
+import just_dna_compiler
 import polars as pl
 import pytest
 from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
@@ -914,19 +915,291 @@ def test_authored_deletion_clears_the_finding(
     assert result.success and _UNPLACED not in result.warnings_summary, result.errors
 
 
+class _CompilerImports(ast.NodeVisitor):
+    """RM677. Resolve module aliases without executing the files under inspection.
+
+    Conservative by design: a plain assignment never unbinds a compiler module, since the walk
+    cannot tell which branch runs (`try: import … except ImportError: pos = None`). Only a
+    parameter or a comprehension variable shadows one, because those shadow it for certain.
+    """
+
+    def __init__(self) -> None:
+        self.bindings: dict[str, str] = {}
+        # The nearest function or module scope: a method cannot see its class body's names.
+        self.scope: dict[str, str] = self.bindings
+        self.findings: set[tuple[int, str]] = set()
+
+    def _check_path(self, path: str, line: int) -> None:
+        root, *parts = path.split(".")
+        if root == just_dna_compiler.__name__ and any(part.startswith("_") for part in parts):
+            self.findings.add((line, path))
+
+    def visit_Import(self, node: ast.Import) -> None:
+        for alias in node.names:
+            self._check_path(alias.name, node.lineno)
+            # Without "as", even a dotted import binds only the package root.
+            root = alias.name.split(".")[0]
+            self.bindings[alias.asname or root] = alias.name if alias.asname else root
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        path = "." * node.level + (node.module or "")
+        self._check_path(path, node.lineno)
+        for alias in node.names:
+            if path.split(".")[0] == just_dna_compiler.__name__ and alias.name.startswith("_"):
+                self.findings.add((node.lineno, alias.name))
+            self.bindings[alias.asname or alias.name] = f"{path}.{alias.name}"
+
+    def _compiler_module(self, owner: ast.expr) -> str | None:
+        suffix = []
+        while isinstance(owner, ast.Attribute):
+            suffix.append(owner.attr)
+            owner = owner.value
+        if not isinstance(owner, ast.Name) or owner.id not in self.bindings:
+            return None
+        root, *parts = self.bindings[owner.id].split(".")
+        if root != just_dna_compiler.__name__:
+            return None
+        # A from-import can also bind a class or function (e.g. SpecError.__name__).
+        module = Path(just_dna_compiler.__file__).parent.joinpath(*parts, *reversed(suffix))
+        if module.with_suffix(".py").is_file() or (module / "__init__.py").is_file():
+            return ".".join([root, *parts, *reversed(suffix)])
+        return None
+
+    def visit_Attribute(self, node: ast.Attribute) -> None:
+        # Every context: patching or deleting a compiler private couples tighter than reading it.
+        if node.attr.startswith("_") and self._compiler_module(node.value):
+            self.findings.add((node.lineno, node.attr))
+        self.generic_visit(node)
+
+    def _alias(self, target: ast.expr, value: ast.expr) -> None:
+        # `p = pos` (or `p: T = pos`, `p, q = pos, x`, `(p := pos)`) makes `p` a second name.
+        if isinstance(target, (ast.Tuple, ast.List)) and isinstance(value, (ast.Tuple, ast.List)):
+            if len(target.elts) == len(value.elts):
+                for sub_target, sub_value in zip(target.elts, value.elts, strict=True):
+                    self._alias(sub_target, sub_value)
+            return
+        module = self._compiler_module(value)
+        if module and isinstance(target, ast.Name):
+            self.bindings[target.id] = module
+
+    def visit_Assign(self, node: ast.Assign) -> None:
+        self.generic_visit(node)
+        for target in node.targets:
+            self._alias(target, node.value)
+
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+        self.generic_visit(node)
+        if node.value is not None:
+            self._alias(node.target, node.value)
+
+    def visit_NamedExpr(self, node: ast.NamedExpr) -> None:
+        self.generic_visit(node)
+        self._alias(node.target, node.value)
+
+    def _function(self, node: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda) -> None:
+        # Decorators, defaults and annotations are evaluated where the function is defined.
+        args = node.args
+        params = [*args.posonlyargs, *args.args, *args.kwonlyargs]
+        params += [arg for arg in (args.vararg, args.kwarg) if arg is not None]
+        outer_exprs: list[ast.expr | None] = [*args.defaults, *args.kw_defaults]
+        outer_exprs += [param.annotation for param in params]
+        if not isinstance(node, ast.Lambda):
+            outer_exprs += [*node.decorator_list, node.returns]
+        for expr in outer_exprs:
+            if expr is not None:
+                self.visit(expr)
+        outer, outer_scope = self.bindings, self.scope
+        self.bindings = self.scope = outer_scope.copy()
+        for param in params:
+            self.bindings.pop(param.arg, None)
+        for statement in node.body if isinstance(node.body, list) else [node.body]:
+            self.visit(statement)
+        self.bindings, self.scope = outer, outer_scope
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self._function(node)
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self._function(node)
+
+    def visit_Lambda(self, node: ast.Lambda) -> None:
+        self._function(node)
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        outer = self.bindings
+        self.bindings = outer.copy()
+        self.generic_visit(node)
+        self.bindings = outer
+
+    def _comprehension(self, node: ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp) -> None:
+        # The AST lists the result first, but the loop variable shadows an import only
+        # after its iterable is evaluated and only inside this comprehension.
+        outer = self.bindings
+        self.bindings = outer.copy()
+        for loop in node.generators:
+            self.visit(loop.iter)
+            for name in ast.walk(loop.target):
+                if isinstance(name, ast.Name):
+                    self.bindings.pop(name.id, None)
+            for condition in loop.ifs:
+                self.visit(condition)
+        results = [node.key, node.value] if isinstance(node, ast.DictComp) else [node.elt]
+        for result in results:
+            self.visit(result)
+        self.bindings = outer
+
+    def visit_ListComp(self, node: ast.ListComp) -> None:
+        self._comprehension(node)
+
+    def visit_SetComp(self, node: ast.SetComp) -> None:
+        self._comprehension(node)
+
+    def visit_DictComp(self, node: ast.DictComp) -> None:
+        self._comprehension(node)
+
+    def visit_GeneratorExp(self, node: ast.GeneratorExp) -> None:
+        self._comprehension(node)
+
+
+def _compiler_privates(source: str) -> set[tuple[int, str]]:
+    walk = _CompilerImports()
+    walk.visit(ast.parse(source))
+    return walk.findings
+
+
 def test_enricher_imports_no_compiler_privates() -> None:
     src = Path(__file__).resolve().parents[1] / "src"
-    imports = {
-        (path.relative_to(src), node.lineno, name.name)
+    imports = sorted(
+        f"{path.relative_to(src)}:{line} {name}"
         for path in src.rglob("*.py")
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
-        if isinstance(node, ast.ImportFrom)
-        and node.module
-        and node.module.split(".")[0] == "just_dna_compiler"
-        for name in node.names
-        if name.name.startswith("_")
-    }
-    assert not imports
+        for line, name in _compiler_privates(path.read_text(encoding="utf-8"))
+    )
+    # Every offender, not a sample: a guard that truncates its own failure hides the fix list.
+    assert not imports, "Private compiler references:\n" + "\n".join(imports)
+
+
+@pytest.mark.parametrize(
+    "source, line, name",
+    [
+        ("from just_dna_compiler.compiler.positional import _table_row_key as key", 1, "_table_row_key"),
+        (
+            "def f():\n    from just_dna_compiler.compiler.positional import _table_row_key",
+            2,
+            "_table_row_key",
+        ),
+        ("import just_dna_compiler.compiler._x as x", 1, "just_dna_compiler.compiler._x"),
+        ("from just_dna_compiler._x.positional import find", 1, "just_dna_compiler._x.positional"),
+        (
+            "from just_dna_compiler.compiler import positional\npositional._unplaced_mirrored_genotypes",
+            2,
+            "_unplaced_mirrored_genotypes",
+        ),
+        ("import just_dna_compiler.compiler.positional as pos\npos._table_row_key", 2, "_table_row_key"),
+        (
+            "def f():\n    from just_dna_compiler.compiler import positional as pos\n    return pos._table_row_key",
+            3,
+            "_table_row_key",
+        ),
+        (
+            "import just_dna_compiler.compiler.positional\njust_dna_compiler.compiler.positional._table_row_key",
+            2,
+            "_table_row_key",
+        ),
+        ("import just_dna_compiler as compiler\ncompiler.__file__", 2, "__file__"),
+        (
+            "from just_dna_compiler.compiler import positional as pos\npos = pos._table_row_key",
+            2,
+            "_table_row_key",
+        ),
+        (
+            "from just_dna_compiler.compiler import positional as pos\n"
+            "[pos._field for pos in rows]\n"
+            "def key():\n    return pos._table_row_key",
+            4,
+            "_table_row_key",
+        ),
+        (
+            "from just_dna_compiler.compiler import positional as pos\npos._table_row_key = None",
+            2,
+            "_table_row_key",
+        ),
+        (
+            "from just_dna_compiler.compiler import positional as pos\npos._table_row_key += 1",
+            2,
+            "_table_row_key",
+        ),
+        (
+            "from just_dna_compiler.compiler import positional as pos\ndel pos._table_row_key",
+            2,
+            "_table_row_key",
+        ),
+        (
+            "from just_dna_compiler.compiler import positional as pos\nif False:\n    pos = 1\npos._table_row_key",
+            4,
+            "_table_row_key",
+        ),
+        (
+            "from just_dna_compiler.compiler import positional as pos\npos: int\npos._table_row_key",
+            3,
+            "_table_row_key",
+        ),
+        (
+            "from just_dna_compiler.compiler import positional as pos\nfor pos in pos._table_row_key:\n    pass",
+            2,
+            "_table_row_key",
+        ),
+        (
+            "from just_dna_compiler.compiler import positional as pos\nclass C:\n    pos = 1\n    def m(self):\n        return pos._table_row_key",
+            5,
+            "_table_row_key",
+        ),
+        (
+            "from just_dna_compiler.compiler import positional as pos\ndef f(pos=pos._table_row_key):\n    return pos",
+            2,
+            "_table_row_key",
+        ),
+        (
+            "from just_dna_compiler.compiler import positional as pos\n@pos._table_row_key\ndef f():\n    pos = 1",
+            2,
+            "_table_row_key",
+        ),
+        (
+            "from just_dna_compiler.compiler import positional as pos\np = pos\np._table_row_key",
+            3,
+            "_table_row_key",
+        ),
+        (
+            "from just_dna_compiler.compiler import positional as pos\np: object = pos\np._table_row_key",
+            3,
+            "_table_row_key",
+        ),
+        (
+            "from just_dna_compiler.compiler import positional as pos\np, q = pos, 1\np._table_row_key",
+            3,
+            "_table_row_key",
+        ),
+        (
+            "from just_dna_compiler.compiler import positional as pos\n(p := pos)\np._table_row_key",
+            3,
+            "_table_row_key",
+        ),
+    ],
+)
+def test_compiler_private_import_shapes(source: str, line: int, name: str) -> None:
+    assert _compiler_privates(source) == {(line, name)}
+
+
+def test_compiler_guard_only_checks_compiler_modules_and_real_shadowing() -> None:
+    assert not _compiler_privates(
+        "from just_dna_compiler.compiler import positional as _pos, SpecError\n"
+        "_pos.unplaced_mirrored_genotypes\n"
+        "SpecError.__name__\n"
+        "import just_dna_compiler_tools._helpers as tools\n"
+        "tools._find\n"
+        "def f(_pos):\n    return _pos._field\n"
+        "def g():\n    from just_dna_compiler.compiler import positional\n"
+        "def h(positional):\n    return positional._field\n"
+    )
 
 
 def test_strict_unresolved_precedes_mirror_refusal(

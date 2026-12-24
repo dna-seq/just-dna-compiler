@@ -4268,7 +4268,23 @@ today, so nothing is wrong now; the guard is narrower than its name.
 **Direction.** Widen the walk to `ast.Attribute` reads whose value is a name bound to a `just_dna_compiler` module and whose attribute
 starts with `_`, and to any imported module path with a `_`-prefixed segment; prove each arm red on a scratch copy, as the review did.
 
-**Residuals** none yet.
+**Built (2026-12-24, on the `0.14` branch).** The guard checks both import forms for private
+compiler path segments and follows module names, import aliases and names assigned from them
+to any private attribute access, writes and deletes included. It still catches direct imports
+of private names. The lead's review replaced the first build's flow-sensitive unbinding, where
+any store dropped the binding: `if False: pos = 1`, a `try`/`except ImportError` fallback, a
+`for` target, a class-body name seen from a method, a default or decorator read and a copied
+alias each hid a private read. Now only a parameter or a comprehension variable shadows a
+module name, and defaults, decorators and annotations are read in the defining scope. Each
+shape was proved red by a probe of one to five lines in `enrich/orchestration.py` (a plain, aliased and
+function-local `from … import _x`; an attribute read through an alias, a dotted import and a
+function-local import; a private segment in `import … as`, bare `import` and `from` paths; a
+write; a read after a `try` fallback), and five non-offending probes stayed green. Only the
+tests changed: `enricher/src` already calls the public predicate and holds no private use. The
+guard reads source only, so `getattr(module, "_x")` and a function body read placed before the
+import that binds its name stay outside it.
+
+**Residuals** none.
 
 # Not format scope
 

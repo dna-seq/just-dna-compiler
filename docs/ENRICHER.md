@@ -1524,6 +1524,15 @@ Since 0.14, `EnrichmentResult.unplaced_mirrored` holds the compiler's `CodedWarn
 for unplaced genotypes at mirrored sites, including its `code`, or `None` if there is
 no finding. Strict mode checks this after unresolved variants and before dataset currency.
 
+The enricher calls the compiler's public `positional.unplaced_mirrored_genotypes` function.
+The import guard over `enricher/src` (RM677) rejects private names in compiler imports,
+private segments of compiler module paths, and any read, write or delete of a private
+attribute on an imported compiler module, under an import alias or a name assigned from one. A dunder such as `__file__` counts as private.
+It errs toward flagging: a plain assignment never unbinds a module name, since the walk cannot
+tell which branch runs; only a parameter or a comprehension variable shadows one. It reads the
+source and executes nothing, so `getattr(module, "_x")` and a function body read before the
+import that binds its name are outside it.
+
 **A `not_found` row is written only where a source actually answered (S20, 0.5.4).** `enrich()` used to
 write `ResolutionRow(status="not_found", source="ensembl")` for a request that *failed*, stating in the
 injected table that Ensembl was asked and does not have the rsID. It now writes nothing for that key —
