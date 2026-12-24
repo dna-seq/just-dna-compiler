@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 04:30 UTC; previously 2026-12-24 03:50 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 04:42 UTC; previously 2026-12-24 04:30 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -23,9 +23,9 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
     its fixture copies an example whose re-verified `verification.json` holds a `dataset_currency` finding whose advice
     names `provenance.json`; recheck after A, else narrow the assertion to warnings about the subdirectory's files.
     Then accept and land; merge the three RM652 CHANGELOG entries into one.
-  - **014-rm667** r4 committed (1c2ad39a) + the lead's fixture fix (9fca15fb: two fixtures held top-level keys the
-    model forbids). Opus review running → `review-014-rm667-r4.md`. Known red `test_verification_record` is rm652's.
-    Lands after rm652.
+  - **014-rm667** r4 reviewed (`review-014-rm667-r4.md`: 33 civic tests red on fixtures, the drafter's guard lost,
+    two fail-closed gaps). **r5 running** (rulings `items014/item-rm667-r5.md`, out `codex-out/014-rm667-r5`).
+    Known red `test_verification_record` is rm652's. Lands after rm652.
   - **014-rm533** r4 (c15f3c8b) and r5 = RM673 (1148f248) committed, read. Opus review of both running →
     `review-014-rm533-r45.md` (the lead's own doubts sent to it: enrich imports compiler privates, the enrich check
     skips off GRCh38, its non-strict finding is only logged).
@@ -34,8 +34,7 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   - **014-rm609** r3 committed (dbe5bbf0, read; rulings in `items014/item-rm609-r3.md`). Touched tests green (600 passed) → acceptance queue.
   - **014-rm672** committed (9a5ecd4d, read) + rm668 merged in (f8070323). Its builder's two "residuals to file"
     settled: the declared-use roster fix is RM668's (534d7329 on `build/014-rm668`), the ENRICHER overview corrected;
-    `**Residuals** none`. Touched tests running → `/tmp/claude-1000/s/519257100923/scratchpad/rm672-tests.log`
-    (last line `rc=`). Lands right after rm668.
+    `**Residuals** none`. Touched tests green (97 passed, 2 skipped). Lands right after rm668.
   - **014-rm668** (r2 433559be + the lead's roster fix 534d7329; touched tests were green before the fix, the roster
     test 10 passed after), **014-rm625** (r2 7f9bee1a, green): acceptance queue.
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
