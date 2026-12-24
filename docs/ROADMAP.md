@@ -3684,6 +3684,19 @@ about stays `straddles`, with the snapshot as its tier: unknown, never a side.
 **Downstream.** The registry reopens its Atlas leg on `/check?variant_impact=` once a refined variant carries its
 outcome.
 
+**Built (2026-12-23, on the `0.14` branch).** `VariantImpactResult.sides` and the CLI report each
+scored ALT's side, tier and knot interval in module and ALT order. An Atlas answer keeps its PHRED.
+An unresolved interval stays `straddles`, including on the snapshot result carried by a cap refusal.
+No threshold gives an empty list. No finding, stored score, declared-use gate or attestation change
+was added. The existing lists keep authored labels, so a placed rsID still counts as one subject.
+
+**Residuals** RM668 (the ENRICHER check table says an undeclared variant-impact run asks nothing; the function takes no `declared_use`, so the refined PHRED travels ungated: the pm picks the reading).
+
+
+
+
+
+
 ## RM660 — `draft_model_terms` reads a class (multinomial) model only from a wide table; a supplement printing one class, variant and coefficient per row cannot be drafted
 
 **Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm 2026-12-24: nothing published waits on it, and the wide table covers the models drafted so far; RM620's residual, filed by the lead at its landing on 0.14, 2026-12-23) · **Owner** enricher (`draft_model_terms`, `draft-model-terms`) · *related* RM620, RM653, `@draft-appends`

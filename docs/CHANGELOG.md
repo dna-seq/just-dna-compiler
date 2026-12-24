@@ -71,6 +71,13 @@ When no Atlas client is available, `enrich_expression` still raises the same `Ex
 for a plan or a query. Callers can now read the interval, estimated SNVs and seconds, and warnings
 from `error.result`. The refused run keeps `planned` false. Other errors carry `result=None`.
 
+## 2026-12-23 — RM658: each scored allele reports its side of a PHRED threshold (a minor, for 0.14)
+
+With a threshold, `check_variant_impact` now returns each scored ALT's side and snapshot interval
+in `VariantImpactResult.sides`. An Atlas refinement keeps its PHRED alongside the interval.
+An interval that still spans the threshold reads `straddles`. The command prints the answers
+in module and ALT order after the usual counts. The attestation is unchanged.
+
 ## 2026-12-23 — RM647: dbSNP history declares how both tables compare rsIDs (a minor, for 0.14)
 
 The registry can read the same `KEY_COMPARES` entry the local reader uses for each of

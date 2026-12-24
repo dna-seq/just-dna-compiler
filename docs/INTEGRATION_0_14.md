@@ -52,6 +52,11 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Set | New member | What it was before |
 | --- | --- | --- |
+| `alphagenome_check.THRESHOLD_SIDES` | `above` | new set |
+| `alphagenome_check.THRESHOLD_SIDES` | `below` | new set |
+| `alphagenome_check.THRESHOLD_SIDES` | `straddles` | new set |
+| `alphagenome_check.THRESHOLD_TIERS` | `snapshot` | new set |
+| `alphagenome_check.THRESHOLD_TIERS` | `atlas` | new set |
 | `download.VERIFY_CAUSES` | `another_release` | new set |
 | `download.VERIFY_CAUSES` | `hub_unavailable` | new set |
 | `download.VERIFY_CAUSES` | `local_unreadable` | new set |
@@ -70,6 +75,10 @@ A program that branches on one of these meets a value it did not know. No manife
 | `cpic.recommendation_score(row, gene)` (RM642) | enricher | The requested gene's activity score as trimmed text, or `None` for a missing or blank entry. |
 
 | `ExpressionError.result` (RM665) | enricher | When a plan or query lacks an Atlas client, read the interval, cost estimates and warnings from this `ExpressionResult`. `planned` stays false. Other errors leave `result` at `None`. |
+
+| `alphagenome_check.ThresholdSide` (RM658) | enricher | Frozen record of the positional `variant`, `side`, `tier`, snapshot `phred_lo` and `phred_hi`, and `phred` only for an Atlas answer. |
+| `VariantImpactResult.sides` | enricher | One entry per scored ALT in module and placement order, empty without a threshold. The command prints the same answers after the counts. |
+| `VariantImpactError.result` | enricher | Snapshot result on refinement cap refusal, otherwise `None`. |
 | `enrich.outcome.SpellableDeletion` (RM656) | enricher | A frozen record of `chrom`, `start`, symbolic `token`, spelled `ref` and `alt` at the stated anchor. |
 | `EnrichmentResult.spellable_deletions` | enricher | Every distinct spelling behind this run's `symbolic_deletion_spellable` warning, including those beyond the log limit. |
 | `EnrichmentResult.spellable_deletions_not_checked` | enricher | `unsupported` for a build without a reader, or `no_reference` when at least one candidate's window could not be read, the list then partial. `None` when every candidate was read. |
@@ -92,6 +101,9 @@ A program that branches on one of these meets a value it did not know. No manife
 - **RM642.** `CpicRecommendation.activity_score` narrows to `str | None`. The live client now returns
   the requested gene's score, as the snapshot client already did. Read the field directly and remove
   any lookup by gene on the returned value.
+
+**just-dna-registry** can read each scored allele's side and tier from `VariantImpactResult.sides`
+for `/check?variant_impact=`. Keep `straddles` unknown. Verification counts still use authored labels.
 
 ### Registry comparison text
 

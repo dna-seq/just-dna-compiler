@@ -12,6 +12,7 @@ from just_dna_enricher.alphagenome_check import (
     DEFAULT_REFINEMENT_CAP,
     ImpactClient,
     VariantImpactError,
+    VariantImpactResult,
     check_variant_impact,
 )
 from just_dna_enricher.atlas_protos import ATLAS_IMPORT_FAILURES, client_absence
@@ -226,6 +227,8 @@ def alphagenome_check_(
         )
     except VariantImpactError as exc:
         typer.secho(f"CHECK FAILED: {exc}", fg=typer.colors.RED, err=True)
+        if exc.result is not None:
+            _echo_sides(exc.result)
         raise typer.Exit(code=1) from exc
 
     for note in result.warnings:
@@ -251,6 +254,13 @@ def alphagenome_check_(
         f"{len(result.findings)} finding(s)",
         fg=typer.colors.GREEN,
     )
+    _echo_sides(result)
+
+
+def _echo_sides(result: VariantImpactResult) -> None:
+    for entry in result.sides:
+        point = "" if entry.phred is None else f" PHRED={entry.phred}"
+        typer.echo(f"  {entry.variant} {entry.side} {entry.tier} [{entry.phred_lo}, {entry.phred_hi}]{point}")
 
 
 def _atlas_client_or_none() -> ImpactClient | None:
