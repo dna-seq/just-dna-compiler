@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 17:50 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 20:20 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -12,9 +12,11 @@ tests then test and build fixes in parallel, rinse repeat". Full forward: build 
 
 - **0.14 tip 537133a5** (pushed): all eleven earlier builds merged untested (rm652, rm667, batch1 = rm642 rm665 rm663
   rm658 rm668 rm672 rm625, pgs, rm496, rm609, rm533; code conflicts resolved keep-both, named in each merge message).
-- **Full acceptance over 537133a5 running** in `.worktrees/014` (`data/interim/accept.out`, started 18:13). Its reds =
-  fix round 1: group by cause, one parallel build per group, merge, re-run. Told correspondence the tip is untested
-  until green (654765295); post again when green (242dc246 stays lite's start until then).
+- **Full run 1 over 537133a5 (18:13–19:30): 3 red of 13,744**, fixed on 0.14 in 8a9f223f (a shipped assert in
+  pgx_draft; the private `_OverCap` rostered in ENRICHER). Lint, format, keytypes, mypy (with the `supplements` extra:
+  `codex-build.sh` now syncs it, e6ab1d96) and the strict docs build green on 8a9f223f. **0.14 tip 50a31579** (+ the dog
+  example via build/014-next). No acceptance running: merge reviewed branches straight into `.worktrees/014`, then
+  start full run 2 once the wave-1 reviews have landed. Told correspondence the tip is untested (654765295); post when green.
 - **Wave 1, building in parallel** (Codex, `data/interim/codex-out/014-rmN/`; `builds` watcher says each end): RM679
   (lite's species fixes, holds the cut), RM669, RM555, RM607, RM677, RM671 (live tests; the lead runs them with
   `JUST_DNA_NETWORK_TESTS=1` after merge). § 12 FGF5 dog example: an Opus subagent in `.worktrees/014-s12dog`.
