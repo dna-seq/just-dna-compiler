@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM685: a declined `enrich` run asks no human-only source (a minor, for 0.14)
+
+A module stating a non-human species and binding a PGS score had `enrich` ask the PGS Catalog for the score's terms and
+then report every source declined for that species: the Catalog step ran before the species decline returned. It now
+runs only after the run's species decision lets it through, so a declined run sends the Catalog and its Hub mirror
+nothing, and reads neither `pgs.csv` nor `catalog_score_terms.csv`. The one source such a run may still ask is the
+module's own Ensembl species (RM683). On an allowed run an invalid `resolution.csv` now refuses before the Catalog is
+asked rather than after. No field, no printed line and no manifest change.
+
 ## 2026-12-24 — The species block's proof module: FGF5 long hair in the dog (a minor, for 0.14)
 
 `reference_examples/fgf5_dog_long_hair/` is a dog module (`species: 9615`, `genome_build:

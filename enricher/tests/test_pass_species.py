@@ -18,7 +18,7 @@ import pytest
 import yaml
 from just_dna_compiler.cli import app as compiler_app
 from just_dna_compiler.compiler import SpecError, compile_module, reverse_module
-from just_dna_enricher import locations, pass_species
+from just_dna_enricher import catalog_terms, locations, pass_species
 from just_dna_enricher.caches import CACHE_LANES, CacheLane
 from just_dna_enricher.civic_citations import read_module
 from just_dna_enricher.cli import alphagenome_commands, app, authoring_commands, cache_commands, pass_commands
@@ -42,6 +42,7 @@ from typer.testing import CliRunner
 
 from enricher.tests.test_catalog_materialization import SCORE, Host
 from enricher.tests.test_clingen import _CURATION_TSV, _YAML
+from enricher.tests.test_ensembl_species import _DOG, _FGF5, _ensembl, _install
 
 _SLICE = Path(__file__).resolve().parents[2] / "assets" / "gnomad_v4.1_constraint_slice.tsv"
 
@@ -1119,39 +1120,91 @@ def test_public_gate_accepts_unfinished_drafts(tmp_path: Path) -> None:
     pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
 
 
+_RSID_ONLY = "rsid,genotype,state,conclusion,gene\nrs851828354,T/T,neutral,x,FGF5\n"
+
+
+class _ScoredDog:
+    """The dog example binding a PGS score, with every host the run may reach recorded (RM685).
+
+    The PGS Catalog and its Hub mirror are human-only; Ensembl's dog species is the one non-human
+    source an `enrich` run may ask (RM683). Any other host is refused at the socket by the root conftest.
+    """
+
+    def __init__(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, authored: bool) -> None:
+        self.spec = tmp_path / "dog"
+        shutil.copytree(_EXAMPLES / "fgf5_dog_long_hair", self.spec)
+        (self.spec / "pgs.csv").write_text(f"pgs_id,model,scoring_digest\n{SCORE},model0,\n")
+        if not authored:
+            (self.spec / "variants.csv").write_text(_RSID_ONLY)
+        self.catalog = Host()
+        self.mirrored: list[httpx.URL] = []
+        self.ensembl: list[str] = []
+        _install(monkeypatch, _ensembl({"rs851828354": _FGF5}, asked=self.ensembl))
+
+    def mirror(self) -> PgsMirrorClient:
+        def respond(request: httpx.Request) -> httpx.Response:
+            self.mirrored.append(request.url)
+            return httpx.Response(404)
+
+        return PgsMirrorClient(transport=httpx.MockTransport(respond))
+
+    def assert_no_human_source(self) -> None:
+        assert self.catalog.requests == [] and self.mirrored == []
+        # Ensembl's species-free release probe, or a path naming the dog; never a human endpoint.
+        assert all(path == "/info/data" or f"/{_DOG}" in path for path in self.ensembl), self.ensembl
+
+
 @pytest.mark.parametrize("write", [True, False])
-def test_declined_run_asks_no_human_source(tmp_path: Path, write: bool) -> None:
+@pytest.mark.parametrize("authored", [True, False])
+def test_declined_run_asks_no_human_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, write: bool, authored: bool
+) -> None:
     """RM685: the decline is decided before the human-only PGS Catalog is asked, not after.
 
-    The dog example binds a score and the run is online with the Hub mirror allowed, so the
-    Catalog's terms would be fetched by an allowed run. Both Catalog hosts are recorders. The example
-    authors its variant's position, so nothing in the run has a coordinate to look up; any other
-    host is refused at the socket by the root conftest, so a request that leaked elsewhere fails too.
+    Online, with the Hub mirror allowed, an allowed run would fetch the bound score's terms. With
+    the position authored nothing is asked at all; with an rsID alone only Ensembl's dog is.
     """
-    spec = tmp_path / "dog"
-    shutil.copytree(Path(__file__).resolve().parents[2] / "reference_examples" / "fgf5_dog_long_hair", spec)
-    (spec / "pgs.csv").write_text(f"pgs_id,model,scoring_digest\n{SCORE},model0,\n")
-    catalog = Host()
-    mirrored: list[httpx.URL] = []
-
-    def mirror(request: httpx.Request) -> httpx.Response:
-        mirrored.append(request.url)
-        return httpx.Response(404)
-
-    before = _files(spec)
+    dog = _ScoredDog(tmp_path, monkeypatch, authored=authored)
+    before = _files(dog.spec)
     result = enrich(
-        spec,
-        pgs_client=catalog.client,
-        pgs_mirror=PgsMirrorClient(transport=httpx.MockTransport(mirror)),
+        dog.spec,
+        pgs_client=dog.catalog.client,
+        pgs_mirror=dog.mirror(),
         declared_use="non_commercial",
         write=write,
         answer_store=False,
     )
-    assert catalog.requests == [] and mirrored == []
+    dog.assert_no_human_source()
     assert result.declined is not None and result.declined.species == 9615
     assert "PGS Catalog" in result.declined.source
-    assert not result.catalog_scores and not result.rows
-    assert _files(spec) == before
+    assert not result.catalog_scores
+    if authored:
+        assert dog.ensembl == [] and result.species_link is None
+        assert not result.rows and _files(dog.spec) == before
+    else:
+        assert result.species_link is not None and result.species_link.outcome == "asked"
+        assert {row.rsid for row in result.rows} == {"rs851828354"}
+        assert ("resolution.csv" in {path.name for path in _files(dog.spec)}) is write
+        assert not (dog.spec / "catalog_score_terms.csv").exists()
+
+
+def test_cli_on_an_asked_species_says_what_happened(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """RM685 over RM683: the species line names the ask, and the flag's line gives no decline reason.
+
+    The command builds its own Catalog clients, so the two classes it constructs are the recorders.
+    """
+    dog = _ScoredDog(tmp_path, monkeypatch, authored=False)
+    monkeypatch.setattr(catalog_terms, "PgsCatalogClient", lambda: dog.catalog.client)
+    monkeypatch.setattr(catalog_terms, "PgsMirrorClient", dog.mirror)
+    result = CliRunner().invoke(app, ["enrich", str(dog.spec), "--no-answer-store"])
+    assert result.exit_code == 0, result.output
+    dog.assert_no_human_source()
+    out = result.output.splitlines()
+    assert f"Ensembl {_DOG}: asked (module on ROS_Cfam_1.0, served on ROS_Cfam_1.0)" in out
+    rows = next(line for line in out if line.startswith("rows: "))
+    assert rows.startswith("rows: 1  fully_resolved: True  sources: ["), rows
+    assert "declined for species" not in result.output and "nothing needed resolving" not in result.output
+    assert "resolution unchanged" not in result.output
 
 
 def test_decline_does_not_lose_an_authored_position(tmp_path: Path) -> None:

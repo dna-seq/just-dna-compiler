@@ -4461,11 +4461,47 @@ line, so it is unchanged. No field, no public name, no manifest change. Pinned i
 (`test_the_flag_line_says_why_it_is_true`, four arms including no subjects, and `test_enrich_cli_never_claims_a_write`)
 and `compiler/tests/test_resolution_subjects.py`, and registered in `enricher/tests/emitted_texts.py`.
 
-**Residuals** to file: `_run_enrichment` calls `prepare_catalog_terms` (which may ask PGS Catalog online) before the
+**Residuals** filed on `main` as RM685 (built on the 0.14 branch) and RM686: `_run_enrichment` calls `prepare_catalog_terms` (which may ask PGS Catalog online) before the
 species decline returns, so a declined non-human run with score terms can still query a source `PASS_SPECIES["enrich"]`
 lists as declined (RM667's ordering, found by RM684's review, not reproduced online). The enrich line carries no subject
 count, so a declined run over zero subjects and one over authored positions print the same words; telling them apart
 needs a count on `EnrichmentResult`, a field RM684 was sized without.
+
+## RM685 — a declined run still prepares the PGS Catalog terms, so `enrich` may ask a source for a species it says it declined
+
+**Severity** medium · **Status** open — **a minor, decided: 0.14, holds the cut** (RM684's residual, found in its build's review 2026-12-24; sized by the pm 2026-12-24; RM667's ordering) · **Owner** enricher (`enrich/orchestration._run_enrichment`, `prepare_catalog_terms`) · *related* RM667, RM684, RM683, `@one-registrys-outage-may-not-speak-for-another`
+
+**What happens.** On the merged `0.14` branch, `_run_enrichment` calls `prepare_catalog_terms` before the species decline
+returns, so a run on a module stating a non-human species can still ask the PGS Catalog online, then report every
+source as declined for that species. Read off the code by RM684's builder; not reproduced online.
+
+**What is wanted.** The decline is decided before any source is asked, or `prepare_catalog_terms` is itself gated by
+`require_species` for the human-only Catalog; a test asserting no request leaves the process on a declined run.
+
+**The pm's sizing (2026-12-24, 654793293):** "RM685 is 0.14 and holds the cut (a declined run asks no human source,
+asserted on the requests)."
+
+**Built (2026-12-24, on the 0.14 branch).** Reproduced first, online: `enrich --no-answer-store` on a copy of
+`reference_examples/fgf5_dog_long_hair` with `PGS000001` bound in `pgs.csv`, under an audit hook on
+`socket.getaddrinfo`/`socket.connect`, resolved and connected to `www.pgscatalog.org:443` and then printed the decline;
+after the fix the same run opens no socket at all. The fix is the first of the two wanted shapes: `prepare_catalog_terms`
+now follows the decline's `return` in `_run_enrichment`, so the step runs only when the run's one species decision (the
+`mismatch` `require_species` already raised at the top) let it through. No second check and no new `PASS_SPECIES` entry:
+the Catalog is already among the sources `PASS_SPECIES["enrich"]` names. RM683's placement through the module's own
+Ensembl species returns from inside the decline block too, so a run that asked Ensembl's dog still asks no human-only
+source. Two consequences, both deliberate: a declined run no longer reads `pgs.csv` or `catalog_score_terms.csv` at all, so
+an invalid `pgs.csv` no longer refuses a declined run (no test pinned that) and a stored terms table is left as it was;
+and on an allowed run the Catalog step now follows the `resolution.csv` read, so an invalid recorded table refuses before
+the Catalog is asked rather than after. RM684's printed words are unchanged and still true. Pinned in
+`enricher/tests/test_pass_species.py`: `test_declined_run_asks_no_human_source` (authored position and rsID only, each
+with and without `write`) records every request the PGS Catalog client, its Hub mirror and Ensembl's species client
+receive, and asserts the two Catalog hosts get none and Ensembl only paths naming the dog (or the species-free
+`/info/data`); every other host is refused at the socket by the root conftest. `test_cli_on_an_asked_species_says_what_happened`
+covers the case RM683's merge left untested: on a run whose species link is `asked`, the `Ensembl canis_lupus_familiaris: asked
+(…)` line is printed and the `rows:` line carries no RM684 reason. All five are red on the base, each on the
+`www.pgscatalog.org/rest/score/PGS000001` request.
+
+**Residuals** none.
 
 # Not format scope
 
