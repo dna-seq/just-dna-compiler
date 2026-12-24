@@ -495,3 +495,15 @@ RM607, RM608, RM609's pass, RM555, RM669, RM266 and RM378 stay in 0.14, and thei
 [PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md). Why: they asked for these features in 0.14 (D19, D23), and authors can already write
 non-human modules on the preview. Cost, accepted: 0.14 waits for them to be built and reviewed. Rejected: moving the seven to
 0.16 and publishing a few days sooner. Items already sized into 0.15 or 0.16 are not touched.
+
+## D38 — animal annotation databases are not built here; this repository wraps ones that exist (2026-12-24)
+
+The person, in the pm's session, on just-dna-lite's ask for species-specific sources (RM683): "Building databases is outside of
+scope of this repo, it belongs to prepare-annotations or something. We can wrap existing DBs if they name it, or parquets like
+the Ensembl one once they're built." So an enricher pass serves another species by asking a database that already
+answers, or by reading a parquet another repository built and published. On asking Ensembl for all five species (RM683 part 1), the same
+evening: "Yes, this we can and should do via API until parquets exist for cats and dogs." Why: the enricher consumes reference data, and the human Ensembl
+snapshot already works this way. Rejected: a builder here for each animal source (OMIA, EVA's bulk files, MGI, Animal QTLdb).
+
+As the pm reads it, this is about the animal sources. The lanes already built here, and the two the person put in 0.14 by
+name (GTEx, D19; the GWAS Catalog, D23), are not moved by it.

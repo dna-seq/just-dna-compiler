@@ -4061,7 +4061,7 @@ billion rows are roughly 22 hours of one core, and scores can be hashed in paral
 
 ## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
 
-**Severity** low · **Status** open — **a minor, decided: part 1 in 0.14, not holding the cut; part 2 in 0.16 after a probe** (sized by the pm 2026-12-24, the person told and free to change it; S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
+**Severity** low · **Status** open — **a minor, decided: part 1 in 0.14, not holding the cut; part 2 in 0.16, only by wrapping sources others publish (D38)** (sized by the pm 2026-12-24, the person told and free to change it; S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
 
 **What happens on 0.14 as built.** RM667's `pass_species` refuses the human-only sources (dbSNP, ClinVar, gnomAD, the
 GWAS Catalog, PharmGKB and the rest) for a module stating another species, and only the literature pass runs. That is
@@ -4113,9 +4113,19 @@ which lift, if any, is legal). The `fully_resolved: True` beside the refusal is 
 - **Tests:** a recorded answer for each species; the older-build refusal; an answer on another assembly withheld; a
   minus-strand answer; no request to a human path, asserted on the URLs; one live test marked `network`.
 
-**Part 2, 0.16, a probe first:** real files and terms of OMIA, EVA's bulk files, MGI and Animal QTLdb, then candidate 1's table
-of sources by pass and species. Ensembl already lists OMIA (all five species but mouse), Animal QTLdb (cattle, horse) and MGI (mouse) among
-its variation sources, which may be the cheaper way in. The probe is the pm's.
+**Part 2, 0.16, narrowed by [D38](DECISIONS.md) (the person, 2026-12-24): this repository wraps animal sources, it builds none.** A pass
+gains a species when one of these exists, and candidate 1's table of sources by pass and species names it:
+
+- **a database that already answers**, asked live, as part 1 does with Ensembl;
+- **a parquet another repository built and published**, read as a cache lane with no builder here. The human Ensembl
+  snapshot is the precedent: [prepare-annotations](https://github.com/dna-seq/prepare-annotations) builds it, and the lane states that as its `unbuilt` reason.
+
+So reducing OMIA, EVA's bulk files, MGI or Animal QTLdb to a snapshot is prepare-annotations' work, or the asker's. just-dna-lite's
+side says it is building an Ensembl parquet per species. A lane for it opens when a published one can be read, with its layout,
+release label and licence stated. The layout to match is the human snapshot's (`just_dna_format.snapshot`).
+The person: the API serves until parquets exist for cats and dogs. From then the parquet is asked first for that species, and the
+API after it, as for human. The pm's probe of those
+sources' raw files is dropped; what is left to check is each published file and its terms.
 
 ## RM684 — a resolution that declined every source for a non-human species reports `fully_resolved: True` with no rows
 
@@ -4150,7 +4160,7 @@ what `True` rests on: positions the author stated, checked against no source. `E
 
 ## RM685 — a declined run still prepares the PGS Catalog terms, so `enrich` may ask a source for a species it says it declined
 
-**Severity** medium · **Status** open — **a minor, proposed** (RM684's residual, found in its build's review 2026-12-24; the pm sizes; RM667's ordering) · **Owner** enricher (`enrich/orchestration._run_enrichment`, `prepare_catalog_terms`) · *related* RM667, RM684, RM683, `@one-registrys-outage-may-not-speak-for-another`
+**Severity** medium · **Status** open — **a minor, decided: 0.14, and it holds the cut** (sized by the pm 2026-12-24: 0.14's own species refusal must not ask a human source it reports as declined; RM684's residual, found in its build's review 2026-12-24; RM667's ordering) · **Owner** enricher (`enrich/orchestration._run_enrichment`, `prepare_catalog_terms`) · *related* RM667, RM684, RM683, `@one-registrys-outage-may-not-speak-for-another`
 
 **What happens.** On the merged `0.14` branch, `_run_enrichment` calls `prepare_catalog_terms` before the species decline
 returns, so a run on a module stating a non-human species can still ask the PGS Catalog online, then report every
@@ -4161,7 +4171,7 @@ source as declined for that species. Read off the code by RM684's builder; not r
 
 ## RM686 — `EnrichmentResult` carries no subject count, so the `enrich` line cannot tell a module with no subjects from one whose every position was authored
 
-**Severity** low · **Status** open — **a minor, proposed** (RM684's residual, 2026-12-24; a new field, so the pm sizes) · **Owner** enricher (`enrich/outcome.EnrichmentResult`, `cli.pass_commands`) · *related* RM684, `@dont-discard-computed`
+**Severity** low · **Status** open — **a minor, decided: 0.15** (sized by the pm 2026-12-24: a new field that nothing waits on; RM684's residual, 2026-12-24) · **Owner** enricher (`enrich/outcome.EnrichmentResult`, `cli.pass_commands`) · *related* RM684, `@dont-discard-computed`
 
 **What happens.** RM684's words for a declined run say "no subject lacked an authored position", which is true both
 for a module whose subjects were all placed by authored coordinates and for one with no subjects at all, because the
