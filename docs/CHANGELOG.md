@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM673: unplaced carrier rows at mirrored sites raise a warning (a minor, for 0.14)
+
+When an insertion and deletion exchange the same strings at one position, an unplaced
+`pharm_variants.csv` row can match the wrong event. `validate` and `compile` warn in both
+modes. The manifest carries `unplaced_mirrored_genotype` once, with separate counts for
+homozygotes and heterozygotes. Strict `enrich` refuses without writing. Run with the
+placement witnesses, identify the event by coordinate and alleles, or remove the rows.
+
 ## 2026-12-23 — RM533: ClinPGx drafts carrier rows for deletions with known bases (a minor, for 0.14)
 
 `draft-clinpgx --ensembl-cache` uses a unique local GRCh38 deletion when ClinPGx states

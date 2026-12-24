@@ -2,17 +2,18 @@
 
 import csv
 import shutil
+from collections import Counter
 from pathlib import Path
 
 import polars as pl
 import pytest
-from just_dna_compiler.compiler import compile_module, reverse_module
+from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
 from just_dna_enricher.cli import app
 from just_dna_enricher.clinpgx import ClinPgxEnrichmentError, ClinPgxResult, enrich_clinpgx
 from just_dna_enricher.clinpgx_draft import ClinPgxDraftResult, draft_pharm_variants
 from just_dna_enricher.clinvar_gkm import WITNESS_PARQUET
 from just_dna_enricher.currency import check_dataset_currency
-from just_dna_enricher.enrich import enrich
+from just_dna_enricher.enrich import EnrichmentError, enrich
 from just_dna_enricher.enrich.orchestration import _split_by_layer
 from just_dna_enricher.licensing import read_sources_file
 from just_dna_enricher.locations import (
@@ -719,7 +720,9 @@ def test_ensembl_credits_its_own_dataset(spec: Path, records: pl.DataFrame, even
 @pytest.mark.ambient_caches(
     reason="compare the mirrored ClinPGx sites with the provisioned placement witnesses"
 )
-def test_mirrored_snapshot_carriers_are_placed_on_the_deletion(tmp_path: Path) -> None:
+def test_mirrored_snapshot_carriers_are_placed_on_the_deletion(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     snapshot = resolve_clinpgx_reference()
     reference = resolve_ensembl_reference()
     if (
@@ -754,6 +757,7 @@ def test_mirrored_snapshot_carriers_are_placed_on_the_deletion(tmp_path: Path) -
     (spec / "module_spec.yaml").write_text(_YAML, encoding="utf-8")
     source = _snapshot(spec, records)
     draft_pharm_variants(spec, snapshot=source, ensembl_cache=reference, declared_use="non_commercial")
+    unwitnessed = shutil.copytree(spec, tmp_path / "unwitnessed")
     enrich(spec, offline=True, ensembl_cache=reference)
     out = tmp_path / "out"
     result = compile_module(spec, out, strict=True)
@@ -776,3 +780,115 @@ def test_mirrored_snapshot_carriers_are_placed_on_the_deletion(tmp_path: Path) -
     )
     assert set(carriers["rsid"]) == expected
     _assert_carrier_refs(spec, carriers)
+    assert _UNPLACED not in result.warnings_summary
+    assert not any(_DANGER in line for line in caplog.messages)
+    # Same draft on a machine without either witness. The placed run above supplies the
+    # exact carrier rows, including the separate annotation for each drug.
+    _without_witnesses(unwitnessed, reference)
+    _assert_carrier_warning(unwitnessed, carriers, caplog)
+
+
+_UNPLACED = "unplaced_mirrored_genotype"
+_DANGER = "matched on rsID and genotype, a non-carrier reads as homozygous for the deletion"
+
+
+def _without_witnesses(spec: Path, reference: Path, *, strict: bool = False) -> None:
+    enrich(
+        spec,
+        offline=True,
+        ensembl_cache=reference,
+        clinvar_cache=spec.parent / "absent-cv",
+        clinvar_gkm_cache=spec.parent / "absent-gkm",
+        mode="strict" if strict else "best_effort",
+    )
+
+
+def _assert_carrier_warning(spec: Path, carriers: pl.DataFrame, caplog: pytest.LogCaptureFixture) -> None:
+    counts = Counter(carriers.select("rsid", "genotype").iter_rows())
+    assert counts
+    groups = []
+    for label, homo in (("homozygous", True), ("heterozygous", False)):
+        selected = {k: n for k, n in counts.items() if (len(set(k[1].split("/"))) == 1) == homo}
+        details = ", ".join(f"{rsid} {gt} ×{n}" for (rsid, gt), n in sorted(selected.items()))
+        groups.append(f"{sum(selected.values())} {label} ({details})")
+    expected = f"pharm_variants.csv: {len(carriers)} unplaced row(s) at mirrored sites, " + ", ".join(groups)
+    for strict in (False, True):
+        check = validate_spec(spec, strict=strict)
+        assert check.valid, check.errors
+        [warning] = [w for w in check.warnings if _DANGER in w]
+        assert warning.startswith(expected + ".")
+        assert check.warnings_summary[_UNPLACED] == 1
+        out = spec.parent / f"out-{strict}"
+        result = compile_module(spec, out, strict=strict)
+        assert result.success and result.manifest, result.errors
+        manifest = result.manifest.compilation
+        assert [w for w in manifest.warnings if _DANGER in w] == [warning]
+        assert manifest.warnings_summary[_UNPLACED] == 1
+    back = reverse_module(out, spec.parent / "reversed")
+    lap = compile_module(back, spec.parent / "recompiled", strict=True)
+    assert lap.success and lap.manifest, lap.errors
+    assert [w for w in lap.manifest.compilation.warnings if _DANGER in w] == [warning]
+    assert lap.manifest.compilation.warnings_summary[_UNPLACED] == 1
+    assert lap.manifest.content_signature == result.manifest.content_signature
+    [logged] = [line for line in caplog.messages if _DANGER in line]
+    assert warning in logged
+    assert "run enrich with the witness lanes" in logged
+    assert "answered unplaced" in logged and "chrom, start, ref and alts" in logged
+    assert "or remove the rows" in logged
+
+
+def test_unplaced_multi_alt_carriers(
+    spec: Path, witnesses: tuple[Path, Path], caplog: pytest.LogCaptureFixture
+) -> None:
+    records, snapshot, reference = _mirror_snapshots(spec, "rs746071566")
+    draft_pharm_variants(spec, snapshot=snapshot, declared_use="non_commercial")
+    _without_witnesses(spec, reference)
+    assert any("," in r["alts"] for r in _read(spec / "resolution.csv"))
+    expected = (
+        records.filter(pl.col("genotype").str.contains("del"))
+        .with_columns(
+            genotype=pl.when(pl.col("genotype") == "del/del")
+            .then(pl.lit("A/A"))
+            .otherwise(pl.lit("A/AGGAGTC")),
+            drugs=pl.col("drugs").str.split(";"),
+        )
+        .explode("drugs")
+    )
+    _assert_carrier_warning(spec, expected, caplog)
+
+
+def test_strict_refuses_unplaced_before_commit(
+    spec: Path, events: pl.DataFrame, records: pl.DataFrame, caplog: pytest.LogCaptureFixture
+) -> None:
+    reference = _install(spec, events)
+    _draft(spec, records)
+    _without_witnesses(spec, reference)
+
+    def contents() -> dict[Path, bytes]:
+        return {p: p.read_bytes() for p in spec.rglob("*") if p.is_file()}
+
+    before = contents()
+    caplog.clear()
+    with pytest.raises(EnrichmentError) as caught:
+        _without_witnesses(spec, reference, strict=True)
+    assert _DANGER in str(caught.value)
+    assert "run enrich with the witness lanes" in str(caught.value)
+    assert not any(_DANGER in line for line in caplog.messages)
+    assert contents() == before
+
+
+def test_authored_deletion_clears_the_finding(
+    spec: Path, events: pl.DataFrame, records: pl.DataFrame
+) -> None:
+    reference = _install(spec, events)
+    _draft(spec, records.filter(pl.col("genotype").str.contains("del")))
+    _without_witnesses(spec, reference)
+    assert _UNPLACED in validate_spec(spec).warnings_summary
+    table = spec / "pharm_variants.csv"
+    deletion = events.filter(pl.col("alt") == "A").row(0, named=True)
+    pl.read_csv(table, infer_schema=False).with_columns(
+        **{k: pl.lit(deletion[k]) for k in ("chrom", "start", "ref")}
+    ).write_csv(table)
+    _without_witnesses(spec, reference, strict=True)
+    result = compile_module(spec, spec.parent / "out", strict=True)
+    assert result.success and _UNPLACED not in result.warnings_summary, result.errors

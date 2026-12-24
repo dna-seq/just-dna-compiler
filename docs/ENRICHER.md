@@ -7720,6 +7720,21 @@ The homozygote is ambiguous too. At rs3832043, `A/A` spells both `del/del` on `A
 homozygous reference on `A>AT`. The measured witnesses leave that deletion `unplaced`,
 so the drafter skips its carriers.
 
+**When a witness is lost (RM673, 0.14).** A drafted row can outlive its placement.
+Before writing, `enrich` tries the compiler's positional fill on the proposed resolution
+table. At a mirrored site it reports `unplaced_mirrored_genotype` for unplaced rows spelled
+entirely in the two exchanged strings. The warning counts homozygous and heterozygous rows
+separately and names the rsIDs and genotypes. Single-allele calls have their own count.
+“When matched on rsID and genotype, a non-carrier reads as homozygous for the deletion
+because the insertion's reference homozygote has the same spelling.” The heterozygote reads the same for
+either event. Strict enrichment refuses and commits nothing. Even strict compilation only warns.
+
+Run `enrich` with the witness lanes (`--clinvar-cache` and `--clinvar-gkm-cache`). Use
+`--rederive` to ask again about recorded loci. If the witnesses answered `unplaced`,
+author the event's `chrom`, `start`, `ref` and `alts` in `resolution.csv` and its coordinate
+and `ref` in `pharm_variants.csv`, or remove the rows. The compiler fills `alts` on the
+pharm row. A consumer should compare the placed event before using the genotype.
+
 **But the rule beside it was narrower than the schema it writes into, and that cost two whole families
 (S44).** `_authored_genotype` took only `CC` — two unseparated bases — on the argument that the general
 case needs the resolved ref/alt to disambiguate. True of an unseparated cell; false of the two shapes

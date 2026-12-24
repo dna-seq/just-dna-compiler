@@ -2507,7 +2507,7 @@ single level. It never extends that match to uncited rows.
 
 This build adds neither a compile-time carrier finding nor a per-ALT mirror check.
 
-**Residuals** RM673, RM674
+**Residuals** RM674
 
 ## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
 
@@ -4625,6 +4625,71 @@ Candidates:
 
 Either is minor class: a new public attribute (1) or a changed outcome for one input (2). Docs half: ENRICHER.md's
 plan paragraph and a CHANGELOG entry.
+
+## RM673 — a ClinPGx carrier row drafted at a mirrored site compiles unplaced under `--strict` once its placement witness is gone
+
+**Severity** high · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: lands with RM533, a compiler warning and a strict `enrich` refusal; found by the review of RM533's round 3, filed by the lead 2026-12-24) · **Owner** enricher (`clinpgx_draft`, `enrich`, `placement_witness`) · *related* RM533, RM536, RM449, `@hosting-tri-state`, `@unreachable-not-absent`
+
+**What is wrong.** RM533 drafts ClinPGx's F508del-spelled carrier rows at the 13 rsIDs where an insertion of the same
+bases is filed at the same position only when the placement witness (RM536) says `same_event` on the deletion. That
+holds at draft time only. Drafting appends and never removes, so a carrier row drafted under one witness outlives it:
+an `enrich` run without the ClinVar and ClinVar-GKM lanes (another machine, lanes not provisioned), a release that
+withdraws the witnessing record, or one that adds the insertion's second ALT (rs746071566, where both loci would then
+read `same_event` and RM449 keeps both) leaves `resolution.csv` with no verdict at the site, and `compile --strict`
+succeeds with every row unplaced.
+
+**Reproduced** (the review, `p13_noenrichwit.log`, on `clinpgx_2026-08-05`, `ensembl-variation-2026_07_13-vep116.0`,
+`clinvar_2026-12-08`, `clinvar_gkm_2026-11-29`): drafted with the witnesses, 30 carrier rows at four sites; `enrich
+--offline` with both witness caches pointed at absent directories; `compile --strict` passes, all 61 rows without
+`chrom`/`start`/`ref`, rs113993960 `A/A` ×7 among them. The only signal is the generic "61 of 61 row(s) have no
+chrom+start" line, naming neither the carriers nor the mirrored sites.
+
+**Why it matters.** It is the danger the pm's conditions on RM533 name: an unplaced homozygous carrier row (`A/A`) has
+no `ref`, so a consumer's position join keeps it and its fallback on rsID and genotype matches a non-carrier's `0/0`.
+
+**What a fix has to say.** `enrich` holds the Ensembl snapshot and so can tell a mirrored site; the compiler cannot
+(validation ceiling). A finding at `enrich`, escalating under `strict`, for a `pharm_variants` row at an rsID with a
+mirrored insertion and deletion that `resolution.csv` leaves unplaced, naming the sites and the remedy (run `enrich`
+with the witness lanes), is the shape the review proposed. Not yet designed: whether the finding reads the genotype
+(only a homozygous row equal to the insertion locus's `ref/ref` is the danger) or every row at such a site.
+
+**Decided, the pm (2026-12-24): 0.14, with RM533, and it blocks the cut.** RM533 is what puts these rows into modules, so
+0.14 may not ship them with a guard that ends at the draft. If this is not green when everything else is, the four
+mirrored sites leave the drafter (their rows skip, with the reason) and the cut goes ahead without them.
+
+**The compiler can see it, against what is said above.** An `enrich` run with no witness still files both loci of a
+mirrored site in `resolution.csv` (`p13_noenrichwit`: rs113993960 at `A>ATCT` and at `ATCT>A`, no verdict on either), so
+the finding needs no reference. Checked on that run's own files: the rule below names 15 homozygous rows (rs113993960
+`A/A` ×7, rs28363170 `T/T` ×4, rs746071566 `A/A` ×3, rs56392308 `C/C` ×1) and the 15 heterozygous rows beside them,
+which are the 30 carrier rows and nothing else of the table's 61.
+
+1. **The rule, one predicate in the compiler tier.** A `pharm_variants` row left unplaced after the positional fill, whose
+   rsID has an insertion and a deletion of the same strings at one position (per ALT), and whose genotype is spelled
+   wholly in those strings. Homozygous for the insertion's `ref` is the danger: a person without the deletion reads the
+   same there. The heterozygous one reads the same for either event.
+2. **`validate` and `compile` warn in both modes**, under a warning code of its own, naming the rsIDs, the genotypes and
+   the row counts, and saying what goes wrong: matched on rsID and genotype, a non-carrier reads as homozygous for the
+   deletion. The code is in the manifest, where a consumer or a registry can act on it. No `strict` refusal here: a module
+   that compiles strict today must keep doing so within the major (Principle 3).
+3. **`enrich` reports the same finding, and under `strict` refuses**, committing nothing, since the run that loses the
+   placement is the one that can be repaired. The remedy it names: run with the witness lanes; where they were asked and
+   answered `unplaced`, author the event's own `chrom`, `start`, `ref` and `alts`, or remove the rows.
+4. **Tests:** the reproduction above, red before; the witnessed run raises nothing; a multi-ALT insertion locus
+   (rs746071566) is caught; an authored coordinate clears it; reverse and recompile raise the same finding.
+5. INTEGRATION_0_14 names the new code among the old-reader breaks, and RM533's known issue points at it.
+
+**Rejected:** documentation alone, since the harm is a wrong statement about a person and the generic line names neither
+the rows nor the sites; and a finding in `enrich` alone, since the module may be compiled on a machine that never ran it.
+
+**Built (2026-12-23, on the `0.14` branch).** One compiler check reads each ALT after
+positional fill. Validation and compilation warn in both modes and the manifest records
+`unplaced_mirrored_genotype` once. The warning separates homozygous and heterozygous
+counts by rsID and genotype. Enrichment checks the proposed table before committing,
+gives the witness and coordinate remedies and refuses under `strict`. No placement is
+inferred and no authored row changes. RM674 remains the separate question of how a
+witness judges a multi-ALT locus.
+
+**Residuals** none
 
 # Not format scope
 

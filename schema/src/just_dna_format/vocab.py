@@ -1757,6 +1757,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "rsid_unresolved",  # an rsID the resolution table does not place
         "rsid_without_resolution_label",  # coordinate-authored rows the table knows no rsID for
         "rsid_expanded_to_multiple_loci",  # one authored row became several, because the source says so
+        "unplaced_mirrored_genotype",  # an unplaced call spells both an insertion and its deletion
         "rsid_genotype_reads_as_two_events",  # the same genotype spells an insertion and a deletion at one site
         "rsid_ambiguous_one_variant",  # duplicate dbSNP labels on one position-authored variant
         "rsid_ambiguous",  # the table marks the rsID ambiguous; the pick is a pick

@@ -21,6 +21,7 @@ moves to this note and to the `v0.13.0` tag once 0.13 is cut.
 | Closed vocabulary and field binding | New member |
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM28) | `meta_count_unreachable` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM673) | `unplaced_mirrored_genotype` |
 | `VALID_PHASES` (field binding `phase`, RM28) | `trans` |
 
 Upgrade format before reading new specs or warnings. Older `MetaRow` readers forbid
@@ -114,7 +115,10 @@ carrier row stays placed only while `resolution.csv` records `same_event` on the
 deletion locus and the mirrored insertion locus lacks that verdict. An `enrich` run
 without the witness lanes, or after a witness release drops the supporting record,
 can leave the row unplaced. The authored row remains. `compile --strict` still passes
-with only the generic “have no chrom+start” warning.
+and now reports `unplaced_mirrored_genotype` in the manifest alongside “have no chrom+start”.
+Check this code before matching RM533 rows by rsID and genotype. A non-carrier can match
+a homozygous deletion. Run `enrich --strict --rederive` with the witness lanes. If the row
+still lacks a placement, [identify the event or remove the row](ENRICHER.md).
 
 **The verdict covers the whole locus (RM674).** At rs746071566 both witnesses above
 hold the deletion and its mirror. Neither holds the second ALT at the insertion locus,

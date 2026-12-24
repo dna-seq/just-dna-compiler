@@ -211,3 +211,38 @@ def test_placed_rows_reverse_to_the_authored_cells_and_recompile_identically(tmp
         assert result.manifest.artifact.digest == first.manifest.artifact.digest
         assert result.manifest.content_signature == first.manifest.content_signature
         assert reconstructed_projection(result.manifest) == reconstructed_projection(first.manifest)
+
+
+@pytest.mark.parametrize("verdict", ["unplaced", "same_event", "undecided", ""])
+def test_unplaced_mirror_requires_both_strings_at_one_site(tmp_path: Path, verdict: str) -> None:
+    spec = _spec(tmp_path, verdict, verdict)
+    table = spec / "pharm_variants.csv"
+    rows = _read(table)
+    # A phased genotype keeps its order. A missing genotype, a different frame and a
+    # genotype sharing only one allele with the mirror do not name the pair.
+    rows.extend(dict(rows[0], genotype=g) for g in ("atct|a", "", "A/CTT"))
+    _write(table, rows)
+    code = "unplaced_mirrored_genotype"
+    result = validate_spec(spec)
+    assert result.warnings_summary.get(code) == 1
+    [warning] = [w for w in result.warnings if "unplaced row(s) at mirrored sites" in w]
+    assert "matched on rsID and genotype, a non-carrier reads as homozygous for the deletion" in warning
+    expected = {*_GENOTYPES[1:], "ATCT|A"}
+    assert f"{len(expected)} unplaced row(s)" in warning
+    assert all(f"{_RSID} {gt} ×1" in warning for gt in expected)
+    assert "CTT/CTT" not in warning and "A/CTT" not in warning
+    loci = _read(spec / "resolution.csv")
+    loci[1]["start"] = str(_SITE[1] + 1)
+    _write(spec / "resolution.csv", loci)
+    assert code not in validate_spec(spec).warnings_summary
+
+
+def test_a_single_allele_at_a_mirror_is_not_a_homozygote(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, "", "")
+    table = spec / "pharm_variants.csv"
+    row = _read(table)[0]
+    _write(table, [dict(row, genotype="A")])
+    check = validate_spec(spec)
+    [warning] = [w for w in check.warnings if "unplaced row(s) at mirrored sites" in w]
+    assert "0 homozygous, 0 heterozygous" in warning
+    assert f"1 single-allele ({_RSID} A ×1)" in warning

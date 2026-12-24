@@ -14,11 +14,14 @@ from typing import Optional, Protocol, runtime_checkable
 
 from just_dna_compiler.compiler import load_csv_rows, restamp_for_build
 from just_dna_compiler.compiler.manifest import sources_in_use
+from just_dna_compiler.compiler.positional import _unplaced_mirrored_genotypes
+from just_dna_compiler.compiler.resolution_step import _by_key, _canonical_rows
 from just_dna_compiler.resolution import (
     LocusSpelling,
     contradiction_reason,
     hosting_verdict,
     placed_withdrawals,
+    resolve_positional_rows,
     site_verdicts,
     undecided_reason,
 )
@@ -29,11 +32,12 @@ from just_dna_format.alleles import (
     split_genotype,
     strand_flip_explains,
 )
-from just_dna_format.base import derive_variant_key
+from just_dna_format.base import DEFAULT_GENOME_BUILD, derive_variant_key
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.findings import CodedWarning
 from just_dna_format.keys import RowKey, key_allele, key_compared, key_int, key_of, key_variant, merge_key
 from just_dna_format.normalize import now_utc_iso
+from just_dna_format.pgx import PharmVariantRow
 from just_dna_format.resolution import ResolutionRow, source_loci_cell
 from just_dna_format.snapshot import release_label as snapshot_release_label
 from just_dna_format.spec import VariantRow
@@ -141,6 +145,7 @@ from just_dna_enricher.licensing import (
     DRAFTED_LAYERS,
     PGS_TERMS,
     _on_commit,
+    overlaid_input_rows,
     overlay_answers,
     read_sources_file,
     record_table_sources,
@@ -884,6 +889,35 @@ def _warn_spellable_deletions(
     # The reason speaks for the list: set whenever one candidate went unread, so a list beside it is
     # partial, never whole; `None` means every candidate was read (`@unreachable-not-absent`).
     return records, "no_reference" if unread else None
+
+
+def _check_mirrored_placements(
+    spec_dir: Path, rows: list[ResolutionRow], genome_build: str, *, strict: bool
+) -> None:
+    """Preview the compiler's positional fill on the proposed table, before any file commits."""
+    path = spec_dir / "pharm_variants.csv"
+    if genome_build != DEFAULT_GENOME_BUILD or not rows or not path.exists():
+        return
+    # Subjects collapse drugs and annotations. Read the actual rows for the count and
+    # fill only these temporary objects. The overlay must never enter the merge baseline.
+    pharm, errors, _ = load_csv_rows(path, PharmVariantRow, path.name)
+    if errors:
+        raise EnrichmentError(f"pharm_variants.csv is invalid: {errors[0]}")
+    asserted = overlaid_input_rows(spec_dir, "resolution.csv", rows, error=EnrichmentError)
+    table = _by_key(_canonical_rows(asserted))
+    resolve_positional_rows(pharm, table, genome_build)
+    finding = _unplaced_mirrored_genotypes(pharm, table, genome_build, examples=examples)
+    if finding is None:
+        return
+    message = (
+        f"{finding} To place the rows, run enrich with the witness lanes "
+        "(--clinvar-cache and --clinvar-gkm-cache), using --rederive for recorded loci. "
+        "If the witnesses were asked and answered unplaced, author the event's chrom, start, ref and alts "
+        "in resolution.csv and the coordinate and ref in pharm_variants.csv, or remove the rows."
+    )
+    if strict:
+        raise EnrichmentError(f"strict enrichment: {message}")
+    logger.warning("%s", message)
 
 
 def _run_enrichment(
@@ -3260,6 +3294,7 @@ def _run_enrichment(
             ", ".join(sorted(unconsulted_rsids)),
         )
 
+    _check_mirrored_placements(spec_dir, out, genome_build, strict=mode == "strict")
     if mode == "strict" and ref_mismatches:
         # Deliberately checked BEFORE the unresolved gate: a wrong `ref` is a worse diagnosis than a
         # missing position (it can mint a well-formed id for the wrong allele), so it should be the
