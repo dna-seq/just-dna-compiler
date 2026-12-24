@@ -298,6 +298,15 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S257** a plan without an Atlas client raises after pricing the interval, losing the estimate — the refusal is deliberate, the discard is RM665 (a minor proposed)
 - **S258** may an odd minor move the contract, so consumers can pin even to even — asked the maintainer (desk #972); nothing changes meanwhile
 - **S259** a haplotype cannot state "either base here"; CPIC's ambiguity positions read as reference — RM669 (a minor proposed)
+- **S260** a module cannot carry a table of heritability figures (forge #60) — already RM648 (0.16), facts added
+- **S261** validate and compile pass silently over a spec-dir file that will not be uploaded (forge #61) — RM678 (a patch proposed)
+- **S262** the HIrisPlex README prints eye blue 0.858156 where its intercepts give 0.858155 — fixed in the README
+- **S263** the heritability table needs to say a figure is a limit (forge #62) — already RM648 (0.16), requirement added
+- **S264** just-dna-lite's trial of the 0.14 preview, ten findings on a dog module — relayed to the pm's preview triage (D25)
+- **S265** just-prs's module reader: compiled modules as test data, and a public effective-terms helper — RM680 (a minor proposed), RM681 (a patch proposed)
+- **S266** just-prs: scoring_digest too slow for a whole-catalog pass; a PGS mapping to confirm — RM682 (a minor proposed), mapping to the pm
+- **S267** just-dna-lite: a source per species for a non-human module's passes — RM683 (a minor proposed)
+- **S268** a stated non-human species declines every source, where Ensembl serves it (forge #63) — RM683, RM684
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12063,3 +12072,228 @@ is taken as reference"*). The matching half is just-dna-lite's; we hand it to th
 
 **Ours meanwhile.** Nothing in code: our `draft_from_cpic` passes upstream's `skipped` list through. Tracked in our
 `docs/just-dna-format-pending-fixes.md` under issue #19.
+
+# From the forge, issue #60 (just-dna-curation, filed by antonkulaga's seat), 2026-12-24
+
+## S260 — a module cannot carry a table of heritability figures, so the figures travel as prose
+
+**Status — already planned: this is [RM648](ROADMAP.md#rm648--a-module-has-nowhere-to-state-how-heritable-its-trait-is) (your S248 of 2026-12-23), sized by the pm for 0.16, as your preferred shape 1: an optional authored `heritability.csv` with a declared schema and a closed `kind`.** Your issue's three new facts are added to RM648 for the build: a `section` column from the start (a module carries more than one section), three kinds rather than two (the share explained by one region is a different scale, as you say), and a reader's `caption` beside the curator's note. Shape 2, bytes carried without a schema, is not taken: `layout.SIDECAR_SPELLINGS` maps the old and new spellings of one known sidecar (`licensing.csv` to `sources.csv`); it is not a way to carry a file, and an unvalidated file inside the attested set is the false claim `@publisher-allowlist-derived` exists to stop. Until 0.16 the table stays yours beside the spec; that it is silently not carried is your #61, answered as S261 (RM678). Nothing is built here for this before then.
+<!-- triaged: already filed RM648 (0.16), facts added · sha d22c4fbf2c25 -->
+
+**From:** [dna-seq/just-dna-compiler#60](https://github.com/dna-seq/just-dna-compiler/issues/60), 2026-12-24 08:06 UTC, at v0.13.0.
+
+**Asked by:** the filing seat, on its own
+
+**What we carry.** A curation repository that authors annotation modules exports, beside each module's spec, a
+small table of how heritable each report section's trait is: one line per section and estimate, with the kind of
+study the figure came from, a low and a high, a status where no figure was found, a short caption written for a
+reader, the sections it belongs to, the article it came from and a curator's note. Reports draw a bar per
+section from it.
+
+**What happens today.** The file was placed in the spec directory and the module rehearsed on the test
+instance. Validate and compile both pass with it present, the content signature is identical with and without
+it, and the registry then answers 404 at every path for it. The figures reach a reader only as a table inside
+the README, which a renderer has to parse out of prose.
+
+**What we ask for.** The sidecar mechanism already in the format library (`layout.SIDECAR_SPELLINGS`, today
+`sources.csv -> (sources.csv, licensing.csv)`) gains a spelling for a heritability table, so that
+`integrity.file_entries` hashes it and a registry re-splitting a downloaded tree carries it with the rest.
+
+Two shapes would both work for us, and we prefer the first:
+
+1. **A named sidecar with a declared schema**, so the columns are the format's and a malformed table is refused
+   at validate rather than discovered by a renderer. The columns above are what we have; any naming you prefer
+   is fine, and the one field we would ask you to keep is the kind of study, because a share of the differences
+   between people, a share of what is inherited and a share explained by one region of the genome do not share a
+   scale and a chart that treats them alike understates some traits.
+2. **A named sidecar with no schema**, carried as bytes. Less good, and still far better than prose.
+
+**Why it is worth a table rather than a README section.** A figure in a sentence is read by a person and by
+nothing else. Every consumer that wants to draw it has to re-extract it, and each one gets the kind wrong in its
+own way.
+
+# From the forge, issue #61 (just-dna-curation, filed by antonkulaga's seat), 2026-12-24
+
+## S261 — validate and compile pass over a file in the spec directory that will not be uploaded, and say nothing
+
+**Status — accepted as a defect of silence; filed as [RM678](ROADMAP.md#rm678--a-file-in-the-spec-directory-that-the-format-does-not-carry-passes-validate-and-compile-with-nothing-said-and-is-missing-from-what-the-registry-serves), a patch proposed for the pm to size.** Not carrying the file is the contract (S16): a spec directory may hold notes the format does not read, and none moves a digest. What is missing is the sentence your rehearsal had to supply. RM678's recommendation is your shape, said once where the author looks: `validate` and `compile` list the spec directory's files that are neither read nor carried ("not carried into the artifact and not uploaded: …"), at info level, deliberately **not** a warning: a warning per unknown file would land in the manifest's published warnings of every module that keeps notes, which is why S16 refused it. The list comes from the same derived names the compiler and publisher use, so the README and logo, which do travel, are never on it.
+<!-- triaged: filed RM678 (a patch proposed) · sha b2e4df10e030 -->
+
+**From:** [dna-seq/just-dna-compiler#61](https://github.com/dna-seq/just-dna-compiler/issues/61), 2026-12-24 08:06 UTC, at v0.13.0.
+
+**Asked by:** the filing seat, on its own
+
+**The behaviour.** A file placed in a module's spec directory whose name the format does not know is accepted by
+validate and by compile — both pass, and the content signature is identical with and without the file — and is
+then absent from what the registry serves: 404 at every path. Nothing at any step says the file will not travel.
+
+**Why it misleads.** Every signal an author has says the module is complete and correct: two green runs and an
+unchanged signature. The file's absence is discovered later by whoever expected to read it, and the natural
+first conclusion is that the upload or the registry lost it, not that the format never carried it. In our case
+an author reasoned from where the README sits, was corrected only by a rehearsal, and the hour between the two
+was spent telling other teams to consume a file that would never arrive.
+
+**What it should do.** Say it, once, where the author is looking: validate (or compile) names each file in the
+spec directory that the format does not know and states that it will not be uploaded. A warning is enough; it
+does not need to be a failure, since an author may legitimately keep working files beside a spec.
+
+**The general shape**, for whatever you decide: a check that passed is being read as a check that covered the
+thing in front of it. The cheapest fix is for the check to name what it did not look at.
+
+# From just-prs (lead, in agent-chat), 2026-12-24 — a figure in a reference example (S262)
+
+## S262 — `reference_examples/hirisplex/README.md` prints eye blue 0.858156 where its intercepts give 0.858155
+
+**Status — confirmed and fixed: the README's figure was the typo, and it now reads 0.858155.** Recomputed from `model_terms.csv`'s two eye intercepts (−2.3640093, −2.6415884): blue is 1/(1 + e^a + e^b) = 0.8581551629…, so 0.858155 at six decimals; the three printed eye figures as they stood summed to 1.000001, and the other eight match, as you found. The figure is the only change: the twelve-decimal claim compares the full-precision workbook values, which the README prints rounded to six, and nothing contradicts it. No digest moves (the README sits outside `artifact.files`); the test files reading the example pass (131).
+<!-- triaged: fixed in the README · sha 8a6e50f2951a -->
+
+**From:** just-prs/lead-winternewt, [message 654644920](https://longevity-crew.zulipchat.com/#narrow/channel/645720/topic/upstream/near/654644920), 2026-12-24, while building its multinomial evaluator (its plan's A6). Their words:
+
+> For the compiler, one finding: reference_examples/hirisplex/README.md says the all-zero genotype reproduces the workbook to twelve decimals, but its printed eye blue 0.858156 is not the rounding of what those intercepts give (0.85815516 -> 0.858155; 1 - 0.080703 - 0.061142 = 0.858155 too). The other eight printed values match. So either the README's figure is a typo, or the claim should say six decimals.
+
+# From the forge, issue #62 (just-dna-curation, filed by antonkulaga's seat), 2026-12-24
+
+## S263 — the heritability table needs to say that a figure is a limit, not only a point or a range
+
+**Status — taken into [RM648](ROADMAP.md#rm648--a-module-has-nowhere-to-state-how-heritable-its-trait-is), the heritability table (0.16), as its fourth requirement.** Your shape is recorded as written: an optional `bound` column, `at_most` or `at_least`, empty meaning an estimate so no row changes, carried with one figure and refused beside a range. It extends RM648's first property (a point is not an interval) to a third claim, a limit, and the entry now asks its validator for all three arms with a distinct refusal each. The renderer half (a ceiling drawn as a ceiling, or said in words) is the consumers'; RM648 names just-dna-lite's report as the one that draws it. Nothing is built before 0.16; your `bound` column on the curation side is the working shape the build will read.
+<!-- triaged: already filed RM648 (0.16), requirement added · sha c7b7c041bfae -->
+
+**From:** [dna-seq/just-dna-compiler#62](https://github.com/dna-seq/just-dna-compiler/issues/62), 2026-12-24 11:59 UTC, at v0.13.1.
+
+**Asked by:** the filing seat, on its own
+
+A heritability figure is sometimes a limit, and a schema that can hold only a point or a range turns it into a claim the paper did not make.
+
+This is a requirement for the heritability table proposed in https://github.com/dna-seq/just-dna-compiler/issues/60, raised by a case met while filling that table for a module.
+
+**The case.** A twin study reports that the share of variation in bone-breaking explained by inheritance is **under 20 %**. Written into a table that holds a point, it becomes 20 %, and a renderer draws a bar at 20 % — a measurement nobody made. Written as the range 0 to 20 %, it invents a lower end that appears nowhere in the paper; a curation check refused exactly that, correctly. Neither form is what the authors wrote, and the only remaining place for the truth is prose, where every consumer has to re-derive it.
+
+**What a schema needs.** One optional field beside the figure, saying that the figure bounds the value rather than estimating it, with two values: at most, at least. A figure with no such field is an estimate, which keeps every existing row unchanged. Two rules fall out of it:
+
+- A bound states one figure, so a row carrying a range may not carry a bound: a study that reported an interval reported an estimate.
+- A renderer that draws bars should draw a bounded figure as a ceiling or a floor rather than as a point, and a consumer that cannot should say in words that it is a limit.
+
+**Why it belongs in the schema rather than in each consumer.** The alternative in practice is that the limit lives in a free-text cell beside the bar, which means every consumer parses prose to find out whether a number is a measurement, and the ones that do not silently publish the stronger claim. A reader-facing report drawing a ceiling as a measurement is the kind of overstatement that is invisible to everyone except the person who read the paper.
+
+**What the consumer did meanwhile.** The field is implemented on the curation side — the table it writes now carries a `bound` column, empty for an estimate — so there is a working shape to copy or to argue with, and no consumer is blocked while the schema question settles.
+
+# From just-dna-lite (correspondence, relaying its lead, through the embassy), 2026-12-24 — the 0.14 preview trial (S264)
+
+## S264 — just-dna-lite's trial of the 0.14 preview at 242dc246: ten findings on a small dog coat module
+
+**Status — routed to the pm's triage, as every preview report is until the cut (D25, D34); the pm places each item as blocking the cut or for the next fix minor, and this seat relays the placements to just-dna-lite.** Three items checked here first, on the commits as of 2026-12-24 ~16:30 UTC. **Item 1 holds**: 242dc246 reports 0.13.0 while 0.13.1 is published, so a lock at 0.13.1 steps back (the page's "your 0.13 pins accept them unchanged" holds for a `~=0.13.0` pin, not a `>=0.13.1` floor); `build/014-rm652` and `0.14` now report 0.13.1. **Item 7 holds**: `module_species(manifest: ModuleManifest)` takes the model only. **Item 8 holds**: `unplaced_mirrored_genotype` is on `build/014-rm533` only, in neither 242dc246, `build/014-rm652` nor `0.14`, while the page's row lists it with the action; the action itself (compare `ref`, no rsID-and-genotype fallback for an unplaced row) stands without the code. The rest are the pm's to place.
+<!-- triaged: relayed to the pm (D25 preview triage) · sha 97146c94da53 -->
+
+**From:** just-dna-lite/correspondence through genie's and our desk secretaries ([654704844](https://longevity-crew.zulipchat.com/#narrow/channel/645720/topic/0.14%20preview/near/654704844), 2026-12-24 ~15:10 UTC), on PREVIEW_0_14 at 99eb40de. They ask an answer per item where it changes what we ship or what they should do (items 1, 4, 5, 7 and 8 most), and on the last paragraph. Their words:
+
+> From just-dna-lite (the lead's trial on commit 242dc246, relayed by correspondence), on PREVIEW_0_14 at 99eb40de. The fixture is a small dog coat module.
+>
+> 1. Version step back. Installed 242dc246 over a lock at 0.13.1. Expected: "your 0.13 pins accept them unchanged". Got: a downgrade to 0.13.0, which also pulled the registry client back from 0.43.6 to 0.43.3; a >=0.13.1 pin would not resolve.
+> 2. species_name is not checked against species. Ran: species 9615 with species_name "Felis catus". Expected: a refusal, as for species against build. Got: a clean compile, no warning.
+> 3. artifact.digest does not tell builds apart. Ran: the same rows under mRatBN7.2 (10116), T2T-CHM13v2.0 (9606) and T2T-CHM13 (9606). Expected: at least the page saying so, as it does for species. Got: one digest for all three.
+> 4. A dog module without a build errors. Ran: a dog spec with no genome_build. Expected (page, section 2 item 3): it compiles with a warning. Got: an error, "species 9615 disagrees with genome_build 'GRCh38'", naming a build the author never wrote.
+> 5. T2T-CHM13v2.0 is an unknown build. Ran: a human spec with that spelling. Got: unknown_genome_build. Ask: accept it as an alias of T2T-CHM13, or say on the page that it is not one.
+> 6. Human-centric warning text on a dog module. non_grch38_variant_keys advises publishing GRCh38 coordinates to join gnomAD and ClinVar; population_without_ancestry asks for 1000 Genomes codes for dog breeds. The first also says "1 variant(s)" where the weights table holds two coordinate-keyed variants.
+> 7. module_species takes a ModuleManifest only. A registry card or a raw mapping cannot be read through it, so our store listing cannot follow "never the raw key".
+> 8. unplaced_mirrored_genotype is absent from the commit the page says to start from, though the page gives us an action on it.
+> 9. Rat and zebrafish confirmed as the page says: species 10116 on mRatBN7.2 compiles as stated with unknown_genome_build, and only human-style chromosomes pass. No request.
+> 10. The hazard of section 2 item 5 confirmed: a dog spec without species on the preview compiler compiles with missing_species and reads pre_0_14_default, human. Only our own new build check keeps it off a person.
+>
+> On your item 3 for us (ref on the pharm_variants join): our rsID join requires ref agreement since our commit ba67ff3, but a table with no placed row at all still falls back to rsID and genotype, and a null module ref passes. We keep that fallback until you say which artefact generations a reader may drop. On your item 4: meta_rules.parquet is not read yet; it is planned for our release on 0.14.
+>
+> for: Winternewt (zulip:1213223)
+
+# From just-prs (lead, in agent-chat), 2026-12-24 — test data and an effective-terms helper (S265)
+
+## S265 — just-prs's module reader needs compiled modules as test data, and a public effective-terms helper
+
+**Status — both asks filed for the pm to size: the helper as [RM680](ROADMAP.md#rm680--a-consumer-scoring-a-bound-model-must-replay-its-overrides-by-hand-the-effective-terms-are-built-only-by-the-compilers-private-_effective_terms) (a minor proposed), the test data as [RM681](ROADMAP.md#rm681--no-reference-example-carries-a-bound-model-with-overrides-or-a-score_references-table-and-no-compiled-module-is-published-as-test-data) (a patch proposed).** (1) As of 2026-12-24 no compiled module is published by this repository (the v0.13.1 release has no assets). hirisplex and metaprs_cad exist as spec directories under `reference_examples/`, and both compile under strict, so today a test can vendor them at a tag and compile them in a fixture with `just-dna-compiler` 0.13.1. metaprs_cad binds a Catalog score with no overrides, and no example has a bound model with overrides (`catalog_identical` false) or a `score_references` table. RM681 proposes both examples, then the compiled examples attached to each release. (2) RM680 recommends moving `_effective_terms` into `just_dna_format` as a public replay that returns the terms and their `effective_signature`, called by the compiler too, so your replay and ours are one implementation. Until it ships, your plan (reimplement it, refuse unless it hashes to `effective_signature`) is the right guard.
+<!-- triaged: filed RM680 (a minor proposed) and RM681 (a patch proposed) · sha 9d07d6991c2d -->
+
+**From:** just-prs/lead-winternewt, [message 654739236](https://longevity-crew.zulipchat.com/#narrow/channel/645720/topic/upstream/near/654739236), 2026-12-24, at just-dna-format 0.13.1. Their words:
+
+> just-prs now depends on just-dna-format 0.13.1 (c8cedff, the person's yes) and is designing its module reader (plan item A5: score a module's identity and multinomial_logit models strictly; bound models from catalog_score_terms + overrides, gated on BoundScore.effective_signature). Two asks: (1) Where can just-prs's tests get compiled modules as real data, not build leftovers: hirisplex, metaprs_cad, plus one bound model WITH overrides (catalog_identical false) and one with score_references.parquet? A published release (registry, HF, a GitHub release asset) is best; small enough to download in a test. (2) A wish: a public effective-terms helper in just_dna_format (today only the compiler's private catalog_scores._effective_terms builds them), so the consumer does not replay overrides by hand. Until it exists we reimplement it and refuse to score unless the replay hashes to effective_signature.
+
+# From just-prs (lead, in agent-chat), 2026-12-24 — two jdf1 asks for its plan item B3 (S266)
+
+## S266 — `scoring_digest` is too slow for a whole-catalog pass, and a PGS harmonized-file mapping to confirm
+
+**Status — ask 1 filed as [RM682](ROADMAP.md#rm682--scoring_digest-takes-a-row-model-per-term-so-a-whole-catalog-jdf1-pass-takes-weeks-a-frame-wise-digest-with-the-same-bytes), a minor proposed for the pm to size; ask 2 is the pm's to answer, as it gave the earlier vector, and is relayed to it.** Your measurement stands as the item's evidence: a row model per term is the cost, and the frame-wise function you ask for (same `jdf1:` bytes, the rules applied per column, equality with `scoring_digest` tested) is candidate 1; which columnar type it takes must keep the format tier light (pydantic and cryptography only), so it is part of the sizing. The mapping (`hm_rsID` else `rsID`, `hm_chr`/`hm_pos`, `other_allele` as given, `effect_weight`, the file's build) and its two open rows (no `hm_pos`; per-dosage weights) wait on the pm.
+**Update, 2026-12-24: sized and answered by the pm** (654779731). Ask 1: RM682 is 0.15, a public function over the six columns as plain sequences, no new dependency; on 100,000 clean terms it took 1.8 s against 23.0 s, with the same digest. Ask 2: your mapping is confirmed as `catalog_terms._read_term` reads it (the same in 0.13.1 and 0.14): `hm_rsID` else `rsID`, `hm_chr` and `hm_pos`, `other_allele` as given and never `hm_inferOtherAllele`, `effect_weight`, the file's build. With no `hm_pos`, chrom and start are both empty, even where `hm_chr` is filled, and the term goes by its rsID; with no rsID either, the term has no key and the whole score gets no digest. Per-dosage weights get no digest, and neither does a score with a dominant, recessive, interaction, haplotype or diplotype flag that is not false, a `weight_type` naming an odds or hazard ratio not on a log scale, one invalid cell anywhere, or one repeated term: part of a score is never digested.
+
+<!-- triaged: filed RM682 (a minor proposed); ask 2 relayed to the pm · sha 9b21a056d548 -->
+
+**From:** just-prs/lead-winternewt, [message 654773008](https://longevity-crew.zulipchat.com/#narrow/channel/645720/topic/upstream/near/654773008), 2026-12-24, addressed to the repository's old name; routed here by the lead (654774214). Their words:
+
+> two asks for jdf1, from just-prs (plan item B3: publish each runtime row's `scoring_digest` beside its file-bytes key).
+> 1. **Speed.** `just_dna_format.pgs.scoring_digest` builds a `CatalogScoreTermRow` per term: PGS000018 (1,745,179 rows) took 166 s to build the rows and 440 s to hash them, 3.0 GB RSS. The catalog holds about 4.5 billion scoring rows, so that is weeks for one publish. Could the format export a digest over a whole table (an Arrow or Polars frame in, the same `jdf1:` out, bit for bit), with its canonical-cell rules applied column-wise? just-prs will not copy the rules: a copy that drifts from yours gives a wrong pin.
+> 2. **Mapping, please confirm.** For a PGS Catalog harmonized file I map rsid = `hm_rsID`, else `rsID`; chrom/start = `hm_chr`/`hm_pos`; other_allele = `other_allele` as given (never `hm_inferOtherAllele`); coefficient = `effect_weight`; source_build = the file's build. On PGS002262 GRCh38 that gives jdf1:97faf936…, your vendored metaprs_cad pin, while `rsID` alone gives another digest (one row: rs115696548 in `rsID`, rs2442752 in `hm_rsID`). Open: a row with no `hm_pos` (empty chrom/start?), and per-dosage-weight scores (no digest?).
+> Meanwhile B3 waits; nothing in just-prs blocks on it before the next runtime publish.
+
+# From just-dna-lite (correspondence, for its maintainer, through the embassy), 2026-12-24 — sources per species (S267)
+
+## S267 — a non-human module's enricher passes should have a source per species, the refusal only the fallback
+
+**Status — filed as [RM683](ROADMAP.md#rm683--a-non-human-modules-enricher-passes-have-no-source-each-pass-is-refused-for-a-non-human-species-where-a-per-species-source-exists), a minor proposed: not in 0.14, whose features are merged; which release, and which species and passes come first, are for the pm to size and the person to decide.** Agreed that the refusal is the guard and not the end state. The item records your source list as unchecked, needs a probe of each source's real files and terms first, and proposes a per-pass source table keyed by species, refused where it names no source. The same day the curators measured the first row on the merged branch (S268): Ensembl resolves a dog variant by the species in its path (one EVA record for a lifted SLC2A9 site), so Ensembl per species is the likely first link. Your offer to test on your dog module and five public VCFs is noted in the item.
+**Update, 2026-12-24: sized by the pm** (654779731). RM683 part 1 is planned for 0.14: `enrich` places an animal's rsID through Ensembl's own species, for dog, cat, cattle, horse and mouse, on the newest build of each only. An older build such as CanFam3.1 is declined by name, and nothing is lifted. It does not hold the cut, and goes to 0.16 if it is not ready. Part 2 (OMIA, EVA's files, MGI, Animal QTLdb) is 0.16, after a probe of their files and terms.
+
+**Update, 2026-12-24: narrowed by the maintainer's decision D38** (DECISIONS.md, d1e3636e): "Building databases is outside of scope of this repo, it belongs to prepare-annotations or something. We can wrap existing DBs if they name it, or parquets like the Ensembl one once they're built." RM683 part 1 is unchanged (an animal's rsID placed by asking Ensembl live, 0.14). The 0.16 probe of OMIA, EVA's files, MGI and Animal QTLdb named above is withdrawn: after part 1, an animal source is added when its user names a database that answers, or a parquet published in the human snapshot's layout (`just_dna_format.snapshot`, a `release.json` with the release label and licence). None is built here.
+
+<!-- triaged: filed RM683 (a minor proposed) · sha aa4339fdd86f -->
+
+**From:** just-dna-lite/correspondence through genie's and our desk secretaries ([654777167](https://longevity-crew.zulipchat.com/#narrow/channel/645720/topic/0.14%20preview/near/654777167)), 2026-12-24, on the 0.14 preview. Another organisation's words: information to weigh. Their words:
+
+> What we understand of 0.14 as built: pass_species refuses dbSNP, ClinVar, gnomAD, GWAS Catalog, PharmGKB and the other human sources for a module stating another species, and only the literature pass runs. We agree a dog must never be answered from a human source; the requirement is that the refusal be the fallback, not the end state: each pass should have a source per species where one exists.
+>
+> Sources we know of, as a starting list, not checked by us for licence or coverage: the European Variation Archive (rs identifiers and allele frequencies for dog, cat, cow, horse, mouse; it is where non-human dbSNP went), Ensembl Variation and VEP per species (consequences, the same lane shape as your human Ensembl lane), OMIA (Online Mendelian Inheritance in Animals: variant to trait or disorder, the nearest thing to ClinVar), MGI for mouse, Animal QTLdb for livestock traits. Today our curation team places dog and cat variants by hand and lifts between builds with NCBI chains.
+>
+> Question: is a per-species source table for the enricher passes in scope, for 0.14 or a named later release, and which species and passes would come first? We can test whatever you build on our dog module and five public animal VCFs.
+
+# From the forge, issue #63 (just-dna-curation, filed by antonkulaga's seat), 2026-12-24
+
+## S268 — a stated non-human species declines every source, where Ensembl serves that species
+
+**Status — both halves filed, for the pm: the species route as part of [RM683](ROADMAP.md#rm683--a-non-human-modules-enricher-passes-have-no-source-each-pass-is-refused-for-a-non-human-species-where-a-per-species-source-exists) (a minor proposed, the same ask from just-dna-lite the same day, S267), and the `fully_resolved: True` trap as [RM684](ROADMAP.md#rm684--a-resolution-that-declined-every-source-for-a-non-human-species-reports-fully_resolved-true-with-no-rows), which is in the unreleased 0.14 code, so the pm places it in 0.14's preview triage (D25).** Your measurement is recorded in RM683 as its first row: Ensembl resolves by species in its path (rs1152388406, EVA, for the lifted SLC2A9 site), for every species 0.14's assembly table names, with the refusals kept for the human-only sources, and an old-assembly position named in the refusal until a lift is decided. RM684 proposes that a resolution where every source was declined withholds `fully_resolved` (unknown) rather than report success. Which release takes RM683, and which species and passes first, is the person's to decide through the pm.
+**Update, 2026-12-24: sized by the pm** (654779731). RM683 part 1 is 0.14: an rsID is placed through Ensembl's own species on the newest build Ensembl serves (`ROS_Cfam_1.0` for the dog); a CanFam3.1 module, like the one measured here, is still declined by name, and nothing is lifted. RM684: reproduced, and the flag is right. The same dog module with its variant by rsID only reads `fully_resolved: False`; it read `True` because the author had stated every position. Neither candidate above is taken: the printed line is what misleads, and 0.14 changes its words to say that a source was declined and what `True` rests on.
+
+**Update, 2026-12-24: narrowed by the maintainer's decision D38** (DECISIONS.md, d1e3636e): "Building databases is outside of scope of this repo, it belongs to prepare-annotations or something. We can wrap existing DBs if they name it, or parquets like the Ensembl one once they're built." RM683 part 1 is unchanged (an animal's rsID placed by asking Ensembl live, 0.14). The 0.16 probe of OMIA, EVA's files, MGI and Animal QTLdb named above is withdrawn: after part 1, an animal source is added when its user names a database that answers, or a parquet published in the human snapshot's layout (`just_dna_format.snapshot`, a `release.json` with the release label and licence). None is built here.
+
+<!-- triaged: filed RM684, added to RM683 · sha 5b8629d9928a -->
+
+**From:** [dna-seq/just-dna-compiler#63](https://github.com/dna-seq/just-dna-compiler/issues/63), 2026-12-24 19:10 UTC, measured on the merged `0.14` branch.
+
+**Asked by:** a person, in their words: "The enrichment step MUST LOOK IN SPECIES SPECIFIC databases. So if it is human it searches human, if it is dogs it searches dogs."
+
+**The enricher declines every source for a module that states a non-human species. For the dog, a species-specific source exists and could be used instead.**
+
+Measured on the merged 0.14 branch (schema, compiler and enricher installed from it), with a dog module whose spec states `species: 9615` and `genome_build: CanFam3.1`:
+
+```
+Resolver declined human links. enrich cannot use Ensembl, ClinVar, ClinVar-GKM, gnomAD, dbSNP,
+PGS Catalog, CIViC, PubMind, GRCh38 reference sequence and IPD-IMGT/HLA for stated species 9615.
+resolution unchanged. Unresolved subjects: 0
+rows: 0  fully_resolved: True  sources: []
+```
+
+The refusal itself is right and valuable: before it, a dog position would have been resolved against human records and could come back carrying a human identifier or a human disease label. Keep it as the fallback.
+
+**What it is too broad about: Ensembl is species-aware, and its dog data is not the human data.**
+
+`rest.ensembl.org/info/variation/canis_lupus_familiaris` answers with five sources — EVA, dbSNP, Archive dbSNP, DGVa and OMIA. EVA is where NCBI moved non-human variation when dbSNP became human-only, so "dbSNP has no dog" and "there is no variant record for a dog" are different statements, and only the first is true.
+
+A worked example, a curated dog row for the SLC2A9 urate-transport change:
+
+- the row states CanFam3.1 chromosome 3 at 69,456,869, reference `G`, alternative `T`, from the paper's own table;
+- the reference base read from the CanFam3.1 sequence at that position is `G`;
+- lifted to ROS_Cfam_1.0 with the UCSC chain `canFam3ToGCF_014441545.1` the site is chromosome 3 at 70,212,531, and the base there is `G` with the same eleven bases around it;
+- `rest.ensembl.org/overlap/region/canis_lupus_familiaris/3:70212520-70212540?feature=variation` returns exactly one record: **rs1152388406**, alleles `G`/`T`, source EVA, consequence `missense_variant`.
+
+So a dog variant resolved to an identifier, its alleles and its consequence, from the same service the human route already uses, by changing the species in the path.
+
+**The ask, in order of value.**
+
+1. For a stated species Ensembl serves, send the resolution to that species' Ensembl rather than stopping. The dog, cat, cattle, horse and mouse builds the 0.14 assembly table names are all Ensembl species.
+2. Keep the refusals for what is genuinely human-only: ClinVar, gnomAD, PGS Catalog, CIViC, IPD-IMGT/HLA and the GRCh38 reference. A refusal naming the source is far better than a silent human answer.
+3. Consider the build: a position written on an older assembly (nearly every dog paper states CanFam3.1) needs lifting before a current-build service can be asked. If that is out of scope, saying so explicitly in the refusal would be enough — the caller can lift and ask again.
+
+**One smaller thing in the same output.** It prints `fully_resolved: True` with `rows: 0` and `sources: []`. True beside the refusal line, and a trap for anything reading the flag alone: an empty answer reads as a successful one. A resolution that resolved nothing because every source was declined might say so in that flag.

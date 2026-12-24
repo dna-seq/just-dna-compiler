@@ -462,3 +462,48 @@ It amends D25 for 0.14 only: the preview opens before the last planned feature m
 deadline and is sent then as the complete note, and the page is removed at the cut. Why: the three meet the species
 change (D31) whatever else lands, and it is theirs to build for. Rejected: waiting for the last merge, which holds the
 consumers' work behind items they do not touch.
+
+## D35 — the correspondence seat replies to outside contributors in the person's standing, by a desk draft that posts on silence (2026-12-24)
+
+The person, in the correspondence seat's session, answering [desk #957](https://github.com/fogbank-isles/desk/issues/957):
+"get a grant to reply in my standing to external contributors. Pattern: draft in desk item with next day 3:00 deadline,
+default = post as is". So a reply on this repository's own GitHub issues to someone who reported there is drafted whole
+in a desk item with a deadline of the next day at 03:00 CET, and on silence the seat posts it as drafted, under the
+person's GitHub account, signed as the seat. Why: replies restate what the inbox already committed, and a reporter
+should not wait on a desk round trip, while the person keeps a window to edit or stop each one. Rejected: posting freely
+with no draft (#957's option 1), asking for each reply with nothing posted on silence (option 2), and posting nothing on
+GitHub (option 3, #957's old default). A new issue the seat files in another repository is not covered: it still waits
+for the person's word.
+
+## D36 — 0.14's branches merge untested, then one full suite over the whole (2026-12-24)
+
+The person, in the pm's session, on hearing that the one-at-a-time acceptance queue is most of what holds 0.14: "we need
+to drop testing after each branch. Merge all, no tests -> then full suite + fixes of the problems found." So every built
+0.14 branch merges into `0.14` at once, with no acceptance and no touched-test run of its own; one full suite and
+acceptance then runs over the merged branch, and what it finds is fixed there. As the pm reads it, an item still to be
+built lands the same way and is covered by the next full run.
+
+It is for 0.14 only. What stands before the publish does not move (D32): two review rounds over the whole branch, and a
+green acceptance, sweep, CI and publish gates on the merged cut. Cost, accepted: until the first full run is green the
+tip of `0.14` is untested, and a red is harder to trace to its branch. Rejected: one acceptance per branch (1.5 to 2
+hours each, most red the first time), and the pm's proposal of the same hour, two batches after the species branches.
+
+## D37 — 0.14 keeps its seven unbuilt features, each with a written design (2026-12-24)
+
+The person, in the pm's session, answering [desk #999](https://github.com/fogbank-isles/desk/issues/999): "make a proposal for all unbuilt features into 0.14". So
+RM607, RM608, RM609's pass, RM555, RM669, RM266 and RM378 stay in 0.14, and their designs are
+[PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md). Why: they asked for these features in 0.14 (D19, D23), and authors can already write
+non-human modules on the preview. Cost, accepted: 0.14 waits for them to be built and reviewed. Rejected: moving the seven to
+0.16 and publishing a few days sooner. Items already sized into 0.15 or 0.16 are not touched.
+
+## D38 — animal annotation databases are not built here; this repository wraps ones that exist (2026-12-24)
+
+The person, in the pm's session, on just-dna-lite's ask for species-specific sources (RM683): "Building databases is outside of
+scope of this repo, it belongs to prepare-annotations or something. We can wrap existing DBs if they name it, or parquets like
+the Ensembl one once they're built." So an enricher pass serves another species by asking a database that already
+answers, or by reading a parquet another repository built and published. On asking Ensembl for all five species (RM683 part 1), the same
+evening: "Yes, this we can and should do via API until parquets exist for cats and dogs." Why: the enricher consumes reference data, and the human Ensembl
+snapshot already works this way. Rejected: a builder here for each animal source (OMIA, EVA's bulk files, MGI, Animal QTLdb).
+
+As the pm reads it, this is about the animal sources. The lanes already built here, and the two the person put in 0.14 by
+name (GTEx, D19; the GWAS Catalog, D23), are not moved by it.

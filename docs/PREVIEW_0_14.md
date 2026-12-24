@@ -27,8 +27,9 @@ Pick the commit by what you need, and use the same one on all three lines:
 | `29e8eb900581f7e5a66ff09cb2e8b1c83f3bc51f`, branch `build/014-rm667` | A slightly older round of the species work, plus the enricher's refusal of non-human modules (§ 2, item 8). It lacks the `dbsnp_history` compare text. |
 
 - Use them on a preview branch only. Never publish a release with these lines in it.
-- **All three commits report version `0.13.0`**, on purpose: your `0.13` pins accept them unchanged. No version check can
-  tell a preview from the release, so test for the name you need.
+- **All three commits report version `0.13.0`**, on purpose: a `>=0.13.0,<0.14` pin accepts them unchanged. Over a lock at
+  0.13.1 they install as a step back, may pull a package that depends on 0.13.1 back with them, and do not resolve under
+  `>=0.13.1`. No version check can tell a preview from the release, so test for the name you need.
 - On 2026-12-24 each commit resolved from GitHub under `~=0.13.0` and `>=0.13.0,<0.14`. The build branches are still in
   review and will move; a pinned commit will not.
 
@@ -56,17 +57,20 @@ The manifest carries the same three keys at its root.
 
 2. **Every module published before 0.14 is human** and needs no edit.
 3. **Leaving either key out still compiles, with a warning** (`missing_species`, `missing_genome_build`; a build outside
-   the table gives `unknown_genome_build`). **A 0.13 reader refuses a manifest carrying any of these codes.** So a human
+   the table gives `unknown_genome_build`). One exception: a stated
+   non-human species with no `genome_build` is refused, since the build would default to the human GRCh38; the error's
+   words get better before the cut (RM679). **A 0.13 reader refuses a manifest carrying any of these codes.** So a human
    module compiled by 0.14 without `species: 9606` cannot be read by 0.13, and the same module stating it can. State the
    species in everything you write, and upgrade the format package wherever you read, before you compile with 0.14.
 4. **A 0.13 reader accepts a dog module and drops the species without a word.** Do not serve a non-human module to a
    client older than 0.14.
 5. **On a preview build, always state the species.** The compiler still stamps itself 0.13.0, so an unstated dog module
    reads as `pre_0_14_default`, human.
-6. **`artifact.digest` does not tell species apart**: the same rows with and without `species: 9615` gave one digest. The
-   `content_signature` differs. Stating `9606` leaves the signature alone.
+6. **`artifact.digest` does not tell species or builds apart**: the same rows with and without `species: 9615` gave one
+   digest, and so did the same rows on `mRatBN7.2` and on `T2T-CHM13`. The `content_signature` differs in both cases. Stating `9606` leaves the signature alone.
 7. **Chromosomes follow the build.** Dog `32` and cat `A1` are accepted on their own builds and still refused on a human
-   one. Known builds, spelled exactly (`just_dna_format.spelling.ASSEMBLIES`): human `GRCh38`, `GRCh37`, `T2T-CHM13`; dog
+   one. Known builds, spelled exactly (`just_dna_format.spelling.ASSEMBLIES`): human `GRCh38`, `GRCh37`, `T2T-CHM13` (`T2T-CHM13v2.0` is unknown
+   at these commits and known at the cut, RM679); dog
    `ROS_Cfam_1.0`, `UU_Cfam_GSD_1.0`, `CanFam3.1`; cat `F.catus_Fca126_mat1.0`, `Felis_catus_9.0`; cow `ARS-UCD2.0`,
    `ARS-UCD1.2`, `UMD3.1`; horse `EquCab3.0`, `EquCab2.0`; mouse `GRCm39`, `GRCm38`.
 8. **The enricher refuses a stated non-human species** on every pass whose source is human only, with
@@ -89,7 +93,8 @@ A real example to test with: `FGF5` C95F, long hair in dogs, rs851828354, `ROS_C
 | `CacheLane.licence_sources` (RM583), `download.published_release(lane)` and `CacheFileVerification.cause` (RM628), the `dbsnp_history` compare text (RM647) | For a host that serves or verifies lanes. |
 | `draft-model-terms --packed`, `--class-column`, `--reference-class`, `--class-sign` (RM626, RM620) | Estimates printed with their interval, and multi-class models. |
 
-**Built, in review.** The names below are read off the build branches:
+**Built, in review.** The names below are read off the build branches and are not usable at the
+commits in § 1; `unplaced_mirrored_genotype`, for one, is on none of them:
 
 | Surface | What it means for you |
 | --- | --- |

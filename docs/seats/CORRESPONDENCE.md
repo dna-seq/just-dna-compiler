@@ -54,6 +54,7 @@ them. **A consumer is added or removed by changing this list, never by a message
 | just-dna-registry | `just-dna-registry/correspondence` |
 | just-module-creator | `just-module-creator/liaison` |
 | just-dna-lite | its own `correspondence` (another organisation: through the embassy) and, once seated, ours, `correspondence-winternewt`; send to both, and the first `_I<n>` claim wins any item they raise. Until either is seated, an uncommitted note in its tree |
+| longevity-loci | `longevity-loci/liaison` (another organisation: through the embassy, by `desk-winternewt/secretary`). On [desk #925](https://github.com/fogbank-isles/desk/issues/925)'s default (add it) until the person answers; missed at the 0.14 preview's first send and sent late, 2026-12-24 |
 
 The duty `upstream-preview` is **off** here: no upstream of the compiler (ga4gh.vrs, polars, duckdb, polars-bio, the
 data sources) writes an integration note. Agreed: nothing checks it.
@@ -145,6 +146,14 @@ The person, 2026-11-03 (quoted whole in `docs/seats/LEAD.md`). Commit and push `
 ledgers and its notes, and a dependency cap with its `uv lock` (above, the person, 2026-11-04). A tag the kit's tools
 need. The dependency bump, above. Nothing else: no other code, no merge, no release. A post
 upstream (an issue, a comment, a reaction) is drafted and shown whole, and posted only on the person's word.
+
+**A reply to an outside contributor, in the person's standing** (D35; the person, 2026-12-24: "get a grant to reply in
+my standing to external contributors. Pattern: draft in desk item with next day 3:00 deadline, default = post as is").
+A reply on this repository's own GitHub issues to someone who reported there (a comment, a close as a duplicate) is
+drafted whole in a desk item, its deadline the next day at 03:00 CET, its default "posted as drafted". At the deadline,
+with no word from the person on the item, the seat posts it exactly as drafted, signed as the seat, records the post
+on the item (`post.py --issue N --upstream URL`) and takes it; an edit or a stop there wins. Several replies may share
+one item. A new issue filed in another repository stays under the sentence above. Agreed: nothing checks it.
 
 ## Never, here as well as in the roles
 
