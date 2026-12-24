@@ -11,7 +11,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 `items0131/`. Every review the old sessions started is written and acted on (below).
 
 - **Rounds running since 00:50 UTC (all Codex; read each end, commit in its worktree, then the next step):**
-  - **014-rm652 r3** (`items014/item-rm652-r3.md`, out `codex-out/014-rm652-r3`): review r2's B-H as ruled (one fold
+  - **014-rm652 r4 running** (`item-rm652-r4.md`: the pm's § J texts only). r3 committed 17eccaf6. After r4: the
+    lead's A (below), then one Opus review of r3+r4+A.
+  - (done) **014-rm652 r3** (`items014/item-rm652-r3.md`, out `codex-out/014-rm652-r3`): review r2's B-H as ruled (one fold
     rule on every table; MT arm for every species, Y says undecidable; the human refusal per row with its tail; one stamp
     parse via `release_version`; the whole build list). **Then the lead's A:** re-run `enrich --verify-*` on every
     example (offline with snapshots located, then online for `rsid_currency`/`dataset_currency`), re-close, drop the
