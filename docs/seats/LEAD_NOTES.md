@@ -20,7 +20,7 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
     `data/interim/dist-0.13.1` (SHA256SUMS, GATES at 12949e7a). `publish.sh check 0.13.1 data/interim/dist-0.13.1
     12949e7a2f8bc7e4e8e0d061da1b7afd308d587f`: all ok but CI. Then `publish.sh publish` (same args), tag v0.13.1 on
     12949e7a, `gh release create v0.13.1 --notes-file data/interim/release/v0.13.1-notes.md` (filled), SHA-256 against
-    PyPI, announce, lift the hold (654589398), merge main into 0.14 (expect test_first_seen conflict), land RM676, file
+    PyPI, announce, lift the hold (654589398), merge main into 0.14 (tried at 12949e7a and aborted for a fresh context: 10 conflicts, among them `orchestration.py`, `eutils.py`, `identifiers.py`, `prs_supplement_draft.py`, `test_client_exception_contract.py`, `mkdocs.yml`, `test_first_seen.py`, CHANGELOG/ENRICHER/ROADMAP; diff3 + keep-both for the docs, the source by hand), then merge 0.14 into each build branch before its acceptance (all but rm609 and rm652 are behind RM647's landing), land RM676, file
     rm533's F2. **No push to main while CI runs.**
   - **Keep 20068926, 242dc246, 29e8eb90 reachable on origin until 0.14 is published** (the pm, 654583925: D34's early
     preview page pins them): never delete build/014-rm652, build/014-rm667 or 0.14 on origin before then.
