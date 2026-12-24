@@ -20,8 +20,10 @@ _CHECK = re.compile(
     r"|^(read_resolution|resolve_variants|identity_after_resolution|ploidy_after_resolution|apply_overrides"
     r"|build_meta|discover_logs|ancillary_errors|load_authored_table|_load_csv_rows|_locate_sidecar)$"
 )
-#: The pre-flight itself, which the compile calls and which is not a check of its own.
-_NOT_A_CHECK = {"_validate_spec"}
+#: The pre-flight itself, which the compile calls and which is not a check of its own; and RM378's
+#: restating route, which re-prefixes a refusal some check already made (`resolution: …` over
+#: `withdrawn_key_refusals`) and judges nothing, though its name ends like one.
+_NOT_A_CHECK = {"_validate_spec", "restate_error"}
 
 
 def _function(module: object, name: str) -> ast.FunctionDef:
