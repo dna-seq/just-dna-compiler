@@ -18,8 +18,13 @@ from just_dna_format.gene_validity import (
     superseded_groups,
     undecidable_groups,
 )
-from just_dna_format.gwas import GWAS_FACT_FIELDS, GwasEffectRow
-from just_dna_format.keys import RowKey, key_rsid, merge_key
+from just_dna_format.gwas import (
+    GWAS_FACT_FIELDS,
+    GWAS_SUMMARY_STAT_FACT_FIELDS,
+    GwasEffectRow,
+    GwasSummaryStatRow,
+)
+from just_dna_format.keys import RowKey, key_fields_of, key_rsid, key_variant, merge_key
 from just_dna_format.ld_pairs import LD_PAIR_FACT_FIELDS, LdPairRow
 from just_dna_format.literature import LITERATURE_FACT_FIELDS, LiteratureRow
 from just_dna_format.locus_genes import (
@@ -63,6 +68,11 @@ FACT_CONTRADICTION_FIELDS: dict[type, tuple[str, ...]] = {
     GeneValidityRow: GENE_VALIDITY_FACT_FIELDS,
     ClinicalAssertionRow: CLINICAL_ASSERTION_FACT_FIELDS,
     GwasEffectRow: GWAS_FACT_FIELDS,
+    # The ordered alleles retain their spelling on disk. Within one normalized key those
+    # spellings cannot contradict each other, so compare only the remaining facts.
+    GwasSummaryStatRow: tuple(
+        name for name in GWAS_SUMMARY_STAT_FACT_FIELDS if name not in key_fields_of(GwasSummaryStatRow)
+    ),
     ExpressionEffectRow: EXPRESSION_FACT_FIELDS,
     LocusToGeneRow: LOCUS_TO_GENE_FACT_FIELDS,
     ColocalisationRow: COLOCALISATION_FACT_FIELDS,
@@ -854,6 +864,23 @@ def _cross_check_clin_sig_concordance(
             f"{table} records {len(orphans)} subject(s) no variant in this module carries: {orphans}. "
             f"The record is rebuilt whole on every run, so this means variants.csv was narrowed since "
             f"the comparison last ran — re-run it rather than editing the table.",
+        )
+    ]
+
+
+def _cross_check_gwas_summary_stats(rows: list[GwasSummaryStatRow], subjects: ModuleSubjects) -> list[str]:
+    """Check the module key before expansion. A file's optional rsID cannot repair a wrong join key."""
+    if subjects.loci_unknown or not subjects.identities or not rows:
+        return []
+    known = {key_variant(identity) for identity in subjects.identities}
+    orphans = {key_variant(row.variant_key) for row in rows} - known
+    if not orphans:
+        return []
+    return [
+        CodedWarning(
+            "derived_row_orphan",
+            f"gwas_summary_stats.csv carries statistics for {len(orphans)} identity(ies) no variant "
+            f"in this module carries. First unmatched key: {min(orphans)}",
         )
     ]
 

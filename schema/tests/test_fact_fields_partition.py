@@ -46,14 +46,16 @@ def _fact_field_lists() -> dict[str, tuple[tuple[str, ...], str]]:
                 target = node.targets[0]
             if not (isinstance(target, ast.Name) and target.id.endswith("_FACT_FIELDS")):
                 continue
-            if not isinstance(node.value, ast.Tuple):
-                continue
+            # A tuple derived from model_fields has a call as its AST node. Check the
+            # published value so the partition guard reaches computed tuples too.
+            fields = getattr(module, target.id)
+            assert isinstance(fields, tuple), target.id
             above: list[str] = []
             index = node.lineno - 2
             while index >= 0 and lines[index].lstrip().startswith("#"):
                 above.insert(0, lines[index])
                 index -= 1
-            found[target.id] = (getattr(module, target.id), "\n".join(above))
+            found[target.id] = (fields, "\n".join(above))
     return found
 
 

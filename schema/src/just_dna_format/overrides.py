@@ -61,7 +61,7 @@ from just_dna_format.findings import CodedWarning
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
-from just_dna_format.gwas import GwasEffectRow
+from just_dna_format.gwas import GwasEffectRow, GwasSummaryStatRow
 from just_dna_format.keys import cell_key, render
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
@@ -199,6 +199,8 @@ OVERRIDABLE_TABLES: dict[str, OverlayTarget] = {
     "gene_validity.csv": OverlayTarget(GeneValidityRow, "gene", "assertion_id", *_MERGED),
     "clinical_assertions.csv": OverlayTarget(ClinicalAssertionRow, "variant_key", "variation_id", *_MERGED),
     "literature.csv": OverlayTarget(LiteratureRow, "pmid", None, *_MERGED),
+    # Updates and suppressions cover the study/variant pair. Inserts also name both alleles.
+    "gwas_summary_stats.csv": OverlayTarget(GwasSummaryStatRow, "study_accession", "variant_key", *_MERGED),
     "gwas_effects.csv": OverlayTarget(GwasEffectRow, "association_id", None, *_MERGED),
     "clin_sig_concordance.csv": OverlayTarget(
         ClinSigConcordanceRow,

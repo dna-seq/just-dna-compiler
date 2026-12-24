@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM609: harmonised GWAS tests compile and reverse (a minor, for 0.14)
+
+A module can carry `gwas_summary_stats.csv` alongside curated associations. Each test retains the
+study's allele orientation, harmonisation code and licence link, including when the result is null.
+The compiler hashes the facts separately and leaves the curated standard error alone. The study
+file reader follows in a later build.
+
 ## 2026-12-23 — RM647: dbSNP history declares how both tables compare rsIDs (a minor, for 0.14)
 
 The registry can read the same `KEY_COMPARES` entry the local reader uses for each of

@@ -14,7 +14,7 @@ from just_dna_format.findings import CodedWarning
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
-from just_dna_format.gwas import GwasEffectRow
+from just_dna_format.gwas import GwasEffectRow, GwasSummaryStatRow
 from just_dna_format.integrity import resolution_signature as _resolution_signature
 from just_dna_format.keys import key_text, key_variant
 from just_dna_format.layout import SOURCES_CSV, VERIFICATION_JSON, SidecarCollision, sidecar_write_path
@@ -74,6 +74,7 @@ from just_dna_compiler.compiler.fact_checks import (
     _cross_check_gene_metrics,
     _cross_check_gene_validity,
     _cross_check_gwas_effects,
+    _cross_check_gwas_summary_stats,
     _cross_check_literature,
     _cross_check_opentargets,
     split_cited_literature,
@@ -98,6 +99,7 @@ from just_dna_compiler.compiler.manifest import (
     _gene_metrics_block,
     _gene_validity_block,
     _gwas_effects_block,
+    _gwas_summary_stats_block,
     _ld_pairs_block,
     _literature_block,
     _locus_to_gene_block,
@@ -691,6 +693,9 @@ def compile_module(
     def _clinical_assertion_checks(rows: list[ClinicalAssertionRow]) -> tuple[list[str], list[str]]:
         return [], list(_cross_check_clinical_assertions(rows, subjects))
 
+    def _gwas_summary_checks(rows: list[GwasSummaryStatRow]) -> tuple[list[str], list[str]]:
+        return [], _cross_check_gwas_summary_stats(rows, subjects)
+
     def _gwas_effect_checks(rows: list[GwasEffectRow]) -> tuple[list[str], list[str]]:
         return [], list(_cross_check_gwas_effects(rows, subjects))
 
@@ -783,6 +788,7 @@ def compile_module(
             _handler(GeneValidityRow, _gene_validity_checks),
             _handler(ClinicalAssertionRow, _clinical_assertion_checks),
             _handler(GwasEffectRow, _gwas_effect_checks),
+            _handler(GwasSummaryStatRow, _gwas_summary_checks),
             _handler(ExpressionEffectRow, _expression_effect_checks),
             # The Open Targets lane's three (RM333/RM236). Every row is the pass's answer about a variant the
             # module named when it ran, so one it has dropped since is an orphan (RM573).
@@ -1160,6 +1166,7 @@ def compile_module(
         gene_validity=_gene_validity_block(gene_validity_rows),
         clinical_assertions=_clinical_assertions_block(clinical_assertion_rows),
         gwas_effects=_gwas_effects_block(gwas_effect_rows),
+        gwas_summary_stats=_gwas_summary_stats_block(_fact_rows(fact_rows, GwasSummaryStatRow)),
         expression_effects=_expression_effects_block(expression_effect_rows),
         locus_to_gene=_locus_to_gene_block(locus_to_gene_rows),
         colocalisations=_colocalisations_block(colocalisation_rows),

@@ -3336,6 +3336,13 @@ positions, and the non-significant results a curated table cannot hold.
 4. **Whether `standard_error` on `gwas_effects.csv` is filled from a sumstats row of the same study and allele.**
    Default: no. The two tables stay apart, and a consumer joins them.
 
+**Built (2026-12-23, on the `0.14` branch).** The row model and compiler half accept an injected
+`gwas_summary_stats.csv`, apply overrides, check keys and licence links, hash the facts and reverse the
+parquet without changing curated effects. The wave 4 pass that streams each study and writes its
+licence row remains part of RM609.
+
+**Residuals** to file: register `gwas_summary_stats.csv` in the enricher's producer registry with the wave 4 pass.
+
 ## RM614 — the `gwas` pass refuses its other `strict` findings after it has committed the table and its licence row
 
 **Severity** medium · **Status** open — **a patch, decided, the next on `main`** (the lead, 2026-12-21, RM606's residual; sized by the pm 2026-12-21: read in the code, the `strict` raise at the end of `enrich_gwas` runs after `_write_gwas_csv` has committed the table and, through `before_commit`, its licence row, so a refused run leaves both, against `@enrich-is-a-transaction`. A real run reaches it: the `pvalue: 0.0` underflow is one the Catalog really publishes (`@no-named-licence` in AGENT_NOTES) and `--strict` on any module that meets one refuses after writing. The fix moves a decision the pass already makes ahead of its commit, the shape RM606 just built, with no new field or code. It rides 0.12.1 only if built before that cut and never holds it; the stub-transport test asserting the bytes stays the acceptance) · **Owner** enricher (`gwas.enrich_gwas`) · *related* RM606, `@enrich-is-a-transaction`, `@licence-row-inside-the-commit`

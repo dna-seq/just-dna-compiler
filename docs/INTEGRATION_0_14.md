@@ -21,6 +21,7 @@ moves to this note and to the `v0.13.0` tag once 0.13 is cut.
 | Closed vocabulary and field binding | New member |
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM28) | `meta_count_unreachable` |
+| `VALID_OVERRIDE_TABLES` (field binding `overridable_table`, RM609) | `gwas_summary_stats.csv` |
 | `VALID_PHASES` (field binding `phase`, RM28) | `trans` |
 
 Upgrade format before reading new specs or warnings. Older `MetaRow` readers forbid
@@ -41,6 +42,12 @@ combinations and must read the new file separately. Every consumer evaluating ru
 for phase, then `evaluate_rules` once per set. Keep conflicting outcomes and withhold unknown
 answers. The [schema reference](SCHEMAS.md#ordered-and-counted-rules-014) gives the inputs.
 
+### New derived tables
+
+| Table | Compiled file | Consumer action |
+| --- | --- | --- |
+| `gwas_summary_stats.csv` (RM609) | `gwas_summary_stats.parquet` | Include the file in integrity checks when present. Join by study and module variant, checking both alleles in order. Read each study's licence separately. |
+
 ### New members of sets that only the enricher holds
 
 A program that branches on one of these meets a value it did not know. No manifest carries them, so no reader refuses a file.
@@ -58,6 +65,9 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Name | Package | What it answers |
 | --- | --- | --- |
+| `gwas.GwasSummaryStatRow` (RM609) | format | One harmonised study test, with its own orientation and optional statistics. |
+| `gwas.GWAS_SUMMARY_STAT_FACT_FIELDS`, `integrity.gwas_summary_stat_signature(rows)` (RM609) | format | The facts and their order-independent hash, excluding the licence link. |
+| `manifest.GwasSummaryStats`, `ModuleManifest.gwas_summary_stats` (RM609) | format | Optional summary with `signature`, `sources` and `row_count`. |
 | `enrich.outcome.SpellableDeletion` (RM656) | enricher | A frozen record of `chrom`, `start`, symbolic `token`, spelled `ref` and `alt` at the stated anchor. |
 | `EnrichmentResult.spellable_deletions` | enricher | Every distinct spelling behind this run's `symbolic_deletion_spellable` warning, including those beyond the log limit. |
 | `EnrichmentResult.spellable_deletions_not_checked` | enricher | `unsupported` for a build without a reader, or `no_reference` when at least one candidate's window could not be read, the list then partial. `None` when every candidate was read. |

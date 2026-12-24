@@ -12,7 +12,7 @@ from just_dna_format.findings import CodedWarning
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
-from just_dna_format.gwas import GwasEffectRow
+from just_dna_format.gwas import GwasEffectRow, GwasSummaryStatRow
 from just_dna_format.keys import KeyVariant, key_variant
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
@@ -63,6 +63,7 @@ from just_dna_compiler.compiler.fact_checks import (
     _cross_check_gene_metrics,
     _cross_check_gene_validity,
     _cross_check_gwas_effects,
+    _cross_check_gwas_summary_stats,
     _cross_check_literature,
     _cross_check_opentargets,
     _cross_check_resolution,
@@ -1171,6 +1172,9 @@ def _validate_spec(
             )
         all_warnings.extend(
             _cross_check_gwas_effects(_fact_rows(fact_rows, GwasEffectRow), resolved_subjects)
+        )
+        all_warnings.extend(
+            _cross_check_gwas_summary_stats(_fact_rows(fact_rows, GwasSummaryStatRow), resolved_subjects)
         )
         for table, model in (
             ("locus_to_gene.csv", LocusToGeneRow),

@@ -51,7 +51,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `sources` | `SourceRow` (the 0.5 data-source licensing table) | `vocab` |
 | `gene_validity` | `GeneValidityRow` (the 0.6 gene–disease validity table, RM24) | `base`, `normalize`, `vocab` |
 | `assertions` | `ClinicalAssertionRow` (the 0.6 clinical-assertion table, RM25) | `base`, `normalize`, `spelling`, `vocab` |
-| `gwas` | `GwasEffectRow` (the 0.6 GWAS-effect table, RM90) | `base`, `normalize`, `spec`, `vocab` |
+| `gwas` | `GwasEffectRow` (the 0.6 GWAS-effect table, RM90), `GwasSummaryStatRow` (harmonised tests, RM609) | `base`, `keys`, `normalize`, `spec`, `vocab` |
 | `concordance` | `ClinSigConcordanceRow` + `AuthorityCallRow` (the 0.7 paired concordance record, RM130) | `base`, `normalize`, `vocab` |
 | `expression` | `ExpressionEffectRow` (the 0.7 expression-effect table, RM194/RM200) | `base`, `normalize`, `spelling`, `vocab` |
 | `locus_genes` | `LocusToGeneRow`, `ColocalisationRow` (the 0.8 Open Targets study-locus tables, RM333) | `base`, `normalize`, `vocab` |
@@ -120,8 +120,8 @@ existence and identifiers exactly like a study-grounded one. `sources.csv` does 
 either: it records a *dataset's* terms and attribution, which answers where a table came from, never
 why a bound is where it is. `resolution.csv` is compiler *input*, produced by the enricher, not authored
 annotation (see [§ resolution table](#the-resolution-table-05-provisional)) — and the same is true of
-the **fifteen** derived-fact sidecars `frequencies.csv` / `gene_metrics.csv` / `literature.csv` /
-`gene_validity.csv` / `clinical_assertions.csv` / `gwas_effects.csv` / `clin_sig_concordance.csv` /
+the **sixteen** derived-fact sidecars `frequencies.csv` / `gene_metrics.csv` / `literature.csv` /
+`gene_validity.csv` / `clinical_assertions.csv` / `gwas_effects.csv` / `gwas_summary_stats.csv` / `clin_sig_concordance.csv` /
 `clin_sig_authority_calls.csv` / `expression_effects.csv` / `locus_to_gene.csv` /
 `colocalisations.csv` / `consequences.csv` / `ld_pairs.csv` / `catalog_score_terms.csv` / `sources.csv`, which are therefore absent
 from the table below. **The number is `len(_FACT_TABLES)`** — stated here so a release that lands a
@@ -135,7 +135,7 @@ is out because there is nothing of the author's to correct: it is a reference pa
 `ancestry` is fixed on the study row, after which the pass asks again. A Catalog score takes its overrides from `model_terms.csv`. `resolution.csv` *is*
 covered — see [§ the authored overlay](#the-authored-overlay-07-rm124--overridescsv).
 
-**`sources.csv` is the one of those fifteen a human is expected to write, and 0.5.4 stopped pretending
+**`sources.csv` is the one of those sixteen a human is expected to write, and 0.5.4 stopped pretending
 otherwise (S21).** The others are produced by an enricher pass, so an author never starts one by
 hand; this one the schema tells them to write — a source read **by hand** leaves no `source` cell
 anywhere for the compiler's coverage check to find, so declaring it as a row here is the only route
@@ -2097,6 +2097,7 @@ grammar was rejected. The meaning of both is the named table's own:
 | `clinical_assertions.csv` | `variant_key` | `variation_id` |
 | `literature.csv` | `pmid` | — |
 | `gwas_effects.csv` | `association_id` | — |
+| `gwas_summary_stats.csv` | `study_accession` | `variant_key` |
 | `clin_sig_concordance.csv` | `variant_key` | `genotype` |
 | `expression_effects.csv` | `variant_key` | `gene` |
 | `locus_to_gene.csv` | `study_locus_id` | `gene_id` |
@@ -2890,7 +2891,7 @@ are compiler-filled `pl.List(RESOLUTION_LOCUS_DTYPE)` in `locus_index` order. Ne
 
 ## The hash family — the complete roster
 
-Twenty-two functions, in three groups. The fact-signature family is now **seventeen**, with
+Twenty-three functions, in three groups. The fact-signature family is now **eighteen**, with
 one function per derived sidecar, including resolution, plus the shared `fact_signature`.
 The remaining five cover content and byte identity and verification.
 
@@ -2902,7 +2903,7 @@ bytes, from this compiler*.
 
 **The fact-signature family** — one shared discipline, `fact_signature`, and the per-table functions
 built on it: `frequency_signature`, `gene_metrics_signature`, `literature_signature`,
-`gene_validity_signature`, `clinical_assertion_signature`, `gwas_effect_signature`,
+`gene_validity_signature`, `clinical_assertion_signature`, `gwas_effect_signature`, `gwas_summary_stat_signature`,
 `clin_sig_concordance_signature`, `clin_sig_authority_call_signature`, `expression_effect_signature`,
 `locus_to_gene_signature`, `colocalisation_signature`, `consequence_signature`, `ld_pair_signature`,
 `catalog_score_term_signature`, `source_signature`, `resolution_signature`. Each hashes a **normalized fact tuple** rather than raw bytes, which is the
@@ -2938,6 +2939,7 @@ RM130, which added two more — and the count is gone rather than corrected a th
 | `literature_signature(rows)` | citation **facts** (`LITERATURE_FACT_FIELDS`) | order-independent | n/a | pins which articles the module cites — over the rows that reach the artifact, so a `literature.csv` row for a citation the module no longer makes is outside it (RM79) |
 | `gene_validity_signature(rows)` | gene–disease **facts** (`GENE_VALIDITY_FACT_FIELDS`) | order-independent | n/a | pins which curated assertions the module carries, at which strength |
 | `clinical_assertion_signature(rows)` | archive-record **facts** (`CLINICAL_ASSERTION_FACT_FIELDS`) | order-independent | n/a | pins the clinical calls **and the review behind them** |
+| `gwas_summary_stat_signature(rows)` | harmonised tests (`GWAS_SUMMARY_STAT_FACT_FIELDS`) | order-independent | n/a | includes the ordered allele pair, reported rsID and harmonisation code. Excludes the licence link. |
 | `gwas_effect_signature(rows)` | published-association **facts** (`GWAS_FACT_FIELDS`) | order-independent | n/a | pins the effect sizes **and the unit each is in** — `effect_unit` is inside, `trait` (a churning label) is not |
 | `clin_sig_concordance_signature(rows)` | contested-subject **facts** (`CLIN_SIG_CONCORDANCE_FACT_FIELDS`) | order-independent | n/a | pins which subjects are contested and how — `opposed` is inside, because a record whose disagreements cross the pathogenic/benign line asserts something the two verdict columns do not say |
 | `clin_sig_authority_call_signature(rows)` | per-authority **facts** (`CLIN_SIG_AUTHORITY_CALL_FACT_FIELDS`) | order-independent | n/a | pins what each authority said, in its own units — `confidence` and `confidence_unit` are inside together, because a magnitude and its instrument are one fact in two cells |
@@ -3678,6 +3680,37 @@ study's sets with different values; the pass counts each, and the manifest's `gw
 counts the filled rows. Both are inside `GWAS_FACT_FIELDS` (a module without them hashes as before, since
 an unset cell is dropped). Their release is **not** the row's `dataset`, which names the Catalog's: it is
 the `(opentargets, gwas_effect)` row of `sources.csv`.
+
+## Harmonised GWAS summary statistics (0.14, RM609)
+
+`gwas_summary_stats.csv` → `gwas_summary_stats.parquet` records a study's test of a module variant,
+including non-significant results. A missing row says nothing about whether the study tested the variant.
+The compiler reads an injected table. The per-study download and filtering pass is separate work.
+
+`gwas.GwasSummaryStatRow` requires a `study_accession` (`GCST` followed by digits, preserving leading
+zeros), the module's `variant_key`, both harmonised alleles and a nonblank `source` linking to the
+study's own licence row. A host's terms alone cannot establish the terms for a study.
+The key is **`(study_accession, variant_key, effect_allele, other_allele)`**. An rsID can name more
+than one allele pair. The order tells a reader which allele the estimate and frequency describe.
+The compiler preserves the reported orientation even when the curated association uses the opposite
+allele. For HFE C282Y in GCST90476442, the harmonised file gives A and beta +0.4635 while the
+curated association reports a decrease for G.
+
+The file may supply `rsid`, `beta`, `odds_ratio`, `standard_error`, `effect_allele_frequency` and an
+integer `hm_code` recording how the Catalog harmonised the test. All may be absent. Keep the raw
+`p_value` even when it underflows and leave `p_value_num` empty in that case. A stated number must
+be in (0, 1]. A consumer joining `gwas_effects.csv` must check orientation before interpreting either
+estimate. Compilation never copies a standard error across tables.
+
+`ModuleManifest.gwas_summary_stats` holds a `GwasSummaryStats` block with `row_count`, sorted distinct
+`sources` and `signature` for the post-overlay rows. The block is omitted when there are no tests.
+`integrity.gwas_summary_stat_signature` hashes every field except `source`, using normalized key
+spellings. Repeated keys warn under `fact_rows_contradict` only where both rows state different facts.
+
+The 13 members of `overrides.VALID_OVERRIDE_TABLES` include this table. An update or suppression
+for a study and variant reaches **all** its allele pairs. An update without a member covers the
+study. An insert must supply both alleles and matches on those too. Use care on multiallelic sites
+because an update cannot select just one orientation.
 
 ## The Open Targets tables (0.8, RM333 + RM236)
 
