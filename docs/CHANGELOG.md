@@ -107,6 +107,12 @@ Dog, cat, cattle, horse and mouse modules accept the contigs recorded for their 
 Validate and compile check the same set before writing anything. A dog row on chromosome
 30 and a cat row on A1 now round-trip. Human and unknown builds keep the human limit.
 
+## 2026-12-24 — RM663: the phase tests reproduce all 17 answers from the VCF probe (a minor, for 0.14)
+
+The format suite now checks `in_trans` against the [original 17 cases](probes/VCF_PHASING.md#the-17-cases)
+under the probe's own names. Each answer agrees with the one written before the probe ran.
+The extra reconstructed cases run separately from that comparison. The phase rule is unchanged.
+
 ## 2026-12-23 — RM594: the manifest counts diplotype pairs placeable from the artifact alone (a minor, for 0.14)
 
 For each gene, `compilation.diplotype_pairs` counts distinct pairs and those whose two
@@ -117,6 +123,63 @@ check compares the counts after recompilation, including their absence. The
 `missing_ref_count` (RM592). When every located row lacks one, the count accompanies
 `nothing_to_check`. The verification signature covers a reported count, including zero.
 Older records keep their signatures.
+
+## 2026-12-23 — RM642: live CPIC recommendations give one gene's activity score as text (a minor, for 0.14)
+
+`CpicClient.recommendations` used to return CPIC's whole score map in
+`CpicRecommendation.activity_score`. It now returns the requested gene's score as `str | None`,
+just like the snapshot client. Both preserve `≥3.0` and `n/a` and return `None` for a blank or
+missing score. Snapshot files and drafted rows are unchanged.
+
+## 2026-12-23 — RM665: a missing Atlas client leaves the expression estimate on the error (a minor, for 0.14)
+
+When no Atlas client is available, `enrich_expression` still raises the same `ExpressionError`
+for a plan or a query. Callers can now read the interval, estimated SNVs and seconds, and warnings
+from `error.result`. The refused run keeps `planned` false. Other errors carry `result=None`.
+
+## 2026-12-24 — RM672: both Atlas passes reuse the declaration expression records (a minor, for 0.14)
+
+After `alphagenome expression --use non-commercial` writes scores, a second expression run
+and `alphagenome check` can use the same declaration without repeating the flag. Both read
+the `alphagenome_atlas` row at `expression_effect` first, then a hand-written `annotation`
+row if the first states no use. An explicit use still wins. The check writes no licence row.
+
+## 2026-12-24 — RM668: Atlas refinement requires a declared non-commercial use (a minor, for 0.14)
+
+Declare the Atlas use with `declared_use` on `check_variant_impact` or `--use` on
+`alphagenome check`. Without a declaration an online check still reports the full local AVI
+comparison and warns once if any intervals straddle the threshold. Each such allele stays
+`straddles` at the snapshot tier with reason `not_permitted`, matching the verification skip.
+A commercial declaration raises `LicenseRefusal` before refinement and the refusal names
+the licence file if the check read the declaration there.
+
+## 2026-12-23 — RM658: each scored allele reports its side of a PHRED threshold (a minor, for 0.14)
+
+With a threshold, `check_variant_impact` now returns each scored ALT's side and snapshot interval
+in `VariantImpactResult.sides`. An Atlas refinement keeps its PHRED alongside the interval.
+An interval that still spans the threshold reads `straddles`. The command prints the answers
+in module and ALT order after the usual counts. The attestation is unchanged.
+
+## 2026-12-23 — RM625: CPIC drafts G6PD and CFTR plain names and valid HLA names (a minor, for 0.14)
+
+`draft --gene G6PD` now writes `B (reference)` as `B(reference)` and uses that spelling in
+definitions, functions and pairs. Plain names lose only whitespace. The drafter withholds
+names that collide within a gene and keeps comma-separated aliases out. Each skip reason
+gets one line across the three tables.
+
+On `cpic_snapshot_b0ffd4c6f010`, a re-draft appends `allele_function.csv` rows for HLA-A
+(`*31:01`) and HLA-B (`*15:02`, `*57:01`, `*58:01`). Only `gene` and `allele` are filled.
+Positive and negative calls still lack a second allele.
+
+For consumers matching warning text, each line now gives nonzero counts followed by
+`skipped —`, the reason and a few quoted examples.
+
+| Retired text | What to look for now |
+| --- | --- |
+| “is not a star-allele string or an HGVS-named allele this drafter can write” | Plain names are written. For skips, match the specific reason, such as `skipped — a comma separates aliases` or `skipped — the model requires IPD-IMGT/HLA nomenclature (RM334)`. |
+| “name alleles that are neither star strings nor HGVS names … (legacy or alias names)” | Pairs of writable names are drafted. An alias list gives `skipped — a comma separates aliases, and writing & would claim an HGVS compound`. |
+| “carry copy-number notation and were skipped — CPIC writes `x≥3`” | `skipped — copy-number notation (≥) has no defining nucleotide event` |
+| “name one allele rather than a pair … haploid gene” | `skipped — one call, not a pair for diplotypes.csv` |
 
 ## 2026-12-23 — RM647: dbSNP history declares how both tables compare rsIDs (a minor, for 0.14)
 

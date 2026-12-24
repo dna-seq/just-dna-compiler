@@ -105,6 +105,11 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Set | New member | What it was before |
 | --- | --- | --- |
+| `alphagenome_check.THRESHOLD_SIDES` | `above` | new set |
+| `alphagenome_check.THRESHOLD_SIDES` | `below` | new set |
+| `alphagenome_check.THRESHOLD_SIDES` | `straddles` | new set |
+| `alphagenome_check.THRESHOLD_TIERS` | `snapshot` | new set |
+| `alphagenome_check.THRESHOLD_TIERS` | `atlas` | new set |
 | `download.VERIFY_CAUSES` | `another_release` | new set |
 | `download.VERIFY_CAUSES` | `hub_unavailable` | new set |
 | `download.VERIFY_CAUSES` | `local_unreadable` | new set |
@@ -130,6 +135,19 @@ A program that branches on one of these meets a value it did not know. No manife
 | `Compilation.diplotype_pairs`, `manifest.DiplotypeCounts` (RM594) | format | Per normalized gene, `total` distinct pairs and the subset `placeable` from the artifact alone. A caller reading REF from a VCF can place more. Absent without `diplotypes.csv`. |
 | `VerificationRecord.missing_ref_count` (RM592) | format | Located rows stating no reference base. All missing gives the count beside `nothing_to_check`. Older records and unrequested checks give `None`. |
 | `verification.ran(..., missing_ref_count=...)`, `verification.skipped(..., missing_ref_count=...)` (RM592) | enricher | Pass the count from `RefCheck` only for `reference_allele`. |
+
+| `cpic.recommendation_score(row, gene)` (RM642) | enricher | The requested gene's activity score as trimmed text, or `None` for a missing or blank entry. |
+
+| `ExpressionError.result` (RM665) | enricher | When a plan or query lacks an Atlas client, read the interval, cost estimates and warnings from this `ExpressionResult`. `planned` stays false. Other errors leave `result` at `None`. |
+
+| `alphagenome_check.ThresholdSide` (RM658) | enricher | Frozen record of the positional `variant`, `side`, `tier`, snapshot `phred_lo` and `phred_hi`, and `phred` only for an Atlas answer. |
+| `VariantImpactResult.sides` | enricher | One entry per scored ALT in module and placement order, empty without a threshold. The command prints the same answers after the counts. |
+| `VariantImpactError.result` | enricher | Snapshot result on refinement cap refusal, otherwise `None`. |
+| `check_variant_impact(declared_use=…)` (RM668) | enricher | Declares the Atlas use for this run. Defaults to `"unstated"`. Only `"non_commercial"` permits refinement. |
+| `check_variant_impact(client_factory=…)` (RM668) | enricher | Called without arguments only for permitted online refinement within the cap when no `client` was supplied. Return a client or `None` for no client. Handle failures in the factory. A transport exception it raises propagates unchanged. |
+| `alphagenome check --use` (RM668) | enricher | CLI spelling of `declared_use`. Pass `--use non-commercial` if it describes your use. The check saves no declaration. |
+
+| `cpic_notation.draft_name_refusal(raw)` (RM625) | enricher | Why the name grammar withholds a spelling, or `None` if it passes. The drafter checks HLA nomenclature and collisions separately. |
 | `enrich.outcome.SpellableDeletion` (RM656) | enricher | A frozen record of `chrom`, `start`, symbolic `token`, spelled `ref` and `alt` at the stated anchor. |
 | `EnrichmentResult.spellable_deletions` | enricher | Every distinct spelling behind this run's `symbolic_deletion_spellable` warning, including those beyond the log limit. |
 | `EnrichmentResult.spellable_deletions_not_checked` | enricher | `unsupported` for a build without a reader, or `no_reference` when at least one candidate's window could not be read, the list then partial. `None` when every candidate was read. |
@@ -159,6 +177,48 @@ A program that branches on one of these meets a value it did not know. No manife
 | `Known spellings (15): e.g. … (+12 more)` | `Known spellings (15):` followed by every name, preceded by `did you mean 'GRCh38'?` for a case match such as `grch38`. |
 | `version must be MAJOR.MINOR.PATCH, got: '(marketplace-server)'` | `a compiler version stamp must end in MAJOR.MINOR.PATCH` with the entire stamp after `got:`. |
 | `whether this locus is diploid could not be decided. Outside PAR1/PAR2 …` on a non-human Y | `whether two alleles are valid here could not be decided.` Human advice stays unchanged. |
+
+### Behaviour changes
+
+- **RM642.** `CpicRecommendation.activity_score` narrows to `str | None`. The live client now returns
+  the requested gene's score, as the snapshot client already did. Read the field directly and remove
+  any lookup by gene on the returned value.
+
+**just-dna-registry** can read each scored allele's side and tier from `VariantImpactResult.sides`
+for `/check?variant_impact=`. Keep `straddles` unknown. Verification counts still use authored labels.
+
+**Behaviour change (RM668).** On `/check?variant_impact=`, **just-dna-registry** should pass
+the caller's declaration as `declared_use`. Pass `"non_commercial"` only when declared.
+Handle `licensing.LicenseRefusal` for commercial use. With no declaration and intervals that
+straddle the threshold, an online run now records `skipped`/`not_permitted` in `verification.json`
+where 0.13 recorded `ran`. The local comparison still runs in full. Each such allele stays
+`straddles` at tier `snapshot` with reason `not_permitted`.
+
+With no explicit use from `--use` or `declared_use`, both Atlas passes now read the
+`alphagenome_atlas` declaration that expression records at `expression_effect` before falling
+back to `annotation`, so the check can refine on a recorded non-commercial use (RM672).
+
+### CPIC re-drafts (RM625)
+
+Re-running `draft --gene G6PD` or `draft --gene CFTR` can append allele functions, defining
+variants and diplotypes for plain names. Match on the spelling without whitespace, including
+`B(reference)` and `ivacaftornon-responsiveCFTRsequence`. Existing rows stay in place.
+Comma-separated aliases remain out. Draft warnings now count skips by reason across the three
+tables. These are enricher messages and add no manifest warning code.
+
+On `cpic_snapshot_b0ffd4c6f010`, a re-draft appends `allele_function.csv` rows for HLA-A
+(`*31:01`) and HLA-B (`*15:02`, `*57:01`, `*58:01`). Only `gene` and `allele` are filled.
+Positive and negative calls still lack a second allele.
+
+For consumers matching warning text, each line now gives nonzero counts followed by
+`skipped —`, the reason and a few quoted examples.
+
+| Retired text | What to look for now |
+| --- | --- |
+| “is not a star-allele string or an HGVS-named allele this drafter can write” | Plain names are written. For skips, match the specific reason, such as `skipped — a comma separates aliases` or `skipped — the model requires IPD-IMGT/HLA nomenclature (RM334)`. |
+| “name alleles that are neither star strings nor HGVS names … (legacy or alias names)” | Pairs of writable names are drafted. An alias list gives `skipped — a comma separates aliases, and writing & would claim an HGVS compound`. |
+| “carry copy-number notation and were skipped — CPIC writes `x≥3`” | `skipped — copy-number notation (≥) has no defining nucleotide event` |
+| “name one allele rather than a pair … haploid gene” | `skipped — one call, not a pair for diplotypes.csv` |
 
 ### Registry comparison text
 

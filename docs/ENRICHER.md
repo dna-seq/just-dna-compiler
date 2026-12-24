@@ -51,7 +51,7 @@ the mode** (`best_effort` warns and carries on; `strict` refuses). What exists t
 | **A drafted table's licence row** | does `sources.csv` record what licensed the rows this append is landing? | `drafting.licence_commit`, handed to every `append_*` as `before_commit` (RM232) | — | — | refuses the run — the table is not committed, so a module never carries drafted rows with no licence record |
 | **Source coverage** | is the locus inside the source's callset at all? `not_covered` ≠ `not_found` | `gnomad.covers_locus` → `frequencies.enrich_frequencies` (**not** a `strict` failure) | — | — | — *(a recording pass: coverage is a fact about the callset)* |
 | **Dataset currency** | a recorded `SourceRow.dataset` vs the release that source publishes **now** (0.7) | `currency.check_dataset_currency` → `enrich()` (reports; `strict` refuses over a superseded release, never over an unreachable source) | `recorded_source` | `recorded_source` | `dataset_currency` |
-| **Variant impact** | an authored variant against the score AlphaGenome published for it — the three questions the local AVI artifact provably cannot answer (0.7, RM193) | `alphagenome_check.check_variant_impact` (**warns in both modes**; non-commercial, so an undeclared run asks nothing. Its own member rather than a second writer of `reference_allele`, which the Atlas also answers — two registries answering an overlapping question get two names, or one source's outage writes a skip against the other's) | `authored` | `alphagenome_avi` | `variant_impact_agreement` |
+| **Variant impact** | an authored variant against the score AlphaGenome published for it — the three questions the local AVI artifact provably cannot answer (0.7, RM193) | `alphagenome_check.check_variant_impact` (**warns in both modes**. The local AVI comparison runs without a declaration. Only a non-commercial use from `--use` or the Atlas licence row permits a request for a straddling allele. Its own member rather than a second writer of `reference_allele`, which the Atlas also answers — two registries answering an overlapping question get two names, or one source's outage writes a skip against the other's) | `authored` | `alphagenome_avi` | `variant_impact_agreement` |
 
 **The last column is the join, and it is asserted rather than promised.** `vocab.py`'s own comment
 says `VALID_VERIFICATION_CHECKS` was audited against *this table* — so a member with an emitter and no
@@ -560,7 +560,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `clients` | **0.9**: `LookupClients`, the network-client bundle a session holds, and its derived `CLIENT_FIELDS`. A leaf that imports only the client types it names, so `enrich` can import the bundle at module level; `lookup` re-exports both names | the clients it bundles |
 | `pharmvar` | star-allele definitions + function (`Api-Key` header, 2 rps) | `httpx`, `tenacity` |
 | `cpic` | allele function, diplotype→phenotype, defining variants (PostgREST) | `httpx`, `tenacity` |
-| `cpic_notation` | CPIC's `DEL<bases>`/`INS<bases>`/`UNIT(n)` → a VCF-anchored, left-normalized REF/ALT (RM253); never reads on its own, the caller passes the reference reader | `sequences` |
+| `cpic_notation` | `draft_name(raw)` gives the written spelling. `draft_name_refusal(raw)` gives the grammar's reason for withholding it, or `None` if writable before gene-specific checks (RM625). CPIC's `DEL<bases>`/`INS<bases>`/`UNIT(n)` → a VCF-anchored, left-normalized REF/ALT (RM253); never reads on its own, the caller passes the reference reader | `sequences` |
 | `pgx` | pass 5: cross-check star-allele tables, write the licence table | the three above |
 | `clinpgx_build` | `[dev]`: `summaryAnnotations.zip` → snapshot parquet + pinned `LICENSE.txt`; refuses the retired `clinicalAnnotations.zip` by name | `polars`, `httpx` |
 | `clinpgx` | pass 6: evidence-level cross-check over the snapshot (offline). **0.9** (RM431): the keyed functions `lookup_rsids` and `lookup_genes` | `duckdb` (core, not polars) |
@@ -6968,6 +6968,10 @@ to the flag, which outranks the file in both directions — `--use commercial` a
 the flag alone, and `test_declared_use_recorded.py` walks every `check_declared_use` call site to keep
 the two sets exact.
 
+With `licensing.effective_declared_use(..., preferred_layer=…)` (0.14, RM672), a stated use on
+that layer takes precedence over one on `layer` (default `annotation`). An absent or `unstated`
+declaration leaves the fallback in place. Only the two Atlas passes set `preferred_layer`.
+
 ### Where the terms come from
 
 The per-source `SourceTerms` constants (`CPIC_TERMS`, `PHARMVAR_TERMS`, …, collected in
@@ -7609,16 +7613,30 @@ separate step.
 
   RM5 was *not* this gap: 0.6 widened the grammar to hold VCF's five **symbolic** alleles
   (`<DEL:1500>`), a deliberately unspelled length, while CPIC's notation names the bases.
+
 - **HGVS-named alleles are written with spaces dropped and `&` for the comma (RM253).** DPYD's
   `c.1129-5923C>G, c.1236G>A (HapB3)` is `c.1129-5923C>G&c.1236G>A(HapB3)` and `c.1003G>T (*11)` is
   `c.1003G>T(*11)`; `HAPLOTYPE_NAME_PATTERN` (`^\S+$`) accepts both on all three PGx models with no
   widening. The comma goes because `MULTI_SEP` would split it, and `&` because every other candidate
   already means something in an allele name (`:` HGVS's reference separator, `+` an intronic offset,
-  `_` a range, `/` a diplotype). `cpic_notation.draft_name` writes a name only when **every** part is HGVS
-  (`c.`/`g.`/`m.`/`n.`), plus CPIC's `Reference`: G6PD's `Mediterranean, Dallas, Panama, …` separates
-  *aliases* with its comma, and an `&` there would claim a compound, so G6PD, CFTR's legacy names,
-  `rs… reference (G)` and HLA's `*57:01` stay skipped. DPYD, RYR1, CACNA1S and MT-RNR1 draft. MT-RNR1's
-  "diplotypes" are single haploid calls, reported in their own bucket rather than as unwritable names.
+  `_` a range, `/` a diplotype).
+  Only an all-HGVS list (`c.`/`g.`/`m.`/`n.` on every part) can use that join. An `&` between
+  aliases such as CFTR's `F508C,S1251N` would claim a compound.
+- **Plain names lose only whitespace (RM625).** `cpic_notation.draft_name` keeps star alleles and
+  `Reference` and writes G6PD's `B (reference)` as `B(reference)`, `A- 202A_376G` as `A-202A_376G`
+  and ABCG2's `rs2231142 reference (G)` as `rs2231142reference(G)`. The function check reads these
+  spellings back unchanged. Before applying `--allele`, the drafter checks the gene's names across
+  functions, definitions and pairs. If distinct names would be written alike, it withholds both.
+- **Name skips are counted once per reason.** Each line counts the affected alleles, defining
+  rows and diplotypes, omits zero counts and quotes a few names and calls. Reasons include
+  an empty name after removing whitespace, a comma between aliases, a reserved separator
+  (`/`, `;`, `|` or `&`), copy-number notation (`≥` in CYP2D6's `*1x≥3`) and a collision.
+  The drafter writes valid HLA names such as `*57:01`. Where CPIC supplies neither a function
+  nor an activity value, only `gene` and `allele` are filled in `allele_function.csv`.
+  Names such as `*5701` and `*58` share one RM334 refusal line, with the model's IPD-IMGT/HLA
+  diagnostic for the first example. CPIC's positive and negative HLA calls, MT-RNR1's haploid
+  calls and G6PD's single calls lack a second half. They are counted separately from pairs
+  with a refused name or entries with extra `/` separators. A pair with two refused names counts once, under the first.
 - **A large star-allele gene needs `--allele` (RM34).** `draft --gene CYP2D6` unfiltered is 16,290
   diplotype rows, 73% `Indeterminate`: faithful, and unreadable. `--allele` takes the set the consumer's
   caller can actually emit (*n* alleles is *n(n+1)/2* pairs, so six make 21 diplotypes) and applies it to
@@ -7627,14 +7645,17 @@ separate step.
   stating every site in the unfiltered gene (RM595, RM603). In CYP2C9 this keeps `*1/*2` available
   when you request `*2`. In CYP2C19 it keeps `*38` and includes `*1` only on request. If no allele
   qualifies or several do, the draft reports that it kept only the requested alleles. The warning
-  lists every kept name in sorted order. That count includes G6PD's `B (reference)` and CFTR's
-  `ivacaftor non-responsive CFTR sequence` in their respective drafts. Neither name fits the
-  grammar, so each gives one skip warning for its defining sites and another for its function row.
+  lists every kept name in sorted order. G6PD's `B(reference)` and CFTR's
+  `ivacaftornon-responsiveCFTRsequence` now appear under their written names.
   The filter matches a name as CPIC spells it or as it is written. An unknown
   allele refuses with the list CPIC publishes; the flag needs a single `--gene`, since `*2` in CYP2C9 and
   `*2` in CYP2C19 are different alleles.
 - **CPIC activity scores are inequality strings** (`"≥3.0"`, `"n/a"`), not numbers, so they do not drop
   into `MeasureBinRow`'s numeric bounds; the raw string is carried and the parsing left to a human.
+  On both live and snapshot recommendations, `CpicRecommendation.activity_score` holds the requested
+  gene's score as text. The live client and snapshot builder use `cpic.recommendation_score(row, gene)`
+  to select that gene from CPIC's `activityscore` map and trim surrounding whitespace. A missing or
+  blank entry gives `None`. The literal `n/a` stays text.
 - **Coordinates are 1-based** in both (verified against Ensembl for rs4244285 → chr10:94781859, which
   PharmVar, CPIC and our own resolution all agree on). Do not convert.
 - **CPIC recommendations are keyed by (gene phenotype, drug, clinical context) and the contexts
@@ -7917,12 +7938,13 @@ whose body catches an ancestor of a type its decorator retries. It walks the pac
 client roster on purpose: both offenders sat in `test_client_exception_contract.py`'s `exempt` set, and
 a guard that iterates a roster inherits the roster's exemptions.
 
-**`alphagenome check` raises `VariantImpactError` only** (RM193), the pass half of the pair above — a
-consumer calls the pass, so this is the type to write in an `except`. There is deliberately no
-`VariantImpactUnavailable`: the pass has no run it cannot complete.
-Note that a *transport* failure inside it is neither: the pass records the variant as
-`unreachable` and produces no finding, because a service that did not answer has said nothing about
-the caller's data.
+**Callers of `check_variant_impact` (`alphagenome check`) catch two independent exceptions.**
+`VariantImpactError` covers structural errors and the refinement cap (RM193). When an online
+check would ask the Atlas, a commercial declaration raises `licensing.LicenseRefusal` before
+any request (RM668). There is no `VariantImpactUnavailable`. A transport failure during scoring
+leaves the variant `unreachable` and produces no finding, because a service that did not answer
+has said nothing about the caller's data. Exceptions from a caller's `client_factory` propagate
+unchanged.
 
 **The Atlas client has its own ladder, and it is a client rather than a pass** (RM192). It is listed
 apart because its third arm is not a failure at all:
@@ -8001,7 +8023,7 @@ and `EnsemblResolver` are the latter, and are exempt from the contract suite for
 | module | base type | narrowed by |
 |---|---|---|
 | `acmg` | `AcmgSfError` | `AcmgListUnavailable`, `AcmgRetired` (under the one before it; a 410, RM361) |
-| `alphagenome_check` | `VariantImpactError` | — |
+| `alphagenome_check` | `VariantImpactError`, `licensing.LicenseRefusal` (commercial Atlas refinement) | — |
 | `assertions` | `ClinicalAssertionError` | — |
 | `civic_citations` | `CivicCitationsError` | — |
 | `clingen` | `ClinGenError` | `ClinGenUnavailable`, `ClinGenRetired` (under the one before it; a 410, RM361) |
@@ -8121,6 +8143,8 @@ just-dna-enricher litvar gene HFE                   # every node under a gene, s
 just-dna-enricher dosage spec/ --offline           # no-op with a warning (ClinGen has no snapshot)
 just-dna-enricher gene-validity spec/              # RM24: ClinGen expert-panel gene-disease assertions
 just-dna-enricher gene-validity spec/ --source gencc  # …or GenCC's aggregate of nineteen submitters
+just-dna-enricher alphagenome check spec/         # compare against the local AVI snapshot
+just-dna-enricher alphagenome check spec/ --threshold 3 --use non-commercial  # refine straddling alleles
 just-dna-enricher assertions spec/                 # RM25: ClinVar's call + review tier per allele
 just-dna-enricher assertions spec/ --offline       # snapshot only; no snapshot → no-op with a warning
 
@@ -8225,6 +8249,7 @@ directly to compose passes, inject clients, or run in-process.
 | `check-identifiers` | `identifiers.check_identifiers` |
 | `check-acmg` | `acmg.verify_acmg_sf` (+ `AcmgReport.by_gene` for the grouped view) |
 | `check-repeat-bands` | `strchive.check_repeat_bands` |
+| `alphagenome check` | `alphagenome_check.check_variant_impact` maps `--threshold` to `threshold` and `--use` to `declared_use`. |
 | `cache status` / `cache pull` / `prepare` / `rebuild` | `locations.resolve_*_reference` / `download.ensure_*_snapshot` / `caches.prepare_caches` / `caches.rebuild_lane` (+ `publish_reference_snapshot` under `--publish`) |
 | `cpic build` / `publish` | `cpic_build.build_snapshot` / `upload.publish_reference_snapshot` |
 | `pharmvar build` | `pharmvar_build.build_snapshot` (no publish — see *The caches*) |
@@ -9116,8 +9141,9 @@ with candidates chosen for their terms first, which is the opposite of how this 
 AlphaGenome is the only source in this tier reached on **two surfaces that are not the same source**.
 One is a bulk artifact an operator already holds, re-encoded into a cache lane and read offline; the
 other is a gRPC service queried per variant. They answer different questions, carry different terms,
-and — since RM200 — write **two different `sources.csv` rows**, because one `(source, layer)` key
-cannot carry two licence classes.
+and — since RM200 — go by **two different source names** in the licence table, because one
+`(source, layer)` key cannot carry two licence classes. Only the Atlas pass writes a row
+(`alphagenome expression`, `alphagenome_atlas` at `expression_effect`); the AVI check writes none.
 
 | Surface | Module | What it answers | Licence class |
 |---|---|---|---|
@@ -9126,8 +9152,9 @@ cannot carry two licence classes.
 
 **The split is not a convenience.** `ALPHAGENOME_AVI_TERMS` and `ALPHAGENOME_ATLAS_TERMS` are separate
 `SourceTerms` constants under separate source names, and a module that used both would declare both
-rows — which is the only way `sources.taints_commercial_use` can reach the right verdict. Reading the
-Atlas under `--use unstated` is refused at acquisition, not at write time (`@acquisition-gate-is-not-a-read-gate`).
+rows — which is the only way `sources.taints_commercial_use` can reach the right verdict. With no
+Atlas use declared on the command line or in the licence table, the pass skips the request before
+acquisition (`@acquisition-gate-is-not-a-read-gate`).
 
 ### `alphagenome build` — the artifact, re-encoded (RM191, RM197, RM198)
 
@@ -9169,7 +9196,9 @@ Attests as **`variant_impact_agreement`**, its own member rather than a second w
 get two names, or one source's outage writes a skip against the other's
 (`@one-registrys-outage-may-not-speak-for-another`). Reports, never repairs. Mostly offline: without
 `--threshold` there is no question the local snapshot cannot answer, so the live leg is the exception
-rather than the path. Raises `VariantImpactError` only, never an `*Unavailable` — see *Exception contract*.
+rather than the path. The pass raises `VariantImpactError` for structural errors and
+`licensing.LicenseRefusal` for a commercial Atlas request. A transport failure during scoring returns an
+`unreachable` reason.
 
 The check uses the chromosome, position, REF and first ALT authored in `variants.csv`. If any
 is missing, including on an rsID-only row, it looks up the variant key in `resolution.csv`, with corrections from
@@ -9177,13 +9206,58 @@ is missing, including on an rsID-only row, it looks up the variant key in `resol
 each ALT named by the genotype. For example, HFE's `rs1256311452` has ALTs `G,T` and genotype
 `T/T`, so the check asks about `T`. Threshold refinement uses the same position and allele.
 
-`VariantImpactResult.unanswered` pairs each label with a reason. Five common cases call for
-different responses.
+With `threshold` set, `check_variant_impact` returns one frozen `ThresholdSide` in
+`VariantImpactResult.sides` per distinct scored ALT (0.14, RM658). The list follows module order,
+then placement ALT order, keeping the first occurrence. Without a threshold it is empty.
+`variant` is the positional label from `read_local_scores`, so two ALTs of one rsID can fall on
+opposite sides. An unplaced allele or a miss in the snapshot has no entry.
+
+Every entry keeps the snapshot interval `[phred_lo, phred_hi]`. The values of `side` and `tier`
+come from `THRESHOLD_SIDES` and `THRESHOLD_TIERS`.
+
+| Tier | Side | `phred` |
+| --- | --- | --- |
+| `snapshot` | `above` when the lower bound reaches the threshold, `below` when the whole interval is lower or only its upper bound reaches the threshold | `None` |
+| `snapshot` | `straddles` when the threshold lies strictly inside the interval and no refinement answered | `None` |
+| `atlas` | `above` at or above the threshold, otherwise `below` | The refined PHRED |
+
+`alphagenome check --threshold` prints these entries after the counts. An offline run, an unavailable
+client or an unusable score, including a saturated quantile, leaves a straddling allele undecided.
+The sides and refined scores stay on the result and in command output. The lists `decided`,
+`straddling` and `refined` keep the authored labels, including the rsID when a placement supplied
+the coordinates.
+
+**Atlas use (0.14, RM668 and RM672).** An explicit commercial or non-commercial use from
+`--use` or the Python argument `declared_use` takes precedence. With `unstated` (the default),
+both the check and `enrich_expression` read the `alphagenome_atlas` declaration at
+`expression_effect` first. This is the licence row `alphagenome expression` writes when it
+contributes scores. If it states no use or is absent, both passes honour a hand-written
+`alphagenome_atlas` declaration at `annotation`. The check writes no licence row.
+A declaration for the AVI snapshot (`alphagenome_avi`) does not cover the Atlas.
+Without a threshold, every use gives the same local check.
+
+- With `declared_use="non_commercial"`, the check can ask the Atlas up to `refinement_cap`.
+  The CLI passes a `client_factory` that opens a client only after the check finds straddling
+  alleles and checks the licence and cap. A supplied `client` takes precedence over the factory.
+  A factory must handle its own failures and return `None` for no client (`no_client`).
+  A transport exception it raises reaches the caller unchanged.
+- With no declaration, the check keeps every snapshot side, warns once with the number of
+  straddling alleles and records the skip as `not_permitted`. The cap does not apply.
+- A commercial declaration raises `licensing.LicenseRefusal` before the client opens. If the
+  declaration came from a licence file, the refusal names the file.
+
+An explicit `--offline` keeps the offline path and its cap check. Exceeding the cap raises before
+any request or attestation. In that case `VariantImpactError.result` holds the snapshot result
+and the command prints its sides before exiting with an error. Other `VariantImpactError` instances
+leave `result` at `None`.
+
+`VariantImpactResult.unanswered` pairs each label with a reason. These cases call for different responses.
 
 | Reason | What happened | What to check |
 | --- | --- | --- |
 | `unplaced` (0.13) | The check had no complete authored site and could place no ALT named by the genotype. It could not ask the snapshot. | Read the placement warning below. |
 | `absent_from_snapshot` | The check looked up an allele and found no local score. | Check the snapshot's coverage of that allele. |
+| `not_permitted` (0.14) | The Atlas was never asked. The allele stays `straddles` at tier `snapshot`. | Pass `--use non-commercial` if it describes your use. |
 | `offline` | The threshold needed refinement and the run made no request. | Run online if the interval is insufficient. |
 | `unreachable` | The Atlas did not answer. | Retry later. |
 | `not_scored` | The Atlas supplied no usable score. | Leave the score unknown. A zero is a measured score. |
@@ -9245,6 +9319,11 @@ skip leaves `planned` false, and an error raises as usual. Only a query can repo
 On plans and queries alike, `ExpressionResult.estimated_snvs` and `ExpressionResult.estimated_seconds`
 price the full interval at three substitutions per base and the measured throughput of 1,091 SNVs/s.
 Both are `None` when the interval could not be resolved or the run stopped before resolving it.
+
+If no Atlas client is available, both the plan and the query raise `ExpressionError` after pricing
+the interval (RM665). Catch it as `error` and read `error.result` for the interval, `estimated_snvs`,
+`estimated_seconds` and warnings so far. This `ExpressionResult` has `planned=False` because the
+query could not run. For every other refusal, `ExpressionError.result` is `None`.
 
 ### `atlas generate` — the bindings, and why neither the sources nor the generated code is committed (RM192, RM196)
 

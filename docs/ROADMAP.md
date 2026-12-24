@@ -3065,13 +3065,13 @@ spelling collides with another name of its gene. Probes `s238_probe.py`, `s238_p
 correspondence session 366aae65's scratchpad.
 
 **Why "whatever the pattern accepts" is not the rule.** The pattern admits CYP2D6's copy-number names (RM5's
-structural alleles, no defining event), HLA's `*57:01` (refused by the model, RM334, with its own message), and a
+structural alleles, no defining event), HLA's `*5701` or `*58` (RM334 refuses both and accepts `*57:01`), and a
 name carrying `,` `;` `|` `/` or `&`, each of which already means something in a drafted cell.
 
 **Candidates.**
 
 1. **Recommended: write a CPIC name verbatim when it fits the pattern and carries no separator (`/ , ; | &`) and no
-   copy-number notation (`≥`).** HLA names then reach `hla_allele_refusal` and are skipped with the model's reason.
+   copy-number notation (`≥`).** HLA names then reach `hla_allele_refusal`: one it accepts is written, one it refuses is skipped with the model's reason.
    Measured with `draft_name` rebound this way: G6PD drafts 138 `allele_function.csv`, 142 `haplotypes.csv` and **9,591
    `diplotypes.csv`** rows (pairs of two plain names, not only the 187 singles RM269 keeps out), and compiles `--strict`;
    its warnings are 9 alleles whose `DEL` notation needs the reference (offline) and one phase-ambiguous group. CFTR
@@ -3089,7 +3089,19 @@ reason. The reporter's ask 3.
 
 **Tests.** Over the snapshot, the set of names written equals the set the rule admits, per gene, with each refusal
 bucketed; `draft_name` stays a fixed point over every name it writes; a G6PD draft compiles `--strict`; CYP2D6's
-copy-number names and HLA's colon names stay skipped with their own reasons.
+copy-number names and malformed HLA names such as `*5701` or `*58` stay skipped with their own reasons.
+The model accepts `*57:01` and the drafter writes it.
+
+**Built (2026-12-23, on the `0.14` branch).** The CPIC drafter writes plain names without
+whitespace, including G6PD's `B(reference)`, and checks for collisions across the gene before
+filtering. It keeps the RM253 spellings and writes valid HLA names even when CPIC supplies
+only the gene and allele. Comma aliases, `≥` copy numbers and single calls stay out of pairs.
+Each reason gets one line with nonzero counts and capped, quoted examples. The RM334 line
+quotes the model once for the first example. A four-gene CPIC slice runs the name and skip
+checks on CI, including strict round trips and repeat drafts for G6PD and HLA-B. No schema
+or warning code changed.
+
+**Residuals** none
 
 ## RM626 — the supplement drafter refuses a coefficient printed with its interval in one cell (`-0.12 (-0.14, -0.097)`) or with a typeset minus sign (U+2212), so a supplement printed for a reader drafts nothing
 
@@ -3326,6 +3338,14 @@ honest by widening `CpicRecommendation.activity_score` to `str | dict[str, str] 
 behaviour change that a typing pass may not make (slice 3's brief, item 3). The fix: select `scores.get(gene)` through
 the builder's `_score_text` on both routes, narrow the field back to `str | None`, and add a test that the live and
 snapshot routes give equal recommendations for one gene-drug pair from a recorded CPIC response.
+
+**Built (2026-12-23, on the `0.14` branch).** The live client and snapshot builder now call
+`cpic.recommendation_score` to select and trim the requested gene's score.
+`CpicRecommendation.activity_score` is `str | None` again. The two routes agree on inequalities,
+`n/a` and missing or blank scores. The single-gene phenotype filter, snapshot layout and drafted
+cells are unchanged.
+
+**Residuals** none
 
 ## RM643 — `placement.locus_key` stringifies a missing cell, so an absent `ref` or `alts` and the literal text `None` are one key
 
@@ -3703,6 +3723,19 @@ about stays `straddles`, with the snapshot as its tier: unknown, never a side.
 **Downstream.** The registry reopens its Atlas leg on `/check?variant_impact=` once a refined variant carries its
 outcome.
 
+**Built (2026-12-23, on the `0.14` branch).** `VariantImpactResult.sides` and the CLI report each
+scored ALT's side, tier and knot interval in module and ALT order. An Atlas answer keeps its PHRED.
+An unresolved interval stays `straddles`, including on the snapshot result carried by a cap refusal.
+No threshold gives an empty list. No finding, stored score, declared-use gate or attestation change
+was added. The existing lists keep authored labels, so a placed rsID still counts as one subject.
+
+**Residuals** RM668 (the ENRICHER check table says an undeclared variant-impact run asks nothing; the function takes no `declared_use`, so the refined PHRED travels ungated: the pm picks the reading).
+
+
+
+
+
+
 ## RM660 — `draft_model_terms` reads a class (multinomial) model only from a wide table; a supplement printing one class, variant and coefficient per row cannot be drafted
 
 **Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm 2026-12-24: nothing published waits on it, and the wide table covers the models drafted so far; RM620's residual, filed by the lead at its landing on 0.14, 2026-12-23) · **Owner** enricher (`draft_model_terms`, `draft-model-terms`) · *related* RM620, RM653, `@draft-appends`
@@ -3733,6 +3766,14 @@ probe's 12, so the "0 of 17" in § 2 is not yet a claim the suite holds.
 and compare them with the test's. Where one differs, add the probe's case beside the reconstructed one, its expected
 answer the one the probe wrote first, and say in § 2 which cases the suite carries. If they cannot be recovered, say
 so in § 2 ("the suite's 12 others are reconstructed") and close this as that.
+
+**Built (2026-12-24, on the `0.14` branch).** The probe's script survived in the pm session's transcript.
+[Section 2](probes/VCF_PHASING.md#the-17-cases) lists its genotypes and original answers.
+`schema/tests/test_meta_phase.py` checks all 17 under their original names and keeps the additional
+reconstructed cases outside that score. The tests supply parsed allele values to `in_trans`.
+No VCF reader was added and the phase rule did not change.
+
+**Residuals** none.
 
 ## RM665 — a plan without an Atlas client raises after pricing the interval, so the estimate it computed is lost
 
@@ -3766,6 +3807,13 @@ Candidates:
 
 Either is minor class: a new public attribute (1) or a changed outcome for one input (2). Docs half: ENRICHER.md's
 plan paragraph and a CHANGELOG entry.
+
+**Built (2026-12-23, on the `0.14` branch).** A plan or query refused for lack of an Atlas client
+now carries the resolved interval, both cost estimates and the warnings so far on `ExpressionError.result`.
+Both still raise in the same words with `planned=False`. Other errors leave `result` at `None`.
+The window calculation belongs to RM659 and is unchanged here.
+
+**Residuals** none
 
 ## RM666 — a non-human module cannot name most of its chromosomes: `variants.csv` accepts 1-22, X, Y and MT only
 
@@ -3875,7 +3923,16 @@ local AVI scores: only the Atlas question is skipped, with its reason. It lands 
 ship ungated, and INTEGRATION_0_14 tells the registry its leg must pass a use. Rejected: (a), which would make this the
 tier's one non-commercial fetch with no gate.
 
-**Residuals** none yet.
+**Built (2026-12-24, on the `0.14` branch).** The check resolves `declared_use` from the caller
+or the Atlas annotation licence row, as expression does. The CLI takes `--use` and opens its client
+only for a permitted refinement within the cap. Without a declaration the online check keeps the
+whole AVI comparison, names each unasked allele with `not_permitted` to match the verification
+skip and warns once. A commercial declaration raises `LicenseRefusal`, naming the licence file
+when it supplied the declaration. No threshold still means a local check. The check stores
+neither scores nor declarations. No closed vocabulary changed. The lookup still misses the
+`expression_effect` row that expression writes.
+
+**Residuals** RM672
 
 ## RM669 — a haplotype cannot state "either base here", so the CPIC drafter drops CPIC's ambiguity positions and a matcher reads them as reference
 
@@ -3989,7 +4046,13 @@ works too. It lands before the 0.14 cut, with RM668 or right after it, and does 
 **Rejected:** an `annotation` row for the Atlas, which would mark an AVI-only module unsellable for a source that
 contributed nothing to it.
 
-**Residuals** none yet.
+**Built (2026-12-24, on the `0.14` branch).** Both Atlas passes read the declaration on the
+`expression_effect` row written by `expression`. They fall back to a hand-written `annotation`
+declaration when the first is missing or unstated. An explicit use outranks both, and an AVI
+declaration covers neither pass. No licence row was added. The check still writes none and
+`taints_commercial_use` is unchanged.
+
+**Residuals** none
 
 ## RM673 — a ClinPGx carrier row drafted at a mirrored site compiles unplaced under `--strict` once its placement witness is gone
 
