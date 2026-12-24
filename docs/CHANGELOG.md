@@ -41,6 +41,30 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — `v0.13.1`: format, compiler, enricher 0.13.1 (a patch, on `main`)
+
+**Cut on 2026-12-24** on `cut/0.13.1` off `main`. Sixteen items since 0.13.0: RM651 (0.13.0's known issue: one malformed
+reply no longer costs a whole gnomAD or E-utilities call), RM664 (a registry-stamped module's `content_signature`),
+RM602 (a study lead's placement kept across `enrich --offline`), five compiler warnings explained (RM632, RM635, RM636,
+RM649, RM655), RM603, RM657, RM662 (S256), RM659 (S255), RM661, RM419, RM654 and RM645, plus the 0.13.0 derivation record
+naming RM601. Format moves only because the release record it carries gained this release's entry.
+
+- **Versions and floors (one number per cut):** format 0.13.1, compiler 0.13.1, enricher 0.13.1; floors compiler `just-dna-format>=0.13.1`, enricher `just-dna-format>=0.13.1`, enricher `just-dna-compiler>=0.13.1`, enricher `just-dna-compiler[compat]>=0.13.1`. No third-party floor moved. PyPI's latest at the cut is 0.13.0 for all three.
+- **Old-reader breaks:** none. No closed vocabulary gained a member and no public name is new.
+- **The release record** (`RELEASE_RECORDS["0.13.1"]`): the warnings axis moved in 2 of 24 reference modules,
+  cyp2c9_warfarin_grch37 (RM636's "no fill ran") and hfe_compound_het (RM649's rewording), declared; no other axis
+  moved. RM664 changes only a compile given authority keys to strip, which the sweep does not pass.
+- **The derivation record** (`DERIVATION_RECORDS["0.13.1"]`): one corrected derivation, `resolution.csv` (RM602).
+  `needs_rederive("0.13.0", "0.13.1", table)` is `False` for every other table. RM651 corrects no row written before:
+  no real reply has carried a malformed value.
+- **Known issues:** INTEGRATION_0_13 § 4 stands, with RM651 marked fixed.
+- **Residuals:** none from the sixteen; RM676 (a docs patch the pm placed in 0.13.1 if ready) was not built
+  before the cut and goes to the next patch.
+- **Gates at the cut:** the full suite on the cut branch (12900 passed, 157 skipped; three red: the two tests
+  reading the unfilled gates line, and `test_every_residual_is_homed` on seven moved entries' `none.`, fixed in the next
+  commit and every test reading the release record, the changelog, the upgrade note or the history rerun green there);
+  the release sweep's gate; ruff, ruff format, mypy, the key type gate and the strict docs build green.
+
 ## 2026-12-23 — RM664: a registry-stamped module keeps its content signature through reverse (a patch, for 0.13.1)
 
 `compile_module` now hashes the authored rows with the build and defaults it validated after stripping
