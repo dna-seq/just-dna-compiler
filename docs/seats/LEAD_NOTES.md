@@ -61,9 +61,9 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
 - **Landed this session:** 014-rm647 on 0.14 (20068926). Filed on main: RM668 (3746c978), RM670, RM671 (f9e674ae), RM673,
   RM674 (0665509f).
 - **Sized by the pm:** RM661, RM664 → 0.13.1; RM665, RM668, RM669 → 0.14; RM660 → 0.16. S258 is on desk #972, correspondence's.
-- **The 0.13.1 cut owes:** INTEGRATION_0_13's 0.13.1 section; RM657's sweep note; plan hygiene (RM577-579, RM585,
-  RM590-592's patch half, RM595-597, RM614, RM617-619, RM621-623, RM627, RM629, RM631 shipped in 0.12.x but open in
-  ROADMAP.md: move each to ROADMAP_HISTORY with the 0.13.1 ones). Waits on 0131-compiler, 0131-clients, 0131-patches.
+- **The 0.13.1 cut owes:** INTEGRATION_0_13's 0.13.1 section; RM657's sweep note; the 0.13.1 items' own move to
+  ROADMAP_HISTORY at the cut. The 0.12.x plan hygiene is done (19 items moved under `# The 0.12.x patch line`;
+  RM592 stays open, its typed counter ships with RM594 in 0.14). Waits on 0131-patches.
 - **Published:** 0.13.0 (2026-12-23), all three. Kit pin v0.1.409. Daily line posted 2026-12-24 02:40 UTC; the next is
   owed at the first turn after 2026-12-25 00:00 UTC.
 - **Cache base** at `/just-dna-cache`. Never wait, gate or relaunch on machine load (the person, 2026-12-23).
