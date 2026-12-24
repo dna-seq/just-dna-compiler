@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 22:45 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 23:25 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -50,7 +50,12 @@ tests then test and build fixes in parallel, rinse repeat". Full forward: build 
   `gtex-eqtl build` (1.6 GB; the num_var recount over all 1,207,976 pairs; 97/36/38 of the 171 Longevity Map variants).
   **Both real lane builds running since ~22:50 UTC, detached, onto the data disk** (the root disk is 92 % full):
   `/data/just-dna-repro/014/{gwas_catalog,gtex_eqtl}.log`, last line `exit N`; output under `/data/just-dna-repro/014/`.
-  **Still out:** RM669's review, RM685's build, RM378's changes, the RM608 wiring. Then full run 2.
+  RM685 merged (08341345). **main merged into 0.14 (e4e45ba6)**: PT2 now on 0.14; duplicated RM679/683/684/685 entries
+  kept once (main's text + the built tail), TOC dups dropped.
+- **Full run 2 over e4e45ba6 started ~23:20 UTC** (`.worktrees/014/data/interim/accept.out`). Do not merge into
+  `.worktrees/014` while it runs: stage on `build/014-fix2` (`.worktrees/014-fix2`, ee72c3b2 so far: the two seam reds
+  RM685's builder found) and on the branches still out (RM669's review, RM378's pm changes, `build/014-wire608`).
+  When run 2 ends: merge those plus fix2, fix run 2's reds in parallel, full run 3.
   **RM608 built (547b9c95), held until RM607 lands**: then merge RM607, merge RM608, and point RM608's seam
   (`gwas_draft.open_gwas_lane`, `_ParquetLane`, `_LaneClient`, `GwasLane.pass_client`) at RM607's real reader
   (`_read_catalog`); reconcile `enrich_gwas(rsids=...)` (RM607's reviewer told to use RM608's exact signature). RM608's
