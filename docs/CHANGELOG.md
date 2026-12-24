@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM652: studies join animal variants across contig spellings (a minor, for 0.14)
+
+A dog study on `chr30` now joins the variant on `30`. All tables and coordinate keys use
+the same spelling (RM666). Human contig errors again quote each authored cell and its line.
+Two alleles on MT warn for any species, and a non-human Y without a pseudoautosomal table
+gets an undecidable finding. Unknown builds show every spelling and suggest a case match
+first. Species lookup reads pre-releases as their release and quotes malformed stamps in full.
+
 ## 2026-12-23 — RM666: variants can name their assembly's chromosomes (a minor, for 0.14)
 
 Dog, cat, cattle, horse and mouse modules accept the contigs recorded for their assembly.

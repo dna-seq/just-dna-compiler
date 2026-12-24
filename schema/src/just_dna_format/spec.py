@@ -56,7 +56,7 @@ from just_dna_format.manifest import (
     _TaxonId,
 )
 from just_dna_format.normalize import normalize_version, reject_authority_keys
-from just_dna_format.spelling import ASSEMBLY_CONTIGS, DOI_PATTERN, ChromCell, _assembly_chrom, doi_key
+from just_dna_format.spelling import ASSEMBLIES, ASSEMBLY_CONTIGS, DOI_PATTERN, ChromCell, doi_key, fold_chrom
 from just_dna_format.spelling import VALID_CHROMOSOMES as VALID_CHROMOSOMES
 from just_dna_format.vocab import (
     ACTIONABILITY_SEED,
@@ -1143,7 +1143,14 @@ class VariantRow(ConclusionRegisters):
     @field_validator("chrom")
     @classmethod
     def _validate_chrom(cls, v: str | None) -> str | None:
+        return cls.validate_chrom(v, genome_build=None)
+
+    @staticmethod
+    def validate_chrom(v: str | None, *, genome_build: str | None) -> str | None:
         """Fold the author's spelling to this format's member, or refuse and say why (RM60 + RM48).
+
+        Pass `genome_build=None` for a standalone row. A module supplies its build, with the
+        human set as the limit for unlisted builds. Keep the original cell for the refusal.
 
         **The gate and the normalizer disagreed, and the stricter one was the gate.** This did
         `removeprefix("chr")` and then required membership, while `vrs.normalize_chrom` — in the same
@@ -1176,23 +1183,33 @@ class VariantRow(ConclusionRegisters):
         """
         if v is None:
             return v
-        normalized = _assembly_chrom(v)
-        if normalized not in ASSEMBLY_CONTIGS:
-            elsewhere = sole_build_naming_contig(v)
-            because = (
-                f" — that is a top-level sequence of {elsewhere} and of no other build this schema "
-                f"knows, so these rows are most likely on {elsewhere} rather than on the build the "
-                f"module declares"
-                if elsewhere
-                else ""
-            )
-            raise ValueError(
-                f"chrom must be one of the known assembly contigs, got: {v!r}. A 'chr'/'CHR' prefix is accepted "
-                f"and stripped, and 'M'/'chrM' is accepted as a spelling of MT; an alt contig, "
-                f"scaffold, patch or decoy is not — this format keys on the primary assembly "
-                f"only{because}"
-            )
-        return normalized
+        normalized = fold_chrom(v)
+        if normalized in ASSEMBLY_CONTIGS:
+            if genome_build is None:
+                return normalized
+            assembly = ASSEMBLIES.get(genome_build)
+            allowed = assembly.contigs if assembly is not None else VALID_CHROMOSOMES
+            if normalized in allowed:
+                return normalized
+            if allowed != VALID_CHROMOSOMES:
+                raise ValueError(f"chrom must be a contig of {genome_build!r}, got: {v!r}")
+            other = ""
+        else:
+            other = " A non-human module may also use the contigs of its genome_build."
+        elsewhere = sole_build_naming_contig(v)
+        because = (
+            f" — that is a top-level sequence of {elsewhere} and of no other build this schema "
+            f"knows, so these rows are most likely on {elsewhere} rather than on the build the "
+            f"module declares"
+            if elsewhere
+            else ""
+        )
+        raise ValueError(
+            f"chrom must be one of 1-22, X, Y, MT, got: {v!r}.{other} A 'chr'/'CHR' prefix is accepted "
+            f"and stripped, and 'M'/'chrM' is accepted as a spelling of MT; an alt contig, "
+            f"scaffold, patch or decoy is not — this format keys on the primary assembly "
+            f"only{because}"
+        )
 
     # `genotype`'s grammar lives on `AuthoredModel` since 0.5 — `PharmVariantRow` declares the same
     # field, and a validator shared by two models belongs on the base (see base.py).

@@ -2293,17 +2293,23 @@ and `genome_build: GRCh38`. Change both for another organism.
 
 The row validator accepts the union of [known contigs](SCHEMAS.md#module-species-014-rm652).
 Validate and compile check the authored and resolved `variants.csv` rows against the module's
-assembly. Human and unlisted builds retain the same refusal, for example
-`chrom must be one of 1-22, X, Y, MT, got: '30'`. A known animal assembly gives its name,
-for example `chrom must be a contig of 'ARS-UCD2.0', got: '30'`. Other tables keep their
-existing rules. The human MT and Y ploidy warnings are withheld for a non-human taxon
-stated in the spec or identified by its assembly.
+assembly. On human and unlisted builds each authored contig refusal identifies the line and original cell,
+for example `variants.csv line 2 [chrom]: Value error, chrom must be one of 1-22, X, Y, MT, got: 'chr30'`.
+The message explains accepted prefixes and excluded sequences. A contig outside every
+assembly also prompts the author to check `genome_build`. A known animal assembly gives
+its name, for example `chrom must be a contig of 'ARS-UCD2.0', got: '30'`. Other tables
+use the same contig spellings and keep their existing acceptance rules. A coordinate supplied
+by resolution has no authored `chrom` cell, so its refusal names the stored contig.
+
+Two alleles on MT trigger `contig_ploidy_mismatch` for every species. On a non-human Y,
+the compiler reports `contig_ploidy_undecidable` because the format lacks the build’s
+pseudoautosomal table and cannot tell whether two alleles are valid at that position.
 
 | Finding | Pinned fragment | Effect in both modes |
 |---|---|---|
-| `missing_species` | “missing species” | Suggest a line such as `species: 9615` for CanFam3.1. No id is written for the author. |
+| `missing_species` | “missing species” | Suggest a line such as `species: 9615` for CanFam3.1. For an unknown build ask for the organism’s NCBI taxon id without suggesting a number. |
 | `missing_genome_build` | “missing genome_build” | Suggest `genome_build: GRCh38`. The default applies until the author states a build. |
-| `unknown_genome_build` | “unknown genome_build” | Warn once with the number of known spellings and examples, even with a stated species. Check for a typo. A real unlisted assembly can still compile under `strict`. |
+| `unknown_genome_build` | “unknown genome_build” | Warn once with the count and every known spelling, even with a stated species. A case-only match comes first as “did you mean” advice. A real unlisted assembly can still compile under `strict`. |
 | Conflicting taxon | “disagrees with genome_build” | Refuse a stated `species` that differs from the assembly's taxon. The message gives both ids. |
 | Label alone | “species_name requires species” | Refuse at load. A build inference cannot supply the author's missing id. |
 

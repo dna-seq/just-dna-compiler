@@ -396,7 +396,7 @@ def test_the_gate_and_the_normalizer_now_agree() -> None:
 
 @pytest.mark.parametrize(
     "rejected",
-    ["GL000009.2", "chrUn_KI270302v1", "HLA-A*01:01:01:01", "39", "chrEBV", ""],
+    ["GL000009.2", "chrUn_KI270302v1", "HLA-A*01:01:01:01", "23", "chrEBV", ""],
 )
 def test_an_off_assembly_contig_is_still_refused(rejected: str) -> None:
     """Widening only means widening *only*: scaffolds, patches, decoys and alt contigs stay out.
@@ -405,4 +405,7 @@ def test_an_off_assembly_contig_is_still_refused(rejected: str) -> None:
     against a sequence the format has no accession for.
     """
     with pytest.raises(ValueError):
-        VariantRow(chrom=rejected, start=1, ref="A", alts="G", genotype="A", state="risk", conclusion="x")
+        row = VariantRow(
+            chrom=rejected, start=1, ref="A", alts="G", genotype="A", state="risk", conclusion="x"
+        )
+        VariantRow.validate_chrom(row.chrom, genome_build="GRCh38")

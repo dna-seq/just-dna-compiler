@@ -46,7 +46,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from just_dna_format.base import vocabulary
 from just_dna_format.identity import parse_version
-from just_dna_format.manifest import ModuleManifest
+from just_dna_format.manifest import ModuleManifest, _compiler_release
 from just_dna_format.vocab import (
     VALID_RELEASE_CHANGE_KINDS,
     VALID_RELEASE_OUTPUT_AXES,
@@ -326,6 +326,8 @@ def release_version(stamp: str) -> str:
     question is the kind of unstated convention that ends up implemented three different ways in
     three different registries, so this accepts either spelling and returns the canonical one.
 
+    A pre-release reads as its release: `0.14.0rc1` and `0.14.0.dev2` both return `0.14.0`.
+
     Raises on anything else — `just-dna-compiler unknown` included. A malformed version is a caller
     bug, not an unknown *fact*: the tri-state in this module is about whether the table covers an
     interval, and quietly answering `unknown` here would hide a typo behind the same silence a real
@@ -337,15 +339,7 @@ def release_version(stamp: str) -> str:
     caller wrote. The package name is deliberately not checked — one version across the workspace
     is the rule, so `just-dna-format 0.6.6` names the same release.
     """
-    token = stamp.strip().rsplit(" ", 1)[-1]
-    try:
-        parse_version(token)
-    except ValueError as exc:
-        raise ValueError(
-            f"a compiler version stamp must end in MAJOR.MINOR.PATCH "
-            f"(`0.7.0` or `just-dna-compiler 0.7.0`), got: {stamp!r}"
-        ) from exc
-    return token
+    return str(_compiler_release(stamp))
 
 
 @dataclass(frozen=True)

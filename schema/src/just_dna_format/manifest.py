@@ -31,6 +31,7 @@ from pydantic import (
 
 from just_dna_format.base import since, vocabulary
 from just_dna_format.identity import (
+    Version,
     is_valid_version,
     parse_version,
     validate_name,
@@ -2324,16 +2325,29 @@ class ModuleManifest(BaseModel):
     )
 
 
+def _compiler_release(stamp: str) -> Version:
+    """Read a compiler stamp once for both species and release records, which import this module.
+
+    A pre-release counts as its release, so 0.14.0rc1 and 0.14.0.dev2 both mean 0.14.0.
+    Only compiler stamps allow these suffixes. Authored versions keep their strict grammar.
+    """
+    token = stamp.strip().rsplit(" ", 1)[-1]
+    release = re.sub(r"(?:(?:a|b|rc)\d+(?:\.dev\d+)?|\.dev\d+)$", "", token)
+    try:
+        return parse_version(release)
+    except ValueError as exc:
+        raise ValueError(
+            f"a compiler version stamp must end in MAJOR.MINOR.PATCH "
+            f"(`0.7.0` or `just-dna-compiler 0.7.0`), got: {stamp!r}"
+        ) from exc
+
+
 def module_species(manifest: ModuleManifest) -> SpeciesResult:
     """Prefer a statement, then the legacy human default, then the assembly, else withhold."""
     if manifest.species is not None:
         return SpeciesResult(species=manifest.species, source="stated")
     stamp = manifest.compilation.compiler_version
-    if (
-        not stamp
-        or not stamp.strip()
-        or parse_version(stamp.strip().rsplit(" ", 1)[-1]).as_tuple < (0, 14, 0)
-    ):
+    if not stamp or not stamp.strip() or _compiler_release(stamp).as_tuple < (0, 14, 0):
         return SpeciesResult(species=9606, source="pre_0_14_default")
     assembly = ASSEMBLIES.get(manifest.genome_build)
     taxon = assembly.taxon if assembly is not None else None

@@ -3009,7 +3009,7 @@ species needs a newer reader to retain it. A 0.13 spec reader refuses the new fi
 its manifest reader silently drops them. Reverse writes back only what the author stated.
 
 Omitting a key in the spec produces `missing_species` or `missing_genome_build` in either
-mode. Each warning suggests a line to add. The build still defaults to `GRCh38`.
+mode. The build defaults to `GRCh38`. Only a known assembly supplies a suggested taxon id.
 
 `spelling.ASSEMBLIES` maps each exact build spelling to an `Assembly`. Its `taxon` is an
 integer, its `contigs` are the accepted names, and its `accession` identifies the NCBI
@@ -3031,7 +3031,10 @@ MT is always accepted, even when a report omits it. `spelling.VALID_CHROMOSOMES`
 the human set. `spelling.ASSEMBLY_CONTIGS` is the union for `VariantRow.chrom` before the
 build is known. It stores `chr30` as `30` and both `chrA1` and `a1` as `A1`. A module
 must use its assembly's set in `variants.csv`, with the human set for an unknown build.
-Other tables retain their existing folding rules.
+Every table and coordinate key uses `spelling.fold_chrom` for those spellings. Other tables
+still accept an unrecognized name as written. `VariantRow.validate_chrom(v, genome_build=…)`
+returns the folded member or raises `ValueError`. Pass `None` for the build to check the union
+before the module is known, or a build string to check the module's set.
 
 `manifest.module_species(manifest)` returns a `SpeciesResult` without changing the manifest.
 `SpeciesResult.source` is bound to the four closed members of `VALID_SPECIES_SOURCES`
@@ -3043,6 +3046,10 @@ Other tables retain their existing folding rules.
 | `compilation.compiler_version` absent, blank or earlier than 0.14.0 | `pre_0_14_default` | 9606, whatever the build |
 | The assembly is known | `genome_build` | The id from the table |
 | Neither supplies an id | `unknown` | `None` |
+
+When the stamp matters, `module_species` and `release_records.release_version` read a
+pre-release as its release. Both `0.14.0rc1` and `0.14.0.dev2` count as 0.14.0. An unreadable
+nonblank stamp raises `ValueError` quoting the whole stamp.
 
 ## The output half — manifest models
 

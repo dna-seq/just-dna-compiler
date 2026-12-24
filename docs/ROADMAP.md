@@ -4341,8 +4341,11 @@ reference examples state both keys. Reclosing the examples dropped checks over t
 previous bytes. The examples kept their signatures and parquets. This adds no verification
 of the label against the taxon and no resolution beyond GRCh38.
 
-**Residuals** RM664 (injected authority keys), to file: rerun the verification checks
-over the reclosed reference examples.
+Pre-release stamps count as their release. An unreadable stamp is quoted in full.
+The unknown-build warning lists every spelling and suggests a case match first.
+An unknown assembly supplies no suggested taxon id.
+
+**Residuals** RM664 (injected authority keys)
 
 ## RM653 — a published classification model cannot state a one-versus-rest fit, the probability below which it makes no call, or its accuracy per class
 
@@ -4668,11 +4671,13 @@ and the tools go on declining them.
 **Built (2026-12-23, on the `0.14` branch).** The format records each assembly's taxon
 and contigs. A variant row accepts their union and stores one spelling. Validate and compile
 check the module's build before writing, including after a coordinate fill. Human and
-unlisted builds retain the human limit. The compiler withholds human ploidy advice on
-animal modules. Other tables retain their existing input rules. RM15 still owns resolution
-on other builds and PAR tables for other species.
+unlisted builds retain the human limit and name each offending line and authored cell.
+Every table and `keys.key_variant` fold the same contigs. Other tables keep their acceptance
+rules. Two alleles on MT warn for any species. On a non-human Y the compiler reports that
+it cannot decide ploidy. RM15 still owns resolution on other builds and PAR tables for
+other species.
 
-**Residuals** to file: normalize animal contigs in raw coordinate strings passed to `keys.key_variant`.
+**Residuals** none
 
 ## RM667 — the enricher's human-only passes write human facts into a non-human module, with exit 0
 
