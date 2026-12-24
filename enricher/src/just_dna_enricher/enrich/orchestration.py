@@ -1030,21 +1030,6 @@ def _run_enrichment(
             for row in require_sources_file(spec_dir, error=EnrichmentError)
             if row.layer == "annotation"
         }
-    catalog = prepare_catalog_terms(
-        spec_dir,
-        genome_build,
-        offline=offline,
-        rederive=rederive and rederive_subjects is None,
-        strict=mode == "strict",
-        client=pgs_client,
-        mirror=pgs_mirror,
-        pinned_licenses=frozenset(source for source, pin in recorded_annotations.items() if pin),
-        write=write,
-        download=download,
-        error=EnrichmentError,
-        pgs_file=pgs_file,
-        max_score_terms=max_score_terms,
-    )
     recorded_rows: list[ResolutionRow] = []
     if resolution_path.exists():
         recorded_rows, errors, _ = load_csv_rows(resolution_path, ResolutionRow, resolution_path.name)
@@ -1101,6 +1086,24 @@ def _run_enrichment(
         return EnrichmentResult(
             rows=recorded_rows, unresolved=unresolved_keys, mode=mode, declined=mismatch.declined
         )
+
+    # The Catalog is a human-only source, so its terms are prepared only once the species decision above
+    # has let the run through: a declined run asks it nothing and reads none of its local inputs (RM685).
+    catalog = prepare_catalog_terms(
+        spec_dir,
+        genome_build,
+        offline=offline,
+        rederive=rederive and rederive_subjects is None,
+        strict=mode == "strict",
+        client=pgs_client,
+        mirror=pgs_mirror,
+        pinned_licenses=frozenset(source for source, pin in recorded_annotations.items() if pin),
+        write=write,
+        download=download,
+        error=EnrichmentError,
+        pgs_file=pgs_file,
+        max_score_terms=max_score_terms,
+    )
 
     # The staged answers, in the target's own directory. `write=False` stages nothing: a caller that
     # touches no file has nothing to commit toward, and staging would leave droppings behind instead.
