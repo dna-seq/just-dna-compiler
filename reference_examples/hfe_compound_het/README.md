@@ -60,9 +60,9 @@ pure and offline. So it became a check rather than a column —
 `compiler._cross_validate_phase_ambiguity`, a warning that never blocks:
 
 ```
-warning: HFE: diplotype rows C282Y-H63D/wt, C282Y/H63D are indistinguishable without phase —
-they present the same unphased genotype but state different conclusions. A consumer with unphased
-calls must withhold rather than pick one; a phased consumer resolves it.
+warning: HFE: 1 group(s) of diplotype rows are indistinguishable without phase —
+same unphased genotype, different conclusions. A consumer with unphased calls
+must withhold rather than pick one; a phased consumer resolves it where the sites share one phase set. e.g. C282Y/H63D, C282Y-H63D/wt
 ```
 
 A `requires_phase` column would have made an author restate what the data already determines, and it

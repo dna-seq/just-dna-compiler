@@ -155,10 +155,11 @@ def test_targets_are_evidence_only_unless_requested(history: Path) -> None:
     assert not answers.unanswered
 
 
-def test_rederive_keeps_the_archived_placement_during_an_outage(tmp_path: Path, history: Path) -> None:
+@pytest.mark.parametrize("live", [False, True], ids=["outage", "confirmed-merge"])
+def test_rederive_keeps_the_archived_placement(tmp_path: Path, history: Path, live: bool) -> None:
     spec = _spec(tmp_path, _PLACED)
     [first] = _online(spec, tmp_path, offline=True, ensembl_cache=SPLIT, dbsnp_history_cache=history).rows
-    clients = LookupClients(ensembl=_EnsemblMiss(), eutils=_SnpOutage())
+    clients = LookupClients(ensembl=_EnsemblMiss(), eutils=_RecordedMerges() if live else _SnpOutage())
     result = _online(
         spec,
         tmp_path,

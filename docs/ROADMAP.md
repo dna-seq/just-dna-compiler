@@ -1962,54 +1962,6 @@ would estimate its misplacement rate with an interval. What a sample can and can
 snapshot-wide audit is the snapshot builder's (prepare-annotations, under RM303's contract), or a provision-time
 check filed on its own.
 
-## RM419 — a client that builds its own pacing gate paces per instance, not per service, beyond NCBI too
-
-**Filed by the lead (2026-11-08)** while building RM418, which fixed this for NCBI E-utilities alone, as the pm
-sized it. The same error class has a second instance: Ensembl REST limits requests per address (15/s), and two of
-our clients ask it with a gate each, the resolver (`ensembl.EnsemblResolver`, `EnsemblSettings.interval` 0.1 s)
-and the LD pass (`ld_pairs`, `LD_MIN_INTERVAL` 0.1 s). A run that resolves and fetches LD pairs at once, or a host
-running two enrichments in one process, paces each to the full rate.
-
-**Severity** low · **Status** open — **a patch, decided: the Ensembl pair, the next patch on `main`** (unparked by the pm 2026-12-23, below) · **Owner** enricher (`net._service_gate` and every
-client that builds a `PacingGate` by default) · **Motivating case** RM418's build · *related* RM418, RM396, RM404
-
-**The gap, by client.** Each builds its own gate when not handed one: `ensembl`, `grch37`
-(`grch37.rest.ensembl.org`, a second host with its own limit), `ld_pairs`, `gnomad`, `civic_api`, `clingen_allele`,
-`atlas_client`, `gwas`, `clinvar_gkm`, `currency`, and the private-gate clients RM396 names (`pgs`, `litvar`,
-`pharmvar`). Whether each is a per-address budget, and so the same defect, is a question per service; `litvar`
-is on `ncbi.nlm.nih.gov` but is not E-utilities, so whether it shares NCBI's address budget is unmeasured.
-
-**What it would be.** RM418's mechanism, taken by each client whose service limits per address or per key:
-`net._service_gate(<service>, interval)` instead of `PacingGate(interval)`, keyed by service so two unrelated
-budgets at one interval stay apart, and the two Ensembl clients on one key. The enricher conftest already resets the
-registry per test. No public name moves, so it fits a patch; whether it is one, and which clients, is the pm's.
-
-**Sized, the pm (2026-11-08): parked, not built in 0.8.x now.**
-
-- **No run of ours meets it.** The enricher runs its passes one after another; the only thread pools are in two bulk
-  builders (`alphagenome_avi_build`, `opentargets_build`), and neither reaches Ensembl REST. So the resolver and the
-  LD pass never ask Ensembl at the same moment, and no other pair on the list does either. The defect needs a host
-  that runs two enrichments as threads in one process, which is the question put to the registry for RM418 and still
-  unanswered.
-- **No incident.** Nobody has reported a 429 from Ensembl, or from any service on the list, in a run where two of
-  our clients shared a process. RM418 had the registry's ask behind it; this has the mechanism only.
-- **The fix's own risk is the keying, not the code.** Each change is one line, but each key is a claim that two
-  clients spend one budget. A wrong key slows a run (two budgets paced as one); a missing one is today's state.
-  Half the list is unmeasured on exactly that point: `litvar`, `PmcIdConverterClient` and `PmcBiocClient` sit on NCBI
-  hosts but are not E-utilities, and `grch37` is its own host.
-- **Unparks when** either (a) a run reports a rate-limit refusal from a service on the list while two of our
-  clients shared a process, or (b) the registry says it runs enrichments as threads in one process. Either can
-  happen while this is parked, so the gate is honest (the gate audit has its row).
-- **When it unparks, start with the Ensembl pair** (resolver and `ld_pairs` on one key, `grch37` on its own): the
-  one pair whose shared per-address budget is documented. Each further client joins only with its service's limit
-  measured or quoted from its documentation, and a key per service, never one per interval.
-
-**Unparked, the pm (2026-12-23): condition (b) holds.** The registry's correspondence seat says that since its 0.28.2 it
-runs enrichments as threads in one process, and that its resolver and LD client can ask `rest.ensembl.org` at the same
-moment, each at 10 requests a second. It read this from its code; nobody has seen a 429. Two clients at 10 pass the
-documented 15 per address, so the Ensembl pair is built: the resolver and `ld_pairs` on one key, `grch37` on its own. The
-other clients stay out until each one's limit is measured or quoted.
-
 ## RM424 — a verification record carries no binding of its own, so a reader cannot tell which checks are current
 
 **Severity** low · **Status** open — **a minor, parked** (the pm, 2026-11-09, at RM423's sizing; filed at its
@@ -2489,6 +2441,27 @@ as before; rsIDs commonest first, ties by id, ten named and the rest counted (18
 whole-database draft). Tests on F508del's real records, red on the old words. The rows are still skipped; this item
 stays open for them.
 
+**The F508del spelling covers every site the rule reaches, on three conditions (the pm, 2026-12-24, on round 1's
+review).** On `clinpgx_2026-08-05` that is 27 rsIDs and 114 rows, 13 of the rsIDs with an insertion of the same bases filed
+at the same position. ClinPGx's text names the deletion at each. The danger is the homozygous row: `A/A` is also what a
+person **without** the deletion reads there. A placed row is safe, because it carries `ref` `ATCT`: just-dna-lite's
+position join drops a record whose `ref` differs (`hf_logic.py`, `ref_agrees`, read 2026-12-24). An unplaced row has no
+`ref`, that join keeps it, and its fallback on rsID and genotype never looks.
+
+1. All 13 mirrored sites go through a real `enrich` and `compile`, not F508del alone. A site whose witness does not say
+   `same_event` on the deletion is not drafted; its rows stay skipped, with their reason.
+2. A test holds the reason this is safe: every placed carrier row carries the deletion's `ref`, and a homozygous-reference
+   record at that position differs from it.
+3. INTEGRATION_0_14 tells a consumer to compare `ref` as well as the genotype, and never to match an unplaced carrier row
+   on rsID and genotype, naming the result: a non-carrier reported homozygous for the deletion.
+
+Rejected: CFTR only, since the danger is the same at every site and the conditions remove it at every site.
+
+**Measured, and accepted (the pm, 2026-12-24, on round 3's review).** The witnesses place 4 of the 13 mirrored sites, so the
+draft yields 82 rows at 18 rsIDs. The other 9 sites stay skipped with their reason and hold nothing. The drafter writes no
+ClinVar licence row, as the lead ruled: the witness puts no cell in the table. The conditions held only at draft time;
+RM673 carries them to compile and ships with this item.
+
 ## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
 
 **Severity** low · **Status** open — **a patch, built on `main` 2026-12-16, uncut** (one docs sentence; RM547's residual,
@@ -2704,94 +2677,6 @@ with the rows either way. Until then the reporter's client subclass is the worka
 
 **Residuals** none yet.
 
-## RM577 — a `resolution.csv` row whose key is spelled `RS…` places nothing, and reverse drops it
-
-**Severity** medium · **Status** open — **a patch, decided** (RM539's residuals, the lead, 2026-12-19; sized by the pm the same day) · **Owner** compiler (`compiler/subjects.py`, the resolution reader, `compiler/reverse.py`) · *related* RM539, RM543, RM545
-
-Reproduced on `build/013-rm539` (2026-12-16) from `reference_examples/apoe_klvs_meta`: with the resolution row's `variant_key` written
-`RS10455872` for the variant `rs10455872`, validate says "rs10455872: not in the resolution table, position remains unset" and the
-weights row compiles with no position. D5 makes `rs1` and `RS1` one key, so the table's key is matched as spelled where it must be matched
-canonically (`just_dna_format.keys`). Reverse then files no row for the miss, and RM539's `variant_without_study` counts the variant as
-not comparable on the second lap (its strict expected failure `test_reverse_keeps_the_placement_used_to_name_a_variant[uppercase_key]`).
-
-**Direction.** Canonicalize the table's keys where it is loaded, once, so every reader (fills, `_placement_rows`, the orphan and study
-checks, reverse) sees one spelling; the authored cell stays verbatim for reverse. Tests: an `RS…` key places the row, reverse writes it back,
-and RM539's expected failure passes (remove its `xfail`).
-
-**Sized (the pm, 2026-12-19): a patch on `main`, as directed.** A module carrying such a key gains a position it should have had, so
-its derived cells move: that is a corrected derivation (Principle 3), declared in the patch's derivation record, never silent. It
-rides the first patch after 0.12 if it is green when that patch is cut, and never holds it.
-
-**Built (2026-12-20, on the `main` branch).** The compiler normalizes the active table's keys after overrides.
-The SNP and positional fills, checks and `resolution_signature` use the same canonical keys.
-Reverse normalizes the derived `variant_key` cell with `key_variant`, so placements and RM507's
-unpositioned misses both come back under the canonical key. Recompilation repeats the warnings
-and the next lap reproduces the same bytes.
-
-**Residuals** none.
-
-## RM578 — a placement filed only under a study's rsID reaches RM539's join but not the orphan check, the weights' `effect_unit` or reverse
-
-**Severity** medium · **Status** open — **a patch, decided** (RM539's residuals, the lead, 2026-12-19; sized by the pm the same day) · **Owner** compiler (`table_checks._cross_validate_studies`, `parquets` weights study join, `reverse`) · *related* RM539, RM332
-
-Reproduced on `build/013-rm539` (2026-12-16) from `reference_examples/apoe_klvs_meta`: the variant authored by coordinate
-(`6:160589086 A>G`), the study by its rsID `rs10455872` with `effect_unit=SD`, and `resolution.csv` placing `rs10455872` at that coordinate.
-RM539's check reads the two as one variant. Three other readers do not: validate warns "Studies reference variants not in variants.csv:
-['rs10455872']" and "resolution.csv places 1 identity(ies) no table in this module names", the weights row compiles with `effect_unit`
-null where the same module authored by rsID gets `SD` (a wrong derived value, so P3's correction record applies), and reverse drops the
-row (RM539's strict expected failure `test_reverse_keeps_the_placement_used_to_name_a_variant[study_only]`).
-
-**Direction.** One join for "a study names this variant", the one RM539 uses, read by the orphan check, the weights join and reverse's
-choice of rows to keep (`@roster-is-as-wide-as-the-tables-it-reads`). Tests: the case above in both directions, the `effect_unit` equal to
-the rsID-authored module's, the orphan warning gone, RM539's expected failure passing.
-
-**Sized (the pm, 2026-12-19): a patch on `main`, as directed.** The `effect_unit` that was null is a wrong derived value, so this is a
-corrected derivation (Principle 3): the patch's derivation record declares it, and names the cell that moves. Rides the first patch
-after 0.12 if green at its cut, never holding it.
-
-**Built (2026-12-20, on the `main` branch).** RM539's study join now supplies both orphan checks and
-the study facts on weights. A study lead placed at a variant's coordinate supplies `effect_unit`
-without either false orphan warning. Reverse still drops a placement filed only under the lead's
-rsID because the artifact has no field for it. The `study_only` case remains a strict expected
-failure. The enricher's subject collection is unchanged.
-
-**Residuals** RM604 (reverse keeps a study lead's placement: a carrier column on `studies.parquet`, 0.13), RM602 (the
-enricher may drop such a placement when it rewrites `resolution.csv`).
-
-**The reverse half, sized (the pm, 2026-12-20): split out, a minor, 0.13, carried as `proxy_loci` already is.** The lead
-found it has no carrier in the artifact, and refused the builder's private parquet footer metadata (invisible to a
-sweep, dropped by any parquet rewrite). Of the lead's three options, (a) a locus column on `studies.parquet` is the one
-the charter leaves: Principle 7 says a value that cannot survive the round trip means the artifact is missing a field,
-which rules out (c), leaving it dropped. And the precedent is exact: `studies.parquet.proxy_loci` (RM331) already
-carries a study's LD-proxy placement in `RESOLUTION_LOCUS_DTYPE`, and reverse already reads it as a carrier. (b), a
-manifest field, would put a per-row fact in the manifest beside a parquet that carries the same kind of fact per row,
-and add a field to `extra="forbid"` models for nothing the column cannot hold. So: one more carrier column beside
-`proxy_loci`, the same struct, filled from the injected table for the study's own variant cell when that cell is
-a key the variant tables do not carry, and read by reverse's carrier list. A new optional parquet column is
-minor-legal (P3) and priced near free (P9); every module with a `studies.parquet` recompiles to a new
-`artifact.digest` if the column is written on every one, which INTEGRATION_0_13 says. The patch lands the shared join;
-RM539's `study_only` case stays a strict expected failure until the new item ships. The lead files it as its own
-`RMn`, into 0.13's row.
-
-## RM579 — beside the error for `resolution.csv` in two places, the compile also says no `resolution.csv` was injected
-
-**Severity** low · **Status** open — **a patch, decided** (RM539's residuals, the lead, 2026-12-19; sized by the pm the same day) · **Owner** compiler (`compiler/resolution_step.py`) · *related* RM539
-
-Reproduced on `build/013-rm539` (2026-12-16): with `resolution.csv` both at the root and under `derived/`, validate errors "… are the same
-table in two places, and both are present" and also warns "No resolution.csv and no ensembl_cache injected; variants lacking a genomic
-position are left unresolved. Produce a resolution.csv with just-dna-enricher." Two copies were found, so the warning is false and its
-remedy wrong. **Direction.** Withhold `resolution_not_injected` when the read refused on a collision; test both messages.
-
-**Sized (the pm, 2026-12-19): a patch on `main`, as directed.** The compile already refuses; only a false warning beside the refusal
-goes. Any patch after 0.12 may take it.
-
-**Built (2026-12-20, on the `main` branch).** The reader marks a collision unread, so both commands keep
-the collision error and withhold `resolution_not_injected`. A missing table still warns when a
-variant needs a position. The refusal and the choice of legal file locations are unchanged.
-The separate warning for a header-only file remains with RM590.
-
-**Residuals** none.
-
 ## RM583 — a cache lane names its declared-use gate (`terms`) but not its licence, so a host serving the lane cannot state one
 
 **Severity** medium · **Status** open — **a minor, the even minor after 0.12**, decided (S219, just-dna-registry's correspondence seat, 2026-12-19; sized by the pm 2026-12-20) · **Owner** enricher (`caches.CacheLane`, `caches.LaneStatus`, the snapshot builders, `docs/CACHE_SURFACE.md`) · *related* RM178 (the four published snapshots with no `LICENSE.txt`), RM437 (`snapshot_group_terms`), RM163 (`@a-hosts-terms-are-not-its-contents-terms`)
@@ -2862,33 +2747,13 @@ Tests compare the keys with producers' `release_lanes` and check the licences th
 write against their lanes. The declared-use gate and group terms are unchanged. Candidate 2 was
 excluded as sized. No builder or `LaneStatus` field changed.
 
-**Residuals** none
 
-## RM585 — the ClinVar draft's "kept unjudged" warning says the links were drafted, counted before the cap and the PMID check drop some
 
-**Severity** low · **Status** open — **a patch, decided** (the lead, 2026-12-19, a residual of RM575's build; sized by the pm 2026-12-20) · **Owner** enricher · *related* RM575, RM495
 
-`draft --gene` from ClinVar warns `N citation link(s) kept unjudged: the citations table gives them no assertion-method role,
-so they were ranked and drafted as before RM495.` N is counted in `_study_rows` at the role filter, before
-`--max-citations` and the nine-digit PMID check. A link the cap or the PMID check then drops is still in N, so the sentence
-says it was drafted when no `studies.csv` row came of it. RM575's `ClinVarDraftResult.unjudged_links` states the same
-count and documents it as "kept at the role filter, before ranking and PMID validation", so the field is honest and the
-sentence is not.
 
-The repair is the sentence's, not the count's: either say "kept at the role filter" (the count unchanged, matching the
-field), or count the links that wrote a row and say that. The warning's text is an API (`@warning-text-is-api`), so the
-phrase a consumer greps stays, and `emitted_texts.py` moves with it.
 
-**Sized (the pm, 2026-12-20): a patch on `main`, the first repair.** The sentence says the links were kept at the role filter,
-before ranking and the PMID check, as `unjudged_links` documents; the count is unchanged. A second count of the links that
-wrote a row is declined: one number, stated where it was taken, is enough, and the field and the sentence then agree. The
-greppable phrase `kept unjudged` stays.
 
-**Built (2026-12-20, on the `main` branch).** The “kept unjudged” warning now puts the count
-at the role filter, before ranking and the PMID check. It still reports `unjudged_links`. There is
-no second count of rows written.
 
-**Residuals** none
 
 ## RM587 — formalize Hart et al. 2013's eight-SNP rule-based predictor as a module, in place of the HIrisPlex-S skin model
 
@@ -2930,53 +2795,18 @@ each partial call. The consumer-join fixture covers all eight loci with GRCh38 w
 and the normalized ClinVar slice. The trial supplies no per-step rates and does not
 measure the paper’s accuracy. The module makes no commercial licence claim.
 
-**Residuals** none.
 
-## RM590 — the `resolution_not_injected` warning says "No resolution.csv" for a header-only table too
 
-**Severity** low · **Status** open — **a patch, decided, the next on `main`** (the lead, 2026-12-20, RM584's residual; sized by the pm 2026-12-20: the code `resolution_not_injected` stays and the missing-file wording stays word for word, so a consumer matching either still matches; the header-only case gets its own sentence. No consumer's code quotes the text, only just-module-creator's `previous_issues.md` as a record) · **Owner** compiler · *related* RM584
 
-**What was seen.** RM584's build (0.13) made the strict unplaced refusal tell a missing `resolution.csv` from one read
-with no rows (`InjectedResolution.present`, not truthiness). The separate warning `resolution_not_injected`
-(`just_dna_compiler.resolution_findings`) was outside that item and still words both as "No resolution.csv", so an
-author whose enrich wrote a header-only table is told to supply a file that is there. Reproduced by RM584's builder.
 
-**Direction.** Key the warning on file presence as RM584 did, with two wordings: no file, and a file read with no rows
-(the last enrich placed nothing; run `just-dna-enricher enrich --strict` for its reason). The warning code stays; a
-test pins both wordings and asserts they differ.
 
-**Built (2026-12-20, on the `main` branch).** Both commands pass `InjectedResolution.present` to
-`resolve_variants`. A header-only table now gets its own warning under `resolution_not_injected`,
-with `just-dna-enricher enrich --strict` for the reason. Tests pin both messages in both modes,
-including the original missing-file text verbatim. The warning also covers an overlay that
-suppresses every placement without claiming the file itself is empty. A collision still
-withholds the warning. Placement and strict refusal rules are unchanged.
 
-**Residuals** none.
 
-## RM591 — the CIViC refutation check's info log says "no snapshot provisioned this run" after a failed inspection
 
-**Severity** low · **Status** open — **a patch, decided, the next on `main`** (the lead, 2026-12-20, RM589's residual; proposed as a minor because the fold lived only on `0.13`, sized a patch by the pm 2026-12-20: RM509 shipped in the 0.12.0 re-cut, so the fold is in a published release, and the line is an info log, not a warning a consumer greps. The builder reproduces it first) · **Owner** enricher · *related* RM589, RM509
 
-**What was seen.** RM589's build (0.13) made the CIViC `published_refutation` skip's detail carry the failed path and the
-operating system's reason when inspection of the CIViC lane fails (RM509's `LaneInspectionError`). The check's own
-info log in `just_dna_enricher.civic_refutation` (`CIViC refutation check skipped: no snapshot provisioned this run.`)
-was outside that build's file list and still fires on the reference being `None`, so a run whose lane was there and
-unreadable logs both the warning naming the path and a line saying nothing was provisioned. Reported by RM589's
-builder; not yet reproduced by the lead.
 
-**Direction.** The log speaks only for the not-there state: the caller passes the inspection error as a named argument,
-or the check is not entered when inspection failed (the warning already said it). Check the ClinVar twin in
-`clinical.py` (`ClinVar clin_sig cross-check skipped: no snapshot provisioned this run.`) for the same fold and fix it
-in the same shape if it reaches that state. A test over an unreadable lane (`test_unreadable_lane.py`'s fixtures)
-asserts the not-provisioned line is absent there and still present when nothing is provisioned.
 
-**Built (2026-12-20, on the `main` branch).** Reproduced the two conflicting lines. After a failed
-inspection `enrich` now leaves the CIViC refutation check uncalled. The warning still gives the path
-and reason, and a missing snapshot still gets the info line. Both ClinVar callers already distinguish
-these cases, so the twin needed no change. The test exercises both lanes in both states.
 
-**Residuals** none
 
 ## RM592 — the reference-allele record leaves a resolved row with no `ref` out of every count, so "compared" and "could not compare" read the same
 
@@ -3057,194 +2887,6 @@ read off this entry; a module with no `diplotypes.csv` carries no field.
 
 **Sized (the pm, 2026-12-20): the even minor after 0.12.** A new statistic is a feature, so the even minor takes it, with
 RM592's typed counter. RM593's warning in 0.13 carries the signal meanwhile.
-
-## RM595 — a CPIC-drafted haplotype site carries no `ref`, though CPIC states the base on its reference allele's row
-
-**Severity** medium · **Status** open — **a patch, decided: candidate 3** (S221, just-module-creator's liaison, 2026-12-20; picked and sized by the pm 2026-12-20) · **Owner** enricher (`pgx_draft`) · *related* RM592, RM593, RM594 (the same report, by tier), `@hint-redundancy-bearing`, `@identity-whole-or-none`, `@draft-appends`, `@tautology-zero`
-
-**The question, the reporter's.** For a coordinate-only single-base site the reference base is a fact of the assembly the
-run already reads (seqrepo): is filling `ref` from it in scope? Their author does not want invented bases.
-
-**What is there.** On `main` d996bf70, the CYP2C9 module drafted from this machine's CPIC snapshot carries no `ref` on any
-`haplotypes.csv` row (the drafter writes `rsid`, `chrom`, `start`, `allele`). Ten sites get no base downstream either
-(RM592). But the module already states each base once: CPIC's reference allele, drafted as `*1`, lists every site with
-the reference nucleotide (`*1,,10,94938719,T`, where `*80` writes `G` and Ensembl's lane has `T>C`). The format does not
-read it, and should not: here CPIC uses `*1` for CYP2C9's reference, and TABLES.md says the `*1` exemption infers
-no definition.
-
-**The candidates.**
-
-1. **The enricher fills `resolution.csv`'s `ref` from the reference sequence.** Refused by `@hint-redundancy-bearing`,
-   which names this pair: `verify_reference_alleles` would then compare the sequence with itself, and a row would move
-   from honestly unchecked to apparently checked (`@tautology-zero`). The row's `variant_key` was minted without `ref`
-   and is frozen, so the row would also carry a base its key does not. For a site with no ALT the event's length is
-   unknown, as the reporter says.
-2. **The position back-fill takes the lane's REF with the rsID** (six of the ten). The same tautology, since Ensembl's REF
-   is the reference base, and the same frozen key; it reaches only rows the lane names.
-3. **The CPIC drafter writes the base CPIC states on its reference allele's row into `haplotypes.csv` `ref`.** A source's
-   statement, so `verify_reference_alleles` compares two independent things and a wrong one is caught. Drawbacks: it changes
-   what a draft writes into an authored file, and drafting appends and never mutates (`@draft-appends`), so a module drafted
-   before it keeps its null until its author re-drafts the rows; a new draft's coordinate-only key would gain the base
-   (`chrom:start` to `chrom:start:ref`, by `derive_variant_key`'s order), so an old draft and a new one of one gene name the site differently; it reaches
-   CPIC drafts only; and a multi-base reference (`DEL…` sites) needs the anchor the drafter already reads for spelling,
-   withheld offline as today.
-4. **Nothing is filled; RM592 to RM594 make the gap visible**, and the author fills `ref` by hand from CPIC. Drawback: every
-   CPIC module repeats the hand step, and the reporter's ten-of-twelve shape stays the default output of a draft.
-
-**Proposed: 3, with RM592 and RM593 whichever is taken.** It answers the reporter's "not invented" with the source's own
-base rather than the assembly's, keeps the reference check a check, and gives the phase-ambiguity check authored bases
-at every site (RM596). It adds, removes and retypes nothing in the schema
-(`HaplotypeRow.ref` exists since 0.4.0), so a patch; the pm sizes it and picks among the four.
-
-**Tests.** A drafted CYP2C9 `haplotypes.csv` carries `ref` at every site where CPIC's reference row states a single base,
-equal to that row's allele; offline, a `DEL…` site is withheld as today; `verify_reference_alleles` over a drafted row whose
-`ref` is altered reports the finding. Red on the old code.
-
-**Sized (the pm, 2026-12-20): candidate 3, a patch on `main`, the next one, with RM592's sentence.** Candidates 1 and 2 are
-refused by rules already in force (`@hint-redundancy-bearing`, `@tautology-zero`), so they are not options. Between 3 and 4,
-3 has nothing against it that 4 avoids: a coordinate-only key gaining `:ref` happens only in a new draft, which an author
-re-drafts on purpose and which moves `content_signature` anyway. Under 4, every CPIC draft keeps shipping the
-ten-of-twelve shape. The CHANGELOG line says that a new draft's coordinate-only keys now carry the base. RM593 still covers
-the modules drafted before this patch.
-
-**Built (2026-12-20, on the `main` branch).** Candidate 3 uses the only allele that states a
-value at every site in CPIC's definitions for the gene, before `--allele` filters the rows. This
-selects `*38` for CYP2C19 and `B (reference)` for G6PD. If no allele qualifies or several do, the
-drafter leaves `ref` empty for the gene and warns once with the reason. Otherwise it copies a
-single unambiguous A, C, G or T to new single-base rows at that site, even offline. New
-coordinate-only keys include the base. Appending leaves older rows and their keys alone.
-Notation spelling, the resolver and the position back-fill are unchanged.
-
-**Residuals** RM596 (the phase check's docstring, corrected in its build), RM603 (the `--allele` filter keeps `*1` by
-name, which for CYP2C19 keeps a variant allele and drops the reference row `*38`).
-
-## RM596 — the phase-ambiguity check reads only an authored `ref`, so on a CPIC draft it misses CYP2C9's `*1/*71` against `*10/*12`
-
-**Severity** medium · **Status** open — **a patch, decided: candidate (1), the next patch on `main`** (found triaging S221, 2026-12-20; a check that should have fired, no schema change; sized by the pm 2026-12-20) · **Owner** compiler (`table_checks._cross_validate_phase_ambiguity`, its call in `validate.py` 442) · *related* RM593 (the same probes), RM595 (candidate 3 would also feed it), `@ploidy-behind-resolution`
-
-**The defect.** The check treats a site a haplotype does not list as reference, and normalizes a listed allele equal to the
-row's own `ref` to the same sentinel. It runs in `validate.py` over the authored rows, before the positional fill, so the
-only `ref` it can see is an authored one. A CPIC draft authors none, and CPIC's reference allele (`*1`) lists every site
-with its reference base: so `*1`'s explicit bases never equal "unmentioned", and a diplotype with `*1` never collides with
-one that carries the same bases by omission. The docstring says that on a CPIC-drafted table the check "correctly finds
-nothing, because sparse definitions genuinely do not collide"; CYP2C9 is a counter-example.
-
-**Reproduced** on `main` d996bf70, 2026-12-20, offline, `draft --gene CYP2C9` from this machine's CPIC snapshot (built
-2026-09-02): `*71` is exactly `*10` plus `*12` (G at 94949280, T at 94989020), so `*1/*71` and `*10/*12` are one unphased
-genotype. As drafted, enriched and compiled `--strict`: no phase warning. With `ref` authored at the twelve sites S221
-names only: still none, and every pair is placeable. With `ref` authored at all 88 sites (copied from `*1`'s alleles, which
-the reference-allele check then compares against GRCh38: 89 rows, 0 findings): *"CYP2C9: 1 group(s) of diplotype rows are
-indistinguishable without phase … e.g. *1/*71, *10/*12"*. Whether the two rows' conclusions really differ is the check's
-own test, which it passed once it could see the bases.
-
-**The repair, two candidates for the pm.** (1) Run the check where the filled `ref` exists, after the positional fill
-(`@ploidy-behind-resolution`); the pre-flight then sees it only where `resolution.csv` is present, and a site whose `ref`
-stays null (RM593) still hides a collision. (2) Treat the gene's reference haplotype's listed allele at a site as that
-site's reference when no `ref` is known; drawback: "the reference haplotype" is CPIC's convention, and TABLES.md says the
-`*1` exemption infers no definition, so the rule would need a stated source (CPIC's reference row) rather than a name.
-Proposed: (1). A warning that now fires is a corrected derivation of `manifest.compilation.warnings` on every CPIC module
-with such a pair, declared in the patch's derivation record; nothing authored moves.
-
-**Tests.** The CYP2C9 draft as a fixture: the warning names `*1/*71` and `*10/*12` with no authored `ref`; the reference
-example `cyp2c19_star_alleles` keeps whatever it reports today, asserted equal before and after. Red on the old code.
-
-**Sized (the pm, 2026-12-20): candidate (1), a patch, the next on `main` beside RM592's sentence and RM595.** The warning
-and its code (`diplotype_phase_ambiguous`) exist and are warn-only in both modes, so firing where it was blind adds no
-closed member and refuses nothing a reader accepted: a corrected derivation of `manifest.compilation.warnings`, declared
-as RM577 and RM578 were. Without `resolution.csv` the check sees what it sees today, so moving it loses nothing. Its
-message embeds a count, so it runs once, after the fill, and the pre-flight's copy dedupes (`@no-rerun-with-counts`).
-Candidate (2) is refused: it reads a convention off a name, which TABLES.md's `*1` exemption declines to do. RM595's
-candidate 3 feeds it on new drafts; RM596 is what reaches modules drafted before RM595. A site RM593 leaves null still
-hides a collision, and RM593's finding is what names that site.
-
-**Built (2026-12-20, on the `main` branch).** Validation and compilation now count ambiguous pairs
-after the positional fill. Both see an authored `ref` even when the fill is skipped, and the compile
-keeps one copy of the warning. The CYP2C9 fixture reproduces the collision in both modes and keeps
-the same warnings through reverse. CYP2C19 stays quiet. No definition is inferred from `*1`, and
-a site left without a `ref` can still hide a collision (RM593). The patch cut will declare the
-corrected derivation of `manifest.compilation.warnings`.
-
-**Residuals** none
-
-## RM597 — a full `--rederive` retires a licence row that only a kept `resolution.csv` row's `authority` names
-
-**Severity** low · **Status** open — **a patch, decided, the next on `main`** (RM569's residual, item (2) of its build note; homed by the pm 2026-12-20 on the lead's ask) · **Owner** enricher (`enrich/orchestration.py`, the licence rows a full run writes and retires) · *related* RM569 (the kept rows this strands), RM572 (its item (1)), `@write-the-sourcerow`
-
-**The defect, as RM569's build recorded it.** Since RM569 a plain `enrich` and a `--rederive` keep a `resolution.csv` row
-for a variant no table names when its `authority` is `manual` (`_leftovers`): it joins the table at the write and is in
-none of the run's checks, counts, ids or licence rows. A full `--rederive` retires its own licence rows that no committed
-row names (`@write-the-sourcerow`, "a run that answered every row retires its own licence row no committed row names").
-It reads the names off the rows it wrote, never off a kept one, so a source that only a kept row's `authority` names
-loses its `sources.csv` row while the kept row still cites it.
-
-**The repair.** The retirement asks the table as committed, kept rows included, never the run's own rows alone: a source a
-kept row names keeps its licence row. Nothing else of RM569's decision moves (a kept row stays outside the run's checks
-and counts). No authored surface changes; `sources.csv` keeps a row it lost before, which is the declared correction.
-
-**Not decided here:** whether the kept row's `authority` should reach the compile's licence gate at all is RM569's closed
-call; this item only stops the enricher contradicting the table it commits.
-
-**Tests.** Reproduce first: a module with one `manual` row whose source no other row names, `enrich --rederive`
-offline; the licence row survives and the table and `sources.csv` agree. Red on the old code.
-
-**Built (2026-12-20, on the `main` branch).** A full `--rederive` now spares an existing resolution
-licence when only a kept `source=manual` row names its source. The test covers both an authority and
-a placement witness, retires an unused licence beside each and checks both files byte for byte on
-the second offline run. The kept row creates no licence, supplies no release label and still enters
-no check, count or id. The compile gate is unchanged.
-
-**Residuals** none
-
-## RM602 — `enrich` may drop a `resolution.csv` placement that only a study's lead rsID uses when it rewrites the table
-
-**Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: the first patch after 0.13.0; reproduce first, and close it as not reproduced if the row survives) · proposed (the lead, 2026-12-20, RM578's residual) · **Owner** enricher (the subject collection `enrich` rewrites `resolution.csv` from) · *related* RM578, RM539, `@roster-is-as-wide-as-the-tables-it-reads`
-
-**What was seen.** RM578's build (on `main`, for the first patch after 0.12.0) made the compiler read one join for "a study
-names this variant": a variant authored by coordinate and a study naming it by rsID are one subject once `resolution.csv`
-places the rsID there. Its builder reported that the enricher's own subject collection, the one `enrich` rewrites
-`resolution.csv` from, does not read that join, so a machine-written placement used only by a study's lead rsID can be
-discarded on the next `enrich`. **Unchecked:** the lead has not reproduced it.
-
-**Direction.** Reproduce first (`reference_examples/apoe_klvs_meta` with the variant by coordinate and the study by rsID,
-then `enrich --offline`). If it reproduces, the enricher's subject roster reads the same join the compiler does
-(one function, never a second copy of the rule); a second `enrich` lap keeps the row.
-
-**Built (2026-12-23, on the `main` branch).** On a copy of `apoe_klvs_meta` with LPA authored by
-coordinate, the first `enrich --offline` dropped the cached placement for the study's `rs10455872`.
-The rewrite now indexes the rows by normalized key after applying `overrides.csv` and asks the
-compiler's public `identity_placements` which leads have a placement. The keys agree with the
-compiler's study join on all ten examples with studies and resolution. When an override places a
-`not_found` lead, both offline laps keep the original row for the override to act on. The correction
-stays in the overlay. A study lead alone still starts no new lookup.
-
-**Residuals** none.
-
-## RM603 — `draft --allele` keeps `*1` by name, which for CYP2C19 is a variant allele, and drops CPIC's reference row `*38`
-
-**Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: the first patch after 0.13.0, as directed; a filtered CYP2C19 draft writes other rows, so the CHANGELOG entry says which, and `CLAUDE.md`'s line and `@draft-allele-filter` stop saying `*1` is always kept) · proposed (the lead, 2026-12-20, RM595's residual) · **Owner** enricher (`pgx_draft._REFERENCE_ALLELE`, `_selected_alleles`) · *related* RM595, `@draft-allele-filter`
-
-**What was seen.** `draft --allele` always keeps `_REFERENCE_ALLELE = "*1"`, on the reasoning that the reference allele is
-defined by carrying no variants. In this machine's CPIC snapshot (`allele_definitions.parquet`, read 2026-12-20) that holds
-for most genes but not CYP2C19: its reference row is `*38`, the only allele stating a value at all 43 sites, while `*1`
-states one site with a non-reference base. So a filtered CYP2C19 draft keeps a variant allele the author did not ask for
-and drops the reference row. The comment beside the constant said keeping `*1` "costs no rows"; RM595's build corrected
-it. RM595 itself reads the reference row by shape over the whole gene, before the filter, so the `ref` it fills is right
-either way.
-
-**Direction.** The filter keeps the gene's reference row as RM595 identifies it (the unique allele stating every site),
-not a name; where no such allele exists it keeps nothing extra and the draft says so. `*1` is kept only when it is that row
-or the author asked for it. Tests over a CYP2C19-shaped payload and a CYP2C9-shaped one.
-
-**Built (2026-12-23, on the `main` branch).** The filter and the `ref` fill share the reference
-identified over the whole gene. A CYP2C19 draft keeps `*38` and takes `*1` only on request. CYP2C9
-keeps `*1`. A filtered G6PD or CFTR draft counts its reference (`B (reference)` or
-`ivacaftor non-responsive CFTR sequence`) as kept. Neither name can be written, so each adds two
-“skipped” warnings, one for the haplotype definitions and one for the function row. Repeated sites
-now give one naming warning per allele. The CLI help states the whole-gene rule and the filter lists
-every kept name in sorted order. With no unique reference the filter adds nothing and explains why.
-Existing rows and the spelling of indels are unchanged.
-
-**Residuals** none.
 
 ## RM607 — an offline GWAS Catalog lane: the `gwas` pass answers from a stated release under `--offline` (D23)
 
@@ -3336,166 +2978,6 @@ positions, and the non-significant results a curated table cannot hold.
 4. **Whether `standard_error` on `gwas_effects.csv` is filled from a sumstats row of the same study and allele.**
    Default: no. The two tables stay apart, and a consumer joins them.
 
-## RM614 — the `gwas` pass refuses its other `strict` findings after it has committed the table and its licence row
-
-**Severity** medium · **Status** open — **a patch, decided, the next on `main`** (the lead, 2026-12-21, RM606's residual; sized by the pm 2026-12-21: read in the code, the `strict` raise at the end of `enrich_gwas` runs after `_write_gwas_csv` has committed the table and, through `before_commit`, its licence row, so a refused run leaves both, against `@enrich-is-a-transaction`. A real run reaches it: the `pvalue: 0.0` underflow is one the Catalog really publishes (`@no-named-licence` in AGENT_NOTES) and `--strict` on any module that meets one refuses after writing. The fix moves a decision the pass already makes ahead of its commit, the shape RM606 just built, with no new field or code. It rides 0.12.1 only if built before that cut and never holds it; the stub-transport test asserting the bytes stays the acceptance) · **Owner** enricher (`gwas.enrich_gwas`) · *related* RM606, `@enrich-is-a-transaction`, `@licence-row-inside-the-commit`
-
-**What was seen.** RM606's build (the first patch after 0.12.0) made a page read timeout under `strict` raise before
-`gwas_effects.csv` or its licence row is written. Its builder reported that the pass's other `strict` refusals (an
-association it cannot use, a p-value that underflows, an effect it cannot read) are raised after that commit, so a refused
-`strict` run leaves the table it refused written (`@enrich-is-a-transaction`: a refused `strict` run commits nothing).
-**Unchecked:** the lead has not reproduced it.
-
-**Direction.** Reproduce first, with a stub transport serving one unusable association under `strict`. If it
-reproduces, every `strict` gate of the pass decides before the commit, as RM606's does, and the test asserts the bytes:
-no table and no licence row written by a refused run.
-
-**Built (2026-12-21, on the `main` branch).** Reproduced all three refusals with a recorded association
-beside one the pass could keep. The strict decision now precedes the writer and its licence callback.
-Tests compare the CSV bytes on fresh and previously enriched modules and check that best effort still
-writes the usable rows. Neither the findings nor the timeout policy changed.
-
-**Residuals** RM617: the three GWAS warnings still describe rows as recorded even when strict mode
-refuses the write.
-
-## RM617 — under `strict` the `gwas` pass warns that rows were recorded, then refuses to record them
-
-**Severity** low · **Status** open — **a patch, decided** (the lead, 2026-12-21, RM614's residual; decided by `@one-finding-one-channel`) · **Owner** enricher (`gwas.enrich_gwas`) · *related* RM614, RM606, RM354, `@one-finding-one-channel`, `@warning-text-is-api`
-
-**What was seen.** RM614's build moved every `strict` refusal of `enrich_gwas` ahead of the table's commit, so a
-refused run now writes neither `gwas_effects.csv` nor its licence row. Its builder reported that the three aggregated
-warnings for the escalated findings still fire first, and each says the rows were kept: "the associations are
-recorded in full" (a p-value underflow), "every usable association was still recorded" (an association with no id),
-"the rows are recorded with every other column" (an unreadable effect). Under `strict` the same run then raises
-`GwasError` and records nothing, so the log says two contradictory things about one finding.
-
-**The rule it breaks.** `@one-finding-one-channel`: under `strict` an escalated finding is an error only, never also a
-warning. The `strict` error already states all three counts. The warnings predate RM614 (the raise was already at the
-end of the function in 0.12.0); RM614 made the contradiction sharper, since nothing is written now.
-
-**The fix.** Decide `mode == "strict"` before the three warnings: under `strict`, with any of the three counts
-non-zero, raise the existing error and emit none of the three warnings; under `best_effort`, warn exactly as today.
-The size-refusal and unanswered warnings are not escalated findings and stay in both modes. The warning texts do not
-change, so `enricher/tests/emitted_texts.py` and every pinned fragment hold; a test asserts, per finding kind, that a
-`strict` run logs no warning carrying that kind's pinned fragment and raises, and that `best_effort` still logs it.
-
-**Built (2026-12-21, on the `main` branch).** Moved the three aggregate warnings below the existing
-`strict` refusal in `enrich_gwas`. For each finding, the test checks that `strict` raises without the
-warning and `best_effort` logs it once, both with and without an existing table. The warning texts,
-page-size and timeout warnings, and file writes are unchanged.
-
-**Residuals** none.
-
-## RM618 — a local Ensembl or ClinVar snapshot whose table lacks a column the reader needs raises duckdb's raw `BinderException` from the public readers, where a missing table raises the lane's typed error
-
-**Severity** low · **Status** open — **a patch, decided** (S230, just-module-creator, 2026-12-21, found building its RM148 on `build/adopt-0.12`; a better diagnosis on a path that already fails, with `enrich`'s verdict unchanged under the recommended candidate; sized by the pm 2026-12-21: candidate 1 for both lanes, the Ensembl `.duckdb` core and parquet directory and the ClinVar parquet directory, a patch on `main` after 0.12.2, not urgent: it adds no name, and the fatal arm of `enrich` takes the typed error as it took the raw one) · **Owner** enricher (`resolver._open_reference`, `clinvar._connect`) · *related* RM505, RM489, RM616, `@client-exception-contract`
-
-**The defect.** `resolver._open_reference` checks that a `.duckdb` core has an `ensembl_variations` table
-(`_has_ensembl_table`) and raises `EnsemblReferenceError` when it has none, but never checks its columns; a parquet
-snapshot directory is checked for files, never for columns. A relation that lacks a column the reader selects then
-fails in the first query, as `duckdb.BinderException`, and `parquet_reads.reading_snapshot` passes it through
-unchanged on purpose (its docstring: "a foreign schema stays its own failure"; RM505 translated only read failures).
-So two cores damaged the same way, a wrong schema, raise two unrelated types, and the second is catchable only by
-importing DuckDB. `variants_in_region`'s docstring promises `EnsemblReferenceUnavailable` for a corrupt core.
-
-**Reproduced** at `main` 57e1ad97, no network (probe `s230/probe.py` in correspondence session 5dcb4959's scratchpad):
-
-| Snapshot | `variants_in_region` | `resolver.lookup_loci` |
-|---|---|---|
-| `.duckdb`, no `ensembl_variations` table | `EnsemblReferenceError` | `EnsemblReferenceError` |
-| `.duckdb`, table `(chrom, pos)` | `BinderException` (`ref`) | `BinderException` (`id`) |
-| `.duckdb`, table lacks `ref` only | `BinderException` (`ref`) | `BinderException` (`ref`) |
-| parquet directory, `(chrom, pos)` | `BinderException` (`ref`) | `BinderException` (`id`) |
-
-The reporter scoped it to a `.duckdb` core; the parquet directory is the real cache's shape and leaks the same way. The
-ClinVar lane shares the wrapper and has the same gap: a parquet directory `(chrom, pos)` makes `clinvar.lookup_loci`
-raise `BinderException` (`rsid`) and `clinvar.lookup_clin_sig` raise `BinderException`. No other lane was probed.
-
-**`enrich` today.** The Ensembl cache link (`enrich/orchestration.py`, the `_lookup_loci` call) catches
-`EnsemblReferenceUnavailable` and degrades to could-not-ask; anything else is fatal when the run needed coordinates and
-a warning for a pair check alone, its comment naming "a foreign schema" as the fatal case. That is a decision on
-record, and the candidates differ on it.
-
-**Candidates.**
-
-1. **Recommended: check the columns at open and raise the lane's `*ReferenceError`** (not `*Unavailable`). Each
-   lane's reader states the columns its queries select, once; `_open_reference` and `clinvar._connect` read the
-   relation's columns (`DESCRIBE`) and raise `EnsemblReferenceError` / `ClinVarReferenceError` naming the reference,
-   the missing columns and the remedy (`cache pull --only <lane>`), as the missing-table case already does. `enrich`'s
-   verdict does not move: the typed error is not `Unavailable`, so the fatal arm still takes it. This is the reporter's
-   preferred option 1.
-2. **Translate `BinderException` inside `reading_snapshot` to the lane's `*Unavailable`.** Rejected: it turns a
-   wrong-schema core from fatal into could-not-ask in `enrich`, against the decision above, and a `BinderException`
-   from a defect in our own SQL would read as "re-pull the lane".
-3. **Docs only (the reporter's option 2): say which DuckDB error a wrong schema raises.** Rejected: it writes the
-   storage engine's exception into the contract, and a consumer still imports DuckDB to catch it.
-
-**Cost of candidate 1.** Both `*ReferenceError`s subclass `FileNotFoundError`, so a handler catching `OSError` now
-takes the wrong-schema case: walk them (`clinvar.py:389` catches `(duckdb.Error, OSError)`), and the handlers catching
-`duckdb.Error` that relied on the leak (`lookup.py`'s hint catches both families, so it reports the same finding).
-One `DESCRIBE` per open, which reads the footer of one file of a parquet view.
-
-**Tests.** Each row of the table above, and the ClinVar pair, raise the lane's `*ReferenceError` naming the missing
-columns, red on 57e1ad97; a test that every column a reader's SQL selects is in its lane's stated set, so the check
-cannot fall behind a new query; `enrich` with a wrong-schema core still stops when it needs coordinates and still
-warns for a pair check alone. `variants_in_region`'s docstring names both types.
-
-**Built (2026-12-21, on the `main` branch).** The local readers use one `DESCRIBE` per open to
-check the Ensembl table or parquet view and the ClinVar parquet view. A missing column raises
-the lane’s base reference error with the path, a count, examples and the pull command. ClinVar
-checks the columns each of its three queries needs, so a placement-only snapshot still works.
-Tests bind the SQL against the declared columns and cover both the fatal and advisory paths in
-`enrich`. The patch leaves read-failure translation, other DuckDB errors and remote answers alone. The handlers
-catching `OSError` or `FileNotFoundError` now take a wrong-schema snapshot as they took a missing table, the cost
-candidate 1 named: the deprecated `ensembl_cache` resolution warns and keeps its input, the PRS drafter withholds or
-falls back, and `draft-panel` reports the refusal; `enrich`, both lookup hints, dbSNP history, the clinical checks,
-assertions and placement keep their verdicts.
-
-**Residuals** none.
-
-## RM619 — scaffolding `model_terms.csv` or `score_references.csv` brings no `meta.csv`, and its stub is a claim row, so a filled scaffold still fails "has no outcome row in meta.csv"
-
-**Severity** low · **Status** open — **a patch, decided** (S231, just-module-creator, 2026-12-21, found probing the HIrisPlex example on 0.12; a defect against `scaffold`'s own contract that a scaffold "is never invalid for a reason unrelated to the stubs", no schema or name added; built by the correspondence seat on `main`) · **Owner** compiler (`scaffold.COMPANION_KINDS`, `scaffold.companions_for`, `scaffold.scaffold_module`) · *related* RM114, RM542, `@placeholder-protects-decision`, `@registry-completeness`
-
-**The defect.** `COMPANION_KINDS` held only `variants.csv` ↔ `studies.csv`, so `companions_for(["model_terms.csv"])`
-and `companions_for(["score_references.csv"])` were `[]`, while `compiler/scoring.py` refuses a local model with no
-`meta.csv` outcome row. A second half the report did not name: the `meta.csv` stub is a *claim* row (`conclusion` a
-placeholder, `link` blank), so even an author who added `meta.csv` and filled its placeholders wrote a row that is no
-outcome and met the same refusal. The suite knew: `test_every_kind_can_be_scaffolded_and_filled` hand-added `meta.csv`
-beside both kinds, and its fill helper rewrites the meta row into an outcome, so the fact lived in a third place.
-
-**Reproduced** at `main` 611cf8de (probe `s231/` in correspondence session b2b2c406's scratchpad): every `DRAFTABLE`
-kind scaffolded alone and filled as the suite fills it. Two fail for a table they were not given:
-
-| Kind alone | Errors after filling |
-|---|---|
-| `model_terms.csv` | `model_terms.csv model '1' has no outcome row in meta.csv.` |
-| `score_references.csv` | `module has no recognized table…`; `score_references.csv model '1' has no outcome row in meta.csv and no pgs.csv row binds it.` |
-
-The other failures are composition (`licensing.csv`, `meta.csv`, `model_organisms.csv`, `overrides.csv`, `sources.csv`:
-no table a module consists of, S21/RM124), not a missing companion. Beside `pgs.csv`, with `pgs.model` set to bind the
-model, both still fail, now for `catalog_score_terms.csv`, a table the enricher's PGS terms pass derives: a bound
-model cannot be scaffolded to valid, and it takes no outcome row.
-
-**The reporter's options.** (1) add the entries, with `score_references.csv`'s conditional half; (2) derive the
-companions from `scoring`'s rule. Built: (1), widened, and (2)'s aim met by a test rather than by derivation, because
-`scoring`'s rule is over cells (an outcome row's `link`, a `pgs.model` naming the model), and a companion map is over
-file kinds: no derivation from the one gives the other. What can be derived is the check that they agree.
-
-- `model_terms.csv` → `meta.csv`; `score_references.csv` → `model_terms.csv`, `meta.csv`. Both pull nothing when
-  `pgs.csv` is requested beside them: binding is a cell the scaffold cannot see, `pgs.csv` is the author's own signal,
-  and a bound model takes no outcome row (RM114's rule: invite no empty table).
-- Beside a local model, the `meta.csv` stub is an outcome row: `members` and `link` placeholders, `conclusion` empty.
-  `members` stays a whole-cell placeholder, since `reject_template_placeholders` matches whole cells only and a
-  placeholder inside `model_terms[model=…]` would pass it.
-- `test_no_kind_scaffolded_alone_fails_for_a_table_it_was_not_given` walks every `DRAFTABLE` kind, so a kind that
-  needs a companion nobody listed fails there; the pin test only walks the mapping's own keys. The hand-added
-  `meta.csv` in `test_every_kind_can_be_scaffolded_and_filled` is gone.
-
-**Tests.** Eleven red on 611cf8de's `scaffold.py`, green with the fix: the mapping, the five `companions_for` cases
-(with and without `pgs.csv`), both kinds scaffolded alone and filled, the outcome stub's cells, the claim stub kept
-beside a bound model, and the walk over every kind.
-
 ## RM620 — no drafter reads a class (multinomial) model: `draft_model_terms` writes one additive score with an `identity` outcome, so a class model's intercepts, per-class coefficients and outcome rows are typed by hand
 
 **Severity** low · **Status** open — **a minor, decided: the even minor after 0.12** (S232, just-module-creator, 2026-12-21, found probing the HIrisPlex example on 0.12; a new drafting mode is a new public surface, a feature, so the next feature minor; the consumer reported it outside its 0.12 integration and has a workaround, typing the rows by hand, so D24 does not pull it into 0.13. Sized by the pm 2026-12-21 (unattended): **candidate 1**, a class mode of `draft_model_terms`; candidate 2 refused by the standing rule on reducing entities (a second provider for the same output). The open questions, decided: both supplement shapes, wide (one coefficient column per non-reference class) and long (a class column), since the entry names real sources of each; the reference class and the sign convention are **required flags with no default** (`@placeholder-protects-decision`: a default would be silently right for one source); per allele counted or per genotype stays the author's statement, as in the drafter's additive mode, never inferred; RM611's append report covers the per-class rows, so it builds after RM611 and RM615) · **Owner** enricher (`prs_supplement_draft`) · *related* RM542, RM611, RM615, `@drafting-scaffold`, `@placeholder-protects-decision`
@@ -3534,78 +3016,23 @@ The drafter does not read long tables.
 
 **Residuals** RM660 (draft a class model from a long supplement, one class, variant and coefficient per row). The ENRICHER module-map row for wide class models was written in review.
 
-## RM621 — `conclusion_names_other_genotype` reads a genotype named as a comparison group ("compared with people who carry C/C") as text copied from that row: 24 of 24 false on a real module
 
-**Severity** low · **Status** open — **a patch, decided** (S234, just-module-creator for a module repository's seat, 2026-12-21; it only narrows a warning, measured to lose no real finding; no code added to `VALID_WARNING_CODES`, the text unchanged; built by the correspondence seat on `main`) · **Owner** compiler (`conclusion._named_genotypes`) · *related* RM279, RM308, RM474, `@warning-text-is-api`
 
-**The defect.** The rule (RM279) reports a register that names genotypes at its locus and never its own.
-A sentence naming the *baseline* a row's figure is measured against, *"Here you are compared with people who carry
-C/C; …"*, names another genotype by design, so 24 rows of one module that carry it deliberately all fired, and an
-author trusting the warning would delete the most careful sentence the module has. Reproduced at `main` 2a0ce6c6 on
-the reporter's smallest case (`rs4988235`, the `A/G` row naming `G/G`).
 
-**Built: a fifth exclusion, per token.** A genotype that comparison language (`compared with`/`to`, `relative to`,
-`versus`, `vs`, `than`) introduces earlier in its clause, within 64 characters (`_BASELINE_LOOKBACK`; the 24 of
-`_LOOKBACK` do not reach "compared with people who carry "), is never an *other* genotype. It still counts as the row
-naming **itself**: the first build dropped such tokens outright, and longevitymap `rs1800795`'s `C/C` row (*"rather
-than in CC homozygotes"*) then fired for the `GC` it also names, a finding nothing raised before. A copied sentence
-that also names a baseline still fires, listing only the copied genotype. `against` is left out: *"protects
-against"* introduces no comparison group.
 
-**Measured** over 874,939 rows (the 13 `reference_examples` tables and the nine v1 ports under
-`just-dna-lite/data/interim/v1_port_0_5`; the registry modules of RM279's 653,706 were not on this machine): the same
-10 findings before and after, RM279's ten real ones. Probes `s234/` in correspondence session b2b2c406's scratchpad.
 
-**Rejected.** The reporter's option 2 (skip the locus's most common or reference genotype) needs a frequency or `ref`
-the check does not have, and a copied sibling text naming the reference genotype would go quiet. Option 3 (a per-row
-opt-out recorded in the row) is a new column, minor-class, for a case the exclusion now covers.
 
-**Tests.** The reporter's sentence quiet and the copied-plus-baseline sentence naming only the copy, both red on
-2a0ce6c6; the longevitymap row quiet, which guards against the first build.
 
-## RM622 — `draft-model-terms` decodes a workbook supplement as UTF-8 text, so an `.xlsx` fails in the decoder ("can't decode byte 0xa6") instead of saying what the drafter reads
 
-**Severity** low · **Status** open — **a patch, decided** (S233, just-module-creator's tester, 2026-12-21; a specific refusal on a path that already fails, `@specific-rejection`; no name added; built by the correspondence seat on `main`) · **Owner** enricher (`prs_supplement_draft.draft_model_terms`) · *related* RM542, RM611, RM620, `@specific-rejection`
 
-**The defect.** `_read` opens any path not ending `.gz` as `utf-8-sig` text and sniffs the first line, so a workbook
-fails in the decoder (`DraftError: could not read supplement …: 'utf-8' codec can't decode byte 0xa6 …`) before the
-drafter's own "tab- or comma-delimited" message can speak. Neither `draft_model_terms`' docstring nor the CLI help
-named a format beyond "TSV or CSV". The reporter's tester fetched 12 supplement files across three papers today
-(Springer, Nature, BMC, Elsevier): all 12 workbooks.
 
-**Built: the reporter's (a) and (b) both.** Before decoding, the file's first eight bytes (decompressed for `.gz`)
-are compared with the ZIP signature (`.xlsx`, `.ods`) and the OLE2 signature (`.xls`); a match raises a `DraftError`
-naming the container and `_SUPPLEMENT_FORMAT` ("a UTF-8 tab- or comma-delimited text table, optionally gzipped"), and
-asks for the sheet to be exported. The bytes decide, never the suffix: a workbook saved as `.tsv` is still refused, and
-a text table whose first cell starts `PK` still drafts. The docstring, the CLI help and ENRICHER.md's drafter section
-say what is read. Reading a sheet ourselves is not built: the reporter did not ask, and it adds a dependency.
 
-**Tests.** A workbook of each container, under five suffixes (`.xlsx`, `.ods`, `.xls`, `.tsv`, `.csv.gz`), is refused
-naming its container and the format, without the decoder's words, writing nothing: 15 red on c0777e9d. A text table
-whose header starts `PK` still drafts (a guard, green on both).
 
-## RM623 — offline `lookup_variant` discards the bundle's local FASTA, so a dbSNP-history indel it could anchor reads "needs a reference anchor"
 
-**Severity** low · **Status** open — **a patch, decided** (S235, just-dna-registry's correspondence seat, 2026-12-21, found reading the code for its 0.39 integration ledger; candidate 2 adds no name and follows the pattern two passes already use; built by the correspondence seat on `main` at the lead's word, for 0.12.3) · **Owner** enricher (`lookup._check_rsid_currency`) · *related* RM504, RM523, RM525, RM528, RM529
 
-**The defect.** `lookup.py` (`_check_rsid_currency`, lines 651-653 at `main` f6b4373c, from RM528/RM529's 3232b268):
-`sequences = None if offline else getattr(clients.ensembl, "sequences", None)`, then `SequenceProxy(offline=offline)`
-when `None`. Under `offline` the bundle's source is never read, and the fresh offline proxy with the default seqrepo
-URI answers nothing (`sequences.py`, `proxy()` returns `None` when `offline and not local_fasta`). So a dbSNP-history
-replacement whose alleles are an indel gets `loci=None` and the hint says "`{rsid}`: dbSNP indel needs a reference
-anchor", even when the bundle's resolver carries a `fasta+file` proxy that could anchor it offline. Confirmed by
-reading; the reporter's reproduction is not yet run here.
 
-**Candidates.**
 
-1. **A `sequences=` parameter on `lookup_variant`**, meaning what it means on `enrich()` (RM523's shape). A new public
-   parameter: minor.
-2. **Recommended: keep the bundle's source through `sequences.held_by_one_run(…, offline=offline)`**, as
-   `assertions.py:193` and `pgx_draft.py:126` already do: an online FASTA proxy becomes `SequenceProxy(uri=<its fasta
-   uri>, offline=True)`, anything else the offline default. Offline stays network-free; online is unchanged. A patch.
 
-**Tests.** Offline, a bundle carrying a `fasta+file` proxy anchors a history indel (red today); with no bundle, or
-a seqrepo proxy, the "needs a reference anchor" finding stands; online unchanged.
 
 ## RM625 — the CPIC drafter writes only star, `Reference` and HGVS names, so a gene named otherwise (G6PD, CFTR) drafts nothing, and the skip says "legacy or alias names" of names that are neither
 
@@ -3705,52 +3132,6 @@ The interval is discarded after checking it. No authored column was added.
 
 **Residuals** none.
 
-## RM627 — `draft --supplement --column` can rebind a field but cannot leave one unread, so a header matching an alias (`Position` on another build) is always read
-
-**Severity** low · **Status** open — **a patch, decided: candidate 1** (sized by the pm 2026-12-22: an empty `--column FIELD=` turns a refusal into a meaning, and no name, option or signature moves, so it is patch-sized and goes into the next patch on `main` by omission; the build measures the half locus noted below) · proposed as a minor (a new meaning of the `--column` option, a CLI surface) (S240, just-module-creator, 2026-12-21, its F303; reproduced the same day) · **Owner** enricher (`prs_supplement_draft._columns`) · *related* RM239, `@specific-rejection`, `@published-identity-not-liftover`, `@old-assembly-vs-shift`
-
-**What happens.** A field the author does not name with `--column` is matched by `_ALIASES`, so a header `Position`
-binds `start` by itself. The override parser refuses an empty value (`not value.strip()`), and naming a header that is
-not there is refused as `missing start header`. So there is no way to say "read no start". A sheet whose coordinates
-are on another build (Cho 2024, PMID 38658550, Supplementary Data 3: 270 GRCh37 lead loci in a GRCh38 module) then
-stubs 267 rows `prs_supplement_locus_mismatch`, when drafting by rsID and letting resolution place each term is the
-repair `@published-identity-not-liftover` names. The author has to delete the columns from the file first.
-
-**Reproduced** at `main` 189866b8 on `_columns` with Cho's headers: by default `start` binds `Position`;
-`--column start=` is refused `expected one --column FIELD=HEADER per field`, and `--column start=nonexistent` is
-refused `missing start header`. Probes `s239_240/probe.py`, `probe2.py` in correspondence session f2af2639's
-scratchpad.
-
-**Seen beside it, not probed further.** `ModelTermRow` accepts an rsID with `start` and no `chrom`, and `Chromosome`
-matches no `chrom` alias, so on Cho's headers with no `--column` the drafter reads the GRCh37 `start` alone and
-`_draft_rows` writes it into the term. What the compile then does with that half locus is not measured here; the
-build that settles this item should check it, since unbinding `start` is exactly the author's way out of it.
-
-**Candidates.**
-
-1. **Recommended: `--column FIELD=` (an empty header) means the field is not read, by alias either** (the reporter's
-   smallest shape). Still refused: an unknown field, a field given twice, and the two required fields
-   (`effect_allele`, `coefficient`), with a message saying they are required. The result says which fields were left
-   unread, beside `columns dropped`. The Python API keeps its `column` sequence, so no signature moves.
-2. **`--ignore HEADER`.** Drawback: it names a header, not a field, so it needs a rule for a header an explicit
-   `--column` also names, and a second option for one concern.
-
-**Tests.** With `start=` given, a `Position` header binds nothing and appears among the dropped columns; `chrom=`
-and `start=` together draft Cho-shaped rows by rsID alone; `effect_allele=` and `coefficient=` are refused as
-required; `start=` given twice is refused; the default binding without the option is unchanged.
-
-**Built (2026-12-22, on the `main` branch).** `draft-model-terms --column FIELD=` skips an optional
-field even when aliases match. Whitespace alone also skips it. The report names these fields beside
-the dropped headers. No option, signature or public result field changed. With Cho’s headers and no
-override, the drafter still writes the rsID and `Position` as `start` with an empty `chrom`. Strict
-validation and compilation accept the row. A matching placement fills `chrom` in the artifact. Without
-resolution or with a conflicting start the row joins only by rsID, with a warning. A conflict also
-raises `positional_identity_contradicted`. Reverse restores the half coordinate in all three cases.
-The compiler was unchanged.
-
-**Residuals** RM632 (`positional_rows_unjoinable` blames multiple placements or an allele conflict even when the sole
-placement hosts the allele and only the authored `start` disagrees).
-
 ## RM628 — a consumer cannot read which release the Hub publishes for a pulled lane, and `verify_lane`'s "another release" is told from other `cannot_say` answers only by its wording
 
 **Severity** low · **Status** open — **a minor, decided: the even minor after 0.12 (0.14), candidate 1** (sized by the pm 2026-12-22: a new public name and a new closed field are a feature minor's; not a 0.12 integration defect, so 0.13 is not held for it; built on RM612's public `verify_lanes` from 0.13; the same-label rewrite is decided at the build, the pm's default its own `cause` member) · proposed (a new public function and a new field on `CacheFileVerification`) (S241, just-module-creator, 2026-12-22, its F304; reproduced the same day) · **Owner** enricher (`download._published_release_label`, `download._release_listing`, `download.CacheFileVerification`) · *related* RM612, RM420, RM541, RM378, `@warning-code-names-the-finding`, `@client-exception-contract`, `@unreachable-not-absent`
@@ -3810,131 +3191,26 @@ The CLI keeps its reasons and exit codes. No payload is downloaded or repaired o
 
 **Residuals** none
 
-## RM629 — the published enricher breaks on duckdb 2: every folded-key lookup is refused, and two damaged-file fallbacks crash
 
-**Severity** high · **Status** open — **a patch, decided, built** (the correspondence seat's duckdb 2 lock trial, 2026-12-22; the lambda half built by that seat, 5a4f4259, halves 2–4 by the lead, both on `main` for 0.12.3) · **Owner** enricher (`key_compare`, `parquet_reads.is_parquet_read_failure`, `resolver` RM344's open handler) · *related* RM344, RM343, RM430, RM454, `@hash-the-probe`, `@client-exception-contract`
 
-**What happens.** `just-dna-enricher` 0.12.1 declares `duckdb>=1.1.0` with no ceiling, so an install that is not
-locked, or a consumer's next `uv lock --upgrade` without a cap, takes duckdb 2.0.1 (on PyPI since 2026-11-20). On it:
 
-1. **Every folded or multi-member key compare is refused.** `key_compare.py:99` and `:149` build
-   `list_transform(..., member -> ...)` and `list_transform(..., ch -> ...)`; duckdb 2.0.1 raises
-   `BinderException: Deprecated lambda arrow (->) detected`. 191 of the suite's failures, across the remote keyed
-   lanes, drug labels, constraint, ClinVar drafting, PubMind, CPIC notation, the panel and the fact passes. The new
-   spelling `lambda x: ...` reads on 1.3.0 and later; 1.1.3 and 1.2.2 refuse it (`ParserException`, measured on
-   Python 3.12 wheels), so the fix raises the floor to `duckdb>=1.3.0`. Every consumer locks 1.5.6 today.
-2. **A damaged parquet is no longer recognised as one.** 2.0.1 raises an untyped `duckdb.Error` "Footer length
-   error in file '…'", which `parquet_reads.is_parquet_read_failure` (`parquet_reads.py:12`) does not list, so
-   `resolver._rsid_rows` (`resolver.py:1082`) and every `reading_snapshot` lane re-raise it instead of falling back
-   (`test_ensembl_rsid_index.py::test_an_index_that_cannot_be_read_is_no_answer_and_the_core_is_scanned[True]`).
-3. **RM344's fallback misses a damaged `.duckdb`.** `resolver.py:159` catches `duckdb.IOException`; 2.0.1 reports a
-   bad header checksum as an untyped `duckdb.Error` "Corrupt database file: computed checksum …", so the open crashes
-   where 1.x fell back to the parquet. The fixture `test_resolver_unreadable_db.py:29` asserts `IOException` and
-   errors at setup (5 tests). RM344's own case, a file a newer duckdb wrote, still raises `IOException` on 1.5.6.
-4. **Two tests only.** `test_corrupt_loci_snapshot.py:256` passes `COPY (… read_parquet(?)) TO ?` its parameters
-   destination first, which 1.x bound and 2.0 binds in textual order (no production `COPY … TO ?`, grepped over
-   `enricher/src`, `compiler/src`, `scripts`); `test_snapshot_columns.py:238` reuses a connection with a result still
-   open, which 2.0's streaming results refuse (`ResourceInUseException`).
 
-**Measured** on branch `correspondence/duckdb-2` (the lock moved to 2.0.1 alone, `uv lock --upgrade-package duckdb`,
-from `origin/main` 27a78ae6): the full suite 210 failed, 11001 passed, 157 skipped, 5 errors; with the two lambdas
-respelled, 9 remain, the four causes above. ruff, `ruff format --check`, the key type gate, CI's `httpfs` install and
-the strict docs build pass on 2.0.1. The duckdb ledger's 2026-11-20 verdict ("2.0.1 passes `enricher/tests` whole")
-predates both lambda sites, which came with 0.9 (0271891f, 2026-11-18, and 9a0f91a7, 2026-11-26, both on the 0.9
-branch then).
 
-**Repair.** Half 1 is mechanical: respell, raise the floor, a guard test refusing the arrow spelling in our SQL.
-Halves 2 and 3 widen what counts as a read failure: 2.0's untyped messages, keyed so that a foreign schema still
-passes through (`reading_snapshot`'s contract). Half 4 is the tests. Until 2 and 3 ship, an enricher that floors
-1.3.0 without a `<2` ceiling still crashes on a damaged file under 2.0; whether the next enricher patch carries a
-`duckdb<2` cap depends on whether it carries 2 and 3.
 
-**Built: halves 2–4 (2026-12-22, on `main`).** `is_parquet_read_failure` takes 2.0's untyped "Footer length error in
-file", and a new `is_database_open_failure` beside it takes either major's spelling of a bad block checksum
-(`IOException` on 1.x, the bare "Corrupt database file:" on 2.0.1, both measured); RM344's open in
-`resolver._select_reference` asks it and re-raises anything else. The two Hugging Face reads in `remote.py` caught
-`IOException`/`InvalidInputException` only, the same class of miss the entry did not list, and now go through
-`is_parquet_read_failure` too. A foreign schema is still a `BinderException` on both majors, so it still passes
-through. The two tests no longer depend on the major (no `COPY … TO ?`, a `DESCRIBE` fetched before reuse), and
-`test_duckdb_read_failures.py` holds both majors' spellings of each damage, since the suite runs one duckdb at a time.
-The whole enricher suite passes on 2.0.1 (6259 passed, 144 skipped, half 1 applied) and on 1.5.6. With both halves
-in, the next enricher patch needs no `duckdb<2` cap.
 
-## RM631 — gnomAD now answers a multi-allelic rsID with a pathless "Multiple variants found", so `resolve_rsids` raises and the whole batch is lost instead of rerouted
 
-**Severity** high · **Status** open — **a patch, decided, built** (S243, just-module-creator, 2026-12-22, building its RM176; reproduced live the same day; candidate 1, a defect against `resolve_rsids`' own docstring, built by the lead on `main` for 0.12.3) · **Owner** enricher (`gnomad._errors_by_alias`, `GnomadClient._post_batch`, `GnomadClient.resolve_rsids`) · *related* `@gnomad-rate-limits`, `@unreachable-not-absent`, `@answered-is-not-absent`
 
-**What happens.** gnomAD's GraphQL API now reports "Multiple variants found, query using variant ID to select one."
-with **no `path`**, beside a `null` node at the rsID's alias. `_errors_by_alias` (`enricher/src/just_dna_enricher/gnomad.py:219`)
-files a pathless error as fatal unless its text is an absence (`_ABSENCE_MESSAGES`, `:211`), so `_post_batch` (`:422`)
-raises `GnomadError` before `resolve_rsids` (`:443`) ever reads `_MULTIPLE_VARIANTS_RE`. The `variant_search` reroute
-its docstring promises never runs, and every other rsID of the batch (up to `batch_size`, 20) is lost with it. Callers
-see an outage: `model_frequencies` raises `FrequencyUnavailable("gnomAD could not place model terms: ...")`
-(`frequencies.py:258`), and the resolver chain's gnomAD link fails whole. No workaround: a one-rsID call for `rs334`
-raises too. The recorded fixture in `enricher/tests/test_gnomad.py` carries a `path`, which is what kept this green.
 
-**Reproduced** at 35193d67, live (gnomAD r4, 2026-12-22 ~03:00 UTC), probes `s243/probe{,2,3}.py` in session
-f161e7f0's scratchpad: `resolve_rsids(["rs334", "rs4988235"])` raises; `["rs4988235"]` alone resolves to
-`2-135851076-G-A`. A seven-rsID batch (`rs121913529`, `rs334`, an rsID gnomAD lacks, `rs1799945`, `rs28934578`,
-`rs121913530`, `rs63750447`) came back with four pathless errors in the order multiple, not found, multiple, multiple,
-and `null` at v0, v1, v2, v4. `rs334` is v1, yet the second error is the absence, so **the errors are not in alias
-order**. A `null` from an ambiguous rsID and a `null` from an absent one look the same. `variant_search` is unchanged:
-`rs334` gives `11-5227002-T-A` and `11-5227002-T-G`, and an absent rsID gives `[]`.
 
-**Candidates.**
 
-1. **Reroute every unanswered `null` node of a batch that carries a pathless "Multiple variants found"** (recommended).
-   `_post_batch` takes the messages a caller treats as per-subject when pathless (for `resolve_rsids` only,
-   `_MULTIPLE_VARIANTS_RE`; the frequency and constraint passes keep raising on it), and hands back whether one came.
-   `resolve_rsids` then sends every alias with a `null` node and no path error to `variant_search`. An absent rsID
-   costs one place in a batched search and comes back empty, so it still falls through to "not found". A patch: no
-   new public name, and the docstring's own promise is kept.
-2. **Match the message as an absence**, as `_ABSENCE_MESSAGES` does (the reporter's second suggestion). Refused: the
-   error never reaches `by_alias`, so `rs334` reads as absent and is never rerouted. That turns today's loud failure
-   into a silent `not_found`, which is worse.
-3. **Map the pathless errors to aliases by order** (the reporter's first suggestion). Refused: the probe above shows
-   the errors out of alias order.
-4. **Reroute every `null` node of every batch**, ambiguous or not. Simpler, but it costs one more paced request
-   whenever a batch holds an absence, which is most batches, against a 10-requests-per-minute limit. Kept as the
-   fallback if gnomAD stops sending the message at all.
 
-**Tests.** A recorded pathless reply (the seven-rsID payload above) through `resolve_rsids`, asserting the multi-allelic
-rsIDs are rerouted, the absent one is not in the result and not in `unanswered`, and the good ones are kept. Also a
-frequency batch with the same pathless message still raises.
 
-**Docs.** `@gnomad-rate-limits` in AGENT_NOTES.md (its "pathless ⇒ our bug, except absences" now has a second
-exception); ENRICHER.md's gnomAD section if it states the rule; CHANGELOG under the release that carries it;
-INTEGRATION_0_12.md's known issues until then.
 
-**Built: candidate 1 (2026-12-22, on `main`).** `_errors_by_alias` and `_post_batch` take `per_subject`, the
-pathless messages a caller reads as an answer, and hand them back instead of raising; only `resolve_rsids` names
-`_MULTIPLE_VARIANTS_RE`, and in a batch carrying it every `null` node with no error of its own joins the
-`variant_search` batch. Tested on the recorded payload reshaped as the live reply (pathless, the absence first):
-the multi-allelic rsID is rerouted and placed, the absent one is searched and stays out of the result and of
-`unanswered`, the answered one is kept; and a frequency batch with the same pathless message still raises. The
-first test fails on the old code with the reporter's `GnomadError`. AGENT_NOTES `@gnomad-rate-limits`, ENRICHER.md's
-gnomAD section and CLAUDE.md's line say the second exception.
 
-## RM632 — `positional_rows_unjoinable` blames "more than one locus or an allele the row contradicts" when the one placement hosts the allele and only the authored `start` disagrees
 
-**Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: the first patch after 0.13.0, the candidate; the code and its pinned fragment stay) · proposed (found by RM627's build, 2026-12-22, measuring the half locus a Cho-shaped supplement drafts) · **Owner** compiler (`compiler/positional.py`, the `positional_rows_unjoinable` detail) · *related* RM627, RM239, `@warning-text-is-api`, `@the-signal-may-already-be-firing-with-the-wrong-words`, `@old-assembly-vs-shift`
 
-**What happens.** A `model_terms.csv` row carrying an rsID and a `start` with no `chrom` (what `draft-model-terms`
-writes from a GRCh37 sheet with `Position` and an unaliased `Chromosome`) compiles. When `resolution.csv` places the
-rsID at one locus that hosts the row's allele but at another `start`, the row stays unplaced and joins by rsID only,
-and `positional_rows_unjoinable` gives as its reason "at more than one locus or at one the row's own allele
-contradicts". Neither is true: there is one locus and it hosts the allele; what disagrees is the authored coordinate,
-which `positional_identity_contradicted` also reports. The author is sent to look for a second placement or an allele
-error, when the repair is to drop or correct the coordinate (RM627's `--column start=`).
 
-**Measured** by RM627's Codex build on the metaPRS fixture, GRCh38, three cases: a matching placement fills `chrom`;
-no resolution leaves the half coordinate with the warning; a conflicting `start` raises both warnings with the reason
-above. Reverse restores the authored values in all three. Not yet reproduced by the lead outside that build.
 
-**Candidate.** Split the detail by the reason the compiler withheld: several loci; an allele the locus contradicts; a
-single hosting locus whose position disagrees with the authored one, the last naming the authored `start` and the
-placement. The warning code and its pinned fragment stay; only the detail sentence moves. To check at the build:
-whether the third reason is already decided elsewhere (the half-coordinate note) and only the wording lags.
 
 ## RM633 — `RsidStatus.live_asked` reads `True` for an rsID the answer store replayed, so a caller cannot tell a stored answer from a request that went out
 
@@ -3984,25 +3260,11 @@ an unknown source, as do history verdicts that replace the live classification. 
 
 
 
-## RM635 — `haplotype_site_without_ref` counts the haplotypes that omit a site over rows validation already rejected
 
-**Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: the first patch after 0.13.0; a corrected count in an existing sentence adds no surface; rejected rows leave the count) · proposed (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593
 
-RM593's warning names, per gene and reason, up to three sites whose `ref` the positional fill left empty, each with
-how many distinct haplotypes of the gene omit it. That count is taken over every authored `haplotypes.csv` row,
-including a row validation refused. A refused row has no standing in the artifact, so a count that includes it
-says the gene is less complete than what ships. Withhold such rows from the count (or name them apart), and test it
-with a module where one haplotype row fails validation.
 
-## RM636 — a haplotype site with no `ref` is silent when resolution was absent, disabled or skipped for another build
 
-**Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: the first patch after 0.13.0; the existing warn-only code fires in a case it missed, as RM596 did; one sentence per module where no fill ran, never one per site) · proposed (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593, `@unreachable-not-absent`
 
-RM593 warns `haplotype_site_without_ref` from the reasons the positional fill records. When no fill ran (no
-`resolution.csv` injected, `--no-resolve`, or a module on a build the resolution table does not cover), no reason is
-recorded and a haplotype site with an empty `ref` says nothing. An unread resolution table and a fill that ran and
-left `ref` empty are different states (nobody-asked is a third state beside asked-and-absent): record the first as
-its own reason so the site is still named, and test the three ways the fill can be skipped.
 
 ## RM637 — after reverse, a manual coordinate-only placement in `resolution.csv` cannot be told from RM601's copied haplotype ALTs, so the membership union withholds on both
 
@@ -4083,18 +3345,9 @@ by hand, and nothing checks them against the generated code: a field renamed ups
 the runtime check. Lift the `generated.*` override for the `.pyi` files. Test: mypy over `atlas_client` with the
 protocols removed.
 
-## RM645 — `test_group_requires_a_known_kind` compares `groups` and `group_kinds` in one chained `==`, two dicts of different value types
 
-**Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: a test only; rides with RM651) · proposed (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher tests (`test_prs_supplement_draft.py`) · *related* RM544, RM638
 
-**What happens.** `assert result.groups == result.group_kinds == {}` in `enricher/tests/test_prs_supplement_draft.py`
-compares `dict[str, list[str]]` with `dict[str, str]`, and mypy reports `comparison-overlap` when it reads the file.
-The assertion holds only because both are empty. It reads as "the two maps are equal", which is never what it means.
-Tests are outside `[tool.mypy] files`, so the gate is green. The finding shows only when a test file is checked by name.
 
-**The fix.** Two assertions, `result.groups == {}` and `result.group_kinds == {}`. The same sweep looks for other
-chained equalities across differently typed values in the enricher tests, which become reachable if the tests ever
-join mypy's scope.
 
 
 
@@ -4156,7 +3409,13 @@ registry measured, `lookup_variant(rsid=..., offline=True)` over the history lan
 sample, where a bare number now answers what its `rs`-prefixed spelling answers. Parts 2 and 3 stay open for 0.14.
 Part 1 ships in 0.13.0, whose cut took `main` in; the entry stays open for parts 2 and 3.
 
-**Residuals** none to file: parts 2 and 3 stay open in this entry for 0.14.
+**Built (2026-12-23, on the `0.14` branch).** Parts 2 and 3 declare the numeric rsID comparison for
+`merged.rs` and `unsupported.rs` in `KEY_COMPARES`. Each join uses its table's declaration and keeps
+the id as asked. Only digits after the optional prefix can match, so DuckDB cannot round a decimal
+into another id. The integration note gives the registry the exact comparison text. The comment at
+`REMOTE_LANES` explains why the lane stays local. This adds no remote route or snapshot change.
+
+**Residuals** none
 
 ## RM648 — a module has nowhere to state how heritable its trait is
 
@@ -4200,27 +3459,6 @@ artifact.
 **Downstream.** just-module-creator wraps it once it ships (`describe_table`, `describe_spec_file`, its `module-voice`
 skill); just-dna-lite's report draws it. Nothing waits on it meanwhile: the curators keep their own table.
 
-## RM649 — a consumer is told that phased calls settle an ambiguous diplotype, and they do so only inside one phase set
-
-**Severity** medium · **Status** open — **a patch, decided** (filed and sized by the pm 2026-12-23, from its phasing survey; the next patch on `main`) · **Owner** compiler (`table_checks`, the `diplotype_phase_ambiguous` text), docs (CONSUMING.md, USE_CASES.md) · *related* RM266, RM63, RM28, `@warning-text-is-api`
-
-**What happens.** `diplotype_phase_ambiguous` ends "A consumer with unphased calls must withhold rather than pick one; a
-phased consumer resolves it." A phased consumer resolves it only when every site that tells the two pairs apart lies in
-one phase set. A read-backed caller cuts a long gene into several sets. The calls then carry pipes, and which copy of the
-first set goes with which copy of the second is unknown. An app that follows the sentence picks one of two opposite
-conclusions. CONSUMING.md does not mention phase, and USE_CASES.md § 1c answers "No gap" from the `A|G` genotype form,
-which RM63 showed names no homolog.
-
-**The repair.** The warning's published phrases stay, and its last clause gains "where the sites share one phase set".
-CONSUMING.md gains a short section with the five rules of [VCF_PHASING](probes/VCF_PHASING.md) § 2, said for diplotypes:
-compare by haplotype name, `PSL` by name and `PS` by chromosome, set and slot, and withhold otherwise. USE_CASES.md's
-line says what is enabled (a diplotype table) and what the consumer must check.
-
-**Not taken.** A `requires_phase` column (refused at RM28: it restates what the tables determine). A check here: the
-compiler holds no calls.
-
-**Tests.** The warning still matches its published phrase and carries the new clause.
-
 ## RM650 — `content_signature` hashes a gene symbol as spelled, so two modules differing only by a gene's case differ in identity
 
 **Severity** low · **Status** open — **a minor, parked** (RM545's parked residual, filed as its own item at the 0.13.0 cut, 2026-12-23, on the pm's word) · **Owner** format, compiler · *related* RM545, RM543, D5, `@anything-keyed-is-normalized`
@@ -4233,25 +3471,6 @@ canonical spelling needs an HGNC symbol table, which the format tier does not ho
 **Parked until** either holds: an HGNC symbol table is readable without a network in the compile path, or a consumer
 reports two modules that differ only by a gene's case. Both can be met before this item ships: the first by a
 snapshot lane the compile path may read, the second by any report.
-
-## RM651 — one malformed leaf aborts a whole gnomAD or E-utilities call, a replayed seqrepo interval raises a bare `TypeError`, and a synonym's withhold costs a GET
-
-**Severity** low · **Status** open — **a patch, decided: 0.13.1** (0.13 review round 2's R2-A, R2-B and R2-C, placed by the pm 2026-12-23, 654181982: no wrong value is written, the failure is loud, and no real reply with such a leaf has been seen, so it does not reopen the cut) · **Owner** enricher (`gnomad`, `eutils`, `sequences`, `ensembl`) · *related* RM646, `@client-exception-contract`, `@unreachable-not-absent`
-
-**What happens.** RM646's round-1 repair (K1) reads every leaf of a reply. Where a client's call already aborted on any
-error, a leaf it now refuses throws away every other subject's good answer in the same call, earlier batches included:
-`gnomad.py:335` (a population `id` of null), `:674` (`ac` of `{}`), `:751` (a constraint `pli` of `{}`), and
-`eutils.summary_record` (`eutils.py:384` on replay, `:411` live). Re-run on acceb77f: a two-variant gnomAD batch with
-one `{"id": null}` raises `GnomadError` and the good variant is lost; `frequencies.py:317-320` then reports the whole
-pass as "gnomAD could not be reached" (R2-A). Round 1's C3 repair missed one replay site: `sequences.py:390` reads a
-stored seqrepo interval through `_text_cell`, so a stored `7` raises a bare `TypeError` (R2-B). In the Ensembl batch
-reader a record with a malformed `synonyms` list is withheld under its own name only, so an rsID reached through a
-synonym goes to a GET (R2-C, one extra request, no wrong answer).
-
-**The repair, decided.** Withhold per subject and raise only when nothing in the call was readable; the contract
-test's matrix gains rows holding one good and one bad subject, over live, replay and two batches, asserting the good
-one is still answered. The replay walk covers every `answers.read(` caller as one mechanism (R2-B). The synonym arm
-withholds under every name the record carries (R2-C); a non-record value going to GET stays as its docstring says.
 
 ## RM652 — a module cannot state its species, and any `genome_build` string compiles
 
@@ -4372,35 +3591,13 @@ floor. Parts 1 and 3 remain open for 0.16.
 
 **Residuals** none for part 2.
 
-## RM654 — `hint gene` and `hint trait` end in a traceback when their service is unreachable
 
-**Severity** low · **Status** open — **a patch, decided: 0.13.1** (sized by the pm 2026-12-23: with RM651) · proposed (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** enricher (`cli/lookup_commands.py`) · *related* `@client-exception-contract`, `@unreachable-not-absent`
 
-**What happens.** With HGNC unreachable (reproduced with `HTTPS_PROXY=http://127.0.0.1:9`), `just-dna-enricher hint
-gene MTHFR` prints a rich traceback ending `IdentifierUnavailable: https://rest.genenames.org/fetch/symbol/MTHFR could
-not be reached: [Errno 111] Connection refused`, exit 1. `hint trait EFO_0004340` does the same against OLS. The
-clients keep their contract (they raise the lane's `*Unavailable` type); the two commands never catch it, where
-`hint variant` and `hint citation` do and exit 1 with one line.
 
-**Fix.** Catch `IdentifierUnavailable` in both commands and exit 1 with one line naming the service and saying the
-answer is unknown, not that the symbol or term is retired. No `--offline`: there is no local HGNC or EFO table to
-answer from (RM650 parks the HGNC one), so an offline run could only say unknown. A test per command with a client
-that raises the lane's type.
 
-## RM655 — the two licence-roster warnings name `sources.csv` on a module whose roster is the deprecated `licensing.csv`
 
-**Severity** low · **Status** open — **a patch, decided: 0.13.1** (sized by the pm 2026-12-23: the codes stay; the changed text gets a CHANGELOG line, since a consumer greps it) · proposed (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** compiler (`compiler/manifest.py`) · *related* `@sidecar-name-and-place`, `@warning-text-is-api`
 
-**What happens.** A copy of `reference_examples/apoe_epsilon` (which keeps its roster in `licensing.csv`) with one
-unused `gnomad,frequency` row appended validates with `sources.csv declares 1 source(s) no table in this module uses:
-['gnomad']`. The module has no `sources.csv`; the author is sent to a file that is not there. The sibling
-`source_terms_unrecorded` ("sources.csv has no row for ...") spells the name the same way. No reference module fires
-either today, so nothing in the corpus showed it.
 
-**Fix.** Both messages name the file the roster was read from, resolved through `layout` as every sidecar's name is
-(`@sidecar-name-and-place`). The codes (`source_row_unused`, `source_terms_unrecorded`) do not change; the pinned
-phrases in COMPILER.md's catalogue and the tests keep their shape with the file name filled in. A test over both
-spellings for each warning.
 
 ## RM656 — `symbolic_deletion_spellable` reaches a host only as a log line, so a publisher on a server never sees it
 
@@ -4431,31 +3628,12 @@ was read, a candidate past its contig's end or over a non-ACGT base counting as 
 (the lead's review, 2026-12-23). The warning keeps its code, text and example limit. No authored allele,
 resolution row or manifest changes. The registry owns display on its check and publish reports.
 
-**Residuals** none.
 
-## RM657 — the offline currency line lists one source's release twice and does not say why
 
-**Severity** low · **Status** open — **a patch, decided: 0.13.1** (sized by the pm 2026-12-23: the changed text gets a CHANGELOG line) · proposed (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** enricher (`currency.unchecked_sentences`) · *related* `@warning-text-is-api`, `@write-the-sourcerow`
 
-**What happens.** `just-dna-enricher enrich <copy of hfe_hemochromatosis> --offline` reports `dataset currency: 5
-recorded release(s) unchecked (offline): clinvar clinvar_2026-06-27, clinvar clinvar_2026-06-27, ensembl ...`. The
-two clinvar entries are two legs, one per `sources.csv` row (`clinvar,resolution` and `clinvar,clin_sig_authority_call`),
-and `unchecked_sentences` prints each as `source recorded` without its layer, so the line reads as a duplicate. The
-same sentence goes into the verification record's `detail`.
 
-**Fix.** Name the layer in each entry (`clinvar/resolution clinvar_2026-06-27`); `DatasetCurrency.layer` is already
-there. The count stays per leg. A test with two layers of one source at one release.
 
-**Built (2026-12-23, on the `main` branch).** The CLI and verification `detail` show each unchecked
-release as `source/layer release`. Two ClinVar layers at one release still count as two legs.
-The comparison and the wording for superseded releases are unchanged. Eight committed examples
-still carry the old `detail` until re-enriched. They are `cpic_gene_pairs`, `cyp2c9_warfarin_grch37`,
-`hfe_hemochromatosis`, `hirisplex`, `metaprs_cad`, `mt_common_deletion`, `pathogenic_clinvar` and
-`pgx_slco1b1_simvastatin`. An offline run refreshes seven. In `pathogenic_clinvar` a skip preserves
-the previous comparison, so that example needs a fresh comparison. After re-enrichment the release
-sweep expects the new wording in `manifest.verification.checks` on recompile.
 
-**Residuals** none.
 
 ## RM658 — `check_variant_impact` with a threshold never says which side of it a variant falls on, and a refinement discards the Atlas's answer
 
@@ -4486,27 +3664,6 @@ about stays `straddles`, with the snapshot as its tier: unknown, never a side.
 **Downstream.** The registry reopens its Atlas leg on `/check?variant_impact=` once a refined variant carries its
 outcome.
 
-## RM659 — `enrich_expression`'s plan prices an inclusive window as `end - start` bases, one short, and a one-base window as free
-
-**Severity** low · **Status** open — **a patch, decided: 0.13.1** (built on main by the correspondence seat, a slip of one base with no surface change) (S255, just-module-creator's liaison, 2026-12-23, at v0.13.0) · **Owner** enricher (`expression`, `atlas_client`) · *related* RM610, RM566, `@start-1based`
-
-**Confirmed on main after 0.13.0.** `enrich_expression` sets `estimated_snvs = max(0, end - start) * SNVS_PER_BASE`, and
-`_cost_note` prints `querying {end - start} bp`. The query it prices asks `AtlasClient.iter_interval` for
-`_interval(chrom, start - 1, end)`: the 0-based half-open proto interval of the 1-based **inclusive** window, so
-`end - start + 1` bases. The walk's stop rule agrees (`last_position >= end`: the last base asked is `end`). The plan is
-one base short at every width, and a one-base window (`start == end`) plans 0 SNVs and 0 s for a query that runs. The
-reporter's HFE window 6:26092903-26092923 plans 60; the live Atlas answered 63 (their `assets/atlas_dry_run_queries_hfe`,
-2026-12-15). `score_interval`'s docstring says "every scored variant in `[start, end)`" beside "1-based VCF positions",
-which is the half-open reading the code does not implement; the test of the plan computed its expected value with the
-same `end - start`, so it could not see the defect.
-
-**Fix.** One width function, `end - start + 1`, read by the estimate and by the cost note; the docstring says
-`[start, end]`, both inclusive; the test derives the width from the interval the real client sends, and pins the
-one-base window at `SNVS_PER_BASE`. `estimated_snvs` and `estimated_seconds` move by one base's worth on every plan: a
-consumer pinning 60 for the reporter's window reads 63 (module-creator said it re-pins at the fix).
-
-**Built on main, 2026-12-23**, as above: the new test is red on the old code (60 against 63, 0 against 3).
-
 ## RM660 — `draft_model_terms` reads a class (multinomial) model only from a wide table; a supplement printing one class, variant and coefficient per row cannot be drafted
 
 **Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm 2026-12-24: nothing published waits on it, and the wide table covers the models drafted so far; RM620's residual, filed by the lead at its landing on 0.14, 2026-12-23) · **Owner** enricher (`draft_model_terms`, `draft-model-terms`) · *related* RM620, RM653, `@draft-appends`
@@ -4521,39 +3678,6 @@ before the drafter reads it, and the pivot is where a class or a sign gets lost.
 coefficient column and how an intercept row is marked; the drafter builds the same equations the wide mode builds,
 through the same checks, and refuses a class with no intercept row or a variant stated twice in one class. Tested
 with one model drafted from both shapes, asserting the two drafts equal.
-
-## RM661 — a scaffolded `identity` outcome carries a `conclusion` placeholder that protects no decision, so every author clears it by hand
-
-**Severity** low · **Status** open — **a patch, decided: 0.13.1** (sized by the pm 2026-12-24: the scaffold only; the lead, 2026-12-23, seen across RM620's and RM619's drafts) · **Owner** compiler (the scaffold), format (`@stub-cannot-compile`) · *related* RM542, RM619, RM620, `@placeholder-protects-decision`
-
-**What happens.** Since RM542 a drafted scored model's `identity` outcome row is written with a `conclusion`
-placeholder. A placeholder exists to protect a decision the author must make (`@placeholder-protects-decision`), but
-here there is none to make: a scored row forbids a finding, and RM619 already leaves the cell empty where it drafts the
-same row. So the placeholder only stops the module compiling until the author deletes it, the same edit every time.
-
-**Fix.** The scaffold leaves `conclusion` empty on an `identity` outcome of a scored model, as RM619's drafter does; a
-test drafts such a model and asserts it validates with no hand edit, and that a placeholder still appears wherever a
-conclusion is a real decision.
-
-## RM662 — two verification records publish findings with no `detail`, while the compile tells the author to read it
-
-**Severity** low · **Status** open — **a patch, decided: 0.13.1** (built on main by the correspondence seat: prose in an existing field, outside every signature) (S256, just-module-creator's liaison, 2026-12-23, at v0.13.0) · **Owner** enricher (`enrich.verification_records`, `alphagenome_check`) · *related* S70, RM658, `@dont-discard-computed`, `@warning-text-is-api`
-
-**Confirmed on main after 0.13.0.** The compiler's `verification_findings_recorded` warning says "Read the record's `detail`
-for which rows" for every check with findings. Of the `ran` records the enricher writes, two can carry findings with
-`detail` unset: `rsid_currency` (the online arm of `_verification_records`, which receives only a count) and
-`variant_impact` (`check_variant_impact`'s three `ran` calls). Every other `ran` record passes one (an AST walk over the
-tier: 28 of its 32 `ran` calls pass one). So the one sentence that sends an author to the record lands on `detail: null`. `_clin_sig_detail`'s
-docstring (S70) says `rsid_currency` was exempt because its verdict is stamped on `resolution.csv`'s rows; but the
-record publishes and `resolution.csv` is a sidecar a reader of the artifact may not open, and the warning does not say
-so. The reporter reproduced it three times (module-creator's `assets/dbsnp_withdrawn_rsid`, F315).
-
-**Fix.** Each record names its rows through `verification.examples`, grouped by what to do about them: `rsid_currency`
-by dbSNP's state (`merged` with the surviving id, `withdrawn`, `absent`) or, for a live id with a warning, by its warning
-code; `variant_impact` by the finding's `kind`. An AST walk asserts every `ran` call in the enricher passes `detail=`,
-so a third record cannot reopen it. `detail` is prose outside every signature, so no digest moves: a patch.
-
-**Built on main, 2026-12-23**, as above: the AST guard is red on the old code (four `ran` calls without `detail`).
 
 ## RM663 — twelve of the phase rule's seventeen test cases are reconstructed, not the probe's own
 
@@ -4570,25 +3694,6 @@ probe's 12, so the "0 of 17" in § 2 is not yet a claim the suite holds.
 and compare them with the test's. Where one differs, add the probe's case beside the reconstructed one, its expected
 answer the one the probe wrote first, and say in § 2 which cases the suite carries. If they cannot be recovered, say
 so in § 2 ("the suite's 12 others are reconstructed") and close this as that.
-
-## RM664 — a module compiled with an injected authority key gets a signature its own reverse does not reproduce
-
-**Severity** medium · **Status** open — **a patch, decided: 0.13.1** (sized by the pm 2026-12-24: no published module is known to carry an authority key beside a non-default build; the sweep names any that moves; RM652's residual, the lead, 2026-12-23: a defect against `content_signature`'s own "a registry strip does not change it") · **Owner** compiler (`compile_module`, `load.content_signature`) · *related* RM652, RM241
-
-**What happens.** `compile_module(..., authority_keys=...)` strips the registry-owned keys (`namespace`, ...) from
-`module_spec.yaml`'s `module:` block before it validates, but the signature it stamps comes from
-`content_signature(spec_dir)`, which reads the file again without the strip. That read fails on the key, so the
-signature falls back to the format's defaults: build `GRCh38`, the default `curator`/`method`. Reverse writes the
-stripped spec back with its real build and defaults, and the recompile hashes those. Probed on `main` at 53161a43:
-`reference_examples/grch37_build` with `module.namespace: curator`, compiled with `authority_keys={"namespace"}`,
-reversed and recompiled: `content_signature` differs between the two laps, `artifact.digest` does not. Only a module
-whose YAML carries an authority key **and** a non-default build or defaults is reached; the rest hash the same either
-way. RM652 (on `0.14`) keeps the fallback for a module stating no species, so no published signature moves there, and
-hashes a species-stating module from the stripped config.
-
-**Fix.** Hash the config the compile validated (RM652's `_signature_for_config`) on every path, and drop the
-fallback branch in `compile_module`. That moves the stamped signature of the modules above to the value their reverse
-already reproduces; the patch's sweep names them, and the round-trip gate gets the probe above as a test.
 
 ## RM665 — a plan without an Atlas client raises after pricing the interval, so the estimate it computed is lost
 
@@ -4679,6 +3784,277 @@ write, naming the species and the source. The gate reads the stated species only
 - `enrich` over a non-human module declines the human links by name and writes no resolution row, as it does off GRCh38.
 - The refusal has a type of its own, so a host can tell it from an outage.
 - **Rejected:** a warning beside the rows. The rows are wrong, and a consumer joins on the gene symbol.
+
+## RM668 — `check_variant_impact` asks the Atlas with no `declared_use`, while ENRICHER's check table says an undeclared run asks nothing
+
+**Severity** low · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: reading (b); a residual of RM658's build, filed by the lead 2026-12-24; the pm sizes it and picks the reading) · **Owner** enricher (`alphagenome_check.check_variant_impact`, `alphagenome check`) · *related* RM658, RM193, `@declared-use-third-axis`, `@acquisition-gate-is-not-a-read-gate`, `@pgx-research-only`
+
+**What is wrong, read on 0.14 at RM658's build.** `check_variant_impact` takes no `declared_use`, and with `threshold`
+set and a client present it asks the Atlas for every straddling allele. ENRICHER.md's check table says of this row
+"non-commercial, so an undeclared run asks nothing". The two have disagreed since 0.7. RM658 now returns the Atlas's
+PHRED to the caller on `VariantImpactResult.sides`; its entry said `declared_use` decides whether that number
+travels, and the build added no gate, since the function has no `declared_use` to read.
+
+**Two readings, each with a cost.** (a) The code is right, the table wrong: the caller asks with their own Atlas key
+under the Atlas's terms, and the answer reaches only them; correct the sentence. Cost: the one non-commercial fetch in
+the tier that no `declared_use` gates. (b) The table is right: add `declared_use` (tri-state) and ask the Atlas only
+under a declared non-commercial use, leaving each straddling allele `straddles` at the snapshot tier with a
+could-not-ask reason otherwise. Cost: an existing caller who sets a threshold and declares nothing stops getting
+refinements (the registry's `/check?variant_impact=` leg among them) until it declares.
+
+**Decided, the pm (2026-12-24): (b).** The Atlas's other pass, `enrich_expression`, already gates on `declared_use`
+(`expression.py`), and one source may not have two rules; the table has promised it since 0.7. `declared_use` goes through
+`effective_declared_use`, so a module whose licence row records a non-commercial use needs no new flag, and `alphagenome
+check` takes `--use`. A declared commercial use refuses, as it does there. An undeclared run still compares against the
+local AVI scores: only the Atlas question is skipped, with its reason. It lands before the 0.14 cut, so RM658's numbers never
+ship ungated, and INTEGRATION_0_14 tells the registry its leg must pass a use. Rejected: (a), which would make this the
+tier's one non-commercial fetch with no gate.
+
+**Residuals** none yet.
+
+## RM669 — a haplotype cannot state "either base here", so the CPIC drafter drops CPIC's ambiguity positions and a matcher reads them as reference
+
+**Severity** medium · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: candidate 1; S259, just-module-creator's liaison on its issue #19, 2026-12-24, at v0.13.0; the pm sizes) · **Owner** format (`pgx.HaplotypeRow`, a new optional table), enricher (`cpic` drafter) · *related* RM70, RM5, `@non-nucleotide-spelling`, `@unreachable-not-absent`
+
+**Confirmed on the cached CPIC snapshot** (`/just-dna-cache/cpic`, `allele_definitions.parquet`, 3,160 rows): CPIC
+writes an IUPAC code for a position that is *consistent with this allele either way* at **53 positions in 21
+haplotypes of 5 genes** (CYP2D6 44 positions in 15 haplotypes, CYP2C19 5 in 3, SLCO1B1 2 in 1, CYP2B6 and CYP2C9 one
+each), counted with `cpic.unusable_allele_reason(...) == "ambiguity"`. CYP2C19 `*2` is `rs4244285 A` plus
+`rs12769205`, `rs58973490`, `rs3758581` all `R`, while `*1`, `*10` to `*17` carry `rs3758581 G`; SLCO1B1 `*45` is
+`rs71581941 T` plus `rs2306283 R` and `rs4149056 Y`, the statin-myopathy variant. The drafter skips each such row and
+reports it (rightly: one `R` is not two defining variants), so the module carries nothing there, and the one convention a
+matcher has for an unlisted site is reference (just-dna-lite's `_allele_at`; `requires_callable`'s description: "an
+uncalled position is taken as reference"). "Either base" is published as "the reference base".
+
+**This is not the IUPAC-in-`alts` idea the 0.6 idea-book rejected** (FAQ: "Can `alts` accept IUPAC ambiguity
+codes"): that probe found zero codes in variant records' REF/ALT and named sequence and genotype contexts as where
+codes live. A star allele's *definition* is a third context, and it is instantiated: CPIC publishes 53. Decoding a code
+at the drafter, at transcription, is the site that entry calls legitimate.
+
+**No authored row can say it today**: `HaplotypeRow.allele` is required and holds one defining allele; a concrete base
+is wrong (`*2` with `rs3758581 G` stops matching every A/A and A/G person it matches now), and absence means reference.
+
+Candidates:
+
+1. **A new optional table of open positions** (`haplotype_open_positions.csv`, name to settle): one row per
+   (haplotype, position) with `haplotype_name`, `gene`, `rsid` or `chrom`+`start`, and `allowed`, the plain bases CPIC's
+   code stands for, canonical order (D5), at least two. The CPIC drafter writes it where it skips today, decoding the
+   code there. A matcher contract beside `requires_callable`'s: a listed open position constrains nothing for that
+   haplotype. A cross-check refuses a position that is both a defining row and an open position of one haplotype.
+   Old readers never read the new table, so they keep today's answer and none gets a worse one. Cost: a new table kind
+   and a second place a haplotype's definition lives. **Recommended.**
+2. **Widen `HaplotypeRow.allele` to IUPAC codes on that model only, read as "any of".** Cost: a 0.13 reader compares
+   `R` literally, never finds it in a genotype and stops calling that haplotype for everyone (CYP2C19 `*2` lost): a
+   silent wrong answer, worse than today's. It also reverses the FAQ's grammar answer for one column. Named to be refused.
+3. **A boolean column on `HaplotypeRow` marking the row open**, `allele` carrying the code. Cost: the same old-reader
+   failure as 2, since `allele` still carries a code an old reader matches literally, and it loses the base set.
+
+The matching half is the consumer's (just-dna-lite); module-creator hands it to them. Docs half: SCHEMAS.md's haplotype
+section, TABLES.md, the CPIC drafter's docstring (its "will never be expressible" becomes "a row of the open-positions
+table").
+
+**Decided, the pm (2026-12-24): candidate 1, in 0.14.** A new table kind is a high price here, paid because the two cheaper
+shapes make an old reader answer worse, and because today's answer is wrong in ordinary use: a CYP2C19 `*2` carrier with
+`rs3758581 G` can go uncalled. The table is optional and written by the drafter; an author rarely types one. It lands before
+RM266, whose phase-confusable pairs are computed from the haplotype definitions and must read an open position as no
+constraint. INTEGRATION_0_14 states the matcher's half: without reading the table, a consumer keeps today's answer.
+
+## RM670 — the supplement search reads text, CSV, TSV, XLSX and text-layer PDFs only, so a quote in a scanned page, a Word file or a nested archive stays unsettled
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM496 half 2's build, filed by the lead 2026-12-24; the pm sizes it) · **Owner** enricher (`literature`, the supplements extra) · *related* RM496, `@quote-attestation`, `@unreachable-not-absent`
+
+**What is missing, read on 0.14 at RM496 half 2's review round 1.** The supplement search reads UTF-8 text, CSV, TSV,
+XLSX and PDFs with a text layer. Every other file is reported unread with its reason, so the article stays `fulltext`
+and its misses stay unsettled: this is withholding, not a wrong answer. Two classes stay unread today: (1) PDF pages
+with no text layer (scanned supplements), which would need OCR; (2) Word documents, older and macro-enabled
+spreadsheets, images, and archives nested inside an archive.
+
+**Each needs its own runtime dependency and its own licence read**, and each widens the optional extra. Measure how often
+each class blocks a settled miss on a real module's citations before picking any.
+
+**Residuals** none yet.
+
+## RM671 — the supplement search's two retrieval routes are verified against recorded fixtures only, never a live response
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM496 half 2's build, filed by the lead 2026-12-24; the pm sizes it, and whether it holds the 0.14 cut) · **Owner** enricher (`literature`, `epmc`) · *related* RM496, `@probe-the-real-file`, `@network-tests-optin`
+
+**What is unverified.** RM496 half 2 fetches supplements by two routes: Europe PMC's `supplementaryFiles` archive for an
+open-access article, and a preprint's listed `type=FILE` entries. Both were built and tested against offline fixtures
+(the recorded search, JATS and preprint metadata). Neither was checked against a live response, because the sandbox
+has no network. A live response may differ from the recorded one (a redirect, a media type, an empty archive, a
+listing shape) in a way that turns every search into an unread file.
+
+**Direction.** One `@pytest.mark.network` test per route, against an article known to carry a supplement, asserting
+that the files are listed, fetched within the cap and searched. A route that answers differently gets its fix in the
+same item.
+
+**Residuals** none yet.
+
+## RM672 — no tool writes the licence row the Atlas passes read a declared use from, and the one expression writes is on another layer
+
+**Severity** medium · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: both readers look at the layer `expression` writes; found by the review of RM668's build, filed by the lead 2026-12-24) · **Owner** enricher (`expression`, `alphagenome_check`, `licensing`) · *related* RM668, RM658, `@write-the-sourcerow`, `@declared-use-third-axis`, `@a-hosts-terms-are-not-its-contents-terms`
+
+**What is wrong.** Since RM668, `alphagenome check` reads a declared use from `--use` or from the module's
+`alphagenome_atlas` licence row, through the same resolver `expression` uses, and both passes read that row at layer
+`annotation`. But `expression.SOURCE_LAYER` is `expression_effect`, so the row `expression` writes is never the one
+either pass reads: on a module holding it the resolver answers `unstated`, and the check reports the use as
+undeclared. No tool writes an `alphagenome_atlas,annotation` row at all; RM668's licence-row test writes one by hand.
+So the licence-row half of RM668's declaration ("needs no new flag", the pm's reading (b)) is reachable by no tool
+path, only `--use` is.
+
+**Why a plain fix is not obvious.** A faithful `annotation` row for the Atlas would carry `commercial_use=false`, and
+`taints_commercial_use` would then mark a module that used only the AVI scores (the one commercially usable Atlas
+artifact, `docs/probes/ALPHAGENOME_ATLAS.md` § 2.6) unsellable. Writing a row for a source a run did not contribute
+breaks the converse of `@write-the-sourcerow`, and the orphan check cannot see it.
+
+**Decided, the pm (2026-12-24): the readers move, and no row is added.** The artifacts are already told apart by source
+name: the AVI scores are `alphagenome_avi`, and `alphagenome_atlas` names only the non-commercial Atlas, whose one writer
+is `expression`, at `expression_effect`. So both readers (`enrich_expression` and `check_variant_impact`) look for the
+declaration at `expression.SOURCE_LAYER` first, then at `annotation`, where a row written by hand is honoured today and
+stays honoured. Run on `main` with a licence file holding the row `expression` writes: the resolver answers `unstated` at
+its default layer and `non_commercial` at `expression_effect`. It also ends a fault `expression` has alone: a second run
+without `--use` skips as undeclared over the row its first run wrote. `taints_commercial_use` is untouched, since it reads
+`annotation` rows only and none is written, and the check still writes no licence row.
+
+**Test.** A module filled by `expression` under `--use non-commercial` resolves the declared use from the written row in a
+second `expression` run and in `alphagenome check`, both without `--use`; a module holding only an `alphagenome_avi` row
+stays undeclared; an explicit `--use` still outranks the file. The docs RM668 reworded to name `--use` alone say the row
+works too. It lands before the 0.14 cut, with RM668 or right after it, and does not hold RM668's acceptance.
+
+**Rejected:** an `annotation` row for the Atlas, which would mark an AVI-only module unsellable for a source that
+contributed nothing to it.
+
+**Residuals** none yet.
+
+## RM673 — a ClinPGx carrier row drafted at a mirrored site compiles unplaced under `--strict` once its placement witness is gone
+
+**Severity** high · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: lands with RM533, a compiler warning and a strict `enrich` refusal; found by the review of RM533's round 3, filed by the lead 2026-12-24) · **Owner** enricher (`clinpgx_draft`, `enrich`, `placement_witness`) · *related* RM533, RM536, RM449, `@hosting-tri-state`, `@unreachable-not-absent`
+
+**What is wrong.** RM533 drafts ClinPGx's F508del-spelled carrier rows at the 13 rsIDs where an insertion of the same
+bases is filed at the same position only when the placement witness (RM536) says `same_event` on the deletion. That
+holds at draft time only. Drafting appends and never removes, so a carrier row drafted under one witness outlives it:
+an `enrich` run without the ClinVar and ClinVar-GKM lanes (another machine, lanes not provisioned), a release that
+withdraws the witnessing record, or one that adds the insertion's second ALT (rs746071566, where both loci would then
+read `same_event` and RM449 keeps both) leaves `resolution.csv` with no verdict at the site, and `compile --strict`
+succeeds with every row unplaced.
+
+**Reproduced** (the review, `p13_noenrichwit.log`, on `clinpgx_2026-08-05`, `ensembl-variation-2026_07_13-vep116.0`,
+`clinvar_2026-12-08`, `clinvar_gkm_2026-11-29`): drafted with the witnesses, 30 carrier rows at four sites; `enrich
+--offline` with both witness caches pointed at absent directories; `compile --strict` passes, all 61 rows without
+`chrom`/`start`/`ref`, rs113993960 `A/A` ×7 among them. The only signal is the generic "61 of 61 row(s) have no
+chrom+start" line, naming neither the carriers nor the mirrored sites.
+
+**Why it matters.** It is the danger the pm's conditions on RM533 name: an unplaced homozygous carrier row (`A/A`) has
+no `ref`, so a consumer's position join keeps it and its fallback on rsID and genotype matches a non-carrier's `0/0`.
+
+**What a fix has to say.** `enrich` holds the Ensembl snapshot and so can tell a mirrored site; the compiler cannot
+(validation ceiling). A finding at `enrich`, escalating under `strict`, for a `pharm_variants` row at an rsID with a
+mirrored insertion and deletion that `resolution.csv` leaves unplaced, naming the sites and the remedy (run `enrich`
+with the witness lanes), is the shape the review proposed. Not yet designed: whether the finding reads the genotype
+(only a homozygous row equal to the insertion locus's `ref/ref` is the danger) or every row at such a site.
+
+**Decided, the pm (2026-12-24): 0.14, with RM533, and it blocks the cut.** RM533 is what puts these rows into modules, so
+0.14 may not ship them with a guard that ends at the draft. If this is not green when everything else is, the four
+mirrored sites leave the drafter (their rows skip, with the reason) and the cut goes ahead without them.
+
+**The compiler can see it, against what is said above.** An `enrich` run with no witness still files both loci of a
+mirrored site in `resolution.csv` (`p13_noenrichwit`: rs113993960 at `A>ATCT` and at `ATCT>A`, no verdict on either), so
+the finding needs no reference. Checked on that run's own files: the rule below names 15 homozygous rows (rs113993960
+`A/A` ×7, rs28363170 `T/T` ×4, rs746071566 `A/A` ×3, rs56392308 `C/C` ×1) and the 15 heterozygous rows beside them,
+which are the 30 carrier rows and nothing else of the table's 61.
+
+1. **The rule, one predicate in the compiler tier.** A `pharm_variants` row left unplaced after the positional fill, whose
+   rsID has an insertion and a deletion of the same strings at one position (per ALT), and whose genotype is spelled
+   wholly in those strings. Homozygous for the insertion's `ref` is the danger: a person without the deletion reads the
+   same there. The heterozygous one reads the same for either event.
+2. **`validate` and `compile` warn in both modes**, under a warning code of its own, naming the rsIDs, the genotypes and
+   the row counts, and saying what goes wrong: matched on rsID and genotype, a non-carrier reads as homozygous for the
+   deletion. The code is in the manifest, where a consumer or a registry can act on it. No `strict` refusal here: a module
+   that compiles strict today must keep doing so within the major (Principle 3).
+3. **`enrich` reports the same finding, and under `strict` refuses**, committing nothing, since the run that loses the
+   placement is the one that can be repaired. The remedy it names: run with the witness lanes; where they were asked and
+   answered `unplaced`, author the event's own `chrom`, `start`, `ref` and `alts`, or remove the rows.
+4. **Tests:** the reproduction above, red before; the witnessed run raises nothing; a multi-ALT insertion locus
+   (rs746071566) is caught; an authored coordinate clears it; reverse and recompile raise the same finding.
+5. INTEGRATION_0_14 names the new code among the old-reader breaks, and RM533's known issue points at it.
+
+**Rejected:** documentation alone, since the harm is a wrong statement about a person and the generic line names neither
+the rows nor the sites; and a finding in `enrich` alone, since the module may be compiled on a machine that never ran it.
+
+## RM674 — the placement witness judges a multi-ALT mirror locus whole, so a swapped allele both witnesses hold reads `unplaced`
+
+**Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm 2026-12-24: 0.16, allele-level verdicts; found by the review of RM533's round 3, filed by the lead 2026-12-24) · **Owner** enricher (`placement_witness.compare_placements`, RM449's settle) · *related* RM533, RM536, RM449, `@hosting-tri-state`
+
+**What is wrong.** At rs746071566 ClinVar and ClinVar-GKM both hold `13:48037782 AGGAGTC>A` and `A>AGGAGTC`, so the
+witnesses place both events. Ensembl's insertion locus is `A>AGGAGTC,AGGAGTCGGAGTC`, and its second ALT is witnessed
+by nothing, so the locus verdict is `unplaced`. RM533's drafter reads the mirror's locus verdict and drafts the site as
+if the deletion alone were witnessed; RM449's settle at compile reads locus verdicts too, so both agree and all nine
+compiled rows land on the deletion. The rows are placed correctly today, but only because of an unwitnessed second
+ALT: the "same_event on both" arm cannot fire when the mirror sits on a multi-ALT locus.
+
+**The repair proposed.** Judge the swapped allele itself, splitting the mirror locus per ALT inside
+`compare_placements`, so every reader (the drafter and the settle) gets an allele-level verdict from one rule. RM533
+keeps the locus reading and says so (round 4: "the deletion's locus is `same_event` and the insertion's is not").
+Measured on the four snapshots RM533 names: the per-ALT reading would refuse rs746071566 and draft 3 of the 13 sites.
+
+**Decided, the pm (2026-12-24): 0.16.** The compiled rows are right today, each placed on the deletion with its `ref`, and
+RM673 covers the case where a later witness release leaves them unplaced. The per-ALT split changes a verdict every reader
+of `compare_placements` shares, so it gets its own measurement over the whole snapshot, not a late round of 0.14.
+
+## RM675 — an `overrides.csv` row naming a table deliberately outside the overlay gets the generic "must be one of" refusal
+
+**Severity** low · **Status** open — **a minor, decided: 0.15** (sized by the pm 2026-12-24: the fix minor, nothing waits on it; a new public registry; found by the review of RM609's round 2, filed by the lead 2026-12-24) · **Owner** format (`just_dna_format.overrides`) · *related* RM609, `@specific-rejection`, `@overlay-not-inside`
+
+**What is wrong.** Three derived tables are kept out of `OVERRIDABLE_TABLES` on purpose: `clin_sig_authority_calls.csv`,
+`ld_pairs.csv` and, from RM609's round 2 on the `0.14` branch, `gwas_summary_stats.csv`. Each has its reason, but only in
+comments beside the registry (`overrides.py`), in the docs and in a hand-kept test set. An author who writes an overlay
+row naming one of them gets the same refusal as a misspelled table ("table must be one of […]"), which reads as a typo
+and says nothing about why the table is not the author's to correct. A generic rejection is a dead end where a specific
+one is a fix (`@specific-rejection`). The class predates RM609.
+
+**The repair proposed.** A registry of the tables deliberately outside the overlay, table → reason (shaped like
+`vocab.RESERVED_NAME_REASONS`), read by the `table` validator so such a row is refused with its reason; a test that the
+registry is disjoint from `OVERRIDABLE_TABLES` and that every derived table is in exactly one of the two, so the next
+derived table forces the decision. The comments beside `OVERRIDABLE_TABLES` move into the registry's reasons.
+
+## RM676 — SCHEMAS says a `jdf1` coefficient is in "canonical decimal form", and the bytes hash Python's float repr
+
+**Severity** medium · **Status** open — **a patch**, decided: 0.13.1 if it lands before that cut, else the next patch (sized by the pm 2026-12-24) · **Owner** docs (`SCHEMAS.md`, the `pgs.scoring_digest` paragraph), schema tests · *related* RM551, `@anything-keyed-is-normalized`
+
+**What is wrong.** `pgs.scoring_digest` renders a coefficient through `keys.render`, which is `json.dumps` of the float: 0
+and -0 give `0.0`, 1 gives `1.0`, 0.00001 gives `1e-05`, 1e16 gives `1e+16` (run 2026-12-24). SCHEMAS says only "numbers
+in canonical decimal form", which a reader takes as `0`, `1` and `0.00001`. A second implementation written from that
+sentence gets another digest for every score with a whole-number or very small weight. The pm made the same mistake
+giving just-prs a vector, and corrected it the same hour (just-prs is about to publish the digest, its B3).
+
+**Direction.** Say how each slot is written (`start` a plain integer, the coefficient Python's float repr, with those five
+examples) and print the pinned vector's exact bytes beside its digest. A test reads the bytes out of SCHEMAS and hashes
+them with plain SHA-256 to `EXPECTED`, so the page cannot drift. The digest does not change: `jdf1` is frozen, and
+published pins stand.
+
+**Built (2026-12-24, on the `main` branch, by the lead).** The `pgs.scoring_digest` paragraph says the chromosome folds
+(`chr15` is `15`), `start` is a plain integer and the coefficient is Python's float repr, with the five examples (0 and
+-0 `0.0`, 1 `1.0`, 0.50 `0.5`, 0.00001 `1e-05`, 1e16 `1e+16`), each checked against `render(row_key(...))` on the
+model. It prints the pinned vector's bytes in a marked block beside the digest.
+`test_schemas_prints_the_vector_bytes_that_hash_to_the_pin` hashes that block with plain SHA-256 to `EXPECTED`. With
+the coefficient spelled `0` on the page, the test goes red. No code or digest moves.
+
+**Residuals** none.
+
+## RM677 — the enricher's compiler-private import guard sees only `from … import _x`
+
+**Severity** low · **Status** open — **a minor, proposed** (the round-6 review of RM533, F2, 2026-12-24; RM533's residual, on the `0.14` branch; the pm sizes it) · **Owner** enricher tests (`test_clinpgx_f508del.py::test_enricher_imports_no_compiler_privates`) · *related* RM533, RM673, `@roster-is-as-wide-as-the-tables-it-reads`
+
+**What is missing.** RM533's round 6 added an AST walk asserting that `enricher/src` imports no compiler private. It reads
+`from just_dna_compiler… import _x` only. Attribute access on an imported compiler module (`positional._unplaced_mirrored_genotypes`)
+and a private segment in the module path (`just_dna_compiler.compiler._x`) pass it. The review proved the walk fails on the import
+shapes it covers (a plain, an aliased and a function-local `from … import _x`) and passes on the two it does not. No instance exists
+today, so nothing is wrong now; the guard is narrower than its name.
+
+**Direction.** Widen the walk to `ast.Attribute` reads whose value is a name bound to a `just_dna_compiler` module and whose attribute
+starts with `_`, and to any imported module path with a `_`-prefixed segment; prove each arm red on a scratch copy, as the review did.
+
+**Residuals** none yet.
 
 # Not format scope
 

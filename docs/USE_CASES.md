@@ -100,9 +100,10 @@ token, `<CNV:TR:30>` included (see §3b; RM5, shipped).
   `requires_callable` as a tri-state `VariantRow` column in 0.4, `callable_from` in 0.5 — and 0.7
   widened the first to `haplotypes.csv` and `pharm_variants.csv`, the other two tables that name a
   locus, so a star-allele module can state the assumption its sources make in prose `→ RM70`.
-- **Phasing-aware panels:** **ENABLED** — the `phased` flag + the phased genotype form `A|G` (0.3
-  item 5b) already let a runner do cis/trans for compound-het and star-allele phasing (`*2x2/*4` vs
-  `*2/*4x2`). No gap.
+- **Phasing-aware panels:** **ENABLED** — a diplotype table can give different conclusions for
+  cis and trans. **CONSUMER-SIDE** — check that the distinguishing sites share a phase set and
+  [compare haplotype names](CONSUMING.md#choosing-between-diplotypes). A phased `A|G` preserves
+  order at one site. Withhold the choice if the calls leave the relationship between sites unknown.
 - **Trio / multi-sample (Mendelian / de-novo assertions):** **CONSUMER-SIDE** — VCF is natively
   multi-sample; the assertion runner is a consumer. An optional declarative *inheritance-expectation*
   field on a panel row would let the module carry the assertion as data rather than consumer lore —

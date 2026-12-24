@@ -57,6 +57,7 @@ from just_dna_enricher.net import (
     _json_text,
     _log_give_up,
     _log_retry,
+    _service_gate,
     attempt_floor,
     retry_if_transient,
 )
@@ -121,9 +122,9 @@ class OverlapFeature(TypedDict):
 class Grch37Client(Withholding):
     """Paced, retrying access to the GRCh37 REST service. Every read is three-valued.
 
-    Hold one per session, the way `LookupClients` says to: the `PacingGate` state and the connection
-    pool are both thrown away by a client built per question, and the gate is what keeps a panel-sized
-    run inside Ensembl's published budget.
+    Hold one per session, the way `LookupClients` says to, to keep the connection pool. Even a client
+    built per question now shares the host's default `PacingGate`, which keeps a panel-sized run
+    inside Ensembl's published budget.
     """
 
     settings: Grch37Settings = field(default_factory=Grch37Settings)
@@ -154,7 +155,7 @@ class Grch37Client(Withholding):
 
     def _pace(self) -> PacingGate:
         if self.gate is None:
-            self.gate = PacingGate(interval=self.settings.interval)
+            self.gate = _service_gate(httpx.URL(self.settings.endpoint).host, self.settings.interval)
         return self.gate
 
     def _http(self) -> httpx.Client:

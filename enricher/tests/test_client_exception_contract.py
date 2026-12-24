@@ -38,18 +38,20 @@ import pytest
 from just_dna_enricher import cpic, grch37, gwas, identifiers, literature, litvar, net, pgs, remote, strchive
 from just_dna_enricher.answer_store import AnswerStore, SourceAnswers, answer_run
 from just_dna_enricher.civic_api import CivicApiClient, CivicApiError, CivicApiRetired, CivicApiUnavailable
+from just_dna_enricher.cli import app
 from just_dna_enricher.clingen_allele import ClingenAlleleClient
 from just_dna_enricher.clinvar_gkm import ClinVarGkmClient, ClinVarGkmError, ClinVarGkmRetired
 from just_dna_enricher.cpic import CpicClient, CpicError, CpicRetired
 from just_dna_enricher.currency import ClinVarReleaseClient, ReleaseRetired, ReleaseUnavailable
 from just_dna_enricher.ensembl import EnsemblResolver, EnsemblSettings
 from just_dna_enricher.eutils import EutilsClient, EutilsError, EutilsRetired, EutilsSettings
+from just_dna_enricher.frequencies import FrequencyUnavailable, enrich_frequencies
 from just_dna_enricher.gnomad import GnomadClient, GnomadError, GnomadRetired, GnomadSettings
 from just_dna_enricher.grch37 import Grch37Client
 from just_dna_enricher.gwas import GwasCatalogClient, GwasError, GwasRetired
 from just_dna_enricher.identifiers import IdentifierRetired, IdentifierUnavailable, OntologyClient
 from just_dna_enricher.ipd_imgt_hla_build import DEFAULT_PIN, IpdHlaClient, IpdHlaRetired, IpdHlaUnavailable
-from just_dna_enricher.ld_pairs import LdClient, LdError, LdRetired
+from just_dna_enricher.ld_pairs import LD_MIN_INTERVAL, LdClient, LdError, LdRetired
 from just_dna_enricher.literature import (
     CrossrefClient,
     EuropePmcClient,
@@ -62,13 +64,17 @@ from just_dna_enricher.literature import (
 from just_dna_enricher.litvar import LitvarClient, LitvarError, LitvarRetired, LitvarUnavailable
 from just_dna_enricher.net import PacingGate, could_not_ask_reason
 from just_dna_enricher.pgs import PgsCatalogClient, PgsCatalogRetired, PgsCatalogUnavailable
+from just_dna_enricher.pgx_draft import _reference_reader
 from just_dna_enricher.pharmvar import PharmVarClient, PharmVarError, PharmVarRetired
 from just_dna_enricher.remote import RemoteSnapshots, SnapshotRouteRetired, SnapshotRouteUnavailable
+from just_dna_enricher.sequences import DEFAULT_SEQREPO_URI, SequenceProxy, _grch38_window
 from just_dna_enricher.strchive import StrchiveError, load_strchive_catalogue
+from just_dna_enricher.verification import DETAIL_LIMIT, examples
 from just_dna_format.vrs import refget_accession
 from tenacity import BaseRetrying, RetryCallState
+from typer.testing import CliRunner
 
-from enricher.tests.test_answer_store import _BUILD
+from enricher.tests.test_answer_store import _BUILD, _SUMMARIES
 from enricher.tests.test_ensembl_indel_anchor import _INSERTION, _read_base
 from enricher.tests.test_ensembl_rest_batch import _RECORDS
 from enricher.tests.test_grch37 import _BRAF_OVERLAP
@@ -1075,16 +1081,10 @@ _SHAPE_SITES = {
     "LdError": {"ld_pairs.LdClient.release", "ld_pairs.LdClient.pairwise"},
     "EutilsError": {
         "eutils.EutilsClient._get",
-        "eutils.EutilsClient.esummary_answers.summary_record",
         "eutils.EutilsClient.esummary_answers",
         "eutils._invalid_uid_envelope",
     },
-    "GnomadError": {
-        "gnomad.GnomadClient._post",
-        "gnomad.GnomadClient.resolve_rsids",
-        "gnomad.GnomadClient.fetch_frequencies",
-        "gnomad.GnomadClient.fetch_gene_constraint",
-    },
+    "GnomadError": {"gnomad.GnomadClient._post"},
     "GwasError": {
         "gwas.GwasCatalogClient._get",
         "gwas.GwasCatalogClient.association_pages",
@@ -1126,7 +1126,9 @@ _SHAPE_SITES = {
         "literature.CrossrefClient._registered_elsewhere",
     },
     "return ''": {"litvar._detail"},
+    "_UnreadableStoredInterval": {"sequences.SequenceProxy._subsequence"},
     "return None": {
+        "eutils.EutilsClient.esummary_answers.summary_record",
         "remote._ProxyReply._withheld_unless_text",
         "remote._ProxyReply._withheld_unless_bool",
         "remote._error_code",
@@ -1139,7 +1141,13 @@ _SHAPE_SITES = {
         "ensembl.ensembl_data_release",
         "strchive._evidence_by_locus",
     },
-    "continue": {"literature.PmcIdConverterClient.resolve", "ensembl._batch_records"},
+    "continue": {
+        "literature.PmcIdConverterClient.resolve",
+        "ensembl._batch_records",
+        "gnomad.GnomadClient.resolve_rsids",
+        "gnomad.GnomadClient.fetch_frequencies",
+        "gnomad.GnomadClient.fetch_gene_constraint",
+    },
     "result = AlleleIdentity(caid=caid, outcome='unchecked')": {"clingen_allele.ClingenAlleleClient.resolve"},
 }
 
@@ -1934,3 +1942,226 @@ def test_an_unreadable_refusal_withholds_its_detail(value: object) -> None:
             grch37._keep_missing_region(answers, "region", [], httpx.Response(400, json={"error": value}))
             is None
         )
+
+
+@pytest.mark.parametrize("batch_size", [1, 2])
+@pytest.mark.parametrize("case", ["population", "count", "fallback", "gene", "variant", "search"])
+def test_gnomad_keeps_readable_subjects(case: str, batch_size: int, tmp_path: Path) -> None:
+    payload = _fixture("gnomad_gene_constraint_payload" if case == "gene" else "gnomad_v4.1_variant_payload")
+    if not isinstance(payload, dict):
+        pytest.fail("Expected a gnomAD reply")
+    data = payload["data"]
+    first, second = ("v0", "v1") if case == "gene" else ("mthfr", "sickle")
+    good, bad = data[first], data[second]
+    path = "variant_id"
+    replacement: object = {}
+    if case == "gene":
+        path = "gnomad_constraint.pli"
+    elif case == "population":
+        path, replacement = "joint.populations.0.id", None
+    elif case == "count":
+        path = "joint.populations.0.ac"
+    elif case == "fallback":
+        bad["joint"].pop("populations")
+        path = "joint.ac"
+    broken, _ = _swap(bad, path, replacement)
+    nodes = [good, None if case == "search" else broken]
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        if b"variant_search" in request.content:
+            return httpx.Response(200, json={"data": {"v0": [broken]}})
+        batch = nodes[:batch_size]
+        del nodes[:batch_size]
+        reply: dict[str, object] = {"data": {f"v{i}": v for i, v in enumerate(batch)}}
+        if None in batch:
+            reply["errors"] = [{"message": "Multiple variants found"}]
+        return httpx.Response(200, json=reply)
+
+    client = GnomadClient(settings=GnomadSettings(batch_size=batch_size), gate=_instant_gate())
+    with httpx.Client(transport=httpx.MockTransport(serve)) as http:
+        client._client = http
+        if case == "gene":
+            kept, withheld = good["symbol"], bad["symbol"]
+            metrics = client.fetch_gene_constraint([kept, withheld])
+            assert {k: row["pli"] for k, row in metrics.items()} == {kept: good["gnomad_constraint"]["pli"]}
+        elif case in {"variant", "search"}:
+            kept, withheld = good["rsids"][0], bad["rsids"][0]
+            loci = client.resolve_rsids([kept, withheld])
+            assert set(loci) == {kept}
+            assert {row["start"] for row in loci[kept]} == {int(good["variant_id"].split("-")[1])}
+        else:
+            kept, withheld = good["variant_id"], bad["variant_id"]
+            variants = ["rsid,genotype,state,conclusion"]
+            resolution = ["variant_key,rsid,chrom,start,ref,alts,genome_build,locus_index,source,status"]
+            for node in (good, bad):
+                chrom, pos, ref, alt = node["variant_id"].split("-")
+                rsid = node["rsids"][0]
+                variants.append(f"{rsid},{ref}/{alt},risk,c")
+                resolution.append(f"{rsid},{rsid},{chrom},{pos},{ref},{alt},GRCh38,0,ensembl-rest,resolved")
+            (tmp_path / "variants.csv").write_text("\n".join(variants))
+            (tmp_path / "resolution.csv").write_text("\n".join(resolution))
+            result = enrich_frequencies(tmp_path, client=client, write=False)
+            assert set(result.covered) == {good["vrs"]["_id"]}
+            assert set(result.unanswered) == {bad["vrs"]["_id"]}
+            assert result.missing == []
+            assert {row.variant_key for row in result.rows} == {good["vrs"]["_id"]}
+        assert client.unanswered == {withheld: net.UNREACHABLE}
+
+
+@pytest.mark.parametrize("db,field", [("snp", "snp_id"), ("pubmed", "title")])
+@pytest.mark.parametrize("mode", ["live", "two batches", "replay", "bad stored", "good stored"])
+def test_esummary_keeps_readable_subjects(db: str, field: str, mode: str, tmp_path: Path) -> None:
+    records = _SUMMARIES[db]
+    good, bad = records["uids"][:2]
+    broken = dict(records[bad], **{field: {}})
+    nodes = {good: records[good], bad: broken}
+    release = _BUILD[db][0]
+    store = AnswerStore(tmp_path / "answers.sqlite")
+    saved = {"replay": [good, bad], "bad stored": [bad], "good stored": [good]}.get(mode, [])
+    asked: list[list[str]] = []
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("einfo.fcgi"):
+            return httpx.Response(200, json={"einforesult": {"dbinfo": [{"dbbuild": release}]}})
+        batch = request.url.params["id"].split(",")
+        asked.append(batch)
+        return httpx.Response(200, json={"result": {"uids": batch, **{k: nodes[k] for k in batch}}})
+
+    settings = EutilsSettings(batch_size=1 if mode == "two batches" else 2)
+    source = f"{settings.base_url.rstrip('/')}?db={db}"
+    store.write(source, release, {uid: (nodes[uid], False) for uid in saved})
+    with answer_run(store), httpx.Client(transport=httpx.MockTransport(serve)) as http:
+        client = EutilsClient(settings=settings, gate=_instant_gate(), _client=http)
+        assert client.esummary(db, [good, bad]) == {good: records[good]}
+        live = [uid for uid in nodes if uid not in saved]
+        assert asked == ([[good], [bad]] if mode == "two batches" else [live] if live else [])
+        assert set(store.read(source, release, list(nodes))) == {good, *saved}
+        with pytest.raises(EutilsError) as caught:
+            client.esummary(db, [bad])
+        _check_shape_cause(caught.value, field)
+
+
+@pytest.mark.parametrize("caller", ["reader", "window", "pgx"])
+def test_seqrepo_withholds_unreadable_stored_interval(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, caller: str
+) -> None:
+    chrom, pos = _INSERTION["seq_region_name"], _INSERTION["end"]
+    accession = refget_accession(chrom)
+    assert accession is not None
+    store = AnswerStore(tmp_path / "answers.sqlite")
+    interval = f"{pos - 1}:{pos}"
+    store.write(DEFAULT_SEQREPO_URI, accession, {interval: (7, False)})
+    sequences = SequenceProxy(uri=DEFAULT_SEQREPO_URI)
+    with answer_run(store):
+        if caller == "reader":
+            assert sequences.subsequence(accession, pos - 1, pos) is None
+        elif caller == "window":
+            assert _grch38_window(sequences.subsequence)(chrom, pos, pos) is None
+        else:
+            assert _reference_reader(sequences, offline=False)(chrom, pos, pos) is None
+    assert f"Unreadable seqrepo interval {interval}" in caplog.text
+    assert "stored sequence text" in caplog.text
+
+
+@pytest.mark.parametrize("key", ["rs2228145", "rs8192284"])
+@pytest.mark.parametrize("direct", [False, True])
+def test_malformed_synonyms_withhold_every_name_but_non_records_need_get(key: str, direct: bool) -> None:
+    name, other = "rs2228145", "rs429358"
+    record = net._json_object(deepcopy(_RECORDS[name]))
+    synonyms = net._json_array(record["synonyms"], expected="synonyms")
+    alias = net._json_text(synonyms[0], expected="alias", nullable=False)
+    synonyms.insert(0, {})
+    if direct:
+        synonyms.append(other)
+    calls: list[httpx.Request] = []
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if request.method == "POST":
+            return httpx.Response(200, json={key: record, other: _RECORDS[other] if direct else []})
+        return httpx.Response(200, json=_RECORDS[other])
+
+    with httpx.Client(transport=httpx.MockTransport(serve)) as http:
+        resolver = EnsemblResolver(gate=_instant_gate(), _client=http)
+        answers = dict(resolver.resolve_rsids_batched([name, alias, other]))
+    assert answers[name] == (None, None)
+    assert answers[alias] == (None, None)
+    assert answers[other][1] == "ensembl-rest"
+    assert [r.url.path.split("/")[-1] for r in calls if r.method == "GET"] == ([] if direct else [other])
+
+
+def test_ensembl_default_gates_are_shared_per_service() -> None:
+    assert EnsemblSettings().interval == LD_MIN_INTERVAL, "RM419: different intervals split the shared gate"
+    gate = EnsemblResolver().gate
+    assert gate is not None and LdClient().gate is gate
+    assert EnsemblResolver().gate is gate
+    old = Grch37Client().gate
+    assert old is not None and old is not gate and Grch37Client().gate is old
+
+
+@pytest.mark.parametrize("command,subject", [("gene", "MTHFR"), ("trait", "EFO_0004340")])
+def test_unavailable_hint(command: str, subject: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    def unavailable(self: OntologyClient, value: str) -> None:
+        raise IdentifierUnavailable("HTTP 410 Gone")
+
+    monkeypatch.setattr(OntologyClient, command, unavailable)
+    result = CliRunner().invoke(app, ["hint", command, subject])
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    if command == "gene":
+        assert result.stderr.splitlines() == [
+            "HGNC could not be asked. Gene status is unknown. (HTTP 410 Gone)"
+        ]
+    else:
+        assert result.stderr.splitlines() == [
+            "OLS4 could not be asked. Trait status is unknown. (HTTP 410 Gone)"
+        ]
+
+
+def test_a_readable_absence_survives_a_bad_gnomad_record() -> None:
+    client = GnomadClient(gate=_instant_gate())
+    calls: list[httpx.Request] = []
+    body = b'{"data":{"v0":{"variant_id":{}},"v1":null}}'
+    with httpx.Client(transport=httpx.MockTransport(_once(body, calls))) as http:
+        client._client = http
+        assert client.resolve_rsids(["rs334", "rs2000000000"]) == {}
+        assert client.unanswered == {"rs334": net.UNREACHABLE}
+
+
+def test_frequency_withholds_show_bounded_examples(caplog: pytest.LogCaptureFixture) -> None:
+    spec = Path(__file__).resolve().parents[2] / "reference_examples" / "hfe_hemochromatosis"
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        query = json.loads(request.content)["query"]
+        aliases = [line.split(":")[0] for line in query.splitlines() if "variant(variantId:" in line]
+        data = {alias: {"joint": {"ac": {}, "an": 1}} for alias in aliases}
+        return httpx.Response(200, json={"data": {**data, aliases[0]: None}})
+
+    with httpx.Client(transport=httpx.MockTransport(serve)) as http:
+        client = GnomadClient(gate=_instant_gate(), _client=http)
+        result = enrich_frequencies(spec, client=client, write=False)
+        with pytest.raises(FrequencyUnavailable) as caught:
+            enrich_frequencies(spec, mode="strict", client=client, write=False)
+    assert len(result.unanswered) > DETAIL_LIMIT
+    assert "strict frequency enrichment: gnomAD answered" in str(caught.value)
+    for text in (caplog.text, str(caught.value)):
+        assert f"gnomAD answered {len(result.unanswered)} allele(s)" in text
+        assert examples(result.unanswered) in text
+        assert result.unanswered[-1] not in text
+
+
+def test_ensembl_withholds_an_anchor_with_a_corrupt_seqrepo_interval(tmp_path: Path) -> None:
+    accession = refget_accession(_INSERTION["seq_region_name"])
+    assert accession is not None
+    pos = _INSERTION["end"]
+    store = AnswerStore(tmp_path / "answers.sqlite")
+    store.write(DEFAULT_SEQREPO_URI, accession, {f"{pos - 1}:{pos}": (7, False)})
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/info/data"):
+            return httpx.Response(200, json={"releases": [116]})
+        return httpx.Response(200, json={"mappings": [_INSERTION]})
+
+    with answer_run(store), httpx.Client(transport=httpx.MockTransport(serve)) as http:
+        resolver = EnsemblResolver(gate=_instant_gate(), _client=http)
+        assert resolver.resolve_rsid("rs8176719") == (None, "ensembl-rest")
