@@ -32,8 +32,9 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   - **RM678 (0.13.2, main)** Codex build running: `.worktrees/0132-rm678`, out `data/interim/codex-out/0132-rm678`.
   - **Sized by the pm 2026-12-24 (821cc4f0):** RM671 0.14 and **holds the cut** (one live run per supplement route,
     after rm496 lands); RM663 0.14, tests only; RM670 0.16.
-  - **014-pgs accepting** (0.14 with rm594 merged in at 8df9fa68, touched tests 323 green, pushed). If green: land, then
-    merge origin/0.14 into the next branch before its acceptance, never after.
+  - **014-rm652 accepting** (started ~13:40 UTC, after d923fe36). Then rm667, then **014-pgs run 2**: run 1 was red on
+    three registry misses, all its own, fixed in 6b8a92c4 (pgs_mirror in ENRICHER's module map and error roster, the
+    roster's parser learns `Unreachable`, the retry roster gains `PgsMirrorClient._request`).
   - **Precheck 2026-12-24** (`data/interim/precheck-014/`): guard tests and lint/format/keytypes/mypy green on all
     eleven queued branches before rm594 landed.
   - **014-rm652**: merged and fixed (5cce8eb7: the species authority-key test pins RM664's rule;
@@ -48,7 +49,7 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   the `builds` watcher says when one ends). Land 014-* on 0.14 with `.claude/land-build.sh WT TARGET_WT MSGFILE
   PATH...`; ff `.worktrees/014` to `origin/0.14` first, push `git push origin HEAD:0.14`; rerun the merge's touched
   tests to a file, test `$?`, push. Main is in 0.14 (f4df93f4); merge it again only if main moves.
-  Order: 014-pgs, **014-rm652, 014-rm667** (moved up 13:15 UTC: just-dna-lite waits on both for its species work;
+  Order: **014-rm652, 014-rm667**, 014-pgs (run 2) (moved up 13:15 UTC: just-dna-lite waits on both for its species work;
   ETAs given to correspondence in 654690959: rm652 ~15:30, rm667 ~17:30 UTC; post the 0.14 commit to start from
   once both land), 014-rm642 (1eecb11a), 014-rm665 (c4899e76), 014-rm496,
   014-rm658 + RM668 from `build/014-rm668`, 014-rm625, 014-rm609, 014-rm672 right after rm668, then 014-rm533.
