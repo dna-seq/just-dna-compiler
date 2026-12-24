@@ -4892,6 +4892,22 @@ Measured on the four snapshots RM533 names: the per-ALT reading would refuse rs7
 RM673 covers the case where a later witness release leaves them unplaced. The per-ALT split changes a verdict every reader
 of `compare_placements` shares, so it gets its own measurement over the whole snapshot, not a late round of 0.14.
 
+## RM675 — an `overrides.csv` row naming a table deliberately outside the overlay gets the generic "must be one of" refusal
+
+**Severity** low · **Status** open — **a minor, unsized: for the pm** (a new public registry; found by the review of RM609's round 2, filed by the lead 2026-12-24) · **Owner** format (`just_dna_format.overrides`) · *related* RM609, `@specific-rejection`, `@overlay-not-inside`
+
+**What is wrong.** Three derived tables are kept out of `OVERRIDABLE_TABLES` on purpose: `clin_sig_authority_calls.csv`,
+`ld_pairs.csv` and, from RM609's round 2 on the `0.14` branch, `gwas_summary_stats.csv`. Each has its reason, but only in
+comments beside the registry (`overrides.py`), in the docs and in a hand-kept test set. An author who writes an overlay
+row naming one of them gets the same refusal as a misspelled table ("table must be one of […]"), which reads as a typo
+and says nothing about why the table is not the author's to correct. A generic rejection is a dead end where a specific
+one is a fix (`@specific-rejection`). The class predates RM609.
+
+**The repair proposed.** A registry of the tables deliberately outside the overlay, table → reason (shaped like
+`vocab.RESERVED_NAME_REASONS`), read by the `table` validator so such a row is refused with its reason; a test that the
+registry is disjoint from `OVERRIDABLE_TABLES` and that every derived table is in exactly one of the two, so the next
+derived table forces the decision. The comments beside `OVERRIDABLE_TABLES` move into the registry's reasons.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
