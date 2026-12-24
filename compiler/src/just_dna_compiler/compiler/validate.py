@@ -68,7 +68,13 @@ from just_dna_compiler.compiler.fact_checks import (
     _cross_check_opentargets,
     _cross_check_resolution,
 )
-from just_dna_compiler.compiler.load import _cells_as_loaded, _load_csv_rows, _load_yaml, load_authored_table
+from just_dna_compiler.compiler.load import (
+    _cells_as_loaded,
+    _load_csv_rows,
+    _load_yaml,
+    load_authored_table,
+    surplus_cells,
+)
 from just_dna_compiler.compiler.manifest import (
     _check_declared_license_agrees,
     _check_license_gate,
@@ -353,6 +359,8 @@ def _authored_contig_errors(path: Path, *, genome_build: str) -> list[str]:
     errors: list[str] = []
     with path.open(encoding="utf-8", newline="") as stream:
         for line, raw in enumerate(csv.DictReader(stream), start=2):
+            if surplus_cells(raw):
+                continue
             cell = _cells_as_loaded(raw).get("chrom")
             if fold_chrom(cell) not in ASSEMBLY_CONTIGS:
                 continue
@@ -481,14 +489,13 @@ def _validate_spec(
                 if taxon is not None
                 else "Add the NCBI taxon id of your organism."
             )
-            all_warnings.append(
-                CodedWarning(
-                    "missing_species",
-                    f"module_spec.yaml: missing species. {advice} "
-                    "If the module was closed, run 'close' again after the edit. "
-                    "A module published before 0.14 needs no edit because it already reads as human.",
-                )
+            message = (
+                f"module_spec.yaml: missing species. {advice} "
+                "If the module was closed, run 'close' again after the edit."
             )
+            if taxon == 9606:
+                message += " A module published before 0.14 needs no edit because it already reads as human."
+            all_warnings.append(CodedWarning("missing_species", message))
         if "genome_build" not in config.model_fields_set:
             all_warnings.append(
                 CodedWarning(

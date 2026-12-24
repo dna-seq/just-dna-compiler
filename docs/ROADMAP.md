@@ -4343,17 +4343,22 @@ and label. Reverse preserves both. Under D31, `module_species` reports a stated 
 then 9606 for an absent or pre-0.14 compiler stamp, then a known assembly's id, else unknown.
 The signature omits exactly the human id and the label. Validate and compile refuse a
 taxon conflict and warn for an unknown build or either missing key. The scaffold and all
-reference examples state both keys. Reclosing the examples dropped checks over their
-previous bytes. The examples kept their signatures and parquets. This adds no verification
-of the label against the taxon and no resolution beyond GRCh38.
+reference examples state both keys. The [online re-run](https://github.com/dna-seq/just-dna-compiler/commit/7ce00525)
+repeated the checks and closed the examples again. The sidecar refresh changed some
+artifact digests and preserved the content signatures. Comparing recorded placements
+still needs a run with `--rederive`. This adds no verification of the label against the
+taxon and no resolution beyond GRCh38.
 
-Pre-release stamps count as their release. An unreadable stamp is quoted in full.
+Only `module_species` counts pre-release stamps as their release. Release comparisons
+refuse them. An unreadable stamp is quoted in full.
 The unknown-build warning lists every spelling and suggests a case match first.
 An unknown assembly supplies no suggested taxon id.
 
 **Built (2026-12-23, on the `0.14` branch).** For known and unknown builds, `missing_species`
-now tells authors to run `close` again after adding the key to a closed module. Modules
-published before 0.14 already read as human and need no edit. The closure rules are unchanged.
+now tells authors to run `close` again after adding the key to a closed module. Only a
+known human build gets the reminder that a pre-0.14 module already reads as human and
+needs no edit. The closure rules are unchanged. The contig check shares the loader's
+surplus-cell guard so a shifted row gets just the loader's diagnosis.
 
 **Residuals** RM664 (injected authority keys)
 

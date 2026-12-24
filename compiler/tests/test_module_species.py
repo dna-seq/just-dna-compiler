@@ -141,9 +141,10 @@ def test_missing_species_advises_when_to_close_again(tmp_path: Path, build: str,
     )
     expected = (
         f"module_spec.yaml: missing species. {advice} "
-        "If the module was closed, run 'close' again after the edit. "
-        "A module published before 0.14 needs no edit because it already reads as human."
+        "If the module was closed, run 'close' again after the edit."
     )
+    if build == "GRCh37":
+        expected += " A module published before 0.14 needs no edit because it already reads as human."
     checked = validate_spec(spec, strict=strict)
     compiled = compile_module(spec, tmp_path / "out", strict=strict)
     assert checked.valid and compiled.success, (checked.errors, compiled.errors)
@@ -276,12 +277,15 @@ def test_species_precedence(compiled_example: ModuleManifest, version: str | Non
 
 
 @pytest.mark.parametrize("suffix", ["a1", "b2", "rc1", ".dev2", "rc1.dev2"])
-def test_prerelease_uses_its_release(compiled_example: ModuleManifest, suffix: str) -> None:
+def test_only_species_uses_the_release_of_a_prerelease(compiled_example: ModuleManifest, suffix: str) -> None:
     module = compiled_example.model_copy(deep=True, update={"genome_build": "CanFam3.1", "species": None})
     stamp = f"just-dna-compiler 0.14.0{suffix}"
     module.compilation.compiler_version = stamp
-    assert manifest.module_species(module).source == "genome_build"
-    assert release_version(stamp) == "0.14.0"
+    answer = manifest.module_species(module)
+    assert (answer.species, answer.source) == (spelling.ASSEMBLIES[module.genome_build].taxon, "genome_build")
+    with pytest.raises(ValueError) as caught:
+        release_version(stamp)
+    assert repr(stamp) in str(caught.value)
 
 
 @pytest.mark.parametrize(
@@ -424,6 +428,19 @@ def test_resolved_foreign_contig_has_no_authored_chrom_to_quote(tmp_path: Path) 
         e.startswith("variants.csv: chrom must be one of 1-22, X, Y, MT, got: '30'. A 'chr'/'CHR' prefix")
         for e in validation.errors
     )
+
+
+def test_shifted_row_has_only_the_loaders_diagnosis(tmp_path: Path) -> None:
+    spec = _spec(tmp_path / "spec", genome_build="GRCh38")
+    path = spec / "variants.csv"
+    header, first, *rest = path.read_text().splitlines()
+    assert header.startswith("chrom,")
+    path.write_text("\n".join([header, f"30,{first}", *rest]) + "\n")
+    errors = validate_spec(spec).errors
+    assert errors == compile_module(spec, tmp_path / "out").errors
+    (diagnosis,) = [error for error in errors if error.startswith("variants.csv line 2")]
+    assert "more values than header columns" in diagnosis
+    assert "check for a shifted or extra column" in diagnosis
 
 
 def test_build_error_survives_another_error_on_the_same_row(tmp_path: Path) -> None:

@@ -2325,16 +2325,18 @@ class ModuleManifest(BaseModel):
     )
 
 
-def _compiler_release(stamp: str) -> Version:
+def compiler_release(stamp: str, *, allow_prerelease: bool) -> Version:
     """Read a compiler stamp once for both species and release records, which import this module.
 
-    A pre-release counts as its release, so 0.14.0rc1 and 0.14.0.dev2 both mean 0.14.0.
-    Only compiler stamps allow these suffixes. Authored versions keep their strict grammar.
+    Species lookup needs the release line, so it accepts 0.14.0rc1 and 0.14.0.dev2 as
+    0.14.0. Release records need the exact release and refuse both. Authored versions
+    keep their strict grammar.
     """
     token = stamp.strip().rsplit(" ", 1)[-1]
-    release = re.sub(r"(?:(?:a|b|rc)\d+(?:\.dev\d+)?|\.dev\d+)$", "", token)
+    if allow_prerelease:
+        token = re.sub(r"(?:(?:a|b|rc)\d+(?:\.dev\d+)?|\.dev\d+)$", "", token)
     try:
-        return parse_version(release)
+        return parse_version(token)
     except ValueError as exc:
         raise ValueError(
             f"a compiler version stamp must end in MAJOR.MINOR.PATCH "
@@ -2347,7 +2349,7 @@ def module_species(manifest: ModuleManifest) -> SpeciesResult:
     if manifest.species is not None:
         return SpeciesResult(species=manifest.species, source="stated")
     stamp = manifest.compilation.compiler_version
-    if not stamp or not stamp.strip() or _compiler_release(stamp).as_tuple < (0, 14, 0):
+    if not stamp or not stamp.strip() or compiler_release(stamp, allow_prerelease=True).as_tuple < (0, 14, 0):
         return SpeciesResult(species=9606, source="pre_0_14_default")
     assembly = ASSEMBLIES.get(manifest.genome_build)
     taxon = assembly.taxon if assembly is not None else None

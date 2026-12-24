@@ -223,6 +223,13 @@ def test_the_stamped_compiler_version_is_accepted_as_the_key_a_consumer_holds() 
             release_version(malformed)
 
 
+@pytest.mark.parametrize("stamp", ["0.14.0rc1", "just-dna-compiler 0.14.0.dev2"])
+def test_prerelease_is_not_a_self_interval_against_the_final_release(stamp: str) -> None:
+    with pytest.raises(ValueError, match="a compiler version stamp must end in MAJOR.MINOR.PATCH") as caught:
+        needs_recompile(stamp, "0.14.0")
+    assert repr(stamp) in str(caught.value)
+
+
 # ── the registries, asserted as equalities ───────────────────────────────────────────────────────
 
 

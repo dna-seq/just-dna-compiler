@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM652: release comparisons refuse pre-release stamps (a minor, for 0.14)
+
+`needs_recompile` and `release_version` again refuse a stamp such as `0.14.0rc1`. Only
+`module_species` reads it as 0.14.0. The missing species warning limits the advice
+about leaving a published module alone to human builds. A shifted CSV row gets one
+diagnosis, even when the extra cell looks like an invalid chromosome.
+
 ## 2026-12-23 — RM652: the missing species warning says when to close a module again (a minor, for 0.14)
 
 Validate and compile now tell authors to run `close` again if they add `species` to a closed

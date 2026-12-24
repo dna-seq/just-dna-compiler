@@ -111,6 +111,15 @@ def _load_yaml(
         return None, errors, dropped
 
 
+def surplus_cells(raw_row: Mapping[str | None, str | list[str] | None]) -> list[str]:
+    """Return the nonblank cells beyond the CSV header, in their original order."""
+    # DictReader buckets any cells past the header under the `None` key (a list). Silently
+    # dropping them would let a shifted/surplus column slip past `extra="forbid"` — a real
+    # authoring error (a misaligned row) reported as valid. Flag a non-empty surplus instead.
+    # A second pass reading authored cells cannot trust their column names on such a row.
+    return [s for s in (raw_row.get(None) or []) if isinstance(s, str) and s.strip()]
+
+
 def _cells_as_loaded(
     raw_row: Mapping[str | None, str | list[str] | None] | Mapping[str, str],
 ) -> dict[str, str | None]:
@@ -170,10 +179,7 @@ def load_csv_rows[T: BaseModel](
         if reader.fieldnames is None:
             return [], [f"{file_label} has no header row"], []
         for line_num, raw_row in enumerate(reader, start=2):
-            # DictReader buckets any cells past the header under the `None` key (a list). Silently
-            # dropping them would let a shifted/surplus column slip past `extra="forbid"` — a real
-            # authoring error (a misaligned row) reported as valid. Flag a non-empty surplus instead.
-            surplus = [s for s in (raw_row.get(None) or []) if isinstance(s, str) and s.strip()]
+            surplus = surplus_cells(raw_row)
             if surplus:
                 errors.append(
                     f"{file_label} line {line_num}: more values than header columns "

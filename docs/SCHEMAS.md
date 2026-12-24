@@ -3047,9 +3047,12 @@ before the module is known, or a build string to check the module's set.
 | The assembly is known | `genome_build` | The id from the table |
 | Neither supplies an id | `unknown` | `None` |
 
-When the stamp matters, `module_species` and `release_records.release_version` read a
-pre-release as its release. Both `0.14.0rc1` and `0.14.0.dev2` count as 0.14.0. An unreadable
-nonblank stamp raises `ValueError` quoting the whole stamp.
+`manifest.compiler_release(stamp, *, allow_prerelease)` reads a bare or package-prefixed
+compiler stamp and returns a `Version`. Only `module_species` passes `allow_prerelease=True`.
+It counts `0.14.0rc1` and `0.14.0.dev2` as 0.14.0 when choosing the species rule.
+`release_records.release_version` passes `False` because a pre-release can lack corrections
+that shipped in the final release. Both it and `needs_recompile` refuse a pre-release with
+`ValueError`, quoting the whole stamp as they do for any unreadable nonblank stamp.
 
 ## The output half — manifest models
 

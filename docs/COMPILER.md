@@ -2301,13 +2301,18 @@ its name, for example `chrom must be a contig of 'ARS-UCD2.0', got: '30'`. Other
 use the same contig spellings and keep their existing acceptance rules. A coordinate supplied
 by resolution has no authored `chrom` cell, so its refusal names the stored contig.
 
+`compiler.load.surplus_cells(raw_row)` returns the nonblank cells past the CSV header
+in input order. When it finds any, the loader reports a shifted or extra column.
+The contig check skips that row because the cell under `chrom` may belong to another column.
+
 Two alleles on MT trigger `contig_ploidy_mismatch` for every species. On a non-human Y,
 the compiler reports `contig_ploidy_undecidable` because the format lacks the build’s
 pseudoautosomal table and cannot tell whether two alleles are valid at that position.
 
 | Finding | Pinned fragment | Effect in both modes |
 |---|---|---|
-| `missing_species` | “missing species” and “If the module was closed, run 'close' again after the edit. A module published before 0.14 needs no edit because it already reads as human.” | Suggest a line such as `species: 9615` for CanFam3.1. For an unknown build ask for the organism’s NCBI taxon id without suggesting a number. |
+| `missing_species` | “missing species” and “If the module was closed, run 'close' again after the edit.” | Suggest a line such as `species: 9615` for CanFam3.1. For an unknown build ask for the organism’s NCBI taxon id without suggesting a number. Only a known human build adds “A module published before 0.14 needs no edit because it already reads as human.” |
+| `contig_ploidy_undecidable` on a non-human Y | “whether two alleles are valid here could not be decided.” | Withhold a ploidy verdict when the build lacks a pseudoautosomal table. Omit the human PAR1/PAR2 advice. |
 | `missing_genome_build` | “missing genome_build” | Suggest `genome_build: GRCh38`. The default applies until the author states a build. |
 | `unknown_genome_build` | “unknown genome_build” | Warn once with the count and every known spelling, even with a stated species. A case-only match comes first as “did you mean” advice. A real unlisted assembly can still compile under `strict`. |
 | Conflicting taxon | “disagrees with genome_build” | Refuse a stated `species` that differs from the assembly's taxon. The message gives both ids. |
