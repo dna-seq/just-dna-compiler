@@ -249,6 +249,24 @@ def test_a_position_both_defining_and_open_is_refused_by_validate_and_by_compile
         assert "1 position(s)" in error and "CYP2C19 *2 at 10:94842866 rs3758581" in error
 
 
+def test_one_place_opened_by_rsid_and_by_coordinate_is_a_duplicate(tmp_path: Path) -> None:
+    """Two stamped keys (an rsID, a coordinate), one place after the fill: two `allowed` sets for one
+    position are refused, or row order would pick RM266's `open` groups."""
+    rows = (
+        "haplotype_name,gene,rsid,chrom,start,allowed\n"
+        '*2,CYP2C19,rs3758581,,,"A,G"\n'
+        '*2,CYP2C19,,chr10,94842866,"A,T"\n'
+    )
+    spec = _spec(tmp_path, open_rows=rows)
+    checked = validate_spec(spec)
+    compiled = compile_module(spec, tmp_path / "out")
+    assert checked.valid is compiled.success is False
+    for result in (checked, compiled):
+        [error] = [e for e in result.errors if "name a position another row already opens" in e]
+        assert "1 row(s)" in error and "CYP2C19 *2 at 10:94842866" in error
+        assert result.errors_summary.get("duplicate_row_key") == 1, result.errors_summary
+
+
 def test_two_genes_naming_one_haplotype_are_two_haplotypes(tmp_path: Path) -> None:
     """`gene` tells the rows apart when both state it (RM356), so another gene's `*2` open there is no conflict."""
     spec = _spec(tmp_path, open_rows=_star2_open().replace("*2,CYP2C19,rs3758581", "*2,CYP2C9,rs3758581"))

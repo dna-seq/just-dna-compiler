@@ -1600,7 +1600,7 @@ module, as `contig_not_in_build` too, found by the code review); four renames, t
 chromosome: `score_identity_outcome_count_invalid`, `score_outcome_reference_class_invalid`,
 `score_identity_term_extra_field`, `score_reference_non_autosomal`. Two codes added for sites other
 builds bring: `species_without_genome_build` (RM679's site, coded at the merge into 0.14's fix round 2,
-with its reach test) and `haplotype_position_defining_and_open` (RM669, not merged yet). At the build neither
+with its reach test) and `haplotype_position_defining_and_open` (RM669's site, coded at the same fix round's merge, with its reach test; `_SITE_ON_ANOTHER_BRANCH` is empty since). At the build neither
 site was on this branch, so
 `test_error_codes.py` keeps them in `_SITE_ON_ANOTHER_BRANCH`, excluded from the named-site and reach
 equalities; **the walk will name each site at the merge**, which turns that test red until the entry
@@ -4270,7 +4270,9 @@ reports an ambiguity as skipped. `table_checks.open_positions(rows)` is the acce
 `(gene, name)` → one `OpenSite` per position (its `site_keys`, rsID and place through `just_dna_format.keys`,
 and its allowed bases), with `OpenSite.names(row)` to find the one a defining row names; RM266 reads it at
 both of its call sites since the merge into fix round 2 (2026-12-24), and `OpenSite` gained the row's `ref`
-for it. The refusal
+for it. The same round's code review found one place opened twice for one haplotype under two stamped keys
+(an rsID-only row and a coordinate-only row) passing the table's key check, so row order picked RM266's
+`open` groups; the pre-flight now refuses it after the fill under `duplicate_row_key`. The refusal
 and the drafter share one rule, `open_position_conflict` (a single-base defining event only: an indel
 anchored at the position is another event), and the drafter asks it of defining rows filled from the
 module's `resolution.csv`, as the compile sees them. The enricher's subject collection asks for the table's rsID-only rows. Decided in

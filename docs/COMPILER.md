@@ -2652,7 +2652,10 @@ gets the warnings byte for byte as they were before RM266.
 the parquet and `reverse` treat it as they treat `haplotypes.csv` (it is filled from `resolution.csv`, and its
 reversed CSV gives the authored identity back). `validate` checks it against `haplotypes.csv` after the fill,
 and `compile` inherits the check through its pre-flight (`check_paths.PREFLIGHT_ONLY`,
-`_cross_validate_open_positions`): it refuses a position both defining and open for one haplotype, and warns
+`_cross_validate_open_positions`): it refuses a position both defining and open for one haplotype, and one
+position opened twice for one haplotype under two stamped keys (an rsID on one row and the coordinate on the
+other, or a coordinate with and without `ref`), which the table's own key cannot see and which would leave
+row order to pick the `open` groups (`duplicate_row_key`, “name a position another row already opens”); it warns
 under `star_allele_undefined` about a haplotype given open positions that `haplotypes.csv` does not define,
 only when that table has rows. Neither runs while either table failed to load whole. For a reader of the
 loaded rows, `table_checks.open_positions(rows)` gives `(gene, name)` (the `table_checks.HaplotypeKey` type)
@@ -3121,7 +3124,7 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `table_header_missing` | a CSV with no header row | Add the header row to the CSV. | `load.py:load_csv_rows` |
 | `row_extra_cells` | a row with more values than the header has columns | Realign the row named: it has more cells than the header has columns. | `load.py:load_csv_rows` |
 | `row_rejected` | a row the row model refused, whatever the column (a contig no build names included) | Correct the cell the message names (`line N [column]`) on that row. | `load.py:load_csv_rows` |
-| `duplicate_row_key` | two rows under one key | Keep one of the rows sharing the key, or make them differ in a key column. | `table_checks.py:_validate_table_kind`, `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
+| `duplicate_row_key` | two rows under one key | Keep one of the rows sharing the key, or make them differ in a key column. | `table_checks.py:_validate_table_kind`, `table_checks.py:_open_rows_naming_one_place`, `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
 | `bin_sentinel_repeated` | more than one `unresolved` sentinel in one bin group | Keep one `unresolved` sentinel row per bin group. | `table_checks.py:_validate_table_kind` |
 | `bins_overlap` | two bins select a phenotype for one measurement | Adjust `measure_min`/`measure_max` so no two bins of the group select one measurement. | `binning.py:validate_bins`, `table_checks.py:_validate_table_kind` (`<table>: …`) |
 | `bin_tiling_conflict` | one bin group declares two tilings | State one `measure_tiling` for the group, or leave it empty on the rows that do not state it. | `binning.py:validate_bins`, `table_checks.py:_validate_table_kind` (`<table>: …`) |

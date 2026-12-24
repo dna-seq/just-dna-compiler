@@ -265,12 +265,59 @@ def _open_sites_after_fill(
     return open_positions(_model_rows(rows, HaplotypeOpenPositionRow))
 
 
+def _open_place_label(row: HaplotypeOpenPositionRow) -> str:
+    """`CYP2C19 *2 at 10:94842866 rs3758581`: the haplotype and the place as the row states it."""
+    label = f"{row.gene + ' ' if row.gene else ''}{row.haplotype_name}"
+    place = f"{row.chrom}:{row.start}" if row.chrom is not None and row.start is not None else ""
+    return f"{label} at {' '.join(p for p in (place, row.rsid or '') if p)}"
+
+
+def _open_rows_naming_one_place(open_rows: Sequence[HaplotypeOpenPositionRow]) -> list[str]:
+    """Two open rows of one haplotype at one place under two stamped keys, refused as a duplicate.
+
+    The table's own key, `(haplotype_name, variant_key)`, is stamped at load from what the author wrote,
+    so an rsID-only row and a coordinate-only row at one place (or a coordinate with and without `ref`)
+    carry two keys and pass `_validate_table_kind`. After the fill they share a `site_keys` key, and two
+    `allowed` sets for one position are two answers to one question: a reader keeps whichever comes
+    last, so row order would decide RM266's `open` groups. Pairs sharing a stamped key are left to the
+    table-kind check, so no pair is reported twice. One haplotype is `tables.same_row`'s rule.
+    """
+    by_name: dict[KeyText, list[HaplotypeOpenPositionRow]] = defaultdict(list)
+    twice: list[str] = []
+    for row in open_rows:
+        name = key_text(row.haplotype_name)
+        sites = set(site_keys(row))
+        stamped = None if row.variant_key is None else key_variant(row.variant_key)
+        earlier = [
+            other
+            for other in by_name[name]
+            if sites & set(site_keys(other))
+            and (None if other.variant_key is None else key_variant(other.variant_key)) != stamped
+        ]
+        if same_row(row, earlier) is not None:
+            twice.append(_open_place_label(row))
+        by_name[name].append(row)
+    if not twice:
+        return []
+    return [
+        CodedError(
+            "duplicate_row_key",
+            f"haplotype_open_positions.csv: {len(twice)} row(s) name a position another row already opens "
+            f"for the same haplotype, by its rsID on one row and its coordinate on the other (or a "
+            f"coordinate with and without ref), so the table gives two answers to one question; keep one "
+            f"row per position: {_examples(twice)}",
+        )
+    ]
+
+
 def _cross_validate_open_positions(
     haplotypes: Sequence[HaplotypeRow], open_rows: Sequence[HaplotypeOpenPositionRow]
 ) -> tuple[list[str], list[str]]:
     """`(errors, warnings)` for `haplotype_open_positions.csv` against `haplotypes.csv` (RM669).
 
-    **Refused:** a position both defining and open for one haplotype. The two rows contradict each other
+    **Refused:** one position opened twice for one haplotype under two spellings of the place
+    (`_open_rows_naming_one_place`, `duplicate_row_key`), whether or not `haplotypes.csv` has rows.
+    And a position both defining and open for one haplotype. The two rows contradict each other
     (one base is required, any of several fits), and no order between them says which a matcher keeps.
     One haplotype is the same name under genes that do not differ when both are stated
     (`tables.same_row`'s rule, `@absent-is-not-different`), one position is a shared rsID or a shared
@@ -283,8 +330,11 @@ def _cross_validate_open_positions(
     check gives: a module may lean on its caller's own definitions, and a file the author deliberately did
     not write is not a fault.
     """
-    if not open_rows or not haplotypes:
+    if not open_rows:
         return [], []
+    errors = _open_rows_naming_one_place(open_rows)
+    if not haplotypes:
+        return errors, []
     defining: dict[KeyText, list[HaplotypeRow]] = defaultdict(list)
     defined: set[HaplotypeKey] = set()
     defined_for_any_gene: set[KeyText] = set()
@@ -302,11 +352,8 @@ def _cross_validate_open_positions(
     spelled: dict[str, str] = {}
     for opened in open_rows:
         name = key_text(opened.haplotype_name)
-        label = f"{opened.gene + ' ' if opened.gene else ''}{opened.haplotype_name}"
         if open_position_conflict(opened, defining.get(name, ())) is not None:
-            placed = opened.chrom is not None and opened.start is not None
-            place = f"{opened.chrom}:{opened.start}" if placed else ""
-            both.append(f"{label} at {' '.join(p for p in (place, opened.rsid or '') if p)}")
+            both.append(_open_place_label(opened))
         if name in defined_for_any_gene:
             continue
         if opened.gene is None:
@@ -317,7 +364,6 @@ def _cross_validate_open_positions(
             spelled.setdefault(gene, opened.gene)
             undefined.setdefault(gene, []).append(opened.haplotype_name)
 
-    errors: list[str] = []
     if both:
         errors.append(
             CodedError(
