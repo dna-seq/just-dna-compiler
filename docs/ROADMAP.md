@@ -3848,7 +3848,7 @@ the coefficient spelled `0` on the page, the test goes red. No code or digest mo
 
 ## RM677 — the enricher's compiler-private import guard sees only `from … import _x`
 
-**Severity** low · **Status** open — **a minor, proposed** (the round-6 review of RM533, F2, 2026-12-24; RM533's residual, on the `0.14` branch; the pm sizes it) · **Owner** enricher tests (`test_clinpgx_f508del.py::test_enricher_imports_no_compiler_privates`) · *related* RM533, RM673, `@roster-is-as-wide-as-the-tables-it-reads`
+**Severity** low · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: tests only, built beside RM673, which calls the same compiler predicate; it does not hold the cut, and goes to 0.15 if it is not green by then; the round-6 review of RM533, F2; RM533's residual, on the `0.14` branch) · **Owner** enricher tests (`test_clinpgx_f508del.py::test_enricher_imports_no_compiler_privates`) · *related* RM533, RM673, `@roster-is-as-wide-as-the-tables-it-reads`
 
 **What is missing.** RM533's round 6 added an AST walk asserting that `enricher/src` imports no compiler private. It reads
 `from just_dna_compiler… import _x` only. Attribute access on an imported compiler module (`positional._unplaced_mirrored_genotypes`)
