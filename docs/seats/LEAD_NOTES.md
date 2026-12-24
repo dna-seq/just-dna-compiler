@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 07:53 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last edited 2026-12-24 (main into 0.14); rewritten 07:53 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -20,13 +20,9 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
 - **No version bump on 0.14** (the pm, 654582704). The pm's `docs/PREVIEW_0_14.md` and its nav line go at the 0.14 cut.
 - **Keep 20068926, 242dc246, 29e8eb90 reachable on origin until 0.14 is published** (the pm, 654583925, D34's preview
   pins them): never delete build/014-rm652, build/014-rm667 or 0.14 on origin before then.
-- **NEXT, first: merge main into 0.14** (in `.worktrees/014`, branch `0.14-local`, ff to origin/0.14 first, push
-  `git push origin HEAD:0.14`). Tried at 12949e7a and aborted for a fresh context: 10 conflicts, among them
-  `enrich/orchestration.py`, `eutils.py`, `identifiers.py`, `prs_supplement_draft.py`,
-  `test_client_exception_contract.py`, `mkdocs.yml`, `test_first_seen.py` (0.14's `_UNCUT` vs main's 0.13.0/0.13.1
-  lines: keep both), CHANGELOG/ENRICHER/ROADMAP. `git -c merge.conflictStyle=diff3 merge origin/main`, keep-both for
-  the docs, the source by hand against both sides' tests; then the touched tests and the guard tests at nice 18.
-  Then **merge 0.14 into each build branch before its acceptance** (all but rm609 and rm652 are behind RM647).
+- **Main is merged into 0.14** (f4df93f4, pushed 2026-12-24 ~10:30 UTC: RM651's withheld UIDs kept beside RM633's
+  `SummaryAnswers`; RM661's empty conclusion over RM620's stub). Each build branch takes origin/0.14 before its
+  acceptance. **014-rm594**: merged (RM636's `refused` folded into its `_haplotype_sites` walk), pushed, accepting.
 - **Per item, what is next** (2026-12-24 08:00 UTC):
   - **014-rm652** ready for acceptance (343f69aa, 7a01c3c1, 242dc246; see git log for the round's detail).
   - **014-rm667** r6 committed and pushed (085cba59: the four handler sites typed, the guard names what it cannot
