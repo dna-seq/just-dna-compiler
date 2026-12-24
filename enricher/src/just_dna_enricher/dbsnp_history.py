@@ -12,7 +12,7 @@ from pydantic.config import JsonValue
 
 from just_dna_enricher.clingen_allele import anchor_indel
 from just_dna_enricher.eutils import is_missing
-from just_dna_enricher.key_compare import _rsid_token
+from just_dna_enricher.key_compare import lane_compare
 from just_dna_enricher.lane_io import LaneInspectionError, inspected_release, occupied
 from just_dna_enricher.locations import (
     DBSNP_HISTORY_BUILD,
@@ -70,13 +70,14 @@ def _lookup(
     (`key_compare._rsid_token`: `334`, `RS334` and ` rs334` are `rs334`), so a bare number is the rsID it
     names. Before RM647 the join dropped the first two characters of whatever it was given, and `12345`
     answered rs345's record."""
-    tokens = [_rsid_token(rsid) for rsid in ids]
+    compare = lane_compare("dbsnp_history", Path(filename).stem, "rs")
+    tokens = [compare.key(rsid) for rsid in ids]
     with duckdb.connect() as con:
         return con.execute(
-            """SELECT asked.rsid, history.* EXCLUDE (rs)
+            f"""SELECT asked.rsid, history.* EXCLUDE (rs)
                FROM read_parquet(?) history
                JOIN (SELECT unnest(?::VARCHAR[]) AS rsid, unnest(?::VARCHAR[]) AS token) asked
-                 ON history.rs = try_cast(substr(asked.token, 3) AS BIGINT)
+                 ON history.rs = {compare._sql_key("asked.token")}
                ORDER BY ALL""",
             [str(data / filename), ids, tokens],
         ).fetchall()
