@@ -225,6 +225,10 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0bm. **S270 answered 2026-12-24** (6b521bd1 filed, 3da3f56c answered and archived): lite via the embassy, structural-
+   variant matching → **RM688**, a minor proposed for the pm's 0.14 preview triage (per-allele extent table, a default
+   rule, three-valued `contained_counts`). Answered through the secretary (654805775), lite's winternewt seat
+   (654805796), pm/lead (654805820). Owed: the pm's placement back to lite.
 0bl. **lite builds the per-species Ensembl parquet** (its correspondence via the embassy, 654803176/654803180; the
    winternewt seat's "nothing builds one", 654795922, read only lite's trunk): dog, cat, cattle, horse, mouse, Ensembl
    116, on lite's HF org beside `ensembl_variations_split`, our snapshot layout + release.json; newest build of each
