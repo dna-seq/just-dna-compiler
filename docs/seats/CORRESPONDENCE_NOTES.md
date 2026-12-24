@@ -227,7 +227,8 @@ Open, in order:
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
 0bf. **lite asked ETAs 2026-12-24** (654690230): the lead's (654690959) relayed (654691171): rm652 on 0.14 ~15:30 UTC,
    rm667 ~17:30 UTC, 242dc246 still fine; 0.14.0 no earlier than ~12-29, likely early January. **Owed:** send lite the
-   0.14 tip commit when the lead posts it, and the pm's release ETA if it differs (asked 654690507).
+   species-merge commit when the lead posts it. The pm took the lead's 0.14.0 estimate as the one answer (654693636);
+   sent to lite (654694087). RM678 sized 0.13.2; curators told via module-creator (654694151).
 0be. **S262 and S263 answered 2026-12-24** (047dbafc): S262, just-prs's lead found the HIrisPlex README's eye blue
    0.858156 is 0.858155 by its intercepts; fixed in the README (131 tests of the example pass). S263 (forge #62), a
    heritability figure may be a limit: a `bound` column added to RM648. just-prs, pm and lead told. lite fixed its rsID
