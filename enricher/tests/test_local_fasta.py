@@ -301,6 +301,12 @@ def test_reference_record_accounts_for_missing_bases(fasta: Path, compared: bool
         and f"{len(keys)} resolved row(s) carry no reference base and were not compared" in record.detail
     )
     assert result.ref_check and result.ref_check.missing_ref_count == len(keys)
+    assert all(r.missing_ref_count is None for r in records.values() if r.check != "reference_allele")
+    if not compared and unread:
+        assert record.missing_ref_count is None
+    else:
+        assert record.missing_ref_count == len(keys)
+        assert f"{record.missing_ref_count} resolved row(s)" in record.detail
     assert examples(keys) in record.detail
     assert all(key not in record.detail for key in keys[DETAIL_LIMIT:])
     if compared:
@@ -313,6 +319,8 @@ def test_reference_record_accounts_for_missing_bases(fasta: Path, compared: bool
         if unread:
             assert record.skipped == "unreachable" and "no such contig 10" in record.detail
         else:
+            assert record.missing_ref_count == len(result.rows)
+            assert record.subjects == 0
             assert record.skipped == "nothing_to_check"
             assert "no row states a reference base, so nothing was compared" in record.detail
 
@@ -546,8 +554,19 @@ def test_enrich_cli_attests_to_the_answering_source(fasta: Path, no_ambient_cach
         len(_rows()),
         None,
     )
+    assert record.missing_ref_count == 0
     assert "FASTA" in run.output and "wrong-build diagnosis" in run.output
     assert "both need a live" not in run.output
+
+
+def test_unrequested_reference_check_withholds_missing_count(fasta: Path) -> None:
+    spec = shutil.copytree(_MODULE, fasta.parent / "module")
+    enrich(spec, sequences=_proxy(fasta), offline=True, verify_ref=False)
+    record = next(
+        r for r in read_verification(spec / "verification.json").records if r.check == "reference_allele"
+    )
+    assert record.skipped == "not_requested"
+    assert record.missing_ref_count is None
 
 
 def test_civic_panel_cli_passes_the_selected_sequence_source(

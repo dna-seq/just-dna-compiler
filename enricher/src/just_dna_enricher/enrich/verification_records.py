@@ -210,6 +210,11 @@ def _verification_records(
             skipped(
                 "reference_allele",
                 ref_check.not_checked,
+                missing_ref_count=(
+                    ref_check.missing_ref_count
+                    if ref_check.not_checked == "nothing_to_check" and missing
+                    else None
+                ),
                 detail="; ".join(filter(None, (reason, missing_detail))),
                 source=ref_check.source,
             )
@@ -219,6 +224,7 @@ def _verification_records(
             ran(
                 "reference_allele",
                 subjects=ref_check.subjects,
+                missing_ref_count=ref_check.missing_ref_count,
                 findings=len(ref_check.mismatches),
                 # RM504: online, a local FASTA hands the contigs it does not bind to seqrepo. When both
                 # answered, the witness names both and `source`, which carries one, is left empty.

@@ -2541,6 +2541,16 @@ the base empty because it belongs to the other anchor. A missing usable row, no 
 and an identity conflict each have their own wording. A site is the compiled chromosome and
 position, with the rsID shown when available. An incomplete coordinate falls back to the rsID.
 
+**Diplotype coverage (RM594, 0.14).** The compiler uses those same sites after the fill
+to compute `manifest.compilation.diplotype_pairs`. It also counts when no fill ran.
+Each gene's `total` counts a pair once however many recommendations it carries.
+For `placeable`, both names need definitions and both must list every site with a null
+`ref` to be placeable from the artifact alone. A caller reading REF from a VCF can place
+more. An undefined `*1` gets no special treatment. Without `diplotypes.csv` the compiler
+omits the field. Reverse writes no counts into the spec. Recompiling the restored tables
+recomputes them, and `reconstructed_projection` compares the counts across laps, using
+`None` when the field is absent.
+
 **Missing or empty resolution table (RM590).** When resolution runs without an injected cache
 and a variant needs a position, `validate` and `compile` report `resolution_not_injected` once
 if the active table is empty. With no file the warning still begins “No resolution.csv and no
