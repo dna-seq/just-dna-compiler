@@ -1,77 +1,76 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 00:55 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 03:32 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-24 00:27 UTC** (reset at 320k; everything pushed; the bullets before this rewrite are in git at
-9ff3df1c and earlier). The person is away (unattended). uv: `UV_CACHE_DIR=$HOME/.cache/uv` and
-`uv run --no-sync --offline`. Reviews in `data/interim/review-014-*.md`; item briefs in `data/interim/items014/` and
-`items0131/`. Every review the old sessions started is written and acted on (below).
+**State at 2026-12-24 02:34 UTC** (reset at 320k; everything pushed; earlier bullets in git at 91c8f4c0 and before).
+The person is away (unattended); no question of the lead's is open in chat or on the desk. uv:
+`UV_CACHE_DIR=$HOME/.cache/uv` and `uv run --no-sync --offline`. Reviews in `data/interim/review-014-*.md`; round items
+in `data/interim/items014/item-<rm>-rN.md`. A round's brief: `head -85` of the worktree's `data/interim/brief.md` plus
+the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-file data/interim/codex-out/014-<rm>-rN`.
 
-- **Rounds running since 00:50 UTC (all Codex; read each end, commit in its worktree, then the next step):**
-  - **014-rm652 r4 running** (`item-rm652-r4.md`: the pm's § J texts only). r3 committed 17eccaf6. After r4: the
-    lead's A: merge origin/0.14 in, then `sh data/interim/rm652-reverify.sh OUT` with the 19 examples review r2
-    item 3 lists (online, snapshots located, then `close`); read each sidecar diff as a refresh; the 47 runs with
-    subjects and the 3 findings back or shown cleared; drop the synthetic record in `test_warning_codes.py`. Then one
-    Opus review of r3+r4+A.
-  - (done) **014-rm652 r3** (`items014/item-rm652-r3.md`, out `codex-out/014-rm652-r3`): review r2's B-H as ruled (one fold
-    rule on every table; MT arm for every species, Y says undecidable; the human refusal per row with its tail; one stamp
-    parse via `release_version`; the whole build list). **Then the lead's A:** re-run `enrich --verify-*` on every
-    example (offline with snapshots located, then online for `rsid_currency`/`dataset_currency`), re-close, drop the
-    synthetic record in `test_warning_codes.py`.
-  - **014-rm496 r3** (`item-rm496-r3.md`): the E and B siblings, optional 3 in. Then the lead runs `enricher/tests` and
-    `schema/tests` whole → acceptance queue.
-  - **014-rm667 r3 running** (`item-rm667-r3.md`: r2's two residuals ruled its own: command-local handlers, the
-    gate before the build reader). r2 committed 9e507022. After r3: one Opus review of r2+r3.
-  - (done) **014-rm667 r2** (`item-rm667-r2.md`; rm652 r2 merged in, aee60083): A-D, rulings E keep, F name every leg, G
-    narrow catch, H and I in. Lands after rm652.
-  - **014-rm533 r3 running** (`item-rm533-r3.md`: the pm's three conditions, the drafter asks RM536's witness, the
-    13-site measurement). r2 committed 028ab07e. After r3: one Opus review of r2+r3.
-  - (was) **014-rm533 r2** (`item-rm533-r2.md`): A, C-G, rs3832043 asset case; B under the default (every mirrored site,
-    both het and hom warnings). Asked the pm (654514601); a no means a round 3 limiting it to CFTR. Same message gave
-    the pm RM652 § J (species 9606 on a closed module un-closes it). **The pm said yes on three conditions
-    (654515308, 6fcd4fec), for rm533 round 3:** (1) every one of the 13 mirrored sites through a real enrich and
-    compile, one whose witness is not `same_event` not drafted; (2) a test that a placed carrier row carries the
-    deletion's ref and differs from a hom-ref record there; (3) INTEGRATION: compare ref too, never match an unplaced
-    carrier row on rsID and genotype. **§ J, for rm652 after round 3:** the closure drop stays; the missing-key warning
-    and INTEGRATION's per-consumer list say to run `close` again, and that a published module needs no edit.
-  - **014-rm625 r2** committed (7f9bee1a, + a ROADMAP sentence fix); touched tests green (593 passed,
-    the slice variants ran; `check-014-rm625-r2.txt`). In the acceptance queue, after 014-rm665.
+- **Per item, what is next** (2026-12-24 ~03:55 UTC):
+  - **0131-clients**: acceptance red on ONE test (error roster vs private `_UnreadableStoredInterval`); fixed by the
+    lead (6e079698, roster collector skips private classes; 12 passed). Suite otherwise 12899 passed. Lint, format,
+    key-types, mypy green by hand; the strict docs build was running →
+    `/tmp/claude-1000/s/126762940876/scratchpad/0131c/docs.log` (rerun it if the file has no end: `nice -n 18 uv run
+    --no-sync --offline --group docs properdocs build --strict -f mkdocs.yml -d <scratch>` in the worktree). Docs
+    green → land 0131-clients on main (land-build.sh), then 0131-patches' acceptance.
+  - **014-rm652**: review r3 (`review-014-rm652-r3.md`) says the code lands; r5 Codex running for C, D, F, G
+    (`items014/item-rm652-r5.md`). **The lead's own after r5:** A, re-run online WITH `--rederive` over all 19
+    examples (`data/interim/rm652-reverify.sh` lacks it; add it), then a second `--verify-datasets` pass before `close`
+    (E), read the diff as a refresh (check `rsid_status` stays `live` online; offline `--rederive` blanked it, maybe an
+    enricher defect), close; then B: declare the `artifact.digest` move (INTEGRATION + CHANGELOG) and rerun the
+    commands quoting apoe_epsilon's digest in `GETTING_STARTED.md:48/88/147`, `COMPILING.md:413`. Then accept and
+    land; merge the three RM652 CHANGELOG entries into one.
+  - **014-rm667** r4 built (exit 0, UNREAD): read the diff against `items014/item-rm667-r4.md` (J, L, K fail-closed +
+    N, M, P, Q, O withdrawn), then an Opus check. Its known red `test_verification_record` belongs to rm652. Lands after
+    rm652.
+  - **014-rm533** r4 built (exit 0, UNREAD): read against `items014/item-rm533-r4.md`, then launch r5 = RM673
+    (`items014/item-rm533-r5.md`, brief ready; RM673 is 0.14 and blocks the cut, the pm 8091abfd; fallback: the four
+    mirrored sites leave the drafter). Then one Opus review of r4+r5.
+  - **014-rm496** r4 Codex running (`items014/item-rm496-r4.md`: the contract test learns round 3's lenient listing
+    entries; r3's whole run had 13 reds, all that). Then the touched tests → acceptance queue.
+  - **014-rm609** r2: Opus check running → `review-014-rm609-r2.md` (the agent dies with a reset: if the file is
+    absent, relaunch it with the same brief: rulings A-G of `items014/item-rm609-r2.md`, the builder's 25-manifest claim).
+  - **014-rm672** Codex running, cut from `build/014-rm668` (`items014/item-rm672.md`); lands right after rm668.
+  - **014-rm668** (r2 433559be, touched tests green), **014-rm625** (r2 7f9bee1a, green): acceptance queue.
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
   the `builds` watcher says when one ends). Land 0131-* on main, 014-* on 0.14 with `.claude/land-build.sh WT
   TARGET_WT MSGFILE PATH...` (a committed build still needs one PATH, e.g. docs/ROADMAP.md); ff `.worktrees/014` to
   `origin/0.14` first, push `git push origin HEAD:0.14`; rerun the merge's touched tests to a file, test `$?`, push.
-  1. **0131-compiler** (main merged in, 39969008): acceptance running since 23:39 UTC. Green → land on main.
-  2. **0131-clients** (977a0c2f, round 3 read). 3. **0131-patches** (b39a5a1e: RM664 as built, read; RM661 finished by
+  1. **0131-compiler landed on main** (28f898e2, pushed).
+  2. **0131-clients** acceptance red on one test, fixed (6e079698), docs build to confirm (above). 3. **0131-patches** (b39a5a1e: RM664 as built, read; RM661 finished by
      the lead in the enricher, 590 passed).
   4. **014-rm594** (60ad749d, reviewed). 5. **014-pgs** (round 2 a9b43d10 + doc fixes 5d29305e, ready:
      `review-014-pgs-r3.md`). 6. **014-rm642** (1eecb11a, read). 7. **014-rm665** (c4899e76, read).
-  8. **014-rm496** after round 3 (above) and the lead's whole-suite run.
-  9. **014-rm658 + RM668** together from `build/014-rm668`: RM668 r2 running (`item-rm668-r2.md`: docs, `not_permitted`,
-     the new parameters listed; residual (a) filed as RM672, ce4581f0, for the pm to size). Merge main into 0.14 first.
+  8. **014-rm496** after round 4 (above).
+  9. **014-rm658 + RM668** together from `build/014-rm668`: RM668 r2 committed (433559be, + the `--use` help
+     fixed by the lead); touched tests green (503 passed). Ready for acceptance once main is merged into 0.14
+     (RM668's entry and RM672 are on main). RM672 filed (ce4581f0), the pm told (654527966). Merge main into 0.14 first.
+  10. **014-rm625** (7f9bee1a, touched tests green).
 - **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it):**
-  - **014-rm652** round 3 and **014-rm667** round 2 running (above); rm667 lands after rm652.
+  - **014-rm652** r5 and **014-rm667** r4 (above); rm667 lands after rm652.
   - The § 12 proof example, named by the pm (654502991; text in 6cb59c82's PROPOSAL_0_14 § 12): FGF5 C95F,
     rs851828354, ROS_Cfam_1.0 32:4533621 G>T (CanFam3.1 32:4509367 G>T), OMIA 000439-9615, PMIDs 16879338, 19713490.
     A small build after rm652 and rm667 land.
 - **Other reviews and rounds:**
-  - **014-rm609** raw fe33d5aa (row model + compiler half); Opus review running → `review-014-rm609-r1.md`. Two
-    producer-registry tests red (no `DERIVED_PRODUCERS` entry until wave 4's pass): the review proposes a declared
-    no-producer-yet entry with its reason; that goes in round 2.
+  - (none beyond the per-item list)
 - **Next 0.14 builds:** RM669 (0.14, candidate 1, pm 4e78e683) after RM625 lands, then RM266 (after RM594 and RM669);
   RM607 and RM555 after 014-pgs lands, then RM608; RM609's pass after RM607; RM378 last. `git log -S` the named surface
   first. Brief: `codex-build.sh prepare NAME origin/0.14`, `brief WT ITEM CLASS=minor RELEASE=0.14 BRANCH=0.14
   PARALLEL=N DATE=$(date -u +%F) ROADMAP=docs/ROADMAP.md`, `run WT WT/data/interim/brief.md data/interim/codex-out/NAME`.
   A round's brief: `head -85` of the item's brief.md (the preamble) plus the round's item file.
-- **Landed this session:** 014-rm647 on 0.14 (20068926). Filed on main: RM668 (3746c978), RM670, RM671 (f9e674ae).
+- **Landed this session:** 014-rm647 on 0.14 (20068926). Filed on main: RM668 (3746c978), RM670, RM671 (f9e674ae), RM673,
+  RM674 (0665509f).
 - **Sized by the pm:** RM661, RM664 → 0.13.1; RM665, RM668, RM669 → 0.14; RM660 → 0.16. S258 is on desk #972, correspondence's.
 - **The 0.13.1 cut owes:** INTEGRATION_0_13's 0.13.1 section; RM657's sweep note; plan hygiene (RM577-579, RM585,
   RM590-592's patch half, RM595-597, RM614, RM617-619, RM621-623, RM627, RM629, RM631 shipped in 0.12.x but open in
   ROADMAP.md: move each to ROADMAP_HISTORY with the 0.13.1 ones). Waits on 0131-compiler, 0131-clients, 0131-patches.
-- **Published:** 0.13.0 (2026-12-23), all three. Kit pin v0.1.409. Daily line posted 2026-12-23 23:0x UTC; the next is
-  owed at the first turn after 2026-12-24 00:00 UTC, naming RM647 landed and RM661/RM664 ready.
+- **Published:** 0.13.0 (2026-12-23), all three. Kit pin v0.1.409. Daily line posted 2026-12-24 02:40 UTC; the next is
+  owed at the first turn after 2026-12-25 00:00 UTC.
 - **Cache base** at `/just-dna-cache`. Never wait, gate or relaunch on machine load (the person, 2026-12-23).
 
 ## How a patch is cut

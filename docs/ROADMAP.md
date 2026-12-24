@@ -2505,6 +2505,11 @@ position join drops a record whose `ref` differs (`hf_logic.py`, `ref_agrees`, r
 
 Rejected: CFTR only, since the danger is the same at every site and the conditions remove it at every site.
 
+**Measured, and accepted (the pm, 2026-12-24, on round 3's review).** The witnesses place 4 of the 13 mirrored sites, so the
+draft yields 82 rows at 18 rsIDs. The other 9 sites stay skipped with their reason and hold nothing. The drafter writes no
+ClinVar licence row, as the lead ruled: the witness puts no cell in the table. The conditions held only at draft time;
+RM673 carries them to compile and ships with this item.
+
 ## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
 
 **Severity** low · **Status** open — **a patch, built on `main` 2026-12-16, uncut** (one docs sentence; RM547's residual,
@@ -4778,7 +4783,7 @@ same item.
 
 ## RM672 — no tool writes the licence row the Atlas passes read a declared use from, and the one expression writes is on another layer
 
-**Severity** medium · **Status** open — **a minor, proposed** (found by the review of RM668's build, filed by the lead 2026-12-24; the pm sizes it, and whether it holds the 0.14 cut) · **Owner** enricher (`expression`, `alphagenome_check`, `licensing`) · *related* RM668, RM658, `@write-the-sourcerow`, `@declared-use-third-axis`, `@a-hosts-terms-are-not-its-contents-terms`
+**Severity** medium · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: both readers look at the layer `expression` writes; found by the review of RM668's build, filed by the lead 2026-12-24) · **Owner** enricher (`expression`, `alphagenome_check`, `licensing`) · *related* RM668, RM658, `@write-the-sourcerow`, `@declared-use-third-axis`, `@a-hosts-terms-are-not-its-contents-terms`
 
 **What is wrong.** Since RM668, `alphagenome check` reads a declared use from `--use` or from the module's
 `alphagenome_atlas` licence row, through the same resolver `expression` uses, and both passes read that row at layer
@@ -4793,11 +4798,99 @@ path, only `--use` is.
 artifact, `docs/probes/ALPHAGENOME_ATLAS.md` § 2.6) unsellable. Writing a row for a source a run did not contribute
 breaks the converse of `@write-the-sourcerow`, and the orphan check cannot see it.
 
-**Direction.** Decide which layer names the Atlas's terms for a declared use, per artifact, so the AVI scores and the
-non-commercial artifacts are told apart; make the writer and both readers agree on it; a test that a module enriched by
-`expression` and then checked by `alphagenome check` resolves its declared use from the written row.
+**Decided, the pm (2026-12-24): the readers move, and no row is added.** The artifacts are already told apart by source
+name: the AVI scores are `alphagenome_avi`, and `alphagenome_atlas` names only the non-commercial Atlas, whose one writer
+is `expression`, at `expression_effect`. So both readers (`enrich_expression` and `check_variant_impact`) look for the
+declaration at `expression.SOURCE_LAYER` first, then at `annotation`, where a row written by hand is honoured today and
+stays honoured. Run on `main` with a licence file holding the row `expression` writes: the resolver answers `unstated` at
+its default layer and `non_commercial` at `expression_effect`. It also ends a fault `expression` has alone: a second run
+without `--use` skips as undeclared over the row its first run wrote. `taints_commercial_use` is untouched, since it reads
+`annotation` rows only and none is written, and the check still writes no licence row.
+
+**Test.** A module filled by `expression` under `--use non-commercial` resolves the declared use from the written row in a
+second `expression` run and in `alphagenome check`, both without `--use`; a module holding only an `alphagenome_avi` row
+stays undeclared; an explicit `--use` still outranks the file. The docs RM668 reworded to name `--use` alone say the row
+works too. It lands before the 0.14 cut, with RM668 or right after it, and does not hold RM668's acceptance.
+
+**Rejected:** an `annotation` row for the Atlas, which would mark an AVI-only module unsellable for a source that
+contributed nothing to it.
 
 **Residuals** none yet.
+
+## RM673 — a ClinPGx carrier row drafted at a mirrored site compiles unplaced under `--strict` once its placement witness is gone
+
+**Severity** high · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: lands with RM533, a compiler warning and a strict `enrich` refusal; found by the review of RM533's round 3, filed by the lead 2026-12-24) · **Owner** enricher (`clinpgx_draft`, `enrich`, `placement_witness`) · *related* RM533, RM536, RM449, `@hosting-tri-state`, `@unreachable-not-absent`
+
+**What is wrong.** RM533 drafts ClinPGx's F508del-spelled carrier rows at the 13 rsIDs where an insertion of the same
+bases is filed at the same position only when the placement witness (RM536) says `same_event` on the deletion. That
+holds at draft time only. Drafting appends and never removes, so a carrier row drafted under one witness outlives it:
+an `enrich` run without the ClinVar and ClinVar-GKM lanes (another machine, lanes not provisioned), a release that
+withdraws the witnessing record, or one that adds the insertion's second ALT (rs746071566, where both loci would then
+read `same_event` and RM449 keeps both) leaves `resolution.csv` with no verdict at the site, and `compile --strict`
+succeeds with every row unplaced.
+
+**Reproduced** (the review, `p13_noenrichwit.log`, on `clinpgx_2026-08-05`, `ensembl-variation-2026_07_13-vep116.0`,
+`clinvar_2026-12-08`, `clinvar_gkm_2026-11-29`): drafted with the witnesses, 30 carrier rows at four sites; `enrich
+--offline` with both witness caches pointed at absent directories; `compile --strict` passes, all 61 rows without
+`chrom`/`start`/`ref`, rs113993960 `A/A` ×7 among them. The only signal is the generic "61 of 61 row(s) have no
+chrom+start" line, naming neither the carriers nor the mirrored sites.
+
+**Why it matters.** It is the danger the pm's conditions on RM533 name: an unplaced homozygous carrier row (`A/A`) has
+no `ref`, so a consumer's position join keeps it and its fallback on rsID and genotype matches a non-carrier's `0/0`.
+
+**What a fix has to say.** `enrich` holds the Ensembl snapshot and so can tell a mirrored site; the compiler cannot
+(validation ceiling). A finding at `enrich`, escalating under `strict`, for a `pharm_variants` row at an rsID with a
+mirrored insertion and deletion that `resolution.csv` leaves unplaced, naming the sites and the remedy (run `enrich`
+with the witness lanes), is the shape the review proposed. Not yet designed: whether the finding reads the genotype
+(only a homozygous row equal to the insertion locus's `ref/ref` is the danger) or every row at such a site.
+
+**Decided, the pm (2026-12-24): 0.14, with RM533, and it blocks the cut.** RM533 is what puts these rows into modules, so
+0.14 may not ship them with a guard that ends at the draft. If this is not green when everything else is, the four
+mirrored sites leave the drafter (their rows skip, with the reason) and the cut goes ahead without them.
+
+**The compiler can see it, against what is said above.** An `enrich` run with no witness still files both loci of a
+mirrored site in `resolution.csv` (`p13_noenrichwit`: rs113993960 at `A>ATCT` and at `ATCT>A`, no verdict on either), so
+the finding needs no reference. Checked on that run's own files: the rule below names 15 homozygous rows (rs113993960
+`A/A` ×7, rs28363170 `T/T` ×4, rs746071566 `A/A` ×3, rs56392308 `C/C` ×1) and the 15 heterozygous rows beside them,
+which are the 30 carrier rows and nothing else of the table's 61.
+
+1. **The rule, one predicate in the compiler tier.** A `pharm_variants` row left unplaced after the positional fill, whose
+   rsID has an insertion and a deletion of the same strings at one position (per ALT), and whose genotype is spelled
+   wholly in those strings. Homozygous for the insertion's `ref` is the danger: a person without the deletion reads the
+   same there. The heterozygous one reads the same for either event.
+2. **`validate` and `compile` warn in both modes**, under a warning code of its own, naming the rsIDs, the genotypes and
+   the row counts, and saying what goes wrong: matched on rsID and genotype, a non-carrier reads as homozygous for the
+   deletion. The code is in the manifest, where a consumer or a registry can act on it. No `strict` refusal here: a module
+   that compiles strict today must keep doing so within the major (Principle 3).
+3. **`enrich` reports the same finding, and under `strict` refuses**, committing nothing, since the run that loses the
+   placement is the one that can be repaired. The remedy it names: run with the witness lanes; where they were asked and
+   answered `unplaced`, author the event's own `chrom`, `start`, `ref` and `alts`, or remove the rows.
+4. **Tests:** the reproduction above, red before; the witnessed run raises nothing; a multi-ALT insertion locus
+   (rs746071566) is caught; an authored coordinate clears it; reverse and recompile raise the same finding.
+5. INTEGRATION_0_14 names the new code among the old-reader breaks, and RM533's known issue points at it.
+
+**Rejected:** documentation alone, since the harm is a wrong statement about a person and the generic line names neither
+the rows nor the sites; and a finding in `enrich` alone, since the module may be compiled on a machine that never ran it.
+
+## RM674 — the placement witness judges a multi-ALT mirror locus whole, so a swapped allele both witnesses hold reads `unplaced`
+
+**Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm 2026-12-24: 0.16, allele-level verdicts; found by the review of RM533's round 3, filed by the lead 2026-12-24) · **Owner** enricher (`placement_witness.compare_placements`, RM449's settle) · *related* RM533, RM536, RM449, `@hosting-tri-state`
+
+**What is wrong.** At rs746071566 ClinVar and ClinVar-GKM both hold `13:48037782 AGGAGTC>A` and `A>AGGAGTC`, so the
+witnesses place both events. Ensembl's insertion locus is `A>AGGAGTC,AGGAGTCGGAGTC`, and its second ALT is witnessed
+by nothing, so the locus verdict is `unplaced`. RM533's drafter reads the mirror's locus verdict and drafts the site as
+if the deletion alone were witnessed; RM449's settle at compile reads locus verdicts too, so both agree and all nine
+compiled rows land on the deletion. The rows are placed correctly today, but only because of an unwitnessed second
+ALT: the "same_event on both" arm cannot fire when the mirror sits on a multi-ALT locus.
+
+**The repair proposed.** Judge the swapped allele itself, splitting the mirror locus per ALT inside
+`compare_placements`, so every reader (the drafter and the settle) gets an allele-level verdict from one rule. RM533
+keeps the locus reading and says so (round 4: "the deletion's locus is `same_event` and the insertion's is not").
+Measured on the four snapshots RM533 names: the per-ALT reading would refuse rs746071566 and draft 3 of the 13 sites.
+
+**Decided, the pm (2026-12-24): 0.16.** The compiled rows are right today, each placed on the deletion with its `ref`, and
+RM673 covers the case where a later witness release leaves them unplaced. The per-ALT split changes a verdict every reader
+of `compare_placements` shares, so it gets its own measurement over the whole snapshot, not a late round of 0.14.
 
 # Not format scope
 
