@@ -53,7 +53,7 @@ Feature: Resolution from the injected table
     # no authored edit reaches it — the fix is RM15, not the module.
 
   # source: compiler/src/just_dna_compiler/resolution.py
-  # anchor: resolve_from_table
+  # anchor: _resolve_from_table
   # text: compiler/src/just_dna_compiler/resolution_findings.py
   @code:rsid_unresolved @actionable @both_modes
   Scenario: an rsID the table does not name
@@ -63,7 +63,7 @@ Feature: Resolution from the injected table
     And the row compiles with no coordinate
 
   # source: compiler/src/just_dna_compiler/resolution.py
-  # anchor: resolve_from_table
+  # anchor: _resolve_from_table
   # text: compiler/src/just_dna_compiler/resolution_findings.py
   @code:rsid_without_resolution_label @actionable @both_modes
   Scenario: a coordinate-authored row with no rsID to label it
@@ -77,7 +77,7 @@ Feature: Resolution from the injected table
     # identity a position, and giving the author nothing to look up.
 
   # source: compiler/src/just_dna_compiler/resolution.py
-  # anchor: resolve_from_table
+  # anchor: _resolve_from_table
   @code:rsid_expanded_to_multiple_loci @carried @both_modes
   Scenario: one rsID, several loci, one sentence
     Given an rsID the table maps to 3 loci, all of which can host the authored genotype
@@ -121,7 +121,7 @@ Feature: Resolution from the injected table
     # prune would fail Principle 7.
 
   # source: compiler/src/just_dna_compiler/resolution.py
-  # anchor: resolve_from_table
+  # anchor: _resolve_from_table
   @code:locus_cannot_host_genotype @actionable @ladder
   Scenario: a locus whose alleles contradict the authored genotype is dropped from the expansion
     Given a one-to-many rsID with genotype "A/G" and a locus spelled C>T
@@ -132,7 +132,7 @@ Feature: Resolution from the injected table
     # copy has a round-trip consequence to explain.
 
   # source: compiler/src/just_dna_compiler/resolution.py
-  # anchor: resolve_from_table
+  # anchor: _resolve_from_table
   @code:locus_hosting_undecidable @carried @both_modes
   Scenario: whether a locus can host the genotype could not be decided
     Given a one-to-many rsID and a locus whose hosting verdict is unknown
@@ -146,7 +146,7 @@ Feature: Resolution from the injected table
     # the compiler.
 
   # source: compiler/src/just_dna_compiler/resolution.py
-  # anchor: resolve_from_table
+  # anchor: _resolve_from_table
   @code:rsid_genotype_reads_as_two_events @actionable @both_modes
   Scenario: an rsID row's indel genotype reads as an insertion and as a deletion at one position, and is filled
     Given an rsID-only row whose genotype "C/CT" is hosted by both "C>CT" and "CT>C" at one position
@@ -168,7 +168,7 @@ Feature: Resolution from the injected table
     And with neither spelling witnessed or both witnessed the row stays unplaced
 
   # source: compiler/src/just_dna_compiler/resolution.py
-  # anchor: resolve_from_table
+  # anchor: _resolve_from_table
   @code:rsid_genotype_reads_as_two_events @actionable @both_modes
   Scenario: an rsID row's indel genotype reads as two events and no spelling was witnessed
     Given an rsID-only row whose genotype "C/CT" is hosted by both "C>CT" and "CT>C" at one position
@@ -179,7 +179,7 @@ Feature: Resolution from the injected table
     # under a retired rsID). The fill keeps both spellings when the witness supplies no evidence for either.
 
   # source: compiler/src/just_dna_compiler/resolution.py
-  # anchor: resolve_from_table
+  # anchor: _resolve_from_table
   @code:rsid_genotype_reads_as_two_events @actionable @both_modes
   Scenario: an authored coordinate claims one spelling of a mirrored site
     Given a mirrored insertion and deletion with no placement verdict
@@ -189,7 +189,7 @@ Feature: Resolution from the injected table
     And the warning names the deletion and says the module "authors that coordinate row with the same genotype"
 
   # source: compiler/src/just_dna_compiler/resolution.py
-  # anchor: resolve_from_table
+  # anchor: _resolve_from_table
   @code:rsid_genotype_reads_as_two_events @actionable @both_modes
   Scenario: authored coordinates claim every spelling of a mirrored site
     Given a mirrored insertion and deletion
@@ -211,7 +211,7 @@ Feature: Resolution from the injected table
     And it warns that "a non-carrier reads as homozygous for the deletion"
 
   # source: compiler/src/just_dna_compiler/resolution.py
-  # anchor: resolve_from_table
+  # anchor: _resolve_from_table
   @code:rsid_no_hosting_locus @actionable @both_modes
   Scenario: every candidate locus contradicts the genotype
     Given an rsID all of whose loci reject the authored genotype
@@ -320,7 +320,7 @@ Feature: Resolution from the injected table
     When the module is compiled
     Then a warning fires containing "have no chrom+start"
     And it reports counts per table, never a line per row
-    And it says which of the three reasons applies
+    And the same line counts the rows for each reason present
     # `have no chrom+start` is substring-matched by a downstream trust badge (S13), so it is a contract
     # rather than prose. The counts are also published structurally in `manifest.compilation`, because
     # anything a consumer can only learn from a warning string is an unversioned interface (RM44).
@@ -328,17 +328,20 @@ Feature: Resolution from the injected table
   # source: compiler/src/just_dna_compiler/compiler/positional.py
   # anchor: _check_positional_joinability
   @tri_state
-  Scenario Outline: why a positional row is still unplaced is a three-way answer
+  Scenario Outline: why a positional row is still unplaced
     Given a positional table after the fill where a row is unplaced because <cause>
     When the module is compiled
     Then the reason sentence says <sentence>
-    # The third branch is why `fill_applied` is a parameter rather than inferred from placeability:
+    # The skipped fill is why `fill_applied` is a parameter rather than inferred from placeability:
     # asserting "the compiler looked and would not pick" about a lookup that never happened is a
     # fabricated diagnosis in a document a catalog reads.
     Examples:
       | cause                                     | sentence                                      |
       | nothing in the table names the key        | run enrich first — an enrich run fixes it     |
       | the table names it at several loci        | the compiler leaves them rather than picking  |
+      | no candidate hosts the stated allele     | the allele contradicts every candidate locus  |
+      | one placement conflicts with a cell      | the authored field, value and placement       |
+      | the recorded spelling is undecided       | the spelling was left undecided               |
       | the fill never ran at all                | the coordinates may be right there, untried   |
 
   # source: compiler/src/just_dna_compiler/compiler/positional.py

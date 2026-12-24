@@ -703,7 +703,8 @@ def _outcome(
         MetaRow.model_validate(cells)
     except ValidationError as exc:
         raise DraftError(f"invalid outcome: {exc.errors()[0]['msg']}") from exc
-    return PartialRow(MetaRow, cells, ("conclusion",) if reference is None else (), ("members", "phenotype"))
+    # A scored outcome forbids a finding, so `conclusion` protects no decision and stays empty (RM661).
+    return PartialRow(MetaRow, cells, (), ("members", "phenotype"))
 
 
 def _missing_outcomes(

@@ -56,6 +56,7 @@ from just_dna_enricher.net import (
     attempt_floor,
     batched,
     check_batch_size,
+    could_not_ask_reason,
     dedupe,
     raise_if_retired,
     retry_if_transient,
@@ -434,6 +435,15 @@ class GnomadClient:
                 continue
             self.unanswered[subject] = UNREACHABLE
 
+    def _raise_if_unreadable(
+        self, wanted: list[str], failure: tuple[str, UnexpectedJsonShape] | None
+    ) -> None:
+        # An empty result need not mean failure. A readable absence is an answer, even if the
+        # only other subject was malformed. Check this call's subjects across all its batches.
+        if failure is not None and all(subject in self.unanswered for subject in wanted):
+            detail, cause = failure
+            raise GnomadError(f"{detail}: {cause}") from cause
+
     def _http(self) -> httpx.Client:
         if self._client is None:
             self._client = httpx.Client(timeout=self.settings.timeout)
@@ -569,6 +579,7 @@ class GnomadClient:
         if not wanted:
             return {}
         out: dict[str, list[ResolvedLocus]] = {}
+        failure: tuple[str, UnexpectedJsonShape] | None = None
         ambiguous: list[str] = []
         for batch in batched(wanted, self.settings.batch_size):
             fields = [
@@ -587,7 +598,9 @@ class GnomadClient:
                     node = _json_object(data.get(alias), expected="a variant", null_as_empty=True)
                     variant = _json_text(node.get("variant_id"), expected="a variant identifier")
                 except UnexpectedJsonShape as exc:
-                    raise GnomadError(f"gnomAD variant for {rsid}: {exc}") from exc
+                    self.unanswered[rsid] = could_not_ask_reason(exc)
+                    failure = (f"gnomAD variant for {rsid}", exc)
+                    continue
                 if variant:
                     out[rsid] = _loci_from_variant_ids([variant])
                 elif (message is not None and _MULTIPLE_VARIANTS_RE.search(message)) or (
@@ -616,9 +629,12 @@ class GnomadClient:
                         if variant:
                             ids.append(variant)
                 except UnexpectedJsonShape as exc:
-                    raise GnomadError(f"gnomAD search for {rsid}: {exc}") from exc
+                    self.unanswered[rsid] = could_not_ask_reason(exc)
+                    failure = (f"gnomAD search for {rsid}", exc)
+                    continue
                 if ids:
                     out[rsid] = _loci_from_variant_ids(ids)
+        self._raise_if_unreadable(wanted, failure)
         return out
 
     # ── role 2: the frequency pass ─────────────────────────────────────────────────────────────
@@ -635,6 +651,7 @@ class GnomadClient:
             return {}
         subset = self.settings.frequency_set
         out: dict[str, FrequencyAnswer] = {}
+        failure: tuple[str, UnexpectedJsonShape] | None = None
         for batch in batched(wanted, self.settings.batch_size):
             fields = [
                 f"{_alias(i)}: variant(variantId: {_gql_string(vid)}, dataset: {self.settings.dataset}) "
@@ -671,7 +688,10 @@ class GnomadClient:
                         "rsid": rsids[0] if len(rsids) == 1 else None,
                     }
                 except UnexpectedJsonShape as exc:
-                    raise GnomadError(f"gnomAD frequency for {vid}: {exc}") from exc
+                    self.unanswered[vid] = could_not_ask_reason(exc)
+                    failure = (f"gnomAD frequency for {vid}", exc)
+                    continue
+        self._raise_if_unreadable(wanted, failure)
         return out
 
     # ── role 3: the gene pass's live fallback ──────────────────────────────────────────────────
@@ -687,6 +707,7 @@ class GnomadClient:
         if not wanted:
             return {}
         out: dict[str, JsonDict] = {}
+        failure: tuple[str, UnexpectedJsonShape] | None = None
         for batch in batched(wanted, self.settings.batch_size):
             fields = [
                 f"{_alias(i)}: gene(gene_symbol: {_gql_string(symbol)}, "
@@ -748,5 +769,8 @@ class GnomadClient:
                         "constraint_flags": normalize_constraint_flags(flags),
                     }
                 except UnexpectedJsonShape as exc:
-                    raise GnomadError(f"gnomAD constraint for {symbol}: {exc}") from exc
+                    self.unanswered[symbol] = could_not_ask_reason(exc)
+                    failure = (f"gnomAD constraint for {symbol}", exc)
+                    continue
+        self._raise_if_unreadable(wanted, failure)
         return out

@@ -16,9 +16,9 @@ Since 0.8 the parity holds when the table records no `vrs_id`: the ids it does r
 """
 
 import logging
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Protocol, runtime_checkable
+from typing import NamedTuple, Protocol, runtime_checkable
 
 from just_dna_format.alleles import (
     is_symbolic_allele,
@@ -147,6 +147,16 @@ def resolve_from_table(
     Returns a `ResolutionOutcome` — see its docstring for the three severity channels, and
     COMPILER.md § Resolution for the full matrix.
     """
+    return _resolve_from_table(variants, resolution, genome_build, withdrawals_checked=False)
+
+
+def _resolve_from_table(
+    variants: list[VariantRow],
+    resolution: dict[str, list[ResolutionRow]],
+    genome_build: str,
+    *,
+    withdrawals_checked: bool,
+) -> ResolutionOutcome:
     if genome_build != "GRCh38":
         msg = skipped_cross_build(what="Resolution-table fill", genome_build=genome_build)
         logger.warning(msg)
@@ -364,7 +374,10 @@ def resolve_from_table(
     # calls fatal in both modes was silently skipped on exactly the rows that expanded (RM207). Both
     # arms are also asked by the pre-flight through the shared helpers, which is what keeps a green
     # `validate` from being followed by a refusal (`@validate-refuses-all`).
-    errors.extend(withdrawn_refusals(variants, resolution, genome_build, warnings=warnings))
+    # The pre-flight checks withdrawals once across all subject tables, including shared keys.
+    # A standalone resolution call still owns this refusal.
+    if not withdrawals_checked:
+        errors.extend(withdrawn_refusals(variants, resolution, genome_build, warnings=warnings))
     ambiguous, duplicate_warnings = _ambiguous_findings(variants, resolution, genome_build)
     ladders.extend(ambiguous)
     warnings.extend(duplicate_warnings)
@@ -467,6 +480,57 @@ def names_locus(row: object) -> bool:
     return covariate is None
 
 
+# The reasons for withholding a placement, also used when that leaves a reference gap.
+_POSITIONAL_REASONS = {
+    "absent": "no usable resolution row",
+    "several": "several hosting loci",
+    "no_host": "no hosting locus",
+    "conflict": "authored identity conflicts with resolution",
+    "undecided": "spelling recorded as undecided",
+}
+
+
+class _PositionalOutcome(NamedTuple):
+    """A null arm means the locus can complete the position. A partial locus can still supply cells."""
+
+    arm: str | None
+    locus: ResolutionRow | None
+    mirrors: dict[tuple[str | None, int | None], "_MirroredFill"]
+    field: str | None = None
+    value: str | int | None = None
+
+
+def _positional_outcome(
+    row: BaseModel, loci: Sequence[ResolutionRow] | None, build: str
+) -> _PositionalOutcome:
+    """Choose once by the same rules for the fill and its joinability explanation."""
+    candidates = usable_loci(loci, build)
+    if not candidates:
+        return _PositionalOutcome("absent", None, {})
+    # Hosting selects among multiple candidates only. A sole placement reaches the
+    # authored-cell check directly, even with no stated allele.
+    statement = _stated_allele(row)
+    mirrors: dict[tuple[str | None, int | None], _MirroredFill] = {}
+    if statement is not None and len(candidates) > 1:
+        candidates = _hostable_loci(candidates, statement)[0]
+        if len(candidates) > 1:
+            # Positional rows never expand or re-key, so there can be no coordinate claims.
+            candidates, mirrors = _settle_mirrored_spellings(statement, candidates, set(), build)
+    if not candidates:
+        return _PositionalOutcome("no_host", None, mirrors)
+    if len(candidates) > 1:
+        return _PositionalOutcome("several", None, mirrors)
+    locus = candidates[0]
+    conflict = _authored_conflict(row, locus)
+    if conflict is not None:
+        name, value, undecided = conflict
+        return _PositionalOutcome("undecided" if undecided else "conflict", locus, mirrors, name, value)
+    # A chrom without a start still supplies the chrom, but cannot place an rsID-only row.
+    if _start(row) is None and (locus.start is None or _respelled(row, locus)):
+        return _PositionalOutcome("absent", locus, mirrors)
+    return _PositionalOutcome(None, locus, mirrors)
+
+
 def resolve_positional_rows(
     rows: Sequence[BaseModel],
     resolution: dict[str, list[ResolutionRow]],
@@ -511,7 +575,7 @@ def resolve_positional_rows(
     for index, row in enumerate(rows):
         if not names_locus(row):
             continue
-        loci = usable_loci(resolution.get(key_variant(getattr(row, "variant_key", None) or "")), genome_build)
+        loci = resolution.get(key_variant(getattr(row, "variant_key", None) or ""))
         fillable = [
             name
             for name in ("rsid", "chrom", "start", "ref", "alts")
@@ -525,35 +589,21 @@ def resolve_positional_rows(
         # function makes is that such a disagreement is *reported*, never repaired. Skipping the
         # lookup there would have let a mistyped `start` sit beside a disagreeing `resolution.csv` row
         # in silence, which is the shape `resolve_from_table._verify` exists to catch on the SNP core.
-        if not loci:
-            if "ref" in fillable:
-                report.ref_gaps[index] = "no usable resolution row"
+        arm, locus, mirrors, name, value = _positional_outcome(row, loci, genome_build)
+        if arm is not None:
+            if "ref" in fillable and (name is not None or locus is None or locus.ref is None):
+                report.ref_gaps[index] = _POSITIONAL_REASONS[arm]
+            if name is not None and locus is not None:
+                undecided = arm == "undecided"
+                sentence = _conflict_sentence(row, locus, name, value, undecided=undecided)
+                (report.undecided if undecided else report.contradicted).append(sentence)
+                continue
             if _chrom(row) is None or _start(row) is None:
-                report.unplaced_absent += 1
-            continue
-        statement = _stated_allele(row)
-        candidates = loci if len(loci) == 1 or statement is None else _hostable_loci(loci, statement)[0]
-        mirrors: dict[tuple[str | None, int | None], _MirroredFill] = {}
-        if statement is not None and len(candidates) > 1:
-            # Positional rows never expand or re-key, so there can be no coordinate claims.
-            candidates, mirrors = _settle_mirrored_spellings(statement, candidates, set(), genome_build)
-        if len(candidates) != 1:
-            if "ref" in fillable:
-                report.ref_gaps[index] = "several hosting loci" if candidates else "no hosting locus"
-            if _chrom(row) is None or _start(row) is None:
-                report.unplaced_ambiguous += 1
-            continue
-        locus = candidates[0]
-        conflict = _authored_conflict(row, locus)
-        if conflict is not None:
-            sentence, undecided = conflict
-            if "ref" in fillable:
-                report.ref_gaps[index] = (
-                    "spelling recorded as undecided"
-                    if undecided
-                    else "authored identity conflicts with resolution"
-                )
-            (report.undecided if undecided else report.contradicted).append(sentence)
+                if arm == "absent":
+                    report.unplaced_absent += 1
+                else:
+                    report.unplaced_ambiguous += 1
+        if locus is None:
             continue
         if _respelled(row, locus):
             # Another spelling of the same event (RM375): its anchor, `ref` and `alts` belong to the
@@ -562,7 +612,7 @@ def resolve_positional_rows(
             if "ref" in fillable:
                 report.ref_gaps[index] = "another spelling of the same event"
             fillable = [name for name in fillable if name in _SPELLING_FREE]
-        elif "ref" in fillable and locus.ref is None:
+        elif "ref" in fillable and locus.ref is None and arm is None:
             report.ref_gaps[index] = "no base on the resolution row"
         if not fillable:
             continue
@@ -573,7 +623,7 @@ def resolve_positional_rows(
         if mirror := mirrors.get((locus.chrom, locus.start)):
             omitted = _examples([f"{lo.ref}>{lo.alts}" for lo in mirror.loci if lo is not locus])
             report.mirrored.append(
-                f"{locus.variant_key} {statement} at {locus.chrom}:{locus.start} "
+                f"{locus.variant_key} {_stated_allele(row)} at {locus.chrom}:{locus.start} "
                 f"(filled from {locus.ref}>{locus.alts}, omitted {omitted})"
             )
         report.filled += 1
@@ -613,8 +663,8 @@ def _respelled(row: object, locus: ResolutionRow) -> bool:
     return (start is not None and start != locus.start) or (ref is not None and str(ref) != str(locus.ref))
 
 
-def _authored_conflict(row: object, locus: ResolutionRow) -> tuple[str, bool] | None:
-    """`(sentence, undecided)` naming the authored identity cell the locus disagrees with, or `None`.
+def _authored_conflict(row: object, locus: ResolutionRow) -> tuple[str, str | int, bool] | None:
+    """`(field, value, undecided)` naming the authored identity cell the locus disagrees with, or `None`.
 
     Only cells the author actually wrote are compared — a filled cell is by construction the locus's
     own value. A half-coordinate (`start` with no `chrom`, the shape CPIC drafting produces) is the
@@ -638,38 +688,43 @@ def _authored_conflict(row: object, locus: ResolutionRow) -> tuple[str, bool] | 
         against = getattr(locus, name, None)
         if authored is not None and against is not None and str(authored) != str(against):
             # Undecided is a verdict about the spelling only: a wrong rsID or contig is still accused.
-            if UNDECIDED_EVENT in verdicts and name in ("start", "ref"):
-                return (
-                    f"{getattr(row, 'variant_key', None)}: authored {name}={authored!r} and the resolution "
-                    f"table's {name}={against!r} may be two spellings of one event, which the enricher "
-                    f"recorded as undecided (`authored_event=undecided`), so the rest of that row's "
-                    f"coordinate is left unfilled rather than completed from that locus",
-                    True,
-                )
-            sentence = (
-                f"{getattr(row, 'variant_key', None)}: authored {name}={authored!r} contradicts the "
-                f"resolution table's {name}={against!r}, so the rest of that row's coordinate is left "
-                f"unfilled rather than completed from a locus the row disagrees with"
-            )
-            chrom, start = getattr(row, "chrom", None), getattr(row, "start", None)
-            twin = (
-                pseudoautosomal_twin(
-                    chrom,
-                    start,
-                    getattr(row, "ref", None),
-                    [(locus.chrom, locus.start, locus.ref)],
-                    build=locus.genome_build,
-                )
-                if name == "chrom"
-                else None
-            )
-            if twin:
-                # RM492: the contig is the only difference, and it is one place.
-                sentence += (
-                    f" ({pseudoautosomal_twin_reading(authored=f'Y:{start}', twin=f'{twin[0]}:{twin[1]}')})"
-                )
-            return sentence, False
+            return name, authored, UNDECIDED_EVENT in verdicts and name in ("start", "ref")
     return None
+
+
+def _conflict_sentence(
+    row: BaseModel, locus: ResolutionRow, name: str, authored: str | int | None, *, undecided: bool
+) -> str:
+    """The full identity finding, separate from the joinability line's short example."""
+    against = getattr(locus, name)
+    if undecided:
+        return (
+            f"{getattr(row, 'variant_key', None)}: authored {name}={authored!r} and the resolution "
+            f"table's {name}={against!r} may be two spellings of one event, which the enricher "
+            f"recorded as undecided (`authored_event=undecided`), so the rest of that row's "
+            f"coordinate is left unfilled rather than completed from that locus"
+        )
+    sentence = (
+        f"{getattr(row, 'variant_key', None)}: authored {name}={authored!r} contradicts the "
+        f"resolution table's {name}={against!r}, so the rest of that row's coordinate is left "
+        f"unfilled rather than completed from a locus the row disagrees with"
+    )
+    chrom, start = getattr(row, "chrom", None), getattr(row, "start", None)
+    twin = (
+        pseudoautosomal_twin(
+            chrom,
+            start,
+            getattr(row, "ref", None),
+            [(locus.chrom, locus.start, locus.ref)],
+            build=locus.genome_build,
+        )
+        if name == "chrom"
+        else None
+    )
+    if twin:
+        # RM492: the contig is the only difference, and it is one place.
+        sentence += f" ({pseudoautosomal_twin_reading(authored=f'Y:{start}', twin=f'{twin[0]}:{twin[1]}')})"
+    return sentence
 
 
 def _locus_label(v: VariantRow) -> str:
@@ -780,6 +835,7 @@ def withdrawn_key_refusals(
     genome_build: str,
     *,
     warnings: list[str] | None = None,
+    _on_refusal: Callable[[str], None] | None = None,
 ) -> list[str]:
     """Read a withdrawal under the authored key, before the fill can change any identity."""
     if genome_build != "GRCh38":
@@ -792,10 +848,16 @@ def withdrawn_key_refusals(
     seen: set[str] = set()
     for key in dict.fromkeys(keys):
         for locus in resolution.get(key_variant(key), ()):
-            if locus.rsid_status != "withdrawn" or (locus.rsid or key) in seen:
+            if locus.rsid_status != "withdrawn":
                 continue
-            seen.add(locus.rsid or key)
-            if finding := placed.get(locus.rsid or key):
+            # One sentence per retraction, but every key resting on it loses its rows.
+            rsid = locus.rsid or key
+            if rsid not in placed and _on_refusal is not None:
+                _on_refusal(key)
+            if rsid in seen:
+                continue
+            seen.add(rsid)
+            if finding := placed.get(rsid):
                 _, warning = finding
                 if warnings is not None and warning not in warnings:
                     warnings.append(warning)

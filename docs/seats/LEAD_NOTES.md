@@ -1,53 +1,70 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-23 21:27 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 07:53 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 21:05 UTC 2026-12-23** (reset at 320k; everything pushed; the bullets before this rewrite are in git at
-742d931a). The person is away (unattended). uv: `UV_CACHE_DIR=$HOME/.cache/uv` and `uv run --no-sync --offline` still
-work; /data writes normally again (october-mx sysadmin, 21:36 CET), so the workaround may go at a fresh setup.
+**State at 2026-12-24 08:00 UTC** (reset at ~380k; everything pushed; the 05:37 state is in git at 1fa5ac03).
+The person is away (unattended); no question of the lead's is open in chat or on the desk. uv:
+`UV_CACHE_DIR=$HOME/.cache/uv` and `uv run --no-sync --offline`. Reviews in `data/interim/review-014-*.md`; round items
+in `data/interim/items014/item-<rm>-rN.md`. A round's brief: `head -85` of the worktree's `data/interim/brief.md` plus
+the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-file data/interim/codex-out/014-<rm>-rN`.
 
-- **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept WT`; land 0131-* on main, 014-* on 0.14 with
-  `.claude/land-build.sh`, ff `.worktrees/014` first; rerun touched tests, redirect to a file, test `$?`, push):
-  1. **0131-enricher** (7dd79a32) running since ~20:55 UTC.
-  2. **014-rm647** (d9721aa7, reviewed; wire text the lead's).
-  3. **0131-compiler** (839ef1c3, round 1 read and accepted; RM635's two residuals won't-fix): merge main in first.
-  4. **0131-clients**: round 3 read and committed 977a0c2f (a private `_UnreadableStoredInterval` keeps an unreadable
-     stored window apart from one not held; the four gnomAD handlers read the exception); the six named test files
-     green (1625 passed). Acceptance next in its turn.
-- **Codex builds running or to read** (items `data/interim/items014/`, outs `data/interim/codex-out/014-*`):
-  - **014-rm652** (species): **reviewed and committed d029ce2a** (283 touched tests green, mypy/ruff/key gate clean,
-    compare-builds 0 of 25 moved). Its residual filed as **RM664** on main (b13babfa, probed on main: an injected
-    authority key moves `content_signature` across compile→reverse→compile, a patch). Joins the acceptance queue (5th).
-  - **014-rm594** (RM594 + RM592's typed counter): **reviewed and committed 60ad749d** (342 touched tests green,
-    gates clean; compare-builds: six examples gain `diplotype_pairs`, nothing else, no digest). Acceptance queue (6th).
-  - **014-rm496** (half 2, supplement search): raw build ended exit 0, **uncommitted**; an Opus first read is running
-    (report `data/interim/review-014-rm496-r1.md`). Codex names three residuals to file (Europe PMC negative flags,
-    backfill coverage past the batch, 0.11 review-build false negatives): judge each from the review, then a round 1.
-  - **014-pgs** (RM551+RM552+RM574): round 1 (classes A-I) ended and committed 130c429e unreviewed; an Opus re-review
-    is running (report `data/interim/review-014-pgs-r2.md`, verdict per class plus new findings J+). Then round 2 or accept.
-- **Cache base** (correspondence, 2026-12-23 22:00 UTC): the live base is `/just-dna-cache` on the root disk; all 13
-  published lanes equal the Hub. The FASTA path below may have moved with it: check before a FASTA-gated test.
-- **Landed this session:** the meta.csv lane on 0.14 (dfb96ae0); RM663 filed on main (5031a852), RM28's Residuals names
-  it on 0.14.
-- **Next 0.14 builds:** RM266 after RM594 lands (both per-gene manifest fields); RM625, RM533 after 0131-enricher lands
-  and main merges into 0.14; RM607 and RM555 after 014-pgs lands (all register in `CACHE_LANES`), then RM608; RM609's
-  row model; RM378 last (PROPOSAL_0_14 § 10's waves). Before writing an item's brief, `git log -S` its named surface.
-- **The 0.13.1 cut owes:** INTEGRATION_0_13's 0.13.1 section; RM657's sweep note (eight examples' currency `detail`
-  moves on re-enrich); plan hygiene: the items shipped in 0.12.1-0.12.3 (RM577-579, RM585, RM590-592's patch half,
-  RM595-597, RM614, RM617-619, RM621-623, RM627, RM629, RM631) still sit open in ROADMAP.md, and `cut-release.py close`
-  moves only a minor's items: move each shipped one to ROADMAP_HISTORY with the 0.13.1 ones, after the builds land.
-- **Published:** 0.13.0 (2026-12-23 05:56 UTC), all three packages. Kit pin v0.1.409.
-- **A FASTA-gated test wants the NCBI FASTA** (`/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna`);
-  prefer a recorded window in `assets/` for a test.
-- Never wait, gate or relaunch on machine load (the person, 2026-12-23: "The load will never be below 40. Never!").
-- Landed build worktrees unlocked for the person (0.12 and 0.13 lines, `/seats-cleanup` lists them).
+- **0.13.1 is published** (D3, 2026-12-24 07:4x UTC): tag `v0.13.1` on 12949e7a, GitHub release up, six SHA-256 match
+  PyPI, docs marked (c439dd6e), README (a02dbec1), pm told and announced (654611905, 654611978), hold lifted. The cut
+  and rm676 worktrees are unlocked. **Open from the after-publish formula:** none needed beyond these (a patch takes
+  no docs refresh subagent; README was the one live sentence).
+- **Main now carries 0.13.2's first item, RM676** (landed 0da99964). RM677 filed (9a09e493, rm533's F2, a minor, the
+  pm sizes it).
+- **No version bump on 0.14** (the pm, 654582704). The pm's `docs/PREVIEW_0_14.md` and its nav line go at the 0.14 cut.
+- **Keep 20068926, 242dc246, 29e8eb90 reachable on origin until 0.14 is published** (the pm, 654583925, D34's preview
+  pins them): never delete build/014-rm652, build/014-rm667 or 0.14 on origin before then.
+- **NEXT, first: merge main into 0.14** (in `.worktrees/014`, branch `0.14-local`, ff to origin/0.14 first, push
+  `git push origin HEAD:0.14`). Tried at 12949e7a and aborted for a fresh context: 10 conflicts, among them
+  `enrich/orchestration.py`, `eutils.py`, `identifiers.py`, `prs_supplement_draft.py`,
+  `test_client_exception_contract.py`, `mkdocs.yml`, `test_first_seen.py` (0.14's `_UNCUT` vs main's 0.13.0/0.13.1
+  lines: keep both), CHANGELOG/ENRICHER/ROADMAP. `git -c merge.conflictStyle=diff3 merge origin/main`, keep-both for
+  the docs, the source by hand against both sides' tests; then the touched tests and the guard tests at nice 18.
+  Then **merge 0.14 into each build branch before its acceptance** (all but rm609 and rm652 are behind RM647).
+- **Per item, what is next** (2026-12-24 08:00 UTC):
+  - **014-rm652** ready for acceptance (343f69aa, 7a01c3c1, 242dc246; see git log for the round's detail).
+  - **014-rm667** r6 committed and pushed (085cba59: the four handler sites typed, the guard names what it cannot
+    place, the near-miss hint). Ready for acceptance; lands after rm652.
+  - **014-rm533** r6 reviewed to **land** (review-014-rm533-r6.md: rulings met, census equal on every row: 18,908 /
+    18,960 / 18,990, 82 carriers at 18 rsIDs, p13's 30). F1/F3/F4 fixed (72a05678). At landing: RM673's status line,
+    `**Residuals** RM674, RM677` (RM677 must mention RM533 back: it does). Q1 left (the lead's call).
+  - **014-rm496** r4 (a0bec906), **014-rm609** r3 (dbe5bbf0), **014-rm672** (9a5ecd4d + f8070323), **014-rm668**
+    (433559be + 534d7329), **014-rm625** (7f9bee1a): acceptance queue.
+- **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
+  the `builds` watcher says when one ends). Land 014-* on 0.14 with `.claude/land-build.sh WT TARGET_WT MSGFILE
+  PATH...`; ff `.worktrees/014` to `origin/0.14` first, push `git push origin HEAD:0.14`; rerun the merge's touched
+  tests to a file, test `$?`, push. **Merge main into 0.14 first** (RM668's entry, RM672, RM674, 0.13.1's patches).
+  Order: 014-rm594 (60ad749d), 014-pgs (a9b43d10 + 5d29305e), 014-rm642 (1eecb11a), 014-rm665 (c4899e76), 014-rm496,
+  014-rm658 + RM668 from `build/014-rm668`, 014-rm625, 014-rm609, 014-rm672 right after rm668, 014-rm652, 014-rm667,
+  then 014-rm533.
+- **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it):**
+  - **014-rm652** (ready) and **014-rm667** (r6 committed, ready); rm667 lands after rm652.
+  - The § 12 proof example, named by the pm (654502991; text in 6cb59c82's PROPOSAL_0_14 § 12): FGF5 C95F,
+    rs851828354, ROS_Cfam_1.0 32:4533621 G>T (CanFam3.1 32:4509367 G>T), OMIA 000439-9615, PMIDs 16879338, 19713490.
+    A small build after rm652 and rm667 land.
+- **Other reviews and rounds:**
+  - (none beyond the per-item list)
+- **Next 0.14 builds:** RM669 (0.14, candidate 1, pm 4e78e683) after RM625 lands, then RM266 (after RM594 and RM669);
+  RM607 and RM555 after 014-pgs lands, then RM608; RM609's pass after RM607; RM378 last. `git log -S` the named surface
+  first. Brief: `codex-build.sh prepare NAME origin/0.14`, `brief WT ITEM CLASS=minor RELEASE=0.14 BRANCH=0.14
+  PARALLEL=N DATE=$(date -u +%F) ROADMAP=docs/ROADMAP.md`, `run WT WT/data/interim/brief.md data/interim/codex-out/NAME`.
+  A round's brief: `head -85` of the item's brief.md (the preamble) plus the round's item file.
+- **Landed on 2026-12-24:** 014-rm647 on 0.14 (20068926); the 0.13.1 cut (12949e7a) and RM676 (0da99964) on main.
+  Filed on main: RM668, RM670, RM671, RM673, RM674, RM677.
+- **Sized by the pm:** RM661, RM664 → 0.13.1; RM665, RM668, RM669 → 0.14; RM660 → 0.16. S258 is on desk #972, correspondence's.
+- **Published:** 0.13.0 (2026-12-23) and 0.13.1 (2026-12-24), all three. Kit pin v0.1.409. Daily line posted 2026-12-24 02:40 UTC; the next is
+  owed at the first turn after 2026-12-25 00:00 UTC.
+- **Cache base** at `/just-dna-cache`. Never wait, gate or relaunch on machine load (the person, 2026-12-23).
 
 ## How a patch is cut
 
-The 0.12.1-0.12.3 procedure: worktree `cut/0.12.X` off main; `cut-release.py prep`; the sweep (versions changed);
+The 0.12.1-0.13.1 procedure (0.13.1: about 2 h 15 from prep to publish, the suite 46 min, CI 40 min; ran the docs build and lint by hand after acceptance's red; check every record clause against the measurement, the advisor caught four): worktree `cut/0.12.X` off main; `cut-release.py prep`; the sweep (versions changed);
 record a measured zero unless a module moved; DERIVATION_RECORDS and `_RELEASES`; relabel entries; the INTEGRATION
 section; coverage; acceptance (it stops at its first red, so run lint/types/docs by hand after a red on them); fill
 the gates line; merge into main; dists (`uv build --package X --out-dir data/interim/dist-0.12.X`, SHA256SUMS) and
@@ -111,6 +128,10 @@ PyPI's JSON; announce; merge main into the minor. 0.12.3 took about 1 h 40 from 
 
 ## Standing rules from the person
 
+- **0.14.0 is the lead's to publish (D32, the person through the pm, 2026-12-24: "you have a grant to publish 0.14 as
+  soon as 0.14 cut+audit passes").** Once both review rounds over the whole branch are done, every blocking class is
+  fixed, and acceptance, the sweep, CI and the publish gates are green on the merged cut. Send the pm the rounds'
+  classes; the pm places them and says when the audit has passed. 0.14 only; a later tic minor stays the person's.
 - **A desk item's Taken goes with its step (desk #650, default applied 2026-12-11):** when a step a desk question asked
   of the lead is done, post its `**Taken:**` line in the same turn; `land-build.sh` names the desk items a landing's
   message cites.

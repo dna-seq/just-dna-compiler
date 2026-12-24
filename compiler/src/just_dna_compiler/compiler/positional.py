@@ -9,7 +9,7 @@ from functools import cache
 from just_dna_format.alleles import split_genotype
 from just_dna_format.base import DEFAULT_GENOME_BUILD, derive_variant_key
 from just_dna_format.findings import CodedWarning
-from just_dna_format.keys import key_allele, key_compared, key_int, key_rsid
+from just_dna_format.keys import key_allele, key_compared, key_int, key_rsid, key_variant
 from just_dna_format.pgx import HaplotypeRow, PharmVariantRow
 from just_dna_format.resolution import ResolutionRow
 from pydantic import BaseModel
@@ -18,7 +18,15 @@ from just_dna_compiler.compiler.resolution_step import _by_key, _canonical_rows
 from just_dna_compiler.compiler.subjects import MODULE_GENE_TABLES, MODULE_LOCUS_TABLES
 from just_dna_compiler.compiler.table_checks import _examples, _haplotype_reference_gaps
 from just_dna_compiler.compiler.tables import TABLE_KINDS, _model_rows, _Tables
-from just_dna_compiler.resolution import _chrom, _start, names_locus, resolve_positional_rows, usable_loci
+from just_dna_compiler.compiler.variant_checks import _check_build_coordinates, _CoordinateTable
+from just_dna_compiler.resolution import (
+    _chrom,
+    _positional_outcome,
+    _start,
+    names_locus,
+    resolve_positional_rows,
+    usable_loci,
+)
 from just_dna_compiler.resolution import _examples as _locus_examples
 from just_dna_compiler.resolution_findings import skipped_cross_build
 
@@ -176,6 +184,9 @@ def _apply_positional_resolution(
     genome_build: str = DEFAULT_GENOME_BUILD,
     *,
     resolve: bool = True,
+    refused_haplotypes: frozenset[int] = frozenset(),
+    resolution_unread: bool = False,
+    resolution_consulted: bool = False,
 ) -> tuple[list[str], bool]:
     """Join the injected `resolution.csv` onto every positional 0.4-family table (RM43).
 
@@ -203,7 +214,8 @@ def _apply_positional_resolution(
     identity minting behind these keys is GRCh38-only (RM15), so joining a table the compiler cannot
     re-derive a key for would place rows against loci it has no way to check.
     """
-    if not resolve or not resolution_table:
+    if resolution_unread:
+        # A parse failure or a collision leaves the table's answer unknown (RM565).
         return [], False
     positional = [
         (csv_name, list(filter(names_locus, rows_by_csv.get(csv_name) or [])))
@@ -211,8 +223,10 @@ def _apply_positional_resolution(
     ]
     if not any(rows for _csv, rows in positional):
         return [], False
-    if genome_build != DEFAULT_GENOME_BUILD:
-        return [
+    warnings: list[str] = []
+    applied = resolve and bool(resolution_table) and genome_build == DEFAULT_GENOME_BUILD
+    if resolve and resolution_table and genome_build != DEFAULT_GENOME_BUILD:
+        warnings.append(
             CodedWarning(
                 "resolution_skipped_cross_build",
                 skipped_cross_build(
@@ -222,12 +236,12 @@ def _apply_positional_resolution(
                     kept="Those rows keep the coordinates their author typed.",
                 ),
             )
-        ], False
-    warnings: list[str] = []
+        )
     for csv_name, rows in positional:
         if not rows:
             continue
-        if csv_name == "pharm_variants.csv":
+        if applied and csv_name == "pharm_variants.csv":
+            # The preview judges the fill, so it runs only where the fill does.
             finding = unplaced_mirrored_genotypes(
                 pharm_rows=_model_rows(rows, PharmVariantRow),
                 resolution_rows=(locus for loci in resolution_table.values() for locus in loci),
@@ -235,11 +249,24 @@ def _apply_positional_resolution(
             )
             if finding is not None:
                 warnings.append(finding)
-        report = resolve_positional_rows(rows, resolution_table, genome_build)
-        if csv_name == "haplotypes.csv" and report.ref_gaps:
-            warnings.extend(
-                _haplotype_reference_gaps(_model_rows(rows, HaplotypeRow), ref_gaps=report.ref_gaps)
+        report = resolve_positional_rows(rows, resolution_table, genome_build) if applied else None
+        if csv_name == "haplotypes.csv" and (report is None or report.ref_gaps):
+            # Coordinates are checked after the fill, which may supply the missing half.
+            refused = refused_haplotypes.union(
+                i
+                for i, row in enumerate(rows)
+                if _check_build_coordinates([_CoordinateTable(csv_name, genome_build, True, [row])])
             )
+            warnings.extend(
+                _haplotype_reference_gaps(
+                    _model_rows(rows, HaplotypeRow),
+                    ref_gaps=report.ref_gaps if report is not None else None,
+                    refused=refused,
+                    empty_resolution=resolution_consulted and not resolution_table,
+                )
+            )
+        if report is None:
+            continue
         if report.mirrored:
             warnings.append(
                 CodedWarning(
@@ -273,7 +300,7 @@ def _apply_positional_resolution(
                     f"VCF anchor of it (an HGVS-style position: author the VCF POS).",
                 )
             )
-    return warnings, True
+    return warnings, applied
 
 
 #: **A downstream trust badge substring-matches this phrase, so it is a contract, not prose (S13).**
@@ -331,6 +358,44 @@ def _table_row_key(row: BaseModel, genome_build: str) -> str | None:
     )
 
 
+# Clause order is stable even in a table with several different reasons.
+_WITHHELD_CLAUSES = {
+    "absent": "without a placement — no resolution.csv row places them — run `just-dna-enricher enrich` first",
+    "several": "at more than one locus, so the compiler leaves them unplaced rather than picking",
+    "no_host": "where the row's own allele contradicts every candidate locus",
+    "conflict": "where the authored identity differs from the placement",
+    "undecided": "with spelling recorded as undecided",
+}
+
+
+def _withheld_detail(
+    rows: list[BaseModel], resolution_table: dict[str, list[ResolutionRow]], genome_build: str
+) -> str:
+    """Explain the residue using the fill's hosting, mirror and authored-cell decisions (RM632)."""
+    counts = dict.fromkeys(_WITHHELD_CLAUSES, 0)
+    examples: dict[str, list[str]] = {}
+    for row in rows:
+        key = key_variant(_table_row_key(row, genome_build) or "")
+        outcome = _positional_outcome(row, resolution_table.get(key), genome_build)
+        arm, locus = outcome.arm, outcome.locus
+        if arm is None:
+            continue
+        counts[arm] += 1
+        if outcome.field is not None and locus is not None:
+            examples.setdefault(arm, []).append(
+                f"{key}: authored {outcome.field}={outcome.value}, placement {locus.chrom}:{locus.start}"
+            )
+    reasons = []
+    for arm, clause in _WITHHELD_CLAUSES.items():
+        count = counts[arm]
+        if count:
+            detail = f"{count} {'row' if count == 1 else 'rows'} {clause}"
+            if arm in examples:
+                detail += f" ({_examples(examples[arm], separator=', ')})"
+            reasons.append(detail)
+    return "; ".join(reasons)
+
+
 def _check_positional_joinability(
     rows_by_csv: _Tables,
     resolution_table: dict[str, list[ResolutionRow]],
@@ -353,6 +418,9 @@ def _check_positional_joinability(
     * the table names the key at **several** loci (or at loci the row's own allele contradicts), so
       the compiler leaves it rather than picking one — the same refusal `resolve_from_table` makes,
       and not something an enrich re-run fixes;
+      A single candidate can also disagree with an authored cell. The half-coordinate note
+      counts the shape alone, so the detail must still name that disagreement. A recorded
+      undecided spelling is reported separately, since it establishes no disagreement.
     * **nothing** in the table names the key at all, which an enrich run does fix;
     * the fill **never ran** (`fill_applied=False` — `--no-resolve`, a non-GRCh38 module), in which
       case the coordinates may well be right there and untried. That third branch is why the flag is a
@@ -384,14 +452,6 @@ def _check_positional_joinability(
         # false of it, so it gets a clause of its own; the remedy is the author's, never a pass's.
         keyed = [row for row in unplaced if getattr(row, "rsid", None)]
         nameless = [row for row in unplaced if not getattr(row, "rsid", None)]
-        placeable = [
-            row
-            for row in keyed
-            if any(
-                r.chrom is not None and r.start is not None
-                for r in resolution_table.get(_table_row_key(row, genome_build) or "", [])
-            )
-        ]
         # **`fill_applied` is tested FIRST, and the order is the whole point.** It used to sit in the
         # `elif`, behind `if not placeable`, which made the third reading unreachable on exactly the
         # modules it describes: when the fill never runs, `resolution.csv` is whatever the enricher
@@ -407,20 +467,22 @@ def _check_positional_joinability(
         # `--no-resolve`. So it is conjoined with *a table being present* — with none, "run enrich"
         # is exactly the right advice and the branch below keeps it.
         if not fill_applied and resolution_table:
+            placeable = [
+                row
+                for row in keyed
+                if any(
+                    r.chrom is not None and r.start is not None
+                    for r in resolution_table.get(key_variant(_table_row_key(row, genome_build) or ""), [])
+                )
+            ]
             named = (
                 f"resolution.csv names {len(placeable)} of them and was"
                 if placeable
                 else "the resolution table was"
             )
             detail = f"{named} not consulted for this table — see the skip reported above"
-        elif not placeable:
-            detail = "no resolution.csv row places them — run `just-dna-enricher enrich` first"
         else:
-            detail = (
-                f"resolution.csv names {len(placeable)} of them, but at more than one locus or at "
-                f"one the row's own allele contradicts, so the compiler leaves them unplaced rather "
-                f"than picking"
-            )
+            detail = _withheld_detail(keyed, resolution_table, genome_build)
         partial_note = (
             f" {len(partial)} carr{'ies' if len(partial) == 1 else 'y'} one half of a coordinate "
             f"(a start with no chrom, or the reverse), which reads as a position and is not one."
