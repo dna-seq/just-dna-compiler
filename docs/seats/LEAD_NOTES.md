@@ -41,8 +41,8 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   left out, S16 paragraph restored, comment residual fixed; compiler suite 3269 passed, mypy, ruff green; three
   mutations red. `compile` prints no INFO line (pm told, 654718488). Next: acceptance after rm652's run 3, land on main.
   (`ruff check .` was red on `.claude/section-merge.py`, fixed on main c1fa5dab.)
-- **RM663 (0.14, tests only): Codex build running** since ~15:12 UTC in `.worktrees/014-rm663` (off origin/0.14); the
-  item file carries main's VCF_PHASING § 2 "The 17 cases" subsection, which 0.14 lacks, to copy in verbatim.
+- **RM663 (0.14, tests only): read and committed 01124988 on build/014-rm663 (pushed)**; 26 phase tests green. Queue:
+  acceptance after rm652 run 3 and RM678's, then land on 0.14.
 - **Sized by the pm 2026-12-24 (821cc4f0):** RM671 0.14 and **holds the cut** (one live run per supplement route,
   after rm496 lands); RM663 0.14, tests only, does not hold; RM670 0.16; RM678 0.13.2. Earlier: RM665, RM668, RM669 0.14.
 - **just-dna-lite's trial report on the 0.14 preview** (242dc246, ten findings, 654704844 via genie's desk secretary)
