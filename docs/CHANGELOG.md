@@ -94,6 +94,27 @@ in `VariantImpactResult.sides`. An Atlas refinement keeps its PHRED alongside th
 An interval that still spans the threshold reads `straddles`. The command prints the answers
 in module and ALT order after the usual counts. The attestation is unchanged.
 
+## 2026-12-23 — RM625: CPIC drafts G6PD and CFTR plain names and valid HLA names (a minor, for 0.14)
+
+`draft --gene G6PD` now writes `B (reference)` as `B(reference)` and uses that spelling in
+definitions, functions and pairs. Plain names lose only whitespace. The drafter withholds
+names that collide within a gene and keeps comma-separated aliases out. Each skip reason
+gets one line across the three tables.
+
+On `cpic_snapshot_b0ffd4c6f010`, a re-draft appends `allele_function.csv` rows for HLA-A
+(`*31:01`) and HLA-B (`*15:02`, `*57:01`, `*58:01`). Only `gene` and `allele` are filled.
+Positive and negative calls still lack a second allele.
+
+For consumers matching warning text, each line now gives nonzero counts followed by
+`skipped —`, the reason and a few quoted examples.
+
+| Retired text | What to look for now |
+| --- | --- |
+| “is not a star-allele string or an HGVS-named allele this drafter can write” | Plain names are written. For skips, match the specific reason, such as `skipped — a comma separates aliases` or `skipped — the model requires IPD-IMGT/HLA nomenclature (RM334)`. |
+| “name alleles that are neither star strings nor HGVS names … (legacy or alias names)” | Pairs of writable names are drafted. An alias list gives `skipped — a comma separates aliases, and writing & would claim an HGVS compound`. |
+| “carry copy-number notation and were skipped — CPIC writes `x≥3`” | `skipped — copy-number notation (≥) has no defining nucleotide event` |
+| “name one allele rather than a pair … haploid gene” | `skipped — one call, not a pair for diplotypes.csv` |
+
 ## 2026-12-23 — RM647: dbSNP history declares how both tables compare rsIDs (a minor, for 0.14)
 
 The registry can read the same `KEY_COMPARES` entry the local reader uses for each of

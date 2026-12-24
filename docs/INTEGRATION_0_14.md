@@ -82,6 +82,8 @@ A program that branches on one of these meets a value it did not know. No manife
 | `check_variant_impact(declared_use=…)` (RM668) | enricher | Declares the Atlas use for this run. Defaults to `"unstated"`. Only `"non_commercial"` permits refinement. |
 | `check_variant_impact(client_factory=…)` (RM668) | enricher | Called without arguments only for permitted online refinement within the cap when no `client` was supplied. Return a client or `None` for no client. Handle failures in the factory. A transport exception it raises propagates unchanged. |
 | `alphagenome check --use` (RM668) | enricher | CLI spelling of `declared_use`. Pass `--use non-commercial` if it describes your use. The check saves no declaration. |
+
+| `cpic_notation.draft_name_refusal(raw)` (RM625) | enricher | Why the name grammar withholds a spelling, or `None` if it passes. The drafter checks HLA nomenclature and collisions separately. |
 | `enrich.outcome.SpellableDeletion` (RM656) | enricher | A frozen record of `chrom`, `start`, symbolic `token`, spelled `ref` and `alt` at the stated anchor. |
 | `EnrichmentResult.spellable_deletions` | enricher | Every distinct spelling behind this run's `symbolic_deletion_spellable` warning, including those beyond the log limit. |
 | `EnrichmentResult.spellable_deletions_not_checked` | enricher | `unsupported` for a build without a reader, or `no_reference` when at least one candidate's window could not be read, the list then partial. `None` when every candidate was read. |
@@ -118,6 +120,28 @@ where 0.13 recorded `ran`. The local comparison still runs in full. Each such al
 With no explicit use from `--use` or `declared_use`, both Atlas passes now read the
 `alphagenome_atlas` declaration that expression records at `expression_effect` before falling
 back to `annotation`, so the check can refine on a recorded non-commercial use (RM672).
+
+### CPIC re-drafts (RM625)
+
+Re-running `draft --gene G6PD` or `draft --gene CFTR` can append allele functions, defining
+variants and diplotypes for plain names. Match on the spelling without whitespace, including
+`B(reference)` and `ivacaftornon-responsiveCFTRsequence`. Existing rows stay in place.
+Comma-separated aliases remain out. Draft warnings now count skips by reason across the three
+tables. These are enricher messages and add no manifest warning code.
+
+On `cpic_snapshot_b0ffd4c6f010`, a re-draft appends `allele_function.csv` rows for HLA-A
+(`*31:01`) and HLA-B (`*15:02`, `*57:01`, `*58:01`). Only `gene` and `allele` are filled.
+Positive and negative calls still lack a second allele.
+
+For consumers matching warning text, each line now gives nonzero counts followed by
+`skipped —`, the reason and a few quoted examples.
+
+| Retired text | What to look for now |
+| --- | --- |
+| “is not a star-allele string or an HGVS-named allele this drafter can write” | Plain names are written. For skips, match the specific reason, such as `skipped — a comma separates aliases` or `skipped — the model requires IPD-IMGT/HLA nomenclature (RM334)`. |
+| “name alleles that are neither star strings nor HGVS names … (legacy or alias names)” | Pairs of writable names are drafted. An alias list gives `skipped — a comma separates aliases, and writing & would claim an HGVS compound`. |
+| “carry copy-number notation and were skipped — CPIC writes `x≥3`” | `skipped — copy-number notation (≥) has no defining nucleotide event` |
+| “name one allele rather than a pair … haploid gene” | `skipped — one call, not a pair for diplotypes.csv` |
 
 ### Registry comparison text
 

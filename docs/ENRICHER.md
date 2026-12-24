@@ -509,7 +509,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `clients` | **0.9**: `LookupClients`, the network-client bundle a session holds, and its derived `CLIENT_FIELDS`. A leaf that imports only the client types it names, so `enrich` can import the bundle at module level; `lookup` re-exports both names | the clients it bundles |
 | `pharmvar` | star-allele definitions + function (`Api-Key` header, 2 rps) | `httpx`, `tenacity` |
 | `cpic` | allele function, diplotype→phenotype, defining variants (PostgREST) | `httpx`, `tenacity` |
-| `cpic_notation` | CPIC's `DEL<bases>`/`INS<bases>`/`UNIT(n)` → a VCF-anchored, left-normalized REF/ALT (RM253); never reads on its own, the caller passes the reference reader | `sequences` |
+| `cpic_notation` | `draft_name(raw)` gives the written spelling. `draft_name_refusal(raw)` gives the grammar's reason for withholding it, or `None` if writable before gene-specific checks (RM625). CPIC's `DEL<bases>`/`INS<bases>`/`UNIT(n)` → a VCF-anchored, left-normalized REF/ALT (RM253); never reads on its own, the caller passes the reference reader | `sequences` |
 | `pgx` | pass 5: cross-check star-allele tables, write the licence table | the three above |
 | `clinpgx_build` | `[dev]`: `summaryAnnotations.zip` → snapshot parquet + pinned `LICENSE.txt`; refuses the retired `clinicalAnnotations.zip` by name | `polars`, `httpx` |
 | `clinpgx` | pass 6: evidence-level cross-check over the snapshot (offline). **0.9** (RM431): the keyed functions `lookup_rsids` and `lookup_genes` | `duckdb` (core, not polars) |
@@ -7562,16 +7562,30 @@ separate step.
 
   RM5 was *not* this gap: 0.6 widened the grammar to hold VCF's five **symbolic** alleles
   (`<DEL:1500>`), a deliberately unspelled length, while CPIC's notation names the bases.
+
 - **HGVS-named alleles are written with spaces dropped and `&` for the comma (RM253).** DPYD's
   `c.1129-5923C>G, c.1236G>A (HapB3)` is `c.1129-5923C>G&c.1236G>A(HapB3)` and `c.1003G>T (*11)` is
   `c.1003G>T(*11)`; `HAPLOTYPE_NAME_PATTERN` (`^\S+$`) accepts both on all three PGx models with no
   widening. The comma goes because `MULTI_SEP` would split it, and `&` because every other candidate
   already means something in an allele name (`:` HGVS's reference separator, `+` an intronic offset,
-  `_` a range, `/` a diplotype). `cpic_notation.draft_name` writes a name only when **every** part is HGVS
-  (`c.`/`g.`/`m.`/`n.`), plus CPIC's `Reference`: G6PD's `Mediterranean, Dallas, Panama, …` separates
-  *aliases* with its comma, and an `&` there would claim a compound, so G6PD, CFTR's legacy names,
-  `rs… reference (G)` and HLA's `*57:01` stay skipped. DPYD, RYR1, CACNA1S and MT-RNR1 draft. MT-RNR1's
-  "diplotypes" are single haploid calls, reported in their own bucket rather than as unwritable names.
+  `_` a range, `/` a diplotype).
+  Only an all-HGVS list (`c.`/`g.`/`m.`/`n.` on every part) can use that join. An `&` between
+  aliases such as CFTR's `F508C,S1251N` would claim a compound.
+- **Plain names lose only whitespace (RM625).** `cpic_notation.draft_name` keeps star alleles and
+  `Reference` and writes G6PD's `B (reference)` as `B(reference)`, `A- 202A_376G` as `A-202A_376G`
+  and ABCG2's `rs2231142 reference (G)` as `rs2231142reference(G)`. The function check reads these
+  spellings back unchanged. Before applying `--allele`, the drafter checks the gene's names across
+  functions, definitions and pairs. If distinct names would be written alike, it withholds both.
+- **Name skips are counted once per reason.** Each line counts the affected alleles, defining
+  rows and diplotypes, omits zero counts and quotes a few names and calls. Reasons include
+  an empty name after removing whitespace, a comma between aliases, a reserved separator
+  (`/`, `;`, `|` or `&`), copy-number notation (`≥` in CYP2D6's `*1x≥3`) and a collision.
+  The drafter writes valid HLA names such as `*57:01`. Where CPIC supplies neither a function
+  nor an activity value, only `gene` and `allele` are filled in `allele_function.csv`.
+  Names such as `*5701` and `*58` share one RM334 refusal line, with the model's IPD-IMGT/HLA
+  diagnostic for the first example. CPIC's positive and negative HLA calls, MT-RNR1's haploid
+  calls and G6PD's single calls lack a second half. They are counted separately from pairs
+  with a refused name or entries with extra `/` separators. A pair with two refused names counts once, under the first.
 - **A large star-allele gene needs `--allele` (RM34).** `draft --gene CYP2D6` unfiltered is 16,290
   diplotype rows, 73% `Indeterminate`: faithful, and unreadable. `--allele` takes the set the consumer's
   caller can actually emit (*n* alleles is *n(n+1)/2* pairs, so six make 21 diplotypes) and applies it to
@@ -7580,9 +7594,8 @@ separate step.
   stating every site in the unfiltered gene (RM595, RM603). In CYP2C9 this keeps `*1/*2` available
   when you request `*2`. In CYP2C19 it keeps `*38` and includes `*1` only on request. If no allele
   qualifies or several do, the draft reports that it kept only the requested alleles. The warning
-  lists every kept name in sorted order. That count includes G6PD's `B (reference)` and CFTR's
-  `ivacaftor non-responsive CFTR sequence` in their respective drafts. Neither name fits the
-  grammar, so each gives one skip warning for its defining sites and another for its function row.
+  lists every kept name in sorted order. G6PD's `B(reference)` and CFTR's
+  `ivacaftornon-responsiveCFTRsequence` now appear under their written names.
   The filter matches a name as CPIC spells it or as it is written. An unknown
   allele refuses with the list CPIC publishes; the flag needs a single `--gene`, since `*2` in CYP2C9 and
   `*2` in CYP2C19 are different alleles.
