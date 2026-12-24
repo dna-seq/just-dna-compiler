@@ -14,13 +14,15 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
 - **Per item, what is next** (2026-12-24 03:50 UTC):
   - **0131-clients landed on main** (80195e45, pushed). **0131-patches**: main merged in (6ca4d575), acceptance
     running (`.worktrees/0131-patches/data/interim/accept.out`); green → land on main, then the 0.13.1 cut.
-  - **014-rm652**: review r3 says the code lands; r5 Codex running for C, D, F, G (`items014/item-rm652-r5.md`).
-    **The lead's own after r5:** A, re-run online WITH `--rederive` over all 19 examples
-    (`data/interim/rm652-reverify.sh` lacks it; add it), then a second `--verify-datasets` pass before `close` (E),
-    read the diff as a refresh (check `rsid_status` stays `live` online; offline `--rederive` blanked it, maybe an
-    enricher defect), close; then B: declare the `artifact.digest` move (INTEGRATION + CHANGELOG) and rerun the
-    commands quoting apoe_epsilon's digest in `GETTING_STARTED.md:48/88/147`, `COMPILING.md:413`. Then accept and
-    land; merge the three RM652 CHANGELOG entries into one.
+  - **014-rm652**: r5 committed (51bdb893, read). **A + E running** (detached, pgid 1795221):
+    `data/interim/rm652-reverify2.sh` = enrich online `--rederive` + verify flags, a second `--verify-datasets` pass,
+    `close`, over every example; out `data/interim/rm652-reverify2/summary.txt` (last line `reverify2 done`). Then read
+    the diff as a refresh (`rsid_status` stays `live`?; `placement_agreement` back on 13 examples), commit; then B:
+    declare the `artifact.digest` move (INTEGRATION + CHANGELOG) and rerun the commands quoting apoe_epsilon's digest
+    in `GETTING_STARTED.md:48/88/147`, `COMPILING.md:413`. Known red `test_derived_layout.py::...non_table_document`:
+    its fixture copies an example whose re-verified `verification.json` holds a `dataset_currency` finding whose advice
+    names `provenance.json`; recheck after A, else narrow the assertion to warnings about the subdirectory's files.
+    Then accept and land; merge the three RM652 CHANGELOG entries into one.
   - **014-rm667** r4 committed (1c2ad39a) + the lead's fixture fix (9fca15fb: two fixtures held top-level keys the
     model forbids). Opus review running → `review-014-rm667-r4.md`. Known red `test_verification_record` is rm652's.
     Lands after rm652.
