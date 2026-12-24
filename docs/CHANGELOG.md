@@ -41,6 +41,16 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM671: preprint PDF supplements are read, and a slow archive stops at a time limit (a minor, for 0.14)
+
+Europe PMC's preprint repository refuses every PDF asked for by name (`type=FILE`) with a 403, so the supplement
+search left each preprint's PDF supplement unread as `could not fetch`. It now reads a preprint supplement from the
+address the file listing gives for it, when that address is https on a Europe PMC host. A supplement download also
+has a wall-clock limit, its retries included (`EuropePmcClient.supplement_seconds`, 300 s by default); past it the
+file is reported unread as `time limit`, and a read may wait out that limit, since the archive route can take a
+minute to send its first byte. Two opt-in network tests (`JUST_DNA_NETWORK_TESTS=1`) check both routes against
+PMC10638443 and PPR1355706, and both passed live on 2026-12-24.
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the

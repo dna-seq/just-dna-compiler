@@ -65,6 +65,7 @@ from functools import partial
 from io import BytesIO, StringIO
 from multiprocessing.connection import wait as wait_for
 from pathlib import Path
+from time import monotonic
 from typing import Protocol, TypedDict, runtime_checkable
 from zipfile import BadZipFile, ZipFile, ZipInfo
 
@@ -124,6 +125,10 @@ else:
 
 #: Download budget for one article, shared by its files, excluding failed attempts (RM496).
 DEFAULT_SUPPLEMENT_MAX_BYTES = 100_000_000
+#: Wall-clock seconds one supplement download may take, its retries included (RM671). `timeout` bounds
+#: each read, not the transfer: on 2026-12-24 Europe PMC streamed PMC9729111's archive slowly, dropped
+#: it part way, and three attempts from scratch held one live test for 28 minutes.
+DEFAULT_SUPPLEMENT_SECONDS = 300.0
 
 logger = logging.getLogger(__name__)
 
@@ -578,10 +583,18 @@ class ArticleText:
     # Names from JATS, or the preprint repository's file names and MIME types.
     _supplement_links: tuple[tuple[str, str], ...] = ()
     _malformed_entries: tuple[str, ...] = ()
+    # A preprint listing's own download address per file name, when it names one on a Europe PMC
+    # host (RM671): the `type=FILE` request refuses every PDF with a 403 the listed address serves.
+    _supplement_urls: tuple[tuple[str, str], ...] = ()
 
 
 class _OverCap(FulltextUnavailable):
     """The next file cannot be read in full within this article's budget."""
+
+
+class _OutOfTime(FulltextUnavailable):
+    """A supplement download outlived `EuropePmcClient.supplement_seconds`. Not retried: a second
+    attempt would start again from the first byte with less time than the first one had."""
 
 
 @dataclass
@@ -593,6 +606,7 @@ class EuropePmcClient:
     batch_size: int = 25
     min_request_interval: float = 0.5
     timeout: float = 30.0
+    supplement_seconds: float = DEFAULT_SUPPLEMENT_SECONDS
     gate: PacingGate | None = None
     _client: httpx.Client | None = None
 
@@ -651,14 +665,22 @@ class EuropePmcClient:
         retry=retry_if_transient(),
         reraise=True,
     )
-    def _stream_supplement(self, url: str, params: dict[str, str], *, max_bytes: int) -> bytes:
+    def _stream_supplement(
+        self, url: str, params: dict[str, str], *, max_bytes: int, deadline: float
+    ) -> bytes:
         # A transport failure can arrive after bytes have been received. Never join two
         # attempts or charge a discarded partial file against the retry's allowance.
         if max_bytes <= 0:
             raise _OverCap
+        if monotonic() >= deadline:
+            raise _OutOfTime
         self._pace().wait()
+        # A read may wait out what is left of the allowance, never less than `timeout`: the archive route
+        # assembles the ZIP before its first byte, which took 10 to 65 s for seven of eight PMCIDs
+        # probed live on 2026-12-24, so a 30 s read timeout failed and restarted them.
+        patience = httpx.Timeout(self.timeout, read=max(self.timeout, deadline - monotonic()))
         with self._http().stream(
-            "GET", url, params=params, headers={"Accept-Encoding": "identity"}
+            "GET", url, params=params, headers={"Accept-Encoding": "identity"}, timeout=patience
         ) as response:
             response.raise_for_status()
             media = response.headers.get("Content-Type", "").partition(";")[0].strip().lower()
@@ -681,23 +703,39 @@ class EuropePmcClient:
                     # Without a declared length another read to prove EOF might exceed the cap.
                     if remaining < 0 or (remaining == 0 and known is None):
                         raise _OverCap
+                    if monotonic() >= deadline:
+                        raise _OutOfTime
                     data.write(chunk)
                 if not data.tell() or (known is not None and data.tell() != known):
                     raise FulltextUnavailable
                 return data.getvalue()
 
     def download_supplement(
-        self, identifier: str, *, max_bytes: int, filename: str | None = None, mime_type: str = ""
+        self,
+        identifier: str,
+        *,
+        max_bytes: int,
+        filename: str | None = None,
+        mime_type: str = "",
+        url: str | None = None,
     ) -> bytes:
-        """Read one bounded archive or listed preprint file, raising FulltextUnavailable on failure."""
+        """Read one bounded archive or listed preprint file, raising FulltextUnavailable on failure.
+
+        A preprint file is read from `url`, the listing's own address for it, when the listing named
+        one; else by the repository's `type=FILE` request, which answers 403 for every PDF (RM671).
+        The whole call, retries included, gets `supplement_seconds`; past it raises `_OutOfTime`.
+        """
+        deadline = monotonic() + self.supplement_seconds
         if filename is None:
             url = f"{self.base_url.rstrip('/')}/{identifier}/supplementaryFiles"
             params = {"includeInlineImage": "false"}
+        elif url is not None:
+            params = {}
         else:
             url = self.repo_url
             params = {"pprId": identifier, "type": "FILE", "fileName": filename, "mimeType": mime_type}
         try:
-            return self._stream_supplement(url, params, max_bytes=max_bytes)
+            return self._stream_supplement(url, params, max_bytes=max_bytes, deadline=deadline)
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == GONE:
                 raise FulltextRetired(retired_message("Europe PMC", exc.response)) from exc
@@ -916,7 +954,8 @@ class EuropePmcClient:
 
         Two requests: the record's file list (`type=METADATA`), then the JATS file it names
         (`type=FILE`). The file name (`EMS…nxml`) is never guessed, and the PDF the list also names is
-        never used: its link is session-bound (it answered 403 "expired" on 2026-11-04). Ask only for a
+        never used: `type=FILE` refuses every PDF with 403 "PDF link has expired or is invalid" (seen
+        2026-11-04, and for 13 of 13 PDF supplements on 2026-12-24, RM671). Ask only for a
         preprint whose search record lists a full text (`record_for_doi`'s `preprint_id`), because a
         5xx here then means an outage rather than the repository's "no such copy", which shares it.
         A 200 that is not the list is the fourth leg and withholds too (`@client-exception-contract`).
@@ -936,6 +975,7 @@ class EuropePmcClient:
             )
             files = _json_array(payload.get("files"), expected="preprint files", null_as_empty=True)
             links: list[tuple[str, str]] = []
+            urls: list[tuple[str, str]] = []
             malformed: list[str] = []
             filename = mime_type = ""
             for index, raw in enumerate(files, start=1):
@@ -951,6 +991,8 @@ class EuropePmcClient:
                     continue
                 if kind == "supplement":
                     links.append((name, mime))
+                    if (address := _listed_url(entry.get("url"))) is not None:
+                        urls.append((name, address))
                 elif kind == "xml" and not filename:
                     filename, mime_type = name, mime
             if not filename:
@@ -987,8 +1029,30 @@ class EuropePmcClient:
         # a miss, and a positive DOI search can still use the links from that listing.
         presence = _supplement_flag(_supplement_presence(flag), article)
         return ArticleText(
-            article.text, presence, _supplement_links=tuple(links), _malformed_entries=tuple(malformed)
+            article.text,
+            presence,
+            _supplement_links=tuple(links),
+            _malformed_entries=tuple(malformed),
+            _supplement_urls=tuple(urls),
         )
+
+
+def _listed_url(raw: object) -> str | None:
+    """A listing's download address, kept only when it is https on a Europe PMC host (RM671).
+
+    Any other address is ignored rather than followed, so a listing can never send the pass to a
+    host whose terms nobody checked; the file is then asked for by name, as before.
+    """
+    if not isinstance(raw, str):
+        return None
+    try:
+        parsed = httpx.URL(raw.strip())
+    except httpx.InvalidURL:
+        return None
+    host = parsed.host.lower()
+    if parsed.scheme != "https" or not (host == "europepmc.org" or host.endswith(".europepmc.org")):
+        return None
+    return str(parsed)
 
 
 @dataclass(frozen=True)
@@ -1795,6 +1859,7 @@ class _SupplementReport:
         article: ArticleText | None,
     ) -> Iterator[str]:
         links = article._supplement_links if article else ()
+        urls = dict(article._supplement_urls) if article else {}
         names = [name for name, _ in links if name.strip()]
         if article:
             for malformed in article._malformed_entries:
@@ -1821,6 +1886,8 @@ class _SupplementReport:
                 if not mime.strip():
                     self._skip(name, "unknown file type")
                     continue
+                # Passed only when listed, so an injected client written before RM671 keeps working.
+                listed = {"url": urls[name]} if name in urls else {}
                 yield from self._read(
                     name,
                     partial(
@@ -1829,6 +1896,7 @@ class _SupplementReport:
                         max_bytes=self.remaining,
                         filename=name,
                         mime_type=mime,
+                        **listed,
                     ),
                 )
             return
@@ -1859,6 +1927,8 @@ class _SupplementReport:
 def _download_reason(exc: FulltextUnavailable) -> str:
     if isinstance(exc, _OverCap):
         return "size cap"
+    if isinstance(exc, _OutOfTime):
+        return "time limit"
     if isinstance(exc, FulltextRetired):
         return "could not fetch (route retired)"
     return "could not fetch"

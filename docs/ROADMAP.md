@@ -4083,7 +4083,27 @@ listing shape) in a way that turns every search into an unread file.
 that the files are listed, fetched within the cap and searched. A route that answers differently gets its fix in the
 same item.
 
-**Residuals** none yet.
+**Built (2026-12-24, on the `0.14` branch).** The first live run, by the lead that afternoon, passed the archive test
+on PMC9729111 and failed the preprint test on PPR1355706 after 28 minutes, its one supplement
+(`EMS222053-supplement-Appendix.pdf`) unread as `could not fetch`. Probed by hand: the repository's `type=FILE`
+request answers 403 `{"error":"PDF link has expired or is invalid"}` for that PDF, three times running and under
+every `mimeType` spelling, and for all 13 PDF supplements in a sample of 25 open preprints, while it serves every
+Word, workbook and ZIP supplement. Each listing entry also carries a `url` on `plus.europepmc.org`, which served
+every one of those files, the PDFs included, with a `Content-Length` equal to the listed length. The recorded
+PPR1129025 listing had simply been trimmed of it. So the route was ours to fix: the pass now reads a preprint
+supplement from its listed address when that is https on a Europe PMC host, and asks by name only for a listing
+without one. The 28 minutes were the archive: Europe PMC builds the ZIP before its first byte (10 to 65 s for seven
+of eight PMCIDs probed), sends a few kB a second, and dropped PMC9729111's stream part way, so the 30 s read timeout
+and the retries restarted it from the first byte; a second run spent 34 minutes on that archive without finishing.
+A supplement download now has a wall-clock limit spanning its retries (`EuropePmcClient.supplement_seconds`, default
+300 s, reported as `time limit`), and its reads may wait out that limit instead of `timeout`. The live tests pin
+PMC10638443 (one PDF, a 255 kB archive) and PPR1355706, assert that nothing is unread, and keep PPR1129025's Word file
+only as a one-byte check that the request by name still answers. Run live at about 21:00 CET: both passed, the
+archive test in 112 s and the preprint test in 11 s, 2 min 5 s in all.
+
+**Residuals** to file: the time limit has no `literature` flag or `enrich_literature` argument yet, only the client
+field, so an operator whose articles carry large archives (PMC9729111 is one) gets `time limit` under the default and
+must inject a client to raise it.
 
 ## RM672 — no tool writes the licence row the Atlas passes read a declared use from, and the one expression writes is on another layer
 

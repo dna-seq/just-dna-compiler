@@ -202,6 +202,42 @@ def test_stream_stops_at_cap_and_rerun_can_raise_it(tmp_path: Path) -> None:
     assert healed.rows[0].quote_source == "supplement" and healed.quotes_found == 1
 
 
+@pytest.mark.parametrize("shape", ["trickle", "dropped"])
+def test_a_slow_archive_stops_at_the_time_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shape: str
+) -> None:
+    """RM671: Europe PMC streamed PMC9729111's archive slowly and dropped it part way, live on
+    2026-12-24, and each retry began again from the first byte. The limit spans the retries."""
+    now = [0.0]
+    monkeypatch.setattr(literature, "monotonic", lambda: now[0])
+    archive = _zip({"table.txt": b"located here"})
+    attempts = 0
+
+    def reply() -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+
+        def chunks() -> Iterator[bytes]:
+            for byte in archive:
+                if shape == "dropped":
+                    now[0] += literature.DEFAULT_SUPPLEMENT_SECONDS + 1
+                    raise httpx.ReadError("peer closed connection")
+                now[0] += literature.DEFAULT_SUPPLEMENT_SECONDS / 2 + 1
+                yield bytes([byte])
+
+        return httpx.Response(200, content=chunks())
+
+    result = enrich_literature(
+        _study(tmp_path, "located here"), eutils=_eutils(), europepmc=_article(reply), check_doi=False
+    )
+    # The trickle is cut at its second byte and never retried. The drop is a transport failure,
+    # which is retried, but the attempt it would start is never sent: the allowance is spent.
+    assert attempts == 1
+    # The recorded body names no supplement, so the archive's gap is reported without names.
+    assert result.unread_supplements == {_REAL: {"time limit": []}}
+    assert result.rows[0].quote_source == "fulltext" and result.quotes_found == 0
+
+
 def test_missing_extra_says_so_without_download(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(literature, "_SUPPLEMENTS_AVAILABLE", False)
     result = enrich_literature(
@@ -286,6 +322,60 @@ def test_preprint_uses_the_listed_supplement_not_figures(tmp_path: Path) -> None
     spec = _spec(tmp_path, f"rsid,pmid,doi,provenance_quote\nrs334,NONE,{_PREPRINT},preprint unique\n")
     [citation] = enrich_literature(spec, europepmc=epmc, check_doi=False).doi_citations
     assert citation.quote_source == "supplement" and citation.quotes_found == citation.quotes_checked() == 1
+
+
+_PDF_REFUSED = {"error": "PDF link has expired or is invalid"}
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "https://plus.europepmc.org/download/0b5e.pdf",
+        "http://plus.europepmc.org/download/0b5e.pdf",
+        "https://plus.europepmc.org.example.com/download/0b5e.pdf",
+        None,
+    ],
+)
+def test_a_preprint_pdf_is_read_from_its_listed_address(tmp_path: Path, address: str | None) -> None:
+    """RM671, measured live on 2026-12-24: the repository's `type=FILE` request answered 403 with
+    `_PDF_REFUSED` for all 13 PDF supplements sampled and served every other type, while each
+    listing's own `url` served the same PDF. Only an https address on a Europe PMC host is followed.
+    """
+    files = [dict(entry) for entry in _REPO_METADATA["files"]]
+    entry = next(f for f in files if f["type"] == "supplement")
+    entry.update(filename="appendix.pdf", mimeType="application/pdf")
+    if address is not None:
+        entry["url"] = address
+    asked: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/search"):
+            return httpx.Response(200, json=_DOI_SEARCH[_PREPRINT])
+        if request.url.host == "plus.europepmc.org":
+            asked.append("listed")
+            return httpx.Response(200, content=_pdf("preprint unique"))
+        assert request.url.host == "europepmc.org", request.url
+        if request.url.params["type"] == "METADATA":
+            return httpx.Response(200, json={**_REPO_METADATA, "files": files})
+        if request.url.params["fileName"].endswith(".nxml"):
+            return httpx.Response(200, text=_PREPRINT_NXML)
+        asked.append("by name")
+        return httpx.Response(403, json=_PDF_REFUSED)
+
+    epmc = EuropePmcClient(
+        min_request_interval=0, _client=httpx.Client(transport=httpx.MockTransport(handle))
+    )
+    spec = _spec(tmp_path, f"rsid,pmid,doi,provenance_quote\nrs334,NONE,{_PREPRINT},preprint unique\n")
+    result = enrich_literature(spec, europepmc=epmc, check_doi=False)
+    [citation] = result.doi_citations
+    if address == "https://plus.europepmc.org/download/0b5e.pdf":
+        assert asked == ["listed"]
+        assert citation.quote_source == "supplement" and citation.quotes_found == 1
+    else:
+        # Unlisted or not followed: asked by name, refused, and the miss withheld rather than settled.
+        assert asked == ["by name"]
+        assert citation.quote_source == "fulltext" and citation.quotes_found == 0
+        assert "could not fetch" in result.coverage and "appendix.pdf" in result.coverage
 
 
 def _preprint_listing(files: list[object], downloads: list[str]) -> EuropePmcClient:
