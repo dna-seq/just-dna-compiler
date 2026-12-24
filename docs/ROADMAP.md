@@ -2492,10 +2492,12 @@ stays open for them.
 **Built (2026-12-23, on the `0.14` branch).** The drafter reads a stated deletion from the
 cell or its same-rsID siblings and uses the unique matching local GRCh38 Ensembl deletion.
 Of 114 candidate carrier rows at 27 rsIDs on `clinpgx_2026-08-05` and
-`ensembl-variation-2026_07_13-vep116.0`, 82 at 18 rsIDs pass with `clinvar_2026-12-08`
+`ensembl-variation-2026_07_13-vep116.0`, 82 carrier rows at 18 rsIDs pass with `clinvar_2026-12-08`
 and `clinvar_gkm_2026-11-29`. Offline `enrich` and strict compilation covered all 13
-mirrored sites. The drafter requires RM536's `same_event` on the deletion alone at those
-sites. Four pass and nine skip with `unplaced`. A missing witness gets its own reason.
+mirrored sites. Four sites pass RM536's check because the deletion's locus is
+`same_event` and the mirrored insertion's locus is not. At nine sites the deletion locus
+is `unplaced`. The warning counts skipped annotations and names the witnesses or the
+cache options to supply one. Only `enrich` credits witnesses, at resolution.
 The consumer must compare `ref` and avoid an rsID and genotype fallback. F508del gains
 `A/ATCT` and `A/A` beside byte-unchanged `CTT/CTT` rows. Re-drafting changes `content_signature`
 when it appends rows. No coordinates are authored. A missing length still gets the patch
@@ -2503,7 +2505,9 @@ warning. Other skips distinguish unavailable evidence and ambiguous or absent ma
 The offline evidence check compares a respelled carrier to its cited deletion annotation's
 single level. It never extends that match to uncited rows.
 
-**Residuals** none
+This build adds neither a compile-time carrier finding nor a per-ALT mirror check.
+
+**Residuals** RM673, RM674
 
 ## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
 

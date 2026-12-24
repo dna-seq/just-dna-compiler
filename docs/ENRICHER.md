@@ -7690,25 +7690,32 @@ or unreadable snapshot, another build, no match and multiple matches. A draft th
 Ensembl spelling credits Ensembl alongside ClinPGx and records Ensembl's own release when known.
 Each refusal names the most frequent rsIDs first and counts the rest.
 
-If Ensembl also lists the reverse change at the same position, the drafter asks the
-local ClinVar and ClinVar-GKM snapshots through the same placement check as offline
-`enrich` (RM536). It compares whole loci, including every ALT. It skips the carrier rows
-unless the deletion alone has `same_event`. The warning names the verdict, distinguishes
-agreement on both spellings and says when no readable snapshot was available to ask.
-A shifted spelling that needs reference sequence remains `undecided` in the drafter.
-A draft that uses a witness credits its source and records its release when known.
+If Ensembl also lists the reverse change at the same position, `draft-clinpgx` uses
+the same placement check as offline `enrich` (RM536). Select local snapshots with
+`--clinvar-cache PATH` and `--clinvar-gkm-cache PATH`, or pass `clinvar_cache` and
+`clinvar_gkm_cache` to `draft_pharm_variants`. Omitted paths use the usual cache lookup.
+The drafter keeps carrier rows only when the deletion's locus is `same_event` and the
+mirrored insertion's locus is not. Every ALT counts. At rs746071566 both witnesses
+hold the deletion and its mirror, but neither holds the second insertion ALT, so the
+insertion locus is `unplaced`. A shift needing reference sequence stays `undecided`
+in the drafter. The warning names the verdict and witnesses, distinguishes agreement
+on both loci and gives the cache options when no witness could be asked.
+Witnesses supply no cell in `pharm_variants.csv`. Only `enrich` credits them, at the
+`resolution` layer, so a new witness release does not require re-drafting.
 
-With `clinpgx_2026-08-05` and `ensembl-variation-2026_07_13-vep116.0`, 114 carrier rows at
-27 rsIDs have a matching deletion. ClinPGx describes a deletion at all 13 mirrored sites.
-With `clinvar_2026-12-08` and `clinvar_gkm_2026-11-29`, four of those deletions have
-`same_event` and nine are `unplaced`. The whole draft gains 82 carrier rows at 18 rsIDs.
+On `clinpgx_2026-08-05` and `ensembl-variation-2026_07_13-vep116.0`, 114 candidate
+carrier rows at 27 rsIDs have a matching deletion. Without witnesses the drafter adds
+52 carrier rows at 14 rsIDs. With `clinvar_2026-12-08` and `clinvar_gkm_2026-11-29`,
+four of the 13 mirrored sites pass and nine have an `unplaced` deletion locus.
+That brings the total to 82 carrier rows at 18 rsIDs. The warning counts 28 skipped
+annotations, which would yield 32 rows because one annotation can name several drugs.
 Re-drafting changes `content_signature` when it appends rows.
 
 At CFTR F508del (`rs113993960`), ClinPGx's `CTT` rotates to `TCT` in `7:117559590 ATCT>A`.
 The draft writes `CTT/del` as `A/ATCT` and `del/del` as `A/A`, leaving `CTT/CTT` unchanged.
-The authored identity stays the rsID. To place the rows, supply a `resolution.csv` with
-`placement_verdict=same_event` on the deletion alone (RM536). Join on the ordered REF and
-ALT as well as position and genotype. The duplication `A>ATCT` has the same heterozygous call.
+The authored identity stays the rsID. To place the rows, run `enrich` with the witness lanes
+before compiling. Check the locus verdicts in `resolution.csv` and compare the ordered REF
+and ALT as well as position and genotype. The duplication `A>ATCT` has the same heterozygous call.
 The homozygote is ambiguous too. At rs3832043, `A/A` spells both `del/del` on `AT>A` and
 homozygous reference on `A>AT`. The measured witnesses leave that deletion `unplaced`,
 so the drafter skips its carriers.

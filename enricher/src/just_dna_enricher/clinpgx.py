@@ -531,6 +531,8 @@ def enrich_clinpgx(
             by_category.setdefault((rsid, drug, genotype, category), level)
             by_triple.setdefault((rsid, drug, genotype), set()).add(level)
 
+    cited_misses: list[str] = []
+    uncited_misses: list[str] = []
     drafted_copies = 0 if draft.known else None
     for row, copied in zip(authored, draft.copies, strict=True):
         if not row.rsid or not row.evidence_level:
@@ -593,7 +595,10 @@ def enrich_clinpgx(
                 continue
             reported = next(iter(levels), None)
         if reported is None:
-            result.unmatched.append(f"{row.rsid} + {row.drug}")
+            subject = f"{row.rsid} + {row.drug}"
+            result.unmatched.append(subject)
+            misses = cited_misses if row.annotation_id else uncited_misses
+            misses.append(subject)
             continue
         if reported == row.evidence_level:
             continue
@@ -622,11 +627,21 @@ def enrich_clinpgx(
     for withheld in result.withheld:
         result.warnings.append(str(withheld))
         logger.warning("ClinPGx evidence level not compared — %s", withheld)
-    if result.unmatched:
-        result.warnings.append(
-            f"{len(result.unmatched)} authored annotation(s) have no matching genotype in the ClinPGx snapshot "
-            f"for the stated variant and drug: {examples(sorted(set(result.unmatched)))}."
-        )
+    # A cited id is present at this point. The curator explanation applies only
+    # to a row claiming no citation, even when both kinds of miss occur together.
+    for kind, misses, explanation in (
+        ("cited", cited_misses, ""),
+        (
+            "uncited",
+            uncited_misses,
+            " A miss is not a defect — the snapshot is a point-in-time slice and a curator may annotate what ClinPGx has not.",
+        ),
+    ):
+        if misses:
+            result.warnings.append(
+                f"{len(misses)} {kind} authored annotation(s) have no matching genotype in the ClinPGx snapshot "
+                f"for the stated variant and drug: {examples(sorted(set(misses)))}.{explanation}"
+            )
 
     # Strict refuses a *stale* level, because that is a currency fact rather than an opinion — and only
     # one reached through the row's own citation. `withheld` never refuses (RM297).

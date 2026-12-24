@@ -348,6 +348,16 @@ def draft_clinpgx_(
         "--ensembl-cache",
         help="Local GRCh38 Ensembl directory or .duckdb for spelling deletions. Defaults to the usual cache lookup.",
     ),
+    clinvar_cache: Path | None = typer.Option(
+        None,
+        "--clinvar-cache",
+        help="Local ClinVar snapshot to check mirrored deletions. Defaults to the usual cache lookup.",
+    ),
+    clinvar_gkm_cache: Path | None = typer.Option(
+        None,
+        "--clinvar-gkm-cache",
+        help="Local ClinVar-GKM snapshot to check mirrored deletions. Defaults to the usual cache lookup.",
+    ),
     drug: list[str] = typer.Option([], "--drug", help="Only annotations naming this drug (repeatable)."),
     gene: list[str] = typer.Option([], "--gene", help="Only annotations naming this gene (repeatable)."),
     min_evidence_level: str | None = typer.Option(
@@ -370,6 +380,8 @@ def draft_clinpgx_(
             spec_dir,
             snapshot=snapshot,
             ensembl_cache=ensembl_cache,
+            clinvar_cache=clinvar_cache,
+            clinvar_gkm_cache=clinvar_gkm_cache,
             genes=gene,
             drugs=drug,
             min_evidence_level=min_evidence_level,

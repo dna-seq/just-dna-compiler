@@ -41,19 +41,25 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
-## 2026-12-23 — RM533: ClinPGx skips mirrored deletions without a placement witness (a minor, for 0.14)
+## 2026-12-23 — RM533: ClinPGx drafts carrier rows for deletions with known bases (a minor, for 0.14)
 
 `draft-clinpgx --ensembl-cache` uses a unique local GRCh38 deletion when ClinPGx states
-the deleted bases. At a mirrored site the drafter skips carrier rows unless the local
-placement witness marks the deletion alone as `same_event` (RM536). The warning names the
-verdict or says the witness was not asked. Of 114 candidate rows at 27 rsIDs on
-`clinpgx_2026-08-05`, 82 at 18 rsIDs pass with `ensembl-variation-2026_07_13-vep116.0`,
-`clinvar_2026-12-08` and `clinvar_gkm_2026-11-29`. Four of the 13 mirrored sites pass.
-Re-drafting changes `content_signature` when it appends rows. At F508del it adds `A/ATCT`
-and `A/A` and leaves `CTT/CTT` intact. A deletion of unstated length still skips with its rsID.
+the deleted bases. At F508del it adds `A/ATCT` and `A/A` and leaves `CTT/CTT` intact.
+Re-drafting changes `content_signature` when it appends rows. A deletion of unstated
+length still skips with its rsID.
 
-`clinpgx check` can now compare the level of a cited deletion even when the genotype
+At a mirrored site the drafter requires that the deletion's locus is `same_event` and the
+mirrored insertion's locus is not (RM536). Select local witnesses with `--clinvar-cache`
+and `--clinvar-gkm-cache`. The skip warning counts annotations and names the witnesses
+that answered or says how to supply one. Only `enrich` credits witnesses, at resolution.
+On `clinpgx_2026-08-05` and `ensembl-variation-2026_07_13-vep116.0`, 114 candidate
+carrier rows span 27 rsIDs. With `clinvar_2026-12-08` and `clinvar_gkm_2026-11-29`,
+four of the 13 mirrored sites pass, bringing the draft to 82 carrier rows at 18 rsIDs.
+
+`clinpgx check` can compare the level of a cited deletion even when the genotype
 spelling changed. A stale level fails `strict`. This check needs only the ClinPGx snapshot.
+The unmatched warning now says “no matching genotype in the ClinPGx snapshot”.
+Only uncited misses carry the reminder that a curator may annotate what ClinPGx has not.
 
 ## 2026-12-23 — RM587: selector counts join the ordinary meta rows even among rules (a minor, for 0.14)
 

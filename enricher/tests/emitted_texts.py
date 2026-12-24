@@ -195,6 +195,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("clinpgx", "ClinPGx evidence-level difference"),
     Forwarded("clinpgx", "str(withheld)"),
     Text("clinpgx", "ClinPGx evidence level not compared"),
+    Carried("clinpgx", "A miss is not a defect", "test_clinpgx_f508del.py"),
     Text(
         "clinpgx",
         "no matching genotype in the ClinPGx snapshot",
@@ -210,6 +211,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "clinpgx_draft", "mirrored deletion placement withheld by disagreement", "test_clinpgx_f508del.py"
     ),
     Carried("clinpgx_draft", "placement witness was not asked", "test_clinpgx_f508del.py"),
+    Carried("clinpgx_draft", "use --clinvar-cache or --clinvar-gkm-cache", "test_clinpgx_f508del.py"),
     Carried("clinpgx_draft", "mirrored deletion placement verdict:", "test_clinpgx_f508del.py"),
     Carried(
         "clinpgx_draft",
