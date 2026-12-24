@@ -451,6 +451,72 @@ gate allowed prints the flag bare. For all modules, including human ones, the `e
 `unresolved: N (examples)` when any subjects remain unresolved, capping the examples.
 An optional human pass requested through `enrich-and-compile` still refuses the mismatch.
 
+### An animal's rsIDs through Ensembl's own species (RM683 part 1, 0.14)
+
+Where the module's assembly belongs to a species Ensembl serves, the decline above is not where `enrich`
+ends. `enrich.species_placement.place_species_rsids` runs instead of the human chain, for the one thing
+it can answer: a subject naming an rsID and no coordinate. `ensembl_species.ENSEMBL_SPECIES` maps each
+non-human taxon of the format's `ASSEMBLIES` to its Ensembl production name, and
+`ensembl_species.ensembl_species(genome_build)` reads a build through that table. A test holds the map's
+keys equal to the table's non-human taxa. Which assembly a species is **served** on is not kept by hand:
+`EnsemblSpeciesClient.served_assembly()` asks `/info/assembly/<species>` on every run that asks anything.
+Probed on 2026-12-24 (Ensembl 116):
+
+| Species | Served assembly | Accession |
+| --- | --- | --- |
+| `canis_lupus_familiaris` | `ROS_Cfam_1.0` | `GCA_014441545.1` |
+| `felis_catus` | `F.catus_Fca126_mat1.0` | `GCA_018350175.1` |
+| `bos_taurus` | `ARS-UCD2.0` | `GCA_002263795.4` |
+| `equus_caballus` | `EquCab3.0` | `GCA_002863925.1` |
+| `mus_musculus` | `GRCm39` | `GCA_000001635.9` |
+
+`EnrichmentResult.species_link` is a `SpeciesLink` (`species`, `genome_build`, `served`, `outcome`), and
+`outcome` is one of `ensembl_species.SPECIES_LINK_OUTCOMES`:
+
+- **`asked`**: the module is on the served assembly. The rsIDs go out by batch POST
+  (`EnsemblSpeciesClient.variations`), and each omission is asked again by GET (`variation`), since a
+  batch leaves out a misspelled species' ids too. `EnsemblSpeciesClient.placement` reads a record for the
+  module's assembly into a `SpeciesPlacement`. A placement is a `resolution.csv` row with
+  `source=ensembl-rest` (`species_placement.SPECIES_LINK`; the same service as the human live link, so
+  no new member), `authority=ensembl`, the module's `genome_build`, and `source_release` from
+  `/info/data` (`ensembl_116`). The Ensembl licence row (`ENSEMBL_TERMS`) is written inside the table's
+  commit. Only a 400 whose body reads `<rsid> not found for <species>` is the answered absence, a
+  `not_found` row. Every other outcome writes no row. A transport failure, 5xx, 429 or any other 400
+  goes to `unreachable_rsids`. A record mapped only on another assembly, on a contig the table does not
+  name, or on the reverse strand is withheld with its reason in one warning. This departs from the human
+  REST reader on purpose: RM400 writes an off-primary-only GRCh38 answer as `not_found`, while here a
+  mapping on an unplaced scaffold is a real placement the format cannot hold, not an absence, so the
+  subject stays unanswered and a later run asks again. A one-sided indel is
+  anchored by one base from `/sequence/region/<species>/…?coord_system_version=<build>`, and the base is
+  kept only when the reply's `id` names the module's assembly: Ensembl answers a version it does not
+  serve from the one it does, with no error. An unreadable anchor goes to `unanchored_rsids`. Loci the
+  authored genotype cannot host are an `AlleleMismatch` (`links=("ensembl-rest",)`), never `not_found`.
+  A re-run merges and asks nothing new. Under `--rederive` an answered subject replaces its rows and an
+  unanswered one keeps them.
+- **`other_build`**: Ensembl serves the species on another assembly (CanFam3.1, ARS-UCD1.2, GRCm38 and
+  the rest of the older builds). The warning names both assemblies and both accessions, nothing is asked
+  about an rsID, and nothing is lifted (`@published-identity-not-liftover`).
+- **`not_asked`**: `--offline`. The `ensembl` snapshot lane is human, so the rsIDs are nobody-asked
+  (`unconsulted_rsids`), never absent.
+- **`unreachable`**: the served assembly could not be learned, so every rsID is unreachable.
+
+The client's surface, for a host asking directly: `EnsemblSpeciesClient.served_assembly()` (a
+`ServedAssembly`), `EnsemblSpeciesClient.variation(rsid)` (the record, or `None` for the answered
+absence), `EnsemblSpeciesClient.variations(rsids)` (what one batch settles),
+`EnsemblSpeciesClient.placement(record)` and `EnsemblSpeciesClient.place(rsid)` (a `SpeciesPlacement`
+for the client's assembly), `EnsemblSpeciesClient.data_release()` (`ensembl_116`, or `None`) and
+`EnsemblSpeciesClient.close()`. The pass builds one client per run and closes it when done.
+
+Only `asked` writes, and only under `write`. The other three leave every file as the plain decline does,
+and `strict` still refuses any subject left without a position, before a write. The field is `None` when
+no species applies: a human module, a taxon with no Ensembl species, no rsID left to place, or a
+`genome_build="GRCh38"` override on a dog spec (whose build's taxon is not the stated one). Both CLI
+commands print `Ensembl <species>: <outcome> (module on <build>, served on <assembly>)`, and after
+`asked` they report the write in place of `resolution unchanged`. `declined` still names the human
+links, which stay declined. **The compiler does not yet read these rows**: its table fill is
+GRCh38-bound, so a compile warns `resolution_skipped_cross_build` and leaves the placed rsIDs unfilled
+(RM683's residual).
+
 ## Read beside this: the 2026-09-11 code-first re-derivation
 
 **A second reading of this tier, written from the code alone on 2026-09-11, is in
@@ -500,7 +566,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 
 | Module | Role | Notable deps |
 |---|---|---|
-| `enrich` | A package since RM260 — `__init__` re-exports every name `enrich.py` carried; the code is in `subjects`, `outcome`, `build_declaration`, `orchestration`, `verification_records` and `resolution_csv`. Orchestration: `enrich()` runs the resolver chain, writes `resolution.csv` | compiler `_load_csv_rows`, format `ResolutionRow` |
+| `enrich` | A package since RM260 — `__init__` re-exports every name `enrich.py` carried; the code is in `subjects`, `outcome`, `build_declaration`, `orchestration`, `verification_records`, `resolution_csv` and `species_placement` (RM683: an animal's rsIDs through its Ensembl species). Orchestration: `enrich()` runs the resolver chain, writes `resolution.csv` | compiler `_load_csv_rows`, format `ResolutionRow` |
 | `pass_species` | Pass coverage registry, species gate and the reason a run declined a source | format `ModuleSpecConfig`, Pydantic, PyYAML |
 | `transaction` | **0.7** (RM128): the run's durability — staged answers beside the target, the advisory `flock` over the read-modify-write window, and the `(done, total)` progress unit | format `atomic_writer`, stdlib `fcntl` |
 | `parquet_reads` | Classifies local snapshot read failures and formats the lane’s repair instruction from the DuckDB diagnosis (RM505) | `duckdb` |
@@ -532,6 +598,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `gwas` | RM90: the GWAS Catalog REST API (v2 since RM354) → `gwas_effects.csv` (published effect sizes **with their units**). Fills no `weight` | `httpx`, format |
 | `gwas_sumstats` | **0.14** (RM609): each named study's harmonised summary statistics → `gwas_summary_stats.csv`, null results included. Range reads through the study's tabix index, or a capped stream; matched by GRCh38 position from `resolution.csv`; one licence row per study from its live record | `httpx`, `tenacity`, `gwas`, format |
 | `expression` | RM194/RM200: the Atlas `ListDenseVariantScores` RNA_SEQ interval → `expression_effects.csv` (per-gene direction, **with the distance beside it**). Non-commercial, so an undeclared run writes nothing | `atlas_client`, `gene_spans`, format |
+| `ensembl_species` | **0.14** (RM683): Ensembl REST per species — the served assembly, an rsID's record and an indel's anchor base, for an animal module's own assembly only. `EnsemblSpeciesClient`, `ENSEMBL_SPECIES`, `SpeciesLink`, `SpeciesPlacement`, `ServedAssembly` | `httpx`, `tenacity`, `ensembl` helpers, format `ASSEMBLIES` |
 | `ld_pairs` | **0.8** (RM331): Ensembl REST pairwise LD → `ld_pairs.csv`, r² between each study's `proxy_rsid` and its lead in the study's one superpopulation. Online only | `httpx`, `tenacity`, format |
 | `opentargets` | **0.8** (RM333/RM239/RM236): the Open Targets snapshot → `locus_to_gene.csv`, `colocalisations.csv`, `consequences.csv`, and the fine-mapping posterior on `gwas_effects.csv`. Reads only the snapshot; coordinates from `resolution.csv`. **0.9** (RM431): the keyed functions `lookup_variants` (chrom + position) and `lookup_consequences` (`variant_id`) | `duckdb`, `opentargets` lane, format |
 | `gene_spans` | RM194: gene symbol → GRCh38 span, out of the operator-built MANE snapshot. A module with a plain name rather than a private helper, so the second caller can find it. RM259 added the reverse, `genes_covering`: a GRCh38 position → every gene whose span plus the 512 kb attribution horizon covers it, a **query hint** for a row with no authored `gene`, never an attribution (50 candidates at HFE H63D, 34 at APOE) | `polars`, `mane` lane |
@@ -8380,6 +8447,7 @@ and `EnsemblResolver` are the latter, and are exempt from the contract suite for
 | `gwas` | `GwasError` | `GwasNotFound`, `GwasRetired` |
 | `gwas_sumstats` | `SummaryStatsError` | `SummaryStatsUnavailable`, `SummaryStatsRetired` (under the one before it; a 410), `SummaryStatsMismatch` (bytes that cannot be read as asked: a truncated or misplaced range, a block that does not inflate, an index of another file), `SummaryStatsStreamRefused` (an unindexed file over `--max-stream-mb`) |
 | `identifiers` | `IdentifierCheckError` | `IdentifierUnavailable`, `IdentifierRetired` (under the one before it) |
+| `ensembl_species` | `EnsemblSpeciesError` | `EnsemblSpeciesUnavailable`, `EnsemblSpeciesRetired` (under the one before it; a 410, RM361) |
 | `ld_pairs` | `LdError` | `LdUnavailable`, `LdRetired` (under the one before it) |
 | `literature` | `LiteratureEnrichmentError` | `LiteratureUnavailable`, `FulltextUnavailable` (RM258: the fulltext clients' unanswered request), `FulltextRetired` (under the one before it; a fulltext route's 410, RM361), `LiteratureRetired` (under `LiteratureUnavailable`) |
 | `opentargets` | `OpenTargetsError` | — (it never fetches) |

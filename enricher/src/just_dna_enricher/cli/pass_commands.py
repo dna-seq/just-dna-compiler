@@ -60,7 +60,9 @@ def _fully_resolved_reason(result: EnrichmentResult) -> str:
     the author. The result carries no subject count, so the words make no claim that a position exists:
     "no subject lacked one" is as true of a module with no subjects as of one whose author stated all.
     """
-    if result.declined is None:
+    if result.declined is None or _species_asked(result):
+        # Asked in place of the human links (RM683): the species line above says so, and whatever the flag
+        # reads rests on Ensembl's answer, so neither "nothing needed resolving" nor "declined" is true.
         return ""
     species = result.declined.species
     if not result.fully_resolved:
@@ -74,6 +76,24 @@ def _fully_resolved_reason(result: EnrichmentResult) -> str:
         " (nothing needed resolving: no subject lacked an authored position; "
         f"sources declined for species {species})"
     )
+
+
+def _species_asked(result: EnrichmentResult) -> bool:
+    """The module's own Ensembl species was asked in place of the human links (RM683)."""
+    return result.species_link is not None and result.species_link.outcome == "asked"
+
+
+def _left_unchanged(result: EnrichmentResult) -> bool:
+    """A species decline wrote nothing unless the module's Ensembl species was asked in its place (RM683)."""
+    return result.declined is not None and not _species_asked(result)
+
+
+def _species_line(result: EnrichmentResult) -> str | None:
+    link = result.species_link
+    if link is None:
+        return None
+    served = f", served on {link.served}" if link.served is not None else ""
+    return f"Ensembl {link.species}: {link.outcome} (module on {link.genome_build}{served})"
 
 
 @app.command("enrich")
@@ -218,7 +238,9 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
         typer.secho(f"ENRICH FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
     # A species decline leaves even an existing table untouched. Do not announce it as a write.
-    if result.declined is not None:
+    if (species := _species_line(result)) is not None:
+        typer.echo(species)
+    if _left_unchanged(result):
         typer.echo(_decline_line(len(result.unresolved)))
     else:
         # The path the pass actually wrote, not `spec_dir / <name>` (RM99) — a module keeping its

@@ -130,6 +130,18 @@ from the live study record's `terms_of_license`; a record that cannot be read wi
 pass is human and GRCh38 only. `producers.TABLES_AWAITING_A_PRODUCER` is now empty, and
 `licensing.record_table_sources` takes `source_terms`.
 
+## 2026-12-24 — RM683 part 1: an animal's rsIDs are placed through Ensembl's own species (a minor, for 0.14)
+
+A dog module's `enrich` declined every link and placed nothing. Where Ensembl serves the module's
+species on the module's own assembly (ROS_Cfam_1.0, F.catus_Fca126_mat1.0, ARS-UCD2.0, EquCab3.0,
+GRCm39 as probed today), `enrich` now asks `/variation/<species>/` for each rsID-only subject. It writes
+the placement under `source=ensembl-rest`, `authority=ensembl` and the module's build, plus the Ensembl
+licence row. The served assembly is asked on every run, and an older build such as CanFam3.1 is declined
+by name with nothing lifted. `--offline` reports the rsIDs as nobody-asked. An unreachable rsID, a record
+mapped on another assembly and an unreadable indel anchor each get no row and their own warning.
+`EnrichmentResult.species_link` says which of these happened. The compiler's fill is still GRCh38-bound,
+so it does not yet apply these rows. OMIA, EVA's files, MGI and Animal QTLdb are 0.16.
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the

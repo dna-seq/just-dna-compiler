@@ -1,0 +1,469 @@
+"""An animal module's rsIDs, placed through Ensembl's own species (RM683 part 1).
+
+`enrich` declines every human link for a module stating another species (RM667). Where the module's
+assembly belongs to a species Ensembl serves (`ensembl_species.ENSEMBL_SPECIES`), this pass runs in their
+place, and only for what it can answer: a subject naming an rsID and no coordinate. Everything else the
+human chain does (pair verification, back-fill, ClinVar, gnomAD, dbSNP currency, VRS) stays declined.
+
+Four outcomes, each said in its own words (`SpeciesLink.outcome`):
+
+* `asked` — Ensembl serves the species on the module's own assembly. Each rsID is placed, answered
+  absent (`not_found`), or withheld with its reason: unreachable, answered only on another assembly or
+  off the table's chromosomes, an indel anchor that could not be read, or loci the authored genotype
+  cannot host. A withheld rsID gets no row (`@unreachable-not-absent`, `@answered-is-not-absent`).
+* `other_build` — Ensembl serves the species on another assembly. The build is declined by name and
+  nothing is asked or lifted (`@published-identity-not-liftover`).
+* `not_asked` — `--offline`. The `ensembl` snapshot lane is human, so no link can answer; the rsIDs are
+  nobody-asked, never absent.
+* `unreachable` — which assembly Ensembl serves could not be learned, so nothing was asked.
+
+Only `asked` writes, and only under `write`: the other three leave every file as the decline did.
+"""
+
+import logging
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from just_dna_compiler.resolution import site_verdicts
+from just_dna_format.alleles import strand_flip_explains
+from just_dna_format.keys import RowKey, merge_key
+from just_dna_format.resolution import ResolutionRow
+from just_dna_format.spelling import ASSEMBLIES
+
+from just_dna_enricher.enrich.outcome import EnrichmentError, EnrichmentResult, _subject_key
+from just_dna_enricher.enrich.releases import table_releases
+from just_dna_enricher.enrich.resolution_csv import _write_resolution_csv
+from just_dna_enricher.enrich.subjects import Subject, _deduplicated
+from just_dna_enricher.ensembl_species import (
+    EnsemblSpeciesClient,
+    EnsemblSpeciesError,
+    EnsemblSpeciesUnavailable,
+    SpeciesLink,
+    SpeciesPlacement,
+    ensembl_species,
+)
+from just_dna_enricher.licensing import (
+    _on_commit,
+    record_table_sources,
+    require_sources_file,
+    resolution_authority,
+    sidecar_path,
+)
+from just_dna_enricher.net import batched, could_not_ask_reason
+from just_dna_enricher.pass_species import SpeciesDecline
+from just_dna_enricher.resolver import AlleleMismatch
+from just_dna_enricher.sequences import ResolvedLocus
+from just_dna_enricher.verification import examples
+
+#: This module's log channel; every warning here is one per run, aggregated by reason.
+logger = logging.getLogger(__name__)
+
+#: The link a species answer is recorded under. The same service as the human live link, so the same
+#: `source` member and the same authority (`@source-vs-authority`); the species is the row's
+#: `genome_build`, which the assembly table maps to exactly one taxon.
+SPECIES_LINK = "ensembl-rest"
+
+type _ClientFactory = Callable[[str, str], EnsemblSpeciesClient]
+
+
+def _species_client(species: str, genome_build: str) -> EnsemblSpeciesClient:
+    return EnsemblSpeciesClient(species=species, genome_build=genome_build)
+
+
+@dataclass(frozen=True)
+class _Run:
+    """What every outcome's result is built from: the subjects, the mode, the human decline, the species."""
+
+    subjects: list[Subject]
+    mode: str
+    declined: SpeciesDecline | None
+    species: str
+
+    def result(
+        self,
+        link: SpeciesLink,
+        rows: list[ResolutionRow],
+        *,
+        unconsulted: Sequence[str] = (),
+        unreachable: Sequence[str] = (),
+        unanchored: Sequence[str] = (),
+        non_nucleotide: Sequence[str] = (),
+        mismatches: Sequence[AlleleMismatch] = (),
+    ) -> EnrichmentResult:
+        """The run's result, refused under `strict` while a subject is left with no position."""
+        placed = {merge_key(r) for r in rows if r.chrom is not None and r.start is not None}
+        unresolved = [
+            s.variant_key
+            for s in self.subjects
+            if (s.chrom is None or s.start is None) and _subject_key(s) not in placed
+        ]
+        if self.mode == "strict" and unresolved:
+            raise EnrichmentError(
+                f"strict enrichment: {len(unresolved)} variant(s) unresolved for this species "
+                f"(Ensembl {self.species}, {link.outcome}). {examples(unresolved)}."
+            )
+        return EnrichmentResult(
+            rows=rows,
+            unresolved=unresolved,
+            sources=sorted({r.source for r in rows if r.source}),
+            mode=self.mode,
+            declined=self.declined,
+            species_link=link,
+            unconsulted_rsids=list(unconsulted),
+            unreachable_rsids=list(unreachable),
+            unanchored_rsids=list(unanchored),
+            non_nucleotide_rsids=list(non_nucleotide),
+            allele_mismatches=list(mismatches),
+        )
+
+
+def place_species_rsids(
+    spec_dir: Path,
+    *,
+    authored: Sequence[Subject],
+    recorded_rows: list[ResolutionRow],
+    genome_build: str,
+    species_taxon: int,
+    declined: SpeciesDecline | None,
+    mode: str,
+    offline: bool,
+    write: bool,
+    rederive: bool,
+    rederive_subjects: frozenset[str] | None,
+    client_factory: _ClientFactory | None = None,
+) -> EnrichmentResult | None:
+    """The run for an animal module on an Ensembl species, or `None` when this pass has nothing to say.
+
+    `None` (the caller keeps RM667's plain decline) when the build is not a non-human assembly of the
+    stated taxon (a `genome_build="GRCh38"` override on a dog spec stays declined), when the taxon has no
+    Ensembl species, or when no subject asks for an rsID's coordinate.
+    """
+    assembly = ASSEMBLIES.get(genome_build)
+    species = ensembl_species(genome_build)
+    if assembly is None or species is None or assembly.taxon != species_taxon:
+        return None
+    subjects = _deduplicated(authored)
+    constraints: dict[str, list[str | None]] = {}
+    for s in authored:
+        constraints.setdefault(s.variant_key, []).append(s.constraint)
+    existing: dict[RowKey, list[ResolutionRow]] = {}
+    for row in recorded_rows:
+        existing.setdefault(merge_key(row), []).append(row)
+    if not rederive:
+        covered = set(existing)
+    elif rederive_subjects is None:
+        covered = set()
+    else:
+        covered = {_subject_key(s) for s in subjects if s.variant_key not in rederive_subjects} & set(
+            existing
+        )
+    asking = [
+        s for s in subjects if s.rsid is not None and s.chrom is None and _subject_key(s) not in covered
+    ]
+    rsids = list(dict.fromkeys(s.rsid for s in asking if s.rsid is not None))
+    if not rsids:
+        return None
+
+    run = _Run(subjects, mode, declined, species)
+
+    if offline:
+        logger.warning(
+            "Ensembl %s not asked: --offline, and the ensembl snapshot lane is human, so no link answers "
+            "an animal's rsID. Nobody asked about %d rsID(s): %s.",
+            species,
+            len(rsids),
+            examples(rsids),
+        )
+        return run.result(
+            SpeciesLink(species, genome_build, None, "not_asked"), recorded_rows, unconsulted=rsids
+        )
+
+    client = (client_factory or _species_client)(species, genome_build)
+    try:
+        return _asked(
+            spec_dir,
+            client,
+            species=species,
+            genome_build=genome_build,
+            accession=assembly.accession,
+            asking=asking,
+            rsids=rsids,
+            constraints=constraints,
+            existing=existing,
+            recorded_rows=recorded_rows,
+            write=write,
+            run=run,
+        )
+    finally:
+        client.close()
+
+
+def _asked(
+    spec_dir: Path,
+    client: EnsemblSpeciesClient,
+    *,
+    species: str,
+    genome_build: str,
+    accession: str | None,
+    asking: list[Subject],
+    rsids: list[str],
+    constraints: dict[str, list[str | None]],
+    existing: dict[RowKey, list[ResolutionRow]],
+    recorded_rows: list[ResolutionRow],
+    write: bool,
+    run: "_Run",
+) -> EnrichmentResult:
+    try:
+        served = client.served_assembly()
+    except EnsemblSpeciesError as exc:
+        reason = could_not_ask_reason(exc)
+        logger.warning(
+            "Ensembl %s not asked: which assembly it serves could not be learned (%s: %s). %d rsID(s) "
+            "unreachable: %s.",
+            species,
+            reason,
+            exc,
+            len(rsids),
+            examples(rsids),
+        )
+        return run.result(
+            SpeciesLink(species, genome_build, None, "unreachable"), recorded_rows, unreachable=rsids
+        )
+    if served.name == genome_build and accession is not None and served.accession not in (None, accession):
+        # The name is the build (the module's `genome_build`); an accession revision under one name is
+        # noted, never a reason to decline a whole species.
+        logger.warning(
+            "Ensembl serves %s on %s under accession %s, where the assembly table records %s; placing on %s.",
+            species,
+            served.name,
+            served.accession,
+            accession,
+            genome_build,
+        )
+    if served.name != genome_build:
+        logger.warning(
+            "Ensembl serves %s on %s (%s), not on this module's %s (%s): its %d rsID(s) are not placed, and "
+            "nothing is lifted between builds (RM683). Author the coordinates on %s, or move the module to %s.",
+            species,
+            served.name,
+            served.accession or "no accession stated",
+            genome_build,
+            accession or "no accession recorded",
+            len(rsids),
+            genome_build,
+            served.name,
+        )
+        return run.result(SpeciesLink(species, genome_build, served.name, "other_build"), recorded_rows)
+
+    # Fail on a placeholder licence table now, before the requests it would discard (S98, RM231).
+    recorded_sources = require_sources_file(spec_dir, error=EnrichmentError) if write else []
+    release = client.data_release()
+    answers, unreachable = _ask(client, rsids)
+
+    fresh: list[ResolutionRow] = []
+    answered: set[RowKey] = set()
+    withheld: dict[str, list[str]] = {}
+    unanchored: list[str] = []
+    non_nucleotide: list[str] = []
+    mismatches: list[AlleleMismatch] = []
+    for s in asking:
+        assert s.rsid is not None
+        if s.rsid not in answers:
+            continue
+        placement = answers[s.rsid]
+        key = _subject_key(s)
+        if placement is None:
+            answered.add(key)
+            fresh.append(_row(s, genome_build, release, status="not_found"))
+            continue
+        loci = list(placement.loci)
+        if not loci:
+            if placement.unanchored:
+                unanchored.append(s.rsid)
+            elif placement.non_nucleotide and not (
+                placement.other_assemblies or placement.off_contig or placement.other_strand
+            ):
+                # Ensembl's own "no variation here" (RM271): permanent, so an answered absence.
+                non_nucleotide.append(s.rsid)
+                answered.add(key)
+                fresh.append(_row(s, genome_build, release, status="not_found"))
+            else:
+                withheld.setdefault(_withheld_reason(placement), []).append(s.rsid)
+            continue
+        hosted = _hosted(constraints.get(s.variant_key, [s.constraint]), loci)
+        if not hosted:
+            # Answered, and every locus rejected (RM382): the species has the rsID, so no `not_found`.
+            answered.add(key)
+            mismatches.append(_mismatch(s, loci))
+            continue
+        answered.add(key)
+        fresh.extend(
+            _row(s, genome_build, release, status="resolved", locus=locus, index=i)
+            for i, locus in enumerate(hosted)
+        )
+
+    for reason, ids in sorted(withheld.items()):
+        logger.warning(
+            "Ensembl %s answered %d rsID(s) with no placement on %s's chromosomes (%s); no row is written: %s.",
+            species,
+            len(ids),
+            genome_build,
+            reason,
+            examples(ids),
+        )
+    if unanchored:
+        logger.warning(
+            "Ensembl %s placed %d rsID(s) only as indels whose anchor base on %s could not be read; no row is "
+            "written, and a re-run may read it: %s.",
+            species,
+            len(unanchored),
+            genome_build,
+            examples(unanchored),
+        )
+    if mismatches:
+        logger.warning(
+            "Ensembl %s placed %d rsID(s) only at loci the authored genotype cannot host; no row is written: %s.",
+            species,
+            len(mismatches),
+            examples([f"{m.rsid} {m.genotype} vs {', '.join(m.offered)}" for m in mismatches]),
+        )
+    if unreachable:
+        transient = all(reason in {"unreachable", "retired"} for reason, _ in unreachable.values())
+        causes = dict(sorted(unreachable.values(), reverse=True))
+        logger.warning(
+            "Ensembl %s could not be asked about %d rsID(s) (%s); no row is written, %s: %s.",
+            species,
+            len(unreachable),
+            "; ".join(f"{reason}: {detail}" for reason, detail in sorted(causes.items())),
+            "and a re-run may answer them"
+            if transient
+            else "and a re-run repeats a refusal until it is fixed",
+            examples(sorted(unreachable)),
+        )
+
+    # Answered replaces its subject's rows; anything not answered keeps what it had (`@rederive-never-shortens`).
+    carried = [row for key, rows in existing.items() if key not in answered for row in rows]
+    rows = sorted([*carried, *fresh], key=lambda r: (r.variant_key, r.locus_index))
+    outcome = run.result(
+        SpeciesLink(species, genome_build, served.name, "asked"),
+        rows,
+        unreachable=sorted(unreachable),
+        unanchored=unanchored,
+        non_nucleotide=non_nucleotide,
+        mismatches=mismatches,
+    )
+    if write:
+        carried_ids = {id(row) for row in carried}
+        _write_resolution_csv(
+            rows,
+            sidecar_path(spec_dir, "resolution.csv", error=EnrichmentError),
+            before_commit=_on_commit(
+                lambda: record_table_sources(
+                    table_releases(
+                        rows,
+                        carried=carried_ids,
+                        witness_release={},
+                        recorded={r.source: r.dataset for r in recorded_sources if r.layer == "resolution"},
+                    ),
+                    "resolution",
+                    spec_dir,
+                    error=EnrichmentError,
+                    answered_every_row=False,
+                )
+            ),
+        )
+    return outcome
+
+
+def _cause(exc: EnsemblSpeciesError) -> tuple[str, str]:
+    """`(reason, detail)`: an outage or a retired route is `could_not_ask_reason`'s; anything else Ensembl
+    answered and this client could not use (a 404, a 400 naming no absence, an unreadable record) is
+    `refused`, which a re-run repeats."""
+    reason = could_not_ask_reason(exc) if isinstance(exc, EnsemblSpeciesUnavailable) else "refused"
+    return reason, str(exc)
+
+
+def _ask(
+    client: EnsemblSpeciesClient, rsids: list[str]
+) -> tuple[dict[str, SpeciesPlacement | None], dict[str, tuple[str, str]]]:
+    """Every rsID's answer (`None` = answered absent), and `(reason, detail)` for each one not answered."""
+    answers: dict[str, SpeciesPlacement | None] = {}
+    unreachable: dict[str, tuple[str, str]] = {}
+    for chunk in batched(rsids, client.batch_size):
+        try:
+            records = client.variations(chunk) if len(chunk) > 1 else {}
+        except EnsemblSpeciesError as exc:
+            unreachable.update(dict.fromkeys(chunk, _cause(exc)))
+            continue
+        for rsid in chunk:
+            try:
+                # A batch omission does not say why, so it is asked by GET for its verdict.
+                answers[rsid] = client.placement(records[rsid]) if rsid in records else client.place(rsid)
+            except EnsemblSpeciesError as exc:
+                unreachable[rsid] = _cause(exc)
+    return answers, unreachable
+
+
+def _withheld_reason(placement: SpeciesPlacement) -> str:
+    parts = []
+    if placement.other_assemblies:
+        parts.append(f"mapped on {', '.join(placement.other_assemblies)} only")
+    if placement.off_contig:
+        parts.append(f"{placement.off_contig} mapping(s) on a contig the assembly table does not name")
+    if placement.other_strand:
+        parts.append(f"{placement.other_strand} mapping(s) on the reverse strand")
+    if placement.non_nucleotide:
+        parts.append(f"{placement.non_nucleotide} mapping(s) with no nucleotide allele")
+    return "; ".join(parts) or "no mapping"
+
+
+def _hosted(constraints: list[str | None], loci: list[ResolvedLocus]) -> list[ResolvedLocus]:
+    """The loci some subject of the key can host or leaves undecided; every locus with no constraint."""
+    keep = [False] * len(loci)
+    spelled = [(lo.get("chrom"), lo.get("start"), lo.get("ref"), lo.get("alts")) for lo in loci]
+    for constraint in constraints:
+        if constraint is None:
+            return loci
+        for i, verdict in enumerate(site_verdicts(constraint, spelled)):
+            keep[i] = keep[i] or verdict is not False
+    return [lo for lo, kept in zip(loci, keep, strict=True) if kept]
+
+
+def _mismatch(s: Subject, loci: list[ResolvedLocus]) -> AlleleMismatch:
+    assert s.rsid is not None
+    return AlleleMismatch(
+        rsid=s.rsid,
+        genotype=s.constraint or "",
+        loci=tuple(f"{lo.get('chrom')}:{lo.get('start')} {lo.get('ref')}>{lo.get('alts')}" for lo in loci),
+        offered=tuple(f"{lo.get('ref')}>{lo.get('alts')}" for lo in loci),
+        strand_flip=s.constraint is not None
+        and any(strand_flip_explains(s.constraint, lo.get("ref"), lo.get("alts")) for lo in loci),
+        links=(SPECIES_LINK,),
+    )
+
+
+def _row(
+    s: Subject,
+    genome_build: str,
+    release: str | None,
+    *,
+    status: str,
+    locus: ResolvedLocus | None = None,
+    index: int = 0,
+) -> ResolutionRow:
+    placed: ResolvedLocus = locus if locus is not None else {"chrom": None, "start": None}
+    return ResolutionRow(
+        variant_key=s.variant_key,
+        rsid=s.rsid,
+        chrom=placed.get("chrom"),
+        start=placed.get("start"),
+        ref=placed.get("ref"),
+        alts=placed.get("alts"),
+        genome_build=genome_build,
+        locus_index=index,
+        source=SPECIES_LINK,
+        authority=resolution_authority(SPECIES_LINK),
+        source_release=release,
+        status=status,
+    )

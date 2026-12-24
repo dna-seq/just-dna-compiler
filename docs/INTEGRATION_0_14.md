@@ -140,11 +140,19 @@ A program that branches on one of these meets a value it did not know. No manife
 | `download.VERIFY_CAUSES` | `no_pull_record` | new set |
 | `download.VERIFY_CAUSES` | `release_rewritten` | new set |
 | `download.VERIFY_CAUSES` | `unattested` | new set |
+| `ensembl_species.SPECIES_LINK_OUTCOMES` on `SpeciesLink.outcome` (RM683) | `asked` | new set |
+| `ensembl_species.SPECIES_LINK_OUTCOMES` on `SpeciesLink.outcome` (RM683) | `other_build` | new set |
+| `ensembl_species.SPECIES_LINK_OUTCOMES` on `SpeciesLink.outcome` (RM683) | `not_asked` | new set |
+| `ensembl_species.SPECIES_LINK_OUTCOMES` on `SpeciesLink.outcome` (RM683) | `unreachable` | new set |
 
 ### New public names and fields
 
 | Name | Package | What it answers |
 | --- | --- | --- |
+| `EnrichmentResult.species_link`, `ensembl_species.SpeciesLink` (RM683) | enricher | What `enrich` did with an animal module's Ensembl species in place of the declined human links: `species`, `genome_build`, the `served` assembly (`None` when not asked) and `outcome`. Only `asked` wrote `resolution.csv`. `None` for a human module or when no rsID needed placing. `declined` is still set. |
+| `ensembl_species.EnsemblSpeciesClient`, `EnsemblSpeciesError`, `EnsemblSpeciesUnavailable`, `EnsemblSpeciesRetired` (RM683) | enricher | Ensembl REST for one species on one assembly: `served_assembly()`, `variation(rsid)` (`None` is the answered absence), `variations(rsids)`, `placement(record)`, `place(rsid)`, `data_release()`. Catch `EnsemblSpeciesError`; the subclasses say could-not-ask and retired. |
+| `ensembl_species.ENSEMBL_SPECIES`, `ensembl_species.ensembl_species(genome_build)`, `ServedAssembly`, `SpeciesPlacement` (RM683) | enricher | Taxon → Ensembl species for every non-human taxon in `ASSEMBLIES`; the served assembly as Ensembl names it; one record read for an assembly, with why each mapping placed nothing. |
+| `enrich.species_placement.place_species_rsids`, `SPECIES_LINK` (RM683) | enricher | The pass `enrich` runs for an animal module; rows are written under `source=ensembl-rest`, `authority=ensembl`. |
 | `pass_species.PASS_SPECIES`, `pass_species.require_species` (RM667) | enricher | Inspect coverage by pass name or check a spec directory with `require_species(spec_dir, pass_name=...)`. |
 | `pass_species.SpeciesMismatch`, `pass_species.SpeciesDeclarationError` (RM667) | enricher | A host's `except ValueError` now catches a species refusal. Catch `SpeciesMismatch` first to report it separately. Unreadable YAML, an unknown top-level key in `module_spec.yaml` or an invalid taxon raises `SpeciesDeclarationError`, a subclass of `pass_species.EnrichmentError` (the same class as `enrich.EnrichmentError`). Neither calls for a retry. The CIViC and MITOMAP drafters now refuse a half-authored spec with flat top-level keys such as `name` and `version`, as `validate` and `compile` already did. |
 | `EnrichmentResult.declined`, `SpeciesMismatch.declined`, `pass_species.SpeciesDecline` (RM667) | enricher | Read `pass_name`, `source` and `species` to see what the run declined. A fully resolved `enrich` result can still carry a decline. The field is `None` when the gate allowed the run. Both `enrich` and `enrich-and-compile` report a decline. For all modules, including human ones, `enrich` now prints `unresolved: N (examples)` with a capped list in place of the full list. |
@@ -230,6 +238,7 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Call | Behaviour |
 | --- | --- |
+| `enrich`, `enrich-and-compile` on an animal module (RM683) | On the assembly Ensembl serves for its species, the rsIDs are now placed and `resolution.csv` written; the CLI prints `Ensembl <species>: asked …` and the write in place of `resolution unchanged`. On an older build the run declines it by name and writes nothing; under `--offline` the rsIDs are reported as nobody-asked. The compiler's fill is still GRCh38-bound and does not apply these rows. |
 | `enrich` (RM574) | No longer takes `max_frequency_terms`. Pass it to `enrich_frequencies`. On `enrich-and-compile`, `--max-frequency-terms` requires `--frequencies`. The pass checks the newly committed rows and leaves enrichment intact on refusal. |
 | `enrich(download=False)`, `prepare_catalog_terms(download=False)` (RM551) | For bound scores this withholds only the Hub mirror. EBI can still supply scores and licences. Use `offline=True` to ask neither service. |
 

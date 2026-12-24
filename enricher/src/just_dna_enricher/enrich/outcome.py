@@ -19,6 +19,7 @@ from just_dna_enricher.clinical import ClinSigComparison, ClinSigConflict, Conco
 from just_dna_enricher.concordance import AnsweredCallReport
 from just_dna_enricher.currency import CurrencyCheck
 from just_dna_enricher.enrich.rederive_words import DRIFT_CASES, DRIFT_PHRASES, RESPELLED_BY_CASE, drift_case
+from just_dna_enricher.ensembl_species import SpeciesLink
 from just_dna_enricher.events import Mint, ReadWindow, alleles_of, covers, no_mint
 from just_dna_enricher.grch37 import BuildDiagnosis
 from just_dna_enricher.identifiers import RsidStatus
@@ -409,6 +410,11 @@ class EnrichmentResult:
 
     declined: SpeciesDecline | None = None
     """The pass and source declined for the stated species, even if all positions were known."""
+
+    species_link: SpeciesLink | None = None
+    """What the run did with the module's Ensembl species in place of the declined human links (RM683):
+    asked it, declined an older build by name, or could not ask. `None` when no such species applies
+    (a human module, a taxon Ensembl does not serve, no rsID to place)."""
 
     unplaced_mirrored: CodedWarning | None = None
     """The compiler's finding for unplaced mirrored genotypes on the proposed resolution table, if any."""

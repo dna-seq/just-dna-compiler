@@ -44,6 +44,7 @@ from just_dna_enricher.clinvar_gkm import ClinVarGkmClient, ClinVarGkmError, Cli
 from just_dna_enricher.cpic import CpicClient, CpicError, CpicRetired
 from just_dna_enricher.currency import ClinVarReleaseClient, ReleaseRetired, ReleaseUnavailable
 from just_dna_enricher.ensembl import EnsemblResolver, EnsemblSettings
+from just_dna_enricher.ensembl_species import EnsemblSpeciesClient, EnsemblSpeciesError, EnsemblSpeciesRetired
 from just_dna_enricher.eutils import EutilsClient, EutilsError, EutilsRetired, EutilsSettings
 from just_dna_enricher.frequencies import FrequencyUnavailable, enrich_frequencies
 from just_dna_enricher.gnomad import GnomadClient, GnomadError, GnomadRetired, GnomadSettings
@@ -173,6 +174,18 @@ def _clinvar_gkm(handler: Callable[[httpx.Request], httpx.Response]) -> Callable
         client=httpx.Client(transport=httpx.MockTransport(handler)), gate=_instant_gate()
     )
     return client.parquet_manifest
+
+
+def _ensembl_species(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
+    """RM683's per-species Ensembl REST. A 400 is an answer only when its body names the rsID as not
+    found for the species; a misspelled species is a 400 too, and could-not-ask."""
+    client = EnsemblSpeciesClient(
+        species="canis_lupus_familiaris",
+        genome_build="ROS_Cfam_1.0",
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+        gate=_instant_gate(),
+    )
+    return lambda: client.place("rs851828354")
 
 
 def _ld_pairs(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
@@ -341,6 +354,9 @@ CLIENTS = [
     ("ld_pairs", _ld_pairs, LdError),
     # Could-not-ask on every leg, one type for every route (RM430's decision D).
     ("remote", _remote, SnapshotRouteUnavailable),
+    # The parent, for `ld_pairs`' reason: a 404 and a 200 that is not a record are not outages. The 5xx
+    # and transport legs are `EnsemblSpeciesUnavailable`, and only one 400 body is an answer (RM683).
+    ("ensembl_species", _ensembl_species, EnsemblSpeciesError),
 ]
 
 
@@ -564,6 +580,7 @@ RETIRED_IS_NAMED = {
     "gwas_sumstats": SummaryStatsRetired,
     # Under the one type every remote route raises (RM430), so a caller still writes one handler.
     "remote": SnapshotRouteRetired,
+    "ensembl_species": EnsemblSpeciesRetired,
 }
 
 #: A permanent 4xx answers the same on every attempt. 400 and 404 are here beside 410 because the
@@ -772,6 +789,7 @@ _WRONG_SHAPES = {
     "remote": b"[]",
     "grch37": b"{}",
     "ensembl": b'{"mappings":[[]]}',
+    "ensembl_species": b'{"mappings":[[]]}',
     "pmc_bioc": b"{}",
     "pmc_converter": b'{"records":[[]]}',
     "clingen_allele": b'{"genomicAlleles":[[]]}',
@@ -1163,6 +1181,11 @@ _SHAPE_SITES = {
     "CivicApiError": {"civic_api.CivicApiClient._fetch_all", "civic_api.CivicApiClient._post"},
     "ClinVarGkmError": {"clinvar_gkm.parse_manifest", "clinvar_gkm._parse_index"},
     "LdError": {"ld_pairs.LdClient.release", "ld_pairs.LdClient.pairwise"},
+    "EnsemblSpeciesError": {
+        "ensembl_species.EnsemblSpeciesClient._object",
+        "ensembl_species.EnsemblSpeciesClient.served_assembly",
+        "ensembl_species.EnsemblSpeciesClient.placement",
+    },
     "EutilsError": {
         "eutils.EutilsClient._get",
         "eutils.EutilsClient.esummary_answers",
@@ -1226,6 +1249,7 @@ _SHAPE_SITES = {
         "literature._yes_no",
         "eutils.EutilsClient.db_build.probe",
         "ensembl.ensembl_data_release",
+        "ensembl_species.EnsemblSpeciesClient._base",
         "strchive._evidence_by_locus",
     },
     "continue": {
