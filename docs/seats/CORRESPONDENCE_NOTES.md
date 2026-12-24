@@ -225,6 +225,11 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0bd. **S260 and S261 answered 2026-12-24** (aca863d6 filed, ddc5f2ed answered and archived): the curators' forge issues
+   #60 and #61 (antonkulaga's seat). S260, a heritability table: already **RM648** (0.16), three new facts added to it.
+   S261, an uncarried spec-dir file passes silently: **RM678**, a patch proposed (an info roster, not a warning). Forge
+   issues stay open, cited (as #53 to #59). pm told (654619541). lite's 0.14 reply answered (654619416): it owes the
+   result of an unplaced deletion row on its rsID join.
 0bc. **0.14 early preview sent 2026-12-24 05:50 UTC** (D34, the person via the pm, 654583176): PREVIEW_0_14 at 99eb40de,
    start commit 242dc246, to registry + module-creator (654583566) and lite via the secretary (654583625). All three
    confirmed (654613558, 654613520, lite via genie 654584869); pm told. **0.13.1 published 2026-12-24**: notice sent to
