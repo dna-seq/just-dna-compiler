@@ -107,6 +107,16 @@ of a compiler private as well as a read. It also checks each segment of the comp
 path in both `import` and `from … import`. The enricher already calls the public function, so
 the guard finds nothing today. Tests only.
 
+## 2026-12-24 — RM671: preprint PDF supplements are read, and a slow archive stops at a time limit (a minor, for 0.14)
+
+Europe PMC's preprint repository refuses every PDF asked for by name (`type=FILE`) with a 403, so the supplement
+search left each preprint's PDF supplement unread as `could not fetch`. It now reads a preprint supplement from the
+address the file listing gives for it, when that address is https on a Europe PMC host. It asks by name when that
+address redirects or refuses. A supplement download also has a wall-clock limit, its retries included
+(`EuropePmcClient.supplement_seconds`, 300 s by default). Past it the file is reported unread as `time limit`. A read
+may wait up to 120 s, because the archive route can take a minute to send its first byte. Two opt-in network tests (`JUST_DNA_NETWORK_TESTS=1`) check both routes against
+PMC10638443 and PPR1355706. Both passed live in each of five runs on 2026-12-24, taking 1.3 to 4.4 minutes.
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the

@@ -5829,7 +5829,37 @@ Once every quote matches, the pass stops requesting preprint files. If any remai
 body search stays at `fulltext`. Another citation can resume the search from that point.
 Injected clients can provide `EuropePmcClient.download_supplement(identifier, max_bytes=…)`
 for an archive, or take `filename` and `mime_type` as well for a preprint file. The method
-returns bytes and raises `FulltextUnavailable` on failure.
+returns bytes and raises `FulltextUnavailable` on failure. The pass also passes `url` when the
+listing named an address for the file, and only then, so a client written before 0.14 keeps working
+until its own `fetch_article` reports addresses.
+
+**A preprint supplement is read from the listing's address (RM671).** Each entry of the
+repository's file listing carries a `url` on `plus.europepmc.org`. The pass follows it when it is
+https on a Europe PMC host, and otherwise asks for the file by name (`type=FILE`). Asking by name
+answers 403 `PDF link has expired or is invalid` for every PDF: all 11 PDF supplements among 25
+files probed from 20 open preprints on 2026-12-24, while the listed address served all 25 and the
+by-name request served the 14 of other types. An address on any other host is ignored. A redirect
+from the listed address is not followed, since it could leave Europe PMC. A redirect or a 4xx there (a 410 too, since it names one file's address, not the route)
+counts as a refusal, and the pass then asks by name. A 5xx there, after its retries, is an outage and
+leaves the file unread as `could not fetch`.
+
+**A supplement download has a time limit (RM671).** `EuropePmcClient.supplement_seconds`
+(`DEFAULT_SUPPLEMENT_SECONDS`, 300 s, refused unless positive) bounds one download, its retries and
+any request by name after a refusal included. A download past it is reported unread as `time limit`
+and not retried. The clock is read between chunks, so one read already waiting can overrun the limit
+by up to `SUPPLEMENT_READ_SECONDS` (120 s). A read may wait that long, rather than the client's 30 s
+`timeout`, because the archive route assembles the ZIP before its first byte. That took 10 to 65 s for
+seven of eight PMCIDs probed, and the archive then arrived at a few kB a second. A large archive can
+therefore stay unread under the default. Raise the limit by passing a client
+(`enrich_literature(europepmc=EuropePmcClient(supplement_seconds=…))`). There is no flag for it yet.
+
+The two live checks in `enricher/tests/test_literature_supplements_live.py` require the
+`supplements` extra and `JUST_DNA_NETWORK_TESTS=1`. One reads PMC10638443's archive (one PDF, 255 kB)
+and compares its members with the JATS listing. The other reads PPR1355706's PDF supplement from its
+listed address. It also asks for PPR1129025's Word file by name with a one-byte allowance, to see that
+request answer. Both require nothing unread and a passage found in a supplement but not in the body.
+On 2026-12-24 they passed in five runs, taking 1.3 to 4.4 minutes each. An offline skip leaves the
+routes unverified.
 
 The pass reads XLSX cells across worksheets with `openpyxl`, UTF-8 CSV, TSV and plain text,
 and PDF text layers with `pypdf`. Like the body reader it joins cells with one space, even
@@ -5859,7 +5889,8 @@ by its position in the listing, starting at one. An empty list means the names w
 Coverage gives totals and examples and reports failed body retrievals separately. It
 distinguishes missing readers, unconfirmed open access, a client without download support,
 an unavailable listing, failed or retired requests, invalid archives, missing members, the
-size cap, unsupported or unknown types, unreadable files and gaps in PDF or workbook text.
+size cap, the time limit, unsupported or unknown types, unreadable files and gaps in PDF or
+workbook text.
 
 A first search runs automatically. For unchanged PMID pins, both a settled `supplement`
 row and a `fulltext` row with outstanding misses stay pinned until `literature --rederive`
