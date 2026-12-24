@@ -326,7 +326,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_CHECKS` | 29 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 113 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 114 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -628,14 +628,16 @@ APOBEC3B, IRGM, NEGR1 and HBA) against the 1,802 distinct dbVar extents overlapp
 Truvari's defaults accepted 126 (7 %), reciprocal overlap at 0.7 accepted 1,163 (65 %); on chr22 the same 0.7
 matched 4 of 193 common deletions under 1 kb and 17 of 85 over it to a *different* one. The shares are
 relative, not a recall. **Duplications and inversions take the deletion numbers unmeasured. The insertion
-numbers are truvari's (`refdist` 500, `pctsize` 0.7), taken over and not measured here.** At CYP2D6 no
+numbers are truvari's (`refdist` 500, `pctsize` 0.7), taken over and not measured here. The same 0.7/0.5 applied
+to one part alone, where an extent row states a single range (below), was not measured either.** At CYP2D6 no
 published extent reached 0.7, so a whole-gene deletion beside a near-copy of the gene stays hard under any
 rule. The numbers are named constants, not a module-level setting: a per-module tolerance would give one row
 two meanings in two modules.
 
 **`sv_extents.csv` replaces a part of the rule with the paper's own precision.** `SvExtentRow` names the
 variant as `variants.csv` does (`rsid`, or `chrom` + `start`) and the allele by its token (`allele`, e.g.
-`<DEL:1500>`, case folded like `alts`); variant and allele are the key. `start_min`/`start_max` is the range
+`<DEL:1500>`, written as the variant row states it); variant and allele are the key, and the key folds the
+allele's case. `start_min`/`start_max` is the range
 the paper gives for `start` and `length_min`/`length_max` the range for the length, each both-or-neither; the
 call must fall inside a stated range after its own `cipos`/`ciend` widen it. For `INS` each range replaces its
 own default part. For `DEL`/`DUP`/`INV` both ranges together replace step 3. With one range alone, the call

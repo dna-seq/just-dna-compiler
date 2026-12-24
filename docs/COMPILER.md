@@ -2505,6 +2505,8 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
     `disagrees on call_floor` for two different numbers on one model, or a number on some of its
     outcome rows and a blank on others.
 
+- **structural-variant extents** (0.15) — `sv_extent_describes_nothing`: `describe nothing the module matches`,
+  in both modes
 - **keys** (0.12) — `duplicate_row_by_spelling`
 - **verification and closure** — `verification_two_copies`, `verification_unreadable`,
   `verification_stale`, `verification_findings_recorded`, `module_not_closed`,

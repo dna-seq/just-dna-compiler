@@ -17,7 +17,8 @@ every consumer invents one and one module gives different answers in two apps. T
 **Which defaults were measured.** The deletion numbers were measured on 2026-12-24 (PROPOSAL_0_14_PT2
 § 9): gnomAD v4.1's called extents of seven common deletions against the dbVar extents overlapping them.
 Truvari's defaults accepted 126 of 1,802 published extents (7 %), reciprocal overlap at 0.7 accepted
-1,163 (65 %). `DUP` and `INV` use the deletion rule, unmeasured. The insertion numbers are truvari's
+1,163 (65 %). `DUP` and `INV` use the deletion rule, unmeasured, and so does the single-range reading
+(size similarity alone, or the place alone). The insertion numbers are truvari's
 (`refdist` 500, `pctsize` 0.7), taken over and not measured here.
 
 Format tier: pydantic and the standard library only.
@@ -149,8 +150,8 @@ class SvExtentRow(AuthoredModel):
     allele: str = Field(
         json_schema_extra=since("0.15.0"),
         description=(
-            "The symbolic allele this extent describes, with its length, exactly as the variant row's "
-            "`alts` spells it, e.g. <DEL:1500>"
+            "The symbolic allele this extent describes, with its length, as the variant row states it in "
+            "`alts`, `genotype` or `effect_allele`, e.g. <DEL:1500>"
         ),
     )
     start_min: int | None = Field(
@@ -350,7 +351,7 @@ def sv_call_verdict(
        at least 0.7 is a match, 0.5 up to 0.7 is unknown. A range the extent row states replaces that
        part: the call's start, or its length, must fall in it. With one range stated, the other part is
        held to the same overlap thresholds alone (the length as size similarity, the place as the overlap
-       of two intervals of the row's length).
+       of two intervals of the row's length). Those two readings of 0.7/0.5 were not measured.
     4. **`INS`.** Starts within 500 bases and size similarity at least 0.7 (truvari's numbers), each part
        replaced by a stated range.
     5. **Where step 3 says no**, a call covering the row's whole extent follows `contained_counts`: true,
