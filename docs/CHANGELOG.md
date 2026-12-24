@@ -70,6 +70,13 @@ Only a stated id other than 9606 enters `content_signature`. Readers ask `manife
 for the stated id, the human default for an absent or pre-0.14 compiler stamp, the assembly's
 taxon or an unknown answer, in that order.
 
+## 2026-12-23 — RM647: dbSNP history declares how both tables compare rsIDs (a minor, for 0.14)
+
+The registry can read the same `KEY_COMPARES` entry the local reader uses for each of
+`merged.rs` and `unsupported.rs`. Both compare the number in an rsID with the stored `BIGINT`
+and return the row under the requested spelling. This also keeps DuckDB from rounding
+`rs345.1` into a match for rs345. The lane stays local.
+
 ## 2026-12-23 — RM587: selector counts join the ordinary meta rows even among rules (a minor, for 0.14)
 
 The manifest now indexes `meta.parquet` directly, skipping rule rows. A count and a

@@ -37,7 +37,7 @@ from just_dna_enricher import lookup as lookup_module
 from just_dna_enricher.civic_build import CIVIC_PARQUET, build_snapshot
 from just_dna_enricher.clinvar_gkm import ALLELE_FILE, VARIATION_FILE, WITNESS_PARQUET, parse_manifest
 from just_dna_enricher.clinvar_gkm_build import build_snapshot as build_witness
-from just_dna_enricher.locations import SNAPSHOT_REPO_IDS
+from just_dna_enricher.locations import HISTORY_MERGED, HISTORY_UNSUPPORTED, SNAPSHOT_REPO_IDS
 from just_dna_enricher.remote import REMOTE_LANES, RemoteAnswer, RemoteSnapshots
 
 _ASSETS = Path(__file__).resolve().parents[2] / "assets"
@@ -591,7 +591,7 @@ def test_cpic_partner_genes_names_no_partner_for_a_row_with_no_gene(tmp_path: Pa
 def test_every_keyed_reader_declares_its_tables_and_keys() -> None:
     """Local-only lookup columns also belong here, without extending the proxy's protocol."""
     tables = {lane: set(entry) for lane, entry in key_compare.KEY_COMPARES.items()}
-    assert set(tables) == set(REMOTE_LANES) | {"mane", "pubmind", "pharmvar"}
+    assert set(tables) == set(REMOTE_LANES) | {"mane", "pubmind", "pharmvar", "dbsnp_history"}
     expected = {
         "ensembl": {"homo_sapiens": {"chrom", "start", "id"}},
         "clinvar": {
@@ -599,6 +599,7 @@ def test_every_keyed_reader_declares_its_tables_and_keys() -> None:
             "citations": {"variation_id"},
         },
         "constraint": {"gnomad_constraint": {"gene"}},
+        "dbsnp_history": {Path(name).stem: {"rs"} for name in (HISTORY_MERGED, HISTORY_UNSUPPORTED)},
         "mane": {"summary": {"symbol"}},
         "pubmind": {"pubmind": {"chrom", "start", "ref", "alt"}},
         "pharmvar": {"alleles": {"gene"}, "variants": {"gene"}},
@@ -625,12 +626,26 @@ def test_every_keyed_reader_declares_its_tables_and_keys() -> None:
     # The rsID compare each keyed function reads an asked rsID by (review round 1, item 5): declared, so the
     # holder reads `RS334` as `rs334` too, and the proxy is still asked (the cell is compared whole).
     assert tables["clinvar_gkm"] == {clinvar_gkm.REMOTE_WITNESS_TABLE}
-    assert REMOTE_LANES["civic"].compare("civic", "rsid") is civic_draft._RSID
     assert REMOTE_LANES["civic"].proxy_compares("civic", ["rsid"])
     assert not REMOTE_LANES["civic"].proxy_compares("civic", ["rsid", "gene"])
-    assert REMOTE_LANES["clinpgx"].compare("annotations", "rsid") is clinpgx._RSID
-    assert REMOTE_LANES["clinvar_gkm"].compare(clinvar_gkm.REMOTE_WITNESS_TABLE, "rsid") is clinvar_gkm._RSID
-    for rsid in (civic_draft._RSID, clinpgx._RSID, clinvar_gkm._RSID):
+    readers = {
+        ("civic", civic_draft.REMOTE_CIVIC_TABLE, "rsid"): civic_draft._RSID,
+        ("clinpgx", clinpgx.REMOTE_ANNOTATIONS_TABLE, "rsid"): clinpgx._RSID,
+        ("clinvar_gkm", clinvar_gkm.REMOTE_WITNESS_TABLE, "rsid"): clinvar_gkm._RSID,
+        ("clinvar", "clinvar", "rsid"): clinvar._RSID,
+    }
+    # History reads its entry at query time. Its two joins are exercised with a changed declaration
+    # in test_history_uses_its_tables_declared_numeric_rsid.
+    declared = {
+        (lane, table, column)
+        for lane, entries in key_compare.KEY_COMPARES.items()
+        for table, columns in entries.items()
+        for column, compare in columns.items()
+        if compare.rsid
+    }
+    assert declared == set(readers) | {("dbsnp_history", table, "rs") for table in expected["dbsnp_history"]}
+    for (lane, table, column), rsid in readers.items():
+        assert REMOTE_LANES[lane].compare(table, column) is rsid
         assert rsid.cell_exact and not rsid.exact
         assert rsid.parameter(["RS334", " 334 ", "rs334"]) == ["rs334"]
         assert rsid.described == "as an rsID (`RS334` is `rs334`)"

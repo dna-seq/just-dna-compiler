@@ -146,6 +146,13 @@ A program that branches on one of these meets a value it did not know. No manife
 | `version must be MAJOR.MINOR.PATCH, got: '(marketplace-server)'` | `a compiler version stamp must end in MAJOR.MINOR.PATCH` with the entire stamp after `got:`. |
 | `whether this locus is diploid could not be decided. Outside PAR1/PAR2 …` on a non-human Y | `whether two alleles are valid here could not be decided.` Human advice stays unchanged. |
 
+### Registry comparison text
+
+For `dbsnp_history`, read `KEY_COMPARES` for `merged.rs` and `unsupported.rs` (RM647). Both use the
+following `KeyCompare.described` wire text, compared byte for byte. The lane stays outside `REMOTE_LANES`.
+
+``as an rsID's number (`RS334` and `334` are 334)``
+
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.13 wrote one we no longer stand behind (Principle 3).

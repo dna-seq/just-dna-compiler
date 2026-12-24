@@ -4156,7 +4156,13 @@ registry measured, `lookup_variant(rsid=..., offline=True)` over the history lan
 sample, where a bare number now answers what its `rs`-prefixed spelling answers. Parts 2 and 3 stay open for 0.14.
 Part 1 ships in 0.13.0, whose cut took `main` in; the entry stays open for parts 2 and 3.
 
-**Residuals** none to file: parts 2 and 3 stay open in this entry for 0.14.
+**Built (2026-12-23, on the `0.14` branch).** Parts 2 and 3 declare the numeric rsID comparison for
+`merged.rs` and `unsupported.rs` in `KEY_COMPARES`. Each join uses its table's declaration and keeps
+the id as asked. Only digits after the optional prefix can match, so DuckDB cannot round a decimal
+into another id. The integration note gives the registry the exact comparison text. The comment at
+`REMOTE_LANES` explains why the lane stays local. This adds no remote route or snapshot change.
+
+**Residuals** none
 
 ## RM648 — a module has nowhere to state how heritable its trait is
 
