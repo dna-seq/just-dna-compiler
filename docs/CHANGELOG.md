@@ -41,33 +41,7 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
-## 2026-12-23 — RM652: release comparisons refuse pre-release stamps (a minor, for 0.14)
-
-`needs_recompile` and `release_version` again refuse a stamp such as `0.14.0rc1`. Only
-`module_species` reads it as 0.14.0. The missing species warning limits the advice
-about leaving a published module alone to human builds. A shifted CSV row gets one
-diagnosis, even when the extra cell looks like an invalid chromosome.
-
-## 2026-12-23 — RM652: the missing species warning says when to close a module again (a minor, for 0.14)
-
-Validate and compile now tell authors to run `close` again if they add `species` to a closed
-module. A module published before 0.14 needs no edit because it already reads as human.
-
-## 2026-12-23 — RM652: studies join animal variants across contig spellings (a minor, for 0.14)
-
-A dog study on `chr30` now joins the variant on `30`. All tables and coordinate keys use
-the same spelling (RM666). Human contig errors again quote each authored cell and its line.
-Two alleles on MT warn for any species, and a non-human Y without a pseudoautosomal table
-gets an undecidable finding. Unknown builds show every spelling and suggest a case match
-first. Species lookup reads pre-releases as their release and quotes malformed stamps in full.
-
-## 2026-12-23 — RM666: variants can name their assembly's chromosomes (a minor, for 0.14)
-
-Dog, cat, cattle, horse and mouse modules accept the contigs recorded for their assembly.
-Validate and compile check the same set before writing anything. A dog row on chromosome
-30 and a cat row on A1 now round-trip. Human and unknown builds keep the human limit.
-
-## 2026-12-23 — RM652: a module can state its species and readers recognize legacy human modules (a minor, for 0.14)
+## 2026-12-24 — RM652: a module can state its species and readers recognize legacy human modules (a minor, for 0.14)
 
 Authors can give an NCBI taxon id in `species` and a display label in `species_name`.
 Validate and compile refuse an id that disagrees with a known assembly. An unknown spelling
@@ -76,6 +50,29 @@ state both keys. The manifest and reverse preserve the stated species and label.
 Only a stated id other than 9606 enters `content_signature`. Readers ask `manifest.module_species`
 for the stated id, the human default for an absent or pre-0.14 compiler stamp, the assembly's
 taxon or an unknown answer, in that order.
+
+A dog study on `chr30` now joins the variant on `30`. All tables and coordinate keys use
+the same spelling (RM666). Human contig errors again quote each authored cell and its line.
+Two alleles on MT warn for any species, and a non-human Y without a pseudoautosomal table
+gets an undecidable finding. Unknown builds show every spelling and suggest a case match
+first. Species lookup reads pre-releases as their release and quotes malformed stamps in full.
+
+Validate and compile now tell authors to run `close` again if they add `species` to a closed
+module. A module published before 0.14 needs no edit because it already reads as human.
+
+`needs_recompile` and `release_version` again refuse a stamp such as `0.14.0rc1`. Only
+`module_species` reads it as 0.14.0. The missing species warning limits the advice
+about leaving a published module alone to human builds. A shifted CSV row gets one
+diagnosis, even when the extra cell looks like an invalid chromosome.
+
+The reference examples were re-verified online: their `artifact.digest` moves on 18 of 25, their
+`content_signature` on none, and the same 18 now carry a `dataset_currency` finding that `validate` and `compile` print.
+
+## 2026-12-23 — RM666: variants can name their assembly's chromosomes (a minor, for 0.14)
+
+Dog, cat, cattle, horse and mouse modules accept the contigs recorded for their assembly.
+Validate and compile check the same set before writing anything. A dog row on chromosome
+30 and a cat row on A1 now round-trip. Human and unknown builds keep the human limit.
 
 ## 2026-12-23 — RM647: dbSNP history declares how both tables compare rsIDs (a minor, for 0.14)
 

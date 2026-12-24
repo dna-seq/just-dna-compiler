@@ -44,8 +44,9 @@ uv run just-dna-compiler compile reference_examples/apoe_epsilon /tmp/apoe
 ```
 
 ```text
+  warning: verification.json records 2 finding(s) across 1 check(s): dataset_currency (2 of 2). A finding is a disagreement between this module and a source, not a defect — the archive is the stale side often enough that this never fails a build. Read the record's `detail` for which rows, and record why the module is right in `provenance.json`'s `outranks` where it is.
 compiled: /tmp/apoe
-digest: sha256:2356656945f4673e74a11f80d094d9f5034d0a6b85d0e8c80e0ced9b10f8d96c
+digest: sha256:1327bdd9a9578c3e2796dbd30c24e6dd2c6721f598872ca2c0bc404902497976
 content_signature: sha256:343333b67741bec0315d0d43d599be24647ee8162c5baeabf322c62df3190133
 resolution_mode: None  fully_resolved: True (over 0 variant row(s))
 resolution_signature: sha256:a364d9708fcab92b3f436e898ef5b034c70bb718f98bc8c3fc28a8d0b5b980aa
@@ -85,7 +86,7 @@ uv run just-dna-compiler verify /tmp/apoe --no-require-marketplace
 
 ```text
 verified: /tmp/apoe
-digest: sha256:2356656945f4673e74a11f80d094d9f5034d0a6b85d0e8c80e0ced9b10f8d96c  files: 3
+digest: sha256:1327bdd9a9578c3e2796dbd30c24e6dd2c6721f598872ca2c0bc404902497976  files: 3
 signature: absent
 ```
 
@@ -110,12 +111,15 @@ uv run just-dna-compiler validate reference_examples/apoe_epsilon
 ```
 
 ```text
+  warning: verification.json records 2 finding(s) across 1 check(s): dataset_currency (2 of 2). A finding is a disagreement between this module and a source, not a defect — the archive is the stale side often enough that this never fails a build. Read the record's `detail` for which rows, and record why the module is right in `provenance.json`'s `outranks` where it is.
 valid: reference_examples/apoe_epsilon
 ```
 
-This module draws no warning. When one does, the warning is a report, never a repair: the compiler
+This module draws one warning, the same one `compile` printed: its verification record says the ClinVar
+releases it was last checked against have since been superseded (the record's `detail` names both). A
+warning is a report, never a repair: the compiler
 tells you what it could not establish and carries the text into `manifest.json`'s
-`compilation.warnings`, so a consumer sees the same sentence you did. The round trip below shows one.
+`compilation.warnings`, so a consumer sees the same sentence you did. The round trip below shows another.
 `validate --strict` and `compile --strict` turn the ones about unresolved positions into a refusal
 instead.
 
@@ -144,7 +148,7 @@ uv run just-dna-compiler compile /tmp/apoe-spec /tmp/apoe-again
 ```text
   warning: This module records no closure: nothing in it states that authoring is finished, so a consumer cannot tell a spec still being edited from one its author considers done. Run `just-dna-compiler close <spec-dir>` when the module is complete — closing is a deliberate act, it is never stamped by a passing check, and editing any authored file afterwards drops the closure again. Compiling without one is a warning today; requiring it is filed for 1.0 (RM73).
 compiled: /tmp/apoe-again
-digest: sha256:2356656945f4673e74a11f80d094d9f5034d0a6b85d0e8c80e0ced9b10f8d96c
+digest: sha256:1327bdd9a9578c3e2796dbd30c24e6dd2c6721f598872ca2c0bc404902497976
 content_signature: sha256:343333b67741bec0315d0d43d599be24647ee8162c5baeabf322c62df3190133
 resolution_mode: None  fully_resolved: True (over 0 variant row(s))
 resolution_signature: sha256:a364d9708fcab92b3f436e898ef5b034c70bb718f98bc8c3fc28a8d0b5b980aa

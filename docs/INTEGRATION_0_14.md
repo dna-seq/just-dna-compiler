@@ -163,6 +163,11 @@ A non-variant `chrom` cell spelled `chr23`–`chr38` or in cat style (`chrA1`, `
 the folded member and can change `content_signature`, though no module in `reference_examples/`
 or `assets/` contains such a cell (RM666).
 
+The reference examples were re-verified online for RM652 (live `rsid_status`, ClinVar
+`clinvar_2026-12-08`, `placement_witness` naming `clinvar+clinvar_gkm`). That moves the `artifact.digest` of 18 of
+the 25 examples and no `content_signature`; no code change moves a byte. The same 18 now carry a
+`dataset_currency` finding, so `validate` and `compile` print one more warning line on them.
+
 ## 2. Per-consumer check / change lists
 
 ### Module authors and compiler operators (including just-module-creator)

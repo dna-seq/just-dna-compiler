@@ -4344,9 +4344,12 @@ then 9606 for an absent or pre-0.14 compiler stamp, then a known assembly's id, 
 The signature omits exactly the human id and the label. Validate and compile refuse a
 taxon conflict and warn for an unknown build or either missing key. The scaffold and all
 reference examples state both keys. The [online re-run](https://github.com/dna-seq/just-dna-compiler/commit/7ce00525)
-repeated the checks and closed the examples again. The sidecar refresh changed some
-artifact digests and preserved the content signatures. Comparing recorded placements
-still needs a run with `--rederive`. This adds no verification of the label against the
+repeated the checks and closed the examples again. A second online pass with `--rederive`
+restored `placement_agreement` on the 13 examples that had it. The refresh (live
+`rsid_status`, ClinVar `clinvar_2026-12-08`, `placement_witness` naming both ClinVar surfaces)
+moves the `artifact.digest` of 18 of the 25 reference examples against `0.14` before this item and
+leaves every `content_signature` unchanged; the user guides quote the new digests and the
+`dataset_currency` warning the widened check now records. This adds no verification of the label against the
 taxon and no resolution beyond GRCh38.
 
 Only `module_species` counts pre-release stamps as their release. Release comparisons
