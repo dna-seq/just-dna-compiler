@@ -4765,6 +4765,49 @@ contributed nothing to it.
 
 **Residuals** none yet.
 
+## RM673 — a ClinPGx carrier row drafted at a mirrored site compiles unplaced under `--strict` once its placement witness is gone
+
+**Severity** high · **Status** open — **a minor, proposed** (found by the review of RM533's round 3, filed by the lead 2026-12-24; the pm sizes it) · **Owner** enricher (`clinpgx_draft`, `enrich`, `placement_witness`) · *related* RM533, RM536, RM449, `@hosting-tri-state`, `@unreachable-not-absent`
+
+**What is wrong.** RM533 drafts ClinPGx's F508del-spelled carrier rows at the 13 rsIDs where an insertion of the same
+bases is filed at the same position only when the placement witness (RM536) says `same_event` on the deletion. That
+holds at draft time only. Drafting appends and never removes, so a carrier row drafted under one witness outlives it:
+an `enrich` run without the ClinVar and ClinVar-GKM lanes (another machine, lanes not provisioned), a release that
+withdraws the witnessing record, or one that adds the insertion's second ALT (rs746071566, where both loci would then
+read `same_event` and RM449 keeps both) leaves `resolution.csv` with no verdict at the site, and `compile --strict`
+succeeds with every row unplaced.
+
+**Reproduced** (the review, `p13_noenrichwit.log`, on `clinpgx_2026-08-05`, `ensembl-variation-2026_07_13-vep116.0`,
+`clinvar_2026-12-08`, `clinvar_gkm_2026-11-29`): drafted with the witnesses, 30 carrier rows at four sites; `enrich
+--offline` with both witness caches pointed at absent directories; `compile --strict` passes, all 61 rows without
+`chrom`/`start`/`ref`, rs113993960 `A/A` ×7 among them. The only signal is the generic "61 of 61 row(s) have no
+chrom+start" line, naming neither the carriers nor the mirrored sites.
+
+**Why it matters.** It is the danger the pm's conditions on RM533 name: an unplaced homozygous carrier row (`A/A`) has
+no `ref`, so a consumer's position join keeps it and its fallback on rsID and genotype matches a non-carrier's `0/0`.
+
+**What a fix has to say.** `enrich` holds the Ensembl snapshot and so can tell a mirrored site; the compiler cannot
+(validation ceiling). A finding at `enrich`, escalating under `strict`, for a `pharm_variants` row at an rsID with a
+mirrored insertion and deletion that `resolution.csv` leaves unplaced, naming the sites and the remedy (run `enrich`
+with the witness lanes), is the shape the review proposed. Not yet designed: whether the finding reads the genotype
+(only a homozygous row equal to the insertion locus's `ref/ref` is the danger) or every row at such a site.
+
+## RM674 — the placement witness judges a multi-ALT mirror locus whole, so a swapped allele both witnesses hold reads `unplaced`
+
+**Severity** low · **Status** open — **a minor, proposed** (found by the review of RM533's round 3, filed by the lead 2026-12-24; the pm sizes it) · **Owner** enricher (`placement_witness.compare_placements`, RM449's settle) · *related* RM533, RM536, RM449, `@hosting-tri-state`
+
+**What is wrong.** At rs746071566 ClinVar and ClinVar-GKM both hold `13:48037782 AGGAGTC>A` and `A>AGGAGTC`, so the
+witnesses place both events. Ensembl's insertion locus is `A>AGGAGTC,AGGAGTCGGAGTC`, and its second ALT is witnessed
+by nothing, so the locus verdict is `unplaced`. RM533's drafter reads the mirror's locus verdict and drafts the site as
+if the deletion alone were witnessed; RM449's settle at compile reads locus verdicts too, so both agree and all nine
+compiled rows land on the deletion. The rows are placed correctly today, but only because of an unwitnessed second
+ALT: the "same_event on both" arm cannot fire when the mirror sits on a multi-ALT locus.
+
+**The repair proposed.** Judge the swapped allele itself, splitting the mirror locus per ALT inside
+`compare_placements`, so every reader (the drafter and the settle) gets an allele-level verdict from one rule. RM533
+keeps the locus reading and says so (round 4: "the deletion's locus is `same_event` and the insertion's is not").
+Measured on the four snapshots RM533 names: the per-ALT reading would refuse rs746071566 and draft 3 of the 13 sites.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
