@@ -17,7 +17,7 @@ from just_dna_enricher.acmg import verification_record as acmg_record
 from just_dna_enricher.cli._shared import _attest_on_the_way_out, _mode, app
 from just_dna_enricher.enrich import EnrichmentError
 from just_dna_enricher.locations import repro_out
-from just_dna_enricher.pass_species import require_species
+from just_dna_enricher.pass_species import SpeciesDeclarationError, require_species
 from just_dna_enricher.verification import record_verification, skipped
 
 
@@ -50,8 +50,8 @@ def check_acmg_(
     over how many rows, which is the one thing a downstream reader cannot reconstruct from the
     artifact (RM45/RM72).
     """
+    require_species(spec_dir, pass_name=verify_acmg_sf.__name__)
     if not (spec_dir / "variants.csv").exists():
-        require_species(spec_dir, pass_name=verify_acmg_sf.__name__)
         # Nothing attested — see `check-identifiers`: `acmg_sf` is a `variants.csv` column, so with no
         # such file the check does not apply and there is no claim to have an opinion about.
         typer.secho("no variants.csv — nothing to check", fg=typer.colors.YELLOW)
@@ -103,6 +103,8 @@ def check_acmg_(
     # the message says which of the two failed, because saying "the check failed" would be false.
     try:
         record_verification([acmg_record(report)], spec_dir, error=EnrichmentError)
+    except SpeciesDeclarationError:
+        raise
     except EnrichmentError as exc:
         typer.secho(f"CHECKED, BUT NOT ATTESTED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc

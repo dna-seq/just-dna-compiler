@@ -17,6 +17,7 @@ from just_dna_enricher.clinvar_build import (
 )
 from just_dna_enricher.licensing import PUBMIND_TERMS, LicenseRefusal, check_declared_use
 from just_dna_enricher.locations import CITATIONS_DIRNAME, RELEASE_FILENAME, repro_out
+from just_dna_enricher.pass_species import SpeciesDeclarationError
 from just_dna_enricher.pubmind_build import PubMindBuildError, download_pubmind_table
 from just_dna_enricher.pubmind_build import build_snapshot as build_pubmind_snapshot
 from just_dna_enricher.upload import DEFAULT_CLINVAR_REPO_ID
@@ -282,6 +283,8 @@ def clinvar_citations_(
             vcv_xml_url=vcv_xml_url if download_vcv_xml_ else None,
             vcv_xml_sha256=xml_sha,
         )
+    except SpeciesDeclarationError:
+        raise
     except (ImportError, RuntimeError, OSError) as exc:
         typer.secho(f"CITATIONS BUILD FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc

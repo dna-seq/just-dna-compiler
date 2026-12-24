@@ -22,6 +22,7 @@ from just_dna_enricher.lookup import (
     lookup_trait,
     lookup_variant,
 )
+from just_dna_enricher.pass_species import SpeciesDeclarationError, SpeciesMismatch
 from just_dna_enricher.verification import examples, record_verification
 
 # ── Authoring lookups (0.5): questions about a value, never an edit to one ───────────────────────
@@ -292,6 +293,8 @@ def litvar_coverage_(
     """
     try:
         report = check_literature_coverage(spec_dir, offline=offline)
+    except SpeciesMismatch:
+        raise
     except (ValueError, LitvarError) as exc:
         typer.secho(f"LITERATURE COVERAGE FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
@@ -342,6 +345,8 @@ def litvar_coverage_(
         )
     try:
         record_verification(records, spec_dir, error=EnrichmentError)
+    except SpeciesDeclarationError:
+        raise
     except EnrichmentError as exc:
         typer.secho(f"CHECKED, BUT NOT ATTESTED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc

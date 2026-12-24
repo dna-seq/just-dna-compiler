@@ -4694,17 +4694,19 @@ write, naming the species and the source. The gate reads the stated species only
 - The refusal has a type of its own, so a host can tell it from an outage.
 - **Rejected:** a warning beside the rows. The rows are wrong, and a consumer joins on the gene symbol.
 
-**Built (2026-12-23, on `build/014-rm667`).** `PASS_SPECIES` declares coverage for each pass.
+**Built (2026-12-23, on the `0.14` branch).** `PASS_SPECIES` declares coverage for each pass.
 A walk from CLI commands through their helpers checks the registry against the public
 functions taking a spec. `require_species` uses the model's species field and distinguishes
 `SpeciesDeclarationError` from `SpeciesMismatch`. Human-only passes refuse before fetching
-or writing, including offline. The CLI reports the conflict and exits 1. `enrich` warns,
+or writing, including offline. The CLI passes both errors to the root handler, which
+prints `UNREADABLE` or `REFUSED` and exits 1. `civic citations` checks species before
+the snapshot and build readers. `check-acmg` checks before looking for `variants.csv`.
+Tests walk CLI handlers and check the order of reads across commands and passes. `enrich` warns,
 records the decline on `EnrichmentResult.declined` and writes nothing. The CLI uses that
 result and still prints the report. `literature` still runs. This adds no animal lookup
 and infers no species from a build.
 
-**Residuals** to file: let the root label species errors caught by command-local handlers,
-and check species in `civic citations` before the build reader diagnoses a malformed taxon.
+**Residuals** none.
 
 # Not format scope
 

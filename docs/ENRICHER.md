@@ -418,8 +418,10 @@ and source. A broken YAML file or a taxon other than a positive integer (for exa
 `"9606"`, `true` or `0`) raises `pass_species.SpeciesDeclarationError`, a subclass of
 `EnrichmentError`. The existing `enrich.EnrichmentError` and `enrich.outcome.EnrichmentError`
 imports refer to the same base as `pass_species.EnrichmentError`. The CLI exits 1 even with
-`--offline` or a warm cache. The root handler labels unreadable declarations `UNREADABLE`
-and mismatches `REFUSED`. Commands that catch the base error first use their own labels.
+`--offline` or a warm cache. Commands pass both exceptions through to the root handler,
+which labels unreadable declarations `UNREADABLE` and mismatches `REFUSED`. The species
+check precedes other spec reads. In particular, `civic citations` checks before locating
+the snapshot or reading the build, and `check-acmg` checks before looking for `variants.csv`.
 
 `enrich` warns and names the human links it declines, including build-independent checks
 such as dbSNP currency. It returns before opening the journal and writes nothing because

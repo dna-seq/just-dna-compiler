@@ -1,8 +1,10 @@
 """RM667. Species coverage belongs to the pass even when called without Typer."""
 
 import ast
+import builtins
 import importlib
 import inspect
+import pkgutil
 from collections.abc import Callable, Iterator
 from functools import cache
 from pathlib import Path
@@ -10,16 +12,19 @@ from pathlib import Path
 import just_dna_enricher.cli as cli
 import pytest
 from just_dna_compiler.compiler import SpecError, compile_module, reverse_module
-from just_dna_enricher import pass_species
+from just_dna_enricher import locations, pass_species
 from just_dna_enricher.civic_citations import read_module
 from just_dna_enricher.cli import alphagenome_commands, app, pass_commands
+from just_dna_enricher.cli._shared import _EnricherGroup
 from just_dna_enricher.clingen import enrich_dosage_sensitivity, parse_curation_list
 from just_dna_enricher.constraint_build import build_snapshot
 from just_dna_enricher.enrich import EnrichmentError, EnrichmentResult, enrich, spec_genome_build
+from just_dna_enricher.enrich.orchestration import _run_enrichment
 from just_dna_enricher.gene_metrics import enrich_gene_metrics
 from just_dna_enricher.licensing import sidecar_path, sources_path
 from just_dna_enricher.literature import enrich_literature
-from just_dna_enricher.pass_species import PASS_SPECIES, SpeciesMismatch
+from just_dna_enricher.pass_species import PASS_SPECIES, SpeciesDeclarationError, SpeciesMismatch
+from just_dna_enricher.transaction import spec_lock
 from just_dna_enricher.verification import DETAIL_LIMIT, examples, record_verification
 from just_dna_format.layout import SOURCES_CSV, sidecar_spellings
 from typer import Typer
@@ -194,11 +199,9 @@ def _callee(expr: ast.expr, scope: dict[str, object]) -> object:
     return None
 
 
-@cache
-def _cli_calls(function: Callable[..., object]) -> set[Callable[..., object]]:
-    """Resolve module globals (including aliases) and imports local to this CLI function."""
-    tree = ast.parse(inspect.getsource(function))
-    scope = vars(importlib.import_module(function.__module__)).copy()
+def _cli_scope(module_name: str, tree: ast.Module) -> dict[str, object]:
+    """Resolve module globals (including aliases) and imports local to this CLI code."""
+    scope = vars(builtins) | vars(importlib.import_module(module_name))
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("just_dna_enricher"):
             module = importlib.import_module(node.module)
@@ -210,6 +213,13 @@ def _cli_calls(function: Callable[..., object]) -> set[Callable[..., object]]:
                     root = alias.name.split(".")[0]
                     module = importlib.import_module(alias.name)
                     scope[alias.asname or root] = module if alias.asname else importlib.import_module(root)
+    return scope
+
+
+@cache
+def _cli_calls(function: Callable[..., object]) -> set[Callable[..., object]]:
+    tree = ast.parse(inspect.getsource(function))
+    scope = _cli_scope(function.__module__, tree)
     return {
         target
         for node in ast.walk(tree)
@@ -265,6 +275,151 @@ def _called_passes() -> dict[str, Callable[..., object]]:
 
 def test_every_cli_pass_declares_species() -> None:
     assert _called_passes().keys() == PASS_SPECIES.keys()
+
+
+def _catches(clause: ast.expr | None, error: type[Exception], scope: dict[str, object]) -> bool:
+    if clause is None:
+        return True
+    if isinstance(clause, ast.Tuple):
+        return any(_catches(item, error, scope) for item in clause.elts)
+    if isinstance(clause, ast.Starred):
+        return _catches(clause.value, error, scope)
+    # Both pgx_draft.ERRORS and *_DRAFT_PRECONDITION_ERRORS include a parent type.
+    target = _callee(clause, scope)
+    assert isinstance(target, (type, tuple)), ast.unparse(clause)
+    return issubclass(error, target)
+
+
+def test_cli_handlers_leave_species_errors_to_the_root() -> None:
+    problems = []
+    root, start = inspect.getsourcelines(_EnricherGroup.invoke)
+    for name in [cli.__name__, *(m.name for m in pkgutil.walk_packages(cli.__path__, cli.__name__ + "."))]:
+        tree = ast.parse(inspect.getsource(importlib.import_module(name)))
+        scope = _cli_scope(name, tree)
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.Try, ast.TryStar)):
+                continue
+            for error in (SpeciesDeclarationError, SpeciesMismatch):
+                for handler in node.handlers:
+                    if not _catches(handler.type, error, scope):
+                        continue
+                    # Only the root group translates these two types. Python picks the first
+                    # matching arm, even when a more specific handler follows it.
+                    if name == _EnricherGroup.__module__ and start <= handler.lineno < start + len(root):
+                        break
+                    if not (
+                        len(handler.body) == 1
+                        and isinstance(handler.body[0], ast.Raise)
+                        and handler.body[0].exc is None
+                    ):
+                        problems.append(f"{name}:{handler.lineno} catches {error.__name__}")
+                    break
+    assert not problems, f"{len(problems)} intercepted errors: {examples(problems)}"
+
+
+@pytest.mark.parametrize(
+    "name", [name for name, coverage in PASS_SPECIES.items() if coverage.taxa is not None]
+)
+def test_species_gate_is_the_first_pass_read(name: str) -> None:
+    function = _called_passes()[name]
+    # The command walk below also checks the public enrich wrapper up to this locked read.
+    reader = _run_enrichment if function is enrich else function
+    tree = ast.parse(inspect.getsource(reader))
+    definition = tree.body[0]
+    assert isinstance(definition, ast.FunctionDef)
+    body = definition.body[1:] if ast.get_docstring(definition) else definition.body
+    if reader is _run_enrichment:
+        # The decline starts unset and the mismatch is caught here to preserve the report.
+        assert isinstance(body[0], ast.Assign) and isinstance(body[0].value, ast.Constant)
+        assert isinstance(body[1], ast.Try)
+        body = body[1].body
+    first = body[0]
+    assert isinstance(first, ast.Expr) and isinstance(first.value, ast.Call), ast.unparse(first)
+    assert (
+        _callee(first.value.func, vars(importlib.import_module(reader.__module__)))
+        is pass_species.require_species
+    )
+
+
+def test_commands_hand_the_spec_to_a_gate_or_pass_first() -> None:
+    targets = {*_called_passes().values(), pass_species.require_species}
+    early = []
+    for command in (*_commands(app), enrich):
+        tree = ast.parse(inspect.getsource(command))
+        scope = _cli_scope(command.__module__, tree)
+        definition = tree.body[0]
+        assert isinstance(definition, ast.FunctionDef)
+        spec_args = {"spec", "spec_dir"} & inspect.signature(command).parameters.keys()
+        # enrich converts the path and locks the directory before _run_enrichment reads it.
+        # Neither operation reads the spec. An earlier build or table read would bypass the gate.
+        calls = {
+            arg: _callee(call.func, scope)
+            for call in ast.walk(definition)
+            if isinstance(call, ast.Call)
+            for arg in [*call.args, *(k.value for k in call.keywords)]
+            if isinstance(arg, ast.Name) and arg.id in spec_args
+        }
+        uses = [
+            node
+            for stmt in definition.body
+            for node in ast.walk(stmt)
+            if isinstance(node, ast.Name)
+            and node.id in spec_args
+            and isinstance(node.ctx, ast.Load)
+            and not (command is enrich and calls.get(node) in (Path, spec_lock))
+        ]
+        if not uses:
+            continue
+        first = min(uses, key=lambda n: (n.lineno, n.col_offset))
+        if calls.get(first) not in ({_run_enrichment} if command is enrich else targets):
+            early.append(command.__name__)
+    assert not early, f"{len(early)} commands read before the gate: {examples(early)}"
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["draft", "--gene", "IGF1", "--offline"],
+        ["draft-panel", "--gene", "IGF1", "--offline"],
+        ["alphagenome", "expression", "--gene", "IGF1", "--offline"],
+        ["enrich-and-compile", "--offline"],
+        ["civic", "citations", "--offline"],
+        ["draft-model-terms", "--model", "IGF1", "--source", "paper", "--use", "unstated", "--offline"],
+    ],
+)
+def test_commands_report_the_root_declaration_error(tmp_path: Path, args: list[str]) -> None:
+    spec = _spec(tmp_path)
+    (spec / "module_spec.yaml").write_text(_YAML + 'species: "9606"\n')
+    before = _files(spec)
+    output = [str(spec / "out")] if args[0] == "enrich-and-compile" else []
+    supplement = ["--file", str(spec / "variants.csv")] if args[0] == "draft-model-terms" else []
+    result = CliRunner().invoke(app, [*args, *supplement, str(spec), *output])
+    assert result.exit_code == 1
+    assert result.stderr.startswith("UNREADABLE: Cannot read species from"), result.output
+    assert _files(spec) == before
+
+
+@pytest.mark.parametrize("args", [["check-identifiers"], ["litvar", "coverage", "--offline"]])
+def test_commands_report_the_root_mismatch(tmp_path: Path, args: list[str]) -> None:
+    spec = _spec(tmp_path)
+    before = _files(spec)
+    result = CliRunner().invoke(app, [*args, str(spec)])
+    assert result.exit_code == 1
+    assert result.stderr.startswith("REFUSED: "), result.output
+    assert "species 9615" in result.stderr
+    assert _files(spec) == before
+
+
+def test_civic_citations_checks_species_before_resolving_the_snapshot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unexpected_snapshot() -> None:
+        pytest.fail("resolved the CIViC snapshot before checking species")
+
+    monkeypatch.setattr(locations, "resolve_civic_reference", unexpected_snapshot)
+    result = CliRunner().invoke(app, ["civic", "citations", str(_spec(tmp_path)), "--offline"])
+    assert result.exit_code == 1
+    assert "REFUSED: civic citations" in result.stderr
 
 
 @pytest.mark.parametrize(

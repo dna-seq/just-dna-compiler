@@ -20,7 +20,7 @@ from just_dna_enricher.identifiers import unreachable_records as identifier_unre
 from just_dna_enricher.identifiers import verification_records as identifier_records
 from just_dna_enricher.licensing import sidecar_path
 from just_dna_enricher.net import could_not_ask_reason
-from just_dna_enricher.pass_species import require_species
+from just_dna_enricher.pass_species import SpeciesDeclarationError, SpeciesMismatch, require_species
 from just_dna_enricher.pgx_draft import draft_gene
 from just_dna_enricher.prs_supplement_draft import draft_model_terms
 from just_dna_enricher.sequences import SequenceProxy, held_by_one_run
@@ -112,6 +112,8 @@ def draft_(
                 cpic_cache=cpic_cache,
                 sequences=sequences,
             )
+        except SpeciesDeclarationError:
+            raise
         except pgx_draft.ERRORS as exc:
             typer.secho(f"DRAFT FAILED ({name}): {exc}", fg=typer.colors.RED, err=True)
             raise typer.Exit(code=1) from exc
@@ -202,6 +204,8 @@ def check_identifiers_(
             check_pgs=pgs,
             declared_use=use,
         )
+    except SpeciesMismatch:
+        raise
     except ValueError as exc:
         # A module whose rows will not load: nothing is attested, because there are no bytes for an
         # attestation to bind to and no question was reached.
@@ -338,6 +342,8 @@ def check_identifiers_(
             spec_dir,
             error=EnrichmentError,
         )
+    except SpeciesDeclarationError:
+        raise
     except EnrichmentError as exc:
         # The check did not fail — the report is above and it is complete. What failed is the
         # attestation, so the message says which, in the `vrs mint` shape.
@@ -455,6 +461,8 @@ def vrs_mint_(
         typer.secho(f"  mismatch: {mismatch}", fg=typer.colors.YELLOW, err=True)
     try:
         record_verification([_mint_record(result, sequences.source)], spec_dir, error=EnrichmentError)
+    except SpeciesDeclarationError:
+        raise
     except EnrichmentError as exc:
         # The mint did **not** fail — the ids are on disk and the line above says so. What failed is
         # the attestation, and the only way this raises is a module carrying `verification.json` in
@@ -516,6 +524,8 @@ def draft_model_terms_(
             offline=offline,
             dry_run=dry_run,
         )
+    except SpeciesDeclarationError:
+        raise
     except (DraftError, EnrichmentError) as exc:
         typer.secho(f"DRAFT FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc

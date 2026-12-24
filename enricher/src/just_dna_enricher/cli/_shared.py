@@ -172,5 +172,7 @@ def _attest_on_the_way_out(records: list[VerificationRecord], spec_dir: Path) ->
     """
     try:
         record_verification(records, spec_dir, error=EnrichmentError)
+    except SpeciesDeclarationError:
+        raise
     except (EnrichmentError, OSError) as exc:
         typer.secho(f"  (not attested either: {exc})", fg=typer.colors.YELLOW, err=True)

@@ -28,7 +28,7 @@ from just_dna_enricher.locations import (
     repro_out,
     resolve_alphagenome_avi_reference,
 )
-from just_dna_enricher.pass_species import require_species
+from just_dna_enricher.pass_species import SpeciesDeclarationError, SpeciesMismatch, require_species
 from just_dna_enricher.upload import DEFAULT_ALPHAGENOME_AVI_REPO_ID
 
 # ── the AlphaGenome Atlas (RM192) ───────────────────────────────────────────────────────────────
@@ -283,6 +283,8 @@ def _atlas_client_or_none() -> ImpactClient | None:
     # `RuntimeError` for the reason `alphagenome_check`'s twin carries it: a `grpcio` older than the
     # `grpcio-tools` that generated the bindings raises it at import, and this arm is where that has
     # to become "no Atlas client" rather than a traceback (RM247).
+    except SpeciesDeclarationError:
+        raise
     except ATLAS_IMPORT_FAILURES:
         # The docstring above promises three absences each naming its own remedy, and this arm used
         # to fold two of them into one sentence telling the reader to do both — so the promise was
@@ -422,6 +424,8 @@ def alphagenome_expression_(
             write=not dry_run,
             plan_only=plan,
         )
+    except SpeciesDeclarationError:
+        raise
     except (ExpressionError, EnrichmentError) as exc:
         typer.secho(f"EXPRESSION FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
@@ -534,6 +538,8 @@ def alphagenome_publish_(
             )
             return
         plan = publish_reference_snapshot(snapshot, target, commit_message=message)
+    except SpeciesMismatch:
+        raise
     except (PublishRefused, OSError, ImportError, ValueError) as exc:
         typer.secho(f"PUBLISH FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc

@@ -11,6 +11,7 @@ from just_dna_enricher.cli._shared import _mode, app
 from just_dna_enricher.enrich import EnrichmentError, enrich
 from just_dna_enricher.frequencies import FrequencyEnrichmentError, enrich_frequencies
 from just_dna_enricher.gene_metrics import GeneMetricsEnrichmentError, enrich_gene_metrics
+from just_dna_enricher.pass_species import SpeciesDeclarationError
 from just_dna_enricher.upload import DEFAULT_REPO_ID
 
 
@@ -55,6 +56,8 @@ def enrich_and_compile(
             enrich_frequencies(spec_dir, mode=_mode(strict), offline=offline)
         if gene_metrics:
             enrich_gene_metrics(spec_dir, mode=_mode(strict), offline=offline)
+    except SpeciesDeclarationError:
+        raise
     except (EnrichmentError, FrequencyEnrichmentError, GeneMetricsEnrichmentError) as exc:
         typer.secho(f"ENRICH FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
