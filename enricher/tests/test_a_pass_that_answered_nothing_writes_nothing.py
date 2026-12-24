@@ -44,6 +44,7 @@ from just_dna_enricher.gene_metrics import enrich_gene_metrics
 from just_dna_enricher.gene_validity import enrich_gene_validity
 from just_dna_enricher.gnomad import GnomadClient, GnomadSettings
 from just_dna_enricher.gwas import enrich_gwas
+from just_dna_enricher.gwas_sumstats import enrich_gwas_summary_stats
 from just_dna_enricher.ld_pairs import enrich_ld_pairs
 from just_dna_enricher.licensing import CLINVAR_TERMS, merge_sources_file, require_sources_file
 from just_dna_enricher.literature import enrich_literature
@@ -212,6 +213,18 @@ def _gwas(tmp_path: Path, _cv: Path) -> Path:
     return spec
 
 
+def _gwas_summary_stats(tmp_path: Path, _cv: Path) -> Path:
+    """A resolution.csv with no row, so no module variant has a GRCh38 position: nothing to ask (RM609).
+
+    The pass refuses a module with no resolution.csv at all (it matches positions, so enrich comes first);
+    an answered table placing nothing is the nothing-to-answer case.
+    """
+    header = _ON_BUILD_RESOLUTION.splitlines()[0] + "\n"
+    spec = _module(tmp_path, resolution__csv=header)
+    enrich_gwas_summary_stats(spec, ["GCST90448601"], client=_NeverAsked())
+    return spec
+
+
 def _opentargets(tmp_path: Path, _cv: Path) -> Path:
     spec = _module(tmp_path, resolution__csv=_ON_BUILD_RESOLUTION)
     enrich_opentargets(spec, snapshot=_OPENTARGETS_SLICE)
@@ -263,6 +276,7 @@ _NOTHING_TO_ANSWER: dict[tuple[str, str], Callable[[Path, Path], Path]] = {
     ("gene_validity.csv", "gene-validity"): _gene_validity,
     ("clinical_assertions.csv", "assertions"): _assertions,
     ("gwas_effects.csv", "gwas"): _gwas,
+    ("gwas_summary_stats.csv", "gwas-summary-stats"): _gwas_summary_stats,
     ("gwas_effects.csv", "opentargets enrich"): _opentargets,
     ("literature.csv", "literature"): _literature,
     ("expression_effects.csv", "alphagenome expression"): _expression,
