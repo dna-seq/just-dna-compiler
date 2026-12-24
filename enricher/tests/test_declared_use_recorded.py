@@ -170,6 +170,8 @@ def test_every_gate_with_a_module_reads_its_recorded_declaration() -> None:
     the helper itself. A new provider gating a fetch inside a module lands in `through` or fails here."""
     gates = _gates()
     assert gates["through"] == {
+        # RM668: the variant-impact check gates the Atlas on a declared use, read from the module first.
+        "alphagenome_check.check_variant_impact",
         "clinpgx.enrich_clinpgx",
         "clinpgx_draft.draft_pharm_variants",
         "clinvar_draft.draft_gene_panel",
