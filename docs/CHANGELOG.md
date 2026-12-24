@@ -41,6 +41,20 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — The species block's proof module: FGF5 long hair in the dog (a minor, for 0.14)
+
+`reference_examples/fgf5_dog_long_hair/` is a dog module (`species: 9615`, `genome_build:
+ROS_Cfam_1.0`) with one real variant above chromosome 22: FGF5 Cys95Phe, `rs851828354` at
+32:4533621 G>T, the long-haired genotype `T/T`, citing Housley and Venta 2006 and Cadieu 2009
+(PROPOSAL_0_14 § 12, D31). It compiles under `--strict` without a `resolution.csv`, and
+`compile → reverse → compile` holds `artifact.digest` and `content_signature`.
+`module_species` reads 9615 as stated. Every human-only enricher pass refuses it and writes
+nothing, `enrich` declines its human links, and `literature` still runs.
+`compiler/tests/test_fgf5_dog_example.py` and `enricher/tests/test_fgf5_dog_example_refusals.py`
+hold this. The refusal sweep's roster comes from `PASS_SPECIES`, not a hand list. Two
+corpus tests no longer assume every example is human: each example's `species` must now be
+its assembly's taxon.
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the

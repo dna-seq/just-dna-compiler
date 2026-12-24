@@ -1,0 +1,3 @@
+rsid,chrom,start,ref,pmid,study_design,sample_size,sample_unit,conclusion
+rs851828354,32,4533621,G,16879338,candidate_gene,218,individuals,"Sequencing FGF5 in short- and long-haired corgis found a Cys-to-Phe missense change in a highly conserved region; genotyping 218 dogs from three breeds fixed for long hair, eight fixed for short hair and five segregating breeds associated it with hair-length differences among them (abstract)."
+rs851828354,32,4533621,G,19713490,gwas,,,"Genome-wide association in more than 1000 dogs from 80 breeds found distinct mutations in RSPO2, FGF5 and KRT71 that together account for most coat phenotypes in purebred dogs in the United States. The abstract names the gene, not this variant (abstract)."
