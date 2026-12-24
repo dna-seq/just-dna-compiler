@@ -217,7 +217,7 @@ def test_species_round_trip(tmp_path: Path, fields: dict[str, object]) -> None:
 
 
 @pytest.mark.parametrize("stated", [False, True])
-def test_injected_authority_keys_preserve_legacy_identity_and_new_taxa(tmp_path: Path, stated: bool) -> None:
+def test_injected_authority_keys_keep_the_unstamped_identity(tmp_path: Path, stated: bool) -> None:
     fields = {"species": 9606} if stated else {}
     spec = _spec(tmp_path / "spec", **fields)
     clean = content_signature(spec)
@@ -225,16 +225,14 @@ def test_injected_authority_keys_preserve_legacy_identity_and_new_taxa(tmp_path:
     data = yaml.safe_load(path.read_bytes())
     data["module"]["namespace"] = "curator"
     path.write_text(yaml.safe_dump(data))
-    # Earlier compilers hashed the unstripped input, using the YAML fallback. A new species
-    # statement has no legacy digest and must survive stripping and reverse on its own build.
-    expected = clean if stated else integrity.content_signature(*spec_tables(spec))
+    # RM664: the compile hashes under the config it validated after stripping, so a registry key
+    # moves neither the digest nor, with RM652, the stated species. Reverse drops the key again.
     result = compile_module(spec, tmp_path / "out", authority_keys={"namespace"})
     if not result.success or result.manifest is None:
         pytest.fail(str(result.errors))
-    assert result.manifest.content_signature == expected
-    if stated:
-        reverse_module(tmp_path / "out", tmp_path / "rev")
-        assert content_signature(tmp_path / "rev") == expected
+    assert result.manifest.content_signature == clean
+    reverse_module(tmp_path / "out", tmp_path / "rev")
+    assert content_signature(tmp_path / "rev") == clean
 
 
 def test_unknown_empty_build_stays_unknown_on_reverse(tmp_path: Path) -> None:
