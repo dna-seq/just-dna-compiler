@@ -4075,6 +4075,34 @@ Candidates:
 2. **One source first, no table**: EVA for placement and frequency (the dbSNP pass's non-human half), the rest refused.
    Cost: a second species-aware pass later means the table anyway.
 
+**Measured the same day (S268, the forge's issue #63, the curators, on the merged `0.14` branch; a person's words:
+"The enrichment step MUST LOOK IN SPECIES SPECIFIC databases").** Ensembl is species-aware: `info/variation/
+canis_lupus_familiaris` lists EVA, dbSNP, Archive dbSNP, DGVa and OMIA. A curated dog row (SLC2A9, CanFam3.1 chr3
+69,456,869 G>T, the reference base checked), lifted to ROS_Cfam_1.0 by UCSC's chain to chr3 70,212,531, gets exactly
+one record from `overlap/region/canis_lupus_familiaris/...?feature=variation`: rs1152388406, G/T, source EVA,
+`missense_variant`. So candidate 1's first row can be **the Ensembl resolution link with the species in its path**,
+for every species the 0.14 assembly table names (dog, cat, cattle, horse, mouse are Ensembl species), the refusal kept
+for the human-only sources (ClinVar, gnomAD, PGS Catalog, CIViC, IPD-IMGT/HLA, the GRCh38 reference). An old-assembly
+position needs lifting first; until a lift exists, the refusal says so (`@published-identity-not-liftover` governs
+which lift, if any, is legal). The `fully_resolved: True` beside the refusal is RM684.
+
+## RM684 — a resolution that declined every source for a non-human species reports `fully_resolved: True` with no rows
+
+**Severity** medium · **Status** open — **a minor, proposed: for the pm to place in 0.14's preview triage** (S268, the forge's issue #63, raised by antonkulaga for just-dna-curation, 2026-12-24, measured on the merged `0.14` branch; D25) · **Owner** enricher (resolution's report under RM667's species refusal) · *related* RM667, RM683, `@unreachable-not-absent`, `@tautology-zero`, the three-valued algebra
+
+**What happens.** On the merged `0.14` branch, `enrich` on a dog module (`species: 9615`, `genome_build: CanFam3.1`)
+prints that the resolver declined every human link for species 9615, then `rows: 0  fully_resolved: True  sources: []`.
+Every subject was nobody-asked, not resolved: `True` beside the refusal reads to anything checking the flag alone as a
+complete answer. This is the nobody-asked state `@unreachable-not-absent` names, reported as success.
+
+Candidates:
+
+1. **`fully_resolved` withholds (`None`, the unknown arm) when a source was declined for the species and nothing was
+   asked**, with the refusal's reason beside it; `False` stays for asked-and-failed. Cost: a reader treating the flag as
+   a bool must handle `None` (a published field, so its type is part of sizing).
+2. **`False` with a reason**: simpler for readers. Cost: conflates declined with failed, the distinction the house
+   algebra keeps.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
