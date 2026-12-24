@@ -4,7 +4,7 @@ keys, and misspelled table names.
 
 import difflib
 from collections import defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -152,31 +152,16 @@ def _cross_validate_haplotype_definitions(
 type HaplotypeKey = tuple[KeyCompared | None, KeyText]
 
 
-def haplotype_site(row: HaplotypeRow | HaplotypeOpenPositionRow) -> RowKey | None:
-    """The position a defining row or an open position names, as one normalized key (RM669).
-
-    The rsID (`key_rsid`, so `RS1` is `rs1`) when the row has one, else the contig
-    (`key_compared("chrom", …)`, so `chr10` is `10`) with the 1-based `start`; `None` when it has neither.
-    The precedence is `derive_variant_key`'s, the one the phase check keys a haplotype's definitions by, so a
-    reader extending that check (RM266) keys both tables alike. It is also the one that holds before the
-    positional fill: CPIC names a position by rsID in every row or in none (two of CYP2D6 `*4`'s open
-    positions have none), while a draft from before 0.8 carries a `start` with no `chrom`, a half
-    coordinate only the fill completes. Never the bases: a site is where a haplotype says something, and
-    what it says is the row's other half.
-    """
-    if row.rsid is not None:
-        return key_of(key_rsid(row.rsid))
-    if row.chrom is not None and row.start is not None:
-        return key_of(key_compared("chrom", row.chrom), key_int(row.start))
-    return None
-
-
 def site_keys(row: HaplotypeRow | HaplotypeOpenPositionRow) -> tuple[RowKey, ...]:
     """Every key the row's position answers to: its rsID and its whole coordinate, each when stated (RM669).
 
-    `haplotype_site` picks one, which a mapping needs; a check asking whether two rows name one position
-    asks this instead, so an rsID-only row and a coordinate-only row at one place still meet once the
-    positional fill has given either the other half.
+    The rsID through `key_rsid` (`RS1` is `rs1`), the coordinate as the contig through
+    `key_compared("chrom", …)` (`chr10` is `10`) with the 1-based `start`. Two rows name one position when
+    they share any key, so an rsID-only row and a coordinate-only row at one place meet once the positional
+    fill (or `resolution.csv`) has given either the other half. A pick of one key would not: CPIC gives two of
+    CYP2D6 `*4`'s open positions no rsID, while a defining row at the same place carries one. A half
+    coordinate (a `start` with no `chrom`, as drafts before 0.8 wrote) gives no coordinate key. Never the
+    bases: a site is where a haplotype says something, and what it says is the row's other half.
     """
     keys: list[RowKey] = []
     if row.rsid is not None:
@@ -186,6 +171,37 @@ def site_keys(row: HaplotypeRow | HaplotypeOpenPositionRow) -> tuple[RowKey, ...
     return tuple(keys)
 
 
+def _one_base_event(row: HaplotypeRow) -> bool:
+    """Whether a defining row is a single-base event, the only kind an open position can contradict.
+
+    An open position is one base of a choice at one place. A deletion or insertion anchored at the same
+    position, or a symbolic allele there, is another event, as its own `variant_key` (`chrom:start:ref`)
+    says: a haplotype may carry the indel and still leave the base at that position open. An unstated
+    `ref` is unknown and does not make the row another event (`@absent-is-not-different`).
+    """
+    return len(row.allele) == 1 and (row.ref is None or len(row.ref) == 1)
+
+
+def open_position_conflict(
+    opened: HaplotypeOpenPositionRow, defining: Iterable[HaplotypeRow]
+) -> HaplotypeRow | None:
+    """The first defining row that states one base where `opened` leaves the position open, or `None` (RM669).
+
+    The same haplotype (its name through `keys.key_text`, and genes that do not differ when both are stated,
+    `tables.same_row`), the same position (a shared `site_keys` key), and a single-base event
+    (`_one_base_event`). One rule for the compiler's refusal and the CPIC drafter's withholding, so a draft
+    never appends a row the compile then refuses.
+    """
+    sites = set(site_keys(opened))
+    name = key_text(opened.haplotype_name)
+    candidates = [
+        row
+        for row in defining
+        if key_text(row.haplotype_name) == name and sites & set(site_keys(row)) and _one_base_event(row)
+    ]
+    return same_row(opened, candidates)
+
+
 def _haplotype_key(row: HaplotypeRow | HaplotypeOpenPositionRow) -> HaplotypeKey:
     return (None if row.gene is None else key_compared("gene", row.gene), key_text(row.haplotype_name))
 
@@ -193,23 +209,22 @@ def _haplotype_key(row: HaplotypeRow | HaplotypeOpenPositionRow) -> HaplotypeKey
 def open_positions(
     rows: Sequence[HaplotypeOpenPositionRow],
 ) -> dict[HaplotypeKey, dict[RowKey, frozenset[KeyAllele]]]:
-    """Each haplotype's open positions: `(gene, name)` → site (`haplotype_site`) → the allowed bases (RM669).
+    """Each haplotype's open positions: `(gene, name)` → site key → the allowed bases (RM669).
 
-    **The one public accessor for `haplotype_open_positions.csv`'s loaded rows.** A reader comparing
-    haplotype definitions (RM266's phase-confusable pairs) keys its defining rows with the same
-    `haplotype_site` and reads a site listed here as no constraint beyond the set: any base in it, or no
-    call, fits. A row stating no gene sits under `(None, name)` and applies to that name in every gene, the
-    reading `_defined_for` gives a gene-less `haplotypes.csv` row. Each base is a `keys.key_allele`, so the
-    set compares with an allele from any other table. Rows in authored order, so the dict's order is
-    deterministic; a row naming no site (impossible after the model's own check) is skipped.
+    **The one public accessor for `haplotype_open_positions.csv`'s loaded rows.** Every key in a row's
+    `site_keys` is entered, its rsID and its whole coordinate each when stated, so a reader comparing
+    haplotype definitions (RM266's phase-confusable pairs) looks up each of a defining row's `site_keys` and
+    finds the open position under whichever half the two rows share. A site found here is no constraint
+    beyond the set: any base in it, or no call, fits. A row stating no gene sits under `(None, name)` and
+    applies to that name in every gene, the reading `_defined_for` gives a gene-less `haplotypes.csv` row.
+    Each base is a `keys.key_allele`, so the set compares with an allele from any other table. Rows in
+    authored order, so the dict's order is deterministic.
     """
     by_haplotype: dict[HaplotypeKey, dict[RowKey, frozenset[KeyAllele]]] = {}
     for row in rows:
-        site = haplotype_site(row)
-        if site is None:
-            continue
         bases = frozenset(key_allele("allowed", base) for base in row.allowed.split(ALLOWED_SEP))
-        by_haplotype.setdefault(_haplotype_key(row), {})[site] = bases
+        for site in site_keys(row):
+            by_haplotype.setdefault(_haplotype_key(row), {})[site] = bases
     return by_haplotype
 
 
@@ -221,8 +236,8 @@ def _cross_validate_open_positions(
     **Refused:** a position both defining and open for one haplotype. The two rows contradict each other
     (one base is required, any of several fits), and no order between them says which a matcher keeps.
     One haplotype is the same name under genes that do not differ when both are stated
-    (`tables.same_row`'s rule, `@absent-is-not-different`), and one position is a shared rsID or a shared
-    coordinate (`site_keys`).
+    (`tables.same_row`'s rule, `@absent-is-not-different`), one position is a shared rsID or a shared
+    coordinate (`site_keys`), and only a single-base defining event conflicts (`open_position_conflict`).
     Asked after the positional fill, so an rsID-only row and a coordinate-only row at one place meet.
 
     **Warned:** a haplotype given open positions that `haplotypes.csv` does not define, under the code
@@ -233,7 +248,7 @@ def _cross_validate_open_positions(
     """
     if not open_rows or not haplotypes:
         return [], []
-    defining: dict[tuple[KeyText, RowKey], list[HaplotypeRow]] = defaultdict(list)
+    defining: dict[KeyText, list[HaplotypeRow]] = defaultdict(list)
     defined: set[HaplotypeKey] = set()
     defined_for_any_gene: set[KeyText] = set()
     for row in haplotypes:
@@ -242,8 +257,7 @@ def _cross_validate_open_positions(
             defined_for_any_gene.add(name)
         else:
             defined.add(_haplotype_key(row))
-        for site in site_keys(row):
-            defining[(name, site)].append(row)
+        defining[name].append(row)
 
     both: list[str] = []
     # Grouped by the gene's key and named in its first spelling, row order, as the existing warning is.
@@ -252,8 +266,7 @@ def _cross_validate_open_positions(
     for opened in open_rows:
         name = key_text(opened.haplotype_name)
         label = f"{opened.gene + ' ' if opened.gene else ''}{opened.haplotype_name}"
-        candidates = [row for site in site_keys(opened) for row in defining.get((name, site), [])]
-        if same_row(opened, candidates) is not None:
+        if open_position_conflict(opened, defining.get(name, ())) is not None:
             placed = opened.chrom is not None and opened.start is not None
             place = f"{opened.chrom}:{opened.start}" if placed else ""
             both.append(f"{label} at {' '.join(p for p in (place, opened.rsid or '') if p)}")

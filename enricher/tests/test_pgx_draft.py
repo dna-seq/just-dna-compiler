@@ -468,6 +468,48 @@ def test_an_open_position_a_haplotype_already_defines_is_withheld_not_appended(t
     assert validate_spec(spec).valid
 
 
+def test_a_coordinate_only_open_position_meets_an_rsid_only_definition_through_resolution(
+    tmp_path: Path,
+) -> None:
+    """The compile fills the rsID-only defining row from `resolution.csv` before it checks, so the draft must
+    too, or it appends an open row the compile then refuses (CPIC gives two of CYP2D6 `*4`'s none)."""
+    spec = _spec(tmp_path)
+    (spec / "haplotypes.csv").write_text("haplotype_name,rsid,allele,gene\n*2,rs3758581,G,CYP2C19\n")
+    (spec / "resolution.csv").write_text(
+        "variant_key,rsid,chrom,start,ref,alts,genome_build,source,status\n"
+        'rs3758581,rs3758581,10,94842866,A,"C,G,T",GRCh38,cache,resolved\n'
+    )
+    names = ["*2", "*38"]
+    sites = {94842866: {"*2": "R", "*38": "A"}, 94781859: {"*2": "A", "*38": "G"}}
+    definitions = [{"genesymbol": "CYP2C19", "id": i, "name": name} for i, name in enumerate(names)]
+    locations = [
+        {
+            "alleledefinitionid": names.index(name),
+            "variantallele": value,
+            "sequence_location": {"genesymbol": "CYP2C19", "dbsnpid": None, "position": position},
+        }
+        for position, values in sites.items()
+        for name, value in values.items()
+    ]
+    tables = {
+        "gene": [{"symbol": "CYP2C19", "chr": "chr10"}],
+        "allele": [{"genesymbol": "CYP2C19", "name": n, "activityvalue": None} for n in names],
+        "diplotype": [],
+        "allele_definition": definitions,
+        "allele_location_value": locations,
+    }
+
+    def dispatch(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=tables[request.url.path.split("/")[-1]])
+
+    client = CpicClient(client=httpx.Client(transport=httpx.MockTransport(dispatch)))
+    result = draft_gene(spec, "CYP2C19", declared_use="non_commercial", client=client, offline=True)
+    [warning] = [w for w in result.warnings if "open position(s) withheld" in w]
+    assert "*2@10:94842866" in warning
+    assert not (spec / "haplotype_open_positions.csv").exists()
+    assert "rs3758581,G" in (spec / "haplotypes.csv").read_text()  # loaded rows filled, the file untouched
+
+
 def test_an_open_position_with_no_locus_is_reported_not_written() -> None:
     variants = [
         _variant(allele="*9", rsid=None, chrom=None, start=94942290, variant_allele="R", unusable="ambiguity")

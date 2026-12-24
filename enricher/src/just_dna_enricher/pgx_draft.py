@@ -44,9 +44,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from just_dna_compiler.compiler import load_csv_rows
-from just_dna_compiler.compiler.table_checks import site_keys
+from just_dna_compiler.compiler.resolution_step import read_resolution
+from just_dna_compiler.compiler.table_checks import open_position_conflict
 from just_dna_compiler.compiler.tables import same_row
 from just_dna_compiler.draft import DraftError, DraftReport, append_rows, natural_key
+from just_dna_compiler.resolution import resolve_positional_rows
 from just_dna_format.alleles import IUPAC_BASES, NUCLEOTIDES
 from just_dna_format.keys import RowKey, key_compared, key_int, key_of, key_rsid, key_text
 from just_dna_format.pgx import (
@@ -505,31 +507,31 @@ def _open_position_rows(
 
 
 def _withhold_defined_sites(
-    gene: str, rows: list[HaplotypeOpenPositionRow], path: Path, warnings: list[str]
+    gene: str, rows: list[HaplotypeOpenPositionRow], spec_dir: Path, warnings: list[str]
 ) -> list[HaplotypeOpenPositionRow]:
     """Drop the open positions `haplotypes.csv` already defines by one base for the same haplotype (RM669).
 
     The compiler refuses a position both defining and open for one haplotype, and drafting never rewrites an
     authored cell, so appending CPIC's open row beside a concrete one written earlier (a module drafted before
     0.14, or curated by hand) would turn a compiling module into a refused one. The open row is withheld and
-    named instead; the author decides which statement stays. Sameness is the compiler's own: a shared rsID
-    or coordinate (`site_keys`), one name, and genes that do not differ when both are stated (`same_row`).
+    named instead; the author decides which statement stays. Sameness is the compiler's own rule
+    (`open_position_conflict`), asked of the defining rows as the compile will see them: an rsID-only row is
+    first given its place from the module's `resolution.csv` by the compiler's positional fill, on rows
+    loaded here and never written back, so it meets a coordinate-only open position at the same place.
     """
+    path = spec_dir / "haplotypes.csv"
     if not rows or not path.is_file() or not path.stat().st_size:
         return rows
     existing, errors, _ = load_csv_rows(path, HaplotypeRow, path.name)
     if errors:
         return rows  # append_rows owns the refusal of an unreadable haplotypes.csv.
-    by_site: dict[tuple[Hashable, ...], list[HaplotypeRow]] = {}
-    for defining in existing:
-        for site in site_keys(defining):
-            by_site.setdefault((key_text(defining.haplotype_name), site), []).append(defining)
+    injected = read_resolution(spec_dir, [], resolve=True, genome_build=CPIC_GENOME_BUILD, strict=False)
+    if injected.consulted and not injected.unread:
+        resolve_positional_rows(existing, injected.table, CPIC_GENOME_BUILD)
     kept: list[HaplotypeOpenPositionRow] = []
     withheld: list[str] = []
     for row in rows:
-        name = key_text(row.haplotype_name)
-        defined = [found for site in site_keys(row) for found in by_site.get((name, site), [])]
-        if same_row(row, defined) is not None:
+        if open_position_conflict(row, existing) is not None:
             withheld.append(f"{row.haplotype_name}@{row.rsid or f'{row.chrom}:{row.start}'}")
         else:
             kept.append(row)
@@ -888,7 +890,7 @@ def draft_gene(
         reference=reference_name,
         warnings=warnings,
     )
-    open_rows = _withhold_defined_sites(gene, open_rows, spec_dir / "haplotypes.csv", warnings)
+    open_rows = _withhold_defined_sites(gene, open_rows, spec_dir, warnings)
 
     function_rows: list[AlleleFunctionRow] = []
     for allele in published:

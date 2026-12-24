@@ -7732,7 +7732,9 @@ separate step.
   rsID. `--allele` filters them with the defining rows. An open position the module's `haplotypes.csv`
   already defines by one base for the same haplotype is **withheld and named** ("open position(s)
   withheld"), since the compiler refuses a position both defining and open and the drafter never rewrites
-  an authored row; one with neither an rsID nor a locus is named too ("open position(s) not drafted"). Deletion/insertion and repeat notations
+  an authored row. It asks the compiler's own rule (`table_checks.open_position_conflict`) of the defining
+  rows as the compile sees them, an rsID-only row first given its place from the module's `resolution.csv`
+  by the compiler's positional fill (on rows loaded for the question, never written back); one with neither an rsID nor a locus is named too ("open position(s) not drafted"). Deletion/insertion and repeat notations
   (`DELTCT`, `INSCGGG`, `AAAGGGGCG(2)`, UGT1A1's `TA(8)`) are **spelled by the drafter since 0.8
   (RM253)**, as the VCF-anchored, left-normalized indel every measured caller writes: UGT1A1 `*28` is
   `2:233760233 C>CAT`, `*36` is `CAT>C`, `*37` is `C>CATAT`, and the reference count (`*1`'s `TA(7)`) is

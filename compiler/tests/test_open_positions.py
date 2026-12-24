@@ -13,7 +13,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
-from just_dna_compiler.compiler.table_checks import haplotype_site, open_positions, site_keys
+from just_dna_compiler.compiler.table_checks import open_position_conflict, open_positions, site_keys
 from just_dna_compiler.compiler.tables import ARTIFACT_PARQUETS, LEAD_PARQUETS, TABLE_KINDS
 from just_dna_format.alleles import IUPAC_AMBIGUITY_CODES, IUPAC_BASES
 from just_dna_format.keys import key_allele, key_compared, key_int, key_of, key_rsid, key_text
@@ -102,39 +102,53 @@ def test_the_table_is_the_last_table_kind_so_every_older_listing_keeps_its_order
 # ── the accessor RM266 reads ─────────────────────────────────────────────────────────────────────
 
 
-def test_the_accessor_keys_haplotypes_and_sites_through_the_keying_layer() -> None:
+def test_the_accessor_keys_haplotypes_and_every_site_half_through_the_keying_layer() -> None:
+    """Each row is entered under every key it states, so a defining row stating either half finds it."""
+    ag = frozenset({key_allele("allowed", "A"), key_allele("allowed", "G")})
     rows = [
         HaplotypeOpenPositionRow(haplotype_name="*2", gene="CYP2C19", rsid="rs3758581", allowed="G,A"),
         HaplotypeOpenPositionRow(
-            haplotype_name="*4", gene="cyp2d6", chrom="chr22", start=42126625, allowed="A,G"
+            haplotype_name="*4", gene="cyp2d6", rsid="rs5", chrom="chr22", start=42126625, allowed="A,G"
         ),
-        HaplotypeOpenPositionRow(haplotype_name="*9", rsid="rs1", allowed="C,T"),
+        HaplotypeOpenPositionRow(haplotype_name="*9", chrom="1", start=7, allowed="C,T"),
     ]
     assert open_positions(rows) == {
-        (key_compared("gene", "CYP2C19"), key_text("*2")): {
-            key_of(key_rsid("rs3758581")): frozenset({key_allele("allowed", "A"), key_allele("allowed", "G")})
-        },
+        (key_compared("gene", "CYP2C19"), key_text("*2")): {key_of(key_rsid("rs3758581")): ag},
         (key_compared("gene", "CYP2D6"), key_text("*4")): {
-            key_of(key_compared("chrom", "22"), key_int(42126625)): frozenset(
-                {key_allele("allowed", "A"), key_allele("allowed", "G")}
-            )
+            key_of(key_rsid("rs5")): ag,
+            key_of(key_compared("chrom", "22"), key_int(42126625)): ag,
         },
         (None, key_text("*9")): {
-            key_of(key_rsid("rs1")): frozenset({key_allele("allowed", "C"), key_allele("allowed", "T")})
+            key_of(key_compared("chrom", "1"), key_int(7)): frozenset(
+                {key_allele("allowed", "C"), key_allele("allowed", "T")}
+            )
         },
     }
 
 
-def test_the_site_is_the_rsid_first_and_a_check_meets_either_half() -> None:
-    """`haplotype_site` keys as `derive_variant_key` does (the phase check's precedence); `site_keys` gives both
-    halves, so a coordinate-only open position meets a defining row that carries an rsID beside its place."""
+def test_a_defining_row_with_an_rsid_finds_a_coordinate_only_open_position() -> None:
+    """CPIC gives two of CYP2D6 `*4`'s open positions no rsID; a defining row there carries one beside its place."""
     defining = HaplotypeRow(haplotype_name="*4", rsid="rs1", chrom="22", start=42126625, allele="A")
     opened = HaplotypeOpenPositionRow(haplotype_name="*4", chrom="chr22", start=42126625, allowed="A,G")
     place = key_of(key_compared("chrom", "22"), key_int(42126625))
-    assert haplotype_site(defining) == key_of(key_rsid("rs1"))
-    assert haplotype_site(opened) == place
     assert site_keys(defining) == (key_of(key_rsid("rs1")), place)
-    assert set(site_keys(defining)) & set(site_keys(opened)) == {place}
+    [entry] = open_positions([opened]).values()
+    assert [key for key in site_keys(defining) if key in entry] == [place]
+    assert open_position_conflict(opened, [defining]) is defining
+
+
+def test_an_indel_anchored_at_an_open_position_is_another_event() -> None:
+    """A deletion anchored at the position, or a symbolic allele there, is another `variant_key`: no conflict."""
+    opened = HaplotypeOpenPositionRow(haplotype_name="*4", chrom="22", start=100, allowed="A,G")
+    for event in (
+        HaplotypeRow(haplotype_name="*4", chrom="22", start=100, ref="GA", allele="G"),
+        HaplotypeRow(haplotype_name="*4", chrom="22", start=100, ref="G", allele="GT"),
+        HaplotypeRow(haplotype_name="*4", chrom="22", start=100, allele="<DEL:1500>"),
+    ):
+        assert open_position_conflict(opened, [event]) is None, event
+    # A single base with an unstated `ref` is not another event: unknown is not different.
+    snv = HaplotypeRow(haplotype_name="*4", chrom="22", start=100, allele="G")
+    assert open_position_conflict(opened, [snv]) is snv
 
 
 # ── compile, reverse, compile ────────────────────────────────────────────────────────────────────

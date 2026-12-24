@@ -4066,10 +4066,12 @@ under `star_allele_undefined` about an undefined one when `haplotypes.csv` has r
 `compile` refuses and warns through it). The CPIC drafter writes the table where it skipped (53 positions,
 21 haplotypes, five genes on the cached snapshot, run offline; two by position), filters it with `--allele`,
 and withholds, naming them, the open positions the module already defines by one base. The client no longer
-reports an ambiguity as skipped. `table_checks.open_positions(rows)` with `haplotype_site(row)` is the
-accessor RM266 reads: `(gene, name)` → site → allowed bases, both tables keyed by rsID, then place (the phase
-check's precedence), through `just_dna_format.keys`; the refusal and the drafter match on `site_keys(row)`,
-either half. The enricher's subject collection asks for the table's rsID-only rows. Decided in
+reports an ambiguity as skipped. `table_checks.open_positions(rows)` is the accessor RM266 reads:
+`(gene, name)` → site key → allowed bases, each row entered under every key `site_keys(row)` gives (its rsID
+and its place, through `just_dna_format.keys`), so a defining row looks up its own `site_keys`. The refusal
+and the drafter share one rule, `open_position_conflict` (a single-base defining event only: an indel
+anchored at the position is another event), and the drafter asks it of defining rows filled from the
+module's `resolution.csv`, as the compile sees them. The enricher's subject collection asks for the table's rsID-only rows. Decided in
 the build: the table is a table kind, so a directory carrying only it counts as a module by `LEAD_PARQUETS`,
 as `model_terms.csv` does; the undefined warning follows the existing check and stays silent without
 `haplotypes.csv`; a reference base outside `allowed` is legal (a haplotype may exclude the reference there).

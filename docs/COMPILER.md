@@ -2598,14 +2598,15 @@ recomputes them, and `reconstructed_projection` compares the counts across laps,
 the parquet and `reverse` treat it as they treat `haplotypes.csv` (it is filled from `resolution.csv`, and its
 reversed CSV gives the authored identity back). `validate` checks it against `haplotypes.csv` after the fill,
 and `compile` inherits the check through its pre-flight (`check_paths.PREFLIGHT_ONLY`,
-`_cross_validate_open_positions`): it refuses a position both defining and open for one haplotype, a shared
-rsID or a shared coordinate under one name with genes that do not differ when both are stated, and warns
+`_cross_validate_open_positions`): it refuses a position both defining and open for one haplotype, and warns
 under `star_allele_undefined` about a haplotype given open positions that `haplotypes.csv` does not define,
 only when that table has rows. Neither runs while either table failed to load whole. For a reader of the
 loaded rows, `table_checks.open_positions(rows)` gives `(gene, name)` (the `table_checks.HaplotypeKey` type)
-→ site → the allowed bases as `keys.KeyAllele`; `table_checks.haplotype_site(row)` keys a defining row and an
-open one alike (rsID, else contig and `start`, `derive_variant_key`'s precedence), and
-`table_checks.site_keys(row)` gives both halves where a row states both.
+→ site key → the allowed bases as `keys.KeyAllele`, each row entered under every key
+`table_checks.site_keys(row)` gives (its rsID and its contig with `start`, each when stated), so a defining
+row looks up its own `site_keys`. `table_checks.open_position_conflict(opened, defining)` is the refusal's
+rule: same name, genes not differing when both are stated, a shared site key, and a single-base defining
+event (an indel anchored at the position is another `variant_key`).
 
 **Missing or empty resolution table (RM590).** When resolution runs without an injected cache
 and a variant needs a position, `validate` and `compile` report `resolution_not_injected` once

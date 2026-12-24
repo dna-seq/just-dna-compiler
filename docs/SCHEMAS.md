@@ -982,9 +982,11 @@ read each as the reference base, the one convention it has for a site a haplotyp
 - **Key.** `(haplotype_name, variant_key)`, with `gene` telling two rows apart only when both state it
   (RM356's rule). One row per position: two rows giving one position two base sets are two answers to
   one question. The key compares canonically (`keys.row_key`), as every table new since 0.8 does.
-- **Refused across tables:** a position both defining (`haplotypes.csv`) and open for one haplotype.
-  Asked by `validate` (and so by `compile`, through its pre-flight) after the positional fill, so an
-  rsID-only row and a coordinate-only row at one place meet.
+- **Refused across tables:** a position both defining (`haplotypes.csv`) and open for one haplotype, a
+  shared rsID or coordinate where the defining row is a single-base event (an indel anchored there, or a
+  symbolic allele, is another `variant_key` and no conflict). Asked by `validate` (and so by `compile`,
+  through its pre-flight) after the positional fill, so an rsID-only row and a coordinate-only row at one
+  place meet.
 - **Warned:** a haplotype given open positions that `haplotypes.csv` does not define, under the existing
   code `star_allele_undefined`, and only when `haplotypes.csv` has rows, the existing check's rule.
 - **The matcher's rule**, which is the consumer's to apply (just-dna-lite): at a listed position the
@@ -992,13 +994,12 @@ read each as the reference base, the one convention it has for a site a haplotyp
   today's answer (the reference base at an unlisted site), never a worse one: no old cell changes.
 - **Reading it.** `just_dna_compiler.compiler.table_checks.open_positions(rows)` is the one accessor:
   `(gene, name)` (the `HaplotypeKey` type, the gene through `keys.key_compared` and `None` for a row
-  stating none, which reaches that name in every gene) → site → the allowed bases as a frozenset of
-  `keys.KeyAllele`. The site is `table_checks.haplotype_site(row)`, which keys a `HaplotypeRow` and an
-  open position alike: the rsID when the row has one, else the folded contig and `start`, the precedence
-  `derive_variant_key` and the phase check use. A reader comparing definitions (RM266) keys the defining
-  rows through the same function. `table_checks.site_keys(row)` gives both halves where a row states both,
-  and is what the cross-table refusal and the drafter match on, so a half-coordinate row from an older
-  draft meets a whole one.
+  stating none, which reaches that name in every gene) → site key → the allowed bases as a frozenset of
+  `keys.KeyAllele`. A row is entered under every key `table_checks.site_keys(row)` gives (its rsID and its
+  folded contig with `start`, each when stated), so a reader comparing definitions (RM266) looks up each of
+  a defining row's `site_keys` and finds the position under whichever half the two rows share.
+  `table_checks.open_position_conflict(opened, defining)` is the refusal's rule, which the CPIC drafter asks
+  too.
 - **Why a table and not a widened `allele`.** A 0.13 reader compares `HaplotypeRow.allele` literally,
   so a code there would stop it calling the haplotype for everyone; a boolean "open" column beside a
   code fails the same way. A new table is the one shape an old reader never meets.
