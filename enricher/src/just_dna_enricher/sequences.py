@@ -65,7 +65,7 @@ from just_dna_enricher.fasta import (
     SequenceMetadata,
     _interval_problem,
 )
-from just_dna_enricher.parquet_reads import _text_cell
+from just_dna_enricher.net import UnexpectedJsonShape, _json_text
 
 logger = logging.getLogger(__name__)
 
@@ -138,6 +138,10 @@ def _local_reference(proxy: SequenceReference | None) -> _LocalReference:
     return proxy
 
 
+class _UnreadableStoredInterval(ValueError):
+    """A stored answer that must not be bypassed by reading smaller slices."""
+
+
 class _OnlineFastaReference(FastaReference):
     """Online, a local FASTA with the default seqrepo behind it for the contigs it does not bind (RM504).
 
@@ -178,7 +182,7 @@ class _OnlineFastaReference(FastaReference):
             return super().get_sequence(identifier, start, end)
         lo = 0 if start is None else start
         hi = self.get_metadata(identifier)["length"] if end is None else end
-        bases = self.remote.subsequence(identifier.removeprefix("ga4gh:"), lo, hi)
+        bases = self.remote._read_interval(identifier.removeprefix("ga4gh:"), lo, hi)
         if bases is None:
             raise ValueError(f"{problem}, and seqrepo, read for it online, gave no bases")
         return bases
@@ -353,6 +357,13 @@ class SequenceProxy:
 
     def subsequence(self, accession: str, start: int, end: int) -> str | None:
         """Uppercased reference bases over the interbase interval `[start, end)`, or `None`."""
+        try:
+            return self._read_interval(accession, start, end)
+        except _UnreadableStoredInterval:
+            return None
+
+    def _read_interval(self, accession: str, start: int, end: int) -> str | None:
+        """Keep an unreadable stored interval distinct for callers that can fall back to slices."""
         if self.local_fasta:
             bases, _ = self._local_subsequence(accession, start, end)
             return bases
@@ -387,7 +398,13 @@ class SequenceProxy:
                 else None
             )
             answers = SourceAnswers(AnswerRun.current(), self.uri.rstrip("/"), release)
-            bases = _text_cell(answers.read([interval]).get(interval), expected="stored sequence text")
+            stored = answers.read([interval])
+            if interval in stored:
+                try:
+                    bases = _json_text(stored[interval], expected="stored sequence text", nullable=False)
+                except UnexpectedJsonShape as exc:
+                    logger.warning("Unreadable seqrepo interval %s for %s: %s", interval, accession, exc)
+                    raise _UnreadableStoredInterval(str(exc)) from exc
         from_store = bases is not None
         if not from_store:
             proxy = local if local is not None else self.proxy()
@@ -400,6 +417,9 @@ class SequenceProxy:
                 if answers is not None:
                     answers.asked()
                 fetched = proxy.get_sequence(f"ga4gh:{accession}", start, end)
+            except _UnreadableStoredInterval:
+                # An online FASTA can reach the same store through its seqrepo fallback.
+                raise
             except read_errors as exc:
                 logger.warning("Sequence read failed for %s:[%d,%d) (%s)", accession, start, end, exc)
                 return None
@@ -447,12 +467,11 @@ class _RunSequences(SequenceProxy):
             uri=getattr(viewed, "uri", DEFAULT_SEQREPO_URI), offline=getattr(viewed, "offline", False)
         )
         self._viewed = viewed
-        self._stock = (
-            getattr_static(viewed, "proxy", None) is SequenceProxy.proxy
-            and getattr_static(viewed, "subsequence", None) is SequenceProxy.subsequence
-        )
+        self._stock_reader = getattr_static(viewed, "subsequence", None) is SequenceProxy.subsequence
+        self._stock = getattr_static(viewed, "proxy", None) is SequenceProxy.proxy and self._stock_reader
         self._no_data_proxy = False
         self._unread: dict[tuple[str, int, int], str | None] = {}
+        self._refused: dict[tuple[str, int, int], str] = {}
 
     def __repr__(self) -> str:
         return f"_RunSequences({self._viewed!r})"
@@ -464,15 +483,22 @@ class _RunSequences(SequenceProxy):
         self._no_data_proxy = built is None and self._stock
         return built
 
-    def subsequence(self, accession: str, start: int, end: int) -> str | None:
+    def _read_interval(self, accession: str, start: int, end: int) -> str | None:
         key = (accession, start, end)
+        if key in self._refused:
+            raise _UnreadableStoredInterval(self._refused[key])
         if key in self._unread or (self._stock and self._no_data_proxy):
             return None
         reason = None
-        if self.local_fasta and self._stock:
-            bases, reason = self._viewed._local_subsequence(accession, start, end)
-        else:
-            bases = _complete_bases(accession, start, end, self._viewed.subsequence(accession, start, end))
+        try:
+            if self.local_fasta and self._stock:
+                bases, reason = self._viewed._local_subsequence(accession, start, end)
+            else:
+                read = self._viewed._read_interval if self._stock_reader else self._viewed.subsequence
+                bases = _complete_bases(accession, start, end, read(accession, start, end))
+        except _UnreadableStoredInterval as exc:
+            self._refused[key] = str(exc)
+            raise
         if bases is not None:
             return bases
         # A stock proxy holding no data proxy after a failed read found none: offline, or the build

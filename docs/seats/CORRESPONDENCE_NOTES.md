@@ -224,6 +224,12 @@ Open, in order:
    minors"): may an odd minor move the contract? Conflicts with D24, so **desk #972** (three options, recommended 3: even
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377). Owed: the
    answer to module-creator and the registry (its S47 follows); file the RM it implies. Relay any chat answer to #972 first.
+0bb. **S259 answered 2026-12-24** (ef9375fc filed, 514d71dc archived): module-creator (its #19), CPIC's IUPAC positions
+   skipped by the drafter, read as reference by lite's matcher. **RM669**, a minor proposed, medium (53 positions, 21
+   haplotypes, 5 genes on the cached snapshot); recommended a new optional open-positions table. Reporter told (654502680,
+   with RM665 sized 0.14 candidate 1 by the pm, 5f702938), pm/lead (654502804). Owed: the releases carrying RM665, RM669.
+   The 0.14 species heads-up (the pm, 654492548) went to lite through the secretary (654492874, relayed encrypted by it,
+   654493051) and to module-creator (654492982).
 0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.

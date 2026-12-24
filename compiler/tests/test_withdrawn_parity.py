@@ -29,7 +29,9 @@ from pathlib import Path
 
 import pytest
 from just_dna_compiler.compiler import compile_module, load_csv_rows, validate_spec
+from just_dna_compiler.compiler.resolution_step import resolve_variants
 from just_dna_format.resolution import ResolutionRow
+from just_dna_format.spec import VariantRow
 
 _EXAMPLE = Path(__file__).resolve().parents[2] / "reference_examples" / "hfe_hemochromatosis"
 
@@ -242,3 +244,15 @@ def test_an_ambiguous_placed_history_row_gets_the_remedy_its_reading_needs(
         assert "rsid_current" not in refusal
         assert "listed as withdrawn" not in refusal and "lists this rsID as withdrawn" in refusal
         assert "no merge target to record" in refusal
+
+
+def test_standalone_resolution_step_still_checks_withdrawals() -> None:
+    source = next(r for r in _rows(_EXAMPLE) if r["variant_key"].startswith("rs"))
+    source.update(rsid_status="withdrawn", chrom="", start="", ref="", alts="", vrs_id="", status="not_found")
+    locus = ResolutionRow.model_validate({k: v for k, v in source.items() if v})
+    variants, errors, _ = load_csv_rows(_EXAMPLE / "variants.csv", VariantRow, "variants.csv")
+    assert not errors
+    result = resolve_variants(
+        variants, {locus.variant_key: [locus]}, locus.genome_build, table_present=True, strict=False
+    )
+    assert any("WITHDRAWN" in e and locus.variant_key in e for e in result.refusals)

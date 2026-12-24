@@ -2002,6 +2002,14 @@ moment, each at 10 requests a second. It read this from its code; nobody has see
 documented 15 per address, so the Ensembl pair is built: the resolver and `ld_pairs` on one key, `grch37` on its own. The
 other clients stay out until each one's limit is measured or quoted.
 
+**Built (2026-12-23, on the `main` branch).** The resolver and LD client now share the default
+gate for `rest.ensembl.org` at the same interval. GRCh37 has its own host key. The tests check that the resolver and LD defaults
+agree, since the interval is part of the gate key, and that both clients hold the same gate
+within one process. Injected gates, other services and cross-process pacing
+are unchanged.
+
+**Residuals** none
+
 ## RM424 — a verification record carries no binding of its own, so a reader cannot tell which checks are current
 
 **Severity** low · **Status** open — **a minor, parked** (the pm, 2026-11-09, at RM423's sizing; filed at its
@@ -2480,6 +2488,27 @@ annotation(s) skipped: naming a deletion whose length ClinPGx does not state (rs
 as before; rsIDs commonest first, ties by id, ten named and the rest counted (182 rows over 42 rsIDs on a
 whole-database draft). Tests on F508del's real records, red on the old words. The rows are still skipped; this item
 stays open for them.
+
+**The F508del spelling covers every site the rule reaches, on three conditions (the pm, 2026-12-24, on round 1's
+review).** On `clinpgx_2026-08-05` that is 27 rsIDs and 114 rows, 13 of the rsIDs with an insertion of the same bases filed
+at the same position. ClinPGx's text names the deletion at each. The danger is the homozygous row: `A/A` is also what a
+person **without** the deletion reads there. A placed row is safe, because it carries `ref` `ATCT`: just-dna-lite's
+position join drops a record whose `ref` differs (`hf_logic.py`, `ref_agrees`, read 2026-12-24). An unplaced row has no
+`ref`, that join keeps it, and its fallback on rsID and genotype never looks.
+
+1. All 13 mirrored sites go through a real `enrich` and `compile`, not F508del alone. A site whose witness does not say
+   `same_event` on the deletion is not drafted; its rows stay skipped, with their reason.
+2. A test holds the reason this is safe: every placed carrier row carries the deletion's `ref`, and a homozygous-reference
+   record at that position differs from it.
+3. INTEGRATION_0_14 tells a consumer to compare `ref` as well as the genotype, and never to match an unplaced carrier row
+   on rsID and genotype, naming the result: a non-carrier reported homozygous for the deletion.
+
+Rejected: CFTR only, since the danger is the same at every site and the conditions remove it at every site.
+
+**Measured, and accepted (the pm, 2026-12-24, on round 3's review).** The witnesses place 4 of the 13 mirrored sites, so the
+draft yields 82 rows at 18 rsIDs. The other 9 sites stay skipped with their reason and hold nothing. The drafter writes no
+ClinVar licence row, as the lead ruled: the witness puts no cell in the table. The conditions held only at draft time;
+RM673 carries them to compile and ships with this item.
 
 ## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
 
@@ -3875,6 +3904,15 @@ single hosting locus whose position disagrees with the authored one, the last na
 placement. The warning code and its pinned fragment stay; only the detail sentence moves. To check at the build:
 whether the third reason is already decided elsewhere (the half-coordinate note) and only the wording lags.
 
+**Built (2026-12-23, for 0.13.1).** The fill and joinability report now share the placement
+decision. The report counts each reason separately, including a missing placement among other
+reasons and a spelling the enricher left undecided. Conflict examples give the key, authored
+field and value, and placement. A resolution row with a chromosome alone still supplies it
+but counts as unplaced when the start is missing. The metaPRS tests reverse the matching,
+absent and conflicting cases. The authored cells and the pinned phrase are unchanged.
+
+**Residuals** none
+
 ## RM633 — `RsidStatus.live_asked` reads `True` for an rsID the answer store replayed, so a caller cannot tell a stored answer from a request that went out
 
 **Severity** low · **Status** open — **a minor, decided: the even minor after 0.12 (0.14), candidate 1** (sized by the pm 2026-12-22: a new public field) (S245, just-module-creator, 2026-12-22, its tester's F297; read at `v0.12.3` 192a2c51; the docstring half is a patch on `main`, landed with the answer) · **Owner** enricher (`identifiers.RsidStatus`, `identifiers._check_rsids_with_history`, `eutils.EutilsClient.esummary`) · *related* RM529, `@unreachable-not-absent`, `@the-tier-that-answered-is-part-of-the-answer`
@@ -3915,6 +3953,14 @@ including a row validation refused. A refused row has no standing in the artifac
 says the gene is less complete than what ships. Withhold such rows from the count (or name them apart), and test it
 with a module where one haplotype row fails validation.
 
+**Built (2026-12-23, for 0.13.1).** The count excludes a refused definition from both the
+gene's names and the names listing a site. Validation records duplicate and withdrawn rows
+by table and index, including TPMT *2 when the SNP core also cites its withdrawn rsID. The
+compile uses the same exclusions. The loader already leaves malformed rows out. The symbolic
+and coordinate checks still run again for the count. No definition is rewritten.
+
+**Residuals** won't fix — the second symbolic scan calls the very predicate the refusal calls, so the two cannot drift · won't fix — the per-row coordinate check reads the rows after the fill, which the load-time check never sees
+
 ## RM636 — a haplotype site with no `ref` is silent when resolution was absent, disabled or skipped for another build
 
 **Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: the first patch after 0.13.0; the existing warn-only code fires in a case it missed, as RM596 did; one sentence per module where no fill ran, never one per site) · proposed (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593, `@unreachable-not-absent`
@@ -3924,6 +3970,14 @@ RM593 warns `haplotype_site_without_ref` from the reasons the positional fill re
 recorded and a haplotype site with an empty `ref` says nothing. An unread resolution table and a fill that ran and
 left `ref` empty are different states (nobody-asked is a third state beside asked-and-absent): record the first as
 its own reason so the site is still named, and test the three ways the fill can be skipped.
+
+**Built (2026-12-23, for 0.13.1).** A missing table, disabled resolution and the build gate now
+give one “no fill ran” warning across all genes with sites that need an implied base. The examples
+name the gene and site and count the haplotypes that omit it. A header-only table gets its own
+module-wide reason, “resolution.csv was read and holds no rows”. A fill with rows keeps its
+per-gene reasons. No base is inferred and a table that failed to load keeps its own error.
+
+**Residuals** none
 
 ## RM637 — after reverse, a manual coordinate-only placement in `resolution.csv` cannot be told from RM601's copied haplotype ALTs, so the membership union withholds on both
 
@@ -4016,6 +4070,13 @@ Tests are outside `[tool.mypy] files`, so the gate is green. The finding shows o
 **The fix.** Two assertions, `result.groups == {}` and `result.group_kinds == {}`. The same sweep looks for other
 chained equalities across differently typed values in the enricher tests, which become reachable if the tests ever
 join mypy's scope.
+
+**Built (2026-12-23, on the `main` branch).** The supplement test checks each map against
+the empty dict independently. The sweep also split the re-asked and re-derived lists and
+the carry and currency set comparisons against frozen vocabularies. No runtime code or mypy
+scope changed for this item.
+
+**Residuals** none
 
 ## RM647 — `dbsnp_history` declares no rsID compare, and its reader reads a bare number as another rsID
 
@@ -4135,6 +4196,12 @@ compiler holds no calls.
 
 **Tests.** The warning still matches its published phrase and carries the new clause.
 
+**Built (2026-12-23, for 0.13.1).** The warning now limits the phased reading to a shared phase
+set. CONSUMING gives the five haplotype-name rules and USE_CASES § 1c separates the diplotype
+table from the consumer's check. The compiler gained neither a column nor a sample check.
+
+**Residuals** none
+
 ## RM650 — `content_signature` hashes a gene symbol as spelled, so two modules differing only by a gene's case differ in identity
 
 **Severity** low · **Status** open — **a minor, parked** (RM545's parked residual, filed as its own item at the 0.13.0 cut, 2026-12-23, on the pm's word) · **Owner** format, compiler · *related* RM545, RM543, D5, `@anything-keyed-is-normalized`
@@ -4166,6 +4233,32 @@ synonym goes to a GET (R2-C, one extra request, no wrong answer).
 test's matrix gains rows holding one good and one bad subject, over live, replay and two batches, asserting the good
 one is still answered. The replay walk covers every `answers.read(` caller as one mechanism (R2-B). The synonym arm
 withholds under every name the record carries (R2-C); a non-record value going to GET stays as its docstring says.
+
+**Built (2026-12-23, on the `main` branch).** The gnomAD and E-utilities clients keep readable
+subjects across batches, including stored summaries. Malformed subjects use the existing
+unanswered path or drop out of the UID mapping. The frequency pass caps its examples in both
+modes. The gene pass distinguishes unanswered requests from confirmed absences and raises
+`GeneMetricsUnavailable` under strict mode for the former. All answer-store readers were
+checked. The four gnomAD handlers use `could_not_ask_reason` to classify each exception.
+A non-text seqrepo interval warns and raises a private exception. Reference readers withhold
+the bases and VRS records the failure without fetching slices. A proxy that lacks the full
+window can still supply individual slices. Ensembl takes a readable record under its own name
+before withholding a malformed neighbour's aliases. Non-records still go to GET.
+
+The literature pass warns in both modes. Strict mode raises `LiteratureUnavailable` before
+writing. Best effort keeps a pin and writes no new row for a withheld summary. A fulltext
+retry and a supplement backfill can still use the pin. Without a row, authored quotes would
+disappear from the unchecked tally, so they count as `quotes_unexamined`. The original
+stale-pin wording remains for a changed quote count.
+
+The shared dbSNP client remembers omitted UIDs and raises when a later call contains only
+those UIDs. Currency consults history for each omission as on a failed request. A partial
+check counts every requested rsID, warns once in both modes about those still unanswered, and
+names them in the `rsid_currency` record's existing `detail` (the lead, review round 2). No
+public fields, statuses or storage formats changed.
+
+**Residuals** none.
+
 
 ## RM652 — a module cannot state its species, and any `genome_build` string compiles
 
@@ -4294,12 +4387,19 @@ answer is unknown, not that the symbol or term is retired. No `--offline`: there
 answer from (RM650 parks the HGNC one), so an offline run could only say unknown. A test per command with a client
 that raises the lane's type.
 
-## RM655 — the two licence-roster warnings name `sources.csv` on a module whose roster is the deprecated `licensing.csv`
+**Built (2026-12-23, on the `main` branch).** Both commands catch `IdentifierUnavailable`,
+name HGNC or OLS4 in one line on stderr, report unknown status and exit 1. The line includes
+the exception so a 410 remains visible. Tests exercise each command through its client. No offline option or local reference was added.
+
+**Residuals** none
+
+## RM655 — the two licence-roster warnings name `sources.csv` on a module whose roster is `licensing.csv`
 
 **Severity** low · **Status** open — **a patch, decided: 0.13.1** (sized by the pm 2026-12-23: the codes stay; the changed text gets a CHANGELOG line, since a consumer greps it) · proposed (the 0.13 docs pass, 2026-12-23, reproduced by the lead on main after 0.13.0) · **Owner** compiler (`compiler/manifest.py`) · *related* `@sidecar-name-and-place`, `@warning-text-is-api`
 
-**What happens.** A copy of `reference_examples/apoe_epsilon` (which keeps its roster in `licensing.csv`) with one
-unused `gnomad,frequency` row appended validates with `sources.csv declares 1 source(s) no table in this module uses:
+**What happens.** A copy of `reference_examples/apoe_epsilon` uses the current roster name, `licensing.csv`.
+The deprecated spelling is `sources.csv`. Appending an unused `gnomad,frequency` row gives the warning
+`sources.csv declares 1 source(s) no table in this module uses:
 ['gnomad']`. The module has no `sources.csv`; the author is sent to a file that is not there. The sibling
 `source_terms_unrecorded` ("sources.csv has no row for ...") spells the name the same way. No reference module fires
 either today, so nothing in the corpus showed it.
@@ -4308,6 +4408,12 @@ either today, so nothing in the corpus showed it.
 (`@sidecar-name-and-place`). The codes (`source_row_unused`, `source_terms_unrecorded`) do not change; the pinned
 phrases in COMPILER.md's catalogue and the tests keep their shape with the file name filled in. A test over both
 spellings for each warning.
+
+**Built (2026-12-23, for 0.13.1).** Both warnings name the file the compiler read. Tests
+check each line appears once in validation, compilation and the manifest for both spellings
+at the root and under `derived/`. The warning codes and the licence gate are unchanged.
+
+**Residuals** none
 
 ## RM656 — `symbolic_deletion_spellable` reaches a host only as a log line, so a publisher on a server never sees it
 
@@ -4586,6 +4692,238 @@ write, naming the species and the source. The gate reads the stated species only
 - `enrich` over a non-human module declines the human links by name and writes no resolution row, as it does off GRCh38.
 - The refusal has a type of its own, so a host can tell it from an outage.
 - **Rejected:** a warning beside the rows. The rows are wrong, and a consumer joins on the gene symbol.
+
+## RM668 — `check_variant_impact` asks the Atlas with no `declared_use`, while ENRICHER's check table says an undeclared run asks nothing
+
+**Severity** low · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: reading (b); a residual of RM658's build, filed by the lead 2026-12-24; the pm sizes it and picks the reading) · **Owner** enricher (`alphagenome_check.check_variant_impact`, `alphagenome check`) · *related* RM658, RM193, `@declared-use-third-axis`, `@acquisition-gate-is-not-a-read-gate`, `@pgx-research-only`
+
+**What is wrong, read on 0.14 at RM658's build.** `check_variant_impact` takes no `declared_use`, and with `threshold`
+set and a client present it asks the Atlas for every straddling allele. ENRICHER.md's check table says of this row
+"non-commercial, so an undeclared run asks nothing". The two have disagreed since 0.7. RM658 now returns the Atlas's
+PHRED to the caller on `VariantImpactResult.sides`; its entry said `declared_use` decides whether that number
+travels, and the build added no gate, since the function has no `declared_use` to read.
+
+**Two readings, each with a cost.** (a) The code is right, the table wrong: the caller asks with their own Atlas key
+under the Atlas's terms, and the answer reaches only them; correct the sentence. Cost: the one non-commercial fetch in
+the tier that no `declared_use` gates. (b) The table is right: add `declared_use` (tri-state) and ask the Atlas only
+under a declared non-commercial use, leaving each straddling allele `straddles` at the snapshot tier with a
+could-not-ask reason otherwise. Cost: an existing caller who sets a threshold and declares nothing stops getting
+refinements (the registry's `/check?variant_impact=` leg among them) until it declares.
+
+**Decided, the pm (2026-12-24): (b).** The Atlas's other pass, `enrich_expression`, already gates on `declared_use`
+(`expression.py`), and one source may not have two rules; the table has promised it since 0.7. `declared_use` goes through
+`effective_declared_use`, so a module whose licence row records a non-commercial use needs no new flag, and `alphagenome
+check` takes `--use`. A declared commercial use refuses, as it does there. An undeclared run still compares against the
+local AVI scores: only the Atlas question is skipped, with its reason. It lands before the 0.14 cut, so RM658's numbers never
+ship ungated, and INTEGRATION_0_14 tells the registry its leg must pass a use. Rejected: (a), which would make this the
+tier's one non-commercial fetch with no gate.
+
+**Residuals** none yet.
+
+## RM669 — a haplotype cannot state "either base here", so the CPIC drafter drops CPIC's ambiguity positions and a matcher reads them as reference
+
+**Severity** medium · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: candidate 1; S259, just-module-creator's liaison on its issue #19, 2026-12-24, at v0.13.0; the pm sizes) · **Owner** format (`pgx.HaplotypeRow`, a new optional table), enricher (`cpic` drafter) · *related* RM70, RM5, `@non-nucleotide-spelling`, `@unreachable-not-absent`
+
+**Confirmed on the cached CPIC snapshot** (`/just-dna-cache/cpic`, `allele_definitions.parquet`, 3,160 rows): CPIC
+writes an IUPAC code for a position that is *consistent with this allele either way* at **53 positions in 21
+haplotypes of 5 genes** (CYP2D6 44 positions in 15 haplotypes, CYP2C19 5 in 3, SLCO1B1 2 in 1, CYP2B6 and CYP2C9 one
+each), counted with `cpic.unusable_allele_reason(...) == "ambiguity"`. CYP2C19 `*2` is `rs4244285 A` plus
+`rs12769205`, `rs58973490`, `rs3758581` all `R`, while `*1`, `*10` to `*17` carry `rs3758581 G`; SLCO1B1 `*45` is
+`rs71581941 T` plus `rs2306283 R` and `rs4149056 Y`, the statin-myopathy variant. The drafter skips each such row and
+reports it (rightly: one `R` is not two defining variants), so the module carries nothing there, and the one convention a
+matcher has for an unlisted site is reference (just-dna-lite's `_allele_at`; `requires_callable`'s description: "an
+uncalled position is taken as reference"). "Either base" is published as "the reference base".
+
+**This is not the IUPAC-in-`alts` idea the 0.6 idea-book rejected** (FAQ: "Can `alts` accept IUPAC ambiguity
+codes"): that probe found zero codes in variant records' REF/ALT and named sequence and genotype contexts as where
+codes live. A star allele's *definition* is a third context, and it is instantiated: CPIC publishes 53. Decoding a code
+at the drafter, at transcription, is the site that entry calls legitimate.
+
+**No authored row can say it today**: `HaplotypeRow.allele` is required and holds one defining allele; a concrete base
+is wrong (`*2` with `rs3758581 G` stops matching every A/A and A/G person it matches now), and absence means reference.
+
+Candidates:
+
+1. **A new optional table of open positions** (`haplotype_open_positions.csv`, name to settle): one row per
+   (haplotype, position) with `haplotype_name`, `gene`, `rsid` or `chrom`+`start`, and `allowed`, the plain bases CPIC's
+   code stands for, canonical order (D5), at least two. The CPIC drafter writes it where it skips today, decoding the
+   code there. A matcher contract beside `requires_callable`'s: a listed open position constrains nothing for that
+   haplotype. A cross-check refuses a position that is both a defining row and an open position of one haplotype.
+   Old readers never read the new table, so they keep today's answer and none gets a worse one. Cost: a new table kind
+   and a second place a haplotype's definition lives. **Recommended.**
+2. **Widen `HaplotypeRow.allele` to IUPAC codes on that model only, read as "any of".** Cost: a 0.13 reader compares
+   `R` literally, never finds it in a genotype and stops calling that haplotype for everyone (CYP2C19 `*2` lost): a
+   silent wrong answer, worse than today's. It also reverses the FAQ's grammar answer for one column. Named to be refused.
+3. **A boolean column on `HaplotypeRow` marking the row open**, `allele` carrying the code. Cost: the same old-reader
+   failure as 2, since `allele` still carries a code an old reader matches literally, and it loses the base set.
+
+The matching half is the consumer's (just-dna-lite); module-creator hands it to them. Docs half: SCHEMAS.md's haplotype
+section, TABLES.md, the CPIC drafter's docstring (its "will never be expressible" becomes "a row of the open-positions
+table").
+
+**Decided, the pm (2026-12-24): candidate 1, in 0.14.** A new table kind is a high price here, paid because the two cheaper
+shapes make an old reader answer worse, and because today's answer is wrong in ordinary use: a CYP2C19 `*2` carrier with
+`rs3758581 G` can go uncalled. The table is optional and written by the drafter; an author rarely types one. It lands before
+RM266, whose phase-confusable pairs are computed from the haplotype definitions and must read an open position as no
+constraint. INTEGRATION_0_14 states the matcher's half: without reading the table, a consumer keeps today's answer.
+
+## RM670 — the supplement search reads text, CSV, TSV, XLSX and text-layer PDFs only, so a quote in a scanned page, a Word file or a nested archive stays unsettled
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM496 half 2's build, filed by the lead 2026-12-24; the pm sizes it) · **Owner** enricher (`literature`, the supplements extra) · *related* RM496, `@quote-attestation`, `@unreachable-not-absent`
+
+**What is missing, read on 0.14 at RM496 half 2's review round 1.** The supplement search reads UTF-8 text, CSV, TSV,
+XLSX and PDFs with a text layer. Every other file is reported unread with its reason, so the article stays `fulltext`
+and its misses stay unsettled: this is withholding, not a wrong answer. Two classes stay unread today: (1) PDF pages
+with no text layer (scanned supplements), which would need OCR; (2) Word documents, older and macro-enabled
+spreadsheets, images, and archives nested inside an archive.
+
+**Each needs its own runtime dependency and its own licence read**, and each widens the optional extra. Measure how often
+each class blocks a settled miss on a real module's citations before picking any.
+
+**Residuals** none yet.
+
+## RM671 — the supplement search's two retrieval routes are verified against recorded fixtures only, never a live response
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM496 half 2's build, filed by the lead 2026-12-24; the pm sizes it, and whether it holds the 0.14 cut) · **Owner** enricher (`literature`, `epmc`) · *related* RM496, `@probe-the-real-file`, `@network-tests-optin`
+
+**What is unverified.** RM496 half 2 fetches supplements by two routes: Europe PMC's `supplementaryFiles` archive for an
+open-access article, and a preprint's listed `type=FILE` entries. Both were built and tested against offline fixtures
+(the recorded search, JATS and preprint metadata). Neither was checked against a live response, because the sandbox
+has no network. A live response may differ from the recorded one (a redirect, a media type, an empty archive, a
+listing shape) in a way that turns every search into an unread file.
+
+**Direction.** One `@pytest.mark.network` test per route, against an article known to carry a supplement, asserting
+that the files are listed, fetched within the cap and searched. A route that answers differently gets its fix in the
+same item.
+
+**Residuals** none yet.
+
+## RM672 — no tool writes the licence row the Atlas passes read a declared use from, and the one expression writes is on another layer
+
+**Severity** medium · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: both readers look at the layer `expression` writes; found by the review of RM668's build, filed by the lead 2026-12-24) · **Owner** enricher (`expression`, `alphagenome_check`, `licensing`) · *related* RM668, RM658, `@write-the-sourcerow`, `@declared-use-third-axis`, `@a-hosts-terms-are-not-its-contents-terms`
+
+**What is wrong.** Since RM668, `alphagenome check` reads a declared use from `--use` or from the module's
+`alphagenome_atlas` licence row, through the same resolver `expression` uses, and both passes read that row at layer
+`annotation`. But `expression.SOURCE_LAYER` is `expression_effect`, so the row `expression` writes is never the one
+either pass reads: on a module holding it the resolver answers `unstated`, and the check reports the use as
+undeclared. No tool writes an `alphagenome_atlas,annotation` row at all; RM668's licence-row test writes one by hand.
+So the licence-row half of RM668's declaration ("needs no new flag", the pm's reading (b)) is reachable by no tool
+path, only `--use` is.
+
+**Why a plain fix is not obvious.** A faithful `annotation` row for the Atlas would carry `commercial_use=false`, and
+`taints_commercial_use` would then mark a module that used only the AVI scores (the one commercially usable Atlas
+artifact, `docs/probes/ALPHAGENOME_ATLAS.md` § 2.6) unsellable. Writing a row for a source a run did not contribute
+breaks the converse of `@write-the-sourcerow`, and the orphan check cannot see it.
+
+**Decided, the pm (2026-12-24): the readers move, and no row is added.** The artifacts are already told apart by source
+name: the AVI scores are `alphagenome_avi`, and `alphagenome_atlas` names only the non-commercial Atlas, whose one writer
+is `expression`, at `expression_effect`. So both readers (`enrich_expression` and `check_variant_impact`) look for the
+declaration at `expression.SOURCE_LAYER` first, then at `annotation`, where a row written by hand is honoured today and
+stays honoured. Run on `main` with a licence file holding the row `expression` writes: the resolver answers `unstated` at
+its default layer and `non_commercial` at `expression_effect`. It also ends a fault `expression` has alone: a second run
+without `--use` skips as undeclared over the row its first run wrote. `taints_commercial_use` is untouched, since it reads
+`annotation` rows only and none is written, and the check still writes no licence row.
+
+**Test.** A module filled by `expression` under `--use non-commercial` resolves the declared use from the written row in a
+second `expression` run and in `alphagenome check`, both without `--use`; a module holding only an `alphagenome_avi` row
+stays undeclared; an explicit `--use` still outranks the file. The docs RM668 reworded to name `--use` alone say the row
+works too. It lands before the 0.14 cut, with RM668 or right after it, and does not hold RM668's acceptance.
+
+**Rejected:** an `annotation` row for the Atlas, which would mark an AVI-only module unsellable for a source that
+contributed nothing to it.
+
+**Residuals** none yet.
+
+## RM673 — a ClinPGx carrier row drafted at a mirrored site compiles unplaced under `--strict` once its placement witness is gone
+
+**Severity** high · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-24: lands with RM533, a compiler warning and a strict `enrich` refusal; found by the review of RM533's round 3, filed by the lead 2026-12-24) · **Owner** enricher (`clinpgx_draft`, `enrich`, `placement_witness`) · *related* RM533, RM536, RM449, `@hosting-tri-state`, `@unreachable-not-absent`
+
+**What is wrong.** RM533 drafts ClinPGx's F508del-spelled carrier rows at the 13 rsIDs where an insertion of the same
+bases is filed at the same position only when the placement witness (RM536) says `same_event` on the deletion. That
+holds at draft time only. Drafting appends and never removes, so a carrier row drafted under one witness outlives it:
+an `enrich` run without the ClinVar and ClinVar-GKM lanes (another machine, lanes not provisioned), a release that
+withdraws the witnessing record, or one that adds the insertion's second ALT (rs746071566, where both loci would then
+read `same_event` and RM449 keeps both) leaves `resolution.csv` with no verdict at the site, and `compile --strict`
+succeeds with every row unplaced.
+
+**Reproduced** (the review, `p13_noenrichwit.log`, on `clinpgx_2026-08-05`, `ensembl-variation-2026_07_13-vep116.0`,
+`clinvar_2026-12-08`, `clinvar_gkm_2026-11-29`): drafted with the witnesses, 30 carrier rows at four sites; `enrich
+--offline` with both witness caches pointed at absent directories; `compile --strict` passes, all 61 rows without
+`chrom`/`start`/`ref`, rs113993960 `A/A` ×7 among them. The only signal is the generic "61 of 61 row(s) have no
+chrom+start" line, naming neither the carriers nor the mirrored sites.
+
+**Why it matters.** It is the danger the pm's conditions on RM533 name: an unplaced homozygous carrier row (`A/A`) has
+no `ref`, so a consumer's position join keeps it and its fallback on rsID and genotype matches a non-carrier's `0/0`.
+
+**What a fix has to say.** `enrich` holds the Ensembl snapshot and so can tell a mirrored site; the compiler cannot
+(validation ceiling). A finding at `enrich`, escalating under `strict`, for a `pharm_variants` row at an rsID with a
+mirrored insertion and deletion that `resolution.csv` leaves unplaced, naming the sites and the remedy (run `enrich`
+with the witness lanes), is the shape the review proposed. Not yet designed: whether the finding reads the genotype
+(only a homozygous row equal to the insertion locus's `ref/ref` is the danger) or every row at such a site.
+
+**Decided, the pm (2026-12-24): 0.14, with RM533, and it blocks the cut.** RM533 is what puts these rows into modules, so
+0.14 may not ship them with a guard that ends at the draft. If this is not green when everything else is, the four
+mirrored sites leave the drafter (their rows skip, with the reason) and the cut goes ahead without them.
+
+**The compiler can see it, against what is said above.** An `enrich` run with no witness still files both loci of a
+mirrored site in `resolution.csv` (`p13_noenrichwit`: rs113993960 at `A>ATCT` and at `ATCT>A`, no verdict on either), so
+the finding needs no reference. Checked on that run's own files: the rule below names 15 homozygous rows (rs113993960
+`A/A` ×7, rs28363170 `T/T` ×4, rs746071566 `A/A` ×3, rs56392308 `C/C` ×1) and the 15 heterozygous rows beside them,
+which are the 30 carrier rows and nothing else of the table's 61.
+
+1. **The rule, one predicate in the compiler tier.** A `pharm_variants` row left unplaced after the positional fill, whose
+   rsID has an insertion and a deletion of the same strings at one position (per ALT), and whose genotype is spelled
+   wholly in those strings. Homozygous for the insertion's `ref` is the danger: a person without the deletion reads the
+   same there. The heterozygous one reads the same for either event.
+2. **`validate` and `compile` warn in both modes**, under a warning code of its own, naming the rsIDs, the genotypes and
+   the row counts, and saying what goes wrong: matched on rsID and genotype, a non-carrier reads as homozygous for the
+   deletion. The code is in the manifest, where a consumer or a registry can act on it. No `strict` refusal here: a module
+   that compiles strict today must keep doing so within the major (Principle 3).
+3. **`enrich` reports the same finding, and under `strict` refuses**, committing nothing, since the run that loses the
+   placement is the one that can be repaired. The remedy it names: run with the witness lanes; where they were asked and
+   answered `unplaced`, author the event's own `chrom`, `start`, `ref` and `alts`, or remove the rows.
+4. **Tests:** the reproduction above, red before; the witnessed run raises nothing; a multi-ALT insertion locus
+   (rs746071566) is caught; an authored coordinate clears it; reverse and recompile raise the same finding.
+5. INTEGRATION_0_14 names the new code among the old-reader breaks, and RM533's known issue points at it.
+
+**Rejected:** documentation alone, since the harm is a wrong statement about a person and the generic line names neither
+the rows nor the sites; and a finding in `enrich` alone, since the module may be compiled on a machine that never ran it.
+
+## RM674 — the placement witness judges a multi-ALT mirror locus whole, so a swapped allele both witnesses hold reads `unplaced`
+
+**Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm 2026-12-24: 0.16, allele-level verdicts; found by the review of RM533's round 3, filed by the lead 2026-12-24) · **Owner** enricher (`placement_witness.compare_placements`, RM449's settle) · *related* RM533, RM536, RM449, `@hosting-tri-state`
+
+**What is wrong.** At rs746071566 ClinVar and ClinVar-GKM both hold `13:48037782 AGGAGTC>A` and `A>AGGAGTC`, so the
+witnesses place both events. Ensembl's insertion locus is `A>AGGAGTC,AGGAGTCGGAGTC`, and its second ALT is witnessed
+by nothing, so the locus verdict is `unplaced`. RM533's drafter reads the mirror's locus verdict and drafts the site as
+if the deletion alone were witnessed; RM449's settle at compile reads locus verdicts too, so both agree and all nine
+compiled rows land on the deletion. The rows are placed correctly today, but only because of an unwitnessed second
+ALT: the "same_event on both" arm cannot fire when the mirror sits on a multi-ALT locus.
+
+**The repair proposed.** Judge the swapped allele itself, splitting the mirror locus per ALT inside
+`compare_placements`, so every reader (the drafter and the settle) gets an allele-level verdict from one rule. RM533
+keeps the locus reading and says so (round 4: "the deletion's locus is `same_event` and the insertion's is not").
+Measured on the four snapshots RM533 names: the per-ALT reading would refuse rs746071566 and draft 3 of the 13 sites.
+
+**Decided, the pm (2026-12-24): 0.16.** The compiled rows are right today, each placed on the deletion with its `ref`, and
+RM673 covers the case where a later witness release leaves them unplaced. The per-ALT split changes a verdict every reader
+of `compare_placements` shares, so it gets its own measurement over the whole snapshot, not a late round of 0.14.
+
+## RM675 — an `overrides.csv` row naming a table deliberately outside the overlay gets the generic "must be one of" refusal
+
+**Severity** low · **Status** open — **a minor, unsized: for the pm** (a new public registry; found by the review of RM609's round 2, filed by the lead 2026-12-24) · **Owner** format (`just_dna_format.overrides`) · *related* RM609, `@specific-rejection`, `@overlay-not-inside`
+
+**What is wrong.** Three derived tables are kept out of `OVERRIDABLE_TABLES` on purpose: `clin_sig_authority_calls.csv`,
+`ld_pairs.csv` and, from RM609's round 2 on the `0.14` branch, `gwas_summary_stats.csv`. Each has its reason, but only in
+comments beside the registry (`overrides.py`), in the docs and in a hand-kept test set. An author who writes an overlay
+row naming one of them gets the same refusal as a misspelled table ("table must be one of […]"), which reads as a typo
+and says nothing about why the table is not the author's to correct. A generic rejection is a dead end where a specific
+one is a fix (`@specific-rejection`). The class predates RM609.
+
+**The repair proposed.** A registry of the tables deliberately outside the overlay, table → reason (shaped like
+`vocab.RESERVED_NAME_REASONS`), read by the `table` validator so such a row is refused with its reason; a test that the
+registry is disjoint from `OVERRIDABLE_TABLES` and that every derived table is in exactly one of the two, so the next
+derived table forces the decision. The comments beside `OVERRIDABLE_TABLES` move into the registry's reasons.
 
 # Not format scope
 

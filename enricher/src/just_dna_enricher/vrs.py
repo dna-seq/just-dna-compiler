@@ -71,6 +71,7 @@ from just_dna_enricher.sequences import (
     DEFAULT_SEQREPO_URI,
     SequenceProxy,
     SequenceReference,
+    _UnreadableStoredInterval,
     _window_length_problem,
     held_by_one_run,
 )
@@ -470,13 +471,14 @@ class VrsMinter:
         # A failure here is a live-service problem (unreachable, a contig it does not know), never a
         # reason to fail the enrichment — a null id degrades exactly like an unresolved position does.
         try:
-            minted: str = ga4gh_identify(
-                normalize(allele, data_proxy=self._window_for(proxy, accession, start, ref))
-            )
+            window = self._window_for(proxy, accession, start, ref)
+            minted: str = ga4gh_identify(normalize(allele, data_proxy=window))
         except Exception as exc:
             sequences = self._sequences()
             self._failures.pop(key, None)
-            if sequences.local_fasta and isinstance(exc, OSError):
+            if isinstance(exc, _UnreadableStoredInterval):
+                self._failures[key] = str(exc)
+            elif sequences.local_fasta and isinstance(exc, OSError):
                 self._failures[key] = sequences.local_io_problem(exc)
             elif sequences.local_fasta:
                 self._failures[key] = f"local FASTA could not normalize an allele on {chrom} ({exc})"
@@ -509,7 +511,10 @@ class VrsMinter:
         if isinstance(length, int):
             hi = min(hi, length)
         sequences = self._sequences()
-        window = sequences.subsequence(accession, lo, hi) if lo < hi else None
+        # A proxy may hold just the slices normalization needs, or a long repeat may
+        # extend past a readable window. An unreadable stored answer raises before
+        # slices can bypass the refusal. Local FASTA keeps its own read diagnostics.
+        window = sequences._read_interval(accession, lo, hi) if lo < hi else None
         return _WindowedReference(proxy, alias, lo, window, self._metadata)
 
 

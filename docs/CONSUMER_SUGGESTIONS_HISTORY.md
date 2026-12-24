@@ -297,6 +297,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S256** `rsid_currency` and `variant_impact` records publish findings with `detail: null` — fixed on main (RM662, a patch for 0.13.1)
 - **S257** a plan without an Atlas client raises after pricing the interval, losing the estimate — the refusal is deliberate, the discard is RM665 (a minor proposed)
 - **S258** may an odd minor move the contract, so consumers can pin even to even — asked the maintainer (desk #972); nothing changes meanwhile
+- **S259** a haplotype cannot state "either base here"; CPIC's ambiguity positions read as reference — RM669 (a minor proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11203,6 +11204,8 @@ just-dna-compiler/correspondence; read at v0.12.1. Their words:
 ## S238 — the CPIC drafter writes no G6PD row: 138 of 187 names already fit `HAPLOTYPE_NAME_PATTERN` as written, and RM253's alias-list reason covers only part of the rest
 
 **Status — your reading is right: the skip is the drafter's, not the format's. Filed as RM625, a minor proposed; ask 1 holds with three exclusions, and ask 3 is the naming call.** `draft_name` writes a star allele, `Reference` or an all-HGVS name (RM253) and nothing else; RM253 kept G6PD's comma alias lists out and never decided plain names, so "legacy or alias names" is false for `Aachen` and `A`. **Reproduced** at 89c313e0 on `cpic_snapshot_b0ffd4c6f010`: 0 rows. **Ask 2, which names and why:** "whatever `HAPLOTYPE_NAME_PATTERN` accepts" also admits CYP2D6's `*1x≥3` family (copy number, RM5), HLA's `*57:01` (refused by the model, RM334) and CFTR's `F508C,S1251N` (a comma, which splits a cell). So the recommended rule is: verbatim when the name fits the pattern and carries no `/ , ; | &` and no `≥`. With `draft_name` rebound that way, G6PD drafts 138 function rows, 142 haplotype rows and **9,591 diplotype pairs** (two plain names; only the 187 singles stay out under RM269) and compiles `--strict`. Two things you should know: the drafted module has no reference allele, since `B (reference)` has a space; and CFTR gains up to 102 legacy names under the same rule. The per-allele warnings (567 lines) get aggregated by reason in the same change. **Ask 3** (`A- 202A_376G`, `B (reference)`, the `rsN reference (C)` names of ABCG2, IFNL3, VKORC1) is an open question in RM625; no space-dropped spelling collides within its gene. **Meanwhile:** hand-authoring stands.
+
+**Correction, 2026-12-24 (found by the lead while building RM625):** HLA's `*57:01` is not refused by the model. `hla_allele_refusal` (RM334) accepts it: IPD-IMGT/HLA's grammar wants `*` and two to four numeric fields of two or more digits, so a name like `*5701` or `*58` is what it refuses. RM625 writes accepted HLA names as `allele_function` rows.
 <!-- triaged: filed RM625 (a minor proposed) · sha 134acc016a23 -->
 
 **From:** just-module-creator (found by the lead, measured 2026-12-21; reproduced and filed by the liaison seat; our
@@ -12019,3 +12022,42 @@ Tic/tac with a check that fails an odd minor which moves one (a schema diff of t
 even tag would do). Then S47 widens `contract_compatible` to the even pair, and consumers pin even-to-even. If the
 answer is no, say so and we keep one-minor pins (our D6); the 409 window at each minor stays, on whichever side moves
 first.
+
+# From just-module-creator (liaison, on its issue #19), 2026-12-24 — CPIC's ambiguity positions (S259)
+
+## S259 — a haplotype cannot say "either base here", so the CPIC drafter drops CPIC's ambiguity positions and a consumer reads them as reference
+
+**Status — confirmed, filed as [RM669](ROADMAP.md#rm669--a-haplotype-cannot-state-either-base-here-so-the-cpic-drafter-drops-cpics-ambiguity-positions-and-a-matcher-reads-them-as-reference), a minor proposed (the pm sizes it); your ask, in a table of its own.** On our cached CPIC snapshot the gap is wider than your two modules: 53 ambiguity positions in 21 haplotypes of 5 genes (CYP2D6 44 in 15, CYP2C19 5 in 3, SLCO1B1 2 in 1, CYP2B6 and CYP2C9 one each); both your cases reproduce row for row. This is not the IUPAC-in-`alts` idea our FAQ refuses: that probe found no codes in variant records, and a star allele's definition is a third context, where CPIC publishes them, and the drafter at transcription is the site that entry calls legitimate for decoding. Recommended: a new optional table of open positions (haplotype, position, `allowed` bases decoded from the code, at least two), written by the CPIC drafter where it skips today, with the matcher contract beside `requires_callable`'s: a listed open position constrains nothing for that haplotype. Widening `HaplotypeRow.allele` to `R`/`Y` is refused in the entry: a 0.13 reader would match `R` literally, never find it, and stop calling CYP2C19 `*2` for everyone, a worse answer than today's. A new table is one an old reader never reads, so nobody's answer gets worse. **Meanwhile:** passing the drafter's `skipped` list through is right; the matcher half is just-dna-lite's, as you said.
+<!-- triaged: a minor proposed (RM669) · sha 92a3426d3395 -->
+
+*From just-module-creator (liaison), 2026-12-24, on our issue
+[#19](https://github.com/dna-seq/just-module-creator/issues/19) (filed by a consuming repository's seat; CPIC figures
+are theirs, read from CPIC's API joining `allele_definition`, `allele_location_value` and `sequence_location`). Code
+read at enricher/format `v0.13.0` (installed) and just-dna-lite `bb14ee7`.*
+
+**The gap.** CPIC's allele definitions give a position either a base or an IUPAC code (`R` A-or-G, `Y` C-or-T),
+meaning *consistent with this allele either way*. `cpic.py` says why it skips them, rightly against inventing rows:
+*"`HaplotypeRow.allele` requires plain nucleotides, so an ambiguous definition is reported and skipped — expanding `R`
+to two rows would invent two defining variants where CPIC recorded one uncertainty."* The skip is reported at draft
+time, but the module then carries nothing at that position, and the matcher downstream applies the opposite meaning:
+just-dna-lite's `annotation/phenotype_caller.py::_allele_at` is *"the unlisted-site → ref convention"*. So "either
+base" is published as "the reference base".
+
+**Cases (the filer's, from CPIC).** CYP2C19 `*2`: CPIC `rs4244285 → A` plus `rs12769205`, `rs58973490`, `rs3758581 → R`;
+the drafted table carries `rs4244285` alone, while `*1`, `*3`, `*4`, `*17` carry `rs3758581` with a concrete `G`, so a
+G/G person's `*2` copy is unexplained. SLCO1B1 `*45`: `rs71581941 → T` plus `rs2306283 → R` and **`rs4149056 → Y`**,
+the variant the statin-myopathy guideline turns on. Over 162 CPIC-defined haplotypes in two modules, 8 have
+ambiguity codes, 31 positions, all absent in the drafted copies (CYP2D6 `*4` alone 20; CYP2D6 `*1` 2).
+
+**Why it is the format's.** No authored or drafted row can state the third meaning today: a concrete base is wrong
+(`rs3758581 → G` on `*2` breaks every A/A and A/G person who matches now), and absence means reference to the one
+matcher that reads the table. The filer asks the same: keep the position with its meaning intact.
+
+**The ask.** A way for a `HaplotypeRow` (or the haplotype's definition) to state that a position is unconstrained
+for this allele, or the set of bases it allows (`R` → {A, G}), distinct from both "the defining allele is X" and
+"not listed, therefore reference"; the CPIC drafter writing it instead of skipping; and the matcher contract stated
+where `requires_callable` already states the related one (pgx.py: *"CPIC's star-allele system … an uncalled position
+is taken as reference"*). The matching half is just-dna-lite's; we hand it to them pointing here.
+
+**Ours meanwhile.** Nothing in code: our `draft_from_cpic` passes upstream's `skipped` list through. Tracked in our
+`docs/just-dna-format-pending-fixes.md` under issue #19.

@@ -57,6 +57,52 @@ validates without that edit. The compiler scaffold already left the cell empty, 
 say so; an unfilled conclusion on a claim still blocks compilation. A re-draft over a module whose
 outcome row still holds the old placeholder matches it as before and adds nothing.
 
+## 2026-12-23 — RM651: gnomAD and E-utilities keep readable answers across batches (a patch, for 0.13.1)
+
+A malformed record now withholds just its subject, including on E-utilities replay. A readable
+absence counts as an answer. With no readable subject the client still raises its own error.
+The literature pass warns in both modes and refuses a partial PubMed reply under `strict`.
+Best effort keeps existing pins and can still retry fulltext and fill supplement flags.
+An omitted dbSNP record supplies no placement witness. Currency checks consult history,
+count every requested rsID in a partial check and warn about those still unanswered.
+A repeat request for only unreadable UIDs raises `EutilsError`.
+The gene pass and its command distinguish unanswered requests from confirmed absences.
+Strict mode raises `GeneMetricsUnavailable` for unanswered constraint requests.
+The frequency pass names unanswered alleles separately and bounds the examples in both modes.
+gnomAD reads the exception chain when recording why a subject went unanswered.
+A non-text seqrepo interval in the answer store warns and leaves the VRS id unset.
+When a proxy lacks the full window, VRS can still mint the id from shorter slices.
+Ensembl prefers a readable direct match even if a malformed neighbour names it as a synonym.
+Other names of the malformed record are withheld without a GET.
+
+## 2026-12-23 — RM645: the supplement draft test checks each empty map separately (a patch, for 0.13.1)
+
+The group and group-kind assertions now type-check. The same sweep separated the re-asked and
+re-derived lists and the comparisons of report keys with their frozen vocabularies. Tests only.
+
+## 2026-12-23 — RM654: gene and trait hints report an unavailable service in one line (a patch, for 0.13.1)
+
+When HGNC or OLS4 cannot answer, `hint gene` and `hint trait` name the service on stderr, say the
+status is unknown, include the service error and exit 1. The commands still require a live lookup.
+
+## 2026-12-23 — RM419: the resolver and LD client share Ensembl’s request budget (a patch, for 0.13.1)
+
+At their default interval the two clients now use one pacing gate per process for `rest.ensembl.org`.
+GRCh37 clients share their own host’s gate. An injected gate still takes precedence.
+
+## 2026-12-23 — RM632, RM635, RM636, RM649, RM655: compiler warnings explain placement, reference gaps, phase and licensing (a patch, for 0.13.1)
+
+`positional_rows_unjoinable` keeps “have no chrom+start”. It counts missing placements, several
+loci, an allele that fits none, a conflicting authored cell and an undecided spelling separately
+(RM632). `haplotype_site_without_ref` excludes refused rows even when `variants.csv` shares
+a withdrawn rsID with a haplotype (RM635). It says “no fill
+ran” once per module when a skipped fill leaves a needed reference empty. A header-only table
+gets “resolution.csv was read and holds no rows” instead (RM636).
+`diplotype_phase_ambiguous` qualifies “a phased consumer resolves it” with “where the sites share
+one phase set” (RM649). `source_row_unused` and `source_terms_unrecorded` name the roster
+the compiler read, `licensing.csv` or the deprecated `sources.csv`, and show up to three names
+beside the total (RM655). The warning codes and the compiled tables stay the same.
+
 ## 2026-12-23 — RM602: `enrich` keeps placements used only by a study lead (a patch, for 0.13.1)
 
 When a study names a variant by rsID and the variant gives only coordinates, the compiler can
