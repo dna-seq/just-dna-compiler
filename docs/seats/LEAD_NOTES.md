@@ -48,7 +48,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     rs851828354, ROS_Cfam_1.0 32:4533621 G>T (CanFam3.1 32:4509367 G>T), OMIA 000439-9615, PMIDs 16879338, 19713490.
     A small build after rm652 and rm667 land.
 - **Other reviews and rounds:**
-  - **014-rm609** (row model + compiler half) Codex running (`items014/item-rm609-model.md`). Its pass is wave 4.
+  - **014-rm609** raw fe33d5aa (row model + compiler half); Opus review running → `review-014-rm609-r1.md`. Two
+    producer-registry tests red (no `DERIVED_PRODUCERS` entry until wave 4's pass): the review proposes a declared
+    no-producer-yet entry with its reason; that goes in round 2.
 - **Next 0.14 builds:** RM669 (0.14, candidate 1, pm 4e78e683) after RM625 lands, then RM266 (after RM594 and RM669);
   RM607 and RM555 after 014-pgs lands, then RM608; RM609's pass after RM607; RM378 last. `git log -S` the named surface
   first. Brief: `codex-build.sh prepare NAME origin/0.14`, `brief WT ITEM CLASS=minor RELEASE=0.14 BRANCH=0.14
