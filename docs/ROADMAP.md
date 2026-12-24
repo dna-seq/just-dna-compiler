@@ -2898,42 +2898,7 @@ the compiled site definitions. A caller reading REF from a VCF can place more. N
 column or parquet changed, and a module without diplotypes carries no field. The round-trip
 check compares the counts recomputed from the restored tables, including their absence.
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+**Residuals** none
 
 ## RM607 — an offline GWAS Catalog lane: the `gwas` pass answers from a stated release under `--offline` (D23)
 
