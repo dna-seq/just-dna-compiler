@@ -1,75 +1,62 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 10:15 UTC; previously 07:53 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-24 10:15 UTC** (reset at ~400k; everything pushed; the 08:00 state is in git at 78b2f1db).
+**State at 2026-12-24 14:35 UTC** (reset at ~320k; everything pushed; the 10:15 state is in git at 4a752959).
 The person is away (unattended); no question of the lead's is open in chat or on the desk. uv:
 `UV_CACHE_DIR=$HOME/.cache/uv` and `uv run --no-sync --offline`. Reviews in `data/interim/review-014-*.md`; round items
 in `data/interim/items014/item-<rm>-rN.md`. A round's brief: `head -85` of the worktree's `data/interim/brief.md` plus
 the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-file data/interim/codex-out/014-<rm>-rN`.
 
-- **0.13.1 is published** (2026-12-24, tag `v0.13.1` on 12949e7a). Main carries RM676 for 0.13.2. Kit pin v0.1.412
-  (moved 2026-12-24 ~09:40 UTC; vendored triage tools equal the kit's).
-- **No version bump on 0.14** (the pm, 654582704). The pm's `docs/PREVIEW_0_14.md` is on main and in the nav already.
+- **Released:** 0.13.0 (2026-12-23) and 0.13.1 (2026-12-24), all three, tag `v0.13.1` on 12949e7a. Main carries RM676
+  for 0.13.2. Kit pin v0.1.412 (2026-12-24 ~11:00 UTC; vendored triage tools equal the kit's).
+- **No version bump on 0.14** (the pm, 654582704). The pm's `docs/PREVIEW_0_14.md` is on main and in the nav.
 - **Keep 20068926, 242dc246, 29e8eb90 reachable on origin until 0.14 is published** (the pm, 654583925, D34's preview
   pins them): never delete build/014-rm652, build/014-rm667 or 0.14 on origin before then.
-- **Main is merged into 0.14** (f4df93f4, ~08:15 UTC). **Every build branch but rm667 has origin/0.14 merged in and
-  pushed** (08:20-08:55 UTC), each with its touched tests run. Hand merges worth knowing: rm594 folds RM636's `refused`
-  into its `_haplotype_sites` walk; rm652 drops its unstripped-YAML signature fallback (RM664 fixed exactly that) and
-  keeps species in `_signature_for_config`; rm533's mirrored-genotype preview runs only where the fill applies.
-  **rm667's merge was aborted on purpose**: it hits rm652's load/pipeline conflict again, so merge 0.14 into it after
-  rm652 lands. ROADMAP blocks keep-both refuses: `.claude/section-merge.py` (b3dfa549), then read any section it
-  reports as changed on both sides by hand (rm533's RM533 entry needed the pm's paragraphs put back).
-- **Per item, what is next** (10:15 UTC):
-  - **014-rm594 landed** on 0.14 (f681d06f, pushed ~11:55 UTC), acceptance run 2 green.
-  - **014-rm652** has 0.14 with RM594 merged (501a12b3) and the two local-FASTA reds that merge made fixed (d923fe36,
-    also reported by just-dna-registry's lead, 654692902). **014-rm667** has rm652 merged in by hand ahead of time
-    (f259a41c: gene_metrics imports, emitted_texts, docs keep-both; 2232 touched tests and mypy green). After rm652
-    lands, merge 0.14 into rm667 (only pgs's delta then), accept, land, and post the 0.14 commit to correspondence.
-  - **RM678 (0.13.2, main)** Codex build running: `.worktrees/0132-rm678`, out `data/interim/codex-out/0132-rm678`.
-  - **Sized by the pm 2026-12-24 (821cc4f0):** RM671 0.14 and **holds the cut** (one live run per supplement route,
-    after rm496 lands); RM663 0.14, tests only; RM670 0.16.
-  - **014-rm652 accepting** (started ~13:40 UTC, after d923fe36). Then rm667, then **014-pgs run 2**: run 1 was red on
-    three registry misses, all its own, fixed in 6b8a92c4 (pgs_mirror in ENRICHER's module map and error roster, the
-    roster's parser learns `Unreachable`, the retry roster gains `PgsMirrorClient._request`).
-  - **Precheck 2026-12-24** (`data/interim/precheck-014/`): guard tests and lint/format/keytypes/mypy green on all
-    eleven queued branches before rm594 landed.
-  - **014-rm652**: merged and fixed (5cce8eb7: the species authority-key test pins RM664's rule;
-    `_authored_contig_errors` in `check_paths.PREFLIGHT_ONLY`; the resolution-matrix fixture states its build, since
-    `missing_genome_build` is not lap-stable by design: reverse always writes the build). Touched tests green.
-  - **014-rm533** merged (237bf204), 1390 touched tests green. At landing: RM673's status line,
-    `**Residuals** RM674, RM677`. Q1 left (the lead's call).
-  - **014-rm667** r6 (085cba59): merge 0.14 after rm652 lands, then accept.
-  - **014-pgs**, **rm642**, **rm665**, **rm496**, **rm658**, **rm668**, **rm625**, **rm609**, **rm672**: merged and pushed,
-    waiting their acceptance. **Expect reds like rm594's**: no Codex build here had a full suite before; run 1 is the first.
-- **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
-  the `builds` watcher says when one ends). Land 014-* on 0.14 with `.claude/land-build.sh WT TARGET_WT MSGFILE
-  PATH...`; ff `.worktrees/014` to `origin/0.14` first, push `git push origin HEAD:0.14`; rerun the merge's touched
-  tests to a file, test `$?`, push. Main is in 0.14 (f4df93f4); merge it again only if main moves.
-  Order: **014-rm652, 014-rm667**, 014-pgs (run 2) (moved up 13:15 UTC: just-dna-lite waits on both for its species work;
-  ETAs given to correspondence in 654690959: rm652 ~15:30, rm667 ~17:30 UTC; post the 0.14 commit to start from
-  once both land), 014-rm642 (1eecb11a), 014-rm665 (c4899e76), 014-rm496,
-  014-rm658 + RM668 from `build/014-rm668`, 014-rm625, 014-rm609, 014-rm672 right after rm668, then 014-rm533.
-- **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it):**
-  - **014-rm652** (ready) and **014-rm667** (r6 committed, ready); rm667 lands after rm652.
-  - The § 12 proof example, named by the pm (654502991; text in 6cb59c82's PROPOSAL_0_14 § 12): FGF5 C95F,
-    rs851828354, ROS_Cfam_1.0 32:4533621 G>T (CanFam3.1 32:4509367 G>T), OMIA 000439-9615, PMIDs 16879338, 19713490.
-    A small build after rm652 and rm667 land.
-- **Other reviews and rounds:**
-  - (none beyond the per-item list)
-- **Next 0.14 builds:** RM669 (0.14, candidate 1, pm 4e78e683) after RM625 lands, then RM266 (after RM594 and RM669);
-  RM607 and RM555 after 014-pgs lands, then RM608; RM609's pass after RM607; RM378 last. `git log -S` the named surface
-  first. Brief: `codex-build.sh prepare NAME origin/0.14`, `brief WT ITEM CLASS=minor RELEASE=0.14 BRANCH=0.14
-  PARALLEL=N DATE=$(date -u +%F) ROADMAP=docs/ROADMAP.md`, `run WT WT/data/interim/brief.md data/interim/codex-out/NAME`.
-  A round's brief: `head -85` of the item's brief.md (the preamble) plus the round's item file.
-- **Landed on 2026-12-24:** 014-rm647 on 0.14 (20068926); the 0.13.1 cut (12949e7a) and RM676 (0da99964) on main.
-  Filed on main: RM668, RM670, RM671, RM673, RM674, RM677.
-- **Sized by the pm:** RM661, RM664 → 0.13.1; RM665, RM668, RM669 → 0.14; RM660 → 0.16. S258 is on desk #972, correspondence's.
-- **Published:** 0.13.0 (2026-12-23) and 0.13.1 (2026-12-24), all three. Kit pin v0.1.412. Daily line posted 2026-12-24 02:40 UTC; the next is
-  owed at the first turn after 2026-12-25 00:00 UTC.
+- **0.14 tip: f681d06f** (RM594 landed 11:55 UTC on acceptance run 2 green; the landing dropped 36 blank lines the build
+  left in ROADMAP). `.worktrees/014` holds it.
+- **Acceptance now: 014-rm652** (started 13:44 UTC, pid 3975196; `builds` watcher says its end). rm652 carries 0.14 with
+  RM594 (501a12b3) and the fix of the two local-FASTA reds that merge made (d923fe36: each test unlinks the copied
+  example's verification.json, since a skip never displaces an earlier answer, RM72; just-dna-registry's lead found the
+  same, 654692902, answered). If green: land on 0.14 (`land-build.sh`), push.
+- **Then 014-rm667**: it already has rm652's branch merged in by hand (f259a41c: gene_metrics keeps both imports,
+  emitted_texts keeps both sets of texts, docs keep-both; 2232 touched tests and mypy green, pushed). After rm652
+  lands, merge origin/0.14 into it (only the landing's delta), touched tests, accept, land. **Then post the 0.14 tip
+  commit to correspondence** (#just-dna-compiler>0.14, reply to 654690507's thread): just-dna-lite waits for it to move
+  off 242dc246 for its species work. ETAs given (654690959): rm652 ~15:30, rm667 ~17:30 UTC, +2 h per red round.
+  0.14.0 on PyPI: no earlier than ~29 Dec, more likely early January (relayed by correspondence as the one answer).
+- **Then 014-pgs run 2**: run 1 (1 h 38 suite) red on three of its own registry misses, fixed in 6b8a92c4 (pgs_mirror in
+  ENRICHER's module map and error roster, the roster's name pattern learns `Unreachable`, the retry roster gains
+  `pgs_mirror.PgsMirrorClient._request`; 30 guard tests green). Merge origin/0.14 into it first.
+- **Then the rest, one at a time, origin/0.14 merged into each just before its acceptance:** 014-rm642 (1eecb11a),
+  014-rm665 (c4899e76), 014-rm496, 014-rm658 + RM668 from `build/014-rm668`, 014-rm625, 014-rm609, 014-rm672 right
+  after rm668, then 014-rm533 (at landing: RM673's status line, `**Residuals** RM674, RM677`; Q1 left, the lead's call).
+  A precheck at 10:30 (`data/interim/precheck-014/`) found guard tests and lint/format/keytypes/mypy green on all
+  eleven before rm594 landed. **Expect reds like rm594's and pgs's: walked registries a build added to without naming.**
+- **RM678 (0.13.2, main): Codex build done, unreviewed.** `.worktrees/0132-rm678` (branch build/0132-rm678, off main):
+  pipeline.py, validate.py, CHANGELOG, COMPILER, ROADMAP, new `compiler/tests/test_uncarried_files.py`; its report
+  `data/interim/codex-out/0132-rm678/codex-build.txt` names one residual (the `_KNOWN_SPEC_FILES` comment in
+  table_checks.py). Read the diff against RM678's decision (an info line in `ValidationResult.info` and the compiler's
+  info log, no new public name), run its tests, commit, accept after the 0.14 queue's current run, land on main.
+- **Sized by the pm 2026-12-24 (821cc4f0):** RM671 0.14 and **holds the cut** (one live run per supplement route,
+  after rm496 lands); RM663 0.14, tests only, does not hold; RM670 0.16; RM678 0.13.2. Earlier: RM665, RM668, RM669 0.14.
+- **just-dna-lite's trial report on the 0.14 preview** (242dc246, ten findings, 654704844 via genie's desk secretary)
+  is correspondence's to triage; expect items from it.
+- **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it):** rm652 and rm667 landed, then the § 12 proof example
+  (the pm, 654502991; text in 6cb59c82's PROPOSAL_0_14 § 12): FGF5 C95F, rs851828354, ROS_Cfam_1.0 32:4533621 G>T
+  (CanFam3.1 32:4509367 G>T), OMIA 000439-9615, PMIDs 16879338, 19713490. A small build.
+- **Next 0.14 builds:** RM669 (candidate 1, pm 4e78e683) after RM625 lands, then RM266 (after RM594 and RM669);
+  RM607 and RM555 after 014-pgs lands, then RM608; RM609's pass after RM607; RM663 (tests only); RM671 after rm496;
+  RM378 last. `git log -S` the named surface first. Brief: `codex-build.sh prepare NAME origin/0.14`, `brief WT ITEM
+  CLASS=minor RELEASE=0.14 BRANCH=0.14 PARALLEL=N DATE=$(date -u +%F) ROADMAP=docs/ROADMAP.md`, `run WT
+  WT/data/interim/brief.md data/interim/codex-out/NAME`. Extract an item with awk up to the next `#`/`##` heading.
+- **Hand merges:** keep-both for CHANGELOG/INTEGRATION/ROADMAP conflicts (`.claude/keep-both.py FILE`), then grep for
+  duplicate `## ` headings; `.claude/section-merge.py BASE OURS THEIRS PATH` for ROADMAP blocks keep-both refuses. Give a
+  merge commit a message with the `Seat:` line (`git commit -F`), never `--no-edit` (8df9fa68 went out without one).
+- **Daily line** posted 2026-12-24 02:40 UTC; the next is owed at the first turn after 2026-12-25 00:00 UTC.
 - **Cache base** at `/just-dna-cache`. Never wait, gate or relaunch on machine load (the person, 2026-12-23).
 
 ## How a patch is cut
