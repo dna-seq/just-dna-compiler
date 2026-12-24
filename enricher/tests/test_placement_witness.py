@@ -16,6 +16,7 @@ data proxy holding only those bases, so every id below is minted by `ga4gh.vrs` 
 first test proves the windows: the two RM270 alleles mint the ids RM270 and ClinVar-GKM recorded.
 """
 
+import csv
 import gzip
 import hashlib
 import json
@@ -747,13 +748,13 @@ def test_enrich_without_new_arguments_writes_v0810_bytes(
     The goldens came from running this file's _rm466_run in the tagged workspace (65cfa25b),
     with all cache lanes pointed at an absent directory, and copying the three new files verbatim
     (re-recorded there by the lead, 2026-11-26: identical). Clock fields are fixed by the clock;
-    the `producer` version and RM527 correction below are the only substitutions.
+    the `producer` version, the RM527 correction and RM592's count below are the only substitutions.
     """
     spec, expected = _rm466_run(tmp_path, monkeypatch)
     goldens = SLICE.parent / "enrich_v0_8_10"
     # The one field that must move between releases: `verification.json`'s `producer` names the
     # enricher that wrote it. The recorded release is swapped for the running one, so a version bump
-    # is not read as a byte difference. Apart from RM527 every other byte still has to be 0.8.10's.
+    # is not read as a byte difference. Apart from RM527 and RM592 every other byte still has to be 0.8.10's.
     producer = (b"just-dna-enricher 0.8.10", f"just-dna-enricher {version('just-dna-enricher')}".encode())
     for path in goldens.rglob("*"):
         if path.is_file():
@@ -764,6 +765,12 @@ def test_enrich_without_new_arguments_writes_v0810_bytes(
                 doc = read_verification(path)
                 [clinical] = [r for r in doc.records if r.check == "clinical_significance"]
                 clinical.skipped = "nothing_to_check"
+                # RM592: the reference check now records how many located rows stated no base. Derive
+                # it from the golden's own resolution table, never from this run's answer.
+                with (goldens / "resolution.csv").open(newline="") as stream:
+                    located = [r for r in csv.DictReader(stream) if r["chrom"] and r["start"]]
+                [reference] = [r for r in doc.records if r.check == "reference_allele"]
+                reference.missing_ref_count = sum(not r["ref"] for r in located)
                 updated = attest(
                     doc.records,
                     doc.module_hash,
