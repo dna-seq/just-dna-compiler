@@ -5,12 +5,14 @@ import builtins
 import importlib
 import inspect
 import pkgutil
+import shutil
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from functools import cache, partial
 from pathlib import Path
 from types import GenericAlias
 from typing import get_args, get_origin, get_type_hints
 
+import httpx
 import just_dna_enricher.cli as cli
 import pytest
 import yaml
@@ -29,6 +31,7 @@ from just_dna_enricher.gene_metrics import enrich_gene_metrics
 from just_dna_enricher.licensing import sidecar_path, sources_path
 from just_dna_enricher.literature import enrich_literature
 from just_dna_enricher.pass_species import PASS_SPECIES, SpeciesDeclarationError, SpeciesMismatch
+from just_dna_enricher.pgs_mirror import PgsMirrorClient
 from just_dna_enricher.transaction import spec_lock
 from just_dna_enricher.verification import DETAIL_LIMIT, examples, record_verification
 from just_dna_format.layout import SOURCES_CSV, sidecar_spellings
@@ -37,6 +40,7 @@ from pydantic import ValidationError
 from typer import Typer
 from typer.testing import CliRunner
 
+from enricher.tests.test_catalog_materialization import SCORE, Host
 from enricher.tests.test_clingen import _CURATION_TSV, _YAML
 
 _SLICE = Path(__file__).resolve().parents[2] / "assets" / "gnomad_v4.1_constraint_slice.tsv"
@@ -1112,6 +1116,41 @@ def test_unreadable_spec_shape(tmp_path: Path) -> None:
 def test_public_gate_accepts_unfinished_drafts(tmp_path: Path) -> None:
     (tmp_path / "module_spec.yaml").write_text("species: 9606\n")
     pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
+
+
+@pytest.mark.parametrize("write", [True, False])
+def test_declined_run_asks_no_human_source(tmp_path: Path, write: bool) -> None:
+    """RM685: the decline is decided before the human-only PGS Catalog is asked, not after.
+
+    The dog example binds a score and the run is online with the Hub mirror allowed, so the
+    Catalog's terms would be fetched by an allowed run. Both Catalog hosts are recorders. The example
+    authors its variant's position, so nothing in the run has a coordinate to look up; any other
+    host is refused at the socket by the root conftest, so a request that leaked elsewhere fails too.
+    """
+    spec = tmp_path / "dog"
+    shutil.copytree(Path(__file__).resolve().parents[2] / "reference_examples" / "fgf5_dog_long_hair", spec)
+    (spec / "pgs.csv").write_text(f"pgs_id,model,scoring_digest\n{SCORE},model0,\n")
+    catalog = Host()
+    mirrored: list[httpx.URL] = []
+
+    def mirror(request: httpx.Request) -> httpx.Response:
+        mirrored.append(request.url)
+        return httpx.Response(404)
+
+    before = _files(spec)
+    result = enrich(
+        spec,
+        pgs_client=catalog.client,
+        pgs_mirror=PgsMirrorClient(transport=httpx.MockTransport(mirror)),
+        declared_use="non_commercial",
+        write=write,
+        answer_store=False,
+    )
+    assert catalog.requests == [] and mirrored == []
+    assert result.declined is not None and result.declined.species == 9615
+    assert "PGS Catalog" in result.declined.source
+    assert not result.catalog_scores and not result.rows
+    assert _files(spec) == before
 
 
 def test_decline_does_not_lose_an_authored_position(tmp_path: Path) -> None:
