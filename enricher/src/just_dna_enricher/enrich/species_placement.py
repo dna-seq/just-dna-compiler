@@ -38,6 +38,7 @@ from just_dna_enricher.enrich.subjects import Subject, _deduplicated
 from just_dna_enricher.ensembl_species import (
     EnsemblSpeciesClient,
     EnsemblSpeciesError,
+    EnsemblSpeciesUnavailable,
     SpeciesLink,
     SpeciesPlacement,
     ensembl_species,
@@ -229,7 +230,18 @@ def _asked(
         return run.result(
             SpeciesLink(species, genome_build, None, "unreachable"), recorded_rows, unreachable=rsids
         )
-    if served.name != genome_build or (accession is not None and served.accession not in (None, accession)):
+    if served.name == genome_build and accession is not None and served.accession not in (None, accession):
+        # The name is the build (the module's `genome_build`); an accession revision under one name is
+        # noted, never a reason to decline a whole species.
+        logger.warning(
+            "Ensembl serves %s on %s under accession %s, where the assembly table records %s; placing on %s.",
+            species,
+            served.name,
+            served.accession,
+            accession,
+            genome_build,
+        )
+    if served.name != genome_build:
         logger.warning(
             "Ensembl serves %s on %s (%s), not on this module's %s (%s): its %d rsID(s) are not placed, and "
             "nothing is lifted between builds (RM683). Author the coordinates on %s, or move the module to %s.",
@@ -317,12 +329,16 @@ def _asked(
             examples([f"{m.rsid} {m.genotype} vs {', '.join(m.offered)}" for m in mismatches]),
         )
     if unreachable:
+        transient = all(reason in {"unreachable", "retired"} for reason, _ in unreachable.values())
+        causes = dict(sorted(unreachable.values(), reverse=True))
         logger.warning(
-            "Ensembl %s could not be asked about %d rsID(s) (%s); no row is written, and a re-run may "
-            "answer them: %s.",
+            "Ensembl %s could not be asked about %d rsID(s) (%s); no row is written, %s: %s.",
             species,
             len(unreachable),
-            ", ".join(sorted(set(unreachable.values()))),
+            "; ".join(f"{reason}: {detail}" for reason, detail in sorted(causes.items())),
+            "and a re-run may answer them"
+            if transient
+            else "and a re-run repeats a refusal until it is fixed",
             examples(sorted(unreachable)),
         )
 
@@ -360,24 +376,32 @@ def _asked(
     return outcome
 
 
+def _cause(exc: EnsemblSpeciesError) -> tuple[str, str]:
+    """`(reason, detail)`: an outage or a retired route is `could_not_ask_reason`'s; anything else Ensembl
+    answered and this client could not use (a 404, a 400 naming no absence, an unreadable record) is
+    `refused`, which a re-run repeats."""
+    reason = could_not_ask_reason(exc) if isinstance(exc, EnsemblSpeciesUnavailable) else "refused"
+    return reason, str(exc)
+
+
 def _ask(
     client: EnsemblSpeciesClient, rsids: list[str]
-) -> tuple[dict[str, SpeciesPlacement | None], dict[str, str]]:
-    """Every rsID's answer (`None` = answered absent), and the could-not-ask reason for the rest."""
+) -> tuple[dict[str, SpeciesPlacement | None], dict[str, tuple[str, str]]]:
+    """Every rsID's answer (`None` = answered absent), and `(reason, detail)` for each one not answered."""
     answers: dict[str, SpeciesPlacement | None] = {}
-    unreachable: dict[str, str] = {}
+    unreachable: dict[str, tuple[str, str]] = {}
     for chunk in batched(rsids, client.batch_size):
         try:
             records = client.variations(chunk) if len(chunk) > 1 else {}
         except EnsemblSpeciesError as exc:
-            unreachable.update(dict.fromkeys(chunk, could_not_ask_reason(exc)))
+            unreachable.update(dict.fromkeys(chunk, _cause(exc)))
             continue
         for rsid in chunk:
             try:
                 # A batch omission does not say why, so it is asked by GET for its verdict.
                 answers[rsid] = client.placement(records[rsid]) if rsid in records else client.place(rsid)
             except EnsemblSpeciesError as exc:
-                unreachable[rsid] = could_not_ask_reason(exc)
+                unreachable[rsid] = _cause(exc)
     return answers, unreachable
 
 

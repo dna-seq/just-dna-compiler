@@ -11,7 +11,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from just_dna_compiler.compiler import compile_module, load_csv_rows
+from just_dna_compiler.compiler import compile_module, load_csv_rows, reverse_module
 from just_dna_enricher.cli import app
 from just_dna_enricher.enrich import EnrichmentError, enrich, species_placement
 from just_dna_enricher.ensembl_species import (
@@ -235,6 +235,18 @@ def test_an_older_build_is_declined_by_name_and_nothing_is_asked(
     assert _files(spec) == before
 
 
+def test_an_accession_revision_under_the_same_name_still_places(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    revised = {"assembly_name": "ROS_Cfam_1.0", "assembly_accession": "GCA_014441545.2"}
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}, served=revised))
+    spec = _spec(tmp_path)
+    result = enrich(spec)
+    assert result.species_link is not None and result.species_link.outcome == "asked"
+    assert [(r.chrom, r.start) for r in _resolution(spec)] == [("32", 4533621)]
+    assert "where the assembly table records GCA_014441545.1" in caplog.text
+
+
 def test_offline_is_nobody_asked(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -287,7 +299,14 @@ def test_unreachable_writes_no_row_and_rederive_keeps_the_recorded_one(
     result = enrich(spec, rederive=True)
     assert result.unreachable_rsids == ["rs851828354"]
     assert not result.unresolved  # the carried row still places it
-    assert "could not be asked about 1 rsID(s) (unreachable)" in caplog.text
+    assert "could not be asked about 1 rsID(s) (" in caplog.text
+    if status == 503:
+        assert (
+            "unreachable: Ensembl could not be asked" in caplog.text
+            and "a re-run may answer them" in caplog.text
+        )
+    else:
+        assert "refused: Ensembl answered 404" in caplog.text and "a re-run repeats a refusal" in caplog.text
     assert [(r.chrom, r.start, r.source) for r in _resolution(spec)] == [("32", 4533621, "ensembl-rest")]
 
 
@@ -447,8 +466,14 @@ def test_the_enriched_dog_module_still_compiles(tmp_path: Path, monkeypatch: pyt
     (spec / "studies.csv").write_text("rsid,pmid\nrs851828354,16879338\n")
     enrich(spec)
     compiled = compile_module(spec, tmp_path / "out")
-    assert compiled.success, compiled.errors
+    assert compiled.success and compiled.manifest is not None, compiled.errors
     assert compiled.warnings_summary.get("resolution_skipped_cross_build", 0) >= 1, compiled.warnings_summary
+    # P7 over the new shape: a placed row the compile does not apply still round-trips.
+    reverse_module(tmp_path / "out", tmp_path / "reversed")
+    again = compile_module(tmp_path / "reversed", tmp_path / "again")
+    assert again.success and again.manifest is not None, again.errors
+    assert compiled.manifest.artifact.digest == again.manifest.artifact.digest
+    assert compiled.manifest.content_signature == again.manifest.content_signature
 
 
 # ── live ──────────────────────────────────────────────────────────────────────────────────────

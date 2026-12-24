@@ -605,6 +605,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text(
         "enrich.species_placement", "which assembly it serves could not be learned", "test_ensembl_species.py"
     ),
+    Text("enrich.species_placement", "where the assembly table records", "test_ensembl_species.py"),
     Text("enrich.species_placement", "nothing is lifted between builds", "test_ensembl_species.py"),
     Text("enrich.species_placement", "with no placement on", "test_ensembl_species.py"),
     Text("enrich.species_placement", "only as indels whose anchor base on", "test_ensembl_species.py"),

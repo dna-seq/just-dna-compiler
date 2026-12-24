@@ -4314,13 +4314,13 @@ position needs lifting first; until a lift exists, the refusal says so (`@publis
 which lift, if any, is legal). The `fully_resolved: True` beside the refusal is RM684.
 
 
-**The pm's sizing (2026-12-24, 654779731), which the entry on main does not carry yet:** "RM683 part 1 is planned for
+**The pm's sizing (2026-12-24, 654779731):** "RM683 part 1 is planned for
 0.14: enrich places an animal's rsID through Ensembl's own species, for dog, cat, cattle, horse and mouse, on the newest
 build of each only. An older build such as CanFam3.1 is declined by name; nothing is lifted. It does not hold the cut,
 and goes to 0.16 if it is not ready. OMIA, EVA's files, MGI and Animal QTLdb: 0.16, after a probe of their files and
-terms." Build part 1 only.
+terms."
 
-**Built (2026-12-24, on the 0.14 branch) — part 1.** `enrich` places an animal module's rsIDs through
+**Built (2026-12-24, on the `0.14` branch).** Part 1. `enrich` places an animal module's rsIDs through
 Ensembl's own species. `ensembl_species.ENSEMBL_SPECIES` maps each non-human taxon of the format's
 `ASSEMBLIES` to its Ensembl species (dog, cat, cattle, horse, mouse; a test holds the two equal), and
 which assembly a species is served on is read in band from `/info/assembly/<species>` on every run that
@@ -4345,7 +4345,7 @@ both CLI commands print the link and stop saying "resolution unchanged" when it 
 `EnsemblSpeciesRetired`) and joins the rosters. No new `source` member: it is the same service as the
 human live link, and the row's `genome_build` names the species.
 
-**Residuals.** These are RM683's own, with no new id. (1) **0.16, after a probe of their files and
+**Residuals** RM683 (its own parts, no new id). These are RM683's own, with no new id. (1) **0.16, after a probe of their files and
 terms**: OMIA, EVA's files, MGI and Animal QTLdb. (2) The compiler's table fill is GRCh38-bound
 (`resolution_skipped_cross_build`), so a compile of an enriched animal module warns and leaves the
 placed rsIDs unfilled. The rows are recorded for when the fill reads another build. (3) Pairs (an
