@@ -4855,6 +4855,91 @@ result does not carry how many subjects the run considered. The count is compute
 **What is wanted.** An optional `subjects` count on `EnrichmentResult` (a new public field, minor-legal), and the line
 says which of the two it is.
 
+## RM688 — a structural-variant row cannot say how exact its extent is, and the format states no rule for when a sample's call is that row's variant
+
+**Severity** medium · **Status** open — **a minor, decided: 0.15, designed** (the pm, 2026-12-24, D39) (S270, just-dna-lite's correspondence for its maintainer, through the embassy, 2026-12-24, read on 0.13.1) · **Owner** format (the allele grammar's semantics, a new optional table or columns), docs (SCHEMAS.md "The allele grammar") · *related* RM5, RM65, RM314, RM315, RM537, `@symbolic-alleles`, `@hosting-tri-state`, `@measure-tiling`, `@one-normalizer-two-spellings`, the three-valued algebra
+
+**What happens.** A row can carry a symbolic allele with its length in the token (`<DEL:1500>`, RM5), and SCHEMAS.md
+says how a sample's extent is read (`FORMAT/LEN` first, `INFO/END` only where it is absent, RM314). Nothing says when
+a sample's structural call *is* the row's variant. A small variant matches by position and alleles; a deletion in a
+person's file rarely has the start and length a paper states. So each consumer invents a rule, and one module gives
+different answers in two apps. just-dna-lite matches nothing meanwhile; declined, it would match on exact type, start
+and length, which reads almost every real call as absent.
+
+**The three asks.** (1) An optional per-row statement of how exact the extent is: a breakpoint tolerance, or a
+confidence interval on start and length, as papers give them. (2) A documented default rule for a row stating none.
+(3) Whether a row may say that a larger call containing it also counts (a whole-gene deletion containing an exon
+deletion): a decision about the evidence, so the author's.
+
+**Checked here.** The rule the asker cites is just-vcf's `concordance` (`SvMatching`, its origin/main 94d2c32): truvari
+bench's defaults, same first-level type, the two extents within `refdist` 500 bases, size similarity at least
+`pctsize` 0.7, reciprocal overlap at least `pctovl` **0.0**, each side widened by its own `CIPOS`/`CIEND`. So the share
+that gates it by default is size similarity, not overlap. Those defaults were set for callset against callset; a
+paper's stated extent against one call is a different comparison, so they are a starting point, not a finding.
+
+**Charter.** A tolerance describes the claim (how exactly the paper placed its breakpoints), never the sample, so it is
+annotation (the data-agnostic north star); a default rule is stated semantics, as the binning tiling rules are (P1),
+not code. Additive and optional (P3, P8). The SCHEMAS.md argument against an `SVLEN` column holds here too: a
+tolerance is per ALT (`alts=<DEL:5>,<DUP:9>`), so a scalar column on the variant row cannot carry it.
+
+Candidates:
+
+1. **A per-allele extent table plus a stated default** (recommended): an optional `sv_extents.csv` keyed by
+   `(variant_key, allele)`, one concern, carrying the paper's interval on start and on length and a three-valued
+   `contained_counts`. SCHEMAS.md states the rule a consumer applies where the table says nothing: same first-level type,
+   then extents agree within the row's interval if stated, else within the stated default, the sample's own `CIPOS`/
+   `CIEND` widening its side. A sample call with no length is unknown, withheld, never absent. A larger call containing
+   the row's extent counts when `contained_counts` is true, does not when false, and is reported as unknown when unset.
+   Cost: a new authored table (full cost), and a default the format must defend.
+2. **Columns on the variant row** (`pos_ci`, `len_ci`, `contained_counts`), allowed only with a single symbolic ALT.
+   Cost: a row-level home that three of the allele columns lack (`genotype`, `HaplotypeRow.allele`,
+   `VariantRow.effect_allele`, as SCHEMAS.md records for `SVLEN`), and a refusal for the multi-ALT case.
+3. **The default rule only**, documented, no authored statement. Cost: a paper's precise breakpoints and its "a larger
+   deletion counts" are lost, and the default must fit every paper.
+
+**Open for sizing.** Which tables first (`variants.csv` alone, or `haplotypes.csv` too, for CYP2D6's `*5` deletion);
+the default's numbers, and whether they are a constant or a module-level field; whether a copy-number row joins the same
+rule once it is positional (RM65's implementation half). The asker's facts: their two public genomes' small-variant files
+carry no symbolic alleles, only spelled-out indels (404 and 753 over 50 bases), and structural calls arrive in a
+separate file per sample, read on their side.
+
+**Sized (the pm, 2026-12-24): 0.15, candidate 1's direction** (first 0.14 by D4, moved the same evening by D39). **The build follows § 9 of
+[PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md)** (the pm, the same day), which wins over this entry where they differ. § 9 settles:
+
+- **The default's numbers, measured.** Truvari's defaults compare two callsets. The case here is a paper's stated extent
+  against one sample's call, so the numbers were tried on published deletions beside called ones: truvari's accept 7 % of them, reciprocal
+  overlap at 0.7 accepts 65 %.
+- **Which tables first:** `variants.csv` alone. `haplotypes.csv` (CYP2D6 `*5`) and RM65's copy-number rows can join later under
+  the same rule.
+- **The unknown arm in full:** a call with no length, a type written differently, and a containing call where the row does
+  not say whether it counts.
+
+**Built (2026-12-24, on a branch off 0.14, `build/014-rm688`; placed in 0.15 by D39).** As § 9 designs it, for
+`variants.csv` only. `just_dna_format.sv_extents` carries `SvExtentRow` (the new optional `sv_extents.csv`, keyed
+`(rsid, chrom, start, allele)` through `keys`, registered in `_AUTHORED_NON_KIND_MODELS` and the compiler's
+`AUTHORED_NON_KIND_TABLES`) and the rule as one pure function, `sv_call_verdict(start, allele, call, extent=None, *,
+chrom=None) -> SvCallVerdict` (`matches: bool | None`, `reason` in the closed `SV_CALL_REASONS`), with
+`sv_call_matches` (the answer alone) and `sv_calls_match` (Kleene "or" over several calls). The thresholds are named
+constants (`SV_OVERLAP_MATCH` 0.7 and `SV_OVERLAP_UNKNOWN` 0.5, measured for deletions; `SV_INSERTION_START_DISTANCE`
+500 and `SV_INSERTION_SIZE_SIMILARITY` 0.7, truvari's and unmeasured). The model refuses § 9's four refusals, so
+`validate` and `compile` refuse alike; `compiler.sv_extent_checks` holds an rsID-named row's start range against the
+described variant row and warns `sv_extent_describes_nothing` (a new warning code) for § 9's one warning, over the
+resolved rows in both commands. `sv_extents.parquet` carries the authored cells verbatim plus the described row's
+`variant_key`/`variant_chrom`/`variant_start`; reverse and the recompile reproduce both digests. Three choices § 9
+leaves open, made here: step 5 combines with step 3 by Kleene "or" (a covering call the row counts is a match even at
+an overlap of 0.5 to 0.7); one stated range on a `DEL`/`DUP`/`INV` row is combined with the default overlap by
+Kleene "and"; the call's `CIPOS`/`CIEND` widen its side by taking the placement inside them closest to the row.
+Docs: SCHEMAS.md § *When a sample's structural call is the row's allele*, TABLES.md, COMPILER.md, CONSUMING.md.
+
+**Residuals.** (1) `haplotypes.csv` (CYP2D6 `*5`) and RM65's copy-number rows are not described yet; § 9 lets them
+join under the same key later, unfiled. (2) Duplications and inversions take the deletion thresholds unmeasured, and
+the insertion thresholds are truvari's unmeasured; a measurement round for each is unfiled. (3) The seven deletions
+§ 9 measured on are not in the repository, so the tests use ClinVar's 926 bp MSH2 deletion (rs1667266283) as the row
+and calls placed around it, not those extents. (4) 0.15 has no upgrade note yet: the new table, the new public names
+and the new closed member `sv_extent_describes_nothing` go into INTEGRATION_0_15 when it opens, and the field marks
+say `0.15.0`, which this branch's `test_first_seen` (uncut 0.14.0) and `test_old_reader_breaks` (INTEGRATION_0_14)
+do not yet know.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

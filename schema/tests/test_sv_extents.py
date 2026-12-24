@@ -1,0 +1,231 @@
+"""`sv_extents.csv`'s row model and the rule for when a sample's structural call is a row's allele (RM688).
+
+The row is a real ClinVar GRCh38 deletion, the 926 bp MSH2 deletion `compiler/tests/test_symbolic_alleles.py`
+already uses (rs1667266283, POS 2:47475521, `<DEL:926>`), so its affected bases are 47475522-47476447. The
+calls are a sample's, built around it: each is placed so its reciprocal overlap or distance sits on one
+side of a threshold, and the expected answer is computed from the thresholds rather than typed.
+"""
+
+from fractions import Fraction
+
+import pytest
+from just_dna_format.sv_extents import (
+    SV_CALL_REASON_ANSWERS,
+    SV_CALL_REASONS,
+    SV_INSERTION_SIZE_SIMILARITY,
+    SV_INSERTION_START_DISTANCE,
+    SV_OVERLAP_MATCH,
+    SV_OVERLAP_UNKNOWN,
+    StructuralCall,
+    SvExtentRow,
+    sv_call_matches,
+    sv_call_verdict,
+    sv_calls_match,
+)
+from pydantic import ValidationError
+
+_START = 47475521
+_ALLELE = "<DEL:926>"
+_LENGTH = 926
+
+
+def _deletion(start: int, length: int | None, **extra: tuple[int, int]) -> StructuralCall:
+    return StructuralCall("DEL", start, length, **extra)
+
+
+def _same_start_overlap(length: int) -> Fraction:
+    """Reciprocal overlap of a call sharing the row's POS: the shorter over the longer."""
+    return Fraction(min(length, _LENGTH), max(length, _LENGTH))
+
+
+def _extent(**cells: object) -> SvExtentRow:
+    return SvExtentRow.model_validate({"chrom": "2", "start": _START, "allele": _ALLELE, **cells})
+
+
+# ── the reasons are a closed, pairwise-distinct set, each tied to one answer ─────────────────────
+
+
+def test_every_reason_carries_exactly_one_answer() -> None:
+    assert set(SV_CALL_REASON_ANSWERS) == SV_CALL_REASONS
+
+
+# ── the default rule for a deletion, with and without an extent row ──────────────────────────────
+
+
+@pytest.mark.parametrize("extent", [None, _extent(contained_counts=False)], ids=["no_extent", "with_extent"])
+@pytest.mark.parametrize(("share", "expected"), [(0.8, True), (0.6, None), (0.3, False)])
+def test_reciprocal_overlap_decides_a_deletion(
+    extent: SvExtentRow | None, share: float, expected: bool | None
+) -> None:
+    length = round(_LENGTH * share)
+    overlap = _same_start_overlap(length)
+    assert (overlap >= SV_OVERLAP_MATCH) is (expected is True)
+    assert (SV_OVERLAP_UNKNOWN <= overlap < SV_OVERLAP_MATCH) is (expected is None)
+    assert sv_call_matches(_START, _ALLELE, _deletion(_START, length), extent) is expected
+
+
+def test_overlap_is_read_on_the_affected_bases_after_the_padding_base() -> None:
+    """A call written at the first deleted base instead of the padding base is shifted by one: still a match."""
+    exact = sv_call_verdict(_START, _ALLELE, _deletion(_START, _LENGTH))
+    shifted = sv_call_verdict(_START, _ALLELE, _deletion(_START + 1, _LENGTH))
+    assert exact == (True, "overlap")
+    assert shifted == (True, "overlap")
+    # A call that shares only the padding base and none of the deleted bases overlaps nothing.
+    before = sv_call_verdict(_START, _ALLELE, _deletion(_START - _LENGTH, _LENGTH))
+    assert before == (False, "apart")
+
+
+def test_a_call_with_no_length_is_unknown_never_absent() -> None:
+    assert sv_call_verdict(_START, _ALLELE, _deletion(_START, None)) == (None, "no_length")
+
+
+@pytest.mark.parametrize(
+    ("sv_type", "expected"),
+    [
+        ("DEL", (True, "overlap")),
+        ("<DEL:ME>", (True, "overlap")),
+        ("CNV", (None, "type_undecidable")),
+        ("BND", (None, "type_undecidable")),
+        ("DUP", (False, "type_differs")),
+        ("INV", (False, "type_differs")),
+    ],
+)
+def test_the_first_level_type_decides_first(sv_type: str, expected: tuple[bool | None, str]) -> None:
+    assert sv_call_verdict(_START, _ALLELE, StructuralCall(sv_type, _START, _LENGTH)) == expected
+
+
+def test_dup_against_ins_is_unknown_in_both_directions() -> None:
+    assert sv_call_matches(_START, "<DUP:300>", StructuralCall("INS", _START, 300)) is None
+    assert sv_call_matches(_START, "<INS:300>", StructuralCall("DUP", _START, 300)) is None
+
+
+def test_another_contig_is_false() -> None:
+    call = StructuralCall("DEL", _START, _LENGTH, chrom="chr3")
+    assert sv_call_verdict(_START, _ALLELE, call, chrom="2") == (False, "other_contig")
+    assert (
+        sv_call_matches(_START, _ALLELE, StructuralCall("DEL", _START, _LENGTH, chrom="chr2"), chrom="2")
+        is True
+    )
+
+
+def test_the_calls_own_confidence_intervals_widen_its_side() -> None:
+    """Shifted so far that the point overlap is below 0.5, but CIPOS/CIEND reach back to the row."""
+    shift = _LENGTH // 2 + 100
+    point = _deletion(_START + shift, _LENGTH)
+    assert sv_call_matches(_START, _ALLELE, point) is False
+    widened = _deletion(_START + shift, _LENGTH, cipos=(-shift, 0), ciend=(-shift, 0))
+    assert sv_call_verdict(_START, _ALLELE, widened) == (True, "overlap")
+
+
+# ── a larger call covering the row's whole extent follows contained_counts ───────────────────────
+
+
+@pytest.mark.parametrize(
+    ("counts", "expected"),
+    [
+        (True, (True, "contained_counts")),
+        (False, (False, "contained_not_counted")),
+        (None, (None, "contained_unstated")),
+    ],
+)
+def test_a_covering_call_follows_contained_counts(
+    counts: bool | None, expected: tuple[bool | None, str]
+) -> None:
+    whole_gene = _deletion(_START - 5000, _LENGTH + 10000)
+    assert _same_start_overlap(_LENGTH + 10000) < SV_OVERLAP_UNKNOWN
+    extent = _extent(contained_counts=counts) if counts is not None else None
+    assert sv_call_verdict(_START, _ALLELE, whole_gene, extent) == expected
+
+
+def test_a_call_inside_the_row_is_not_a_covering_call() -> None:
+    inner = _deletion(_START + 100, 200)
+    assert sv_call_verdict(_START, _ALLELE, inner, _extent(contained_counts=True)) == (False, "apart")
+
+
+# ── a stated range replaces that part of the default ─────────────────────────────────────────────
+
+
+def test_a_stated_extent_replaces_the_overlap() -> None:
+    """A paper giving wide breakpoints: a call the default reads as unknown falls inside the stated ranges."""
+    call = _deletion(_START + 300, 600)
+    assert sv_call_matches(_START, _ALLELE, call) is None
+    wide = _extent(start_min=_START - 500, start_max=_START + 500, length_min=500, length_max=1500)
+    assert sv_call_verdict(_START, _ALLELE, call, wide) == (True, "within_stated_extent")
+    narrow = _extent(start_min=_START - 10, start_max=_START + 10, length_min=900, length_max=950)
+    assert sv_call_verdict(_START, _ALLELE, call, narrow) == (False, "apart")
+
+
+def test_a_part_with_no_range_is_held_to_the_default() -> None:
+    """Only a length range: the length passes, so the answer is the overlap's."""
+    lengths = _extent(length_min=500, length_max=1500)
+    assert sv_call_matches(_START, _ALLELE, _deletion(_START, 800), lengths) is True
+    assert sv_call_matches(_START, _ALLELE, _deletion(_START, 600), lengths) is None
+    # Outside the length range and not covering the row (it starts 200 bases in): no.
+    assert sv_call_verdict(_START, _ALLELE, _deletion(_START + 200, 1600), lengths) == (False, "apart")
+    # The same length from the row's own start covers it, and the row does not say whether that counts.
+    assert sv_call_verdict(_START, _ALLELE, _deletion(_START, 1600), lengths) == (None, "contained_unstated")
+
+
+# ── insertions: truvari's numbers ────────────────────────────────────────────────────────────────
+
+
+def test_an_insertion_is_matched_by_distance_and_size_similarity() -> None:
+    allele, length = "<INS:300>", 300
+    near = StructuralCall("INS", _START + SV_INSERTION_START_DISTANCE, length)
+    far = StructuralCall("INS", _START + SV_INSERTION_START_DISTANCE + 1, length)
+    similar = round(length * SV_INSERTION_SIZE_SIMILARITY)
+    assert sv_call_verdict(_START, allele, near) == (True, "insertion_near")
+    assert sv_call_verdict(_START, allele, far) == (False, "apart")
+    assert sv_call_matches(_START, allele, StructuralCall("INS", _START, similar)) is True
+    assert sv_call_matches(_START, allele, StructuralCall("INS", _START, similar - 1)) is False
+
+
+# ── several calls combine by Kleene's "or" ───────────────────────────────────────────────────────
+
+
+def test_several_calls_combine_by_kleene_or() -> None:
+    match, unknown, miss = _deletion(_START, _LENGTH), _deletion(_START, None), _deletion(_START, 100)
+    assert sv_calls_match(_START, _ALLELE, [miss, unknown, match]) is True
+    assert sv_calls_match(_START, _ALLELE, [miss, unknown]) is None
+    assert sv_calls_match(_START, _ALLELE, [miss]) is False
+    assert sv_calls_match(_START, _ALLELE, []) is False
+
+
+# ── the inputs a verdict refuses rather than answers ─────────────────────────────────────────────
+
+
+def test_an_unusable_row_allele_or_a_foreign_extent_row_is_an_error_not_a_no() -> None:
+    with pytest.raises(ValueError, match="carries no length"):
+        sv_call_verdict(_START, "<DEL>", _deletion(_START, _LENGTH))
+    with pytest.raises(ValueError, match="describes"):
+        sv_call_verdict(_START, "<DEL:500>", _deletion(_START, 500), _extent(contained_counts=True))
+    with pytest.raises(ValueError, match="low offset"):
+        StructuralCall("DEL", _START, _LENGTH, cipos=(10, -10))
+
+
+# ── the row model's refusals ─────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("cells", "message"),
+    [
+        ({"allele": "T"}, "not a symbolic allele"),
+        ({"allele": "<DEL>"}, "carries no length"),
+        ({"allele": "<FOO:12>"}, "not one of the five"),
+        ({"start_min": 1, "start_max": 2}, "leaves out the row's own start"),
+        ({"length_min": 1000, "length_max": 2000}, "leaves out the allele's own length"),
+        ({"length_min": 950, "length_max": 900}, "is above"),
+        ({"start_min": _START}, "start_max"),
+        ({}, "states nothing beyond its key"),
+        ({"chrom": None, "contained_counts": True}, "needs its variant"),
+    ],
+)
+def test_the_model_refuses(cells: dict[str, object], message: str) -> None:
+    with pytest.raises(ValidationError, match=message):
+        _extent(**cells)
+
+
+def test_an_rsid_named_row_is_accepted_and_its_start_range_is_checked_against_the_variant_row() -> None:
+    """The model cannot see the variant's start; `sv_extent_checks` holds the range against it."""
+    row = SvExtentRow(rsid="rs1667266283", allele="<del:926>", start_min=1, start_max=2)
+    assert row.start is None

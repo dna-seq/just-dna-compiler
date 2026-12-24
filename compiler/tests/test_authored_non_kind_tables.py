@@ -150,6 +150,8 @@ def _module_with_every_registry_table(spec: Path) -> Path:
     )
     (spec / "model_terms.csv").write_text("model,rsid,effect_allele,coefficient\nhfe,rs1800562,A,0.5\n")
     (spec / "score_references.csv").write_text("model,statistic,level,value\nhfe,quantile,0.5,1\n")
+    # HFE carries no structural allele, so this row describes nothing and is warned; the loop still meets it.
+    (spec / "sv_extents.csv").write_text("rsid,allele,contained_counts\nrs1800562,<DEL:100>,true\n")
     return spec
 
 

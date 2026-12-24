@@ -66,6 +66,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `keys` | The keying layer (RM543, D5, D6): the normalized key types (`KeyText`, `KeyCompared`, `KeyVocab`, `KeyRsid`, `KeyVariant`, `KeyAllele`, `KeyNumber`, `KeyInt`, `KeyBool`, `RowKey`), their normalizers (`key_text`, `key_compared`, `key_rsid`, `key_variant`, `key_allele`, `key_number`, `key_int`, `key_bool`), `cell_key` (a column's rule, read off the model; free text case- and whitespace-folded, an ontology CURIE through `key_curie`), `key_of`, `row_key`, `merge_key` (a derived table's merge identity, every cell canonical, moved here from `base`), `key_fields_of` (a model's declared `_KEY_FIELDS`, the one reader of them; a model declaring none raises `AttributeError`), `render`, and `identity_spelling` with `IDENTITY_SPELLINGS` (how `content_signature` hashes a drug in lower case, a DOI through `spelling.doi_key` and every column in `CURIE_COLUMNS` through `key_curie`). A raw value reaching `key_of` is a static type error that CI's key type gate refuses | `base`, `spelling`, `vocab` |
 | `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `keys`, `pgs`, `pgx`, `scoring`, `spec`, `vocab` |
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
+| `sv_extents` | `SvExtentRow` (`sv_extents.csv`), `StructuralCall`, `SvCallVerdict`, `sv_call_verdict`, `sv_call_matches`, `sv_calls_match` and the named default thresholds — when a sample's structural call is a row's allele (0.15, RM688) | `alleles`, `base`, `keys`, `spelling` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
 | `signing` | Ed25519 private-key signing (over `artifact.digest`) | `integrity`, `manifest`, `cryptography` |
 | `verification` | `verification.json` — the attestation's binding, its proof-of-work and the table's fact hash (0.6, RM45) | `integrity`, `layout`, `manifest`, `signing` |
@@ -168,6 +169,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
 | `model_terms.csv` | `scoring.ModelTermRow` | per-allele coefficients and class constants for a scored outcome |
 | `score_references.csv` | `scoring.ScoreReferenceRow` | published reference statistics for an identity score |
 | `model_organisms.csv` | `model_organisms.ModelOrganismRow` | model-organism lifespan evidence about a human gene (0.8, RM335) — annotation only, never a lead table |
+| `sv_extents.csv` | `sv_extents.SvExtentRow` | how exactly a paper placed one structural allele of a `variants.csv` row, and whether a larger call covering it counts (0.15, RM688) — never a lead table |
 
 ## Conventions (the idioms every model obeys)
 
@@ -427,6 +429,7 @@ is what makes it checkable. **When adding a field that answers a question, find 
 | `vocab.vcf_field_number` | `None` for a key the reserved tables do not carry, **and** for a bare colliding key whose two namespaces disagree |
 | `vocab.is_multi_valued_number` | `None` is not "multi-valued" — withhold, never negate |
 | `alleles.event_profile` | `None` = cannot say (no frame, a symbolic member, RM537, or a `.` missing call, RM538; a `*` is dropped first), which is not "the profile is empty"; a `None` on either side of a comparison is never "different" |
+| `sv_extents.sv_call_verdict` / `SvExtentRow.contained_counts` | `None` = cannot say: a call with no length, a type that cannot be compared (`CNV`, a breakend, `DUP` against `INS`), an overlap from 0.5 up to 0.7, or a covering call the row does not rule on. Never "absent"; several calls combine by Kleene's "or" (`sv_calls_match`) |
 | `binning.DEFAULT_MEASURE_TILING["activity_score"]` | `None` = neither dense nor gap-checked |
 | `AuthoredModel._KEY_INCLUDES_ALTS` | `None` = stamps nothing, distinguishable from `False` = stamps without `alts` |
 | `Compilation.expanded_keys` / `.expanded_rows` / `.positional_rows` / `.positional_rows_placed` | `None` = this compiler did not say; `0` = it said zero. **Do not coalesce** — it is how the eras are told apart |
@@ -585,6 +588,65 @@ closing one let `<DEL` — the likeliest typo of the lot — read as an ordinary
 slipped past the guard in `hosting_verdict` and reached character arithmetic over a token that spells
 no sequence. Nothing legal in an allele column begins with `<`, so the looser test costs nothing and
 buys a diagnosis where there would otherwise be a generic rejection.
+
+## When a sample's structural call is the row's allele (0.15, RM688)
+
+A small variant matches a sample by position and alleles. A structural one rarely does: a deletion in a
+person's file seldom has the start and length a paper states, so the format states one rule, and
+`just_dna_format.sv_extents` implements it once so no consumer writes its own. It is a pure function:
+`sv_call_verdict(start, allele, call, extent=None, *, chrom=None) -> SvCallVerdict` takes the row's `start`
+(VCF POS) and the symbolic ALT asked about, the allele's `sv_extents.csv` row if the module has one, and one
+`StructuralCall` (`sv_type`, `start` as VCF POS, `length`, the call's own `cipos`/`ciend`, an optional
+`chrom`). It returns `(matches, reason)`: `matches` is `True`, `False` or `None`, and `reason` is one member of
+`SV_CALL_REASONS` (`SV_CALL_REASON_ANSWERS` says which answer each carries). `sv_call_matches` returns the
+answer alone, and `sv_calls_match` combines several calls by Kleene's "or": one match is enough, and an
+unknown is never turned into a no. A row with `alts=<DEL:5>,<DUP:9>` is asked once per allele. The call's
+length is read the way RM314 reads a per-sample extent: `FORMAT/LEN`, else `abs(INFO/SVLEN)`, else
+`END - POS`.
+
+**The rule, for an allele with no `sv_extents.csv` row:**
+
+1. **Type.** The first-level types must agree; subtypes are not compared (`<DEL:ME>` is a `DEL`). `CNV`, a
+   breakend or any other type outside the five, or `DUP` against `INS`, is **unknown**; any other difference
+   is false.
+2. **Length.** A call with no length is **unknown**, never absent.
+3. **`DEL`, `DUP` and `INV`.** Reciprocal overlap of the affected bases at least `SV_OVERLAP_MATCH` (0.7) is a
+   match; from `SV_OVERLAP_UNKNOWN` (0.5) up to 0.7 is **unknown**. The affected bases start one after `start`
+   on both sides, since `start` is the padding base.
+4. **`INS`.** It has no span on the reference, so: starts within `SV_INSERTION_START_DISTANCE` (500) bases and
+   size similarity (shorter over longer) at least `SV_INSERTION_SIZE_SIMILARITY` (0.7).
+5. **A call covering the row's whole extent** follows `contained_counts`: true, false, or **unknown** when the
+   cell is empty or there is no extent row. It combines with step 3 by Kleene's "or", so a covering call the
+   row counts is a match even where its overlap alone would be unknown. Any other call is false.
+
+The call's `cipos` and `ciend` widen its side throughout: the placement inside them closest to the row is the
+one compared. A call on another contig, when both sides name one, is false.
+
+**Which numbers were measured, and which were not.** The deletion thresholds were *measured* on 2026-12-24
+(PROPOSAL_0_14_PT2 § 9): gnomAD v4.1's called extents of seven common deletions (at LCE3B/C, GSTM1, UGT2B17,
+APOBEC3B, IRGM, NEGR1 and HBA) against the 1,802 distinct dbVar extents overlapping them by at least half.
+Truvari's defaults accepted 126 (7 %), reciprocal overlap at 0.7 accepted 1,163 (65 %); on chr22 the same 0.7
+matched 4 of 193 common deletions under 1 kb and 17 of 85 over it to a *different* one. The shares are
+relative, not a recall. **Duplications and inversions take the deletion numbers unmeasured. The insertion
+numbers are truvari's (`refdist` 500, `pctsize` 0.7), taken over and not measured here.** At CYP2D6 no
+published extent reached 0.7, so a whole-gene deletion beside a near-copy of the gene stays hard under any
+rule. The numbers are named constants, not a module-level setting: a per-module tolerance would give one row
+two meanings in two modules.
+
+**`sv_extents.csv` replaces a part of the rule with the paper's own precision.** `SvExtentRow` names the
+variant as `variants.csv` does (`rsid`, or `chrom` + `start`) and the allele by its token (`allele`, e.g.
+`<DEL:1500>`, case folded like `alts`); variant and allele are the key. `start_min`/`start_max` is the range
+the paper gives for `start` and `length_min`/`length_max` the range for the length, each both-or-neither; the
+call must fall inside a stated range after its own `cipos`/`ciend` widen it. For `INS` each range replaces its
+own default part. For `DEL`/`DUP`/`INV` both ranges together replace step 3; one range alone is combined with
+step 3's overlap answer by Kleene's "and", so the unstated part is still held to the default.
+`contained_counts` is the author's call for step 5. **Refused** (by the model, so `validate` and `compile`
+refuse alike): an allele that is not symbolic, names no type of the five, or carries no length; a half-stated
+range; min above max; a range that leaves out the row's own `start` or the token's length (for a row named by
+`rsid` alone, its `start` is the described variant row's, checked by the compiler); a row stating nothing
+beyond its key. **Warned** (`sv_extent_describes_nothing`, both modes): an extent whose allele no
+`variants.csv` row carries at that variant. Only `variants.csv` rows are described for now; `haplotypes.csv`
+(CYP2D6 `*5`) and RM65's copy-number rows can join under the same key later.
 
 ## Row models — key fields
 

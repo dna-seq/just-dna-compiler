@@ -318,6 +318,8 @@ def test_required_any_of_agrees_with_each_models_own_validator() -> None:
         # The meta-table's groups are its statement columns rather than identity ones (0.8): a row
         # must state at least one finding or fact.
         "MetaRow": {"members": "variants[variant_key=rs1]"},
+        # An extent row must state something beyond its key (0.15, RM688).
+        "SvExtentRow": {"allele": "<DEL:926>", "contained_counts": True},
     }
     identity_values = {
         "covariate": "constant",
