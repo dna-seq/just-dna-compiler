@@ -618,6 +618,27 @@ def test_a_plan_even_with_write_false_refuses_what_a_writing_run_refuses(
     assert (invalid or "no Atlas client") in str(plan.value)
 
 
+@pytest.mark.parametrize("plan_only", [True, False], ids=["plan", "query"])
+def test_missing_atlas_client_preserves_the_estimate_and_warnings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, plan_only: bool
+) -> None:
+    spec = _spec(tmp_path)
+    monkeypatch.setattr(expression, "ATLAS_CLIENT_AVAILABLE", False)
+    plan = _run(spec, _NeverAsked(), plan_only=True)
+    assert plan.planned and plan.warnings
+    with pytest.raises(ExpressionError, match="no Atlas client") as error:
+        _run(spec, None, plan_only=plan_only)
+    assert error.value.result == dataclasses.replace(plan, planned=False)
+
+
+def test_invalid_expression_table_refuses_before_pricing(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    (spec / SIDECAR_NAME).write_text("variant_key,gene,dataset\n,,\n")
+    with pytest.raises(ExpressionError, match="invalid") as error:
+        _run(spec, _NeverAsked(), plan_only=True)
+    assert error.value.result is None
+
+
 @pytest.mark.parametrize("flags", [[], ["--dry-run"], ["--offline"]])
 def test_cli_plan_prints_the_query_and_cost_without_connecting(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flags: list[str]

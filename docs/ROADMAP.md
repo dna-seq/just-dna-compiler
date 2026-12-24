@@ -3748,6 +3748,13 @@ Candidates:
 Either is minor class: a new public attribute (1) or a changed outcome for one input (2). Docs half: ENRICHER.md's
 plan paragraph and a CHANGELOG entry.
 
+**Built (2026-12-23, on the `0.14` branch).** A plan or query refused for lack of an Atlas client
+now carries the resolved interval, both cost estimates and the warnings so far on `ExpressionError.result`.
+Both still raise in the same words with `planned=False`. Other errors leave `result` at `None`.
+The window calculation belongs to RM659 and is unchanged here.
+
+**Residuals** none
+
 ## RM666 — a non-human module cannot name most of its chromosomes: `variants.csv` accepts 1-22, X, Y and MT only
 
 **Severity** high for a non-human module, none for a human one · **Status** open — **a minor, decided: 0.14** (sized by the pm 2026-12-23, D31; the person asked for non-human modules in 0.14, and without this RM652's field labels a module that cannot be written) · **Owner** format (`spelling.py`, `VariantRow._validate_chrom`, the known-assembly table), compiler (the build-aware check) · *related* RM652, RM15, RM60, RM48, `@build-in-manifest-only`, `@validate-refuses-all`

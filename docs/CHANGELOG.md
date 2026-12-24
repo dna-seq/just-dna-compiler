@@ -59,6 +59,12 @@ Older records keep their signatures.
 just like the snapshot client. Both preserve `≥3.0` and `n/a` and return `None` for a blank or
 missing score. Snapshot files and drafted rows are unchanged.
 
+## 2026-12-23 — RM665: a missing Atlas client leaves the expression estimate on the error (a minor, for 0.14)
+
+When no Atlas client is available, `enrich_expression` still raises the same `ExpressionError`
+for a plan or a query. Callers can now read the interval, estimated SNVs and seconds, and warnings
+from `error.result`. The refused run keeps `planned` false. Other errors carry `result=None`.
+
 ## 2026-12-23 — RM647: dbSNP history declares how both tables compare rsIDs (a minor, for 0.14)
 
 The registry can read the same `KEY_COMPARES` entry the local reader uses for each of
