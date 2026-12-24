@@ -22,7 +22,12 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     narrow catch, H and I in. Lands after rm652.
   - **014-rm533 r2** (`item-rm533-r2.md`): A, C-G, rs3832043 asset case; B under the default (every mirrored site,
     both het and hom warnings). Asked the pm (654514601); a no means a round 3 limiting it to CFTR. Same message gave
-    the pm RM652 § J (species 9606 on a closed module un-closes it).
+    the pm RM652 § J (species 9606 on a closed module un-closes it). **The pm said yes on three conditions
+    (654515308, 6fcd4fec), for rm533 round 3:** (1) every one of the 13 mirrored sites through a real enrich and
+    compile, one whose witness is not `same_event` not drafted; (2) a test that a placed carrier row carries the
+    deletion's ref and differs from a hom-ref record there; (3) INTEGRATION: compare ref too, never match an unplaced
+    carrier row on rsID and genotype. **§ J, for rm652 after round 3:** the closure drop stays; the missing-key warning
+    and INTEGRATION's per-consumer list say to run `close` again, and that a published module needs no edit.
   - **014-rm625 r2** committed (7f9bee1a, + a ROADMAP sentence fix); touched tests running → `check-014-rm625-r2.txt`.
     Green → acceptance queue (the review of r1 found nothing else; r2 is as ruled on a read of the source diff).
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
