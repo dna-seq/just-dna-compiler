@@ -79,6 +79,9 @@ A program that branches on one of these meets a value it did not know. No manife
 | `alphagenome_check.ThresholdSide` (RM658) | enricher | Frozen record of the positional `variant`, `side`, `tier`, snapshot `phred_lo` and `phred_hi`, and `phred` only for an Atlas answer. |
 | `VariantImpactResult.sides` | enricher | One entry per scored ALT in module and placement order, empty without a threshold. The command prints the same answers after the counts. |
 | `VariantImpactError.result` | enricher | Snapshot result on refinement cap refusal, otherwise `None`. |
+| `check_variant_impact(declared_use=…)` (RM668) | enricher | Declares the Atlas use for this run. Defaults to `"unstated"`. Only `"non_commercial"` permits refinement. |
+| `check_variant_impact(client_factory=…)` (RM668) | enricher | Called without arguments only for permitted online refinement within the cap when no `client` was supplied. Return a client or `None` for no client. Handle failures in the factory. A transport exception it raises propagates unchanged. |
+| `alphagenome check --use` (RM668) | enricher | CLI spelling of `declared_use`. Pass `--use non-commercial` if it describes your use. The check saves no declaration. |
 | `enrich.outcome.SpellableDeletion` (RM656) | enricher | A frozen record of `chrom`, `start`, symbolic `token`, spelled `ref` and `alt` at the stated anchor. |
 | `EnrichmentResult.spellable_deletions` | enricher | Every distinct spelling behind this run's `symbolic_deletion_spellable` warning, including those beyond the log limit. |
 | `EnrichmentResult.spellable_deletions_not_checked` | enricher | `unsupported` for a build without a reader, or `no_reference` when at least one candidate's window could not be read, the list then partial. `None` when every candidate was read. |
@@ -104,6 +107,17 @@ A program that branches on one of these meets a value it did not know. No manife
 
 **just-dna-registry** can read each scored allele's side and tier from `VariantImpactResult.sides`
 for `/check?variant_impact=`. Keep `straddles` unknown. Verification counts still use authored labels.
+
+**Behaviour change (RM668).** On `/check?variant_impact=`, **just-dna-registry** should pass
+the caller's declaration as `declared_use`. Pass `"non_commercial"` only when declared.
+Handle `licensing.LicenseRefusal` for commercial use. With no declaration and intervals that
+straddle the threshold, an online run now records `skipped`/`not_permitted` in `verification.json`
+where 0.13 recorded `ran`. The local comparison still runs in full. Each such allele stays
+`straddles` at tier `snapshot` with reason `not_permitted`.
+
+Use `--use` on the CLI. The default lookup reads `alphagenome_atlas` at layer `annotation`,
+a row no tool writes. Expression writes its row at `expression_effect`. Which row should supply
+a declaration for this check remains open in RM672.
 
 ### Registry comparison text
 

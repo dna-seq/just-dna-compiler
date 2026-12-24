@@ -3851,7 +3851,16 @@ local AVI scores: only the Atlas question is skipped, with its reason. It lands 
 ship ungated, and INTEGRATION_0_14 tells the registry its leg must pass a use. Rejected: (a), which would make this the
 tier's one non-commercial fetch with no gate.
 
-**Residuals** none yet.
+**Built (2026-12-24, on the `0.14` branch).** The check resolves `declared_use` from the caller
+or the Atlas annotation licence row, as expression does. The CLI takes `--use` and opens its client
+only for a permitted refinement within the cap. Without a declaration the online check keeps the
+whole AVI comparison, names each unasked allele with `not_permitted` to match the verification
+skip and warns once. A commercial declaration raises `LicenseRefusal`, naming the licence file
+when it supplied the declaration. No threshold still means a local check. The check stores
+neither scores nor declarations. No closed vocabulary changed. The lookup still misses the
+`expression_effect` row that expression writes.
+
+**Residuals** RM672
 
 ## RM669 — a haplotype cannot state "either base here", so the CPIC drafter drops CPIC's ambiguity positions and a matcher reads them as reference
 

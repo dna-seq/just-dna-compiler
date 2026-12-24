@@ -71,6 +71,15 @@ When no Atlas client is available, `enrich_expression` still raises the same `Ex
 for a plan or a query. Callers can now read the interval, estimated SNVs and seconds, and warnings
 from `error.result`. The refused run keeps `planned` false. Other errors carry `result=None`.
 
+## 2026-12-24 — RM668: Atlas refinement requires a declared non-commercial use (a minor, for 0.14)
+
+Declare the Atlas use with `declared_use` on `check_variant_impact` or `--use` on
+`alphagenome check`. Without a declaration an online check still reports the full local AVI
+comparison and warns once if any intervals straddle the threshold. Each such allele stays
+`straddles` at the snapshot tier with reason `not_permitted`, matching the verification skip.
+A commercial declaration raises `LicenseRefusal` before refinement and the refusal names
+the licence file if the check read the declaration there.
+
 ## 2026-12-23 — RM658: each scored allele reports its side of a PHRED threshold (a minor, for 0.14)
 
 With a threshold, `check_variant_impact` now returns each scored ALT's side and snapshot interval

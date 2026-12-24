@@ -192,7 +192,11 @@ def test_hfe_looks_up_every_resolved_allele(tmp_path: Path, monkeypatch: pytest.
     for name in ("variants.csv", "resolution.csv"):
         (tmp_path / name).write_bytes((_HFE / name).read_bytes())
     refined = ac.check_variant_impact(
-        tmp_path, reference=reference, threshold=STRADDLED_THRESHOLD, client=stub
+        tmp_path,
+        reference=reference,
+        threshold=STRADDLED_THRESHOLD,
+        declared_use="non_commercial",
+        client=stub,
     )
     assert sorted(stub.calls) == sorted(calls)
     assert refined.refined == sorted(set(result.decided))
@@ -226,6 +230,7 @@ def test_the_overlay_places_the_genotypes_second_alt(tmp_path: Path) -> None:
         tmp_path,
         reference=_avi_snapshot(tmp_path, {(pos, locus["ref"])}),
         threshold=STRADDLED_THRESHOLD,
+        declared_use="non_commercial",
         client=stub,
         write=False,
     )
@@ -255,11 +260,20 @@ def test_two_called_alts_are_one_subject_but_two_refinements(tmp_path: Path, spl
     stub = _Stub(*[[_Block(3.1)] for _ in alts])
     with pytest.raises(ac.VariantImpactError, match="over the cap"):
         ac.check_variant_impact(
-            tmp_path, reference=reference, client=stub, threshold=STRADDLED_THRESHOLD, refinement_cap=1
+            tmp_path,
+            reference=reference,
+            client=stub,
+            threshold=STRADDLED_THRESHOLD,
+            declared_use="non_commercial",
+            refinement_cap=1,
         )
     assert not stub.calls
     result = ac.check_variant_impact(
-        tmp_path, reference=reference, client=stub, threshold=STRADDLED_THRESHOLD
+        tmp_path,
+        reference=reference,
+        client=stub,
+        threshold=STRADDLED_THRESHOLD,
+        declared_use="non_commercial",
     )
     assert result.subjects == 1
     assert result.refined == [key for _ in alts]
@@ -284,6 +298,7 @@ def test_each_genotype_uses_its_own_alt_and_authored_coordinates_win(tmp_path: P
         tmp_path,
         reference=_avi_snapshot(tmp_path, {(pos, ref), (pos + 1, ref)}),
         threshold=STRADDLED_THRESHOLD,
+        declared_use="non_commercial",
         client=stub,
         write=False,
     )
@@ -411,6 +426,7 @@ def test_an_unbounded_refinement_is_refused_and_names_the_cheaper_answer(
             reference=snapshot,
             client=stub,
             threshold=STRADDLED_THRESHOLD,
+            declared_use="non_commercial",
             refinement_cap=1,
         )
     assert stub.calls == [], "the refusal must cost nothing"
@@ -473,7 +489,9 @@ def test_an_indel_is_recorded_as_no_answer_rather_than_a_low_score(snapshot: Pat
     spec = _module(tmp_path, straddling)
     stub = _Stub(AtlasNotScored("chr22:1 AC>A is not in the precomputed Atlas (indels are not scored)"))
 
-    result = ac.check_variant_impact(spec, reference=snapshot, client=stub, threshold=STRADDLED_THRESHOLD)
+    result = ac.check_variant_impact(
+        spec, reference=snapshot, client=stub, threshold=STRADDLED_THRESHOLD, declared_use="non_commercial"
+    )
 
     assert [reason for _, reason in result.unanswered] == ["not_scored"]
     assert result.refined == []
@@ -506,7 +524,9 @@ def test_a_ref_mismatch_becomes_a_finding_carrying_the_base_the_server_named(
         )
     )
 
-    result = ac.check_variant_impact(spec, reference=snapshot, client=stub, threshold=STRADDLED_THRESHOLD)
+    result = ac.check_variant_impact(
+        spec, reference=snapshot, client=stub, threshold=STRADDLED_THRESHOLD, declared_use="non_commercial"
+    )
 
     (finding,) = result.findings
     assert finding.kind == "ref_mismatch"
@@ -527,7 +547,9 @@ def test_an_unreachable_service_is_neither_a_finding_nor_an_answer(snapshot: Pat
     spec = _module(tmp_path, straddling)
     stub = _Stub(AtlasUnavailable("UNAVAILABLE: connection refused"))
 
-    result = ac.check_variant_impact(spec, reference=snapshot, client=stub, threshold=STRADDLED_THRESHOLD)
+    result = ac.check_variant_impact(
+        spec, reference=snapshot, client=stub, threshold=STRADDLED_THRESHOLD, declared_use="non_commercial"
+    )
 
     assert result.findings == []
     assert [reason for _, reason in result.unanswered] == ["unreachable"]
@@ -550,7 +572,9 @@ def test_the_four_no_answer_reasons_stay_apart(snapshot: Path, tmp_path: Path) -
         AtlasRefused("x: PERMISSION_DENIED: bad key"),
     )
 
-    result = ac.check_variant_impact(spec, reference=snapshot, client=stub, threshold=STRADDLED_THRESHOLD)
+    result = ac.check_variant_impact(
+        spec, reference=snapshot, client=stub, threshold=STRADDLED_THRESHOLD, declared_use="non_commercial"
+    )
 
     assert sorted(reason for _, reason in result.unanswered) == [
         "not_scored",
@@ -569,7 +593,9 @@ def test_a_refined_answer_is_recorded_as_refined_rather_than_as_locally_decided(
     spec = _module(tmp_path, straddling)
     stub = _Stub([_Block(3.00019)])
 
-    result = ac.check_variant_impact(spec, reference=snapshot, client=stub, threshold=STRADDLED_THRESHOLD)
+    result = ac.check_variant_impact(
+        spec, reference=snapshot, client=stub, threshold=STRADDLED_THRESHOLD, declared_use="non_commercial"
+    )
 
     assert len(result.refined) == 1
     assert result.unanswered == []
@@ -589,7 +615,9 @@ def test_a_saturated_quantile_is_no_answer_rather_than_a_ceiling(snapshot: Path,
     spec = _module(tmp_path, straddling)
     stub = _Stub([_Block(None)])  # `VariantScore.phred` withholds on saturation
 
-    result = ac.check_variant_impact(spec, reference=snapshot, client=stub, threshold=STRADDLED_THRESHOLD)
+    result = ac.check_variant_impact(
+        spec, reference=snapshot, client=stub, threshold=STRADDLED_THRESHOLD, declared_use="non_commercial"
+    )
 
     assert result.refined == []
     assert [reason for _, reason in result.unanswered] == ["not_scored"]

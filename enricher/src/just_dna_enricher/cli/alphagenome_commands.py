@@ -21,7 +21,7 @@ from just_dna_enricher.enrich import EnrichmentError
 from just_dna_enricher.expression import DEFAULT_MAX_ROWS, ExpressionError, enrich_expression
 from just_dna_enricher.expression import SIDECAR_NAME as EXPRESSION_SIDECAR
 from just_dna_enricher.lane_io import LaneInspectionError, inspecting, is_directory
-from just_dna_enricher.licensing import sidecar_path
+from just_dna_enricher.licensing import LicenseRefusal, sidecar_path
 from just_dna_enricher.locations import (
     SNAPSHOT_DATA_DIRNAME,
     env_value,
@@ -198,6 +198,15 @@ def alphagenome_check_(
         "--offline",
         help="Never reach the Atlas. Straddling variants are recorded as nobody-asked, not as decided.",
     ),
+    use: str = typer.Option(
+        "unstated",
+        "--use",
+        help=(
+            "Declared use: unstated|non-commercial|commercial. Atlas refinement requires "
+            "--use non-commercial. "
+            "Without a declaration the check reports the local AVI intervals."
+        ),
+    ),
     refinement_cap: int = typer.Option(
         DEFAULT_REFINEMENT_CAP,
         "--refinement-cap",
@@ -213,21 +222,19 @@ def alphagenome_check_(
     — and that set is computed offline, before any request is spent.
     """
     try:
-        client = None
-        if threshold is not None and not offline:
-            client = _atlas_client_or_none()
         result = check_variant_impact(
             spec,
             reference=reference,
-            client=client,
+            client_factory=_atlas_client_or_none,
+            declared_use=_use(use),
             threshold=threshold,
             mode="strict" if strict else "best_effort",
             offline=offline,
             refinement_cap=refinement_cap,
         )
-    except VariantImpactError as exc:
+    except (VariantImpactError, LicenseRefusal) as exc:
         typer.secho(f"CHECK FAILED: {exc}", fg=typer.colors.RED, err=True)
-        if exc.result is not None:
+        if isinstance(exc, VariantImpactError) and exc.result is not None:
             _echo_sides(exc.result)
         raise typer.Exit(code=1) from exc
 
