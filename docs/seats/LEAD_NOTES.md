@@ -23,7 +23,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     synthetic record in `test_warning_codes.py`.
   - **014-rm496 r3** (`item-rm496-r3.md`): the E and B siblings, optional 3 in. Then the lead runs `enricher/tests` and
     `schema/tests` whole → acceptance queue.
-  - **014-rm667 r2** (`item-rm667-r2.md`; rm652 r2 merged in, aee60083): A-D, rulings E keep, F name every leg, G
+  - **014-rm667 r3 running** (`item-rm667-r3.md`: r2's two residuals ruled its own: command-local handlers, the
+    gate before the build reader). r2 committed 9e507022. After r3: one Opus review of r2+r3.
+  - (done) **014-rm667 r2** (`item-rm667-r2.md`; rm652 r2 merged in, aee60083): A-D, rulings E keep, F name every leg, G
     narrow catch, H and I in. Lands after rm652.
   - **014-rm533 r3 running** (`item-rm533-r3.md`: the pm's three conditions, the drafter asks RM536's witness, the
     13-site measurement). r2 committed 028ab07e. After r3: one Opus review of r2+r3.
