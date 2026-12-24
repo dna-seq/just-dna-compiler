@@ -49,8 +49,8 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   4. **014-rm594** (60ad749d, reviewed). 5. **014-pgs** (round 2 a9b43d10 + doc fixes 5d29305e, ready:
      `review-014-pgs-r3.md`). 6. **014-rm642** (1eecb11a, read). 7. **014-rm665** (c4899e76, read).
   8. **014-rm496** after round 3 (above) and the lead's whole-suite run.
-  9. **014-rm658 + RM668** together from `build/014-rm668`: RM668 raw f03c77dc; Opus review running →
-     `review-014-rm668-r1.md` (it judges the build's two residuals: own or new). Merge main into 0.14 first.
+  9. **014-rm658 + RM668** together from `build/014-rm668`: RM668 r2 running (`item-rm668-r2.md`: docs, `not_permitted`,
+     the new parameters listed; residual (a) filed as RM672, ce4581f0, for the pm to size). Merge main into 0.14 first.
 - **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it):**
   - **014-rm652** round 3 and **014-rm667** round 2 running (above); rm667 lands after rm652.
   - The § 12 proof example, named by the pm (654502991; text in 6cb59c82's PROPOSAL_0_14 § 12): FGF5 C95F,
