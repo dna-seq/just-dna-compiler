@@ -53,6 +53,7 @@ PREFLIGHT_ONLY: frozenset[str] = frozenset(
         "_check_vcf_pointers",
         "_cross_check_resolution",
         "_cross_validate_haplotype_definitions",
+        "_cross_validate_open_positions",
         "_cross_validate_studies",
         "_cross_validate_variants",
         "_other_ambiguous_warnings",

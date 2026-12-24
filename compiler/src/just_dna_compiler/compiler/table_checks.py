@@ -11,10 +11,30 @@ from pathlib import Path
 from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import MeasureBinRow, format_group_key, validate_bins
 from just_dna_format.findings import CodedWarning, restate
-from just_dna_format.keys import key_text, key_variant, row_key
+from just_dna_format.keys import (
+    KeyAllele,
+    KeyCompared,
+    KeyText,
+    RowKey,
+    key_allele,
+    key_compared,
+    key_int,
+    key_of,
+    key_rsid,
+    key_text,
+    key_variant,
+    row_key,
+)
 from just_dna_format.layout import DERIVED_SUBDIR, VERIFICATION_JSON, sidecar_spellings
 from just_dna_format.manifest import DiplotypeCounts
-from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeRow, is_hla_gene
+from just_dna_format.pgx import (
+    ALLOWED_SEP,
+    AlleleFunctionRow,
+    DiplotypeRow,
+    HaplotypeOpenPositionRow,
+    HaplotypeRow,
+    is_hla_gene,
+)
 from just_dna_format.resolution import authored_coordinate_key
 from just_dna_format.spec import StudyRow, VariantRow, citation_key, cited_as
 from just_dna_format.spelling import gene_key
@@ -124,6 +144,150 @@ def _cross_validate_haplotype_definitions(
             f"no variant, so a missing haplotypes.csv row is expected there."
         )
     return [CodedWarning("star_allele_undefined", message)]
+
+
+#: A haplotype as the open-position accessor keys it: its gene through `keys.key_compared` (`None` when the
+#: row states none, the unknown arm, which applies to every gene as on `haplotypes.csv`) and its name
+#: through `keys.key_text`.
+type HaplotypeKey = tuple[KeyCompared | None, KeyText]
+
+
+def haplotype_site(row: HaplotypeRow | HaplotypeOpenPositionRow) -> RowKey | None:
+    """The position a defining row or an open position names, as one normalized key (RM669).
+
+    The rsID (`key_rsid`, so `RS1` is `rs1`) when the row has one, else the contig
+    (`key_compared("chrom", …)`, so `chr10` is `10`) with the 1-based `start`; `None` when it has neither.
+    The precedence is `derive_variant_key`'s, the one the phase check keys a haplotype's definitions by, so a
+    reader extending that check (RM266) keys both tables alike. It is also the one that holds before the
+    positional fill: CPIC names a position by rsID in every row or in none (two of CYP2D6 `*4`'s open
+    positions have none), while a draft from before 0.8 carries a `start` with no `chrom`, a half
+    coordinate only the fill completes. Never the bases: a site is where a haplotype says something, and
+    what it says is the row's other half.
+    """
+    if row.rsid is not None:
+        return key_of(key_rsid(row.rsid))
+    if row.chrom is not None and row.start is not None:
+        return key_of(key_compared("chrom", row.chrom), key_int(row.start))
+    return None
+
+
+def site_keys(row: HaplotypeRow | HaplotypeOpenPositionRow) -> tuple[RowKey, ...]:
+    """Every key the row's position answers to: its rsID and its whole coordinate, each when stated (RM669).
+
+    `haplotype_site` picks one, which a mapping needs; a check asking whether two rows name one position
+    asks this instead, so an rsID-only row and a coordinate-only row at one place still meet once the
+    positional fill has given either the other half.
+    """
+    keys: list[RowKey] = []
+    if row.rsid is not None:
+        keys.append(key_of(key_rsid(row.rsid)))
+    if row.chrom is not None and row.start is not None:
+        keys.append(key_of(key_compared("chrom", row.chrom), key_int(row.start)))
+    return tuple(keys)
+
+
+def _haplotype_key(row: HaplotypeRow | HaplotypeOpenPositionRow) -> HaplotypeKey:
+    return (None if row.gene is None else key_compared("gene", row.gene), key_text(row.haplotype_name))
+
+
+def open_positions(
+    rows: Sequence[HaplotypeOpenPositionRow],
+) -> dict[HaplotypeKey, dict[RowKey, frozenset[KeyAllele]]]:
+    """Each haplotype's open positions: `(gene, name)` → site (`haplotype_site`) → the allowed bases (RM669).
+
+    **The one public accessor for `haplotype_open_positions.csv`'s loaded rows.** A reader comparing
+    haplotype definitions (RM266's phase-confusable pairs) keys its defining rows with the same
+    `haplotype_site` and reads a site listed here as no constraint beyond the set: any base in it, or no
+    call, fits. A row stating no gene sits under `(None, name)` and applies to that name in every gene, the
+    reading `_defined_for` gives a gene-less `haplotypes.csv` row. Each base is a `keys.key_allele`, so the
+    set compares with an allele from any other table. Rows in authored order, so the dict's order is
+    deterministic; a row naming no site (impossible after the model's own check) is skipped.
+    """
+    by_haplotype: dict[HaplotypeKey, dict[RowKey, frozenset[KeyAllele]]] = {}
+    for row in rows:
+        site = haplotype_site(row)
+        if site is None:
+            continue
+        bases = frozenset(key_allele("allowed", base) for base in row.allowed.split(ALLOWED_SEP))
+        by_haplotype.setdefault(_haplotype_key(row), {})[site] = bases
+    return by_haplotype
+
+
+def _cross_validate_open_positions(
+    haplotypes: Sequence[HaplotypeRow], open_rows: Sequence[HaplotypeOpenPositionRow]
+) -> tuple[list[str], list[str]]:
+    """`(errors, warnings)` for `haplotype_open_positions.csv` against `haplotypes.csv` (RM669).
+
+    **Refused:** a position both defining and open for one haplotype. The two rows contradict each other
+    (one base is required, any of several fits), and no order between them says which a matcher keeps.
+    One haplotype is the same name under genes that do not differ when both are stated
+    (`tables.same_row`'s rule, `@absent-is-not-different`), and one position is a shared rsID or a shared
+    coordinate (`site_keys`).
+    Asked after the positional fill, so an rsID-only row and a coordinate-only row at one place meet.
+
+    **Warned:** a haplotype given open positions that `haplotypes.csv` does not define, under the code
+    that case already has (`star_allele_undefined`): a caller cannot emit a haplotype nothing defines, so
+    its open positions can never apply. Only when `haplotypes.csv` has rows, for the reason the existing
+    check gives: a module may lean on its caller's own definitions, and a file the author deliberately did
+    not write is not a fault.
+    """
+    if not open_rows or not haplotypes:
+        return [], []
+    defining: dict[tuple[KeyText, RowKey], list[HaplotypeRow]] = defaultdict(list)
+    defined: set[HaplotypeKey] = set()
+    defined_for_any_gene: set[KeyText] = set()
+    for row in haplotypes:
+        name = key_text(row.haplotype_name)
+        if row.gene is None:
+            defined_for_any_gene.add(name)
+        else:
+            defined.add(_haplotype_key(row))
+        for site in site_keys(row):
+            defining[(name, site)].append(row)
+
+    both: list[str] = []
+    # Grouped by the gene's key and named in its first spelling, row order, as the existing warning is.
+    undefined: dict[str, list[str]] = {}
+    spelled: dict[str, str] = {}
+    for opened in open_rows:
+        name = key_text(opened.haplotype_name)
+        label = f"{opened.gene + ' ' if opened.gene else ''}{opened.haplotype_name}"
+        candidates = [row for site in site_keys(opened) for row in defining.get((name, site), [])]
+        if same_row(opened, candidates) is not None:
+            placed = opened.chrom is not None and opened.start is not None
+            place = f"{opened.chrom}:{opened.start}" if placed else ""
+            both.append(f"{label} at {' '.join(p for p in (place, opened.rsid or '') if p)}")
+        if name in defined_for_any_gene:
+            continue
+        if opened.gene is None:
+            if not any(known == name for _, known in defined):
+                undefined.setdefault("", []).append(opened.haplotype_name)
+        elif _haplotype_key(opened) not in defined:
+            gene = gene_key(opened.gene)
+            spelled.setdefault(gene, opened.gene)
+            undefined.setdefault(gene, []).append(opened.haplotype_name)
+
+    errors: list[str] = []
+    if both:
+        errors.append(
+            f"haplotype_open_positions.csv: {len(both)} position(s) both defining and open for one "
+            f"haplotype. A haplotypes.csv row requires one base there and this table lets any of several "
+            f"fit, so a matcher cannot follow both; keep the row that states what the source says: "
+            f"{_examples(both)}"
+        )
+    warnings: list[str] = []
+    if undefined:
+        named = {gene: list(dict.fromkeys(names)) for gene, names in undefined.items()}
+        groups = [f"{spelled[gene] + ' ' if gene else ''}{', '.join(names)}" for gene, names in named.items()]
+        warnings.append(
+            CodedWarning(
+                "star_allele_undefined",
+                f"haplotype_open_positions.csv: {sum(map(len, named.values()))} haplotype(s) given open "
+                f"positions are not defined in haplotypes.csv. A consumer's caller cannot emit a haplotype "
+                f"nothing defines, so its open positions can never apply. By gene: {_examples(groups)}",
+            )
+        )
+    return errors, warnings
 
 
 #: An allele a haplotype does not mention — or mentions as its own reference base. The letter never

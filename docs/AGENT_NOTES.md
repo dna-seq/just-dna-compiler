@@ -2224,7 +2224,7 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   check filter ordering while you are there: `skipped_unidentified` was counted *before* the `--gene`
   filter, so a "records the source could not identify" count was inflated by the whole database.
 
-- `@draft-allele-filter` — **A large star-allele gene is drafted with `draft --allele`, and the filter covers all three tables.**
+- `@draft-allele-filter` — **A large star-allele gene is drafted with `draft --allele`, and the filter covers all four tables (the open positions since 0.14, RM669).**
   Unfiltered CYP2D6 is 16,290 diplotype rows (73% `Indeterminate`); the author's real bound is the allele
   set their caller emits, and *n* alleles is *n(n+1)/2* pairs. Filtering `diplotypes.csv` alone would
   leave a module naming alleles `haplotypes.csv` never defines — the thing

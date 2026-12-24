@@ -16,9 +16,15 @@ published table is machine work; deciding what a module says about a patient is 
   see `just_dna_compiler.draft`. Drift against CPIC is `pgx.enrich_pgx`'s finding to report.
 * It **stamps no `authorship`.** The generator transcribes a published table; the human owns the
   module and the record of who wrote it.
-* It **skips what it cannot express rather than coercing it.** CPIC's IUPAC ambiguity codes (`R` at
-  CYP2C19 `*2`) are not nucleotides, and its activity scores are inequality strings (`"≥3.0"`) that
-  fit no numeric bound. Both are reported and left out.
+* It **skips what it cannot express rather than coercing it.** CPIC's activity scores are inequality
+  strings (`"≥3.0"`) that fit no numeric bound; they are reported and left out.
+
+**CPIC's IUPAC ambiguity codes become open positions (RM669).** An `R` at CYP2C19 `*2`'s rs3758581 says
+the allele is consistent with A or G there. It is not a nucleotide, so it is no `haplotypes.csv` row, and
+expanding it into two would invent two defining variants where CPIC recorded one statement. Until 0.14
+it was reported and dropped, and a matcher then read the position as the reference base. It is now a row
+of `haplotype_open_positions.csv`, the code decoded here, at transcription, into the plain bases it
+stands for (`alleles.IUPAC_BASES`).
 * CYP2D6's structural alleles (`*5` whole-gene deletion, `*1x2` duplication) have no defining
   nucleotide event to write, so they are skipped with a warning. That is RM5, not a bug here.
 
@@ -38,13 +44,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from just_dna_compiler.compiler import load_csv_rows
+from just_dna_compiler.compiler.table_checks import site_keys
 from just_dna_compiler.compiler.tables import same_row
 from just_dna_compiler.draft import DraftError, DraftReport, append_rows, natural_key
-from just_dna_format.alleles import NUCLEOTIDES
+from just_dna_format.alleles import IUPAC_BASES, NUCLEOTIDES
 from just_dna_format.keys import RowKey, key_compared, key_int, key_of, key_rsid, key_text
 from just_dna_format.pgx import (
+    ALLOWED_SEP,
     AlleleFunctionRow,
     DiplotypeRow,
+    HaplotypeOpenPositionRow,
     HaplotypeRow,
     hla_allele_refusal,
 )
@@ -351,7 +360,9 @@ def _haplotype_rows(
         if not variant.variant_allele:
             continue  # nothing definite to write
         if variant.unusable and variant.unusable != "notation":
-            continue  # already reported by the client
+            # An ambiguity is an open position (`_open_position_rows`, RM669); any other reason is
+            # already reported by the client.
+            continue
         if variant.allele in names.refused:
             groups.setdefault(names.refused[variant.allele], _Skipped()).definitions.append(variant.allele)
             continue
@@ -432,6 +443,103 @@ def _haplotype_rows(
             f"{NOT_SPELLED_EXPLANATION[reason]}. e.g. {shown}{rest}.{detail}"
         )
     return rows, warnings
+
+
+def _open_position_rows(
+    variants: list[CpicDefiningVariant],
+    *,
+    names: _Names,
+    skipped: dict[str, _Skipped],
+    values_at: dict[RowKey, list[tuple[str, str]]],
+    reference: str | None,
+    warnings: list[str],
+) -> list[HaplotypeOpenPositionRow]:
+    """CPIC's ambiguity codes → `haplotype_open_positions.csv` rows (RM669); the rows it could not place are
+    named on `warnings`.
+
+    The rows `_haplotype_rows` passes over as `"ambiguity"`: one per (haplotype, position), the code decoded
+    into its plain bases (`IUPAC_BASES`), never into two defining rows. The naming decision is the gene's
+    one (`names`), so a name refused there is refused here and counted with its other rows under the same
+    reason. The identification guard is `HaplotypeRow`'s, which this model shares (an rsID, or `chrom` with
+    `start`); two of CPIC's 53 open positions (CYP2D6 `*4`) have no rsID and go by position. `ref` is the
+    reference allele's base at the site, as on a defining row, so a coordinate-only row keys the same way.
+    """
+    bases = _reference_bases(values_at, reference=reference) if reference is not None else {}
+    rows: list[HaplotypeOpenPositionRow] = []
+    no_locus: list[str] = []
+    for variant in variants:
+        if variant.unusable != "ambiguity" or not variant.variant_allele:
+            continue
+        if variant.allele in names.refused:
+            skipped.setdefault(names.refused[variant.allele], _Skipped()).definitions.append(variant.allele)
+            continue
+        if variant.rsid is None and (variant.chrom is None or variant.start is None):
+            no_locus.append(f"{variant.allele}@{variant.start}")
+            continue
+        # `unusable_allele_reason` answers "ambiguity" for a string of bases and codes, so a multi-letter
+        # value is possible in principle; CPIC writes one letter at every one of its 53 (probed 2026-12-24).
+        # A value naming several letters is not one open position and is left to the warning below.
+        allowed = IUPAC_BASES.get(variant.variant_allele)
+        if allowed is None:
+            no_locus.append(f"{variant.allele}={variant.variant_allele}")
+            continue
+        rows.append(
+            HaplotypeOpenPositionRow(
+                haplotype_name=names.written[variant.allele],
+                gene=variant.gene,
+                rsid=variant.rsid,
+                chrom=variant.chrom,
+                start=variant.start,
+                ref=bases.get(_cpic_site(variant)),
+                allowed=ALLOWED_SEP.join(sorted(allowed)),
+            )
+        )
+    if no_locus:
+        gene = variants[0].gene
+        warnings.append(
+            f"{gene}: {len(no_locus)} open position(s) not drafted — CPIC gives no rsID and no usable locus "
+            f"for them, or writes more than one code letter, so no haplotype_open_positions.csv row can hold "
+            f"them: {examples(no_locus)}."
+        )
+    return rows
+
+
+def _withhold_defined_sites(
+    gene: str, rows: list[HaplotypeOpenPositionRow], path: Path, warnings: list[str]
+) -> list[HaplotypeOpenPositionRow]:
+    """Drop the open positions `haplotypes.csv` already defines by one base for the same haplotype (RM669).
+
+    The compiler refuses a position both defining and open for one haplotype, and drafting never rewrites an
+    authored cell, so appending CPIC's open row beside a concrete one written earlier (a module drafted before
+    0.14, or curated by hand) would turn a compiling module into a refused one. The open row is withheld and
+    named instead; the author decides which statement stays. Sameness is the compiler's own: a shared rsID
+    or coordinate (`site_keys`), one name, and genes that do not differ when both are stated (`same_row`).
+    """
+    if not rows or not path.is_file() or not path.stat().st_size:
+        return rows
+    existing, errors, _ = load_csv_rows(path, HaplotypeRow, path.name)
+    if errors:
+        return rows  # append_rows owns the refusal of an unreadable haplotypes.csv.
+    by_site: dict[tuple[Hashable, ...], list[HaplotypeRow]] = {}
+    for defining in existing:
+        for site in site_keys(defining):
+            by_site.setdefault((key_text(defining.haplotype_name), site), []).append(defining)
+    kept: list[HaplotypeOpenPositionRow] = []
+    withheld: list[str] = []
+    for row in rows:
+        name = key_text(row.haplotype_name)
+        defined = [found for site in site_keys(row) for found in by_site.get((name, site), [])]
+        if same_row(row, defined) is not None:
+            withheld.append(f"{row.haplotype_name}@{row.rsid or f'{row.chrom}:{row.start}'}")
+        else:
+            kept.append(row)
+    if withheld:
+        warnings.append(
+            f"{gene}: {len(withheld)} open position(s) withheld — haplotypes.csv already defines the haplotype "
+            f"by one base there, and a position cannot be both defining and open; delete that row to take "
+            f"CPIC's open position: {examples(withheld)}."
+        )
+    return kept
 
 
 def _spelled_row(
@@ -598,14 +706,15 @@ def draft_gene(
     client: CpicClient | CpicSnapshotClient | None = None,
     sequences: SequenceProxy | None = None,
 ) -> PgxDraftResult:
-    """Draft one gene's `haplotypes.csv`, `allele_function.csv` and `diplotypes.csv` rows.
+    """Draft one gene's `haplotypes.csv`, `haplotype_open_positions.csv`, `allele_function.csv` and
+    `diplotypes.csv` rows.
 
     Re-runnable and additive: call it once per gene, in any order, as a module grows. Rows already in
     the files are left exactly as they are.
 
-    `alleles` restricts the draft to a set of allele names (RM34, RM625) and is applied to **all three** tables:
-    the defining variants of those alleles, their function rows, and only the diplotypes whose *both*
-    halves are in the set. Filtering one table and not the others would leave a module naming alleles it
+    `alleles` restricts the draft to a set of allele names (RM34, RM625) and is applied to **all four** tables:
+    the defining variants of those alleles and their open positions (RM669), their function rows, and only
+    the diplotypes whose *both* halves are in the set. Filtering one table and not the others would leave a module naming alleles it
     never defines, which is precisely what `_cross_validate_haplotype_definitions` warns about. The unique
     allele stating every site stays in the set. An empty filter takes everything CPIC publishes.
 
@@ -771,6 +880,15 @@ def draft_gene(
         unread=unread,
     )
     warnings.extend(haplotype_warnings)
+    open_rows = _open_position_rows(
+        defining,
+        names=names,
+        skipped=skipped,
+        values_at=values_at,
+        reference=reference_name,
+        warnings=warnings,
+    )
+    open_rows = _withhold_defined_sites(gene, open_rows, spec_dir / "haplotypes.csv", warnings)
 
     function_rows: list[AlleleFunctionRow] = []
     for allele in published:
@@ -906,6 +1024,7 @@ def draft_gene(
         append_rows(spec_dir, csv_name, list(rows), dry_run=dry_run, before_commit=commit_licence)
         for csv_name, rows in (
             ("haplotypes.csv", haplotypes),
+            ("haplotype_open_positions.csv", open_rows),
             ("allele_function.csv", function_rows),
             ("diplotypes.csv", diplotype_rows),
         )

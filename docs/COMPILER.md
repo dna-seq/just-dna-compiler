@@ -2185,7 +2185,8 @@ A bare parquet directory, an older manifest or an explicit change of build suppl
 ```
 weights  annotations  studies                                    ← the SNP core
 activity_phenotype  copynumbers  repeat_alleles  heteroplasmy
-haplotypes  allele_function  diplotypes  pgs  pharm_variants  model_terms   ← the table kinds
+haplotypes  allele_function  diplotypes  pgs  pharm_variants  model_terms
+haplotype_open_positions                                          ← the table kinds (open positions: 0.14)
 frequencies  gene_metrics  literature  gene_validity
 clinical_assertions  gwas_effects  gwas_summary_stats
 clin_sig_concordance  clin_sig_authority_calls  expression_effects
@@ -2207,7 +2208,7 @@ late it sits in the tuple. What the position does govern is the order a consumer
 listing, not the hash; what keeps an already-published digest still is that the module has no such
 file at all.
 
-Thirty-seven names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
+Thirty-eight names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
 per table kind — which is the publisher's *is this a module* rule and what discovery probes.
 
 **The per-parquet column lists are deliberately not reproduced here.** They are derivable from the
@@ -2225,9 +2226,9 @@ including which columns the compiler stamps rather than reads, is in
   has to agree with it**: `just_dna_enricher.upload` derives its allow-patterns from this tuple, after a
   hand-kept copy covering three of the sixteen names silently dropped the rest at upload (S35/RM89).
   `LEAD_PARQUETS` beside it names the parquets that carry a module's own annotation rows, including
-  `model_terms.parquet` since 0.12. Discovery and the publisher use this roster to identify a module.
+  `model_terms.parquet` since 0.12 and `haplotype_open_positions.parquet` since 0.14 (RM669). Discovery and the publisher use this roster to identify a module.
 - **`_INPUT_FILES`** (feed `manifest.inputs`, raw-bytes hashed): `module_spec.yaml` + `variants.csv` +
-  `studies.csv` + the 10 table-kind CSVs + `overrides.csv` (0.7 — every row of it is written by a
+  `studies.csv` + the 11 table-kind CSVs + `overrides.csv` (0.7 — every row of it is written by a
   human, which is what puts it here) + `meta.csv` and `model_organisms.csv` (0.8) + `score_references.csv` (0.12) — the authored
   surface, and the reason only the *other* files gained a second legal name and location in 0.6. **`resolution.csv` is deliberately NOT here** (nor in
   `ARTIFACT_PARQUETS`) — it is a multi-producer artifact hashed only by the normalized `resolution_signature`
@@ -2592,6 +2593,19 @@ more. An undefined `*1` gets no special treatment. Without `diplotypes.csv` the 
 omits the field. Reverse writes no counts into the spec. Recompiling the restored tables
 recomputes them, and `reconstructed_projection` compares the counts across laps, using
 `None` when the field is absent.
+
+**Open positions (RM669, 0.14).** `haplotype_open_positions.csv` is a table kind, so the positional fill,
+the parquet and `reverse` treat it as they treat `haplotypes.csv` (it is filled from `resolution.csv`, and its
+reversed CSV gives the authored identity back). `validate` checks it against `haplotypes.csv` after the fill,
+and `compile` inherits the check through its pre-flight (`check_paths.PREFLIGHT_ONLY`,
+`_cross_validate_open_positions`): it refuses a position both defining and open for one haplotype, a shared
+rsID or a shared coordinate under one name with genes that do not differ when both are stated, and warns
+under `star_allele_undefined` about a haplotype given open positions that `haplotypes.csv` does not define,
+only when that table has rows. Neither runs while either table failed to load whole. For a reader of the
+loaded rows, `table_checks.open_positions(rows)` gives `(gene, name)` (the `table_checks.HaplotypeKey` type)
+→ site → the allowed bases as `keys.KeyAllele`; `table_checks.haplotype_site(row)` keys a defining row and an
+open one alike (rsID, else contig and `start`, `derive_variant_key`'s precedence), and
+`table_checks.site_keys(row)` gives both halves where a row states both.
 
 **Missing or empty resolution table (RM590).** When resolution runs without an injected cache
 and a variant needs a position, `validate` and `compile` report `resolution_not_injected` once

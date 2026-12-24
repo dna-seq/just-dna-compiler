@@ -17,7 +17,7 @@ from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import HeteroplasmyRow
 from just_dna_format.keys import KeyAllele, KeyVariant, key_allele, key_variant
 from just_dna_format.meta import MetaRow, parse_members
-from just_dna_format.pgx import HaplotypeRow, PharmVariantRow
+from just_dna_format.pgx import HaplotypeOpenPositionRow, HaplotypeRow, PharmVariantRow
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.scoring import ModelTermRow
 from just_dna_format.spec import StudyRow, VariantRow
@@ -192,6 +192,31 @@ def _subject_rows(
                 "haplotypes.csv",
             )
             for r in hap_rows
+        )
+
+    # RM669 (0.14): a haplotype's open positions ask like its defining rows, keyed by place without an
+    # allele, so an rsID-only row gets the coordinate the compile fills from `resolution.csv`. The
+    # constraint is `None`: an open position lets several bases fit, so no one of them may pick a locus
+    # out of a one-to-many rsID, the reading a heteroplasmy band gets below.
+    open_path = spec_dir / "haplotype_open_positions.csv"
+    if open_path.exists():
+        open_rows, errors, _ = load_csv_rows(
+            open_path, HaplotypeOpenPositionRow, "haplotype_open_positions.csv"
+        )
+        if errors:
+            raise EnrichmentError(f"haplotype_open_positions.csv is invalid: {errors[0]}")
+        subjects.extend(
+            Subject(
+                derive_variant_key(r.rsid, r.chrom, r.start, r.ref),
+                r.rsid,
+                r.chrom,
+                r.start,
+                r.ref,
+                None,
+                None,
+                "haplotype_open_positions.csv",
+            )
+            for r in open_rows
         )
 
     # `heteroplasmy.csv` is the third table that can ask, and it was left out of the 0.5 round for no

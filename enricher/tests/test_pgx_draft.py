@@ -28,13 +28,20 @@ from just_dna_enricher.licensing import LicenseRefusal
 from just_dna_enricher.pgx_draft import (
     _gene_names,
     _haplotype_rows,
+    _open_position_rows,
     _pair_or_reason,
     _recommendation_rows,
     draft_gene,
 )
 from just_dna_enricher.sequences import verify_reference_alleles
 from just_dna_format.base import derive_variant_key
-from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeRow, hla_allele_refusal
+from just_dna_format.pgx import (
+    AlleleFunctionRow,
+    DiplotypeRow,
+    HaplotypeOpenPositionRow,
+    HaplotypeRow,
+    hla_allele_refusal,
+)
 from just_dna_format.resolution import ResolutionRow
 from typer.testing import CliRunner
 
@@ -352,13 +359,131 @@ def test_cpic_coordinates_are_stored_one_based_without_conversion(tmp_path: Path
     assert by_rsid["rs4244285"].allele == "A"
 
 
-def test_an_iupac_ambiguity_code_is_reported_and_skipped(tmp_path: Path) -> None:
+def test_an_iupac_ambiguity_code_becomes_an_open_position(tmp_path: Path) -> None:
     # `R` means "A or G". Expanding it to two rows would invent two defining variants where CPIC
-    # recorded one uncertainty; writing `R` would break the nucleotide grammar.
+    # recorded one statement, and writing `R` would break the nucleotide grammar. Since RM669 it is a row
+    # of haplotype_open_positions.csv, decoded at transcription, and no longer reported as skipped.
     spec = _spec(tmp_path)
     result = draft_gene(spec, "CYP2C19", declared_use="non_commercial", client=_client())
-    assert any("IUPAC" in w and "rs58973490" not in w for w in result.warnings), result.warnings
+    assert not [w for w in result.warnings if "IUPAC" in w], result.warnings
     assert "rs58973490" not in {r.rsid for r in _rows(spec, "haplotypes.csv", HaplotypeRow)}
+    [opened] = _rows(spec, "haplotype_open_positions.csv", HaplotypeOpenPositionRow)
+    assert (opened.haplotype_name, opened.gene, opened.rsid, opened.allowed) == (
+        "*2",
+        "CYP2C19",
+        "rs58973490",
+        "A,G",
+    )
+    assert (opened.chrom, opened.start) == ("10", 94781999)
+
+
+#: CYP2C19 `*2` as the cached CPIC snapshot defines it (2026-12-24): rs4244285 A plus three `R`, and `*38`, the
+#: one allele stating every site, giving the reference bases (rs28399504 is one `*2` does not state).
+_STAR2_SITES = {
+    94762706: ("rs28399504", {"*38": "A"}),
+    94781859: ("rs4244285", {"*2": "A", "*38": "G"}),
+    94775367: ("rs12769205", {"*2": "R", "*38": "A"}),
+    94775507: ("rs58973490", {"*2": "R", "*38": "G"}),
+    94842866: ("rs3758581", {"*2": "R", "*38": "A"}),
+}
+
+
+def _star2_client() -> CpicClient:
+    names = ["*2", "*38"]
+    definitions = [{"genesymbol": "CYP2C19", "id": i, "name": name} for i, name in enumerate(names)]
+    locations = [
+        {
+            "alleledefinitionid": names.index(name),
+            "variantallele": value,
+            "sequence_location": {"genesymbol": "CYP2C19", "dbsnpid": rsid, "position": position},
+        }
+        for position, (rsid, values) in _STAR2_SITES.items()
+        for name, value in values.items()
+    ]
+    alleles = [
+        {"genesymbol": "CYP2C19", "name": name, "activityvalue": None, "clinicalfunctionalstatus": status}
+        for name, status in (("*2", "No function"), ("*38", "Normal function"))
+    ]
+    tables = {
+        "gene": [{"symbol": "CYP2C19", "chr": "chr10"}],
+        "allele": alleles,
+        "diplotype": [],
+        "allele_definition": definitions,
+        "allele_location_value": locations,
+    }
+
+    def dispatch(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=tables[request.url.path.split("/")[-1]])
+
+    return CpicClient(client=httpx.Client(transport=httpx.MockTransport(dispatch)))
+
+
+def test_star2_is_open_at_three_positions_and_still_defined_by_rs4244285(tmp_path: Path) -> None:
+    """PROPOSAL_0_14_PT2 § 5's test: the three `R` are open positions, and the defining row is untouched."""
+    spec = _spec(tmp_path)
+    draft_gene(spec, "CYP2C19", declared_use="non_commercial", client=_star2_client(), offline=True)
+    defining = [r for r in _rows(spec, "haplotypes.csv", HaplotypeRow) if r.haplotype_name == "*2"]
+    assert [(r.rsid, r.allele) for r in defining] == [("rs4244285", "A")]
+    opened = _rows(spec, "haplotype_open_positions.csv", HaplotypeOpenPositionRow)
+    expected = {(rsid, values["*38"]) for rsid, values in _STAR2_SITES.values() if values.get("*2") == "R"}
+    assert {(r.rsid, r.ref) for r in opened} == expected
+    assert {(r.haplotype_name, r.gene, r.chrom, r.allowed) for r in opened} == {
+        ("*2", "CYP2C19", "10", "A,G")
+    }
+    assert validate_spec(spec).valid
+
+
+def test_a_second_draft_adds_no_open_position(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    draft_gene(spec, "CYP2C19", declared_use="non_commercial", client=_star2_client(), offline=True)
+    before = (spec / "haplotype_open_positions.csv").read_bytes()
+    again = draft_gene(spec, "CYP2C19", declared_use="non_commercial", client=_star2_client(), offline=True)
+    [report] = [r for r in again.reports if r.csv_name == "haplotype_open_positions.csv"]
+    assert report.added == [] and len(report.already_present) == 3
+    assert (spec / "haplotype_open_positions.csv").read_bytes() == before
+
+
+def test_the_allele_filter_reaches_the_open_positions(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    draft_gene(
+        spec, "CYP2C19", alleles=["*38"], declared_use="non_commercial", client=_star2_client(), offline=True
+    )
+    assert not (spec / "haplotype_open_positions.csv").exists()
+
+
+def test_an_open_position_a_haplotype_already_defines_is_withheld_not_appended(tmp_path: Path) -> None:
+    """A module drafted before 0.14 (or curated) may define `*2` by a concrete base where CPIC writes `R`.
+
+    Appending the open row beside it would make the compile refuse a module that compiled, so it is withheld
+    and named, and the rest of the gene's open positions are still written."""
+    spec = _spec(tmp_path)
+    (spec / "haplotypes.csv").write_text(
+        "haplotype_name,rsid,start,allele,gene\n*2,rs3758581,94842866,G,CYP2C19\n"
+    )
+    result = draft_gene(spec, "CYP2C19", declared_use="non_commercial", client=_star2_client(), offline=True)
+    [warning] = [w for w in result.warnings if "open position(s) withheld" in w]
+    assert "1 open position(s) withheld" in warning and "*2@rs3758581" in warning
+    opened = _rows(spec, "haplotype_open_positions.csv", HaplotypeOpenPositionRow)
+    assert {r.rsid for r in opened} == {"rs12769205", "rs58973490"}
+    assert validate_spec(spec).valid
+
+
+def test_an_open_position_with_no_locus_is_reported_not_written() -> None:
+    variants = [
+        _variant(allele="*9", rsid=None, chrom=None, start=94942290, variant_allele="R", unusable="ambiguity")
+    ]
+    warnings: list[str] = []
+    rows = _open_position_rows(
+        variants,
+        names=_gene_names("CYP2C9", ["*9"]),
+        skipped={},
+        values_at={},
+        reference=None,
+        warnings=warnings,
+    )
+    assert rows == []
+    [warning] = warnings
+    assert "1 open position(s) not drafted" in warning and "*9@94942290" in warning
 
 
 def test_an_inequality_activity_score_is_reported_not_invented(tmp_path: Path) -> None:
@@ -587,14 +712,19 @@ def test_the_unusable_alleles_are_reported_once_per_reason_with_a_count() -> Non
 
     lines = _unusable_warnings(
         "CYP2D6",
-        {"ambiguity": [f"*{i}=R" for i in range(5)], "notation": ["*180=DELTCT"]},
+        {
+            "symbolic": [f"*{i}=<DEL>" for i in range(5)],
+            "ambiguity": ["*4=R"],
+            "notation": ["*180=DELTCT"],
+        },
     )
     assert len(lines) == 1
-    ambiguity = next(line for line in lines if "IUPAC" in line)
-    assert "5 defining allele(s) skipped" in ambiguity and "(+2 more)" in ambiguity
-    # A notation is the drafter's to spell since RM253, so the client reporting it "skipped" would be a
-    # false line for every row the drafter then writes; the drafter reports what it could not spell.
-    assert not [line for line in lines if "DELTCT" in line]
+    symbolic = next(line for line in lines if "symbolic" in line)
+    assert "5 defining allele(s) skipped" in symbolic and "(+2 more)" in symbolic
+    # A notation is the drafter's to spell since RM253, and an ambiguity its to write as an open position
+    # since RM669, so the client reporting either "skipped" would be a false line for every row the drafter
+    # then writes; the drafter reports what it could not place.
+    assert not [line for line in lines if "DELTCT" in line or "IUPAC" in line]
 
 
 def test_variants_with_no_locus_are_reported_once_with_the_count() -> None:

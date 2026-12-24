@@ -43,7 +43,13 @@ from just_dna_format.meta import MetaRow
 from just_dna_format.model_organisms import ModelOrganismRow
 from just_dna_format.overrides import OverrideRow, overlay_coherence_errors
 from just_dna_format.pgs import CatalogScoreTermRow, PgsRow
-from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeRow, PharmVariantRow
+from just_dna_format.pgx import (
+    AlleleFunctionRow,
+    DiplotypeRow,
+    HaplotypeOpenPositionRow,
+    HaplotypeRow,
+    PharmVariantRow,
+)
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spelling import comparison_key
@@ -83,6 +89,10 @@ TABLE_KINDS: tuple[tuple[str, str, type[AuthoredModel]], ...] = (
     ("pgs.csv", "pgs.parquet", PgsRow),
     ("pharm_variants.csv", "pharm_variants.parquet", PharmVariantRow),
     ("model_terms.csv", "model_terms.parquet", ModelTermRow),
+    # RM669 (0.14): the positions a haplotype leaves open, beside `haplotypes.csv`. A table kind because it
+    # is part of a haplotype's definition, matched against a genome like the junction rows, and so filled
+    # by position and reversed like them. Last, so the listing order of every older module is unchanged.
+    ("haplotype_open_positions.csv", "haplotype_open_positions.parquet", HaplotypeOpenPositionRow),
 )
 
 # The published just-dna-enricher 0.12.x imports this old private spelling from this module, and its floors carry no
@@ -425,6 +435,7 @@ def same_row[T: BaseModel](row: BaseModel, earlier: list[T]) -> T | None:
 _TABLE_DUPE_KEYS: dict[type[BaseModel], Callable[[BaseModel], _RowKey]] = dict.fromkeys(
     (
         HaplotypeRow,
+        HaplotypeOpenPositionRow,
         AlleleFunctionRow,
         DiplotypeRow,
         PgsRow,

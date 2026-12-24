@@ -526,6 +526,8 @@ _FILL_BY_KIND = {
     "model_terms.csv": {"effect_allele": "A"},
     "allele_function.csv": {"allele": "*4"},
     "haplotypes.csv": {"allele": "A"},
+    # Plain bases, at least two (RM669).
+    "haplotype_open_positions.csv": {"allowed": "A,G"},
     # A member is grammar, not a free string: one locus member is the smallest legal cell.
     "meta.csv": {"members": "variants[variant_key=rs1]"},
 }

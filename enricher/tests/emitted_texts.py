@@ -931,6 +931,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("pgx_draft", " skipped — ", "test_cpic_notation.py"),
     Text("pgx_draft", "no usable locus", "test_pgx_draft.py"),
     Text("pgx_draft", "defining allele(s) in CPIC's notation not spelled"),
+    Text("pgx_draft", "open position(s) not drafted", "test_pgx_draft.py"),
+    Text("pgx_draft", "open position(s) withheld", "test_pgx_draft.py"),
     Text("pgx_draft", "no CPIC recommendation for phenotype(s)"),
     Text("pgx_draft", "CPIC snapshot could not be read", "test_unreadable_lane.py"),
     Text("pgx_draft", "recorded by an earlier run"),
