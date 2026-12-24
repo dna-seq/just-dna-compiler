@@ -2490,14 +2490,16 @@ whole-database draft). Tests on F508del's real records, red on the old words. Th
 stays open for them.
 
 **Built (2026-12-23, on the `0.14` branch).** The drafter reads a stated deletion from the
-cell or its same-rsID siblings and uses the unique matching local Ensembl deletion. F508del
-gains `A/ATCT` and `A/A` on re-draft, leaving the shipped `CTT/CTT` rows byte-for-byte intact.
-A missing length still gets the patch warning. The other skips distinguish unavailable evidence
-and ambiguous or absent matches. A strict compile with RM536's witness places the carriers on
-`7:117559590 ATCT>A` and the ordered locus join excludes the duplication. No coordinates are
-authored. The separate ClinPGx evidence-level comparison still uses the source genotype spelling.
+cell or its same-rsID siblings and uses the unique matching local GRCh38 Ensembl deletion.
+With `clinpgx_2026-08-05` this adds 114 carrier rows at 27 rsIDs. At the 13 mirrored sites
+the deletion reading requires RM536's unique `same_event` witness for placement. F508del gains
+`A/ATCT` and `A/A` beside byte-unchanged `CTT/CTT` rows. Re-drafting changes `content_signature`
+when it appends rows. No coordinates are authored. A missing length still gets the patch
+warning. Other skips distinguish unavailable evidence and ambiguous or absent matches.
+The offline evidence check compares a respelled carrier to its cited deletion annotation's
+single level. It never extends that match to uncited rows.
 
-**Residuals** to file: Match edited carrier rows to ClinPGx's `del` spellings in the evidence-level check.
+**Residuals** none
 
 ## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
 

@@ -67,7 +67,11 @@ from just_dna_enricher.licensing import (
     check_declared_use,
     effective_declared_use,
 )
-from just_dna_enricher.locations import SNAPSHOT_LICENSE_FILENAME, resolve_ensembl_reference
+from just_dna_enricher.locations import (
+    SNAPSHOT_LICENSE_FILENAME,
+    ensembl_release_label,
+    resolve_ensembl_reference,
+)
 from just_dna_enricher.resolver import EnsemblReferenceError, lookup_loci
 from just_dna_enricher.sequences import ResolvedLocus, _indel_payload
 from just_dna_enricher.verification import examples
@@ -211,7 +215,9 @@ def _named_counts(counts: Counter[str]) -> str:
     variant had gone (S193). Sorted explicitly, never `most_common`'s insertion order on a tie.
     """
     ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
-    named = ", ".join(f"{rsid} ×{count}" for rsid, count in ranked[:_SYMBOLIC_RSIDS_NAMED])
+    named = examples(
+        [f"{rsid} ×{count}" for rsid, count in ranked[:_SYMBOLIC_RSIDS_NAMED]], limit=_SYMBOLIC_RSIDS_NAMED
+    )
     rest = len(ranked) - _SYMBOLIC_RSIDS_NAMED
     return named + (f", and {rest} more rsID(s)" if rest > 0 else "")
 
@@ -249,22 +255,27 @@ def _deletion_calls(
 
 def _deletion_loci(
     rsids: set[str], *, spec_dir: Path | None, ensembl_cache: Path | None
-) -> tuple[dict[str, list[ResolvedLocus]], str | None]:
+) -> tuple[dict[str, list[ResolvedLocus]], str | None, str | None]:
     """One local lookup, only for deletions with a stated sequence. A failed read is not a miss."""
     if not rsids:
-        return {}, None
+        return {}, None, None
     try:
         if spec_dir is not None and spec_genome_build(spec_dir) != "GRCh38":
-            return {}, "the Ensembl deletion lookup requires GRCh38"
+            return {}, None, "the Ensembl deletion lookup requires GRCh38"
         reference = resolve_ensembl_reference(ensembl_cache)
         if reference is None:
-            return {}, "no local Ensembl snapshot"
+            return (
+                {},
+                None,
+                "no local Ensembl snapshot, use --ensembl-cache to select a local GRCh38 snapshot",
+            )
         loci, _, _ = lookup_loci(reference, sorted(rsids), [])
+        dataset = ensembl_release_label(reference)
     except EnrichmentError as exc:
         raise ClinPgxEnrichmentError(str(exc)) from exc
     except (LaneInspectionError, EnsemblReferenceError) as exc:
-        return {}, f"could not read the local Ensembl snapshot ({exc})"
-    return loci, None
+        return {}, None, f"could not read the local Ensembl snapshot ({exc})"
+    return loci, dataset, None
 
 
 def _matching_deletions(loci: Sequence[ResolvedLocus], bases: str) -> list[tuple[str, str]]:
@@ -300,6 +311,7 @@ def _rows_from_snapshot(
     spec_dir: Path | None = None,
     ensembl_cache: Path | None = None,
     extra_sources: set[str] | None = None,
+    extra_datasets: dict[str, str] | None = None,
 ) -> tuple[list[PharmVariantRow], list[str]]:
     """Snapshot records → `PharmVariantRow`s, reporting everything the grammar cannot hold."""
     wanted_drugs = {drug_key(d) for d in drugs if d.strip()}
@@ -361,7 +373,9 @@ def _rows_from_snapshot(
                 requested.add(key)
         selected.append((index, rsid, gene, genotype, selected_drugs))
 
-    loci, unavailable = _deletion_loci(requested, spec_dir=spec_dir, ensembl_cache=ensembl_cache)
+    loci, ensembl_dataset, unavailable = _deletion_loci(
+        requested, spec_dir=spec_dir, ensembl_cache=ensembl_cache
+    )
     refused: dict[str, Counter[str]] = defaultdict(Counter)
     for index, rsid, gene, genotype, selected_drugs in selected:
         record = records[index]
@@ -388,6 +402,8 @@ def _rows_from_snapshot(
             )
             if extra_sources is not None:
                 extra_sources.add(ENSEMBL_TERMS.source)
+            if extra_datasets is not None and ensembl_dataset is not None:
+                extra_datasets[ENSEMBL_TERMS.source] = ensembl_dataset
         category = _normalize_category(record.get("phenotype_category"))
         annotation_id = (record.get("annotation_id") or "").strip() or None
         for drug in selected_drugs:
@@ -446,7 +462,7 @@ def _rows_from_snapshot(
     for reason, counts in sorted(refused.items()):
         warnings.append(
             f"{counts.total()} annotation(s) skipped: {reason} "
-            f"({len(counts)} rsID(s): {examples(sorted(counts))})."
+            f"({len(counts)} rsID(s): {_named_counts(counts)})."
         )
     if withheld_gene:
         # Aggregated by *cell*, not one line per row — the collapse rule this package has now needed
@@ -561,6 +577,7 @@ def draft_pharm_variants(
 
     records, release = load_snapshot(snapshot)
     extra_sources: set[str] = set()
+    extra_datasets: dict[str, str] = {}
     rows, warnings = _rows_from_snapshot(
         records,
         genes=genes,
@@ -569,6 +586,7 @@ def draft_pharm_variants(
         spec_dir=spec_dir,
         ensembl_cache=ensembl_cache,
         extra_sources=extra_sources,
+        extra_datasets=extra_datasets,
     )
     sources = [CLINPGX_TERMS.source, *sorted(extra_sources)]
     if not rows:
@@ -586,6 +604,7 @@ def draft_pharm_variants(
         sources=sources,
         spec_dir=spec_dir,
         dataset=release.dataset,
+        extra_datasets=extra_datasets,
         declared_use=declared_use,
         error=ClinPgxEnrichmentError,
         license_texts={CLINPGX_TERMS.source: license_text} if license_text else None,
@@ -635,6 +654,7 @@ def draft_pharm_variants(
                 sources=sources,
                 spec_dir=spec_dir,
                 dataset=release.dataset,
+                extra_datasets=extra_datasets,
                 covered=True,
                 drafted=any(report.added for report in reports),
                 declared_use=declared_use,

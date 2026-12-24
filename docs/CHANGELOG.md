@@ -41,12 +41,16 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
-## 2026-12-23 — RM533: ClinPGx drafts CFTR F508del carrier rows (a minor, for 0.14)
+## 2026-12-23 — RM533: ClinPGx drafts and checks deletion carriers (a minor, for 0.14)
 
-When ClinPGx states the deleted bases and the local Ensembl snapshot has one matching
-deletion, `draft-clinpgx` writes the carrier calls in that deletion's spelling. Re-drafting
-CFTR appends `A/ATCT` and `A/A` beside the original `CTT/CTT` rows. Adding those rows
-changes `content_signature`. A deletion of unstated length still skips with its rsID.
+`draft-clinpgx --ensembl-cache` uses a unique local GRCh38 deletion when ClinPGx states
+the deleted bases. On `clinpgx_2026-08-05` this adds 114 rows at 27 rsIDs. At the 13 sites
+with a mirrored insertion, use only the deletion witnessed as `same_event` (RM536).
+Re-drafting changes `content_signature` when it appends rows. At F508del it adds `A/ATCT`
+and `A/A` and leaves `CTT/CTT` intact. A deletion of unstated length still skips with its rsID.
+
+`clinpgx check` can now compare the level of a cited deletion even when the genotype
+spelling changed. A stale level fails `strict`. This check needs only the ClinPGx snapshot.
 
 ## 2026-12-23 — RM587: selector counts join the ordinary meta rows even among rules (a minor, for 0.14)
 

@@ -7654,7 +7654,14 @@ cases are reported in both modes and **never refused under `strict`**, in `ClinP
 - `clinpgx_level_differs_from_uncited_annotation`: the row cites no id, and the annotation its
   category or triple reached carries another level.
 
-A cited id that is present but lacks the row's genotype keeps the fall-through and can still refuse.
+The check first tries the cited id and genotype together. Since 0.14 (RM533), if the genotype
+misses and the cited annotation contains a `del` allele, the check uses the annotation's single
+evidence level across genotypes. All 5,190 annotations in `clinpgx_2026-08-05` have one level
+each. If levels disagree within the annotation, the check warns and leaves that comparison
+unsettled. This fallback needs no Ensembl lookup and never applies to an uncited row.
+For other present ids, a missing genotype keeps the category and triple fall-through and can
+still refuse.
+
 Both codes are lane-local, not `VALID_WARNING_CODES` members. They are counted in the record's
 `findings` and named in its `detail`, so an unchanged module publishes the same number it did before.
 Knowing per row that a row cites ClinPGx is RM298's.
@@ -7662,27 +7669,39 @@ Knowing per row that a row cites ClinPGx is RM298's.
 The declared-use gate still applies even though nothing is fetched: the terms were accepted when the
 snapshot was *built*, and using it is the same act.
 
-**Drafting a deletion (0.14, RM533).** `draft-clinpgx` takes the deleted bases from the other
+**Drafting a deletion (0.14, RM533).** `_CLINPGX_SYMBOLIC` maps ClinPGx's spellings of
+`del`, `ins` and `dup` at the source boundary, just as `CC` becomes `C/C` there. Keeping this
+dialect in the drafter spares every schema consumer from having to read it.
+
+`draft-clinpgx` takes the deleted bases from the other
 allele in a call such as `CTT/del`. For `del/del` it looks for a single sequence stated by siblings
 under the same rsID, including a later `CTT/CTT`. Conflicting siblings leave that call unwritten.
 A bare `del` supplies no length. The skip still names the rsID and says whose length ClinPGx
 does not state. The grammar accepts a symbolic allele such as `<DEL:1500>` since RM5, but the
 compiler drops a lengthless one. The drafter never writes a rule the next command will discard.
 
-For a GRCh38 module, `clinpgx_draft.draft_pharm_variants(ensembl_cache=…)` reads the local
-Ensembl snapshot. Omitting the argument uses the usual cache lookup, including
+For a GRCh38 module, `draft-clinpgx --ensembl-cache PATH` or
+`clinpgx_draft.draft_pharm_variants(ensembl_cache=…)` selects a local Ensembl snapshot. Omitting the argument uses the usual cache lookup, including
 `JUST_DNA_ENSEMBL_CACHE`. Nothing is downloaded. The reader trims each ALT separately.
 A shift within a repeat rotates the deleted sequence, so the drafter compares equal-length
 rotations at that rsID. ClinPGx supplies no coordinate to align independently. The drafter takes
 the snapshot's spelling only when exactly one deletion matches. The skip distinguishes a missing
 or unreadable snapshot, another build, no match and multiple matches. A draft that uses an
-Ensembl spelling credits Ensembl alongside ClinPGx.
+Ensembl spelling credits Ensembl alongside ClinPGx and records Ensembl's own release when known.
+Each refusal names the most frequent rsIDs first and counts the rest.
+
+With `clinpgx_2026-08-05` and `ensembl-variation-2026_07_13-vep116.0`, the whole draft gains
+114 carrier rows at 27 rsIDs. Re-drafting changes `content_signature` when it appends rows.
+At all 13 mirrored sites in that comparison ClinPGx describes a deletion. Use the deletion
+only where RM536's witness marks that spelling alone as `same_event`.
 
 At CFTR F508del (`rs113993960`), ClinPGx's `CTT` rotates to `TCT` in `7:117559590 ATCT>A`.
 The draft writes `CTT/del` as `A/ATCT` and `del/del` as `A/A`, leaving `CTT/CTT` unchanged.
 The authored identity stays the rsID. To place the rows, supply a `resolution.csv` with
 `placement_verdict=same_event` on the deletion alone (RM536). Join on the ordered REF and
 ALT as well as position and genotype. The duplication `A>ATCT` has the same heterozygous call.
+The homozygote is ambiguous too. At rs3832043, `A/A` spells both `del/del` on `AT>A` and
+homozygous reference on `A>AT`.
 
 **But the rule beside it was narrower than the schema it writes into, and that cost two whole families
 (S44).** `_authored_genotype` took only `CC` — two unseparated bases — on the argument that the general

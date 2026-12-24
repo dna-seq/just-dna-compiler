@@ -74,18 +74,27 @@ A program that branches on one of these meets a value it did not know. No manife
 | `draft_model_terms(class_column=…, reference_class=…)`, `draft-model-terms --class-column CLASS=HEADER --reference-class CLASS` | enricher | RM620. Bind each non-reference class to a wide coefficient column and name the reference outcome. |
 | `draft_model_terms(class_sign=…, intercept_row=…)`, `draft-model-terms --class-sign`, `--intercept-row VALUE` | enricher | RM620. State the direction of every equation and optionally identify the intercept row. |
 | `SupplementDraftResult.class_counts` | enricher | RM620. Term counts by append status for each non-reference class. Empty for identity scores. |
+| `draft_pharm_variants(ensembl_cache=…)`, `draft-clinpgx --ensembl-cache PATH` (RM533) | enricher | Select a local GRCh38 Ensembl directory or `.duckdb` for deletion spellings. Omit it to use the usual cache lookup. |
 
-### Re-drafting CFTR (RM533)
+### Re-drafting a ClinPGx module (RM533)
 
-Recompiling an existing module keeps its `content_signature`. Re-running `draft-clinpgx`
-with the local GRCh38 Ensembl snapshot adds F508del carrier rows and changes the signature
-when it appends them. The seven `CTT/CTT` rows from `clinpgx_2026-08-05` stay as written.
-The fourteen new calls are `A/ATCT` and `A/A`. Python callers can point
-`draft_pharm_variants(ensembl_cache=…)` at the snapshot directly.
+Recompiling an existing module keeps its `content_signature`. Re-drafting appends carrier
+rows when ClinPGx states the bases and a single local GRCh38 Ensembl deletion matches.
+An append changes the signature. With `clinpgx_2026-08-05` and
+`ensembl-variation-2026_07_13-vep116.0`, the whole draft gains **114 rows at 27 rsIDs**,
+including **13 sites with a mirrored insertion**. At CFTR F508del, the seven `CTT/CTT`
+rows in `clinpgx_2026-08-05` stay as written alongside fourteen new `A/ATCT` and `A/A` calls.
 
-Refresh resolution before compiling for a coordinate join. The deletion needs the unique
-`same_event` witness at this mirrored site. Match `7:117559590 ATCT>A` and genotype together.
-Genotype alone also matches a carrier of the duplication `A>ATCT`.
+Refresh resolution before compiling for a coordinate join. At every mirrored site, use the
+deletion only when RM536's witness assigns `same_event` to that deletion alone. Join on
+position, ordered REF and ALT, and genotype. F508del's `A/ATCT` fits both `7:117559590 ATCT>A`
+and the duplication `A>ATCT`. A genotype-only join can also mistake a non-carrier for a
+homozygous deletion carrier. At rs3832043, `del/del` becomes `A/A` on `2:233671807 AT>A`,
+which is also the homozygous reference call on the insertion `A>AT`.
+
+When the genotype spelling differs, `clinpgx check` uses the single level of a cited
+annotation containing a `del` allele. A stale carrier level can now fail `strict`.
+Uncited rows still need a matching genotype.
 
 ### Corrected derivations
 

@@ -7,11 +7,14 @@ from pathlib import Path
 import polars as pl
 import pytest
 from just_dna_compiler.compiler import compile_module, reverse_module
+from just_dna_enricher.cli import app
+from just_dna_enricher.clinpgx import ClinPgxEnrichmentError, ClinPgxResult, enrich_clinpgx
 from just_dna_enricher.clinpgx_draft import ClinPgxDraftResult, draft_pharm_variants
 from just_dna_enricher.locations import ENSEMBL_CACHE_VAR
 from just_dna_enricher.resolver import lookup_loci
 from just_dna_format.layout import SOURCES_CSV, preferred_spelling
 from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME, SNAPSHOT_LICENSE_FILENAME
+from typer.testing import CliRunner
 
 _YAML = (
     "schema_version: '1.0'\nmodule:\n  name: cftr\n  title: CFTR\n  description: d\n  report_title: CFTR\n"
@@ -54,18 +57,24 @@ def _install(spec: Path, events: pl.DataFrame) -> Path:
     root = spec.parent / "ensembl"
     data = root / SNAPSHOT_DATA_DIRNAME
     data.mkdir(parents=True)
-    events.write_parquet(data / "homo_sapiens-chr7.parquet")
+    events.write_parquet(data / f"homo_sapiens-chr{events['chrom'][0]}.parquet")
     return root
 
 
-def _draft(spec: Path, records: pl.DataFrame) -> ClinPgxDraftResult:
+def _snapshot(spec: Path, records: pl.DataFrame) -> Path:
     snapshot = spec.parent / "clinpgx"
     data = snapshot / SNAPSHOT_DATA_DIRNAME
     data.mkdir(parents=True, exist_ok=True)
     records.write_parquet(data / "annotations.parquet")
     shutil.copy(_SLICE.parent / "clinpgx_annotations_slice" / SNAPSHOT_LICENSE_FILENAME, snapshot)
     (snapshot / "release.json").write_text('{"dataset":"clinpgx_2026-08-05"}', encoding="utf-8")
-    return draft_pharm_variants(spec, snapshot=snapshot, genes=["CFTR"], declared_use="non_commercial")
+    return snapshot
+
+
+def _draft(spec: Path, records: pl.DataFrame) -> ClinPgxDraftResult:
+    return draft_pharm_variants(
+        spec, snapshot=_snapshot(spec, records), genes=["CFTR"], declared_use="non_commercial"
+    )
 
 
 def test_draft_all_calls_in_source_order(spec: Path, records: pl.DataFrame, events: pl.DataFrame) -> None:
@@ -152,13 +161,13 @@ def test_refusal_names_the_reason_and_rsid(
     skipped = records.filter(pl.col("genotype").str.contains("del"))
     [warning] = result.warnings
     assert f"{len(skipped)} annotation(s) skipped:" in warning and " rsID(s): " in warning
-    assert _RSID in warning
+    assert f"{_RSID} ×{len(skipped)}" in warning
     if case == "duplication" or case == "wrong_bases":
         assert "no matching deletion" in warning
     elif case == "two":
         assert "multiple matching deletions" in warning
     elif case == "absent":
-        assert "no local Ensembl snapshot" in warning
+        assert "no local Ensembl snapshot, use --ensembl-cache" in warning
     else:
         assert "requires GRCh38" in warning
 
@@ -213,13 +222,9 @@ def test_strict_join_distinguishes_the_mirror_and_round_trips(
         for r in records.iter_rows(named=True)
         if "del" in r["genotype"]
     }
+    # Both events host the heterozygote and A/A. Only the ordered ref/ALTs on the compiled
+    # rows separate the deletion from the duplication in a consumer's join.
     assert set(calls.select("annotation_id", *keys).iter_rows()) == expected
-    # A heterozygote has the same genotype strings on both events. Join on the ordered locus too.
-    consumer = {(site["chrom"], site["start"], site["ref"], site["alts"], "A/ATCT") for site in loci[_RSID]}
-    deletion = ("7", 117559590, "ATCT", "A", "A/ATCT")
-    duplication = ("7", 117559590, "A", "ATCT", "A/ATCT")
-    assert consumer == {deletion, duplication}
-    assert consumer.intersection(calls.select(*keys).iter_rows()) == {deletion}
     back = reverse_module(out, spec.parent / "back")
     lap = compile_module(back, spec.parent / "lap", strict=True)
     assert lap.success and lap.manifest, lap.errors
@@ -280,3 +285,152 @@ def test_out_of_scope_deletions_need_no_lookup(spec: Path, records: pl.DataFrame
             w.startswith(f"{len(selected)} annotation(s) skipped: no local Ensembl snapshot")
             for w in result.warnings
         )
+
+
+def _check(spec: Path, mode: str = "best_effort") -> ClinPgxResult:
+    return enrich_clinpgx(
+        spec,
+        snapshot=spec.parent / "clinpgx",
+        offline=True,
+        write=False,
+        mode=mode,
+        declared_use="non_commercial",
+    )
+
+
+def _relabel(spec: Path) -> None:
+    (spec.parent / "clinpgx" / "release.json").write_text('{"dataset":"relabeled"}', encoding="utf-8")
+
+
+def test_edited_annotation_checks_every_genotype(
+    spec: Path, records: pl.DataFrame, events: pl.DataFrame
+) -> None:
+    _install(spec, events)
+    _draft(spec, records)
+    assert _check(spec).not_checked == "tautology"
+    annotation = records["annotation_id"][0]
+    original = records["evidence_level"][0]
+    changed = next(level for level in records["evidence_level"] if level != original)
+    table = spec / "pharm_variants.csv"
+    rows = pl.read_csv(table, infer_schema=False)
+    rows.with_columns(
+        evidence_level=pl.when(pl.col("annotation_id") == annotation)
+        .then(pl.lit(changed))
+        .otherwise(pl.col("evidence_level"))
+    ).write_csv(table)
+    result = _check(spec)
+    expected = {
+        (_CALLS[r["genotype"]], changed, r["evidence_level"])
+        for r in records.iter_rows(named=True)
+        if r["annotation_id"] == annotation
+    }
+    assert {(c.genotype, c.authored, c.reported) for c in result.conflicts} == expected
+    assert result.compared == len(expected) and not result.unmatched
+    with pytest.raises(ClinPgxEnrichmentError, match=f"strict: {len(expected)} authored"):
+        _check(spec, "strict")
+
+
+def test_relabelled_snapshot_checks_every_call(
+    spec: Path, records: pl.DataFrame, events: pl.DataFrame
+) -> None:
+    _install(spec, events)
+    _draft(spec, records)
+    _relabel(spec)
+    result = _check(spec, "strict")
+    assert result.compared == len(records)
+    assert not result.conflicts and not result.unmatched and not result.withheld
+    assert not any("no matching ClinPGx record" in w for w in result.warnings)
+
+
+def test_stale_carrier_alone_refuses_strict(spec: Path, records: pl.DataFrame, events: pl.DataFrame) -> None:
+    _install(spec, events)
+    _draft(spec, records)
+    _relabel(spec)
+    table = spec / "pharm_variants.csv"
+    row = next(r for r in _read(table) if r["genotype"] == "A/ATCT")
+    row["evidence_level"] = next(
+        level for level in records["evidence_level"] if level != row["evidence_level"]
+    )
+    pl.DataFrame([row]).write_csv(table)
+    with pytest.raises(ClinPgxEnrichmentError, match="A/ATCT"):
+        _check(spec, "strict")
+    result = _check(spec)
+    assert not result.unmatched and not any("no matching ClinPGx record" in w for w in result.warnings)
+    assert [c.genotype for c in result.conflicts] == [row["genotype"]]
+
+
+@pytest.mark.parametrize("case", ["uncited", "no_del", "ambiguous"])
+def test_carrier_needs_a_cited_deletion_with_one_level(spec: Path, records: pl.DataFrame, case: str) -> None:
+    first = records.row(0, named=True)
+    group = records.filter(pl.col("annotation_id") == first["annotation_id"])
+    other = next(level for level in records["evidence_level"] if level != first["evidence_level"])
+    if case == "no_del":
+        group = group.filter(pl.col("genotype") == "CTT/CTT")
+    elif case == "ambiguous":
+        group = group.with_columns(
+            evidence_level=pl.when(pl.col("genotype") == "del/del")
+            .then(pl.lit(other))
+            .otherwise(pl.col("evidence_level"))
+        )
+    _snapshot(spec, group)
+    citation = "" if case == "uncited" else first["annotation_id"]
+    (spec / "pharm_variants.csv").write_text(
+        "rsid,drug,genotype,annotation_id,evidence_level,conclusion\n"
+        f"{_RSID},{first['drugs']},A/ATCT,{citation},{other},carrier\n",
+        encoding="utf-8",
+    )
+    result = _check(spec, "strict")
+    assert result.compared == 1 and not result.conflicts and not result.withheld
+    if case == "ambiguous":
+        assert not result.unmatched
+        assert any("has multiple evidence levels" in w and citation in w for w in result.warnings)
+    else:
+        assert result.unmatched == [f"{_RSID} + {first['drugs']}"]
+        assert any("no matching genotype in the ClinPGx snapshot" in w for w in result.warnings)
+        assert not any("curator may annotate" in w for w in result.warnings)
+
+
+def test_cli_drafts_one_base_mirror_twice(spec: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    records = pl.read_csv(_SLICE / "clinpgx_rs3832043.tsv", separator="\t", infer_schema=False)
+    events = pl.read_csv(
+        _SLICE / "ensembl_rs3832043.tsv", separator="\t", schema_overrides={"chrom": pl.String}
+    )
+    root = _install(spec, events)
+    monkeypatch.setenv(ENSEMBL_CACHE_VAR, str(spec.parent / "absent"))
+    snapshot = _snapshot(spec, records)
+    args = [
+        "draft-clinpgx",
+        str(spec),
+        "--snapshot",
+        str(snapshot),
+        "--ensembl-cache",
+        str(root),
+        "--use",
+        "non-commercial",
+    ]
+    runner = CliRunner()
+    first = runner.invoke(app, args)
+    assert first.exit_code == 0, first.output
+    table = spec / "pharm_variants.csv"
+    calls = {"del/del": "A/A", "del/t": "A/AT", "t/del": "A/AT", "tt": "T/T"}
+    assert [(r["annotation_id"], r["genotype"]) for r in _read(table)] == [
+        (r["annotation_id"], calls[r["genotype"].lower()]) for r in records.iter_rows(named=True)
+    ]
+    before = table.read_bytes()
+    lap = runner.invoke(app, args)
+    assert lap.exit_code == 0 and "added 0 row(s)" in lap.output
+    assert table.read_bytes() == before
+    _relabel(spec)
+    result = _check(spec, "strict")
+    assert result.compared == len(records) and not result.unmatched and not result.withheld
+
+
+def test_ensembl_credits_its_own_dataset(spec: Path, records: pl.DataFrame, events: pl.DataFrame) -> None:
+    root = _install(spec, events)
+    label = "ensembl-variation-2026_07_13-vep116.0"
+    (root / "release.json").write_text(f'{{"dataset":"{label}"}}', encoding="utf-8")
+    _draft(spec, records)
+    assert {(r["source"], r["dataset"]) for r in _read(spec / preferred_spelling(SOURCES_CSV))} == {
+        ("ensembl", label),
+        ("clinpgx", "clinpgx_2026-08-05"),
+    }

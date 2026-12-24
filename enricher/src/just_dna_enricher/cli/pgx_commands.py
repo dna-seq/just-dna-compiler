@@ -343,6 +343,11 @@ def draft_clinpgx_(
         file_okay=False,
         help="Built ClinPGx snapshot (see `clinpgx build`). Inject-only; nothing is downloaded.",
     ),
+    ensembl_cache: Path | None = typer.Option(
+        None,
+        "--ensembl-cache",
+        help="Local GRCh38 Ensembl directory or .duckdb for spelling deletions. Defaults to the usual cache lookup.",
+    ),
     drug: list[str] = typer.Option([], "--drug", help="Only annotations naming this drug (repeatable)."),
     gene: list[str] = typer.Option([], "--gene", help="Only annotations naming this gene (repeatable)."),
     min_evidence_level: str | None = typer.Option(
@@ -364,6 +369,7 @@ def draft_clinpgx_(
         result = draft_pharm_variants(
             spec_dir,
             snapshot=snapshot,
+            ensembl_cache=ensembl_cache,
             genes=gene,
             drugs=drug,
             min_evidence_level=min_evidence_level,

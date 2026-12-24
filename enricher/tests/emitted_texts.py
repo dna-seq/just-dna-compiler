@@ -187,6 +187,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Forwarded("clinpgx", "note"),
     Forwarded("clinpgx", "%s"),
+    Text("clinpgx", "has multiple evidence levels", "test_clinpgx_f508del.py"),
     Text(
         "clinpgx",
         " and this row names no phenotype_category or annotation_id, so its level was not checked.",
@@ -196,14 +197,14 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("clinpgx", "ClinPGx evidence level not compared"),
     Text(
         "clinpgx",
-        ". A miss is not a defect — the snapshot is a point-in-time slice and a curator may annotate "
-        "what ClinPGx has not.",
+        "no matching genotype in the ClinPGx snapshot",
+        "test_clinpgx_f508del.py",
     ),
     Text("clinpgx_build", "ClinPGx archive"),
     Forwarded("clinpgx_build", "%s"),
     Text("clinpgx_build", "ClinPGx snapshot"),
     Carried("clinpgx_draft", "requires GRCh38", "test_clinpgx_f508del.py"),
-    Carried("clinpgx_draft", "no local Ensembl snapshot", "test_clinpgx_f508del.py"),
+    Carried("clinpgx_draft", "no local Ensembl snapshot, use --ensembl-cache", "test_clinpgx_f508del.py"),
     Carried("clinpgx_draft", "could not read the local Ensembl snapshot", "test_clinpgx_f508del.py"),
     Carried("clinpgx_draft", "conflicting deleted bases", "test_clinpgx_f508del.py"),
     Carried("clinpgx_draft", "no matching deletion", "test_clinpgx_f508del.py"),
@@ -215,8 +216,9 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Forwarded(
         "clinpgx_draft",
         "record_draft_provenance(provider=_PROVIDER, before=before, sources=sources, "
-        "spec_dir=spec_dir, dataset=release.dataset, covered=True, drafted=any((report.added for "
-        "report in reports)), declared_use=declared_use, error=ClinPgxEnrichmentError, "
+        "spec_dir=spec_dir, dataset=release.dataset, extra_datasets=extra_datasets, covered=True, "
+        "drafted=any((report.added for report in reports)), declared_use=declared_use, "
+        "error=ClinPgxEnrichmentError, "
         "license_texts={CLINPGX_TERMS.source: license_text} if license_text else None)",
     ),
     Carried("cli.alphagenome_commands", "AVI snapshot could not be read", "test_unreadable_lane.py"),
@@ -1149,11 +1151,6 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
         ("clinpgx", "ClinPGx evidence-level difference", 1),
         ("clinpgx", "str(withheld)", 1),
         ("clinpgx", "ClinPGx evidence level not compared", 1),
-        (
-            "clinpgx",
-            ". A miss is not a defect — the snapshot is a point-in-time slice and a curator may annotate what ClinPGx has not.",
-            1,
-        ),
         ("clinpgx_build", "ClinPGx archive", 1),
         ("clinpgx_build", "%s", 1),
         ("clinpgx_build", "ClinPGx snapshot", 1),
@@ -1161,7 +1158,7 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
         ("clinpgx_draft", "the recorded ClinPGx terms are not pinned", 1),
         (
             "clinpgx_draft",
-            "record_draft_provenance(provider=_PROVIDER, before=before, sources=sources, spec_dir=spec_dir, dataset=release.dataset, covered=True, drafted=any((report.added for report in reports)), declared_use=declared_use, error=ClinPgxEnrichmentError, license_texts={CLINPGX_TERMS.source: license_text} if license_text else None)",
+            "record_draft_provenance(provider=_PROVIDER, before=before, sources=sources, spec_dir=spec_dir, dataset=release.dataset, extra_datasets=extra_datasets, covered=True, drafted=any((report.added for report in reports)), declared_use=declared_use, error=ClinPgxEnrichmentError, license_texts={CLINPGX_TERMS.source: license_text} if license_text else None)",
             1,
         ),
         ("clinvar_build", "citation(s) filed under PubMed whose id is not a PMID", 1),

@@ -509,7 +509,8 @@ def enrich_clinpgx(
     # is the primary key, the category is the secondary one, and the bare triple is a last resort
     # that reports ambiguity instead of guessing.
     by_annotation: dict[tuple[str | None, str | None], str] = {}
-    known_annotations: set[str | None] = set()
+    levels_by_annotation: dict[str, set[str]] = {}
+    deletion_annotations: set[str] = set()
     by_category: dict[tuple[str, str, str | None, str | None], str] = {}
     by_triple: dict[tuple[str, str, str | None], set[str]] = {}
     for annotation in snapshot_rows:
@@ -519,7 +520,10 @@ def enrich_clinpgx(
         genotype = _normalize_genotype(annotation["genotype"])
         category = _normalize_category(annotation["phenotype_category"])
         by_annotation.setdefault((annotation["annotation_id"], genotype), level)
-        known_annotations.add(annotation["annotation_id"])
+        if accession := annotation["annotation_id"]:
+            levels_by_annotation.setdefault(accession, set()).add(level)
+            if any(token.strip().lower() == "del" for token in (annotation["genotype"] or "").split("/")):
+                deletion_annotations.add(accession)
         for drug in MULTI_SEP.split(annotation["drugs"] or ""):
             drug = drug_key(drug)
             if not drug:
@@ -542,7 +546,7 @@ def enrich_clinpgx(
         drug, genotype = drug_key(row.drug), _normalize_genotype(row.genotype)
         category = _normalize_category(row.phenotype_category)
         reported: str | None = None
-        if row.annotation_id and row.annotation_id not in known_annotations:
+        if row.annotation_id and row.annotation_id not in levels_by_annotation:
             # RM297: the row cites a record this snapshot does not hold. Falling through compared it
             # against another annotation that happened to share its category (S122: a withdrawn 1A
             # read as "ClinPGx says 3") — so the lookup stops here and says what is held instead.
@@ -560,6 +564,20 @@ def enrich_clinpgx(
             continue
         if row.annotation_id:
             reported = by_annotation.get((row.annotation_id, genotype))
+            # RM533: the drafter spells del in the local deletion's frame. The citation
+            # identifies the level even when the spelling changes. Never index that spelling
+            # for uncited rows: the mirrored insertion can have the very same genotype.
+            if reported is None and row.annotation_id in deletion_annotations:
+                levels = levels_by_annotation[row.annotation_id]
+                if len(levels) > 1:
+                    result.warnings.append(
+                        f"{row.rsid} + {row.drug} [{row.genotype}]: ClinPGx annotation "
+                        f"{row.annotation_id} has multiple evidence levels ({len(levels)}: "
+                        f"{examples(sorted(levels))}). This genotype has no direct match, "
+                        "so its level was not checked."
+                    )
+                    continue
+                (reported,) = levels
         if reported is None and category is not None:
             reported = by_category.get((row.rsid, drug, genotype, category))
         if reported is None:
@@ -606,9 +624,8 @@ def enrich_clinpgx(
         logger.warning("ClinPGx evidence level not compared — %s", withheld)
     if result.unmatched:
         result.warnings.append(
-            f"{len(result.unmatched)} authored annotation(s) have no matching ClinPGx record: "
-            f"{sorted(set(result.unmatched))[:5]}. A miss is not a defect — the snapshot is a "
-            f"point-in-time slice and a curator may annotate what ClinPGx has not."
+            f"{len(result.unmatched)} authored annotation(s) have no matching genotype in the ClinPGx snapshot "
+            f"for the stated variant and drug: {examples(sorted(set(result.unmatched)))}."
         )
 
     # Strict refuses a *stale* level, because that is a currency fact rather than an opinion — and only

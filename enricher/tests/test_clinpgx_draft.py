@@ -459,8 +459,12 @@ def test_the_symbolic_skip_names_its_rsids_and_says_deletion() -> None:
     the kind of allele and whose, just as it did in the warning patch.
     """
     records = [r for r in _F508DEL_RECORDS if r["genotype"] == "del/del"]
-    rows, warnings = _rows_from_snapshot(records, genes=["CFTR"], drugs=[], min_evidence_level=None)
-    assert not rows
+    # A nucleotide sibling under another rsID stays in the draft but cannot supply these bases.
+    sibling = dict(_F508DEL_RECORDS[0], rsid="rs1801178")
+    rows, warnings = _rows_from_snapshot(
+        [*records, sibling], genes=["CFTR"], drugs=[], min_evidence_level=None
+    )
+    assert {r.genotype for r in rows} == {"CTT/CTT"}
     [line] = [w for w in warnings if "whose length ClinPGx does not state" in w]
     assert line.startswith(
         f"{len(records)} annotation(s) skipped: naming a deletion whose length ClinPGx does not state"
