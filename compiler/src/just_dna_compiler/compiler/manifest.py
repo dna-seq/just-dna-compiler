@@ -102,6 +102,7 @@ from just_dna_compiler.compiler.tables import (
 )
 from just_dna_compiler.compiler.vrs_checks import SNAPSHOT_UNPLACED_PHRASE
 from just_dna_compiler.models import ValidationResult
+from just_dna_compiler.resolution import _examples
 
 logger = logging.getLogger("just_dna_compiler.compiler")
 
@@ -971,7 +972,7 @@ def sources_in_use(
 
 
 def _source_checks(
-    rows: list[SourceRow], used_sources: set[str], *, all_tables_read: bool = True
+    rows: list[SourceRow], used_sources: set[str], *, roster_name: str, all_tables_read: bool = True
 ) -> list[str]:
     """Warning-only coherence for `sources.csv`. Never escalates under `strict`.
 
@@ -1034,7 +1035,8 @@ def _source_checks(
         warnings.append(
             CodedWarning(
                 "source_row_unused",
-                f"sources.csv declares {len(orphans)} source(s) no table in this module uses: {orphans}",
+                f"{roster_name} declares {len(orphans)} source(s) no table in this module uses: "
+                f"[{_examples([repr(name) for name in orphans])}]",
             )
         )
     undeclared = sorted(used_sources - declared)
@@ -1042,8 +1044,8 @@ def _source_checks(
         warnings.append(
             CodedWarning(
                 "source_terms_unrecorded",
-                f"sources.csv has no row for {len(undeclared)} source(s) the module's fact tables cite: "
-                f"{undeclared} — their terms are unrecorded.",
+                f"{roster_name} has no row for {len(undeclared)} source(s) the module's fact tables cite: "
+                f"[{_examples([repr(name) for name in undeclared])}] — their terms are unrecorded.",
             )
         )
     return warnings

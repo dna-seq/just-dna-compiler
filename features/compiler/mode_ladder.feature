@@ -239,7 +239,7 @@ Feature: The mode ladder and validate/compile parity
     # reads "warning / error in `strict`" like the two rows under it that behave the same way.
 
   # source: compiler/src/just_dna_compiler/resolution.py
-  # anchor: resolve_from_table
+  # anchor: _resolve_from_table
   @ladder
   Scenario: dropping a locus that cannot host the genotype refuses under strict
     Given a one-to-many rsID one of whose loci cannot host the authored genotype
@@ -266,7 +266,7 @@ Feature: The mode ladder and validate/compile parity
     # artifact on a coin toss.
 
   # source: compiler/src/just_dna_compiler/resolution.py
-  # anchor: resolve_from_table
+  # anchor: withdrawn_key_refusals
   @refusal @both_modes @parity
   Scenario: a withdrawn rsID refuses in both modes, and the pre-flight asks it too
     Given a resolution row recording an rsID as retracted by dbSNP and no row placing it
@@ -280,7 +280,7 @@ Feature: The mode ladder and validate/compile parity
     # column and no resolved row, so the compile-only exemption does not cover it (RM207).
 
   # source: compiler/src/just_dna_compiler/resolution.py
-  # anchor: resolve_from_table
+  # anchor: withdrawn_key_refusals
   Scenario: the withdrawal check reads the authored key before expansion
     Given a one-to-many rsID that is also recorded as withdrawn
     When the module is compiled
