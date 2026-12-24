@@ -226,8 +226,9 @@ Open, in order:
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
 0bc. **0.14 early preview sent 2026-12-24 05:50 UTC** (D34, the person via the pm, 654583176): PREVIEW_0_14 at 99eb40de,
-   start commit 242dc246, to registry + module-creator (654583566) and lite via the secretary (654583625). Owed: tell the
-   pm as each of the three confirms. just-prs asks a jdf1 test vector from us (654560668), passed to the pm.
+   start commit 242dc246, to registry + module-creator (654583566) and lite via the secretary (654583625). All three
+   confirmed (654613558, 654613520, lite via genie 654584869); pm told. **0.13.1 published 2026-12-24**: notice sent to
+   all three, with module-creator's owed S255/S256/RM603 words (654613477, 654613568, 654613637); 0ax/0ay owed words done. just-prs asks a jdf1 test vector from us (654560668), passed to the pm.
 0bb. **S259 answered 2026-12-24** (ef9375fc filed, 514d71dc archived): module-creator (its #19), CPIC's IUPAC positions
    skipped by the drafter, read as reference by lite's matcher. **RM669**, a minor proposed, medium (53 positions, 21
    haplotypes, 5 genes on the cached snapshot); recommended a new optional open-positions table. Reporter told (654502680,
