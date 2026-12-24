@@ -356,7 +356,8 @@ def _authored_contig_errors(path: Path, *, genome_build: str) -> list[str]:
     """Recover the loader's locations and original spellings on a build or row refusal.
 
     Loaded rows have already lost both the prefix and any rows that failed another field's
-    validation. A contig outside the union already has the loader's own field error (`row_rejected`).
+    validation. A contig outside the union already has the loader's own field error: `row_rejected`, or
+    `contig_not_in_build` for a scaffold only another build names (`load._names_another_builds_contig`).
 
     Coded `contig_not_in_build`, not `row_rejected` (RM378, the pm's read): the row model accepted a
     contig some build names, and the module's build refused it, which is the refusal a consumer
