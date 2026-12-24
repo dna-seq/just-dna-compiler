@@ -4223,6 +4223,54 @@ Candidates:
 - **Release.** It rides with RM652's species block; whether 0.14, whose features are being built (D37), or 0.16 is the
   pm's call.
 
+## RM688 — a structural-variant row cannot say how exact its extent is, and the format states no rule for when a sample's call is that row's variant
+
+**Severity** medium · **Status** open — **a minor, proposed: for the pm's 0.14 preview triage (D25), a new surface rather than a 0.14 defect** (S270, just-dna-lite's correspondence for its maintainer, through the embassy, 2026-12-24, read on 0.13.1) · **Owner** format (the allele grammar's semantics, a new optional table or columns), docs (SCHEMAS.md "The allele grammar") · *related* RM5, RM65, RM314, RM315, RM537, `@symbolic-alleles`, `@hosting-tri-state`, `@measure-tiling`, `@one-normalizer-two-spellings`, the three-valued algebra
+
+**What happens.** A row can carry a symbolic allele with its length in the token (`<DEL:1500>`, RM5), and SCHEMAS.md
+says how a sample's extent is read (`FORMAT/LEN` first, `INFO/END` only where it is absent, RM314). Nothing says when
+a sample's structural call *is* the row's variant. A small variant matches by position and alleles; a deletion in a
+person's file rarely has the start and length a paper states. So each consumer invents a rule, and one module gives
+different answers in two apps. just-dna-lite matches nothing meanwhile; declined, it would match on exact type, start
+and length, which reads almost every real call as absent.
+
+**The three asks.** (1) An optional per-row statement of how exact the extent is: a breakpoint tolerance, or a
+confidence interval on start and length, as papers give them. (2) A documented default rule for a row stating none.
+(3) Whether a row may say that a larger call containing it also counts (a whole-gene deletion containing an exon
+deletion): a decision about the evidence, so the author's.
+
+**Checked here.** The rule the asker cites is just-vcf's `concordance` (`SvMatching`, its origin/main 94d2c32): truvari
+bench's defaults, same first-level type, the two extents within `refdist` 500 bases, size similarity at least
+`pctsize` 0.7, reciprocal overlap at least `pctovl` **0.0**, each side widened by its own `CIPOS`/`CIEND`. So the share
+that gates it by default is size similarity, not overlap. Those defaults were set for callset against callset; a
+paper's stated extent against one call is a different comparison, so they are a starting point, not a finding.
+
+**Charter.** A tolerance describes the claim (how exactly the paper placed its breakpoints), never the sample, so it is
+annotation (the data-agnostic north star); a default rule is stated semantics, as the binning tiling rules are (P1),
+not code. Additive and optional (P3, P8). The SCHEMAS.md argument against an `SVLEN` column holds here too: a
+tolerance is per ALT (`alts=<DEL:5>,<DUP:9>`), so a scalar column on the variant row cannot carry it.
+
+Candidates:
+
+1. **A per-allele extent table plus a stated default** (recommended): an optional `sv_extents.csv` keyed by
+   `(variant_key, allele)`, one concern, carrying the paper's interval on start and on length and a three-valued
+   `contained_counts`. SCHEMAS.md states the rule a consumer applies where the table says nothing: same first-level type,
+   then extents agree within the row's interval if stated, else within the stated default, the sample's own `CIPOS`/
+   `CIEND` widening its side. A sample call with no length is unknown, withheld, never absent. A larger call containing
+   the row's extent counts when `contained_counts` is true, does not when false, and is reported as unknown when unset.
+   Cost: a new authored table (full cost), and a default the format must defend.
+2. **Columns on the variant row** (`pos_ci`, `len_ci`, `contained_counts`), allowed only with a single symbolic ALT.
+   Cost: a row-level home that three of the allele columns lack (`genotype`, `HaplotypeRow.allele`,
+   `VariantRow.effect_allele`, as SCHEMAS.md records for `SVLEN`), and a refusal for the multi-ALT case.
+3. **The default rule only**, documented, no authored statement. Cost: a paper's precise breakpoints and its "a larger
+   deletion counts" are lost, and the default must fit every paper.
+
+**Open for sizing.** Which tables first (`variants.csv` alone, or `haplotypes.csv` too, for CYP2D6's `*5` deletion);
+the default's numbers, and whether they are a constant or a module-level field; whether a copy-number row joins the same
+rule once it is positional (RM65's implementation half). The asker's facts: their two public genomes' small-variant files
+carry no symbolic alleles, only spelled-out indels (404 and 753 over 50 bases), and structural calls arrive in a
+separate file per sample, read on their side.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
