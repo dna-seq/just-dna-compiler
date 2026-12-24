@@ -459,12 +459,12 @@ def _enrich_frequencies(
             "gnomAD answered %d allele(s) with an error rather than a record (%s): no row is written for "
             "them, which is unchecked rather than absent, and the next run asks again.",
             len(result.unanswered),
-            result.unanswered[:3],
+            examples(result.unanswered),
         )
         if mode == "strict":
             raise FrequencyUnavailable(
                 f"strict frequency enrichment: gnomAD answered {len(result.unanswered)} allele(s) with an "
-                f"error rather than a record: {result.unanswered}. Nothing was established about them."
+                f"error rather than a record: {examples(result.unanswered)}. Nothing was established about them."
             )
     if mode == "strict" and result.missing:
         raise FrequencyEnrichmentError(

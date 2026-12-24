@@ -549,7 +549,7 @@ def test_compile_reverse_compile_is_a_fixed_point(tmp_path: Path) -> None:
     # optional columns read as empty.
     assert set(reversed_rows[0]) - set(_csv_rows(spec / "meta.csv")[0]) == {
         "drug",
-        *(name for name, release in field_first_seen(MetaRow).items() if release == "0.12.0"),
+        *(name for name, release in field_first_seen(MetaRow).items() if release in {"0.12.0", "0.14.0"}),
     }
     assert reversed_rows == [
         {**dict.fromkeys(reversed_rows[0], ""), **r} for r in _csv_rows(spec / "meta.csv")

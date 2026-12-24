@@ -12,10 +12,10 @@ import pytest
 
 _ROOT = Path(__file__).resolve().parents[2]
 _PACKAGE = Path("schema/src/just_dna_format")
-_TAG = "v0.12.0"
+_TAG = "v0.13.0"
 #: The upgrade note of the release after `_TAG`. It is written when the first new closed member lands; until then
 #: there is none, and a new member with no note is the failure.
-_NOTE = _ROOT / "docs/INTEGRATION_0_13.md"
+_NOTE = _ROOT / "docs/INTEGRATION_0_14.md"
 
 
 def _vocabularies(source: Path) -> dict[str, list[str]]:

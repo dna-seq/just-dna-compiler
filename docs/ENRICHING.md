@@ -455,8 +455,8 @@ From Python, `SupplementDraftResult.report` holds the same counts and `group_kin
 
 Here all 335 decidable terms were forward. The curator took that as evidence for the orientation of this
 particular table and filled the 175 stubs with its published effect alleles. The Catalog copy agreed on the
-counted alleles. The drafter itself withheld judgement on each ambiguous row. The curator also cleared the
-scored outcome’s conclusion placeholder and checked the licence row. The transcription’s MIT licence covers
+counted alleles. The drafter itself withheld judgement on each ambiguous row. Since 0.13.1 the drafter leaves the
+scored outcome’s conclusion empty (RM661); the curator checked the licence row. The transcription’s MIT licence covers
 the transcription work. The paper gives no terms for its table.
 
 Leave `maf` out here. It describes the less frequent allele, which may differ from the allele the paper

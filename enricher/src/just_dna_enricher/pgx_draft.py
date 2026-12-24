@@ -173,23 +173,39 @@ def _cpic_site(variant: CpicDefiningVariant) -> RowKey:
     return key_of(gene, key_rsid(variant.rsid) if variant.rsid else None)
 
 
-def _reference_bases(
+def _site_values(definitions: list[CpicDefiningVariant]) -> dict[RowKey, list[tuple[str, str]]]:
+    # Every value CPIC states at a locus, across the gene's alleles: a `DEL` row is read against its
+    # neighbours, since RYR1 writes a delins as `DEL<bases>` on its reference allele and `INS<bases>` on
+    # the variant, and one row alone cannot tell that from a deletion.
+    values_at: dict[RowKey, list[tuple[str, str]]] = {}
+    for variant in definitions:
+        # Even a site with no stated value must participate in the coverage check.
+        entries = values_at.setdefault(_cpic_site(variant), [])
+        if variant.variant_allele:
+            entries.append((variant.allele, variant.variant_allele))
+    return values_at
+
+
+def _reference_allele(
     gene: str, values_at: dict[RowKey, list[tuple[str, str]]], warnings: list[str]
-) -> dict[RowKey, str]:
+) -> str | None:
     """Only the allele stating a value at every site can supply the gene's reference bases."""
     # Neither CPIC client exposes a reference marker. CYP2C19's *38 covers every site, while
     # *1 states a variant. Count every statement for coverage, even one we cannot draft.
     candidates = set.intersection(*({name for name, _ in entries} for entries in values_at.values()))
     if not candidates:
         warnings.append(f"{gene}: no CPIC allele states a value at every site. Left `ref` empty.")
-        return {}
+        return None
     if len(candidates) > 1:
         warnings.append(f"{gene}: multiple CPIC alleles state a value at every site. Left `ref` empty.")
-        return {}
+        return None
+    (reference,) = candidates
+    return reference
 
+
+def _reference_bases(values_at: dict[RowKey, list[tuple[str, str]]], *, reference: str) -> dict[RowKey, str]:
     # Reading from the assembly would make the later reference check compare it with itself.
     # Withhold conflicting statements regardless of order.
-    (reference,) = candidates
     bases: dict[RowKey, str] = {}
     for site, entries in values_at.items():
         stated = {value for name, value in entries if name == reference}
@@ -218,6 +234,8 @@ def _haplotype_rows(
     read_window: ReadWindow = _no_reference,
     *,
     whole_gene: list[CpicDefiningVariant] | None = None,
+    values_at: dict[RowKey, list[tuple[str, str]]] | None = None,
+    reference: str | None = None,
     existing_path: Path | None = None,
     unread: set[str] | None = None,
 ) -> tuple[list[HaplotypeRow], list[str]]:
@@ -227,6 +245,7 @@ def _haplotype_rows(
     default reader reads nothing, so a caller with no sequence access withholds those rows, by reason.
     `whole_gene` is every defining variant CPIC publishes for the gene, before an `--allele` filter: a
     locus is read as a delins from all of its rows, never from the ones a filter happened to keep.
+    The filter passes its already grouped `values_at` and its `reference` decision together.
     `existing_path` lets an append recognize an older coordinate-only row before filling a new key.
     `unread` is the set `read_window` filled with the local FASTA's own reasons for a read it could not
     serve; the `reference_unreadable` line appends them after its fixed text (RM500), which stays as it is.
@@ -236,20 +255,14 @@ def _haplotype_rows(
     # Aggregated for the third time in this file, and the same reason each time: a real CYP2D6 draft
     # emits ten of these for `*1` alone, one line apiece, which buries the licence row and the allele
     # skips underneath them.
+    skipped_names: set[RowKey] = set()
     no_locus: list[str] = []
     not_spelled: dict[str, list[str]] = {}
-    # Every value CPIC states at a locus, across the gene's alleles: a `DEL` row is read against its
-    # neighbours, since RYR1 writes a delins as `DEL<bases>` on its reference allele and `INS<bases>` on
-    # the variant, and one row alone cannot tell that from a deletion.
-    values_at: dict[RowKey, list[tuple[str, str]]] = {}
-    definitions = variants if whole_gene is None else whole_gene
-    for variant in definitions:
-        # Even a site with no stated value must participate in the coverage check.
-        entries = values_at.setdefault(_cpic_site(variant), [])
-        if variant.variant_allele:
-            entries.append((variant.allele, variant.variant_allele))
-
-    bases = _reference_bases(definitions[0].gene, values_at, warnings) if definitions else {}
+    if values_at is None:
+        definitions = variants if whole_gene is None else whole_gene
+        values_at = _site_values(definitions)
+        reference = _reference_allele(definitions[0].gene, values_at, warnings) if definitions else None
+    bases = _reference_bases(values_at, reference=reference) if reference is not None else {}
     unfilled = _unfilled_haplotypes(existing_path) if bases and existing_path is not None else {}
     for variant in variants:
         if not variant.variant_allele:
@@ -258,6 +271,12 @@ def _haplotype_rows(
             continue  # already reported by the client
         name = draft_name(variant.allele)
         if name is None:
+            # One name can cover every site in the gene (G6PD and CFTR). The naming
+            # failure belongs to the allele, however many defining rows it costs.
+            skipped = key_of(key_compared("gene", variant.gene), key_text(variant.allele))
+            if skipped in skipped_names:
+                continue
+            skipped_names.add(skipped)
             warnings.append(
                 f"{variant.gene}: {variant.allele!r} is not a star-allele string or an HGVS-named allele "
                 f"this drafter can write — skipped."
@@ -414,12 +433,9 @@ _UNPARSABLE_EXPLANATION: dict[str, str] = {
 }
 
 
-#: The filter keeps `*1` by name so asking for `*2` can still draft `*1/*2`. This also keeps
-#: any sites CPIC states for `*1`, which is a variant allele in CYP2C19.
-_REFERENCE_ALLELE = "*1"
-
-
-def _selected_alleles(requested: Sequence[str], published: Sequence[str], gene: str) -> frozenset[str] | None:
+def _selected_alleles(
+    requested: Sequence[str], published: Sequence[str], gene: str, *, reference: str | None
+) -> frozenset[str] | None:
     """The allele set to draft, or `None` for "everything CPIC publishes" (no filter).
 
     **Why a filter exists at all.** `draft --gene CYP2D6` produces 16,290 diplotype rows, 73% of them
@@ -443,12 +459,15 @@ def _selected_alleles(requested: Sequence[str], published: Sequence[str], gene: 
             f"{gene}: CPIC publishes no allele(s) {unknown}. Available: "
             f"{', '.join(sorted(written)) or '(none)'}."
         )
-    # Keep pairs with `Reference` too, where CPIC publishes that name.
-    return frozenset(wanted | {_REFERENCE_ALLELE} | ({REFERENCE_NAME} & written))
+    # Keep reference pairs such as CYP2C9 *1/*2 when only *2 was requested. Taking *1
+    # by name would also keep its variant sites in CYP2C19 and lose that gene's *38.
+    if reference is not None:
+        wanted.add(draft_name(reference) or reference)
+    return frozenset(wanted)
 
 
 #: Names recognized by the delins spelling rule.
-_REFERENCE_NAMES: frozenset[str] = frozenset({_REFERENCE_ALLELE, REFERENCE_NAME})
+_REFERENCE_NAMES: frozenset[str] = frozenset({"*1", REFERENCE_NAME})
 
 
 def _pair_in(diplotype: str, selected: frozenset[str]) -> bool:
@@ -552,8 +571,8 @@ def draft_gene(
     `alleles` restricts the draft to a set of star alleles (RM34) and is applied to **all three** tables:
     the defining variants of those alleles, their function rows, and only the diplotypes whose *both*
     halves are in the set. Filtering one table and not the others would leave a module naming alleles it
-    never defines, which is precisely what `_cross_validate_haplotype_definitions` warns about. `*1` is
-    always kept; empty means everything CPIC publishes, exactly as before.
+    never defines, which is precisely what `_cross_validate_haplotype_definitions` warns about. The unique
+    allele stating every site stays in the set. An empty filter takes everything CPIC publishes.
 
     `offline` (0.5.1, RM38) is the flag this provider simply did not have — every sibling pass took one,
     so a caller running the family under one switch had to know out of band that drafting ignored it,
@@ -658,8 +677,9 @@ def draft_gene(
     if build_warning:
         warnings.append(f"{gene}: {build_warning}")
     # Both delins spelling (RM253) and reference coverage (RM595) need the unfiltered definitions.
-    whole_gene = defining
-    selected = _selected_alleles(alleles, [a.allele for a in published], gene)
+    values_at = _site_values(defining)
+    reference_name = _reference_allele(gene, values_at, warnings) if defining else None
+    selected = _selected_alleles(alleles, [a.allele for a in published], gene, reference=reference_name)
     if selected is not None:
         # Filtered once, here, so the three tables and the drug rows all see the same set — the drug rows
         # are joined onto these same diplotypes below.
@@ -670,9 +690,14 @@ def draft_gene(
         # the notation rule below — two different findings, and the reader could not see either.
         parsable = [d for d in diplotypes if _split_diplotype(d.diplotype) is not None]
         kept_parsable = [d for d in kept if _split_diplotype(d.diplotype) is not None]
+        reason = (
+            f"including CPIC reference {draft_name(reference_name) or reference_name}"
+            if reference_name is not None
+            else "no unique CPIC reference, kept only requested alleles"
+        )
         warnings.append(
-            f"{gene}: --allele kept {len(selected)} allele(s) {sorted(selected)} (`*1` is always kept, "
-            f"and so is CPIC's `Reference` where it publishes one) — {len(kept_parsable)} of {len(parsable)} "
+            f"{gene}: --allele kept {len(selected)} allele(s) {', '.join(sorted(selected))} "
+            f"({reason}) — {len(kept_parsable)} of {len(parsable)} "
             f"diplotype(s) drafted; the rest name an allele outside the set."
         )
         diplotypes = kept
@@ -684,7 +709,12 @@ def draft_gene(
         sequences or SequenceProxy(offline=offline), offline=offline, unread=unread
     )
     haplotypes, haplotype_warnings = _haplotype_rows(
-        defining, read_window, whole_gene=whole_gene, existing_path=spec_dir / "haplotypes.csv", unread=unread
+        defining,
+        read_window,
+        values_at=values_at,
+        reference=reference_name,
+        existing_path=spec_dir / "haplotypes.csv",
+        unread=unread,
     )
     warnings.extend(haplotype_warnings)
 

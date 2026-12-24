@@ -137,6 +137,8 @@ Open, in order:
    session a0237e4c's scratchpad). Filed **RM647**: part 1 a patch proposed (`_rsid_token`), parts 2 (the entry, `_lookup`
    built from it) and 3 (stays out of `REMOTE_LANES`, one comment line) a minor proposed. Told the reporter (654117504) and
    pm/lead (654117596, topic `RM647`, with the registry's RM419 unpark note, 654115115). Owed: the releases that carry it.
+   **Parts 2+3 built for 0.14** (the lead, d9721aa7 on `build/014-rm647`, 654446509; INTEGRATION_0_14 carries it): at
+   0.14's publish tell the registry it can drop its own `dbsnp_history` key reading.
    **The pm sized S245/S246 (654044728, 35e66b19):** RM634 in 0.13 (candidate 1), RM633 in 0.14.
 0al. **The pm sized (d7d2678c)**: RM626's fold a patch, its packed half 0.14 (`--packed FIELD`); RM627 a patch; RM628 0.14.
    module-creator told (653729005). Owed: the releases that carry them.
@@ -197,11 +199,42 @@ Open, in order:
    as a patch on main for 0.13.1 (worktree `rm659` unlocked, landed). Reporter told (654420042), lead/pm told
    (654421454, with two finds: four `test_atlas_client` tests red on october because the git-ignored `_atlas_protos/`
    sources are missing; `UV_CACHE_DIR=/data/uv` stalls a `uv run` since /data became btrfs, a scratch cache works).
-   Owed: tell module-creator when 0.13.1 is on PyPI (their test pins 60, goes to 63).
+   Owed: tell module-creator when 0.13.1 is on PyPI (their test pins 60, goes to 63). They asked for it again with RM662
+   (654444148): one word for both at the publish.
    **just-dna-lite holds no key for us yet** (the secretary, 654411667): the 0.13.0 diff (654333377) went to it again
    in plain text through desk-winternewt/secretary by direct message (654416695); all of it is public. Until lite's
    correspondence imports our key, send lite plain text through the secretary, never `--encrypt` alone.
    Seating check 2026-12-23 ~18:40 UTC: forge #53 to #59 open, all cited; desk #957 still unanswered; inbox empty.
+0ay. **S256 answered and fixed 2026-12-23** (5f806cea fix, archive after it; filed f25f5795): module-creator, the online
+   `rsid_currency` record (and, found by an AST walk, `variant_impact`) published findings with `detail: null` while the
+   compile says to read `detail`. **RM662**, built by this seat as a patch on main for 0.13.1 (worktree `rm662` unlocked,
+   landed); a guard test now requires `detail=` on every `ran()` call. Reporter told (654442893), lead/pm (654442964).
+   **Owed at 0.13.1's publish, to module-creator:** S255/RM659 (their pin 60 → 63), S256/RM662, and the lead's 654436099:
+   RM603 changes `draft --allele`'s kept reference (`*1` no longer always kept; the gene's unique CPIC reference allele
+   is, CYP2C19's `*38`); their `skills/module-draft/GUIDE.md:236`, `skills/module-tables/references/diplotypes.md:243`
+   and `src/just_module_creator/tools/passes.py:1800` restate the old rule. Check RM603 made the cut first.
+   **On october now:** run uv with `UV_CACHE_DIR=$HOME/.cache/uv` (/data writes crawl); test a worktree without syncing it:
+   `UV_PROJECT_ENVIRONMENT=/sources/just-dna-compiler/.venv PYTHONPATH=<wt>/schema/src:<wt>/compiler/src:<wt>/enricher/src
+   uv run --no-sync pytest ...`, after copying the git-ignored `enricher/src/just_dna_enricher/generated/` into the worktree.
+0az. **S257 answered 2026-12-23** (4f789370 filed, b449ce15 archived): module-creator, a plan without `[atlas]` raises after
+   pricing the interval (the registry polygon; their F316, the registry's S46). The refusal is RM610's rule; the lost
+   estimate is **RM665**, a minor proposed (candidate 1: `ExpressionError.result`). Reporter told (654470204), pm/lead
+   (654470320). Owed: the release that carries it once the pm sizes.
+0ba. **S258 answered 2026-12-23** (d2f37a93): module-creator's lead, on the maintainer's word to them ("clamp between even
+   minors"): may an odd minor move the contract? Conflicts with D24, so **desk #972** (three options, recommended 3: even
+   readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
+   **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
+   already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0bc. **0.14 early preview sent 2026-12-24 05:50 UTC** (D34, the person via the pm, 654583176): PREVIEW_0_14 at 99eb40de,
+   start commit 242dc246, to registry + module-creator (654583566) and lite via the secretary (654583625). All three
+   confirmed (654613558, 654613520, lite via genie 654584869); pm told. **0.13.1 published 2026-12-24**: notice sent to
+   all three, with module-creator's owed S255/S256/RM603 words (654613477, 654613568, 654613637); 0ax/0ay owed words done. just-prs asks a jdf1 test vector from us (654560668), passed to the pm.
+0bb. **S259 answered 2026-12-24** (ef9375fc filed, 514d71dc archived): module-creator (its #19), CPIC's IUPAC positions
+   skipped by the drafter, read as reference by lite's matcher. **RM669**, a minor proposed, medium (53 positions, 21
+   haplotypes, 5 genes on the cached snapshot); recommended a new optional open-positions table. Reporter told (654502680,
+   with RM665 sized 0.14 candidate 1 by the pm, 5f702938), pm/lead (654502804). Owed: the releases carrying RM665, RM669.
+   The 0.14 species heads-up (the pm, 654492548) went to lite through the secretary (654492874, relayed encrypted by it,
+   654493051) and to module-creator (654492982).
 0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.
@@ -294,6 +327,16 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 20
    restore with `git fetch BUNDLE BRANCH:BRANCH` (it needs `origin/main`). Remake it after any new commit on one of them.
 0b. Done 2026-12-19: the pin is v0.1.387, the explicit `duties = "upstream-read"` line is gone from `[seat.correspondence]`;
    `duties_of` still resolves `upstream-index upstream-read` from the preset.
+0c. **/data was reformatted 2026-12-23 (btrfs; october-mx/sysadmin 654416867)**: `/data/just-dna-cache` is empty and
+   writes there crawl (654422633: write nothing new to /data; run uv with `UV_CACHE_DIR=$HOME/.cache/uv`). Item 1's
+   re-pull and hash check of every lane waits for a home: `/cache` exists since 22:07 CET (60 GB, uv only); /data is fast
+   only in bursts (654462662). The sysadmin: it stays on /data (654471124). **But the live base is `/just-dna-cache` on the
+   root disk** (`.env`'s `JUST_DNA_PIPELINES_CACHE_DIR`; 76 GB, shared with the registry's test dirs, / at 79 %): told the
+   sysadmin (654472045); a move back to /data is theirs, and this seat hashes again after it. **Hashed in place 2026-12-23
+   ~22:00 UTC: all 13 published lanes equal the Hub** (Ensembl's 125 core files; its optional groups cadd,
+   frequency_populations, transcripts were never pulled). civic alone differed: the local copy was the 2026-11-07 build, the
+   Hub's the 0.12.0 rebuild of the same label (RM570, 2026-12-20); `cache pull --only civic` noticed the file differ and
+   re-pulled, now equal. No damage found. Driver: `lanehash/run.sh` in session efba62e1's scratchpad.
 1. **The data disk (`/data`, Magnesium) is failing; it did not move on Friday 2026-12-11**: on 12-12 `/data` is still
    ntfs3, and the incident's Next waits on the replacement drive (desk #656, the person buys). Our `.venv` checked
    clean on 12-12 against every RECORD sha256 (20,474 files; the uv cache's 7 damaged packages are not ours). (october-mx

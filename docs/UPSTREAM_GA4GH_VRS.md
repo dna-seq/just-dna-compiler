@@ -30,6 +30,15 @@ touches it (`@ga4gh-vrs-core-dep`).
 
 ## Verdicts
 
+### `main` cef7f7f (#657, unreleased): nothing for us, measured (read 2026-12-23)
+
+`ga4gh_identify(obj, in_place="never")` no longer writes `id`/`digest` on the caller's object, and cached digests are
+reused in either mode (`ga4gh_digest`/`ga4gh_serialize` gain a keyword-only `store=False`). Our one call in `vrs.py` passes
+the default mode on a freshly normalized allele, so nothing is cached ahead of it. Measured on october: an SNV, a deletion and
+an insertion on GRCh38 chr6, each identified twice on one object, give byte-identical ids under the installed 2.3.3 and under
+trunk at cef7f7f (`ga4gh.vrs` and `ga4gh.core` loaded from the clone; probe kept in the liaison backup). The 8dc71dd entry's
+"read #657 again when it merges" is done; #704 is still open.
+
 ### `main` 8dc71dd (#699, unreleased, `2.3.3-38`): nothing for us (read 2026-12-16)
 
 `ga4gh_enref` keeps list members that are already references instead of failing on them. We import neither `ga4gh_enref` nor

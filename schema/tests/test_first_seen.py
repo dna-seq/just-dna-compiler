@@ -44,7 +44,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 _SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 
 #: The open minor accepts authored fields before the cut bumps the package versions.
-_UNCUT = "0.13.0"
+_UNCUT = "0.14.0"
 
 #: Releases that exist, plus the uncut one this work lands in. A field may not claim a version that
 #: was never published — the commonest way a hand-edited marker goes wrong is a typo'd number, and
@@ -101,6 +101,10 @@ _RELEASES: frozenset[str] = frozenset(
         "0.12.2",
         # The third patch, cut on `main` 2026-12-22; it moved the compiler and the enricher.
         "0.12.3",
+        # Cut and published 2026-12-23 (a tac minor).
+        "0.13.0",
+        # The first patch after 0.13.0, cut on `main` 2026-12-24; it moved all three packages.
+        "0.13.1",
         _UNCUT,
     }
 )

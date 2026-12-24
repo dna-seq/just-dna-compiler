@@ -890,7 +890,9 @@ and still publishes `manifest.sources`. Both of those are renames only a major m
    Since RM367 the pre-flight runs the compile's own resolution step and every check the compile asks
    (`compiler/check_paths.py` names the exceptions, asserted against both function bodies), so the
    compile's own refusals below are defensive except on the deprecated `ensembl_cache` path.
-2. **Load** `module_spec.yaml` (authority-key pre-strip), then `variants.csv` / `studies.csv` if present.
+2. **Load** `module_spec.yaml`, stripping the supplied `authority_keys` from `module:` before validation,
+   then `variants.csv` / `studies.csv` if present. The compiler keeps the validated configuration for
+   the manifest's `content_signature` (RM664).
 3. **Load `resolution.csv`** if present, through `resolution_step.read_resolution` — the reader
    `validate_spec` uses — into the **active view**: post-overlay rows, empty under `--no-resolve` (a
    row-parse error fails the compile either way). Then **verify every stored `vrs_id`** (below), and stamp
@@ -968,10 +970,14 @@ and still publishes `manifest.sources`. Both of those are renames only a major m
     identical sentence from `validate_spec` de-duplicates against it. Absence is the only thing said
     here, because the reason (never closed, closed then edited, no document at all) is already carried
     by whichever other warning applies.
-12. **Build the manifest** (`content_signature` re-read from raw disk, the resolution fields, the
+12. **Build the manifest** (`content_signature`, the resolution fields, the
     `frequency` / `gene_metrics` / `literature` / `verification` blocks, and `derived[]` — byte hashes
     of the sidecars *where they live beside the spec*, transport-only and never their identity) and
-    write `manifest.json`.
+    write `manifest.json`. For `content_signature` the compiler rereads the authored CSVs without
+    applying resolution and uses the build and variant defaults from step 2. A registry key such as
+    `namespace` therefore leaves the signature unchanged across reverse and recompile. When using
+    standalone `content_signature(spec_dir)`, supply the stripped spec. That reader takes no
+    authority keys and falls back to format defaults if the YAML fails validation.
 
 ### The VRS verify pass (0.5)
 
@@ -1321,12 +1327,12 @@ maintainer's action rather than the consumer's.
 
 **The joinability warning now reports the residue.** Every positional table is still checked for rows
 with no `chrom`+`start`, after the fill has run, and the finding is one aggregated line per table
-carrying how many rows cannot be joined by position plus *why*. Three readings: the injected table
-names the key at more than one locus (or at one the row's own allele contradicts), so the compiler
-leaves it rather than picking; nothing in the table names the key at all, which an enrich run fixes;
-or the fill **never ran** — `--no-resolve`, or a non-GRCh38 module — in which case the coordinates may
-be right there and untried. The third branch is why the check is *told* whether the join happened
-rather than inferring it: this sentence ships inside `manifest.compilation.warnings` beside
+carrying how many rows cannot be joined by position plus *why*. The report counts missing
+placements, several possible loci, alleles that rule out every candidate, conflicting authored
+cells and undecided spellings separately. The same line can carry several reasons. When the fill
+**never ran** because of `--no-resolve` or a non-GRCh38 module, the coordinates may be right
+there and untried. That is why the check is *told* whether the join happened. In particular,
+this sentence ships inside `manifest.compilation.warnings` beside
 `UNJOINABLE_PHRASE`, so asserting "the compiler looked and would not pick" about a lookup that never
 happened puts a fabricated diagnosis into a document a catalog reads. A half-coordinate (`start` with
 no `chrom`, the shape a CPIC-drafted `haplotypes.csv` carries) is counted apart, because it reads as a
@@ -1823,7 +1829,9 @@ outcome contributes no row to `meta_resolved.parquet`. The consumer evaluates th
   in `versus` and joins the terms for its own phenotype, exactly one constant and at least one locus.
   The reference has no terms and its zero selector count is expected. Any other empty join warns.
   An identity model has one outcome and joins every term of its model. Its terms leave phenotype and
-  covariate empty.
+  covariate empty. When scaffolding a local model, fill the `members` and `link` placeholders in
+  `meta.csv`. The scaffold leaves `conclusion` empty because a scored outcome cannot assert a finding.
+  A claim scaffold still requires the author to replace its `conclusion` placeholder.
 * Each local model's terms and outcomes must name one another. A zero coefficient is reserved for a
   deletion on a Catalog-bound model. Once placed, a local class equation may name each chromosome
   and start only once, including when one term was authored by rsID and another by position.
@@ -1880,11 +1888,11 @@ a column (unstated is not different), the maximal ones under this order win:
 Equal ranks are incomparable. One distinct value among the winners fills the column; two or more
 withhold it and name it in `withheld`.
 
-**What the compile writes.** Both parquets whenever the module carries `meta.csv`, after the overlay in
+**What the compile writes.** Both ordinary parquets whenever the module carries `meta.csv`, after the overlay in
 `ARTIFACT_PARQUETS`; neither is a lead table, and `meta.csv` alone does not satisfy "a module must carry
 at least one recognized table".
 
-- `meta.parquet`: one row per authored row, in authored order. Every authored cell verbatim (what
+- `meta.parquet`: one row per ordinary or scored row, in authored order. Every authored cell verbatim (what
   `reverse` writes back), the stamped `members_key`, `match_count`, `matches` (a list of
   `{member, table, key}` structs, `key` in the table's `_KEY_FIELDS` order), `replaces` (true on a row of
   two or more members stating a finding: a matching combination replaces the findings of exactly the
@@ -1898,6 +1906,25 @@ at least one recognized table".
   states, so a consumer's lookup has one answer: per axis it takes its own value where the target has
   rows for it and `none` otherwise, and with a `male` row and an `azathioprine` row the
   `(male, azathioprine)` row exists and holds both. No row for the pair means no row applies.
+
+- `meta_rules.parquet` (`META_RULES_PARQUET`, 0.14) exists only for rows stating
+  `rule_set` or `min_count`. `meta_frame(rules=True)` writes those rows in authored order with
+  the same match structs, the rule columns and their zero-based `authored_row` in the entire CSV.
+  A rule never contributes facts or row numbers to either ordinary file. A count uses the union
+  of authored variant keys before resolution. Two members can match one variant, and one rsID
+  can expand to several loci, without adding another vote.
+  For `phase=trans`, `MetaBuild.counted_alleles` supplies the list parallel to `matches`.
+  The compiler looks up the authored variant key through `resolution.usable_loci`
+  before expansion, when an rsID still identifies all its placements. It compares
+  the genotype with the reference of the compatible placements.
+  A single non-reference allele is the target. A missing reference, two non-reference
+  alleles or opposite readings of an insertion and deletion leave it null. Read the
+  allele even for a homozygote when the listed row is heterozygous. One variant can
+  meet this condition on both copies, so the distinct-count warning does not apply.
+
+A scored model stating `call_floor` adds that column to `meta.parquet`. Blank cells stay
+null. Without a stated floor the ordinary schema stays unchanged. Both commands call
+`build_meta` with the mode, resolution placements and build before any output is written.
 
 **`tradeoff` (RM327), computed and never authored.** A nullable boolean, `true` or null and never
 `false`. A per-trait judgement is a one-member row with `trait_efo_id` and a `direction`; the verdict is
@@ -1917,9 +1944,12 @@ only. A `mediator` row counts (its direction is still a benefit or a harm);
 list of the traits an allele touches, so one sign alone is null. The name is refused on every authored
 table with its own reason (`vocab.MISPLACED_COLUMN_REASONS`).
 
-**The manifest** records every member's match count as `meta_selectors` (`{row, selector, matches}`,
-in authored order) and the module's `tier_scale`. `reverse` writes `meta.csv` back from `meta.parquet`
-(the derived columns fall away) and `tier_scale` back from the manifest.
+**The manifest** records each `meta.parquet` member's match count as `meta_selectors`
+(`{row, selector, matches}`, in authored order) and the module's `tier_scale`.
+Like `meta_rows`, `row` indexes the compact ordinary file from zero. Rules contribute no
+entries. Their own `matches` in `meta_rules.parquet` identify each member. `reverse` writes `meta.csv` back from `meta.parquet`
+and `meta_rules.parquet` when present (fill the unoccupied positions with ordinary rows
+in order, then drop the derived columns) and `tier_scale` back from the manifest.
 
 **Refusals and findings.** The grammar's refusals are the model's (SCHEMAS). Three need the module and
 run in `validate` and `compile` alike: a `tier` in a module with no `tier_scale` (refused);
@@ -2156,7 +2186,7 @@ catalog_score_terms                                               ← harmonized
 sources                                                           ← the licence table
 analytic_score_references                                         ← full-score HWE summaries
 overrides                                                         ← the authored overlay (0.7)
-meta  meta_resolved                                               ← the meta-table (0.8); not lead tables
+meta  meta_resolved  meta_rules                                   ← the meta-table (0.8; meta_rules 0.14); not lead tables
 model_organisms                                                   ← the model-organism table (0.8, RM335); not a lead table
 score_references  authored_score_references                       ← usable distributions and the authored copy when withholding
 ```
@@ -2169,7 +2199,7 @@ late it sits in the tuple. What the position does govern is the order a consumer
 listing, not the hash; what keeps an already-published digest still is that the module has no such
 file at all.
 
-Thirty-five names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
+Thirty-six names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
 per table kind — which is the publisher's *is this a module* rule and what discovery probes.
 
 **The per-parquet column lists are deliberately not reproduced here.** They are derivable from the
@@ -2378,7 +2408,22 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **the overlay** — `overlay_update_unmatched`, `overlay_update_target_unreachable`,
   `overlay_answer_vindicated`, `overlay_targets_missing_table`, `overlay_rows_suppressed`
 - **the meta-table** (0.8) — `meta_selector_matches_nothing`, `meta_member_allele_ambiguous`,
-  `meta_member_drug_disagrees`
+  `meta_member_drug_disagrees`, `meta_count_unreachable` (0.14). The last says
+  `min_count=K exceeds the N distinct matched variant(s). This rule can never hold.`
+  Strict mode refuses with the same words. Both commands also refuse these authoring errors.
+
+  - `rule_rank requires rule_set`, `otherwise requires rule_set`, `rule_set requires rule_rank`,
+    `rule_set requires phenotype`. Rank starts at 1 and count at 2.
+  - `a scored row cannot state` names the rule column. `min_count requires variants members only`.
+  - `rule_set` followed by the handle and `disagrees on sex`, `disagrees on drug` or
+    `disagrees on otherwise`. An empty fallback can share a set with a stated one.
+  - `phase must be one of ['trans']`, `phase requires min_count=2`,
+    `phase requires one gene across all matches`, `phase cannot hold on MT` or
+    `phase cannot hold on Y outside PAR`.
+  - `call_floor requires multinomial_logit`, `call_floor must be within [0, 1]` or
+    `disagrees on call_floor` for two different numbers on one model, or a number on some of its
+    outcome rows and a blank on others.
+
 - **keys** (0.12) — `duplicate_row_by_spelling`
 - **verification and closure** — `verification_two_copies`, `verification_unreadable`,
   `verification_stale`, `verification_findings_recorded`, `module_not_closed`,
@@ -2462,12 +2507,32 @@ PLACEMENTS_DISAGREE_PHRASE     = "two placement sets for this one rsID"   # reso
 UNDECIDED_PHRASE               = "could not decide whether either is the same event"   # resolution.py, RM449
 ```
 
+**Licence roster (RM655).** `source_row_unused` starts with “{filename} declares N source(s)
+no table in this module uses”. `source_terms_unrecorded` starts with “{filename} has no row for
+N source(s) the module's fact tables cite”. Both give the total and up to three names in sorted
+order. Validation, compilation and the manifest use the name of the file read, `licensing.csv`
+or the deprecated `sources.csv`, even under `derived/`.
+
+**Diplotypes that need phase (RM649).** `diplotype_phase_ambiguous` retains “indistinguishable
+without phase — same unphased genotype, different conclusions” and “must withhold rather than
+pick one”. The last clause now reads “a phased consumer resolves it where the sites share one
+phase set”. The [consumer checks the calls](CONSUMING.md#choosing-between-diplotypes).
+
 **A missing haplotype reference (RM593, 0.13).** After positional fill, `validate` and `compile`
 warn once per gene and reason with `haplotype_site_without_ref`, even under `strict`. The text says
 “haplotypes that omit each site lack a reference base in the artifact”. A caller reading REF from
 a VCF has its own base. The line gives the total number of affected sites and up to three examples.
 For each, `(33 of 36)` means 33 distinct names out of 36 defined for that gene in `haplotypes.csv`
-omit the site. A site every haplotype lists needs no implied base and stays silent.
+omit the site. Only definitions from accepted rows count, even when validation reports an error
+elsewhere in the table (RM635). A withdrawn key excludes every definition that cites it, even
+when the SNP core reports the same withdrawal. A site every haplotype lists needs no implied
+base and stays silent.
+
+When the resolution file is absent, resolution is disabled or the module build prevents
+the fill, the same code says “site(s) with null ref (no fill ran)” once for the module (RM636).
+A header-only file instead gives “resolution.csv was read and holds no rows” under the same
+code. Both lines total the affected sites across genes and name the gene beside each example. An unreadable
+resolution file raises its own error and withholds this count.
 
 `resolve_positional_rows` returns `PositionalFill.ref_gaps`, mapping zero-based input row indices
 to the reason the fill left `ref` empty. “No base on the resolution row”, “several hosting loci”
@@ -2604,15 +2669,20 @@ computed per table, so no example is invented here:
 a VCF whose ID column is empty matches none of them. {detail}.{partial_note}
 ```
 
-`{detail}` is one of exactly three sentences, and the distinction between them is the whole point —
-*not consulted*, *consulted and found nothing*, and *consulted and refused to guess* are three
-different situations a consumer must not collapse:
+`{detail}` distinguishes a skipped lookup, a missing placement and a placement the fill withheld.
+A skipped lookup says `the resolution table was not consulted for this table — see the skip
+reported above` or `resolution.csv names N of them and was not consulted for this table — …`.
+Otherwise the line gives the count for each reason present, separated by semicolons (RM632).
 
-- `the resolution table was not consulted for this table — see the skip reported above` (or
-  `resolution.csv names N of them and was not consulted for this table — …`);
-- ``no resolution.csv row places them — run `just-dna-enricher enrich` first``;
-- `resolution.csv names N of them, but at more than one locus or at one the row's own allele
-  contradicts, so the compiler leaves them unplaced rather than picking`.
+- “no resolution.csv row places them” includes a chromosome without the start needed for a join.
+- “at more than one locus” explains why the compiler leaves the rows unplaced “rather than picking”.
+- “the row's own allele contradicts every candidate locus” means the hosting filter ruled them all out.
+- “the authored identity differs from the placement” identifies a conflicting cell.
+- “spelling recorded as undecided” leaves open whether the spellings describe one event.
+
+The last two clauses show up to three comma-separated examples in the form
+`{key}: authored {field}={value}, placement {chrom}:{start}`. The separate half-coordinate
+note only counts incomplete positions.
 
 **Rows that name no variant at all** (no `rsid` and no `chrom`+`start`; only `heteroplasmy.csv` can hold
 one, since its identity columns are optional) are counted apart since RM491 (S170), because neither

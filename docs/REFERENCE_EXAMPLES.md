@@ -670,6 +670,20 @@ reference class (`blue`) leaves it empty. The insertion rs312262906 states `ref`
 that is one of them. The README records how each counted allele was put on the forward strand, which published
 predictions the numbers reproduce, and why the skin model is absent: its parameters are not published.
 
+## 16. Hart 2013 eye and skin colour
+
+[`hart_2013`](../reference_examples/hart_2013) encodes the
+[Hart trial](probes/RM587_HART_2013.md) with three rule sets. The eye set tries a
+colour, then a refinement, then the root exclusion. It follows Figure 2 where the text
+disagrees. Two colours at the same rank remain a conflict. For skin, light precedes
+not dark (two of five homozygotes), while not light is independent. Putting them
+all in one set would suppress a possible second answer.
+
+The strict compile and round trip preserve the rules. The compiled answers agree
+with the direct tree on every complete biallelic genotype. For partial calls, every
+answer given holds for every completion. These checks establish the translation,
+not the model's predictive accuracy. The paper leaves commercial use unsettled.
+
 ## The meta-table (0.8): APOE alleles, KL-VS × ε4 and the legacy tier
 
 Built for real as [`reference_examples/apoe_klvs_meta/`](../reference_examples/apoe_klvs_meta), from the
