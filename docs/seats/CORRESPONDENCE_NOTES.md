@@ -225,6 +225,10 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0be. **S262 and S263 answered 2026-12-24** (047dbafc): S262, just-prs's lead found the HIrisPlex README's eye blue
+   0.858156 is 0.858155 by its intercepts; fixed in the README (131 tests of the example pass). S263 (forge #62), a
+   heritability figure may be a limit: a `bound` column added to RM648. just-prs, pm and lead told. lite fixed its rsID
+   join to require ref (its ba67ff3), the fault the preview page warned of.
 0bd. **S260 and S261 answered 2026-12-24** (aca863d6 filed, ddc5f2ed answered and archived): the curators' forge issues
    #60 and #61 (antonkulaga's seat). S260, a heritability table: already **RM648** (0.16), three new facts added to it.
    S261, an uncarried spec-dir file passes silently: **RM678**, a patch proposed (an info roster, not a warning). Forge
