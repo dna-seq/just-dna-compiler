@@ -184,7 +184,7 @@ from just_dna_compiler.compiler.validate import (
     _overlay_targets_missing,
     _validate_spec,
 )
-from just_dna_compiler.compiler.variant_checks import restamp_for_build
+from just_dna_compiler.compiler.variant_checks import _check_variant_contigs, restamp_for_build
 from just_dna_compiler.compiler.vrs_checks import _vrs_coverage
 from just_dna_compiler.compiler.vrs_columns import VrsIds, with_vrs_columns
 from just_dna_compiler.models import ClosureResult, CompilationResult, _Stat
@@ -542,10 +542,16 @@ def compile_module(
         if post_errors:
             return CompilationResult(success=False, errors=post_errors, warnings=all_warnings)
 
+    contig_errors = _check_variant_contigs(variants, config.genome_build)
+    if contig_errors:
+        return CompilationResult(success=False, errors=contig_errors, warnings=all_warnings)
+
     # The non-diploid guardrail where `chrom` is final for every row; the pre-flight asks it there too,
     # and the sentences are identical, so the message-dedup collapses them.
     all_warnings.extend(
-        w for w in ploidy_after_resolution(variants, config.genome_build) if w not in all_warnings
+        w
+        for w in ploidy_after_resolution(variants, config.genome_build, species=config.species)
+        if w not in all_warnings
     )
 
     # Outcome axis (orthogonal to the requested `resolution_mode` policy, Principle 5): did every

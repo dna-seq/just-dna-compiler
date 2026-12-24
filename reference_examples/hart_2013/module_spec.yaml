@@ -5,3 +5,4 @@ module:
   report_title: Eight pigmentation markers
   description: Hart et al. (PMID 23771755), using the eye branches in Figure 2. Tied rules can give conflicting labels.
 genome_build: GRCh38
+species: 9606

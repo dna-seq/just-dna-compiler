@@ -356,7 +356,7 @@ sequence, no network and no provisioned asset:
   points at `just-dna-enricher hint recover` — that is the whole diagnosis, and it costs a dict lookup.
 - **a contig only one build names.** The 25 primary contigs are spelled identically in both builds, so
   this is entirely about unplaced scaffolds: `GL000209.1` is GRCh37's and `KI270728.1` is GRCh38's.
-  `variants.csv` refuses either at the model (its `chrom` vocabulary is 1-22/X/Y/MT and always was —
+  `variants.csv` refuses either at the model (neither scaffold belongs to the assembly contig vocabulary —
   what 0.6 added there is that the *rejection* names the build); this reaches `studies.csv`, the PGx
   tables, `heteroplasmy.csv` and the injected `resolution.csv`, none of which validate the contig.
 
@@ -2284,15 +2284,26 @@ the concrete form of the standing rule: never derive an emitted row or a manifes
 
 ## Warning texts a consumer keys on
 
-### Species and assembly (0.14, RM652)
+### Species and assembly (0.14, RM652 and RM666)
 
 Validate and compile use the same checks before creating the output directory. The format
 matches the stored `genome_build` exactly, including the default `GRCh38`. Knowing a build's
-species does not extend resolution beyond GRCh38.
+species does not extend resolution beyond GRCh38. The scaffold writes both `species: 9606`
+and `genome_build: GRCh38`. Change both for another organism.
+
+The row validator accepts the union of [known contigs](SCHEMAS.md#module-species-014-rm652).
+Validate and compile check the authored and resolved `variants.csv` rows against the module's
+assembly. Human and unlisted builds retain the same refusal, for example
+`chrom must be one of 1-22, X, Y, MT, got: '30'`. A known animal assembly gives its name,
+for example `chrom must be a contig of 'ARS-UCD2.0', got: '30'`. Other tables keep their
+existing rules. The human MT and Y ploidy warnings are withheld for a non-human taxon
+stated in the spec or identified by its assembly.
 
 | Finding | Pinned fragment | Effect in both modes |
 |---|---|---|
-| `unknown_genome_build` | “unknown genome_build” | Warn once and list the known spellings, even with a stated species. Check for a typo. A real unlisted assembly can still compile under `strict`. |
+| `missing_species` | “missing species” | Suggest a line such as `species: 9615` for CanFam3.1. No id is written for the author. |
+| `missing_genome_build` | “missing genome_build” | Suggest `genome_build: GRCh38`. The default applies until the author states a build. |
+| `unknown_genome_build` | “unknown genome_build” | Warn once with the number of known spellings and examples, even with a stated species. Check for a typo. A real unlisted assembly can still compile under `strict`. |
 | Conflicting taxon | “disagrees with genome_build” | Refuse a stated `species` that differs from the assembly's taxon. The message gives both ids. |
 | Label alone | “species_name requires species” | Refuse at load. A build inference cannot supply the author's missing id. |
 
@@ -2381,7 +2392,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **spec directory / `module_spec.yaml`** — `table_file_misplaced`, `table_file_near_miss`,
   `sidecar_spelling_deprecated`, `module_version_coerced`, `panel_block_deprecated`,
   `panel_unmatched_not_requested`, `panel_unmatched_has_rows`, `log_file_not_shipped`
-- **coordinates and the build** — `unknown_genome_build`, `non_grch38_variant_keys`, `contig_ploidy_undecidable`,
+- **coordinates and the build** — `missing_species`, `missing_genome_build`, `unknown_genome_build`, `non_grch38_variant_keys`, `contig_ploidy_undecidable`,
   `contig_ploidy_mismatch`
 - **resolution** — `resolution_disabled`, `resolution_not_injected`, `resolution_skipped_cross_build`,
   `positional_identity_contradicted`, `positional_rows_unjoinable`, `rsid_unresolved`,

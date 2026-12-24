@@ -225,6 +225,8 @@ def content_signature(
       version, namespace, title, colour) is excluded, so a metadata edit or a registry strip does not
       change it. The assembly and a stated `species` are part of what the rows *mean*. Omit an
       unstated taxon even when the build identifies it, preserving every earlier signature.
+      Explicit human (9606) is equivalent to omission too. Never consult a growing assembly
+      table to decide which statements a stable content identity includes.
       The display label `species_name` never contributes.
     - **Normalized** — each row is `model_dump(mode="json", exclude_none=True)`, so CSV reformatting
       (whitespace, quoting, column reorder, cell canonicalization like `1.00`→`1.0`) and additive
@@ -293,7 +295,7 @@ def content_signature(
         # had — see the `genome_build` bullet above for why this is the existing omit-the-default
         # normalization rather than an exception to it.
         listing.append({"genome_build": genome_build})
-    if species is not None:
+    if species is not None and species != 9606:
         listing.append({"species": species})
     canonical = json.dumps(listing, sort_keys=True, separators=(",", ":"))
     return sha256_bytes(canonical.encode("utf-8"))

@@ -279,9 +279,11 @@ def identity_after_resolution(variants: list[VariantRow], genome_build: str) -> 
     return [f"post-resolution: {e}" for e in [*cross_errors, *build_errors]]
 
 
-def ploidy_after_resolution(variants: list[VariantRow], genome_build: str) -> list[str]:
+def ploidy_after_resolution(
+    variants: list[VariantRow], genome_build: str, *, species: int | None = None
+) -> list[str]:
     """The non-diploid guardrail where `chrom` is final — an rsID-authored MT or Y row has one only now."""
-    return _check_contig_ploidy(variants, genome_build)
+    return _check_contig_ploidy(variants, genome_build, species=species)
 
 
 def _resolution_misses(

@@ -16,7 +16,7 @@ from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.keys import KeyVariant, key_variant
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
-from just_dna_format.manifest import ASSEMBLY_TAXA, PanelProvenance
+from just_dna_format.manifest import PanelProvenance
 from just_dna_format.meta import MetaRow
 from just_dna_format.overrides import (
     LOSSY_OVERLAY_TABLES,
@@ -32,7 +32,7 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import RESERVED_FLAGS, StudyRow, VariantRow
-from just_dna_format.spelling import distinct_spellings, gene_key
+from just_dna_format.spelling import ASSEMBLIES, distinct_spellings, gene_key
 from pydantic import BaseModel
 
 from just_dna_compiler.compiler.allele_checks import (
@@ -134,6 +134,7 @@ from just_dna_compiler.compiler.variant_checks import (
     _check_build_coordinates,
     _check_conclusion_genotypes,
     _check_contig_ploidy,
+    _check_variant_contigs,
     _CoordinateTable,
     _cross_validate_variants,
     restamp_for_build,
@@ -452,13 +453,31 @@ def _validate_spec(
     # problem it can rather than stopping at the first, so the rows still have to be loaded somehow.
     declared_build = config.genome_build if config else DEFAULT_GENOME_BUILD
     if config is not None:
-        taxon = ASSEMBLY_TAXA.get(declared_build)
+        assembly = ASSEMBLIES.get(declared_build)
+        taxon = assembly.taxon if assembly is not None else None
+        if config.species is None:
+            example = taxon if taxon is not None else 9606
+            all_warnings.append(
+                CodedWarning(
+                    "missing_species",
+                    f"module_spec.yaml: missing species. Add 'species: {example}' "
+                    "or the NCBI taxon id for your organism.",
+                )
+            )
+        if "genome_build" not in config.model_fields_set:
+            all_warnings.append(
+                CodedWarning(
+                    "missing_genome_build",
+                    f"module_spec.yaml: missing genome_build. Add 'genome_build: {declared_build}' "
+                    "or the assembly used for your coordinates.",
+                )
+            )
         if taxon is None:
             all_warnings.append(
                 CodedWarning(
                     "unknown_genome_build",
                     f"module_spec.yaml: unknown genome_build {declared_build!r}. "
-                    f"Known spellings ({len(ASSEMBLY_TAXA)}): {', '.join(sorted(ASSEMBLY_TAXA))}. "
+                    f"Known spellings ({len(ASSEMBLIES)}): {_examples(sorted(ASSEMBLIES))}. "
                     "Check the spelling. The format cannot verify the species for this build.",
                 )
             )
@@ -483,6 +502,7 @@ def _validate_spec(
             variants_path, VariantRow, "variants.csv", genome_build=declared_build
         )
         all_errors.extend(var_errors)
+        all_errors.extend(_check_variant_contigs(variants, declared_build))
         all_warnings.extend(var_warnings)
         if var_errors or not variants:
             not_fully_read.add("variants.csv")
@@ -1137,6 +1157,9 @@ def _validate_spec(
         all_errors.extend(resolved.refusals)
         all_warnings.extend(w for w in resolved.warnings if w not in all_warnings)
         resolved_variants = resolved.variants
+        all_errors.extend(
+            e for e in _check_variant_contigs(resolved_variants, declared_build) if e not in all_errors
+        )
     # `strict`'s aggregate over the rows resolution left unplaced — under `--no-resolve` and on a
     # non-GRCh38 build too, where the compile refuses them and this pass used to say valid.
     if strict and variants and not legacy_resolves and not resolution_unread:
@@ -1324,13 +1347,16 @@ def _validate_spec(
         # see produces the same string twice, which compile de-duplicates.
         # `config` is None when the spec itself failed to load; default rather than crash, since
         # the point of `validate` is to report every problem it can, not to stop at the first.
-        all_warnings.extend(_check_contig_ploidy(variants, config.genome_build if config else "GRCh38"))
+        species = config.species if config else None
+        all_warnings.extend(_check_contig_ploidy(variants, declared_build, species=species))
         # And the resolved rows' answers, which the compile asks after resolution (RM367): ploidy on the
         # `chrom` resolution filled, and the identity checks an expansion can break. A post-resolution
         # error restating one the authored rows already drew (resolution changed nothing at that row) is
         # not listed twice; every other one is, whatever else this pass found.
         all_warnings.extend(
-            w for w in ploidy_after_resolution(resolved_variants, declared_build) if w not in all_warnings
+            w
+            for w in ploidy_after_resolution(resolved_variants, declared_build, species=species)
+            if w not in all_warnings
         )
         if resolution_ran:
             all_errors.extend(

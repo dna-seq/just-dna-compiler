@@ -181,7 +181,7 @@ class TestChromRejectionNamesTheBuild:
 
     def test_an_ordinary_typo_keeps_the_plain_message(self) -> None:
         with pytest.raises(ValueError, match="chrom must be one of") as excinfo:
-            self._row("23")
+            self._row("39")
         assert "top-level sequence" not in str(excinfo.value)
 
 

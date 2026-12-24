@@ -41,13 +41,21 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
-## 2026-12-23 — RM652: a module can state its species and an unknown build warns (a minor, for 0.14)
+## 2026-12-23 — RM666: variants can name their assembly's chromosomes (a minor, for 0.14)
+
+Dog, cat, cattle, horse and mouse modules accept the contigs recorded for their assembly.
+Validate and compile check the same set before writing anything. A dog row on chromosome
+30 and a cat row on A1 now round-trip. Human and unknown builds keep the human limit.
+
+## 2026-12-23 — RM652: a module can state its species and readers recognize legacy human modules (a minor, for 0.14)
 
 Authors can give an NCBI taxon id in `species` and a display label in `species_name`.
 Validate and compile refuse an id that disagrees with a known assembly. An unknown spelling
-warns in both modes. The manifest and reverse preserve each stated value and omit absent
-keys. Only the id enters `content_signature`. Readers can ask `manifest.module_species`
-for the taxon and tell an author's statement from an assembly inference or an unknown answer.
+or an omitted species or build warns in both modes. The scaffold and reference examples
+state both keys. The manifest and reverse preserve the stated species and label.
+Only a stated id other than 9606 enters `content_signature`. Readers ask `manifest.module_species`
+for the stated id, the human default for an absent or pre-0.14 compiler stamp, the assembly's
+taxon or an unknown answer, in that order.
 
 ## 2026-12-23 — RM587: selector counts join the ordinary meta rows even among rules (a minor, for 0.14)
 

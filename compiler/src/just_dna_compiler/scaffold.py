@@ -175,6 +175,9 @@ def module_spec_template(*, name: str | None = None) -> str:
     spec: dict[str, object] = {}
     for field_name in ModuleSpecConfig.model_fields:
         category = field_category(ModuleSpecConfig, field_name)
+        if field_name == "species":
+            spec[field_name] = 9606
+            continue
         if category == "optional":
             continue
         annotation = ModuleSpecConfig.model_fields[field_name].annotation

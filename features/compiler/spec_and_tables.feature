@@ -300,7 +300,23 @@ Feature: The spec directory and the cells inside it
   # anchor: _validate_spec
   @code:unknown_genome_build @actionable @both_modes
   Scenario: the format has no taxon for this assembly spelling
-    Given a module on CanFam3.1 with or without a stated species
+    Given a module on an unlisted assembly with or without a stated species
     When the author validates or compiles it in either mode
     Then a warning says "unknown genome_build" and lists the known spellings
     And the unfamiliar spelling alone never prevents compilation
+
+  # source: compiler/src/just_dna_compiler/compiler/validate.py
+  # anchor: _validate_spec
+  @code:missing_species @actionable @both_modes
+  Scenario: the author omitted the taxon
+    Given a module with no species statement
+    When the author validates or compiles it in either mode
+    Then a warning says "missing species" and shows the line to add
+
+  # source: compiler/src/just_dna_compiler/compiler/validate.py
+  # anchor: _validate_spec
+  @code:missing_genome_build @actionable @both_modes
+  Scenario: the author omitted the assembly
+    Given a module relying on the default genome build
+    When the author validates or compiles it in either mode
+    Then a warning says "missing genome_build" and shows the line to add

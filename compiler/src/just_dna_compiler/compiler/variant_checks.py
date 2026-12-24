@@ -9,6 +9,7 @@ from just_dna_format.base import ConclusionRegisters, derive_variant_key
 from just_dna_format.findings import CodedWarning
 from just_dna_format.keys import RowKey, row_key
 from just_dna_format.spec import VariantRow
+from just_dna_format.spelling import ASSEMBLIES, VALID_CHROMOSOMES
 from just_dna_format.vrs import (
     builds_containing_position,
     contig_length,
@@ -238,7 +239,18 @@ def restamp_for_build(variants: list[VariantRow], genome_build: str) -> list[str
     ]
 
 
-def _check_contig_ploidy(variants: list[VariantRow], genome_build: str = "GRCh38") -> list[str]:
+def _check_variant_contigs(variants: list[VariantRow], genome_build: str) -> list[str]:
+    """Only variants.csv has a closed chromosome vocabulary. Unknown builds keep the human limit."""
+    assembly = ASSEMBLIES.get(genome_build)
+    allowed = assembly.contigs if assembly is not None else VALID_CHROMOSOMES
+    invalid = sorted({v.chrom for v in variants if v.chrom is not None and v.chrom not in allowed})
+    requirement = "one of 1-22, X, Y, MT" if allowed == VALID_CHROMOSOMES else f"a contig of {genome_build!r}"
+    return [f"variants.csv: chrom must be {requirement}, got: {chrom!r}" for chrom in invalid]
+
+
+def _check_contig_ploidy(
+    variants: list[VariantRow], genome_build: str = "GRCh38", *, species: int | None = None
+) -> list[str]:
     """Non-diploid guardrail (ROADMAP 0.3 item 5b): MT and Y against a two-allele genotype.
 
     **Run where `chrom` is final — after resolution, not before.** It used to live inside
@@ -265,6 +277,11 @@ def _check_contig_ploidy(variants: list[VariantRow], genome_build: str = "GRCh38
     reported rather than either asserted or swallowed — the same shape as the `absent` rsID message,
     which names both readings and commits to neither.
     """
+    assembly = ASSEMBLIES.get(genome_build)
+    if species is None and assembly is not None:
+        species = assembly.taxon
+    if species is not None and species != 9606:
+        return []
     warnings: list[str] = []
     for row in variants:
         if row.chrom not in {"MT", "Y"} or not ("/" in row.genotype or "|" in row.genotype):
