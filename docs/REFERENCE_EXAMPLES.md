@@ -707,9 +707,10 @@ rs851828354,32,4533621,G,T,T/T,neutral,"Two copies of the FGF5 Cys95Phe allele �
 `compile → reverse → compile` holds `artifact.digest` and `content_signature`, and the reversed spec keeps
 `species`, `species_name` and `genome_build`. `module_species(manifest)` answers `9615` with
 `source="stated"`; a consumer asks that function rather than reading the keys. Every enricher pass whose
-coverage is human refuses the module before reading anything else (`… cannot use <source> for stated
-species 9615.`), `enrich` declines its human links and writes nothing, and `literature` runs, since a
-paper is identified by its citation. The README records why the residue is 95 on `NP_001041594.1` and 97
+coverage is human refuses the module before reading anything else, with `<command> (<pass>) cannot use
+<source> for stated species 9615.`, and writes nothing. `enrich` declines its human links and writes
+nothing, and `literature` is the one pass not gated on species, since a paper is identified by its
+citation. The README records why the residue is 95 on `NP_001041594.1` and 97
 on Ensembl's protein, what each abstract does and does not say, and that OMIA names no licence.
 
 ## The meta-table (0.8): APOE alleles, KL-VS × ε4 and the legacy tier

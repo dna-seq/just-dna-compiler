@@ -43,14 +43,16 @@ against a copy, it declines (below) and writes nothing.
 - **The species travels as stated.** `manifest.json` carries `species: 9615` and `species_name` at its
   top level beside `genome_build`, reverse writes both back into `module_spec.yaml`, and
   `module_species(manifest)` answers `species=9615, source="stated"`. A consumer asks that function
-  rather than reading the keys (INTEGRATION_0_14).
+  rather than reading the keys ([INTEGRATION_0_14](../../docs/INTEGRATION_0_14.md)).
 - **A chromosome above 22 is a place on this assembly.** `32` is in `ROS_Cfam_1.0`'s contig set and in
   no human assembly's, and it survives compile and reverse unchanged.
 - **The human-only passes refuse.** Every pass whose declared coverage (`PASS_SPECIES`) is human refuses
-  before it reads anything else, with `<command> cannot use <source> for stated species 9615.` (the
-  CLI prefixes `REFUSED: `), and writes nothing. `enrich` declines its human links instead, exits 0 and
-  writes nothing. `literature` is the one pass that runs: a paper is identified by its citation, not by
-  the organism studied.
+  before it reads anything else, with `<command> (<pass>) cannot use <source> for stated species 9615.`
+  (for example `gene-metrics (enrich_gene_metrics) cannot use gnomAD for stated species 9615.`; the CLI
+  prefixes `REFUSED: `), and writes nothing. `enrich` declines its human links instead, exits 0 and
+  writes nothing. `literature` is the one pass not gated on species, since a paper is identified by its
+  citation and not by the organism studied. Offline it accepts the module and records its citation
+  checks as skipped, for want of a PubMed snapshot.
 
 `compiler/tests/test_fgf5_dog_example.py` and `enricher/tests/test_fgf5_dog_example_refusals.py` hold
 each of these.
@@ -63,8 +65,10 @@ Nothing in the code needed a change. Two things are worth knowing when authoring
    row with an rsID. The id is the one OMIA lists. The enricher's rsID checks are human-only and refuse, so nothing in this workspace verifies the id
    against the coordinate. The authored coordinate is the claim a consumer can check.
 2. **OMIA names no licence.** Its pages carry a University of Sydney copyright notice and a citation
-   request, and nothing else. The licence row therefore leaves the terms blank, which warns and never
-   gates, and records the citation OMIA asks for.
+   request on the pages read here; the footer's University disclaimer page was not read. The licence row
+   therefore leaves the terms blank and records the citation OMIA asks for. Blank terms never gate: the
+   compile passes under `--strict`, and the manifest lists the source under
+   `sources.unknown_terms_sources` with `commercial_use` unknown.
 
 ## Sources, and how each was checked
 
@@ -79,6 +83,7 @@ citation page were read the same day.
 | coordinates, rsID, residue | OMIA, Online Mendelian Inheritance in Animals, 000439-9615 | doi:10.25910/2AMR-PV70 |
 
 Housley and Venta's abstract describes the Cys-to-Phe change in a highly conserved region of FGF5 and
-its association with hair length across 218 dogs from 16 breeds; it gives no residue number, which is
+its association with hair length across 218 dogs from 16 breeds (three fixed for long hair, eight for
+short hair, five segregating); it gives no residue number, which is
 why the residue is OMIA's. Cadieu et al.'s abstract names FGF5 as one of three genes behind most coat
 phenotypes in purebred dogs, not this variant, and its study row says so.

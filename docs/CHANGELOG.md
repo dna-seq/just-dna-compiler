@@ -49,7 +49,8 @@ ROS_Cfam_1.0`) with one real variant above chromosome 22: FGF5 Cys95Phe, `rs8518
 (PROPOSAL_0_14 § 12, D31). It compiles under `--strict` without a `resolution.csv`, and
 `compile → reverse → compile` holds `artifact.digest` and `content_signature`.
 `module_species` reads 9615 as stated. Every human-only enricher pass refuses it and writes
-nothing, `enrich` declines its human links, and `literature` still runs.
+nothing, `enrich` declines its human links, and `literature`, the one pass not gated on
+species, accepts it.
 `compiler/tests/test_fgf5_dog_example.py` and `enricher/tests/test_fgf5_dog_example_refusals.py`
 hold this. The refusal sweep's roster comes from `PASS_SPECIES`, not a hand list. Two
 corpus tests no longer assume every example is human: each example's `species` must now be

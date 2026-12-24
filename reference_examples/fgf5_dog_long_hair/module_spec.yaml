@@ -3,7 +3,7 @@ module:
   name: fgf5_dog_long_hair
   title: FGF5 long hair in the domestic dog
   description: >-
-    The FGF5 Cys95Phe missense variant behind long hair in many dog breeds, authored on
+    The FGF5 Cys95Phe missense variant, associated with long hair across dog breeds, authored on
     ROS_Cfam_1.0 coordinates on chromosome 32. The proof module for the species block: a
     non-human species stated as a taxon id, on an assembly of that species.
   report_title: FGF5 long hair (dog)
