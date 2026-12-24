@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 04:42 UTC; previously 2026-12-24 04:30 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 04:50 UTC; previously 2026-12-24 04:42 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -24,11 +24,13 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
     names `provenance.json`; recheck after A, else narrow the assertion to warnings about the subdirectory's files.
     Then accept and land; merge the three RM652 CHANGELOG entries into one.
   - **014-rm667** r4 reviewed (`review-014-rm667-r4.md`: 33 civic tests red on fixtures, the drafter's guard lost,
-    two fail-closed gaps). **r5 running** (rulings `items014/item-rm667-r5.md`, out `codex-out/014-rm667-r5`).
+    two fail-closed gaps). **r5 running** (rulings `items014/item-rm667-r5.md`, out `codex-out/014-rm667-r5`); the review grew after launch
+    (its addendum: `test_builder_error_families`, the near-miss hint, an INTEGRATION clause): check them at the read.
     Known red `test_verification_record` is rm652's. Lands after rm652.
-  - **014-rm533** r4 (c15f3c8b) and r5 = RM673 (1148f248) committed, read. Opus review of both running →
-    `review-014-rm533-r45.md` (the lead's own doubts sent to it: enrich imports compiler privates, the enrich check
-    skips off GRCh38, its non-strict finding is only logged).
+  - **014-rm533** r4 + r5 (RM673) reviewed (`review-014-rm533-r45.md`: no defect in the module; F1 public step,
+    F3 result field, F4 one text, F5 gate order, Q1 split). **r6 running** (`items014/item-rm533-r6.md`, out
+    `codex-out/014-rm533-r6`). The pm's ship condition (82 rows at 18 rsIDs, 654538822): the builder reproduced it in
+    r4; the r6 review must re-measure it before landing.
   - **014-rm496** r4 committed (a0bec906; the builder's test-only CHANGELOG entry dropped); touched tests green
     outside the sandbox. → acceptance queue.
   - **014-rm609** r3 committed (dbe5bbf0, read; rulings in `items014/item-rm609-r3.md`). Touched tests green (600 passed) → acceptance queue.
