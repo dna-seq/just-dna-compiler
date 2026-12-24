@@ -450,3 +450,15 @@ accepted cost. Asked by S258 (just-module-creator's lead); just-dna-registry wit
 minors contract-stable with a CI check against the even tag (option 1, moving D24's fixes a release later), and even
 readers taught to tolerate the next odd minor's optional fields and members (option 3, the seat's recommendation; a
 feature of its own, and readers lose the strict guard against a misspelled field).
+
+## D34 — 0.14's consumers get an early preview page now, before the last planned merge (2026-12-24)
+
+The person, in the pm's session: "I assume rm673 doesn't change integration path much, so it's a good time to give all
+concerned parties below (-registry -creator -lite) a doc to build preview branches." So `docs/PREVIEW_0_14.md`
+goes to the three by the correspondence seat today, naming what is on the `0.14` branch, what is built and in review, and
+what is not built, each with the commit to install. Reports go through the pm's triage until the cut, as D25 says.
+
+It amends D25 for 0.14 only: the preview opens before the last planned feature merges. The INTEGRATION file keeps its
+deadline and is sent then as the complete note, and the page is removed at the cut. Why: the three meet the species
+change (D31) whatever else lands, and it is theirs to build for. Rejected: waiting for the last merge, which holds the
+consumers' work behind items they do not touch.

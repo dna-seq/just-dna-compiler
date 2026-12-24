@@ -4230,7 +4230,7 @@ of `compare_placements` shares, so it gets its own measurement over the whole sn
 
 ## RM675 — an `overrides.csv` row naming a table deliberately outside the overlay gets the generic "must be one of" refusal
 
-**Severity** low · **Status** open — **a minor, unsized: for the pm** (a new public registry; found by the review of RM609's round 2, filed by the lead 2026-12-24) · **Owner** format (`just_dna_format.overrides`) · *related* RM609, `@specific-rejection`, `@overlay-not-inside`
+**Severity** low · **Status** open — **a minor, decided: 0.15** (sized by the pm 2026-12-24: the fix minor, nothing waits on it; a new public registry; found by the review of RM609's round 2, filed by the lead 2026-12-24) · **Owner** format (`just_dna_format.overrides`) · *related* RM609, `@specific-rejection`, `@overlay-not-inside`
 
 **What is wrong.** Three derived tables are kept out of `OVERRIDABLE_TABLES` on purpose: `clin_sig_authority_calls.csv`,
 `ld_pairs.csv` and, from RM609's round 2 on the `0.14` branch, `gwas_summary_stats.csv`. Each has its reason, but only in
