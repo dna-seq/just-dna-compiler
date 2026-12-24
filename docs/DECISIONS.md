@@ -474,3 +474,16 @@ should not wait on a desk round trip, while the person keeps a window to edit or
 with no draft (#957's option 1), asking for each reply with nothing posted on silence (option 2), and posting nothing on
 GitHub (option 3, #957's old default). A new issue the seat files in another repository is not covered: it still waits
 for the person's word.
+
+## D36 — 0.14's branches merge untested, then one full suite over the whole (2026-12-24)
+
+The person, in the pm's session, on hearing that the one-at-a-time acceptance queue is most of what holds 0.14: "we need
+to drop testing after each branch. Merge all, no tests -> then full suite + fixes of the problems found." So every built
+0.14 branch merges into `0.14` at once, with no acceptance and no touched-test run of its own; one full suite and
+acceptance then runs over the merged branch, and what it finds is fixed there. As the pm reads it, an item still to be
+built lands the same way and is covered by the next full run.
+
+It is for 0.14 only. What stands before the publish does not move (D32): two review rounds over the whole branch, and a
+green acceptance, sweep, CI and publish gates on the merged cut. Cost, accepted: until the first full run is green the
+tip of `0.14` is untested, and a red is harder to trace to its branch. Rejected: one acceptance per branch (1.5 to 2
+hours each, most red the first time), and the pm's proposal of the same hour, two batches after the species branches.
