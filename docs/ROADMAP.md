@@ -3037,15 +3037,22 @@ is dropped, a trait is the exact id, haplotype/interaction and unlinked associat
 `--max-p` reads the mantissa/exponent pair, `--max-variants` (200) refuses before any write. Provider
 `DRAFT_PROVIDERS["gwas_catalog"]`, `match_on=("rsid",)`. The handed set is every drawn rsID the module now names,
 already-present ones included (not only the ones stubbed this run), so a pass that failed after the stubs committed is
-asked again on the next run. **Built against RM607's interface as PT2 § 1 states it**, behind one seam
-(`open_gwas_lane` / `GwasLane`): `data/associations.parquet` (v2 columns, one row per association and `linked_rsid`,
-`multi_snp_haplotype`, `snp_interaction`, `efo_traits`, the p-value pair, `groups`) and `data/genomic-contexts.parquet`
-(`rs_id, gene, is_intergenic, is_closest_gene`); at the merge the seam and `GwasLane.pass_client` point at RM607's
-reader. Tests: `enricher/tests/test_gwas_draft.py` on a lane cut to those columns.
+asked again on the next run. **Built against RM607's interface as PT2 § 1 states it**, behind a stand-in seam,
+and **wired onto RM607's lane at the merge (2026-12-24)**: the seam (`open_gwas_lane`, `GwasLane`, its parquet
+reader and its pass client) is deleted. The draft opens the lane with `gwas_catalog.open_gwas_catalog` (a lane the
+reader refuses raises `GwasDraftError` with its reason, before any write) and reads it through `read_gene_contexts`
+and three readers added beside RM607's for this caller: `read_rsid_contexts`, `read_association_links` and
+`read_trait_association_links`, every link row of each association an rsID or a trait matches, so the haplotype and
+unlinked rules see an association's other SNPs. The effects are `enrich_gwas(offline=True, gwas_catalog_cache=<the
+lane's directory>, rsids=…)`, a new keyword so `--lane` reaches the pass; a pass that skips because the lane could
+not answer it is `effects_error`, like one that raises. One change of behaviour: the pass now reads after the stubs
+commit, where the seam's client was read before them; every read the draft makes still precedes the first write.
+Tests: `enricher/tests/test_gwas_draft.py`, its lane built by RM607's builder from a release folder in the export's
+schema, and one test on RM607's real slice that `draft-gwas --gene HFE` writes the rows `gwas --offline` writes alone.
 
-**Residuals** — to file: the "no rsID link" count PT2 § 2 requires reads rows with a null `linked_rsid`, which RM607's
-draft builder drops at build, so until RM607 keeps them the count reads zero; to file: `GwasLane.pass_client` is a
-second reader of the association payload beside RM607's, to be removed at the merge.
+**Residuals** — none open. The "no rsID link" count reads RM607's null-`linked_rsid` rows, which its builder keeps
+(done at the merge). The second reader of the association payload (`GwasLane.pass_client`) is removed (done at the
+merge).
 
 ## RM609 — the GWAS Catalog's harmonised summary statistics, fetched per study, as a derived table of their own (D23)
 

@@ -900,6 +900,7 @@ def enrich_gwas(
     declared_use: str = "unstated",
     study_facts: bool = True,
     rsids: Sequence[str] | None = None,
+    gwas_catalog_cache: Path | None = None,
 ) -> GwasResult:
     """Record the Catalog's published effect sizes for this module's variants.
 
@@ -931,9 +932,17 @@ def enrich_gwas(
     writer. On that path no authored table is read, each rsID is its own `variant_key` (the key
     `derive_variant_key` gives an rsID row), and an empty list asks for nothing: it never falls back
     to the module. A value that is not an rsID refuses the run before anything is fetched.
+
+    `gwas_catalog_cache` names the lane an `offline` run reads, ahead of `$JUST_DNA_GWAS_CATALOG_CACHE`
+    and the cache base; the drafter passes the directory it read, so draft and pass answer from one
+    lane. Online it would be a flag the run never sees, so naming it there refuses.
     """
     require_species(spec_dir, pass_name=enrich_gwas.__name__)
     spec_dir = Path(spec_dir)
+    if gwas_catalog_cache is not None and not offline:
+        raise GwasError(
+            "gwas_catalog_cache names the lane an offline run reads; the online pass never reads it"
+        )
     output_path = sidecar_path(spec_dir, "gwas_effects.csv", error=GwasError)
     if write:
         # Fail on a placeholder or half-edited licence table now, before the fetch (S98, RM231).
@@ -964,7 +973,7 @@ def enrich_gwas(
         try:
             # Resolved here, by the lane's own resolver, so the producers walk sees this pass read the
             # lane whose release its licence row names (`release_lanes`).
-            directory = resolve_gwas_catalog_reference()
+            directory = resolve_gwas_catalog_reference(gwas_catalog_cache)
             lane = None if directory is None else open_gwas_catalog(directory)
             lane_client = None if lane is None else _LaneClient.reading(lane, [rsid for rsid, _ in subjects])
         except (GwasCatalogLaneError, LaneInspectionError) as exc:
