@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last edited 2026-12-24 09:15 UTC (main into 0.14 and every build branch); rewritten 07:53 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last edited 2026-12-24 08:56 UTC (main into 0.14 and every build branch); rewritten 07:53 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -22,12 +22,12 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   pins them): never delete build/014-rm652, build/014-rm667 or 0.14 on origin before then.
 - **Main is merged into 0.14** (f4df93f4, pushed 2026-12-24 ~08:15 UTC: RM651's withheld UIDs kept beside RM633's
   `SummaryAnswers`; RM661's empty conclusion over RM620's stub). **Every build branch but rm667 has origin/0.14 merged
-  in and pushed** (08:20-09:10 UTC). Hand merges worth knowing: rm594 folds RM636's `refused` into its
+  in and pushed** (08:20-08:55 UTC). Hand merges worth knowing: rm594 folds RM636's `refused` into its
   `_haplotype_sites` walk; rm652 drops its unstripped-YAML signature fallback (RM664 fixed exactly that) and keeps
   species in `_signature_for_config`; rm533's mirrored-genotype preview runs only where the fill applies (`applied`).
   **rm667's merge was aborted**: it hits rm652's load/pipeline conflict again, so merge 0.14 into it after rm652 lands.
-  ROADMAP conflicts that keep-both refuses: `/tmp/.../section_merge.py` (a 3-way per `#`/`## ` section merge; copy it
-  into `.claude/` if it is needed again). **014-rm594 accepting** since 08:36 UTC.
+  ROADMAP conflicts that keep-both refuses: `.claude/section-merge.py` (a 3-way merge per `#`/`## ` section; a section
+  both sides changed is reported and kept as ours, so read those by hand). **014-rm594 accepting** since 08:36 UTC.
 - **Per item, what is next** (2026-12-24 08:00 UTC):
   - **014-rm652** ready for acceptance (343f69aa, 7a01c3c1, 242dc246; see git log for the round's detail).
   - **014-rm667** r6 committed and pushed (085cba59: the four handler sites typed, the guard names what it cannot
