@@ -64,6 +64,11 @@ PyPI's JSON; announce; merge main into the minor. 0.12.3 took about 1 h 40 from 
 
 ## Retro items
 
+- **`.claude/section-merge.py`, four defects an Opus reviewer found (2026-12-24), `unattended`, mine:** an edit to a
+  section the other side deleted is dropped silently; a `#` line inside a code fence is taken for a heading; a missing
+  final newline merges two sections onto one line; it crashes on a path that exists on one side only. Each fixed with a
+  test that fails first.
+
 - **`keep-both.py` revived a built item's planned line: done 2026-12-22 (94535c1d).** land-build merges with diff3 and
   keep-both drops a line the other side deleted. A hand merge of 0.13 into a build branch: `git -c
   merge.conflictStyle=diff3 merge origin/0.13`, then keep-both; still grep the planned list once after it.
