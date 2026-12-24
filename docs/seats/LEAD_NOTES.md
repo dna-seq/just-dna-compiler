@@ -42,17 +42,17 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   TARGET_WT MSGFILE PATH...` (a committed build still needs one PATH, e.g. docs/ROADMAP.md); ff `.worktrees/014` to
   `origin/0.14` first, push `git push origin HEAD:0.14`; rerun the merge's touched tests to a file, test `$?`, push.
   1. **0131-compiler landed on main** (28f898e2, pushed).
-  2. **0131-clients** acceptance running (main merged in, 3f457e4c). 3. **0131-patches** (b39a5a1e: RM664 as built, read; RM661 finished by
+  2. **0131-clients** acceptance red on one test, fixed (6e079698), docs build to confirm (above). 3. **0131-patches** (b39a5a1e: RM664 as built, read; RM661 finished by
      the lead in the enricher, 590 passed).
   4. **014-rm594** (60ad749d, reviewed). 5. **014-pgs** (round 2 a9b43d10 + doc fixes 5d29305e, ready:
      `review-014-pgs-r3.md`). 6. **014-rm642** (1eecb11a, read). 7. **014-rm665** (c4899e76, read).
-  8. **014-rm496** after round 3 (above) and the lead's whole-suite run.
+  8. **014-rm496** after round 4 (above).
   9. **014-rm658 + RM668** together from `build/014-rm668`: RM668 r2 committed (433559be, + the `--use` help
      fixed by the lead); touched tests green (503 passed). Ready for acceptance once main is merged into 0.14
      (RM668's entry and RM672 are on main). RM672 filed (ce4581f0), the pm told (654527966). Merge main into 0.14 first.
   10. **014-rm625** (7f9bee1a, touched tests green).
 - **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it):**
-  - **014-rm652** round 3 and **014-rm667** round 2 running (above); rm667 lands after rm652.
+  - **014-rm652** r5 and **014-rm667** r4 (above); rm667 lands after rm652.
   - The § 12 proof example, named by the pm (654502991; text in 6cb59c82's PROPOSAL_0_14 § 12): FGF5 C95F,
     rs851828354, ROS_Cfam_1.0 32:4533621 G>T (CanFam3.1 32:4509367 G>T), OMIA 000439-9615, PMIDs 16879338, 19713490.
     A small build after rm652 and rm667 land.
