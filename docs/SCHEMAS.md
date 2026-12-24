@@ -3191,6 +3191,21 @@ gene where a compiled row lacks `ref`. At every omitted site the haplotype carri
 reference. A caller reading REF from a VCF can place more. Without `diplotypes.csv` the
 compiler omits the field. Older manifests also read back as `None`.
 
+**Confusable diplotype pairs (RM266, 0.14).** `Compilation.diplotype_ambiguities` maps each
+normalized `gene_key`, in sorted order, to a `DiplotypeAmbiguities` record: `groups`, a list of
+`DiplotypeAmbiguityGroup`, and `open_complete?`. A group has a `kind`, bound to the closed
+`VALID_DIPLOTYPE_AMBIGUITY_KINDS` (field binding `diplotype_ambiguity_kind`), and `pairs`, at
+least two haplotype pairs, each a two-element list. `phase` means the same unphased genotype from
+different definitions, so phase settles it. `identical` means the module defines the pairs the
+same way, so nothing settles it. `open` means the first pair names a haplotype with an open
+position (RM669) and each later pair fits it at every site, so phase may not settle it. The later
+pairs of an `open` group are not said to fit one another. Only pairs whose rows disagree are
+listed. `open_complete` is true when the `open` groups are whole, false when they would exceed the
+5,000-pair limit and none is listed, and absent when no haplotype the gene's diplotypes name has an
+open position. An `open` group is refused unless `open_complete` is true. The field is empty when
+nothing was found, absent without `diplotypes.csv`, and `None` on older manifests. It is derived,
+so `reverse` writes none of it. COMPILER.md says how it is computed.
+
 `Compilation.resolution_misses` (0.12) maps canonical unplaced rsIDs to the dbSNP history
 release that supplied no placement on the module's build. A null value records a snapshot miss
 without a history read. The compiler writes an empty map when it has no such answer to replay.

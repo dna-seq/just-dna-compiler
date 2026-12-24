@@ -309,6 +309,61 @@ class DiplotypeCounts(BaseModel):
         return self
 
 
+#: What separates the haplotype pairs of one `DiplotypeAmbiguityGroup` (RM266): nothing in the module
+#: (`identical`), phase (`phase`), or possibly neither, because a haplotype has open positions (`open`).
+VALID_DIPLOTYPE_AMBIGUITY_KINDS: frozenset[str] = frozenset({"phase", "identical", "open"})
+
+
+class DiplotypeAmbiguityGroup(BaseModel):
+    """Haplotype pairs an unphased genotype cannot tell apart, and what separates them (RM266).
+
+    `phase` and `identical` list a whole group, sorted. For `open`, the first pair names a haplotype
+    with open positions, and each pair after it fits that pair at every site. The relation is not
+    transitive, so the pairs after the first are not said to fit one another.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str = Field(
+        json_schema_extra={
+            **vocabulary("diplotype_ambiguity_kind", VALID_DIPLOTYPE_AMBIGUITY_KINDS),
+            **since("0.14.0"),
+        }
+    )
+    pairs: list[tuple[str, str]] = Field(min_length=2, json_schema_extra=since("0.14.0"))
+
+    @field_validator("kind")
+    @classmethod
+    def _check_kind(cls, value: str) -> str:
+        checked = check_vocab(value, VALID_DIPLOTYPE_AMBIGUITY_KINDS, "kind")
+        if checked is None:
+            raise ValueError("kind is required")
+        return checked
+
+
+class DiplotypeAmbiguities(BaseModel):
+    """One gene's diplotype pairs that an unphased file cannot tell apart, listed whole (RM266)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    groups: list[DiplotypeAmbiguityGroup] = Field(default_factory=list, json_schema_extra=since("0.14.0"))
+    open_complete: bool | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Whether the `open` groups are listed whole. False when they would exceed the pair limit, "
+            "and then none is listed. Absent when no haplotype of the gene has an open position."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _check_open(self) -> "DiplotypeAmbiguities":
+        if self.open_complete is not True and any(group.kind == "open" for group in self.groups):
+            raise ValueError("open diplotype ambiguity groups require open_complete to be true")
+        return self
+
+
 class Compilation(BaseModel):
     """Provenance of the compile that produced this artifact (SPEC §5 trust fields)."""
 
@@ -481,6 +536,17 @@ class Compilation(BaseModel):
             "Distinct pairs per normalized gene and how many are placeable from the artifact alone. "
             "Both haplotypes must be defined and list every site with a missing ref. "
             "A caller reading REF from a VCF can place more. Absent without diplotypes.csv."
+        ),
+    )
+    diplotype_ambiguities: dict[str, DiplotypeAmbiguities] | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Per normalized gene, every group of diplotype pairs whose rows disagree and that an "
+            "unphased genotype cannot tell apart: `phase`, `identical` or `open`. The data behind "
+            "the `diplotype_phase_ambiguous` and `diplotype_definitions_identical` warnings. Empty "
+            "when none were found; absent without diplotypes.csv."
         ),
     )
     # RM304, the module-wide half of "which VRS minted this id"; the per-row half is

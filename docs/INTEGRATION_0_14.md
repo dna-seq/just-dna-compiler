@@ -79,10 +79,14 @@ leaves the taxon unknown. Withhold a species-specific match in that case.
 
 | Optional field | What an older reader does |
 | --- | --- |
+| `Compilation.diplotype_ambiguities` (RM266) | Present on every compile with `diplotypes.csv`, empty when nothing was found. A strict reader forbidding extra fields rejects it. The 0.13 format's `Compilation` ignores it and loses the groups on rewrite. The phase warnings do not change until RM669's open positions are loaded. |
 | `Compilation.diplotype_pairs` (RM594) | A strict reader forbidding extra fields rejects it. The 0.13 format's `Compilation` ignores it and loses the counts on rewrite. Upgrade before relying on coverage. |
 | `VerificationRecord.missing_ref_count` (RM592) | The 0.13 record forbids extra fields and rejects the new key in verification documents and manifests. Upgrade format before enriching. |
 
 | `VALID_QUOTE_SOURCE` (field binding `quote_source`, RM496) | `supplement` |
+| `VALID_DIPLOTYPE_AMBIGUITY_KINDS` (field binding `diplotype_ambiguity_kind`, RM266) | `phase` |
+| `VALID_DIPLOTYPE_AMBIGUITY_KINDS` (field binding `diplotype_ambiguity_kind`, RM266) | `identical` |
+| `VALID_DIPLOTYPE_AMBIGUITY_KINDS` (field binding `diplotype_ambiguity_kind`, RM266) | `open` |
 
 Upgrade format before reading new specs or warnings. Older `MetaRow` readers forbid
 unknown fields and refuse `rule_set`, `rule_rank`, `otherwise`, `min_count`, `phase` and
@@ -152,6 +156,8 @@ A program that branches on one of these meets a value it did not know. No manife
 | `compiler.load.surplus_cells(raw_row)` (RM652) | compiler | The nonblank cells beyond the header that make a row unsafe to interpret by column. |
 | `manifest.module_species`, `SpeciesResult.species`, `SpeciesResult.source`, `VALID_SPECIES_SOURCES` | format | The stated taxon, the legacy human default, the assembly's taxon or an unknown answer, with its source. |
 
+| `Compilation.diplotype_ambiguities`, `manifest.DiplotypeAmbiguities`, `manifest.DiplotypeAmbiguityGroup`, `manifest.VALID_DIPLOTYPE_AMBIGUITY_KINDS` (RM266) | format | Per normalized gene, every group of diplotype pairs whose rows disagree and that an unphased genotype cannot separate, by `kind` (`phase`, `identical`, `open`), listed whole; `open_complete` says whether the `open` groups are. Withhold a call between the pairs of any group. Absent without `diplotypes.csv`. |
+| `table_checks.OPEN_PAIR_LIMIT`, `table_checks.OPEN_POSITIONS_PHRASE` (RM266) | compiler | The 5,000-pair limit on one gene's `open` groups, and the phrase the `open` sentence of `diplotype_phase_ambiguous` carries. |
 | `Compilation.diplotype_pairs`, `manifest.DiplotypeCounts` (RM594) | format | Per normalized gene, `total` distinct pairs and the subset `placeable` from the artifact alone. A caller reading REF from a VCF can place more. Absent without `diplotypes.csv`. |
 | `VerificationRecord.missing_ref_count` (RM592) | format | Located rows stating no reference base. All missing gives the count beside `nothing_to_check`. Older records and unrequested checks give `None`. |
 | `verification.ran(..., missing_ref_count=...)`, `verification.skipped(..., missing_ref_count=...)` (RM592) | enricher | Pass the count from `RefCheck` only for `reference_allele`. |

@@ -2559,6 +2559,8 @@ or the deprecated `sources.csv`, even under `derived/`.
 without phase — same unphased genotype, different conclusions” and “must withhold rather than
 pick one”. The last clause now reads “a phased consumer resolves it where the sites share one
 phase set”. The [consumer checks the calls](CONSUMING.md#choosing-between-diplotypes).
+The same code carries a second sentence for pairs naming a haplotype with open positions (RM266,
+below): “Phase may not settle it, since a base the definition leaves open can give either reading”.
 
 **A missing haplotype reference (RM593, 0.13).** After positional fill, `validate` and `compile`
 warn once per gene and reason with `haplotype_site_without_ref`, even under `strict`. The text says
@@ -2592,6 +2594,40 @@ more. An undefined `*1` gets no special treatment. Without `diplotypes.csv` the 
 omits the field. Reverse writes no counts into the spec. Recompiling the restored tables
 recomputes them, and `reconstructed_projection` compares the counts across laps, using
 `None` when the field is absent.
+
+**Confusable diplotype pairs, as data (RM266, 0.14).** The two phase warnings above are now
+written from one computation, `table_checks._diplotype_ambiguities`, which `validate` and `compile`
+both call after the fill. The compile also publishes it as
+`manifest.compilation.diplotype_ambiguities`: per normalized gene, every group whose rows disagree,
+listed whole. `identical` is a group the warning `diplotype_definitions_identical` counts. `phase`
+is a group `diplotype_phase_ambiguous` counts, with every pair in it, including the ones the warning
+leaves out because another pair has the same definition. So each gene's count of groups per kind
+equals the count its warning states. Pairs are spelled as the warning spells them. Genes, groups
+(by kind, then pairs) and the pairs inside a `phase` or `identical` group are sorted. A gene with no
+group and no open haplotype has no entry. The field is empty when nothing was found and absent
+without `diplotypes.csv`. Reverse writes none of it, and `reconstructed_projection` compares it
+across laps like the pair counts.
+
+The third kind, `open`, is for RM669's open positions: bases a star allele's definition leaves
+open. A pair naming a haplotype with an open position leaves the `phase` and `identical` groups.
+Two pairs fit when, at every site, some choice of allowed bases gives both the same two alleles,
+the homologs meeting either way round. The check never lists every choice. Pairs are bucketed by
+their unphased genotype at the sites no haplotype of the gene leaves open and compared site by
+site inside a bucket. The relation is not transitive, so an `open` group names one pair first,
+which has the open position, and then every pair that fits it. A link between two open pairs is
+listed once, under the first in sorted order. Two pairs are listed only when they state different
+claims for a context both carry (`trait_efo_id`, `drug`, `clinical_context`): one pair's rows for two
+drugs differ by design. An allowed base equal to the site's reference reads as
+an unmentioned site, at the open sites and in the buckets alike. A site both defined and open
+for one haplotype, which RM669 refuses, allows the defined base too. Where no row states the reference, an open set can't rule out the reference an
+unmentioned haplotype carries, so the check counts it as a fit. At most `OPEN_PAIR_LIMIT` (5,000)
+pairs, each group's first included, are listed for one gene. Over that none is, and the gene's
+`open_complete` is false. It is true when the list is whole and absent when no haplotype the gene's
+diplotypes name has an open position. The warning for this kind is a sentence of its own under
+`diplotype_phase_ambiguous`, and it carries `OPEN_POSITIONS_PHRASE`: “Phase may not settle it, since
+a base the definition leaves open can give either reading”. Its examples read `*2/*3 fits *1/*4`. Over the
+limit it says the groups “would list more than 5000 pairs, so none is listed”. Until RM669's table
+is loaded, no haplotype has an open position, and the warnings are byte for byte what they were before RM266.
 
 **Missing or empty resolution table (RM590).** When resolution runs without an injected cache
 and a variant needs a position, `validate` and `compile` report `resolution_not_injected` once

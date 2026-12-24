@@ -197,6 +197,8 @@ REVERSE_MANIFEST_RECONSTRUCTED: frozenset[str] = frozenset(
         "compilation.positional_rows_placed",
         # Reverse writes no counts. Recompiling the restored haplotypes and diplotypes reproduces them.
         "compilation.diplotype_pairs",
+        # RM266: derived from the same two tables, so reverse writes none and the recompile re-derives it.
+        "compilation.diplotype_ambiguities",
         "compilation.toolchain",
     }
 )
@@ -250,6 +252,8 @@ def reconstructed_projection(manifest: ModuleManifest) -> dict[str, object]:
     # The manifest omits this field without diplotypes. Compare its absence across laps too.
     if manifest.compilation.diplotype_pairs is None:
         dumped["compilation"]["diplotype_pairs"] = None
+    if manifest.compilation.diplotype_ambiguities is None:
+        dumped["compilation"]["diplotype_ambiguities"] = None
     projection: dict[str, object] = {}
     for path in sorted(REVERSE_MANIFEST_RECONSTRUCTED):
         value: object = dumped

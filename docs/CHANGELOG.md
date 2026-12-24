@@ -41,6 +41,20 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM266: the diplotype pairs an unphased file cannot tell apart, as data (a minor, for 0.14)
+
+`compilation.diplotype_ambiguities` lists, per gene, every group of diplotype pairs whose rows
+disagree and that an unphased genotype cannot separate: `phase` (phase settles it), `identical`
+(nothing does) and `open` (a haplotype with open positions fits another pair, so phase may not).
+Before this the groups reached the artifact only as the warnings' three examples. Each list is
+whole, and each gene's group count per kind equals the count its warning states, because both are
+written from one computation. The `open` kind is ready for RM669's open positions and stays empty
+until that table is loaded: those pairs leave the other two kinds, at most 5,000 pairs are listed
+for one gene, and over that `open_complete` is false and none is listed. Its warning is a new
+sentence under the existing `diplotype_phase_ambiguous`. Without open positions every warning
+reads as before. The field is derived, so `reverse` writes none of it and the recompile
+re-derives it.
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the
