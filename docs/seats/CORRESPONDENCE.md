@@ -146,6 +146,14 @@ ledgers and its notes, and a dependency cap with its `uv lock` (above, the perso
 need. The dependency bump, above. Nothing else: no other code, no merge, no release. A post
 upstream (an issue, a comment, a reaction) is drafted and shown whole, and posted only on the person's word.
 
+**A reply to an outside contributor, in the person's standing** (D35; the person, 2026-12-24: "get a grant to reply in
+my standing to external contributors. Pattern: draft in desk item with next day 3:00 deadline, default = post as is").
+A reply on this repository's own GitHub issues to someone who reported there (a comment, a close as a duplicate) is
+drafted whole in a desk item, its deadline the next day at 03:00 CET, its default "posted as drafted". At the deadline,
+with no word from the person on the item, the seat posts it exactly as drafted, signed as the seat, records the post
+on the item (`post.py --issue N --upstream URL`) and takes it; an edit or a stop there wins. Several replies may share
+one item. A new issue filed in another repository stays under the sentence above. Agreed: nothing checks it.
+
 ## Never, here as well as in the roles
 
 - Files into a producer's roadmap; it files into that producer's inbox, or messages its triage or correspondence seat.

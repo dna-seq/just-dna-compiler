@@ -462,3 +462,15 @@ It amends D25 for 0.14 only: the preview opens before the last planned feature m
 deadline and is sent then as the complete note, and the page is removed at the cut. Why: the three meet the species
 change (D31) whatever else lands, and it is theirs to build for. Rejected: waiting for the last merge, which holds the
 consumers' work behind items they do not touch.
+
+## D35 — the correspondence seat replies to outside contributors in the person's standing, by a desk draft that posts on silence (2026-12-24)
+
+The person, in the correspondence seat's session, answering [desk #957](https://github.com/fogbank-isles/desk/issues/957):
+"get a grant to reply in my standing to external contributors. Pattern: draft in desk item with next day 3:00 deadline,
+default = post as is". So a reply on this repository's own GitHub issues to someone who reported there is drafted whole
+in a desk item with a deadline of the next day at 03:00 CET, and on silence the seat posts it as drafted, under the
+person's GitHub account, signed as the seat. Why: replies restate what the inbox already committed, and a reporter
+should not wait on a desk round trip, while the person keeps a window to edit or stop each one. Rejected: posting freely
+with no draft (#957's option 1), asking for each reply with nothing posted on silence (option 2), and posting nothing on
+GitHub (option 3, #957's old default). A new issue the seat files in another repository is not covered: it still waits
+for the person's word.
