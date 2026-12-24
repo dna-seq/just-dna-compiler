@@ -3301,6 +3301,16 @@ artifact.
 **Downstream.** just-module-creator wraps it once it ships (`describe_table`, `describe_spec_file`, its `module-voice`
 skill); just-dna-lite's report draws it. Nothing waits on it meanwhile: the curators keep their own table.
 
+**Asked again 2026-12-24 (S260, the forge's issue #60, the same curators), with three facts the sizing did not have.**
+(1) Their table is per **report section**, one row per section and estimate, and lists the sections a row belongs to:
+a module carries more than one section today, so the `section` column is needed at the start, not later. (2) They name
+**three** kinds, not two: a share of the differences between people (broad sense), a share of what is inherited
+(narrow sense, the SNP-based figure is one estimate of it) and a share explained by one region of the genome; the third
+is a variance-explained figure for a locus, which a chart must not put on the heritability axis. The `kind` audit
+(Principle 5) reads all three. (3) A `caption` written for a reader, beside the curator's `note`. They prefer a
+declared schema (this entry's candidate 2) over bytes carried without one; a file placed beside the spec is not
+carried at all, the silence of which is RM678.
+
 ## RM650 — `content_signature` hashes a gene symbol as spelled, so two modules differing only by a gene's case differ in identity
 
 **Severity** low · **Status** open — **a minor, parked** (RM545's parked residual, filed as its own item at the 0.13.0 cut, 2026-12-23, on the pm's word) · **Owner** format, compiler · *related* RM545, RM543, D5, `@anything-keyed-is-normalized`

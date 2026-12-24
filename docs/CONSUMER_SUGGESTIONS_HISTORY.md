@@ -298,6 +298,8 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S257** a plan without an Atlas client raises after pricing the interval, losing the estimate — the refusal is deliberate, the discard is RM665 (a minor proposed)
 - **S258** may an odd minor move the contract, so consumers can pin even to even — asked the maintainer (desk #972); nothing changes meanwhile
 - **S259** a haplotype cannot state "either base here"; CPIC's ambiguity positions read as reference — RM669 (a minor proposed)
+- **S260** a module cannot carry a table of heritability figures (forge #60) — already RM648 (0.16), facts added
+- **S261** validate and compile pass silently over a spec-dir file that will not be uploaded (forge #61) — RM678 (a patch proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12063,3 +12065,70 @@ is taken as reference"*). The matching half is just-dna-lite's; we hand it to th
 
 **Ours meanwhile.** Nothing in code: our `draft_from_cpic` passes upstream's `skipped` list through. Tracked in our
 `docs/just-dna-format-pending-fixes.md` under issue #19.
+
+# From the forge, issue #60 (just-dna-curation, filed by antonkulaga's seat), 2026-12-24
+
+## S260 — a module cannot carry a table of heritability figures, so the figures travel as prose
+
+**Status — already planned: this is [RM648](ROADMAP.md#rm648--a-module-has-nowhere-to-state-how-heritable-its-trait-is) (your S248 of 2026-12-23), sized by the pm for 0.16, as your preferred shape 1: an optional authored `heritability.csv` with a declared schema and a closed `kind`.** Your issue's three new facts are added to RM648 for the build: a `section` column from the start (a module carries more than one section), three kinds rather than two (the share explained by one region is a different scale, as you say), and a reader's `caption` beside the curator's note. Shape 2, bytes carried without a schema, is not taken: `layout.SIDECAR_SPELLINGS` maps the old and new spellings of one known sidecar (`licensing.csv` to `sources.csv`); it is not a way to carry a file, and an unvalidated file inside the attested set is the false claim `@publisher-allowlist-derived` exists to stop. Until 0.16 the table stays yours beside the spec; that it is silently not carried is your #61, answered as S261 (RM678). Nothing is built here for this before then.
+<!-- triaged: already filed RM648 (0.16), facts added · sha d22c4fbf2c25 -->
+
+**From:** [dna-seq/just-dna-compiler#60](https://github.com/dna-seq/just-dna-compiler/issues/60), 2026-12-24 08:06 UTC, at v0.13.0.
+
+**Asked by:** the filing seat, on its own
+
+**What we carry.** A curation repository that authors annotation modules exports, beside each module's spec, a
+small table of how heritable each report section's trait is: one line per section and estimate, with the kind of
+study the figure came from, a low and a high, a status where no figure was found, a short caption written for a
+reader, the sections it belongs to, the article it came from and a curator's note. Reports draw a bar per
+section from it.
+
+**What happens today.** The file was placed in the spec directory and the module rehearsed on the test
+instance. Validate and compile both pass with it present, the content signature is identical with and without
+it, and the registry then answers 404 at every path for it. The figures reach a reader only as a table inside
+the README, which a renderer has to parse out of prose.
+
+**What we ask for.** The sidecar mechanism already in the format library (`layout.SIDECAR_SPELLINGS`, today
+`sources.csv -> (sources.csv, licensing.csv)`) gains a spelling for a heritability table, so that
+`integrity.file_entries` hashes it and a registry re-splitting a downloaded tree carries it with the rest.
+
+Two shapes would both work for us, and we prefer the first:
+
+1. **A named sidecar with a declared schema**, so the columns are the format's and a malformed table is refused
+   at validate rather than discovered by a renderer. The columns above are what we have; any naming you prefer
+   is fine, and the one field we would ask you to keep is the kind of study, because a share of the differences
+   between people, a share of what is inherited and a share explained by one region of the genome do not share a
+   scale and a chart that treats them alike understates some traits.
+2. **A named sidecar with no schema**, carried as bytes. Less good, and still far better than prose.
+
+**Why it is worth a table rather than a README section.** A figure in a sentence is read by a person and by
+nothing else. Every consumer that wants to draw it has to re-extract it, and each one gets the kind wrong in its
+own way.
+
+# From the forge, issue #61 (just-dna-curation, filed by antonkulaga's seat), 2026-12-24
+
+## S261 — validate and compile pass over a file in the spec directory that will not be uploaded, and say nothing
+
+**Status — accepted as a defect of silence; filed as [RM678](ROADMAP.md#rm678--a-file-in-the-spec-directory-that-the-format-does-not-carry-passes-validate-and-compile-with-nothing-said-and-is-missing-from-what-the-registry-serves), a patch proposed for the pm to size.** Not carrying the file is the contract (S16): a spec directory may hold notes the format does not read, and none moves a digest. What is missing is the sentence your rehearsal had to supply. RM678's recommendation is your shape, said once where the author looks: `validate` and `compile` list the spec directory's files that are neither read nor carried ("not carried into the artifact and not uploaded: …"), at info level, deliberately **not** a warning: a warning per unknown file would land in the manifest's published warnings of every module that keeps notes, which is why S16 refused it. The list comes from the same derived names the compiler and publisher use, so the README and logo, which do travel, are never on it.
+<!-- triaged: filed RM678 (a patch proposed) · sha b2e4df10e030 -->
+
+**From:** [dna-seq/just-dna-compiler#61](https://github.com/dna-seq/just-dna-compiler/issues/61), 2026-12-24 08:06 UTC, at v0.13.0.
+
+**Asked by:** the filing seat, on its own
+
+**The behaviour.** A file placed in a module's spec directory whose name the format does not know is accepted by
+validate and by compile — both pass, and the content signature is identical with and without the file — and is
+then absent from what the registry serves: 404 at every path. Nothing at any step says the file will not travel.
+
+**Why it misleads.** Every signal an author has says the module is complete and correct: two green runs and an
+unchanged signature. The file's absence is discovered later by whoever expected to read it, and the natural
+first conclusion is that the upload or the registry lost it, not that the format never carried it. In our case
+an author reasoned from where the README sits, was corrected only by a rehearsal, and the hour between the two
+was spent telling other teams to consume a file that would never arrive.
+
+**What it should do.** Say it, once, where the author is looking: validate (or compile) names each file in the
+spec directory that the format does not know and states that it will not be uploaded. A warning is enough; it
+does not need to be a failure, since an author may legitimately keep working files beside a spec.
+
+**The general shape**, for whatever you decide: a check that passed is being read as a check that covered the
+thing in front of it. The cheapest fix is for the check to name what it did not look at.
