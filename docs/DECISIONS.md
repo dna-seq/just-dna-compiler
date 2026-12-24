@@ -525,3 +525,10 @@ As the pm applies it:
 Why: the consumers' species and offline work waits on this release. Cost, accepted: 0.14 ships with more known issues than 0.13 did, and
 0.15 starts larger. Amends D36, which kept two rounds, and for these two items the pm's use of D4. Rejected: moving features that are already
 built, which RELEASE_CYCLE forbids.
+
+## D40 — a short batch of earlier failures runs before each full suite of 0.14 (2026-12-25)
+
+The person, in the pm's session: "before full, first run flaky batch". As the pm reads it: before full run 3, and any later full run on
+`0.14`, the test files that failed in the earlier full runs, plus any known to be flaky, run first on the merged tip. The full run
+starts once that batch is green. Why: a full run takes over an hour, and a failure already known is found in minutes. The batch replaces nothing: the full
+suite still has to be green before the cut (D36, D39). Rejected: going straight into run 3.
