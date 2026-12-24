@@ -62,7 +62,7 @@ even when given an iterator. The round-trip test compares both laps of the stamp
 the unstamped original. The standalone reader keeps its fallback for YAML it
 cannot load. No schema or parquet changed.
 
-**Residuals** none.
+**Residuals** none
 
 
 ## RM661 — a scaffolded `identity` outcome carries a `conclusion` placeholder that protects no decision, so every author clears it by hand
@@ -136,7 +136,7 @@ check counts every requested rsID, warns once in both modes about those still un
 names them in the `rsid_currency` record's existing `detail` (the lead, review round 2). No
 public fields, statuses or storage formats changed.
 
-**Residuals** none.
+**Residuals** none
 
 
 ## RM645 — `test_group_requires_a_known_kind` compares `groups` and `group_kinds` in one chained `==`, two dicts of different value types
@@ -408,7 +408,7 @@ compiler's study join on all ten examples with studies and resolution. When an o
 `not_found` lead, both offline laps keep the original row for the override to act on. The correction
 stays in the overlay. A study lead alone still starts no new lookup.
 
-**Residuals** none.
+**Residuals** none
 
 
 ## RM603 — `draft --allele` keeps `*1` by name, which for CYP2C19 is a variant allele, and drops CPIC's reference row `*38`
@@ -439,7 +439,7 @@ now give one naming warning per allele. The CLI help states the whole-gene rule 
 every kept name in sorted order. With no unique reference the filter adds nothing and explains why.
 Existing rows and the spelling of indels are unchanged.
 
-**Residuals** none.
+**Residuals** none
 
 
 ## RM657 — the offline currency line lists one source's release twice and does not say why
@@ -467,7 +467,7 @@ still carry the old `detail` until re-enriched. They are `cpic_gene_pairs`, `cyp
 the previous comparison, so that example needs a fresh comparison. After re-enrichment the release
 sweep expects the new wording in `manifest.verification.checks` on recompile.
 
-**Residuals** none.
+**Residuals** none
 
 
 ## RM662 — two verification records publish findings with no `detail`, while the compile tells the author to read it
@@ -493,7 +493,7 @@ so a third record cannot reopen it. `detail` is prose outside every signature, s
 
 **Built on main, 2026-12-23**, as above: the AST guard is red on the old code (four `ran` calls without `detail`).
 
-**Residuals** none.
+**Residuals** none
 
 
 ## RM659 — `enrich_expression`'s plan prices an inclusive window as `end - start` bases, one short, and a one-base window as free
@@ -520,7 +520,7 @@ consumer pinning 60 for the reporter's window reads 63 (module-creator said it r
 
 **Built on main, 2026-12-23**, as above: the new test is red on the old code (60 against 63, 0 against 3).
 
-**Residuals** none.
+**Residuals** none
 
 # The 0.13 minor
 

@@ -60,7 +60,10 @@ naming RM601. Format moves only because the release record it carries gained thi
 - **Known issues:** INTEGRATION_0_13 § 4 stands, with RM651 marked fixed.
 - **Residuals:** none from the sixteen; RM676 (a docs patch the pm placed in 0.13.1 if ready) was not built
   before the cut and goes to the next patch.
-- **Gates at the cut:** <!-- cut-release: fill -->
+- **Gates at the cut:** the full suite on the cut branch (12900 passed, 157 skipped; three red: the two tests
+  reading the unfilled gates line, and `test_every_residual_is_homed` on seven moved entries' `none.`, fixed in the next
+  commit and every test reading the release record, the changelog, the upgrade note or the history rerun green there);
+  the release sweep's gate; ruff, ruff format, mypy, the key type gate and the strict docs build green.
 
 ## 2026-12-23 — RM664: a registry-stamped module keeps its content signature through reverse (a patch, for 0.13.1)
 
