@@ -3846,6 +3846,21 @@ the coefficient spelled `0` on the page, the test goes red. No code or digest mo
 
 **Residuals** none.
 
+## RM677 — the enricher's compiler-private import guard sees only `from … import _x`
+
+**Severity** low · **Status** open — **a minor, proposed** (the round-6 review of RM533, F2, 2026-12-24; RM533's residual, on the `0.14` branch; the pm sizes it) · **Owner** enricher tests (`test_clinpgx_f508del.py::test_enricher_imports_no_compiler_privates`) · *related* RM533, RM673, `@roster-is-as-wide-as-the-tables-it-reads`
+
+**What is missing.** RM533's round 6 added an AST walk asserting that `enricher/src` imports no compiler private. It reads
+`from just_dna_compiler… import _x` only. Attribute access on an imported compiler module (`positional._unplaced_mirrored_genotypes`)
+and a private segment in the module path (`just_dna_compiler.compiler._x`) pass it. The review proved the walk fails on the import
+shapes it covers (a plain, an aliased and a function-local `from … import _x`) and passes on the two it does not. No instance exists
+today, so nothing is wrong now; the guard is narrower than its name.
+
+**Direction.** Widen the walk to `ast.Attribute` reads whose value is a name bound to a `just_dna_compiler` module and whose attribute
+starts with `_`, and to any imported module path with a `_`-prefixed segment; prove each arm red on a scratch copy, as the review did.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
