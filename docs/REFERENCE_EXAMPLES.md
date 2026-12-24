@@ -21,7 +21,8 @@ and `mt_common_deletion/` (§4 — a `<DEL:4977>` symbolic allele through every 
 them), `hboc_palb2/` (the whole enricher pipeline on one module), `shox_par1/` + `par_boundary/`
 (pseudoautosomal selection, RM32), `grch37_build/` (§11 — the non-GRCh38 case),
 `metaprs_cad/` (§15, a published prediction model by two routes) and `hirisplex/` (§15, three
-multinomial models with intercepts, RM542). Do not maintain a count here; the
+multinomial models with intercepts, RM542) and `fgf5_dog_long_hair/` (§17, a dog module stating its
+species, D31). Do not maintain a count here; the
 directory is the list, and `compiler/tests/test_reference_examples_roundtrip.py` sweeps all of them for
 the Principle 7 fixed point by discovery rather than by a second inventory.
 
@@ -683,6 +684,34 @@ The strict compile and round trip preserve the rules. The compiled answers agree
 with the direct tree on every complete biallelic genotype. For partial calls, every
 answer given holds for every completion. These checks establish the translation,
 not the model's predictive accuracy. The paper leaves commercial use unsettled.
+
+## 17. A dog module — the species block
+
+Built for real as [`reference_examples/fgf5_dog_long_hair/`](../reference_examples/fgf5_dog_long_hair), the
+proof PROPOSAL_0_14 § 12 asks for (D31). The module states the organism and an assembly of it:
+
+```yaml
+genome_build: ROS_Cfam_1.0
+species: 9615
+species_name: Canis lupus familiaris
+```
+
+and annotates one real variant on a chromosome no human assembly has, FGF5 Cys95Phe (OMIA's `Lh1`), with
+its coordinate authored so no resolver is needed:
+
+```csv
+rsid,chrom,start,ref,alts,genotype,state,conclusion,gene,phenotype,category,actionability
+rs851828354,32,4533621,G,T,T/T,neutral,"Two copies of the FGF5 Cys95Phe allele …",FGF5,Long hair (coat length),coat,descriptive
+```
+
+`compile → reverse → compile` holds `artifact.digest` and `content_signature`, and the reversed spec keeps
+`species`, `species_name` and `genome_build`. `module_species(manifest)` answers `9615` with
+`source="stated"`; a consumer asks that function rather than reading the keys. Every enricher pass whose
+coverage is human refuses the module before reading anything else, with `<command> (<pass>) cannot use
+<source> for stated species 9615.`, and writes nothing. `enrich` declines its human links and writes
+nothing, and `literature` is the one pass not gated on species, since a paper is identified by its
+citation. The README records why the residue is 95 on `NP_001041594.1` and 97
+on Ensembl's protein, what each abstract does and does not say, and that OMIA names no licence.
 
 ## The meta-table (0.8): APOE alleles, KL-VS × ε4 and the legacy tier
 

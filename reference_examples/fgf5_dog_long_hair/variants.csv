@@ -1,0 +1,2 @@
+rsid,chrom,start,ref,alts,genotype,state,conclusion,gene,phenotype,category,actionability
+rs851828354,32,4533621,G,T,T/T,neutral,"Two copies of the FGF5 Cys95Phe allele (NP_001041594.1 p.Cys95Phe; OMIA variant Lh1), the long-haired genotype. Housley and Venta (2006) describe long hair as a recessively inherited phenotype and found this missense change, in a highly conserved region of FGF5, associated with hair-length differences among 218 dogs from 16 breeds. A coat trait, not a health finding.",FGF5,Long hair (coat length),coat,descriptive

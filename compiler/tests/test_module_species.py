@@ -338,9 +338,12 @@ def test_missing_keys_warn_independently(tmp_path: Path, strict: bool, missing: 
 
 
 def test_examples_declare_both_keys() -> None:
+    """Every example states both keys, and the taxon it states is its assembly's (the dog proof module too)."""
     for path in _EXAMPLES.glob("*/module_spec.yaml"):
         data = yaml.safe_load(path.read_bytes())
-        assert data.get("species") == 9606 and data.get("genome_build"), path
+        build = data.get("genome_build")
+        assert build in spelling.ASSEMBLIES, path
+        assert data.get("species") == spelling.ASSEMBLIES[build].taxon, path
 
 
 def _on_contig(path: Path, build: str, chrom: str, species: int | None) -> Path:

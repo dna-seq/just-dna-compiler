@@ -108,8 +108,14 @@ def test_gate_agrees_with_model_on_top_level_keys(tmp_path: Path, source: Path |
         assert result.exit_code == 0
     else:
         path.write_bytes(source.read_bytes())
-    pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
     raw = yaml.safe_load(path.read_text())
+    covered = PASS_SPECIES[enrich_gene_metrics.__name__].taxa
+    if raw.get("species") is None or covered is None or raw["species"] in covered:
+        pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
+    else:
+        # A stated taxon the pass does not cover (the dog proof module) is refused before any key loop.
+        with pytest.raises(SpeciesMismatch):
+            pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
     # Compare keys alone. A scaffold's placeholders stop whole-model validation before
     # extra keys are checked. None lets us ignore every unrelated field's value errors.
     for keys in (
