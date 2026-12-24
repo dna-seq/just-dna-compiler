@@ -4244,6 +4244,23 @@ one is a fix (`@specific-rejection`). The class predates RM609.
 registry is disjoint from `OVERRIDABLE_TABLES` and that every derived table is in exactly one of the two, so the next
 derived table forces the decision. The comments beside `OVERRIDABLE_TABLES` move into the registry's reasons.
 
+## RM676 — SCHEMAS says a `jdf1` coefficient is in "canonical decimal form", and the bytes hash Python's float repr
+
+**Severity** medium · **Status** open — **a patch**, decided: 0.13.1 if it lands before that cut, else the next patch (sized by the pm 2026-12-24) · **Owner** docs (`SCHEMAS.md`, the `pgs.scoring_digest` paragraph), schema tests · *related* RM551, `@anything-keyed-is-normalized`
+
+**What is wrong.** `pgs.scoring_digest` renders a coefficient through `keys.render`, which is `json.dumps` of the float: 0
+and -0 give `0.0`, 1 gives `1.0`, 0.00001 gives `1e-05`, 1e16 gives `1e+16` (run 2026-12-24). SCHEMAS says only "numbers
+in canonical decimal form", which a reader takes as `0`, `1` and `0.00001`. A second implementation written from that
+sentence gets another digest for every score with a whole-number or very small weight. The pm made the same mistake
+giving just-prs a vector, and corrected it the same hour (just-prs is about to publish the digest, its B3).
+
+**Direction.** Say how each slot is written (`start` a plain integer, the coefficient Python's float repr, with those five
+examples) and print the pinned vector's exact bytes beside its digest. A test reads the bytes out of SCHEMAS and hashes
+them with plain SHA-256 to `EXPECTED`, so the page cannot drift. The digest does not change: `jdf1` is frozen, and
+published pins stand.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
