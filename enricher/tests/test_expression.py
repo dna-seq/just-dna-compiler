@@ -19,7 +19,7 @@ from unittest.mock import Mock
 
 import pytest
 from just_dna_compiler.compiler import load_csv_rows
-from just_dna_enricher import expression
+from just_dna_enricher import expression, licensing
 from just_dna_enricher.cli import app
 from just_dna_enricher.expression import (
     DEFAULT_MAX_ROWS,
@@ -367,6 +367,30 @@ def test_a_covered_run_writes_the_source_row_under_its_own_layer(tmp_path: Path)
     table = (spec / "licensing.csv").read_text()
     assert "alphagenome_atlas,expression_effect" in table
     assert "alphagenome_avi" not in table
+
+    terms = licensing.ALPHAGENOME_ATLAS_TERMS
+    assert licensing.effective_declared_use(spec, terms, "unstated") == ("unstated", None)
+    assert licensing.effective_declared_use(spec, terms, "unstated", layer=expression.SOURCE_LAYER) == (
+        "non_commercial",
+        "licensing.csv",
+    )
+
+
+def test_expression_reuses_its_written_declaration_without_use(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    stub = _Stub((_score(26090000),))
+    _run(spec, stub)
+    licence = spec / "licensing.csv"
+    before = licence.read_bytes()
+    again = _Stub(stub.scores)
+    result = enrich_expression(
+        spec, "HFE", chrom="6", start=26089000, end=26091000, client=again, mane_cache=spec / "no-mane-lane"
+    )
+    assert not result.skipped and again.asked == stub.asked
+    assert any("use 'non_commercial' read from licensing.csv" in note for note in result.warnings)
+    assert licence.read_bytes() == before
+    with pytest.raises(licensing.LicenseRefusal, match="commercial declaration"):
+        _run(spec, _NeverAsked(), declared_use="commercial")
 
 
 # ── distance, and the bar that needs it ──────────────────────────────────────────────────────────

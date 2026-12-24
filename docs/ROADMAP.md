@@ -3974,7 +3974,13 @@ works too. It lands before the 0.14 cut, with RM668 or right after it, and does 
 **Rejected:** an `annotation` row for the Atlas, which would mark an AVI-only module unsellable for a source that
 contributed nothing to it.
 
-**Residuals** none yet.
+**Built (2026-12-24, on the `0.14` branch).** Both Atlas passes read the declaration on the
+`expression_effect` row written by `expression`. They fall back to a hand-written `annotation`
+declaration when the first is missing or unstated. An explicit use outranks both, and an AVI
+declaration covers neither pass. No licence row was added. The check still writes none and
+`taints_commercial_use` is unchanged.
+
+**Residuals** none
 
 ## RM673 — a ClinPGx carrier row drafted at a mirrored site compiles unplaced under `--strict` once its placement witness is gone
 

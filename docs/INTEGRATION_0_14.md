@@ -115,9 +115,9 @@ straddle the threshold, an online run now records `skipped`/`not_permitted` in `
 where 0.13 recorded `ran`. The local comparison still runs in full. Each such allele stays
 `straddles` at tier `snapshot` with reason `not_permitted`.
 
-Use `--use` on the CLI. The default lookup reads `alphagenome_atlas` at layer `annotation`,
-a row no tool writes. Expression writes its row at `expression_effect`. Which row should supply
-a declaration for this check remains open in RM672.
+With no explicit use from `--use` or `declared_use`, both Atlas passes now read the
+`alphagenome_atlas` declaration that expression records at `expression_effect` before falling
+back to `annotation`, so the check can refine on a recorded non-commercial use (RM672).
 
 ### Registry comparison text
 

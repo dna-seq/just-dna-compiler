@@ -34,6 +34,8 @@ from enricher.tests.test_alphagenome_check import (
     _rows_at,
     _Stub,
 )
+from enricher.tests.test_expression import _score
+from enricher.tests.test_expression import _Stub as ExpressionStub
 
 
 @pytest.fixture(scope="module")
@@ -397,6 +399,7 @@ def test_cli_use_blocks_client(avi: Path, tmp_path: Path, monkeypatch: pytest.Mo
     if use == "commercial":
         (spec / "sources.csv").write_text(
             "source,layer,declared_use\nalphagenome_atlas,annotation,non_commercial\n"
+            f"{expression.SOURCE_NAME},{expression.SOURCE_LAYER},non_commercial\n"
         )
         args.extend(["--use", use])
     run = CliRunner().invoke(alphagenome_commands.alphagenome_app, args)
@@ -409,45 +412,129 @@ def test_cli_use_blocks_client(avi: Path, tmp_path: Path, monkeypatch: pytest.Mo
         assert "--use non-commercial" in run.stderr
 
 
-@pytest.mark.parametrize("recorded", [False, True], ids=["flag", "licence-row"])
+@pytest.mark.parametrize("origin", ["flag", "annotation", "expression"])
 def test_cli_non_commercial_use_refines(
-    avi: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: bool
+    avi: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, origin: str
 ) -> None:
     rows = _rows_at(avi, straddling=True)
     spec = _module(tmp_path, rows)
     args = ["check", str(spec), "--reference", str(avi), "--threshold", str(STRADDLED_THRESHOLD)]
-    if recorded:
+    if origin == "expression":
+        stub_expression = ExpressionStub((_score(26090000),))
+        monkeypatch.setattr(expression, "ATLAS_CLIENT_AVAILABLE", True)
+        monkeypatch.setattr(expression, "_connect", lambda: stub_expression)
+        first = CliRunner().invoke(
+            alphagenome_commands.alphagenome_app,
+            [
+                "expression",
+                str(spec),
+                "--gene",
+                "HFE",
+                "--chrom",
+                "6",
+                "--start",
+                "26089000",
+                "--end",
+                "26091000",
+                "--use",
+                "non-commercial",
+            ],
+        )
+        assert first.exit_code == 0, first.exception
+        (row,) = licensing.read_sources_file(spec)
+        assert (row.source, row.layer) == (expression.SOURCE_NAME, expression.SOURCE_LAYER)
+    elif origin == "annotation":
         (spec / "sources.csv").write_text(
             "source,layer,declared_use\nalphagenome_atlas,annotation,non_commercial\n"
         )
     else:
         args.extend(["--use", "non-commercial"])
+    licence = resolve_sidecar(spec, SOURCES_CSV)
+    before = licence.read_bytes() if licence else None
     scores = ac.read_local_scores(avi, ac.load_module_variants(spec))
     stub = _Stub(*[[_Block(scores[key].phred_hi)] for key in sorted(scores)])
     monkeypatch.setattr(alphagenome_commands, "_atlas_client_or_none", lambda: stub)
     run = CliRunner().invoke(alphagenome_commands.alphagenome_app, args)
     assert run.exit_code == 0, run.exception
-    assert ("Atlas use 'non_commercial' read from sources.csv" in run.stderr) == recorded
+    assert resolve_sidecar(spec, SOURCES_CSV) == licence
+    if licence is not None:
+        assert licence.read_bytes() == before
+        assert f"Atlas use 'non_commercial' read from {licence.name}" in run.stderr
+    else:
+        assert "read from" not in run.stderr
     assert {f"{chrom}:{pos} {ref}>{alt}" for chrom, pos, ref, alt in stub.calls} == set(scores)
     for key in scores:
         assert f"{key} above atlas" in run.stdout
+
+
+@pytest.mark.parametrize("reader", ["expression", "check"])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_expression_declaration_wins_in_both_passes(
+    avi: Path, tmp_path: Path, reader: str, reverse: bool
+) -> None:
+    # Expression is the Atlas writer. A hand-written annotation is a fallback even when it
+    # appears first, and cannot grant access over the writer's commercial declaration.
+    spec = _module(tmp_path, _rows_at(avi, straddling=True))
+    atlas = licensing.ALPHAGENOME_ATLAS_TERMS
+    rows = [
+        atlas.row("annotation", declared_use="non_commercial"),
+        atlas.row(expression.SOURCE_LAYER, declared_use="commercial"),
+    ]
+    licensing.write_sources_csv(rows[::-1] if reverse else rows, spec / SOURCES_CSV)
+    with pytest.raises(licensing.LicenseRefusal, match="commercial declaration"):
+        if reader == "expression":
+            expression.enrich_expression(spec, "HFE", client=ExpressionStub())
+        else:
+            ac.check_variant_impact(
+                spec, reference=avi, threshold=STRADDLED_THRESHOLD, client_factory=_no_atlas
+            )
+
+
+def test_avi_only_leaves_both_atlas_passes_undeclared(avi: Path, tmp_path: Path) -> None:
+    spec = _module(tmp_path, _rows_at(avi, straddling=True))
+    avi_row = licensing.ALPHAGENOME_AVI_TERMS.row("annotation", declared_use="non_commercial")
+    licensing.write_sources_csv([avi_row], spec / SOURCES_CSV)
+    result = ac.check_variant_impact(
+        spec, reference=avi, threshold=STRADDLED_THRESHOLD, client_factory=_no_atlas
+    )
+    assert result.straddling and result.unanswered == [(v, "not_permitted") for v in result.straddling]
+    skipped = expression.enrich_expression(spec, "HFE")
+    assert skipped.skipped and any("no use was declared" in note for note in skipped.warnings)
+
+
+def test_unstated_expression_use_still_honours_annotation(avi: Path, tmp_path: Path) -> None:
+    spec = _module(tmp_path, _rows_at(avi, straddling=True))
+    atlas = licensing.ALPHAGENOME_ATLAS_TERMS
+    licensing.write_sources_csv(
+        [
+            atlas.row(expression.SOURCE_LAYER, declared_use="unstated"),
+            atlas.row("annotation", declared_use="commercial"),
+        ],
+        spec / SOURCES_CSV,
+    )
+    with pytest.raises(licensing.LicenseRefusal, match="commercial declaration"):
+        expression.enrich_expression(spec, "HFE")
+    with pytest.raises(licensing.LicenseRefusal, match="commercial declaration"):
+        ac.check_variant_impact(spec, reference=avi, threshold=STRADDLED_THRESHOLD, client_factory=_no_atlas)
 
 
 def test_both_atlas_passes_resolve_use_identically(
     avi: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     spec = _module(tmp_path, _rows_at(avi, straddling=True))
-    calls: list[tuple[Path, licensing.SourceTerms, str]] = []
+    calls: list[tuple[Path, licensing.SourceTerms, str, str | None]] = []
 
-    def resolve(path: Path, terms: licensing.SourceTerms, use: str) -> tuple[str, str | None]:
-        calls.append((path, terms, use))
-        return licensing.effective_declared_use(path, terms, use)
+    def resolve(
+        path: Path, terms: licensing.SourceTerms, use: str, *, preferred_layer: str | None = None
+    ) -> tuple[str, str | None]:
+        calls.append((path, terms, use, preferred_layer))
+        return licensing.effective_declared_use(path, terms, use, preferred_layer=preferred_layer)
 
     assert ac.effective_declared_use is expression.effective_declared_use is licensing.effective_declared_use
     for module in (expression, ac):
         monkeypatch.setattr(module, "effective_declared_use", resolve)
     expression.enrich_expression(spec, "HFE", write=False)
-    expected = [(spec, licensing.ALPHAGENOME_ATLAS_TERMS, "unstated")]
+    expected = [(spec, licensing.ALPHAGENOME_ATLAS_TERMS, "unstated", expression.SOURCE_LAYER)]
     assert calls == expected
     calls.clear()
     ac.check_variant_impact(spec, reference=avi, threshold=STRADDLED_THRESHOLD, write=False)

@@ -485,7 +485,7 @@ def enrich_expression(
     # `commercial_use=False` an undeclared run is a SKIP, not permission — the tool must not assert a
     # purpose on the operator's behalf.
     declared_use, declared_from = effective_declared_use(
-        spec_dir, ALPHAGENOME_ATLAS_TERMS, declared_use
+        spec_dir, ALPHAGENOME_ATLAS_TERMS, declared_use, preferred_layer=SOURCE_LAYER
     )  # S105
     refusal = check_declared_use(ALPHAGENOME_ATLAS_TERMS, declared_use)
     if declared_from is not None:

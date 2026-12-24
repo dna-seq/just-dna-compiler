@@ -52,6 +52,7 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.snapshot import release_label
 from just_dna_format.spec import VariantRow
 
+from just_dna_enricher import expression
 from just_dna_enricher.alphagenome_avi_build import (
     KNOT_FILENAME,
     RAW_SCORE_SCALE,
@@ -729,7 +730,9 @@ def check_variant_impact(
     # request, never the local AVI read. Without permission there is no request to count against
     # the cap, even if the caller supplied a client.
     if not offline:
-        use, declared_from = effective_declared_use(spec_dir, ALPHAGENOME_ATLAS_TERMS, declared_use)
+        use, declared_from = effective_declared_use(
+            spec_dir, ALPHAGENOME_ATLAS_TERMS, declared_use, preferred_layer=expression.SOURCE_LAYER
+        )
         try:
             refusal = check_declared_use(ALPHAGENOME_ATLAS_TERMS, use)
         except LicenseRefusal as exc:

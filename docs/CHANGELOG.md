@@ -71,6 +71,13 @@ When no Atlas client is available, `enrich_expression` still raises the same `Ex
 for a plan or a query. Callers can now read the interval, estimated SNVs and seconds, and warnings
 from `error.result`. The refused run keeps `planned` false. Other errors carry `result=None`.
 
+## 2026-12-24 — RM672: both Atlas passes reuse the declaration expression records (a minor, for 0.14)
+
+After `alphagenome expression --use non-commercial` writes scores, a second expression run
+and `alphagenome check` can use the same declaration without repeating the flag. Both read
+the `alphagenome_atlas` row at `expression_effect` first, then a hand-written `annotation`
+row if the first states no use. An explicit use still wins. The check writes no licence row.
+
 ## 2026-12-24 — RM668: Atlas refinement requires a declared non-commercial use (a minor, for 0.14)
 
 Declare the Atlas use with `declared_use` on `check_variant_impact` or `--use` on
