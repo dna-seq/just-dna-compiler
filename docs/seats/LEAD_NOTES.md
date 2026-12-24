@@ -1,65 +1,33 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 16:05 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 17:50 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-24 14:35 UTC** (reset at ~320k; everything pushed; the 10:15 state is in git at 4a752959).
-The person is away (unattended); no question of the lead's is open in chat or on the desk. uv:
-`UV_CACHE_DIR=$HOME/.cache/uv` and `uv run --no-sync --offline`. Reviews in `data/interim/review-014-*.md`; round items
-in `data/interim/items014/item-<rm>-rN.md`. A round's brief: `head -85` of the worktree's `data/interim/brief.md` plus
-the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-file data/interim/codex-out/014-<rm>-rN`.
+**State at 2026-12-24 ~17:50 UTC: the person's /batch is running** (plan: `~/.claude/plans/federated-beaming-wadler.md`).
+The person is present (back at ~16:00). Their decision (via the pm, 654735000): "drop testing after each branch. Merge all,
+no tests -> then full suite + fixes of the problems found"; then `/batch`: "build all unbuilt in parallel. Then merge wo
+tests then test and build fixes in parallel, rinse repeat". Full forward: build in parallel, never serially.
 
-- **Released:** 0.13.0 (2026-12-23) and 0.13.1 (2026-12-24), all three, tag `v0.13.1` on 12949e7a. Main carries RM676
-  for 0.13.2. Kit pin v0.1.412 (2026-12-24 ~11:00 UTC; vendored triage tools equal the kit's).
-- **No version bump on 0.14** (the pm, 654582704). The pm's `docs/PREVIEW_0_14.md` is on main and in the nav.
-- **Keep 20068926, 242dc246, 29e8eb90 reachable on origin until 0.14 is published** (the pm, 654583925, D34's preview
-  pins them): never delete build/014-rm652, build/014-rm667 or 0.14 on origin before then.
-- **0.14 tip: f681d06f** (RM594 landed 11:55 UTC on acceptance run 2 green; the landing dropped 36 blank lines the build
-  left in ROADMAP). `.worktrees/014` holds it.
-- **Acceptance now: 014-rm652, run 3** (started ~16:02 UTC; `builds` watcher says its end). Run 2 (13:44) was red on 4
-  tests, all fixture drift from RM652's own changes, fixed in a3e821ee (the four files 176 passed): two lap tests now
-  state genome_build+species (reverse writes the build back, so `missing_genome_build` fires on lap 1 only; told the
-  pm, 654726888, my reading "acceptable"), shox_par1 now carries rs1569493663's split natively, hfe rows now name
-  clinvar_gkm. If green: land on 0.14 (`land-build.sh`), push.
-- **Then 014-rm667**: it already has rm652's branch merged in by hand (f259a41c: gene_metrics keeps both imports,
-  emitted_texts keeps both sets of texts, docs keep-both; 2232 touched tests and mypy green, pushed). After rm652
-  lands, merge origin/0.14 into it (only the landing's delta), touched tests, accept, land. **Then post the 0.14 tip
-  commit to correspondence** (#just-dna-compiler>0.14, reply to 654690507's thread): just-dna-lite waits for it to move
-  off 242dc246 for its species work. ETAs given (654690959): rm652 ~15:30, rm667 ~17:30 UTC, +2 h per red round.
-  0.14.0 on PyPI: no earlier than ~29 Dec, more likely early January (relayed by correspondence as the one answer).
-- **Then 014-pgs run 2**: run 1 (1 h 38 suite) red on three of its own registry misses, fixed in 6b8a92c4 (pgs_mirror in
-  ENRICHER's module map and error roster, the roster's name pattern learns `Unreachable`, the retry roster gains
-  `pgs_mirror.PgsMirrorClient._request`; 30 guard tests green). Merge origin/0.14 into it first.
-- **Then the rest, one at a time, origin/0.14 merged into each just before its acceptance:** 014-rm642 (1eecb11a),
-  014-rm665 (c4899e76), 014-rm496, 014-rm658 + RM668 from `build/014-rm668`, 014-rm625, 014-rm609, 014-rm672 right
-  after rm668, then 014-rm533 (at landing: RM673's status line, `**Residuals** RM674, RM677`; Q1 left, the lead's call).
-  A precheck at 10:30 (`data/interim/precheck-014/`) found guard tests and lint/format/keytypes/mypy green on all
-  eleven before rm594 landed. **Expect reds like rm594's and pgs's: walked registries a build added to without naming.**
-- **RM678 (0.13.2, main): reviewed, committed 9fd95a71 on build/0132-rm678 (pushed)**: roster uncapped, hidden files
-  left out, S16 paragraph restored, comment residual fixed; compiler suite 3269 passed, mypy, ruff green; three
-  mutations red. `compile` prints no INFO line (pm told, 654718488). Next: acceptance after rm652's run 3, land on main.
-  (`ruff check .` was red on `.claude/section-merge.py`, fixed on main c1fa5dab.)
-- **RM663 (0.14, tests only): read and committed 01124988 on build/014-rm663 (pushed)**; 26 phase tests green. Queue:
-  acceptance after rm652 run 3 and RM678's, then land on 0.14.
-- **Sized by the pm 2026-12-24 (821cc4f0):** RM671 0.14 and **holds the cut** (one live run per supplement route,
-  after rm496 lands); RM663 0.14, tests only, does not hold; RM670 0.16; RM678 0.13.2. Earlier: RM665, RM668, RM669 0.14.
-- **just-dna-lite's trial report on the 0.14 preview** (242dc246, ten findings, 654704844 via genie's desk secretary)
-  is correspondence's to triage; expect items from it.
-- **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it):** rm652 and rm667 landed, then the § 12 proof example
-  (the pm, 654502991; text in 6cb59c82's PROPOSAL_0_14 § 12): FGF5 C95F, rs851828354, ROS_Cfam_1.0 32:4533621 G>T
-  (CanFam3.1 32:4509367 G>T), OMIA 000439-9615, PMIDs 16879338, 19713490. A small build.
-- **Next 0.14 builds:** RM669 (candidate 1, pm 4e78e683) after RM625 lands, then RM266 (after RM594 and RM669);
-  RM607 and RM555 after 014-pgs lands, then RM608; RM609's pass after RM607; RM663 (tests only); RM671 after rm496;
-  RM378 last. `git log -S` the named surface first. Brief: `codex-build.sh prepare NAME origin/0.14`, `brief WT ITEM
-  CLASS=minor RELEASE=0.14 BRANCH=0.14 PARALLEL=N DATE=$(date -u +%F) ROADMAP=docs/ROADMAP.md`, `run WT
-  WT/data/interim/brief.md data/interim/codex-out/NAME`. Extract an item with awk up to the next `#`/`##` heading.
-- **Hand merges:** keep-both for CHANGELOG/INTEGRATION/ROADMAP conflicts (`.claude/keep-both.py FILE`), then grep for
-  duplicate `## ` headings; `.claude/section-merge.py BASE OURS THEIRS PATH` for ROADMAP blocks keep-both refuses. Give a
-  merge commit a message with the `Seat:` line (`git commit -F`), never `--no-edit` (8df9fa68 went out without one).
-- **Daily line** posted 2026-12-24 02:40 UTC; the next is owed at the first turn after 2026-12-25 00:00 UTC.
-- **Cache base** at `/just-dna-cache`. Never wait, gate or relaunch on machine load (the person, 2026-12-23).
+- **0.14 tip 537133a5** (pushed): all eleven earlier builds merged untested (rm652, rm667, batch1 = rm642 rm665 rm663
+  rm658 rm668 rm672 rm625, pgs, rm496, rm609, rm533; code conflicts resolved keep-both, named in each merge message).
+- **Full acceptance over 537133a5 running** in `.worktrees/014` (`data/interim/accept.out`, started ~17:40). Its reds =
+  fix round 1: group by cause, one parallel build per group, merge, re-run. Told correspondence the tip is untested
+  until green (654765295); post again when green (242dc246 stays lite's start until then).
+- **Wave 1, building in parallel** (Codex, `data/interim/codex-out/014-rmN/`; `builds` watcher says each end): RM679
+  (lite's species fixes, holds the cut), RM669, RM555, RM607, RM677, RM671 (live tests; the lead runs them with
+  `JUST_DNA_NETWORK_TESTS=1` after merge). § 12 FGF5 dog example: an Opus subagent in `.worktrees/014-s12dog`.
+  Per finished unit: an Opus review subagent (diff vs item, touched tests, commit), then merge into 0.14 untested.
+- **Wave 2 after wave 1 merges:** RM266 (after RM669), RM608 (after RM607), RM609's part waiting on RM607 if any, RM378 last.
+- **Then:** green full run → RM671 live → tell the pm (two review rounds, D32 publish gates). RM678 (0.13.2) waits on
+  `build/0132-rm678` (9fd95a71, reviewed, compiler suite green), landed on main after the loop.
+- **Keep 20068926, 242dc246, 29e8eb90 reachable on origin until 0.14 is published** (the pm, D34): never delete
+  build/014-rm652, build/014-rm667 or 0.14 on origin before then.
+- Merge habit: `git -c merge.conflictStyle=diff3 merge --no-ff`, keep-both for CHANGELOG/ROADMAP/INTEGRATION, code by
+  hand, commit with `--cleanup=strip -F` (a `--no-edit` after a conflict kept `# Conflicts:` lines in batch1's merges).
+  Parallel `prepare` races on git config: run `prepare` one at a time.
+- Daily line owed at the first turn after 2026-12-25 00:00 UTC. uv: `uv run --no-sync --offline`. Cache base `/just-dna-cache`.
 
 ## How a patch is cut
 
