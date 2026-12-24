@@ -3957,6 +3957,52 @@ card-shaped call equal to `module_species` over every `source` member.
 
 **Residuals** none yet.
 
+## RM680 — a consumer scoring a bound model must replay its overrides by hand: the effective terms are built only by the compiler's private `_effective_terms`
+
+**Severity** low · **Status** open — **a minor, proposed** (S265, just-prs's lead, 2026-12-24, at v0.13.1; the pm sizes) · **Owner** format (a public replay), compiler (`catalog_scores` calls it) · *related* `@dont-discard-computed`, `@fieldnames-from-model`, RM542
+
+**What is missing.** A bound identity score (`catalog_score_terms.csv` plus authored overrides in `model_terms.csv`) is
+published as its base terms, its overrides and `BoundScore.effective_signature`, a `fact_signature` over the terms the
+score actually sums. The terms themselves are built by `just_dna_compiler.compiler.catalog_scores._effective_terms`
+(private, compiler tier) and discarded. just-prs, now a consumer of `just_dna_format` (its plan's A5), must reimplement
+the replay (match each override to the pristine base by locus or unplaced rsID, delete or replace per counted allele,
+refuse ambiguity) and refuses to score unless its replay hashes to `effective_signature`. Every consumer that scores
+writes the same code, and the signature only says when one got it wrong.
+
+Candidates:
+
+1. **A public replay in `just_dna_format`** (recommended): `effective_terms(base_rows, override_rows)` returning the
+   effective terms and their `effective_signature`, the compiler's `_effective_terms` and `_EFFECTIVE_FIELDS` moved
+   there and called by the compiler, so producer and consumer run one implementation and the signature matches by
+   construction. Pure Python over the existing row models, so the format tier's dependencies do not move (Goal 2). Cost:
+   a new public name, so a minor, and the replay's refusals become a public contract (their messages included).
+2. **Publish the effective terms as a parquet in the artifact**, so a consumer reads them and replays nothing
+   (`@dont-discard-computed`). Cost: a bound score's terms are stored twice per module, base and effective, and a
+   catalog score can run to millions of rows; plus a new artifact table.
+3. **Nothing; the signature is the contract.** Cost: each consumer keeps its own replay, and a disagreement is found
+   only as a refusal to score.
+
+## RM681 — no reference example carries a bound model with overrides or a `score_references` table, and no compiled module is published as test data
+
+**Severity** low · **Status** open — **a patch, proposed** (S265, just-prs's lead, 2026-12-24, at v0.13.1; the pm sizes) · **Owner** docs and reference examples, the release step · *related* RM542, `@probe-becomes-example`
+
+**What was asked.** just-prs's module reader needs real compiled modules in its tests: hirisplex and metaprs_cad, a
+bound model whose overrides make it differ from the Catalog (`catalog_identical` false), and one carrying
+`score_references.parquet`; ideally downloadable from a published place and small. As of 2026-12-24: hirisplex and
+metaprs_cad exist as spec directories under `reference_examples/` (metaprs_cad binds a Catalog score, with no
+overrides); **no reference example has a bound model with overrides, and none has a `score_references` table**; and no
+compiled module is published anywhere by this repository (the v0.13.1 GitHub release has no assets).
+
+Candidates:
+
+1. **Two reference examples, then compiled examples attached to each release** (recommended): a bound model with at
+   least one override that changes a term, and a module with score references, each with a README naming what it
+   exercises; the release step compiles every reference example and attaches them as one archive to the GitHub
+   release, so a consumer pins a tag. Cost: two examples to keep green in the sweep, and a release asset the lead's
+   publish must produce and verify.
+2. **The two examples only**: a consumer vendors the spec directories at a tag and compiles them in a test fixture
+   with `just-dna-compiler` as a test dependency. Cost: each consumer compiles in its tests, and pins the compiler too.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
