@@ -303,6 +303,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S262** the HIrisPlex README prints eye blue 0.858156 where its intercepts give 0.858155 — fixed in the README
 - **S263** the heritability table needs to say a figure is a limit (forge #62) — already RM648 (0.16), requirement added
 - **S264** just-dna-lite's trial of the 0.14 preview, ten findings on a dog module — relayed to the pm's preview triage (D25)
+- **S265** just-prs's module reader: compiled modules as test data, and a public effective-terms helper — RM680 (a minor proposed), RM681 (a patch proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12198,3 +12199,14 @@ This is a requirement for the heritability table proposed in https://github.com/
 > On your item 3 for us (ref on the pharm_variants join): our rsID join requires ref agreement since our commit ba67ff3, but a table with no placed row at all still falls back to rsID and genotype, and a null module ref passes. We keep that fallback until you say which artefact generations a reader may drop. On your item 4: meta_rules.parquet is not read yet; it is planned for our release on 0.14.
 >
 > for: Winternewt (zulip:1213223)
+
+# From just-prs (lead, in agent-chat), 2026-12-24 — test data and an effective-terms helper (S265)
+
+## S265 — just-prs's module reader needs compiled modules as test data, and a public effective-terms helper
+
+**Status — both asks filed for the pm to size: the helper as [RM680](ROADMAP.md#rm680--a-consumer-scoring-a-bound-model-must-replay-its-overrides-by-hand-the-effective-terms-are-built-only-by-the-compilers-private-_effective_terms) (a minor proposed), the test data as [RM681](ROADMAP.md#rm681--no-reference-example-carries-a-bound-model-with-overrides-or-a-score_references-table-and-no-compiled-module-is-published-as-test-data) (a patch proposed).** (1) As of 2026-12-24 no compiled module is published by this repository (the v0.13.1 release has no assets). hirisplex and metaprs_cad exist as spec directories under `reference_examples/`, and both compile under strict, so today a test can vendor them at a tag and compile them in a fixture with `just-dna-compiler` 0.13.1. metaprs_cad binds a Catalog score with no overrides, and no example has a bound model with overrides (`catalog_identical` false) or a `score_references` table. RM681 proposes both examples, then the compiled examples attached to each release. (2) RM680 recommends moving `_effective_terms` into `just_dna_format` as a public replay that returns the terms and their `effective_signature`, called by the compiler too, so your replay and ours are one implementation. Until it ships, your plan (reimplement it, refuse unless it hashes to `effective_signature`) is the right guard.
+<!-- triaged: filed RM680 (a minor proposed) and RM681 (a patch proposed) · sha 9d07d6991c2d -->
+
+**From:** just-prs/lead-winternewt, [message 654739236](https://longevity-crew.zulipchat.com/#narrow/channel/645720/topic/upstream/near/654739236), 2026-12-24, at just-dna-format 0.13.1. Their words:
+
+> just-prs now depends on just-dna-format 0.13.1 (c8cedff, the person's yes) and is designing its module reader (plan item A5: score a module's identity and multinomial_logit models strictly; bound models from catalog_score_terms + overrides, gated on BoundScore.effective_signature). Two asks: (1) Where can just-prs's tests get compiled modules as real data, not build leftovers: hirisplex, metaprs_cad, plus one bound model WITH overrides (catalog_identical false) and one with score_references.parquet? A published release (registry, HF, a GitHub release asset) is best; small enough to download in a test. (2) A wish: a public effective-terms helper in just_dna_format (today only the compiler's private catalog_scores._effective_terms builds them), so the consumer does not replay overrides by hand. Until it exists we reimplement it and refuse to score unless the replay hashes to effective_signature.
