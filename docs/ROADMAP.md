@@ -4148,6 +4148,28 @@ nothing was missing. The flag keeps its meaning and its type, as `manifest.fully
 what `True` rests on: positions the author stated, checked against no source. `EnrichmentResult.declined` already carries the fact.
 **Test:** both modules above, by the printed words.
 
+## RM685 — a declined run still prepares the PGS Catalog terms, so `enrich` may ask a source for a species it says it declined
+
+**Severity** medium · **Status** open — **a minor, proposed** (RM684's residual, found in its build's review 2026-12-24; the pm sizes; RM667's ordering) · **Owner** enricher (`enrich/orchestration._run_enrichment`, `prepare_catalog_terms`) · *related* RM667, RM684, RM683, `@one-registrys-outage-may-not-speak-for-another`
+
+**What happens.** On the merged `0.14` branch, `_run_enrichment` calls `prepare_catalog_terms` before the species decline
+returns, so a run on a module stating a non-human species can still ask the PGS Catalog online, then report every
+source as declined for that species. Read off the code by RM684's builder; not reproduced online.
+
+**What is wanted.** The decline is decided before any source is asked, or `prepare_catalog_terms` is itself gated by
+`require_species` for the human-only Catalog; a test asserting no request leaves the process on a declined run.
+
+## RM686 — `EnrichmentResult` carries no subject count, so the `enrich` line cannot tell a module with no subjects from one whose every position was authored
+
+**Severity** low · **Status** open — **a minor, proposed** (RM684's residual, 2026-12-24; a new field, so the pm sizes) · **Owner** enricher (`enrich/outcome.EnrichmentResult`, `cli.pass_commands`) · *related* RM684, `@dont-discard-computed`
+
+**What happens.** RM684's words for a declined run say "no subject lacked an authored position", which is true both
+for a module whose subjects were all placed by authored coordinates and for one with no subjects at all, because the
+result does not carry how many subjects the run considered. The count is computed and discarded.
+
+**What is wanted.** An optional `subjects` count on `EnrichmentResult` (a new public field, minor-legal), and the line
+says which of the two it is.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
