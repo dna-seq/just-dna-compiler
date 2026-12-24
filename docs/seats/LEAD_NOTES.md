@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 23:25 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 00:05 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -56,6 +56,11 @@ tests then test and build fixes in parallel, rinse repeat". Full forward: build 
   `.worktrees/014` while it runs: stage on `build/014-fix2` (`.worktrees/014-fix2`, ee72c3b2 so far: the two seam reds
   RM685's builder found) and on the branches still out (RM669's review, RM378's pm changes, `build/014-wire608`).
   When run 2 ends: merge those plus fix2, fix run 2's reds in parallel, full run 3.
+  **fix2 now holds (1bcac10b, pushed):** the two seam reds, RM608 wired onto RM607 (b78285e5), RM609's runner, RM378
+  with the pm's read (0ce1348b; 65 codes; the scaffold-as-contig_not_in_build call told to the pm, 654804152, merged
+  as built unless they object) and RM679's site coded. RM378's walk is green on fix2. **Still out: RM669's review**
+  (then wire RM266's `_OpenPosition` and code its `haplotype_position_defining_and_open` site). RM687 filed by
+  correspondence (breed on StudyRow), the pm sizes.
   **RM608 built (547b9c95), held until RM607 lands**: then merge RM607, merge RM608, and point RM608's seam
   (`gwas_draft.open_gwas_lane`, `_ParquetLane`, `_LaneClient`, `GwasLane.pass_client`) at RM607's real reader
   (`_read_catalog`); reconcile `enrich_gwas(rsids=...)` (RM607's reviewer told to use RM608's exact signature). RM608's
