@@ -1,6 +1,6 @@
 # Integrating 0.13 — what changed against the 0.12 surfaces
 
-**Published** to PyPI on 2026-12-23 as 0.13.0, all three packages, tag `v0.13.0` on 7c204034. **Complete for the release** (the 0.13.0 cut); it was complete for the preview at the merge of the row's last item, RM646, into the `0.13` branch, and § 5 names what changed since. It was
+**Published** to PyPI on 2026-12-23 as 0.13.0, all three packages, tag `v0.13.0` on 7c204034; 0.13.1, the first patch, is in § 1. **Complete for the release** (the 0.13.0 cut); it was complete for the preview at the merge of the row's last item, RM646, into the `0.13` branch, and § 5 names what changed since. It was
 reopened there on 2026-12-21, after the 0.12.0 re-cut (D22) shipped everything the branch had built, and grew as
 each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). It is written in the shape of
 [INTEGRATION_0_12.md](history/INTEGRATION_0_12.md), for the four consumers named there, **just-dna-registry**,
@@ -254,6 +254,54 @@ Each item of the row, as it merged into the `0.13` branch.
   reject the new code. Match it on the Python result of `lookup_citation` before JSON serialization,
   which keeps the text and drops the code.
 
+### 0.13.1, the first patch (2026-12-24)
+
+All three packages move to 0.13.1. Format moves only because its release record gained this release's entry; no
+closed member is new and no public name is added, so no reader breaks. What a consumer may see:
+
+- **RM664, compiler:** `compile_module` hashes the authored rows under the build and defaults it validated once the
+  supplied authority keys are stripped. A registry-stamped module (one carrying `module.namespace` beside a
+  non-default build or variant defaults) hashed them under GRCh38 or the format's defaults, so its
+  `content_signature` differed from the unstamped spec's. Recompile such a module to recover the unstamped
+  signature; its parquet bytes do not move.
+- **RM602, a corrected derivation of `resolution.csv`:** where a study names a variant by rsID and the variant is
+  authored by coordinate, a repeated `enrich --offline` keeps the placement filed under the study's rsID, and keeps
+  the `not_found` row an `overrides.csv` correction applies to. 0.13.0 dropped both on the next run. If a run
+  already dropped one, restore the row from an earlier copy, then re-enrich.
+- **RM651, enricher clients (0.13.0's known issue):** one malformed subject in a gnomAD or E-utilities reply is
+  withheld alone; the call raises the client's own error only when nothing in it was readable. The frequency pass
+  names unanswered alleles apart from absent ones, and the gene pass names unanswered requests apart from confirmed
+  absences (`GeneMetricsUnavailable` under `strict`). The literature pass warns in both modes and refuses a partial
+  PubMed reply under `strict`. A non-text seqrepo interval in the answer store warns and leaves the VRS id unset,
+  where it raised a bare `TypeError`.
+- **RM632, RM635, RM636, RM649, RM655, compiler warning text (codes unchanged):** `positional_rows_unjoinable` still
+  says "have no chrom+start" and now counts each cause apart; `haplotype_site_without_ref` leaves refused rows out
+  and says "no fill ran" once per module, or "resolution.csv was read and holds no rows" for a header-only table;
+  `diplotype_phase_ambiguous` adds "where the sites share one phase set"; `source_row_unused` and
+  `source_terms_unrecorded` name the roster read (`licensing.csv` or the deprecated `sources.csv`) and up to three
+  names. A consumer grepping a fragment should check it against COMPILER.md's catalogue.
+- **RM657 and RM662 (S256), verification `detail`:** an unchecked release reads `source/layer release` (`clinvar/resolution
+  clinvar_2026-06-27`); the online `rsid_currency` record and `variant_impact` now name their rows. `detail` is
+  outside every signature. Re-enrich, then recompile, to carry the new text into `manifest.verification.checks`.
+- **RM603, `draft --allele`:** a filtered CYP2C19 draft keeps `*38`, CPIC's allele stating every site, and keeps `*1`
+  only on request; CYP2C9's reference stays `*1`. A kept name that cannot be written as an allele name warns once.
+- **RM661, `draft-model-terms`:** the `identity` outcome's `conclusion` is left empty instead of `<<REPLACE>>`, so a
+  complete draft validates without that edit.
+- **RM659 (S255), `enrich_expression`:** the plan counts the window inclusively (`end - start + 1`), so each estimate rises by
+  three SNVs; S255's HFE window plans 63, as the Atlas answers.
+- **RM419, RM654, RM645:** the Ensembl resolver and LD client share one pacing gate per host at their default interval;
+  `hint gene` and `hint trait` name an unavailable HGNC or OLS4 in one line on stderr and exit 1. RM645 changes tests only.
+- **The 0.13.0 derivation record:** `DERIVATION_RECORDS["0.13.0"]` now names RM601's `resolution.csv` correction, so
+  `needs_rederive("0.12.3", "0.13.1", "resolution.csv")` answers `True`; the 0.13.0 wheel answers from its empty
+  record.
+
+`RELEASE_RECORDS["0.13.1"]` declares one moved axis, `warnings`, in two reference modules: cyp2c9_warfarin_grch37
+(RM636's new finding) and hfe_compound_het (RM649's rewording). The warnings axis is outside the recompile drivers,
+so `needs_recompile(stamp, "0.13.1")` answers no move; recompile a module RM664 reaches (an authority key beside a
+non-default build or defaults) to recover its unstamped signature.
+`DERIVATION_RECORDS["0.13.1"]` declares one corrected derivation, `resolution.csv` (RM602), so
+`needs_rederive("0.13.0", "0.13.1", "resolution.csv")` is `True` and every other table answers `False`.
+
 ---
 
 ## 2. What to change
@@ -390,7 +438,7 @@ Each line names the `RMn` that carries it. Filed while 0.13 was built, open at t
 - **One malformed reply for one variant can make the frequency pass report gnomAD as unreachable**, losing the other
   variants' answers in that call; an E-utilities summary batch behaves the same, and a corrupt stored seqrepo interval
   raises a bare `TypeError`. A rerun asks again. No such reply has been seen from either service (RM651, review round
-  2's R2-A and R2-B, the first patch after 0.13.0).
+  2's R2-A and R2-B; **fixed in 0.13.1**, § 1).
 
 ## 5. What changed since the preview
 

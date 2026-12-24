@@ -101,6 +101,10 @@ _RELEASES: frozenset[str] = frozenset(
         "0.12.2",
         # The third patch, cut on `main` 2026-12-22; it moved the compiler and the enricher.
         "0.12.3",
+        # Cut and published 2026-12-23 (a tac minor).
+        "0.13.0",
+        # The first patch after 0.13.0, cut on `main` 2026-12-24; it moved all three packages.
+        "0.13.1",
         _UNCUT,
     }
 )
