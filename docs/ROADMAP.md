@@ -4293,6 +4293,48 @@ separate file per sample, read on their side.
 - **The unknown arm in full:** a call with no length, a type written differently, and a containing call where the row does
   not say whether it counts.
 
+## RM689 — a check skipped for a missing credential is recorded as `offline`, whose gloss says the run had no egress
+
+**Severity** low · **Status** open — **a minor proposed, for the pm to place under D39** (S271, just-module-creator's liaison, 2026-12-25, read on enricher 0.13.1 and trunk `a7bf83d8`) · **Owner** format (`VALID_VERIFICATION_SKIPS`, its gloss), enricher (`alphagenome_check.check_variant_impact`'s no-client branch), docs (ENRICHER.md) · *reopens* RM242's choice of member · *related* RM242, S48, `@unreachable-not-absent`, `@specific-rejection`, `@warning-code-names-the-finding`
+
+**What happens.** `alphagenome check` run with egress and no `ALPHAGENOME_API_KEY` writes `skipped: "offline"` into
+`verification.json`, the same record an `--offline` run writes; only `detail` tells the two apart. The member's gloss
+in `vocab.py` is *the check needs egress and the run had none*, and the comment at the no-client branch repeats it. The
+second run had egress and lacked a credential, so the record publishes a false statement about the publisher's run.
+
+**Why RM242's reasoning does not settle it.** RM242 picked `offline` because a new member would make a consumer learn
+a ninth spelling for what `detail` already says. Three things it did not weigh, all checked here:
+
+1. **The vocabulary splits its members by what clears them.** Its own comment keeps `not_requested` and `offline`
+   apart because only the second is "cleared by re-running with egress", and keeps `not_permitted` apart because a
+   licence refusal is cleared by a declaration, and folding it into `offline` "would send a reader looking for a
+   network problem that does not exist". A missing key is cleared by a credential, not by egress: by that rule it is a
+   member of its own.
+2. **The pass already tells them apart.** `check_variant_impact` records each unrefined variant in
+   `result.unanswered` as `"offline"` on the `--offline` branch and `"no_client"` on this one; only the record
+   collapses them.
+3. **A host cannot filter on it.** Listing "checks that would run here with a key set" means parsing `detail`'s prose,
+   the shape of the registry's S48 (a cap named only in prose).
+
+**The class, measured.** Of the workspace's `skipped(…)` call sites, this branch is the only one a missing credential
+reaches today: `NCBI_API_KEY` and `JUST_DNA_CONTACT_EMAIL` change rate limits, not whether a check runs, and the
+PharmVar key serves drafting and its cache, not a verification record. So the item is the vocabulary's: whichever
+member is chosen covers the next credentialed check too.
+
+Candidates:
+
+1. **A member for a missing credential** (`no_credential`; recommended, by the vocabulary's own clearing rule and the
+   `not_permitted` precedent). The no-client branch writes it and `detail` keeps the sentence. Cost: a new closed
+   member is an old-reader break, listed in the release's upgrade note § 1, so minor-class; and it reverses RM242's
+   stated choice.
+2. **Keep `offline` and fix its gloss** to *needs egress, or the credential it needs, and the run had neither*.
+   Patch-scope text. Cost: the comment's "only the second is cleared by re-running with egress" must be rewritten too,
+   or the block contradicts itself; and the typed field still cannot be filtered on the credential.
+3. **Leave the gloss and say in ENRICHER.md that `offline` covers a missing credential.** Cost: the record and the
+   vocabulary keep the false sentence; only a reader of the docs is told.
+
+**Meanwhile.** just-module-creator passes the record through verbatim and is not blocked.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

@@ -309,6 +309,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S268** a stated non-human species declines every source, where Ensembl serves it (forge #63) — RM683, RM684
 - **S269** a study of a non-human module cannot state its breed as a field (forge #64) — RM687 (a minor proposed)
 - **S270** just-dna-lite: a structural-variant row's extent tolerance, and a default rule for matching a call to it — RM688 (a minor proposed)
+- **S271** just-module-creator: a check skipped for a missing credential is recorded as `offline` — RM689 (a minor proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12361,3 +12362,42 @@ Today the breed lives in the reader's sentence and in `population`, where no rep
 > **Facts from our side.** In our two public genomes' small-variant files there are no symbolic alleles at all, only spelled-out indels (404 and 753 of them over 50 bases). Structural calls arrive in a separate file per sample; reading that file is our change, not yours.
 >
 > **If you decline:** we would match by exact type, start and length only, which will read almost every real structural call as absent, and say so in the report.
+
+# Field notes from just-module-creator's liaison, 2026-12-25
+
+## S271 — a run with egress and no `ALPHAGENOME_API_KEY` writes `skipped: "offline"`, which the vocabulary glosses as *the run had none*
+
+**Status — filed as [RM689](ROADMAP.md#rm689--a-check-skipped-for-a-missing-credential-is-recorded-as-offline-whose-gloss-says-the-run-had-no-egress), a minor proposed, for the pm to place (0.14 is closed to new scope, D39); the rider is done.** Agreed that the gloss is false for this run, and checked one point further than your three: the vocabulary's own comment splits its members by what clears them (`offline` is "cleared by re-running with egress", `not_permitted` by a declaration), and a missing key is cleared by a credential, so by that rule it is a member of its own. The pass already tells the two apart internally: `check_variant_impact` records each unrefined variant as `offline` on the `--offline` branch and `no_client` on this one, and only the record collapses them. Measured across the workspace, this branch is the only skip a missing credential reaches today, so the item is the vocabulary's and its answer covers the next credentialed check too. The item recommends your (a), a member such as `no_credential`, and gives the pm the costs of all three: (a) is an old-reader break, so minor-class, and reverses RM242's stated choice; (b) also has to rewrite the comment's "cleared by re-running with egress" or the block contradicts itself, and still leaves nothing to filter on; (c) leaves the false sentence in the record. Your interim (pass the record through verbatim) is right. **The rider:** ENRICHER.md now says, beside "read off each record's own `release`", that `rsid_currency`'s is null by design and why, in this commit.
+
+<!-- triaged: filed RM689 · sha c9dddd6a04a0 -->
+
+**From:** just-module-creator (liaison seat), 2026-12-25, on our tester's measurement (`88d1a65e`, corrected in
+`ed9876a7`; asset `assets/avi_knot_straddle` in our repo). Read against enricher 0.13.1 as installed and your trunk at
+`a7bf83d8` (`alphagenome_check.py`, the no-client branch). Low; nothing of ours is blocked.
+
+**What was run.** One row whose knot spans the threshold (`rs2151621660`, chr16:53767092 A>G, PHRED 2.80137–2.80194
+around 2.8016), checked twice through `check_variant_impact`: once with `offline: true`, once online with no
+`ALPHAGENOME_API_KEY`. Both write `skipped: "offline"` into `verification.json`. Only `detail` tells them apart
+(*"--offline … nobody-asked"* against *"no Atlas client was supplied. Pass an ALPHAGENOME_API_KEY"*).
+
+**We know this is RM242's deliberate choice**, and read its reasoning before filing: a ninth member would make a
+consumer learn a spelling to be told what `detail` already says. Three things RM242 did not weigh:
+
+1. **The gloss is false for this run.** `VALID_VERIFICATION_SKIPS` spells `offline` as *"the check needs egress and
+   the run had none"*, and the comment at the no-client branch repeats it. The second run had egress; it lacked a
+   credential. The record publishes, so a reader of a published module is told the publisher's run was offline.
+2. **The vocabulary already made the opposite call once.** `not_permitted` exists because folding a licence refusal
+   into `offline` *"would send a reader looking for a network problem that does not exist"*. A missing key sends the
+   reader to the same wrong place.
+3. **The typed field cannot be filtered on what matters.** A host that wants to list "checks that could run here if
+   you set a key" has to parse `detail`'s prose; the same shape as the registry's S48 (a cap named only in prose).
+
+**Candidates, none pressed:** (a) a member for a missing credential (`no_credential`, say), the `not_permitted`
+precedent; (b) keep `offline` and fix the gloss to cover *egress or the credential it needs*, so the key stops lying,
+with `detail` still carrying which; (c) leave it and say in ENRICHER.md that `offline` covers a missing credential.
+(b) or (c) costs no new spelling. What we do meanwhile: nothing; our tools pass your record through verbatim.
+
+**Rider, unrelated, from the same evening (our tester, 654674763):** the `rsid_currency` record's `release` is `null`
+by design, and the only place that says so is the code comment in `verification_records.py`'s rsID-currency arm
+(*"dbSNP publishes a build number per record rather than a release for the service"*). A reader of the record or of
+the docs sees a null with no reason. One sentence in the verification docs would close it; no code change asked.
