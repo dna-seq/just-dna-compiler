@@ -261,7 +261,10 @@ def _gene_names(gene: str, names: Iterable[str]) -> _Names:
         name = draft_name(raw)
         if name is None:
             reason = draft_name_refusal(raw)
-            assert reason is not None
+            if reason is None:
+                # draft_name and draft_name_refusal answer one question; a refusal with no reason is a defect
+                # in that pair, never a name to skip silently.
+                raise RuntimeError(f"draft_name refused {raw!r} but draft_name_refusal names no reason")
             refused[raw] = reason
             continue
         # Ask the model on the written name. It refuses *5701 but accepts *57:01 (RM334).
