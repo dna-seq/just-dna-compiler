@@ -74,6 +74,7 @@ from just_dna_compiler.compiler.load import (
     _cells_as_loaded,
     _load_csv_rows,
     _load_yaml,
+    _stated_build_and_species,
     load_authored_table,
     surplus_cells,
 )
@@ -480,9 +481,30 @@ def _validate_spec(
         )
 
     # The build every authored row below is loaded as being on. `config` is None when the yaml itself
-    # failed to load, and the format's own default is the honest answer there — `validate` reports every
-    # problem it can rather than stopping at the first, so the rows still have to be loaded somehow.
-    declared_build = config.genome_build if config else DEFAULT_GENOME_BUILD
+    # failed to load; `validate` reports every problem it can rather than stopping at the first, so the
+    # rows still have to be loaded somehow. The build and taxon the file states are read raw then, so a
+    # dog module refused for one key is not also refused once per row on the human default (RM679).
+    if config is not None:
+        declared_build, species = config.genome_build, config.species
+        build_stated = "genome_build" in config.model_fields_set
+    else:
+        build_stated, stated_build, species = _stated_build_and_species(spec_dir / "module_spec.yaml")
+        declared_build = stated_build or DEFAULT_GENOME_BUILD
+    if not build_stated and species is not None and species != 9606:
+        # No row can be judged on the human default. Stop before loading or resolving coordinates on
+        # an assembly the author never stated, whether or not the rest of the yaml loaded (RM679).
+        builds = sorted(name for name, entry in ASSEMBLIES.items() if entry.taxon == species)
+        message = (
+            f"module_spec.yaml: the module states species {species} and no genome_build. "
+            f"The default is human {declared_build}. State the assembly in genome_build."
+        )
+        if builds:
+            message += f" Known assemblies ({len(builds)}): {', '.join(builds)}."
+        all_errors.append(message)
+        return (
+            ValidationResult(valid=False, errors=all_errors, warnings=all_warnings, info=all_info),
+            all_warnings,
+        )
     if config is not None:
         assembly = ASSEMBLIES.get(declared_build)
         taxon = assembly.taxon if assembly is not None else None
@@ -499,7 +521,7 @@ def _validate_spec(
             if taxon == 9606:
                 message += " A module published before 0.14 needs no edit because it already reads as human."
             all_warnings.append(CodedWarning("missing_species", message))
-        if "genome_build" not in config.model_fields_set:
+        if not build_stated:
             all_warnings.append(
                 CodedWarning(
                     "missing_genome_build",
@@ -548,7 +570,7 @@ def _validate_spec(
         # Before anything reads `variant_key`: a row is stamped at construction, where the module's
         # declared build is not knowable, so a non-GRCh38 module arrives carrying GRCh38-flavoured
         # ids. Fix the identity here, where both the row and the spec are in hand.
-        all_warnings.extend(restamp_for_build(variants, config.genome_build if config else "GRCh38"))
+        all_warnings.extend(restamp_for_build(variants, declared_build, species=species))
 
     # Validate each present 0.4 table kind against its model.
     kind_row_counts: dict[str, int] = {}
@@ -1338,7 +1360,7 @@ def _validate_spec(
     # (RM47) beside a table kind and no `variants.csv` is legal, and its classes need the same check.
     all_warnings.extend(_check_phenotype_classes(studies))
     # RM557, beside it and outside `if variants:` for the same reason.
-    all_warnings.extend(_check_population_without_ancestry(studies))
+    all_warnings.extend(_check_population_without_ancestry(studies, species=species))
     # The two gene-keyed orphan checks, over `kept` (above): the compile's view, so one sentence each.
     # Called by name, one branch each, so RM367's path roster (`check_paths`) sees both on this path.
     for table, rows in gene_keyed_rows:
@@ -1420,7 +1442,6 @@ def _validate_spec(
         # see produces the same string twice, which compile de-duplicates.
         # `config` is None when the spec itself failed to load; default rather than crash, since
         # the point of `validate` is to report every problem it can, not to stop at the first.
-        species = config.species if config else None
         all_warnings.extend(_check_contig_ploidy(variants, declared_build, species=species))
         # And the resolved rows' answers, which the compile asks after resolution (RM367): ploidy on the
         # `chrom` resolution filled, and the identity checks an expansion can break. A post-resolution

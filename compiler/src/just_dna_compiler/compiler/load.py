@@ -111,6 +111,30 @@ def _load_yaml(
         return None, errors, dropped
 
 
+def _stated_build_and_species(path: Path) -> tuple[bool, str | None, int | None]:
+    """What a refused `module_spec.yaml` still states (RM679): whether it has a `genome_build` key,
+    that build when it is a usable string, and the taxon when it is a positive integer.
+
+    A refusal elsewhere in the file (a `species_name` naming another taxon, say) leaves no config.
+    Loading a dog module's rows on the human default would then refuse every row on a contig humans
+    lack, one cause reported once per row. A malformed value is the model's to refuse and reads as
+    `None`; a malformed build still counts as stated, so nothing here calls it missing.
+    """
+    try:
+        raw: object = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return False, None, None
+    if not isinstance(raw, dict):
+        return False, None, None
+    build: object = raw.get("genome_build")
+    species: object = raw.get("species")
+    return (
+        build is not None,
+        build if isinstance(build, str) and build.strip() else None,
+        species if isinstance(species, int) and not isinstance(species, bool) and species > 0 else None,
+    )
+
+
 def surplus_cells(raw_row: Mapping[str | None, str | list[str] | None]) -> list[str]:
     """Return the nonblank cells beyond the CSV header, in their original order."""
     # DictReader buckets any cells past the header under the `None` key (a list). Silently
@@ -256,9 +280,10 @@ def load_spec_variants(spec_dir: Path) -> tuple[list[VariantRow], list[str], lis
     build out of `module_spec.yaml`, inject it into every row, and then re-stamp the identities, since
     `VariantRow._freeze_identity` runs at construction where the yaml is not in scope.
 
-    Missing or unreadable yaml falls back to `DEFAULT_GENOME_BUILD`, matching what compiling that
-    directory would assume — this is a read-only check helper, not the enrichment path, which refuses
-    rather than choose a build for a module whose declaration cannot be read (it writes facts back).
+    Missing or unreadable yaml falls back to `DEFAULT_GENOME_BUILD` (compiling that directory refuses
+    it, and `validate` reads a refused file's stated build raw instead, RM679) — this is a read-only
+    check helper, not the enrichment path, which refuses rather than choose a build for a module
+    whose declaration cannot be read (it writes facts back).
 
     Returns `(variants, errors, warnings)`; an absent `variants.csv` is an empty list and one error,
     exactly as `load_csv_rows` reports it.
@@ -271,7 +296,8 @@ def load_spec_variants(spec_dir: Path) -> tuple[list[VariantRow], list[str], lis
     variants, errors, warnings = load_csv_rows(
         spec_dir / "variants.csv", VariantRow, "variants.csv", genome_build=build
     )
-    warnings.extend(restamp_for_build(variants, build))
+    # The stated species decides whether the warning carries the human join advice (RM679).
+    warnings.extend(restamp_for_build(variants, build, species=config.species if config else None))
     return variants, errors, warnings
 
 

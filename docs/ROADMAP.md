@@ -4270,6 +4270,59 @@ starts with `_`, and to any imported module path with a `_`-prefixed segment; pr
 
 **Residuals** none yet.
 
+## RM679 — five corrections to the species block from just-dna-lite's trial of the 0.14 preview
+
+**Severity** medium · **Status** open — **a minor, decided: 0.14, and it holds the cut** (sized by the pm 2026-12-24 from S264, just-dna-lite's trial report on 242dc246; part 1 is a new refusal, which Principles 3 and 8 allow only while no published module states a species) · **Owner** format (`spelling`, `manifest`, `spec`), compiler (`validate`, `variant_checks`, `table_checks`) · *related* RM652, RM666, RM667, `@specific-rejection`, `@restamp-for-build`, `@absent-is-not-different`
+
+**What happens, run by the pm on f259a41c (rm667 with rm652 in it) with a two-variant dog module.**
+
+1. **`species_name` may contradict `species`.** `species: 9615` with `species_name: Felis catus` compiles with nothing said.
+2. **A stated non-human species with no `genome_build` is refused with the wrong words.** The errors are "species 9615
+   disagrees with genome_build 'GRCh38'", a build the author never wrote, and a chromosome refusal per row, beside a
+   warning advising `genome_build: GRCh38`.
+3. **`T2T-CHM13v2.0` is an unknown build**, though it is the assembly's official name.
+4. **Two warnings speak of humans on a dog module.** `non_grch38_variant_keys` advises GRCh38 coordinates to join gnomAD
+   and ClinVar; `population_without_ancestry` asks for 1000 Genomes codes for dog breeds. The first also miscounts: it
+   counts rows whose key changed on re-stamping, so a row on chromosome 32, which never had a GRCh38 key, is left out. A
+   module with one row on 7 and one on 32 reads "1 variant(s)", and one with both on 32 draws no warning at all.
+5. **`module_species` takes a `ModuleManifest` only**, so a registry card cannot follow the rule "never the raw key".
+
+**What to build.**
+
+1. Refuse only a proved contradiction: `species_name` is the accepted name of another taxon in the assembly table's six.
+   The names live beside the assemblies as data, each taxon with its synonyms (`Canis lupus familiaris`, `Canis
+   familiaris`), checked against NCBI Taxonomy. A name the table does not know passes, as today: absent is not different.
+2. Keep the refusal, since compiling would publish a dog module as `GRCh38`. One error replaces the three: the module
+   states species 9615 and no `genome_build`, the default is the human GRCh38, state the assembly, with the known ones
+   for that taxon listed. No `missing_genome_build` advice naming GRCh38 beside it. A human or unstated species keeps the
+   warning it has.
+3. Accept `T2T-CHM13v2.0` as a known human build, stored as written, its table entry naming `T2T-CHM13` as the same
+   assembly so that a consumer comparing builds can treat the two as one. Never fold the authored cell: a published
+   module's `content_signature` would move.
+4. For a stated non-human species, `non_grch38_variant_keys` drops the gnomAD and ClinVar sentence and
+   `population_without_ancestry` does not fire. The count is the coordinate-keyed rows. The codes stay.
+5. A public function beside `module_species` answering from the three values it reads (`species`, `genome_build`,
+   `compiler_version`), with `module_species` calling it, so there is one rule.
+
+**Tests.** Each arm on a compiled module: a contradicting, an unknown and a synonym name; the no-build dog with exactly one
+error naming the known dog builds; both spellings of the T2T build; the mixed 7-and-32 module counting two; the
+card-shaped call equal to `module_species` over every `source` member.
+
+**Built (2026-12-24, on the `0.14` branch).** Both models refuse a `species_name` that
+`spelling.SPECIES_NAMES` gives to another taxon. The table holds each assembly taxon's scientific
+name and its NCBI synonyms that fit the label's form, checked against NCBI Taxonomy on 2026-12-24
+(all six scientific names agreed; the reviewer added the nine missing synonyms). A refused
+`module_spec.yaml` no longer sends `validate` to the human default: the build and taxon the file
+states are read raw, so a dog module refused for its label gets one error, not one per row on
+chromosome 32. A stated non-human species with no `genome_build` gets one error listing the known
+assemblies for the taxon. Off GRCh38 the `non_grch38_variant_keys` count is the coordinate-keyed
+rows, and a stated non-human species gets neither the gnomAD/ClinVar advice (through
+`validate_spec`, `compile_module` and `load_spec_variants`) nor `population_without_ancestry`.
+`T2T-CHM13v2.0` is a known human build whose `Assembly.same_as` names `T2T-CHM13`, stored as
+written. `manifest.species_from_fields` answers from the three values and `module_species` calls it.
+
+**Residuals** none.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

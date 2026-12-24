@@ -11,12 +11,13 @@ from just_dna_compiler.compiler import (
     compile_module,
     content_signature,
     load_spec,
+    load_spec_variants,
     reverse_module,
     spec_tables,
     validate_spec,
 )
 from just_dna_format import integrity, manifest, spelling
-from just_dna_format.base import field_vocabularies
+from just_dna_format.base import coordinate_key, field_vocabularies
 from just_dna_format.manifest import ModuleManifest, read_manifest
 from just_dna_format.release_records import release_version
 from pydantic import ValidationError
@@ -79,10 +80,44 @@ def test_both_models_refuse_malformed_statements(
             type(model).model_validate({**model.model_dump(), **fields})
 
 
-def test_label_checks_form_only(tmp_path: Path) -> None:
-    spec = _spec(tmp_path / "spec", species=9606, species_name="Canis lupus familiaris")
-    assert load_spec(spec / "module_spec.yaml").species_name == "Canis lupus familiaris"
-    assert _compile(spec, tmp_path / "out").species_name == "Canis lupus familiaris"
+@pytest.mark.parametrize("name", ["Canis lupus familiaris", "Canis familiaris", "Canis latrans"])
+def test_matching_or_unknown_label_round_trips(tmp_path: Path, name: str) -> None:
+    spec = _spec(tmp_path / "spec", genome_build="CanFam3.1", species=9615, species_name=name)
+    first = _compile(spec, tmp_path / "out")
+    reverse_module(tmp_path / "out", tmp_path / "rev")
+    second = _compile(tmp_path / "rev", tmp_path / "again")
+    assert first.species_name == second.species_name == name
+    assert first.content_signature == second.content_signature
+    assert first.artifact.digest == second.artifact.digest
+
+
+@pytest.mark.parametrize(
+    "name,taxon",
+    [
+        ("Homo sapiens", 9606),
+        ("Canis lupus familiaris", 9615),
+        ("Canis familiaris", 9615),
+        ("Felis catus", 9685),
+        ("Bos taurus", 9913),
+        ("Equus caballus", 9796),
+        ("Mus musculus", 10090),
+    ],
+)
+def test_known_label_contradicts_another_id(
+    tmp_path: Path, compiled_example: ModuleManifest, name: str, taxon: int
+) -> None:
+    build = "CanFam3.1" if taxon != 9615 else "GRCh37"
+    stated = spelling.ASSEMBLIES[build].taxon
+    spec = _spec(tmp_path / "spec", genome_build=build, species=stated, species_name=name)
+    result = compile_module(spec, tmp_path / "out")
+    assert not result.success and not (tmp_path / "out").exists()
+    assert result.errors == validate_spec(spec).errors
+    (error,) = result.errors
+    assert all(part in error for part in ("species_name", name, str(taxon), f"species {stated}"))
+    with pytest.raises(ValidationError, match="species_name"):
+        ModuleManifest.model_validate(
+            {**compiled_example.model_dump(), "genome_build": build, "species": stated, "species_name": name}
+        )
 
 
 @pytest.mark.parametrize("strict", [False, True])
@@ -495,3 +530,157 @@ def test_dog_ploidy(tmp_path: Path, chrom: str, build: str, taxon: int | None) -
             assert "PAR1" not in warning and "PAR2" not in warning
         if chrom == "MT":
             assert any("chrom=MT is not diploid here" in w for w in report.warnings)
+
+
+def _two_loci(path: Path, chroms: tuple[str, str]) -> Path:
+    spec = _spec(path, genome_build="CanFam3.1", species=9615)
+    for table in ("variants.csv", "studies.csv"):
+        file = spec / table
+        header, first, *rest = file.read_text().splitlines()
+        rows = [f"{c},{r.split(',', 1)[1]}" for c, r in zip(chroms, (first, rest[-1]), strict=True)]
+        file.write_text("\n".join([header, *rows]) + "\n")
+    return spec
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_missing_animal_build_has_one_diagnosis(tmp_path: Path, strict: bool) -> None:
+    spec = _two_loci(tmp_path / "spec", ("32", "32"))
+    path = spec / "module_spec.yaml"
+    fields = yaml.safe_load(path.read_bytes())
+    del fields["genome_build"]
+    path.write_text(yaml.safe_dump(fields))
+    checked = validate_spec(spec, strict=strict)
+    compiled = compile_module(spec, tmp_path / "out", strict=strict)
+    assert not checked.valid and not compiled.success and not (tmp_path / "out").exists()
+    assert checked.errors == compiled.errors
+    (error,) = checked.errors
+    known = sorted(name for name, a in spelling.ASSEMBLIES.items() if a.taxon == fields["species"])
+    assert "species 9615" in error and "no genome_build" in error
+    assert "default" in error and "human GRCh38" in error and "State the assembly" in error
+    assert error.endswith(f"Known assemblies ({len(known)}): {', '.join(known)}.")
+    for result in (checked, compiled):
+        assert "missing_genome_build" not in result.warnings_summary
+        assert not any("genome_build: GRCh38" in w for w in result.warnings)
+
+
+@pytest.mark.parametrize("chroms", [("7", "32"), ("32", "32"), ("7", "7")])
+def test_animal_warning_counts_coordinate_rows(tmp_path: Path, chroms: tuple[str, str]) -> None:
+    spec = _two_loci(tmp_path / "spec", chroms)
+    first = _compile(spec, tmp_path / "out")
+    variants = pl.read_csv(spec / "variants.csv", schema_overrides={"chrom": pl.String})
+    expected = [
+        coordinate_key(chrom, start, ref, alts)
+        for chrom, start, ref, alts in variants.select("chrom", "start", "ref", "alts").iter_rows()
+    ]
+    keys = pl.read_parquet(tmp_path / "out" / "weights.parquet", columns=["variant_key"])
+    assert keys["variant_key"].to_list() == expected
+    reverse_module(tmp_path / "out", tmp_path / "rev")
+    second = _compile(tmp_path / "rev", tmp_path / "again")
+    assert first.content_signature == second.content_signature
+    assert first.artifact.digest == second.artifact.digest
+    for report in (validate_spec(spec), first.compilation, second.compilation):
+        assert report.warnings_summary["non_grch38_variant_keys"] == 1
+        (warning,) = [w for w in report.warnings if "build-relative" in w]
+        assert f"{len(expected)} variant(s) are keyed by coordinate" in warning
+        assert not any(source in warning for source in ("gnomAD", "ClinVar", "ClinGen"))
+        assert "population_without_ancestry" not in report.warnings_summary
+
+
+@pytest.mark.parametrize("species", [None, 9606])
+def test_human_advice_and_t2t_identity(tmp_path: Path, species: int | None) -> None:
+    signatures = set()
+    for build in ("T2T-CHM13", "T2T-CHM13v2.0"):
+        spec = _spec(tmp_path / build, genome_build=build, species=species)
+        out = tmp_path / f"out-{build}"
+        first = _compile(spec, out)
+        assert _UNKNOWN not in first.compilation.warnings_summary
+        assert "population_without_ancestry" in first.compilation.warnings_summary
+        assert any("join against gnomAD, ClinVar or ClinGen" in w for w in first.compilation.warnings)
+        rev = tmp_path / f"rev-{build}"
+        reverse_module(out, rev)
+        second = _compile(rev, tmp_path / f"again-{build}")
+        assert first.genome_build == second.genome_build == build
+        assert first.content_signature == second.content_signature
+        assert first.artifact.digest == second.artifact.digest
+        signatures.add(first.content_signature)
+    assert len(signatures) == 2
+    assert spelling.ASSEMBLIES["T2T-CHM13v2.0"].same_as == "T2T-CHM13"
+
+
+def test_species_from_card_matches_every_manifest_source(tmp_path: Path) -> None:
+    sources = set()
+    for index, (species, build, stamp) in enumerate(
+        [
+            (9615, "CanFam3.1", None),
+            (None, "CanFam3.1", "0.13.1"),
+            (None, "CanFam3.1", "0.14.0rc1"),
+            (None, "unlisted", "0.14.0"),
+        ]
+    ):
+        spec = _spec(tmp_path / f"spec-{index}", genome_build=build, species=species)
+        saved = _compile(spec, tmp_path / f"out-{index}")
+        saved.compilation.compiler_version = stamp
+        result = manifest.species_from_fields(
+            species=saved.species, genome_build=saved.genome_build, compiler_version=stamp
+        )
+        assert result == manifest.module_species(saved)
+        sources.add(result.source)
+    assert sources == manifest.VALID_SPECIES_SOURCES
+
+
+def test_breed_does_not_prompt_for_human_ancestry(tmp_path: Path) -> None:
+    spec = _two_loci(tmp_path / "spec", ("7", "32"))
+    studies = spec / "studies.csv"
+    studies.write_text(studies.read_text().replace(",european,", ",Labrador Retriever,"))
+    for report in (validate_spec(spec), _compile(spec, tmp_path / "out").compilation):
+        assert "population_without_ancestry" not in report.warnings_summary
+        assert not any("1000 Genomes" in text for text in report.warnings)
+
+
+def test_row_loader_drops_human_advice_for_a_stated_animal(tmp_path: Path) -> None:
+    spec = _two_loci(tmp_path / "spec", ("7", "32"))
+    _rows, errors, warnings = load_spec_variants(spec)
+    assert errors == []
+    (warning,) = [w for w in warnings if "build-relative" in w]
+    assert "2 variant(s) are keyed by coordinate" in warning
+    assert not any(source in warning for source in ("gnomAD", "ClinVar", "ClinGen"))
+
+
+@pytest.mark.parametrize(
+    ("taxon", "name"),
+    [(taxon, name) for taxon, names in spelling.SPECIES_NAMES.items() for name in sorted(names)],
+)
+def test_every_listed_name_is_a_valid_label_for_its_taxon(
+    compiled_example: ModuleManifest, taxon: int, name: str
+) -> None:
+    build = next(b for b, a in spelling.ASSEMBLIES.items() if a.taxon == taxon)
+    stated = {**compiled_example.model_dump(), "genome_build": build, "species": taxon, "species_name": name}
+    assert ModuleManifest.model_validate(stated).species_name == name
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_contradicting_label_on_an_animal_contig_has_one_diagnosis(tmp_path: Path, strict: bool) -> None:
+    spec = _two_loci(tmp_path / "spec", ("7", "32"))
+    path = spec / "module_spec.yaml"
+    path.write_text(yaml.safe_dump({**yaml.safe_load(path.read_bytes()), "species_name": "Felis catus"}))
+    checked = validate_spec(spec, strict=strict)
+    compiled = compile_module(spec, tmp_path / "out", strict=strict)
+    assert not compiled.success and not (tmp_path / "out").exists()
+    assert checked.errors == compiled.errors
+    (error,) = checked.errors
+    assert "species_name 'Felis catus' (NCBI taxon 9685) disagrees with species 9615" in error
+    assert "population_without_ancestry" not in checked.warnings_summary
+    assert not any("join against gnomAD" in w for w in checked.warnings)
+
+
+def test_contradicting_label_and_no_build_name_both_and_no_row(tmp_path: Path) -> None:
+    spec = _two_loci(tmp_path / "spec", ("7", "32"))
+    path = spec / "module_spec.yaml"
+    fields = {**yaml.safe_load(path.read_bytes()), "species_name": "Felis catus"}
+    del fields["genome_build"]
+    path.write_text(yaml.safe_dump(fields))
+    checked = validate_spec(spec)
+    assert checked.errors == compile_module(spec, tmp_path / "out").errors
+    label, build = checked.errors
+    assert "species_name 'Felis catus' (NCBI taxon 9685) disagrees with species 9615" in label
+    assert "the module states species 9615 and no genome_build" in build

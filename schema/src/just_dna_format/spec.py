@@ -494,8 +494,8 @@ class ModuleSpecConfig(BaseModel):
         default=None,
         json_schema_extra=since("0.14.0"),
         description=(
-            "Optional binomial label for species, with an optional subspecies. Only its form is "
-            "checked. Omitted from manifest.json when unstated."
+            "Optional binomial label for species, with an optional subspecies. A known name "
+            "must agree with the taxon id. Omitted from manifest.json when unstated."
         ),
     )
     panel: GenePanelSpec | None = Field(

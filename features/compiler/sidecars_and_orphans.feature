@@ -326,6 +326,7 @@ Feature: Derived sidecars, their arithmetic, and their orphans
     And one warning fires whose text contains "studies.csv rows state population without ancestry"
     And it counts the text-only rows out of all study rows and names up to the first three
     And a cohort no superpopulation covers needs no edit
+    And a module stating a non-human species draws no such warning (RM679)
 
   # source: compiler/src/just_dna_compiler/compiler/fact_checks.py
   # anchor: _cross_check_literature

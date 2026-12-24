@@ -19,7 +19,7 @@ def test_assembly_reports() -> None:
     }
     human = {str(i) for i in range(1, 23)} | {"X", "Y", "MT"}
     assert spelling.VALID_CHROMOSOMES == human
-    expected.update(dict.fromkeys(("GRCh38", "GRCh37", "T2T-CHM13"), (9606, None, human)))
+    expected.update(dict.fromkeys(("GRCh38", "GRCh37", "T2T-CHM13", "T2T-CHM13v2.0"), (9606, None, human)))
     assert {name: (a.taxon, a.accession, a.contigs) for name, a in spelling.ASSEMBLIES.items()} == expected
     union = set().union(*(row[2] for row in expected.values()))
     assert spelling.ASSEMBLY_CONTIGS == union
@@ -51,3 +51,11 @@ def test_variant_selector_and_stored_contig_agree(spelling_of_contig: str, membe
 def test_coordinate_keys_fold_every_assembly_member() -> None:
     for member in sorted(spelling.ASSEMBLY_CONTIGS):
         assert key_variant(f"chr{member.lower()}:12:A") == key_variant(f"{member}:12:A")
+
+
+def test_species_names_cover_the_assemblies_unambiguously() -> None:
+    assert set(spelling.SPECIES_NAMES) == {a.taxon for a in spelling.ASSEMBLIES.values()}
+    seen: set[str] = set()
+    for names in spelling.SPECIES_NAMES.values():
+        assert names and seen.isdisjoint(names)
+        seen.update(names)

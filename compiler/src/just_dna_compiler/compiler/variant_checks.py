@@ -195,7 +195,9 @@ def _cross_validate_variants(variants: list[VariantRow]) -> tuple[list[str], lis
     return errors, warnings
 
 
-def restamp_for_build(variants: list[VariantRow], genome_build: str) -> list[str]:
+def restamp_for_build(
+    variants: list[VariantRow], genome_build: str, *, species: int | None = None
+) -> list[str]:
     """Re-derive `variant_key` against the module's declared build. Returns warnings.
 
     **The guard existed, was correct, and was never reached.** `derive_variant_key` takes a `build`
@@ -219,22 +221,29 @@ def restamp_for_build(variants: list[VariantRow], genome_build: str) -> list[str
     """
     if genome_build == "GRCh38":
         return []
-    restamped = 0
+    # Off GRCh38 every row without an rsID is coordinate-keyed, even when
+    # its contig or allele already precluded a VRS id at construction.
+    coordinates = 0
     for row in variants:
         key = derive_variant_key(row.rsid, row.chrom, row.start, row.ref, row.alts, build=genome_build)
         if key != row.variant_key:
             row.variant_key = key
-            restamped += 1
-    if not restamped:
+        if row.rsid is None:
+            coordinates += 1
+    if not coordinates:
         return []
+    advice = (
+        " Publish GRCh38 coordinates if the module is meant to join against gnomAD, ClinVar or ClinGen."
+        if species is None or species == 9606
+        else ""
+    )
     return [
         CodedWarning(
             "non_grch38_variant_keys",
             f"genome_build is {genome_build!r}: GA4GH VRS allele identity is GRCh38-only (RM15), so "
-            f"{restamped} variant(s) are keyed by coordinate instead. A coordinate key is "
+            f"{coordinates} variant(s) are keyed by coordinate instead. A coordinate key is "
             f"**build-relative** — it will not join against GRCh38-keyed data, and the same key means a "
-            f"different locus on another build. Publish GRCh38 coordinates if the module is meant to "
-            f"join against gnomAD, ClinVar or ClinGen.",
+            f"different locus on another build.{advice}",
         )
     ]
 
