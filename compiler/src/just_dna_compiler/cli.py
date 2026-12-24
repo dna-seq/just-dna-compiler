@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 import typer
 from just_dna_format.integrity import IntegrityError, verify_manifest
 from just_dna_format.layout import SidecarCollision
-from just_dna_format.manifest import ModuleManifest, read_manifest, write_manifest
+from just_dna_format.manifest import Compilation, ModuleManifest, read_manifest, write_manifest
 from just_dna_format.normalize import IDENTITY_AUTHORITY_KEYS
 from just_dna_format.reference import authoring_reference, json_schemas
 from just_dna_format.release_records import release_version
@@ -91,6 +91,22 @@ def _echo_messages(result: CompilationResult | ValidationResult) -> None:
         typer.secho(f"  warning: {w}", fg=typer.colors.YELLOW, err=True)
     for i in getattr(result, "info", []):
         typer.secho(f"  info: {i}", fg=typer.colors.BLUE)
+
+
+def _authored_reason(comp: Compilation, *, legacy_reference: bool) -> str:
+    """Why `fully_resolved` is true when nothing filled a position: the author stated them all (RM684).
+
+    After an enricher run declined its sources for a non-human species, the bare `True` read as "the
+    sources answered". Positions are filled only from an active resolution table (which stamps
+    `resolution_signature`) or from the deprecated `--ensembl-cache` reference, so with neither every
+    position counted was authored. Over 0 rows the count already says the flag is vacuous, and when a
+    table was read the flag's words stay as they were: authored and filled positions then share it.
+    """
+    if not comp.fully_resolved or comp.resolution_subjects == 0:
+        return ""
+    if comp.resolution_signature is not None or legacy_reference:
+        return ""
+    return ", every position authored, so nothing needed resolving"
 
 
 @app.command()
@@ -210,7 +226,8 @@ def compile(
             # reader learns the wrong thing from a true statement.
             typer.echo(
                 f"resolution_mode: {comp.resolution_mode}  fully_resolved: {comp.fully_resolved} "
-                f"(over {comp.resolution_subjects} variant row(s))"
+                f"(over {comp.resolution_subjects} variant row(s)"
+                f"{_authored_reason(comp, legacy_reference=ensembl_cache is not None)})"
             )
             if comp.resolution_signature is not None:
                 typer.echo(f"resolution_signature: {comp.resolution_signature}")

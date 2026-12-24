@@ -294,6 +294,20 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Carried("cli.pass_commands", "resolution unchanged. Unresolved subjects:", "test_pass_species.py"),
     Carried("cli.pass_commands", "unresolved: %s (", "test_pass_species.py"),
+    Carried(
+        "cli.pass_commands", "nothing was looked up: sources declined for species ", "test_pass_species.py"
+    ),
+    Carried(
+        "cli.pass_commands",
+        "every position was authored, so nothing needed resolving; ",
+        "test_pass_species.py",
+    ),
+    Carried(
+        "cli.pass_commands",
+        "every position was authored or already recorded, so nothing needed resolving; ",
+        "test_pass_species.py",
+    ),
+    Carried("cli.pass_commands", "sources declined for species ", "test_pass_species.py"),
     Carried("cli.pass_commands", "no gnomAD constraint", "test_fact_passes.py"),
     Carried("cli.pass_commands", "ClinVar snapshot inspection failed", "test_unreadable_lane.py"),
     Carried("cli.pass_commands", "no matching literature row", "test_literature.py"),

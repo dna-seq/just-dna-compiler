@@ -41,6 +41,20 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM684: the `fully_resolved` line says why it is true after a species decline (a minor, for 0.14)
+
+On a dog module whose author stated every position, `enrich` declined its human sources and
+printed `fully_resolved: True`, which read as though the sources had answered. The flag keeps
+its value; the line now says what it rests on and which species the sources were declined for:
+`rows: 0  fully_resolved: True (every position was authored, so nothing needed resolving; sources
+declined for species 9615)  sources: []`, or `fully_resolved: False (nothing was looked up:
+sources declined for species 9615)` when a subject has no position. With an earlier
+`resolution.csv` row the words are `every position was authored or already recorded`. A run the
+species gate allowed prints the flag bare. `just-dna-compiler compile` appends `, every position
+authored, so nothing needed resolving` inside the `(over N variant row(s))` parenthesis when no
+resolution table and no `--ensembl-cache` filled a position. No field and no manifest change; a
+script grepping `fully_resolved: True` or `(over N variant row(s)` still matches.
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the

@@ -440,7 +440,13 @@ pass, the sources it would consult and the stated taxon. The field is `None` whe
 species gate allowed the run. A manually constructed `SpeciesMismatch` also defaults
 to `declined=None`. Strict mode still refuses unresolved subjects.
 Both `enrich` and `enrich-and-compile` report a decline with `resolution unchanged` and
-the unresolved count. For all modules, including human ones, the `enrich` report prints
+the unresolved count. Since RM684, `enrich`'s `rows:` line says why the flag reads as it does
+after a decline, naming the species the sources were declined for. The flag's value does not
+change. `fully_resolved: True (every position was authored, so nothing needed resolving; sources
+declined for species 9615)` when no row was recorded, `(every position was authored or already
+recorded, …)` when an earlier `resolution.csv` row places a subject, and `fully_resolved: False
+(nothing was looked up: sources declined for species 9615)` otherwise. A run the gate allowed
+prints the flag bare. For all modules, including human ones, the `enrich` report prints
 `unresolved: N (examples)` when any subjects remain unresolved, capping the examples.
 An optional human pass requested through `enrich-and-compile` still refuses the mismatch.
 
@@ -1519,7 +1525,7 @@ zero egress**). Every filled row records the link that won in `source`, so the c
 `strict` raises `EnrichmentError` for an unresolved in-scope variant, a could-not-ask one included. It also refuses when an authored `ref` disagrees with the reference sequence. The reference check is raised *first*, deliberately: a row contradicting the
 genome is a worse diagnosis than a row the chain could not find, so it should be the error the author
 sees. `EnrichmentResult` carries `rows`,
-`unresolved` (variant_keys with no position), `sources`, `mode`, and a `fully_resolved` property.
+`unresolved` (variant_keys with no position), `sources`, `mode`, and a `fully_resolved` property (no subject lacks a position: after a species decline that means authored or recorded, never asked; the CLI says which, RM684).
 Since 0.14, `EnrichmentResult.unplaced_mirrored` holds the compiler's `CodedWarning`
 for unplaced genotypes at mirrored sites, including its `code`, or `None` if there is
 no finding. Strict mode checks this after unresolved variants and before dataset currency.

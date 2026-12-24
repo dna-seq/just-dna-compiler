@@ -236,9 +236,48 @@ def test_enrich_cli_never_claims_a_write(tmp_path: Path, caplog: pytest.LogCaptu
     assert result.exit_code == 0
     assert "enriched:" not in result.output
     assert "resolution unchanged. Unresolved subjects:" in result.output
-    assert "fully_resolved: False" in result.output
+    assert "fully_resolved: False (nothing was looked up: sources declined for species 9615)" in result.output
     assert "unresolved: 1 (rs1)" in result.stderr
-    assert (caplog.text + result.output).count("species 9615") == 1
+    # The mismatch sentence is logged once, and the flag's line names the species once (RM684).
+    assert caplog.text.count("species 9615") == 1
+    assert result.output.count("species 9615") == 1
+
+
+_AUTHORED = "chrom,start,ref,alts,genotype,state,conclusion,gene\n1,123,A,G,A/G,risk,x,IGF1\n"
+_RECORDED = "variant_key,rsid,chrom,start,ref,alts,source,status\nrs1,rs1,1,123,A,G,cache,resolved\n"
+
+
+@pytest.mark.parametrize("arm", ["declined-authored", "declined-recorded", "human"])
+def test_the_flag_line_says_why_it_is_true(tmp_path: Path, arm: str) -> None:
+    """RM684: `True` beside a decline read as "the sources answered"; the line names the reason instead.
+
+    The flag keeps its value in every arm. A declined run keeps only the rows already recorded, so with
+    none every position came from the author; with one, a position may have come from either.
+    """
+    spec = _spec(tmp_path)
+    if arm == "human":
+        (spec / "module_spec.yaml").write_text(_YAML + "species: 9606\n")
+    if arm == "declined-recorded":
+        (spec / "resolution.csv").write_text(_RECORDED)
+    else:
+        (spec / "variants.csv").write_text(_AUTHORED)
+    result = CliRunner().invoke(app, ["enrich", str(spec), "--offline"])
+    assert result.exit_code == 0, result.output
+    out = result.output.splitlines()
+    if arm == "declined-authored":
+        assert (
+            "rows: 0  fully_resolved: True (every position was authored, so nothing needed resolving; "
+            "sources declined for species 9615)  sources: []"
+        ) in out
+    elif arm == "declined-recorded":
+        assert (
+            "rows: 1  fully_resolved: True (every position was authored or already recorded, so nothing "
+            "needed resolving; sources declined for species 9615)  sources: []"
+        ) in out
+    else:
+        # A run the species gate allowed prints the flag bare, as before RM684.
+        assert any(line.startswith("rows: ") and "fully_resolved: True  sources: [" in line for line in out)
+        assert "sources declined for species" not in result.output
 
 
 def test_decline_caps_unresolved_subjects_in_the_report(tmp_path: Path) -> None:
