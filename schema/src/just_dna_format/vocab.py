@@ -1950,6 +1950,7 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         "module_spec_malformed",  # module_spec.yaml does not parse into a mapping (bad YAML, empty, a scalar)
         "module_spec_rejected",  # a module_spec.yaml field the model refuses; the sentence names the key
         "species_disagrees_with_build",  # `species` is not the taxon `genome_build` belongs to
+        "species_without_genome_build",  # a non-human `species` with no `genome_build` to read rows on
         "no_recognized_table",  # the directory holds no table kind at all
         "studies_missing",  # variants.csv without studies.csv: grounding is mandatory
         "table_empty",  # a table that is present with a header and no rows
@@ -1964,13 +1965,14 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         "bin_sentinel_repeated",  # more than one `unresolved` sentinel in one bin group
         "bins_overlap",  # two bins select a phenotype for one measurement
         "bin_tiling_conflict",  # one bin group declares two tilings
+        # ── star-allele haplotypes ──
+        "haplotype_position_defining_and_open",  # one position both defining and open for one haplotype
         # ── variants.csv and coordinates ──
         "variant_position_inconsistent",  # one variant key at two positions
         "variant_ref_inconsistent",  # one variant key with two reference alleles
         "conclusion_wording_conflict",  # two wordings of one claim in one register
-        "contig_not_in_build",  # a resolution-filled coordinate on a contig the module's build lacks
+        "contig_not_in_build",  # a contig some build names and the module's build lacks, authored or filled
         "coordinate_beyond_contig",  # a position past the end of its contig on the build
-        "contig_of_other_build",  # a contig only another build names
         "table_emptied_by_drop",  # dropping unusable symbolic alleles would leave a table with no rows
         # ── resolution and VRS ──
         "rsid_withdrawn",  # dbSNP withdrew the rsID and nothing places it; fatal in both modes
@@ -1999,18 +2001,18 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         # ── scored models (meta.csv, model_terms.csv, pgs.csv, score_references.csv) ──
         "score_rows_disagree",  # the rows of one model or one pgs_id disagree on a column
         "pgs_model_bound_twice",  # one model handle binding more than one pgs_id
-        "score_identity_outcomes",  # an identity-link model with other than one outcome row
-        "score_reference_class",  # a model without exactly one reference class its versus names
+        "score_identity_outcome_count_invalid",  # an identity-link model with other than one outcome row
+        "score_outcome_reference_class_invalid",  # a model without exactly one reference class its versus names
         "score_terms_missing",  # an unbound model with no terms in model_terms.csv
         "score_term_zero_coefficient",  # coefficient 0, which means deletion only on a bound model
-        "score_identity_term_shape",  # an identity model's term stating a phenotype or a covariate
+        "score_identity_term_extra_field",  # an identity model's term stating a phenotype or a covariate
         "score_term_phenotype_unmatched",  # a term phenotype with no non-reference outcome
         "score_term_locus_repeated",  # two terms of one equation at one placed locus
         "score_equation_incomplete",  # an equation without one constant and at least one locus term
         "score_model_undeclared",  # terms or references for a model nothing declares
         "score_field_on_bound_model",  # meta.csv states a field a bound model takes from pgs.csv
         "score_link_not_identity",  # a reference or a Catalog binding on a model whose link is not identity
-        "score_reference_sex_chromosome",  # a referenced score with terms on X, Y or MT
+        "score_reference_non_autosomal",  # a referenced score with terms on X, Y or MT
         "catalog_terms_missing",  # a bound score with no catalog_score_terms.csv rows: run `enrich`
         "catalog_terms_wrong_build",  # Catalog terms on another source_build than the module's
         "catalog_terms_repeated",  # catalog_score_terms.csv states one term twice

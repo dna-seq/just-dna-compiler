@@ -1582,6 +1582,21 @@ error site (none uncoded, as an equality), holds the named codes equal to the vo
 code in a test and holds COMPILER.md's table equal to it. The code table is in
 [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378), for the pm's read before the merge.
 
+**The pm read the 64 codes and approved with changes (2026-12-24), all applied:** `contig_of_other_build`
+merged into `contig_not_in_build` (one fix, so one code), and `_authored_contig_errors` moved to it from
+`row_rejected`, since the row model accepted the contig and the build refused it (a contig in no build
+stays `row_rejected`); four renames, to name the finding rather than a topic, and MT is not a sex
+chromosome: `score_identity_outcome_count_invalid`, `score_outcome_reference_class_invalid`,
+`score_identity_term_extra_field`, `score_reference_non_autosomal`. Two codes added for sites other
+builds bring: `species_without_genome_build` (RM679, on the merged 0.14, after this branch's base) and
+`haplotype_position_defining_and_open` (RM669, not merged yet). Neither site is on this branch, so
+`test_error_codes.py` keeps them in `_SITE_ON_ANOTHER_BRANCH`, excluded from the named-site and reach
+equalities; **the walk will name each site at the merge**, which turns that test red until the entry
+comes out and a reach goes in. RM679's `species_name` naming another taxon is a model refusal and
+travels as `module_spec_rejected`. 65 codes. INTEGRATION_0_14 § 1 lists no rows for the set: the
+exemption is `NOT_IN_THE_UPGRADE_NOTE` in `schema/tests/closed_vocabularies.py`, and
+`test_old_reader_breaks.py` asserts its reason by walking every format model's vocabulary bindings.
+
 **Residuals** to file: a `features/` scenario per error code (the corpus walks `VALID_WARNING_CODES`
 only, and widening its scope is a corpus decision); the error sites the other 0.14 builds add, which
 `test_error_codes.py` refuses until each names a code.

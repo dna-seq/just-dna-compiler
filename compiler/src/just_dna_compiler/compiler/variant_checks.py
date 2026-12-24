@@ -448,7 +448,7 @@ def _check_build_coordinates(tables: Iterable[_CoordinateTable]) -> list[str]:
     for (label, build, authored, chrom, elsewhere), found in misnamed.items():
         errors.append(
             CodedError(
-                "contig_of_other_build",
+                "contig_not_in_build",
                 f"{label}: {len(found)} row(s) name contig {chrom}, which is a top-level sequence of "
                 f"{elsewhere} and of no other build this compiler knows, while the rows are recorded as "
                 f"{build}. A coordinate on it means nothing here: fix the contig, or "

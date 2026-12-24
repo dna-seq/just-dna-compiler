@@ -415,9 +415,33 @@ def test_every_error_site_names_a_code_rather_than_a_bare_message() -> None:
     assert uncoded == [], "error sites with no code"
 
 
+#: Members whose emission site another 0.14 build adds, each with the build that carries it (the pm's
+#: read, 2026-12-24). The codes are published here so the table the pm read is whole; the site is never
+#: invented on this branch. At the merge the walk names each one, the test below goes red, and the entry
+#: comes out in the same commit as its `_REACHES` way.
+_SITE_ON_ANOTHER_BRANCH: dict[str, str] = {
+    "species_without_genome_build": "RM679, on 0.14",
+    "haplotype_position_defining_and_open": "RM669",
+}
+
+
 def test_every_error_code_declared_is_a_code_some_site_names() -> None:
     """Both directions: a declared code nothing names is a key a consumer waits for forever."""
-    assert set(_named_codes()) == VALID_ERROR_CODES - set(RETIRED_ERROR_CODES)
+    assert set(_named_codes()) == VALID_ERROR_CODES - set(RETIRED_ERROR_CODES) - set(_SITE_ON_ANOTHER_BRANCH)
+
+
+def test_a_code_whose_site_is_on_another_branch_is_named_by_nothing_here() -> None:
+    """The pending entries are published, unretired, named by no site and reached by nothing, and the
+    reference's emission-site column says which build adds the site. The day a merge brings the site,
+    the walk names the code and this fails until the entry is removed and a reach added."""
+    pending = set(_SITE_ON_ANOTHER_BRANCH)
+    assert pending <= VALID_ERROR_CODES
+    assert not pending & set(RETIRED_ERROR_CODES)
+    assert not pending & set(_named_codes())
+    assert not pending & set(_REACHES)
+    assert _documented_sites(pending) == {
+        code: f"({build})" for code, build in _SITE_ON_ANOTHER_BRANCH.items()
+    }
 
 
 def test_the_error_and_warning_vocabularies_share_no_member() -> None:
@@ -878,18 +902,6 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
             [_CoordinateTable("variants.csv", "GRCh38", True, [_variant(chrom="1", start="999999999")])]
         )
     ),
-    "contig_of_other_build": lambda tmp: _codes(
-        _check_build_coordinates(
-            [
-                _CoordinateTable(
-                    "studies.csv",
-                    "GRCh38",
-                    True,
-                    [StudyRow.model_validate({"pmid": "8696333", "chrom": "GL000209.1", "start": "1000"})],
-                )
-            ]
-        )
-    ),
     "table_emptied_by_drop": lambda tmp: _codes(
         _emptied_table_errors({"variants.csv": [_variant(rsid="rs1")]}, {"variants.csv": {0}})
     ),
@@ -944,17 +956,17 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
     "pgs_model_bound_twice": lambda tmp: _scoring(
         [], [], [PgsRow.model_validate(_PGS), PgsRow.model_validate({**_PGS, "pgs_id": "PGS000136"})]
     ),
-    "score_identity_outcomes": lambda tmp: _scoring(
+    "score_identity_outcome_count_invalid": lambda tmp: _scoring(
         [_meta(link="identity", phenotype="a"), _meta(link="identity", phenotype="b")], [_locus_term()]
     ),
-    "score_reference_class": lambda tmp: _scoring(
+    "score_outcome_reference_class_invalid": lambda tmp: _scoring(
         [_meta(link="multinomial_logit", phenotype="blue", versus="brown")], [_locus_term(phenotype="blue")]
     ),
     "score_terms_missing": lambda tmp: _scoring([_meta(link="identity")], []),
     "score_term_zero_coefficient": lambda tmp: _scoring(
         [_meta(link="identity")], [_locus_term(coefficient="0")]
     ),
-    "score_identity_term_shape": lambda tmp: _scoring(
+    "score_identity_term_extra_field": lambda tmp: _scoring(
         [_meta(link="identity")], [_locus_term(phenotype="blue")]
     ),
     "score_term_phenotype_unmatched": lambda tmp: _scoring(_MULTI, [_locus_term(phenotype="green")]),
@@ -968,7 +980,7 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
         [_meta(link="identity", training_ancestry="EUR")], [], [PgsRow.model_validate(_PGS)]
     ),
     "score_link_not_identity": lambda tmp: _scoring(_MULTI, [], refs=[_ref(statistic="mean", value="1")]),
-    "score_reference_sex_chromosome": lambda tmp: _scoring(
+    "score_reference_non_autosomal": lambda tmp: _scoring(
         [_meta(link="identity")],
         [_term(rsid="rs1", chrom="X", start="1000", effect_allele="A")],
         refs=[_ref(statistic="mean", value="1")],
@@ -1001,7 +1013,57 @@ def test_every_error_code_is_reached(code: str, tmp_path: Path) -> None:
 
 def test_every_published_error_code_has_a_reach() -> None:
     """The equality PT2 § 7 asks for: every code is reached by a test, and nothing here is unpublished."""
-    assert set(_REACHES) == VALID_ERROR_CODES - set(RETIRED_ERROR_CODES)
+    assert set(_REACHES) == VALID_ERROR_CODES - set(RETIRED_ERROR_CODES) - set(_SITE_ON_ANOTHER_BRANCH)
+
+
+# ── where a wrong-build contig is counted (the pm's read, 2026-12-24) ─────────────────────────────
+
+
+def _with_variant_on(spec: Path, chrom: str) -> None:
+    rows = _read_csv(spec / "variants.csv")
+    rows.append(
+        {**rows[0], "rsid": "", "chrom": chrom, "start": "1000", "ref": "G", "alts": "T", "genotype": "G/T"}
+    )
+    _write_csv(spec / "variants.csv", rows)
+
+
+def test_an_authored_contig_another_build_names_is_counted_as_not_in_the_build(tmp_path: Path) -> None:
+    """`32` is a dog contig: the row model accepts it, and the module's human build refuses it. A
+    consumer looking for a wrong build finds the authored case under the same code as the filled one."""
+    spec = _palb2(tmp_path)
+    _with_variant_on(spec, "32")
+    result = validate_spec(spec)
+    assert result.errors_summary == {"contig_not_in_build": 1}, result.errors
+    assert "line 18 [chrom]" in result.errors[0]
+
+
+def test_an_authored_contig_no_build_names_stays_a_rejected_row(tmp_path: Path) -> None:
+    spec = _palb2(tmp_path)
+    _with_variant_on(spec, "99")
+    assert validate_spec(spec).errors_summary == {"row_rejected": 1}
+
+
+def test_a_contig_only_another_build_names_is_counted_as_not_in_the_build() -> None:
+    """The site that was `contig_of_other_build` before the pm merged it: same fix, so the same code."""
+    errors = _check_build_coordinates(
+        [
+            _CoordinateTable(
+                "studies.csv",
+                "GRCh38",
+                True,
+                [StudyRow.model_validate({"pmid": "8696333", "chrom": "GL000209.1", "start": "1000"})],
+            )
+        ]
+    )
+    assert [error_code(e) for e in errors] == ["contig_not_in_build"]
+    assert "top-level sequence of" in errors[0]
+
+
+def test_a_species_name_the_model_refuses_is_a_rejected_module_spec(tmp_path: Path) -> None:
+    """A `species_name` refusal is the model's, so it travels as `module_spec_rejected` (the pm's read);
+    RM679's other-taxon refusal joins it there at the merge."""
+    yaml_path = _yaml_file(tmp_path, _YAML + "species_name: Canis lupus familiaris\n")
+    assert _codes(_load_yaml(yaml_path)[1]) == {"module_spec_rejected"}
 
 
 # ── the pydantic boundary and the CLI ─────────────────────────────────────────────────────────────
@@ -1068,6 +1130,14 @@ def _documented_codes() -> set[str]:
     text = (_REPO / "docs" / "COMPILER.md").read_text(encoding="utf-8")
     section = text.split("### Error codes (0.14, RM378)", 1)[1].split("\n## ", 1)[0].split("\n### ", 1)[0]
     return set(re.findall(r"^\| `([a-z0-9_]+)` \|", section, flags=re.MULTILINE))
+
+
+def _documented_sites(codes: set[str]) -> dict[str, str]:
+    """`{code: emission-site cell}` for the named rows of COMPILER.md's error-code table."""
+    text = (_REPO / "docs" / "COMPILER.md").read_text(encoding="utf-8")
+    section = text.split("### Error codes (0.14, RM378)", 1)[1].split("\n## ", 1)[0].split("\n### ", 1)[0]
+    rows = re.findall(r"^\| `([a-z0-9_]+)` \|.*\| ([^|]+) \|$", section, flags=re.MULTILINE)
+    return {code: cell.strip() for code, cell in rows if code in codes}
 
 
 def test_the_reference_lists_every_published_error_code() -> None:

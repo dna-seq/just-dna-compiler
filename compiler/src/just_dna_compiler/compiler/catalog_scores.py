@@ -346,7 +346,7 @@ def _check_scores(
             elif ref_counts[model] and any(t.chrom in {"X", "Y", "MT"} for t in effective):
                 result.errors.append(
                     CodedError(
-                        "score_reference_sex_chromosome",
+                        "score_reference_non_autosomal",
                         f"{label}: sex and X dosage coding have no reference columns yet.",
                     )
                 )

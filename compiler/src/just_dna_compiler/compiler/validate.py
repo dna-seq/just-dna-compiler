@@ -356,7 +356,11 @@ def _authored_contig_errors(path: Path, *, genome_build: str) -> list[str]:
     """Recover the loader's locations and original spellings on a build or row refusal.
 
     Loaded rows have already lost both the prefix and any rows that failed another field's
-    validation. A contig outside the union already has the loader's own field error.
+    validation. A contig outside the union already has the loader's own field error (`row_rejected`).
+
+    Coded `contig_not_in_build`, not `row_rejected` (RM378, the pm's read): the row model accepted a
+    contig some build names, and the module's build refused it, which is the refusal a consumer
+    looking for a wrong build keys on, authored or filled.
     """
     errors: list[str] = []
     with path.open(encoding="utf-8", newline="") as stream:
@@ -370,7 +374,7 @@ def _authored_contig_errors(path: Path, *, genome_build: str) -> list[str]:
                 VariantRow.validate_chrom(cell, genome_build=genome_build)
             except ValueError as exc:
                 errors.append(
-                    CodedError("row_rejected", f"variants.csv line {line} [chrom]: Value error, {exc}")
+                    CodedError("contig_not_in_build", f"variants.csv line {line} [chrom]: Value error, {exc}")
                 )
     return errors
 

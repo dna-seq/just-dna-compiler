@@ -100,7 +100,7 @@ def _class_errors(label: str, outcomes: Sequence[MetaRow]) -> list[str]:
             return []
         return [
             CodedError(
-                "score_identity_outcomes",
+                "score_identity_outcome_count_invalid",
                 f"{label} with link identity needs exactly one outcome row, found {len(outcomes)} "
                 f"phenotype values: {_examples([repr(row.phenotype) for row in outcomes])}.",
             )
@@ -110,7 +110,7 @@ def _class_errors(label: str, outcomes: Sequence[MetaRow]) -> list[str]:
         comparisons = [f"phenotype {row.phenotype!r} versus {row.versus!r}" for row in outcomes]
         return [
             CodedError(
-                "score_reference_class",
+                "score_outcome_reference_class_invalid",
                 f"{label} needs one reference class with empty versus; all {len(outcomes)} outcomes state versus: "
                 f"{_examples(comparisons)}.",
             )
@@ -118,7 +118,7 @@ def _class_errors(label: str, outcomes: Sequence[MetaRow]) -> list[str]:
     if len(references) != 1:
         return [
             CodedError(
-                "score_reference_class",
+                "score_outcome_reference_class_invalid",
                 f"{label} needs one reference class with empty versus, found {len(references)}: "
                 f"{_examples([repr(ref) for ref in references])}.",
             )
@@ -130,14 +130,14 @@ def _class_errors(label: str, outcomes: Sequence[MetaRow]) -> list[str]:
         ):
             return [
                 CodedError(
-                    "score_reference_class",
+                    "score_outcome_reference_class_invalid",
                     f"{label} phenotype {row.phenotype!r} states versus {row.versus!r}; the reference class is {reference!r}.",
                 )
             ]
     if len(outcomes) == 1:
         return [
             CodedError(
-                "score_reference_class",
+                "score_outcome_reference_class_invalid",
                 f"{label} reference class {reference!r} has no outcome whose versus names it.",
             )
         ]
@@ -166,7 +166,7 @@ def _local_term_errors(label: str, outcomes: Sequence[MetaRow], terms: Sequence[
         if identity and term.phenotype is not None:
             errors.append(
                 CodedError(
-                    "score_identity_term_shape",
+                    "score_identity_term_extra_field",
                     f"{label}: identity term cannot state phenotype {term.phenotype!r} at {key}.",
                 )
             )
@@ -182,7 +182,7 @@ def _local_term_errors(label: str, outcomes: Sequence[MetaRow], terms: Sequence[
             if identity:
                 errors.append(
                     CodedError(
-                        "score_identity_term_shape",
+                        "score_identity_term_extra_field",
                         f"{label}: identity term cannot state covariate {term.covariate!r}.",
                     )
                 )
@@ -296,7 +296,7 @@ def _check_scoring(
             ):
                 errors.append(
                     CodedError(
-                        "score_reference_sex_chromosome",
+                        "score_reference_non_autosomal",
                         f"{label} has term {term.variant_key} on chrom {term.chrom} at {term.start}; "
                         "sex and X dosage coding have no reference columns yet and can be added later.",
                     )
