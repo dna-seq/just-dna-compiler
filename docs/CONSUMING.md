@@ -235,8 +235,8 @@ print(sv_call_verdict(47475521, "<DEL:926>", call, chrom="2"))
 # SvCallVerdict(matches=True, reason='overlap')
 ```
 
-Pass the call's POS, not its first deleted base, and its length as `FORMAT/LEN`, else `abs(INFO/SVLEN)`,
-else `END - POS`. When the module carries `sv_extents.parquet`, read the row for that allele and pass it as
+Pass the call's POS, not its first deleted base, and its length as `FORMAT/LEN` (the sample's own extent),
+else `abs(INFO/SVLEN)`, else `END - POS`. When the module carries `sv_extents.parquet`, read the row for that allele and pass it as
 `extent` (`SvExtentRow.model_validate` over its authored columns); its `variant_key`, `variant_chrom` and
 `variant_start` say which `weights.parquet` row it describes. Several calls in one region go through
 `sv_calls_match`, which never turns an unknown into a no. An unknown (`None`) is withheld like every other

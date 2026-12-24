@@ -5,7 +5,9 @@ What needs the variant rows is here, run by `validate_spec` and `compile_module`
 rows so the two report one sentence:
 
 * **Refused:** a start range that leaves out the start of the variant row the extent describes, for an
-  extent row named by rsid alone (a row naming its own start is refused by the model already).
+  extent row named by rsid alone (a row naming its own start is refused by the model already); and two
+  extent rows describing one variant row's allele, one named by rsID and one by position, which the key
+  `(rsid, chrom, start, allele)` cannot see and which could state opposite `contained_counts`.
 * **Warned:** an extent row whose allele no `variants.csv` row carries at that variant. It describes
   nothing the module matches, which is almost always a typo in the allele or the position.
 
@@ -18,6 +20,7 @@ For an rsid-named row that is the position `resolution.csv` gave the variant row
 from collections.abc import Sequence
 
 import polars as pl
+from just_dna_format.alleles import split_genotype
 from just_dna_format.findings import CodedWarning
 from just_dna_format.keys import key_allele, key_rsid
 from just_dna_format.spec import VariantRow
@@ -31,29 +34,42 @@ _EXAMPLES = 5
 
 
 def _same_variant(extent: SvExtentRow, variant: VariantRow) -> bool:
-    """One variant: the same rsID, or the same contig and start, each compared in its canonical form."""
-    if (
+    """One variant, each cell compared in its canonical form.
+
+    An extent naming its position is matched by position, and by rsID too when both rows state one: an
+    extent stating `rs1` at `2:100` must not describe `rs1`'s row at `2:5000`, or its start range would be
+    applied around a place the variant is not. An extent naming an rsID alone is matched by rsID.
+    """
+    if extent.chrom is not None and extent.start is not None:
+        placed = (
+            variant.chrom is not None
+            and variant.start is not None
+            and fold_chrom(extent.chrom) == fold_chrom(variant.chrom)
+            and extent.start == variant.start
+        )
+        if not placed:
+            return False
+        return extent.rsid is None or variant.rsid is None or key_rsid(extent.rsid) == key_rsid(variant.rsid)
+    return (
         extent.rsid is not None
         and variant.rsid is not None
         and key_rsid(extent.rsid) == key_rsid(variant.rsid)
-    ):
-        return True
-    return (
-        extent.chrom is not None
-        and extent.start is not None
-        and variant.chrom is not None
-        and variant.start is not None
-        and fold_chrom(extent.chrom) == fold_chrom(variant.chrom)
-        and extent.start == variant.start
     )
 
 
 def _carries(variant: VariantRow, allele: str) -> bool:
-    """Does the variant row's `alts` name this allele (case folded, as the key folds it)?"""
-    if not variant.alts:
-        return False
+    """Does the variant row name this allele, in `alts`, its `genotype` or its `effect_allele`?
+
+    Case folded, as the key folds it. `alts` alone is not enough: an rsID-named row may leave it empty and
+    state the structural allele only in the genotype it is about.
+    """
+    members = [
+        *(variant.alts or "").split(","),
+        *split_genotype(variant.genotype),
+        variant.effect_allele or "",
+    ]
     wanted = key_allele("allele", allele)
-    return any(key_allele("allele", member) == wanted for member in variant.alts.split(","))
+    return any(member and key_allele("allele", member) == wanted for member in members)
 
 
 def described_variants(extent: SvExtentRow, variants: Sequence[VariantRow]) -> list[VariantRow]:
@@ -74,23 +90,30 @@ def check_sv_extents(
     """`(errors, warnings)` for `sv_extents.csv` against the variant rows, in both modes alike."""
     errors: list[str] = []
     orphans: list[str] = []
+    #: (the described variant row, by identity; the allele key) -> the extent row that first described it.
+    first_by_allele: dict[tuple[int, str], SvExtentRow] = {}
     for extent in extents:
         described = described_variants(extent, variants)
         if not described:
             orphans.append(_label(extent))
             continue
+        wanted = key_allele("allele", extent.allele)
+        for variant in described:
+            earlier = first_by_allele.setdefault((id(variant), wanted), extent)
+            if earlier is not extent:
+                errors.append(
+                    f"{SV_EXTENTS_CSV} {_label(extent)}: describes the same variant row and allele as "
+                    f"{_label(earlier)}; state one extent per allele"
+                )
+                break
         if extent.start is None and extent.start_min is not None and extent.start_max is not None:
-            outside = sorted(
-                {
-                    v.start
-                    for v in described
-                    if v.start is not None and not extent.start_min <= v.start <= extent.start_max
-                }
-            )
-            if outside:
+            # An rsID that resolved to several loci describes one of them: refuse only when the range holds
+            # none of the described starts. Which locus it is stays withheld in the parquet.
+            starts = sorted({v.start for v in described if v.start is not None})
+            if starts and not any(extent.start_min <= value <= extent.start_max for value in starts):
                 errors.append(
                     f"{SV_EXTENTS_CSV} {_label(extent)}: the start range {extent.start_min}-{extent.start_max} "
-                    f"leaves out the variant row's own start ({', '.join(map(str, outside))})"
+                    f"leaves out the variant row's own start ({', '.join(map(str, starts))})"
                 )
     warnings: list[str] = []
     if orphans:

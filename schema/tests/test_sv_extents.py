@@ -155,15 +155,49 @@ def test_a_stated_extent_replaces_the_overlap() -> None:
     assert sv_call_verdict(_START, _ALLELE, call, narrow) == (False, "apart")
 
 
-def test_a_part_with_no_range_is_held_to_the_default() -> None:
-    """Only a length range: the length passes, so the answer is the overlap's."""
-    lengths = _extent(length_min=500, length_max=1500)
-    assert sv_call_matches(_START, _ALLELE, _deletion(_START, 800), lengths) is True
-    assert sv_call_matches(_START, _ALLELE, _deletion(_START, 600), lengths) is None
+def test_a_stated_length_leaves_only_the_place_to_the_default() -> None:
+    """Only a length range: a call inside it is judged by where it sits, as if it had the row's length."""
+    lengths = _extent(length_min=500, length_max=2000)
+    # A 1,800-base call from the row's own start: overlap alone is 926/1800 (unknown), but the paper allows
+    # the length and the place is exact.
+    assert _same_start_overlap(1800) < SV_OVERLAP_MATCH
+    assert sv_call_verdict(_START, _ALLELE, _deletion(_START, 1800), lengths) == (
+        True,
+        "within_stated_extent",
+    )
+    # The same length shifted by 40 % of the row: two row-length intervals overlap 0.6, so unknown.
+    shift = round(_LENGTH * 0.4)
+    assert sv_call_verdict(_START, _ALLELE, _deletion(_START + shift, 1000), lengths) == (
+        None,
+        "overlap_partial",
+    )
     # Outside the length range and not covering the row (it starts 200 bases in): no.
-    assert sv_call_verdict(_START, _ALLELE, _deletion(_START + 200, 1600), lengths) == (False, "apart")
-    # The same length from the row's own start covers it, and the row does not say whether that counts.
-    assert sv_call_verdict(_START, _ALLELE, _deletion(_START, 1600), lengths) == (None, "contained_unstated")
+    assert sv_call_verdict(_START, _ALLELE, _deletion(_START + 200, 2500), lengths) == (False, "apart")
+    # Outside the range from the row's own start: it covers the row, and the row does not say whether that counts.
+    assert sv_call_verdict(_START, _ALLELE, _deletion(_START, 2500), lengths) == (None, "contained_unstated")
+
+
+def test_a_stated_start_leaves_only_the_length_to_the_default() -> None:
+    """Only a start range: a call starting inside it is judged by size similarity alone."""
+    starts = _extent(start_min=_START - 400, start_max=_START + 400)
+    shifted = _START + 350  # overlap alone would be about 0.62
+    assert sv_call_verdict(_START, _ALLELE, _deletion(shifted, _LENGTH), starts) == (
+        True,
+        "within_stated_extent",
+    )
+    assert sv_call_verdict(_START, _ALLELE, _deletion(shifted, 600), starts) == (None, "overlap_partial")
+    assert sv_call_verdict(_START, _ALLELE, _deletion(_START + 401, _LENGTH), starts) == (False, "apart")
+
+
+def test_a_covering_call_inside_the_unknown_band_stays_unknown() -> None:
+    """Step 5 decides only where step 3 says no (§ 9): a covering call at an overlap of about 0.6 is unknown
+    even when the row counts covering calls."""
+    covering = _deletion(_START - 300, _LENGTH + 600)
+    assert SV_OVERLAP_UNKNOWN <= _same_start_overlap(_LENGTH + 600) < SV_OVERLAP_MATCH
+    assert sv_call_verdict(_START, _ALLELE, covering, _extent(contained_counts=True)) == (
+        None,
+        "overlap_partial",
+    )
 
 
 # ── insertions: truvari's numbers ────────────────────────────────────────────────────────────────
@@ -178,6 +212,9 @@ def test_an_insertion_is_matched_by_distance_and_size_similarity() -> None:
     assert sv_call_verdict(_START, allele, far) == (False, "apart")
     assert sv_call_matches(_START, allele, StructuralCall("INS", _START, similar)) is True
     assert sv_call_matches(_START, allele, StructuralCall("INS", _START, similar - 1)) is False
+    # Position intervals say nothing about an inserted length: they widen the start only.
+    wide = StructuralCall("INS", _START + 200, 100, cipos=(-200, 200), ciend=(-200, 200))
+    assert sv_call_matches(_START, allele, wide) is False
 
 
 # ── several calls combine by Kleene's "or" ───────────────────────────────────────────────────────

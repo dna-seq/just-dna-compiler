@@ -601,7 +601,7 @@ person's file seldom has the start and length a paper states, so the format stat
 `SV_CALL_REASONS` (`SV_CALL_REASON_ANSWERS` says which answer each carries). `sv_call_matches` returns the
 answer alone, and `sv_calls_match` combines several calls by Kleene's "or": one match is enough, and an
 unknown is never turned into a no. A row with `alts=<DEL:5>,<DUP:9>` is asked once per allele. The call's
-length is read the way RM314 reads a per-sample extent: `FORMAT/LEN`, else `abs(INFO/SVLEN)`, else
+length is `FORMAT/LEN` first (a sample's own extent, as RM314 reads it), else `abs(INFO/SVLEN)`, else
 `END - POS`.
 
 **The rule, for an allele with no `sv_extents.csv` row:**
@@ -615,9 +615,9 @@ length is read the way RM314 reads a per-sample extent: `FORMAT/LEN`, else `abs(
    on both sides, since `start` is the padding base.
 4. **`INS`.** It has no span on the reference, so: starts within `SV_INSERTION_START_DISTANCE` (500) bases and
    size similarity (shorter over longer) at least `SV_INSERTION_SIZE_SIMILARITY` (0.7).
-5. **A call covering the row's whole extent** follows `contained_counts`: true, false, or **unknown** when the
-   cell is empty or there is no extent row. It combines with step 3 by Kleene's "or", so a covering call the
-   row counts is a match even where its overlap alone would be unknown. Any other call is false.
+5. **Below 0.5, a call covering the row's whole extent** follows `contained_counts`: true, false, or
+   **unknown** when the cell is empty or there is no extent row. Any other call is false. A covering call at an
+   overlap of 0.5 to 0.7 stays unknown whatever the row says, since step 3 has already answered.
 
 The call's `cipos` and `ciend` widen its side throughout: the placement inside them closest to the row is the
 one compared. A call on another contig, when both sides name one, is false.
@@ -638,8 +638,11 @@ variant as `variants.csv` does (`rsid`, or `chrom` + `start`) and the allele by 
 `<DEL:1500>`, case folded like `alts`); variant and allele are the key. `start_min`/`start_max` is the range
 the paper gives for `start` and `length_min`/`length_max` the range for the length, each both-or-neither; the
 call must fall inside a stated range after its own `cipos`/`ciend` widen it. For `INS` each range replaces its
-own default part. For `DEL`/`DUP`/`INV` both ranges together replace step 3; one range alone is combined with
-step 3's overlap answer by Kleene's "and", so the unstated part is still held to the default.
+own default part. For `DEL`/`DUP`/`INV` both ranges together replace step 3. With one range alone, the call
+must fall inside it and the other part is held to step 3's thresholds by itself: a stated start leaves the
+length to size similarity (shorter over longer), a stated length leaves the place to the overlap of two
+intervals of the row's length. Where the stated ranges say no, step 5 decides as it does below an overlap
+of 0.5. An insertion's length is its own: `cipos`/`ciend` widen its start only.
 `contained_counts` is the author's call for step 5. **Refused** (by the model, so `validate` and `compile`
 refuse alike): an allele that is not symbolic, names no type of the five, or carries no length; a half-stated
 range; min above max; a range that leaves out the row's own `start` or the token's length (for a row named by

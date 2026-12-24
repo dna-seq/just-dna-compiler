@@ -2005,10 +2005,13 @@ on `(rsid, chrom, start, allele)` through `_TABLE_DUPE_KEYS` with every cell can
   the token's length, a row stating nothing beyond its key. These are load errors, fatal in both modes.
 - **`sv_extent_checks.check_sv_extents`** reads the rows against the **resolved** variant rows, in
   `validate_spec` and `compile_module` alike (above `output_dir.mkdir()`), so an rsID-named variant has its
-  place. `sv_extent_checks.described_variants` is the match: the same rsID, or the same contig and start,
-  and an `alts` member equal to the allele after case folding. It refuses a start range that leaves out the
-  described row's start for an extent named by rsID alone, and warns `sv_extent_describes_nothing` (both
-  modes, one sentence with the count and five examples) for an extent no row carries. The pre-flight skips
+  place. `sv_extent_checks.described_variants` is the match: an extent naming its position matches by
+  position (and by rsID too when both rows state one), an extent naming an rsID alone matches by rsID, and the
+  row must carry the allele in `alts`, `genotype` or `effect_allele` after case folding. It refuses a start
+  range that holds none of the described rows' starts for an extent named by rsID alone (an rsID resolved to
+  several loci describes one of them), and two extent rows describing one variant row's allele (one named by
+  rsID, one by position, which the key cannot see). It warns `sv_extent_describes_nothing` (both modes, one
+  sentence with the count and five examples) for an extent no row carries. The pre-flight skips
   it on the deprecated `ensembl_cache` path, where only the compile sees the resolved rows.
 - **`sv_extent_checks.sv_extent_frame` writes `sv_extents.parquet`**: every authored cell verbatim, in
   authored order, then `variant_key`, `variant_chrom` and `variant_start` of the one variant row the extent

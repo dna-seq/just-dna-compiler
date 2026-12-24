@@ -4925,10 +4925,13 @@ constants (`SV_OVERLAP_MATCH` 0.7 and `SV_OVERLAP_UNKNOWN` 0.5, measured for del
 `validate` and `compile` refuse alike; `compiler.sv_extent_checks` holds an rsID-named row's start range against the
 described variant row and warns `sv_extent_describes_nothing` (a new warning code) for § 9's one warning, over the
 resolved rows in both commands. `sv_extents.parquet` carries the authored cells verbatim plus the described row's
-`variant_key`/`variant_chrom`/`variant_start`; reverse and the recompile reproduce both digests. Three choices § 9
-leaves open, made here: step 5 combines with step 3 by Kleene "or" (a covering call the row counts is a match even at
-an overlap of 0.5 to 0.7); one stated range on a `DEL`/`DUP`/`INV` row is combined with the default overlap by
-Kleene "and"; the call's `CIPOS`/`CIEND` widen its side by taking the placement inside them closest to the row.
+`variant_key`/`variant_chrom`/`variant_start`; reverse and the recompile reproduce both digests. Step 5 decides only
+where step 3 says no, as § 9 states, so a covering call at an overlap of 0.5 to 0.7 stays unknown even when the row
+counts it. Two choices § 9 leaves open, made here: with one stated range on a `DEL`/`DUP`/`INV` row, the other
+part is held to the overlap thresholds by itself (the length as size similarity, the place as the overlap of two
+row-length intervals); the call's `CIPOS`/`CIEND` widen its side by taking the placement inside them closest to the
+row, and never an insertion's length. The compiler also refuses two extent rows that describe one variant row's allele (one named by
+rsID, one by position), which the key alone cannot see.
 Docs: SCHEMAS.md § *When a sample's structural call is the row's allele*, TABLES.md, COMPILER.md, CONSUMING.md.
 
 **Residuals.** (1) `haplotypes.csv` (CYP2D6 `*5`) and RM65's copy-number rows are not described yet; § 9 lets them

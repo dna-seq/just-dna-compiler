@@ -261,8 +261,8 @@ class StructuralCall:
     """One structural call from a sample's file, as `sv_call_verdict` reads it.
 
     `start` is the record's VCF POS (the padding base), the convention the module row uses. `length` is
-    the call's length in bases: `FORMAT/LEN`, else `abs(INFO/SVLEN)`, else `END - POS` (RM314's order for a
-    per-sample extent). `None` when the call states none, which makes the answer unknown, never "no".
+    the call's length in bases: `FORMAT/LEN` first (RM314: a sample's own extent), else `abs(INFO/SVLEN)`,
+    else `END - POS`. `None` when the call states none, which makes the answer unknown, never "no".
     `cipos` and `ciend` are the record's own confidence intervals, `(low, high)` offsets around POS and
     END, and widen the call's side of every comparison. `sv_type` is the record's `INFO/SVTYPE` or its ALT
     token (`DEL`, `<DEL:ME>`, `BND`); only the first level is compared.
@@ -342,11 +342,13 @@ def sv_call_verdict(
     2. **Length.** A call with no length is unknown.
     3. **`DEL`, `DUP`, `INV`.** Reciprocal overlap of the affected bases (start + 1 onward on both sides)
        at least 0.7 is a match, 0.5 up to 0.7 is unknown. A range the extent row states replaces that
-       part: the call's start, or its length, must fall in it. A part with no range is held to the overlap.
+       part: the call's start, or its length, must fall in it. With one range stated, the other part is
+       held to the same overlap thresholds alone (the length as size similarity, the place as the overlap
+       of two intervals of the row's length).
     4. **`INS`.** Starts within 500 bases and size similarity at least 0.7 (truvari's numbers), each part
        replaced by a stated range.
-    5. **A call covering the row's whole extent** follows `contained_counts`: true, false, or unknown
-       when unset or when there is no extent row. Steps 3 and 5 combine by Kleene's "or".
+    5. **Where step 3 says no**, a call covering the row's whole extent follows `contained_counts`: true,
+       false, or unknown when unset or when there is no extent row. Any other call is false.
 
     The call's `cipos`/`ciend` widen its side throughout: the best placement inside them is the one
     compared. A `ValueError` means the inputs are not a usable row (an allele with no length, an extent
@@ -367,7 +369,13 @@ def sv_call_verdict(
     length = abs(call.length)
     (pos_low, pos_high), (end_low, end_high) = call.cipos, call.ciend
     call_starts = (call.start + pos_low, call.start + pos_high)
-    call_lengths = (max(1, length + end_low - pos_high), length + end_high - pos_low)
+    # A spanning call's length is END - POS, so its two intervals widen it; an insertion's is its SVLEN, which
+    # neither CIPOS nor CIEND describes.
+    call_lengths = (
+        (length, length)
+        if row_type == "INS"
+        else (max(1, length + end_low - pos_high), length + end_high - pos_low)
+    )
     start_range = (extent.start_min, extent.start_max) if extent is not None else (None, None)
     length_range = (extent.length_min, extent.length_max) if extent is not None else (None, None)
     start_part: bool | None = None
@@ -404,26 +412,33 @@ def sv_call_verdict(
     if start_part is not None and length_part is not None:
         spanning: bool | None = start_part and length_part
         span_reason = "within_stated_extent" if spanning else "apart"
-    elif start_part is not None or length_part is not None:
-        stated_part = start_part if start_part is not None else length_part
-        spanning = _kleene_and(stated_part, default)
+    elif start_part is not None:
+        # The start is the paper's: hold only the length to the overlap, as if the call began where the row does.
+        closest = min(max(row_length, call_lengths[0]), call_lengths[1])
+        held = _overlap_verdict(Fraction(min(closest, row_length), max(closest, row_length)))
+        spanning = _kleene_and(start_part, held)
+        span_reason = {True: "within_stated_extent", None: "overlap_partial", False: "apart"}[spanning]
+    elif length_part is not None:
+        # The length is the paper's: hold only the place to the overlap, as if the call were the row's length.
+        shifted = max(0, row_length - abs(first - row_first))
+        held = _overlap_verdict(Fraction(shifted, row_length))
+        spanning = _kleene_and(length_part, held)
         span_reason = {True: "within_stated_extent", None: "overlap_partial", False: "apart"}[spanning]
     else:
         spanning = default
         span_reason = {True: "overlap", None: "overlap_partial", False: "apart"}[spanning]
 
-    covers = first_low <= row_first and last_high >= row_last
+    if spanning is not False:
+        return SvCallVerdict(spanning, span_reason)
+    # Step 5 decides only where step 3 says no (an overlap below 0.5, or a stated range the call misses): a
+    # covering call at an overlap of 0.5 to 0.7 stays unknown, as PROPOSAL_0_14_PT2 § 9 states.
+    if not (first_low <= row_first and last_high >= row_last):
+        return SvCallVerdict(False, span_reason)
     counts = extent.contained_counts if extent is not None else None
-    covering: bool | None = counts if covers else False
-    answer = _kleene_or(spanning, covering)
-    if answer is spanning:
-        if answer is False and covers:
-            return SvCallVerdict(False, "contained_not_counted")
-        return SvCallVerdict(answer, span_reason)
     cover_reason = {True: "contained_counts", None: "contained_unstated", False: "contained_not_counted"}[
-        covering
+        counts
     ]
-    return SvCallVerdict(answer, cover_reason)
+    return SvCallVerdict(counts, cover_reason)
 
 
 def sv_call_matches(

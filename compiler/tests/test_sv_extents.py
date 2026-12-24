@@ -16,6 +16,9 @@ from just_dna_compiler.compiler import (
     reverse_module,
     validate_spec,
 )
+from just_dna_compiler.compiler.sv_extent_checks import check_sv_extents, sv_extent_frame
+from just_dna_format.manifest import FileEntry
+from just_dna_format.spec import VariantRow
 from just_dna_format.sv_extents import StructuralCall, SvExtentRow, sv_call_matches
 
 _SPEC_YAML = (
@@ -82,14 +85,26 @@ def test_an_rsid_named_extent_row_is_placed_from_the_variant_row(tmp_path: Path)
     assert (back / "sv_extents.csv").read_text() == (spec / "sv_extents.csv").read_text()
 
 
-def test_a_module_without_the_table_keeps_both_digests_and_carries_no_parquet(tmp_path: Path) -> None:
-    """The table is appended last, so a module without it compiles exactly as it did."""
+def test_the_table_adds_exactly_its_own_input_and_parquet_and_moves_nothing_else(tmp_path: Path) -> None:
+    """One spec compiled without and with `sv_extents.csv`: the artifact gains `sv_extents.parquet`, the inputs
+    gain `sv_extents.csv`, and every other entry hashes the same, so a module without the table keeps its
+    digest and its content signature."""
     plain = compile_module(_spec(tmp_path / "a", None), tmp_path / "out_a")
-    again = compile_module(_spec(tmp_path / "b", None), tmp_path / "out_b")
-    assert plain.success and again.success
+    extended = compile_module(_spec(tmp_path / "b", "," + _BY_POSITION), tmp_path / "out_b")
+    assert plain.success and extended.success, extended.errors
     assert not (tmp_path / "out_a" / SV_EXTENTS_PARQUET).exists()
-    assert plain.manifest.artifact.digest == again.manifest.artifact.digest
-    assert content_signature(tmp_path / "a") == content_signature(tmp_path / "b")
+
+    def entries(files: list[FileEntry]) -> dict[str, str]:
+        return {entry.name: entry.sha256 for entry in files}
+
+    before, after = entries(plain.manifest.artifact.files), entries(extended.manifest.artifact.files)
+    assert set(after) - set(before) == {SV_EXTENTS_PARQUET} and set(before) <= set(after)
+    assert all(after[name] == digest for name, digest in before.items() if name != "manifest.json")
+    inputs_before, inputs_after = entries(plain.manifest.inputs), entries(extended.manifest.inputs)
+    assert set(inputs_after) - set(inputs_before) == {"sv_extents.csv"}
+    assert all(inputs_after[name] == digest for name, digest in inputs_before.items())
+    assert plain.manifest.artifact.digest != extended.manifest.artifact.digest
+    assert content_signature(tmp_path / "a") != content_signature(tmp_path / "b")
 
 
 def test_an_extent_for_an_allele_no_variant_row_carries_is_warned_in_both_commands(tmp_path: Path) -> None:
@@ -112,6 +127,10 @@ def test_an_extent_for_an_allele_no_variant_row_carries_is_warned_in_both_comman
         (",2,47475521,<DEL:926>,,,,,\n", "states nothing beyond its key"),
         (",2,47475521,<DEL:926>,,,,,true\n,2,47475521,<del:926>,,,,,false\n", "duplicate"),
         ("rs1667266283,,,<DEL:926>,1,2,,,\n", "leaves out the variant row's own start"),
+        (
+            "rs1667266283,,,<DEL:926>,,,,,true\n,2,47475521,<DEL:926>,,,,,false\n",
+            "describes the same variant row and allele",
+        ),
     ],
 )
 def test_validate_refuses_what_compile_refuses(tmp_path: Path, extents: str, phrase: str) -> None:
@@ -151,3 +170,44 @@ def test_a_stated_extent_settles_what_the_default_leaves_unknown(tmp_path: Path)
     start, allele, extent = _compiled_extent(tmp_path, ",2,47475521,<DEL:926>,47475421,47475621,500,1100,\n")
     calls = [StructuralCall("DEL", start, round(926 * share)) for share in _SHARES]
     assert [sv_call_matches(start, allele, call, extent) for call in calls] == [True, True, False]
+
+
+def test_an_extent_naming_a_position_does_not_describe_its_rsids_row_elsewhere(tmp_path: Path) -> None:
+    """An extent stating rs1667266283 at a start the variant row does not have describes nothing."""
+    spec = _spec(tmp_path / "spec", "rs1667266283,2,47470000,<DEL:926>,,,,,true\n")
+    result = compile_module(spec, tmp_path / "out")
+    assert result.success, result.errors
+    assert any("describe nothing the module matches" in w for w in result.warnings)
+    assert pl.read_parquet(tmp_path / "out" / SV_EXTENTS_PARQUET)["variant_key"].to_list() == [None]
+
+
+def _variant(**cells: object) -> VariantRow:
+    base: dict[str, object] = {
+        "rsid": "rs1667266283",
+        "state": "risk",
+        "conclusion": "a 926 bp MSH2 deletion",
+    }
+    return VariantRow.model_validate({**base, **cells})
+
+
+def test_an_rsid_resolved_to_two_loci_is_described_at_the_one_its_range_holds() -> None:
+    """One extent row states one range; with two loci the range holds one, which is not a refusal, and the
+    parquet withholds the place rather than pick."""
+    loci = [
+        _variant(chrom="2", start=47475521, ref="G", alts="<DEL:926>", genotype="<DEL:926>/G"),
+        _variant(chrom="2", start=47480000, ref="T", alts="<DEL:926>", genotype="<DEL:926>/T"),
+    ]
+    extent = SvExtentRow(rsid="rs1667266283", allele="<DEL:926>", start_min=47475500, start_max=47475600)
+    assert check_sv_extents([extent], loci) == ([], [])
+    outside = SvExtentRow(rsid="rs1667266283", allele="<DEL:926>", start_min=1, start_max=2)
+    errors, _warnings = check_sv_extents([outside], loci)
+    assert len(errors) == 1 and "47475521, 47480000" in errors[0]
+    row = sv_extent_frame([extent], loci, "rm688").row(0, named=True)
+    assert (row["variant_chrom"], row["variant_start"]) == (None, None)
+
+
+def test_a_row_stating_the_allele_only_in_its_genotype_is_described() -> None:
+    """An rsID-named variant row may leave `alts` empty and name the structural allele in its genotype."""
+    variant = _variant(genotype="<DEL:926>/G", effect_allele="<DEL:926>")
+    extent = SvExtentRow(rsid="rs1667266283", allele="<DEL:926>", contained_counts=True)
+    assert check_sv_extents([extent], [variant]) == ([], [])
