@@ -27,8 +27,13 @@ repeat"; "Build the four rest in parallel with opus subagents". Full forward: bu
   in fix worktrees), then full run 3. Loop until green.
 - **Lanes, built for real tonight on /data** (`/data/just-dna-repro/014/`; the root disk is 92 % full):
   gwas_catalog (gwas_catalog_2026-11-19, 41 MB, PT2's in-gene counts exact) and gtex_eqtl (gtex_v8, 858 MB, num_var
-  recount held on all 1,207,976 pairs). **HF upload sign-off asked of the pm (654809788)**; before uploading, run
-  RM555's 97/36/38 Longevity Map reproduction. Upload with `cache rebuild --only <lane> --publish` or the lane's publish
+  recount held on all 1,207,976 pairs). **The pm signed off both (654810342), each on one condition.** GTEx: the
+  97/36/38 reproduction **matches** (`scratchpad/lmap_repro.py`, the pm's `longevity_loci.json` from the overlay's
+  `pm/surveys` `rm555/`). Its upload (`cache rebuild --only gtex_eqtl --out /data/just-dna-repro/014pub --publish`,
+  repo just-dna-seq/gtex_eqtl) **was refused by the auto-mode classifier**: rule gap filed with `@*tooling*`
+  (654812313); waits on the person's allow or the rule. gwas_catalog: needs LICENSE.txt from GWAS_CATALOG_TERMS with
+  `license_sha256` (Opus agent, `build/014-gwaslic`), then a rebuild with equal counts, then the same upload. Both: re-stamp
+  `builder_version` from the 0.14.0 tree at the cut (rebuild or re-stamp). Upload with `cache rebuild --only <lane> --publish` or the lane's publish
   path, quoting the pm's yes; then a fresh `cache pull --only <lane>`.
 - **When green:** tell correspondence the tip is green for lite (242dc246 stops being their start; told it is
   untested, 654765295), tell the pm (two review rounds, then D32: the lead publishes 0.14 once cut+audit pass).
