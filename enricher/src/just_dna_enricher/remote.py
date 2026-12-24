@@ -262,6 +262,7 @@ class RemoteLane:
 #: which stays local). Joined with their keyed functions (RM431): `opentargets` (`variants` by chrom +
 #: start, `consequences` and `credible_set_members` by `variant_id`), `civic` (`civic` by `gene` or
 #: `rsid`) and `clinvar_gkm` (`clinvar_gkm-indels` by chrom + start or `rsid`; its VRS id is no key).
+#: `dbsnp_history` stays local for rsID currency and placement fallback inside `enrich` until an outside reader requests remote access.
 REMOTE_LANES: dict[str, RemoteLane] = {
     lane.name: lane
     for lane in (

@@ -86,6 +86,13 @@ A program that branches on one of these meets a value it did not know. No manife
 **just-dna-registry** can read each scored allele's side and tier from `VariantImpactResult.sides`
 for `/check?variant_impact=`. Keep `straddles` unknown. Verification counts still use authored labels.
 
+### Registry comparison text
+
+For `dbsnp_history`, read `KEY_COMPARES` for `merged.rs` and `unsupported.rs` (RM647). Both use the
+following `KeyCompare.described` wire text, compared byte for byte. The lane stays outside `REMOTE_LANES`.
+
+``as an rsID's number (`RS334` and `334` are 334)``
+
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.13 wrote one we no longer stand behind (Principle 3).

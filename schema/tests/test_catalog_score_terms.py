@@ -1,5 +1,9 @@
 """The published jdf1 byte contract, independent of fact-signature evolution."""
 
+import hashlib
+import re
+from pathlib import Path
+
 import pytest
 from just_dna_format import pgs
 from just_dna_format.base import field_vocabularies
@@ -42,6 +46,16 @@ def test_pinned_jdf1_vector() -> None:
     assert pgs.scoring_digest([row(UNPLACED), row(equal)]) == EXPECTED
     with pytest.raises(ValueError, match="rs12913832"):
         pgs.scoring_digest([row(BASE), row(equal)])
+
+
+def test_schemas_prints_the_vector_bytes_that_hash_to_the_pin() -> None:
+    # RM676: a second implementation is written from SCHEMAS, so the page states the bytes, and plain
+    # SHA-256 over them, with no code of ours, must give the pinned digest.
+    page = (Path(__file__).resolve().parents[2] / "docs" / "SCHEMAS.md").read_text(encoding="utf-8")
+    block = re.search(r"<!-- jdf1-vector -->\n```text\n(.+)\n```", page)
+    assert block is not None, "SCHEMAS.md lost the jdf1 vector block"
+    assert "jdf1:" + hashlib.sha256(block.group(1).encode("utf-8")).hexdigest() == EXPECTED
+    assert EXPECTED in page
 
 
 @pytest.mark.parametrize(
