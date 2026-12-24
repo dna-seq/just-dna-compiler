@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 05:37 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 05:57 UTC; previously 2026-12-24 04:50 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -15,8 +15,13 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   moves at the cut). The pm's `docs/PREVIEW_0_14.md` and its nav line are removed at the 0.14 cut. build/014-rm652 and
   build/014-rm667 are pushed for -lite's preview.
 - **Per item, what is next** (2026-12-24 05:36 UTC):
-  - **0131-patches landed on main** (922d78a7, pushed; touched tests 285 passed). **Next: the 0.13.1 cut** (§ How a
-    patch is cut; D3 lets the lead publish it). All three 0.13.1 builds are on main.
+  - **The 0.13.1 cut** (worktree `.worktrees/0131-cut`, branch `cut/0.13.1`, locked): committed f23701ea (versions all
+    three 0.13.1, release record: warnings 2/24 declared RM636/RM649, derivation record resolution.csv RM602, INTEGRATION
+    § 1 0.13.1 section, coverage 40/40, 16 items moved to ROADMAP_HISTORY "# The 0.13.x patch line"). **Acceptance
+    running** (06:40 UTC). Then: gates line, merge into main, dists, `publish.sh gates`, push, CI, publish (D3), tag,
+    release, announce, merge main into 0.14. RM676 (the pm, 654583925) not in it: next patch, never holding the cut.
+  - **Keep 20068926, 242dc246, 29e8eb90 reachable on origin until 0.14 is published** (the pm, 654583925: D34's early
+    preview page pins them): never delete build/014-rm652, build/014-rm667 or 0.14 on origin before then.
   - **014-rm652** ready for acceptance: the online `--rederive` refresh committed (343f69aa: `placement_agreement` back
     on all 13, nothing fewer); the six examples that gained a `verification.json` in round 2 got no first
     `resolution.csv` (a new sidecar, not a refresh); the digest move declared and the guides re-run (7a01c3c1: 18 of 25
