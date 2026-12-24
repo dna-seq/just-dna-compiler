@@ -111,24 +111,26 @@ def _load_yaml(
         return None, errors, dropped
 
 
-def _stated_build_and_species(path: Path) -> tuple[str, int | None]:
-    """The build and taxon a refused `module_spec.yaml` still states, else the defaults (RM679).
+def _stated_build_and_species(path: Path) -> tuple[bool, str | None, int | None]:
+    """What a refused `module_spec.yaml` still states (RM679): whether it has a `genome_build` key,
+    that build when it is a usable string, and the taxon when it is a positive integer.
 
     A refusal elsewhere in the file (a `species_name` naming another taxon, say) leaves no config.
     Loading a dog module's rows on the human default would then refuse every row on a contig humans
-    lack, one cause reported once per row. Only well-typed values are taken; anything else is the
-    model's to refuse, and the default stands.
+    lack, one cause reported once per row. A malformed value is the model's to refuse and reads as
+    `None`; a malformed build still counts as stated, so nothing here calls it missing.
     """
     try:
         raw: object = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
-        return DEFAULT_GENOME_BUILD, None
+        return False, None, None
     if not isinstance(raw, dict):
-        return DEFAULT_GENOME_BUILD, None
+        return False, None, None
     build: object = raw.get("genome_build")
     species: object = raw.get("species")
     return (
-        build if isinstance(build, str) and build.strip() else DEFAULT_GENOME_BUILD,
+        build is not None,
+        build if isinstance(build, str) and build.strip() else None,
         species if isinstance(species, int) and not isinstance(species, bool) and species > 0 else None,
     )
 

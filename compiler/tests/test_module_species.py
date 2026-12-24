@@ -668,3 +668,16 @@ def test_contradicting_label_on_an_animal_contig_has_one_diagnosis(tmp_path: Pat
     assert "species_name 'Felis catus' (NCBI taxon 9685) disagrees with species 9615" in error
     assert "population_without_ancestry" not in checked.warnings_summary
     assert not any("join against gnomAD" in w for w in checked.warnings)
+
+
+def test_contradicting_label_and_no_build_name_both_and_no_row(tmp_path: Path) -> None:
+    spec = _two_loci(tmp_path / "spec", ("7", "32"))
+    path = spec / "module_spec.yaml"
+    fields = {**yaml.safe_load(path.read_bytes()), "species_name": "Felis catus"}
+    del fields["genome_build"]
+    path.write_text(yaml.safe_dump(fields))
+    checked = validate_spec(spec)
+    assert checked.errors == compile_module(spec, tmp_path / "out").errors
+    label, build = checked.errors
+    assert "species_name 'Felis catus' (NCBI taxon 9685) disagrees with species 9615" in label
+    assert "the module states species 9615 and no genome_build" in build

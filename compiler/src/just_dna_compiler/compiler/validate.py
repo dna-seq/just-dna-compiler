@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from just_dna_format.assertions import ClinicalAssertionRow
-from just_dna_format.base import Companion, half_stated
+from just_dna_format.base import DEFAULT_GENOME_BUILD, Companion, half_stated
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.consequences import ConsequenceRow
 from just_dna_format.derive import under_panel_significance
@@ -486,8 +486,25 @@ def _validate_spec(
     # dog module refused for one key is not also refused once per row on the human default (RM679).
     if config is not None:
         declared_build, species = config.genome_build, config.species
+        build_stated = "genome_build" in config.model_fields_set
     else:
-        declared_build, species = _stated_build_and_species(spec_dir / "module_spec.yaml")
+        build_stated, stated_build, species = _stated_build_and_species(spec_dir / "module_spec.yaml")
+        declared_build = stated_build or DEFAULT_GENOME_BUILD
+    if not build_stated and species is not None and species != 9606:
+        # No row can be judged on the human default. Stop before loading or resolving coordinates on
+        # an assembly the author never stated, whether or not the rest of the yaml loaded (RM679).
+        builds = sorted(name for name, entry in ASSEMBLIES.items() if entry.taxon == species)
+        message = (
+            f"module_spec.yaml: the module states species {species} and no genome_build. "
+            f"The default is human {declared_build}. State the assembly in genome_build."
+        )
+        if builds:
+            message += f" Known assemblies ({len(builds)}): {', '.join(builds)}."
+        all_errors.append(message)
+        return (
+            ValidationResult(valid=False, errors=all_errors, warnings=all_warnings, info=all_info),
+            all_warnings,
+        )
     if config is not None:
         assembly = ASSEMBLIES.get(declared_build)
         taxon = assembly.taxon if assembly is not None else None
@@ -504,22 +521,7 @@ def _validate_spec(
             if taxon == 9606:
                 message += " A module published before 0.14 needs no edit because it already reads as human."
             all_warnings.append(CodedWarning("missing_species", message))
-        if "genome_build" not in config.model_fields_set:
-            if species is not None and species != 9606:
-                # No row can be judged on the human default. Stop before loading or
-                # resolving coordinates on an assembly the author never stated.
-                builds = sorted(name for name, entry in ASSEMBLIES.items() if entry.taxon == species)
-                message = (
-                    f"module_spec.yaml: the module states species {species} and no genome_build. "
-                    f"The default is human {declared_build}. State the assembly in genome_build."
-                )
-                if builds:
-                    message += f" Known assemblies ({len(builds)}): {', '.join(builds)}."
-                all_errors.append(message)
-                return (
-                    ValidationResult(valid=False, errors=all_errors, warnings=all_warnings, info=all_info),
-                    all_warnings,
-                )
+        if not build_stated:
             all_warnings.append(
                 CodedWarning(
                     "missing_genome_build",
