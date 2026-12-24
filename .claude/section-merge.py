@@ -63,7 +63,7 @@ def main() -> int:
 
     def head_pick() -> str:
         nonlocal rc
-        if oh == th or oh == bh:
+        if oh in (th, bh):
             return th
         if th == bh:
             return oh
