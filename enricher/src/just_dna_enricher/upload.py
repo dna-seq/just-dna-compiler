@@ -1148,6 +1148,7 @@ COMPILATION_COMPARED: frozenset[str] = frozenset(
         "vrs_version",
         "positional_rows",
         "positional_rows_placed",
+        "diplotype_pairs",
         "toolchain",
     }
 )

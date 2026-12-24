@@ -2577,9 +2577,16 @@ everything" and "never compared"). The layer that outlives the run had inherited
 `check` (`VALID_VERIFICATION_CHECKS`), `subjects`, `findings`, `skipped?`
 (`VALID_VERIFICATION_SKIPS`), `detail?`, `source?`, `release?`, `checked_at?`, and since 0.8
 `checked_source?`, `witness_source?`, `independence?` (`VALID_VERIFICATION_INDEPENDENCE`) and
-`undecided?`, with `drafted_copies?` added in 0.13. The facts are `check`/`subjects`/`findings`/`skipped`/`source`/`release`/`checked_source`/
-`witness_source`/`undecided`/`drafted_copies`. Prose, the timestamp and the derived `independence` are out. The compiler
+`undecided?`, with `drafted_copies?` added in 0.13 and `missing_ref_count?` in 0.14. The facts are
+`check`/`subjects`/`findings`/`skipped`/`source`/`release`/`checked_source`/`witness_source`/`undecided`/
+`drafted_copies`/`missing_ref_count`. Prose, the timestamp and the derived `independence` are out. The compiler
 confirms it and stamps `manifest.verification`.
+
+- **`VerificationRecord.missing_ref_count` (RM592, 0.14)** counts located rows outside
+  `reference_allele`'s `subjects` because they lack a reference base. An all-missing input
+  carries the count beside `nothing_to_check`. An older record or an unrequested check
+  reads as `None`. A reported zero enters the verification signature. An omitted count
+  leaves an older record's signature unchanged.
 
 - **`VerificationRecord.drafted_copies` (RM560, 0.13)** counts claim rows excluded as copies
   of the release checked. Zero means the check found no copies. Null covers older records, checks
@@ -3102,6 +3109,14 @@ names this module's alleles instead of inferring it from the absence of warnings
 `identified == alleles`, derived rather than stored twice. Beside them, `vrs_version?` (0.8, RM304): the
 VRS minor those ids are pinned to, the rule the compiler verified against, `None` when no allele carries
 an id; a row stating another version in `resolution.csv`'s `vrs_spec` is `vrs_version_differs`.
+
+**Diplotype coverage (RM594, 0.14).** `Compilation.diplotype_pairs` maps each normalized
+`gene_key`, in sorted order, to a `DiplotypeCounts` record. `total` counts distinct unordered
+pairs across all drugs, traits and contexts. `placeable` counts the subset placeable from
+the artifact alone. Both haplotypes must be defined and each must list every site of that
+gene where a compiled row lacks `ref`. At every omitted site the haplotype carries the
+reference. A caller reading REF from a VCF can place more. Without `diplotypes.csv` the
+compiler omits the field. Older manifests also read back as `None`.
 
 `Compilation.resolution_misses` (0.12) maps canonical unplaced rsIDs to the dbSNP history
 release that supplied no placement on the module's build. A null value records a snapshot miss

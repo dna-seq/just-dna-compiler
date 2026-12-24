@@ -57,6 +57,17 @@ requests. On `enrich-and-compile` it requires `--frequencies`. A resolved Catalo
 keeps its orientation, so the pass no longer asks gnomAD about the wrong orientation on
 a rerun. Both limits default to unlimited.
 
+## 2026-12-23 — RM594: the manifest counts diplotype pairs placeable from the artifact alone (a minor, for 0.14)
+
+For each gene, `compilation.diplotype_pairs` counts distinct pairs and those whose two
+haplotypes can be read with the reference bases in the artifact. A caller reading REF
+from a VCF can place more. Without `diplotypes.csv` the field is absent. The round-trip
+check compares the counts after recompilation, including their absence. The
+`reference_allele` record now gives the number of rows lacking a reference base as
+`missing_ref_count` (RM592). When every located row lacks one, the count accompanies
+`nothing_to_check`. The verification signature covers a reported count, including zero.
+Older records keep their signatures.
+
 ## 2026-12-23 — RM647: dbSNP history declares how both tables compare rsIDs (a minor, for 0.14)
 
 The registry can read the same `KEY_COMPARES` entry the local reader uses for each of

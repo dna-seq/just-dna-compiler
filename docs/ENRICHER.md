@@ -4087,6 +4087,13 @@ total and a few examples separately from failed reads. A symbolic `ref` does not
 If every located row has an empty `ref`, the check reports `nothing_to_check` and says that
 nothing was compared. An unsupported assembly still takes precedence.
 
+Since 0.14, `VerificationRecord.missing_ref_count` carries that same total for
+`reference_allele` (RM592). `ran(..., missing_ref_count=...)` records zero when every
+located row stated a base. When all lack one, `skipped(..., missing_ref_count=...)`
+records the full count beside `nothing_to_check` with zero subjects. The field reads as
+`None` on other checks, on older records and when the comparison could not run or was
+not requested. The detail can still name missing bases when sequence access failed.
+
 Reads are cached by `(accession, start, end)`, so a
 module asking about one locus repeatedly costs one round trip, and the same `SequenceProxy` is shared
 with indel minting so a run builds one proxy in total (or none, when the caller passes one, RM404).
