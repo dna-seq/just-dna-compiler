@@ -935,13 +935,15 @@ def enrich_gwas(
 
     `gwas_catalog_cache` names the lane an `offline` run reads, ahead of `$JUST_DNA_GWAS_CATALOG_CACHE`
     and the cache base; the drafter passes the directory it read, so draft and pass answer from one
-    lane. Online it would be a flag the run never sees, so naming it there refuses.
+    lane. Online, or beside an injected `client`, it would be a flag the run never sees, so naming it
+    there refuses.
     """
     require_species(spec_dir, pass_name=enrich_gwas.__name__)
     spec_dir = Path(spec_dir)
-    if gwas_catalog_cache is not None and not offline:
+    if gwas_catalog_cache is not None and (not offline or client is not None):
         raise GwasError(
-            "gwas_catalog_cache names the lane an offline run reads; the online pass never reads it"
+            "gwas_catalog_cache names the lane an offline run reads; the online pass and an injected "
+            "client never read it"
         )
     output_path = sidecar_path(spec_dir, "gwas_effects.csv", error=GwasError)
     if write:

@@ -489,8 +489,24 @@ def test_an_explicit_value_that_is_not_an_rsid_refuses(spec: Path, lane: Path) -
 
 
 def test_the_lane_directory_is_an_offline_knob_only(spec: Path, lane: Path) -> None:
-    with pytest.raises(GwasError, match="the online pass never reads it"):
+    with pytest.raises(GwasError, match="the online pass and an injected client never read it"):
         enrich_gwas(spec, gwas_catalog_cache=lane, rsids=["rs429358"])
+    client = gwas.GwasCatalogClient()
+    try:
+        with pytest.raises(GwasError, match="the online pass and an injected client never read it"):
+            enrich_gwas(spec, offline=True, client=client, gwas_catalog_cache=lane, rsids=[])
+    finally:
+        client.close()
+
+
+def test_a_lane_flag_naming_no_lane_says_which_directory(spec: Path, tmp_path: Path) -> None:
+    empty = tmp_path / "not_a_lane"
+    empty.mkdir()
+    with pytest.raises(
+        GwasDraftError, match=f"no GWAS Catalog lane at {empty}: it holds no readable payload"
+    ):
+        draft_from_gwas(spec, gene="APOE", reference=empty)
+    assert _tree(spec) == {}
 
 
 # ── the command ───────────────────────────────────────────────────────────────────────────────

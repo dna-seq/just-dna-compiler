@@ -9086,8 +9086,8 @@ a value that is not an rsID raises `GwasError` before anything is read. RM608's 
 rsIDs it stubbed, since a placeholder `variants.csv` row makes the module-wide read refuse.
 `enrich_gwas(gwas_catalog_cache=…)` names the lane an offline run reads, ahead of
 `$JUST_DNA_GWAS_CATALOG_CACHE` and the cache base; the drafter passes the directory it read, so its
-`--lane` reaches the pass. Without `offline` it raises `GwasError`, since the online pass would never
-see it.
+`--lane` reaches the pass. Without `offline`, or beside an injected `client`, it raises `GwasError`,
+since the run would never see it.
 
 ```bash
 just-dna-enricher cache rebuild --only gwas_catalog --out caches   # or: cache pull --only gwas_catalog
@@ -9359,7 +9359,8 @@ runs no pass.
 (`--lane`, `$JUST_DNA_GWAS_CATALOG_CACHE`, then `<base>/gwas_catalog`) and reads it only through that
 module: `read_gene_contexts` for `--gene`, `read_rsid_contexts` for a trait stub's gene,
 `read_association_links` and `read_trait_association_links` for the associations it weighs. No lane on
-the machine is nobody-asked and raises `GwasDraftError`; a lane the reader refuses (no or a contradictory
+the machine is nobody-asked and raises `GwasDraftError` (a `--lane` directory holding no lane is named in
+the refusal); a lane the reader refuses (no or a contradictory
 `release.json`, a missing file or column, a row count other than the record's) raises `GwasDraftError`
 with the reader's reason, and no file moves. Every read precedes the first write. The pass then reads
 the same directory under `offline`, so a drafted module's `gwas_effects.csv` is the one `gwas --offline`

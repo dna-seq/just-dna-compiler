@@ -160,6 +160,11 @@ def _associations(rows: list[JsonDict]) -> list[_Association]:
     ]
 
 
+def _cannot_answer(exc: GwasCatalogLaneError) -> GwasDraftError:
+    """The draft's refusal for a lane RM607's reader says cannot answer, carrying the reader's reason."""
+    return GwasDraftError(f"the GWAS Catalog lane cannot answer, so nothing was drafted: {exc}")
+
+
 def _open_lane(reference: Path | None) -> GwasCatalogLane:
     """RM607's lane at `reference`, `$JUST_DNA_GWAS_CATALOG_CACHE` or the shared base, or the refusal.
 
@@ -169,7 +174,12 @@ def _open_lane(reference: Path | None) -> GwasCatalogLane:
     try:
         lane = open_gwas_catalog(reference)
     except GwasCatalogLaneError as exc:
-        raise GwasDraftError(f"the GWAS Catalog lane cannot answer, so nothing was drafted: {exc}") from exc
+        raise _cannot_answer(exc) from exc
+    if lane is None and reference is not None:
+        raise GwasDraftError(
+            f"no GWAS Catalog lane at {reference}: it holds no readable payload with its release record, so "
+            f"nothing was drafted. Build one with gwas-catalog-build."
+        )
     if lane is None:
         raise GwasDraftError(
             f"no GWAS Catalog lane on this machine, so nothing was drafted. Build one, or point at one "
@@ -182,7 +192,7 @@ def _open_lane(reference: Path | None) -> GwasCatalogLane:
 class GwasDraftResult:
     """What one `draft_from_gwas` run drew, wrote and withheld, and what the pass then recorded."""
 
-    #: `gwas_catalog_<release>`, or the bare lane when the lane states no release.
+    #: `gwas_catalog_<release>`, the label of the lane the run read.
     dataset: str | None = None
     #: rsID → the reading that drew it (`inside`, `flank` or `trait`), for every rsID drafted or kept.
     drawn: dict[str, str] = field(default_factory=dict)
@@ -363,7 +373,7 @@ def draft_from_gwas(
             readings, spelling = _draw_gene(lane, gene, include_flank=include_flank, result=result)
             associations = _associations(read_association_links(lane, sorted(readings)))
     except GwasCatalogLaneError as exc:
-        raise GwasDraftError(f"the GWAS Catalog lane cannot answer, so nothing was drafted: {exc}") from exc
+        raise _cannot_answer(exc) from exc
     result.associations = len(associations)
 
     survivors: set[str] = set()
@@ -386,9 +396,7 @@ def draft_from_gwas(
         try:
             spelling = _single_gene(lane, survivors)
         except GwasCatalogLaneError as exc:
-            raise GwasDraftError(
-                f"the GWAS Catalog lane cannot answer, so nothing was drafted: {exc}"
-            ) from exc
+            raise _cannot_answer(exc) from exc
 
     in_variants, elsewhere = _module_rsids(spec_dir)
     result.named_elsewhere = sorted(survivors & elsewhere, key=_rsid_order)
