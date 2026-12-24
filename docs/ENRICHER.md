@@ -5705,6 +5705,8 @@ the online literature pass follows a positive supplement flag only if at least o
 remains unfound after checking the body or the available abstract. Europe PMC must say the
 article is open, even when BioC served its body. The pass reads the PMCID's `supplementaryFiles`
 ZIP without inline images. For a DOI-only preprint it requests only files listed as supplements.
+The preprint listing must be a JSON object. A non-null `files` value must be an array.
+Either shape error raises `FulltextUnavailable` before the client requests the body.
 A missing filename or media type leaves that file unread and the JATS body available.
 The pass counts a non-object, an entry without a usable type or an XML entry without a
 filename as a malformed listing entry. It still reads the first named XML body. A malformed

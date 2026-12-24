@@ -116,6 +116,11 @@ writes `supplement` and settles misses. Use `--rederive` to repeat a pinned sear
 Only the verdict travels with the article's terms. The pass stores no files and leaves
 the 0.11 rule for negative and unknown flags in place.
 
+**Built (2026-12-23, on the `0.14` branch).** The client exception tests now check the
+recorded JATS body and one unread entry for each malformed file descriptor. They still
+require `FulltextUnavailable` for a broken listing or `files` array. This round changed
+no client behaviour.
+
 **Residuals** RM670 (OCR and the file formats the readers do not cover), RM671 (the Europe PMC
 archive route and the preprint `type=FILE` route verified live).
 
