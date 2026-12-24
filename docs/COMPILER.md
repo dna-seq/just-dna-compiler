@@ -2768,7 +2768,8 @@ leaves the table's release unknown while one is there. Delete them if the varian
 locus_to_gene.csv, colocalisations.csv or consequences.csv.)
 
 derived_row_orphan (harmonised GWAS tests, RM609, 0.14): gwas_summary_stats.csv carries statistics for
-{n} identity(ies) no variant in this module carries. First unmatched key: {key}
+{n} identity(ies) no variant in this module carries. First unmatched key: {key}.
+Regenerate the table or restore the variant the row names
 ```
 
 For harmonised tests, `{n}` counts distinct unmatched variant keys. Only the first is shown.

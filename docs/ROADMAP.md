@@ -3336,9 +3336,13 @@ positions, and the non-significant results a curated table cannot hold.
 4. **Whether `standard_error` on `gwas_effects.csv` is filled from a sumstats row of the same study and allele.**
    Default: no. The two tables stay apart, and a consumer joins them.
 
+**Wave 4.** The pass must count and withhold rows whose alleles the grammar rejects (`N`, `-` or a long symbolic string), so it never writes a row that prevents the module from compiling.
+
 **Built (2026-12-23, on the `0.14` branch).** The row model and compiler half accept an injected
 `gwas_summary_stats.csv`, check keys and licence links, hash the declared facts and reverse the
 parquet without changing curated effects. The overlay cannot change a study's published tests.
+The table index separates tables awaiting a pass, and the orphan warning tells the reader how to
+repair the mismatch.
 The enricher does not yet stream study files or write their licence rows. Wave 4 of RM609 deletes
 the table's entry in `TABLES_AWAITING_A_PRODUCER` when it registers that pass.
 

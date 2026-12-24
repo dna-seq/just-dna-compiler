@@ -47,8 +47,9 @@ answers. The [schema reference](SCHEMAS.md#ordered-and-counted-rules-014) gives 
 | --- | --- | --- |
 | `gwas_summary_stats.csv` (RM609) | `gwas_summary_stats.parquet` | Include the file in integrity checks when present. Join by study and module variant, checking both alleles in order. Read each study's licence separately. |
 
-All 25 reference manifests gained `"gwas_summary_stats": null`, which the 0.13.0 `ModuleManifest`
-reader ignores, while all 124 parquets and every `content_signature` stayed unchanged.
+Every manifest the 0.14 compiler writes includes `gwas_summary_stats`. Its value is `null` when
+the module has no such table. The 0.13.0 reader ignores the key because `ModuleManifest` allows
+extra keys. For a module without the table, RM609 changes neither the parquets nor `content_signature`.
 
 ### New members of sets that only the enricher holds
 

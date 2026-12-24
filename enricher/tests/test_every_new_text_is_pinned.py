@@ -13,6 +13,7 @@ from dataclasses import replace
 from functools import cache
 from pathlib import Path
 
+import just_dna_compiler
 import just_dna_enricher
 import pytest
 from just_dna_enricher.atlas_protos import OUT_DIR
@@ -33,6 +34,10 @@ _LEVELS = {"debug", "info", "warning", "error", "exception", "critical"}
 
 
 def _source(module: str) -> Path:
+    # A Carried pin can name compiler prose without adding compiler calls to the enricher walk.
+    if module.startswith("just_dna_compiler."):
+        root = Path(just_dna_compiler.__file__).resolve().parent
+        return root.joinpath(*module.split(".")[1:]).with_suffix(".py")
     if not module:
         return _PACKAGE / "__init__.py"
     path = _PACKAGE.joinpath(*module.split("."))

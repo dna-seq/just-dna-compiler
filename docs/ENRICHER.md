@@ -5449,7 +5449,7 @@ warning and the CLI's counts are the only record, so a reader of `consequences.c
 supplied allele from an authored one. A row-level column would say it; that is a P5 question left open.
 A withheld key's `gwas_effects.csv` rows keep their posterior and are counted `allele_withheld`.
 
-The author's remedy for either side is `overrides.csv`, as for every derived table: a consequence row
+For derived tables covered by the overlay, the author can use `overrides.csv` in either case. A consequence row
 the fallback wrote is suppressed or corrected by `(variant_key, transcript)`, and a withheld site gets
 the rows the author vouches for as `insert`s, one per field (a `consequences.csv` row by
 `(variant_key, transcript)`, an L2G row by `(study_locus_id, gene_id)` with its `variant_key` among the

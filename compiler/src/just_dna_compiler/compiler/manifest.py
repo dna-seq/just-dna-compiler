@@ -744,7 +744,7 @@ def _ld_pairs_block(rows: list[LdPairRow]) -> LdPairs | None:
 
 
 def _gwas_summary_stats_block(rows: list[GwasSummaryStatRow]) -> GwasSummaryStats | None:
-    """Summarize the post-overlay tests independently of curated associations."""
+    """Summarize the injected tests independently of curated associations."""
     if not rows:
         return None
     return GwasSummaryStats(

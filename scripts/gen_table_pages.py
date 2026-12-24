@@ -176,7 +176,7 @@ def _identity_rows(csv_name: str, model: type) -> list[tuple[str, str]]:
         kind = "**authored** — a person writes it (a drafter may append rows)"
     else:
         kind = "**derived** — machine-written"
-        if csv_name in OVERRIDABLE_TABLES:
+        if any(sp in OVERRIDABLE_TABLES for sp in sidecar_spellings(csv_name)):
             kind += ". An author corrects it via `overrides.csv`."
     rows.append(("Authored or derived", kind))
     rows.append(("Draftable", "yes — `draft` can append rows" if authored else "no"))
@@ -298,7 +298,7 @@ def _rewrite(body: str) -> str:
     return _LINK.sub(fix, body)
 
 
-def _check(cards: dict[str, list[tuple[str, str]]]) -> None:
+def _check(cards: dict[str, list[tuple[str, str]]], nav: dict[str, list[str]]) -> None:
     """Assert the identity cards against the registries, at build time, page by page.
 
     Both defects `_identity_rows` documents were invisible to `--strict`, because a wrong answer is still
@@ -309,6 +309,14 @@ def _check(cards: dict[str, list[tuple[str, str]]]) -> None:
     `len(_FACT_TABLES)` and the number of pages saying "yes" legitimately differ by one. A count
     assertion would have to encode that off-by-one; a set dissolves it.
     """
+    awaiting = {sidecar_key(name) for name in nav.get("Awaiting an enricher pass", [])}
+    assert awaiting == {sidecar_key(name) for name in TABLES_AWAITING_A_PRODUCER}, (
+        "Awaiting an enricher pass must list exactly the tables awaiting a producer"
+    )
+    machined = {sidecar_key(name) for name in nav.get("Machined — an enricher pass writes them", [])}
+    assert machined == {sidecar_key(name) for name in DERIVED_PRODUCERS} and machined.isdisjoint(awaiting), (
+        "Machined must list exactly the tables with a registered enricher pass"
+    )
     bound = compiler.table_bindings()
     for csv_name, card in cards.items():
         if sidecar_key(csv_name) in bound:
@@ -336,10 +344,11 @@ def _check(cards: dict[str, list[tuple[str, str]]]) -> None:
     for table, reason in TABLES_AWAITING_A_PRODUCER.items():
         written = dict(cards[table]).get("Written and checked by", "")
         assert reason in written, f"{table} does not explain why it has no producer"
+    models = _models_by_csv()
+    overlay_models = {target.model for target in OVERRIDABLE_TABLES.values()}
     for table, card in cards.items():
         mentions_overlay = "`overrides.csv`" in dict(card)["Authored or derived"]
-        assert mentions_overlay == (table in OVERRIDABLE_TABLES), f"{table} misstates overlay coverage"
-    models = _models_by_csv()
+        assert mentions_overlay == (models[table] in overlay_models), f"{table} misstates overlay coverage"
     fact_models = {model for _, _, model in compiler._FACT_TABLES}
     claimed_models = {
         models[csv] for csv, card in cards.items() if dict(card)["Fact signature"].startswith("yes")
@@ -383,7 +392,6 @@ def _check(cards: dict[str, list[tuple[str, str]]]) -> None:
 def _write_pages() -> None:
     models = _models_by_csv()
     prose = _prose_sections()
-    summary: list[str] = []
     cards: dict[str, list[tuple[str, str]]] = {}
     for csv_name, model in sorted(models.items()):
         slug = csv_name.removesuffix(".csv")
@@ -409,12 +417,11 @@ def _write_pages() -> None:
         mkdocs_gen_files.set_edit_path(
             doc, "../docs/TABLES.md" if csv_name in prose else "../scripts/gen_table_pages.py"
         )
-        summary.append((csv_name, slug))
-    _write_summary(summary, cards)
-    _check(cards)
+    nav = _write_summary(cards)
+    _check(cards, nav)
 
 
-def _write_summary(entries: list[tuple[str, str]], cards: dict[str, list[tuple[str, str]]]) -> None:
+def _write_summary(cards: dict[str, list[tuple[str, str]]]) -> dict[str, list[str]]:
     """The nav, split by who writes the table rather than left as one alphabetical run.
 
     **The grouping is read off the card, never computed a second time.** `_identity_rows` already
@@ -426,16 +433,26 @@ def _write_summary(entries: list[tuple[str, str]], cards: dict[str, list[tuple[s
     under **authored**, because that is the half a reader arrives with a question about. Its page says
     both, and the *Written and checked by* row is what carries the other half.
     """
-    buckets: dict[str, list[str]] = {"authored": [], "machined": []}
-    for csv_name, slug in entries:
-        kind = dict(cards[csv_name])["Authored or derived"]
-        bucket = "machined" if kind.startswith("**derived**") else "authored"
-        buckets[bucket].append(f"    - [{csv_name}]({slug}.md)\n")
+    authored = "Authored — a person writes them"
+    machined = "Machined — an enricher pass writes them"
+    awaiting = "Awaiting an enricher pass"
+    buckets: dict[str, list[str]] = {authored: [], machined: [], awaiting: []}
+    for csv_name, card in cards.items():
+        fields = dict(card)
+        if fields.get("Written and checked by", "").startswith("**no pass writes it yet**"):
+            heading = awaiting
+        elif fields["Authored or derived"].startswith("**derived**"):
+            heading = machined
+        else:
+            heading = authored
+        buckets[heading].append(csv_name)
     with mkdocs_gen_files.open("tables/SUMMARY.md", "w") as fh:
-        fh.write("- Authored — a person writes them\n")
-        fh.writelines(buckets["authored"])
-        fh.write("- Machined — an enricher pass writes them\n")
-        fh.writelines(buckets["machined"])
+        for heading, names in buckets.items():
+            if names:
+                fh.write(f"- {heading}\n")
+                for name in names:
+                    fh.write(f"    - [{name}]({name.removesuffix('.csv')}.md)\n")
+    return buckets
 
 
 _write_pages()

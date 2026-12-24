@@ -296,6 +296,11 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Text("clinvar_gkm", "ClinVar-GKM's release index could not be read"),
     Text("clinvar_gkm_build", "indel rows from"),
+    Carried(
+        "just_dna_compiler.compiler.fact_checks",
+        "Regenerate the table or restore the variant the row names",
+        "../../compiler/tests/test_gwas_summary_stats.py",
+    ),
     Text("concordance", "Wrote the clinical-significance concordance record"),
     Text("concordance", "is present but unreadable"),
     Text("concordance", "dropped calls from unconsulted authorities", "test_concordance_dropped_calls.py"),

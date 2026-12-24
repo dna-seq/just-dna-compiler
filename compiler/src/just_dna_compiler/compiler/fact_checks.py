@@ -880,7 +880,8 @@ def _cross_check_gwas_summary_stats(rows: list[GwasSummaryStatRow], subjects: Mo
         CodedWarning(
             "derived_row_orphan",
             f"gwas_summary_stats.csv carries statistics for {len(orphans)} identity(ies) no variant "
-            f"in this module carries. First unmatched key: {min(orphans)}",
+            f"in this module carries. First unmatched key: {min(orphans)}. "
+            "Regenerate the table or restore the variant the row names",
         )
     ]
 

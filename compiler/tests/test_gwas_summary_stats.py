@@ -201,6 +201,8 @@ def test_orphan_and_study_licence(spec: Path, tmp_path: Path, strict: bool) -> N
     result = compile_module(spec, tmp_path / "out", strict=strict)
     assert check.valid and result.success
     published = read_manifest(tmp_path / "out" / "manifest.json").compilation
+    [orphan] = [w for w in check.warnings if "gwas_summary_stats.csv carries statistics for" in w]
+    assert "Regenerate the table or restore the variant the row names" in orphan
     for fragment in ("gwas_summary_stats.csv carries statistics for", "their terms are unrecorded"):
         [warning] = [w for w in check.warnings if fragment in w]
         assert result.warnings.count(warning) == published.warnings.count(warning) == 1

@@ -48,6 +48,9 @@ study's allele orientation, harmonisation code and licence link, including when 
 The compiler hashes the facts separately and leaves the curated standard error alone. It refuses
 `overrides.csv` entries for these tests because a single update could put the same signed effect on
 opposite allele pairs. Supply the table until the study file reader is available.
+When a test names a variant missing from the module, the `derived_row_orphan` warning now tells
+you to regenerate the table or restore the variant. The table index lists it under “Awaiting an
+enricher pass”.
 
 ## 2026-12-23 — RM647: dbSNP history declares how both tables compare rsIDs (a minor, for 0.14)
 
