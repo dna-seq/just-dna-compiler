@@ -5706,6 +5706,11 @@ remains unfound after checking the body or the available abstract. Europe PMC mu
 article is open, even when BioC served its body. The pass reads the PMCID's `supplementaryFiles`
 ZIP without inline images. For a DOI-only preprint it requests only files listed as supplements.
 A missing filename or media type leaves that file unread and the JATS body available.
+The pass counts a non-object, an entry without a usable type or an XML entry without a
+filename as a malformed listing entry. It still reads the first named XML body. A malformed
+entry leaves misses unchecked even if the pass reads every identifiable supplement.
+Once every quote matches, the pass stops requesting preprint files. If any remain, the
+body search stays at `fulltext`. Another citation can resume the search from that point.
 Injected clients can provide `EuropePmcClient.download_supplement(identifier, max_bytes=…)`
 for an archive, or take `filename` and `mime_type` as well for a preprint file. The method
 returns bytes and raises `FulltextUnavailable` on failure.
@@ -5721,7 +5726,10 @@ The article's terms still apply. Neither files nor extracted text go to the cach
 `enrich_literature(supplement_max_bytes=…)` and `literature --supplement-max-bytes` set a
 positive limit per article per run. `DEFAULT_SUPPLEMENT_MAX_BYTES` is 100 MB (100,000,000
 bytes). The archive download and the sum of its decompressed files must each fit that limit.
-Individual preprint downloads share the allowance. A discarded partial transfer costs no
+Individual preprint downloads share the allowance. An XLSX file costs its own bytes plus
+the sum of its uncompressed ZIP parts, counted once across both workbook views. If the
+parts exceed the remaining allowance, the pass reports `size cap` without opening the
+workbook in `openpyxl`. A discarded partial transfer costs no
 allowance on retry. The pass checks the length and counts bytes as they arrive. It accepts
 an exactly-at-cap file with a declared length, but refuses a chunked stream of unknown length
 at exactly the cap because another read to prove EOF could cross it. It never searches a
@@ -5730,7 +5738,8 @@ Each citation gets an answer for its own quotes.
 
 Only a search of the body and every supplement earns `quote_source=supplement`. Otherwise a
 body search stays at `fulltext` and only hits settle. `LiteratureResult.unread_supplements`
-groups filenames by citation and reason. An empty list means the names were unavailable.
+groups filenames by citation and reason. A malformed entry without a name is identified
+by its position in the listing, starting at one. An empty list means the names were unavailable.
 Coverage gives totals and examples and reports failed body retrievals separately. It
 distinguishes missing readers, unconfirmed open access, a client without download support,
 an unavailable listing, failed or retired requests, invalid archives, missing members, the

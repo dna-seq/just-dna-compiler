@@ -48,6 +48,9 @@ spreadsheets, delimited tables, plain text and PDFs with a text layer. It report
 by article and reason. Citations share one search per article when quotes remain unfound.
 Use `--rederive` to repeat a pinned search and `--supplement-max-bytes` to raise the 100 MB
 limit on the download and on the combined uncompressed files. Failed attempts cost no allowance.
+The limit includes the uncompressed parts inside each workbook. A malformed preprint listing
+entry leaves the XML body available. The pass stops requesting preprint files when every
+quote matches and keeps `fulltext` if any files remain.
 A page without text or a formula without a cached value leaves misses unchecked.
 A hit counts wherever it occurs. The new `quote_source=supplement` settles misses after a
 complete body and supplement search. Upgrade format readers before writing that value.

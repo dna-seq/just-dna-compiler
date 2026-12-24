@@ -648,6 +648,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("literature", "no text layer on", "test_literature_supplements.py"),
     Carried("literature", "unsupported type", "test_literature_supplements.py"),
     Carried("literature", "unreadable file", "test_literature_supplements.py"),
+    Carried("literature", "malformed listing entry", "test_literature_supplements.py"),
     Carried("literature", "open access unconfirmed", "test_literature_supplements.py"),
     Carried("literature", "install just-dna-enricher[supplements]", "test_literature_supplements.py"),
     Carried("literature", "client cannot fetch supplements", "test_literature_supplements.py"),

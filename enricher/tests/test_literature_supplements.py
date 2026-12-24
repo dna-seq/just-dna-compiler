@@ -25,7 +25,13 @@ from enricher.tests.test_literature import (
     _spec,
     _supplement_search,
 )
-from enricher.tests.test_literature_doi_only import _DOI_SEARCH, _PREPRINT, _PREPRINT_NXML, _REPO_METADATA
+from enricher.tests.test_literature_doi_only import (
+    _BODY_QUOTE,
+    _DOI_SEARCH,
+    _PREPRINT,
+    _PREPRINT_NXML,
+    _REPO_METADATA,
+)
 
 openpyxl = pytest.importorskip("openpyxl")
 pypdf = pytest.importorskip("pypdf")
@@ -282,6 +288,81 @@ def test_preprint_uses_the_listed_supplement_not_figures(tmp_path: Path) -> None
     assert citation.quote_source == "supplement" and citation.quotes_found == citation.quotes_checked() == 1
 
 
+def _preprint_listing(files: list[object], downloads: list[str]) -> EuropePmcClient:
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/search"):
+            # Two DOI records can point to the same PPR id.
+            doi = request.url.params["query"].split('"')[1]
+            record = _DOI_SEARCH[_PREPRINT]["resultList"]["result"][0]
+            return httpx.Response(200, json={"resultList": {"result": [{**record, "doi": doi}]}})
+        if request.url.params["type"] == "METADATA":
+            return httpx.Response(200, json={**_REPO_METADATA, "files": files})
+        name = request.url.params["fileName"]
+        if name.endswith(".nxml"):
+            return httpx.Response(200, text=_PREPRINT_NXML)
+        downloads.append(name)
+        return httpx.Response(200, text=Path(name).stem)
+
+    return EuropePmcClient(
+        min_request_interval=0, _client=httpx.Client(transport=httpx.MockTransport(handle))
+    )
+
+
+@pytest.mark.parametrize(
+    "defect", ["image", "supplement", "non-object", "missing", "before", "empty-xml", "only"]
+)
+def test_malformed_listing_preserves_jats_and_counts_the_gap(tmp_path: Path, defect: str) -> None:
+    xml = next(f for f in _REPO_METADATA["files"] if f["type"] == "xml")
+    bad: object
+    if defect in ("image", "supplement"):
+        entry = next(f for f in _REPO_METADATA["files"] if f["type"] == defect)
+        bad = {**entry, "type": None}
+    elif defect == "missing":
+        bad = {"filename": "untyped.txt"}
+    elif defect == "empty-xml":
+        bad = {"type": "xml", "filename": "", "mimeType": None}
+    else:
+        bad = "non-object"
+    files = [xml, bad]
+    if defect in ("before", "empty-xml"):
+        files.reverse()
+    if defect != "only":
+        files.append({"type": "supplement", "filename": "extra.txt", "mimeType": "text/plain"})
+    downloads: list[str] = []
+    spec = _spec(
+        tmp_path,
+        f"rsid,pmid,doi,provenance_quote\nrs334,NONE,{_PREPRINT},{_BODY_QUOTE}\n"
+        f"rs334,NONE,{_PREPRINT},missing phrase\n",
+    )
+    result = enrich_literature(spec, europepmc=_preprint_listing(files, downloads), check_doi=False)
+    [citation] = result.doi_citations
+    assert citation.fulltext_status == "retrieved" and citation.quotes_found == 1
+    assert citation.quote_source == "fulltext" and citation.quotes_checked() == 1
+    assert downloads == ([] if defect == "only" else ["extra.txt"])
+    assert "malformed listing entry (1)" in result.coverage
+    assert "could not fetch file list" not in result.coverage
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_preprint_stops_at_last_hit_without_claiming_later_files(tmp_path: Path, shared: bool) -> None:
+    files = [f for f in _REPO_METADATA["files"] if f["type"] == "xml"]
+    files.extend(
+        {"type": "supplement", "filename": name, "mimeType": "text/plain"}
+        for name in ("firstproof.txt", "secondproof.txt", "unused.txt")
+    )
+    downloads: list[str] = []
+    rows = f"rs334,NONE,{_PREPRINT},firstproof\n"
+    if shared:
+        rows += f"rs334,NONE,{_PREPRINT}.v2,secondproof\n"
+    spec = _spec(tmp_path, "rsid,pmid,doi,provenance_quote\n" + rows)
+    result = enrich_literature(spec, europepmc=_preprint_listing(files, downloads), check_doi=False)
+    assert downloads == (["firstproof.txt", "secondproof.txt"] if shared else ["firstproof.txt"])
+    for citation in result.doi_citations:
+        assert citation.quotes_found == citation.quotes_checked() == 1
+        assert citation.quote_source == "fulltext"
+    assert not result.unread_supplements
+
+
 def test_incomplete_archive_reports_missing_jats_member(tmp_path: Path) -> None:
     xml = _FULLTEXT_XML.replace(
         "</article>",
@@ -520,6 +601,44 @@ def test_over_cap_member_is_never_inflated(tmp_path: Path, monkeypatch: pytest.M
     )
     assert result.unread_supplements == {_REAL: {"size cap": ["big.txt"]}}
     assert result.quotes_checked == 0
+
+
+def test_over_cap_workbook_is_never_opened(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    workbook = _xlsx("located here " + "evidence " * 500)
+    archive = _zip({"big.xlsx": workbook})
+    cap = len(archive) + 1
+    with ZipFile(BytesIO(workbook)) as parts:
+        assert sum(part.file_size for part in parts.infolist()) > cap
+
+    def refuse_load(*args: object, **kwargs: object) -> None:
+        pytest.fail("over-cap workbook opened")
+
+    monkeypatch.setattr(literature, "load_workbook", refuse_load)
+    result = enrich_literature(
+        _study(tmp_path, "located here"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=archive)),
+        check_doi=False,
+        supplement_max_bytes=cap,
+    )
+    assert result.unread_supplements == {_REAL: {"size cap": ["big.xlsx"]}}
+    assert result.quotes_checked == 0 and result.rows[0].quote_source == "fulltext"
+
+
+def test_workbook_parts_spend_the_remaining_allowance(tmp_path: Path) -> None:
+    workbook = _xlsx("located here")
+    with ZipFile(BytesIO(workbook)) as parts:
+        expanded = sum(part.file_size for part in parts.infolist())
+    archive = _zip({"exact.xlsx": workbook, "later.txt": b"more evidence"})
+    result = enrich_literature(
+        _study(tmp_path, "located here", "more evidence"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=archive)),
+        check_doi=False,
+        supplement_max_bytes=len(workbook) + expanded,
+    )
+    assert result.unread_supplements == {_REAL: {"size cap": ["later.txt"]}}
+    assert result.quotes_found == result.quotes_checked == 1
 
 
 def _two_page_pdf() -> bytes:

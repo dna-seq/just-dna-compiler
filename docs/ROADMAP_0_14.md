@@ -108,7 +108,10 @@ check also timed out in this sandbox.
 **Built (2026-12-23, on the `0.14` branch).** The optional supplements extra searches open-access
 Europe PMC archives and listed preprint files when quotes remain unfound. Citations of one
 article share the search and the 100 MB limit per run. The pass reports unread files and
-retains hits even when a page or cell is unreadable. Only a complete body and file search
+retains hits even when a page or cell is unreadable. It checks the uncompressed parts of
+each workbook against the remaining allowance before opening it. Malformed preprint entries
+count as gaps without losing the XML body. Downloads stop once all quotes match, and a
+second citation can resume the search. Only a complete body and file search
 writes `supplement` and settles misses. Use `--rederive` to repeat a pinned search.
 Only the verdict travels with the article's terms. The pass stores no files and leaves
 the 0.11 rule for negative and unknown flags in place.

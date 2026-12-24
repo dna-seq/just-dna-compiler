@@ -568,6 +568,7 @@ class ArticleText:
 
     # Names from JATS, or the preprint repository's file names and MIME types.
     _supplement_links: tuple[tuple[str, str], ...] = ()
+    _malformed_entries: tuple[str, ...] = ()
 
 
 class _OverCap(FulltextUnavailable):
@@ -926,19 +927,23 @@ class EuropePmcClient:
             )
             files = _json_array(payload.get("files"), expected="preprint files", null_as_empty=True)
             links: list[tuple[str, str]] = []
+            malformed: list[str] = []
             filename = mime_type = ""
-            for raw in files:
-                entry = _json_object(raw, expected="a preprint file")
-                kind = _json_text(entry.get("type", ""), expected="type", nullable=False)
+            for index, raw in enumerate(files, start=1):
+                # A broken file descriptor must not hide the independently named JATS body.
+                # An untyped entry might be a supplement, so keep the gap even after finding XML.
+                entry = raw if isinstance(raw, dict) else {}
+                kind = entry.get("type")
+                name, mime = entry.get("filename"), entry.get("mimeType")
+                name = name if isinstance(name, str) else ""
+                mime = mime if isinstance(mime, str) else ""
+                if not isinstance(kind, str) or not kind.strip() or (kind == "xml" and not name.strip()):
+                    malformed.append(name.strip() or f"entry {index}")
+                    continue
                 if kind == "supplement":
-                    # A broken file descriptor must not hide the independently named JATS body.
-                    name, mime = entry.get("filename"), entry.get("mimeType")
-                    links.append(
-                        (name if isinstance(name, str) else "", mime if isinstance(mime, str) else "")
-                    )
+                    links.append((name, mime))
                 elif kind == "xml" and not filename:
-                    filename = _json_text(entry.get("filename", ""), expected="filename", nullable=False)
-                    mime_type = _json_text(entry.get("mimeType", ""), expected="mimeType", nullable=False)
+                    filename, mime_type = name, mime
             if not filename:
                 logger.info("Europe PMC lists no XML full text for %s", preprint_id)
                 return None
@@ -972,7 +977,9 @@ class EuropePmcClient:
         # Keep the flag independent of the filenames: a negative listing cannot settle
         # a miss, and a positive DOI search can still use the links from that listing.
         presence = _supplement_flag(_supplement_presence(flag), article)
-        return ArticleText(article.text, presence, _supplement_links=tuple(links))
+        return ArticleText(
+            article.text, presence, _supplement_links=tuple(links), _malformed_entries=tuple(malformed)
+        )
 
 
 @dataclass(frozen=True)
@@ -1722,6 +1729,7 @@ class _SupplementReport:
     remaining: int
     unread: dict[str, list[str]] = field(default_factory=dict)
     searched: bool = False
+    pending_preprint_files: bool = False
 
     def _skip(self, name: str, reason: str) -> None:
         self.unread.setdefault(reason, []).append(name)
@@ -1742,6 +1750,14 @@ class _SupplementReport:
         try:
             data = read()
             self.remaining -= len(data)
+            if suffix == ".xlsx":
+                # The workbook is itself a ZIP. Reserve its parts once, before either
+                # openpyxl view can inflate them, against the same article allowance.
+                with ZipFile(BytesIO(data)) as workbook:
+                    expanded = sum(part.file_size for part in workbook.infolist())
+                if expanded > self.remaining:
+                    raise _OverCap
+                self.remaining -= expanded
             text, gap = _supplement_text(name, data)
         except FulltextUnavailable as exc:
             self._skip(name, _download_reason(exc))
@@ -1771,6 +1787,9 @@ class _SupplementReport:
     ) -> Iterator[str]:
         links = article._supplement_links if article else ()
         names = [name for name, _ in links if name.strip()]
+        if article:
+            for malformed in article._malformed_entries:
+                self._skip(malformed, "malformed listing entry")
         if is_open is not True:
             self.unread["open access unconfirmed"] = names
             return
@@ -1782,9 +1801,11 @@ class _SupplementReport:
             return
         if not pmcid:
             if not preprint_id or not links:
-                self.unread["could not fetch file list"] = names
+                if not (article and article._malformed_entries):
+                    self.unread["could not fetch file list"] = names
                 return
-            for name, mime in links:
+            for index, (name, mime) in enumerate(links, start=1):
+                self.pending_preprint_files = index < len(links)
                 if not name.strip():
                     self._skip("unnamed supplement", "missing filename")
                     continue
@@ -1840,7 +1861,7 @@ class _ArticleSearch:
 
     shared: bool = False
     body: tuple[ArticleText | None, str] | None = None
-    files: tuple[_SupplementReport, tuple[str, ...]] | None = None
+    files: tuple[_SupplementReport, list[str], Iterator[str]] | None = None
 
     def fulltext(
         self, epmc: EuropePmcClient, bioc: PmcBiocClient, pmcid: str | None, is_open: bool | None
@@ -1876,23 +1897,32 @@ def _search_quotes(
         # The body is matched before this generator starts. Nothing about an earlier
         # citation's search should be attributed to a row settled by its body alone.
         if search.files is not None and is_open is True:
-            report, saved = search.files
-            result._supplement_reports[subject] = report
-            yield from saved
-            return
-        report = _SupplementReport(remaining=supplement_max_bytes)
+            report, saved, files = search.files
+        else:
+            report = _SupplementReport(remaining=supplement_max_bytes)
+            files = report.texts(epmc, pmcid=pmcid, preprint_id=preprint_id, is_open=is_open, article=article)
+            saved = []
         result._supplement_reports[subject] = report
-        files = report.texts(epmc, pmcid=pmcid, preprint_id=preprint_id, is_open=is_open, article=article)
         if search.shared and is_open is True:
-            saved = tuple(files)
-            search.files = report, saved
+            # Replay the prefix, then resume the same iterator only if this citation
+            # needs more. Forwarding via yield from files would close it on an early hit.
+            search.files = report, saved, files
             yield from saved
+            for document in files:
+                saved.append(document)
+                yield document
         else:
             yield from files
 
-    found = _quotes_found(quotes, text=text, files=files_to_search(), regex_timeout=regex_timeout)
+    found = _quotes_found(
+        quotes,
+        text=text,
+        files=files_to_search(),
+        regex_timeout=regex_timeout,
+        stop_on_hits=bool(preprint_id and not pmcid),
+    )
     report = result._supplement_reports.get(subject)
-    if body and report and report.searched and not report.unread:
+    if body and report and report.searched and not report.unread and not report.pending_preprint_files:
         source = "supplement"
     return found, source
 
@@ -3438,7 +3468,12 @@ def _study_quote_found(study: StudyRow, fulltext: str, *, regex_timeout: float) 
 
 
 def _quotes_found(
-    quotes: list[StudyRow], *, text: str | None, files: Iterable[str], regex_timeout: float
+    quotes: list[StudyRow],
+    *,
+    text: str | None,
+    files: Iterable[str],
+    regex_timeout: float,
+    stop_on_hits: bool,
 ) -> int | None:
     """How many of `quotes` the texts contain, or `None` when any one of them could not be decided.
 
@@ -3464,6 +3499,8 @@ def _quotes_found(
             answer = _study_quote_found(study, document, regex_timeout=regex_timeout)
             if answer is True or verdicts[index] is not None:
                 verdicts[index] = answer
+        if stop_on_hits and all(verdict is True for verdict in verdicts):
+            return len(quotes)
     if not searched or any(verdict is None for verdict in verdicts):
         return None
     return sum(1 for verdict in verdicts if verdict)
