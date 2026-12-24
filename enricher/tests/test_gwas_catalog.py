@@ -44,12 +44,12 @@ from just_dna_enricher.gwas_catalog import (
     read_associations,
     read_gene_contexts,
 )
-from just_dna_enricher.licensing import sources_path
+from just_dna_enricher.licensing import SourceTerms, sources_path
 from just_dna_enricher.net import PacingGate
 from just_dna_enricher.upload import plan_reference_snapshot
 from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.integrity import gwas_effect_signature, sha256_file
-from just_dna_format.snapshot import read_release
+from just_dna_format.snapshot import SNAPSHOT_LICENSE_FILENAME, read_release
 from typer.testing import CliRunner
 
 from enricher.tests.test_cache_pull_follows_the_hub import _Hub
@@ -224,6 +224,15 @@ def test_the_build_keeps_every_association_and_reads_float32_as_published(tmp_pa
     assert release is not None
     assert (release.dataset, release.source_release, release.source_url) == (_LABEL, PIN, None)
     assert release.license == gwas.GWAS_CATALOG_TERMS.license
+    # EBI ships no licence file, so the snapshot writes one from the terms it was built under: the notice,
+    # the attribution and the URL, each read off the constant, pinned by `license_sha256` (the pm's upload
+    # condition, 2026-12-24).
+    terms = gwas.GWAS_CATALOG_TERMS
+    notice = out / SNAPSHOT_LICENSE_FILENAME
+    lines = notice.read_text(encoding="utf-8").splitlines()
+    assert lines == [terms.notice, terms.attribution, terms.license_url]
+    assert all(line.strip() for line in lines)
+    assert release.license_sha256 == sha256_file(notice)
     assert release.source_sha256 == {
         name: sha256_file(source / path)
         for name, path in (
@@ -236,6 +245,12 @@ def test_the_build_keeps_every_association_and_reads_float32_as_published(tmp_pa
         p.name: pl.scan_parquet(p).select(pl.len()).collect().item() for p in (out / "data").glob("*.parquet")
     }
     assert release.row_count == sum(release.row_counts.values())
+
+
+def test_terms_with_nothing_to_say_write_no_licence_file() -> None:
+    """A blank `LICENSE.txt` would hash to a pin of the empty string; the renderer refuses instead."""
+    with pytest.raises(ValueError, match="no notice, attribution or URL"):
+        SourceTerms(source="probe", notice=" ", attribution="").license_file_text()
 
 
 def test_the_contexts_are_reduced_to_ensembls_reading(tmp_path: Path) -> None:
@@ -610,7 +625,12 @@ def test_the_lane_is_built_pulled_published_and_reported(
     lane = LANES_BY_NAME["gwas_catalog"]
     out = _build(tmp_path)
     files = {str(p.relative_to(out)): p.read_bytes() for p in out.rglob("*") if p.is_file()}
-    assert set(files) == {"data/associations.parquet", "data/genomic-contexts.parquet", "release.json"}
+    assert set(files) == {
+        "data/associations.parquet",
+        "data/genomic-contexts.parquet",
+        SNAPSHOT_LICENSE_FILENAME,
+        "release.json",
+    }
     monkeypatch.setattr("huggingface_hub.HfApi", _Api)
     plan = plan_reference_snapshot(out, lane.publish_repo)
     assert set(plan.files) == set(files)
@@ -625,6 +645,7 @@ def test_the_lane_is_built_pulled_published_and_reported(
     assert lane.ensure is not None
     lane.ensure(pulled)
     assert set(hub.fetched) == set(files)
+    assert (pulled / SNAPSHOT_LICENSE_FILENAME).read_bytes() == files[SNAPSHOT_LICENSE_FILENAME]
     monkeypatch.setenv(_LANE_VAR, str(pulled))
     report = CliRunner().invoke(app, ["cache", "status"])
     assert report.exit_code == 0

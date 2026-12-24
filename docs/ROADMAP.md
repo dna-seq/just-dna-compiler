@@ -3014,6 +3014,9 @@ genomic contexts reduced to Ensembl's `rs_id`, `gene`, `is_intergenic`, `is_clos
 is `gwas_catalog.open_gwas_catalog`, with `read_associations` and `read_gene_contexts`, and
 `enrich_gwas(rsids=…)` takes RM608's stubbed rsIDs (`Sequence[str] | None`, RM608's own hunk copied
 verbatim, so the two branches conflict only on neighbouring lines). Both routes sort multi-trait cells, a declared corrected derivation.
+On the pm's condition for the upload (2026-12-24), the lane carries a `LICENSE.txt` rendered from
+`GWAS_CATALOG_TERMS` (notice, attribution, URL, through `SourceTerms.license_file_text`, which the GTEx
+builder now shares) and pins it in `release.json`'s `license_sha256`.
 **What the FTP probe showed** (HTTPS listings and range-read footers, 2026-12-24): `releases/2026/12/08/`
 has the TSVs and no `experimental/`; `2026/11/19/` has `experimental/parquet/associations.parquet`
 (49 MB, 1,206,717 rows in ten row groups), `genomic-contexts.parquet` (94 MB) and the ancestry TSV, so

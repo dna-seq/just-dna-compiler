@@ -9205,7 +9205,11 @@ other way refuses the build rather than falling back to an older release. `--rel
 download goes through `gwas_catalog_build.download_gwas_catalog_file` (`.part`, retried on transport).
 `GwasCatalogBuildError` is every failure to find, fetch or read a release, its subclass
 `GwasCatalogRetired` a 410. `release.json` records `source_release`, `dataset`
-(`gwas_catalog_<date>`), each input's URL (downloads only) and digest, and `row_counts` per payload file.
+(`gwas_catalog_<date>`), each input's URL (downloads only) and digest, `row_counts` per payload file,
+and `license_sha256`, the digest of the `LICENSE.txt` beside `data/`. EBI ships no licence file, so the
+builder writes one from `GWAS_CATALOG_TERMS`: its notice, attribution and terms URL, one per line
+(`SourceTerms.license_file_text`, the renderer the GTEx builder uses too, which refuses terms with
+nothing to say rather than write a blank file).
 
 The lane holds, under `data/` (`locations.GWAS_CATALOG_ASSOCIATIONS_FILE`,
 `locations.GWAS_CATALOG_CONTEXTS_FILE`):
