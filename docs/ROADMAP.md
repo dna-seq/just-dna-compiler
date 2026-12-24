@@ -4180,6 +4180,49 @@ result does not carry how many subjects the run considered. The count is compute
 **What is wanted.** An optional `subjects` count on `EnrichmentResult` (a new public field, minor-legal), and the line
 says which of the two it is.
 
+## RM687 — a study of a non-human module has no field for the breed it was measured in, so the breed travels as `population` prose
+
+**Severity** low · **Status** open — **a minor, proposed: for the pm to size, a companion of the species block (RM652)** (S269, the forge's issue #64, raised by antonkulaga for just-dna-curation, 2026-12-24, at v0.13.1 and the merged `0.14` branch) · **Owner** format (`StudyRow`), compiler (the studies parquet, reverse, `table_checks`) · *related* RM652, RM679, RM328, `@optional-column-legal`, `@three-touch-points`, `@field-description-is-a-claim`, `@a-shared-separator-constant-is-not-a-sources-separator`, `@absent-is-not-different`
+
+**What happens.** `StudyRow` carries `population` (free text, since 0.2.0) and `ancestry` (the 1000 Genomes
+superpopulation codes, closed and multi-valued, since 0.8.0, RM328). A breed fits neither: a dog study in Collies can
+only write "Collie" into `population`, where no reader can key on it. RM679 (0.14) stops `population_without_ancestry`
+firing on a stated non-human species, which is right (its advice is 1000 Genomes codes), so on 0.14 nothing asks an
+animal module's curator for the breed either.
+
+**The asker's shape** (their words in S269). `breed` on the study row, free text, repeatable, no closed vocabulary:
+registries disagree, a landrace is in no registry, and a mixed dog belongs to none, so a closed list forces a false
+cell. On the study, not the variant row, because one row can rest on three studies in three breeds. Not shared with a
+strain, an inbred line, whose rows do not generalise as a breed's do. No frequency, since most breeds have no counted
+cohort. One rule of use in the field's description: a sample's breed is what its owner says, so the field is context
+and never a filter; a report may say which breeds a finding was mapped in and must not hide a row on it.
+
+**Checked here.** Legal as an optional authored column (P3, P8): an unset optional field is left out of
+`content_signature` (`model_dump(exclude_none=True)`), so no published module's identity moves (`@optional-column-legal`).
+Three touch points: the model, the studies parquet's row dict and schema, and reverse's field list (`@three-touch-points`).
+The asker's no-frequency point needs nothing: no field here invites one.
+
+Candidates:
+
+1. **`breed: list[str] | None` on `StudyRow`** (recommended), free text, multi-valued as `ancestry` is, a list column in
+   the studies parquet, carried by reverse. Its description states the asker's rule (context, never a filter) and that
+   absent means unstated, never "any breed". A `breed` on a module whose species is human, stated or derived from a human build (RM652), warns
+   (a new closed code): a contradiction an author can fix, not a refusal. Cost: one authored column; the
+   separator question below.
+2. **A wider `subpopulation`** for breed, strain and human sub-cohorts in one column. Cost: it mixes the claims the
+   asker separates (a strain describes a line, not an animal), and a reader keying on it must parse which kind it is.
+3. **Keep it in `population`, with a documented `breed:` prefix.** Cost: prose parsing, the thing the ask exists to end.
+
+**Open for sizing.**
+
+- **The separator.** `ancestry` splits on the shared `,;|`. Codes have no comma; breed names may (an inverted index
+  spelling such as "Retriever, Labrador"; parentheses for varieties). Measure real registry spellings before choosing
+  the split (`@a-shared-separator-constant-is-not-a-sources-separator`).
+- **Strain** is not filed: the asker keeps it out of this field, and no one has asked for it yet. A mouse module (GRCm39
+  is C57BL/6J's assembly) is where that request would come from.
+- **Release.** It rides with RM652's species block; whether 0.14, whose features are being built (D37), or 0.16 is the
+  pm's call.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
