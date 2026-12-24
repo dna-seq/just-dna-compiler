@@ -237,7 +237,7 @@ Open, in order:
 0bg. **D35, 2026-12-24** (1d620ad8): replies to outside contributors on our own issues are drafted in a desk item,
    deadline next day 03:00 CET, posted as drafted on silence (priming, liaison grant). **Due 2026-12-25 03:00 CET
    (02:00 UTC):** read desk #957 and #996 for any word; then post #957's two drafts (#59 as closing comment, closing it
-   as a duplicate; #55) and #996's four (#60, #61, #62 in its body; #63 in its comment 8044114506, the revision; never the superseded 8043880988) with `gh issue comment`, record each with
+   as a duplicate; #55) and #996's four (#60, #61, #62 in its body; #63 in its comment 8045725810, the D38 revision; never the superseded 8043880988 or 8044114506) with `gh issue comment`, record each with
    `post.py --issue N --upstream URL`, take both items. A background timer was set in this session; a new holder acts
    from this line. The #63 draft was revised to the pm's sizing in #996 comment 8044114506 (the old one said RM684 withholds
    the flag); the 03:00 run posts the revision. Drafts extracted verbatim to session 733c4cea's scratchpad `forge/`, re-extract
