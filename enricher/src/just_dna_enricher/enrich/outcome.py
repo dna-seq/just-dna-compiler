@@ -5,6 +5,7 @@ report (RM260 split this out of the former single-file `enrich.py`).
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from just_dna_format.findings import CodedWarning
 from just_dna_format.keys import RowKey, cell_key, key_of, merge_key
 from just_dna_format.manifest import VerificationRecord
 from just_dna_format.resolution import RESOLUTION_FACT_FIELDS, ResolutionRow
@@ -408,6 +409,9 @@ class EnrichmentResult:
 
     declined: SpeciesDecline | None = None
     """The pass and source declined for the stated species, even if all positions were known."""
+
+    unplaced_mirrored: CodedWarning | None = None
+    """The compiler's finding for unplaced mirrored genotypes on the proposed resolution table, if any."""
 
     @property
     def fully_resolved(self) -> bool:

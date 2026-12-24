@@ -375,8 +375,8 @@ def test_the_real_snapshot_yields_the_mt_and_indel_annotations_that_were_dropped
 
     MT-RNR1 is the haploid case and CFTR F508del the already-separated one; both are asserted by
     *presence of the annotation*, not by a row count, so the test survives a snapshot rebuild. The
-    `del`-spelled rows of those same CFTR annotations stay skipped — the point is that the
-    pure-nucleotide sibling no longer goes with them.
+    `del`-spelled rows of those same CFTR annotations stay skipped without a local Ensembl
+    snapshot — the point is that the pure-nucleotide sibling no longer goes with them.
     """
     result = draft_pharm_variants(
         tmp_path,
@@ -400,7 +400,7 @@ def test_the_real_snapshot_yields_the_mt_and_indel_annotations_that_were_dropped
     spellings = {r["genotype"] for r in cftr}
     assert "CTT/CTT" in spellings, "F508del's pure-nucleotide genotype is being skipped again"
     assert not [g for g in spellings if "del" in g.lower()], (
-        "the del/ spellings stay skipped — ClinPGx publishes no length for them"
+        "a raw del token must never be authored, even with a stated length"
     )
 
 
@@ -455,21 +455,28 @@ _F508DEL_RECORDS = [
 def test_the_symbolic_skip_names_its_rsids_and_says_deletion() -> None:
     """RM533 (S193): every F508del carrier row was skipped as "a structural allele" with no rsID named.
 
-    The rows stay skipped (S44's refusal; drafting them is the pm's, sized for the even minor after 0.12);
-    what moves is the line, which now says what kind of allele and whose. Red on the old words.
+    S44's refusal still applies when no sibling supplies the bases. The skip names both
+    the kind of allele and whose, just as it did in the warning patch.
     """
-    rows, warnings = _rows_from_snapshot(_F508DEL_RECORDS, genes=["CFTR"], drugs=[], min_evidence_level=None)
-    assert {r.genotype for r in rows} == {"CTT/CTT"}, "the carrier rows stay skipped in the patch"
+    records = [r for r in _F508DEL_RECORDS if r["genotype"] == "del/del"]
+    # A nucleotide sibling under another rsID stays in the draft but cannot supply these bases.
+    sibling = dict(_F508DEL_RECORDS[0], rsid="rs1801178")
+    rows, warnings = _rows_from_snapshot(
+        [*records, sibling], genes=["CFTR"], drugs=[], min_evidence_level=None
+    )
+    assert {r.genotype for r in rows} == {"CTT/CTT"}
     [line] = [w for w in warnings if "whose length ClinPGx does not state" in w]
-    assert line.startswith("4 annotation(s) skipped: naming a deletion whose length ClinPGx does not state")
-    assert "(rs113993960 ×4)" in line
+    assert line.startswith(
+        f"{len(records)} annotation(s) skipped: naming a deletion whose length ClinPGx does not state"
+    )
+    assert f"(rs113993960 ×{len(records)})" in line
     assert "structural allele" not in line
 
 
 def test_the_symbolic_skip_ranks_its_rsids_and_counts_the_tail() -> None:
     """Commonest first, ties by id, at most ten named: one line on a whole-database draft."""
     records = [
-        {"rsid": f"rs{n}", "gene": "G", "genotype": "A/del", "drugs": "d"}
+        {"rsid": f"rs{n}", "gene": "G", "genotype": "del/del", "drugs": "d"}
         for n in range(1, 13)
         for _ in range(1 + (n == 7))
     ]
@@ -483,7 +490,7 @@ def test_the_symbolic_skip_ranks_its_rsids_and_counts_the_tail() -> None:
 
 
 @_needs_snapshot
-def test_the_real_snapshot_names_f508del_in_the_symbolic_skip(tmp_path: Path) -> None:
+def test_the_real_snapshot_names_f508del_when_ensembl_is_absent(tmp_path: Path) -> None:
     result = draft_pharm_variants(tmp_path, snapshot=_SNAPSHOT, genes=["CFTR"], declared_use="non_commercial")
-    [line] = [w for w in result.warnings if "whose length ClinPGx does not state" in w]
-    assert "rs113993960 ×" in line
+    [line] = [w for w in result.warnings if "no local Ensembl snapshot" in w]
+    assert "rs113993960" in line

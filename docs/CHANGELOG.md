@@ -222,6 +222,39 @@ When a test names a variant missing from the module, the `derived_row_orphan` wa
 you to regenerate the table or restore the variant. The table index lists it under “Awaiting an
 enricher pass”.
 
+## 2026-12-24 — RM673: unplaced carrier rows at mirrored sites raise a warning (a minor, for 0.14)
+
+When an insertion and deletion exchange the same strings at one position, an unplaced
+`pharm_variants.csv` row can match the wrong event. `validate` and `compile` warn in both
+modes. The manifest carries `unplaced_mirrored_genotype` once, with separate counts for
+the insertion's reference homozygote, the longer-string homozygote, heterozygotes and
+single-allele calls. The compiler's `unplaced_mirrored_genotypes` previews the fill.
+`EnrichmentResult.unplaced_mirrored` keeps the same coded warning. Strict `enrich`
+refuses without writing. Run `enrich` with the witness lanes and `--rederive`. If they
+answer `unplaced`, author `chrom`, `start` and `ref` on the affected `pharm_variants.csv`
+rows or remove them. The compiler fills `alts`.
+
+## 2026-12-23 — RM533: ClinPGx drafts carrier rows for deletions with known bases (a minor, for 0.14)
+
+`draft-clinpgx --ensembl-cache` uses a unique local GRCh38 deletion when ClinPGx states
+the deleted bases. At F508del it adds `A/ATCT` and `A/A` and leaves `CTT/CTT` intact.
+Re-drafting changes `content_signature` when it appends rows. A deletion of unstated
+length still skips with its rsID.
+
+At a mirrored site the drafter requires that the deletion's locus is `same_event` and the
+mirrored insertion's locus is not (RM536). Select local witnesses with `--clinvar-cache`
+and `--clinvar-gkm-cache`. The skip warning counts annotations and names the witnesses
+that answered or says how to supply one. Only `enrich` credits witnesses, at resolution.
+On `clinpgx_2026-08-05` and `ensembl-variation-2026_07_13-vep116.0`, 114 candidate
+carrier rows span 27 rsIDs. With `clinvar_2026-12-08` and `clinvar_gkm_2026-11-29`,
+four of the 13 mirrored sites pass, bringing the draft to 82 carrier rows at 18 rsIDs.
+
+`clinpgx check` can compare the level of a cited deletion even when the genotype
+spelling changed. A stale level fails `strict`. This check needs only the ClinPGx snapshot.
+The unmatched warning now gives two lines when both kinds of miss occur. Each puts
+“cited” or “uncited” before “authored annotation(s)” and says “no matching genotype in the ClinPGx snapshot”.
+Only uncited misses carry the reminder that a curator may annotate what ClinPGx has not.
+
 ## 2026-12-23 — RM647: dbSNP history declares how both tables compare rsIDs (a minor, for 0.14)
 
 The registry can read the same `KEY_COMPARES` entry the local reader uses for each of

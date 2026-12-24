@@ -2462,6 +2462,26 @@ draft yields 82 rows at 18 rsIDs. The other 9 sites stay skipped with their reas
 ClinVar licence row, as the lead ruled: the witness puts no cell in the table. The conditions held only at draft time;
 RM673 carries them to compile and ships with this item.
 
+**Built (2026-12-23, on the `0.14` branch).** The drafter reads a stated deletion from the
+cell or its same-rsID siblings and uses the unique matching local GRCh38 Ensembl deletion.
+Of 114 candidate carrier rows at 27 rsIDs on `clinpgx_2026-08-05` and
+`ensembl-variation-2026_07_13-vep116.0`, 82 carrier rows at 18 rsIDs pass with `clinvar_2026-12-08`
+and `clinvar_gkm_2026-11-29`. Offline `enrich` and strict compilation covered all 13
+mirrored sites. Four sites pass RM536's check because the deletion's locus is
+`same_event` and the mirrored insertion's locus is not. At nine sites the deletion locus
+is `unplaced`. The warning counts skipped annotations and names the witnesses or the
+cache options to supply one. Only `enrich` credits witnesses, at resolution.
+The consumer must compare `ref` and avoid an rsID and genotype fallback. F508del gains
+`A/ATCT` and `A/A` beside byte-unchanged `CTT/CTT` rows. Re-drafting changes `content_signature`
+when it appends rows. No coordinates are authored. A missing length still gets the patch
+warning. Other skips distinguish unavailable evidence and ambiguous or absent matches.
+The offline evidence check compares a respelled carrier to its cited deletion annotation's
+single level. It never extends that match to uncited rows.
+
+The compile-time finding is RM673, built on this branch. The per-ALT check is RM674.
+
+**Residuals** RM674
+
 ## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
 
 **Severity** low · **Status** open — **a patch, built on `main` 2026-12-16, uncut** (one docs sentence; RM547's residual,
@@ -4161,6 +4181,19 @@ which are the 30 carrier rows and nothing else of the table's 61.
 
 **Rejected:** documentation alone, since the harm is a wrong statement about a person and the generic line names neither
 the rows nor the sites; and a finding in `enrich` alone, since the module may be compiled on a machine that never ran it.
+
+**Built (2026-12-24, on the `0.14` branch).** One compiler check reads each ALT after
+positional fill. Validation and compilation warn in both modes and the manifest records
+`unplaced_mirrored_genotype` once. The warning counts each genotype by rsID and
+distinguishes the insertion's reference homozygote from the longer-string homozygote.
+Enrichment calls the same public compiler step before committing, keeps the coded warning
+on `EnrichmentResult.unplaced_mirrored`, gives the remedies and refuses under `strict`. No placement is
+inferred and no authored row changes. RM674 remains the separate question of how a
+witness judges a multi-ALT locus.
+Without a prior `enrich` run there is no `resolution.csv` to judge, so only “have no chrom+start”
+is reported for these rows — run `enrich` with the witness lanes before compiling.
+
+**Residuals** none
 
 ## RM674 — the placement witness judges a multi-ALT mirror locus whole, so a swapped allele both witnesses hold reads `unplaced`
 

@@ -1520,6 +1520,9 @@ zero egress**). Every filled row records the link that won in `source`, so the c
 genome is a worse diagnosis than a row the chain could not find, so it should be the error the author
 sees. `EnrichmentResult` carries `rows`,
 `unresolved` (variant_keys with no position), `sources`, `mode`, and a `fully_resolved` property.
+Since 0.14, `EnrichmentResult.unplaced_mirrored` holds the compiler's `CodedWarning`
+for unplaced genotypes at mirrored sites, including its `code`, or `None` if there is
+no finding. Strict mode checks this after unresolved variants and before dataset currency.
 
 **A `not_found` row is written only where a source actually answered (S20, 0.5.4).** `enrich()` used to
 write `ResolutionRow(status="not_found", source="ensembl")` for a request that *failed*, stating in the
@@ -7897,7 +7900,14 @@ cases are reported in both modes and **never refused under `strict`**, in `ClinP
 - `clinpgx_level_differs_from_uncited_annotation`: the row cites no id, and the annotation its
   category or triple reached carries another level.
 
-A cited id that is present but lacks the row's genotype keeps the fall-through and can still refuse.
+The check first tries the cited id and genotype together. Since 0.14 (RM533), if the genotype
+misses and the cited annotation contains a `del` allele, the check uses the annotation's single
+evidence level across genotypes. All 5,190 annotations in `clinpgx_2026-08-05` have one level
+each. If levels disagree within the annotation, the check warns and leaves that comparison
+unsettled. This fallback needs no Ensembl lookup and never applies to an uncited row.
+For other present ids, a missing genotype keeps the category and triple fall-through and can
+still refuse.
+
 Both codes are lane-local, not `VALID_WARNING_CODES` members. They are counted in the record's
 `findings` and named in its `detail`, so an unchanged module publishes the same number it did before.
 Knowing per row that a row cites ClinPGx is RM298's.
@@ -7905,15 +7915,72 @@ Knowing per row that a row cites ClinPGx is RM298's.
 The declared-use gate still applies even though nothing is fetched: the terms were accepted when the
 snapshot was *built*, and using it is the same act.
 
-**`del/del` is skipped for a different reason since 0.6, and the old one became false.** `clinpgx_draft`
-used to report ClinPGx's structural genotypes as something the format could not spell. RM5 widened the
-grammar — `<DEL:1500>` is authorable now — so the block moved: ClinPGx publishes no **length**, and a
-lengthless symbolic allele is a rule the compiler drops. The pass therefore still declines to write
-those rows, because a provider must not hand an author work the next command in the documented workflow
-undoes, and the warning now names the length rather than the grammar. `_CLINPGX_SYMBOLIC` maps the
-source's dialect (`del` → `DEL`) and lives **here, at the boundary**, not in the schema — the `CC` →
-`C/C` rule beside it is the precedent, and a grammar that accepted every source's spelling would owe
-every consumer the union of them.
+**Drafting a deletion (0.14, RM533).** `_CLINPGX_SYMBOLIC` maps ClinPGx's spellings of
+`del`, `ins` and `dup` at the source boundary, just as `CC` becomes `C/C` there. Keeping this
+dialect in the drafter spares every schema consumer from having to read it.
+
+`draft-clinpgx` takes the deleted bases from the other
+allele in a call such as `CTT/del`. For `del/del` it looks for a single sequence stated by siblings
+under the same rsID, including a later `CTT/CTT`. Conflicting siblings leave that call unwritten.
+A bare `del` supplies no length. The skip still names the rsID and says whose length ClinPGx
+does not state. The grammar accepts a symbolic allele such as `<DEL:1500>` since RM5, but the
+compiler drops a lengthless one. The drafter never writes a rule the next command will discard.
+
+For a GRCh38 module, `draft-clinpgx --ensembl-cache PATH` or
+`clinpgx_draft.draft_pharm_variants(ensembl_cache=…)` selects a local Ensembl snapshot. Omitting the argument uses the usual cache lookup, including
+`JUST_DNA_ENSEMBL_CACHE`. Nothing is downloaded. The reader trims each ALT separately.
+A shift within a repeat rotates the deleted sequence, so the drafter compares equal-length
+rotations at that rsID. ClinPGx supplies no coordinate to align independently. The drafter takes
+the snapshot's spelling only when exactly one deletion matches. The skip distinguishes a missing
+or unreadable snapshot, another build, no match and multiple matches. A draft that uses an
+Ensembl spelling credits Ensembl alongside ClinPGx and records Ensembl's own release when known.
+Each refusal names the most frequent rsIDs first and counts the rest.
+
+If Ensembl also lists the reverse change at the same position, `draft-clinpgx` uses
+the same placement check as offline `enrich` (RM536). Select local snapshots with
+`--clinvar-cache PATH` and `--clinvar-gkm-cache PATH`, or pass `clinvar_cache` and
+`clinvar_gkm_cache` to `draft_pharm_variants`. Omitted paths use the usual cache lookup.
+The drafter keeps carrier rows only when the deletion's locus is `same_event` and the
+mirrored insertion's locus is not. Every ALT counts. At rs746071566 both witnesses
+hold the deletion and its mirror, but neither holds the second insertion ALT, so the
+insertion locus is `unplaced`. A shift needing reference sequence stays `undecided`
+in the drafter. The warning names the verdict and witnesses, distinguishes agreement
+on both loci and gives the cache options when no witness could be asked.
+Witnesses supply no cell in `pharm_variants.csv`. Only `enrich` credits them, at the
+`resolution` layer, so a new witness release does not require re-drafting.
+
+On `clinpgx_2026-08-05` and `ensembl-variation-2026_07_13-vep116.0`, 114 candidate
+carrier rows at 27 rsIDs have a matching deletion. Without witnesses the drafter adds
+52 carrier rows at 14 rsIDs. With `clinvar_2026-12-08` and `clinvar_gkm_2026-11-29`,
+four of the 13 mirrored sites pass and nine have an `unplaced` deletion locus.
+That brings the total to 82 carrier rows at 18 rsIDs. The warning counts 28 skipped
+annotations, which would yield 32 rows because one annotation can name several drugs.
+Re-drafting changes `content_signature` when it appends rows.
+
+At CFTR F508del (`rs113993960`), ClinPGx's `CTT` rotates to `TCT` in `7:117559590 ATCT>A`.
+The draft writes `CTT/del` as `A/ATCT` and `del/del` as `A/A`, leaving `CTT/CTT` unchanged.
+The authored identity stays the rsID. To place the rows, run `enrich` with the witness lanes
+before compiling. Check the locus verdicts in `resolution.csv` and compare the ordered REF
+and ALT as well as position and genotype. The duplication `A>ATCT` has the same heterozygous call.
+The homozygote is ambiguous too. At rs3832043, `A/A` spells both `del/del` on `AT>A` and
+homozygous reference on `A>AT`. The measured witnesses leave that deletion `unplaced`,
+so the drafter skips its carriers.
+
+**When a witness is lost (RM673, 0.14).** A drafted row can outlive its placement.
+Before writing, `enrich` tries the compiler's positional fill on the proposed resolution
+table. At a mirrored site it reports `unplaced_mirrored_genotype` for unplaced rows spelled
+entirely in the two exchanged strings. The counts distinguish rows homozygous for the
+insertion's reference from those homozygous for the longer string. Heterozygotes and
+single-allele calls have their own counts. The warning fires for any of these groups; only
+the first adds “When matched on rsID and genotype, a non-carrier reads as homozygous for the deletion
+because the insertion's reference homozygote has the same spelling.”, and only a heterozygote
+adds “The heterozygote reads the same for either event.” Strict enrichment refuses and commits nothing. Even strict compilation only warns.
+
+Select the witnesses with `--clinvar-cache` and `--clinvar-gkm-cache`.
+To place the rows, run `enrich` with the witness lanes and `--rederive`.
+If they answer `unplaced`, author the event's `chrom`, `start` and `ref` on the
+`pharm_variants.csv` rows (the compiler fills `alts`), or remove the rows.
+A consumer should compare the placed event before using the genotype.
 
 **But the rule beside it was narrower than the schema it writes into, and that cost two whole families
 (S44).** `_authored_genotype` took only `CC` — two unseparated bases — on the argument that the general
@@ -7937,8 +8004,8 @@ HTR2C, ACE, TYMS, IFNL4, GSTM3 and CFTR. The unseparated multi-base cell the ori
 against does not exist in the snapshot — every multi-base call arrives slashed — and it is still
 declined. The general rule is now a test rather than a comment: **every spelling this pass declines
 must be one `PharmVariantRow` would also refuse**, walked over the accepted set, so a provider can
-never again be narrower than the format. The converse stays allowed, which is what keeps `del/del`
-skipped.
+never again be narrower than the format. The converse stays allowed, which keeps `del/del`
+skipped when the record supplies no bases.
 
 **And the terms are pinned now.** `SourceTerms.row` has taken `license_text=` all along; this caller
 passed only `declared_use` and `dataset`, so a share-alike source was recorded with a null

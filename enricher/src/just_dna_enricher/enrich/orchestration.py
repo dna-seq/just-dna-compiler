@@ -14,6 +14,7 @@ from typing import Optional, Protocol, runtime_checkable
 
 from just_dna_compiler.compiler import load_csv_rows, restamp_for_build
 from just_dna_compiler.compiler.manifest import sources_in_use
+from just_dna_compiler.compiler.positional import unplaced_mirrored_genotypes
 from just_dna_compiler.resolution import (
     LocusSpelling,
     contradiction_reason,
@@ -29,11 +30,12 @@ from just_dna_format.alleles import (
     split_genotype,
     strand_flip_explains,
 )
-from just_dna_format.base import derive_variant_key
+from just_dna_format.base import DEFAULT_GENOME_BUILD, derive_variant_key
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.findings import CodedWarning
 from just_dna_format.keys import RowKey, key_allele, key_compared, key_int, key_of, key_variant, merge_key
 from just_dna_format.normalize import now_utc_iso
+from just_dna_format.pgx import PharmVariantRow
 from just_dna_format.resolution import ResolutionRow, source_loci_cell
 from just_dna_format.snapshot import release_label as snapshot_release_label
 from just_dna_format.spec import VariantRow
@@ -141,6 +143,7 @@ from just_dna_enricher.licensing import (
     DRAFTED_LAYERS,
     PGS_TERMS,
     _on_commit,
+    overlaid_input_rows,
     overlay_answers,
     read_sources_file,
     record_table_sources,
@@ -900,6 +903,36 @@ def _warn_spellable_deletions(
     # The reason speaks for the list: set whenever one candidate went unread, so a list beside it is
     # partial, never whole; `None` means every candidate was read (`@unreachable-not-absent`).
     return records, "no_reference" if unread else None
+
+
+def _check_mirrored_placements(
+    spec_dir: Path, rows: list[ResolutionRow], genome_build: str, *, result: EnrichmentResult
+) -> None:
+    """Preview the compiler's positional fill on the proposed table, before any file commits."""
+    path = spec_dir / "pharm_variants.csv"
+    # Match the compiler’s resolution_skipped_cross_build return in positional.py off GRCh38.
+    if genome_build != DEFAULT_GENOME_BUILD or not rows or not path.exists():
+        return
+    # Subjects collapse drugs and annotations. Read the actual rows for the count and
+    # fill only these temporary objects. The overlay must never enter the merge baseline.
+    pharm, errors, _ = load_csv_rows(path, PharmVariantRow, path.name)
+    if errors:
+        raise EnrichmentError(f"pharm_variants.csv is invalid: {errors[0]}")
+    asserted = overlaid_input_rows(spec_dir, "resolution.csv", rows, error=EnrichmentError)
+    finding = unplaced_mirrored_genotypes(
+        pharm_rows=pharm, resolution_rows=asserted, genome_build=genome_build
+    )
+    result.unplaced_mirrored = finding
+    if finding is None:
+        return
+    message = finding.restated(
+        f"{finding} To place the rows, run enrich with the witness lanes and --rederive. "
+        "If they answer unplaced, author the event's chrom, start and ref on the pharm_variants.csv rows "
+        "(the compiler fills alts), or remove the rows."
+    )
+    if result.mode == "strict":
+        raise EnrichmentError(message.restated(f"strict enrichment: {message}"))
+    logger.warning("%s", message)
 
 
 def _run_enrichment(
@@ -3435,9 +3468,11 @@ def _run_enrichment(
             )
         )
 
+    _check_mirrored_placements(spec_dir, out, genome_build, result=result)
+
     drafted_superseded = _split_by_layer(dataset_currency.behind)[0] if dataset_currency is not None else []
     if mode == "strict" and dataset_currency is not None and drafted_superseded:
-        # Last of the gates, because it is the mildest diagnosis of the five: nothing here contradicts
+        # Last of the gates, because it is the mildest diagnosis: nothing here contradicts
         # the genome or leaves a variant unplaced, it says the module is describing an older release
         # than the one its source serves today.
         #

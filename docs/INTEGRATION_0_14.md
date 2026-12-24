@@ -21,6 +21,7 @@ moves to this note and to the `v0.13.0` tag once 0.13 is cut.
 | Closed vocabulary and field binding | New member |
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM28) | `meta_count_unreachable` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM673) | `unplaced_mirrored_genotype` |
 | `VALID_PHASES` (field binding `phase`, RM28) | `trans` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM652) | `unknown_genome_build` |
 | `VALID_SPECIES_SOURCES` (field binding `species_source`, RM652) | `stated` |
@@ -175,6 +176,8 @@ A program that branches on one of these meets a value it did not know. No manife
 | `enrich.outcome.SpellableDeletion` (RM656) | enricher | A frozen record of `chrom`, `start`, symbolic `token`, spelled `ref` and `alt` at the stated anchor. |
 | `EnrichmentResult.spellable_deletions` | enricher | Every distinct spelling behind this run's `symbolic_deletion_spellable` warning, including those beyond the log limit. |
 | `EnrichmentResult.spellable_deletions_not_checked` | enricher | `unsupported` for a build without a reader, or `no_reference` when at least one candidate's window could not be read, the list then partial. `None` when every candidate was read. |
+| `EnrichmentResult.unplaced_mirrored` (RM673) | enricher | The compiler's `unplaced_mirrored_genotype` finding for the proposed `resolution.csv`, its code kept, set in both modes before a strict refusal; `None` when no row is unplaced at a mirrored site. |
+| `compiler.positional.unplaced_mirrored_genotypes(pharm_rows, resolution_rows, genome_build)` (RM673) | compiler | Previews the positional fill on copies and returns that same finding or `None`; `None` off GRCh38, where the compile skips the fill. |
 | `RsidStatus.replayed` (RM633) | enricher | For this rsID, `True` means the answer store supplied the record and `False` means `esummary.fcgi` did. It is `None` if no batch completed or the client cannot say. Every completed batch still gives `live_asked=True`. |
 | `EutilsClient.esummary_answers(db, ids)` (RM633) | enricher | Returns each record with its source. The original `esummary(db, ids)` still returns the records dictionary. |
 | `SummaryAnswers` (RM633) | enricher | Frozen dataclass with two mappings keyed by UID. `SummaryAnswers.records` holds the summaries and `SummaryAnswers.replayed` holds the store, request or unknown result for each. |
@@ -271,6 +274,35 @@ For consumers matching warning text, each line now gives nonzero counts followed
 | `LiteratureResult.unread_supplements` | enricher | RM496. Unread files grouped by citation and reason. |
 | `enrich_literature(rederive=True)`, `literature --rederive` | enricher | RM496. Repeat pinned quote searches. |
 
+| `draft_pharm_variants(ensembl_cache=…)`, `draft-clinpgx --ensembl-cache PATH` (RM533) | enricher | Select a local GRCh38 Ensembl directory or `.duckdb` for deletion spellings. Omit it to use the usual cache lookup. |
+| `draft_pharm_variants(clinvar_cache=…)`, `draft-clinpgx --clinvar-cache PATH` (RM533) | enricher | Select a local ClinVar snapshot for mirrored deletions. Omit it to use the usual cache lookup. |
+| `draft_pharm_variants(clinvar_gkm_cache=…)`, `draft-clinpgx --clinvar-gkm-cache PATH` (RM533) | enricher | Select a local ClinVar-GKM indel snapshot for mirrored deletions. Omit it to use the usual cache lookup. |
+
+### Re-drafting a ClinPGx module (RM533)
+
+Recompiling an existing module keeps its `content_signature`. Re-drafting changes it
+when it appends rows. ClinPGx must state the bases and a single local GRCh38 Ensembl
+deletion must match. At a mirrored site, the drafter also requires that the deletion's
+locus is `same_event` and the mirrored insertion's locus is not (RM536). With `clinpgx_2026-08-05` and
+`ensembl-variation-2026_07_13-vep116.0`, 114 candidate rows span 27 rsIDs. With
+`clinvar_2026-12-08` and `clinvar_gkm_2026-11-29`, four of the 13 mirrored sites pass,
+bringing the total to **82 new carrier rows at 18 rsIDs**. At CFTR F508del, the seven `CTT/CTT`
+rows stay as written alongside fourteen new carrier rows spelling `A/ATCT` or `A/A`.
+
+Run `enrich` with the same witness lanes before compiling. It records their releases
+at the `resolution` layer. The draft credits ClinPGx and Ensembl for cell content.
+**Compare `ref` as well as the genotype** at the resolved position. An unplaced carrier
+row in `pharm_variants.parquet` has no `chrom`, `start` or `ref`. No column marks a carrier.
+**Never match an unplaced carrier row on rsID and genotype.** Matching one that way
+can report a non-carrier as homozygous for the deletion.
+F508del's `A/ATCT` fits both `7:117559590 ATCT>A` and the duplication `A>ATCT`. At
+rs3832043, `A/A` spells both `del/del` on `2:233671807 AT>A` and homozygous reference
+on the insertion `A>AT`. The snapshots above leave this deletion unplaced.
+
+When the genotype spelling differs, `clinpgx check` uses the single level of a cited
+annotation containing a `del` allele. A stale carrier level can now fail `strict`.
+Uncited rows still need a matching genotype.
+
 ### Registry comparison text
 
 For `dbsnp_history`, read `KEY_COMPARES` for `merged.rs` and `unsupported.rs` (RM647). Both use the
@@ -313,3 +345,21 @@ If an author adds `species` to a closed module, ask them to run `close` again af
 - **just-module-creator and just-dna-curation**. Accept the new source when displaying quote
   checks. A flagged `fulltext` miss remains unchecked. Rerun with `--rederive` after supplying
   missing readers or increasing the cap.
+
+## 4. Known issues
+
+**An unplaced carrier can pass strict compilation (RM673).** At a mirrored site a
+carrier row stays placed only while `resolution.csv` records `same_event` on the
+deletion locus and the mirrored insertion locus lacks that verdict. An `enrich` run
+without the witness lanes, or after a witness release drops the supporting record,
+can leave the row unplaced. The authored row remains. `compile --strict` still passes
+and now reports `unplaced_mirrored_genotype` in the manifest alongside “have no chrom+start”.
+Check this code before matching RM533 rows by rsID and genotype. A non-carrier can match
+a homozygous deletion. Run `enrich --strict --rederive` with the witness lanes. If the row
+still lacks a placement, [identify the event or remove the row](ENRICHER.md).
+Without a prior `enrich` run there is no `resolution.csv` to judge, so only “have no chrom+start”
+is reported for these rows — run `enrich` with the witness lanes before compiling.
+
+**The verdict covers the whole locus (RM674).** At rs746071566 both witnesses above
+hold the deletion and its mirror. Neither holds the second ALT at the insertion locus,
+so that locus is `unplaced` and the drafter accepts the deletion.
