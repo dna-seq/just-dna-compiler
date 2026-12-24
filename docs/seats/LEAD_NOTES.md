@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 03:32 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 03:50 UTC; previously 2026-12-24 03:32 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -11,30 +11,25 @@ The person is away (unattended); no question of the lead's is open in chat or on
 in `data/interim/items014/item-<rm>-rN.md`. A round's brief: `head -85` of the worktree's `data/interim/brief.md` plus
 the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-file data/interim/codex-out/014-<rm>-rN`.
 
-- **Per item, what is next** (2026-12-24 ~03:55 UTC):
-  - **0131-clients**: acceptance red on ONE test (error roster vs private `_UnreadableStoredInterval`); fixed by the
-    lead (6e079698, roster collector skips private classes; 12 passed). Suite otherwise 12899 passed. Lint, format,
-    key-types, mypy green by hand; the strict docs build was running →
-    `/tmp/claude-1000/s/126762940876/scratchpad/0131c/docs.log` (rerun it if the file has no end: `nice -n 18 uv run
-    --no-sync --offline --group docs properdocs build --strict -f mkdocs.yml -d <scratch>` in the worktree). Docs
-    green → land 0131-clients on main (land-build.sh), then 0131-patches' acceptance.
-  - **014-rm652**: review r3 (`review-014-rm652-r3.md`) says the code lands; r5 Codex running for C, D, F, G
-    (`items014/item-rm652-r5.md`). **The lead's own after r5:** A, re-run online WITH `--rederive` over all 19
-    examples (`data/interim/rm652-reverify.sh` lacks it; add it), then a second `--verify-datasets` pass before `close`
-    (E), read the diff as a refresh (check `rsid_status` stays `live` online; offline `--rederive` blanked it, maybe an
+- **Per item, what is next** (2026-12-24 03:50 UTC):
+  - **0131-clients landed on main** (80195e45, pushed). **0131-patches**: main merged in (6ca4d575), acceptance
+    running (`.worktrees/0131-patches/data/interim/accept.out`); green → land on main, then the 0.13.1 cut.
+  - **014-rm652**: review r3 says the code lands; r5 Codex running for C, D, F, G (`items014/item-rm652-r5.md`).
+    **The lead's own after r5:** A, re-run online WITH `--rederive` over all 19 examples
+    (`data/interim/rm652-reverify.sh` lacks it; add it), then a second `--verify-datasets` pass before `close` (E),
+    read the diff as a refresh (check `rsid_status` stays `live` online; offline `--rederive` blanked it, maybe an
     enricher defect), close; then B: declare the `artifact.digest` move (INTEGRATION + CHANGELOG) and rerun the
     commands quoting apoe_epsilon's digest in `GETTING_STARTED.md:48/88/147`, `COMPILING.md:413`. Then accept and
     land; merge the three RM652 CHANGELOG entries into one.
-  - **014-rm667** r4 built (exit 0, UNREAD): read the diff against `items014/item-rm667-r4.md` (J, L, K fail-closed +
-    N, M, P, Q, O withdrawn), then an Opus check. Its known red `test_verification_record` belongs to rm652. Lands after
-    rm652.
-  - **014-rm533** r4 built (exit 0, UNREAD): read against `items014/item-rm533-r4.md`, then launch r5 = RM673
-    (`items014/item-rm533-r5.md`, brief ready; RM673 is 0.14 and blocks the cut, the pm 8091abfd; fallback: the four
-    mirrored sites leave the drafter). Then one Opus review of r4+r5.
-  - **014-rm496** r4 Codex running (`items014/item-rm496-r4.md`: the contract test learns round 3's lenient listing
-    entries; r3's whole run had 13 reds, all that). Then the touched tests → acceptance queue.
-  - **014-rm609** r2: Opus check running → `review-014-rm609-r2.md` (the agent dies with a reset: if the file is
-    absent, relaunch it with the same brief: rulings A-G of `items014/item-rm609-r2.md`, the builder's 25-manifest claim).
+  - **014-rm667** r4 committed (1c2ad39a) + the lead's fixture fix (9fca15fb: two fixtures held top-level keys the
+    model forbids). Opus review running → `review-014-rm667-r4.md`. Known red `test_verification_record` is rm652's.
+    Lands after rm652.
+  - **014-rm533** r4 committed (c15f3c8b, read). **r5 = RM673 Codex running** (`codex-out/014-rm533-r5`). Then one
+    Opus review of r4+r5.
+  - **014-rm496** r4 committed (a0bec906; the builder's test-only CHANGELOG entry dropped); touched tests green
+    outside the sandbox. → acceptance queue.
+  - **014-rm609** r2 reviewed (`review-014-rm609-r2.md`: D waived, G2 yes, L kept + wave-4 withhold line, I filed as
+    RM675 e8a48746, pm told 654554452). **r3 Codex running** (`items014/item-rm609-r3.md`, `codex-out/014-rm609-r3`).
   - **014-rm672** Codex running, cut from `build/014-rm668` (`items014/item-rm672.md`); lands right after rm668.
   - **014-rm668** (r2 433559be, touched tests green), **014-rm625** (r2 7f9bee1a, green): acceptance queue.
 - **Acceptance queue, one at a time** (`sh .claude/codex-build.sh accept .worktrees/NAME`; refuses while another runs;
@@ -42,11 +37,11 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   TARGET_WT MSGFILE PATH...` (a committed build still needs one PATH, e.g. docs/ROADMAP.md); ff `.worktrees/014` to
   `origin/0.14` first, push `git push origin HEAD:0.14`; rerun the merge's touched tests to a file, test `$?`, push.
   1. **0131-compiler landed on main** (28f898e2, pushed).
-  2. **0131-clients** acceptance red on one test, fixed (6e079698), docs build to confirm (above). 3. **0131-patches** (b39a5a1e: RM664 as built, read; RM661 finished by
-     the lead in the enricher, 590 passed).
+  2. **0131-clients landed on main** (80195e45, pushed). 3. **0131-patches** acceptance running (b39a5a1e + main
+     merged 6ca4d575; RM664 as built, read; RM661 finished by the lead in the enricher, 590 passed).
   4. **014-rm594** (60ad749d, reviewed). 5. **014-pgs** (round 2 a9b43d10 + doc fixes 5d29305e, ready:
      `review-014-pgs-r3.md`). 6. **014-rm642** (1eecb11a, read). 7. **014-rm665** (c4899e76, read).
-  8. **014-rm496** after round 4 (above).
+  8. **014-rm496** (r4 a0bec906, touched tests green).
   9. **014-rm658 + RM668** together from `build/014-rm668`: RM668 r2 committed (433559be, + the `--use` help
      fixed by the lead); touched tests green (503 passed). Ready for acceptance once main is merged into 0.14
      (RM668's entry and RM672 are on main). RM672 filed (ce4581f0), the pm told (654527966). Merge main into 0.14 first.
