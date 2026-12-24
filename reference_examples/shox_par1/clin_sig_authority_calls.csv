@@ -1,3 +1,3 @@
 variant_key,genotype,authority,status,clin_sig,clin_sig_raw,confidence,confidence_unit,dataset,checked_at
-rs137852556,C/T,clinvar,recorded,pathogenic,Pathogenic,2,review_stars,clinvar_2026-12-08,2026-12-24T02:13:31Z
-rs137852556,C/T,pubmind,recorded,conflicting,Benign|Pathogenic,,,pubmind_ca224ebf5ef3,2026-12-24T02:13:31Z
+rs137852556,C/T,clinvar,recorded,pathogenic,Pathogenic,2,review_stars,clinvar_2026-12-08,2026-12-24T05:17:40Z
+rs137852556,C/T,pubmind,recorded,conflicting,Benign|Pathogenic,,,pubmind_ca224ebf5ef3,2026-12-24T05:17:40Z
