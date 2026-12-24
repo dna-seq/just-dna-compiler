@@ -13,7 +13,12 @@ from pathlib import Path
 import polars as pl
 import pytest
 from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
-from just_dna_compiler.compiler.table_checks import open_position_conflict, open_positions, site_keys
+from just_dna_compiler.compiler.table_checks import (
+    OpenSite,
+    open_position_conflict,
+    open_positions,
+    site_keys,
+)
 from just_dna_compiler.compiler.tables import ARTIFACT_PARQUETS, LEAD_PARQUETS, TABLE_KINDS
 from just_dna_format.alleles import IUPAC_AMBIGUITY_CODES, IUPAC_BASES
 from just_dna_format.keys import key_allele, key_compared, key_int, key_of, key_rsid, key_text
@@ -102,9 +107,10 @@ def test_the_table_is_the_last_table_kind_so_every_older_listing_keeps_its_order
 # ── the accessor RM266 reads ─────────────────────────────────────────────────────────────────────
 
 
-def test_the_accessor_keys_haplotypes_and_every_site_half_through_the_keying_layer() -> None:
-    """Each row is entered under every key it states, so a defining row stating either half finds it."""
+def test_the_accessor_gives_one_site_per_position_keyed_through_the_keying_layer() -> None:
+    """One `OpenSite` per row, carrying every key the row states, so a list counts positions, never keys."""
     ag = frozenset({key_allele("allowed", "A"), key_allele("allowed", "G")})
+    place = key_of(key_compared("chrom", "22"), key_int(42126625))
     rows = [
         HaplotypeOpenPositionRow(haplotype_name="*2", gene="CYP2C19", rsid="rs3758581", allowed="G,A"),
         HaplotypeOpenPositionRow(
@@ -113,27 +119,40 @@ def test_the_accessor_keys_haplotypes_and_every_site_half_through_the_keying_lay
         HaplotypeOpenPositionRow(haplotype_name="*9", chrom="1", start=7, allowed="C,T"),
     ]
     assert open_positions(rows) == {
-        (key_compared("gene", "CYP2C19"), key_text("*2")): {key_of(key_rsid("rs3758581")): ag},
-        (key_compared("gene", "CYP2D6"), key_text("*4")): {
-            key_of(key_rsid("rs5")): ag,
-            key_of(key_compared("chrom", "22"), key_int(42126625)): ag,
-        },
-        (None, key_text("*9")): {
-            key_of(key_compared("chrom", "1"), key_int(7)): frozenset(
-                {key_allele("allowed", "C"), key_allele("allowed", "T")}
+        (key_compared("gene", "CYP2C19"), key_text("*2")): [OpenSite((key_of(key_rsid("rs3758581")),), ag)],
+        (key_compared("gene", "CYP2D6"), key_text("*4")): [OpenSite((key_of(key_rsid("rs5")), place), ag)],
+        (None, key_text("*9")): [
+            OpenSite(
+                (key_of(key_compared("chrom", "1"), key_int(7)),),
+                frozenset({key_allele("allowed", "C"), key_allele("allowed", "T")}),
             )
-        },
+        ],
     }
+
+
+def test_a_drafted_haplotype_lists_each_open_position_once() -> None:
+    """CPIC's rows carry an rsID and a coordinate; the accessor still lists CYP2C19 `*2`'s three positions once."""
+    rows = [
+        HaplotypeOpenPositionRow(
+            haplotype_name="*2", gene="CYP2C19", rsid=rsid, chrom="10", start=start, allowed="A,G"
+        )
+        for rsid, start in zip(_STAR2_OPEN, (94775367, 94775507, 94842866), strict=True)
+    ]
+    [sites] = open_positions(rows).values()
+    assert len(sites) == len(rows)
 
 
 def test_a_defining_row_with_an_rsid_finds_a_coordinate_only_open_position() -> None:
     """CPIC gives two of CYP2D6 `*4`'s open positions no rsID; a defining row there carries one beside its place."""
     defining = HaplotypeRow(haplotype_name="*4", rsid="rs1", chrom="22", start=42126625, allele="A")
     opened = HaplotypeOpenPositionRow(haplotype_name="*4", chrom="chr22", start=42126625, allowed="A,G")
-    place = key_of(key_compared("chrom", "22"), key_int(42126625))
-    assert site_keys(defining) == (key_of(key_rsid("rs1")), place)
-    [entry] = open_positions([opened]).values()
-    assert [key for key in site_keys(defining) if key in entry] == [place]
+    elsewhere = HaplotypeRow(haplotype_name="*4", rsid="rs2", chrom="22", start=42126626, allele="A")
+    assert site_keys(defining) == (
+        key_of(key_rsid("rs1")),
+        key_of(key_compared("chrom", "22"), key_int(42126625)),
+    )
+    [[site]] = open_positions([opened]).values()
+    assert site.names(defining) and not site.names(elsewhere)
     assert open_position_conflict(opened, [defining]) is defining
 
 

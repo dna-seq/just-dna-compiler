@@ -43,7 +43,7 @@ from collections.abc import Hashable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from just_dna_compiler.compiler import load_csv_rows
+from just_dna_compiler.compiler import load_csv_rows, load_overlay
 from just_dna_compiler.compiler.resolution_step import read_resolution
 from just_dna_compiler.compiler.table_checks import open_position_conflict
 from just_dna_compiler.compiler.tables import same_row
@@ -525,8 +525,13 @@ def _withhold_defined_sites(
     existing, errors, _ = load_csv_rows(path, HaplotypeRow, path.name)
     if errors:
         return rows  # append_rows owns the refusal of an unreadable haplotypes.csv.
-    injected = read_resolution(spec_dir, [], resolve=True, genome_build=CPIC_GENOME_BUILD, strict=False)
-    if injected.consulted and not injected.unread:
+    # The author's overlay applies: this is an input read, never a merge baseline
+    # (`@overlay-read-at-inputs-never-at-baselines`), so the rows are the ones the compile fills from.
+    overrides, overlay_errors, _ = load_overlay(spec_dir)
+    injected = read_resolution(
+        spec_dir, overrides, resolve=True, genome_build=CPIC_GENOME_BUILD, strict=False
+    )
+    if not overlay_errors and injected.consulted and not injected.unread:
         resolve_positional_rows(existing, injected.table, CPIC_GENOME_BUILD)
     kept: list[HaplotypeOpenPositionRow] = []
     withheld: list[str] = []

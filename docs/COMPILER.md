@@ -2602,9 +2602,9 @@ and `compile` inherits the check through its pre-flight (`check_paths.PREFLIGHT_
 under `star_allele_undefined` about a haplotype given open positions that `haplotypes.csv` does not define,
 only when that table has rows. Neither runs while either table failed to load whole. For a reader of the
 loaded rows, `table_checks.open_positions(rows)` gives `(gene, name)` (the `table_checks.HaplotypeKey` type)
-→ site key → the allowed bases as `keys.KeyAllele`, each row entered under every key
-`table_checks.site_keys(row)` gives (its rsID and its contig with `start`, each when stated), so a defining
-row looks up its own `site_keys`. `table_checks.open_position_conflict(opened, defining)` is the refusal's
+→ one `table_checks.OpenSite` per position, holding its `keys` (`table_checks.site_keys(row)`: its rsID and
+its contig with `start`, each when stated) and its `allowed` bases as `keys.KeyAllele`; `OpenSite.names(row)`
+says whether a defining row names that position. `table_checks.open_position_conflict(opened, defining)` is the refusal's
 rule: same name, genes not differing when both are stated, a shared site key, and a single-base defining
 event (an indel anchored at the position is another `variant_key`).
 

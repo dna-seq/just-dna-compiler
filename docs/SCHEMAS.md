@@ -994,12 +994,13 @@ read each as the reference base, the one convention it has for a site a haplotyp
   today's answer (the reference base at an unlisted site), never a worse one: no old cell changes.
 - **Reading it.** `just_dna_compiler.compiler.table_checks.open_positions(rows)` is the one accessor:
   `(gene, name)` (the `HaplotypeKey` type, the gene through `keys.key_compared` and `None` for a row
-  stating none, which reaches that name in every gene) → site key → the allowed bases as a frozenset of
-  `keys.KeyAllele`. A row is entered under every key `table_checks.site_keys(row)` gives (its rsID and its
-  folded contig with `start`, each when stated), so a reader comparing definitions (RM266) looks up each of
-  a defining row's `site_keys` and finds the position under whichever half the two rows share.
-  `table_checks.open_position_conflict(opened, defining)` is the refusal's rule, which the CPIC drafter asks
-  too.
+  stating none, which reaches that name in every gene and which the caller lays over each gene's list; the
+  name through `keys.key_text`, so case-folded) → a list of `table_checks.OpenSite`, one per position:
+  `keys` (the row's `table_checks.site_keys(row)`, its rsID and its folded contig with `start`, each when
+  stated) and `allowed` (a frozenset of `keys.KeyAllele`). A reader comparing definitions (RM266) iterates
+  the list to count positions and asks `OpenSite.names(defining_row)` to find the one a defining row names,
+  under whichever half the two share. `table_checks.open_position_conflict(opened, defining)` is the
+  refusal's rule, which the CPIC drafter asks too.
 - **Why a table and not a widened `allele`.** A 0.13 reader compares `HaplotypeRow.allele` literally,
   so a code there would stop it calling the haplotype for everyone; a boolean "open" column beside a
   code fails the same way. A new table is the one shape an old reader never meets.

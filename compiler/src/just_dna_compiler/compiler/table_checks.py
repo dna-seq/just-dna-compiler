@@ -206,25 +206,40 @@ def _haplotype_key(row: HaplotypeRow | HaplotypeOpenPositionRow) -> HaplotypeKey
     return (None if row.gene is None else key_compared("gene", row.gene), key_text(row.haplotype_name))
 
 
-def open_positions(
-    rows: Sequence[HaplotypeOpenPositionRow],
-) -> dict[HaplotypeKey, dict[RowKey, frozenset[KeyAllele]]]:
-    """Each haplotype's open positions: `(gene, name)` → site key → the allowed bases (RM669).
+@dataclass(frozen=True)
+class OpenSite:
+    """One position a haplotype leaves open, as `open_positions` returns it (RM669).
 
-    **The one public accessor for `haplotype_open_positions.csv`'s loaded rows.** Every key in a row's
-    `site_keys` is entered, its rsID and its whole coordinate each when stated, so a reader comparing
-    haplotype definitions (RM266's phase-confusable pairs) looks up each of a defining row's `site_keys` and
-    finds the open position under whichever half the two rows share. A site found here is no constraint
-    beyond the set: any base in it, or no call, fits. A row stating no gene sits under `(None, name)` and
-    applies to that name in every gene, the reading `_defined_for` gives a gene-less `haplotypes.csv` row.
-    Each base is a `keys.key_allele`, so the set compares with an allele from any other table. Rows in
-    authored order, so the dict's order is deterministic.
+    `keys` is the position's `site_keys` (its rsID and its contig with `start`, each when stated) and
+    `allowed` the bases that fit, each a `keys.key_allele`. One `OpenSite` per authored row, so a list of them
+    counts positions, never keys.
     """
-    by_haplotype: dict[HaplotypeKey, dict[RowKey, frozenset[KeyAllele]]] = {}
+
+    keys: tuple[RowKey, ...]
+    allowed: frozenset[KeyAllele]
+
+    def names(self, row: HaplotypeRow | HaplotypeOpenPositionRow) -> bool:
+        """Whether `row` names this position: it shares any of `keys` (`site_keys(row)`)."""
+        return not set(self.keys).isdisjoint(site_keys(row))
+
+
+def open_positions(rows: Sequence[HaplotypeOpenPositionRow]) -> dict[HaplotypeKey, list[OpenSite]]:
+    """Each haplotype's open positions: `(gene, name)` → one `OpenSite` per position (RM669).
+
+    **The one public accessor for `haplotype_open_positions.csv`'s loaded rows.** A reader comparing
+    haplotype definitions (RM266's phase-confusable pairs) iterates a haplotype's list to count or bucket its
+    open positions, and asks `OpenSite.names(defining_row)` to find the one a defining row names, which
+    matches whichever half (rsID or coordinate) the two rows share. A site found here is no constraint beyond
+    `allowed`: any base in it, or no call, fits. The name is keyed through `keys.key_text` (case and spacing
+    folded), the gene through `keys.key_compared`. A row stating no gene sits under `(None, name)` and applies
+    to that name in every gene, the reading `_defined_for` gives a gene-less `haplotypes.csv` row; laying it
+    over a gene's own list is the caller's step. Rows in authored order, so each list's order is
+    deterministic.
+    """
+    by_haplotype: dict[HaplotypeKey, list[OpenSite]] = {}
     for row in rows:
         bases = frozenset(key_allele("allowed", base) for base in row.allowed.split(ALLOWED_SEP))
-        for site in site_keys(row):
-            by_haplotype.setdefault(_haplotype_key(row), {})[site] = bases
+        by_haplotype.setdefault(_haplotype_key(row), []).append(OpenSite(site_keys(row), bases))
     return by_haplotype
 
 
