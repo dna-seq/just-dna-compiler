@@ -24,10 +24,11 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   rm652 lands. ROADMAP blocks keep-both refuses: `.claude/section-merge.py` (b3dfa549), then read any section it
   reports as changed on both sides by hand (rm533's RM533 entry needed the pm's paragraphs put back).
 - **Per item, what is next** (10:15 UTC):
-  - **014-rm594 accepting, run 2** (started 10:13 UTC). Run 1 was red on two of rm594's own misses, both fixed in
-    f8524587: `diplotype_pairs` unclassified in `upload.COMPILATION_COMPARED`, and the 0.8.10
-    byte golden lacking RM592's `missing_ref_count` (now a declared substitution derived from the golden's
-    `resolution.csv`). If green: land on 0.14 with `.claude/land-build.sh`, then the next in the queue.
+  - **014-rm594 landed** on 0.14 (f681d06f, pushed ~11:55 UTC), acceptance run 2 green.
+  - **014-pgs accepting** (0.14 with rm594 merged in at 8df9fa68, touched tests 323 green, pushed). If green: land, then
+    merge origin/0.14 into the next branch before its acceptance, never after.
+  - **Precheck 2026-12-24** (`data/interim/precheck-014/`): guard tests and lint/format/keytypes/mypy green on all
+    eleven queued branches before rm594 landed.
   - **014-rm652**: merged and fixed (5cce8eb7: the species authority-key test pins RM664's rule;
     `_authored_contig_errors` in `check_paths.PREFLIGHT_ONLY`; the resolution-matrix fixture states its build, since
     `missing_genome_build` is not lap-stable by design: reverse always writes the build). Touched tests green.
@@ -40,7 +41,7 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   the `builds` watcher says when one ends). Land 014-* on 0.14 with `.claude/land-build.sh WT TARGET_WT MSGFILE
   PATH...`; ff `.worktrees/014` to `origin/0.14` first, push `git push origin HEAD:0.14`; rerun the merge's touched
   tests to a file, test `$?`, push. Main is in 0.14 (f4df93f4); merge it again only if main moves.
-  Order: 014-rm594, 014-pgs, 014-rm642 (1eecb11a), 014-rm665 (c4899e76), 014-rm496,
+  Order: 014-pgs, 014-rm642 (1eecb11a), 014-rm665 (c4899e76), 014-rm496,
   014-rm658 + RM668 from `build/014-rm668`, 014-rm625, 014-rm609, 014-rm672 right after rm668, 014-rm652, 014-rm667,
   then 014-rm533.
 - **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it):**
