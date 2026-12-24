@@ -23,7 +23,12 @@ tests then test and build fixes in parallel, rinse repeat". Full forward: build 
   acceptance runs; when the run ends, merge 014-next into 0.14 and start the next full run there.
   Merged in 014-next so far: § 12 dog example (4c229fc2). RM679: Opus review running. RM671: live run going in its tree
   (needs `uv sync --all-extras`: the supplements extra).
-- **Wave 2 after wave 1 merges, briefed from the pm's PROPOSAL_0_14_PT2** (the person: "make a proposal for all unbuilt
+- **Wave 2 started ~19:10 UTC in parallel on the person's word ("Build the four rest in parallel with opus subagents"):
+  Opus subagents in `.worktrees/014-rm608`, `014-rm609p`, `014-rm266`, `014-rm378`, each briefed from PT2 (on main,
+  c58306b2), with seams for the unmerged RM607 (rm608) and RM669 (rm266) the lead wires at merge. RM378 merges only
+  after the pm reads its code table (`014-rm378/data/interim/rm378-code-table.md`). RM607, RM555, RM669 (Codex, briefed
+  from their entries before PT2): their PT2 differences are built on their own branches at review (PT2 §§ 1, 4, 5).
+- (Older line, kept for the facts:) **Wave 2 after wave 1 merges, briefed from the pm's PROPOSAL_0_14_PT2** (the person: "make a proposal for all unbuilt
   features into 0.14"; on main within the hour of 18:00): RM266 (after RM669; pairwise site compare, never expand),
   RM608 (after RM607; drafts variants.csv stubs, runs RM607's pass), RM609's pass (tabix range reads, stream fallback),
   RM378 last. **Plus an RM607 follow-up on its branch before RM608**: the lane keeps genomic-contexts.parquet reduced
