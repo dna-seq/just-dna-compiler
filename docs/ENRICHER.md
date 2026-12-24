@@ -401,10 +401,12 @@ A shared gene symbol does not establish species. For example, a human gnomAD con
 human-only pass calls `pass_species.require_species(spec_dir, pass_name=...)`. It checks
 the top-level keys in `module_spec.yaml` against `ModuleSpecConfig` before validating the
 `species` field. An unknown key such as `specie` makes the declaration unreadable. The error
-names the file and shows examples of the unknown keys. The gate accepts scaffold stubs
-because it leaves unrelated values to the compiler. An omitted or null taxon, a bare table directory and a stated
-`9606` keep the previous behaviour. Neither the assembly nor a build override supplies a
-taxon. The usual assembly checks still apply.
+names the file, counts the unknown keys and shows examples. It marks a misplaced field
+such as `name` with `(a module: field)` and identifies non-string YAML keys by value.
+The gate accepts scaffold stubs because it leaves unrelated values to the compiler.
+In a spec with only declared top-level keys, an omitted or null taxon and a stated
+`9606` keep the previous behaviour. A bare table directory also works as before.
+Neither the assembly nor a build override supplies a taxon. The usual assembly checks still apply.
 
 `just_dna_enricher.pass_species.PASS_SPECIES` maps public pass names to the command,
 source and covered NCBI taxon ids (`taxa`). A set containing only `9606` means human.

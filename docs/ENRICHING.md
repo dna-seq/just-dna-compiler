@@ -734,6 +734,7 @@ copy of the module places neither rsID, since the run asks no other copy of the 
 enriched: history_demo/resolution.csv
 rows: 0  fully_resolved: False  sources: []
   unresolved: 2 (rs2152382691, rs332)
+…
 ```
 
 [ENRICHER.md § Identifier currency](ENRICHER.md#identifier-currency-identifierspy-online) has the order

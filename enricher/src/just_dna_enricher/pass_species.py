@@ -4,8 +4,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 import yaml
-from just_dna_format.spec import ModuleSpecConfig
-from pydantic import TypeAdapter
+from just_dna_format.spec import ModuleInfo, ModuleSpecConfig
+from pydantic import TypeAdapter, ValidationError
 
 from just_dna_enricher.verification import examples
 
@@ -13,7 +13,9 @@ from just_dna_enricher.verification import examples
 # The gate is also imported by clients used to build enrich.outcome. Keep the base here so
 # those clients can raise its subclass without importing the orchestration package in a cycle.
 class EnrichmentError(RuntimeError):
-    """An unreadable species declaration or incomplete resolution in strict mode."""
+    """Enrichment could not complete because of an unreadable declaration or input table,
+    a failed attestation or, in strict mode, unresolved subjects.
+    """
 
 
 class SpeciesDeclarationError(EnrichmentError):
@@ -93,6 +95,22 @@ PASS_SPECIES: dict[str, _Coverage] = {
 _SPECIES: TypeAdapter[int | None] = TypeAdapter(ModuleSpecConfig.model_fields["species"].rebuild_annotation())
 
 
+def _unknown_keys(raw: dict[object, object]) -> list[str]:
+    """Let the model judge keys without running draft values through its placeholder checks."""
+    unknown = []
+    try:
+        ModuleSpecConfig.model_validate(dict.fromkeys(raw))
+    except ValidationError as exc:
+        for error in exc.errors():
+            if error["type"] == "invalid_key":
+                # Pydantic can stringify a non-string location. Its input is the YAML key itself.
+                unknown.append(f"non-string key {error['input']!r}")
+            elif error["type"] == "extra_forbidden":
+                key = str(error["loc"][0])
+                unknown.append(f"{key} (a module: field)" if key in ModuleInfo.model_fields else key)
+    return sorted(unknown)
+
+
 def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
     """Refuse a stated taxon outside the pass's coverage, including for a partially drafted spec."""
     coverage = PASS_SPECIES[pass_name]
@@ -107,13 +125,10 @@ def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
         raw: object = yaml.safe_load(path.read_text(encoding="utf-8"))
         if not isinstance(raw, dict):
             raise ValueError("module_spec.yaml must be a mapping")
-        fields = ModuleSpecConfig.model_fields
-        allowed = fields.keys() | {field.alias for field in fields.values() if field.alias is not None}
-        unknown = sorted(str(key) for key in raw.keys() - allowed)
+        unknown = _unknown_keys(raw)
         if unknown:
             raise ValueError(f"{len(unknown)} unknown top-level key(s): {examples(unknown)}")
-        alias = fields["species"].alias
-        species = _SPECIES.validate_python(raw.get(alias, raw.get("species")))
+        species = _SPECIES.validate_python(raw.get("species"))
     except FileNotFoundError:
         return
     except (OSError, ValueError, yaml.YAMLError) as exc:

@@ -272,7 +272,7 @@ def test_the_drafter_names_the_variant_it_wrote_a_refuted_direction_for(snapshot
     spec = tmp_path / "spec"
     spec.mkdir()
     (spec / "module_spec.yaml").write_text(
-        "name: refuted\nversion: 1\nformat_version: 0.7\ngenome_build: GRCh38\n", encoding="utf-8"
+        "module:\n  name: refuted\ngenome_build: GRCh38\n", encoding="utf-8"
     )
     locus = _refuted_locus(snapshot)
 

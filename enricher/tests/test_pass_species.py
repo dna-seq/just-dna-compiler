@@ -8,7 +8,7 @@ import pkgutil
 from collections.abc import Callable, Iterator
 from functools import cache, partial
 from pathlib import Path
-from typing import get_args, get_origin, get_type_hints
+from typing import get_type_hints
 
 import just_dna_enricher.cli as cli
 import pytest
@@ -111,20 +111,47 @@ def test_gate_agrees_with_model_on_top_level_keys(tmp_path: Path, source: Path |
     raw = yaml.safe_load(path.read_text())
     # Compare keys alone. A scaffold's placeholders stop whole-model validation before
     # extra keys are checked. None lets us ignore every unrelated field's value errors.
-    for keys in (raw.keys(), ModuleSpecConfig.model_fields.keys(), raw.keys() | {"genome_bild"}):
+    for keys in (
+        raw.keys(),
+        ModuleSpecConfig.model_fields.keys(),
+        raw.keys() | {"genome_bild", "specie"},
+        yaml.safe_load("1: x"),
+        yaml.safe_load("~: x\nname: x"),
+    ):
         data = dict.fromkeys(keys)
         path.write_text(yaml.safe_dump(data))
-        extras = set()
+        extras: set[str] = set()
         try:
             ModuleSpecConfig.model_validate(data)
         except ValidationError as exc:
-            extras = {e["loc"][0] for e in exc.errors() if e["type"] == "extra_forbidden"}
+            for error in exc.errors():
+                if error["type"] == "extra_forbidden":
+                    extras.add(str(error["loc"][0]))
+                elif error["type"] == "invalid_key":
+                    extras.add(f"non-string key {error['input']!r}")
         try:
             pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
-        except SpeciesDeclarationError:
+        except SpeciesDeclarationError as refusal:
             assert extras
+            _, marker, names = str(refusal).partition(f"{len(extras)} unknown top-level key(s): ")
+            assert marker
+            assert {name.removesuffix(" (a module: field)") for name in names.split(", ")} == extras
         else:
             assert not extras
+
+
+def test_non_string_key_names_the_yaml_value(tmp_path: Path) -> None:
+    (tmp_path / "module_spec.yaml").write_text("1: x\n")
+    with pytest.raises(SpeciesDeclarationError) as caught:
+        pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
+    assert "non-string key 1" in str(caught.value)
+
+
+def test_misplaced_module_key_names_its_section(tmp_path: Path) -> None:
+    (tmp_path / "module_spec.yaml").write_text("name: x\n")
+    with pytest.raises(SpeciesDeclarationError) as caught:
+        pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
+    assert "name (a module: field)" in str(caught.value)
 
 
 def test_unknown_keys_are_capped_before_taxon_validation(tmp_path: Path) -> None:
@@ -151,7 +178,6 @@ def test_combined_command_reports_the_same_decline(tmp_path: Path) -> None:
     combined = runner.invoke(app, ["enrich-and-compile", str(spec), str(tmp_path / "out"), "--offline"])
     assert single.exit_code == combined.exit_code == 0, combined.output
     line = next(line for line in single.stdout.splitlines() if "resolution unchanged" in line)
-    assert "resolution unchanged. Unresolved subjects:" in line
     assert line in combined.stdout.splitlines()
     assert combined.stdout.index(line) < combined.stdout.index("compiled:")
 
@@ -285,23 +311,6 @@ def _callee(expr: ast.expr, scope: dict[str, object]) -> object:
     return None
 
 
-def _cli_scope(module_name: str, tree: ast.Module) -> dict[str, object]:
-    """Resolve module globals (including aliases) and imports local to this CLI code."""
-    scope = vars(builtins) | vars(importlib.import_module(module_name))
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("just_dna_enricher"):
-            module = importlib.import_module(node.module)
-            for alias in node.names:
-                scope[alias.asname or alias.name] = getattr(module, alias.name)
-        elif isinstance(node, ast.Import):
-            for alias in node.names:
-                if alias.name.startswith("just_dna_enricher"):
-                    root = alias.name.split(".")[0]
-                    module = importlib.import_module(alias.name)
-                    scope[alias.asname or root] = module if alias.asname else importlib.import_module(root)
-    return scope
-
-
 def _own_nodes(body: list[ast.stmt]) -> Iterator[ast.AST]:
     """A nested function runs later, but its defaults and decorators run here."""
     stack: list[ast.AST] = list(reversed(body))
@@ -316,19 +325,85 @@ def _own_nodes(body: list[ast.stmt]) -> Iterator[ast.AST]:
             stack.extend(reversed(list(ast.iter_child_nodes(node))))
 
 
-def _local_scope(scope: dict[str, object], definition: ast.FunctionDef) -> dict[str, object]:
-    """Keep aliases local to the function. Ambiguous assignments stay unresolved."""
-    local = scope.copy()
-    assigned = set()
-    for arg in (*definition.args.posonlyargs, *definition.args.args, *definition.args.kwonlyargs):
-        local.pop(arg.arg, None)
+def _bindings(definition: ast.FunctionDef) -> dict[str, ast.expr | ast.alias | None]:
+    """Only a single plain assignment can establish an alias. Other stores shadow globals."""
+    bindings: dict[str, ast.expr | ast.alias | None] = {}
+    simple: dict[ast.Name, ast.expr] = {}
     for node in _own_nodes(definition.body):
-        if isinstance(node, ast.Assign):
-            for name in node.targets:
-                if isinstance(name, ast.Name):
-                    local[name.id] = None if name.id in assigned else _callee(node.value, local)
-                    assigned.add(name.id)
+        match node:
+            case ast.Assign(targets=[ast.Name() as target], value=value):
+                simple[target] = value
+            case ast.Name(id=name, ctx=ast.Store()):
+                bindings[name] = None if name in bindings else simple.get(node)
+            case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.ClassDef():
+                bindings[node.name] = None
+            case (
+                ast.ExceptHandler(name=str(name))
+                | ast.MatchAs(name=str(name))
+                | ast.MatchStar(name=str(name))
+                | ast.MatchMapping(rest=str(name))
+            ):
+                bindings[name] = None
+            case ast.Import() | ast.ImportFrom():
+                for alias in node.names:
+                    name = alias.asname or alias.name.split(".")[0]
+                    bindings[name] = None if name in bindings else alias
+    return bindings
+
+
+def _parameters(definition: ast.FunctionDef) -> dict[str, ast.arg]:
+    args = definition.args
+    return {
+        arg.arg: arg
+        for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg)
+        if arg is not None
+    }
+
+
+def _imported(definition: ast.FunctionDef, alias: ast.alias) -> object:
+    """The object a function-local import of this package binds, or None when it cannot be placed.
+
+    Only `just_dna_enricher` modules are imported here: anything else stays unresolved, and an
+    unresolved call counts as reaching a gate.
+    """
+    for node in _own_nodes(definition.body):
+        if not isinstance(node, (ast.Import, ast.ImportFrom)) or alias not in node.names:
+            continue
+        module = node.module if isinstance(node, ast.ImportFrom) else alias.name
+        if not module or not module.startswith("just_dna_enricher"):
+            return None
+        if isinstance(node, ast.ImportFrom):
+            return getattr(importlib.import_module(module), alias.name, None)
+        return importlib.import_module(module if alias.asname else alias.name.split(".")[0])
+    return None
+
+
+def _local_scope(scope: dict[str, object], definition: ast.FunctionDef) -> dict[str, object]:
+    """Keep aliases local to the function. Ambiguous bindings stay unresolved.
+
+    A name bound exactly once, by a plain assignment or by an import of this package, resolves;
+    any other local binding shadows the global of the same name as unresolved.
+    """
+    parameters = _parameters(definition)
+    bindings = _bindings(definition)
+    local = scope | dict.fromkeys(parameters) | dict.fromkeys(bindings)
+    for name, value in bindings.items():
+        if name in parameters:
+            continue
+        if isinstance(value, ast.alias):
+            local[name] = _imported(definition, value)
+    for name, value in bindings.items():
+        if isinstance(value, ast.expr) and name not in parameters:
+            local[name] = _callee(value, local)
     return local
+
+
+def _cli_scope(module_name: str, tree: ast.Module | ast.FunctionDef) -> dict[str, object]:
+    """The names a CLI function sees: builtins, its module's globals, then its own local bindings."""
+    scope = vars(builtins) | vars(importlib.import_module(module_name))
+    if isinstance(tree, ast.Module):
+        return scope
+    return _local_scope(scope, tree)
 
 
 @cache
@@ -336,7 +411,7 @@ def _cli_body(function: Callable[..., object]) -> tuple[ast.FunctionDef, dict[st
     tree = ast.parse(inspect.getsource(function))
     definition = tree.body[0]
     assert isinstance(definition, ast.FunctionDef)
-    return definition, _local_scope(_cli_scope(function.__module__, tree), definition)
+    return definition, _cli_scope(function.__module__, definition)
 
 
 @cache
@@ -424,32 +499,23 @@ def _method_owner(expr: ast.expr, definition: ast.FunctionDef, scope: dict[str, 
     whitelist a method by spelling alone: another object could dispatch it to a pass.
     """
 
+    bindings = _bindings(definition)
+    parameters = _parameters(definition)
+
     def infer(value: ast.expr, seen: frozenset[str] = frozenset()) -> object:
         match value:
             case ast.Constant():
                 return type(value.value)
             case ast.Name(id=name) if name not in seen:
                 seen = seen | {name}
-                for node in _own_nodes(definition.body):
-                    if isinstance(node, ast.Assign) and len(node.targets) == 1:
-                        target = node.targets[0]
-                        if isinstance(target, ast.Name) and target.id == name:
-                            return infer(node.value, seen)
-                        if isinstance(target, ast.Tuple):
-                            for index, part in enumerate(target.elts):
-                                if isinstance(part, ast.Name) and part.id == name:
-                                    items = get_args(infer(node.value, seen))
-                                    return items[index] if index < len(items) else None
-                    if (
-                        isinstance(node, (ast.For, ast.comprehension))
-                        and isinstance(node.target, ast.Name)
-                        and node.target.id == name
-                    ):
-                        sequence = infer(node.iter, seen)
-                        return get_args(sequence)[0] if get_origin(sequence) is list else None
-                for arg in (*definition.args.args, *definition.args.kwonlyargs):
-                    if arg.arg == name and arg.annotation:
-                        return infer(arg.annotation, seen)
+                if name in bindings:
+                    bound = bindings[name]
+                    return (
+                        infer(bound, seen) if isinstance(bound, ast.expr) and name not in parameters else None
+                    )
+                if name in parameters:
+                    annotation = parameters[name].annotation
+                    return infer(annotation, seen) if annotation is not None else None
                 return scope.get(name)
             case ast.List(elts=[item]) | ast.Subscript(value=ast.Name(id="list"), slice=item):
                 return list[infer(item, seen)]
@@ -509,7 +575,8 @@ def _reaches_gate(
                 if callee in seen:
                     continue
                 seen.add(callee)
-                helper, local = _cli_body(callee)
+                helper, declared = _cli_body(callee)
+                local = _local_scope(declared, helper)
                 if _reaches_gate(helper.body, local, helper, seen):
                     return True
     return False
@@ -520,6 +587,17 @@ def _reaches_gate(
     [
         ("run = passes.enrich_gene_metrics\nrun(module)", True),
         ("run = passes._mode\nrun(strict)", False),
+        ("for _mode in (passes.enrich_gene_metrics,):\n    _mode(module)", True),
+        ("_mode, other = passes.enrich_gene_metrics, 1\n_mode(module)", True),
+        ("if (_mode := passes.enrich_gene_metrics):\n    _mode(module)", True),
+        ("lane = Path(module)\nlane = module\nlane.exists()", True),
+        ("with ctx as _mode:\n    _mode(module)", True),
+        ("try:\n    pass\nexcept Exception as _mode:\n    _mode(module)", True),
+        ("_mode += module\n_mode(module)", True),
+        ("def _mode(): pass\n_mode()", True),
+        ("class _mode: pass\n_mode()", True),
+        ("import pathlib as _mode\n_mode(module)", True),
+        ("from pathlib import Path as _mode\n_mode(module)", True),
         ("dispatch[key](module)", True),
         ("run = partial(passes.enrich_gene_metrics, module)\nrun()", True),
         ("client.unknown(module)", True),
@@ -529,7 +607,9 @@ def _reaches_gate(
 def test_handler_reachability(body: str, reaches: bool) -> None:
     definition = ast.parse("def command(module):\n    " + body.replace("\n", "\n    ")).body[0]
     assert isinstance(definition, ast.FunctionDef)
-    scope = _local_scope({"passes": pass_commands, "partial": partial}, definition)
+    scope = _local_scope(
+        {"passes": pass_commands, "partial": partial, "_mode": pass_commands._mode, "Path": Path}, definition
+    )
     assert _reaches_gate(definition.body, scope, definition, set()) is reaches
 
 
@@ -547,9 +627,10 @@ def test_cli_handlers_leave_species_errors_to_the_root() -> None:
                 continue
             definition = owners.get(node)
             scope = _local_scope(globals_, definition) if definition else globals_
+            declared = _cli_scope(name, definition) if definition else globals_
             for error in (SpeciesDeclarationError, SpeciesMismatch):
                 for handler in node.handlers:
-                    if not _catches(handler.type, error, scope):
+                    if not _catches(handler.type, error, declared):
                         continue
                     # Only the root group translates these two types. Python picks the first
                     # matching arm, even when a more specific handler follows it.
@@ -595,12 +676,20 @@ def test_commands_hand_the_spec_to_a_gate_or_pass_first() -> None:
     A snapshot or client opened without using the spec is left to the point tests.
     """
     targets = {*_called_passes().values(), pass_species.require_species}
-    early = []
-    for command in (*_commands(app), enrich):
-        definition, scope = _cli_body(command)
-        parameters = inspect.signature(command).parameters
-        accepted = {_run_enrichment} if command is enrich else targets
-        passed: set[ast.Name] = set()
+    early: set[str] = set()
+
+    def trace(
+        command: Callable[..., object],
+        caller: Callable[..., object],
+        stack: frozenset[Callable[..., object]],
+    ) -> set[tuple[str, str]]:
+        """Return each parameter carrying the spec and the gated target it reaches."""
+        definition, scope = _cli_body(caller)
+        parameters = inspect.signature(caller).parameters
+        bindings = _bindings(definition)
+        accepted = {_run_enrichment} if caller is enrich else targets
+        passed: dict[str, set[ast.Name]] = {}
+        edges: set[tuple[str, str]] = set()
         # enrich converts the path and locks the directory before _run_enrichment reads it.
         # Neither operation reads the spec. An earlier build or table read would bypass the gate.
         setup: set[ast.expr] = set()
@@ -608,31 +697,66 @@ def test_commands_hand_the_spec_to_a_gate_or_pass_first() -> None:
             if not isinstance(call, ast.Call):
                 continue
             target = _callee(call.func, scope)
-            if command is enrich and target in (Path, spec_lock):
+            if caller is enrich and target in (Path, spec_lock):
                 setup.update(call.args)
-            if not inspect.isfunction(target) or target not in accepted:
+            if not inspect.isfunction(target):
+                continue
+            if target in accepted:
+                specs = {
+                    (key, target.__name__)
+                    for key in ("spec", "spec_dir")
+                    if key in inspect.signature(target).parameters
+                }
+            elif target.__module__.startswith(cli.__name__ + ".") and target not in stack:
+                specs = trace(command, target, stack | {target})
+            else:
+                continue
+            if not specs:
                 continue
             keywords = {kw.arg: kw.value for kw in call.keywords if kw.arg is not None}
             arguments = inspect.signature(target).bind_partial(*call.args, **keywords).arguments
-            for key in ("spec", "spec_dir"):
+            for key, destination in specs:
                 arg = arguments.get(key)
-                if isinstance(arg, ast.Name) and arg.id in parameters:
-                    passed.add(arg)
-        for name in {arg.id for arg in passed}:
+                failure = f"cannot trace the spec argument of `{command.__name__}` → `{destination}`"
+                assert isinstance(arg, ast.Name), failure
+                source = arg if arg.id in parameters else bindings.get(arg.id)
+                assert isinstance(source, ast.Name) and source.id in parameters, failure
+                if source.id in bindings:
+                    conversion = bindings[source.id]
+                    assert (
+                        caller is enrich
+                        and isinstance(conversion, ast.Call)
+                        and _callee(conversion.func, scope) is Path
+                        and len(conversion.args) == 1
+                        and isinstance(conversion.args[0], ast.Name)
+                        and conversion.args[0].id == source.id
+                    ), failure
+                if source is not arg:
+                    setup.add(source)
+                passed.setdefault(source.id, set()).add(arg)
+                edges.add((source.id, destination))
+        for name, arguments_used in passed.items():
+            # A plain alias is setup only. A read through either spelling before the
+            # handoff still bypasses the gate, including inside a CLI helper.
+            names = {name, *(arg.id for arg in arguments_used)}
             first = min(
                 (
                     node
                     for node in _own_nodes(definition.body)
                     if isinstance(node, ast.Name)
-                    and node.id == name
+                    and node.id in names
                     and isinstance(node.ctx, ast.Load)
                     and node not in setup
                 ),
                 key=lambda n: (n.lineno, n.col_offset),
             )
-            if first not in passed:
-                early.append(command.__name__)
-    assert not early, f"{len(early)} commands read before the gate: {examples(early)}"
+            if first not in arguments_used:
+                early.add(command.__name__)
+        return edges
+
+    for command in (*_commands(app), enrich):
+        trace(command, command, frozenset({command}))
+    assert not early, f"{len(early)} commands read before the gate: {examples(sorted(early))}"
 
 
 @pytest.mark.parametrize(

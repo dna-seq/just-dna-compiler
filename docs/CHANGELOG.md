@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-23 — RM667: a misplaced module field tells the author where it belongs (a minor, for 0.14)
+
+When a draft has `name: x` at the top of `module_spec.yaml`, the species check now reports
+`name (a module: field)`. It asks the spec model which keys it accepts and shows a non-string
+key by its YAML value. A draft with declared keys can still reach the drafter's own build
+check. Both `draft` and `draft-panel` report an unreadable build with `DRAFT FAILED`.
+
 ## 2026-12-23 — RM667: human sources refuse a module that states another species (a minor, for 0.14)
 
 A dog module could receive human gnomAD constraint scores because both species have a gene

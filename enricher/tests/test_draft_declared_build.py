@@ -23,10 +23,12 @@ from pathlib import Path
 
 import httpx
 import pytest
+from just_dna_enricher.cli import app
 from just_dna_enricher.clinvar_draft import CLINVAR_GENOME_BUILD
 from just_dna_enricher.cpic import CpicClient
 from just_dna_enricher.enrich import source_build_mismatch
 from just_dna_enricher.pgx_draft import CPIC_GENOME_BUILD, draft_gene
+from typer.testing import CliRunner
 
 # Trimmed CPIC PostgREST payloads — self-contained rather than imported from `test_pgx_draft`, which
 # is the file's own convention here (no test module imports another). One gene, two alleles, one
@@ -163,7 +165,16 @@ def test_the_default_build_draft_is_unchanged(tmp_path: Path) -> None:
     assert not [w for w in result.warnings if "coordinates and this module declares" in w]
 
 
-def test_an_unreadable_spec_exits_cleanly_rather_than_tracebacking(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("text", "heading", "detail"),
+    [
+        ("name: broken\n", "UNREADABLE", "unknown top-level key(s): name"),
+        ("module: broken\n", "DRAFT FAILED", "genome_build"),
+    ],
+)
+def test_an_unreadable_spec_exits_cleanly_rather_than_tracebacking(
+    tmp_path: Path, text: str, heading: str, detail: str
+) -> None:
     """The presentation half of the same repair (R2-2), and it regressed *because* F1 was fixed.
 
     `source_build_mismatch` raises `EnrichmentError` on a present-but-unreadable `module_spec.yaml`
@@ -172,16 +183,17 @@ def test_an_unreadable_spec_exits_cleanly_rather_than_tracebacking(tmp_path: Pat
     spec carrying only `name:` (an ordinary mid-authoring state, not a corrupt file) turned
     `draft-panel` into a rich traceback where every other enricher command exits with a message.
 
+    RM667 now catches the misplaced `name:` at the species gate. Only `module: broken`
+    uses a declared key and reaches the drafter's build refusal in `source_build_mismatch`.
+
     Both commands are checked, because the handlers were separately wrong and a shared tuple is what
     now keeps them together. `draft-panel` runs `--offline`: the raise must land before any snapshot
     is provisioned, so this passes with no cache on the machine.
     """
-    from just_dna_enricher.cli import app
-    from typer.testing import CliRunner
 
     spec = tmp_path / "half-authored"
     spec.mkdir()
-    (spec / "module_spec.yaml").write_text("name: broken\n")
+    (spec / "module_spec.yaml").write_text(text)
 
     for argv in (
         ["draft-panel", str(spec), "--gene", "PALB2", "--offline"],
@@ -190,10 +202,9 @@ def test_an_unreadable_spec_exits_cleanly_rather_than_tracebacking(tmp_path: Pat
         result = CliRunner().invoke(app, argv)
         assert result.exit_code == 1, (argv, result.output)
         assert result.exception is None or isinstance(result.exception, SystemExit), argv
-        # RM667: `name:` is not a top-level key of `ModuleSpecConfig` (it belongs under `module:`),
-        # so the species gate now refuses the file by naming the key, before any drafter runs.
-        assert "UNREADABLE" in result.output, (argv, result.output)
-        assert "unknown top-level key(s): name" in result.output, (argv, result.output)
+        assert "Traceback" not in result.output
+        assert heading in result.output, (argv, result.output)
+        assert detail in result.output, (argv, result.output)
 
 
 # ── S103: the build is read at the answerer, so a scaffold's unfilled cells elsewhere do not refuse ──

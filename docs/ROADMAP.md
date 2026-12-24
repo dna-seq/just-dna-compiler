@@ -4697,18 +4697,21 @@ write, naming the species and the source. The gate reads the stated species only
 **Built (2026-12-23, on the `0.14` branch).** `PASS_SPECIES` declares coverage for each pass.
 A walk from CLI commands through their helpers checks the registry against the public
 functions taking a spec, including calls through simple local aliases. `require_species`
-checks the model's top-level keys before validating its species field and distinguishes
+asks the model to validate the top-level keys before checking the species value. It
+identifies non-string keys and points misplaced module fields to `module:`. It distinguishes
 `SpeciesDeclarationError` from `SpeciesMismatch`. Human-only passes refuse before fetching
 or writing, including offline. The CLI passes both errors to the root handler, which
 prints `UNREADABLE` or `REFUSED` and exits 1. `civic citations` checks species before
 the snapshot and build readers. `check-acmg` checks before looking for `variants.csv`.
-Tests follow spec arguments into passes and check handlers whose calls reach a gate or
-cannot be resolved. `enrich` warns, records the decline on `EnrichmentResult.declined` and
-writes nothing. Both CLI entry points report the decline. The `enrich` report gives the
+Tests follow spec arguments through CLI helpers and simple assignments, reject untraceable
+arguments and check handlers whose calls reach a gate or cannot be resolved. A shadowed
+name no longer inherits a global's meaning. The draft tests cover both the species gate
+and the drafter's build refusal. `enrich` warns, records the decline on `EnrichmentResult.declined` and
+writes nothing. Both CLI entry points share the decline formatter. The `enrich` report gives the
 unresolved total and capped examples for every species. `literature` still runs. This adds no animal lookup
 and infers no species from a build.
 
-**Residuals** none.
+**Residuals** to file: let species errors through the AlphaGenome publish handler · let species errors through the VRS mint attestation handler · let species errors through the cache group parser handler · let species errors through the cache pull handler · let species errors through the cache prune handler.
 
 # Not format scope
 

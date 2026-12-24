@@ -229,7 +229,6 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried(
         "cli.clinvar_commands", "assertion-method column was not filled", "test_clinvar_assertion_method.py"
     ),
-    Carried("cli.module_commands", "resolution unchanged. Unresolved subjects:", "test_pass_species.py"),
     Carried("cli.pass_commands", "resolution unchanged. Unresolved subjects:", "test_pass_species.py"),
     Carried("cli.pass_commands", "unresolved: %s (", "test_pass_species.py"),
     Carried("cli.pass_commands", "ClinVar snapshot inspection failed", "test_unreadable_lane.py"),
@@ -779,6 +778,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("parquet_reads", "snapshot could not be read", "test_corrupt_loci_snapshot.py"),
     Carried("pass_species", "HGNC, PGS Catalog and OLS4/EFO", "test_pass_species.py"),
     Carried("pass_species", "supplement and Ensembl strand check", "test_pass_species.py"),
+    Carried("pass_species", "non-string key", "test_pass_species.py"),
+    Carried("pass_species", "(a module: field)", "test_pass_species.py"),
     Carried("pass_species", "module_spec.yaml must be a mapping", "test_pass_species.py"),
     Carried("pass_species", "unknown top-level key", "test_pass_species.py"),
     Carried("pass_species", "Cannot read species from", "test_pass_species.py"),
