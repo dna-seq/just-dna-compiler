@@ -603,6 +603,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `expression` | RM194/RM200: the Atlas `ListDenseVariantScores` RNA_SEQ interval → `expression_effects.csv` (per-gene direction, **with the distance beside it**). Non-commercial, so an undeclared run writes nothing | `atlas_client`, `gene_spans`, format |
 | `ensembl_species` | **0.14** (RM683): Ensembl REST per species — the served assembly, an rsID's record and an indel's anchor base, for an animal module's own assembly only. `EnsemblSpeciesClient`, `ENSEMBL_SPECIES`, `SpeciesLink`, `SpeciesPlacement`, `ServedAssembly` | `httpx`, `tenacity`, `ensembl` helpers, format `ASSEMBLIES` |
 | `ld_pairs` | **0.8** (RM331): Ensembl REST pairwise LD → `ld_pairs.csv`, r² between each study's `proxy_rsid` and its lead in the study's one superpopulation. Online only | `httpx`, `tenacity`, format |
+| `gtex_eqtl` | **0.14** (RM555): `lookup_eqtl`, one placed allele → `significant`, `tested_null` or `untested` per GTEx v8, with the significant rows and the count of tested pairs; `GtexEqtlReferenceError` for a lane it cannot read | `duckdb`, `gtex_eqtl` lane, format |
 | `opentargets` | **0.8** (RM333/RM239/RM236): the Open Targets snapshot → `locus_to_gene.csv`, `colocalisations.csv`, `consequences.csv`, and the fine-mapping posterior on `gwas_effects.csv`. Reads only the snapshot; coordinates from `resolution.csv`. **0.9** (RM431): the keyed functions `lookup_variants` (chrom + position) and `lookup_consequences` (`variant_id`) | `duckdb`, `opentargets` lane, format |
 | `gene_spans` | RM194: gene symbol → GRCh38 span, out of the operator-built MANE snapshot. A module with a plain name rather than a private helper, so the second caller can find it. RM259 added the reverse, `genes_covering`: a GRCh38 position → every gene whose span plus the 512 kb attribution horizon covers it, a **query hint** for a row with no authored `gene`, never an attribution (50 candidates at HFE H63D, 34 at APOE) | `polars`, `mane` lane |
 | `atlas_client` | RM192: the AlphaGenome Atlas gRPC client — `ListDenseVariantScores` and the interval RPCs, on `[atlas]` (grpcio + protobuf, 19 MB measured) rather than the 550 MB upstream wheel | `grpcio`, `protobuf` (extra) |
@@ -660,6 +661,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `pharmvar_build` | **`[dev]`** builder (0.5.1): `/genes` → alleles + defining variants. Operator-built, never published | `polars` (lazy), `pharmvar` |
 | `pubmind_build` | **`[dev]`** builder (0.7, RM134): the ANNOVAR-distributed PubMind table → one parquet + `release.json`. Operator-built, and `pubmind publish` **refuses** | `polars` (lazy), `httpx`, `clin_sig` |
 | `mane_build` | **`[dev]`** builder (0.7, RM168): one pinned MANE release → three parquets + `release.json`. Operator-built; there is no `mane publish` because NCBI states a policy rather than a licence | `polars` (lazy), `httpx` |
+| `gtex_eqtl_build` | **0.14** (RM555): the GTEx v8 eQTL tar and MAF01 list → `significant`, `tested_genes`, `tested_variants` + `release.json`, refusing unless the recount reproduces every `num_var` | `polars`, `net` |
 | `opentargets_build` | **`[dev]`** builder (0.8, RM333): one pinned Platform release (26.09) mirrored from EBI's FTP over https → the flattened lane snapshot + `release.json`; `subset_snapshot` cuts a regional or test slice | `polars` (lazy), `httpx` |
 | `ipd_imgt_hla` | HLA allele assignment, withdrawal and release-specific absence | format PGx grammar, compiler table registry |
 | `ipd_imgt_hla_build` | Fetch the tagged IPD lists and licence, verify the release, and install the verbatim files per host | `httpx`, format snapshot |
@@ -2359,6 +2361,7 @@ service* below). Pre-provisioning is therefore a deployment step, not an optimiz
 | **MITOMAP miss** ⛓ | `mitomap_miss/` | `$JUST_DNA_MITOMAP_MISS_CACHE` | **none — derived** | **not published, deliberately** | what MITOMAP publishes and the ClinVar cache does not (`draft-panel --source mitomap-miss`) |
 | **AlphaGenome AVI** 🔑 | `alphagenome_avi/` | `$JUST_DNA_ALPHAGENOME_AVI_CACHE` | `ensure_alphagenome_avi_snapshot` | `just-dna-seq/alphagenome_avi` — Permissive Use (RM195); `cache pull --only alphagenome_avi` provisions it, and only the 88.5 GB source is behind the sign-in | variant-impact scores for 8.8 B SNVs, `Int32`×10⁵ plus a 466 KB knot table (`alphagenome build --input`, RM191/RM198) |
 | **ClinVar-GKM** ✅ | `clinvar_gkm/` | `$JUST_DNA_CLINVAR_GKM_CACHE` | `ensure_clinvar_gkm_snapshot` | `just-dna-seq/clinvar_gkm` — CC0 (ClinGen's transformation) | the GRCh38 indels of ClinVar-GKM with VRS id, VCF spelling, ClinVar variation and rsID: a **placement witness** a check names (RM305; `clinvar-gkm build`, `currency`, `lookup`, and since 0.9 `publish` for a snapshot already built, RM412) |
+| **GTEx v8** ❓ | `gtex_eqtl/` | `$JUST_DNA_GTEX_EQTL_CACHE` | `ensure_gtex_eqtl_snapshot` | `just-dna-seq/gtex_eqtl` — not yet published; the upload waits on the pm's sign-off | GTEx v8 significant eQTL pairs with the tested set, so a lookup answers `significant`, `tested_null` or `untested` (`gtex-eqtl build`, RM555) |
 | **Open Targets** ✅ | `opentargets/` | `$JUST_DNA_OPENTARGETS_CACHE` | `ensure_opentargets_snapshot` (public since 0.9, RM412; `_ensure_opentargets_snapshot` in the 0.8 line) | `just-dna-seq/opentargets` — CC0-marked, published by `cache rebuild --only opentargets --publish` or, for a snapshot already built, `opentargets publish` (0.9, RM412) | Platform 26.09 trimmed: GWAS credible sets and members, L2G, GWAS × molecular-QTL coloc, per-transcript consequences (`opentargets enrich`, RM333) |
 | **PGS Catalog** ❓ | `pgs/` | `$JUST_DNA_PGS_CACHE` | **none**, populated per score by `enrich` | local only, redistribution depends on each score and just-prs already maintains a mirror | bound Catalog models, one parquet per score and build |
 
@@ -5527,6 +5530,93 @@ class, so the mtDNA lane has no MANE frame by construction. And the summary is a
 `identifiers.py`'s HGNC registry and to the Ensembl lane — worth reading before somebody builds a second
 gene cross-map beside it.
 
+## GTEx v8 single-tissue cis-eQTLs (`gtex_eqtl_build.py` + `gtex_eqtl.py`) — RM555
+
+**GTEx v8 does not reflect the most current/accurate data available from the GTEx Portal.** It is the
+release the reporter (S199) named and the only one whose tested set rebuilds offline from open files
+([probe](probes/RM555_EQTL_LANES.md)); releases 10 and 11 publish no list of tested variants, and Open
+Targets' credible sets are not the same object (PROPOSAL_0_14_PT2 § 4 refuses both). The lane holds
+measured associations, which say nothing about causality.
+
+**Three files** under `data/`, each sorted so a lookup by `chrom, start` prunes row groups:
+
+| File (`locations.…`) | Columns | From |
+| --- | --- | --- |
+| `significant.parquet` (`GTEX_EQTL_SIGNIFICANT`) | `chrom, start, ref, alt, gene_id, gene_symbol, tissue, slope, slope_se, pval_nominal` | the 49 `*.v8.signif_variant_gene_pairs.txt.gz` members of `GTEx_Analysis_v8_eQTL.tar` |
+| `tested_genes.parquet` (`GTEX_EQTL_TESTED_GENES`) | `gene_id, tissue, chrom, tss` | the 49 `*.v8.egenes.txt.gz` members, every gene a tissue tested |
+| `tested_variants.parquet` (`GTEX_EQTL_TESTED_VARIANTS`) | `chrom, start, ref, alt` | `WGS_Feature_overlap_collapsed_VEP_short_4torus.MAF01.txt.gz`, the MAF ≥ 0.01 list |
+
+`chrom` is folded through the keying layer (`1`, `X`); alleles are GTEx's own spelling, which no
+listed variant pads on both sides, so `trim_allele` leaves every one unchanged and the stored `start`
+is the POS GTEx drew its window on. The build refuses a list where that stops being true. `tss` is
+`gene_start` on `+` and `gene_end` on `-`; `gene_id` keeps GENCODE v26's version; `tissue` is GTEx's
+spelling (`GTEX_EQTL_TISSUES`). The files carry no UBERON term, so the lane has none.
+
+**The build proves its tested set.** GTEx v8 tested a variant for a gene in a tissue when the variant is
+listed and lies within `GTEX_EQTL_WINDOW` (1 Mb) of the gene's TSS, inclusive at both ends. Before it
+writes anything, `build_snapshot` recounts the listed variants in that window for every (gene, tissue)
+pair and compares each count with the eGenes file's `num_var`; one difference refuses the build with
+`GtexEqtlError`, naming how many pairs differ out of how many and the first few. It also refuses a
+significant pair whose variant is not listed or lies outside its gene's window, a member roster that
+differs from `GTEX_EQTL_TISSUES`, a MAF01 file with no `SNP` column, and a corrupt gzip member.
+`release.json` records `tested_pairs_checked` (the number of pairs recounted) and `tested_set_check`,
+the sentence saying that this is an equality of counts, not proof that the variants are the same ones; neither is a typed field,
+since no reader branches on them. Measured on 2026-12-24 against the real files: the rule reproduces
+`num_var` for all 24,807 Kidney_Cortex and 20,315 Whole_Blood genes, and all 111,169 Kidney_Cortex
+significant pairs fall inside the tested set.
+
+**Building.** `just-dna-enricher gtex-eqtl build` (`gtex_eqtl_app`) and `cache rebuild --only gtex_eqtl`
+both call `gtex_eqtl_build.build_snapshot(out_dir, source=None)`; `--out` defaults to
+`data/repro/gtex_eqtl`. Without `--source` it streams the tar (1.56 GB) and the list (53 MB) from
+`storage.googleapis.com/adult-gtex` through `net.stream_to_file`, records both URLs and digests, and
+writes the access date into the acknowledgement. With `--source DIR` holding both files it records the
+digests, withholds the URLs and leaves `MM/DD/YY` in `LICENSE.txt` for the operator to fill, because
+the build cannot know when the copy was fetched. `GtexEqtlError` covers inconsistent data,
+`GtexEqtlUnavailable` a failed download and `GtexEqtlRetired` an HTTP 410. Its `--publish` route
+targets `DEFAULT_GTEX_EQTL_REPO_ID` once the pm signs the artifact off; once published,
+`cache pull --only gtex_eqtl` runs `download.ensure_gtex_eqtl_snapshot`.
+`locations.resolve_gtex_eqtl_reference` accepts a directory holding the three files, the notice and
+`release.json` (explicit path, `GTEX_EQTL_CACHE_VAR`, or `default_gtex_eqtl_cache_dir` under
+`GTEX_EQTL_SUBDIR`).
+
+**Reading.** `gtex_eqtl.lookup_eqtl(reference, *, chrom, start, ref, alt, gene_id=None, tissue=None)`
+takes one placed GRCh38 allele (1-based VCF `start`) and returns a `GtexEqtlAnswer` whose `state` is a
+member of `GTEX_EQTL_STATES`:
+
+| `state` | When |
+| --- | --- |
+| `significant` | a pair in scope is in `significant.parquet`; `significant` holds those rows as `GtexEqtlEffect` (`gene_id, gene_symbol, tissue, slope, slope_se, pval_nominal`), sorted by tissue then gene |
+| `tested_null` | the variant is listed, a gene some tissue in scope tested has its TSS within 1 Mb, and no pair in scope is significant |
+| `untested` | the variant is not listed, or no tested gene in scope is within reach |
+
+The scope is every (gene, tissue) pair unless `gene_id` (an Ensembl id, versioned or not; GTEx repeats
+symbols, so a symbol is refused) or `tissue` (one of `GTEX_EQTL_TISSUES`, case aside) narrows it.
+Whatever the scope, the answer carries the significant rows and `tested_pairs`, the **count** of pairs
+tested, never a row per null. `effect_allele` and `other_allele` are GTEx's ALT and REF (`None` when
+the variant is not listed): every slope is on `effect_allele`. A substitution queried with REF and ALT
+swapped against GTEx's spelling finds the same variant and returns the slope unnegated, `effect_allele`
+then being the query's `ref`; the consumer orients it to the module row's effect allele
+(`@unknown-effect-allele`). An indel is never matched swapped, since the swap is the mirrored insertion or
+deletion, a different event (`@hosting-tri-state`). GTEx holds the pseudoautosomal regions on X only, so a
+chrY query inside a PAR is asked at its X partner (`par_partner`, `@par-one-place`); the rest of chrY
+was not tested.
+`chrom, start, ref, alt` on the answer are the query as compared (folded, upper-cased, trimmed), so two
+spellings of one indel give equal answers. `release` is `release.json`'s `dataset` (`gtex_v8`).
+
+A query that is not a placed allele, or names an unknown tissue or a non-Ensembl gene, is a
+`ValueError`. **A lane that cannot be read is `GtexEqtlReferenceError`, never `untested`**
+(`@unreachable-not-absent`): an absent or incomplete snapshot, a `release.json` that is missing, names
+another build or records no row counts, a file whose row count differs from `release.json`'s
+`row_counts` (a short parquet still has a footer), a directory the account cannot list or stat, or bytes
+duckdb cannot read.
+
+**Terms.** `GTEX_EQTL_TERMS` carries the [Portal terms](https://gtexportal.org/home/license), read whole
+from the portal's bundle on 2026-12-15 and again on 2026-12-24 (unchanged): no named licence,
+commercial use unknown (it warns, never gates: `@no-named-licence`), redistribution allowed on the
+condition that a redistributor says the data is not the most current, the fixed acknowledgement
+sentence, and no implied endorsement. The lane's `terms` is `None` and `licence_sources` names the
+key; `LICENSE.txt` carries the notice, the dated acknowledgement and the terms URL.
+
 ## Open Targets (`opentargets_build.py` + `opentargets.py`) — RM333, RM239, RM236
 
 One lane, one licence, four inputs (PROPOSAL_0_8_PT2 §4 question 2): the Platform release's
@@ -7261,6 +7351,7 @@ absent from it has no recorded terms, which is a different state from having per
 | `mane` | — | ❓ | ❓ | ❓ | NCBI states a *policy* rather than a licence — nothing to refuse and nothing to permit |
 | `pgs_catalog` | — | ❓ | ❓ | ❓ | a **floor**: terms are per score, so `PGS_LICENSE_CLASSES` is consulted per record |
 | `gwas_catalog` | — | ❓ | ❓ | ✅ | redistribution is stated; the other two are not |
+| `gtex_eqtl` | unnamed | ❓ | ❓ | ✅ | GTEx requires conspicuous acknowledgement and a currency notice for v8. Do not imply endorsement. |
 | `opentargets` | CC0-1.0 | ✅ | — | ✅ | the release is **marked** CC0 and the terms of use defer to the original data owners; `notice` carries that clause and the third-party-rights one verbatim (RM333, the owner axis is RM345) |
 | `clingen_allele_registry` | — | ❓ | ❓ | ❓ | |
 
@@ -8459,6 +8550,7 @@ and `EnsemblResolver` are the latter, and are exempt from the contract suite for
 | `ld_pairs` | `LdError` | `LdUnavailable`, `LdRetired` (under the one before it) |
 | `literature` | `LiteratureEnrichmentError` | `LiteratureUnavailable`, `FulltextUnavailable` (RM258: the fulltext clients' unanswered request), `FulltextRetired` (under the one before it; a fulltext route's 410, RM361), `LiteratureRetired` (under `LiteratureUnavailable`) |
 | `opentargets` | `OpenTargetsError` | — (it never fetches) |
+| `gtex_eqtl` | `GtexEqtlReferenceError` | — (it never fetches; a lane it cannot read, never an `untested` answer, RM555) |
 | `litvar` | `LitvarError` | `LitvarUnavailable`, `LitvarRetired` (under the one before it) |
 | `mitomap` | `MitomapError` | `MitomapUnavailable`, `MitomapRetired` (under the one before it; a 410, RM361) |
 | `pgx` | `PgxEnrichmentError` | — |
@@ -8506,6 +8598,7 @@ caller and `except` order never matters. RM310 was the list shape failing: `cach
 | `constraint_build` | `ConstraintBuildError` | `ConstraintUnavailable`, `ConstraintRetired` (under the one before it; a 410, RM361) |
 | `cpic_build` | `CpicBuildError` | — |
 | `mane_build` | `ManeBuildError` | `ManeUnavailable`, `ManeRetired` (under the one before it; a 410, RM361) |
+| `gtex_eqtl_build` | `GtexEqtlError` | `GtexEqtlUnavailable`, `GtexEqtlRetired` (a 410 under `GtexEqtlUnavailable`) |
 | `opentargets_build` | `OpenTargetsBuildError` | `OpenTargetsUnavailable`, `OpenTargetsRetired` (under the one before it; a 410, RM361) |
 | `pubmind_build` | `PubMindBuildError` | `PubMindUnavailable`, `PubMindRetired` (under the one before it; a 410, RM361) |
 | `upload` | `PublishRefused` (RM368: every refusal a publish raises) | `ModuleNotPublishable`, `SnapshotNotPublishable` (both still a `FileNotFoundError` within 0.8), `PlanChangedError`, `OrphanedSidecarError`, `RemoteMovedError` (RM386: the repo moved after the plan read it), `PublishCollisionError` → `ToolchainDiffersError` (RM342: the two recorded toolchains differ) |
@@ -8677,6 +8770,7 @@ directly to compose passes, inject clients, or run in-process.
 | `opentargets build` / `enrich` | `opentargets_build.download_release` + `build_snapshot` (published through `cache rebuild --publish`, RM408) / `opentargets.enrich_opentargets` |
 | `fasta index` | `fasta_commands.fasta_index` calls `fasta.write_fasta_index` |
 | `dbsnp-history build` | `cache_commands.dbsnp_history_build_` runs the dbSNP history rebuild adapter |
+| `gtex-eqtl build` | `gtex_eqtl_build.build_snapshot` through the cache rebuild adapter |
 | `ipd-imgt-hla build` | `cache_commands.ipd_imgt_hla_build_` calls `ipd_imgt_hla_build.build_snapshot` |
 | `acmg build` | `acmg_build.build_acmg_snapshot` → `acmg.load_acmg_snapshot` |
 | `draft` | `pgx_draft.draft_gene` |

@@ -28,6 +28,7 @@ from just_dna_enricher import (
     drug_labels,
     gene_metrics,
     gene_spans,
+    gtex_eqtl,
     locations,
     lookup,
     mitomap_draft,
@@ -361,6 +362,10 @@ def test_stat_blocked_by_parent_is_not_absence(tmp_path: Path) -> None:
         (drug_labels.load_drug_labels, drug_labels.DrugLabelError),
         (drug_labels._labels_connection, drug_labels.DrugLabelError),
         (gene_metrics._snapshot_parquet, gene_metrics.GeneMetricsUnavailable),
+        (
+            partial(gtex_eqtl.lookup_eqtl, chrom="1", start=502653, ref="G", alt="T"),
+            gtex_eqtl.GtexEqtlReferenceError,
+        ),
         (partial(mitomap_draft._snapshot_rows, name="miss.parquet"), mitomap_draft.MitomapDraftError),
         (pharmvar.PharmVarSnapshotClient, pharmvar.PharmVarError),
         (pubmind._connect, pubmind.PubMindReferenceError),

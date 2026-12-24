@@ -73,6 +73,7 @@ from just_dna_enricher.locations import (
     default_dbsnp_history_cache_dir,
     default_drug_labels_cache_dir,
     default_ensembl_cache_dir,
+    default_gtex_eqtl_cache_dir,
     default_gwas_catalog_cache_dir,
     default_ipd_imgt_hla_cache_dir,
     default_mitomap_cache_dir,
@@ -193,6 +194,7 @@ SNAPSHOT_FILE_GLOBS: dict[str, str] = {
     "mitomap": _MITOMAP_FILES,
     "alphagenome_avi": _ALPHAGENOME_AVI_FILES,
     "clinvar_gkm": _CLINVAR_GKM_FILES,
+    "gtex_eqtl": "*.parquet",
     "opentargets": _OPENTARGETS_FILES,
 }
 
@@ -2395,6 +2397,21 @@ def ensure_clinvar_gkm_snapshot(
         label="ClinVar-GKM",
         error_cls=OpenSnapshotError,
         filename_glob=SNAPSHOT_FILE_GLOBS["clinvar_gkm"],
+        _follow_hub=_follow_hub,
+    )
+
+
+def ensure_gtex_eqtl_snapshot(
+    gtex_eqtl_cache: Path | None = None, *, _follow_hub: HubComparison | None = None
+) -> Path:
+    """Provision GTEx v8 including the tested set and the redistribution notice."""
+    logger.warning("GTEx commercial use is unknown. GTEx v8 is not the most current data.")
+    return _provision_snapshot(
+        gtex_eqtl_cache or default_gtex_eqtl_cache_dir(),
+        SNAPSHOT_REPO_PREFIXES["gtex_eqtl"],
+        label="GTEx v8",
+        error_cls=OpenSnapshotError,
+        filename_glob=SNAPSHOT_FILE_GLOBS["gtex_eqtl"],
         _follow_hub=_follow_hub,
     )
 

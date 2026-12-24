@@ -2618,6 +2618,31 @@ list above and `docs/CACHE_SURFACE.md` bind the build; nothing waits on the pers
 **Meanwhile.** just-dna-lite's report shows Ensembl's prediction only, as S199 says; nothing here changes that until
 a lane ships.
 
+**Built (2026-12-24, on the `0.14` branch).** Codex built a first lane; the lead's review rebuilt it to
+PROPOSAL_0_14_PT2 § 4. The snapshot holds three files, `significant`, `tested_genes` and `tested_variants`,
+and `gtex_eqtl.lookup_eqtl` answers one placed allele with `significant`, `tested_null` or `untested`,
+carrying the significant rows (slope, `slope_se`, p-value, the slope's allele named) and the count of tested
+(gene, tissue) pairs, never a row per null. A substitution queried with REF and ALT swapped finds the
+variant and names GTEx's ALT as the slope's allele; a swapped indel does not (it is the mirrored event),
+and a chrY PAR locus is asked at its X partner. A lane that cannot be read (absent, incomplete, a file whose row count
+differs from `release.json`) raises `GtexEqtlReferenceError`, never `untested`. The build recounts the listed
+variants within 1 Mb of every tested gene's TSS, compares each with `num_var`, and refuses on any difference;
+`release.json` says this is an equality of counts. **The probe (HTTPS, 2026-12-24)** read the real headers
+and showed Codex's builder would have refused the real list, whose variant column is headed `SNP`, not
+`variant_id`; with the full MAF01 list and the Kidney_Cortex and Whole_Blood members, the inclusive ±1 Mb
+rule reproduced `num_var` for all 24,807 and 20,315 genes, every one of Kidney_Cortex's 111,169 significant
+pairs fell in the tested set, and no listed variant pads both alleles, so the stored `start` is GTEx's POS.
+The licence page is unchanged since the probe's read. **Still owed by the lead:** the whole build from
+GTEx (`just-dna-enricher gtex-eqtl build`, 1.56 GB plus 53 MB), its measured size in place of the inferred
+`approx_mb`, the probe's 97 significant, 36 tested-and-null and 38 untested of the 171 Longevity Map
+variants reproduced by hand on the built lane, and, after the pm's sign-off, the upload and a fresh
+`cache pull --only gtex_eqtl`. No module table or format surface changed.
+
+**Residuals** to file: the 49 tissues carry no UBERON term, since the eQTL files give none; GTEx publishes
+one per tissue beside them, a source this build did not read. A `--source` build leaves `MM/DD/YY` in
+`LICENSE.txt` because it cannot know when the copy was fetched; an option naming the access date would
+close it.
+
 ## RM566 — `enrich_expression` fetches and holds a whole interval before it tests the row cap, so a run it will refuse costs the full query
 
 **Severity** medium · **Status** open — **a minor, the even minor after 0.12: repair 2** (the pm, 2026-12-15: a new public reader is a

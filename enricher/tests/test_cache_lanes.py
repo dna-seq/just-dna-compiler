@@ -1028,6 +1028,7 @@ def test_every_lane_names_the_variable_its_own_resolver_reads(
     for name in (
         "probe.parquet",
         "PGS000001_hmPOS_GRCh38.parquet",
+        *locations.GTEX_EQTL_FILES,
         locations.HISTORY_MERGED,
         locations.HISTORY_UNSUPPORTED,
     ):
@@ -1036,6 +1037,7 @@ def test_every_lane_names_the_variable_its_own_resolver_reads(
         probe / "data" / "PGS000001_hmPOS_GRCh38.parquet",
         metadata={"origin": "EBI", "scoring_digest": "probe"},
     )
+    (probe / locations.SNAPSHOT_LICENSE_FILENAME).touch()
     (probe / locations.ACMG_SNAPSHOT_FILENAME).touch()
     ipd_imgt_hla_build.build_snapshot(probe, source=ipd_files / locations.IPD_ALLELE_FILES[0])
     (probe / locations.STRCHIVE_CATALOGUE_FILENAME).touch()

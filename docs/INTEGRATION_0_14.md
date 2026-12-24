@@ -135,6 +135,11 @@ A program that branches on one of these meets a value it did not know. No manife
 | `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `stored_table` | new set |
 | `CACHE_LANES`, `lane_status` (RM551) | `pgs` | No local score lane. An empty lane counts as unavailable in `cache prepare` because only a binding can populate it. |
 | `CACHE_LANES`, `lane_status` (RM607) | `gwas_catalog` | No GWAS Catalog lane. It is unpublished until the pm signs off, so `cache pull --only gwas_catalog` finds nothing until then. |
+
+| `gtex_eqtl.GTEX_EQTL_STATES` on `GtexEqtlAnswer.state` (RM555) | `significant` | new set |
+| `gtex_eqtl.GTEX_EQTL_STATES` on `GtexEqtlAnswer.state` (RM555) | `tested_null` | new set |
+| `gtex_eqtl.GTEX_EQTL_STATES` on `GtexEqtlAnswer.state` (RM555) | `untested` | new set |
+| `CACHE_LANES`, `lane_status` (RM555) | `gtex_eqtl` | No eQTL lane. Unpublished until the pm signs the artifact off, so `cache prepare` reports it unavailable until an operator builds it. |
 | `download.VERIFY_CAUSES` | `another_release` | new set |
 | `download.VERIFY_CAUSES` | `hub_unavailable` | new set |
 | `download.VERIFY_CAUSES` | `local_unreadable` | new set |
@@ -209,6 +214,11 @@ A program that branches on one of these meets a value it did not know. No manife
 | `RsidStatus.replayed` (RM633) | enricher | For this rsID, `True` means the answer store supplied the record and `False` means `esummary.fcgi` did. It is `None` if no batch completed or the client cannot say. Every completed batch still gives `live_asked=True`. |
 | `EutilsClient.esummary_answers(db, ids)` (RM633) | enricher | Returns each record with its source. The original `esummary(db, ids)` still returns the records dictionary. |
 | `SummaryAnswers` (RM633) | enricher | Frozen dataclass with two mappings keyed by UID. `SummaryAnswers.records` holds the summaries and `SummaryAnswers.replayed` holds the store, request or unknown result for each. |
+| `gtex_eqtl.lookup_eqtl(reference, *, chrom, start, ref, alt, gene_id=None, tissue=None)` (RM555) | enricher | One placed GRCh38 allele → `GtexEqtlAnswer`: `state`, the significant rows, `tested_pairs` (a count, never a row per null), `effect_allele` (GTEx's ALT, the slope's allele) and `other_allele`. A swapped substitution finds the variant (a swapped indel does not: it is the mirrored event); a chrY PAR locus is asked at its X partner. Orient the slope by `effect_allele`. |
+| `gtex_eqtl.GtexEqtlAnswer`, `gtex_eqtl.GtexEqtlEffect`, `gtex_eqtl.GTEX_EQTL_STATES` (RM555) | enricher | The answer, one significant pair (`gene_id, gene_symbol, tissue, slope, slope_se, pval_nominal`), and the three states. |
+| `gtex_eqtl.GtexEqtlReferenceError` (RM555) | enricher | A lane that cannot be read: absent, incomplete, or a file whose row count differs from `release.json`. Never treat it as `untested`. |
+| `gtex_eqtl_build.build_snapshot`, `GtexEqtlError`, `GtexEqtlUnavailable`, `GtexEqtlRetired`, `TESTED_SET_CHECK`, `gtex-eqtl build` (RM555) | enricher | Build the lane; the build refuses unless its recount reproduces GTEx's `num_var` for every gene and tissue. |
+| `CACHE_LANES` entry `gtex_eqtl`, `locations.GTEX_EQTL_SUBDIR`, `GTEX_EQTL_CACHE_VAR`, `GTEX_EQTL_FILES`, `GTEX_EQTL_SIGNIFICANT`, `GTEX_EQTL_TESTED_GENES`, `GTEX_EQTL_TESTED_VARIANTS`, `GTEX_EQTL_TISSUES`, `GTEX_EQTL_WINDOW`, `default_gtex_eqtl_cache_dir`, `resolve_gtex_eqtl_reference`, `download.ensure_gtex_eqtl_snapshot`, `upload.DEFAULT_GTEX_EQTL_REPO_ID`, `licensing.GTEX_EQTL_TERMS` (RM555) | enricher | Locate, pull and license the lane. `$JUST_DNA_GTEX_EQTL_CACHE` overrides the path. |
 | `CacheLane.licence_sources` (RM583) | enricher | A host such as just-dna-registry can serve the licence beside the declared-use gate (`terms`). Look up every key in `licensing.TERMS_BY_SOURCE` and retain notices even when `license` is `None`. For Ensembl groups also consult `snapshot_group_terms`. |
 | `CacheLane.no_licence_sources_reason` (RM583) | enricher | When the tuple is empty, show this reason and leave permission unknown. Code constructing a lane must supply a nonblank reason exactly when it supplies no keys. |
 | `download.published_release(lane)` (RM628) | enricher | The Hub's label, or `None` if unstated. A failed query raises `OSError`. |
@@ -400,6 +410,11 @@ If an author adds `species` to a closed module, ask them to run `close` again af
   missing readers or increasing the cap.
 
 ## 4. Known issues
+
+**The `gtex_eqtl` lane is not published yet (RM555).** `cache pull --only gtex_eqtl` has nothing to fetch
+until the pm signs the artifact off and the lead uploads it. Until then an operator builds it with
+`just-dna-enricher gtex-eqtl build` (about 1.6 GB downloaded). Its `approx_mb` is inferred from one tissue,
+not measured on a whole build.
 
 **An unplaced carrier can pass strict compilation (RM673).** At a mirrored site a
 carrier row stays placed only while `resolution.csv` records `same_event` on the

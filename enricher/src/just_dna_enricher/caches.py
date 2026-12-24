@@ -65,6 +65,7 @@ from just_dna_enricher import (
     dbsnp_history_build,
     drug_labels_build,
     ensembl_rsid_index_build,
+    gtex_eqtl_build,
     gwas_catalog_build,
     ipd_imgt_hla_build,
     mane_build,
@@ -93,6 +94,7 @@ from just_dna_enricher.download import (
     ensure_cpic_snapshot,
     ensure_dbsnp_history_snapshot,
     ensure_drug_labels_snapshot,
+    ensure_gtex_eqtl_snapshot,
     ensure_gwas_catalog_snapshot,
     ensure_ipd_imgt_hla_snapshot,
     ensure_mitomap_snapshot,
@@ -122,6 +124,7 @@ from just_dna_enricher.licensing import (
     CPIC_TERMS,
     ENSEMBL_TERMS,
     GNOMAD_TERMS,
+    GTEX_EQTL_TERMS,
     GWAS_CATALOG_TERMS,
     IPD_IMGT_HLA_TERMS,
     MANE_TERMS,
@@ -161,6 +164,8 @@ from just_dna_enricher.locations import (
     ENSEMBL_RSID_INDEX_CACHE_VAR,
     ENSEMBL_RSID_INDEX_SUBDIR,
     ENSEMBL_SUBDIR,
+    GTEX_EQTL_CACHE_VAR,
+    GTEX_EQTL_SUBDIR,
     GWAS_CATALOG_CACHE_VAR,
     GWAS_CATALOG_SUBDIR,
     IPD_IMGT_HLA_CACHE_VAR,
@@ -196,6 +201,7 @@ from just_dna_enricher.locations import (
     default_drug_labels_cache_dir,
     default_ensembl_cache_dir,
     default_ensembl_rsid_index_cache_dir,
+    default_gtex_eqtl_cache_dir,
     default_gwas_catalog_cache_dir,
     default_ipd_imgt_hla_cache_dir,
     default_mane_cache_dir,
@@ -221,6 +227,7 @@ from just_dna_enricher.locations import (
     resolve_drug_labels_reference,
     resolve_ensembl_reference,
     resolve_ensembl_rsid_index_reference,
+    resolve_gtex_eqtl_reference,
     resolve_gwas_catalog_reference,
     resolve_ipd_imgt_hla_reference,
     resolve_mane_reference,
@@ -243,6 +250,7 @@ from just_dna_enricher.upload import (
     DEFAULT_CPIC_REPO_ID,
     DEFAULT_DBSNP_HISTORY_REPO_ID,
     DEFAULT_DRUG_LABELS_REPO_ID,
+    DEFAULT_GTEX_EQTL_REPO_ID,
     DEFAULT_GWAS_CATALOG_REPO_ID,
     DEFAULT_MITOMAP_REPO_ID,
     DEFAULT_STRCHIVE_REPO_ID,
@@ -861,6 +869,14 @@ def _rebuild_pubmind(request: RebuildRequest) -> RebuildOutcome:
         f"{result.record_count} of {result.input_rows} rows kept, dataset {result.dataset}",
         result.parquet_file.parent.parent,
     )
+
+
+def _rebuild_gtex_eqtl(request: RebuildRequest) -> RebuildOutcome:
+    try:
+        label = gtex_eqtl_build.build_snapshot(request.out_dir, source=request.source)
+    except (gtex_eqtl_build.GtexEqtlError, OSError) as exc:
+        return RebuildOutcome("gtex_eqtl", False, str(exc))
+    return RebuildOutcome("gtex_eqtl", True, label, request.out_dir)
 
 
 def _rebuild_opentargets(request: RebuildRequest) -> RebuildOutcome:
@@ -1595,6 +1611,24 @@ CACHE_LANES: list[CacheLane] = [
             "unestablished: the SF v3.3 list is ACMG/Elsevier supplementary material and nothing "
             "grants redistribution of it. Build your own with `acmg build <workbook.xlsx>`"
         ),
+    ),
+    CacheLane(
+        name="gtex_eqtl",
+        # Inferred, not yet measured on a whole build (RM555, 2026-12-24): Kidney_Cortex's significant pairs as the
+        # lane's parquet are 0.72 of their gzip, times the 1,429 MB of all 49 gzips, plus the 32 MB measured for
+        # `tested_variants` and a few MB of `tested_genes`. The lead's first real build replaces it.
+        approx_mb=1070,
+        build_command="gtex-eqtl build",
+        subdir=GTEX_EQTL_SUBDIR,
+        env_var=GTEX_EQTL_CACHE_VAR,
+        serves="GTEx v8 per-tissue cis-eQTLs with the tested set: significant, tested_null or untested (GRCh38)",
+        resolve=resolve_gtex_eqtl_reference,
+        default_dir=default_gtex_eqtl_cache_dir,
+        rebuild=_rebuild_gtex_eqtl,
+        ensure=ensure_gtex_eqtl_snapshot,
+        publish_repo=DEFAULT_GTEX_EQTL_REPO_ID,
+        terms=None,
+        licence_sources=(GTEX_EQTL_TERMS.source,),
     ),
     CacheLane(
         name="opentargets",

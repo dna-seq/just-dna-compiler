@@ -43,6 +43,7 @@ from just_dna_enricher import (
     dbsnp_history_build,
     drug_labels_build,
     ensembl_rsid_index_build,
+    gtex_eqtl_build,
     gwas_catalog_build,
     ipd_imgt_hla_build,
     mane_build,
@@ -63,6 +64,7 @@ from just_dna_format import snapshot
 from just_dna_format.snapshot import RELEASE_FILENAME, SnapshotRelease, write_release
 from typer.testing import CliRunner
 
+from enricher.tests.test_gtex_eqtl import inputs as gtex_inputs
 from enricher.tests.test_gwas_catalog import release_tree
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -295,6 +297,7 @@ _RUNS: dict[str, Callable[[Path, Path, pytest.FixtureRequest], object]] = {
     "mitomap_miss_build": lambda i, o, r: mitomap_miss_build.build_miss_snapshot(
         r.getfixturevalue("mitomap_snapshot"), r.getfixturevalue("tmp_path") / "clinvar", o
     ),
+    "gtex_eqtl_build": lambda i, o, r: gtex_eqtl_build.build_snapshot(o, source=gtex_inputs(i)),
     "opentargets_build": lambda i, o, r: opentargets_build.build_snapshot(
         _opentargets_mirror(i / "mirror"), o
     ),

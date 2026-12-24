@@ -89,6 +89,24 @@ ipd_imgt_hla_app = typer.Typer(
 )
 
 
+#: GTEx snapshot commands.
+gtex_eqtl_app = typer.Typer(help="Build the GTEx v8 cis-eQTL snapshot.", no_args_is_help=True)
+
+
+@gtex_eqtl_app.command("build")
+def _gtex_eqtl_build(
+    out: Path = typer.Option(repro_out("gtex_eqtl"), "--out", file_okay=False),
+    source: Path | None = typer.Option(
+        None, "--source", exists=True, file_okay=False, help="Directory with the v8 eQTL tar and MAF01 gzip."
+    ),
+) -> None:
+    """Build the significant pairs and reconstruct the tested set from GTEx v8."""
+    outcome = rebuild_lane(LANES_BY_NAME["gtex_eqtl"], RebuildRequest(out, source=source))
+    typer.echo(outcome.detail, err=not outcome.built)
+    if not outcome.built:
+        raise typer.Exit(code=1)
+
+
 #: Standalone local or upstream dbSNP history builder.
 dbsnp_history_app = typer.Typer(help="Build the offline dbSNP history snapshot.", no_args_is_help=True)
 
