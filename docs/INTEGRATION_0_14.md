@@ -140,11 +140,19 @@ A program that branches on one of these meets a value it did not know. No manife
 | `download.VERIFY_CAUSES` | `no_pull_record` | new set |
 | `download.VERIFY_CAUSES` | `release_rewritten` | new set |
 | `download.VERIFY_CAUSES` | `unattested` | new set |
+| `ensembl_species.SPECIES_LINK_OUTCOMES` on `SpeciesLink.outcome` (RM683) | `asked` | new set |
+| `ensembl_species.SPECIES_LINK_OUTCOMES` on `SpeciesLink.outcome` (RM683) | `other_build` | new set |
+| `ensembl_species.SPECIES_LINK_OUTCOMES` on `SpeciesLink.outcome` (RM683) | `not_asked` | new set |
+| `ensembl_species.SPECIES_LINK_OUTCOMES` on `SpeciesLink.outcome` (RM683) | `unreachable` | new set |
 
 ### New public names and fields
 
 | Name | Package | What it answers |
 | --- | --- | --- |
+| `EnrichmentResult.species_link`, `ensembl_species.SpeciesLink` (RM683) | enricher | What `enrich` did with an animal module's Ensembl species in place of the declined human links: `species`, `genome_build`, the `served` assembly (`None` when not asked) and `outcome`. Only `asked` wrote `resolution.csv`. `None` for a human module or when no rsID needed placing. `declined` is still set. |
+| `ensembl_species.EnsemblSpeciesClient`, `EnsemblSpeciesError`, `EnsemblSpeciesUnavailable`, `EnsemblSpeciesRetired` (RM683) | enricher | Ensembl REST for one species on one assembly: `served_assembly()`, `variation(rsid)` (`None` is the answered absence), `variations(rsids)`, `placement(record)`, `place(rsid)`, `data_release()`. Catch `EnsemblSpeciesError`; the subclasses say could-not-ask and retired. |
+| `ensembl_species.ENSEMBL_SPECIES`, `ensembl_species.ensembl_species(genome_build)`, `ServedAssembly`, `SpeciesPlacement` (RM683) | enricher | Taxon → Ensembl species for every non-human taxon in `ASSEMBLIES`; the served assembly as Ensembl names it; one record read for an assembly, with why each mapping placed nothing. |
+| `enrich.species_placement.place_species_rsids`, `SPECIES_LINK` (RM683) | enricher | The pass `enrich` runs for an animal module; rows are written under `source=ensembl-rest`, `authority=ensembl`. |
 | `pass_species.PASS_SPECIES`, `pass_species.require_species` (RM667) | enricher | Inspect coverage by pass name or check a spec directory with `require_species(spec_dir, pass_name=...)`. |
 | `pass_species.SpeciesMismatch`, `pass_species.SpeciesDeclarationError` (RM667) | enricher | A host's `except ValueError` now catches a species refusal. Catch `SpeciesMismatch` first to report it separately. Unreadable YAML, an unknown top-level key in `module_spec.yaml` or an invalid taxon raises `SpeciesDeclarationError`, a subclass of `pass_species.EnrichmentError` (the same class as `enrich.EnrichmentError`). Neither calls for a retry. The CIViC and MITOMAP drafters now refuse a half-authored spec with flat top-level keys such as `name` and `version`, as `validate` and `compile` already did. |
 | `EnrichmentResult.declined`, `SpeciesMismatch.declined`, `pass_species.SpeciesDecline` (RM667) | enricher | Read `pass_name`, `source` and `species` to see what the run declined. A fully resolved `enrich` result can still carry a decline. The field is `None` when the gate allowed the run. Both `enrich` and `enrich-and-compile` report a decline. For all modules, including human ones, `enrich` now prints `unresolved: N (examples)` with a capped list in place of the full list. |
@@ -179,7 +187,16 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | `cpic_notation.draft_name_refusal(raw)` (RM625) | enricher | Why the name grammar withholds a spelling, or `None` if it passes. The drafter checks HLA nomenclature and collisions separately. |
 
-| `producers.TABLES_AWAITING_A_PRODUCER` (RM609) | enricher | Each derived table awaiting its pass and the reason it needs an injected file. |
+| `producers.TABLES_AWAITING_A_PRODUCER` (RM609) | enricher | Empty again since the pass landed: `gwas_summary_stats.csv` now has its producer, `gwas-summary-stats`. |
+| `gwas_sumstats.enrich_gwas_summary_stats(spec_dir, studies, …)`, `gwas_sumstats.SummaryStatsResult` (RM609) | enricher | The pass and what it reports: rows, the studies `read` (indexed or streamed) and `unread` with a reason, `found`, `unreadable`, `other_alleles`, `not_in_study`, `off_build`, `unplaced`, `withheld`, `p_value_underflows`, `bytes_read`. |
+| `gwas-summary-stats SPEC --study GCST… [--strict] [--offline] [--use] [--max-stream-mb]` (RM609) | enricher | The command (`gwas_summary_stats_`). `--offline` is a no-op; `--strict` refuses, writing nothing, when a study cannot be read. |
+| `gwas_sumstats.SummaryStatsClient` (`study`, `harmonised_files`, `read_bytes`, `read_range`, `iter_bytes`, `close`), `gwas_sumstats.StudyRecord` (RM609) | enricher | The client for the Catalog's study records and the FTP host's files. Inject one with `client=`. |
+| `gwas_sumstats.SummaryStatsError`, `SummaryStatsUnavailable`, `SummaryStatsRetired`, `SummaryStatsMismatch`, `SummaryStatsStreamRefused` (RM609) | enricher | Catch the first. The second is could-not-ask, the third a 410 under it. |
+| `gwas_sumstats.TabixIndex` (`parse`, `contig`, `chunks`), `gwas_sumstats.canonical_contig` (RM609) | enricher | A standard-library tabix reader; `X`/`23`, `Y`/`24` and `MT`/`M`/`25` are one contig. |
+| `gwas_sumstats.study_terms(accession, terms_of_license)`, `gwas_sumstats.study_source(accession)` (RM609) | enricher | One study's `SourceTerms`, and its `gwas_catalog:<accession>` source. |
+| `gwas_sumstats.SUMMARY_STATS_TABLE`, `SUMMARY_STATS_GENOME_BUILD`, `SUMMARY_STATS_LAYER`, `DEFAULT_MAX_STREAM_MB`, `DEFAULT_REQUEST_INTERVAL` (RM609) | enricher | The table, `GRCh38`, the `gwas_effect` licence layer, 1,000 MB and 0.5 s. |
+| `licensing.record_table_sources(…, source_terms=)` (RM609) | enricher | Per-row terms for a table whose rows each name a work with its own licence. |
+| `PASS_SPECIES["enrich_gwas_summary_stats"]` (RM609) | enricher | Human only. |
 | `gwas.GwasSummaryStatRow` (RM609) | format | One harmonised study test, with its own orientation and optional statistics. |
 | `gwas.GWAS_SUMMARY_STAT_FACT_FIELDS`, `integrity.gwas_summary_stat_signature(rows)` (RM609) | format | The facts and their order-independent hash, excluding the licence link. |
 | `manifest.GwasSummaryStats`, `ModuleManifest.gwas_summary_stats` (RM609) | format | Optional summary with `signature`, `sources` and `row_count`. |
@@ -221,6 +238,7 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Call | Behaviour |
 | --- | --- |
+| `enrich`, `enrich-and-compile` on an animal module (RM683) | On the assembly Ensembl serves for its species, the rsIDs are now placed and `resolution.csv` written; the CLI prints `Ensembl <species>: asked …` and the write in place of `resolution unchanged`. On an older build the run declines it by name and writes nothing; under `--offline` the rsIDs are reported as nobody-asked. The compiler's fill is still GRCh38-bound and does not apply these rows. |
 | `enrich` (RM574) | No longer takes `max_frequency_terms`. Pass it to `enrich_frequencies`. On `enrich-and-compile`, `--max-frequency-terms` requires `--frequencies`. The pass checks the newly committed rows and leaves enrichment intact on refusal. |
 | `enrich(download=False)`, `prepare_catalog_terms(download=False)` (RM551) | For bound scores this withholds only the Hub mirror. EBI can still supply scores and licences. Use `offline=True` to ask neither service. |
 

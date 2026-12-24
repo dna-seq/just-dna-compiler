@@ -3030,7 +3030,46 @@ repair the mismatch.
 The enricher does not yet stream study files or write their licence rows. Wave 4 of RM609 deletes
 the table's entry in `TABLES_AWAITING_A_PRODUCER` when it registers that pass.
 
-**Residuals** none yet.
+**Built (2026-12-24, on the 0.14 branch): the pass** (PROPOSAL_0_14_PT2 § 3). `just-dna-enricher
+gwas-summary-stats SPEC --study GCST…` (`gwas_sumstats.enrich_gwas_summary_stats`) fills
+`gwas_summary_stats.csv` for the module's variants, null results included, and the table's entry in
+`TABLES_AWAITING_A_PRODUCER` is gone. *Probed 2026-12-24 over HTTPS:* GCST90448601's harmonised file is
+166 MB with a 1.4 MB tabix index, contigs `1`..`22` (also GCST90476442 and GCST90019508); rs429358 and
+rs4149056 each sat in one 64 KB block, read by range with the standard library. The legacy layout
+(GCST006696, GCST003044) is named `<pmid>-<accession>-<efo>.h.tsv.gz`, single-member gzip, unsorted, no
+index, and its unprefixed `beta`/`effect_allele` are the submitted orientation (rs2476601 in GCST003044:
+submitted A, −0.18506; harmonised G, +0.18506), so the pass reads `hm_*` for position, alleles, beta,
+odds ratio and frequency and the unprefixed columns for SE and p. The study records give
+`terms_of_license` as a URL: the CC0 deed (GCST90448601) or the EBI terms (GCST006696, GCST90476442,
+GCST003044); `license_sha256` is left empty, since a hash of a URL pins no terms. Lines end CRLF, and
+14,302 of GCST003044's 124,885 lines carry an `NA` harmonised position (skipped). The FTP host refused 5
+of 20 HTTPS connects and closed a 6 MB stream after 2.6 MB, so every request has eight attempts and a
+broken stream resumes by range from the byte it broke at. The file is
+found from the `harmonised/` listing (exactly one `*.h.tsv.gz`, never a pick); with a `.tbi` the pass
+reads the index, the header block and walks the sorted file from the index's start for each run of
+positions (two 64 KB blocks a request, kept per study); without one, or when the host answers a range
+with 200, it streams under `--max-stream-mb` (1,000 MB, refused before the first byte when the size is
+stated). A truncated or misplaced range, a moved size or ETag, an index pointing mid-line or at another
+contig, and a stream cut off inside a member are could-not-read. Matching is by GRCh38 position from
+`resolution.csv` and the unordered, trimmed allele pair; the file's orientation and `hm_code` are kept.
+Each study ends per variant in a row, a window holding a line of the wrong width (`unreadable`, on both
+paths), other alleles in the window, not in the study, or not read (reported, and `strict` refuses
+writing nothing); lines the format cannot hold are withheld and counted by column, two different lines
+for one key are withheld as `contested`, a zero p-value keeps its text, and a `neg_log_10_p_value` file
+gives the number without verbatim text. A 410 on the study records stops the run asking and keeps what
+it read; a 410 on one study's files makes that study unread. **Licence:** one `sources.csv` row per study that gave a row, `gwas_catalog:<accession>` at the
+`gwas_effect` layer (reused rather than a new closed member, which every older reader would refuse),
+CC0 → `CC0-1.0` with all three rights, EBI terms → the `GWAS_CATALOG_TERMS` reading, anything else
+unknown on every axis with the text in `notice`, warned and never gated; a record that cannot be read
+withholds the study and fetches no byte of its file. It commits inside the table's write through
+`record_table_sources(source_terms=)`. **Non-human and non-GRCh38:** human only through
+`PASS_SPECIES["enrich_gwas_summary_stats"]` and `require_species`, refused before any read; a resolution
+row on another build is skipped, counted and warned (the `assertions`/`opentargets` rule), so a GRCh37
+module asks nothing and writes nothing. *End to end:* `longevity_studies` with GCST90448601 (indexed,
+2.2 MB) and GCST003044 (streamed, 6.2 MB) wrote two null rows (rs429358 p = 0.056, rs646776 p = 0.199)
+and both licence rows, and the module compiles with them.
+
+**Residuals** none.
 
 
 
@@ -4087,7 +4126,37 @@ listing shape) in a way that turns every search into an unread file.
 that the files are listed, fetched within the cap and searched. A route that answers differently gets its fix in the
 same item.
 
-**Residuals** none yet.
+**Built (2026-12-24, on the `0.14` branch).** The first live run, by the lead that afternoon, passed the archive test
+on PMC9729111 and failed the preprint test on PPR1355706 after 28 minutes, its one supplement
+(`EMS222053-supplement-Appendix.pdf`) unread as `could not fetch`. Probed by hand: the repository's `type=FILE`
+request answers 403 `{"error":"PDF link has expired or is invalid"}` for that PDF, three times running and under
+every `mimeType` spelling. Of 25 files probed from 20 open preprints, it refused all 11 PDFs and served all 14 Word,
+workbook and ZIP supplements. Each listing entry also carries a `url` on `plus.europepmc.org`, which served all 25,
+with a `Content-Length` equal to the listed length. The recorded PPR1129025 listing carries no `url`, nor a dozen
+other keys the live listing has. So the route was ours to fix. The pass now reads a preprint supplement from its
+listed address when that is https on a Europe PMC host, without following a redirect. It asks by name when the
+listing names no address, or when the address redirects or answers a 4xx.
+
+The 28 minutes were the archive. Europe PMC builds the ZIP before its first byte (10 to 65 s for seven of eight
+PMCIDs probed), then sends a few kB a second. It dropped PMC9729111's stream part way, and the 30 s read timeout and
+the retries restarted it from the first byte. A second run spent 34 minutes on that archive without finishing. A
+supplement download now has a wall-clock limit spanning its retries and any request by name
+(`EuropePmcClient.supplement_seconds`, default 300 s, refused unless positive, reported as `time limit`). A read may
+wait up to `SUPPLEMENT_READ_SECONDS` (120 s) instead of `timeout`, which is also the most it can overrun the limit.
+
+The live tests pin PMC10638443 (one PDF, a 255 kB archive) and PPR1355706, and assert that nothing is unread. They
+keep PPR1129025's Word file only as a one-byte check that the request by name still answers. Run live five times
+that evening, the last on the committed code, both passed each time: the archive test took 112, 56, 112, 67 and
+162 s, the preprint test 11, 25, 36, 10 and 100 s, and the runs 2 min 5 s, 1 min 23 s, 2 min 30 s, 1 min 18 s and
+4 min 24 s (the last at a slow hour for Europe PMC). The last three ran with redirects off on the listed route, so
+PPR1355706's listed address serves its PDF without one: a redirect would have fallen back to the by-name 403 and
+failed the test.
+
+**Residuals** to file: the time limit has no `literature` flag or `enrich_literature` argument yet, only the client
+field, so an operator whose articles carry large archives (PMC9729111 is one) gets `time limit` under the default and
+must inject a client to raise it. Also to file: two archives probed that day (PMC10716290, PMC9710545) answered 200
+after about 65 s with a body that is not a ZIP. The pass reports them as `could not fetch a valid archive`, but
+nobody has read those bodies.
 
 ## RM672 — no tool writes the licence row the Atlas passes read a declared use from, and the one expression writes is on another layer
 
@@ -4402,6 +4471,86 @@ needs a count on `EnrichmentResult`, a field RM684 was sized without.
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
 
+
+## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
+
+**Severity** low · **Status** open — **a minor, proposed** (S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview; the pm sizes, the species and passes first are the person's to decide) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
+
+**What happens on 0.14 as built.** RM667's `pass_species` refuses the human-only sources (dbSNP, ClinVar, gnomAD, the
+GWAS Catalog, PharmGKB and the rest) for a module stating another species, and only the literature pass runs. That is
+right as a guard: a dog is never answered from a human source. The asker's maintainer asks that the refusal be the
+fallback, not the end state: each pass should have a source per species where one exists.
+
+**Sources the asker names** (not checked by them or here for licence or coverage): the European Variation Archive (rs
+identifiers and allele frequencies for dog, cat, cow, horse and mouse; where non-human dbSNP went), Ensembl Variation and
+VEP per species (the same lane shape as the human Ensembl lane), OMIA (variant to trait or disorder, the nearest thing to
+ClinVar), MGI for mouse, Animal QTLdb for livestock traits. Today their curators place dog and cat variants by hand and
+lift between builds with NCBI chains. They offer to test on their dog module and five public animal VCFs.
+
+**What it needs first** (before any candidate): a probe of each named source's real files and terms (`@probe-the-real-file`,
+`@no-named-licence`), and the person's choice of which species and which passes come first.
+
+Candidates:
+
+1. **A per-pass source table keyed by species**, `pass_species` reading it: a pass runs where its table names a source
+   for the module's species and is refused, as now, where it names none; each source a cache lane with its licence row.
+   The first rows from the probe, the asker's dog first. Cost: a lane per source per species, each with the three stages
+   and a licence row; a feature minor of its own.
+2. **One source first, no table**: EVA for placement and frequency (the dbSNP pass's non-human half), the rest refused.
+   Cost: a second species-aware pass later means the table anyway.
+
+**Measured the same day (S268, the forge's issue #63, the curators, on the merged `0.14` branch; a person's words:
+"The enrichment step MUST LOOK IN SPECIES SPECIFIC databases").** Ensembl is species-aware: `info/variation/
+canis_lupus_familiaris` lists EVA, dbSNP, Archive dbSNP, DGVa and OMIA. A curated dog row (SLC2A9, CanFam3.1 chr3
+69,456,869 G>T, the reference base checked), lifted to ROS_Cfam_1.0 by UCSC's chain to chr3 70,212,531, gets exactly
+one record from `overlap/region/canis_lupus_familiaris/...?feature=variation`: rs1152388406, G/T, source EVA,
+`missense_variant`. So candidate 1's first row can be **the Ensembl resolution link with the species in its path**,
+for every species the 0.14 assembly table names (dog, cat, cattle, horse, mouse are Ensembl species), the refusal kept
+for the human-only sources (ClinVar, gnomAD, PGS Catalog, CIViC, IPD-IMGT/HLA, the GRCh38 reference). An old-assembly
+position needs lifting first; until a lift exists, the refusal says so (`@published-identity-not-liftover` governs
+which lift, if any, is legal). The `fully_resolved: True` beside the refusal is RM684.
+
+
+**The pm's sizing (2026-12-24, 654779731):** "RM683 part 1 is planned for
+0.14: enrich places an animal's rsID through Ensembl's own species, for dog, cat, cattle, horse and mouse, on the newest
+build of each only. An older build such as CanFam3.1 is declined by name; nothing is lifted. It does not hold the cut,
+and goes to 0.16 if it is not ready. OMIA, EVA's files, MGI and Animal QTLdb: 0.16, after a probe of their files and
+terms."
+
+**Built (2026-12-24, on the `0.14` branch).** Part 1. `enrich` places an animal module's rsIDs through
+Ensembl's own species. `ensembl_species.ENSEMBL_SPECIES` maps each non-human taxon of the format's
+`ASSEMBLIES` to its Ensembl species (dog, cat, cattle, horse, mouse; a test holds the two equal), and
+which assembly a species is served on is read in band from `/info/assembly/<species>` on every run that
+asks. Probed that day, all five served assemblies are `ASSEMBLIES` keys with the same accession:
+ROS_Cfam_1.0, F.catus_Fca126_mat1.0, ARS-UCD2.0, EquCab3.0, GRCm39. A module on the served assembly gets
+its rsID-only subjects asked by batch POST, with each omission asked again by GET. A placement is a
+`resolution.csv` row with `source=ensembl-rest`, `authority=ensembl`, `genome_build` set to the module's
+build and `source_release` set to Ensembl's data release, and the Ensembl licence row lands inside the
+table's commit. An answered absence is a `not_found` row. That means only the 400 whose body names the
+rsID as not found for the species: a misspelled species is a 400 too, and that one is could-not-ask.
+Nothing else writes a row. An unreachable rsID is named on `unreachable_rsids`. A record mapped only on
+another assembly or off the table's chromosomes is withheld with its reason. So is an indel whose anchor
+base cannot be read; the base read is kept only when the reply's `id` names the module's assembly,
+because Ensembl answers a `coord_system_version` it does not serve from the one it does. Loci the
+genotype cannot host become an `AlleleMismatch`. A module on an older build (CanFam3.1, ARS-UCD1.2,
+GRCm38, …) is declined by name, with both assemblies and accessions, and nothing is lifted. Under
+`--offline` the rsIDs are nobody-asked (`unconsulted_rsids`), because the `ensembl` snapshot lane is
+human. `EnrichmentResult.species_link` (`SpeciesLink`: species, build, served assembly, outcome
+`asked`/`other_build`/`not_asked`/`unreachable`) says which of these happened. Only `asked` writes, and
+both CLI commands print the link and stop saying "resolution unchanged" when it did. The client
+`EnsemblSpeciesClient` follows the contract (`EnsemblSpeciesError` > `EnsemblSpeciesUnavailable` >
+`EnsemblSpeciesRetired`) and joins the rosters. No new `source` member: it is the same service as the
+human live link, and the row's `genome_build` names the species.
+
+**Residuals** RM683 (its own parts, no new id). These are RM683's own, with no new id. (1) **0.16, after a probe of their files and
+terms**: OMIA, EVA's files, MGI and Animal QTLdb. (2) The compiler's table fill is GRCh38-bound
+(`resolution_skipped_cross_build`), so a compile of an enriched animal module warns and leaves the
+placed rsIDs unfilled. The rows are recorded for when the fill reads another build. (3) Pairs (an
+authored rsID and coordinate) are not compared with Ensembl's placement, and a coordinate-only row gets
+no rsID back-filled; part 1 is rsID → place only. (4) The records say "Short variant data imported from
+EVA". The row carries `ENSEMBL_TERMS` (the brief's terms constant), and EVA's own terms are unprobed
+(`@a-hosts-terms-are-not-its-contents-terms`). (5) A reverse-strand mapping is withheld rather than
+complemented, since the probe saw none.
 
 ## RM7 — Evaluation-output / report-card schema
 

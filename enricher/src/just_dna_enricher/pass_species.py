@@ -64,6 +64,7 @@ PASS_SPECIES: dict[str, _Coverage] = {
     "enrich_strchive_validity": _Coverage("strchive-validity", "STRchive", _HUMAN),
     "enrich_gene_validity": _Coverage("gene-validity", "ClinGen or GenCC", _HUMAN),
     "enrich_gwas": _Coverage("gwas", "GWAS Catalog", _HUMAN),
+    "enrich_gwas_summary_stats": _Coverage("gwas-summary-stats", "GWAS Catalog summary statistics", _HUMAN),
     "enrich_clinical_assertions": _Coverage("assertions", "ClinVar", _HUMAN),
     "enrich_pgx": _Coverage("pgx", "CPIC and PharmVar", _HUMAN),
     "enrich_ld_pairs": _Coverage("ld-pairs", "Ensembl LD", _HUMAN),

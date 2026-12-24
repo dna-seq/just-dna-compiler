@@ -44,11 +44,18 @@ from just_dna_enricher.clinvar_gkm import ClinVarGkmClient, ClinVarGkmError, Cli
 from just_dna_enricher.cpic import CpicClient, CpicError, CpicRetired
 from just_dna_enricher.currency import ClinVarReleaseClient, ReleaseRetired, ReleaseUnavailable
 from just_dna_enricher.ensembl import EnsemblResolver, EnsemblSettings
+from just_dna_enricher.ensembl_species import EnsemblSpeciesClient, EnsemblSpeciesError, EnsemblSpeciesRetired
 from just_dna_enricher.eutils import EutilsClient, EutilsError, EutilsRetired, EutilsSettings
 from just_dna_enricher.frequencies import FrequencyUnavailable, enrich_frequencies
 from just_dna_enricher.gnomad import GnomadClient, GnomadError, GnomadRetired, GnomadSettings
 from just_dna_enricher.grch37 import Grch37Client
 from just_dna_enricher.gwas import GwasCatalogClient, GwasError, GwasRetired
+from just_dna_enricher.gwas_sumstats import (
+    SummaryStatsClient,
+    SummaryStatsError,
+    SummaryStatsMismatch,
+    SummaryStatsRetired,
+)
 from just_dna_enricher.identifiers import IdentifierRetired, IdentifierUnavailable, OntologyClient
 from just_dna_enricher.ipd_imgt_hla_build import DEFAULT_PIN, IpdHlaClient, IpdHlaRetired, IpdHlaUnavailable
 from just_dna_enricher.ld_pairs import LD_MIN_INTERVAL, LdClient, LdError, LdRetired
@@ -169,6 +176,18 @@ def _clinvar_gkm(handler: Callable[[httpx.Request], httpx.Response]) -> Callable
     return client.parquet_manifest
 
 
+def _ensembl_species(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
+    """RM683's per-species Ensembl REST. A 400 is an answer only when its body names the rsID as not
+    found for the species; a misspelled species is a 400 too, and could-not-ask."""
+    client = EnsemblSpeciesClient(
+        species="canis_lupus_familiaris",
+        genome_build="ROS_Cfam_1.0",
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+        gate=_instant_gate(),
+    )
+    return lambda: client.place("rs851828354")
+
+
 def _ld_pairs(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
     """RM331's Ensembl pairwise LD. A 400 naming a variation is an ANSWER (`LdAnswer.unknown`), so it is
     not what these cases drive; a 404 means the endpoint moved, which is could-not-ask."""
@@ -243,6 +262,16 @@ def _gwas(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], ob
     return lambda: client.association_pages("rs1801133")
 
 
+def _gwas_sumstats(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
+    """RM609's study-record read, the first request of every study and the one that gates its file.
+
+    The parent type, because a 200 that is not a study record is `SummaryStatsMismatch` (an answer
+    that cannot be read), while transport and status legs are the `SummaryStatsUnavailable` subclass.
+    """
+    client = SummaryStatsClient(gate=_instant_gate(), transport=httpx.MockTransport(handler))
+    return lambda: client.study("GCST90448601")
+
+
 def _europepmc(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
     """Europe PMC's `lookup`, joined to the roster by RM230 rather than exempted from it.
 
@@ -314,6 +343,7 @@ CLIENTS = [
     # parent is the exact assertion rather than a weakened one. `GwasNotFound` is the 404 arm, and
     # since v2 (RM354) only `follow` reads it as an answer; `GwasRetired` is the 410 arm.
     ("gwas", _gwas, GwasError),
+    ("gwas_sumstats", _gwas_sumstats, SummaryStatsError),
     # The parent, because one leg this file drives (a 200 HTML page) is an answer the client cannot
     # read rather than an unreachable source; the transport and status legs are the
     # `ClinVarGkmUnavailable` subclass, asserted in `test_clinvar_gkm.py`.
@@ -324,6 +354,9 @@ CLIENTS = [
     ("ld_pairs", _ld_pairs, LdError),
     # Could-not-ask on every leg, one type for every route (RM430's decision D).
     ("remote", _remote, SnapshotRouteUnavailable),
+    # The parent, for `ld_pairs`' reason: a 404 and a 200 that is not a record are not outages. The 5xx
+    # and transport legs are `EnsemblSpeciesUnavailable`, and only one 400 body is an answer (RM683).
+    ("ensembl_species", _ensembl_species, EnsemblSpeciesError),
 ]
 
 
@@ -332,6 +365,7 @@ _SHAPE_FAILURES: dict[str, type[Exception]] = {
     "pgs": pgs.PgsCatalogUnreachable,
     "litvar": LitvarError,
     "civic_api": CivicApiError,
+    "gwas_sumstats": SummaryStatsMismatch,
 }
 
 
@@ -543,8 +577,10 @@ RETIRED_IS_NAMED = {
     "civic_api": CivicApiRetired,
     "clinvar_gkm": ClinVarGkmRetired,
     "gwas": GwasRetired,
+    "gwas_sumstats": SummaryStatsRetired,
     # Under the one type every remote route raises (RM430), so a caller still writes one handler.
     "remote": SnapshotRouteRetired,
+    "ensembl_species": EnsemblSpeciesRetired,
 }
 
 #: A permanent 4xx answers the same on every attempt. 400 and 404 are here beside 410 because the
@@ -747,11 +783,13 @@ _WRONG_SHAPES = {
     "litvar": b"{}",
     "civic_api": b'{"data":{"evidenceItems":{"nodes":{"id":1955}}}}',
     "gwas": b'{"_embedded":{"associations":{}}}',
+    "gwas_sumstats": b'{"accession_id":"GCST90448601","terms_of_license":[]}',
     "clinvar_gkm": b"[]",
     "ld_pairs": b"{}",
     "remote": b"[]",
     "grch37": b"{}",
     "ensembl": b'{"mappings":[[]]}',
+    "ensembl_species": b'{"mappings":[[]]}',
     "pmc_bioc": b"{}",
     "pmc_converter": b'{"records":[[]]}',
     "clingen_allele": b'{"genomicAlleles":[[]]}',
@@ -1143,6 +1181,11 @@ _SHAPE_SITES = {
     "CivicApiError": {"civic_api.CivicApiClient._fetch_all", "civic_api.CivicApiClient._post"},
     "ClinVarGkmError": {"clinvar_gkm.parse_manifest", "clinvar_gkm._parse_index"},
     "LdError": {"ld_pairs.LdClient.release", "ld_pairs.LdClient.pairwise"},
+    "EnsemblSpeciesError": {
+        "ensembl_species.EnsemblSpeciesClient._object",
+        "ensembl_species.EnsemblSpeciesClient.served_assembly",
+        "ensembl_species.EnsemblSpeciesClient.placement",
+    },
     "EutilsError": {
         "eutils.EutilsClient._get",
         "eutils.EutilsClient.esummary_answers",
@@ -1186,6 +1229,7 @@ _SHAPE_SITES = {
         "pharmvar.parse_genomic_variant",
     },
     "StrchiveError": {"strchive.parse_locus"},
+    "SummaryStatsMismatch": {"gwas_sumstats.SummaryStatsClient._translated"},
     "return (None, None)": {"ensembl.EnsemblResolver._record_answer"},
     "return CrossrefWork(exists=None)": {
         "literature.CrossrefClient.work",
@@ -1205,6 +1249,7 @@ _SHAPE_SITES = {
         "literature._yes_no",
         "eutils.EutilsClient.db_build.probe",
         "ensembl.ensembl_data_release",
+        "ensembl_species.EnsemblSpeciesClient._base",
         "strchive._evidence_by_locus",
     },
     "continue": {

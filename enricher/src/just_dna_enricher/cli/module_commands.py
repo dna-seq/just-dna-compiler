@@ -8,7 +8,7 @@ import typer
 from just_dna_compiler.compiler import compile_module
 
 from just_dna_enricher.cli._shared import _mode, app
-from just_dna_enricher.cli.pass_commands import _decline_line
+from just_dna_enricher.cli.pass_commands import _decline_line, _left_unchanged, _species_line
 from just_dna_enricher.enrich import EnrichmentError, enrich
 from just_dna_enricher.frequencies import FrequencyEnrichmentError, enrich_frequencies
 from just_dna_enricher.gene_metrics import GeneMetricsEnrichmentError, enrich_gene_metrics
@@ -74,7 +74,9 @@ def enrich_and_compile(
             use_clinvar=use_clinvar,
             use_gnomad=use_gnomad,
         )
-        if enrichment.declined is not None:
+        if (species := _species_line(enrichment)) is not None:
+            typer.echo(species)
+        if _left_unchanged(enrichment):
             typer.echo(_decline_line(len(enrichment.unresolved)))
         withheld = [
             f"{score} {r.reason}" for score, r in enrichment.catalog_scores.items() if r.digest is None

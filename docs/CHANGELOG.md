@@ -107,6 +107,41 @@ of a compiler private as well as a read. It also checks each segment of the comp
 path in both `import` and `from … import`. The enricher already calls the public function, so
 the guard finds nothing today. Tests only.
 
+## 2026-12-24 — RM671: preprint PDF supplements are read, and a slow archive stops at a time limit (a minor, for 0.14)
+
+Europe PMC's preprint repository refuses every PDF asked for by name (`type=FILE`) with a 403, so the supplement
+search left each preprint's PDF supplement unread as `could not fetch`. It now reads a preprint supplement from the
+address the file listing gives for it, when that address is https on a Europe PMC host. It asks by name when that
+address redirects or refuses. A supplement download also has a wall-clock limit, its retries included
+(`EuropePmcClient.supplement_seconds`, 300 s by default). Past it the file is reported unread as `time limit`. A read
+may wait up to 120 s, because the archive route can take a minute to send its first byte. Two opt-in network tests (`JUST_DNA_NETWORK_TESTS=1`) check both routes against
+PMC10638443 and PPR1355706. Both passed live in each of five runs on 2026-12-24, taking 1.3 to 4.4 minutes.
+
+## 2026-12-24 — RM609: a pass fills each named study's summary statistics, nulls included (a minor, for 0.14)
+
+`just-dna-enricher gwas-summary-stats SPEC --study GCST…` writes `gwas_summary_stats.csv`: each named
+study's harmonised test of each module variant, a null result included. A study with a tabix index is
+read by byte ranges (GCST90448601: a 1.4 MB index and one 64 KB block per variant, against a 166 MB
+file), and one without is streamed, filtered and never kept, refused over `--max-stream-mb` (1,000 MB)
+before its first byte. Rows match by GRCh38 position from `resolution.csv` and the unordered allele pair,
+and keep the file's orientation and `hm_code`. The legacy layout is read from its `hm_*` columns. Each
+study that gives a row gets its own licence row, `gwas_catalog:<accession>` at the `gwas_effect` layer,
+from the live study record's `terms_of_license`; a record that cannot be read withholds the study. The
+pass is human and GRCh38 only. `producers.TABLES_AWAITING_A_PRODUCER` is now empty, and
+`licensing.record_table_sources` takes `source_terms`.
+
+## 2026-12-24 — RM683 part 1: an animal's rsIDs are placed through Ensembl's own species (a minor, for 0.14)
+
+A dog module's `enrich` declined every link and placed nothing. Where Ensembl serves the module's
+species on the module's own assembly (ROS_Cfam_1.0, F.catus_Fca126_mat1.0, ARS-UCD2.0, EquCab3.0,
+GRCm39 as probed today), `enrich` now asks `/variation/<species>/` for each rsID-only subject. It writes
+the placement under `source=ensembl-rest`, `authority=ensembl` and the module's build, plus the Ensembl
+licence row. The served assembly is asked on every run, and an older build such as CanFam3.1 is declined
+by name with nothing lifted. `--offline` reports the rsIDs as nobody-asked. An unreachable rsID, a record
+mapped on another assembly and an unreadable indel anchor each get no row and their own warning.
+`EnrichmentResult.species_link` says which of these happened. The compiler's fill is still GRCh38-bound,
+so it does not yet apply these rows. OMIA, EVA's files, MGI and Animal QTLdb are 0.16.
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the
