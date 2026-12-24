@@ -3327,6 +3327,14 @@ behaviour change that a typing pass may not make (slice 3's brief, item 3). The 
 the builder's `_score_text` on both routes, narrow the field back to `str | None`, and add a test that the live and
 snapshot routes give equal recommendations for one gene-drug pair from a recorded CPIC response.
 
+**Built (2026-12-23, on the `0.14` branch).** The live client and snapshot builder now call
+`cpic.recommendation_score` to select and trim the requested gene's score.
+`CpicRecommendation.activity_score` is `str | None` again. The two routes agree on inequalities,
+`n/a` and missing or blank scores. The single-gene phenotype filter, snapshot layout and drafted
+cells are unchanged.
+
+**Residuals** none
+
 ## RM643 — `placement.locus_key` stringifies a missing cell, so an absent `ref` or `alts` and the literal text `None` are one key
 
 **Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: internal keys only; any patch, never holding one, since no cell can spell `None` past validation) · proposed (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`placement.locus_key` and its callers in `placement`, `prs_supplement_draft`, `enrich.orchestration`) · *related* RM544

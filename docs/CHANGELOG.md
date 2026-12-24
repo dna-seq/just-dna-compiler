@@ -52,6 +52,13 @@ check compares the counts after recompilation, including their absence. The
 `nothing_to_check`. The verification signature covers a reported count, including zero.
 Older records keep their signatures.
 
+## 2026-12-23 — RM642: live CPIC recommendations give one gene's activity score as text (a minor, for 0.14)
+
+`CpicClient.recommendations` used to return CPIC's whole score map in
+`CpicRecommendation.activity_score`. It now returns the requested gene's score as `str | None`,
+just like the snapshot client. Both preserve `≥3.0` and `n/a` and return `None` for a blank or
+missing score. Snapshot files and drafted rows are unchanged.
+
 ## 2026-12-23 — RM647: dbSNP history declares how both tables compare rsIDs (a minor, for 0.14)
 
 The registry can read the same `KEY_COMPARES` entry the local reader uses for each of
