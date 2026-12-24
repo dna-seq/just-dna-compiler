@@ -58,7 +58,7 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
 - **Landed on 2026-12-24:** 014-rm647 on 0.14 (20068926); the 0.13.1 cut (12949e7a) and RM676 (0da99964) on main.
   Filed on main: RM668, RM670, RM671, RM673, RM674, RM677.
 - **Sized by the pm:** RM661, RM664 → 0.13.1; RM665, RM668, RM669 → 0.14; RM660 → 0.16. S258 is on desk #972, correspondence's.
-- **Published:** 0.13.0 (2026-12-23) and 0.13.1 (2026-12-24), all three. Kit pin v0.1.409. Daily line posted 2026-12-24 02:40 UTC; the next is
+- **Published:** 0.13.0 (2026-12-23) and 0.13.1 (2026-12-24), all three. Kit pin v0.1.411. Daily line posted 2026-12-24 02:40 UTC; the next is
   owed at the first turn after 2026-12-25 00:00 UTC.
 - **Cache base** at `/just-dna-cache`. Never wait, gate or relaunch on machine load (the person, 2026-12-23).
 
