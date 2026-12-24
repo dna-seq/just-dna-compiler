@@ -28,6 +28,10 @@ tests then test and build fixes in parallel, rinse repeat". Full forward: build 
   c58306b2), with seams for the unmerged RM607 (rm608) and RM669 (rm266) the lead wires at merge. RM378 merges only
   after the pm reads its code table (`014-rm378/data/interim/rm378-code-table.md`). RM607, RM555, RM669 (Codex, briefed
   from their entries before PT2): their PT2 differences are built on their own branches at review (PT2 §§ 1, 4, 5).
+- **Reviews (Opus, each builds the PT2 differences on its branch):** RM679, RM669 (§ 5), RM677, RM607 (§ 1), RM555 (§ 4);
+  RM671's live fix (article route green live; preprint route red "could not fetch", 28 min). **New 0.14 items building
+  (Opus):** RM683 part 1 (animal rsIDs through Ensembl's own species, newest build only; does not hold the cut) and
+  RM684 (the `fully_resolved` line's words), both sized by the pm in 654779731 before their entries said so.
 - (Older line, kept for the facts:) **Wave 2 after wave 1 merges, briefed from the pm's PROPOSAL_0_14_PT2** (the person: "make a proposal for all unbuilt
   features into 0.14"; on main within the hour of 18:00): RM266 (after RM669; pairwise site compare, never expand),
   RM608 (after RM607; drafts variants.csv stubs, runs RM607's pass), RM609's pass (tabix range reads, stream fallback),
