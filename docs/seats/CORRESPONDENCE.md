@@ -54,6 +54,7 @@ them. **A consumer is added or removed by changing this list, never by a message
 | just-dna-registry | `just-dna-registry/correspondence` |
 | just-module-creator | `just-module-creator/liaison` |
 | just-dna-lite | its own `correspondence` (another organisation: through the embassy) and, once seated, ours, `correspondence-winternewt`; send to both, and the first `_I<n>` claim wins any item they raise. Until either is seated, an uncommitted note in its tree |
+| longevity-loci | `longevity-loci/liaison` (another organisation: through the embassy, by `desk-winternewt/secretary`). On [desk #925](https://github.com/fogbank-isles/desk/issues/925)'s default (add it) until the person answers; missed at the 0.14 preview's first send and sent late, 2026-12-24 |
 
 The duty `upstream-preview` is **off** here: no upstream of the compiler (ga4gh.vrs, polars, duckdb, polars-bio, the
 data sources) writes an integration note. Agreed: nothing checks it.
