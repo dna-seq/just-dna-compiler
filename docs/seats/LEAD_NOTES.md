@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 02:34 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 02:57 UTC; previously 2026-12-23 23:46 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -12,18 +12,20 @@ in `data/interim/items014/item-<rm>-rN.md`. A round's brief: `head -85` of the w
 the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-file data/interim/codex-out/014-<rm>-rN`.
 
 - **Per item, what is next:**
-  - **014-rm652** (r3 17eccaf6, r4, origin/0.14 merged 83317233, **re-verify committed raw 7ce00525**: all 19 examples
-    `enrich`+`close` exit 0, logs `data/interim/rm652-reverify/`). Next: read the example diffs against review r2 item 3
-    (the 47 runs with subjects and the 3 findings back, or shown cleared; sidecar moves are a refresh, say so); drop the
-    synthetic record in `compiler/tests/test_warning_codes.py`; then one Opus review of r3+r4+A. Merge the three RM652
-    CHANGELOG entries into one at landing. The script is `data/interim/rm652-reverify.sh`.
-  - **014-rm667** (r3 6751aec3): Opus review of r2+r3 running → `review-014-rm667-r2.md`; lands after rm652.
-  - **014-rm533** (r3 b8bf9da4): Opus review of r2+r3 running → `review-014-rm533-r2.md`. The pm (654538822): ship if
-    the review reproduces 82 rows at 18 rsIDs; the 9 unplaced sites stay skipped and do not hold the cut.
+  - **014-rm652** (re-verify 7ce00525): read 2026-12-24 02:58 UTC. Records back: 64 runs with subjects (47 before), the
+    3 old findings back plus 15 new `dataset_currency` ones (sources released since); resolution moves are a refresh
+    (0.14's `source_loci` column, `rsid_status` filled online). `test_verification_record` green (44). Synthetic record
+    dropped from `compiler/tests/test_warning_codes.py` (uncommitted until its test is green). Next: one Opus review of
+    r3+r4+A. Merge the three RM652 CHANGELOG entries into one at landing.
+  - **014-rm667** r4 Codex running (`items014/item-rm667-r4.md`: J model key set, L, K fail-closed + N, M keep cap, P,
+    Q, O withdrawn); review r2 is `review-014-rm667-r2.md`. Lands after rm652.
+  - **014-rm533** r4 Codex running (`items014/item-rm533-r4.md`: A no witness row, B → RM673 + known issue, C 4 of 13
+    reworded → RM674, D rs56392308, E witness flags, G-I). The pm asked (654543445, wait:) whether RM673 ships with
+    RM533 in 0.14; default: after.
   - **014-rm609** (r2 5d5c014a, raw, unread): read the diff against `item-rm609-r2.md`, then an Opus check (r1's review
     is `review-014-rm609-r1.md`).
-  - **014-rm496** (r3 committed): the lead's whole `enricher/tests`+`schema/tests` run → `check-014-rm496-r3.txt`
-    (it may have died with the reset: if the file ends without a pytest summary line, rerun it). Green → acceptance queue.
+  - **014-rm496** (r3 committed): the lead's whole `enricher/tests`+`schema/tests` run → `check-014-rm496-r3.txt`,
+    alive at 02:40 UTC (pgid 836495). Green → acceptance queue.
   - **014-rm668** (r2 433559be, touched tests green): acceptance queue, with rm658, once main is merged into 0.14.
   - **014-rm625** (r2 7f9bee1a, green): acceptance queue.
   - **RM672** (on main, ce4581f0; the pm's direction f27d01d2: both readers look at `expression.SOURCE_LAYER` first, then
@@ -56,13 +58,14 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   first. Brief: `codex-build.sh prepare NAME origin/0.14`, `brief WT ITEM CLASS=minor RELEASE=0.14 BRANCH=0.14
   PARALLEL=N DATE=$(date -u +%F) ROADMAP=docs/ROADMAP.md`, `run WT WT/data/interim/brief.md data/interim/codex-out/NAME`.
   A round's brief: `head -85` of the item's brief.md (the preamble) plus the round's item file.
-- **Landed this session:** 014-rm647 on 0.14 (20068926). Filed on main: RM668 (3746c978), RM670, RM671 (f9e674ae).
+- **Landed this session:** 014-rm647 on 0.14 (20068926). Filed on main: RM668 (3746c978), RM670, RM671 (f9e674ae), RM673,
+  RM674 (0665509f).
 - **Sized by the pm:** RM661, RM664 → 0.13.1; RM665, RM668, RM669 → 0.14; RM660 → 0.16. S258 is on desk #972, correspondence's.
 - **The 0.13.1 cut owes:** INTEGRATION_0_13's 0.13.1 section; RM657's sweep note; plan hygiene (RM577-579, RM585,
   RM590-592's patch half, RM595-597, RM614, RM617-619, RM621-623, RM627, RM629, RM631 shipped in 0.12.x but open in
   ROADMAP.md: move each to ROADMAP_HISTORY with the 0.13.1 ones). Waits on 0131-compiler, 0131-clients, 0131-patches.
-- **Published:** 0.13.0 (2026-12-23), all three. Kit pin v0.1.409. Daily line posted 2026-12-23 23:0x UTC; the next is
-  owed at the first turn after 2026-12-24 00:00 UTC, naming RM647 landed and RM661/RM664 ready.
+- **Published:** 0.13.0 (2026-12-23), all three. Kit pin v0.1.409. Daily line posted 2026-12-24 02:40 UTC; the next is
+  owed at the first turn after 2026-12-25 00:00 UTC.
 - **Cache base** at `/just-dna-cache`. Never wait, gate or relaunch on machine load (the person, 2026-12-23).
 
 ## How a patch is cut
