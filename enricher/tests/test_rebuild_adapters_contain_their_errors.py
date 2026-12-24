@@ -26,6 +26,7 @@ from just_dna_enricher import (
     dbsnp_history_build,
     drug_labels_build,
     ensembl_rsid_index_build,
+    gtex_eqtl_build,
     ipd_imgt_hla_build,
     mane_build,
     mitomap,
@@ -78,6 +79,11 @@ _FAILURES: dict[str, list[tuple[object, str, Exception]]] = {
     "clinvar_gkm": [
         (clinvar_gkm_build, "download_and_build", clinvar_gkm.ClinVarGkmUnavailable("R2 answered 503")),
         (clinvar_gkm_build, "download_and_build", clinvar_gkm.ClinVarGkmMismatch("x")),
+    ],
+    "gtex_eqtl": [
+        (gtex_eqtl_build, "build_snapshot", gtex_eqtl_build.GtexEqtlUnavailable("missing input")),
+        (gtex_eqtl_build, "build_snapshot", gtex_eqtl_build.GtexEqtlError("invalid input")),
+        (gtex_eqtl_build, "build_snapshot", OSError("local write failed")),
     ],
     "opentargets": [(opentargets_build, "download_release", opentargets_build.OpenTargetsUnavailable("x"))],
     "ensembl_rsid_index": [

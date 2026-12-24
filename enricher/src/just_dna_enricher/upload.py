@@ -138,6 +138,8 @@ DEFAULT_CONSTRAINT_REPO_ID = SNAPSHOT_REPO_IDS["constraint"]
 DEFAULT_CLINPGX_REPO_ID = SNAPSHOT_REPO_IDS["clinpgx"]
 #: Published repository for the dbSNP history lane.
 DEFAULT_DBSNP_HISTORY_REPO_ID = SNAPSHOT_REPO_IDS["dbsnp_history"]
+#: Publication target for the GTEx v8 snapshot.
+DEFAULT_GTEX_EQTL_REPO_ID = SNAPSHOT_REPO_IDS["gtex_eqtl"]
 DEFAULT_CPIC_REPO_ID = SNAPSHOT_REPO_IDS["cpic"]
 #: CIViC's snapshot repo (RM152/RM153). CC0 content, so unlike PubMind's there is nothing to refuse
 #: and unlike PharmVar's nothing to withhold — the only reason none exists yet is that nobody has run

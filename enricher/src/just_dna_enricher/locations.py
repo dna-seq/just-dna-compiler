@@ -371,6 +371,7 @@ SNAPSHOT_REPO_IDS: dict[str, str] = {
     "mitomap": "just-dna-seq/mitomap",
     "alphagenome_avi": "just-dna-seq/alphagenome_avi",
     "clinvar_gkm": "just-dna-seq/clinvar_gkm",
+    "gtex_eqtl": "just-dna-seq/gtex_eqtl",
     "opentargets": "just-dna-seq/opentargets",
 }
 
@@ -1296,6 +1297,103 @@ def resolve_pubmind_reference(
 def default_mane_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     """The `<base>/mane` directory — operator-built only (see `MANE_SUBDIR`)."""
     return _cache_dir(MANE_SUBDIR, load_dotenv_file=load_dotenv_file)
+
+
+#: Directory of the GTEx v8 single-tissue cis-eQTL snapshot.
+GTEX_EQTL_SUBDIR = "gtex_eqtl"
+#: Explicit path override for the GTEx snapshot.
+GTEX_EQTL_CACHE_VAR = "JUST_DNA_GTEX_EQTL_CACHE"
+#: Both member families of the pinned v8 tar must cover this roster (RM555 tar header probe).
+GTEX_EQTL_TISSUES: frozenset[str] = frozenset(
+    {
+        "Adipose_Subcutaneous",
+        "Adipose_Visceral_Omentum",
+        "Adrenal_Gland",
+        "Artery_Aorta",
+        "Artery_Coronary",
+        "Artery_Tibial",
+        "Brain_Amygdala",
+        "Brain_Anterior_cingulate_cortex_BA24",
+        "Brain_Caudate_basal_ganglia",
+        "Brain_Cerebellar_Hemisphere",
+        "Brain_Cerebellum",
+        "Brain_Cortex",
+        "Brain_Frontal_Cortex_BA9",
+        "Brain_Hippocampus",
+        "Brain_Hypothalamus",
+        "Brain_Nucleus_accumbens_basal_ganglia",
+        "Brain_Putamen_basal_ganglia",
+        "Brain_Spinal_cord_cervical_c-1",
+        "Brain_Substantia_nigra",
+        "Breast_Mammary_Tissue",
+        "Cells_Cultured_fibroblasts",
+        "Cells_EBV-transformed_lymphocytes",
+        "Colon_Sigmoid",
+        "Colon_Transverse",
+        "Esophagus_Gastroesophageal_Junction",
+        "Esophagus_Mucosa",
+        "Esophagus_Muscularis",
+        "Heart_Atrial_Appendage",
+        "Heart_Left_Ventricle",
+        "Kidney_Cortex",
+        "Liver",
+        "Lung",
+        "Minor_Salivary_Gland",
+        "Muscle_Skeletal",
+        "Nerve_Tibial",
+        "Ovary",
+        "Pancreas",
+        "Pituitary",
+        "Prostate",
+        "Skin_Not_Sun_Exposed_Suprapubic",
+        "Skin_Sun_Exposed_Lower_leg",
+        "Small_Intestine_Terminal_Ileum",
+        "Spleen",
+        "Stomach",
+        "Testis",
+        "Thyroid",
+        "Uterus",
+        "Vagina",
+        "Whole_Blood",
+    }
+)
+#: Every significant variant–gene pair of the 49 tissues: `chrom, start, ref, alt, gene_id, gene_symbol, tissue,
+#: slope, slope_se, pval_nominal`, the slope on GTEx's ALT (PROPOSAL_0_14_PT2 § 4).
+GTEX_EQTL_SIGNIFICANT = "significant.parquet"
+#: Every gene each tissue tested: `gene_id, tissue, chrom, tss`.
+GTEX_EQTL_TESTED_GENES = "tested_genes.parquet"
+#: The MAF ≥ 0.01 variant list GTEx v8 tested from: `chrom, start, ref, alt`.
+GTEX_EQTL_TESTED_VARIANTS = "tested_variants.parquet"
+#: The lane's three files under `data/`, in installation order.
+GTEX_EQTL_FILES = (GTEX_EQTL_SIGNIFICANT, GTEX_EQTL_TESTED_GENES, GTEX_EQTL_TESTED_VARIANTS)
+#: GTEx v8's cis window: a listed variant within this many bases of a tested gene's TSS, inclusive, was tested.
+GTEX_EQTL_WINDOW = 1_000_000
+
+
+def default_gtex_eqtl_cache_dir(*, load_dotenv_file: bool = True) -> Path:
+    """The GTEx lane under the shared cache base."""
+    return _cache_dir(GTEX_EQTL_SUBDIR, load_dotenv_file=load_dotenv_file)
+
+
+@LaneResolver
+def resolve_gtex_eqtl_reference(
+    gtex_eqtl_cache: str | Path | None = None, *, load_dotenv_file: bool = True
+) -> Path | None:
+    """Require both tested-set inputs, the positives, the notice and a completed build."""
+    root = _resolve_parquet_cache(
+        gtex_eqtl_cache,
+        GTEX_EQTL_CACHE_VAR,
+        default_gtex_eqtl_cache_dir(load_dotenv_file=load_dotenv_file),
+        load_dotenv_file=load_dotenv_file,
+    )
+    if root is None:
+        return None
+    payload = [root / SNAPSHOT_DATA_DIRNAME / name for name in GTEX_EQTL_FILES]
+    if all(
+        readable_file(path) for path in [*payload, root / SNAPSHOT_LICENSE_FILENAME, root / RELEASE_FILENAME]
+    ):
+        return root
+    return None
 
 
 def default_opentargets_cache_dir(*, load_dotenv_file: bool = True) -> Path:

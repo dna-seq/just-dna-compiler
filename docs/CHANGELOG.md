@@ -41,6 +41,18 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM555: a consumer can ask which gene's expression a variant moves, per tissue, or learn it was tested and moves none (a minor, for 0.14)
+
+The enricher has a `gtex_eqtl` lane built from GTEx release 8. `gtex_eqtl.lookup_eqtl` takes one placed
+GRCh38 allele, optionally a gene and a tissue, and answers `significant` (the significant pairs, each slope
+on GTEx's alternate allele, which the answer names), `tested_null` (tested in reach of a gene, nothing
+significant) or `untested`. With no gene or tissue named it returns the significant rows and the number of
+tested pairs, never a row per null. A lane that cannot be read raises `GtexEqtlReferenceError` rather than
+answering `untested`. The build reproduces GTEx's own `num_var` for every gene and tissue before it writes,
+and refuses otherwise. GTEx states no named licence: commercial use is unknown and warns, and the snapshot
+carries the required acknowledgement and the notice that v8 is not GTEx's most current data. The lane is
+not yet published; the whole build and the upload are the lead's, after the pm's sign-off.
+
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
 The species check now reports `genome_bild (did you mean genome_build?)`. It suggests the

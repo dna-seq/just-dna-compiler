@@ -75,8 +75,8 @@ checks the requested score's digest. There is no bulk pull record for `cache ver
 
 ## The two routes to publishing, and the trap between them
 
-`cache rebuild --publish` walks lanes **that have a `rebuild` adapter**. That is eleven of the twelve
-publishable lanes, so it reads like the universal route and is not.
+`cache rebuild --publish` walks lanes **that have a `rebuild` adapter**. That is every publishable lane
+but one, so it reads like the universal route and is not.
 
 **A lane can be publishable without being rebuildable.** `alphagenome_avi` is: its source is 88.5 GB
 behind a sign-in whose eligibility clause bars classes of holder, so there is nothing for an

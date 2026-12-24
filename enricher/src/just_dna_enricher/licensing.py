@@ -468,6 +468,25 @@ GWAS_CATALOG_TERMS = SourceTerms(
 )
 
 
+#: GTEx Portal terms (RM555, D19), read whole from the portal's bundle (`/license`, `app.c5f9f113.js`) on 2026-12-15
+#: by the probe (`probes/RM555_EQTL_LANES.md` §b.1) and again on 2026-12-24, unchanged. The page calls itself a licence
+#: but names none, so `license` is `None`. Commercial use is neither granted nor forbidden in words: unknown, so it
+#: warns and never gates (`@no-named-licence`). Redistribution is documented, on one condition, that a redistributor
+#: keeping a release other than the most current says so conspicuously; `notice` carries that sentence. The
+#: acknowledgement is GTEx's fixed sentence, using its "the GTEx Portal on MM/DD/YY" limb (the dbGaP limb is "and/or");
+#: a download fills the date. No share-alike clause exists, so that axis stays unstated.
+GTEX_EQTL_TERMS = SourceTerms(
+    source="gtex_eqtl",
+    license_url="https://gtexportal.org/home/license",
+    attribution="The data used for the analyses described in this manuscript were obtained from: "
+    "the GTEx Portal on MM/DD/YY.",
+    notice="GTEx v8 does not reflect the most current/accurate data available from the GTEx Portal. "
+    "Display this notice and the dated acknowledgement conspicuously. Do not imply GTEx Portal "
+    "endorsement. Commercial use is unknown.",
+    redistribution=True,
+)
+
+
 # Open Targets Platform (RM333), decided by the maintainer 2026-11-04: build under Open Targets' own
 # terms plus its notice. The release is **marked** CC0 1.0 (the licence page and the croissant's only
 # `license` key, both read 2026-11-04), so the three permission axes are each a documented `True`. The
@@ -1035,6 +1054,7 @@ TERMS_BY_SOURCE: dict[str, SourceTerms] = {
         MITOMAP_TERMS,
         ALPHAGENOME_AVI_TERMS,
         ALPHAGENOME_ATLAS_TERMS,
+        GTEX_EQTL_TERMS,
         OPENTARGETS_TERMS,
     )
 }
