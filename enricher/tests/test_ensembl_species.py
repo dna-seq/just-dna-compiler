@@ -38,25 +38,31 @@ _SERVED = {
 }
 
 #: The FGF5 Cys95Phe allele (the s12 dog proof module), as `/variation/canis_lupus_familiaris/` served it.
-_FGF5 = {
-    "name": "rs851828354",
-    "source": "Short variant data imported from EVA",
-    "synonyms": [],
-    "mappings": [
-        {
-            "coord_system": "primary_assembly",
-            "assembly_name": "ROS_Cfam_1.0",
-            "allele_string": "G/T",
-            "strand": 1,
-            "start": 4533621,
-            "end": 4533621,
-            "seq_region_name": "32",
-        }
-    ],
+_FGF5_MAPPING: dict[str, object] = {
+    "coord_system": "primary_assembly",
+    "assembly_name": "ROS_Cfam_1.0",
+    "allele_string": "G/T",
+    "strand": 1,
+    "start": 4533621,
+    "end": 4533621,
+    "seq_region_name": "32",
 }
 
+
+def _fgf5(*mappings: dict[str, object]) -> dict[str, object]:
+    """The FGF5 record, with these mappings in place of its own when any are given."""
+    return {
+        "name": "rs851828354",
+        "source": "Short variant data imported from EVA",
+        "synonyms": [],
+        "mappings": list(mappings) or [_FGF5_MAPPING],
+    }
+
+
+_FGF5 = _fgf5()
+
 #: A mouse insertion, REST's one-sided spelling at an interbase start (`start = end + 1`).
-_INSERTION = {
+_INSERTION: dict[str, object] = {
     "name": "rs3389636921",
     "synonyms": [],
     "mappings": [
@@ -303,13 +309,42 @@ def test_a_400_that_names_no_absence_is_not_an_absence(
 def test_a_mapping_on_another_assembly_is_withheld_never_absent(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    moved = {**_FGF5, "mappings": [{**_FGF5["mappings"][0], "assembly_name": "ROS_Cfam_2.0"}]}  # type: ignore[dict-item]
+    moved = _fgf5({**_FGF5_MAPPING, "assembly_name": "ROS_Cfam_2.0"})
     _install(monkeypatch, _ensembl({"rs851828354": moved}))
     spec = _spec(tmp_path)
     result = enrich(spec)
     assert _resolution(spec) == []
     assert result.unresolved == ["rs851828354"] and not result.unreachable_rsids
     assert "mapped on ROS_Cfam_2.0 only" in caplog.text and "with no placement on" in caplog.text
+
+
+def test_a_malformed_foreign_mapping_does_not_cost_the_modules_own_locus(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    foreign: dict[str, object] = {
+        "assembly_name": "CanFam3.1",
+        "start": None,
+        "allele_string": None,
+        "seq_region_name": None,
+    }
+    record = _fgf5(_FGF5_MAPPING, foreign)
+    _install(monkeypatch, _ensembl({"rs851828354": record}))
+    spec = _spec(tmp_path)
+    result = enrich(spec)
+    assert not result.unreachable_rsids
+    assert [(r.chrom, r.start) for r in _resolution(spec)] == [("32", 4533621)]
+
+
+def test_a_scaffold_only_mapping_is_withheld_not_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Unlike the human REST reader (RM400), a placement on a contig the table does not name is a real
+    # placement this format cannot hold, not Ensembl saying the species lacks the rsID.
+    scaffold = _fgf5({**_FGF5_MAPPING, "seq_region_name": "JAAHUQ010000123.1"})
+    _install(monkeypatch, _ensembl({"rs851828354": scaffold}))
+    spec = _spec(tmp_path)
+    result = enrich(spec)
+    assert _resolution(spec) == [] and result.unresolved == ["rs851828354"]
 
 
 def test_a_one_sided_insertion_is_anchored_on_the_assemblys_own_base(

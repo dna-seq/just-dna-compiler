@@ -476,7 +476,10 @@ Probed on 2026-12-24 (Ensembl 116):
   commit. Only a 400 whose body reads `<rsid> not found for <species>` is the answered absence, a
   `not_found` row. Every other outcome writes no row. A transport failure, 5xx, 429 or any other 400
   goes to `unreachable_rsids`. A record mapped only on another assembly, on a contig the table does not
-  name, or on the reverse strand is withheld with its reason in one warning. A one-sided indel is
+  name, or on the reverse strand is withheld with its reason in one warning. This departs from the human
+  REST reader on purpose: RM400 writes an off-primary-only GRCh38 answer as `not_found`, while here a
+  mapping on an unplaced scaffold is a real placement the format cannot hold, not an absence, so the
+  subject stays unanswered and a later run asks again. A one-sided indel is
   anchored by one base from `/sequence/region/<species>/…?coord_system_version=<build>`, and the base is
   kept only when the reply's `id` names the module's assembly: Ensembl answers a version it does not
   serve from the one it does, with no error. An unreadable anchor goes to `unanchored_rsids`. Loci the

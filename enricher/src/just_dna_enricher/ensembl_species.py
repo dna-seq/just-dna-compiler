@@ -342,6 +342,10 @@ class EnsemblSpeciesClient:
             assembly = _json_text(
                 mapping.get("assembly_name"), expected="mapping assembly_name", nullable=False
             )
+            if assembly != self.genome_build:
+                # Read nothing else of a foreign mapping: its shape cannot cost the module's own locus.
+                other.add(assembly)
+                continue
             alleles = _json_text(
                 mapping.get("allele_string"), expected="mapping allele_string", nullable=False
             )
@@ -350,9 +354,6 @@ class EnsemblSpeciesClient:
             )
             start = _json_number(mapping.get("start"), expected="mapping start", integer=True, nullable=False)
             strand = _json_number(mapping.get("strand"), expected="mapping strand", integer=True)
-            if assembly != self.genome_build:
-                other.add(assembly)
-                continue
             chrom = fold_chrom(region)
             if chrom is None or chrom not in contigs:
                 off_contig += 1
