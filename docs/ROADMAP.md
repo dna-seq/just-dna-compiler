@@ -3959,7 +3959,7 @@ card-shaped call equal to `module_species` over every `source` member.
 
 ## RM680 — a consumer scoring a bound model must replay its overrides by hand: the effective terms are built only by the compiler's private `_effective_terms`
 
-**Severity** low · **Status** open — **a minor, proposed** (S265, just-prs's lead, 2026-12-24, at v0.13.1; the pm sizes) · **Owner** format (a public replay), compiler (`catalog_scores` calls it) · *related* `@dont-discard-computed`, `@fieldnames-from-model`, RM542
+**Severity** low · **Status** open — **a minor, decided: 0.15, candidate 1** (sized by the pm 2026-12-24: decided work with a new public name; just-prs has a replay of its own gated on the signature, so nothing waits and 0.14's cut is not held; S265, just-prs's lead, 2026-12-24, at v0.13.1) · **Owner** format (a public replay), compiler (`catalog_scores` calls it) · *related* `@dont-discard-computed`, `@fieldnames-from-model`, RM542
 
 **What is missing.** A bound identity score (`catalog_score_terms.csv` plus authored overrides in `model_terms.csv`) is
 published as its base terms, its overrides and `BoundScore.effective_signature`, a `fact_signature` over the terms the
@@ -3988,7 +3988,7 @@ five overrides; it drops its replay once this ships.
 
 ## RM681 — no reference example carries a bound model with overrides or a `score_references` table, and no compiled module is published as test data
 
-**Severity** low · **Status** open — **a patch, proposed** (S265, just-prs's lead, 2026-12-24, at v0.13.1; the pm sizes) · **Owner** docs and reference examples, the release step · *related* RM542, `@probe-becomes-example`
+**Severity** low · **Status** open — **a patch, decided: the next patch after 0.13.2, candidate 2** (sized by the pm 2026-12-24: the two examples, no release asset; a consumer compiles them from the tag, as just-prs already does with two others, and an archive would put one more artifact to build and verify on every cut; S265, just-prs's lead, 2026-12-24, at v0.13.1) · **Owner** docs and reference examples, the release step · *related* RM542, `@probe-becomes-example`
 
 **What was asked.** just-prs's module reader needs real compiled modules in its tests: hirisplex and metaprs_cad, a
 bound model whose overrides make it differ from the Catalog (`catalog_identical` false), and one carrying
