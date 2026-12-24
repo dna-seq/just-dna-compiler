@@ -466,6 +466,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `producers` | **0.7**: which pass fills each machine-produced table, from which source, checking what — the derived counterpart to `drafting.DRAFT_PROVIDERS`, and what lets the docs site's per-table reference name a writer instead of hand-keeping one | `licensing` |
 | `catalog_terms` | Reads the harmonized scoring file for a bound PGS model, stages its rows and compares the author’s fingerprint. | PGS client, format `scoring_digest` |
 | `pgs` | **0.7** (RM163): the PGS Catalog REST client, its release record, and the per-score shape `identifiers` compares against | `httpx`, `tenacity` |
+| `pgs_mirror` | **0.14** (RM551): the read-only Hub client for just-prs's `pgs-catalog` mirror, asked only when the Catalog is unreachable (`PgsCatalogUnreachable`) | `httpx`, `tenacity`, `huggingface-hub` |
 | `licensing` | per-source terms + the declared-use gate; emits `SourceRow` | format `SourceRow` |
 | `clingen` | ClinGen dosage sensitivity → `gene_metrics.csv` rows (CC0, so a module stays sellable) | `httpx`, format |
 | `gene_validity` | RM24: curated gene–disease assertions → `gene_validity.csv` (ClinGen expert panels, GenCC's aggregate; both CC0) | `httpx`, format |
@@ -8080,7 +8081,8 @@ caller and `except` order never matters. RM310 was the list shape failing: `cach
 | `eutils` | `EutilsError` | `EutilsRateLimitedError`, `EutilsRetired` |
 | `gene_spans` | `GeneSpanError` | — |
 | `gnomad` | `GnomadError` | `RateLimitedError`, `GnomadRetired` |
-| `pgs` | `PgsCatalogError` | `PgsCatalogUnavailable`, `PgsCatalogRetired` (under the one before it) |
+| `pgs` | `PgsCatalogError` | `PgsCatalogUnavailable`, then under it `PgsCatalogRetired` and `PgsCatalogUnreachable` (no usable reply or a transport outage, the one failure that permits the mirror, RM551) |
+| `pgs_mirror` | `PgsCatalogError` (the `pgs` base, so one handler catches either source) | `PgsMirrorUnavailable`, `PgsMirrorRetired` (under the one before it) |
 | `pharmvar` | `PharmVarError` | `PharmVarRetired` |
 | `remote` | `SnapshotRouteUnavailable` | `SnapshotRouteRetired` (a route answered 410; RM430's one type for every remote route, the 410 named under it) |
 
