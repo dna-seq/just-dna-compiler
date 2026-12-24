@@ -17,9 +17,10 @@ from just_dna_enricher import literature
 from just_dna_enricher.literature import DEFAULT_SUPPLEMENT_MAX_BYTES, ArticleText, EuropePmcClient
 from just_dna_format.spec import PMID_NONE, StudyRow
 
-#: The live limit for these tests, well under the pass's default: the chosen supplements are small,
-#: so a download nearing it means the route has slowed down, and the test should say so in minutes.
-_SECONDS = 120.0
+#: The live limit for these tests, under the pass's default: the chosen supplements are small, but
+#: PMC10638443's archive took 26 to 34 s to its first byte and about 65 s in all on 2026-12-24, so
+#: this leaves it room to be slow that day again while a stalled route still fails in minutes.
+_SECONDS = 240.0
 
 
 @dataclass
@@ -120,7 +121,7 @@ def test_live_preprint_supplement_files() -> None:
     """PPR1355706 (doi 10.64898/2026.10.30.763114, cc by): its listing names one small supplement,
     `EMS222053-supplement-Appendix.pdf`. It is the preprint the first live run of this test failed
     on (2026-12-24): the repository's `type=FILE` request answers 403 "PDF link has expired or is
-    invalid" for every PDF, 13 of 13 sampled that day, while the listing's own `url` serves it. So
+    invalid" for every PDF, 11 of 11 sampled that day, while the listing's own `url` serves it. So
     the pass must take each PDF from its listed address. PPR1129025's listed Word file then checks
     that the request by name still answers, for a listing that names no address.
     """

@@ -1,5 +1,6 @@
 """RM496. Recorded article responses with in-memory files at Europe PMC's supplement route."""
 
+import logging
 import multiprocessing
 from collections.abc import Callable, Iterator
 from functools import partial
@@ -338,7 +339,7 @@ _PDF_REFUSED = {"error": "PDF link has expired or is invalid"}
 )
 def test_a_preprint_pdf_is_read_from_its_listed_address(tmp_path: Path, address: str | None) -> None:
     """RM671, measured live on 2026-12-24: the repository's `type=FILE` request answered 403 with
-    `_PDF_REFUSED` for all 13 PDF supplements sampled and served every other type, while each
+    `_PDF_REFUSED` for all 11 PDF supplements sampled and served all 14 of other types, while each
     listing's own `url` served the same PDF. Only an https address on a Europe PMC host is followed.
     """
     files = [dict(entry) for entry in _REPO_METADATA["files"]]
@@ -376,6 +377,65 @@ def test_a_preprint_pdf_is_read_from_its_listed_address(tmp_path: Path, address:
         assert asked == ["by name"]
         assert citation.quote_source == "fulltext" and citation.quotes_found == 0
         assert "could not fetch" in result.coverage and "appendix.pdf" in result.coverage
+
+
+@pytest.mark.parametrize("reply", ["refused", "redirected", "outage"])
+def test_a_listed_address_that_does_not_serve_falls_back_to_the_name(
+    tmp_path: Path, reply: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A refusal (4xx) or a redirect from the listed address is answered-and-rejected, so the
+    request by name is asked next; a redirect is never followed, since it could leave Europe PMC.
+    An outage (5xx, after its retries) is not a refusal and withholds without the second request."""
+    files = [dict(entry) for entry in _REPO_METADATA["files"]]
+    entry = next(f for f in files if f["type"] == "supplement")
+    entry.update(filename="table.tsv", mimeType="text/tab-separated-values")
+    entry["url"] = "https://plus.europepmc.org/download/0b5e.tsv"
+    asked: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/search"):
+            return httpx.Response(200, json=_DOI_SEARCH[_PREPRINT])
+        if request.url.host == "plus.europepmc.org":
+            asked.append("listed")
+            if reply == "redirected":
+                return httpx.Response(302, headers={"Location": "https://example.com/table.tsv"})
+            return httpx.Response(403 if reply == "refused" else 503, json=_PDF_REFUSED)
+        assert request.url.host == "europepmc.org", request.url
+        if request.url.params["type"] == "METADATA":
+            return httpx.Response(200, json={**_REPO_METADATA, "files": files})
+        if request.url.params["fileName"].endswith(".nxml"):
+            return httpx.Response(200, text=_PREPRINT_NXML)
+        asked.append("by name")
+        return httpx.Response(200, content=b"preprint\tunique")
+
+    epmc = EuropePmcClient(
+        min_request_interval=0, _client=httpx.Client(transport=httpx.MockTransport(handle))
+    )
+    spec = _spec(tmp_path, f"rsid,pmid,doi,provenance_quote\nrs334,NONE,{_PREPRINT},preprint unique\n")
+    caplog.set_level(logging.INFO, logger=literature.__name__)
+    result = enrich_literature(spec, europepmc=epmc, check_doi=False)
+    [citation] = result.doi_citations
+    assert ("listed address did not serve table.tsv" in caplog.text) is (reply != "outage")
+    if reply == "outage":
+        assert asked == ["listed"] * 3
+        assert citation.quote_source == "fulltext" and citation.quotes_found == 0
+        assert "could not fetch" in result.coverage and "table.tsv" in result.coverage
+    else:
+        assert asked == ["listed", "by name"]
+        assert citation.quote_source == "supplement" and citation.quotes_found == 1
+
+
+@pytest.mark.parametrize("seconds", [0.0, -1.0, float("nan")])
+def test_a_time_limit_that_is_not_positive_is_refused(seconds: float) -> None:
+    with pytest.raises(ValueError, match="supplement_seconds must be positive"):
+        EuropePmcClient(supplement_seconds=seconds)
+    # A field set after construction is refused where it is read, before any request.
+    client = EuropePmcClient(
+        _client=httpx.Client(transport=httpx.MockTransport(lambda r: pytest.fail("asked")))
+    )
+    client.supplement_seconds = seconds
+    with pytest.raises(ValueError, match="supplement_seconds must be positive"):
+        client.download_supplement("PMC1", max_bytes=1)
 
 
 def _preprint_listing(files: list[object], downloads: list[str]) -> EuropePmcClient:

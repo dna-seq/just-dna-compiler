@@ -88,6 +88,8 @@ from just_dna_enricher.locations import env_value
 from just_dna_enricher.net import (
     GONE,
     RETIRED,
+    THROTTLED,
+    TRANSIENT_STATUS_FLOOR,
     UNREACHABLE,
     EndpointRetired,
     PacingGate,
@@ -129,6 +131,10 @@ DEFAULT_SUPPLEMENT_MAX_BYTES = 100_000_000
 #: each read, not the transfer: on 2026-12-24 Europe PMC streamed PMC9729111's archive slowly, dropped
 #: it part way, and three attempts from scratch held one live test for 28 minutes.
 DEFAULT_SUPPLEMENT_SECONDS = 300.0
+#: The longest one supplement read may wait, so the limit above is overrun by one read at most. Long
+#: enough for the archive route's first byte, which took 10 to 65 s for seven of eight PMCIDs probed
+#: live on 2026-12-24 while the client's 30 s `timeout` failed and restarted them.
+SUPPLEMENT_READ_SECONDS = 120.0
 
 logger = logging.getLogger(__name__)
 
@@ -592,6 +598,10 @@ class _OverCap(FulltextUnavailable):
     """The next file cannot be read in full within this article's budget."""
 
 
+class _NotServedThere(FulltextUnavailable):
+    """A preprint listing's address refused the file (a 4xx) or redirected (never followed): ask by name."""
+
+
 class _OutOfTime(FulltextUnavailable):
     """A supplement download outlived `EuropePmcClient.supplement_seconds`. Not retried: a second
     attempt would start again from the first byte with less time than the first one had."""
@@ -620,8 +630,13 @@ class EuropePmcClient:
         return self.gate
 
     def _check(self) -> None:
-        """Refuse a `batch_size` below 1, here and again where `lookup` reads it (RM455)."""
+        """Refuse a `batch_size` below 1, here and again where `lookup` reads it (RM455), and a time
+        limit that would make every supplement `time limit` (or, as NaN, never)."""
         check_batch_size(type(self).__name__, self.batch_size)
+        if not self.supplement_seconds > 0:
+            raise ValueError(
+                f"{type(self).__name__}.supplement_seconds must be positive, got {self.supplement_seconds!r}"
+            )
 
     def _http(self) -> httpx.Client:
         if self._client is None:
@@ -666,7 +681,7 @@ class EuropePmcClient:
         reraise=True,
     )
     def _stream_supplement(
-        self, url: str, params: dict[str, str], *, max_bytes: int, deadline: float
+        self, url: str, params: dict[str, str], *, max_bytes: int, deadline: float, listed: bool = False
     ) -> bytes:
         # A transport failure can arrive after bytes have been received. Never join two
         # attempts or charge a discarded partial file against the retry's allowance.
@@ -675,12 +690,17 @@ class EuropePmcClient:
         if monotonic() >= deadline:
             raise _OutOfTime
         self._pace().wait()
-        # A read may wait out what is left of the allowance, never less than `timeout`: the archive route
-        # assembles the ZIP before its first byte, which took 10 to 65 s for seven of eight PMCIDs
-        # probed live on 2026-12-24, so a 30 s read timeout failed and restarted them.
-        patience = httpx.Timeout(self.timeout, read=max(self.timeout, deadline - monotonic()))
+        # A read may wait what is left of the allowance, up to `SUPPLEMENT_READ_SECONDS` and never less
+        # than `timeout`, so one read can overrun the deadline by that much and no more.
+        wait = max(self.timeout, min(deadline - monotonic(), SUPPLEMENT_READ_SECONDS))
         with self._http().stream(
-            "GET", url, params=params, headers={"Accept-Encoding": "identity"}, timeout=patience
+            "GET",
+            url,
+            params=params,
+            headers={"Accept-Encoding": "identity"},
+            timeout=httpx.Timeout(self.timeout, read=wait),
+            # A listed address was checked to be on a Europe PMC host; a redirect could leave it.
+            follow_redirects=not listed,
         ) as response:
             response.raise_for_status()
             media = response.headers.get("Content-Type", "").partition(";")[0].strip().lower()
@@ -722,23 +742,37 @@ class EuropePmcClient:
         """Read one bounded archive or listed preprint file, raising FulltextUnavailable on failure.
 
         A preprint file is read from `url`, the listing's own address for it, when the listing named
-        one; else by the repository's `type=FILE` request, which answers 403 for every PDF (RM671).
-        The whole call, retries included, gets `supplement_seconds`; past it raises `_OutOfTime`.
+        one, and by the repository's `type=FILE` request when it named none or the address refused it
+        with a 4xx or redirected, since a redirect is not followed off the checked host (RM671). `type=FILE` answers 403 for every PDF. The whole call, retries and that
+        second request included, gets `supplement_seconds`, overrun by one read at most
+        (`SUPPLEMENT_READ_SECONDS`); past it raises `_OutOfTime`.
         """
+        self._check()  # The field may have been set since the client was built (RM455).
         deadline = monotonic() + self.supplement_seconds
         if filename is None:
-            url = f"{self.base_url.rstrip('/')}/{identifier}/supplementaryFiles"
-            params = {"includeInlineImage": "false"}
-        elif url is not None:
-            params = {}
-        else:
-            url = self.repo_url
-            params = {"pprId": identifier, "type": "FILE", "fileName": filename, "mimeType": mime_type}
+            archive = f"{self.base_url.rstrip('/')}/{identifier}/supplementaryFiles"
+            return self._supplement(archive, {"includeInlineImage": "false"}, max_bytes, deadline)
+        if url is not None:
+            try:
+                return self._supplement(url, {}, max_bytes, deadline, listed=True)
+            except _NotServedThere:
+                logger.info("Europe PMC's listed address did not serve %s; asking for it by name", filename)
+        by_name = {"pprId": identifier, "type": "FILE", "fileName": filename, "mimeType": mime_type}
+        return self._supplement(self.repo_url, by_name, max_bytes, deadline)
+
+    def _supplement(
+        self, url: str, params: dict[str, str], max_bytes: int, deadline: float, *, listed: bool = False
+    ) -> bytes:
+        """`_stream_supplement` with its failures translated: the lane's own types, never httpx's."""
         try:
-            return self._stream_supplement(url, params, max_bytes=max_bytes, deadline=deadline)
+            return self._stream_supplement(url, params, max_bytes=max_bytes, deadline=deadline, listed=listed)
         except httpx.HTTPStatusError as exc:
-            if exc.response.status_code == GONE:
+            status = exc.response.status_code
+            if status == GONE:
                 raise FulltextRetired(retired_message("Europe PMC", exc.response)) from exc
+            # A redirect or a refusal from the listed address; an outage there is not a refusal.
+            if listed and status < TRANSIENT_STATUS_FLOOR and status != THROTTLED:
+                raise _NotServedThere from exc
             raise FulltextUnavailable from exc
         except httpx.HTTPError as exc:
             raise FulltextUnavailable from exc
@@ -954,8 +988,8 @@ class EuropePmcClient:
 
         Two requests: the record's file list (`type=METADATA`), then the JATS file it names
         (`type=FILE`). The file name (`EMS…nxml`) is never guessed, and the PDF the list also names is
-        never used: `type=FILE` refuses every PDF with 403 "PDF link has expired or is invalid" (seen
-        2026-11-04, and for 13 of 13 PDF supplements on 2026-12-24, RM671). Ask only for a
+        never used: its link answered 403 "expired" on 2026-11-04, and on 2026-12-24 `type=FILE` answered
+        403 "PDF link has expired or is invalid" for every PDF asked, this one included (RM671). Ask only for a
         preprint whose search record lists a full text (`record_for_doi`'s `preprint_id`), because a
         5xx here then means an outage rather than the repository's "no such copy", which shares it.
         A 200 that is not the list is the fourth leg and withholds too (`@client-exception-contract`).

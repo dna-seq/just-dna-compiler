@@ -4087,23 +4087,32 @@ same item.
 on PMC9729111 and failed the preprint test on PPR1355706 after 28 minutes, its one supplement
 (`EMS222053-supplement-Appendix.pdf`) unread as `could not fetch`. Probed by hand: the repository's `type=FILE`
 request answers 403 `{"error":"PDF link has expired or is invalid"}` for that PDF, three times running and under
-every `mimeType` spelling, and for all 13 PDF supplements in a sample of 25 open preprints, while it serves every
-Word, workbook and ZIP supplement. Each listing entry also carries a `url` on `plus.europepmc.org`, which served
-every one of those files, the PDFs included, with a `Content-Length` equal to the listed length. The recorded
-PPR1129025 listing had simply been trimmed of it. So the route was ours to fix: the pass now reads a preprint
-supplement from its listed address when that is https on a Europe PMC host, and asks by name only for a listing
-without one. The 28 minutes were the archive: Europe PMC builds the ZIP before its first byte (10 to 65 s for seven
-of eight PMCIDs probed), sends a few kB a second, and dropped PMC9729111's stream part way, so the 30 s read timeout
-and the retries restarted it from the first byte; a second run spent 34 minutes on that archive without finishing.
-A supplement download now has a wall-clock limit spanning its retries (`EuropePmcClient.supplement_seconds`, default
-300 s, reported as `time limit`), and its reads may wait out that limit instead of `timeout`. The live tests pin
-PMC10638443 (one PDF, a 255 kB archive) and PPR1355706, assert that nothing is unread, and keep PPR1129025's Word file
-only as a one-byte check that the request by name still answers. Run live at about 21:00 CET: both passed, the
-archive test in 112 s and the preprint test in 11 s, 2 min 5 s in all.
+every `mimeType` spelling. Of 25 files probed from 20 open preprints, it refused all 11 PDFs and served all 14 Word,
+workbook and ZIP supplements. Each listing entry also carries a `url` on `plus.europepmc.org`, which served all 25,
+with a `Content-Length` equal to the listed length. The recorded PPR1129025 listing carries no `url`, nor a dozen
+other keys the live listing has. So the route was ours to fix. The pass now reads a preprint supplement from its
+listed address when that is https on a Europe PMC host, without following a redirect. It asks by name when the
+listing names no address, or when the address redirects or answers a 4xx.
+
+The 28 minutes were the archive. Europe PMC builds the ZIP before its first byte (10 to 65 s for seven of eight
+PMCIDs probed), then sends a few kB a second. It dropped PMC9729111's stream part way, and the 30 s read timeout and
+the retries restarted it from the first byte. A second run spent 34 minutes on that archive without finishing. A
+supplement download now has a wall-clock limit spanning its retries and any request by name
+(`EuropePmcClient.supplement_seconds`, default 300 s, refused unless positive, reported as `time limit`). A read may
+wait up to `SUPPLEMENT_READ_SECONDS` (120 s) instead of `timeout`, which is also the most it can overrun the limit.
+
+The live tests pin PMC10638443 (one PDF, a 255 kB archive) and PPR1355706, and assert that nothing is unread. They
+keep PPR1129025's Word file only as a one-byte check that the request by name still answers. Run live four times
+that evening, the last on the committed code, both passed each time: the archive test took 112, 56, 112 and 67 s,
+the preprint test 11, 25, 36 and 10 s, and the runs 2 min 5 s, 1 min 23 s, 2 min 30 s and 1 min 18 s. The last two
+ran with redirects off on the listed route, so PPR1355706's listed address serves its PDF without one: a redirect
+would have fallen back to the by-name 403 and failed the test.
 
 **Residuals** to file: the time limit has no `literature` flag or `enrich_literature` argument yet, only the client
 field, so an operator whose articles carry large archives (PMC9729111 is one) gets `time limit` under the default and
-must inject a client to raise it.
+must inject a client to raise it. Also to file: two archives probed that day (PMC10716290, PMC9710545) answered 200
+after about 65 s with a body that is not a ZIP. The pass reports them as `could not fetch a valid archive`, but
+nobody has read those bodies.
 
 ## RM672 — no tool writes the licence row the Atlas passes read a declared use from, and the one expression writes is on another layer
 

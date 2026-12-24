@@ -45,11 +45,11 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 Europe PMC's preprint repository refuses every PDF asked for by name (`type=FILE`) with a 403, so the supplement
 search left each preprint's PDF supplement unread as `could not fetch`. It now reads a preprint supplement from the
-address the file listing gives for it, when that address is https on a Europe PMC host. A supplement download also
-has a wall-clock limit, its retries included (`EuropePmcClient.supplement_seconds`, 300 s by default); past it the
-file is reported unread as `time limit`, and a read may wait out that limit, since the archive route can take a
-minute to send its first byte. Two opt-in network tests (`JUST_DNA_NETWORK_TESTS=1`) check both routes against
-PMC10638443 and PPR1355706, and both passed live on 2026-12-24.
+address the file listing gives for it, when that address is https on a Europe PMC host. It asks by name when that
+address redirects or refuses. A supplement download also has a wall-clock limit, its retries included
+(`EuropePmcClient.supplement_seconds`, 300 s by default). Past it the file is reported unread as `time limit`. A read
+may wait up to 120 s, because the archive route can take a minute to send its first byte. Two opt-in network tests (`JUST_DNA_NETWORK_TESTS=1`) check both routes against
+PMC10638443 and PPR1355706. Both passed live in each of four runs on 2026-12-24, taking 1.3 to 2.5 minutes.
 
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 
