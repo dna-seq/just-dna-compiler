@@ -225,6 +225,10 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0bl. **lite builds the per-species Ensembl parquet** (its correspondence via the embassy, 654803176/654803180; the
+   winternewt seat's "nothing builds one", 654795922, read only lite's trunk): dog, cat, cattle, horse, mouse, Ensembl
+   116, on lite's HF org beside `ensembl_variations_split`, our snapshot layout + release.json; newest build of each
+   species only (their maintainer). pm told (654803960). Owed: the location to the pm when lite sends it (D38's wrap).
 0bk. **S269 answered 2026-12-24** (64961a91 filed, a14ffaf2 answered and archived): forge #64, the curators, a study's
    breed → **RM687**, a minor proposed (`breed` on `StudyRow`, their shape; open: separator, release). pm/lead told
    (654803419), curators via module-creator (sent after). The #64 forge reply joined #996 (comment 8046718992), posts
