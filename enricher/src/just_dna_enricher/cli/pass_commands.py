@@ -368,8 +368,13 @@ def gene_metrics_(
         fg=typer.colors.GREEN,
     )
     typer.echo(f"rows: {len(result.rows)}  genes covered: {len(result.covered)}  sources: {result.sources}")
-    if result.missing:
-        typer.secho(f"  no gnomAD constraint: {result.missing}", fg=typer.colors.YELLOW, err=True)
+    absent = sorted(set(result.missing) - set(result.unconsulted))
+    if absent:
+        typer.secho(
+            f"  no gnomAD constraint for {len(absent)} gene(s): {examples(absent)}",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
 
 
 @app.command("dosage")
@@ -703,11 +708,17 @@ def literature_(
         # and a quote nobody went looking for have different remedies, and only this one is the
         # author's to clear. Calling it "not checkable" was false for an open-access article whose
         # fulltext the previous run read.
-        typer.secho(
-            f"  {result.quotes_unexamined} authored quote(s) were never looked up: literature.csv "
-            f"pins their citation at another quote count — re-run the pass online to re-derive it",
-            fg=typer.colors.YELLOW,
-        )
+        if result._missing_pins():
+            message = (
+                f"  {result.quotes_unexamined} authored quote(s) were never looked up because there was "
+                f"no matching literature row for the current quote count — re-run the pass online"
+            )
+        else:
+            message = (
+                f"  {result.quotes_unexamined} authored quote(s) were never looked up: literature.csv "
+                f"pins their citation at another quote count — re-run the pass online to re-derive it"
+            )
+        typer.secho(message, fg=typer.colors.YELLOW)
     # The citations by DOI alone (RM349), each with the work Crossref names for it (existence is not
     # identity: the title is what says this is the paper meant) and how its quote check ended.
     if result.quotes_without_pmid:

@@ -83,6 +83,10 @@ class KeyCompare:
             parts = [part for part in parts if part.strip()]
         return tuple(dict.fromkeys(self.key(part) for part in parts))
 
+    def _sql_key(self, token: str) -> str:
+        """A bound comparison key in the type used by the SQL join."""
+        return token
+
     def predicate(self, column: str, *, negated: bool = False) -> str:
         """SQL true where `column`'s cell answers to any key in one bound `VARCHAR[]` parameter (with
         `negated`, true where a stated cell answers to none). A `NULL` cell matches neither way, as SQL's
@@ -184,6 +188,31 @@ def _rsid_token(rsid: str) -> str:
     return token if token.startswith("rs") else f"rs{token}"
 
 
+class _RsidNumber(KeyCompare):
+    """dbSNP history stores the number alone. Cast the probe, keeping the BIGINT column bare."""
+
+    @property
+    def described(self) -> str:
+        return "as an rsID's number (`RS334` and `334` are 334)"
+
+    def key(self, value: object) -> str:
+        token = _rsid_token(str(value))
+        digits = token.removeprefix("rs")
+        # DuckDB would also cast signs, decimals and exponents. Only digits name an rsID.
+        if not (digits.isascii() and digits.isdigit()):
+            return token
+        return digits.lstrip("0") or "0"
+
+    def _sql_key(self, token: str) -> str:
+        return f"try_cast({token} AS BIGINT)"
+
+    def predicate(self, column: str, *, negated: bool = False) -> str:
+        # An unreadable or out-of-range key must not turn NOT IN into unknown for every cell.
+        numbers = f"SELECT {self._sql_key('unnest(?::VARCHAR[])')} AS rs"
+        test = f'"{column}" IN (SELECT rs FROM ({numbers}) WHERE rs IS NOT NULL)'
+        return f'("{column}" IS NOT NULL AND NOT ({test}))' if negated else test
+
+
 #: The compare of a column a keyed function declares nothing for: the whole cell, exactly.
 EXACT = KeyCompare()
 
@@ -193,6 +222,7 @@ _FOLDED = KeyCompare(fold=True)
 _FOLDED_MEMBERS = KeyCompare(fold=True, separator=";")
 #: An rsID read as the snapshot spells one, the cell compared whole (CIViC's, ClinPGx's, ClinVar-GKM's `rsid`).
 _RSID = KeyCompare(rsid=True)
+_RSID_NUMBER = _RsidNumber(rsid=True)
 
 _CHROM = KeyCompare(normalize=_contig)
 _BARE_CHROM = KeyCompare(normalize=_bare_contig)
@@ -201,6 +231,7 @@ _BARE_CHROM = KeyCompare(normalize=_bare_contig)
 #: same declarations for the subset of these keys supported by its protocol.
 KEY_COMPARES: dict[str, dict[str, dict[str, KeyCompare]]] = {
     "ensembl": {"homo_sapiens": {"id": KeyCompare(normalize=_ensembl_id), "chrom": _CHROM, "start": EXACT}},
+    "dbsnp_history": {"merged": {"rs": _RSID_NUMBER}, "unsupported": {"rs": _RSID_NUMBER}},
     "clinvar": {
         "clinvar": {
             "rsid": _RSID,

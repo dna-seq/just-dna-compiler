@@ -2229,9 +2229,12 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   set their caller emits, and *n* alleles is *n(n+1)/2* pairs. Filtering `diplotypes.csv` alone would
   leave a module naming alleles `haplotypes.csv` never defines — the thing
   `_cross_validate_haplotype_definitions` warns about — so `_selected_alleles` gates the defining
-  variants and the function rows too. `*1` is always kept (defined by carrying no variants; without it
-  `*1/*2` is undraftable), an unknown name refuses with CPIC's list, and the flag takes a single `--gene`
-  because a star name is gene-scoped. This was RM34. When counting what a filter dropped, count over the
+  variants and the function rows too. RM34 kept `*1` so asking for `*2` could draft `*1/*2`. That works
+  for CYP2C9. In CYP2C19, `*1` states a variant and `*38` alone states every site. RM603 uses the same
+  whole-gene test as RM595 before filtering and keeps that unique reference alongside the requested
+  names. If none qualifies or several do, the draft says so and adds no extra allele. An unknown name
+  refuses with CPIC's list, and the flag takes a single `--gene` because a star name is gene-scoped.
+  When counting what a filter dropped, count over the
   rows the filter actually judged: tallying the copy-number rows it deliberately passes through read
   "567 of 16836" for a six-allele set.
 

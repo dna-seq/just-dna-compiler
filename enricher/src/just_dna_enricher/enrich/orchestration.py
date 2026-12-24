@@ -227,7 +227,7 @@ class _RecordedEutils(EutilsClient):
 
     The dbSNP witness reads the merge check's `esummary db=snp` records before the merge check runs, so
     both are served one fetch: the merge check is handed this client and asks only what the witness did
-    not. Every uid asked is remembered, a missing one as `{}`, which `check_rsids` already reads as absent.
+    not. Remember even a withheld UID so neither caller retries it or receives an invented record.
     A memo hit keeps the first answer's source. Only a read from the answer store counts as a replay.
 
     **`inner` is a caller's client (RM404)**, asked through its public `esummary_answers` or, if it
@@ -249,9 +249,14 @@ class _RecordedEutils(EutilsClient):
             )
             self._recorded.update({(db, uid): fetched.records.get(uid, {}) for uid in wanted})
             self._replayed.update({(db, uid): fetched.replayed.get(uid) for uid in wanted})
+        # An empty cache entry remembers the attempt only. An explicit absence carries
+        # NCBI's error record and must still reach both callers.
+        readable = [uid for uid in dict.fromkeys(ids) if self._recorded[(db, uid)]]
+        if ids and not readable:
+            raise EutilsError(f"eutils esummary for {db}: no readable records for {len(set(ids))} UID(s)")
         return SummaryAnswers(
-            records={uid: self._recorded[(db, uid)] for uid in ids},
-            replayed={uid: self._replayed[(db, uid)] for uid in ids},
+            records={uid: self._recorded[(db, uid)] for uid in readable},
+            replayed={uid: self._replayed[(db, uid)] for uid in readable},
         )
 
 
@@ -1005,7 +1010,7 @@ def _run_enrichment(
         )
 
     # Every table that can ask for a coordinate, not just variants.csv (a PGx module has none).
-    authored_rows = _subject_rows(spec_dir, variants, genome_build)
+    authored_rows = _subject_rows(spec_dir, variants, genome_build, recorded_rows=recorded_rows)
     subjects = _deduplicated(authored_rows)
     haplotype_alts = _haplotype_alts(authored_rows)
     # Read off the recorded rows before anything below edits one, and out of every count below (RM569).
@@ -1557,6 +1562,7 @@ def _run_enrichment(
     # It wraps a caller's `clients.eutils` when there is one (RM404); the wrapper is closed below, never it.
     dbsnp = _dbsnp_client(eutils) if verify_rsids and not offline else None
     batch = _CurrencyBatch(None)
+    live_ids: set[str] = set()
     # Currency is checked on a merge too. A covered row can hold dbSNP's live verdict
     # even when its coordinate came from Ensembl (no GRCh38 primary placement in the esummary).
     recorded_live = {
@@ -2813,6 +2819,9 @@ def _run_enrichment(
     # Why dbSNP never answered, when it did not (RM361): the record is then a skip, never `ran` over
     # subjects nobody asked about with zero findings.
     rsid_unanswered: tuple[str, str] | None = None
+    # The rsIDs dbSNP withheld from an otherwise answered batch (RM651): the record ran, and its
+    # detail names what it could not ask, so a partial check never reads as a whole one.
+    rsid_partial: str | None = None
     if verify_rsids and not offline:
         # The rows the table carries, and every rsID a meta.csv member names (0.8): one variant under
         # two keys is a meta-table disagreement hidden as a difference, and NCBI is the merge oracle.
@@ -2822,7 +2831,9 @@ def _run_enrichment(
         if not verify_written_only:
             ids.update(member_rsids)
         asked = sorted(ids)
-        remaining = [rs for rs in asked if rs not in early_currency and rs not in undecided]
+        # Do not turn a partial batch into a failed call by asking again for only
+        # the UIDs it withheld. Their history fallback has already run.
+        remaining = [rs for rs in asked if rs not in live_ids]
         try:
             if early_failure is not None:
                 raise early_failure
@@ -2833,6 +2844,14 @@ def _run_enrichment(
             )
             by_id = early_currency | {s.rsid: s for s in checked}
             statuses = [by_id[rs] for rs in asked if rs in by_id]
+            unanswered = [rs for rs in asked if rs not in by_id and rs not in undecided]
+            if unanswered:
+                rsid_partial = f"dbSNP left {len(unanswered)} rsID(s) unanswered: {examples(unanswered)}"
+                logger.warning(
+                    "dbSNP left %d rsID(s) unanswered in the currency check: %s",
+                    len(unanswered),
+                    examples(unanswered),
+                )
         except IdentifierUnavailable as exc:
             # The same rule as the gnomAD block above, and it had no handler at all (RM97): this is a
             # *validation* pass that runs after every other pass has finished and before
@@ -3516,6 +3535,7 @@ def _run_enrichment(
                     {s.rsid: s for s in [*rsid_warnings, *stale_rsids] if s.rsid in asked_ids}.values()
                 ),
                 rsid_unanswered=rsid_unanswered,
+                rsid_partial=rsid_partial,
                 written_only=verify_written_only,
                 pairs=pair_check,
                 pair_release=run_label(cache_release, check_rows, "cache"),

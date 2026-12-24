@@ -2489,10 +2489,22 @@ analytic references.
 
 `pgs.scoring_digest(rows)` takes terms for one score and build. For `jdf1` each row is a fixed
 array of strings in the order rsID, chromosome, start, effect allele, other allele, coefficient.
-The key layer folds the chromosome, lowercases the rsID, uppercases the alleles, and renders
-numbers in canonical decimal form. An absent cell is the empty string. Sort the arrays
-lexicographically and encode them as a compact JSON array in UTF-8 without whitespace or ASCII
-escaping. Prefix the lowercase SHA-256 hex of those bytes with `jdf1:`. A duplicate canonical
+The key layer folds the chromosome (`chr15` is `15`), lowercases the rsID and uppercases the alleles.
+`start` is written as a plain integer (`28120472`). The coefficient is read as a float and written as
+Python's float repr, which is not the shortest decimal a reader might expect: 0 and -0 are `0.0`, 1 is
+`1.0`, 0.50 is `0.5`, 0.00001 is `1e-05` and 1e16 is `1e+16`. An absent cell is the empty string. Sort
+the arrays lexicographically and encode them as a compact JSON array in UTF-8 without whitespace or
+ASCII escaping. Prefix the lowercase SHA-256 hex of those bytes with `jdf1:`. The pinned vector
+(`schema/tests/test_catalog_score_terms.py`, one placed and one unplaced term) is these exact bytes,
+and a test hashes them from this page:
+
+<!-- jdf1-vector -->
+```text
+[["rs12913832","15","28120472","A","G","0.5"],["rs1800407","","","AT","","0.0"]]
+```
+
+Their digest is `jdf1:4f3dfe93b66b2e8d1a513acdf6b57c223cc8749238c7b21ada773a7915b6c1b1`. `jdf1` is
+frozen: these spellings are its contract, and a pin published under it stands. A duplicate canonical
 term refuses. Positions make the fingerprint build-specific. Frequency and provenance do not
 enter it. The effective signature in `scoring.bound_models` uses `fact_signature` over the same
 six canonical fields plus the counted allele’s frequency, with native numeric types. An authored

@@ -227,13 +227,21 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     # report; RM561 and RM630 move a lane status and a verification record; RM634 changes words. RM544 and C5 retype
     # and replace asserts with the same checks. RM545, RM593, RM604, RM605 and RM639 are the compile's.
     "0.13.0": (_correction("resolution.csv", "RM601"),),
+    # RM602: a repeated `enrich --offline` keeps the `resolution.csv` placement filed under a study's lead rsID when the
+    # variant is authored by coordinate, and the `not_found` row an `overrides.csv` correction applies to, where 0.13.0
+    # dropped both on the next run. RM651 withholds one malformed subject where a whole call used to fail; no real reply
+    # has carried such a value, so no row written before is wrong (RM646's reasoning in 0.13.0). RM657 and RM662 change a
+    # verification record's `detail`, which this record does not key; RM659 changes a plan's count, RM419 the pacing,
+    # RM654 a command's error line; RM603 and RM661 change what a drafter writes into authored tables; RM645 is tests.
+    # RM664, RM632, RM635, RM636, RM649 and RM655 are the compile's.
+    "0.13.1": (_correction("resolution.csv", "RM602"),),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
 # test checks this inventory against each tag's enricher/pyproject.toml; wheels need no checkout.
 _RELEASES = tuple(
     Version(0, minor, patch)
-    for minor, last_patch in ((5, 4), (6, 6), (7, 3), (8, 10), (9, 0), (10, 0), (11, 0), (12, 3), (13, 0))
+    for minor, last_patch in ((5, 4), (6, 6), (7, 3), (8, 10), (9, 0), (10, 0), (11, 0), (12, 3), (13, 1))
     for patch in range(last_patch + 1)
 )
 
