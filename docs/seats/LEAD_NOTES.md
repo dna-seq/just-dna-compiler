@@ -41,9 +41,10 @@ the item, into `WT/data/interim/brief-rN.md`, then `codex-build.sh run WT that-f
   the `builds` watcher says when one ends). Land 014-* on 0.14 with `.claude/land-build.sh WT TARGET_WT MSGFILE
   PATH...`; ff `.worktrees/014` to `origin/0.14` first, push `git push origin HEAD:0.14`; rerun the merge's touched
   tests to a file, test `$?`, push. Main is in 0.14 (f4df93f4); merge it again only if main moves.
-  Order: 014-pgs, 014-rm642 (1eecb11a), 014-rm665 (c4899e76), 014-rm496,
-  014-rm658 + RM668 from `build/014-rm668`, 014-rm625, 014-rm609, 014-rm672 right after rm668, 014-rm652, 014-rm667,
-  then 014-rm533.
+  Order: 014-pgs, **014-rm652, 014-rm667** (moved up 13:15 UTC: just-dna-lite waits on both for its species work;
+  ETAs given to correspondence in 654690959: rm652 ~15:30, rm667 ~17:30 UTC; post the 0.14 commit to start from
+  once both land), 014-rm642 (1eecb11a), 014-rm665 (c4899e76), 014-rm496,
+  014-rm658 + RM668 from `build/014-rm668`, 014-rm625, 014-rm609, 014-rm672 right after rm668, then 014-rm533.
 - **The D31 block (PROPOSAL_0_14 § 12; the cut waits on it):**
   - **014-rm652** (ready) and **014-rm667** (r6 committed, ready); rm667 lands after rm652.
   - The § 12 proof example, named by the pm (654502991; text in 6cb59c82's PROPOSAL_0_14 § 12): FGF5 C95F,
