@@ -41,6 +41,7 @@ from just_dna_enricher.frequencies import FrequencyUnavailable, enrich_frequenci
 from just_dna_enricher.gene_validity import GeneValidityUnavailable, fetch_validity_export
 from just_dna_enricher.gnomad import GnomadClient, GnomadSettings
 from just_dna_enricher.grch37 import Grch37Client
+from just_dna_enricher.gwas_catalog_build import GwasCatalogBuildError, _get_listing, _listing
 from just_dna_enricher.identifiers import IdentifierUnavailable, OntologyClient
 from just_dna_enricher.literature import (
     CrossrefClient,
@@ -297,8 +298,21 @@ def _download(tmp_path: Path) -> object:
     )
 
 
+def _gwas_catalog_listing(_tmp: Path) -> object:
+    """RM607's index-page GET, driven through `_listing`, the one caller that translates it.
+
+    `_get_listing` is the retried inner and raises `httpx` by design, the split every retried client
+    here makes; the contract is what leaves `_listing`. The backoff is skipped, the attempts are not.
+    """
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(_get_listing.retry, "sleep", lambda _seconds: None)
+        return _listing(_URL)
+
+
 #: `label -> (the call, the could-not-ask type its callers catch)`: every module-level function that
 #: opens a transport and raises. Asserted equal to the walk, so a new one cannot ship without a row.
+#: A retried inner is labelled by the function that owns the transport and driven through its
+#: translating caller, as `gwas_catalog_build._get_listing` is.
 FETCHERS: dict[str, tuple[Callable[[Path], object], type[Exception]]] = {
     "net.stream_to_file": (_download, _LaneUnavailable),
     "clingen.fetch_curation_list": (lambda _tmp: fetch_curation_list(_URL), ClinGenUnavailable),
@@ -308,6 +322,7 @@ FETCHERS: dict[str, tuple[Callable[[Path], object], type[Exception]]] = {
     ),
     "mane_build.discover_current_release": (lambda _tmp: discover_current_release(), ManeUnavailable),
     "acmg.fetch_acmg_page": (lambda _tmp: fetch_acmg_page(_URL), AcmgListUnavailable),
+    "gwas_catalog_build._get_listing": (_gwas_catalog_listing, GwasCatalogBuildError),
 }
 
 #: The one module-level owner whose contract is a withheld value: the ClinPGx archive probe answers
