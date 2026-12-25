@@ -3656,6 +3656,18 @@ exists to prevent.
 **Decided (the pm, 2026-12-25):** candidate 1. The answers must not change: the build compares both readers' output before and
 after on the real lanes, and keeps the hashed probe (`@hash-the-probe`).
 
+**Built (2026-12-25, on the `0.15` branch).** Both readers take probes and predicates from
+`lane_compare`. The GWAS mapping still requires the rs prefix and hashes its batch. GTEx reads
+each table's declarations after placement, with the same orientation and window rules. The
+reader guard now exercises both calls. The old and new answers agreed for the sampled keys
+on four local GWAS Catalog copies and for all three states on two GTEx v8 copies. No remote
+route or new input spelling was added.
+
+The `gwas_draft._notes` type error this build found (`flank` reused for a list and an int, from the lead's RM704
+residual fix) was fixed on `0.15` by the lead in 9661aeb5.
+
+**Residuals** none.
+
 ## RM719 — `env_value` interpolates `${VAR}` inside a `.env` value from the file before the process, so since RM710 a cache path built from an exported variable reads the file's copy
 
 **Severity** low · **Status** open — **a minor, decided: 0.15, candidate 1** (placed by the pm, 2026-12-25; it lands with RM710 or before the cut) (RM710's residual, the lead, 2026-12-25, read on build/015-rm710 off 0.15 `219bcaac`) · **Owner** enricher (`locations.env_value`, `locations._cache_value`) · *related* RM710, RM301, `@credential-where-read`

@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM718: GWAS associations and GTEx lookups use the declared keys (a minor, for 0.15)
+
+`read_associations` and `lookup_eqtl` now build their probes and SQL predicates from the
+snapshot key registry. The GWAS Catalog batch still requires the `rs` prefix and uses a hash
+join. GTEx still accepts a versioned or unversioned gene ID and returns the tissue name as
+GTEx spells it. Neither lookup changes the shape of its answer.
+
 ## 2026-12-25 — RM710: cache lookups leave the host's environment alone (a minor, for 0.15)
 
 The enricher still finds cache paths in the nearest `.env`, including one above a worktree.
