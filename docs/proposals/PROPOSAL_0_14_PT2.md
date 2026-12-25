@@ -351,3 +351,26 @@ allele; a module-level tolerance, which would give one module two meanings of th
 
 **Tests.** Each arm of the rule, unknowns included, with real extents from the seven deletions; the padding base; each refusal by
 `validate` as by `compile`; the round trip; a module without the table keeps both digests.
+
+**Addendum, 2026-12-25: what the build showed.** Read on `build/014-rm688` (6d4c3677). Two changes to the rule above:
+
+1. **A covering call that the row counts is a match at any overlap.** As written, step 5 applies only below 0.5. With
+   `contained_counts` true, a covering call at an overlap of 0.4 then answers yes, at 0.6 unknown and at 0.75 yes. The
+   author has already said that such a call counts, so from 0.5 up to 0.7 it is **true** as well. With `contained_counts`
+   false or unset that band stays **unknown**: the call may be the row's own event, measured loosely.
+2. **An answer reached only by widening the call is unknown.** The build moves a call inside its `CIPOS` and `CIEND` to
+   the place closest to the row, and compares that. Under the default rule this turns "could be there" into yes. So the
+   call is first read as written, and that answer stands when it is yes. When only the widened call matches, or only the
+   widened call covers the row, the answer is **unknown**. When even the widened call misses, it is no. A stated range keeps
+   the rule above: there the paper's range and the call's interval meet or do not.
+
+Three choices of the build are accepted:
+
+- With one stated range on a `DEL`, `DUP` or `INV`, the other part is held to 0.7 and 0.5 by itself.
+- `CIPOS` and `CIEND` never widen an insertion's length.
+- Two extent rows describing one variant row's allele, one by rsID and one by position, are refused.
+
+The thresholds for duplications and inversions, and those for insertions, stay as they are, and stay marked as not measured.
+
+**Tests for the two changes:** one covering call at overlaps of 0.4, 0.6 and 0.75 under each value of `contained_counts`;
+one call that matches as written, one that matches only when widened, and one that misses even then.

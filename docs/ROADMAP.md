@@ -4234,6 +4234,11 @@ person asked for an early 0.14 (D39). It is decided work, so an odd minor takes 
   no warning: absent means unstated.
 - Strain stays out, as the entry says.
 
+**Decided (the pm, 2026-12-25): `breed` does not narrow `duplicate_study_citation`**, nor the drafter's sameness test, as
+built. It is context, as `ancestry` is, which was left out too; two breed lists may overlap (`Collie|Basenji` and `Collie`),
+so "different" would not mean two claims. An estimate per breed is written with `stratum: breed` and `stratum_level`,
+which already tells the rows apart; `breed`'s description says so.
+
 ## RM688 — a structural-variant row cannot say how exact its extent is, and the format states no rule for when a sample's call is that row's variant
 
 **Severity** medium · **Status** open — **a minor, decided: 0.15, designed** (the pm, 2026-12-24, D39) (S270, just-dna-lite's correspondence for its maintainer, through the embassy, 2026-12-24, read on 0.13.1) · **Owner** format (the allele grammar's semantics, a new optional table or columns), docs (SCHEMAS.md "The allele grammar") · *related* RM5, RM65, RM314, RM315, RM537, `@symbolic-alleles`, `@hosting-tri-state`, `@measure-tiling`, `@one-normalizer-two-spellings`, the three-valued algebra
@@ -4293,6 +4298,9 @@ separate file per sample, read on their side.
 - **The unknown arm in full:** a call with no length, a type written differently, and a containing call where the row does
   not say whether it counts.
 
+**Decided on the build (the pm, 2026-12-25, `build/014-rm688`):** two changes before it merges into 0.15 and three
+choices accepted as built. The reasons are in [PROPOSAL_0_14_PT2 § 9](proposals/PROPOSAL_0_14_PT2.md), its addendum.
+
 ## RM689 — a check skipped for a missing credential is recorded as `offline`, whose gloss says the run had no egress
 
 **Severity** low · **Status** open — **a minor, decided: 0.15, candidate 1** (the pm, 2026-12-25, D39) (S271, just-module-creator's liaison, 2026-12-25, read on enricher 0.13.1 and trunk `a7bf83d8`) · **Owner** format (`VALID_VERIFICATION_SKIPS`, its gloss), enricher (`alphagenome_check.check_variant_impact`'s no-client branch), docs (ENRICHER.md) · *reopens* RM242's choice of member · *related* RM242, S48, `@unreachable-not-absent`, `@specific-rejection`, `@warning-code-names-the-finding`
@@ -4344,7 +4352,7 @@ RM242's entry in ROADMAP_HISTORY gets a pointer here when it ships.
 
 ## RM690 — `net.stream_to_file` restarts a broken download from byte zero, so a host that cuts a large body mid-stream fails a bulk build every time
 
-**Severity** medium · **Status** open — **a minor, decided: 0.15, by D39** (bug fixing goes to 0.15; the pm sizes it) (S272, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** enricher (`net.stream_to_file`, `gwas_catalog_build.download_gwas_catalog_file`) · *recurrence of* RM187 · *related* RM409, RM607, RM609, `@a-failed-fetch-is-not-a-no-op`, `@client-exception-contract`
+**Severity** medium · **Status** open — **a minor, decided: 0.15, by D39** (the pm, 2026-12-25) (S272, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** enricher (`net.stream_to_file`, `gwas_catalog_build.download_gwas_catalog_file`) · *recurrence of* RM187 · *related* RM409, RM607, RM609, `@a-failed-fetch-is-not-a-no-op`, `@client-exception-contract`
 
 **What happens.** `stream_to_file` retries a transport error up to `attempt_floor(3)` times, and every attempt opens a
 plain GET with a fresh hasher and file: "Restarted from zero on each attempt" (its docstring; ENRICHER.md: "A retry
@@ -4371,11 +4379,15 @@ Candidates:
 3. Keep fetched inputs across a failed build, so a re-run asks only for what is missing. Cost: a cache with its own
    invalidation, where a resume needs none; worth it only if (1) proves insufficient.
 
+**Decided (the pm, 2026-12-25): candidate 1, both halves, in 0.15.** Candidate 3 is not built. The test cuts a real
+local stream part-way and holds four answers: a 206 at the right byte resumes with the whole file's digest, a 206 at
+another byte restarts, a 200 restarts, and a changed `ETag` restarts.
+
 **Meanwhile.** The registry fetched the inputs with a resuming client and built with `--source`.
 
 ## RM691 — the GWAS summary-statistics pass records why a study went unread as a sentence, against RM361, and nothing bounds a run in time
 
-**Severity** medium · **Status** open — **a minor, decided: 0.15, by D39** (bug fixing goes to 0.15; the pm sizes it; the time limit is a request riding with it) (S273, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** enricher (`gwas_sumstats.enrich_gwas_summary_stats`, `SummaryStatsResult`, `SummaryStatsClient`), docs (ENRICHER.md's catch table, INTEGRATION_0_14.md) · *related* RM361, RM409, RM609, RM671, `@unreachable-not-absent`, `@client-exception-contract`, `@answered-is-not-absent`
+**Severity** medium · **Status** open — **a minor, decided: 0.15, by D39** (the pm, 2026-12-25) (S273, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** enricher (`gwas_sumstats.enrich_gwas_summary_stats`, `SummaryStatsResult`, `SummaryStatsClient`), docs (ENRICHER.md's catch table, INTEGRATION_0_14.md) · *related* RM361, RM409, RM609, RM671, `@unreachable-not-absent`, `@client-exception-contract`, `@answered-is-not-absent`
 
 **What happens, the cause.** RM361's rule (ENRICHER.md) is that a handler records a could-not-ask reason with
 `net.could_not_ask_reason(exc)`: `retired` for a 410, `unreachable` for an outage, because an upgrade clears one and a
@@ -4406,11 +4418,17 @@ Candidates (recommended: all of 1 to 4, and 5 with 4):
    client: a study that runs out is `unread` with `time_limit`, studies already read are kept.
 5. A `threading.Event` stop, as RM409, checked between requests and chunks.
 
+**Decided (the pm, 2026-12-25): 1 to 5, in 0.15**, candidate 1 in its first shape (`unread_reasons: dict[str, str]`
+beside `unread`): a study has one reason, and `unread` stays as it is. Under 2, a mix of causes keeps the plain
+`SummaryStatsError`. **One line is 0.14's:** ENRICHER.md and INTEGRATION_0_14 name `SummaryStatsUnavailable` as something
+to catch around `enrich_gwas_summary_stats`, and it never leaves the pass there. 0.14's text says so (the causes are in
+`unread`, a `strict` refusal is a plain `SummaryStatsError`), and 0.15 changes the behaviour. It does not hold 0.14 beyond that text.
+
 **Meanwhile.** The registry quotes the sentence and caps studies, lookups and streamed MB as a stand-in for time.
 
 ## RM692 — `KEY_COMPARES` declares nothing for `gwas_catalog`, so the declaration answers exact while the lane's readers fold in hand-written SQL
 
-**Severity** low · **Status** open — **a minor, decided: 0.15, by D39** (bug fixing goes to 0.15; the pm sizes it) (S274, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** enricher (`key_compare.KEY_COMPARES`, `gwas_catalog`'s four readers) · *related* RM454, RM608, RM647, `@anything-keyed-is-normalized`, `@registry-completeness`
+**Severity** low · **Status** open — **a minor, decided: 0.15, by D39** (the pm, 2026-12-25) (S274, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** enricher (`key_compare.KEY_COMPARES`, `gwas_catalog`'s four readers) · *related* RM454, RM608, RM647, `@anything-keyed-is-normalized`, `@registry-completeness`
 
 **What happens.** `KEY_COMPARES` has no `gwas_catalog` entry (checked at 0.14), so `lane_compare("gwas_catalog", …)`
 answers `EXACT` for every column. The lane's readers, which RM608's drafter reads through, compare in their own SQL:
@@ -4431,11 +4449,14 @@ Candidates (recommended: both):
 2. **A completeness guard**: every module with a keyed lane reader either has an entry or is named as compared exactly
    (`gtex_eqtl`'s Ensembl ids, if so judged), an equality over the walked set.
 
+**Decided (the pm, 2026-12-25): both, in 0.15.** `gtex_eqtl` is named as compared exactly, with its reason (Ensembl ids),
+once the build has read its readers and found no fold there.
+
 **Meanwhile.** The registry compares this lane's rsIDs with its own rsID compare; gene keys compare exactly, as declared.
 
 ## RM693 — a spec table that is not UTF-8 escapes the shared table readers and the drafters as a bare `UnicodeDecodeError`
 
-**Severity** low · **Status** open — **a minor, decided: 0.15, by D39** (bug fixing goes to 0.15; the pm sizes it) (S275, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** compiler (`load.load_csv_rows`, the module-spec loader, `draft.append_partial_rows`), enricher (`gwas_draft._module_rsids`, `drafting._projected_rows`), docs (COMPILER.md's error-code table, ENRICHER.md's catch table) · *related* RM378, `@specific-rejection`, `@client-exception-contract`
+**Severity** low · **Status** open — **a minor, decided: 0.15, by D39** (the pm, 2026-12-25) (S275, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** compiler (`load.load_csv_rows`, the module-spec loader, `draft.append_partial_rows`), enricher (`gwas_draft._module_rsids`, `drafting._projected_rows`), docs (COMPILER.md's error-code table, ENRICHER.md's catch table) · *related* RM378, `@specific-rejection`, `@client-exception-contract`
 
 **What happens.** `gwas_draft._module_rsids` opens `variants.csv` as UTF-8 and iterates it with no `except` (checked at
 0.14), before the dry-run branch, so a byte that is not UTF-8 raises `UnicodeDecodeError` out of `draft_from_gwas`;
@@ -4454,11 +4475,16 @@ Candidates:
 2. `draft_from_gwas` alone raises `GwasDraftError` from `_module_rsids`, the rest later. Cost: four other entry points
    keep the bare builtin.
 
+**Decided (the pm, 2026-12-25): candidate 1, in 0.15, under one code, `not_utf8`**, for the tables and
+`module_spec.yaml` alike. The remedy is one (save the file as UTF-8), so it is one code, and the manifest checks already
+use that word. A `csv.Error` at the same readers gets the same treatment in the same change if the build can produce one
+from a real file; it needs its own code, since its remedy is another.
+
 **Meanwhile.** The registry catches `UnicodeDecodeError` and `csv.Error` around every drafter and answers 422.
 
 ## RM694 — 0.14's upgrade note says a consumer that does not read the open-positions table never gets a worse answer, which fails for a module that replaces two defining lines by an open row
 
-**Severity** medium · **Status** open — **a minor, proposed for 0.14's upgrade note** (a docs fix to text 0.14 itself ships; the pm places it under D39, the lead's branch) (S276, just-dna-lite's correspondence-winternewt with its pm, 2026-12-25, read at 0.14 `560ab3e6`, checked at `b72dd555`) · **Owner** docs (INTEGRATION_0_14.md, "New authored table: open positions of a star allele" and "CPIC re-drafts") · *related* RM669, `@warning-text-is-api`, `@a-record-written-in-two-passes-drifts-between-them`
+**Severity** medium · **Status** open — **a minor, decided: 0.14, its upgrade note** (the pm, 2026-12-25; text 0.14 itself ships) (S276, just-dna-lite's correspondence-winternewt with its pm, 2026-12-25, read at 0.14 `560ab3e6`, checked at `b72dd555`) · **Owner** docs (INTEGRATION_0_14.md, "New authored table: open positions of a star allele" and "CPIC re-drafts") · *related* RM669, `@warning-text-is-api`, `@a-record-written-in-two-passes-drifts-between-them`
 
 **What happens.** INTEGRATION_0_14.md says "**A consumer that does not read the table keeps today's answer**, never a
 worse one: no cell of `haplotypes.csv` changes". Since the format refuses an ambiguity letter, modules state CPIC's
@@ -4478,6 +4504,11 @@ Candidates:
    that tells the author to delete.
 2. A compile-time warning on such a replacement. Refused by the reporter, rightly: it needs the earlier version of the
    module, which a compile does not have.
+
+**Decided (the pm, 2026-12-25): candidate 1, in 0.14, before the cut.** A reader acting on the sentence as written would
+publish a module that rules a carrier out, so it is corrected in the release that ships it. The same claim stands in four
+places on `0.14`, all to be scoped: INTEGRATION_0_14.md (the table's section, and the CPIC re-draft paragraph at the
+step that says to delete the row), SCHEMAS.md, TABLES.md, and the CHANGELOG line. Text only; no code moves.
 
 **Meanwhile.** just-dna-lite reads the table before it takes 0.14, and asks just-dna-curation to keep the two lines
 until a just-dna-lite release reads it.
