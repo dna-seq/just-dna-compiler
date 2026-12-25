@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM690: bulk downloads resume after a connection breaks (a minor, for 0.15)
+
+A host that drops a large download part-way through can now send just the remaining bytes on the next
+attempt. Every builder using `net.stream_to_file` gets the same check. The response must continue at the
+first missing byte of the same file, or the download starts over. The digest covers the whole file.
+If a GWAS Catalog download still fails, the error points to `--source <release folder>` for a local build.
+
 ## 2026-12-25 — RM675: an override naming an excluded table says why the table is outside the overlay (a minor, for 0.15)
 
 An `overrides.csv` row naming `clin_sig_authority_calls.csv` now tells the author to record their

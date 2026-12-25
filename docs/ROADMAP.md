@@ -2700,6 +2700,13 @@ another byte restarts, a 200 restarts, and a changed `ETag` restarts.
 
 **Meanwhile.** The registry fetched the inputs with a resuming client and built with `--source`.
 
+**Built (2026-12-25, on the `0.15` branch).** All bulk builders using `net.stream_to_file` can resume
+a cut transfer with `Range` and `If-Range`. A matching 206 extends the staged file and SHA-256. A full
+response or a rejected range starts the file and hash over. The GWAS Catalog error names
+`--source <release folder>`. No inputs are cached across failed builds and the attempt floor is unchanged.
+
+**Residuals** none.
+
 ## RM691 — the GWAS summary-statistics pass records why a study went unread as a sentence, against RM361, and nothing bounds a run in time
 
 **Severity** medium · **Status** open — **a minor, decided: 0.15, by D39** (the pm, 2026-12-25) (S273, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** enricher (`gwas_sumstats.enrich_gwas_summary_stats`, `SummaryStatsResult`, `SummaryStatsClient`), docs (ENRICHER.md's catch table, INTEGRATION_0_14.md) · *related* RM361, RM409, RM609, RM671, `@unreachable-not-absent`, `@client-exception-contract`, `@answered-is-not-absent`
