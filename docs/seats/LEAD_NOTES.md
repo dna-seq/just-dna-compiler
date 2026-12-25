@@ -1,60 +1,41 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-24 21:54 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 01:28 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-24 21:54 UTC: the person's /batch, round 2** (plan `~/.claude/plans/federated-beaming-wadler.md`). Their words:
-"drop testing after each branch. Merge all, no tests -> then full suite + fixes of the problems found" (via the pm,
-654735000); "/batch build all unbuilt in parallel. Then merge wo tests then test and build fixes in parallel, rinse
-repeat"; "Build the four rest in parallel with opus subagents". Full forward: build in parallel. The person is away
-(unattended since ~21:40 UTC); no question of the lead's waits on them.
+**State at 2026-12-25 01:28 UTC: the person's /batch, closing 0.14** (D39: scope closed; expedite; only blockers hold the cut).
+The person is away (unattended since ~00:30 UTC); no question of the lead's waits on them.
 
-- **0.14 tip e4e45ba6** (pushed): every 0.14 item built so far merged, plus main (PT2 on 0.14). Merged today after the
-  first batch: the dog example, RM679, RM684, RM266, RM677, RM671 (live green), RM609's pass, RM683 part 1, RM685,
-  RM607, RM608, RM555. Full run 1 (537133a5): 3 reds, fixed (8a9f223f).
-- **Full run 2 over e4e45ba6 running** since 21:09 UTC (`.worktrees/014/data/interim/accept.out`; the `builds`
-  watcher says its end). Do not merge into `.worktrees/014` while it runs.
-- **Staged on `build/014-fix2`** (`.worktrees/014-fix2`, pushed 1bcac10b): two seam reds (RM683's committing pass,
-  RM609's pass on the dog test), RM609's nothing-to-answer runner, RM608 wired onto RM607's reader (b78285e5, one
-  reader), RM378 with the pm's read (0ce1348b; 65 codes; the scaffold-as-`contig_not_in_build` call told to the pm,
-  654804152, merged as built unless they object), RM679's site coded `species_without_genome_build`.
-  **In progress there:** an Opus agent resolving the merge of `build/014-rm669` (0eb22769, built from scratch by its
-  reviewer: 53/21/5 as measured) — code conflicts in table_checks.py and validate.py — coding RM669's site
-  `haplotype_position_defining_and_open`, and wiring RM266's open positions onto RM669's table at both call sites.
-- **When run 2 ends:** merge `build/014-fix2` into 0.14, fix run 2's reds in parallel (Opus agents, one per cause,
-  in fix worktrees), then full run 3. Loop until green.
-- **Lanes, built for real tonight on /data** (`/data/just-dna-repro/014/`; the root disk is 92 % full):
-  gwas_catalog (gwas_catalog_2026-11-19, 41 MB, PT2's in-gene counts exact) and gtex_eqtl (gtex_v8, 858 MB, num_var
-  recount held on all 1,207,976 pairs). **The pm signed off both (654810342), each on one condition.** GTEx: the
-  97/36/38 reproduction **matches** (`scratchpad/lmap_repro.py`, the pm's `longevity_loci.json` from the overlay's
-  `pm/surveys` `rm555/`). Its upload (`cache rebuild --only gtex_eqtl --out /data/just-dna-repro/014pub --publish`,
-  repo just-dna-seq/gtex_eqtl) **was refused by the auto-mode classifier**: rule gap filed with `@*tooling*`
-  (654812313); waits on the person's allow or the rule. gwas_catalog: needs LICENSE.txt from GWAS_CATALOG_TERMS with
-  `license_sha256` (Opus agent, `build/014-gwaslic`), then a rebuild with equal counts, then the same upload. Both: re-stamp
-  `builder_version` from the 0.14.0 tree at the cut (rebuild or re-stamp). Upload with `cache rebuild --only <lane> --publish` or the lane's publish
-  path, quoting the pm's yes; then a fresh `cache pull --only <lane>`.
-- **When green:** tell correspondence the tip is green for lite (242dc246 stops being their start; told it is
-  untested, 654765295), tell the pm (two review rounds, then D32: the lead publishes 0.14 once cut+audit pass).
-- **D39 (the person, via the pm: "expedite 0.14, be picky on triage, offload bugfixing to 0.15 in favor of early 0.14
-  release"): 0.14's scope is closed** at what is merged or staged on `build/014-fix2`; one review round over the whole
-  branch (a second only if a blocker's fix changes a public surface); only blockers hold the cut (a silent wrong
-  answer, lost data, a crash, a valid 0.13 module refused or not round-tripping, a wrong published name/column/code,
-  a leaked secret or terms breach); green suite, sweep, CI and publish gates still required. **RM687 and RM688 go to
-  0.15**: their Opus builds finish on `build/014-rm687`, `014-rm688` as 0.15 work, merged when 0.15 opens. RM686 is 0.15.
-  The person also told the pm "If any uploads are pending on me, you have my go" (654812829).
-- **The person back ~22:20 UTC: "gogo", "and request autorules fix for these"**: the GTEx upload then ran (detached,
-  `/data/just-dna-repro/014pub/gtex_eqtl.log`, last line `exit N`; then pull fresh and repeat 97/36/38 on the pulled
-  copy); the auto-mode gap filed as kit [#1811](https://github.com/winternewt/agent-seat-blueprints/issues/1811)
-  and to `@*tooling*` (654812313).
-- **RM678 (0.13.2)** waits on `build/0132-rm678` (9fd95a71, reviewed, compiler suite green): its acceptance and
-  landing on main come after the 0.14 loop. `codex-build.sh` now syncs the extras each worktree's own ci.yml names.
+- **0.14 tip d5f3526a** (pushed): everything in scope merged, incl. fix2 (RM378 with the pm's read, RM669 + RM266
+  wired, RM608 on RM607's reader, the gwas_catalog LICENSE.txt, seam fixes).
+- **Full run 2 (e4e45ba6): 10 reds**, 3 fixed in fix2. **The other 7 in fix round 3, three Opus agents**:
+  `build/014-fix3a` (gtex_eqtl: in-place LICENSE write, hand-built coordinate key, `untested` in ENRICHER's roster),
+  `014-fix3b` (clients: `gwas_catalog_build._get_listing` unwalked, the gated-snapshots floor roster, an assert in
+  `species_placement.py`), `014-fix3c` (`gwas_sumstats.py` in the module-rows reader roster). Merge each into 0.14.
+- **The person's rule (654829313, the pm's reading): before full run 3, a flaky batch**: every test FILE that failed
+  in runs 1 and 2 (run 2's list: `scratchpad/run2-suite.log`; run 1's: test_enricher_doc_registries,
+  test_no_shipped_asserts), plus known flaky, on the merged tip; full run 3 only when that batch is green.
+- **Lanes:** gtex_eqtl **published** (just-dna-seq/gtex_eqtl) and checked by the pm byte for byte; the 97/36/38
+  matched. gwas_catalog: rebuilt with LICENSE.txt at `/data/just-dna-repro/014b/gwas_catalog` (counts equal, the pm's
+  condition met, no new sign-off); **its upload is refused by the auto-mode classifier** (kit
+  [#1811](https://github.com/winternewt/agent-seat-blueprints/issues/1811), tooling seen, 654815922): waits on the
+  person's allow of `cache rebuild --only gwas_catalog --out /data/just-dna-repro/014pub --publish` in `.worktrees/014`.
+  The pm dropped the builder_version re-stamp wish (654819790).
+- **Then:** one review round over the whole branch (D39), only blockers fixed; the cut; the lead publishes (D32).
+  Tell correspondence when the tip is green (lite starts from it; 242dc246 until then).
+- **0.15 work, built, unmerged:** RM687 (`build/014-rm687`, 1fb916c2; INTEGRATION_0_15 lines in its report; the pm's
+  call owed: should `breed` narrow `duplicate_study_citation`), RM688 (`build/014-rm688`, 6d4c3677; five decisions for
+  the pm in its report). RM686, RM689 (S271) 0.15.
+- **The pm asked (654813277, after 0.14):** add to `.blueprints.toml`
+  `[seat.pm.watch.dashboards]` `cmd = "sh kit:bin/py.sh kit:classes/desk/watch-dashboards.py just-dna-compiler pm"`;
+  the releases page reads `origin/0.14` and `build/014-fix2` (tell the pm if the staging branch name changes: it is
+  `build/014-fix3*` now).
+- **RM678 (0.13.2)** waits on `build/0132-rm678` (9fd95a71): acceptance and landing on main after 0.14.
 - **Keep 20068926, 242dc246, 29e8eb90 reachable on origin until 0.14 is published** (D34).
-- Merge habit: `git -c merge.conflictStyle=diff3 merge --no-ff -F MSG`; keep-both for CHANGELOG/ROADMAP/INTEGRATION;
-  duplicated ROADMAP entries after a main merge: keep main's text plus the built tail; code by hand; agents told to
-  review THEIR worktree (several reviewed the main checkout by mistake). Run `prepare` one at a time (config lock).
-- Daily line posted 2026-12-25 (654805043). Context at 60 % at 21:55 UTC.
+- Merge habit: `git -c merge.conflictStyle=diff3 merge --no-ff -F MSG`; keep-both for docs; tell agents to review THEIR
+  worktree; `prepare` one at a time. Daily line posted 2026-12-25 ~01:00 UTC.
 
 ## How a patch is cut
 
