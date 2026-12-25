@@ -253,6 +253,12 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     # 0.14.1 moves the enricher only to carry the compiler floor: RM678 is the compile's and the enricher's code is
     # unchanged since 0.14.0, so no derivation is corrected.
     "0.14.1": (),
+    # RM643 corrects resolution.csv: the placement check keyed a missing position as 0 and a missing chromosome or
+    # allele as the text `None`, so a row's witness verdict, or whether a disputed locus was withheld, could come from
+    # another locus. RM712 refreshes only a verification record (`clinpgx check`), RM720 changes a warning's words and
+    # a drafted note in an authored table, and RM644 types the Atlas client; RM681's selector withholding is the
+    # compile's (RELEASE_RECORDS).
+    "0.14.2": (_correction("resolution.csv", "RM643"),),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
@@ -269,7 +275,7 @@ _RELEASES = tuple(
         (11, 0),
         (12, 3),
         (13, 1),
-        (14, 1),
+        (14, 2),
     )
     for patch in range(last_patch + 1)
 )

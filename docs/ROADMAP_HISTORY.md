@@ -32,7 +32,163 @@ up.
 
 # The 0.14.x patch line
 
-Patches on `main` after the 0.14.0 cut (2026-12-25), newest first; moved here at the 0.14.1 cut (2026-12-25).
+Patches on `main` after the 0.14.0 cut (2026-12-25), newest first; moved here at the 0.14.1 and 0.14.2 cuts (2026-12-25).
+
+## RM681 — no reference example carries a bound model with overrides or a `score_references` table, and no compiled module is published as test data
+
+**SHIPPED, cut 2026-12-25 as `v0.14.2`.** Built on `main` — a patch.
+
+
+**Severity** low · **Status** open — **a patch, decided: 0.14.2, candidate 2** (sized by the pm 2026-12-24: the two examples, no release asset; a consumer compiles them from the tag, as just-prs already does with two others, and an archive would put one more artifact to build and verify on every cut; S265, just-prs's lead, 2026-12-24, at v0.13.1) · **Owner** docs and reference examples, the release step · *related* RM542, `@probe-becomes-example`
+
+**What was asked.** just-prs's module reader needs real compiled modules in its tests: hirisplex and metaprs_cad, a
+bound model whose overrides make it differ from the Catalog (`catalog_identical` false), and one carrying
+`score_references.parquet`; ideally downloadable from a published place and small. As of 2026-12-24: hirisplex and
+metaprs_cad exist as spec directories under `reference_examples/` (metaprs_cad binds a Catalog score, with no
+overrides); **no reference example has a bound model with overrides, and none has a `score_references` table**; and no
+compiled module is published anywhere by this repository (the v0.13.1 GitHub release has no assets).
+
+Candidates:
+
+1. **Two reference examples, then compiled examples attached to each release** (recommended): a bound model with at
+   least one override that changes a term, and a module with score references, each with a README naming what it
+   exercises; the release step compiles every reference example and attaches them as one archive to the GitHub
+   release, so a consumer pins a tag. Cost: two examples to keep green in the sweep, and a release asset the lead's
+   publish must produce and verify.
+2. **The two examples only**: a consumer vendors the spec directories at a tag and compiles them in a test fixture
+   with `just-dna-compiler` as a test dependency. Cost: each consumer compiles in its tests, and pins the compiler too.
+
+**Downstream, 2026-12-24:** just-prs tests its reader on v0.13.1's hirisplex and metaprs_cad and on a hand-edited copy
+with five overrides compiled by 0.13.1 (its 031e040); the two examples would replace that copy.
+
+**Built (2026-12-25, on the `main` branch).** Candidate 2 adds two self-contained specs with READMEs.
+`metaprs_cad_override` changes the rs10757274 coefficient while keeping the PGS002262 base intact.
+`rs334_dosage` carries an empirical distribution from gnomAD joint counts. Tests compare the bound
+models and recompute the reference statistics from the recorded counts. Consumers compile the specs
+from a tag with the matching compiler. The release step is unchanged and publishes no archive.
+
+The corpus test then found a defect: refusing `rs334_dosage`'s only `model_terms.csv` row also raised
+`meta_selector_matches_nothing` on the `meta.csv` row naming that model. The lead fixed it in the landing:
+the selector check's `link` arm now withholds when its table was partly read, as its other arm has since
+RM565.
+
+**Residuals** none
+
+## RM644 — the AlphaGenome Atlas client types protoc's generated messages by hand-written protocols, where `protoc --pyi_out` would generate them
+
+**SHIPPED, cut 2026-12-25 as `v0.14.2`.** Built on `main` — a patch.
+
+
+**Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: a build and typing change no caller sees; any patch after 0.14's cut, never holding one) · proposed (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`atlas_client`, the build that generates `just_dna_enricher.generated.*`) · *related* RM544
+
+**What happens.** The generated gRPC modules (`atlas_service_pb2`, `dna_model_pb2`, `*_pb2_grpc`) have no type
+information. RM544 slice 3 left them out of strict mypy (`ignore_errors` on `just_dna_enricher.generated.*`). To type
+the client against them, it wrote twenty `Protocol` classes in `atlas_client.py` (`_Message`, `_DnaMessages`,
+`_Requests`, `_Variant`, `_Page`, `_Rpc`, ...). It also added a runtime `isinstance` check that raises
+`TypeError` when `dna_model_pb2` lacks the bindings. These protocols are a second copy of the `.proto` schema, written
+by hand, and nothing checks them against the generated code: a field renamed upstream type-checks and fails at run time.
+
+**The fix.** Generate the stubs with the messages (`--pyi_out` beside `--python_out`, and `mypy-protobuf`'s
+`--mypy_grpc_out` for the service stubs if `grpc-stubs` does not cover them). Delete the hand-written protocols and
+the runtime check. Lift the `generated.*` override for the `.pyi` files. Test: mypy over `atlas_client` with the
+protocols removed.
+
+**Built (2026-12-25, on the `main` branch).** The build generates message stubs with `--pyi_out`
+and types the service calls from the same run's descriptors and `grpc-stubs`. Strict mypy checks
+the generated files and the client without the handwritten protocols or runtime binding checks.
+The regression test exercises a missing response field and a mismatched request. The public
+constructor and runtime dependencies are unchanged. The offline build lacked `mypy-protobuf`,
+so the service generator covers the pinned client RPCs with their top-level message types.
+
+**Residuals** RM726
+
+## RM643 — `placement.locus_key` stringifies a missing cell, so an absent `ref` or `alts` and the literal text `None` are one key
+
+**SHIPPED, cut 2026-12-25 as `v0.14.2`.** Built on `main` — a patch.
+
+
+**Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: internal keys only; any patch, never holding one, since no cell can spell `None` past validation) · proposed (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`placement.locus_key` and its callers in `placement`, `prs_supplement_draft`, `enrich.orchestration`) · *related* RM544
+
+**What happens.** `locus_key` builds the key that finds a row's placement verdict again after the hosting filter as
+`(str(chrom), int(start or 0), str(ref), str(alts))`. A locus with no `ref` keys as `"None"`, and one with no `start`
+as position 0. Both are the same key as a real cell holding that text or value. The key is neither normalized nor
+three-valued: an absent cell should stay absent (`None`) in the key. It should not become text, as CLAUDE.md's
+"anything keyed is normalized" (D5) and "`None` is never `False`" require.
+
+**Why it is filed, not fixed in RM544.** RM544's typing pass kept the existing key (changing it is outside a typing
+pass). The fix: key on `tuple[str | None, int | None, str | None, str | None]` built through `just_dna_format.keys`,
+with a test where a locus with an absent `ref` and one whose `ref` cell is `None` as text get different verdicts.
+
+**Built (2026-12-25, on the `main` branch).** `placement.locus_key` uses `just_dna_format.keys` for
+each stated cell and keeps every missing cell as `None` in the existing `LocusSpelling` tuple.
+The placement check collects verdicts across equivalent spellings so a later spelling cannot
+erase a dispute. Tests cover distinct verdicts for a missing and a literal `None` reference,
+a missing position beside zero, and withholding in either input order. The source cells, allele
+validation and table layouts are unchanged.
+
+**Residuals** none
+
+## RM712 — the ClinPGx direct genotype match compares sorted characters, so two different multi-base calls match each other
+
+**SHIPPED, cut 2026-12-25 as `v0.14.2`.** Built on `main` — a patch.
+
+
+**Severity** low · **Status** open — **a patch, decided: 0.14.2** (placed by the pm, 2026-12-25: 0.14.1 already attaches the wrong level) (RM703's residual, found by its Codex build and checked by the lead, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`clinpgx._normalize_genotype`, its callers in `enrich_clinpgx`) · *residual of* RM703 · *related* RM533, `@clinpgx-per-genotype`, `@anything-keyed-is-normalized`, `@one-normalizer-two-spellings`
+
+**What happens.** `_normalize_genotype` strips `/` and `|` and sorts the remaining characters, so `C/T` (ours) and `CT`
+(ClinPGx's) meet. Over multi-base alleles it loses both the allele boundaries and the base order: `CTC/TTT` and
+`CTT/CTT` both become `CCTTTT`, so an authored call ClinPGx never published matches a record it did publish, and the
+row takes that record's level with no `unmatched` warning. It reaches the indel and deletion annotations, the rows
+RM703 just narrowed the level fallback for.
+
+**What is wanted.** One canonical genotype key that keeps each allele whole and sorts the alleles, not the bases
+(`just_dna_format.alleles.split_genotype` and the `keys` normalizer), with ClinPGx's concatenated diploid form split
+only where it is unambiguous (two single bases); both sides' raw spellings tested (`@one-normalizer-two-spellings`).
+
+**Decided (the pm, 2026-12-25):** as wanted, on `main` for 0.14.2. The defect is in 0.14.1 (`clinpgx.py:166`) and gives a
+row a level published for another genotype, silently. A ClinPGx spelling that cannot be split is left unmatched and
+counted by the existing warning, never guessed.
+
+**Built (2026-12-25, on the `main` branch).** The citation, category and bare triple lookups compare
+whole alleles through the same genotype key. Only the snapshot's two single bases split without a
+separator. An unreadable call keeps its accession but supplies no direct match. The existing warnings
+count unanswered rows. This leaves authored spellings intact and keeps the separate narrowing of the
+cited deletion fallback with RM703 on `0.15`.
+
+**Residuals** RM725 (a documented single multi-base haploid allele, `CCCCCCC` at MT-RNR1 `rs1556422499`, left unmatched by the direct check).
+
+## RM720 — `mitomap miss` warns that "neither side is left-aligned here" on every indel rated miss, while the join has left-aligned both sides since 0.7.3
+
+**SHIPPED, cut 2026-12-25 as `v0.14.2`.** Built on `main` — a patch.
+
+
+**Severity** low · **Status** open — **a patch, decided: 0.14.2** (placed by the pm, 2026-12-25: the text is wrong in every release since 0.7.3) (RM285's residual, found by its Codex build and the lead's read, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`cli.mitomap_commands`, the `mitomap miss` summary) · *related* RM285, RM273, RM171, `@warning-text-is-api`
+
+**What happens.** When a `mitomap miss` run has rated misses keyed on an indel, the command prints in yellow:
+"The join is exact and neither side is left-aligned here, so one of those is an absence or a difference of
+anchor and this lane cannot tell you which." (`cli/mitomap_commands.py`, the `rated_miss_indels` branch). Since
+RM273 (0.7.3) the miss build compares events with every indel on both sides left-aligned against rCRS first
+(`mitomap_miss_build`'s module docstring; `mitomap_draft` already says so for a lane built by 0.7.3 or later). So
+the sentence states a property the join no longer has, and the reading it offers ("a difference of anchor") is the
+one left-alignment removed.
+
+**Why it matters.** The warning text is read by an operator deciding whether to draft those rows; it tells them the
+miss count is unreliable for indels when the remaining cause is narrower (a representation left-alignment does not
+reconcile, such as a different event decomposition, or a real absence).
+
+**Repair.** Restate the line to what the join does: both sides left-aligned against rCRS, so a rated indel miss is
+an absence from ClinVar or a spelling left-alignment does not reconcile; pin the new phrase in
+`enricher/tests/emitted_texts.py`. `ROADMAP_HISTORY.md`'s RM171 entry keeps its sentence: it was true when written.
+
+**Built (2026-12-25, on the `main` branch).** The `mitomap miss` warning now says both sides
+are left-aligned against rCRS and leaves open an absence from the ClinVar snapshot or a spelling
+that left-alignment cannot reconcile. A CLI test pins the wording and checks both counts against
+the output parquet. The join, the draft command and RM171's historical account are unchanged.
+
+In the landing the lead qualified `mitomap_draft`'s note for a lane built by 0.7.3 or later (an event join rules out a
+spelling left-alignment reconciles, not every one), with a test that failed first.
+
+**Residuals** none
 
 ## RM678 — a file in the spec directory that the format does not carry passes validate and compile with nothing said, and is missing from what the registry serves
 
