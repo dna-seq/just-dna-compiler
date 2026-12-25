@@ -63,6 +63,7 @@ from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
 from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.keys import cell_key, render
+from just_dna_format.layout import SOURCES_CSV, sidecar_key
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
 from just_dna_format.normalize import normalize_utc_timestamp
@@ -131,12 +132,6 @@ _MERGED = (
 #: `reason` this table makes mandatory — which is what turns a finding into a record, and what makes
 #: the vindication signal work: when the archive later moves, that row stops changing anything.
 #:
-#: `sources.csv` / `licensing.csv` is deliberately outside. It has its own merge path
-#: (`just_dna_enricher.licensing.merge_sources_file`) and it is not a table where overriding is the
-#: intended feature: it is the one derived sidecar the schema explicitly tells a human to hand-write,
-#: and the only one the compile licence gate reads. An overlay over it would put a second spelling of
-#: the licence position beside the first.
-#:
 #: The member column per table, and why each is the one it is:
 #:
 #: * `resolution.csv` — `locus_index`. RM115 published the merge rule as `subject`, not a uniqueness
@@ -170,16 +165,6 @@ _MERGED = (
 #:   inserts of one pair for two members share the overlay's own key, so only one is accepted.
 #: * `consequences.csv` — `transcript`. One variant carries a row per transcript (RM236).
 #:
-#: **`clin_sig_authority_calls.csv` is deliberately outside, and it is the pair's second decision.**
-#: The author answers the question; they do not get to rewrite what an archive published. An overlay
-#: over the detail table would let a module ship ClinVar's name above a classification ClinVar never
-#: made, and the parent's overlay records the disagreement without needing that.
-#: `ld_pairs.csv` records the reference panel's r². An author can correct the study's ancestry,
-#: but substituting a cohort's r² would attribute that number to the panel.
-#: `gwas_summary_stats.csv` likewise records the study's published tests. A study and variant can
-#: have several ordered allele pairs, so one update could put the same signed effect on opposite
-#: orientations and pass the author's number off as the study's.
-#: catalog_score_terms.csv is outside too: authored model_terms.csv rows are its single override mechanism.
 #: Both field descriptions below enumerate which column an overlay's `subject` and `member` land in,
 #: and both are **derived from the registry rather than restated beside it** (`@registry-completeness`,
 #: and the same rule `SOURCES_FIELDNAMES` follows one package over). They were hand-written prose and
@@ -221,6 +206,34 @@ OVERRIDABLE_TABLES: dict[str, OverlayTarget] = {
         ColocalisationRow, "study_locus_id", "right_study_locus_id", *_MERGED
     ),
     "consequences.csv": OverlayTarget(ConsequenceRow, "variant_key", "transcript", *_MERGED),
+}
+
+
+#: Why an author cannot correct each of these derived tables through `overrides.csv` (RM675).
+#: Use the table key even when the file has another spelling. The licence gate reads only the
+#: licence table, which has its own merge path (`just_dna_enricher.licensing.merge_sources_file`).
+NON_OVERRIDABLE_TABLE_REASONS: dict[str, str] = {
+    SOURCES_CSV: (
+        "Edit the licence terms directly in the module's licence file. The compiler checks that file, "
+        "and an overlay would give a second version of the same terms."
+    ),
+    "clin_sig_authority_calls.csv": (
+        "Record your response in an override of clin_sig_concordance.csv. Changing an archive's "
+        "published call could attribute a classification to ClinVar that it never made."
+    ),
+    "ld_pairs.csv": (
+        "This r² belongs to the reference panel. Substituting a cohort's r² would attribute it "
+        "to the panel. If the study's ancestry is wrong, correct it in studies.csv and rerun enrichment."
+    ),
+    "gwas_summary_stats.csv": (
+        "These tests are the study's published results. A study and variant can have several ordered "
+        "allele pairs. One update could assign the same signed effect to opposite orientations "
+        "and pass it off as the study's result."
+    ),
+    "catalog_score_terms.csv": (
+        "This table preserves the published Catalog score. Only authored rows in model_terms.csv "
+        "can override its terms for a bound model."
+    ),
 }
 
 
@@ -401,6 +414,9 @@ class OverrideRow(AuthoredModel):
     @field_validator("table")
     @classmethod
     def _validate_table(cls, v: str) -> str:
+        reason = NON_OVERRIDABLE_TABLE_REASONS.get(sidecar_key(v))
+        if reason is not None:
+            raise ValueError(f"{v!r} cannot be overridden through overrides.csv. {reason}")
         return check_vocab(v, VALID_OVERRIDE_TABLES, "table")
 
     @field_validator("operation")

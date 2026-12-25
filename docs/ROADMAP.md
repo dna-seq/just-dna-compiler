@@ -2223,6 +2223,14 @@ one is a fix (`@specific-rejection`). The class predates RM609.
 registry is disjoint from `OVERRIDABLE_TABLES` and that every derived table is in exactly one of the two, so the next
 derived table forces the decision. The comments beside `OVERRIDABLE_TABLES` move into the registry's reasons.
 
+**Built (2026-12-25, on the `0.15` branch).** `OverrideRow` now gives the reason from
+`overrides.NON_OVERRIDABLE_TABLE_REASONS` for every excluded derived table, including
+`catalog_score_terms.csv` and `sources.csv` (also spelled `licensing.csv`). The compiler tests check
+that every derived CSV has exactly one overlay decision and that both validation and compilation
+show the reason. No table gained an override, and unknown names keep the existing refusal.
+
+**Residuals** none (the `VALID_ERROR_CODES` count the build found stale was corrected on 0.15 in b1636590).
+
 ## RM680 — a consumer scoring a bound model must replay its overrides by hand: the effective terms are built only by the compiler's private `_effective_terms`
 
 **Severity** low · **Status** open — **a minor, decided: 0.15, candidate 1** (sized by the pm 2026-12-24: decided work with a new public name; just-prs has a replay of its own gated on the signature, so nothing waits and 0.14's cut is not held; S265, just-prs's lead, 2026-12-24, at v0.13.1) · **Owner** format (a public replay), compiler (`catalog_scores` calls it) · *related* `@dont-discard-computed`, `@fieldnames-from-model`, RM542
