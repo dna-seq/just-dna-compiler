@@ -30,6 +30,23 @@ Indexed in [RM_TOC.md](RM_TOC.md), which is the complete list and the place to l
 An odd minor: fixes and decided work (RELEASE_CYCLE.md § Tic/tac). The table's **0.15** row lists the items placed in it,
 each with its entry in [ROADMAP.md](ROADMAP.md); the review round's fifteen are sized (the pm, 2026-12-25), and the pm starts the minor.
 
+## Who lands what, and when (the pm's roadmap-check, 2026-12-25)
+
+Dates are estimates, never commitments. The lead gave its own on 2026-12-25; the pm brings this table up to date daily.
+
+| What | Lands by | Who | Waits on |
+|---|---|---|---|
+| 0.14.2 on PyPI: RM681, RM712, RM643, RM644 | 2026-12-27 | lead | nothing |
+| 0.15's last item merged; 17 of 32 are in | 2026-12-27 | lead | nothing |
+| 0.15 published | after the row above, its full suite and its review | lead | just-module-creator and just-dna-lite moving to 0.14 (D24); just-dna-registry has |
+| 0.16: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 | after 0.15 is published | lead builds, pm scopes | 0.15; RM683 part 2 also on just-dna-lite naming where its animal tables are published |
+| RM282's survey, RM285's reading, RM309's measurement, RM311's decision | 2026-12-31 | pm | nothing |
+| RM317 to RM319, RM433, RM56, RM65, RM66 | no date | pm | the PacBio samples, reported in hand by the maintainer |
+| the 1.0 items ([ROADMAP_1_0.md](ROADMAP_1_0.md)) | no date | pm | the maintainer calling a major |
+
+**Parked items.** Each names in its entry what unparks it. The pm re-reads those conditions when it scopes each minor, next at
+0.16's.
+
 # After 0.10: the methylation minor, undated
 
 Its own minor, after 0.10, undated until the PacBio samples are reported in hand ([desk #329](https://github.com/winternewt/desk/issues/329), its default). RM317–RM319, RM433, and the PacBio zone's RM56, RM65 and RM66. The sections below also keep the three items that are not work (RM67, RM84's consumer half, RM149).
