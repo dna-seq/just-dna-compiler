@@ -186,7 +186,9 @@ stated range, is an answer only the call's `CIPOS`/`CIEND` reach. The model refu
 range leaving out the row's own value, and a row stating nothing beyond its key, in `validate` as in `compile`. Against
 the variant rows, both commands refuse an extent named by rsID whose start range holds no start of its variant
 (`sv_extent_start_outside_range`) or whose lone `start`, stated without `chrom`, is no start of it
-(`sv_extent_start_contradicts_variant`, added 2026-12-25 on the pm's ruling; a lone `start` that agrees is valid). A new
+(`sv_extent_start_contradicts_variant`, added 2026-12-25 on the pm's ruling; a lone `start` that agrees is valid), or whose
+lone `chrom`, stated without `start`, is no chromosome of it (`sv_extent_chrom_contradicts_variant`, the pm's ruling of the
+same day). A new
 warning code, `sv_extent_describes_nothing`, flags an extent no `variants.csv` row carries. A module without the table
 keeps both digests.
 

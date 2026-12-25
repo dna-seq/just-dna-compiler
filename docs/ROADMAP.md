@@ -2625,7 +2625,9 @@ follows the default, with one range or two, is the builder's reading, which the 
 rsID, one by position), which the key alone cannot see. **The open case, built 2026-12-25 on the pm's ruling (655002918):** an rsID-named row whose lone
 `start` (stated without `chrom`) is no start of the variant its rsID names is refused under its own code,
 `sv_extent_start_contradicts_variant`, since its remedy is the cell (correct or empty `start`), not the range or the
-rsID; one that agrees stays valid, and an unplaced variant row holds nothing.
+rsID; one that agrees stays valid, and an unplaced variant row holds nothing. **The lone `chrom`, built 2026-12-25 on the
+pm's ruling (655038927):** a lone `chrom` naming no chromosome of that variant is refused under
+`sv_extent_chrom_contradicts_variant`, with the same limits (any locus of a multi-locus rsID agrees, compared folded).
 Docs: SCHEMAS.md § *When a sample's structural call is the row's allele*, TABLES.md, COMPILER.md, CONSUMING.md.
 
 **Residuals.** (1) `haplotypes.csv` (CYP2D6 `*5`) and RM65's copy-number rows are not described yet; § 9 lets them
