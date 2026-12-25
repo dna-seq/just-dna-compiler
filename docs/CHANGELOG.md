@@ -43,15 +43,42 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-25 — `v0.14.0`: format, compiler, enricher 0.14.0 (a minor, the `0.14` branch)
 
-**Cut on 2026-12-25.** <!-- cut-release: fill -->
+**Cut on 2026-12-25** from `cut/0.14.0` (the `0.14` branch at 9916efc4 with `main` merged in). An even minor (features
+and the maintainer's decisions): its row's 41 items, after one review round (D39, below), and the consumers' early preview
+(PREVIEW_0_14, D34), sent at 99eb40de while seven features were unbuilt; INTEGRATION_0_14 § 5 names what changed since.
+The lead publishes it once the cut's audit passes (D32).
 
-- **Versions and floors (one number per cut):** format 0.14.0, compiler 0.14.0, enricher 0.14.0; floors compiler `just-dna-format>=0.14.0`, enricher `just-dna-format>=0.14.0`, enricher `just-dna-compiler>=0.14.0`, enricher `just-dna-compiler[compat]>=0.14.0`. Third-party floors and PyPI's latest at the cut: <!-- cut-release: fill -->
-- **Old-reader breaks:** <!-- cut-release: fill -->
-- **The release record** (`RELEASE_RECORDS["0.14.0"]`): <!-- cut-release: fill -->
-- **The derivation record** (`DERIVATION_RECORDS["0.14.0"]`): <!-- cut-release: fill -->
-- **Reviews:** <!-- cut-release: fill -->
-- **Known issues:** <!-- cut-release: fill -->
-- **Residuals:** <!-- cut-release: fill -->
+- **Versions and floors (one number per cut):** format 0.14.0, compiler 0.14.0, enricher 0.14.0; floors compiler `just-dna-format>=0.14.0`, enricher `just-dna-format>=0.14.0`, enricher `just-dna-compiler>=0.14.0`, enricher `just-dna-compiler[compat]>=0.14.0`. Third-party floors and PyPI's latest at the cut: no runtime third-party floor moved; the enricher gains an optional `supplements` extra (`openpyxl>=3.1.5`, `pypdf>=7.4.2`) for RM496's supplement search. PyPI's latest at the cut is 0.13.1 for all three.
+- **Old-reader breaks: raise the format floor first.** New closed members (INTEGRATION_0_14 § 1): the warning codes
+  `meta_count_unreachable`, `unplaced_mirrored_genotype`, `unknown_genome_build`, `missing_species` and
+  `missing_genome_build`; phase `trans`; `quote_source=supplement`; the diplotype ambiguity kinds `phase`, `identical`
+  and `open`; the four species sources; and 34 contigs `VariantRow.chrom` now accepts on their own builds (dog `23`-`38`,
+  cat `A1`-`F2`). `VerificationRecord.missing_ref_count` is written under `extra="forbid"`, so a 0.13 reader refuses a
+  verification record a 0.14 enricher writes; a 0.13 `MetaRow` refuses the rule columns and `call_floor`; a 0.13 spec
+  reader refuses `species` and `species_name` and a 0.13 manifest reader drops them. A human module compiled by 0.14
+  without `species: 9606` carries `missing_species`, which a 0.13 reader refuses.
+- **The release record** (`RELEASE_RECORDS["0.14.0"]`): measured against published 0.13.1 over v0.13.1's 24
+  reference modules (0.13.1 refuses every current spec's `species`, so the tag's specs are the spec root on both sides).
+  `manifest_fields` moved on 24 (RM594's `diplotype_pairs` and RM266's `diplotype_ambiguities` on the six modules with
+  `diplotypes.csv`, RM609's null `gwas_summary_stats` on all), warnings on 24 (RM652's `missing_species`, and
+  `missing_genome_build` on pathogenic_clinvar); `content_signature`, `parquet_schema` and `parquet_bytes` on none.
+- **The derivation record** (`DERIVATION_RECORDS["0.14.0"]`): two corrections. `gwas_effects.csv` (RM607: a multi-trait
+  association's traits sorted by EFO id, which can move `gwas_effect_signature`) and `literature.csv` (RM496 with RM671:
+  a quote found in a supplement is settled as `quote_source=supplement`, where 0.13 settled it missed). The record's
+  comment names every other item and why it corrects no derived row.
+- **Reviews:** one round (D39, five reports, on 3553ff68). Five rulings before the cut: C1, a blocker (a contig filled
+  from `resolution.csv` is refused only when another build names it, so two real GRCh38 modules compile as under 0.13.1),
+  F1 (RM666's refusal of a contig an animal build lacks, declared with its table), S1 (a human-only pass warns once on an
+  animal build with no species), F2 (`GwasSummaryStatRow` normalizes its rsID and refuses two equal alleles) and the
+  `gwas_catalog` lane's repository name. The other fifteen classes are 0.15 items, RM695 to RM709.
+- **Known issues** (INTEGRATION_0_14 § 4): the `gtex_eqtl` lane's inferred size (RM555); a mirrored indel can match one
+  summary-statistics line both ways (RM695); a recorded `resolution.csv` row counts as placed whatever its build (RM699);
+  a ClinPGx check can pass a genotype the deletion cannot produce (RM703); `draft-gwas --include-flank` writes the nearest
+  gene into `gene` (RM704); an animal module that states no species gets human facts from the gene-symbol passes (S1,
+  RM706); an unplaced carrier can pass strict compilation (RM673) and the witness verdict covers the whole locus (RM674);
+  a `diplotype_ambiguities` group can join pairs that differ only in `conclusion` (C2, RM708).
+- **Residuals:** each shipped item's, in ROADMAP_HISTORY § The 0.14 minor; RM683 part 2 and RM653 parts 1 and 3 stay
+  open for 0.16.
 - **Gates at the cut:** <!-- cut-release: fill -->
 
 ## 2026-12-24 — RM266 reads RM669's open positions: the `open` kind is filled (a minor, for 0.14)
