@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM698: the GWAS summary statistics block reports its first release (a minor, for 0.15)
+
+`base.field_first_seen` now reports `0.14.0` for `ModuleManifest.gwas_summary_stats` and for
+`signature`, `sources` and `row_count` on `GwasSummaryStats`. Only the model metadata changes.
+Compiled manifests stay the same.
+
 ## 2026-12-25 — RM707: stale GRCh38 placements no longer add weights on alt contigs (a minor, for 0.15)
 
 The compiler skips alt, patch and decoy loci in `resolution.csv` before filling positions or

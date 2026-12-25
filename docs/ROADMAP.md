@@ -2999,6 +2999,13 @@ where every sibling says so.
 
 **Decided (the pm, 2026-12-25):** candidate 1.
 
+**Built (2026-12-25, on the `0.15` branch).** Added `since("0.14.0")` to
+`ModuleManifest.gwas_summary_stats` and every field of `GwasSummaryStats`. Tests read both
+levels through `field_first_seen`. The block remains optional, its fields remain required
+and the compiler writes the same manifest.
+
+**Residuals** none.
+
 ## RM699 — the species placement pass counts a recorded `resolution.csv` row as covered or placed whatever its build, so a GRCh38 row left from before the species was stated keeps the module's own species from ever being asked
 
 **Severity** medium · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S2: the 0.14 review round, 2026-12-25, the species report's C2, read at `3553ff68`) · **Owner** enricher (`species_placement`, `enrich/orchestration.py`'s decline path) · *related* RM683, RM684, `@restamp-for-build`, `@build-in-manifest-only`

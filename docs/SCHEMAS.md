@@ -4056,6 +4056,8 @@ estimate. Compilation never copies a standard error across tables.
 
 `ModuleManifest.gwas_summary_stats` holds a `GwasSummaryStats` block with `row_count`, sorted distinct
 `sources` and `signature` for the injected rows. The block is `null` when there are no tests.
+`base.field_first_seen` reports `0.14.0` for the block on `ModuleManifest` and for each of its fields
+on `GwasSummaryStats`.
 `integrity.gwas_summary_stat_signature` hashes the fields in `gwas.GWAS_SUMMARY_STAT_FACT_FIELDS`
 using normalized key spellings. Only the licence link `source` lies outside the fact set.
 Repeated keys warn under `fact_rows_contradict` only where both rows state different facts.
