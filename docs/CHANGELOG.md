@@ -318,6 +318,9 @@ The reference examples were re-verified online: their `artifact.digest` moves on
 Dog, cat, cattle, horse and mouse modules accept the contigs recorded for their assembly.
 Validate and compile check the same set before writing anything. A dog row on chromosome
 30 and a cat row on A1 now round-trip. Human and unknown builds keep the human limit.
+A contig `resolution.csv` fills is refused only when another build names it, the authored rule:
+a GRCh38 alt or patch locus left by a pre-0.8.1 `resolution.csv` compiles as under 0.13.1, byte
+for byte (the 0.14 review's C1), and a refused fill names `resolution.csv` and the rsIDs it placed.
 
 ## 2026-12-24 — RM663: the phase tests reproduce all 17 answers from the VCF probe (a minor, for 0.14)
 
