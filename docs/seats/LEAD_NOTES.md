@@ -1,20 +1,18 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 21:30 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-26 00:20 UTC; previously 21:30 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**Update 2026-12-25 ~23:00 UTC (usage limit hit mid-cut):** RM644 (f1965c67) and RM681 (b4c70852, with the lead's
-`meta.py` selector fix) landed and pushed to main; RM726 filed (RM644's residual). **0.14.2 cut** in
-`.worktrees/cut-0.14.2` (locked), branch `cut/0.14.2`, commits c2139c88 + 261972e3: versions all three 0.14.2,
-measured-zero release record (28/28, `data/interim/sweep-0.14.2/`), DERIVATION_RECORDS resolution.csv (RM643),
-INTEGRATION_0_14 § 1 0.14.2 section (coverage 49/49), five items to history. **Acceptance running** (started ~22:58 UTC,
-log `.worktrees/cut-0.14.2/data/interim/accept.out`, known red: the two test_cut_release tests reading the unfilled
-gates line). Next: read acceptance; run lint/format/mypy/strict docs by hand if it stops red; fill the CHANGELOG gates
-line; merge cut into main; dists + `publish.sh gates` at the merge; CI; publish (D3); tag; GH release; merge main into 0.15.
-The main checkout's venv lacks the `pypdf` extra (mypy import-not-found there only); its Atlas bindings were regenerated.
-
+**Update 2026-12-26 ~00:20 UTC: 0.14.2 published** (PyPI 2026-12-25 23:23 UTC, the lead under D3; tag `v0.14.2` on
+00ebe0a9; GitHub release; SHA-256 match; docs marked published, a6635d5a). Main merged into 0.15 at b7712a62 (RM712
+and RM703 combined in `clinpgx.py`'s index loop; format stays 0.15.0; mypy and 1291 targeted tests green). Kit pin
+v0.8.8. Disk: 186 landed worktrees' `.venv`/`.mypy_cache` deleted (root 49 → 116 GB free); the worktrees stay for
+the person. **Next: 0.15's flaky batch (D40), then the full acceptance, then the review rounds.** RM723/RM724 text by
+2026-12-28 (0.15), RM725 for the patch after 0.14.2 by 2026-12-30, RM727/RM728 placed in 0.15 by the pm (S279).
+Answered correspondence for S279: RELEASE_RECORDS["0.15.0"] declares RM707/RM708/RM717 only if the cut's sweep moves
+an axis; mitomap republished at the cut.
 
 **State at 2026-12-25 ~21:30 UTC: unattended (the person away since ~05:00 UTC).** Scratchpads: builds and items in
 `/tmp/claude-1000/s/922640753850/scratchpad` (items/ and items142/, launch.sh, launch142.sh, out/rmN, out142/rmN,
