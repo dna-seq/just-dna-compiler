@@ -3575,6 +3575,21 @@ excludes would be offered again as a citation, under a newer label.
 
 Rejected: only documenting `--vcv-xml-url`, which leaves the refresh dependent on someone remembering it.
 
+**Built (2026-12-25, on the `0.15` branch).** The rebuild chooses the newest dated VCV link in the
+monthly and weekly listings, reports a fallback to the monthly file and records the URL it used and
+the release date the XML states. The shared publisher and its rehearsal refuse a regression against
+the destination's citations block, naming both dates. An unknown date is reported and leaves the
+comparison undecided. The standalone citations download keeps its monthly default and explicit URL
+option. No published snapshot was changed.
+
+The lead probed both live listings (2026-12-25): the monthly directory names its file by month only
+(`ClinVarVCVRelease_2026-12.xml.gz`), so the build's day-only pattern found no monthly release and every real run
+fell back to the monthly file. Fixed in the same landing: a month-only name is dated the first of its month (its XML's
+`ReleaseDate` falls at the turn of the month), so a weekly file later in the month wins and one on the first ties, and
+monthly wins a tie; a test over the listings' real rows failed on the build's pattern first.
+
+**Residuals** none.
+
 ## RM715 — `model_frequencies.model_frequencies` is a public human-only function taking a spec directory with no species gate
 
 **Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, beside RM702) (RM702's residual, found by its Codex build, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`model_frequencies.model_frequencies`, `pass_species.PASS_SPECIES`) · *residual of* RM702 · *related* RM667, `@registry-completeness`

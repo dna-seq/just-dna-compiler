@@ -81,6 +81,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 
 | Name | Package | What it answers |
 | --- | --- | --- |
+| `upload.rehearse_reference_snapshot(..., report=...)`, `upload.publish_reference_snapshot(..., report=...)` (RM714) | enricher | An optional callback receives the local and published ClinVar VCV XML dates, including which date is unknown. An older local XML raises `SnapshotNotPublishable` with both dates. |
 | `ensembl_species.SpeciesPlacement.ref_mismatch`, `.ref_unreadable` (RM700) | enricher | How many substitutions a species placement withheld because the assembly's reference base disagreed, or could not be read. Both default to 0. |
 | `compiler.load.spec_csv_reader(path, *, error=None)` (RM693) | compiler | Read raw draft cells with a context manager that raises `CodedRefusal` or the supplied error type on a decoding or CSV parser failure. |
 | `drafting.draft_digest(..., error=...)` (RM693) | enricher | Choose the exception type for an unreadable projection. The default is `ValueError`. |
