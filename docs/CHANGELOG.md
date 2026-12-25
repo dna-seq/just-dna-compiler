@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM712: ClinPGx compares whole alleles when checking evidence levels (a patch, for 0.14.2)
+
+The direct genotype check used to sort every base together. That let `CTC/TTT` take the level
+published for `CTT/CTT` without a warning. The check now sorts the two alleles intact. ClinPGx's
+`CT` still matches `C/T`. Longer concatenations give no direct match and the existing warning
+counts unanswered rows, including the single `CCCCCCC` allele at MT-RNR1 `rs1556422499`.
+Rerun `clinpgx check` to refresh an earlier comparison. The authored
+table and the separate fallback for cited deletions are unchanged.
+
 ## 2026-12-25 — `v0.14.1`: format, compiler, enricher 0.14.1 (a patch, on `main`)
 
 **Cut on 2026-12-25** on `cut/0.14.1` off `main`, merged at `e3c083e9`, **published** to PyPI on 2026-12-25 (the lead,

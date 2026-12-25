@@ -3282,6 +3282,14 @@ only where it is unambiguous (two single bases); both sides' raw spellings teste
 row a level published for another genotype, silently. A ClinPGx spelling that cannot be split is left unmatched and
 counted by the existing warning, never guessed.
 
+**Built (2026-12-25, on the `main` branch).** The citation, category and bare triple lookups compare
+whole alleles through the same genotype key. Only the snapshot's two single bases split without a
+separator. An unreadable call keeps its accession but supplies no direct match. The existing warnings
+count unanswered rows. This leaves authored spellings intact and keeps the separate narrowing of the
+cited deletion fallback with RM703 on `0.15`.
+
+**Residuals** RM725 (a documented single multi-base haploid allele, `CCCCCCC` at MT-RNR1 `rs1556422499`, left unmatched by the direct check).
+
 ## RM713 — `gwas-summary-stats` prints every read and every unread study on its own, uncapped
 
 **Severity** low · **Status** open — **a patch, decided: 0.15** (placed by the pm, 2026-12-25: it groups by RM691's causes, which 0.15 adds) (RM691's residual, found by its Codex build, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`cli.pass_commands.gwas_summary_stats_`) · *residual of* RM691 · *related* RM409

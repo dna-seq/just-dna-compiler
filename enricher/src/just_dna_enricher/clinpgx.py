@@ -33,6 +33,8 @@ from pathlib import Path
 
 import duckdb
 from just_dna_compiler.compiler import load_csv_rows
+from just_dna_format.alleles import NUCLEOTIDES, split_genotype
+from just_dna_format.keys import KeyAllele, key_allele
 from just_dna_format.pgx import PharmVariantRow
 from just_dna_format.snapshot import SnapshotRelease, read_release
 from just_dna_format.sources import SourceRow
@@ -163,18 +165,28 @@ class ClinPgxResult:
     not_checked: str | None = None
 
 
-def _normalize_genotype(value: str | None) -> str | None:
+def _normalize_genotype(value: str | None, *, clinpgx: bool) -> KeyAllele | None:
     """`C/T` (ours) and `CT` (ClinPGx's) name the same call — compare them on a common form.
 
-    ClinPGx writes a diploid genotype concatenated; this workspace's canonical form is sorted and
-    slash-separated, because `CT` alone would parse as a single two-base allele. Comparing sorted
-    characters is enough here and avoids re-deriving the split from the resolved alleles, which this
-    pass does not have.
+    Only ClinPGx concatenates two single bases. Authored `CT` is one two-base allele.
+    This pass lacks resolved alleles to split a longer concatenation. Sorting characters
+    loses even explicit boundaries (`CTC/TTT` would meet `CTT/CTT`), so give the key
+    normalizer a slash-separated pair. Phase stays on the row but plays no part in this check.
     """
-    if not value:
+    text = (value or "").strip()
+    if not text:
         return None
-    stripped = value.replace("/", "").replace("|", "").strip().upper()
-    return "".join(sorted(stripped)) if stripped else None
+    alleles = split_genotype(text)
+    if clinpgx:
+        if "/" in text or "|" in text:
+            # split_genotype assumes a validated cell and drops empty members.
+            if len(alleles) != 2 or len("/".join(alleles)) != len(text):
+                return None
+        elif len(text) <= 2 and NUCLEOTIDES.issuperset(text.upper()):
+            alleles = list(text)
+        else:
+            return None
+    return key_allele("genotype", "/".join(alleles))
 
 
 def _normalize_category(value: str | None) -> str | None:
@@ -519,13 +531,16 @@ def enrich_clinpgx(
         rsid, level = annotation["rsid"], annotation["evidence_level"]
         if not rsid or not level:
             continue
-        genotype = _normalize_genotype(annotation["genotype"])
-        category = _normalize_category(annotation["phenotype_category"])
-        by_annotation.setdefault((annotation["annotation_id"], genotype), level)
         if accession := annotation["annotation_id"]:
             levels_by_annotation.setdefault(accession, set()).add(level)
             if any(token.strip().lower() == "del" for token in (annotation["genotype"] or "").split("/")):
                 deletion_annotations.add(accession)
+        # An unreadable call still witnesses the accession. Never index it under a missing genotype.
+        genotype = _normalize_genotype(annotation["genotype"], clinpgx=True)
+        if genotype is None:
+            continue
+        category = _normalize_category(annotation["phenotype_category"])
+        by_annotation.setdefault((annotation["annotation_id"], genotype), level)
         for drug in MULTI_SEP.split(annotation["drugs"] or ""):
             drug = drug_key(drug)
             if not drug:
@@ -547,7 +562,7 @@ def enrich_clinpgx(
         # *after* this increment on purpose — that row was looked up and the answer was "cannot tell",
         # which is a comparison that ran and settled nothing, not one that never happened.
         result.compared += 1
-        drug, genotype = drug_key(row.drug), _normalize_genotype(row.genotype)
+        drug, genotype = drug_key(row.drug), _normalize_genotype(row.genotype, clinpgx=False)
         category = _normalize_category(row.phenotype_category)
         reported: str | None = None
         if row.annotation_id and row.annotation_id not in levels_by_annotation:

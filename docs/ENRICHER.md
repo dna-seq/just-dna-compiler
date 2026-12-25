@@ -8208,6 +8208,16 @@ three of the reference example's correctly-authored levels as stale. The lookup 
 matches several annotations at *different* levels the row is reported as **unchecked** rather than
 compared against an arbitrary one.
 
+**Direct matches compare whole alleles (0.14.2, RM712).** At all three lookups the check ignores
+case, phase and the order of the two alleles. It preserves the bases in each allele, so `CTC/TTT`
+cannot match `CTT/CTT`. ClinPGx's `CT` matches authored `C/T` or `T|C`. An authored `CT` names
+one allele. A single base can match on its own. A longer pair needs an explicit separator in
+the snapshot. The check has no resolved alleles from which to infer a split, so it leaves a
+longer unseparated spelling out of the genotype lookup. The citation still exists. If no lookup
+or cited deletion fallback answers, the existing cited or uncited warning counts the miss.
+This also affects `CCCCCCC` at MT-RNR1 `rs1556422499`. The drafter accepts it as one allele,
+but the direct check cannot establish that from the genotype cell alone.
+
 Severity follows the **mode ladder**, unlike the allele-function check beside it. An evidence level
 is ClinPGx's own metadata about its own annotation, so a difference means the module is stale — not
 that a module's author grades a clinical function differently, which is why that check warns in both
