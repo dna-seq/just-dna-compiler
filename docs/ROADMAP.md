@@ -3607,6 +3607,17 @@ Behaviour changes, so a minor.
 
 **Decided (the pm, 2026-12-25):** as wanted, on the `0.15` branch.
 
+**Built (2026-12-25, on the `0.15` branch).** `model_frequencies` calls `require_species` first.
+Its `PASS_SPECIES` entry puts it under `frequencies` with gnomAD's human-only coverage.
+The registry walk follows `enrich_frequencies` into its implementation, so the dog example
+now exercises the direct call. A dog module naming GRCh38 also refuses before an injected
+client sees its unplaced rsID. The signature and the earlier CLI check are unchanged.
+The upgrade note's Behaviour changes table was outside this build's edit scope.
+
+The upgrade note's Behaviour-changes row was written by the lead in the same landing.
+
+**Residuals** none.
+
 ## RM716 — two `haplotypes.csv` rows giving one haplotype two bases at one position are read as the last row, so the ambiguity list misses pairs, silently
 
 **Severity** medium · **Status** open — **a minor, decided: 0.15** (just-dna-lite's correspondence, 2026-12-25, reading 0.14.0's code; run and sized by the pm the same day at 0.14.1) · **Owner** compiler (`table_checks._diplotype_ambiguities`), docs (TABLES.md's `haplotypes.csv`, COMPILER.md's warning catalogue, the 0.15 upgrade note) · *related* RM669, RM266, RM694, `@specific-rejection`

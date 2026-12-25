@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM715: direct model frequency lookups check the module's species (a minor, for 0.15)
+
+Calling `model_frequencies` directly on a module that states a non-human species now raises
+`SpeciesMismatch` before reading model terms or asking gnomAD to place an rsID, even when
+the module names GRCh38. The `frequencies` command already checked species in `enrich_frequencies`.
+
 ## 2026-12-25 — RM285: MITOMAP's starred VUS keeps its panel rating (a minor, for 0.15)
 
 `mitomap build` now records `uncertain_significance` for `[VUS*]` and keeps the star in both

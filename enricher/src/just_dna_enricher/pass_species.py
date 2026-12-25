@@ -62,6 +62,7 @@ PASS_SPECIES: dict[str, _Coverage] = {
     ),
     "prepare_catalog_terms": _Coverage("enrich", "PGS Catalog", _HUMAN),
     "enrich_frequencies": _Coverage("frequencies", "gnomAD", _HUMAN),
+    "model_frequencies": _Coverage("frequencies", "gnomAD", _HUMAN),
     "enrich_gene_metrics": _Coverage("gene-metrics", "gnomAD", _HUMAN),
     "enrich_dosage_sensitivity": _Coverage("dosage", "ClinGen", _HUMAN),
     "enrich_strchive_validity": _Coverage("strchive-validity", "STRchive", _HUMAN),

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import yaml
 from just_dna_enricher.catalog_terms import _read_file
 from just_dna_enricher.cli import app
 from just_dna_enricher.enrich import enrich
@@ -16,6 +17,7 @@ from just_dna_enricher.frequencies import FrequencyEnrichmentError, enrich_frequ
 from just_dna_enricher.gnomad import FREQUENCY_DATASET_LABEL, GnomadClient
 from just_dna_enricher.model_frequencies import model_frequencies
 from just_dna_enricher.net import PacingGate
+from just_dna_enricher.pass_species import SpeciesDecline, SpeciesMismatch
 from typer.testing import CliRunner
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
@@ -238,6 +240,38 @@ def test_combined_frequency_limit(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 def test_enrich_has_no_frequency_limit(tmp_path: Path) -> None:
     refusal = CliRunner().invoke(app, ["enrich", str(tmp_path), "--max-frequency-terms", "0", "--offline"])
     assert refusal.exit_code == 2 and "--max-frequency-terms" in refusal.output
+
+
+def test_direct_model_frequencies_refuses_before_gnomad(tmp_path: Path) -> None:
+    dog = ASSETS.parent / "reference_examples" / "fgf5_dog_long_hair"
+    declaration = yaml.safe_load((dog / "module_spec.yaml").read_text())
+    with (dog / "variants.csv").open() as stream:
+        variant = next(csv.DictReader(stream))
+    # GRCh38 lets an unplaced rsID reach gnomAD unless the stated species is checked first.
+    declaration["genome_build"] = "GRCh38"
+    (tmp_path / "module_spec.yaml").write_text(yaml.safe_dump(declaration))
+    write_rows(
+        tmp_path / "model_terms.csv",
+        [
+            {
+                "model": variant["gene"],
+                "rsid": variant["rsid"],
+                "effect_allele": variant["alts"],
+                "coefficient": "1",
+            }
+        ],
+    )
+
+    def unexpected(request: httpx.Request) -> httpx.Response:
+        pytest.fail(f"asked gnomAD about {variant['rsid']}")
+
+    with httpx.Client(transport=httpx.MockTransport(unexpected)) as http:
+        client = GnomadClient(gate=PacingGate(0), _client=http)
+        with pytest.raises(SpeciesMismatch, match=r"frequencies \(model_frequencies\)") as refused:
+            model_frequencies(tmp_path, [], client, FrequencyEnrichmentError)
+    assert refused.value.declined == SpeciesDecline(
+        model_frequencies.__name__, "gnomAD", declaration["species"]
+    )
 
 
 def test_limit_before_any_catalog_request(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
