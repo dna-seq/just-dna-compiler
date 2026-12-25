@@ -26,6 +26,8 @@ The table is checked against the closed vocabularies of 0.14.0 (the `v0.14.0` ta
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM688) | `sv_extent_describes_nothing` |
 | `VALID_VERIFICATION_SKIPS` (field binding `verification_skip`, RM689) | `no_credential` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM707) | `resolution_off_primary` |
+| `VALID_VERIFICATION_SKIPS` (field binding `verification_skip`, RM711) | `no_client` |
+
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM716) | `haplotype_multiple_bases` |
 
 A 0.14 reader rejects `haplotype_multiple_bases` in `compilation.warnings_summary` (RM716).
@@ -90,6 +92,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | --- | --- | --- |
 | `upload.rehearse_reference_snapshot(..., report=...)`, `upload.publish_reference_snapshot(..., report=...)` (RM714) | enricher | An optional callback receives the local and published ClinVar VCV XML dates, including which date is unknown. An older local XML raises `SnapshotNotPublishable` with both dates. |
 | `ensembl_species.SpeciesPlacement.ref_mismatch`, `.ref_unreadable` (RM700) | enricher | How many substitutions a species placement withheld because the assembly's reference base disagreed, or could not be read. Both default to 0. |
+| `alphagenome_check.ClientAbsence(skip=..., detail=...)`, `check_variant_impact(..., client_factory=...)` returning one (RM711) | enricher | Why a client factory supplied no Atlas client: `skip` is the `VALID_VERIFICATION_SKIPS` member recorded (`no_credential`, `no_client` or `unreachable`) and `detail` names the cause. A factory returning `None` still works and records `no_client`. |
 | `compiler.load.spec_csv_reader(path, *, error=None)` (RM693) | compiler | Read raw draft cells with a context manager that raises `CodedRefusal` or the supplied error type on a decoding or CSV parser failure. |
 | `drafting.draft_digest(..., error=...)` (RM693) | enricher | Choose the exception type for an unreadable projection. The default is `ValueError`. |
 | `pgs.scoring_digest_columns` (RM682) | format | The same `jdf1` pin as `scoring_digest`, from six term columns and the `pgs_id` and `source_build` columns that identify one score on one build. |
@@ -130,7 +133,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | Every human-only pass, and `enrich`, on a module stating no `species` whose `genome_build` is a known non-human assembly (RM706) | Raises `pass_species.SpeciesMismatch` (`declined` is `None`) before reading a table or asking a source, naming the line to add (`species: 9615` for `ROS_Cfam_1.0`). 0.14 warned and wrote human facts. `enrich` and `enrich-and-compile` stop `REFUSED`, exit 1, and ask Ensembl nothing; the species is never inferred from the build. |
 | `model_frequencies.model_frequencies(spec, ...)` called directly on a module whose species is not human (RM715) | Raises `pass_species.SpeciesMismatch` before reading a model term or asking gnomAD, as `enrich-frequencies` already refused at the command. 0.14 answered with human gnomAD frequencies for the animal module's placed alleles. A caller that wants the human answer for a human module changes nothing. |
 | `key_compare.lane_compare` / the remote holder's declarations for `gwas_catalog` and `gtex_eqtl` (RM692) | Both lanes now declare their keyed columns instead of answering exact: `gwas_catalog`'s `linked_rsid` and `rs_id` as rsIDs, `gene` by the Unicode gene fold, `efo_traits` by `key_curie` per member; `gtex_eqtl`'s gene ids versionless, tissue names case-folded, site columns by the allele key. `read_gene_contexts` now meets a non-ASCII symbol it used to miss. |
-| `alphagenome check` with no usable `ALPHAGENOME_API_KEY` (RM689) | `verification.json` records `skipped="no_credential"`, not `offline` (§ 1's old-reader break). With a key set and no client (extra, bindings, a failed connect) it keeps `offline` until RM711. |
+| `alphagenome check` with no usable `ALPHAGENOME_API_KEY` (RM689), or with a key and no Atlas client (RM711) | `verification.json` records `skipped="no_credential"` for an unusable key, `no_client` when the `[atlas]` extra, the generated bindings or a supplied client is missing, and `unreachable` for a failed connect, never `offline`, which is left to a run with no egress (§ 1's old-reader breaks: both members are new). `detail` names the cause. |
 
 ### Corrected derivations
 

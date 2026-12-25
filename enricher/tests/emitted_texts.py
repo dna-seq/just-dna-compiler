@@ -62,6 +62,10 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("alphagenome_check", "Atlas not asked about", "test_alphagenome_threshold.py"),
     Text("alphagenome_check", "Atlas use", "test_alphagenome_threshold.py"),
     Forwarded("alphagenome_check", "note"),
+    Carried("alphagenome_check", "no Atlas client or factory was supplied", "test_alphagenome_threshold.py"),
+    Carried(
+        "alphagenome_check", "the client factory returned no Atlas client", "test_alphagenome_threshold.py"
+    ),
     Forwarded("alphagenome_check", "note"),
     Text("alphagenome_check", "atlas refinement failed for"),
     Text("answer_store", "Continuing live", "test_answer_store.py"),
@@ -262,6 +266,10 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Carried("cli._shared", "UNREADABLE:", "test_pass_species.py"),
     Carried("cli._shared", "REFUSED:", "test_pass_species.py"),
+    Carried("cli.alphagenome_commands", "ALPHAGENOME_API_KEY unusable", "test_alphagenome_threshold.py"),
+    Carried("cli.alphagenome_commands", "no Atlas client", "test_alphagenome_threshold.py"),
+    Carried("cli.alphagenome_commands", "could not load the Atlas client", "test_alphagenome_threshold.py"),
+    Carried("cli.alphagenome_commands", "the Atlas could not be reached", "test_alphagenome_threshold.py"),
     Carried("cli.alphagenome_commands", "AVI snapshot could not be read", "test_unreadable_lane.py"),
     Carried(
         "cli.authoring_commands", "An empty header leaves the field unread", "test_prs_supplement_draft.py"

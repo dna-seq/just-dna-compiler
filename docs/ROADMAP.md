@@ -3531,6 +3531,19 @@ check needs a client the run could not load or was not given"), covers the missi
 caller that passes neither a client nor a factory; `detail` says which. `no_credential` stays the unusable key's, and
 `offline` is left for a run that really had no egress. The factory hands the reason back with the absence.
 
+**Built (2026-12-25, on the `0.15` branch).** The CLI factory returns the skip and its diagnosis
+when it cannot supply an Atlas client. The check prints that diagnosis and records it in `detail`.
+A failed connection records `unreachable`, an unusable key records `no_credential`, and a client
+that could not load records `no_client`. A Python caller supplying neither a client nor a factory
+and a factory returning `None` also get `no_client`, with distinct explanations. The check leaves
+the per-allele reasons and snapshot intervals unchanged. Only an offline run records `offline`
+for refinement. Earlier records are not rewritten.
+
+The lead rewrote RM689's Behaviour-changes row to the skips as built, and made the factory's absence public as
+`alphagenome_check.ClientAbsence` (it is in `check_variant_impact`'s signature), listed in the upgrade note's new names.
+
+**Residuals** none.
+
 ## RM712 — the ClinPGx direct genotype match compares sorted characters, so two different multi-base calls match each other
 
 **Severity** low · **Status** open — **a patch, decided: 0.14.2** (placed by the pm, 2026-12-25: 0.14.1 already attaches the wrong level) (RM703's residual, found by its Codex build and checked by the lead, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`clinpgx._normalize_genotype`, its callers in `enrich_clinpgx`) · *residual of* RM703 · *related* RM533, `@clinpgx-per-genotype`, `@anything-keyed-is-normalized`, `@one-normalizer-two-spellings`

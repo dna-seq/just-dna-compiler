@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM711: `alphagenome check` records why the Atlas client could not open (a minor, for 0.15)
+
+A failed connection now records `unreachable` in `verification.json`. A missing or unloadable
+Atlas client records `no_client`, with the remedy in `detail`. The same skip covers a Python
+caller that supplies no client and a factory that returns `None`. The CLI still records
+`no_credential` for an unusable key and `offline` for an offline run. A 0.14 reader needs a
+format upgrade to read `no_client` in the file or in a manifest carrying that record.
+
 ## 2026-12-25 — RM716: the diplotype ambiguity check uses every base a haplotype lists at one position (a minor, for 0.15)
 
 Older modules sometimes give a haplotype A and G at one position in separate `haplotypes.csv`

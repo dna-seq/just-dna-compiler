@@ -13,6 +13,7 @@ from just_dna_enricher.alphagenome_check import (
     ImpactClient,
     VariantImpactError,
     VariantImpactResult,
+    ClientAbsence,
     check_variant_impact,
 )
 from just_dna_enricher.atlas_protos import ATLAS_IMPORT_FAILURES, client_absence
@@ -276,25 +277,24 @@ def _echo_sides(result: VariantImpactResult) -> None:
         typer.echo(f"  {entry.variant} {entry.side} {entry.tier} [{entry.phred_lo}, {entry.phred_hi}]{point}")
 
 
-def _atlas_client_or_none() -> ImpactClient | None:
-    """An Atlas client, or `None` with a sentence — never a traceback from a missing extra.
+def _atlas_client_or_none() -> ImpactClient | ClientAbsence:
+    """Open the Atlas client or return the reason the check must keep the knot interval.
 
-    Four absences and they are not the same: the extra is not installed, the bindings have not been
-    generated, the runtime protobuf is older than the gencode (RM254), or there is no key. Each names its own remedy, and the caller degrades to the
-    interval the knot table publishes rather than failing the run.
+    A missing key, a missing extra, ungenerated bindings, an older protobuf runtime (RM254)
+    and a failed connection each have their own remedy. The pass records and prints it once.
     """
     # The `.env` is read at the point the credential is read (`@credential-where-read`, RM212). Without
     # it this reported "no key" on a machine whose `.env` holds one, and degraded to the knot interval
     # for rows the Atlas could have refined. `env_value` exports nothing else from the file (RM301).
     key = env_value("ALPHAGENOME_API_KEY") or ""
     if not key:
-        typer.secho(
-            f"  ALPHAGENOME_API_KEY unusable ({missing_credential_reason('ALPHAGENOME_API_KEY')}), so "
-            "nothing was refined. The knot table's interval is still the honest answer for those rows.",
-            fg=typer.colors.YELLOW,
-            err=True,
+        return ClientAbsence(
+            skip="no_credential",
+            detail=(
+                f"ALPHAGENOME_API_KEY unusable ({missing_credential_reason('ALPHAGENOME_API_KEY')}). "
+                "Pass an ALPHAGENOME_API_KEY to refine these variants."
+            ),
         )
-        return None
     # Imported here, not at module level, and this is the guarded-optional-dependency exception to
     # "no inline imports" rather than a lapse: `atlas_client` imports `grpc`, so a module-level
     # import would make the [atlas] extra a requirement of the whole CLI — which is the thing RM192
@@ -305,25 +305,22 @@ def _atlas_client_or_none() -> ImpactClient | None:
     # `grpcio-tools` that generated the bindings raises it at import, and this arm is where that has
     # to become "no Atlas client" rather than a traceback (RM247).
     except ATLAS_IMPORT_FAILURES:
-        # The docstring above promises three absences each naming its own remedy, and this arm used
-        # to fold two of them into one sentence telling the reader to do both — so the promise was
-        # a claim the code did not keep. `client_absence()` decides which one it is; it lives in
-        # `atlas_protos` because the module that fails to import cannot be asked why it failed.
-        typer.secho(
-            f"  no Atlas client, so nothing was refined: {client_absence()}",
-            fg=typer.colors.YELLOW,
-            err=True,
+        # ATLAS_CLIENT_AVAILABLE alone folds a missing extra and ungenerated bindings into
+        # one failure, telling a reader to install something they already have. Keep the one
+        # remedy from client_absence() in atlas_protos: the module that failed to import
+        # cannot say why. An unrecognized import failure still means we could not load it.
+        return ClientAbsence(
+            skip="no_client",
+            detail=(
+                f"no Atlas client: {absence}"
+                if (absence := client_absence())
+                else "could not load the Atlas client."
+            ),
         )
-        return None
     try:
         return connect(key)
     except AtlasError as exc:
-        typer.secho(
-            f"  the Atlas could not be reached ({exc}); nothing was refined.",
-            fg=typer.colors.YELLOW,
-            err=True,
-        )
-        return None
+        return ClientAbsence(skip="unreachable", detail=f"the Atlas could not be reached ({exc}).")
 
 
 def _resolve_avi_snapshot() -> Path | None:

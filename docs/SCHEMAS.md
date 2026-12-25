@@ -326,7 +326,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_SUPERPOPULATIONS` | 5 (closed) | the 1000 Genomes superpopulation codes: what `StudyRow.ancestry` binds, and — plus `multi` — `pgs.VALID_TRAINING_ANCESTRY`, derived from it so the codes are one list (RM328) |
   | `VALID_SOURCE_LAYERS` | 14 (closed) | |
   | `VALID_VERIFICATION_CHECKS` | 29 (closed) |  |
-  | `VALID_VERIFICATION_SKIPS` | 10 (closed) |  |
+  | `VALID_VERIFICATION_SKIPS` | 11 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
   | `VALID_WARNING_CODES` | 117 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
   | `VALID_ERROR_CODES` | 70 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
@@ -2794,9 +2794,11 @@ everything" and "never compared"). The layer that outlives the run had inherited
 `drafted_copies`/`missing_ref_count`. Prose, the timestamp and the derived `independence` are out. The compiler
 confirms it and stamps `manifest.verification`.
 
-- **`VerificationRecord.skipped` (RM689, 0.15)** gains `no_credential` for a check that needs a
-  credential the run did not supply. `offline` still means the check needed egress and the run
-  had none. Older AlphaGenome records used `offline` for both cases and still read unchanged.
+- **`VerificationRecord.skipped` (RM689, RM711, 0.15)** gains `no_credential` for a check that
+  needs a credential the run did not supply and `no_client` for one that needs a client the run
+  could not load or was not given. A failed Atlas connection records `unreachable`. `offline`
+  means the check needed egress and the run had none. Earlier AlphaGenome records that used
+  `offline` for all these cases still read unchanged.
 
 - **`VerificationRecord.missing_ref_count` (RM592, 0.14)** counts located rows outside
   `reference_allele`'s `subjects` because they lack a reference base. An all-missing input

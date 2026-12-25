@@ -1143,6 +1143,7 @@ VALID_VERIFICATION_SKIPS: frozenset[str] = frozenset(
         "not_requested",  # the caller switched this check off
         "offline",  # the check needs egress and the run had none
         "no_credential",  # the check needs a credential the run did not supply
+        "no_client",  # the check needs a client the run could not load or was not given
         "no_reference",  # no snapshot / sequence / list was provisioned to compare against
         "unreachable",  # the source was asked and never answered (a failed request, not a no)
         "retired",  # the source answered HTTP 410: it retired the endpoint asked, cleared by an upgrade
