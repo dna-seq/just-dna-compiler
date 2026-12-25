@@ -499,8 +499,9 @@ hold the deletion and its mirror. Neither holds the second ALT at the insertion 
 so that locus is `unplaced` and the drafter accepts the deletion.
 
 **A `diplotype_ambiguities` group can list pairs that differ only in `conclusion` (0.14 review C2).**
-The compiler counts two pairs as disagreeing when any row text differs, `conclusion` included, and a
-CPIC draft writes the pair's own name into it (`CYP2C19 *1/*2: Intermediate Metabolizer`). So a
-`phase` or `identical` group can join pairs whose `phenotype`, `direction` and `clin_sig` agree. Until
+Two pairs count as disagreeing when their rows differ in `conclusion`, `phenotype`, `direction` or
+`clin_sig`, and a CPIC draft writes the pair's own name into `conclusion` (`CYP2C19 *1/*2: Intermediate
+Metabolizer`). So a group of any kind (`phase`, `identical`, `open`) can join pairs whose `phenotype`,
+`direction` and `clin_sig` agree. Until
 this is fixed in 0.15, a consumer compares `phenotype`, `direction` and `clin_sig` across a group's pairs
 before withholding a call on it. The fault only withholds too often: it never produces a wrong call.
