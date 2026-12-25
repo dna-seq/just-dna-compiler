@@ -47,6 +47,14 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 `pgs_id` and `source_build` alongside them to check that the terms belong together. It gives the same
 pin as `scoring_digest` without constructing a `CatalogScoreTermRow` per term. It needs no table library.
 
+## 2026-12-25 — RM689: `alphagenome check` distinguishes a missing key from an offline run (a minor, for 0.15)
+
+When threshold refinement needs an Atlas client and `ALPHAGENOME_API_KEY` is unset or blank,
+`verification.json` now records `skipped="no_credential"`. With a key set and still no client, the
+record keeps `offline` for now (RM711). A host can find those checks without parsing `detail`. The
+sentence and each variant's `no_client` reason stay the same. An explicit `--offline` still
+records `offline`. Readers need format 0.15 to accept the new skip reason.
+
 ## 2026-12-25 — RM686: `enrich` says when a declined run had no subjects (a minor, for 0.15)
 
 After a species decline, the `fully_resolved: True` line now says `no subjects` when there were none.
@@ -59,7 +67,8 @@ The flag itself is unchanged.
 `just_dna_format.catalog_scores.effective_terms(base_rows, override_rows)` returns the terms a bound
 identity model sums and their `effective_signature`. A reader can check that signature against the
 manifest before scoring. The compiler uses the same result for its signature, redundancy counts
-and analytic reference. The Catalog base and authored overrides still travel separately.
+and analytic reference. The Catalog base and authored overrides still travel separately. `term_locus` is
+the key an override addresses a term by, public so the compiler can share it.
 
 ## 2026-12-25 — RM699: animal modules ask again when a recorded answer belongs to another build (a minor, for 0.15)
 

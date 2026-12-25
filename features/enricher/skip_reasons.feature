@@ -135,10 +135,12 @@ Feature: The skip vocabulary
 
   # source: enricher/src/just_dna_enricher/alphagenome_check.py
   # anchor: check_variant_impact
-  Scenario: a skip reason outside the vocabulary raises rather than recording (RM242)
-    Given `alphagenome check` against a local AVI snapshot with a straddling variant and no client
-    When the pass attests
-    Then the record is a skip with reason "offline" and the absence named in detail
+  @skip:no_credential
+  Scenario: the Atlas needs a credential to refine a straddling variant (RM242, RM689)
+    Given a local AVI snapshot with a variant straddling the threshold and no `ALPHAGENOME_API_KEY`
+    When `alphagenome check` runs with egress, `--threshold` and `--use non-commercial`
+    Then the record is a skip with reason "no_credential" and the absence named in detail
+    And the unanswered variant keeps the reason "no_client"
     # This branch wrote `"unchecked"` — one of the per-pass spellings the vocabulary replaced, surviving
     # in a single call site — so the model refused the record and the branch RAISED where it was supposed
     # to attest that nobody asked. Guarded since by an AST walk over every literal `skipped()` reason in

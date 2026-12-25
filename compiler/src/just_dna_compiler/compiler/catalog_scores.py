@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from just_dna_format.catalog_scores import EffectiveTerm, _locus, effective_terms
+from just_dna_format.catalog_scores import EffectiveTerm, effective_terms, term_locus
 from just_dna_format.findings import CodedError, CodedRefusal, CodedWarning
 from just_dna_format.integrity import catalog_score_term_signature
 from just_dna_format.keys import RowKey, key_rsid, key_text
@@ -56,7 +56,7 @@ def _analytic(
     seen_ids: set[str] = set()
     unplaced_ids: set[str] = set()
     for term in terms:
-        locus = _locus(term)
+        locus = term_locus(term)
         if locus in seen_places:
             return None
         seen_places.add(locus)

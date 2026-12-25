@@ -2686,6 +2686,14 @@ RM242's entry in ROADMAP_HISTORY gets a pointer here when it ships.
 
 **Meanwhile.** just-module-creator passes the record through verbatim and is not blocked.
 
+**Built (2026-12-25, on the `0.15` branch).** `check_variant_impact` writes the new closed skip
+`no_credential` when Atlas refinement has no client and `ALPHAGENOME_API_KEY` is unusable. The
+detail sentence, per-variant `no_client` and explicit `--offline` path are unchanged. With a key set,
+the same branch (extra missing, bindings missing, a failed connect, a caller's `None`) keeps
+`offline`, as before: `no_credential` would be false there (the lead, at the landing).
+
+**Residuals** RM711 (a member for each other no-client absence).
+
 ## RM690 — `net.stream_to_file` restarts a broken download from byte zero, so a host that cuts a large body mid-stream fails a bulk build every time
 
 **Severity** medium · **Status** open — **a minor, decided: 0.15, by D39** (the pm, 2026-12-25) (S272, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** enricher (`net.stream_to_file`, `gwas_catalog_build.download_gwas_catalog_file`) · *recurrence of* RM187 · *related* RM409, RM607, RM609, `@a-failed-fetch-is-not-a-no-op`, `@client-exception-contract`
