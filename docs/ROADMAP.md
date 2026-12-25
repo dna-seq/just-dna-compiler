@@ -3208,6 +3208,20 @@ it is a package install, a `generate`, or the service answering. Only `detail` t
 a decided existing one). The pass sees only `client is None`, so the reason has to travel with the absence (the factory
 returning a reason, or `client_absence()` consulted at the branch), never inferred from the environment alone.
 
+## RM712 — the ClinPGx direct genotype match compares sorted characters, so two different multi-base calls match each other
+
+**Severity** low · **Status** open — **a patch, proposed** (RM703's residual, found by its Codex build and checked by the lead, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`clinpgx._normalize_genotype`, its callers in `enrich_clinpgx`) · *residual of* RM703 · *related* RM533, `@clinpgx-per-genotype`, `@anything-keyed-is-normalized`, `@one-normalizer-two-spellings`
+
+**What happens.** `_normalize_genotype` strips `/` and `|` and sorts the remaining characters, so `C/T` (ours) and `CT`
+(ClinPGx's) meet. Over multi-base alleles it loses both the allele boundaries and the base order: `CTC/TTT` and
+`CTT/CTT` both become `CCTTTT`, so an authored call ClinPGx never published matches a record it did publish, and the
+row takes that record's level with no `unmatched` warning. It reaches the indel and deletion annotations, the rows
+RM703 just narrowed the level fallback for.
+
+**What is wanted.** One canonical genotype key that keeps each allele whole and sorts the alleles, not the bases
+(`just_dna_format.alleles.split_genotype` and the `keys` normalizer), with ClinPGx's concatenated diploid form split
+only where it is unambiguous (two single bases); both sides' raw spellings tested (`@one-normalizer-two-spellings`).
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
