@@ -442,6 +442,12 @@ Since 0.15, `catalog_terms.prepare_catalog_terms` has its own human-only entry u
 or asking the PGS Catalog or its mirror. The exception's `declined` names the pass
 `prepare_catalog_terms` and the source `PGS Catalog`. This applies even with `offline=True`.
 
+Since 0.15, `model_frequencies.model_frequencies` also checks species on direct calls
+under `frequencies` (RM715). A stated non-human taxon raises `pass_species.SpeciesMismatch`
+before the pass looks for `model_terms.csv` or `catalog_score_terms.csv` or asks gnomAD
+to place an rsID. This holds even on GRCh38 or with `client=None`. The exception's
+`declined` names the pass `model_frequencies` and the source `gnomAD`.
+
 For a stated taxon outside coverage, `pass_species.SpeciesMismatch` is a `ValueError`
 naming the stated id, pass and source. A broken YAML file or a taxon other than a positive integer (for example,
 `"9606"`, `true` or `0`) raises `pass_species.SpeciesDeclarationError`, a subclass of

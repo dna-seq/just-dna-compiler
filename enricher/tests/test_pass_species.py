@@ -27,6 +27,7 @@ from just_dna_enricher.clingen import enrich_dosage_sensitivity, parse_curation_
 from just_dna_enricher.constraint_build import build_snapshot
 from just_dna_enricher.enrich import EnrichmentError, EnrichmentResult, enrich, spec_genome_build
 from just_dna_enricher.enrich.orchestration import _run_enrichment
+from just_dna_enricher.frequencies import enrich_frequencies
 from just_dna_enricher.gene_metrics import enrich_gene_metrics
 from just_dna_enricher.licensing import sidecar_path, sources_path
 from just_dna_enricher.literature import enrich_literature
@@ -566,8 +567,9 @@ def _called_passes() -> dict[str, Callable[..., object]]:
     """Follow CLI helpers and simple local name or attribute aliases to public passes.
 
     Only the callee's signature identifies a spec. Beyond the CLI also inspect the passes
-    taking a client in the locked enrichment run. The walk cannot enumerate dynamic dispatch,
-    partials or ambiguous aliases. The handler guard treats an unresolved call as reaching a gate.
+    taking a client in the locked enrichment run and the frequency pass. The walk cannot enumerate
+    dynamic dispatch, partials or ambiguous aliases. The handler guard treats an unresolved call as
+    reaching a gate.
     """
     found: dict[str, Callable[..., object]] = {}
     local: set[Callable[..., object]] = set()
@@ -580,20 +582,26 @@ def _called_passes() -> dict[str, Callable[..., object]]:
             if caller in seen:
                 continue
             seen.add(caller)
+            nested = not caller.__module__.startswith(cli.__name__ + ".")
             for target in _cli_calls(caller):
                 if target.__module__.startswith(cli.__name__ + "."):
                     todo.append(target)
+                elif caller is enrich_frequencies and target.__name__.startswith("_"):
+                    # Follow the wrapper into its implementation, where model terms are placed.
+                    todo.append(target)
                 elif (
                     not target.__name__.startswith("_")
-                    # Inside enrich, an injected client distinguishes a nested source pass
+                    # Inside either run, an injected client distinguishes a nested source pass
                     # from local table helpers and the species-specific placement path.
-                    and (caller is not _run_enrichment or "client" in inspect.signature(target).parameters)
+                    and (not nested or "client" in inspect.signature(target).parameters)
                     and target is not pass_species.require_species
                     and {"spec", "spec_dir"} & inspect.signature(target).parameters.keys()
                 ):
                     calls.add(target)
                     if target is enrich:
                         todo.append(_run_enrichment)
+                    elif target is enrich_frequencies:
+                        todo.append(target)
         local.update(calls & _LOCAL_IO)
         passes = calls - _LOCAL_IO
         # A command doing its own spec IO (vrs mint) has no pass behind it.
@@ -1076,6 +1084,7 @@ def _pass_arguments(spec: Path, name: str, *, gene: str) -> dict[str, object]:
         "snapshot": spec,
         "reference": None,
         "variants": [],
+        "resolution": [],
         "resolution_rows": [],
         "file": spec / "variants.csv",
         "model": gene,
