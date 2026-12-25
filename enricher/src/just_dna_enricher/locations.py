@@ -871,8 +871,8 @@ def load_env(override: bool = False) -> str | None:
     """Load the nearest `.env` (walking up from CWD) into `os.environ`, so cache paths can be set there.
     Returns the loaded path, or None.
 
-    **Every variable in the file is exported, so only the cache resolvers call this.** A credential is
-    read with `env_value`, which exports nothing (RM301, S124).
+    **Every variable in the file is exported.** Only call this if the host wants that effect.
+    Credentials (RM301, S124) and cache locations (RM710) use `env_value`, which exports nothing.
     """
     env_path = find_dotenv(usecwd=True)
     if env_path:
@@ -948,6 +948,15 @@ def missing_credential_reason(var: str) -> str:
     )
 
 
+def _cache_value(var: str, *, load_dotenv_file: bool) -> str | None:
+    """Read one cache setting, respecting both the caller's switch and python-dotenv's opt-out."""
+    # load_dotenv honours PYTHON_DOTENV_DISABLED but dotenv_values does not.
+    disabled = os.getenv("PYTHON_DOTENV_DISABLED", "").casefold()
+    if not load_dotenv_file or disabled in {"1", "true", "t", "yes", "y"}:
+        return os.getenv(var)
+    return env_value(var)
+
+
 def default_ensembl_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     """The `<base>/ensembl_variations` directory, matching just-dna-lite's convention."""
     return _cache_dir(ENSEMBL_SUBDIR, load_dotenv_file=load_dotenv_file)
@@ -964,10 +973,7 @@ def resolve_ensembl_reference(
     ``ensembl_variations.duckdb``; otherwise the directory of parquet files. Returns the resolved
     path (a ``.duckdb`` file or a directory), or ``None`` if nothing is present.
     """
-    if load_dotenv_file:
-        load_env()
-
-    candidate = ensembl_cache or os.getenv(ENSEMBL_CACHE_VAR)
+    candidate = ensembl_cache or _cache_value(ENSEMBL_CACHE_VAR, load_dotenv_file=load_dotenv_file)
     search_dir = (
         Path(candidate) if candidate else default_ensembl_cache_dir(load_dotenv_file=load_dotenv_file)
     )
@@ -990,11 +996,11 @@ def _cache_dir(subdir: str, *, load_dotenv_file: bool = True) -> Path:
     """`<base>/<subdir>`, where `<base>` is `$JUST_DNA_PIPELINES_CACHE_DIR` or the platformdirs cache.
 
     Every snapshot shares one base so a single just-dna-lite deployment's cache serves all of them.
-    Read at call time rather than at import, because a `.env` loaded by `load_env` has to be able to
-    change the answer.
+    Read at call time so the nearest `.env` can change the answer without changing the host's
+    environment (RM710).
 
-    **It loads the `.env` itself, and that is the fix for a whole family of "the cache is right there"
-    reports.** `_resolve_parquet_cache` calls `load_env()` inside itself, but each `resolve_*_reference`
+    **Reading the base here fixes a whole family of "the cache is right there" reports.**
+    `_resolve_parquet_cache` used to call `load_env()` inside itself, but each `resolve_*_reference`
     passes `default_*_cache_dir()` as an *argument* — evaluated before the call, therefore before the
     environment is loaded. So with the base set only in `.env`, the **first** resolve in a process
     computed its default from platformdirs and returned `None`, while every later one was correct
@@ -1002,22 +1008,20 @@ def _cache_dir(subdir: str, *, load_dotenv_file: bool = True) -> Path:
     separate bug reports: `cache pull` writing into `~/.cache` while `cache status` looked in the
     configured directory and reported *absent* right after a successful pull, `draft-panel --offline`
     refusing with "no ClinVar snapshot found" for a snapshot `cache status` called present, and a test
-    module whose first skip-guard silently skipped. Loading here fixes all six resolvers and both CLI
-    paths at once, because this is the one function all of them go through. `override=False`, so a
+    module whose first skip-guard silently skipped. Reading here fixes those six resolvers and both CLI
+    paths at once, because this is the one function all of them go through. As with `override=False`, a
     real environment variable — and a test's deliberately empty one — still wins.
 
     **`load_dotenv_file=False` has to reach here or it means nothing, and until 0.6.3 it did not
-    (S39).** The load above is unconditional, and each resolver's default directory goes through it —
+    (S39).** The load here was unconditional, and each resolver's default directory goes through it —
     as an *argument*, so it ran before the resolver had even looked at its own flag. A caller asking
     for no `.env` therefore got one loaded anyway, in all six resolvers, and `load_dotenv` mutates the
     whole process environment: a consumer's test that had deleted a credential from `os.environ` had it
     refilled from a developer's `.env`, because `override=False` skips a variable that is *present* and
-    deleting it is exactly what lets the file win. The flag is threaded rather than the load removed —
-    the unconditional load is itself the repair described above, and the True path is unchanged.
+    deleting it is exactly what lets the file win. Keep threading the flag even with a non-exporting
+    read: the first lookup still needs the file's base by default, and False must still bypass it.
     """
-    if load_dotenv_file:
-        load_env()
-    base = os.getenv(CACHE_BASE_VAR)
+    base = _cache_value(CACHE_BASE_VAR, load_dotenv_file=load_dotenv_file)
     root = Path(base) if base else Path(user_cache_dir(appname=APPNAME))
     return root / subdir
 
@@ -1026,9 +1030,7 @@ def _parquet_cache_place(
     explicit: str | Path | None, env_var: str, default_dir: Path, *, load_dotenv_file: bool = True
 ) -> Path:
     """Where the ladder looks, whatever it holds: explicit → `$env_var` → the default dir."""
-    if load_dotenv_file:
-        load_env()
-    candidate = explicit or os.getenv(env_var)
+    candidate = explicit or _cache_value(env_var, load_dotenv_file=load_dotenv_file)
     return Path(candidate) if candidate else default_dir
 
 
@@ -1492,11 +1494,7 @@ def _resolve_named_cache(
     directory was found, so `release.json` stays readable; a bare file is returned as itself, and its
     holder gets no release label — which is the honest answer, since a loose file carries none.
     """
-    if load_dotenv_file:
-        load_env()
-
-    candidate = explicit or os.getenv(env_var)
-    search = Path(candidate) if candidate else default_dir
+    search = _parquet_cache_place(explicit, env_var, default_dir, load_dotenv_file=load_dotenv_file)
 
     with inspecting(search):
         if search.name == payload and readable_file(search):
@@ -1528,7 +1526,9 @@ def inspect_ipd_imgt_hla_reference(
 ) -> tuple[Path | None, str | None]:
     """The IPD-IMGT/HLA snapshot and why it is unusable, raising `LaneInspectionError` when it cannot be listed."""
     default = default_ipd_imgt_hla_cache_dir(load_dotenv_file=load_dotenv_file)
-    directory = Path(explicit or os.getenv(IPD_IMGT_HLA_CACHE_VAR) or default)
+    directory = _parquet_cache_place(
+        explicit, IPD_IMGT_HLA_CACHE_VAR, default, load_dotenv_file=load_dotenv_file
+    )
     with inspecting(directory):
         mode = file_mode(directory)
         if not mode or (stat.S_ISDIR(mode) and not entries(directory)):

@@ -3402,6 +3402,20 @@ Candidates:
 
 **Decided (the pm, 2026-12-25):** candidate 1. The change is minor-legal: a caller's cache variable reads as before, no signature moves, and `load_env` stays public. Listed under Behaviour changes, since a host may have leaned on the exported keys without knowing it.
 
+**Built (2026-12-25, on the `0.15` branch).** Cache resolvers and default directories read the lane
+and base settings through `env_value` without exporting either or any unrelated key. Status and
+verification read the override independently so they still report the directory inspected.
+`load_dotenv_file=False` bypasses the file. No signature changed and `load_env` remains an explicit
+opt-in. The tests walk the cache registry and guard the library against calls to either exporter.
+The shared reader's interpolation rules and the upgrade note's Behaviour changes table were outside
+this build's edit scope.
+
+The upgrade note's Behaviour changes row and the AGENT_NOTES lines still describing the export were
+written by the lead in the same landing.
+
+**Residuals** RM719 (interpolation inside a `.env` value takes the file's variable before the process's,
+filed on `main`).
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

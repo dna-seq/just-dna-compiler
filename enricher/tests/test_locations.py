@@ -28,7 +28,8 @@ print("DEFAULT", default_clinvar_cache_dir())
 #: default handed to `_resolve_parquet_cache` was computed before `load_env()` ran inside it.
 _PROBE_WITHOUT_THE_FIX = """
 import just_dna_enricher.locations as loc
-loc.load_env = lambda override=False: None
+_real = loc._cache_dir
+loc._cache_dir = lambda subdir, *, load_dotenv_file=True: _real(subdir, load_dotenv_file=False)
 print("FIRST", loc.resolve_clinvar_reference())
 """
 
@@ -128,7 +129,7 @@ _LEAK_PROBE = f"""
 import os
 from just_dna_enricher import locations
 os.environ.pop({_MARKER!r}, None)
-locations.{{resolver}}(load_dotenv_file={{flag}})
+locations.{{resolver}}({{options}})
 print("MARKER", os.environ.get({_MARKER!r}, "unset"))
 """
 
@@ -137,7 +138,10 @@ _LEAK_PROBE_WITHOUT_THE_FIX = f"""
 import os
 import just_dna_enricher.locations as loc
 _real = loc._cache_dir
-loc._cache_dir = lambda subdir, *, load_dotenv_file=True: _real(subdir, load_dotenv_file=True)
+def _exporting_default(subdir, *, load_dotenv_file=True):
+    loc.load_env()
+    return _real(subdir, load_dotenv_file=False)
+loc._cache_dir = _exporting_default
 os.environ.pop({_MARKER!r}, None)
 loc.{{resolver}}(load_dotenv_file=False)
 print("MARKER", os.environ.get({_MARKER!r}, "unset"))
@@ -171,19 +175,19 @@ def test_load_dotenv_file_false_leaves_the_process_environment_alone(
     `load_dotenv(override=False)` skips a variable that is **present**, so deleting one is precisely
     what lets the file win — which is why the leak shows up as a test's own isolation being undone.
     """
-    out = _run(_LEAK_PROBE.format(resolver=resolver, flag="False"), dotenv_with_a_credential)
+    out = _run(
+        _LEAK_PROBE.format(resolver=resolver, options="load_dotenv_file=False"), dotenv_with_a_credential
+    )
     assert out["MARKER"] == "unset"
 
 
 @pytest.mark.parametrize("resolver", _resolver_names())
-def test_the_default_still_loads_the_dotenv(resolver, dotenv_with_a_credential) -> None:
-    """The other half: the flag is what did it, not a fixture that failed to write a `.env`.
-
-    The unconditional load is a fix in its own right (three "the cache is right there" reports), so
-    the repair threads the flag rather than removing the load.
-    """
-    out = _run(_LEAK_PROBE.format(resolver=resolver, flag="True"), dotenv_with_a_credential)
-    assert out["MARKER"] == "leaked_from_the_dotenv"
+def test_the_default_exports_nothing(resolver: str, dotenv_with_a_credential: Path) -> None:
+    """A host calling a resolver with no flags must not inherit an unrelated key (RM710)."""
+    worktree = dotenv_with_a_credential / "worktree"
+    worktree.mkdir()
+    out = _run(_LEAK_PROBE.format(resolver=resolver, options=""), worktree)
+    assert out["MARKER"] == "unset"
 
 
 @pytest.mark.parametrize("resolver", _resolver_names())

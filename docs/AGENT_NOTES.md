@@ -2187,8 +2187,9 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   2026-08 on a lost hour and named "any boundary at all" as the trigger to reopen, and a host's own
   configuration record was that boundary. `locations.env_value(var)` reads one key with `load_env`'s
   precedence (an exported value wins and an exported empty stays empty) and writes nothing. An AST walk
-  in `test_env_value_exports_nothing.py` keeps `load_env()` inside `locations`, where the cache
-  resolvers still export on purpose and `load_dotenv_file=False` declines it. The two readings RM102
+  in `test_env_value_exports_nothing.py` keeps `load_env()` inside `locations`; since 0.15 (RM710) the
+  cache resolvers read through `env_value` too and export nothing, `load_dotenv_file=False` still skips
+  the file, and `load_env()` is only ever called by a host that wants the export. The two readings RM102
   rejected are still rejected: this neither flips a default nor filters someone else's file.
 - `@absent-is-not-different` — **A new optional column that splits a dedup key suppresses only when
   BOTH rows state it and the two values differ — and it is the CHECK that learns the column, never the
@@ -4060,9 +4061,10 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
     assertions about degrading-without-a-key failed — **only for a developer who had legitimately
     configured a key**. Green on CI, broken on the machine that owns the credential, which is exactly
     the wrong way round.
-  - **`.env` reaches `os.environ` from an unrelated test and stays there.** `locations.load_env()`
-    runs inside each `resolve_*_reference`, so *any* test that resolves a cache path loads the repo's
-    `.env` into the process environment and every later test inherits it. Run that file alone and it
+  - **`.env` reaches `os.environ` from an unrelated test and stays there.** Until 0.15 (RM710)
+    `locations.load_env()` ran inside each `resolve_*_reference`, so *any* test that resolved a cache
+    path loaded the repo's `.env` into the process environment and every later test inherited it; any
+    remaining explicit `load_env()` call still does. Run that file alone and it
     passes; run the suite and it fails. **Suspect ordering whenever a test passes in isolation and
     fails in the suite** — the pollution is a global `os.environ` mutation, not a fixture.
 

@@ -147,8 +147,9 @@ def test_without_the_load_a_publish_really_did_refuse(workspace: Path) -> None:
 def test_an_exported_variable_still_outranks_the_dotenv(workspace: Path) -> None:
     """`load_env` uses `override=False`, so loading the file never silently replaces a real one.
 
-    Pinned on `load_env` because the cache resolvers still export through it. The credential readers
-    use `env_value`, which has the same precedence and is pinned in `test_env_value_exports_nothing.py`.
+    Originally pinned on `load_env` because cache resolvers exported through it. It remains a public
+    opt-in (RM710). The resolvers now join credential readers in using `env_value`, whose handling
+    of an exported variable is pinned in `test_env_value_exports_nothing.py`.
 
     Worth pinning at each new call site rather than trusting the loader: an operator who exports a
     token for one run expects that run to use it, and this is the property that makes adding a load

@@ -40,7 +40,6 @@ lie. It is printed, never silently skipped.
 import dataclasses
 import inspect
 import logging
-import os
 import pathlib
 import re
 import shutil
@@ -189,6 +188,7 @@ from just_dna_enricher.locations import (
     STRCHIVE_CACHE_VAR,
     STRCHIVE_CATALOGUE_FILENAME,
     STRCHIVE_SUBDIR,
+    _cache_value,
     default_acmg_cache_dir,
     default_alphagenome_avi_cache_dir,
     default_civic_cache_dir,
@@ -2066,11 +2066,9 @@ def lane_status(
     lane's resolver rather than exporting it (S154, RM443). A lane named there is resolved with that
     path and `load_dotenv_file=False`, and `looked_in` is the path as given; `None` for a named lane
     is its default ladder (its variable if the process exports one, else the default directory) read
-    without loading `.env`. So a call that names every lane writes nothing into `os.environ`. A lane
-    not named keeps the reading of a call without `locations`: its resolver loads the nearest `.env`.
-    Named lanes are read before any lane that is not, so no named lane reads a variable this call's
-    own `.env` loads exported, whatever the order of `lanes`. What the process exported before the
-    call, by any earlier `.env` load included, is the environment a `None` lane reads. A key that
+    without reading `.env`. An unnamed lane also consults the nearest `.env`, as it does without
+    `locations`. Neither lookup writes to `os.environ` (RM710). A named lane still sees values the
+    host exported before the call, including by explicitly loading a file. A key that
     names no lane in `lanes` or the registry raises `ValueError` before anything is read.
     A URL in `locations` also raises `ValueError`. Ask the `RemoteSnapshots` holder about a remote lane.
     """
@@ -2088,7 +2086,9 @@ def lane_status(
             raise ValueError(
                 f"lane_status requires a local path for {name}. Use the RemoteSnapshots holder for remote status."
             )
-    # Named lanes first: none of them may read a variable an unnamed lane's `.env` load just exported.
+    # Named lanes first: this originally kept an unnamed lookup from exporting settings into a
+    # named one. Even without exports, a named child's stale check must not reuse a parent path
+    # resolved through an unnamed lane's .env (RM443).
     order = [i for i, lane in enumerate(walked) if lane.name in given]
     order += [i for i, lane in enumerate(walked) if lane.name not in given]
     out: dict[int, LaneStatus] = {}
@@ -2110,7 +2110,7 @@ def lane_status(
             looked_in = Path(value) if value else _ladder_dir(lane, named=named)
             out[index] = _unreadable_status(lane, looked_in, exc)
         if lane.name in given:
-            # Judged now, before any unnamed lane loads `.env`, so a named lane's parents are read as it was.
+            # Judged now, before any unnamed lane reads `.env`, so a named lane's parents are read as it was.
             out[index] = _staleness(out[index], out, given)
     for index in order:
         if walked[index].name not in given:
@@ -2152,9 +2152,9 @@ def _parent_path(
     """A parent's snapshot path for a stale check: the one this call resolved for it, else read as it would be.
 
     A parent the caller named is resolved with its path and without `.env`; one unnamed is read without
-    `.env` too when the child was named (and before any unnamed lane of the call loaded it), so a call naming
-    only its own lanes writes nothing into `os.environ` and a named child never reads what this call's own
-    `.env` load exported (RM443); with the `.env` load otherwise, as the child itself was read."""
+    `.env` too when the child was named, before an unnamed lane can supply a path from the file.
+    This keeps the child and its parents on the same settings (RM443). Unnamed children consult
+    `.env` for unnamed parents. Neither case exports settings (RM710)."""
     if name in resolved:
         return resolved[name]
     lane = LANES_BY_NAME[name]
@@ -2239,17 +2239,18 @@ def _inspect_unnamed_lane(lane: CacheLane) -> tuple[Path | None | OSError, Path]
         inspection = lane.inspect()
     except OSError as exc:
         inspection = exc
-    # The resolver has now loaded .env for an unnamed lane. Only now can the ladder see its override.
+    # The resolver used to export the override here. Read it independently even for a miss,
+    # so status and verify report the directory the resolver actually inspected (RM710).
     return inspection, _ladder_dir(lane, named=False)
 
 
 def _ladder_dir(lane: CacheLane, *, named: bool) -> Path:
-    """The directory a lane's ladder names: its variable if the process exports one, else its default.
+    """The directory a lane's ladder names: its variable from the process or permitted file, else its default.
 
     An unnamed lane's `default_dir` is called bare, as before RM443, so a caller's own lane whose
     callables take no flag still reads; a named one is passed `load_dotenv_file=False`.
     """
-    override = os.getenv(lane.env_var)
+    override = _cache_value(lane.env_var, load_dotenv_file=not named)
     if override:
         return Path(override).expanduser()
     return lane.default_dir(load_dotenv_file=False) if named else lane.default_dir()
