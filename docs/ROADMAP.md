@@ -4128,6 +4128,16 @@ rules. Two alleles on MT warn for any species. On a non-human Y the compiler rep
 it cannot decide ploidy. RM15 still owns resolution on other builds and PAR tables for
 other species.
 
+**A new refusal, declared (2026-12-25, the 0.14 review's format F1).** The build-aware check refuses
+rows 0.13 accepted. A module stating a known non-human `genome_build` with a row on a contig that
+assembly lacks (`Y` for two dog, two cattle and both horse builds, `1`-`22` and `Y` for both cat builds,
+`20`-`22` for both mouse builds) validated and compiled under 0.13, and 0.14 refuses it as
+`contig_not_in_build`. RM679 set the precedent: "a new refusal, which Principles 3 and 8 allow only
+while no published module states a species". This one turns on the build rather than the species, and
+it is legal for the same reason: the pm measured on 2026-12-25 that all 664 module versions the registry
+and polygon list, and the 15 manifests in `just-dna-seq/annotators`, are GRCh38. The pm ruled for
+repair (a), text only: INTEGRATION_0_14 § 1 declares it with the contig table, and no code moves.
+
 **Residuals** none
 
 ## RM667 — the enricher's human-only passes write human facts into a non-human module, with exit 0

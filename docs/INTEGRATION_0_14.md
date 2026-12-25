@@ -333,6 +333,29 @@ A program that branches on one of these meets a value it did not know. No manife
 
 ### Behaviour changes
 
+**Behaviour change (RM666): a 0.13 module on a known non-human build can now be refused.** In 0.13
+every `genome_build` accepted the 25 human contigs (`1`-`22`, `X`, `Y`, `MT`). 0.14 holds each
+`variants.csv` row's `chrom` to its build's own contigs (`VariantRow.validate_chrom(v, genome_build=…)`),
+in `validate` and `compile`, in both modes. The check turns on `genome_build`, not on `species`. A
+module stating one of the builds below with a row on a contig that assembly lacks validated and
+compiled under 0.13, `strict` included. Under 0.14 it is refused as `contig_not_in_build`, with
+`chrom must be a contig of '<build>', got: '<cell>'`. Such a row names a chromosome the assembly does
+not have. Human builds, and every build spelled other than exactly as below (`canfam3.1` included),
+keep the 25 contigs and lose none.
+
+| `genome_build` | Human contigs it lacks |
+| --- | --- |
+| `UU_Cfam_GSD_1.0`, `CanFam3.1` (dog); `ARS-UCD1.2`, `UMD3.1` (cattle); `EquCab3.0`, `EquCab2.0` (horse) | `Y` |
+| `F.catus_Fca126_mat1.0`, `Felis_catus_9.0` (cat) | `1`-`22`, `Y` |
+| `GRCm39`, `GRCm38` (mouse) | `20`, `21`, `22` |
+| `ROS_Cfam_1.0` (dog), `ARS-UCD2.0` (cattle) | none |
+
+The table is `VALID_CHROMOSOMES - ASSEMBLIES[build].contigs` at this release. Reading such a 0.13
+artifact still works, and `module_species` reads it as human (`pre_0_14_default`); recompiling it is
+what refuses. The refusal is legal under Principle 3 because no existing module is hit: the pm
+measured on 2026-12-25 that all 664 module versions the registry and polygon list, and the 15
+manifests in `just-dna-seq/annotators`, are GRCh38.
+
 - **RM642.** `CpicRecommendation.activity_score` narrows to `str | None`. The live client now returns
   the requested gene's score, as the snapshot client already did. Read the field directly and remove
   any lookup by gene on the returned value.
