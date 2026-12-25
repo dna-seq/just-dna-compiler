@@ -133,6 +133,9 @@ run)
     # pointer file data/interim/codex-out goes, and the next run could not write it (2026-12-23).
     out=$(realpath -m "$out")
     case "$out" in "$wt" | "$wt"/*) die "OUT must be outside the worktree (the seat's scratchpad)" ;; esac
+    # And outside the clone: a relative OUT resolves against the cwd, and `codex-out` given from the clone root
+    # once wrote the log into the repository's root (2026-12-25), where nothing a command makes belongs.
+    case "$out" in "$CLONE" | "$CLONE"/*) die "OUT must be outside the clone (the seat's scratchpad): $out" ;; esac
     mkdir -p "$out"
     [ -d "$wt/data/interim" ] || die "$wt/data/interim is missing: run prepare first"
     # One build per OUT: a retry into a used OUT goes to OUT-2, OUT-3, ..., the first without a log, so the
