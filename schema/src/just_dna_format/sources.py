@@ -6,8 +6,9 @@ records **what a source is, and on what terms it was used** — one row per (sou
 and hashed by the compiler, never fetched by it.
 
 **Why this exists.** The pharmacogenomics sources are all copyleft, and they differ in ways that
-decide what a module may be used for: ClinPGx, CPIC and PharmVar are each CC BY-SA 4.0 *plus* a
-contractual clause barring sale, while Ensembl and dbSNP are unrestricted. That obligation attaches
+decide what a module may be used for: ClinPGx and PharmVar are each CC BY-SA 4.0 *plus* a
+contractual clause barring sale (as are CPIC's PharmVar-derived allele definitions), CPIC's own curation
+is CC0, and Ensembl and dbSNP are unrestricted. That obligation attaches
 when the derivative work is *made* — at compile — and nothing in the artifact recorded it. A consumer
 holding a compiled module could not tell whether it carried a ShareAlike obligation, and the
 marketplace could not filter on one.

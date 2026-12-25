@@ -15,6 +15,7 @@ import httpx
 import pytest
 from just_dna_enricher import cpic_build, pgx_draft, pharmvar_build
 from just_dna_enricher.cpic import CpicClient, CpicError
+from just_dna_enricher.licensing import CPIC_DEFINITION_TERMS, LicenseRefusal, write_sources_csv
 from just_dna_enricher.pharmvar import PharmVarClient, PharmVarError
 
 _SRC = Path(__file__).resolve().parents[1] / "src" / "just_dna_enricher"
@@ -151,9 +152,16 @@ def test_the_drafter_raises_only_its_family(tmp_path: Path) -> None:
     client = CpicClient()
     client._client = httpx.Client(transport=httpx.MockTransport(_failing_transport))
 
-    # CPIC's terms forbid sale, so a commercial declaration is refused before any request.
-    with pytest.raises(pgx_draft.ERRORS):
-        pgx_draft.draft_gene(_spec(tmp_path / "a", _YAML), "CYP2C9", declared_use="commercial", client=client)
+    # CPIC definitions still bar sale. A commercial declaration must refuse before any
+    # request, even though a fresh draft can now read the curation under that declaration.
+    restricted = _spec(tmp_path / "a", _YAML)
+    write_sources_csv(
+        [CPIC_DEFINITION_TERMS.row("annotation", declared_use="non_commercial")],
+        restricted / "licensing.csv",
+    )
+    with pytest.raises(pgx_draft.ERRORS) as refused:
+        pgx_draft.draft_gene(restricted, "CYP2C9", declared_use="commercial", client=client)
+    assert isinstance(refused.value, LicenseRefusal)
     # A typo in the key now stops at the species gate. A declared key with an unreadable
     # build value still reaches `source_build_mismatch` and exercises the drafter's refusal.
     with pytest.raises(pgx_draft.ERRORS) as typo:

@@ -285,10 +285,11 @@ module's `allele_function.csv` against PharmVar and CPIC and its `pharm_variants
 ClinPGx snapshot, and resolution reaches `pharm_variants.csv`/`haplotypes.csv` so a PGx module gets
 coordinates without carrying a `variants.csv`.
 
-The blocker that turned up was not technical. **Every pharmacogenomics upstream is copyleft and none
-is sellable**: ClinPGx, CPIC and PharmVar are each CC BY-SA 4.0 *plus* a separate contractual bar on
-sale. `api.pharmgkb.org` was retired 2026-07-20, and CPIC sits inside the ClinPGx merger with its
-licence page redirecting to the ClinPGx policy — so swapping sources does not escape the terms. That
+The blocker that turned up was not technical. **The pharmacogenomics upstreams were read as copyleft
+and unsellable**: ClinPGx and PharmVar are each CC BY-SA 4.0 *plus* a separate contractual bar on sale,
+and CPIC was recorded the same way until 0.15, when RM721 found that CPIC states CC0 for its own
+curation; its allele definitions, updated from PharmVar, keep the bar. `api.pharmgkb.org` was retired
+2026-07-20. That
 is *consumer-relevant* rather than a format gap, but it is unrepresentable in a 0.4 module, so it was
 closed additively as `sources.csv` (RM21) rather than left to a README nobody can query.
 

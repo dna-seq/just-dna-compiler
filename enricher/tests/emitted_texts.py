@@ -1021,11 +1021,16 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("pgx_draft", "open position(s) not drafted", "test_pgx_draft.py"),
     Text("pgx_draft", "open position(s) withheld", "test_pgx_draft.py"),
     Text("pgx_draft", "no CPIC recommendation for phenotype(s)"),
+    Carried("pgx_draft", "existing CPIC restrictions", "test_pgx_draft.py"),
+    Carried("pgx_draft", "must record commercial_use=false", "test_pgx_draft.py"),
     Text("pgx_draft", "CPIC snapshot could not be read", "test_unreadable_lane.py"),
+    Text("pgx_draft", "allele definitions withheld", "test_pgx_draft.py"),
+    Text("pgx_draft", "kept the earlier CPIC restrictions", "test_pgx_draft.py"),
     Text("pgx_draft", "recorded by an earlier run"),
     Forwarded("pgx_draft", ": "),
     Carried("pgx_draft", "including CPIC reference", "test_pgx_draft.py"),
     Carried("pgx_draft", "no unique CPIC reference", "test_pgx_draft.py"),
+    Carried("pgx_draft", "reference not checked", "test_pgx_draft.py"),
     Text("pgx_draft", "--allele kept", "test_pgx_draft.py", context="allele(s)"),
     Forwarded("pgx_draft", "haplotype_warnings"),
     Text("pgx_draft", "bound rather than a value", "test_pgx_draft.py"),
@@ -1033,7 +1038,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Forwarded("pgx_draft", "drug_warnings"),
     Forwarded(
         "pgx_draft",
-        "record_draft_provenance(provider=_PROVIDER, before=before, sources=[CPIC_TERMS.source], spec_dir=spec_dir, "
+        "record_draft_provenance(provider=_PROVIDER, before=before, sources=sources, spec_dir=spec_dir, "
         "dataset=cpic_dataset, covered=True, drafted=any((report.added for report in reports)), "
         "declared_use=declared_use, error=CpicError)",
     ),
@@ -1685,7 +1690,7 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
         ("pgx_draft", "drug_warnings", 1),
         (
             "pgx_draft",
-            "record_draft_provenance(provider=_PROVIDER, before=before, sources=[CPIC_TERMS.source], spec_dir=spec_dir, dataset=cpic_dataset, covered=True, drafted=any((report.added for report in reports)), declared_use=declared_use, error=CpicError)",
+            "record_draft_provenance(provider=_PROVIDER, before=before, sources=sources, spec_dir=spec_dir, dataset=cpic_dataset, covered=True, drafted=any((report.added for report in reports)), declared_use=declared_use, error=CpicError)",
             1,
         ),
         ("pharmvar_build", "PharmVar snapshot", 1),

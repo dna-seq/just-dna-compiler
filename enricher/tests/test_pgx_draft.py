@@ -21,10 +21,18 @@ from just_dna_enricher.cpic import (
     CpicDiplotype,
     CpicError,
     CpicRecommendation,
+    CpicSnapshotClient,
     map_classification,
     normalize_chrom,
 )
-from just_dna_enricher.licensing import LicenseRefusal
+from just_dna_enricher.licensing import (
+    CLINPGX_TERMS,
+    PHARMVAR_TERMS,
+    LicenseRefusal,
+    SourceTerms,
+    read_sources_file,
+    write_sources_csv,
+)
 from just_dna_enricher.pgx_draft import (
     _gene_names,
     _haplotype_rows,
@@ -45,6 +53,7 @@ from just_dna_format.pgx import (
 from just_dna_format.resolution import ResolutionRow
 from typer.testing import CliRunner
 
+from enricher.tests.test_gated_snapshots import _cpic_snapshot
 from enricher.tests.test_reference_check import _FakeProxy
 
 _YAML = (
@@ -561,39 +570,145 @@ def test_dry_run_writes_nothing(tmp_path: Path) -> None:
     assert not list(spec.glob("*.csv"))
 
 
-def test_a_commercial_declaration_refuses_before_anything_is_fetched(tmp_path: Path) -> None:
-    # CPIC's terms bar sale, and the refusal belongs at acquisition: the terms are accepted by taking
-    # the data, so refusing later would mean the copy already exists.
-    fetched: list[str] = []
+@pytest.mark.parametrize("use", ["commercial", "unstated"])
+def test_curation_never_fetches_definitions_without_permission(tmp_path: Path, use: str) -> None:
+    fetched: set[str] = set()
 
     def handler(request: httpx.Request) -> httpx.Response:
-        fetched.append(str(request.url))
-        return httpx.Response(200, json=[])
+        fetched.add(request.url.path.split("/")[-1])
+        return _dispatch(request)
 
     spec = _spec(tmp_path)
-    with pytest.raises(LicenseRefusal):
-        draft_gene(
-            spec,
-            "CYP2C19",
-            declared_use="commercial",
-            client=CpicClient(client=httpx.Client(transport=httpx.MockTransport(handler))),
-        )
-    assert fetched == []
-    assert not list(spec.glob("*.csv"))
+    result = draft_gene(
+        spec,
+        "CYP2C19",
+        declared_use=use,
+        client=CpicClient(client=httpx.Client(transport=httpx.MockTransport(handler))),
+    )
+    assert fetched == {"allele", "diplotype"}
+    assert any("allele definitions withheld" in w and "PharmVar" in w for w in result.warnings)
+    assert {report.csv_name for report in result.reports} == {"allele_function.csv", "diplotypes.csv"}
+    [row] = read_sources_file(spec)
+    assert (row.source, row.license, row.declared_use) == ("cpic", "CC0-1.0", use)
 
 
-def test_an_unstated_declaration_skips_rather_than_failing(tmp_path: Path) -> None:
-    # Three states, not two. CPIC forbids sale, so `unstated` SKIPS (the user has asserted nothing and
-    # the tool must not assert a purpose on their behalf) while `commercial` REFUSES. Only an explicit
-    # non-commercial declaration proceeds.
+@pytest.mark.parametrize("use", ["commercial", "unstated", "non_commercial"])
+def test_the_snapshot_draft_carries_the_terms_of_its_tables_through_reverse(tmp_path: Path, use: str) -> None:
     spec = _spec(tmp_path)
-    skipped = draft_gene(spec, "CYP2C19", client=_client())  # default: unstated
-    assert skipped.skipped and skipped.added == 0
-    assert not list(spec.glob("*.csv"))
-    assert any("skipped" in w for w in skipped.warnings)
+    snapshot = _cpic_snapshot(tmp_path / "cache")
+    result = draft_gene(
+        spec,
+        "CYP2C19",
+        drugs=["clopidogrel"],
+        declared_use=use,
+        offline=True,
+        cpic_cache=snapshot,
+    )
+    assert not result.skipped
+    recommendations = CpicSnapshotClient(snapshot).recommendations("CYP2C19", "clopidogrel")
+    assert recommendations
+    assert {r.clinical_context for r in _rows(spec, "diplotypes.csv", DiplotypeRow) if r.drug} == {
+        r.population for r in recommendations
+    }
+    restricted = use == "non_commercial"
+    assert (spec / "haplotypes.csv").exists() == restricted
+    expected = {"cpic": True}
+    if restricted:
+        expected["cpic_definitions"] = False
+    rows = read_sources_file(spec)
+    assert {r.source: r.commercial_use for r in rows} == expected
+    assert all(r.layer == "annotation" for r in rows)
+    first = compile_module(spec, tmp_path / "first")
+    assert first.success, first.errors
+    assert first.manifest.sources.commercial_use is (not restricted)
+    reverse_module(tmp_path / "first", tmp_path / "reversed")
+    assert read_sources_file(tmp_path / "reversed") == rows
+    second = compile_module(tmp_path / "reversed", tmp_path / "second")
+    assert second.success and second.manifest.artifact.digest == first.manifest.artifact.digest
 
-    declared = draft_gene(spec, "CYP2C19", declared_use="non_commercial", client=_client())
-    assert not declared.skipped and declared.added > 0
+
+def test_a_filtered_curation_does_not_claim_to_have_checked_the_reference(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    result = draft_gene(spec, "CYP2C19", alleles=["*2"], client=_client())
+    assert any("reference not checked" in w for w in result.warnings)
+    assert {r.allele for r in _rows(spec, "allele_function.csv", AlleleFunctionRow)} == {"*2"}
+
+
+def test_permission_alone_does_not_add_a_definition_restriction(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    names = {r["name"] for r in _ALLELES} - {r["name"] for r in _DEFINITIONS}
+    assert names
+    result = draft_gene(
+        spec, "CYP2C19", client=_client(), alleles=sorted(names), declared_use="non_commercial"
+    )
+    assert {r.csv_name for r in result.reports} == {"allele_function.csv", "diplotypes.csv"}
+    assert {r.source: r.commercial_use for r in read_sources_file(spec)} == {"cpic": True}
+
+
+def test_a_later_definition_declaration_is_remembered_on_the_next_draft(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    draft_gene(spec, "CYP2C19", client=_client())
+    draft_gene(spec, "CYP2C19", client=_client(), declared_use="non_commercial")
+    before = {p.name: p.read_bytes() for p in spec.glob("*.csv")}
+    again = draft_gene(spec, "CYP2C19", client=_client())
+    assert {r.csv_name for r in again.reports} == {
+        "allele_function.csv",
+        "diplotypes.csv",
+        "haplotypes.csv",
+        "haplotype_open_positions.csv",
+    }
+    assert {p.name: p.read_bytes() for p in spec.glob("*.csv")} == before
+
+
+@pytest.mark.parametrize("value", ["R", "G"])
+def test_either_definition_table_alone_gates_the_draft(tmp_path: Path, value: str) -> None:
+    spec = _spec(tmp_path)
+    client = _site_client("CYP2C19", {"*2": {94842866: value}})
+    draft_gene(spec, "CYP2C19", client=client, declared_use="non_commercial")
+    table = "haplotype_open_positions.csv" if value == "R" else "haplotypes.csv"
+    assert {p.name for p in spec.glob("haplotype*.csv")} == {table}
+    rows = read_sources_file(spec)
+    [restricted] = [r for r in rows if r.source == "cpic_definitions"]
+    assert restricted.commercial_use is False and "PharmVar" in restricted.notice
+    assert restricted.share_alike is True and restricted.redistribution is True
+    for use in ("commercial", "unstated"):
+        write_sources_csv([r.model_copy(update={"declared_use": use}) for r in rows], spec / "licensing.csv")
+        refused = compile_module(spec, tmp_path / "refused")
+        assert not refused.success and any("cpic_definitions" in e for e in refused.errors)
+
+
+@pytest.mark.parametrize("terms", [PHARMVAR_TERMS, CLINPGX_TERMS])
+def test_cpic_cannot_clear_another_sources_restriction(tmp_path: Path, terms: SourceTerms) -> None:
+    spec = _spec(tmp_path)
+    draft_gene(spec, "CYP2C19", declared_use="commercial", client=_client())
+    rows = [*read_sources_file(spec), terms.row("annotation", declared_use="commercial")]
+    write_sources_csv(rows, spec / "licensing.csv")
+    refused = compile_module(spec, tmp_path / "refused")
+    assert not refused.success and any(terms.source in e and "forbid sale" in e for e in refused.errors)
+
+
+def test_a_permissive_definition_row_cannot_hide_a_restricted_append(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    row = SourceTerms(source="cpic_definitions", commercial_use=True).row(
+        "annotation", declared_use="non_commercial"
+    )
+    write_sources_csv([row], spec / "licensing.csv")
+    with pytest.raises(LicenseRefusal, match="must record commercial_use=false"):
+        draft_gene(spec, "CYP2C19", client=_client(), declared_use="non_commercial")
+    assert not (spec / "haplotypes.csv").exists()
+
+
+def test_legacy_cpic_terms_are_preserved_and_explained(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    example = Path(__file__).resolve().parents[2] / "reference_examples" / "cyp2c19_star_alleles"
+    [old] = [r for r in read_sources_file(example) if r.source == "cpic"]
+    write_sources_csv([old], spec / "licensing.csv")
+    result = draft_gene(spec, "CYP2C19", client=_client())
+    assert any("kept the earlier CPIC restrictions" in w for w in result.warnings)
+    [kept] = [r for r in read_sources_file(spec) if r.source == old.source]
+    assert (kept.license, kept.notice, kept.commercial_use) == (old.license, old.notice, False)
+    with pytest.raises(LicenseRefusal, match="existing CPIC restrictions"):
+        draft_gene(spec, "CYP2C19", client=_client(), declared_use="commercial")
 
 
 # ── What drafting a real gene exposed (0.5.1) ───────────────────────────────────────────────────

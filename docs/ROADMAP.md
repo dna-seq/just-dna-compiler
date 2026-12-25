@@ -3855,6 +3855,15 @@ a second source name) is the build's to propose; the gate must read the stricter
 - The consumers: just-dna-registry's publish gate reads these rows, and just-module-creator's skills may state the no-sale
   rule. The change gets a line in 0.15's INTEGRATION file.
 
+**Built (2026-12-25, on the `0.15` branch).** The drafter and function check use CC0 for CPIC curation.
+A non-commercial draft also reads definitions and records their restriction on a second annotation
+row, `cpic_definitions`, when either definition table contributes. Keyed reads use table terms. The
+full snapshot remains gated. Re-drafting reports and keeps a legacy restriction. No example, published
+snapshot, downstream repository or compiler rule changed. The local snapshot and staged publication
+have no licence file or terms in `release.json`, but the staged card states the old terms.
+
+**Residuals** RM723 (the four CPIC reference examples' pre-0.15 licence rows and READMEs), RM724 (the published `cpic` dataset card). Whether CPIC's CC0 reaches the PharmVar-derived definitions is the maintainer's question on desk #1325, and the definitions stay gated until it is answered; the registry's and just-module-creator's changes are INTEGRATION_0_15's consumer lines, for the correspondence seat to send. The lead, in the landing: the lane-name branch in `CacheLane.terms_for_table` became the lane's `table_terms` field; `pgx` refuses a commercial declaration over recorded no-sale annotation rows, as `draft` does (a test that failed first; the build had deleted the old refusal test); `cpic_definitions`' attribution names PharmVar and the CC0 notice keeps to CPIC's own words; the stale no-sale sentences in CONSUMING, USE_CASES, the schema's `sources` docstring and two test comments; INTEGRATION's behaviour row and consumer lines. The roster failure the build reported was 0.15's own (2eec83af).
+
 ## RM722 — the FDA's Table of Pharmacogenetic Associations is public domain and independent of ClinPGx, and nothing drafts from it
 
 **Severity** low · **Status** open — **a minor, parked** (the pm, 2026-12-25) · **Owner** enricher (source adoption) · **Motivating case** RM282's survey, [PGX_SOURCE_TERMS](probes/PGX_SOURCE_TERMS.md) § 2 · *related* RM282, RM166, `@pgx-research-only`

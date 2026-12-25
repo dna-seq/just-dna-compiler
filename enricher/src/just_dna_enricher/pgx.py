@@ -30,8 +30,8 @@ from, and that leg is then the only one that sees the re-grade. Where both state
 an authored cell, the run reports one finding naming both (`_merge_on_value`); two values are two findings.
 
 Source order for the star-allele layer is **PharmVar then CPIC**, on data-authority grounds: PharmVar
-is the naming authority for CYP star alleles. It is *not* a licensing preference — both are CC BY-SA
-with a bar on sale, and neither makes a module sellable.
+is the naming authority for CYP star alleles. This order follows the authority even though
+CPIC function grades are CC0 and PharmVar bars sale.
 
 **Snapshot first, live second, and `--offline` means the first only (RM38).** Both sources were
 live-only, so `--offline` was a no-op that warned and returned, and a *hosted* enricher had exactly two
@@ -55,7 +55,7 @@ from just_dna_compiler.compiler import load_csv_rows
 from just_dna_format.keys import RowKey, merge_key
 from just_dna_format.manifest import VerificationRecord
 from just_dna_format.pgx import AlleleFunctionRow, HaplotypeRow
-from just_dna_format.sources import SourceRow
+from just_dna_format.sources import SourceRow, taints_commercial_use
 from just_dna_format.spelling import gene_key
 from pydantic import BaseModel
 
@@ -66,6 +66,7 @@ from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     CPIC_TERMS,
     PHARMVAR_TERMS,
+    LicenseRefusal,
     SourceTerms,
     check_declared_use,
     effective_declared_use,
@@ -414,6 +415,16 @@ def enrich_pgx(
         if errors:
             raise PgxEnrichmentError(f"existing {existing_path.name} is invalid: {errors[0]}")
         existing = {merge_key(r): r for r in rows}
+    if declared_use == "commercial":
+        # The CC0 `cpic` row no longer refuses a commercial flag by itself (RM721), but a module that
+        # already records no-sale annotation terms (CPIC's definitions, a pre-0.15 `cpic` row, PharmVar)
+        # contradicts it: refuse, as `draft` does, rather than report a commercial run over them.
+        no_sale = sorted({row.source for row in existing.values() if taints_commercial_use(row)})
+        if no_sale:
+            raise LicenseRefusal(
+                f"A commercial declaration conflicts with the no-sale terms {existing_path.name} records for "
+                f"{', '.join(no_sale)}. Review those rows, or check a module drafted under CC0 terms only."
+            )
 
     emitted: list[SourceRow] = []
 
@@ -621,7 +632,7 @@ def enrich_pgx(
         return reported, []
 
     # PharmVar first on data-authority grounds (the naming authority for CYP star alleles), not
-    # licensing — neither source is sellable.
+    # licensing — only the CPIC leg permits commercial use.
     consult(PHARMVAR_TERMS, use_pharmvar, _resolve_pharmvar, _read_pharmvar)
     consult(CPIC_TERMS, use_cpic, _resolve_cpic, _read_cpic)
 

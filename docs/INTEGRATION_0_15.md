@@ -89,6 +89,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 
 | Name | Package | What it answers |
 | --- | --- | --- |
+| `licensing.CPIC_DEFINITION_TERMS`, `caches.CacheLane.table_terms`, `caches.CacheLane.terms_for_table(table=...)` (RM721) | enricher | The terms of CPIC's allele definitions (source `cpic_definitions`: CC BY-SA, no sale, PharmVar named), beside `licensing.CPIC_TERMS`, now CC0. `table_terms` lists the tables a keyed read may gate on narrower terms than the lane's own; `terms_for_table` answers which terms gate one table. |
 | `upload.rehearse_reference_snapshot(..., report=...)`, `upload.publish_reference_snapshot(..., report=...)` (RM714) | enricher | An optional callback receives the local and published ClinVar VCV XML dates, including which date is unknown. An older local XML raises `SnapshotNotPublishable` with both dates. |
 | `ensembl_species.SpeciesPlacement.ref_mismatch`, `.ref_unreadable` (RM700) | enricher | How many substitutions a species placement withheld because the assembly's reference base disagreed, or could not be read. Both default to 0. |
 | `alphagenome_check.ClientAbsence(skip=..., detail=...)`, `check_variant_impact(..., client_factory=...)` returning one (RM711) | enricher | Why a client factory supplied no Atlas client: `skip` is the `VALID_VERIFICATION_SKIPS` member recorded (`no_credential`, `no_client` or `unreachable`) and `detail` names the cause. A factory returning `None` still works and records `no_client`. |
@@ -128,6 +129,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `catalog_terms.prepare_catalog_terms` called directly on a module stating a non-human taxon (RM702) | Raises `pass_species.SpeciesMismatch` before reading `pgs.csv` or a stored score, and before asking the PGS Catalog or its mirror, offline too. `enrich` declined earlier already, so its runs do not move. |
 | Every cache resolver (`resolve_*_reference`, `default_*_cache_dir`, `lane_status`) with a `.env` beside the run (RM710) | The cache base and lane variables are read from the nearest `.env` as before, but no key of it is exported into `os.environ` any more. A host that relied on a resolver call to export its `.env` (a credential, its own setting) calls `locations.load_env()` itself. |
 | A credential or cache value in `.env` that interpolates `${VAR}` while `VAR` is exported (RM719) | The exported `VAR` is expanded, even when empty, as `load_dotenv(override=False)` does; an earlier definition in the file supplies it only when `VAR` is unset. Cache paths keep 0.14's directory; a credential read through `env_value` that relied on the file's own `VAR` winning unsets the exported one before the host starts. |
+| `draft` (CPIC), `pgx`, a keyed remote read of the `cpic` lane (RM721) | CPIC's own curation (allele function, phenotypes, recommendations) is recorded as `CC0-1.0`, `commercial_use=true`, so `draft` and `pgx` run under a commercial or unstated declaration where they skipped or refused before. `draft` reads the allele definitions (`haplotypes.csv`, `haplotype_open_positions.csv`) only under `--use non-commercial`, and then writes a second annotation row, `cpic_definitions`, with the no-sale terms; otherwise it withholds them and says so. A module whose licence table already records no-sale annotation terms (a pre-0.15 `cpic` row, `cpic_definitions`, PharmVar) is refused by `draft` and `pgx` under a commercial declaration, and its old row is kept on a re-draft. Whole-lane acquisition (`cache rebuild`, `cpic build`) keeps the no-sale gate. `cpic_definitions` is a new value of the open `source` column, not a closed member: an older reader's compile gate reads its `commercial_use=false` as before. |
 
 | Every human-only pass, and `enrich`, on a module stating no `species` whose `genome_build` is a known non-human assembly (RM706) | Raises `pass_species.SpeciesMismatch` (`declined` is `None`) before reading a table or asking a source, naming the line to add (`species: 9615` for `ROS_Cfam_1.0`). 0.14 warned and wrote human facts. `enrich` and `enrich-and-compile` stop `REFUSED`, exit 1, and ask Ensembl nothing; the species is never inferred from the build. |
 | `model_frequencies.model_frequencies(spec, ...)` called directly on a module whose species is not human (RM715) | Raises `pass_species.SpeciesMismatch` before reading a model term or asking gnomAD, as `enrich-frequencies` already refused at the command. 0.14 answered with human gnomAD frequencies for the animal module's placed alleles. A caller that wants the human answer for a human module changes nothing. |
@@ -159,11 +161,17 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 - A non-human study can state its breed in `studies.csv`'s `breed` column. Separate several breeds with `;` or `|`,
   never a comma: breed names contain commas.
 - A structural `variants.csv` row can carry an `sv_extents.csv` row that says how exact the paper's extent was.
+- CPIC's curation is CC0 from 0.15 and its allele definitions stay no-sale (RM721): teach `cpic` as commercially usable
+  and `cpic_definitions`, ClinPGx and PharmVar as no-sale. A module drafted before 0.15 keeps its restricted `cpic` row;
+  draft afresh to separate the two, never edit the row by hand.
 
 ### just-dna-registry (spec storage, catalog, serving)
 
 - Store and serve `sv_extents.csv` and `sv_extents.parquet` with the module, and pin a format of 0.15 or later before
   you validate a spec or a manifest carrying either RM687 or RM688 surface.
+- Read every annotation row of a module's licence table at publish: a CPIC-drafted module may carry `cpic` (CC0) and
+  `cpic_definitions` (no sale) side by side, and the stricter one decides (RM721). A keyed read of the `cpic` lane gates
+  per table through `CacheLane.terms_for_table`; the whole lane keeps the no-sale gate.
 
 ### just-dna-lite (the reference consumer)
 

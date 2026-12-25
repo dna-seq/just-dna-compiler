@@ -323,7 +323,7 @@ attached, and the rejected repair is usually the one that looks obvious from the
 - `redistribution` is stamped (`manifest.Sources.redistribution`, tri-state) and gated nowhere here — the gate is the registry's, at publish (RM27). `@redistribution-ungated`
 - Literature terms are per **article**; there is deliberately no `pubmed` terms constant. `@per-article-terms`
 - A host's terms are not its contents' terms: write the floor, let each record override it. `@a-hosts-terms-are-not-its-contents-terms`
-- ClinPGx/CPIC/PharmVar are CC BY-SA + no-sale, never a resolution link, and the PharmVar key is personal. `@pgx-research-only`
+- CPIC curation is CC0. Its definitions, ClinPGx and PharmVar stay no-sale. No PGx resolution link. PharmVar keys are personal. `@pgx-research-only`
 - Every gated source has a cache; PharmVar's is unpublishable; `offline` outranks an injected client. `@gated-source-caches`
 - A source may publish no licence at all; unknown commercial terms warn, they never gate. `@no-named-licence`
 - A licence file that is present and blank is not terms; normalize at the sink, never per caller. `@a-failed-fetch-is-not-a-no-op`
