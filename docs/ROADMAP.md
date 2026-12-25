@@ -3416,7 +3416,7 @@ Credentials read through `env_value` take the same precedence, which the upgrade
 
 ## RM720 — `mitomap miss` warns that "neither side is left-aligned here" on every indel rated miss, while the join has left-aligned both sides since 0.7.3
 
-**Severity** low · **Status** open — **a patch, proposed** (RM285's residual, found by its Codex build and the lead's read, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`cli.mitomap_commands`, the `mitomap miss` summary) · *related* RM285, RM273, RM171, `@warning-text-is-api`
+**Severity** low · **Status** open — **a patch, decided: 0.14.2** (placed by the pm, 2026-12-25: the text is wrong in every release since 0.7.3) (RM285's residual, found by its Codex build and the lead's read, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`cli.mitomap_commands`, the `mitomap miss` summary) · *related* RM285, RM273, RM171, `@warning-text-is-api`
 
 **What happens.** When a `mitomap miss` run has rated misses keyed on an indel, the command prints in yellow:
 "The join is exact and neither side is left-aligned here, so one of those is an absence or a difference of
