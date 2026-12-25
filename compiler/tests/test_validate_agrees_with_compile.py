@@ -141,6 +141,14 @@ _INJECTED_ROW_CASES: tuple[tuple[str, str, str], ...] = (
         "status",
     ),
     (
+        "gwas_summary_stats.csv",
+        (
+            "study_accession,variant_key,effect_allele,other_allele,source,p_value_num\n"
+            "GCST90476442,rs1800562,A,G,GCST90476442,0\n"
+        ),
+        "p_value_num",
+    ),
+    (
         "gwas_effects.csv",
         (
             "association_id,variant_key,rsid,effect_allele,effect_size,dataset,source,status\n"

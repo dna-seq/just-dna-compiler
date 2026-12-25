@@ -27,15 +27,102 @@ Format tier: imports only `vrs`, so every model module can import it.
 """
 
 import re
-from collections.abc import Callable, Iterable
-from typing import Annotated
+from collections.abc import Callable, Iterable, Mapping
+from typing import Annotated, NamedTuple
 
 from pydantic import AfterValidator
 
 from just_dna_format.vrs import normalize_chrom
 
-#: The primary-assembly contigs a `chrom` cell may name, as stored (`chr`-less, `MT` for the mitochondrion).
+#: The human primary-assembly contigs a `chrom` cell may name, as stored (`chr`-less, `MT` for the mitochondrion).
 VALID_CHROMOSOMES: frozenset[str] = frozenset({str(i) for i in range(1, 23)} | {"X", "Y", "MT"})
+
+
+class Assembly(NamedTuple):
+    """A taxon and its accepted variant contigs, with the NCBI accession for a recorded report."""
+
+    taxon: int
+    contigs: frozenset[str]
+    accession: str | None = None
+    same_as: str | None = None
+
+
+def _numbered(last: int, *extra: str) -> frozenset[str]:
+    return frozenset(str(i) for i in range(1, last + 1)).union({"X", "MT"}, extra)
+
+
+# NCBI Datasets v2 assembled molecules, 2026-12-24. MT is accepted even when absent
+# from the report. Y, in contrast, depends on the assembly even within a species.
+_CAT = frozenset(
+    [
+        "A1",
+        "A2",
+        "A3",
+        "B1",
+        "B2",
+        "B3",
+        "B4",
+        "C1",
+        "C2",
+        "D1",
+        "D2",
+        "D3",
+        "D4",
+        "E1",
+        "E2",
+        "E3",
+        "F1",
+        "F2",
+        "X",
+        "MT",
+    ]
+)
+
+#: Scientific names by NCBI taxon id: each taxon's scientific name and those of its NCBI
+#: `synonym` names that fit the `species_name` grammar, read from NCBI Taxonomy (efetch,
+#: 2026-12-24). Only an exact match is evidence against a different id. A parent taxon
+#: (e.g. Canis lupus) is not a synonym for its subspecies.
+SPECIES_NAMES: Mapping[int, frozenset[str]] = {
+    9606: frozenset({"Homo sapiens"}),
+    9615: frozenset(
+        {
+            "Canis lupus familiaris",
+            "Canis familiaris",
+            "Canis borealis",
+            "Canis canis",
+            "Canis domesticus",
+            "Canis lupus borealis",
+        }
+    ),
+    9685: frozenset({"Felis catus", "Felis domesticus", "Felis silvestris catus"}),
+    9913: frozenset({"Bos taurus", "Bos bovis", "Bos primigenius taurus"}),
+    9796: frozenset({"Equus caballus", "Equus ferus caballus"}),
+    10090: frozenset({"Mus musculus"}),
+}
+
+#: Exact assembly spellings, independent of reference lookup support. Human builds keep
+#: the historical chromosome set even where a particular assembly omits a molecule.
+ASSEMBLIES: Mapping[str, Assembly] = {
+    "GRCh38": Assembly(9606, VALID_CHROMOSOMES),
+    "GRCh37": Assembly(9606, VALID_CHROMOSOMES),
+    "T2T-CHM13": Assembly(9606, VALID_CHROMOSOMES),
+    "T2T-CHM13v2.0": Assembly(9606, VALID_CHROMOSOMES, same_as="T2T-CHM13"),
+    "ROS_Cfam_1.0": Assembly(9615, _numbered(38, "Y"), "GCA_014441545.1"),
+    "UU_Cfam_GSD_1.0": Assembly(9615, _numbered(38), "GCA_011100685.1"),
+    "CanFam3.1": Assembly(9615, _numbered(38), "GCF_000002285.3"),
+    "F.catus_Fca126_mat1.0": Assembly(9685, _CAT, "GCA_018350175.1"),
+    "Felis_catus_9.0": Assembly(9685, _CAT, "GCF_000181335.3"),
+    "ARS-UCD2.0": Assembly(9913, _numbered(29, "Y"), "GCA_002263795.4"),
+    "ARS-UCD1.2": Assembly(9913, _numbered(29), "GCF_002263795.1"),
+    "UMD3.1": Assembly(9913, _numbered(29), "GCF_000003055.6"),
+    "EquCab3.0": Assembly(9796, _numbered(31), "GCA_002863925.1"),
+    "EquCab2.0": Assembly(9796, _numbered(31), "GCF_000002305.2"),
+    "GRCm39": Assembly(10090, _numbered(19, "Y"), "GCA_000001635.9"),
+    "GRCm38": Assembly(10090, _numbered(19, "Y"), "GCF_000001635.26"),
+}
+
+#: Row-level vocabulary before the module supplies its assembly.
+ASSEMBLY_CONTIGS: frozenset[str] = frozenset(c for a in ASSEMBLIES.values() for c in a.contigs)
 
 #: A DOI is `10.<registrant>/<suffix>` (Crockford/Handle grammar). Real sources present it bare
 #: (`10.1234/abc.def`) or wrapped in a URL (`https://doi.org/10.1234/abc`); a cell carrying one token is
@@ -53,10 +140,10 @@ _DOI_CLOSERS: dict[str, str] = {")": "(", "]": "[", ">": "<"}
 def fold_chrom(value: str | None) -> str | None:
     """A `chrom` cell as stored: a spelling of a primary-assembly contig becomes its member (`chr12` →
     `12`, `chrM` → `MT`); anything else is returned as written, refused or kept by the model's own rule."""
-    if value is None:
-        return None
-    folded = normalize_chrom(value)
-    return folded if folded in VALID_CHROMOSOMES else value
+    normalized = normalize_chrom(value)
+    if normalized is not None and (member := normalized.upper()) in ASSEMBLY_CONTIGS:
+        return member
+    return value
 
 
 #: The type of every `chrom` field: the fold runs on input, so the stored cell is the key.

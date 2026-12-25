@@ -19,7 +19,9 @@ import json
 from pathlib import Path
 
 import pytest
+from just_dna_compiler.cli import _authored_reason, app
 from just_dna_compiler.compiler import compile_module
+from typer.testing import CliRunner
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
 
@@ -143,3 +145,50 @@ def test_a_table_only_module_reads_as_vacuous_rather_than_trusted(tmp_path: Path
     trusted_by_the_documented_rule = compilation.resolution_mode == "strict" or compilation.fully_resolved
     assert trusted_by_the_documented_rule
     assert compilation.resolution_subjects == 0
+
+
+_AUTHORED_REASON = ", every position authored, so nothing needed resolving"
+
+
+@pytest.mark.parametrize(
+    ("example", "flags", "authored"),
+    [
+        # Positions stated on every row and no resolution.csv: nothing could have filled one.
+        ("grch37_build", [], True),
+        # A resolution table was read, so authored and filled positions share the flag: words unchanged.
+        ("hfe_hemochromatosis", [], False),
+        # Table-only: 0 rows, and the count already says the flag is vacuous.
+        ("pgx_slco1b1_simvastatin", [], False),
+    ],
+)
+def test_the_compile_line_says_when_every_position_was_authored(
+    example: str, flags: list[str], authored: bool, tmp_path: Path
+) -> None:
+    """RM684: after an enricher run declined its sources, a bare `True` read as "the sources answered"."""
+    out = tmp_path / "out"
+    result = CliRunner().invoke(app, ["compile", str(_EXAMPLES / example), str(out), *flags])
+    assert result.exit_code == 0, result.output
+    compilation = json.loads((out / "manifest.json").read_text())["compilation"]
+    line = next(line for line in result.stdout.splitlines() if "fully_resolved:" in line)
+    # The flag and its count keep their words; only the reason is appended inside the parenthesis.
+    head = f"fully_resolved: {compilation['fully_resolved']} (over {compilation['resolution_subjects']} variant row(s)"
+    assert head in line
+    if authored:
+        assert compilation["fully_resolved"] is True and compilation["resolution_signature"] is None
+        assert compilation["resolution_subjects"] == _authored_variant_rows(_EXAMPLES / example)
+        assert line.endswith(f"{head}, every position authored, so nothing needed resolving)")
+    else:
+        assert "every position authored" not in line
+
+
+def test_the_deprecated_reference_withholds_the_authored_reason(tmp_path: Path) -> None:
+    """`--ensembl-cache` fills positions without stamping `resolution_signature`, so the reason withholds there."""
+    result = compile_module(_EXAMPLES / "grch37_build", tmp_path / "out")
+    assert result.success and result.manifest is not None, result.errors
+    compilation = result.manifest.compilation
+    assert _authored_reason(compilation, legacy_reference=False) == _AUTHORED_REASON
+    assert _authored_reason(compilation, legacy_reference=True) == ""
+    assert (
+        _authored_reason(compilation.model_copy(update={"fully_resolved": False}), legacy_reference=False)
+        == ""
+    )

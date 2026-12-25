@@ -301,6 +301,12 @@ def test_reference_record_accounts_for_missing_bases(fasta: Path, compared: bool
         and f"{len(keys)} resolved row(s) carry no reference base and were not compared" in record.detail
     )
     assert result.ref_check and result.ref_check.missing_ref_count == len(keys)
+    assert all(r.missing_ref_count is None for r in records.values() if r.check != "reference_allele")
+    if not compared and unread:
+        assert record.missing_ref_count is None
+    else:
+        assert record.missing_ref_count == len(keys)
+        assert f"{record.missing_ref_count} resolved row(s)" in record.detail
     assert examples(keys) in record.detail
     assert all(key not in record.detail for key in keys[DETAIL_LIMIT:])
     if compared:
@@ -313,6 +319,8 @@ def test_reference_record_accounts_for_missing_bases(fasta: Path, compared: bool
         if unread:
             assert record.skipped == "unreachable" and "no such contig 10" in record.detail
         else:
+            assert record.missing_ref_count == len(result.rows)
+            assert record.subjects == 0
             assert record.skipped == "nothing_to_check"
             assert "no row states a reference base, so nothing was compared" in record.detail
 
@@ -330,6 +338,8 @@ def test_missing_bases_are_known_even_without_sequence_access(build: str, reason
 def test_enrich_withholds_when_its_open_fasta_is_unlinked(fasta: Path, no_ambient_caches: Path) -> None:
     spec = fasta.parent / "module"
     shutil.copytree(_MODULE, spec)
+    # The example's own record ran; a skip never displaces an earlier answer (RM72), so start without it.
+    (spec / "verification.json").unlink(missing_ok=True)
     sequences = _proxy(fasta)
     assert sequences.proxy() is not None
     fasta.unlink()
@@ -546,8 +556,21 @@ def test_enrich_cli_attests_to_the_answering_source(fasta: Path, no_ambient_cach
         len(_rows()),
         None,
     )
+    assert record.missing_ref_count == 0
     assert "FASTA" in run.output and "wrong-build diagnosis" in run.output
     assert "both need a live" not in run.output
+
+
+def test_unrequested_reference_check_withholds_missing_count(fasta: Path) -> None:
+    spec = shutil.copytree(_MODULE, fasta.parent / "module")
+    # As above: without the example's earlier record, the record read back is this run's skip.
+    (spec / "verification.json").unlink(missing_ok=True)
+    enrich(spec, sequences=_proxy(fasta), offline=True, verify_ref=False)
+    record = next(
+        r for r in read_verification(spec / "verification.json").records if r.check == "reference_allele"
+    )
+    assert record.skipped == "not_requested"
+    assert record.missing_ref_count is None
 
 
 def test_civic_panel_cli_passes_the_selected_sequence_source(
@@ -969,11 +992,12 @@ def test_an_injected_short_window_withholds(fasta: Path, consumer: Callable[...,
     elif consumer is indel_spellings:
         assert consumer("MT", start, anchor, anchor + "A", read_window) is None
     elif consumer is _deletion_spelling:
-        assert consumer("MT", start, 1, read_window) == f"{bases[-2:]}>{anchor}"
-        assert (
-            consumer("MT", start, 1, lambda chrom, first, last: read_window(chrom, first, last - 1)) is None
+        assert consumer("MT", start, 1, read_window) == ((bases[-2:], anchor), True)
+        assert consumer("MT", start, 1, lambda chrom, first, last: read_window(chrom, first, last - 1)) == (
+            None,
+            False,
         )
-        assert consumer("MT", start, 2, read_window) is None
+        assert consumer("MT", start, 2, read_window) == (None, True)
     else:
         assert consumer("MT", len(bases) + 30, "A", "AA", read_window) is None
 

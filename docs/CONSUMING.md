@@ -441,10 +441,10 @@ literature.csv False
 
 ## 9. What 0.13 adds, and what to re-derive
 
-0.13 is a fixes release. [Integrating 0.13](INTEGRATION_0_13.md) lists every change by surface. Raise the format
+0.13 is a fixes release. [Integrating 0.13](history/INTEGRATION_0_13.md) lists every change by surface. Raise the format
 tier first again: a 0.12 `just-dna-format` refuses every verification record a 0.13 enricher writes, because each
 carries the new `drafted_copies` field, and it refuses a manifest whose `compilation.warnings_summary` names one of
-the new warning codes ([old-reader breaks](INTEGRATION_0_13.md#old-reader-breaks)). What a recompile moves:
+the new warning codes ([old-reader breaks](history/INTEGRATION_0_13.md#old-reader-breaks)). What a recompile moves:
 
 - **`studies.parquet` gains `variant_loci`** (RM604): a study lead's placements, in the same struct as
   `proxy_loci`, so `reverse` can restore them when no variant table carries the key. The column is written on
@@ -480,12 +480,14 @@ print(studies.schema["variant_loci"] == studies.schema["proxy_loci"], studies["v
 ```
 
 ```text
-{'population_without_ancestry': 1, 'study_effect_units_disagree': 1}
+{'population_without_ancestry': 1, 'study_effect_units_disagree': 1, 'verification_findings_recorded': 1}
 True 13 13
 ```
 
 Every study key in this module is also in `variants.csv`, so all 13 `variant_loci` cells are null, and the column
-is still there. `needs_recompile` names the five items behind the move for a module compiled under 0.12.0:
+is still there. (The third warning is the example's `dataset_currency` record, re-verified for 0.14; a 0.13.0
+compile of the example as it stood then printed only the first two.) For a module compiled under 0.12.0,
+`needs_recompile` names the five items behind the 0.13 move:
 
 ```python
 from just_dna_format.release_records import needs_recompile
@@ -534,10 +536,143 @@ From 0.12.0 both `True` answers come from 0.12's patches (RM631 for `resolution.
 derivation that the wheel's record leaves out: `enrich --rederive` on a coordinate-only haplotype site (no rsID)
 now writes its authored alleles as ALTs into `resolution.csv`, with their ids where available and a `left_aligned`
 verdict, and a recompile can then fill `vrs_id` in `haplotypes.parquet` (RM601,
-[corrected derivations](INTEGRATION_0_13.md#corrected-derivations)). So asked from 0.12.3, the 0.13.0 wheel answers
+[corrected derivations](history/INTEGRATION_0_13.md#corrected-derivations)). So asked from 0.12.3, the 0.13.0 wheel answers
 `False`. The record names RM601 from 0.13.1, where the same script prints a `0.13.0 ('RM601',)` line and `True` on
 the last line. On the 0.13.0 wheel, make that call yourself: re-derive and recompile any module with
 coordinate-only haplotype sites.
+
+## 10. What 0.14 adds, and what to re-derive
+
+[Integrating 0.14](INTEGRATION_0_14.md) lists every change by surface and the old-reader breaks. Raise the format
+tier first: a 0.13 `just-dna-format` refuses a manifest whose `compilation.warnings_summary` names one of the new
+species codes, and drops the new fields on rewrite. Three things a consumer reads differently.
+
+**Which organism a module annotates.** A module can state an NCBI taxon id in `species` at the manifest root,
+beside `genome_build`. Do not read the key yourself: a module that states none still has an answer, from its
+compiler stamp or its assembly. Ask `module_species`, which returns the id and where it came from. Here on the
+dog module compiled in [Compile a module](COMPILING.md#say-which-organism-since-014) and on a copy of
+`apoe_epsilon` compiled without its `species:` line:
+
+```python
+import json
+from pathlib import Path
+
+from just_dna_format.manifest import ModuleManifest, module_species
+
+for artifact in ("fgf5_out", "apoe_out"):
+    manifest = ModuleManifest.model_validate(json.loads(Path(artifact, "manifest.json").read_text()))
+    print(artifact, manifest.genome_build, module_species(manifest))
+```
+
+```text
+fgf5_out ROS_Cfam_1.0 species=9615 source='stated'
+apoe_out GRCh38 species=9606 source='genome_build'
+```
+
+A module compiled before 0.14 reads as human whatever its build (`pre_0_14_default`). A later module on an
+assembly the format does not know reads `unknown` with `species=None`: withhold a species-specific match then
+([SCHEMAS § Module species](SCHEMAS.md#module-species-014-rm652)).
+
+**Positions a star allele leaves open.** A PGx module can carry `haplotype_open_positions.parquet` beside
+`haplotypes.parquet`. Each row says that at one position the named haplotype accepts any base in `allowed`, or no
+call; a base outside `allowed` still rules it out. CPIC writes these positions as IUPAC codes, and before 0.14 the
+drafter dropped them, so a matcher read each as the reference base. No reference module carries the table yet, so
+this is a scratch copy of `cyp2c19_star_alleles` edited the way [the CPIC re-draft note](INTEGRATION_0_14.md#cpic-re-drafts-rm625)
+describes: `*2`'s two concrete rows deleted and CPIC's three open positions (its `R`, A or G) written in their
+place, then compiled to `cyp_open`:
+
+```python
+import polars as pl
+
+open_positions = pl.read_parquet("cyp_open/haplotype_open_positions.parquet")
+print(open_positions.select("haplotype_name", "gene", "rsid", "chrom", "start", "ref", "allowed"))
+```
+
+```text
+shape: (3, 7)
+┌────────────────┬─────────┬────────────┬───────┬──────────┬─────┬─────────┐
+│ haplotype_name ┆ gene    ┆ rsid       ┆ chrom ┆ start    ┆ ref ┆ allowed │
+│ ---            ┆ ---     ┆ ---        ┆ ---   ┆ ---      ┆ --- ┆ ---     │
+│ str            ┆ str     ┆ str        ┆ str   ┆ i64      ┆ str ┆ str     │
+╞════════════════╪═════════╪════════════╪═══════╪══════════╪═════╪═════════╡
+│ *2             ┆ CYP2C19 ┆ rs12769205 ┆ 10    ┆ 94775367 ┆ A   ┆ A,G     │
+│ *2             ┆ CYP2C19 ┆ rs58973490 ┆ 10    ┆ 94775507 ┆ G   ┆ A,G     │
+│ *2             ┆ CYP2C19 ┆ rs3758581  ┆ 10    ┆ 94842866 ┆ A   ┆ A,G     │
+└────────────────┴─────────┴────────────┴───────┴──────────┴─────┴─────────┘
+```
+
+Match an open position as you match `haplotypes.parquet`'s rows, by rsID or by `chrom` and `start` (here filled from
+`resolution.csv`, since the rows name only the rsID). `allowed` is plain bases, comma-separated and sorted. A
+module that keeps its concrete `haplotypes.csv` rows and only adds the table gives a reader that ignores the table
+the same answer as before. A module that deleted concrete rows to take an open one, as this copy did, does not:
+`haplotypes.csv` no longer names the position, so that reader takes the reference base there, and at rs3758581 it
+would rule out a G/G `*2` carrier. Read the table before you match such a module (RM694).
+
+**Diplotype pairs a genotype cannot tell apart.** Every compile with `diplotypes.csv` now publishes
+`compilation.diplotype_ambiguities`: per gene, the groups of haplotype pairs whose rows disagree and that one
+unphased genotype could match. A `phase` group shares one unphased genotype, so phase settles it; an `identical`
+group is defined the same way, so nothing settles it; an `open` group names a pair with an open position first and
+then every pair that fits it at every site, so phase may not settle it. The map is empty when nothing was found.
+`hfe_compound_het` compiles to one `phase` group, `C282Y/H63D` beside `C282Y-H63D/wt`: the compound heterozygote
+and the two variants in cis. The `cyp_open` copy above has three `open` groups.
+
+Before you withhold a call on a group, check that its pairs really make different calls. The compiler counts two
+pairs as disagreeing when their rows differ in `conclusion`, `phenotype`, `direction` or `clin_sig`, and a CPIC draft
+writes the pair's own name into `conclusion` (`CYP2C19 *1/*2: Intermediate Metabolizer`), so a group can join pairs
+that differ only in that text. Until 0.15 fixes it, compare `phenotype`, `direction` and `clin_sig`, context by
+context, and withhold only where they differ ([known issues](INTEGRATION_0_14.md#4-known-issues)). The fault only
+makes you withhold too often; it never produces a wrong call:
+
+```python
+import json
+from pathlib import Path
+
+import polars as pl
+
+artifact = Path("cyp_open")
+manifest = json.loads((artifact / "manifest.json").read_text())
+rows = pl.read_parquet(artifact / "diplotypes.parquet")
+
+
+def calls(a: str, b: str) -> dict:
+    """The pair's call per context: phenotype, direction and clin_sig, never the conclusion text."""
+    pair = rows.filter(
+        ((pl.col("haplotype_a") == a) & (pl.col("haplotype_b") == b))
+        | ((pl.col("haplotype_a") == b) & (pl.col("haplotype_b") == a))
+    )
+    return {
+        (r["trait_efo_id"], r["drug"], r["clinical_context"]): (r["phenotype"], r["direction"], r["clin_sig"])
+        for r in pair.iter_rows(named=True)
+    }
+
+
+for gene, record in manifest["compilation"]["diplotype_ambiguities"].items():
+    for group in record["groups"]:
+        first, *others = group["pairs"]
+        base = calls(*first)
+        for other in others:
+            theirs = calls(*other)
+            shared = base.keys() & theirs.keys()
+            differs = any(base[c] != theirs[c] for c in shared)
+            print(gene, group["kind"], "/".join(first), "vs", "/".join(other), "withhold" if differs else "same call")
+```
+
+```text
+cyp2c19 open *1/*2 vs *11/*2 same call
+cyp2c19 open *1/*2 vs *2/*35 withhold
+cyp2c19 open *1/*2 vs *2/*38 same call
+cyp2c19 open *11/*2 vs *2/*35 withhold
+cyp2c19 open *11/*2 vs *2/*38 same call
+cyp2c19 open *2/*35 vs *2/*38 withhold
+```
+
+`*1/*2`, `*11/*2` and `*2/*38` are all Intermediate Metabolizers and differ only in the pair named in
+`conclusion`; `*2/*35` is a Poor Metabolizer, and that is the real ambiguity. An `open` group compares each later
+pair with its first only, since the later pairs are not said to fit one another. In a `phase` or `identical` group
+every pair shares the genotype, so comparing each with the first covers the group. The HFE group above differs in
+`phenotype` itself (compound heterozygous against cis), so it is withheld on any reading. Which pairs a sample's
+calls fit is the matcher's own work, under the [diplotype rules](#choosing-between-diplotypes) above. SCHEMAS.md
+describes the field (`Compilation.diplotype_ambiguities`) and COMPILER.md how it is computed.
 
 ## Read a compiled prediction model
 
@@ -596,7 +731,7 @@ the matched terms, labelled with its basis and coverage. See the
 They do not give the person’s disease risk. An altered Catalog score loses its published reference.
 `analytic_score_references.parquet`, when present, estimates a mean and SD from training frequencies under
 Hardy–Weinberg equilibrium and independent loci. The example has no analytic reference (`analytic_models` is
-zero). Through 0.13 there is no composite model or calibration procedure beyond that analytic reference. Two
+zero). Through 0.14 there is no composite model or calibration procedure beyond that analytic reference. Two
 counted alleles at one site have dependent dosages. The format has no covariance for them, so the compiler
 withholds the analytic reference for a score that retains both.
 
@@ -606,8 +741,10 @@ withholds the analytic reference for a score that retains both.
 - **[MODULE_LIFECYCLE.md](MODULE_LIFECYCLE.md)** — where a module comes from and what a second version
   moves.
 - **[FAQ.md](FAQ.md)** — settled questions, keyed by the question you would actually ask.
-- **[Upgrading to 0.13](INTEGRATION_0_13.md)** — the 0.12 → 0.13 surface delta, the old-reader breaks,
-  the upgrade order and the known issues 0.13.0 ships with.
+- **[Upgrading to 0.14](INTEGRATION_0_14.md)** — the 0.13 → 0.14 surface delta, the old-reader breaks, the species
+  block and the known issues 0.14.0 ships with.
+- **[Upgrading to 0.13](history/INTEGRATION_0_13.md)** (archived) — the 0.12 → 0.13 surface delta, the old-reader breaks,
+  the upgrade order and the known issues 0.13.0 shipped with.
 - **[Upgrading to 0.12](history/INTEGRATION_0_12.md)** (archived) — the 0.11.0 → 0.12 surface delta, the old-reader
   breaks and the known issues 0.12.0 shipped with.
 - **[Upgrading to 0.11](history/INTEGRATION_0_11.md)** (archived) — the 0.10.0 → 0.11 surface delta, the

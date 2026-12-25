@@ -20,6 +20,7 @@ from just_dna_enricher.identifiers import unreachable_records as identifier_unre
 from just_dna_enricher.identifiers import verification_records as identifier_records
 from just_dna_enricher.licensing import sidecar_path
 from just_dna_enricher.net import could_not_ask_reason
+from just_dna_enricher.pass_species import SpeciesDeclarationError, SpeciesMismatch, require_species
 from just_dna_enricher.pgx_draft import draft_gene
 from just_dna_enricher.prs_supplement_draft import draft_model_terms
 from just_dna_enricher.sequences import SequenceProxy, held_by_one_run
@@ -40,8 +41,8 @@ def draft_(
         [],
         "--allele",
         help=(
-            "Draft only these alleles, in all three tables (repeatable). The gene's one CPIC reference "
-            "allele, the one stating every site, is kept too (`*38` for CYP2C19, `*1` for CYP2C9). "
+            "Draft only these alleles, in all four tables, open positions included (repeatable). The "
+            "gene's one CPIC reference allele, the one stating every site, is kept too (`*38` for CYP2C19, `*1` for CYP2C9). "
             "A star allele, or an HGVS-named one as CPIC spells it or as it is "
             "written (`c.1003G>T(*11)`). "
             "A caller emits a bounded allele set, and n alleles is n(n+1)/2 pairs — CYP2D6 is 16,290 "
@@ -111,6 +112,8 @@ def draft_(
                 cpic_cache=cpic_cache,
                 sequences=sequences,
             )
+        except SpeciesDeclarationError:
+            raise
         except pgx_draft.ERRORS as exc:
             typer.secho(f"DRAFT FAILED ({name}): {exc}", fg=typer.colors.RED, err=True)
             raise typer.Exit(code=1) from exc
@@ -201,6 +204,8 @@ def check_identifiers_(
             check_pgs=pgs,
             declared_use=use,
         )
+    except SpeciesMismatch:
+        raise
     except ValueError as exc:
         # A module whose rows will not load: nothing is attested, because there are no bytes for an
         # attestation to bind to and no question was reached.
@@ -427,6 +432,7 @@ def vrs_mint_(
     sequence_uri: SequenceURI = None,
 ) -> None:
     """Stamp ga4gh:VA.… allele ids onto resolution.csv using the selected reference."""
+    require_species(spec_dir, pass_name=vrs_mint_.__name__)
     path = sidecar_path(spec_dir, "resolution.csv", error=EnrichmentError)
     if not path.exists():
         typer.secho(f"no resolution.csv in {spec_dir} — run `enrich` first.", fg=typer.colors.RED, err=True)
@@ -479,6 +485,17 @@ def draft_model_terms_(
     column: list[str] = typer.Option(
         [], help="Bind FIELD=HEADER (repeatable). An empty header leaves the field unread."
     ),
+    class_column: list[str] = typer.Option(
+        [], metavar="CLASS=HEADER", help="Bind one coefficient column per non-reference class (repeatable)."
+    ),
+    reference_class: str | None = typer.Option(None, help="Reference outcome, required with --class-column."),
+    class_sign: str | None = typer.Option(
+        None, help="Required with --class-column: class-vs-reference or reference-vs-class."
+    ),
+    intercept_row: str | None = typer.Option(None, help="Exact id of the row holding class intercepts."),
+    packed: list[str] = typer.Option(
+        [], metavar="FIELD", help="Read an estimate with its interval in a numeric field (repeatable)."
+    ),
     frequency_of: str | None = typer.Option(None, help="Allele the frequency describes: effect or minor."),
     offline: bool = typer.Option(False, help="Read local Ensembl placements only."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Report what would be added; write nothing."),
@@ -494,10 +511,17 @@ def draft_model_terms_(
             citation=citation,
             declared_use=_use(use),
             column=column,
+            class_column=class_column,
+            reference_class=reference_class,
+            class_sign=class_sign,
+            intercept_row=intercept_row,
+            packed=packed,
             frequency_of=frequency_of,
             offline=offline,
             dry_run=dry_run,
         )
+    except SpeciesDeclarationError:
+        raise
     except (DraftError, EnrichmentError) as exc:
         typer.secho(f"DRAFT FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc

@@ -60,6 +60,7 @@ from just_dna_enricher.licensing import (
 from just_dna_enricher.locations import resolve_clinvar_reference
 from just_dna_enricher.net import release_dataset, stated_release
 from just_dna_enricher.parquet_reads import _stripped_text
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.sequences import SequenceProxy, _grch38_window, held_by_one_run
 from just_dna_enricher.verification import examples
 
@@ -242,6 +243,7 @@ def enrich_clinical_assertions(
     does — `--offline` is the switch, and there is deliberately no second flag. With no snapshot
     reachable the pass is a no-op with a warning (`skipped_no_snapshot`), never a failure.
     """
+    require_species(spec_dir, pass_name=enrich_clinical_assertions.__name__)
     spec_dir = Path(spec_dir)
     resolution_path = sidecar_path(spec_dir, "resolution.csv", error=ClinicalAssertionError)
     assertions_path = sidecar_path(spec_dir, "clinical_assertions.csv", error=ClinicalAssertionError)

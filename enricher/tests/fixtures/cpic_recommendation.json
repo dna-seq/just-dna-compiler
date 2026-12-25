@@ -1,0 +1,14 @@
+[
+  {
+    "drugid": "RxNorm:704",
+    "phenotypes": {"CYP2D6": "Ultrarapid Metabolizer", "CYP2C19": "Indeterminate"},
+    "implications": {
+      "CYP2D6": "Increased metabolism of TCAs to less active compounds compared to normal metabolizers; Lower plasma concentrations of active drug will increase probability of pharmacotherapy failure",
+      "CYP2C19": "n/a"
+    },
+    "drugrecommendation": "Avoid tricyclic use due to potential lack of efficacy. Consider alternative drug not metabolized by CYP2D6. If a TCA is warranted, consider titrating to a higher target dose (compared to normal metabolizers). Utilize therapeutic drug monitoring to guide dose adjustments. Titrate dose to observed clinical response with symptom improvement and minimal (if any) side effects.",
+    "classification": "Strong",
+    "population": "general",
+    "activityscore": {"CYP2D6": "≥3.0", "CYP2C19": "n/a"}
+  }
+]

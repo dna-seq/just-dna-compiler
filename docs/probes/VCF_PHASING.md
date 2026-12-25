@@ -53,6 +53,11 @@ The five are not all harmless:
 It needs no knowledge of which notation was used, so a source outside the spec (Complete Genomics' `hapLink`, one id per
 haplotype) is read by naming its haplotypes.
 
+The format suite runs all 17 cases under the names below in `schema/tests/test_meta_phase.py`.
+It supplies the parsed allele values to `in_trans`. The extra cases reconstructed for RM28
+are outside the score above. If the table shows `\|`, read it as `|`. The backslash escapes
+the Markdown column separator and is not part of the genotype.
+
 ### The 17 cases
 
 Added 2026-12-24 from the probe's own script (RM663). Each case is two records, or three where stated, the hit being allele `1` at

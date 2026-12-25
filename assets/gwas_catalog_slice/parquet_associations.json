@@ -1,0 +1,686 @@
+[
+ {
+  "association_id": 12459,
+  "risk_frequency": "NR",
+  "pvalue_description": "",
+  "pvalue_mantissa": 1,
+  "pvalue_exponent": -10,
+  "multi_snp_haplotype": false,
+  "snp_interaction": false,
+  "range": "[0.48-0.88]",
+  "or_per_copy_num": null,
+  "or_value": null,
+  "beta": "0.68 s.d. decrease",
+  "ci_lower": 0.48,
+  "ci_upper": 0.88,
+  "accession_id": "GCST000301",
+  "pubmed_id": "19084217",
+  "first_author": "Benyamin B",
+  "snp_effect_allele": [
+   "rs1800562-?"
+  ],
+  "snp_allele": [
+   {
+    "rs_id": "rs1800562",
+    "effect_allele": "?"
+   }
+  ],
+  "mapped_genes": [
+   "H2BC4",
+   "HFE"
+  ],
+  "locations": [
+   "6:26092913"
+  ],
+  "reported_trait": [
+   "Iron status biomarkers"
+  ],
+  "efo_traits": [
+   {
+    "efo_id": "EFO_0004461",
+    "efo_trait": "iron biomarker measurement"
+   }
+  ],
+  "bg_efo_traits": [],
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/12459"
+   },
+   "loci": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/12459/loci"
+   },
+   "snp": [
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs1800562"
+    }
+   ]
+  },
+  "p_value": 1e-10
+ },
+ {
+  "association_id": 13890,
+  "risk_frequency": "0.08",
+  "pvalue_description": "",
+  "pvalue_mantissa": 5,
+  "pvalue_exponent": -7,
+  "multi_snp_haplotype": false,
+  "snp_interaction": false,
+  "range": "[0.12-0.28]",
+  "or_per_copy_num": null,
+  "or_value": null,
+  "beta": "0.2 s.d. increase",
+  "ci_lower": 0.12,
+  "ci_upper": 0.28,
+  "accession_id": "GCST000505",
+  "pubmed_id": "19820699",
+  "first_author": "Benyamin B",
+  "snp_effect_allele": [
+   "rs1800562-A"
+  ],
+  "snp_allele": [
+   {
+    "rs_id": "rs1800562",
+    "effect_allele": "A"
+   }
+  ],
+  "mapped_genes": [
+   "H2BC4",
+   "HFE"
+  ],
+  "locations": [
+   "6:26092913"
+  ],
+  "reported_trait": [
+   "Iron status biomarkers"
+  ],
+  "efo_traits": [
+   {
+    "efo_id": "EFO_0004461",
+    "efo_trait": "iron biomarker measurement"
+   }
+  ],
+  "bg_efo_traits": [],
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/13890"
+   },
+   "loci": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/13890/loci"
+   },
+   "snp": [
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs1800562"
+    }
+   ]
+  },
+  "p_value": 5e-07
+ },
+ {
+  "association_id": 17173,
+  "risk_frequency": "0.83",
+  "pvalue_description": "",
+  "pvalue_mantissa": 3,
+  "pvalue_exponent": -9,
+  "multi_snp_haplotype": false,
+  "snp_interaction": false,
+  "range": "[3.30-6.60]",
+  "or_per_copy_num": null,
+  "or_value": null,
+  "beta": "4.95 ug/dl decrease",
+  "ci_lower": 3.3,
+  "ci_upper": 6.6,
+  "accession_id": "GCST000935",
+  "pubmed_id": "21208937",
+  "first_author": "Pichler I",
+  "snp_effect_allele": [
+   "rs1799945-C"
+  ],
+  "snp_allele": [
+   {
+    "rs_id": "rs1799945",
+    "effect_allele": "C"
+   }
+  ],
+  "mapped_genes": [
+   "H2BC4",
+   "HFE"
+  ],
+  "locations": [
+   "6:26090951"
+  ],
+  "reported_trait": [
+   "Iron status biomarkers"
+  ],
+  "efo_traits": [
+   {
+    "efo_id": "OBA_2050055",
+    "efo_trait": "serum iron amount"
+   }
+  ],
+  "bg_efo_traits": [],
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/17173"
+   },
+   "loci": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/17173/loci"
+   },
+   "snp": [
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs1799945"
+    }
+   ]
+  },
+  "p_value": 3.0000000000000004e-09
+ },
+ {
+  "association_id": 17836,
+  "risk_frequency": "NR",
+  "pvalue_description": "",
+  "pvalue_mantissa": 3,
+  "pvalue_exponent": -8,
+  "multi_snp_haplotype": false,
+  "snp_interaction": false,
+  "range": "[NR]",
+  "or_per_copy_num": null,
+  "or_value": null,
+  "beta": "35.36 ug/dL decrease",
+  "ci_lower": null,
+  "ci_upper": null,
+  "accession_id": "GCST001021",
+  "pubmed_id": "21483845",
+  "first_author": "McLaren CE",
+  "snp_effect_allele": [
+   "rs1800562-A"
+  ],
+  "snp_allele": [
+   {
+    "rs_id": "rs1800562",
+    "effect_allele": "A"
+   }
+  ],
+  "mapped_genes": [
+   "H2BC4",
+   "HFE"
+  ],
+  "locations": [
+   "6:26092913"
+  ],
+  "reported_trait": [
+   "Iron status biomarkers"
+  ],
+  "efo_traits": [
+   {
+    "efo_id": "EFO_0004461",
+    "efo_trait": "iron biomarker measurement"
+   },
+   {
+    "efo_id": "EFO_0006334",
+    "efo_trait": "total iron binding capacity"
+   }
+  ],
+  "bg_efo_traits": [],
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/17836"
+   },
+   "loci": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/17836/loci"
+   },
+   "snp": [
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs1800562"
+    }
+   ]
+  },
+  "p_value": 3.0000000000000004e-08
+ },
+ {
+  "association_id": 19317440,
+  "risk_frequency": "NR",
+  "pvalue_description": "",
+  "pvalue_mantissa": 1,
+  "pvalue_exponent": -8,
+  "multi_snp_haplotype": false,
+  "snp_interaction": false,
+  "range": "-",
+  "or_per_copy_num": null,
+  "or_value": null,
+  "beta": "-",
+  "ci_lower": null,
+  "ci_upper": null,
+  "accession_id": "GCST004003",
+  "pubmed_id": "28017375",
+  "first_author": "van Rooij FJA",
+  "snp_effect_allele": [
+   "rs1800562-?"
+  ],
+  "snp_allele": [
+   {
+    "rs_id": "rs1800562",
+    "effect_allele": "?"
+   }
+  ],
+  "mapped_genes": [
+   "SLC17A3"
+  ],
+  "locations": [
+   "6:25842723"
+  ],
+  "reported_trait": [
+   "Hematocrit"
+  ],
+  "efo_traits": [
+   {
+    "efo_id": "EFO_0004348",
+    "efo_trait": "hematocrit"
+   }
+  ],
+  "bg_efo_traits": [],
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/19317440"
+   },
+   "loci": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/19317440/loci"
+   },
+   "snp": [
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs1408272"
+    }
+   ]
+  },
+  "p_value": 1e-08
+ },
+ {
+  "association_id": 34656695,
+  "risk_frequency": "0.196",
+  "pvalue_description": "",
+  "pvalue_mantissa": 5,
+  "pvalue_exponent": -6,
+  "multi_snp_haplotype": true,
+  "snp_interaction": false,
+  "range": "[1.64-3.55]",
+  "or_per_copy_num": 2.41,
+  "or_value": "2.41",
+  "beta": "-",
+  "ci_lower": 1.64,
+  "ci_upper": 3.55,
+  "accession_id": "GCST006144",
+  "pubmed_id": "29934777",
+  "first_author": "Witten A",
+  "snp_effect_allele": [
+   "rs10066908-A",
+   "rs10069475-A",
+   "rs12516470-C",
+   "rs13156459-C",
+   "rs13186039-T",
+   "rs13187757-C",
+   "rs1433265-C",
+   "rs4702795-G",
+   "rs9313082-C"
+  ],
+  "snp_allele": [
+   {
+    "rs_id": "rs10066908",
+    "effect_allele": "A"
+   },
+   {
+    "rs_id": "rs10069475",
+    "effect_allele": "A"
+   },
+   {
+    "rs_id": "rs12516470",
+    "effect_allele": "C"
+   },
+   {
+    "rs_id": "rs13156459",
+    "effect_allele": "C"
+   },
+   {
+    "rs_id": "rs13187757",
+    "effect_allele": "C"
+   },
+   {
+    "rs_id": "rs1433265",
+    "effect_allele": "C"
+   },
+   {
+    "rs_id": "rs9313082",
+    "effect_allele": "C"
+   },
+   {
+    "rs_id": "rs4702795",
+    "effect_allele": "G"
+   },
+   {
+    "rs_id": "rs13186039",
+    "effect_allele": "T"
+   }
+  ],
+  "mapped_genes": [
+   "LINC02063",
+   "LINC02063",
+   "LINC02063",
+   "LINC02063",
+   "LINC02063",
+   "LINC02063",
+   "LINC02063",
+   "LINC02063",
+   "LINC02063",
+   "LINC02114",
+   "LINC02114",
+   "LINC02114",
+   "LINC02114",
+   "LINC02114",
+   "LINC02114",
+   "LINC02114",
+   "LINC02114",
+   "LINC02114"
+  ],
+  "locations": [
+   "5:4474216",
+   "5:4474476",
+   "5:4478434",
+   "5:4487216",
+   "5:4488570",
+   "5:4493831",
+   "5:4504213",
+   "5:4505861",
+   "5:4507889"
+  ],
+  "reported_trait": [
+   "Heparin-induced thrombocytopenia"
+  ],
+  "efo_traits": [
+   {
+    "efo_id": "HP_0001873",
+    "efo_trait": "thrombocytopenia"
+   },
+   {
+    "efo_id": "OBA_2040023",
+    "efo_trait": "trait in response to heparin"
+   }
+  ],
+  "bg_efo_traits": [],
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/34656695"
+   },
+   "loci": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/34656695/loci"
+   },
+   "snp": [
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs10066908"
+    },
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs10069475"
+    },
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs12516470"
+    },
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs13156459"
+    },
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs13186039"
+    },
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs13187757"
+    },
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs1433265"
+    },
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs4702795"
+    },
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs9313082"
+    }
+   ]
+  },
+  "p_value": 4.9999999999999996e-06
+ },
+ {
+  "association_id": 35787921,
+  "risk_frequency": "NR",
+  "pvalue_description": "",
+  "pvalue_mantissa": 5,
+  "pvalue_exponent": -10,
+  "multi_snp_haplotype": false,
+  "snp_interaction": true,
+  "range": "[1.88-4.02]",
+  "or_per_copy_num": 2.81,
+  "or_value": "2.81",
+  "beta": "-",
+  "ci_lower": 1.88,
+  "ci_upper": 4.02,
+  "accession_id": "GCST006917",
+  "pubmed_id": "30134812",
+  "first_author": "Chattopadhyay S",
+  "snp_effect_allele": [
+   "rs4793773-A",
+   "rs5012127-G"
+  ],
+  "snp_allele": [
+   {
+    "rs_id": "rs4793773",
+    "effect_allele": "A"
+   },
+   {
+    "rs_id": "rs5012127",
+    "effect_allele": "G"
+   }
+  ],
+  "mapped_genes": [
+   "ARL2BPP8",
+   "ATP6V1G1P7",
+   "ISCA1P3",
+   "RPL7P45"
+  ],
+  "locations": [
+   "13:104466750",
+   "17:54569053"
+  ],
+  "reported_trait": [
+   "Monoclonal gammopathy of undetermined significance"
+  ],
+  "efo_traits": [
+   {
+    "efo_id": "MONDO_0004960",
+    "efo_trait": "monoclonal gammopathy"
+   }
+  ],
+  "bg_efo_traits": [],
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/35787921"
+   },
+   "loci": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/35787921/loci"
+   },
+   "snp": [
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs5012127"
+    },
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs4793773"
+    }
+   ]
+  },
+  "p_value": 5e-10
+ },
+ {
+  "association_id": 35793892,
+  "risk_frequency": "NR",
+  "pvalue_description": "",
+  "pvalue_mantissa": 5,
+  "pvalue_exponent": -14,
+  "multi_snp_haplotype": false,
+  "snp_interaction": false,
+  "range": "[1.64-2.32]",
+  "or_per_copy_num": 1.95,
+  "or_value": "1.95",
+  "beta": "-",
+  "ci_lower": 1.64,
+  "ci_upper": 2.32,
+  "accession_id": "GCST006926",
+  "pubmed_id": "30374069",
+  "first_author": "Styrkarsdottir U",
+  "snp_effect_allele": [
+   "rs1800562-G"
+  ],
+  "snp_allele": [
+   {
+    "rs_id": "rs1800562",
+    "effect_allele": "G"
+   }
+  ],
+  "mapped_genes": [
+   "H2BC4",
+   "HFE"
+  ],
+  "locations": [
+   "6:26092913"
+  ],
+  "reported_trait": [
+   "Osteoarthritis (hip)"
+  ],
+  "efo_traits": [
+   {
+    "efo_id": "MONDO_0006629",
+    "efo_trait": "osteoarthritis, hip"
+   }
+  ],
+  "bg_efo_traits": [],
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/35793892"
+   },
+   "loci": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/35793892/loci"
+   },
+   "snp": [
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs1800562"
+    }
+   ]
+  },
+  "p_value": 5e-14
+ },
+ {
+  "association_id": 229824606,
+  "risk_frequency": "0.33",
+  "pvalue_description": "",
+  "pvalue_mantissa": 7,
+  "pvalue_exponent": -9,
+  "multi_snp_haplotype": false,
+  "snp_interaction": false,
+  "range": "[0.33-0.58]",
+  "or_per_copy_num": 0.43,
+  "or_value": "0.43",
+  "beta": "-",
+  "ci_lower": 0.33,
+  "ci_upper": 0.58,
+  "accession_id": "GCST91006849",
+  "pubmed_id": "42933786",
+  "first_author": "Liu J",
+  "snp_effect_allele": [
+   "rs362535-C"
+  ],
+  "snp_allele": [
+   {
+    "rs_id": "rs362535",
+    "effect_allele": "C"
+   }
+  ],
+  "mapped_genes": [
+   "GABBR1"
+  ],
+  "locations": [
+   "6:29559844"
+  ],
+  "reported_trait": [
+   "Membranoproliferative glomerulonephritis"
+  ],
+  "efo_traits": [
+   {
+    "efo_id": "MONDO_0002461",
+    "efo_trait": "membranoproliferative glomerulonephritis"
+   }
+  ],
+  "bg_efo_traits": [],
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/229824606"
+   },
+   "loci": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/229824606/loci"
+   },
+   "snp": [
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs362535"
+    }
+   ]
+  },
+  "p_value": 7.000000000000001e-09
+ },
+ {
+  "association_id": 229824788,
+  "risk_frequency": "NR",
+  "pvalue_description": "",
+  "pvalue_mantissa": 4,
+  "pvalue_exponent": -8,
+  "multi_snp_haplotype": false,
+  "snp_interaction": false,
+  "range": "-",
+  "or_per_copy_num": null,
+  "or_value": null,
+  "beta": "-",
+  "ci_lower": null,
+  "ci_upper": null,
+  "accession_id": "GCST90559232",
+  "pubmed_id": "41361163",
+  "first_author": "Farashi S",
+  "snp_effect_allele": [
+   "chr21:19483180-?"
+  ],
+  "snp_allele": [
+   {
+    "rs_id": "chr21:19483180",
+    "effect_allele": "?"
+   }
+  ],
+  "mapped_genes": [],
+  "locations": [],
+  "reported_trait": [
+   "Age-related macular degeneration with reticular pseudodrusen"
+  ],
+  "efo_traits": [
+   {
+    "efo_id": "MONDO_0005150",
+    "efo_trait": "age-related macular degeneration"
+   },
+   {
+    "efo_id": "MONDO_1060213",
+    "efo_trait": "reticular pseudodrusen"
+   }
+  ],
+  "bg_efo_traits": [],
+  "_links": {
+   "self": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/229824788"
+   },
+   "loci": {
+    "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/associations/229824788/loci"
+   },
+   "snp": [
+    {
+     "href": "https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/chr21:19483180"
+    }
+   ]
+  },
+  "p_value": 4e-08
+ }
+]

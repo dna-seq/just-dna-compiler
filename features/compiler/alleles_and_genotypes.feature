@@ -204,8 +204,17 @@ Feature: Alleles, genotypes and contig ploidy
   # source: compiler/src/just_dna_compiler/compiler/variant_checks.py
   # anchor: _check_contig_ploidy
   @code:contig_ploidy_undecidable @carried @both_modes
-  Scenario: chrom Y on a build with no pseudoautosomal table
-    Given a variants.csv row with chrom "Y", a two-allele genotype, and a build with no PAR table here
+  Scenario: a non-human Y on a build with no pseudoautosomal table
+    Given a dog module on ROS_Cfam_1.0 with a two-allele genotype on chrom "Y" in variants.csv
+    When the module is compiled
+    Then a warning says "whether two alleles are valid here could not be decided."
+    And it gives no advice about human pseudoautosomal regions
+
+  # source: compiler/src/just_dna_compiler/compiler/variant_checks.py
+  # anchor: _check_contig_ploidy
+  @code:contig_ploidy_undecidable @carried @both_modes
+  Scenario: a human Y on a build with no pseudoautosomal table
+    Given a human module with a variants.csv row on chrom "Y", a two-allele genotype, and a build with no PAR table here
     When the module is compiled
     Then a warning fires saying whether the locus is diploid "could not be decided"
     And it names both readings — hemizygous outside PAR1/PAR2, and correct inside them

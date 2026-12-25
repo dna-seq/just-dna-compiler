@@ -280,6 +280,7 @@ _READERS = {
     "alphagenome_check.py": "looks a placement up by a module variant's key",
     "assertions.py": "asks about module_resolution_rows",
     "frequencies.py": "asks about module_resolution_rows; places model terms through every row",
+    "gwas_sumstats.py": "asks about module_resolution_rows",
     "opentargets.py": "asks about module_resolution_rows",
     "enrich/orchestration.py": "keeps or drops it by name (`_leftovers`) and reads it in no check",
     "cli/authoring_commands.py": "`vrs mint` stamps the file's own rows and writes no fact about a variant",

@@ -191,11 +191,13 @@ def test_every_pass_that_records_a_licence_row_does_so_inside_its_tables_commit(
         "frequencies.py",
         "gene_validity.py",
         "gwas.py",
+        "gwas_sumstats.py",  # RM609 (0.14): each study's row commits with `gwas_summary_stats.csv`
         "clingen.py",
         "expression.py",
         "civic_citations.py",
         "ld_pairs.py",  # RM331 (0.8): Ensembl's (ensembl, ld_pair) row commits with `ld_pairs.csv`
         "concordance.py",  # RM379 (0.8): each consulted authority's row commits with its call rows
+        "species_placement.py",  # RM683 (0.14): Ensembl's row commits with an animal module's resolution rows
     }
     for key in committing:
         assert _preflight_precedes_the_write(recorders[key]), (

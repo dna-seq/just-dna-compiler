@@ -89,6 +89,24 @@ ipd_imgt_hla_app = typer.Typer(
 )
 
 
+#: GTEx snapshot commands.
+gtex_eqtl_app = typer.Typer(help="Build the GTEx v8 cis-eQTL snapshot.", no_args_is_help=True)
+
+
+@gtex_eqtl_app.command("build")
+def _gtex_eqtl_build(
+    out: Path = typer.Option(repro_out("gtex_eqtl"), "--out", file_okay=False),
+    source: Path | None = typer.Option(
+        None, "--source", exists=True, file_okay=False, help="Directory with the v8 eQTL tar and MAF01 gzip."
+    ),
+) -> None:
+    """Build the significant pairs and reconstruct the tested set from GTEx v8."""
+    outcome = rebuild_lane(LANES_BY_NAME["gtex_eqtl"], RebuildRequest(out, source=source))
+    typer.echo(outcome.detail, err=not outcome.built)
+    if not outcome.built:
+        raise typer.Exit(code=1)
+
+
 #: Standalone local or upstream dbSNP history builder.
 dbsnp_history_app = typer.Typer(help="Build the offline dbSNP history snapshot.", no_args_is_help=True)
 
@@ -223,7 +241,11 @@ def cache_status_() -> None:
     # answer over HTTP reads the same function rather than re-deriving this loop (S91, RM204).
     for status in lane_status():
         lane = status.lane
-        publish_note = f" — {lane.unpublished}" if lane.per_host else ""
+        publish_note = (
+            f" — {lane.unpublished}"
+            if lane.per_host or (lane.ensure is None and lane.rebuild is None)
+            else ""
+        )
         if status.state == "absent":
             # The lane's own command, taken from the registry rather than composed from its name:
             # two lanes are not `<name> build` (`clinpgx build-labels`, `gnomad constraint build`)

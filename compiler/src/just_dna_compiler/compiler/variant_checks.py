@@ -6,9 +6,10 @@ from collections.abc import Iterable
 from typing import NamedTuple
 
 from just_dna_format.base import ConclusionRegisters, derive_variant_key
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.keys import RowKey, row_key
 from just_dna_format.spec import VariantRow
+from just_dna_format.spelling import ASSEMBLIES, ASSEMBLY_CONTIGS, fold_chrom
 from just_dna_format.vrs import (
     builds_containing_position,
     contig_length,
@@ -109,16 +110,24 @@ def _cross_validate_variants(variants: list[VariantRow]) -> tuple[list[str], lis
         pos = (row.chrom, row.start)
         if key in key_positions:
             if key_positions[key] != pos:
-                errors.append(f"Inconsistent positions for {key}: {key_positions[key]} vs {pos}")
+                errors.append(
+                    CodedError(
+                        "variant_position_inconsistent",
+                        f"Inconsistent positions for {key}: {key_positions[key]} vs {pos}",
+                    )
+                )
         else:
             key_positions[key] = pos
         if row.ref is not None:
             if key in key_refs:
                 if key_refs[key] != row.ref:
                     errors.append(
-                        f"Inconsistent reference allele for {key}: {key_refs[key]!r} vs {row.ref!r} "
-                        f"at {row.chrom}:{row.start} — the reference base at a position is a single "
-                        f"fact, so at most one of these is correct"
+                        CodedError(
+                            "variant_ref_inconsistent",
+                            f"Inconsistent reference allele for {key}: {key_refs[key]!r} vs {row.ref!r} "
+                            f"at {row.chrom}:{row.start} — the reference base at a position is a single "
+                            f"fact, so at most one of these is correct",
+                        )
                     )
             else:
                 key_refs[key] = row.ref
@@ -133,7 +142,11 @@ def _cross_validate_variants(variants: list[VariantRow]) -> tuple[list[str], lis
     for row in variants:
         pair_key = (row.variant_key, row.genotype)
         if pair_key in seen_keys:
-            errors.append(f"Duplicate (variant, genotype): ({row.variant_key}, {row.genotype})")
+            errors.append(
+                CodedError(
+                    "duplicate_row_key", f"Duplicate (variant, genotype): ({row.variant_key}, {row.genotype})"
+                )
+            )
         else:
             first = canonical_first.setdefault(row_key(row, ("variant_key", "genotype")), pair_key)
             if first != pair_key:
@@ -154,7 +167,10 @@ def _cross_validate_variants(variants: list[VariantRow]) -> tuple[list[str], lis
             claim_field = (*pair_key, row.conclusion, row.negatives, name)
             if stated_wordings.setdefault(claim_field, wording) != wording:
                 errors.append(
-                    f"{row.variant_key} {row.genotype}: different wordings for the same claim in {name}"
+                    CodedError(
+                        "conclusion_wording_conflict",
+                        f"{row.variant_key} {row.genotype}: different wordings for the same claim in {name}",
+                    )
                 )
 
     for row in variants:
@@ -194,7 +210,9 @@ def _cross_validate_variants(variants: list[VariantRow]) -> tuple[list[str], lis
     return errors, warnings
 
 
-def restamp_for_build(variants: list[VariantRow], genome_build: str) -> list[str]:
+def restamp_for_build(
+    variants: list[VariantRow], genome_build: str, *, species: int | None = None
+) -> list[str]:
     """Re-derive `variant_key` against the module's declared build. Returns warnings.
 
     **The guard existed, was correct, and was never reached.** `derive_variant_key` takes a `build`
@@ -218,27 +236,100 @@ def restamp_for_build(variants: list[VariantRow], genome_build: str) -> list[str
     """
     if genome_build == "GRCh38":
         return []
-    restamped = 0
+    # Off GRCh38 every row without an rsID is coordinate-keyed, even when
+    # its contig or allele already precluded a VRS id at construction.
+    coordinates = 0
     for row in variants:
         key = derive_variant_key(row.rsid, row.chrom, row.start, row.ref, row.alts, build=genome_build)
         if key != row.variant_key:
             row.variant_key = key
-            restamped += 1
-    if not restamped:
+        if row.rsid is None:
+            coordinates += 1
+    if not coordinates:
         return []
+    advice = (
+        " Publish GRCh38 coordinates if the module is meant to join against gnomAD, ClinVar or ClinGen."
+        if species is None or species == 9606
+        else ""
+    )
     return [
         CodedWarning(
             "non_grch38_variant_keys",
             f"genome_build is {genome_build!r}: GA4GH VRS allele identity is GRCh38-only (RM15), so "
-            f"{restamped} variant(s) are keyed by coordinate instead. A coordinate key is "
+            f"{coordinates} variant(s) are keyed by coordinate instead. A coordinate key is "
             f"**build-relative** — it will not join against GRCh38-keyed data, and the same key means a "
-            f"different locus on another build. Publish GRCh38 coordinates if the module is meant to "
-            f"join against gnomAD, ClinVar or ClinGen.",
+            f"different locus on another build.{advice}",
         )
     ]
 
 
-def _check_contig_ploidy(variants: list[VariantRow], genome_build: str = "GRCh38") -> list[str]:
+def _another_build_names_contig(chrom: str, genome_build: str) -> bool:
+    """Whether a contig `genome_build` refused is one some other build names, which is a wrong build
+    (`contig_not_in_build`) rather than a name no build carries (RM378, the pm's read; 0.14 review C1).
+
+    The one predicate the loader (`load._names_another_builds_contig`) and the post-resolution check
+    (`_check_variant_contigs`) share, so an authored contig and a filled one are judged alike. A
+    member of the assemblies' contig tables (a dog `32` in a GRCh38 module) is named by the build
+    listing it. Any other name counts only when `vrs.sole_build_naming_contig` places it on exactly
+    one other build (`GL000209.1`, GRCh37's); that function withholds on a patch or alt locus
+    (`HSCHR17_1_CTG5`), a scaffold both builds carry and an unversioned accession. Asked only of a
+    contig the build has already refused.
+    """
+    if fold_chrom(chrom) in ASSEMBLY_CONTIGS:
+        return True
+    elsewhere = sole_build_naming_contig(chrom)
+    return elsewhere is not None and elsewhere != genome_build
+
+
+def _check_variant_contigs(variants: list[VariantRow], genome_build: str) -> list[str]:
+    """The contigs the module's build lacks and another build names, over rows whose `chrom` is final.
+
+    Only variants.csv has a closed chromosome vocabulary; unknown builds keep the human limit. Every
+    authored contig here already passed the row model, which refuses a name no build carries
+    (`row_rejected`), so what this adds is the filled half: a contig `resolution.csv` put on a row.
+
+    **A filled contig no build names is not refused here** (0.14 review C1, the pm's ruling). The fill
+    runs on GRCh38 only, and the names it can carry that no build lists are GRCh38's own alt and
+    patch loci, which a `resolution.csv` written by live REST before RM400 (0.8.1) still holds beside
+    the variant's primary locus. 0.13.1 compiled such a module, the one-to-many expansion copying the
+    variant onto the alt locus, and a refusal here would fail it and its own artifact's round trip
+    with a wrong-build code for a row on the right build. RM400's rule (leave such loci out) is the
+    enricher's, applied by `enrich --rederive`.
+
+    A refused contig a fill placed names `resolution.csv` and the subjects it placed there, since
+    `variants.csv` holds no cell to correct.
+    """
+    rows_on: dict[str, list[VariantRow]] = {}
+    for row in variants:
+        if row.chrom is not None:
+            rows_on.setdefault(row.chrom, []).append(row)
+    errors: list[str] = []
+    for chrom in sorted(rows_on):
+        try:
+            VariantRow.validate_chrom(chrom, genome_build=genome_build)
+        except ValueError as exc:
+            if not _another_build_names_contig(chrom, genome_build):
+                continue
+            placed = sorted(
+                {
+                    row.rsid or row.variant_key or ""
+                    for row in rows_on[chrom]
+                    if "chrom" not in (row.authored_ident or ())
+                }
+            )
+            by_fill = (
+                f". The contig was filled by resolution.csv ({_examples(placed, 5, separator=', ')}): "
+                f"re-derive it for {genome_build} (`just-dna-enricher enrich`)"
+                if placed
+                else ""
+            )
+            errors.append(CodedError("contig_not_in_build", f"variants.csv: {exc}{by_fill}"))
+    return errors
+
+
+def _check_contig_ploidy(
+    variants: list[VariantRow], genome_build: str = "GRCh38", *, species: int | None = None
+) -> list[str]:
     """Non-diploid guardrail (ROADMAP 0.3 item 5b): MT and Y against a two-allele genotype.
 
     **Run where `chrom` is final — after resolution, not before.** It used to live inside
@@ -265,6 +356,9 @@ def _check_contig_ploidy(variants: list[VariantRow], genome_build: str = "GRCh38
     reported rather than either asserted or swallowed — the same shape as the `absent` rsID message,
     which names both readings and commits to neither.
     """
+    assembly = ASSEMBLIES.get(genome_build)
+    if species is None and assembly is not None:
+        species = assembly.taxon
     warnings: list[str] = []
     for row in variants:
         if row.chrom not in {"MT", "Y"} or not ("/" in row.genotype or "|" in row.genotype):
@@ -283,13 +377,17 @@ def _check_contig_ploidy(variants: list[VariantRow], genome_build: str = "GRCh38
             # `chrom` at all and never reaches here. The message therefore names the *build* rather
             # than inventing a missing coordinate, and asserts neither reading — the same shape the
             # `absent` rsID message uses.
+            advice = (
+                "whether two alleles are valid here could not be decided."
+                if species is not None and species != 9606
+                else "whether this locus is diploid could not be decided. Outside PAR1/PAR2 Y is hemizygous "
+                "and this should be a single allele (e.g. 'G'); inside them the genotype is right."
+            )
             warnings.append(
                 CodedWarning(
                     "contig_ploidy_undecidable",
                     f"{row.variant_key} genotype {row.genotype}: chrom=Y with two alleles on build "
-                    f"{genome_build!r}, which has no pseudoautosomal table here — so whether this locus "
-                    f"is diploid could not be decided. Outside PAR1/PAR2 Y is hemizygous and this should "
-                    f"be a single allele (e.g. 'G'); inside them the genotype is right.",
+                    f"{genome_build!r}, which has no pseudoautosomal table here — so {advice}",
                 )
             )
             continue
@@ -403,16 +501,22 @@ def _check_build_coordinates(tables: Iterable[_CoordinateTable]) -> list[str]:
                 f"wrong in every frame — check the contig and the position together"
             )
         errors.append(
-            f"{label}: {len(found)} row(s) place a variant past the end of {chrom} on {build} "
-            f"({length:,} bp) — {explanation} ({_examples(found)})"
+            CodedError(
+                "coordinate_beyond_contig",
+                f"{label}: {len(found)} row(s) place a variant past the end of {chrom} on {build} "
+                f"({length:,} bp) — {explanation} ({_examples(found)})",
+            )
         )
     for (label, build, authored, chrom, elsewhere), found in misnamed.items():
         errors.append(
-            f"{label}: {len(found)} row(s) name contig {chrom}, which is a top-level sequence of "
-            f"{elsewhere} and of no other build this compiler knows, while the rows are recorded as "
-            f"{build}. A coordinate on it means nothing here: fix the contig, or "
-            + _build_remedy(authored, elsewhere)
-            + f" ({_examples(found)})"
+            CodedError(
+                "contig_not_in_build",
+                f"{label}: {len(found)} row(s) name contig {chrom}, which is a top-level sequence of "
+                f"{elsewhere} and of no other build this compiler knows, while the rows are recorded as "
+                f"{build}. A coordinate on it means nothing here: fix the contig, or "
+                + _build_remedy(authored, elsewhere)
+                + f" ({_examples(found)})",
+            )
         )
     return errors
 

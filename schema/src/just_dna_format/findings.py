@@ -21,11 +21,15 @@ classified list — not the model's `warnings` — to whatever compiles next.
 each result model: the public result types have accepted `warnings=["..."]` since 0.6 and Principle 3
 keeps them accepting it, so `classify` withholds for such a caller and refuses only the part-classified
 channel no legitimate caller can produce.
+
+**The error channel has the same shape since 0.14 (RM378):** `CodedError` over `VALID_ERROR_CODES`,
+`restate_error` for a reformat, `classify_errors` for `errors_summary`, and `CodedRefusal` for a helper
+that raises a refusal its caller prefixes. A warning `strict` raises to an error keeps its warning code.
 """
 
 from collections.abc import Sequence
 
-from just_dna_format.vocab import CARRIED_WARNING_CODES, VALID_WARNING_CODES
+from just_dna_format.vocab import CARRIED_WARNING_CODES, VALID_ERROR_CODES, VALID_WARNING_CODES
 
 
 class CodedWarning(str):
@@ -140,3 +144,109 @@ def classify(warnings: Sequence[str]) -> tuple[list[str], dict[str, int]]:
         [w for w in coded if w.carried],
         {code: summary[code] for code in sorted(summary)},
     )
+
+
+class CodedError(str):
+    """One error sentence, plus the refusal its emission site named it with (RM378).
+
+    What `CodedWarning` is to `warnings`, over `VALID_ERROR_CODES`: a `str` for every purpose but one,
+    so every `.extend`, every `in` de-duplication and every consumer grepping a published phrase keeps
+    working, and `.code` says which refusal this is. It loses the code at a pydantic field and at any
+    reformat exactly as a `CodedWarning` does (`@finding-loses-its-code-at-a-boundary`), so a caller
+    prefixing a message goes through `restate_error`.
+    """
+
+    __slots__ = ("code",)
+
+    code: str
+
+    def __new__(cls, code: str, message: str) -> "CodedError":
+        if code not in VALID_ERROR_CODES:
+            raise ValueError(
+                f"{code!r} is not an error code. A refusal names one member of VALID_ERROR_CODES, "
+                f"and the set is published, so a new kind of refusal takes an existing code where the "
+                f"remediation is the same and earns a new member where it is not."
+            )
+        finding = super().__new__(cls, message)
+        object.__setattr__(finding, "code", code)
+        return finding
+
+    # Typeshed fixes str.__getnewargs__ at one argument, but pickle needs both arguments of this subclass.
+    def __getnewargs__(self) -> tuple[str, str]:  # type: ignore[override]
+        """Keep the code through `copy`/`pickle`, for `CodedWarning.__getnewargs__`'s reason."""
+        return self.code, str(self)
+
+    def restated(self, message: str) -> "CodedError":
+        """The same refusal under a new sentence — for a caller that prefixes a table name."""
+        return CodedError(self.code, message)
+
+
+class CodedRefusal(ValueError):
+    """A `ValueError` whose raiser knows which refusal it is (RM378).
+
+    Some refusals are raised deep in a helper and caught where the table name is known
+    (`validate_bins` under `_validate_table_kind`, a Catalog score's terms under `_check_scores`).
+    One `except ValueError` there met refusals with different remediations, so the catch site could
+    not name a code without reading the words. The raiser names it instead; the catch site restates
+    `error` with its prefix. A subclass, so every existing `except ValueError` still catches it.
+    """
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.error = CodedError(code, message)
+
+
+def restate_error(finding: str, message: str) -> str:
+    """`finding.restated(message)` for the error channel, refusing a plain `str` out loud.
+
+    The error channel carries two kinds of coded sentence: a `CodedError`, and a `CodedWarning` that
+    `strict` raised to an error and that keeps its warning code. Both restate to their own kind. A
+    plain string has no code to carry, and inventing one here would be the catch-all RM131 refused.
+    Typed `str` because every caller puts the result into an error list; `error_code` reads the code.
+    """
+    if isinstance(finding, (CodedError, CodedWarning)):
+        return finding.restated(message)
+    raise ValueError(
+        f"cannot restate an unclassified error: {finding[:80]!r}. The message being reformatted was "
+        f"built without an error code, so there is nothing to carry over — give its emission site a "
+        f"member of VALID_ERROR_CODES."
+    )
+
+
+def error_code(finding: str) -> str | None:
+    """The code an error-channel sentence carries, from either vocabulary, or `None` for plain prose."""
+    if isinstance(finding, (CodedError, CodedWarning)):
+        return finding.code
+    return None
+
+
+def classify_errors(errors: Sequence[str]) -> dict[str, int]:
+    """`errors_summary` for a finished error list — `classify`'s three cases, on the error channel.
+
+    * **Every member coded** — the compiler's own channel — and the summary accounts for all of it:
+      `sum(summary.values()) == len(errors)`. A key is a `VALID_ERROR_CODES` member, or the warning
+      code of a finding `strict` raised to an error.
+    * **No member coded** — a caller holding plain prose, which the public result models have accepted
+      since 0.6 (Principle 3) — and the answer is **withheld**: `{}`.
+    * **Mixed** cannot arise from a legitimate caller, since every emission site names a code, so it
+      raises at the first run that reaches the branch.
+
+    No catch-all key, for `classify`'s reason.
+    """
+    codes = [error_code(e) for e in errors]
+    named = [code for code in codes if code is not None]
+    if not named:
+        return {}
+    if len(named) != len(errors):
+        unclassified = [e for e, code in zip(errors, codes, strict=True) if code is None]
+        raise ValueError(
+            f"{len(unclassified)} of {len(errors)} error(s) carry no code, so this channel is part "
+            f"classified and cannot be summarised honestly: {unclassified[0][:120]!r}"
+            + (f" (+{len(unclassified) - 1} more)" if len(unclassified) > 1 else "")
+            + ". Every emission site names a member of VALID_ERROR_CODES; a message that was "
+            "reformatted after being built goes through `findings.restate_error`."
+        )
+    summary: dict[str, int] = {}
+    for code in named:
+        summary[code] = summary.get(code, 0) + 1
+    return {code: summary[code] for code in sorted(summary)}

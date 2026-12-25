@@ -42,7 +42,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `snapshot` | The reference-snapshot layout (`data/`, sidecars, `LICENSE.txt`, `release.json`), the `SnapshotRelease` record, `read_release`/`write_release` and the content parser `parse_release` (0.9), the write order (`begin_snapshot_write`/`begin_block_write`, RM369), the block reader `release_block` (0.12) and the payload predicate (0.8, RM303) | `layout` |
 | `base` | `AuthoredModel` + `derive_variant_key` | `vocab`, `vrs` |
 | `manifest` | The `manifest.json` contract | `identity`, `vocab` |
-| `findings` | `CodedWarning` — a `str` subclass carrying the code its emission site named, and the carried/actionable split (0.7, RM131) | `vocab` |
+| `findings` | `CodedWarning` — a `str` subclass carrying the code its emission site named, and the carried/actionable split (0.7, RM131). Its error-channel twin `CodedError` over `VALID_ERROR_CODES` (`CodedError.restated` for a reformat), with `CodedRefusal` (a `ValueError` carrying one), `restate_error`, `error_code` and `classify_errors`, the `errors_summary` derivation (0.14, RM378) | `vocab` |
 | `release_records` | What each release changed about compiled output + `needs_recompile` + the recomputation roster (0.7, RM126) | `base`, `identity`, `vocab` |
 | `resolution` | `ResolutionRow` (the 0.5 resolution table) | `spelling`, `vocab`, `vrs` |
 | `frequency` | `FrequencyRow` (the 0.5 allele-frequency table) | `spelling`, `vocab`, `vrs` |
@@ -51,7 +51,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `sources` | `SourceRow` (the 0.5 data-source licensing table) | `vocab` |
 | `gene_validity` | `GeneValidityRow` (the 0.6 gene–disease validity table, RM24) | `base`, `normalize`, `vocab` |
 | `assertions` | `ClinicalAssertionRow` (the 0.6 clinical-assertion table, RM25) | `base`, `normalize`, `spelling`, `vocab` |
-| `gwas` | `GwasEffectRow` (the 0.6 GWAS-effect table, RM90) | `base`, `normalize`, `spec`, `vocab` |
+| `gwas` | `GwasEffectRow` (the 0.6 GWAS-effect table, RM90), `GwasSummaryStatRow` (harmonised tests, RM609) | `base`, `keys`, `normalize`, `spec`, `vocab` |
 | `concordance` | `ClinSigConcordanceRow` + `AuthorityCallRow` (the 0.7 paired concordance record, RM130) | `base`, `normalize`, `vocab` |
 | `expression` | `ExpressionEffectRow` (the 0.7 expression-effect table, RM194/RM200) | `base`, `normalize`, `spelling`, `vocab` |
 | `locus_genes` | `LocusToGeneRow`, `ColocalisationRow` (the 0.8 Open Targets study-locus tables, RM333) | `base`, `normalize`, `vocab` |
@@ -120,8 +120,8 @@ existence and identifiers exactly like a study-grounded one. `sources.csv` does 
 either: it records a *dataset's* terms and attribution, which answers where a table came from, never
 why a bound is where it is. `resolution.csv` is compiler *input*, produced by the enricher, not authored
 annotation (see [§ resolution table](#the-resolution-table-05-provisional)) — and the same is true of
-the **fifteen** derived-fact sidecars `frequencies.csv` / `gene_metrics.csv` / `literature.csv` /
-`gene_validity.csv` / `clinical_assertions.csv` / `gwas_effects.csv` / `clin_sig_concordance.csv` /
+the **sixteen** derived-fact sidecars `frequencies.csv` / `gene_metrics.csv` / `literature.csv` /
+`gene_validity.csv` / `clinical_assertions.csv` / `gwas_effects.csv` / `gwas_summary_stats.csv` / `clin_sig_concordance.csv` /
 `clin_sig_authority_calls.csv` / `expression_effects.csv` / `locus_to_gene.csv` /
 `colocalisations.csv` / `consequences.csv` / `ld_pairs.csv` / `catalog_score_terms.csv` / `sources.csv`, which are therefore absent
 from the table below. **The number is `len(_FACT_TABLES)`** — stated here so a release that lands a
@@ -132,12 +132,15 @@ merge path and is the one derived table a human is told to write. `clin_sig_auth
 excluded for the opposite reason: it records what each archive published, and an author answers the
 question a conflict asks rather than rewriting the answer an archive gave. `ld_pairs.csv` (0.8, RM331)
 is out because there is nothing of the author's to correct: it is a reference panel's r², and a wrong
-`ancestry` is fixed on the study row, after which the pass asks again. A Catalog score takes its overrides from `model_terms.csv`. `resolution.csv` *is*
+`ancestry` is fixed on the study row, after which the pass asks again.
+`gwas_summary_stats.csv` likewise preserves the study's published numbers.
+A Catalog score takes its overrides from `model_terms.csv`. `resolution.csv` *is*
 covered — see [§ the authored overlay](#the-authored-overlay-07-rm124--overridescsv).
 
-**`sources.csv` is the one of those fifteen a human is expected to write, and 0.5.4 stopped pretending
-otherwise (S21).** The others are produced by an enricher pass, so an author never starts one by
-hand; this one the schema tells them to write — a source read **by hand** leaves no `source` cell
+**`sources.csv` is the one of those sixteen a human is expected to write, and 0.5.4 stopped pretending
+otherwise (S21).** The others are machine-written, including `gwas_summary_stats.csv`, which the
+`gwas-summary-stats` pass writes since 0.14. An author writes `sources.csv` because a source read
+**by hand** leaves no `source` cell
 anywhere for the compiler's coverage check to find, so declaring it as a row here is the only route
 (`vocab.MISPLACED_COLUMN_REASONS['source']` says exactly that), and the compile licence gate reads this
 file and nothing else. It is therefore in `just_dna_compiler.draft.DRAFTABLE` with `(source, layer)` as
@@ -156,6 +159,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
 | `repeat_alleles.csv` | `binning.RepeatAlleleRow` | repeat-count bins (VNTR/STR, HTT CAG) |
 | `heteroplasmy.csv` | `binning.HeteroplasmyRow` | mtDNA allele-fraction bins |
 | `haplotypes.csv` | `pgx.HaplotypeRow` | variant↔star-allele junction |
+| `haplotype_open_positions.csv` | `pgx.HaplotypeOpenPositionRow` | positions a star allele leaves open: any of two or more plain bases fits (0.14, RM669) — see [§ open positions](#open-positions-of-a-star-allele-014-rm669) |
 | `allele_function.csv` | `pgx.AlleleFunctionRow` | star-allele function status |
 | `diplotypes.csv` | `pgx.DiplotypeRow` | canonicalized diplotype pair → phenotype |
 | `pharm_variants.csv` | `pgx.PharmVariantRow` | single-variant drug response (PharmGKB) |
@@ -275,9 +279,9 @@ reason its `source` column is inside its fact set while everywhere else `source`
   they are `authoring_reference()` and the constants themselves (`@fieldnames-from-model`); what a
   hand-kept table can carry without rotting is the count, the openness and what the set is *for*.
   Walked by `test_schemas_vocabulary_roster.py`, so a new vocabulary joins by existing.
-  For the members added since v0.12.3 and the records an older reader rejects, see the
-  [0.13 upgrade note](INTEGRATION_0_13.md); for 0.12's, 0.11's and 0.10's, the archived
-  [0.12 upgrade note](history/INTEGRATION_0_12.md), [0.11 upgrade note](history/INTEGRATION_0_11.md) and [0.10 upgrade note](history/INTEGRATION_0_10.md).
+  For the members added since v0.13.0 and the records an older reader rejects, see the
+  [0.14 upgrade note](INTEGRATION_0_14.md); for 0.13's, 0.12's, 0.11's and 0.10's, the archived
+  [0.13 upgrade note](history/INTEGRATION_0_13.md), [0.12 upgrade note](history/INTEGRATION_0_12.md), [0.11 upgrade note](history/INTEGRATION_0_11.md) and [0.10 upgrade note](history/INTEGRATION_0_10.md).
 
   | constant | members | what it constrains |
   |---|---|---|
@@ -306,7 +310,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_INHERITANCE_MODE` | 9 (closed) |  |
   | `VALID_LD_PAIR_STATUS` | 6 (closed) | what `ld_pairs.csv.status` says about a (proxy, lead, panel) pair; only `resolved` carries an r² (RM331) |
   | `VALID_PHENOTYPE_CATEGORIES` | 6 (closed) |  |
-  | `VALID_QUOTE_SOURCE` | 2 (closed) |  |
+  | `VALID_QUOTE_SOURCE` | 3 (closed) |  |
   | `VALID_PLACEMENT_VERDICTS` | 3 (closed) | what a second authority answered about a `resolution.csv` row's placement — `same_event`, `undecided`, `unplaced`; no `different_event`, because a contradicted placement is withheld (RM267) |
   | `VALID_AUTHORED_EVENT_VERDICTS` | 3 (closed) | whether a module's authored coordinate spells the same event as the `resolution.csv` locus written for it, judged by the enricher against the reference — `same_event`, `different_event`, `undecided` (RM375) |
   | `VALID_RECOMMENDATION_STRENGTH` | 4 (closed) |  |
@@ -321,7 +325,8 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_CHECKS` | 29 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 108 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 113 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_ERROR_CODES` | 65 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -416,7 +421,7 @@ is what makes it checkable. **When adding a field that answers a question, find 
 | `Sources.commercial_use` / `.redistribution` (manifest) | `null` = undetermined, never permitted |
 | `LiteratureRow.exists`, `.doi_exists` | `False` is a fact — the citation does not resolve. `None` is never-checked |
 | `LiteratureRow.quotes_found` | `None` = nothing retrievable to check against; `0` = something *was* read and the quote was not in it |
-| `LiteratureRow.quote_source`, `.supplementary_files` | A hit settles in either text. A miss settles only against `fulltext` with `supplementary_files=false`. A blank flag means the source has given no answer. |
+| `LiteratureRow.quote_source`, `.supplementary_files` | A hit settles anywhere. A miss settles for `supplement` or for `fulltext` with `supplementary_files=false`. A blank flag means the source has given no answer. |
 | `VALID_FREQUENCY_STATUS` | `not_found` (locus covered, allele absent) vs `not_covered` (the source's scope excludes the locus) |
 | `CatalogScoreTermRow.hm_match_pos` | `False` records a disagreement. An empty flag leaves the score’s disagreement count unknown. |
 | `FrequencyRow.allele_frequency` | `None` when `AN` is 0 — "no information", not "frequency zero" |
@@ -525,8 +530,9 @@ is real, and break P3 for a module that already carries an odd cell.
 arbitrary named IDs: it is what VCF offers and it is unasked extendability in the one layer a human
 reads, so it stays gated behind a real consumer report. No readable alias carrying its own sequence
 either — it would create two spellings of one allele that the comparison and identity paths would both
-have to resolve. CPIC's IUPAC codes (`R`) and its `DELTCT`/`AAAGGGGCG(2)` notations stay unexpressible;
-they are not VCF symbolic alleles. And `<*>` is **not** one of the five — it makes an *observability*
+have to resolve. CPIC's IUPAC codes (`R`) and its `DELTCT`/`AAAGGGGCG(2)` notations are
+not VCF symbolic alleles and never an `allele` here: a code is an open position since 0.14 (RM669, a row
+of `haplotype_open_positions.csv`), and a notation is spelled as a plain indel by the drafter (RM253). And `<*>` is **not** one of the five — it makes an *observability*
 claim rather than naming a variant, which is a different axis.
 
 **That different axis is `*`, and it is a `genotype` member since 0.6 (RM59).** VCF's *"allele missing
@@ -668,8 +674,8 @@ row whose `n_cases` exceeds its `sample_size` is refused. **`phenotype_class?`**
 **`ancestry?`** (RM328) — the 1000 Genomes superpopulation code(s) the estimate was measured in,
 multi-valued and closed over `VALID_SUPERPOPULATIONS` (`AFR`, `AMR`, `EAS`, `EUR`, `SAS`); a
 trans-ethnic study lists its codes, never `multi`, and `population` stays free text beside it.
-Text alone draws `population_without_ancestry` in both modes (RM557), which clears when `ancestry`
-lists the codes the paper states.
+Text alone draws `population_without_ancestry` in both modes (RM557) unless the module states a
+non-human species. The warning clears when `ancestry` lists the codes the paper states.
 `PgsRow.training_ancestry`'s set is now derived from the same constant plus `multi`.
 **`age_min?`/`age_max?`/`age_of?`** (RM329) — the age band an age-stratified estimate covers, in years
 (finite, ≥ 0; either bound may be empty for an open band), and whose age it is (`VALID_AGE_OF`:
@@ -956,6 +962,54 @@ grammar as `StudyRow.pmid`, a separate axis from `evidence_level` because one po
 and the other grades it, with its **`doi?`** (0.8, RM336) under the pmid/doi pair rule).
 `HaplotypeRow` and `PharmVariantRow` also carry a **compiler-filled `alts`** since 0.6 — parquet-only,
 never authored, outside the key; see *Stamped identity on the positional tables* above.
+
+#### Open positions of a star allele (0.14, RM669)
+
+`HaplotypeOpenPositionRow` (`haplotype_open_positions.csv`) is the second half of a haplotype's
+definition: a position where any base in `allowed`, or no call, fits the named haplotype. A base outside
+`allowed` still rules the haplotype out. CPIC writes an IUPAC code there (`R` at three of CYP2C19 `*2`'s
+positions, 53 positions in 21 haplotypes of five genes in the 2026-12-24 snapshot), which
+`HaplotypeRow.allele` cannot hold. Before 0.14 the CPIC drafter dropped those positions, and a matcher
+read each as the reference base, the one convention it has for a site a haplotype does not list.
+
+- **Columns.** `haplotype_name` (required, the haplotype-name rule), `gene?` (as on `haplotypes.csv`),
+  `rsid?` or `chrom?` with `start?` (one of the two, `REQUIRED_ANY_OF`), `ref?`, and `allowed`
+  (required): plain bases separated by `pgx.ALLOWED_SEP` (`,`), at least two distinct, stored
+  upper-cased and sorted, so `G,A` and `a, g` are the cell `A,G` (D5). A code letter is refused, naming
+  the bases it stands for (`alleles.IUPAC_BASES`, the code → bases map the drafter decodes with too);
+  anything else that is not one base is refused. Like `HaplotypeRow` it carries the stamped
+  `variant_key`, `authored_ident` and the compiler-filled `alts`, so a position is filled from
+  `resolution.csv` and `reverse` gives the authored cells back. Every field is `since 0.14.0`.
+- **Key.** `(haplotype_name, variant_key)`, with `gene` telling two rows apart only when both state it
+  (RM356's rule). One row per position: two rows giving one position two base sets are two answers to
+  one question. The key compares canonically (`keys.row_key`), as every table new since 0.8 does.
+- **Refused across tables:** a position both defining (`haplotypes.csv`) and open for one haplotype, a
+  shared rsID or coordinate where the defining row is a single-base event (an indel anchored there, or a
+  symbolic allele, is another `variant_key` and no conflict). Asked by `validate` (and so by `compile`,
+  through its pre-flight) after the positional fill, so an rsID-only row and a coordinate-only row at one
+  place meet.
+- **Warned:** a haplotype given open positions that `haplotypes.csv` does not define, under the existing
+  code `star_allele_undefined`, and only when `haplotypes.csv` has rows, the existing check's rule.
+- **The matcher's rule**, which is the consumer's to apply (just-dna-lite): at a listed position the
+  haplotype accepts any base in `allowed`, or no call. A reader that does not read the table keeps
+  today's answer (the reference base at an unlisted site) while `haplotypes.csv` keeps its rows: the
+  table changes no old cell. A module that deletes defining rows to take an open row changes that
+  reader's answer, one row or two; one that stated either base as two rows (CYP2C19 `*2` at rs3758581
+  as `A` and `G`) makes it worse, since the reader then reads the reference `A` there and rules a G/G
+  carrier out. Either such module is published once its consumers read the table (RM694).
+- **Reading it.** `just_dna_compiler.compiler.table_checks.open_positions(rows)` is the one accessor:
+  `(gene, name)` (the `HaplotypeKey` type, the gene through `keys.key_compared` and `None` for a row
+  stating none, which reaches that name in every gene and which the caller lays over each gene's list; the
+  name through `keys.key_text`, so case-folded) → a list of `table_checks.OpenSite`, one per position:
+  `keys` (the row's `table_checks.site_keys(row)`, its rsID and its folded contig with `start`, each when
+  stated), `allowed` (a frozenset of `keys.KeyAllele`) and `ref` (the row's reference base as a `KeyAllele`,
+  stated or filled, else `None`; not part of `keys`). A reader comparing definitions (RM266) iterates
+  the list to count positions and asks `OpenSite.names(defining_row)` to find the one a defining row names,
+  under whichever half the two share. `table_checks.open_position_conflict(opened, defining)` is the
+  refusal's rule, which the CPIC drafter asks too.
+- **Why a table and not a widened `allele`.** A 0.13 reader compares `HaplotypeRow.allele` literally,
+  so a code there would stop it calling the haplotype for everyone; a boolean "open" column beside a
+  code fails the same way. A new table is the one shape an old reader never meets.
 
 **`requires_callable?` on `HaplotypeRow` and `PharmVariantRow` (0.7, RM70)** — the tri-state bool
 `VariantRow` has carried since 0.4, on the two PGx tables that **name a locus**, so the claim is about
@@ -1757,7 +1811,9 @@ the one that keeps the file readable by the human the DSL exists for. Facts: `pm
 - **`quote_source` records how far the search reached**, because a hit and a miss are not symmetric: a
   phrase found in an abstract is in the paper, while a phrase absent from a 200-word abstract says
   nothing about the body. Without the column a `quotes_found` of 0 would read as a verdict when it was
-  only a partial look.
+  only a partial look. The closed values are `abstract`, `fulltext` and, since 0.14, `supplement`.
+  The last records a search of the body and every supplementary file. One unread file leaves a
+  body search at `fulltext` with `supplementary_files=true`, even if another file supplied a hit.
 - **`fulltext_status` records how the fulltext question ended** (0.8, RM258): `retrieved`, `absent` (no
   service holds a copy, permanent) or `unreachable` (never answered, asked again next run). Null is the
   fourth reading, *not asked*. Outside `literature_signature`, like every other column here but the four
@@ -1770,8 +1826,9 @@ the one that keeps the file readable by the human the DSL exists for. Facts: `pm
   abstract-only `0` is the third state, and the manifest missed it until RM256** (S109): it is neither
   null nor a verdict, so `quotes_unchecked`, which counts null *citations*, could not see it. The block
   now publishes `quotes_checked`, the quotes a retrieved text settled, from the one rule both tiers read
-  (`LiteratureRow.quotes_checked`). A hit settles in either text. A miss settles only for
-  `quote_source=fulltext` and `supplementary_files=false`.
+  (`LiteratureRow.quotes_checked`, via `settled_quotes`). A hit anywhere counts once per study.
+  A miss settles for `quote_source=supplement` or for `quote_source=fulltext` with
+  `supplementary_files=false`. A null found count settles nothing.
 - **`supplementary_files` records what the source says about the article** (0.11, RM496). True means
   the source flags supplementary material, false means it explicitly reports none, and a blank means
   unknown, including on rows written before 0.11. The flag is independent of which text was searched
@@ -2113,6 +2170,8 @@ published, and an author answers the question a conflict asks rather than rewrit
 archive gave. Its parent record — `clin_sig_concordance.csv`, the row that *asks* — is in.
 `ld_pairs.csv` (0.8, RM331) is a reference panel's r², with nothing of the author's in it: a wrong
 `ancestry` is fixed on the study row, after which the pass asks again.
+`gwas_summary_stats.csv` records the study's published results. An update by study and variant could
+give opposite allele pairs the same signed effect.
 
 The registry is `overrides.OVERRIDABLE_TABLES`, and a test asserts it equals every derived sidecar
 minus those exclusions; `test_counted_prose.py` compares the table above to it as a set (RM392).
@@ -2347,7 +2406,7 @@ one-condition selector (the legacy tag) it is incomparable and a disagreeing fac
 
 ### The key, and what a row must say
 
-The key is `(members_key, trait_efo_id, sex, drug)` with `phenotype` appended where stated. `members_key` is stamped from `members`: members
+The key is `(members_key, trait_efo_id, sex, drug)` with `phenotype`, `rule_set`, `min_count` and `phase` appended only where stated. `members_key` is stamped from `members`: members
 sorted, conditions sorted within each, so `A & B` and `B & A` are one key and are refused as a duplicate.
 Since 0.12 (RM543, D5) each value is in its column's canonical shape too (`canonical_value`, through
 `MetaMember.key`, `MetaMember.as_stored` and `MetaMember.swapped`): a closed vocabulary's declared member, a gene, drug or contig
@@ -2364,7 +2423,7 @@ written and is named by the matches-nothing finding. The cell itself stays verba
 there: the drug the statement is about. It is not a member condition: `diplotypes[drug=…]` selects the
 diplotype rows that carry that drug, while the row's `drug` scopes what the row itself says.
 
-A row must state at least one of `conclusion`, `link`, `direction`, `negatives`, `tier`, `age_of_action`,
+A row must state at least one of `conclusion`, `link`, `rule_set`, `direction`, `negatives`, `tier`, `age_of_action`,
 `age_of_action_confidence` or `flags` (`REQUIRED_ANY_OF`). `trait_role` (closed: `mediator`; empty means
 the trait is an effect) needs `trait_efo_id`. `sex` is closed: `male`, `female`. `direction` is the shared
 vocabulary, and every member of a row stating one must fix an allele (`allele_bearing`, three-valued): a
@@ -2376,6 +2435,67 @@ withheld); anything else is `false` and refused. `tier` is open text graded on t
 the citing tables' rules: `MetaRow` inherits `spec.CitationPair`, so `pmid=NONE` makes `doi` mandatory
 (RM336).
 
+### Ordered and counted rules (0.14)
+
+The five optional `MetaRow` fields in `meta.RULE_COLUMNS` are for unscored rows only.
+`rule_set` names one classifier. Each row in it names its outcome in `phenotype` and gives
+a positive integer `rule_rank`. Every row has the same sex and drug scope. An optional
+`otherwise` gives the outcome when every rule is false. One statement suffices and all
+statements must agree. Neither rank nor fallback can stand without a set. Put outcomes
+the source leaves unordered in separate sets.
+
+Group the parquet rows by `just_dna_format.keys.cell_key(MetaRow, "rule_set", value)`.
+The file preserves the author's spelling for reverse, so `Screen` and `SCREEN` can occur in
+one set. A set row already states a finding through its required outcome. Since 0.14
+`rule_set` satisfies `MetaRow.REQUIRED_ANY_OF` and exempts the row from the “states no
+finding” refusal even without a conclusion or per-locus fact.
+
+`min_count` is an integer of at least two, with or without a set. All members must select
+variants. Pool their matches by authored variant key, counting overlapping selectors,
+genotypes of one variant and placements of one rsID only once. A count above the distinct
+matched variants raises `meta_count_unreachable` (an error in strict mode). This counts
+listed variants only. A homozygote can miss a heterozygote-only list and never counts twice.
+
+The artifact roster adds `meta_rules.parquet` only for rows stating `rule_set` or `min_count`.
+Those rows appear exclusively there, with the ordinary match information, rule fields,
+zero-based `authored_row` and `counted_alleles` parallel to matches for a phase condition.
+The two ordinary files can both be empty. Old readers therefore cannot display a later
+rank as an independent finding.
+
+**Querying a set.** The functions live in `just_dna_format.meta`. No sample belongs in the module.
+
+1. Give `evaluate_rule(members, min_count=…)` one mapping per member, from canonical site key
+   to truth. Combine matching rows at a site by OR. A carried match is true, a called miss
+   false and a no-call unknown (`None`). A member needs one true match. Without a count, any
+   false member settles the conjunction as false. With a count, enough true variants settle
+   it as true and too few even including unknowns settle it as false. The return pair holds
+   truth and the unresolved site keys needed for an unknown answer. Both evaluators return
+   site keys normalized by `just_dna_format.keys.key_variant`.
+2. Give `evaluate_rules(rules, otherwise=…)` the triples (rank, phenotype, return pair) for
+   **one** set. Read ranks in ascending order through the first with a true rule, keeping
+   every true outcome there. If none fires, use the fallback if supplied. An additional
+   outcome supported only by unknown evidence withholds the answer. So does an earlier
+   unknown that could prevent a later conflict from being reached. The result is the set of
+   labels and a set of missing sites. An empty label set means no rule fired, multiple labels
+   mean conflict and `None` means withhold. A counted row outside a set uses its truth directly.
+
+**Gene copies.** `phase` has one closed member, `trans` (`VALID_PHASES`). It needs
+`min_count=2` and a single gene. In this case use `in_trans(calls)` instead of the variant
+count. Supply one record per site, pairing the counted allele with a sequence of
+(allele, haplotype name) pairs, one per copy, including missing values. Use `None` for
+unknown alleles and unnamed copies. A null counted allele leaves that target unknown.
+For a ranked row pass its truth and unresolved site keys to `evaluate_rules`.
+
+Use the allele's own PSL name, or (chromosome, PS or None, slot) for a phased GT
+without PSL. Unphased alleles have no name. All haploid gives false, other non-diploid
+or mixed ploidy gives unknown. In diploids a listed allele on both copies suffices,
+even unphased. Equal names mean one copy. Different names prove opposite copies only
+if they occur together on one diploid record. A single hit with the rest called is false.
+Withhold if missing calls or incomparable names could change the answer.
+For example, with `PSL=A,B` on `1|2` and `PSL=B,A` on `0|1`, both hits for allele `1`
+carry the name `A`. They occupy different slots on the same copy, so `in_trans` returns
+`False`. See [the 17 phase cases](probes/VCF_PHASING.md#the-17-cases) for the full set of examples.
+
 ### Published prediction models (0.12)
 
 A scored outcome binds a single `model_terms[model=X]` member. Its `link` chooses the prediction
@@ -2385,6 +2505,16 @@ reference class in `versus`, and the reference class leaves that cell empty. An 
 describes an additive score. Either can state sorted, unique `training_ancestry` and a
 `weight_coverage_floor`, the matched share of total absolute weight excluding the constant.
 An empty floor means full coverage. A multinomial model requires every term.
+Agreement on `weight_coverage_floor` and on `call_floor` includes every row, a blank
+counting as a value: every outcome row of a model states the same floor, or none does.
+
+Since 0.14, `MetaRow.call_floor` optionally sets the minimum class probability for a
+`multinomial_logit` set. Name no outcome below it. Equality qualifies. Values are finite
+numbers in [0, 1]. Every outcome row of the model states the same number, or every row
+leaves it blank (no call floor); a mix is refused, since a consumer reading the blank row
+would name an outcome below its sibling's floor. This is independent of coverage.
+The compiler adds the `call_floor` column to `meta.parquet` only if some row states it.
+Omitting the column otherwise preserves the bytes of every existing module.
 
 A term is matched when its genotype was observed, or when the site is proven callable and the reference is known.
 It is never matched by frequency fill, an LD proxy or an assumed homozygous reference. Its dosage is the number of
@@ -2412,7 +2542,11 @@ and unplaced rsIDs survive. Optional `weight_type` repeats the score file’s he
 `hm_match_pos` carries the row’s position-match flag. An absent input leaves its cell empty.
 Both are reporting facts in the table signature, outside the scoring digest and effective signature.
 The licensed source name is `pgs_catalog:<pgs_id>` at the existing
-annotation layer. The optional manifest block `scoring` (type `Scoring`) records the table’s
+annotation layer. The [enricher](ENRICHER.md) reports which input answered separately in
+`ScoreReport.source`, a closed vocabulary (`SCORE_SOURCES`). This run detail adds no
+column to the table or field to the manifest.
+
+The optional manifest block `scoring` (type `Scoring`) records the table’s
 fact signature, a `BoundScore` comparison for each bound model, and the number of models with
 analytic references.
 
@@ -2505,9 +2639,16 @@ everything" and "never compared"). The layer that outlives the run had inherited
 `check` (`VALID_VERIFICATION_CHECKS`), `subjects`, `findings`, `skipped?`
 (`VALID_VERIFICATION_SKIPS`), `detail?`, `source?`, `release?`, `checked_at?`, and since 0.8
 `checked_source?`, `witness_source?`, `independence?` (`VALID_VERIFICATION_INDEPENDENCE`) and
-`undecided?`, with `drafted_copies?` added in 0.13. The facts are `check`/`subjects`/`findings`/`skipped`/`source`/`release`/`checked_source`/
-`witness_source`/`undecided`/`drafted_copies`. Prose, the timestamp and the derived `independence` are out. The compiler
+`undecided?`, with `drafted_copies?` added in 0.13 and `missing_ref_count?` in 0.14. The facts are
+`check`/`subjects`/`findings`/`skipped`/`source`/`release`/`checked_source`/`witness_source`/`undecided`/
+`drafted_copies`/`missing_ref_count`. Prose, the timestamp and the derived `independence` are out. The compiler
 confirms it and stamps `manifest.verification`.
+
+- **`VerificationRecord.missing_ref_count` (RM592, 0.14)** counts located rows outside
+  `reference_allele`'s `subjects` because they lack a reference base. An all-missing input
+  carries the count beside `nothing_to_check`. An older record or an unrequested check
+  reads as `None`. A reported zero enters the verification signature. An omitted count
+  leaves an older record's signature unchanged.
 
 - **`VerificationRecord.drafted_copies` (RM560, 0.13)** counts claim rows excluded as copies
   of the release checked. Zero means the check found no copies. Null covers older records, checks
@@ -2834,7 +2975,7 @@ are compiler-filled `pl.List(RESOLUTION_LOCUS_DTYPE)` in `locus_index` order. Ne
 
 ## The hash family — the complete roster
 
-Twenty-two functions, in three groups. The fact-signature family is now **seventeen**, with
+Twenty-three functions, in three groups. The fact-signature family is now **eighteen**, with
 one function per derived sidecar, including resolution, plus the shared `fact_signature`.
 The remaining five cover content and byte identity and verification.
 
@@ -2846,7 +2987,7 @@ bytes, from this compiler*.
 
 **The fact-signature family** — one shared discipline, `fact_signature`, and the per-table functions
 built on it: `frequency_signature`, `gene_metrics_signature`, `literature_signature`,
-`gene_validity_signature`, `clinical_assertion_signature`, `gwas_effect_signature`,
+`gene_validity_signature`, `clinical_assertion_signature`, `gwas_effect_signature`, `gwas_summary_stat_signature`,
 `clin_sig_concordance_signature`, `clin_sig_authority_call_signature`, `expression_effect_signature`,
 `locus_to_gene_signature`, `colocalisation_signature`, `consequence_signature`, `ld_pair_signature`,
 `catalog_score_term_signature`, `source_signature`, `resolution_signature`. Each hashes a **normalized fact tuple** rather than raw bytes, which is the
@@ -2875,13 +3016,14 @@ RM130, which added two more — and the count is gone rather than corrected a th
 | Hash (`integrity.py`) | Over | Order | Reference-dependent | Purpose |
 |---|---|---|---|---|
 | `artifact_digest(files)` | compiled parquet file set (Merkle root of `{name,sha256,size}`) | row order preserved in each file | yes (GRCh38 coords) | the version's immutable **byte** identity — *these bytes, from this compiler* (P4). Not its content identity; that is the row below, and conflating the two is what sends a reader hunting a content change that did not happen |
-| `content_signature(tables, genome_build)` | raw authored rows, `model_dump(mode="json", exclude_none=True)` minus any column marked `OUTSIDE_CONTENT_IDENTITY` (the overlay's `reason`/`decided_by`/`decided_at`, RM180), with any column marked `CASE_INSENSITIVE_ALLELE` upper-cased (RM215), drugs in lower case (RM543) and DOIs and ontology CURIEs in key form (RM545), plus `genome_build` when non-default | order-independent (sorted) | no (pre-resolution) | content-dedup key surviving recompile/metadata-strip. **Reference-independent, not build-independent** (RM36): identical rows on two assemblies are two different loci, so the declared build is content. Omitting the default keeps every GRCh38 module's signature unchanged. **Allele case is canonicalized, not preserved** (RM215): `ALLELE_PATTERN` is case-insensitive and the cell is stored verbatim, so `A/G`/`a/G`/`A/g`/`a/g` used to be four content identities for one heterozygote. The fold reaches the four columns whose validator *is* that grammar — walk `base.case_insensitive_allele_fields`, never a list — and deliberately not `ref`/`alts`, which are not grammar-checked at all. Upper-case preserved every published signature at RM215. **DOIs and ontology CURIEs** (RM545, 0.13) use the bare lower-case DOI token and sorted, comma-joined `PREFIX:accession` tokens. The prefix is upper-cased and its separator is always `:`. This [corrected derivation](INTEGRATION_0_13.md#corrected-derivations) changes signatures where the authored spelling differs. Only the hash input changes. Gene symbols keep their case. |
+| `content_signature(tables, genome_build, *, species=None)` | raw authored rows, `model_dump(mode="json", exclude_none=True)` minus any column marked `OUTSIDE_CONTENT_IDENTITY` (the overlay's `reason`/`decided_by`/`decided_at`, RM180), with any column marked `CASE_INSENSITIVE_ALLELE` upper-cased (RM215), drugs in lower case (RM543) and DOIs and ontology CURIEs in key form (RM545), plus `genome_build` when non-default and `species` when stated and different from `9606` | order-independent (sorted) | no (pre-resolution) | content-dedup key surviving recompile/metadata-strip. **Reference-independent, not build-independent** (RM36): identical rows on two assemblies are two different loci, so the declared build is content. Omitting the default build and the human taxon preserves earlier signatures. **Allele case is canonicalized, not preserved** (RM215): `ALLELE_PATTERN` is case-insensitive and the cell is stored verbatim, so `A/G`/`a/G`/`A/g`/`a/g` used to be four content identities for one heterozygote. The fold reaches the four columns whose validator *is* that grammar — walk `base.case_insensitive_allele_fields`, never a list — and deliberately not `ref`/`alts`, which are not grammar-checked at all. Upper-case preserved every published signature at RM215. **DOIs and ontology CURIEs** (RM545, 0.13) use the bare lower-case DOI token and sorted, comma-joined `PREFIX:accession` tokens. The prefix is upper-cased and its separator is always `:`. This [corrected derivation](history/INTEGRATION_0_13.md#corrected-derivations) changes signatures where the authored spelling differs. Only the hash input changes. Gene symbols keep their case. |
 | `resolution_signature(rows)` | resolution **facts** only (`RESOLUTION_FACT_FIELDS`) | order-independent | n/a | pins the resolved facts; producer-independent |
 | `frequency_signature(rows)` | frequency **facts** (`FREQUENCY_FACT_FIELDS`) | order-independent | n/a | pins the allele-frequency table |
 | `gene_metrics_signature(rows)` | gene-constraint **facts** (`GENE_METRICS_FACT_FIELDS`) | order-independent | n/a | pins the gene-constraint table |
 | `literature_signature(rows)` | citation **facts** (`LITERATURE_FACT_FIELDS`) | order-independent | n/a | pins which articles the module cites — over the rows that reach the artifact, so a `literature.csv` row for a citation the module no longer makes is outside it (RM79) |
 | `gene_validity_signature(rows)` | gene–disease **facts** (`GENE_VALIDITY_FACT_FIELDS`) | order-independent | n/a | pins which curated assertions the module carries, at which strength |
 | `clinical_assertion_signature(rows)` | archive-record **facts** (`CLINICAL_ASSERTION_FACT_FIELDS`) | order-independent | n/a | pins the clinical calls **and the review behind them** |
+| `gwas_summary_stat_signature(rows)` | harmonised tests (`GWAS_SUMMARY_STAT_FACT_FIELDS`) | order-independent | n/a | includes the ordered allele pair, reported rsID and harmonisation code. Excludes the licence link. |
 | `gwas_effect_signature(rows)` | published-association **facts** (`GWAS_FACT_FIELDS`) | order-independent | n/a | pins the effect sizes **and the unit each is in** — `effect_unit` is inside, `trait` (a churning label) is not |
 | `clin_sig_concordance_signature(rows)` | contested-subject **facts** (`CLIN_SIG_CONCORDANCE_FACT_FIELDS`) | order-independent | n/a | pins which subjects are contested and how — `opposed` is inside, because a record whose disagreements cross the pathogenic/benign line asserts something the two verdict columns do not say |
 | `clin_sig_authority_call_signature(rows)` | per-authority **facts** (`CLIN_SIG_AUTHORITY_CALL_FACT_FIELDS`) | order-independent | n/a | pins what each authority said, in its own units — `confidence` and `confidence_unit` are inside together, because a magnitude and its instrument are one fact in two cells |
@@ -2937,10 +3079,86 @@ consumer it is for.
   the ordered `Version` dataclass, `canonical_id(namespace, name, version)` → `namespace/name@version`,
   and the legacy `vN → N.0.0` coercion.
 
+### Module species (0.14, RM652)
+
+`ModuleSpecConfig` and `ModuleManifest` accept two optional fields beside `genome_build`.
+`species` is a positive integer NCBI taxon id, such as `9606` for human. `species_name` requires
+a stated id. Write a capitalized genus and lower-case epithet, optionally followed by a
+lower-case subspecies, with single spaces (`Homo sapiens`, `Canis lupus familiaris`).
+Both models refuse a label that `spelling.SPECIES_NAMES` assigns to a different id (RM679).
+The table maps each assembly taxon to a set of exact scientific names: NCBI Taxonomy's
+scientific name and those of its synonyms that fit the label's form (read 2026-12-24). For dog,
+`Canis lupus familiaris`, `Canis familiaris` and four older synonyms name 9615. A well-formed
+name outside the table passes. Neither model infers an id from a label.
+
+A stated id other than `9606` contributes to
+`content_signature` even when the assembly implies the same id. The literal human id and
+an absent id hash alike, independently of the assembly table. The label never contributes.
+Neither field changes `artifact.digest`, which covers the parquet files.
+
+`manifest.write_manifest` omits each unstated key from the JSON. Only a module stating a
+species needs a newer reader to retain it. A 0.13 spec reader refuses the new fields and
+its manifest reader silently drops them. Reverse writes back only what the author stated.
+
+An unstated species draws `missing_species` in either mode. Only a known assembly supplies
+a suggested taxon id. Omitting the build draws `missing_genome_build` and defaults to
+`GRCh38` for a human or unstated species. For a stated non-human species the compiler
+refuses that default and asks for the assembly.
+
+`spelling.ASSEMBLIES` maps each exact build spelling to an `Assembly`. Its `taxon` is an
+integer, its `contigs` are the accepted names, and its `accession` identifies the NCBI
+Datasets v2 assembled-molecule report for each animal assembly (2026-12-24). The human
+sets follow the existing format contract and have no report accession here.
+For build comparisons use `ASSEMBLIES[build].same_as or build` on known builds.
+`Assembly.same_as` names the equivalent spelling `T2T-CHM13` for `T2T-CHM13v2.0`
+and is otherwise `None`. The manifest, reverse and `content_signature` keep the authored
+spelling. Changing it changes the signature.
+
+| Genome build | Taxon | Contigs |
+| --- | --- | --- |
+| `GRCh38`, `GRCh37`, `T2T-CHM13`, `T2T-CHM13v2.0` | 9606 | 1–22, X, Y, MT |
+| `ROS_Cfam_1.0` | 9615 | 1–38, X, Y, MT |
+| `UU_Cfam_GSD_1.0`, `CanFam3.1` | 9615 | 1–38, X, MT |
+| `F.catus_Fca126_mat1.0`, `Felis_catus_9.0` | 9685 | A1–A3, B1–B4, C1–C2, D1–D4, E1–E3, F1–F2, X, MT |
+| `ARS-UCD2.0` | 9913 | 1–29, X, Y, MT |
+| `ARS-UCD1.2`, `UMD3.1` | 9913 | 1–29, X, MT |
+| `EquCab3.0`, `EquCab2.0` | 9796 | 1–31, X, MT |
+| `GRCm39`, `GRCm38` | 10090 | 1–19, X, Y, MT |
+
+MT is always accepted, even when a report omits it. `spelling.VALID_CHROMOSOMES` remains
+the human set. `spelling.ASSEMBLY_CONTIGS` is the union for `VariantRow.chrom` before the
+build is known. It stores `chr30` as `30` and both `chrA1` and `a1` as `A1`. A module
+must use its assembly's set in `variants.csv`, with the human set for an unknown build.
+Every table and coordinate key uses `spelling.fold_chrom` for those spellings. Other tables
+still accept an unrecognized name as written. `VariantRow.validate_chrom(v, genome_build=…)`
+returns the folded member or raises `ValueError`. Pass `None` for the build to check the union
+before the module is known, or a build string to check the module's set.
+
+`manifest.module_species(manifest)` returns a `SpeciesResult` without changing the manifest.
+It calls `manifest.species_from_fields(*, species, genome_build, compiler_version)`.
+A registry card can call this function directly with the stated id or `None`, the stored
+build and the compiler stamp or `None`. Both entry points use the same precedence.
+`SpeciesResult.source` is bound to the four closed members of `VALID_SPECIES_SOURCES`
+(`species_source`). Read the first applicable row.
+
+| Evidence | `SpeciesResult.source` | `SpeciesResult.species` |
+| --- | --- | --- |
+| The author stated an id | `stated` | The author's id |
+| `compilation.compiler_version` absent, blank or earlier than 0.14.0 | `pre_0_14_default` | 9606, whatever the build |
+| The assembly is known | `genome_build` | The id from the table |
+| Neither supplies an id | `unknown` | `None` |
+
+`manifest.compiler_release(stamp, *, allow_prerelease)` reads a bare or package-prefixed
+compiler stamp and returns a `Version`. Only `species_from_fields` passes `allow_prerelease=True`.
+It counts `0.14.0rc1` and `0.14.0.dev2` as 0.14.0 when choosing the species rule.
+`release_records.release_version` passes `False` because a pre-release can lack corrections
+that shipped in the final release. Both it and `needs_recompile` refuse a pre-release with
+`ValueError`, quoting the whole stamp as they do for any unreadable nonblank stamp.
+
 ## The output half — manifest models
 
 `manifest.py` holds the `manifest.json` contract. `ModuleManifest` is the root: `manifest_version` /
-`schema_version` (both `"1.0"`), `identity`, `display`, `genome_build`, curator/method/license/owner,
+`schema_version` (both `"1.0"`), `identity`, `display`, `genome_build`, `species?`, `species_name?`, curator/method/license/owner,
 `authors` + `authorship` (`Contribution`: `who`/`role`/`kind`), timestamps, `stats`, `compilation`,
 `inputs`, `content_signature?`, `artifact`, `logs`, `derived`, `provenance?`, `verification?`,
 `panel?`, `logo?`, `readme?`, `signature?`, and
@@ -3030,6 +3248,29 @@ names this module's alleles instead of inferring it from the absence of warnings
 `identified == alleles`, derived rather than stored twice. Beside them, `vrs_version?` (0.8, RM304): the
 VRS minor those ids are pinned to, the rule the compiler verified against, `None` when no allele carries
 an id; a row stating another version in `resolution.csv`'s `vrs_spec` is `vrs_version_differs`.
+
+**Diplotype coverage (RM594, 0.14).** `Compilation.diplotype_pairs` maps each normalized
+`gene_key`, in sorted order, to a `DiplotypeCounts` record. `total` counts distinct unordered
+pairs across all drugs, traits and contexts. `placeable` counts the subset placeable from
+the artifact alone. Both haplotypes must be defined and each must list every site of that
+gene where a compiled row lacks `ref`. At every omitted site the haplotype carries the
+reference. A caller reading REF from a VCF can place more. Without `diplotypes.csv` the
+compiler omits the field. Older manifests also read back as `None`.
+
+**Confusable diplotype pairs (RM266, 0.14).** `Compilation.diplotype_ambiguities` maps each
+normalized `gene_key`, in sorted order, to a `DiplotypeAmbiguities` record: `groups`, a list of
+`DiplotypeAmbiguityGroup`, and `open_complete?`. A group has a `kind`, bound to the closed
+`VALID_DIPLOTYPE_AMBIGUITY_KINDS` (field binding `diplotype_ambiguity_kind`), and `pairs`, at
+least two haplotype pairs, each a two-element list. `phase` means the same unphased genotype from
+different definitions, so phase settles it. `identical` means the module defines the pairs the
+same way, so nothing settles it. `open` means the first pair names a haplotype with an open
+position (RM669) and each later pair fits it at every site, so phase may not settle it. The later
+pairs of an `open` group are not said to fit one another. Only pairs whose rows disagree are
+listed. `open_complete` is true when the `open` groups are whole, false when they would exceed the
+5,000-pair limit and none is listed, and absent when no haplotype the gene's diplotypes name has an
+open position. An `open` group is refused unless `open_complete` is true. The field is empty when
+nothing was found, absent without `diplotypes.csv`, and `None` on older manifests. It is derived,
+so `reverse` writes none of it. COMPILER.md says how it is computed.
 
 `Compilation.resolution_misses` (0.12) maps canonical unplaced rsIDs to the dbSNP history
 release that supplied no placement on the module's build. A null value records a snapshot miss
@@ -3622,6 +3863,42 @@ study's sets with different values; the pass counts each, and the manifest's `gw
 counts the filled rows. Both are inside `GWAS_FACT_FIELDS` (a module without them hashes as before, since
 an unset cell is dropped). Their release is **not** the row's `dataset`, which names the Catalog's: it is
 the `(opentargets, gwas_effect)` row of `sources.csv`.
+
+## Harmonised GWAS summary statistics (0.14, RM609)
+
+`gwas_summary_stats.csv` → `gwas_summary_stats.parquet` records a study's test of a module variant,
+including non-significant results. A missing row says nothing about whether the study tested the variant.
+The compiler reads the table whoever wrote it. The enricher's `gwas-summary-stats` pass writes it from the
+studies an author names (ENRICHER.md, *Harmonised summary statistics*).
+
+`gwas.GwasSummaryStatRow` requires a `study_accession` (uppercase `GCST` followed by digits, preserving leading
+zeros), the module's `variant_key`, both harmonised alleles and a nonblank `source` linking to the
+study's own licence row. A host's terms alone cannot establish the terms for a study.
+The key is **`(study_accession, variant_key, effect_allele, other_allele)`**. An rsID can name more
+than one allele pair. Both alleles follow the format's allele grammar. Keys and fact hashes use
+uppercase alleles, while the parquet and reverse preserve their spelling. The order tells a reader
+which allele the estimate and frequency describe. A pair naming one allele twice (`C`/`c` included)
+is refused, since it is a test of nothing.
+The compiler preserves the reported orientation even when the curated association uses the opposite
+allele. For HFE C282Y in GCST90476442, the harmonised file gives A and beta +0.4635 while the
+curated association reports a decrease for G.
+
+The file may supply `rsid`, `beta`, `odds_ratio`, `standard_error`, `effect_allele_frequency` and an
+integer `hm_code` recording how the Catalog harmonised the test. All may be absent. The `rsid` is
+inside the fact hash, so it is stored in its one canonical spelling (`RS7412` loads as `rs7412`), and a
+value that is not `rs<digits>` in any case is refused (`vocab.validate_rsid`). Keep the raw
+`p_value` even when it underflows and leave `p_value_num` empty in that case. A stated number must
+be in (0, 1]. A consumer joining `gwas_effects.csv` must check orientation before interpreting either
+estimate. Compilation never copies a standard error across tables.
+
+`ModuleManifest.gwas_summary_stats` holds a `GwasSummaryStats` block with `row_count`, sorted distinct
+`sources` and `signature` for the injected rows. The block is `null` when there are no tests.
+`integrity.gwas_summary_stat_signature` hashes the fields in `gwas.GWAS_SUMMARY_STAT_FACT_FIELDS`
+using normalized key spellings. Only the licence link `source` lies outside the fact set.
+Repeated keys warn under `fact_rows_contradict` only where both rows state different facts.
+
+Only tables in `overrides.VALID_OVERRIDE_TABLES` accept corrections through `overrides.csv`.
+The study owns these results, so the overlay refuses this table.
 
 ## The Open Targets tables (0.8, RM333 + RM236)
 

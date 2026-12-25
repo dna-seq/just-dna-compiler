@@ -892,7 +892,8 @@ VALID_RSID_STATUS: frozenset[str] = frozenset({"live", "merged", "absent", "with
 # body. Collapsing the two would let "not in the 200-word abstract" read as "not in the paper". And a
 # fulltext miss is conclusive only when the article explicitly has no supplementary files (RM496): a
 # quote may sit in a supplement the pass never searched, so unknown withholds as "has some" does.
-VALID_QUOTE_SOURCE: frozenset[str] = frozenset({"fulltext", "abstract"})
+# supplement means a wider search: the body and every file, so its misses settle too.
+VALID_QUOTE_SOURCE: frozenset[str] = frozenset({"fulltext", "abstract", "supplement"})
 
 # How the literature pass's fulltext question ended for one article (RM258). Three answers the two
 # clients used to fold into one `None`: the text was **retrieved**; the article has no copy either
@@ -1557,9 +1558,10 @@ def validate_allele(value: str | None, field_name: str = "allele") -> str | None
     """Validate an optional allele: a nucleotide string (`^[ACGT]+$`, case-insensitive), or a
     symbolic/structural allele carrying its length (`<DEL:1500>`, `<CNV:TR:30>`) since 0.6 (RM5).
 
-    **Two users, not one** — `HaplotypeRow.allele` and `VariantRow.effect_allele`. (`alleles.py` and
-    CLAUDE.md both said "exactly one" until RM5; the count is what an author of a grammar change reads
-    to size the blast radius.)
+    A grammar change affects every field whose validator calls `validate_allele`, including
+    `HaplotypeRow.allele` and `VariantRow.effect_allele`. Search for `validate_allele(` to find
+    all affected fields before changing the grammar. A written count went stale in both
+    `alleles.py` and CLAUDE.md before RM5.
 
     A *lengthless* symbolic allele passes here and is refused later, by the compiler. That split is
     forced, not chosen: rejecting it at load makes the row fail to parse, which is fatal in **both**
@@ -1741,6 +1743,9 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "panel_unmatched_has_rows",  # a `panel_provenance` unmatched gene that has rows in variants.csv (RM265)
         "log_file_not_shipped",  # a file under `logs/` that discovery leaves behind, with why (RM337)
         # ── coordinates and the genome build ──
+        "missing_species",
+        "missing_genome_build",
+        "unknown_genome_build",  # no known assembly has this spelling
         "non_grch38_variant_keys",  # VRS identity is GRCh38-only, so rows are coordinate-keyed
         "contig_ploidy_undecidable",  # chrom=Y on a build with no pseudoautosomal table here
         "contig_ploidy_mismatch",  # a two-allele genotype on a contig that is not diploid
@@ -1757,6 +1762,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "rsid_unresolved",  # an rsID the resolution table does not place
         "rsid_without_resolution_label",  # coordinate-authored rows the table knows no rsID for
         "rsid_expanded_to_multiple_loci",  # one authored row became several, because the source says so
+        "unplaced_mirrored_genotype",  # an unplaced call spells both an insertion and its deletion
         "rsid_genotype_reads_as_two_events",  # the same genotype spells an insertion and a deletion at one site
         "rsid_ambiguous_one_variant",  # duplicate dbSNP labels on one position-authored variant
         "rsid_ambiguous",  # the table marks the rsID ambiguous; the pick is a pick
@@ -1843,6 +1849,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "altered_score_reference_withheld",  # the effective model has no published calibration
         "model_term_strand_ambiguous",  # an A/T or C/G scoring term with no effect_allele_frequency to orient it
         "match_rate_floor_deprecated",  # pgs.csv states match_rate_floor; weight_coverage_floor replaces it (D15)
+        "meta_count_unreachable",  # fewer distinct authored variants than the rule needs
         "meta_selector_matches_nothing",  # a meta member that matches no row of its table — a typo
         "meta_member_allele_ambiguous",  # a bare-locus member on a direction row whose rows disagree on effect_allele
         "meta_member_drug_disagrees",  # a drug-scoped meta row whose member reaches rows about another drug
@@ -1915,3 +1922,108 @@ CARRIED_WARNING_CODES: frozenset[str] = frozenset(
 #: deliberate carried decision lands here — the safe default, since claiming a finding is unclearable
 #: when it is not tells an author to stop looking at the one they could have fixed.
 ACTIONABLE_WARNING_CODES: frozenset[str] = VALID_WARNING_CODES - CARRIED_WARNING_CODES
+
+# ── What an error IS (RM378) ─────────────────────────────────────────────────────────────────────
+# `errors` on a `ValidationResult`/`CompilationResult`/`ClosureResult` is a list of sentences, and a
+# consumer grading a spec told one refusal from another by its wording (S129, S213). Each member
+# here names one refusal, so `errors_summary` can count them without a consumer parsing prose. The
+# rules are the warning codes' (RM131), unchanged: a member names the FINDING, never the function
+# that builds it; one member carries one remediation, so two sentences cleared by the same edit share
+# it and the sentence says which cell; and the set is a one-way door within the major (Principles 3
+# and 6). A code used once is fine where its fix is its own.
+#
+# **A warning raised to an error by `strict` keeps its warning code** (`ladder.LadderFinding`), so an
+# `errors_summary` key comes from either set, and the two sets share no member. `row_rejected` is
+# the one member covering pydantic's own messages: every row a row model refused, whatever the
+# column; the sentence says which column and why.
+#
+# No catch-all member, for RM131's reason: a summary with a bucket for the unclassified looks
+# complete while omitting what nobody classified. An emission site that cannot name its refusal is
+# a defect the registry guard over the source finds.
+#
+# Not in the manifest: a failed compile writes none, so no reader of a published artifact meets one.
+VALID_ERROR_CODES: frozenset[str] = frozenset(
+    {
+        # ── spec directory and module_spec.yaml ──
+        "spec_dir_missing",  # the path given is not a directory
+        "module_spec_missing",  # no module_spec.yaml in the spec directory
+        "module_spec_malformed",  # module_spec.yaml does not parse into a mapping (bad YAML, empty, a scalar)
+        "module_spec_rejected",  # a module_spec.yaml field the model refuses; the sentence names the key
+        "species_disagrees_with_build",  # `species` is not the taxon `genome_build` belongs to
+        "species_without_genome_build",  # a non-human `species` with no `genome_build` to read rows on
+        "no_recognized_table",  # the directory holds no table kind at all
+        "studies_missing",  # variants.csv without studies.csv: grounding is mandatory
+        "table_empty",  # a table that is present with a header and no rows
+        "sidecar_two_copies",  # a sidecar present under two legal spellings; neither is preferred
+        # ── reading a CSV ──
+        "table_file_missing",  # a table the caller named is not at the path
+        "table_header_missing",  # a CSV with no header row
+        "row_extra_cells",  # a row with more values than the header has columns
+        "row_rejected",  # a row the row model refused, whatever the column
+        # ── keys and tilings ──
+        "duplicate_row_key",  # two rows under one key
+        "bin_sentinel_repeated",  # more than one `unresolved` sentinel in one bin group
+        "bins_overlap",  # two bins select a phenotype for one measurement
+        "bin_tiling_conflict",  # one bin group declares two tilings
+        # ── star-allele haplotypes ──
+        "haplotype_position_defining_and_open",  # one position both defining and open for one haplotype
+        # ── variants.csv and coordinates ──
+        "variant_position_inconsistent",  # one variant key at two positions
+        "variant_ref_inconsistent",  # one variant key with two reference alleles
+        "conclusion_wording_conflict",  # two wordings of one claim in one register
+        "contig_not_in_build",  # a contig the module's build lacks and another build names, authored or filled
+        "coordinate_beyond_contig",  # a position past the end of its contig on the build
+        "table_emptied_by_drop",  # dropping unusable symbolic alleles would leave a table with no rows
+        # ── resolution and VRS ──
+        "rsid_withdrawn",  # dbSNP withdrew the rsID and nothing places it; fatal in both modes
+        "unresolved_positions",  # strict only: rows left without a coordinate after resolution
+        "vrs_id_mismatch",  # a stored `ga4gh:VA.` that is not the id recomputed from its row
+        "vrs_id_on_incomplete_row",  # a `vrs_id` on a row lacking the coordinate or allele it names
+        "enricher_not_installed",  # the deprecated `ensembl_cache` path needs just-dna-enricher
+        # ── injected facts, licensing and verification ──
+        "frequency_counts_impossible",  # allele/homozygote counts that cannot hold together
+        "no_sale_terms_undeclared",  # no-sale source terms with no non-commercial declaration
+        "genome_build_disagreement",  # strict only: verification.json records rows on another assembly
+        # ── the files shipped beside the parquets ──
+        "provenance_invalid",  # provenance.json does not validate
+        "provenance_unreadable",  # provenance.json could not be read
+        "ancillary_extension_unsupported",  # a logo or readme whose extension the manifest cannot carry
+        # ── the overlay (overrides.csv) ──
+        "overlay_operations_mixed",  # one key group carrying more than one operation
+        "overlay_field_stated_twice",  # one cell stated twice under two spellings of a key
+        "overlay_update_invalid",  # an update that produces a row the table refuses
+        "overlay_insert_invalid",  # an insert that does not make a valid row
+        # ── the meta-table ──
+        "meta_tier_without_scale",  # `tier` stated with no `tier_scale` in module_spec.yaml
+        "meta_rule_set_disagrees",  # the rows of one rule_set disagree on a scope column
+        "meta_phase_needs_one_gene",  # a phase rule whose matches are not in one gene
+        "meta_phase_impossible_contig",  # a phase rule on a contig where phase cannot hold
+        # ── scored models (meta.csv, model_terms.csv, pgs.csv, score_references.csv) ──
+        "score_rows_disagree",  # the rows of one model or one pgs_id disagree on a column
+        "pgs_model_bound_twice",  # one model handle binding more than one pgs_id
+        "score_identity_outcome_count_invalid",  # an identity-link model with other than one outcome row
+        "score_outcome_reference_class_invalid",  # a model without exactly one reference class its versus names
+        "score_terms_missing",  # an unbound model with no terms in model_terms.csv
+        "score_term_zero_coefficient",  # coefficient 0, which means deletion only on a bound model
+        "score_identity_term_extra_field",  # an identity model's term stating a phenotype or a covariate
+        "score_term_phenotype_unmatched",  # a term phenotype with no non-reference outcome
+        "score_term_locus_repeated",  # two terms of one equation at one placed locus
+        "score_equation_incomplete",  # an equation without one constant and at least one locus term
+        "score_model_undeclared",  # terms or references for a model nothing declares
+        "score_field_on_bound_model",  # meta.csv states a field a bound model takes from pgs.csv
+        "score_link_not_identity",  # a reference or a Catalog binding on a model whose link is not identity
+        "score_reference_non_autosomal",  # a referenced score with terms on X, Y or MT
+        "catalog_terms_missing",  # a bound score with no catalog_score_terms.csv rows: run `enrich`
+        "catalog_terms_wrong_build",  # Catalog terms on another source_build than the module's
+        "catalog_terms_repeated",  # catalog_score_terms.csv states one term twice
+        "score_override_unappliable",  # an authored override of a Catalog score that cannot be applied
+        "score_reference_mean_sd_unpaired",  # a reference group with a mean and no sd, or the reverse
+        "score_reference_quantiles_decreasing",  # reference quantiles that decrease with the level
+        # ── closure ──
+        "closure_spec_invalid",  # `close` refused: the spec does not validate
+    }
+)
+
+#: Members of `VALID_ERROR_CODES` nothing emits any more, each with the reason, the shape
+#: `RETIRED_WARNING_CODES` has (RM313). A retired code stays a member, because removing one is major.
+RETIRED_ERROR_CODES: dict[str, str] = {}

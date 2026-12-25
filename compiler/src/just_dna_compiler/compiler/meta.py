@@ -35,12 +35,14 @@ members, so ε2 protective on one trait and ε4 risk on another is not a trade-o
 
 import itertools
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import NamedTuple, Protocol, runtime_checkable
 
 import polars as pl
-from just_dna_format.findings import CodedWarning
-from just_dna_format.keys import cell_key
+from just_dna_format.alleles import split_genotype
+from just_dna_format.base import DEFAULT_GENOME_BUILD
+from just_dna_format.findings import CodedError, CodedWarning
+from just_dna_format.keys import KeyPart, cell_key, key_variant
 from just_dna_format.manifest import MetaSelectorCount
 from just_dna_format.meta import (
     LOCUS_TABLES,
@@ -48,6 +50,7 @@ from just_dna_format.meta import (
     META_FINDING_COLUMNS,
     META_MEMBER_TABLES,
     MODEL_TERMS_MEMBER_TABLE,
+    RULE_COLUMNS,
     MetaMember,
     MetaRow,
     allele_bearing,
@@ -60,8 +63,11 @@ from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow
 from just_dna_format.scoring import ModelTermRow
 from just_dna_format.spec import VariantRow
 from just_dna_format.spelling import comparison_key, drug_key, gene_key
+from just_dna_format.vocab import MULTI_SEP
+from just_dna_format.vrs import in_pseudoautosomal_region, normalize_chrom
 from pydantic import BaseModel
 
+from just_dna_compiler.compiler.subjects import ResolutionTable
 from just_dna_compiler.compiler.tables import (
     META_CSV,
     _key_fields,
@@ -71,6 +77,8 @@ from just_dna_compiler.compiler.tables import (
     _Tables,
     _variant_key,
 )
+from just_dna_compiler.ladder import LadderFinding, route
+from just_dna_compiler.resolution import LocusSpelling, site_verdicts, usable_loci
 
 _Resolved = dict[str, str | float | bool | None | list[str] | list[str | None] | list[int]]
 
@@ -152,15 +160,18 @@ class MetaBuild:
     resolved: list[_Resolved]
     errors: list[str]
     warnings: list[str]
+    counted_alleles: dict[int, list[str | None]] = field(default_factory=dict)
 
     def selector_counts(self) -> list[MetaSelectorCount]:
-        """Every member of every row with its match count, in authored order, for the manifest."""
+        """Every ordinary member and its match count, in the authored order of meta.parquet."""
         return [
             MetaSelectorCount(
-                row=index, selector=text, matches=sum(1 for m in self.matches[index] if m.member == position)
+                row=index,
+                selector=text,
+                matches=sum(1 for m in self.matches[authored] if m.member == position),
             )
-            for index, texts in enumerate(self.texts)
-            for position, text in enumerate(texts)
+            for index, authored in enumerate(_meta_indices(self.rows))
+            for position, text in enumerate(self.texts[authored])
         ]
 
 
@@ -455,10 +466,53 @@ def meta_scale_errors(rows: list[MetaRow], tier_scale: str | None) -> list[str]:
     if not tiered or tier_scale:
         return []
     return [
-        f"{META_CSV} states `tier` on line(s) {tiered} and module_spec.yaml names no `tier_scale` — a "
-        f"tier with no scale beside it is a grade nobody can read. Name the scale once in "
-        f"module_spec.yaml as `tier_scale:` (free text, e.g. the rubric your README defines)."
+        CodedError(
+            "meta_tier_without_scale",
+            f"{META_CSV} states `tier` on line(s) {tiered} and module_spec.yaml names no `tier_scale` — a "
+            f"tier with no scale beside it is a grade nobody can read. Name the scale once in "
+            f"module_spec.yaml as `tier_scale:` (free text, e.g. the rubric your README defines).",
+        )
     ]
+
+
+def _meta_indices(rows: Sequence[MetaRow], *, rules: bool = False) -> list[int]:
+    """Authored indices in file order, shared by the writer and both references to meta.parquet."""
+    return [
+        i for i, row in enumerate(rows) if (row.rule_set is not None or row.min_count is not None) == rules
+    ]
+
+
+def _phase_target(
+    variant: VariantRow, *, resolution: ResolutionTable | None, genome_build: str
+) -> tuple[str | None, str | None]:
+    """A single non-reference allele or unknown, and any incompatible contig."""
+    # Members use the pre-expansion VariantRow. Its key is the rsID whenever one
+    # exists, so there is only one identity to look up, even for a multi-locus hit.
+    placed = (
+        resolution.get(key_variant(variant.variant_key))
+        if resolution and genome_build == DEFAULT_GENOME_BUILD and variant.variant_key
+        else None
+    )
+    loci: list[LocusSpelling] = [
+        (r.chrom, r.start, r.ref, r.alts) for r in usable_loci(placed, genome_build) if r.start is not None
+    ]
+    if not loci or (variant.chrom is not None and variant.ref is not None):
+        loci = [(variant.chrom, variant.start, variant.ref, variant.alts)]
+    refs: set[str | None] = set()
+    for (chrom, start, ref, _), verdict in zip(loci, site_verdicts(variant.genotype, loci), strict=True):
+        contig = normalize_chrom(chrom)
+        if contig == "MT":
+            return None, "MT"
+        if contig == "Y" and in_pseudoautosomal_region(contig, start, build=genome_build) is False:
+            return None, "Y outside PAR"
+        if verdict is not False:
+            refs.add(ref.upper() if ref and verdict is True else None)
+    if len(refs) != 1 or None in refs:
+        return None, None
+    alleles = {a.upper() for a in split_genotype(variant.genotype)} - refs
+    if len(alleles) != 1 or "*" in alleles:
+        return None, None
+    return next(iter(alleles)), None
 
 
 def build_meta(
@@ -467,6 +521,9 @@ def build_meta(
     tier_scale: str | None,
     *,
     not_fully_read: Collection[str] = (),
+    strict: bool = False,
+    resolution: ResolutionTable | None = None,
+    genome_build: str = DEFAULT_GENOME_BUILD,
 ) -> MetaBuild:
     """Expand every member against `tables`, judge the rows that need the module, and resolve precedence.
 
@@ -480,11 +537,28 @@ def build_meta(
     errors: list[str] = meta_scale_errors(rows, tier_scale)
     warnings: list[str] = []
 
+    set_values: dict[tuple[KeyPart, str], KeyPart] = {}
+    for row in rows:
+        if row.rule_set is None:
+            continue
+        rule_handle = cell_key(MetaRow, "rule_set", row.rule_set)
+        for name in (*_SCOPE_FIELDS, "otherwise"):
+            if name == "otherwise" and row.otherwise is None:
+                continue
+            value = cell_key(MetaRow, name, getattr(row, name))
+            if set_values.setdefault((rule_handle, name), value) != value:
+                errors.append(
+                    CodedError(
+                        "meta_rule_set_disagrees", f"meta.csv rule_set {row.rule_set!r} disagrees on {name}."
+                    )
+                )
+
     by_key: dict[str, dict[str | None, list[int]]] = {}
     alleles_by_row = _model_rows(tables.get("allele_function", ()), AlleleFunctionRow)
     diplotypes = _model_rows(tables.get("diplotypes", ()), DiplotypeRow)
     by_gene = _diplotypes_by_gene(diplotypes)
     terms = _model_rows(tables.get(MODEL_TERMS_MEMBER_TABLE, ()), ModelTermRow)
+    counted_alleles: dict[int, list[str | None]] = {}
     all_members: list[list[MetaMember]] = []
     all_texts: list[list[str]] = []
     all_matches: list[list[MetaMatch]] = []
@@ -573,23 +647,72 @@ def build_meta(
                         )
                     )
                     withheld.append("direction")
+        if row.phase is not None:
+            genes: set[str | None] = set()
+            targets: list[str | None] = []
+            incompatible: set[str] = set()
+            for match in row_matches:
+                variant = tables[match.table][match.index]
+                if not isinstance(variant, VariantRow):
+                    raise TypeError("phase requires variants members")
+                gene = variant.gene
+                genes.add(gene_key(gene) if gene and not MULTI_SEP.search(gene) else None)
+                target, contig = _phase_target(variant, resolution=resolution, genome_build=genome_build)
+                targets.append(target)
+                if contig is not None:
+                    incompatible.add(contig)
+            if len(genes) != 1 or None in genes:
+                errors.append(
+                    CodedError(
+                        "meta_phase_needs_one_gene",
+                        f"meta.csv line {_line(index)}: phase requires one gene across all matches.",
+                    )
+                )
+            for contig in sorted(incompatible):
+                errors.append(
+                    CodedError(
+                        "meta_phase_impossible_contig",
+                        f"meta.csv line {_line(index)}: phase cannot hold on {contig}.",
+                    )
+                )
+            counted_alleles[index] = targets
+        elif row.min_count is not None and "variants.csv" not in not_fully_read:
+            distinct = {
+                cell_key(VariantRow, "variant_key", _variant_key(tables[m.table][m.index]))
+                for m in row_matches
+            }
+            if row.min_count > len(distinct):
+                finding = LadderFinding(
+                    CodedWarning(
+                        "meta_count_unreachable",
+                        f"meta.csv line {_line(index)}: min_count={row.min_count} exceeds the "
+                        f"{len(distinct)} distinct matched variant(s). This rule can never hold.",
+                    )
+                )
+                refused, warned = route([finding], strict=strict)
+                errors.extend(refused)
+                warnings.extend(warned)
         all_members.append(row_members)
         all_texts.append(texts)
         all_matches.append(row_matches)
         all_withheld.append(sorted(set(withheld)))
 
+    # Resolve against the compact ordinary file so meta_rows still indexes that file, even
+    # when a rule preceded an ordinary row or spelled its drug scope differently.
+    ordinary = _meta_indices(rows)
     return MetaBuild(
         rows=rows,
         members=all_members,
         texts=all_texts,
         matches=all_matches,
+        counted_alleles=counted_alleles,
         withheld=all_withheld,
         resolved=_resolve(
-            rows,
-            all_members,
-            all_matches,
+            [rows[i] for i in ordinary],
+            [all_members[i] for i in ordinary],
+            [all_matches[i] for i in ordinary],
             tables,
-            all_withheld,
+            [all_withheld[i] for i in ordinary],
             alleles=alleles_by_row,
             diplotypes=diplotypes,
             by_gene=by_gene,
@@ -599,13 +722,20 @@ def build_meta(
     )
 
 
-def meta_frame(build: MetaBuild, module_name: str) -> pl.DataFrame:
-    """`meta.parquet`: one row per authored row, in authored order — every authored cell verbatim (what
+def meta_frame(build: MetaBuild, module_name: str, *, rules: bool = False) -> pl.DataFrame:
+    """One row per authored row of the chosen file (ordinary or rules), in authored order.
+    Each keeps every authored cell verbatim (what
     `reverse` writes back), the stamped key, and what the compile derived: the match count, the matches
     as `(member, table, key)` structs, whether the row replaces the findings it names, and `withheld`."""
     schema: _Schema = {"module": pl.Utf8}
-    for name, field in MetaRow.model_fields.items():
-        schema[name] = _polars_type(field.annotation)
+    selected = _meta_indices(build.rows, rules=rules)
+    for name, model_field in MetaRow.model_fields.items():
+        # Preserve the ordinary file byte for byte until an author uses a new scored field.
+        if not rules and name in RULE_COLUMNS:
+            continue
+        if name == "call_floor" and not any(build.rows[i].call_floor is not None for i in selected):
+            continue
+        schema[name] = _polars_type(model_field.annotation)
     schema.update(
         {
             "match_count": pl.Int64,
@@ -614,13 +744,22 @@ def meta_frame(build: MetaBuild, module_name: str) -> pl.DataFrame:
             "withheld": pl.List(pl.Utf8),
         }
     )
+    if rules:
+        schema["authored_row"] = pl.Int64
+        schema["counted_alleles"] = pl.List(pl.Utf8)
     records = []
-    for index, row in enumerate(build.rows):
+    for index in selected:
+        row = build.rows[index]
         matches = [{"member": m.member, "table": m.table, "key": list(m.key)} for m in build.matches[index]]
         records.append(
             {
                 "module": module_name,
-                **{name: getattr(row, name) for name in MetaRow.model_fields},
+                **{name: getattr(row, name) for name in MetaRow.model_fields if name in schema},
+                **(
+                    {"authored_row": index, "counted_alleles": build.counted_alleles.get(index)}
+                    if rules
+                    else {}
+                ),
                 "match_count": len(matches),
                 "matches": matches,
                 # A matching combination replaces the single-locus findings it names (the maintainer,

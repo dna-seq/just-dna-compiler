@@ -7,6 +7,15 @@ chain, the check table, the rate limits, the caches and the open questions the c
 
 Everything here reports. Nothing here repairs your authored values.
 
+**Check the species before running a pass.** If `module_spec.yaml` states `species: 9615`
+(dog), `gene-metrics` exits 1 before using human gnomAD data, even with `--offline`.
+Check the taxon id in the message. If it is correct, skip the named human source.
+`enrich` warns which human links it skipped. Online it places the module's rsIDs through Ensembl's own species and
+writes those rows into `resolution.csv` (RM683); offline, or for a module whose positions are all authored, it leaves
+the file as it was.
+You can still run `literature` to check citations. A human module (`species: 9606`) or
+one without a species statement follows the usual steps below.
+
 ## 1. Resolve — where coordinates come from
 
 ```bash
@@ -379,6 +388,96 @@ spelling of the same file — still read, deprecated, removed at 1.0; a module c
     cache is unpublishable. A source may also publish no licence at all — unknown commercial terms
     **warn**, they do not gate. Read `licensing.csv` before shipping anything commercial.
 
+## Start from the GWAS Catalog, offline (since 0.14)
+
+Two commands read one dated release of the NHGRI-EBI GWAS Catalog from the `gwas_catalog` lane instead
+of asking the live service: `gwas --offline` fills `gwas_effects.csv` for the rsIDs a module already
+names, and `draft-gwas` starts a module from a gene or a trait. Both find the lane through
+`$JUST_DNA_GWAS_CATALOG_CACHE` (the directory holding `release.json` and `data/`), then the cache base.
+`gwas-catalog-build` builds the lane from EBI's release folder, and `cache pull --only gwas_catalog`
+fetches the published copy where there is one (it reports `not published yet` otherwise).
+
+With no lane on the machine, `gwas --offline` asks nobody, writes nothing and says so:
+
+```text
+GWAS pass skipped: --offline and no local GWAS Catalog lane (`just-dna-enricher cache pull --only gwas_catalog`). Nothing was asked and nothing was written.
+skipped: --offline (no local GWAS Catalog lane)
+```
+
+With the lane, on a copy of `reference_examples/hfe_compound_het`:
+
+```bash
+export JUST_DNA_GWAS_CATALOG_CACHE=./gwas_catalog
+just-dna-enricher gwas ./hfe_compound_het --offline
+```
+
+```text
+GWAS pass withheld p_value_num on 7 association(s) whose p-value the Catalog reports below float64's range (it publishes 0.0); the verbatim p_value string is kept and the associations are recorded in full.
+gwas: 259 row(s) for 2 variant(s), 0 with no published association, 0 unanswered; 0 request(s), 0 saved by caching, 7 p-value(s) below float64 range, 0 effect string(s) withheld as unreadable, 0 association(s) with no usable id
+gwas effects: hfe_compound_het/gwas_effects.csv
+```
+
+One row per published association, not per variant, and `0 request(s)`: every row's `dataset` names the
+lane's release (`gwas_catalog_2026-11-19` here), and the pass adds its `(gwas_catalog, gwas_effect)` row
+to `licensing.csv`. It fills no `weight`. Without `--offline` the pass asks the live Catalog and never
+reads the lane, so one run never mixes the two; rows an online run wrote from a later release survive an
+offline run, because the merge is keyed on the Catalog's `association_id`
+([ENRICHER § GWAS effect sizes](ENRICHER.md#gwas-effect-sizes-gwaspy--rm90-rm607)).
+
+`draft-gwas` appends `variants.csv` stubs for every variant inside a gene (`--gene`), or for every
+association naming an exact ontology id (`--trait`), and then runs the same offline pass for the rsIDs it
+drew. Into a freshly scaffolded module, counting only genome-wide significant associations:
+
+```bash
+just-dna-compiler scaffold ./hfe_gwas
+just-dna-enricher draft-gwas ./hfe_gwas --gene HFE --max-p 5e-8
+```
+
+```text
+GWAS pass withheld p_value_num on 7 association(s) whose p-value the Catalog reports below float64's range (it publishes 0.0); the verbatim p_value string is kept and the associations are recorded in full.
+  Associations that name a bare position carry no rsID link and cannot be drawn by gene: the gene reading runs through rsIDs.
+  17 association(s) above --max-p 5e-08 drafted nothing.
+  17 stub(s) carry the placeholder in genotype, state and conclusion. An association says an allele goes with a trait, never what a genotype means for a person, so those cells are yours to write before the module compiles.
+  The gwas pass recorded every association of each handed rsID, as a module-wide run would: other traits and associations above --max-p included.
+added 17 stub(s), 0 already in variants.csv, from 429 association(s) (gwas_catalog_2026-11-19)
+gwas: 429 row(s) for 17 variant(s), 0 with no association: hfe_gwas/gwas_effects.csv
+```
+
+A stub is identity only: `rsid` and `gene`, with the placeholder in `genotype`, `state` and
+`conclusion`, so the module cannot compile until a person has written what each genotype means. The first
+rows of the drafted `variants.csv`, columns `rsid` to `gene` (the file has more on either side):
+
+```text
+rsid,chrom,start,ref,alts,genotype,weight,state,conclusion,negatives,priority,gene
+rs12346,,,,,<<REPLACE>>,,<<REPLACE>>,<<REPLACE>>,,,HFE
+rs707889,,,,,<<REPLACE>>,,<<REPLACE>>,<<REPLACE>>,,,HFE
+```
+
+`--max-p` decides which variants are drafted, never which effects are recorded: the pass writes every
+association of each drafted rsID. A trait is matched exactly, with no ontology hierarchy, and a trait
+stub names a gene only where the variant lies inside exactly one. `--dry-run` reports the counts and
+writes nothing; on a scaffolded module:
+
+```bash
+just-dna-enricher draft-gwas ./ferritin --trait EFO_0004459 --max-p 5e-8 --dry-run
+```
+
+```text
+  EFO_0004459 was matched exactly. The lane holds no ontology hierarchy, so associations naming a child term were not included.
+  18 association(s) name no rsID link and drafted nothing.
+  36 association(s) above --max-p 5e-08 drafted nothing.
+  30 stub(s) leave gene empty: the variant lies inside no single gene by Ensembl's mapping: rs217181, rs411988, rs651007, rs708686, rs744653 and 25 more
+  62 stub(s) would carry the placeholder in genotype, state and conclusion. An association says an allele goes with a trait, never what a genotype means for a person, so those cells are yours to write before the module compiles.
+would add 62 stub(s), 0 already in variants.csv, from 140 association(s) (gwas_catalog_2026-11-19)
+```
+
+A run that would add more than `--max-variants` stubs (200 by default) refuses before writing anything.
+One known issue: `--include-flank` also draws intergenic variants whose closest gene is the one named,
+and writes that nearest gene into the same `gene` cell an in-gene stub fills, so review the `gene` cell
+of stubs drafted with it ([known issues](INTEGRATION_0_14.md#4-known-issues), RM704). The rest of the
+drafter's rules are in
+[ENRICHER § Starting a module from a gene or a trait](ENRICHER.md#starting-a-module-from-a-gene-or-a-trait-gwas_draftpy--draft-gwas-014-rm608).
+
 ## Bring in a published score
 
 The [CAD metaPRS example](REFERENCE_EXAMPLES.md#15-a-published-prediction-model) carries Lu et al.’s score twice.
@@ -387,8 +486,8 @@ you want to bind a particular PGS accession and retain the base against which to
 
 ### From a paper’s supplement
 
-The supplement route drafts an additive (identity) score; a class model such as HIrisPlex's has no drafter and is
-written by hand. Start with a local copy of the paper’s table. The example used the operator's own transcription of Table S3 (not shipped; a 40-row
+The supplement route drafts an additive score or a [wide class model](ENRICHER.md#drafting-a-papers-supplementary-model-terms-012)
+such as HIrisPlex’s, with one coefficient column per non-reference class. Start with a local copy of the paper’s table. The example used the operator's own transcription of Table S3 (not shipped; a 40-row
 slice of it is the test fixture `enricher/tests/fixtures/prs_supplement/metaprs_weights.tsv`) with a coefficient
 header named `metaprs_weight`. This command appends the terms, their identity outcome and the paper’s licence row.
 Add `--dry-run` to preview or `--offline` to use only local placements.
@@ -401,7 +500,7 @@ just-dna-enricher draft-model-terms reference_examples/metaprs_cad --file metapr
 ```
 
 ```text
-540 rows read; 510 terms added
+540 rows read; 510 terms added; 0 packed cells
 forward 335 (including 0 no_witness), flipped 0, stubbed 175, refused 0, zero dropped 30
 zero coefficients dropped: 30 (rs6537746, rs1689800, rs312949, rs9854454, rs12493885 and 25 more)
 prs_supplement_palindromic: 57 (rs12027135, rs10890238, rs984222, rs11810571, rs9309245 and 52 more) (stub)
@@ -433,7 +532,7 @@ just-dna-enricher draft-model-terms ./metaprs --file metaprs_weights.tsv \
 ```
 
 ```text
-40 rows read; 0 terms added
+40 rows read; 0 terms added; 0 packed cells
 already_present: 38
 forward 0 (including 0 no_witness), flipped 0, stubbed 38, refused 0, zero dropped 2
 …
@@ -444,7 +543,7 @@ in the table. With one coefficient changed in the file (rs36096196, 0.0392 to 0.
 matched, left as it is, and listed with both values:
 
 ```text
-40 rows read; 0 terms would be added
+40 rows read; 0 terms would be added; 0 packed cells
 already_present: 37
 differs: 1 (('metaprs_cad_supplement', '', 'rs36096196', '', '', ''): differs — coefficient: authored '0.0392' vs source 0.04 (left unchanged))
 …
@@ -498,6 +597,35 @@ The file calls its weight `metaPRS`. The pass uses the additive `effect_weight` 
 you can review it. The position-match flag was absent, hence the unknown count. The offline run cannot
 verify the upstream file. A full `--rederive` asks the Catalog again. For an academic-use score, pass
 `--use non-commercial` when that describes your use. See the [Catalog materializer](ENRICHER.md#materialize-a-bound-pgs-model-with-enrich-rm542-012).
+
+#### Use a local scoring file
+
+For an offline trial from the repository root, use the recorded GRCh38 gzip for PGS000001.
+This creates a temporary spec, reads the file, then repeats the import over the stored table.
+
+```bash
+spec=$(mktemp -d)
+cp reference_examples/pleiotropy_tradeoff/module_spec.yaml "$spec/"
+printf 'pgs_id,model\nPGS000001,breast_cancer\n' > "$spec/pgs.csv"
+score=enricher/tests/fixtures/pgs/PGS000001_hmPOS_GRCh38.txt.gz
+uv run just-dna-enricher enrich "$spec" --offline --pgs-file "$score" --max-score-terms 100
+uv run just-dna-enricher enrich "$spec" --offline --pgs-file "$score" --rederive
+uv run just-dna-enricher frequencies "$spec" --offline --max-frequency-terms 0
+```
+
+The scoring file's name must match the binding and build. A directory of such files
+also works. A neighbouring `.md5` is checked when present. With a stored score,
+supply `--rederive` to replace its terms. The same options work on `enrich-and-compile`.
+The score limit rejects an oversized score whole. The frequency limit counts only model
+terms needing gnomAD work. On `enrich-and-compile`, use `--max-frequency-terms` only with
+`--frequencies`. The pass checks the limit after enrichment and before its first request.
+The last command skips online lookups because it runs offline.
+
+Without a file, the next materialization tries the local `pgs` lane
+(`JUST_DNA_PGS_CACHE`), then EBI, then the dated just-prs mirror during an outage.
+Offline stops after the local lane. To refresh upstream, use `--rederive` online without
+`--pgs-file`. Check the `scoring_digest` record for the source and the score's licence
+row for its terms. The mirror's licence does not grant rights to an individual score.
 
 ## 3. Caches and snapshots
 
@@ -720,8 +848,16 @@ rows: 2  fully_resolved: True  sources: ['cache']
 …
 ```
 
-It writes the same table as above. Pointed at an empty directory instead, the same run places neither rsID
-(`rows: 0  fully_resolved: False`, `unresolved: ['rs2152382691', 'rs332']`), since the run asks no other copy.
+It writes the same table as above. Pointed at an empty directory instead, the same run on a fresh
+copy of the module places neither rsID, since the run asks no other copy of the history lane.
+
+```text
+enriched: history_demo/resolution.csv
+rows: 0  fully_resolved: False  sources: []
+  unresolved: 2 (rs2152382691, rs332)
+…
+```
+
 [ENRICHER.md § Identifier currency](ENRICHER.md#identifier-currency-identifierspy-online) has the order
 in which a path is chosen.
 
@@ -955,10 +1091,55 @@ papers on a position node that no allele node claims: 4604
 allele-level questions answered position-level: rs10455872, rs2802292
 ```
 
+## Calling it from Python: what 0.14 added
+
+**GTEx v8 eQTLs** (RM555). `gtex_eqtl.lookup_eqtl` asks the `gtex_eqtl` lane whether one placed GRCh38
+allele is an eQTL. It has no CLI command (`gtex-eqtl` has only `build`). The lane is pulled with `cache pull --only gtex_eqtl` (about
+900 MB) or built with `gtex-eqtl build`, and the function takes its directory:
+
+```python
+from pathlib import Path
+
+from just_dna_enricher.gtex_eqtl import lookup_eqtl
+
+lane = Path("gtex_eqtl")
+# HFE C282Y (rs1800562), GRCh38 6:26092913 G>A
+answer = lookup_eqtl(lane, chrom="6", start=26092913, ref="G", alt="A")
+print(answer.state, answer.release, answer.tested_pairs, len(answer.significant), answer.effect_allele)
+for effect in answer.significant[:3]:
+    print(" ", effect.tissue, effect.gene_symbol, effect.slope, effect.pval_nominal)
+
+hfe = lookup_eqtl(lane, chrom="6", start=26092913, ref="G", alt="A", gene_id="ENSG00000010704")
+print(hfe.state, hfe.tested_pairs)
+
+unlisted = lookup_eqtl(lane, chrom="6", start=26092913, ref="G", alt="T")
+print(unlisted.state, unlisted.tested_pairs)
+```
+
+```text
+significant gtex_v8 2089 45 A
+  Adipose_Subcutaneous U91328.19 -0.875524 1.93883e-24
+  Adipose_Visceral_Omentum U91328.19 -0.866904 6.39046e-16
+  Adrenal_Gland U91328.22 -0.559487 4.2443e-05
+tested_null 49
+untested 0
+```
+
+The three answers are the three states. `significant`: some (gene, tissue) pair in scope is a GTEx
+significant pair, and the answer carries those rows. Here the 45 rows name five nearby genes
+(`U91328.19`, `U91328.22`, `TRIM38`, `SLC17A4`, `BTN2A3P`) and never HFE. `tested_null`: narrowed to HFE's Ensembl id, the variant was tested against HFE in all 49
+tissues and no pair was significant. `untested`: GTEx never tested that allele, which is a different
+answer from tested and null. `tested_pairs` is a count, never a row per null. Every slope is on
+`effect_allele` (GTEx's ALT), so orient it to your row's effect allele before reading a direction. The
+scope narrows by `gene_id` (an Ensembl id; a symbol is refused, since GTEx repeats symbols) or `tissue`.
+A lane that cannot be read raises `GtexEqtlReferenceError`, never `untested`. GTEx v8 is not the
+newest GTEx data, and an eQTL is a measured association, not a cause
+([ENRICHER § GTEx v8](ENRICHER.md#gtex-v8-single-tissue-cis-eqtls-gtex_eqtl_buildpy--gtex_eqtlpy--rm555)).
+
 ## Calling it from Python: what 0.13 added
 
 A host that runs the enricher in-process, rather than through the CLI, has these new surfaces. Each is described
-in the reference, and [Integrating 0.13](INTEGRATION_0_13.md#built-surfaces-a-consumer-calls) says what a caller
+in the reference, and [Integrating 0.13](history/INTEGRATION_0_13.md#built-surfaces-a-consumer-calls) says what a caller
 changes:
 
 - `caches.verify_lanes(names, repair=False)`, the call behind `cache verify`, and

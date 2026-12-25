@@ -70,8 +70,9 @@ looks the name up, not the package.
   `pydantic` + `cryptography` by charter. **It does not fold `defaults:`** — that is per row and is
   `spec_tables` below; the pairing is `load_spec` for the yaml's blocks, `spec_tables` for the rows.
 - **`spec_tables(spec_dir) -> tuple[dict[str, list[BaseModel]], str]`** — the parsed, **defaults-folded**
-  rows `content_signature` hashes, plus the declared build. `content_signature` is exactly this plus the
-  hash, so anything finer than a whole-module digest — per-table, per-row, *what moved between two
+  rows `content_signature` hashes, plus the declared build. To reproduce the digest with the format
+  helper, also pass `species=load_spec(spec_dir / "module_spec.yaml").species` (0.14, RM652).
+  Anything finer than a whole-module digest — per-table, per-row, *what moved between two
   versions* — builds on these rows instead of restating the roster and the fold (S53). Same
   `ValueError`-on-invalid-CSV contract. **The fold is why this returns the finished mapping rather than
   exporting the pieces:** a caller hashing `load_csv_rows` output directly gets a *different* digest for
@@ -126,10 +127,12 @@ looks the name up, not the package.
   binning kinds only, because a caller asking for those is asking about thresholds rather than about
   the citations a module makes.
 
-`models.py`: **`ValidationResult`** (`valid`, `errors`, `warnings`, `info`, `stats`) — the `.stats` key
+`models.py`: **`ValidationResult`** (`valid`, `errors`, `errors_summary`, `warnings`, `info`, `stats`) — the `.stats` key
 contract is `variant_count`/`unique_rsids`/`gene_count`/`genes`/`categories`/`study_count`/
 `clinvar_count`/`pathogenic_count`/`benign_count`/`clin_sig_counts`/`clin_sig_variant_counts`/`module_name`. **`CompilationResult`** (`success`,
-`output_dir`, `errors`, `warnings`, `stats`, `manifest` — the emitted `ModuleManifest`, `None` on failure).
+`output_dir`, `errors`, `errors_summary`, `warnings`, `stats`, `manifest` — the emitted `ModuleManifest`, `None` on failure).
+`errors_summary` counts `errors` by code on all three result types, `ClosureResult` included (RM378,
+[Error codes](#error-codes-014-rm378)).
 
 ## What the compiler can and cannot validate
 
@@ -355,7 +358,7 @@ sequence, no network and no provisioned asset:
   points at `just-dna-enricher hint recover` — that is the whole diagnosis, and it costs a dict lookup.
 - **a contig only one build names.** The 25 primary contigs are spelled identically in both builds, so
   this is entirely about unplaced scaffolds: `GL000209.1` is GRCh37's and `KI270728.1` is GRCh38's.
-  `variants.csv` refuses either at the model (its `chrom` vocabulary is 1-22/X/Y/MT and always was —
+  `variants.csv` refuses either at the model (neither scaffold belongs to the assembly contig vocabulary —
   what 0.6 added there is that the *rejection* names the build); this reaches `studies.csv`, the PGx
   tables, `heteroplasmy.csv` and the injected `resolution.csv`, none of which validate the contig.
 
@@ -1390,6 +1393,12 @@ Four rules, and the last two are what separate it from the naive repair:
   `variant_key` and `authored_ident` at load, from the authored columns only, so filling cannot re-key
   a row.
 
+Since 0.14 (RM673), `just_dna_compiler.compiler.positional.unplaced_mirrored_genotypes(pharm_rows, resolution_rows, genome_build)`
+previews the fill on copies of the `PharmVariantRow` objects. Pass the module's asserted
+`ResolutionRow` objects in file order. The function normalizes and indexes their keys and
+returns the `unplaced_mirrored_genotype` `CodedWarning` or `None`. It leaves both inputs
+unchanged. Off GRCh38 the compiler skips the fill and the preview returns `None`.
+
 `PositionalFill.mirrored` records the rows filled by the witness. Validation and compilation
 report one finding per affected table, with the total and examples naming the site and spellings.
 For a pharm or haplotype row the filled REF and ALTs also select the recorded `vrs_id` and
@@ -1888,11 +1897,11 @@ a column (unstated is not different), the maximal ones under this order win:
 Equal ranks are incomparable. One distinct value among the winners fills the column; two or more
 withhold it and name it in `withheld`.
 
-**What the compile writes.** Both parquets whenever the module carries `meta.csv`, after the overlay in
+**What the compile writes.** Both ordinary parquets whenever the module carries `meta.csv`, after the overlay in
 `ARTIFACT_PARQUETS`; neither is a lead table, and `meta.csv` alone does not satisfy "a module must carry
 at least one recognized table".
 
-- `meta.parquet`: one row per authored row, in authored order. Every authored cell verbatim (what
+- `meta.parquet`: one row per ordinary or scored row, in authored order. Every authored cell verbatim (what
   `reverse` writes back), the stamped `members_key`, `match_count`, `matches` (a list of
   `{member, table, key}` structs, `key` in the table's `_KEY_FIELDS` order), `replaces` (true on a row of
   two or more members stating a finding: a matching combination replaces the findings of exactly the
@@ -1906,6 +1915,25 @@ at least one recognized table".
   states, so a consumer's lookup has one answer: per axis it takes its own value where the target has
   rows for it and `none` otherwise, and with a `male` row and an `azathioprine` row the
   `(male, azathioprine)` row exists and holds both. No row for the pair means no row applies.
+
+- `meta_rules.parquet` (`META_RULES_PARQUET`, 0.14) exists only for rows stating
+  `rule_set` or `min_count`. `meta_frame(rules=True)` writes those rows in authored order with
+  the same match structs, the rule columns and their zero-based `authored_row` in the entire CSV.
+  A rule never contributes facts or row numbers to either ordinary file. A count uses the union
+  of authored variant keys before resolution. Two members can match one variant, and one rsID
+  can expand to several loci, without adding another vote.
+  For `phase=trans`, `MetaBuild.counted_alleles` supplies the list parallel to `matches`.
+  The compiler looks up the authored variant key through `resolution.usable_loci`
+  before expansion, when an rsID still identifies all its placements. It compares
+  the genotype with the reference of the compatible placements.
+  A single non-reference allele is the target. A missing reference, two non-reference
+  alleles or opposite readings of an insertion and deletion leave it null. Read the
+  allele even for a homozygote when the listed row is heterozygous. One variant can
+  meet this condition on both copies, so the distinct-count warning does not apply.
+
+A scored model stating `call_floor` adds that column to `meta.parquet`. Blank cells stay
+null. Without a stated floor the ordinary schema stays unchanged. Both commands call
+`build_meta` with the mode, resolution placements and build before any output is written.
 
 **`tradeoff` (RM327), computed and never authored.** A nullable boolean, `true` or null and never
 `false`. A per-trait judgement is a one-member row with `trait_efo_id` and a `direction`; the verdict is
@@ -1925,9 +1953,12 @@ only. A `mediator` row counts (its direction is still a benefit or a harm);
 list of the traits an allele touches, so one sign alone is null. The name is refused on every authored
 table with its own reason (`vocab.MISPLACED_COLUMN_REASONS`).
 
-**The manifest** records every member's match count as `meta_selectors` (`{row, selector, matches}`,
-in authored order) and the module's `tier_scale`. `reverse` writes `meta.csv` back from `meta.parquet`
-(the derived columns fall away) and `tier_scale` back from the manifest.
+**The manifest** records each `meta.parquet` member's match count as `meta_selectors`
+(`{row, selector, matches}`, in authored order) and the module's `tier_scale`.
+Like `meta_rows`, `row` indexes the compact ordinary file from zero. Rules contribute no
+entries. Their own `matches` in `meta_rules.parquet` identify each member. `reverse` writes `meta.csv` back from `meta.parquet`
+and `meta_rules.parquet` when present (fill the unoccupied positions with ordinary rows
+in order, then drop the derived columns) and `tier_scale` back from the manifest.
 
 **Refusals and findings.** The grammar's refusals are the model's (SCHEMAS). Three need the module and
 run in `validate` and `compile` alike: a `tier` in a module with no `tier_scale` (refused);
@@ -2105,7 +2136,8 @@ A bare parquet directory, an older manifest or an explicit change of build suppl
 - **Recovered from `manifest.json` (RM241): every spec field the artifact carries.**
   `REVERSE_RECONSTRUCTED` in `compiler/reverse.py` lists them — the `module:` block's display fields
   (`manifest.display`), `version` (`identity`, pre-coercion spelling first, RM103), `genome_build`,
-  the defaults' `curator`/`method`, `license`, `weighting`, `authorship`, `authority_precedence` and
+  `species` and `species_name` when stated, the defaults' `curator`/`method`, `license`, `weighting`,
+  `authorship`, `authority_precedence` and
   `panel` — and `REVERSE_EXCLUDED` names the rest with a reason, under a test that walks the spec
   models and asserts the two sets cover every field. The README, logo, `provenance.json` and every
   shipped log (`reverse.shipped_files`, RM364 for the last two) are copied byte for byte after a hash
@@ -2155,16 +2187,17 @@ A bare parquet directory, an older manifest or an explicit change of build suppl
 ```
 weights  annotations  studies                                    ← the SNP core
 activity_phenotype  copynumbers  repeat_alleles  heteroplasmy
-haplotypes  allele_function  diplotypes  pgs  pharm_variants  model_terms   ← the table kinds
+haplotypes  allele_function  diplotypes  pgs  pharm_variants  model_terms
+haplotype_open_positions                                          ← the table kinds (open positions: 0.14)
 frequencies  gene_metrics  literature  gene_validity
-clinical_assertions  gwas_effects
+clinical_assertions  gwas_effects  gwas_summary_stats
 clin_sig_concordance  clin_sig_authority_calls  expression_effects
 locus_to_gene  colocalisations  consequences  ld_pairs             ← the derived-fact sidecars (the Open Targets three and ld_pairs: 0.8)
 catalog_score_terms                                               ← harmonized Catalog base
 sources                                                           ← the licence table
 analytic_score_references                                         ← full-score HWE summaries
 overrides                                                         ← the authored overlay (0.7)
-meta  meta_resolved                                               ← the meta-table (0.8); not lead tables
+meta  meta_resolved  meta_rules                                   ← the meta-table (0.8; meta_rules 0.14); not lead tables
 model_organisms                                                   ← the model-organism table (0.8, RM335); not a lead table
 score_references  authored_score_references                       ← usable distributions and the authored copy when withholding
 ```
@@ -2177,7 +2210,7 @@ late it sits in the tuple. What the position does govern is the order a consumer
 listing, not the hash; what keeps an already-published digest still is that the module has no such
 file at all.
 
-Thirty-five names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
+Thirty-eight names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
 per table kind — which is the publisher's *is this a module* rule and what discovery probes.
 
 **The per-parquet column lists are deliberately not reproduced here.** They are derivable from the
@@ -2195,9 +2228,9 @@ including which columns the compiler stamps rather than reads, is in
   has to agree with it**: `just_dna_enricher.upload` derives its allow-patterns from this tuple, after a
   hand-kept copy covering three of the sixteen names silently dropped the rest at upload (S35/RM89).
   `LEAD_PARQUETS` beside it names the parquets that carry a module's own annotation rows, including
-  `model_terms.parquet` since 0.12. Discovery and the publisher use this roster to identify a module.
+  `model_terms.parquet` since 0.12 and `haplotype_open_positions.parquet` since 0.14 (RM669). Discovery and the publisher use this roster to identify a module.
 - **`_INPUT_FILES`** (feed `manifest.inputs`, raw-bytes hashed): `module_spec.yaml` + `variants.csv` +
-  `studies.csv` + the 10 table-kind CSVs + `overrides.csv` (0.7 — every row of it is written by a
+  `studies.csv` + the 11 table-kind CSVs + `overrides.csv` (0.7 — every row of it is written by a
   human, which is what puts it here) + `meta.csv` and `model_organisms.csv` (0.8) + `score_references.csv` (0.12) — the authored
   surface, and the reason only the *other* files gained a second legal name and location in 0.6. **`resolution.csv` is deliberately NOT here** (nor in
   `ARTIFACT_PARQUETS`) — it is a multi-producer artifact hashed only by the normalized `resolution_signature`
@@ -2268,6 +2301,50 @@ the concrete form of the standing rule: never derive an emitted row or a manifes
 
 ## Warning texts a consumer keys on
 
+### Species and assembly (0.14, RM652 and RM666)
+
+Validate and compile use the same checks before creating the output directory. The format
+matches the stored `genome_build` exactly, including the default `GRCh38`. Knowing a build's
+species does not extend resolution beyond GRCh38. The scaffold writes both `species: 9606`
+and `genome_build: GRCh38`. Change both for another organism.
+
+The row validator accepts the union of [known contigs](SCHEMAS.md#module-species-014-rm652).
+Validate and compile check the authored and resolved `variants.csv` rows against the module's
+assembly. On human and unlisted builds each authored contig refusal identifies the line and original cell,
+for example `variants.csv line 2 [chrom]: Value error, chrom must be one of 1-22, X, Y, MT, got: 'chr30'`.
+The message explains accepted prefixes and excluded sequences. A contig outside every
+assembly also prompts the author to check `genome_build`. A known animal assembly gives
+its name, for example `chrom must be a contig of 'ARS-UCD2.0', got: '30'`. Other tables
+use the same contig spellings and keep their existing acceptance rules. A coordinate supplied
+by resolution has no authored `chrom` cell, so its refusal names the stored contig, then
+`The contig was filled by resolution.csv (e.g. rs…)` with up to five of the subjects placed there
+and the remedy, re-deriving `resolution.csv` for the module's build.
+
+`compiler.load.surplus_cells(raw_row)` returns the nonblank cells past the CSV header
+in input order. When it finds any, the loader reports a shifted or extra column.
+The contig check skips that row because the cell under `chrom` may belong to another column.
+
+On a build other than GRCh38, `restamp_for_build(variants, genome_build, *, species=None)`
+counts each coordinate-keyed row for `non_grch38_variant_keys`, even when its key already
+had that form. Validate, compile and `load_spec_variants` pass the stated species. For a stated non-human species
+the warning keeps “build-relative” and omits the advice to publish GRCh38 coordinates
+for joins to gnomAD, ClinVar or ClinGen.
+
+Two alleles on MT trigger `contig_ploidy_mismatch` for every species. On a non-human Y,
+the compiler reports `contig_ploidy_undecidable` because the format lacks the build’s
+pseudoautosomal table and cannot tell whether two alleles are valid at that position.
+
+| Finding | Pinned fragment | Effect in both modes |
+|---|---|---|
+| `missing_species` | “missing species” and “If the module was closed, run 'close' again after the edit.” | Suggest a line such as `species: 9615` for CanFam3.1. For an unknown build ask for the organism’s NCBI taxon id without suggesting a number. Only a known human build adds “A module published before 0.14 needs no edit because it already reads as human.” |
+| `contig_ploidy_undecidable` on a non-human Y | “whether two alleles are valid here could not be decided.” | Withhold a ploidy verdict when the build lacks a pseudoautosomal table. Omit the human PAR1/PAR2 advice. |
+| `missing_genome_build` | “missing genome_build” | Suggest `genome_build: GRCh38` for human or unstated species. |
+| Missing assembly for a stated non-human species | “no genome_build” and “State the assembly” | Refuse before reading coordinates against the human default, also when another key of the yaml was refused. List every known assembly for the stated taxon, when any are known. |
+| Conflicting label | “disagrees with species” | Refuse a `species_name` known to name another taxon. Give both ids. The rows are still loaded on the build the file states, so a dog module gets no per-row contig refusal beside it. |
+| `unknown_genome_build` | “unknown genome_build” | Warn once with the count and every known spelling, even with a stated species. A case-only match comes first as “did you mean” advice. A real unlisted assembly can still compile under `strict`. |
+| Conflicting taxon | “disagrees with genome_build” | Refuse a stated `species` that differs from the assembly's taxon. The message gives both ids. |
+| Label alone | “species_name requires species” | Refuse at load. A build inference cannot supply the author's missing id. |
+
 ### Scored models (0.12, RM542)
 
 | Code | Pinned fragment | Meaning in both modes |
@@ -2320,7 +2397,7 @@ each is on this side:
 
 | Code | Why no authored edit clears it |
 |---|---|
-| `non_grch38_variant_keys` | VRS allele identity is GRCh38-only, so a non-GRCh38 module is coordinate-keyed |
+| `non_grch38_variant_keys` | VRS allele identity is GRCh38-only. On other builds each authored variant row without an rsID uses a build-relative coordinate key. |
 | `resolution_skipped_cross_build` | resolution and the positional fill are GRCh38-bound (RM15) |
 | `contig_ploidy_undecidable` | the build carries no pseudoautosomal table here, so ploidy cannot be decided |
 | `rsid_expanded_to_multiple_loci` | the source maps one rsID onto several loci and the resolver emits multiple rows |
@@ -2353,10 +2430,10 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **spec directory / `module_spec.yaml`** — `table_file_misplaced`, `table_file_near_miss`,
   `sidecar_spelling_deprecated`, `module_version_coerced`, `panel_block_deprecated`,
   `panel_unmatched_not_requested`, `panel_unmatched_has_rows`, `log_file_not_shipped`
-- **coordinates and the build** — `non_grch38_variant_keys`, `contig_ploidy_undecidable`,
+- **coordinates and the build** — `missing_species`, `missing_genome_build`, `unknown_genome_build`, `non_grch38_variant_keys`, `contig_ploidy_undecidable`,
   `contig_ploidy_mismatch`
 - **resolution** — `resolution_disabled`, `resolution_not_injected`, `resolution_skipped_cross_build`,
-  `positional_identity_contradicted`, `positional_rows_unjoinable`, `rsid_unresolved`,
+  `positional_identity_contradicted`, `positional_rows_unjoinable`, `unplaced_mirrored_genotype`, `rsid_unresolved`,
   `rsid_without_resolution_label`, `rsid_expanded_to_multiple_loci`, `rsid_genotype_reads_as_two_events`, `rsid_ambiguous`,
   `rsid_ambiguous_one_variant`,
   `rsid_coordinate_disagrees`, `rsid_placements_disagree`, `locus_hosting_undecidable`,
@@ -2386,7 +2463,22 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **the overlay** — `overlay_update_unmatched`, `overlay_update_target_unreachable`,
   `overlay_answer_vindicated`, `overlay_targets_missing_table`, `overlay_rows_suppressed`
 - **the meta-table** (0.8) — `meta_selector_matches_nothing`, `meta_member_allele_ambiguous`,
-  `meta_member_drug_disagrees`
+  `meta_member_drug_disagrees`, `meta_count_unreachable` (0.14). The last says
+  `min_count=K exceeds the N distinct matched variant(s). This rule can never hold.`
+  Strict mode refuses with the same words. Both commands also refuse these authoring errors.
+
+  - `rule_rank requires rule_set`, `otherwise requires rule_set`, `rule_set requires rule_rank`,
+    `rule_set requires phenotype`. Rank starts at 1 and count at 2.
+  - `a scored row cannot state` names the rule column. `min_count requires variants members only`.
+  - `rule_set` followed by the handle and `disagrees on sex`, `disagrees on drug` or
+    `disagrees on otherwise`. An empty fallback can share a set with a stated one.
+  - `phase must be one of ['trans']`, `phase requires min_count=2`,
+    `phase requires one gene across all matches`, `phase cannot hold on MT` or
+    `phase cannot hold on Y outside PAR`.
+  - `call_floor requires multinomial_logit`, `call_floor must be within [0, 1]` or
+    `disagrees on call_floor` for two different numbers on one model, or a number on some of its
+    outcome rows and a blank on others.
+
 - **keys** (0.12) — `duplicate_row_by_spelling`
 - **verification and closure** — `verification_two_copies`, `verification_unreadable`,
   `verification_stale`, `verification_findings_recorded`, `module_not_closed`,
@@ -2480,6 +2572,8 @@ or the deprecated `sources.csv`, even under `derived/`.
 without phase — same unphased genotype, different conclusions” and “must withhold rather than
 pick one”. The last clause now reads “a phased consumer resolves it where the sites share one
 phase set”. The [consumer checks the calls](CONSUMING.md#choosing-between-diplotypes).
+The same code carries a second sentence for pairs naming a haplotype with open positions (RM266,
+below): “Phase may not settle it, since a base the definition leaves open can give either reading”.
 
 **A missing haplotype reference (RM593, 0.13).** After positional fill, `validate` and `compile`
 warn once per gene and reason with `haplotype_site_without_ref`, even under `strict`. The text says
@@ -2504,6 +2598,76 @@ the base empty because it belongs to the other anchor. A missing usable row, no 
 and an identity conflict each have their own wording. A site is the compiled chromosome and
 position, with the rsID shown when available. An incomplete coordinate falls back to the rsID.
 
+**Diplotype coverage (RM594, 0.14).** The compiler uses those same sites after the fill
+to compute `manifest.compilation.diplotype_pairs`. It also counts when no fill ran.
+Each gene's `total` counts a pair once however many recommendations it carries.
+For `placeable`, both names need definitions and both must list every site with a null
+`ref` to be placeable from the artifact alone. A caller reading REF from a VCF can place
+more. An undefined `*1` gets no special treatment. Without `diplotypes.csv` the compiler
+omits the field. Reverse writes no counts into the spec. Recompiling the restored tables
+recomputes them, and `reconstructed_projection` compares the counts across laps, using
+`None` when the field is absent.
+
+**Confusable diplotype pairs, as data (RM266, 0.14).** The two phase warnings above are now
+written from one computation, `table_checks._diplotype_ambiguities`, which `validate` and `compile`
+both call after the fill. The compile also publishes it as
+`manifest.compilation.diplotype_ambiguities`: per normalized gene, every group whose rows disagree,
+listed whole. `identical` is a group the warning `diplotype_definitions_identical` counts. `phase`
+is a group `diplotype_phase_ambiguous` counts, with every pair in it, including the ones the warning
+leaves out because another pair has the same definition. So each gene's count of groups per kind
+equals the count its warning states. Pairs are spelled as the warning spells them. Genes, groups
+(by kind, then pairs) and the pairs inside a `phase` or `identical` group are sorted. A gene with no
+group and no open haplotype has no entry. The field is empty when nothing was found and absent
+without `diplotypes.csv`. Reverse writes none of it, and `reconstructed_projection` compares it
+across laps like the pair counts.
+
+The third kind, `open`, is for RM669's open positions: bases a star allele's definition leaves
+open. A pair naming a haplotype with an open position leaves the `phase` and `identical` groups.
+Two pairs fit when, at every site, some choice of allowed bases gives both the same two alleles,
+the homologs meeting either way round. The check never lists every choice. Pairs are bucketed by
+their unphased genotype at the sites no haplotype of the gene leaves open and compared site by
+site inside a bucket. The relation is not transitive, so an `open` group names one pair first,
+which has the open position, and then every pair that fits it. A link between two open pairs is
+listed once, under the first in sorted order. Two pairs are listed only when they state different
+claims for a context both carry (`trait_efo_id`, `drug`, `clinical_context`): one pair's rows for two
+drugs differ by design. An allowed base equal to the site's reference reads as
+an unmentioned site, at the open sites and in the buckets alike. A site both defined and open
+for one haplotype, which RM669 refuses, allows the defined base too. Where no row states the reference, an open set can't rule out the reference an
+unmentioned haplotype carries, so the check counts it as a fit. At most `OPEN_PAIR_LIMIT` (5,000)
+pairs, each group's first included, are listed for one gene. Over that none is, and the gene's
+`open_complete` is false. It is true when the list is whole and absent when no haplotype the gene's
+diplotypes name has an open position. The warning for this kind is a sentence of its own under
+`diplotype_phase_ambiguous`, and it carries `OPEN_POSITIONS_PHRASE`: “Phase may not settle it, since
+a base the definition leaves open can give either reading”. Its examples read `*2/*3 fits *1/*4`. Over the
+limit it says the groups “would list more than 5000 pairs, so none is listed”. The open positions are
+`haplotype_open_positions.csv`'s rows after the fill, a refused row left out, read through
+`table_checks.open_positions` by one helper both commands call, so the pre-flight and the compile publish
+the same sentences; a pre-flight whose open table did not load whole publishes none, as for
+`haplotypes.csv`. An open row is placed on a haplotype row's site when the two share any
+`site_keys` key (an rsID, or the folded contig with `start`), the rule `OpenSite.names` states, and finds
+its haplotype by RM669's keys: the name through `keys.key_text`, the gene through `keys.key_compared`, a
+gene-less row reaching that name in every gene. One no haplotype row names is a site of its own. Its
+reference base is the open row's `ref`, else a haplotype row's at that site. A module without the table
+gets the warnings byte for byte as they were before RM266.
+
+**Open positions (RM669, 0.14).** `haplotype_open_positions.csv` is a table kind, so the positional fill,
+the parquet and `reverse` treat it as they treat `haplotypes.csv` (it is filled from `resolution.csv`, and its
+reversed CSV gives the authored identity back). `validate` checks it against `haplotypes.csv` after the fill,
+and `compile` inherits the check through its pre-flight (`check_paths.PREFLIGHT_ONLY`,
+`_cross_validate_open_positions`): it refuses a position both defining and open for one haplotype, and one
+position opened twice for one haplotype under two stamped keys (an rsID on one row and the coordinate on the
+other, or a coordinate with and without `ref`), which the table's own key cannot see and which would leave
+row order to pick the `open` groups (`duplicate_row_key`, “name a position another row already opens”); it warns
+under `star_allele_undefined` about a haplotype given open positions that `haplotypes.csv` does not define,
+only when that table has rows. Neither runs while either table failed to load whole. For a reader of the
+loaded rows, `table_checks.open_positions(rows)` gives `(gene, name)` (the `table_checks.HaplotypeKey` type)
+→ one `table_checks.OpenSite` per position, holding its `keys` (`table_checks.site_keys(row)`: its rsID and
+its contig with `start`, each when stated), its `allowed` bases as `keys.KeyAllele` and its `ref` (stated or
+filled, else `None`, never part of `keys`); `OpenSite.names(row)` says whether a defining row names that
+position. RM266's `diplotype_ambiguities` is that reader (above). `table_checks.open_position_conflict(opened, defining)` is the refusal's
+rule: same name, genes not differing when both are stated, a shared site key, and a single-base defining
+event (an indel anchored at the position is another `variant_key`).
+
 **Missing or empty resolution table (RM590).** When resolution runs without an injected cache
 and a variant needs a position, `validate` and `compile` report `resolution_not_injected` once
 if the active table is empty. With no file the warning still begins “No resolution.csv and no
@@ -2521,6 +2685,7 @@ At a mirrored site the code for a sentence depends on what it reports (RM460, 0.
 | `rsid_genotype_reads_as_two_events` | “opposite events spelled with the same strings” when narrowed to the witnessed spelling. When both are kept, the sentence says “a second source places both under this rsID”, “placed neither as the same event”, “no second source was asked” or “could not decide whether either is the same event”. |
 | `rsid_genotype_reads_as_two_events` | “which picks that event” when an authored coordinate claims a spelling, whether the rsID row keeps a position or, every spelling claimed, stays unpositioned. |
 | `rsid_genotype_reads_as_two_events` | When genotypes at one site have different fills, the sentence lists each genotype’s outcome in order. For example, “rs1057516393: at 11:108256251, where an insertion and a deletion share allele spellings, C/CT fills C>CT and is not filled on 11:108256251:CT:C because the module authors that coordinate row with the same genotype, which picks that event, CT/CT fills C>CT, CT>C (RM449); CT/CT is filled on both because no second source was asked where either is placed (…). If that row is about one of them, replace it with a row authoring that event's coordinate and re-run the enricher so the table files it; an online run records the witness”. A genotype still filled on both events gets the placement reason the one-genotype sentence gives and the same remedy (RM513). A genotype with no remaining spelling reads “fills no spelling”. |
+| `unplaced_mirrored_genotype` | “unplaced row(s) at mirrored sites” in `pharm_variants.csv` (RM673, 0.14). After the positional fill, the row lacks a coordinate and every allele in its genotype belongs to one pair of strings exchanged by an insertion and a deletion at the same position under its rsID. Each ALT is checked separately. The warning counts rows homozygous for the insertion's reference, rows homozygous for the longer string, heterozygotes and single-allele calls separately, with up to five rsID and genotype pairs and their counts in each group. Only the first group adds “When matched on rsID and genotype, a non-carrier reads as homozygous for the deletion because the insertion's reference homozygote has the same spelling.”, and only a heterozygote adds “The heterozygote reads the same for either event.” Both modes of validation and compilation warn. To place the rows, run `enrich` with the witness lanes and `--rederive`. If they answer `unplaced`, author the event's `chrom`, `start` and `ref` on the `pharm_variants.csv` rows (the compiler fills `alts`), or remove the rows. |
 | `rsid_genotype_reads_as_two_events` | “placed by the second source at a mirrored site” counts positional rows per table. Each example names the row’s allele, the position, the spelling used for the fill and the spelling omitted. |
 | `rsid_no_hosting_locus` | “position remains unset” when every candidate locus contradicts the row's genotype. |
 | `rsid_expanded_to_multiple_loci` | “expanded to” counts the separate finding about actual row expansion. A site narrowed to one locus has only the mirrored-site finding. |
@@ -2584,7 +2749,8 @@ def disagreeing_sites(spec, artifact, *, resolve=True):
 ```
 
 **Population without ancestry (RM557, 0.12).** `population_without_ancestry` says
-“studies.csv rows state population without ancestry”. In both modes, validation and compilation report
+“studies.csv rows state population without ancestry”. A stated non-human species suppresses
+this warning because the codes describe human populations. Otherwise, in both modes, validation and compilation report
 one warning per affected module with the count out of all study rows. It names up to three in file order by
 variant (or `module`) and PMID or DOI. Fill `ancestry` with the 1000 Genomes superpopulation codes the
 paper states and keep any further detail in `population`. A cohort outside all five superpopulations
@@ -2762,7 +2928,15 @@ derived_row_orphan (the Open Targets arm, RM573, the first patch after 0.12.0): 
 variant(s) no table in this module names: {orphans}. `opentargets enrich` neither answers nor removes them, and a run
 leaves the table's release unknown while one is there. Delete them if the variant is gone for good. ({table} is
 locus_to_gene.csv, colocalisations.csv or consequences.csv.)
+
+derived_row_orphan (harmonised GWAS tests, RM609, 0.14): gwas_summary_stats.csv carries statistics for
+{n} identity(ies) no variant in this module carries. First unmatched key: {key}.
+Regenerate the table or restore the variant the row names
 ```
+
+For harmonised tests, `{n}` counts distinct unmatched variant keys. Only the first is shown.
+Check the injected table against the module's keys before expansion. A matching rsID alone cannot
+repair the join. Restore a missing variant or regenerate the table without tests for removed variants.
 
 Every `derived_row_orphan` arm, and `study_variant_orphan`, withholds while a table it reads the module's
 subjects from has a row that did not load (RM564): that row's variant is still the module's, so its sidecar
@@ -2862,8 +3036,9 @@ positions"`; `test_roundtrip_regressions.py` holds `"pointer, not an expression"
 
 ### The refusals only `strict` adds
 
-`errors` is `list[str]` on every result type and carries **no code**: RM131 classified the warnings
-channel and left errors as prose. Most strict errors are a mode-laddered warning raised to an error, in
+Since 0.14 every error carries a code (RM378, [Error codes](#error-codes-014-rm378) below), so
+`errors_summary` tells these two apart by `unresolved_positions` and `genome_build_disagreement`. The
+phrases stay contract. Most strict errors are a mode-laddered warning raised to an error, in
 the same sentence. Two are not: under `strict` they are *added* rather than promoted (RM218), and a
 consumer grading a dry run needs to tell them apart. Both open with `strict compile: `, and **no other
 message in any list opens with it**, so that prefix alone says *a refusal `strict` added*. Which one it is
@@ -2872,14 +3047,14 @@ return:
 
 | Finding | Phrase | What it says |
 |---|---|---|
-| `unresolved_positions` | `have unresolved genomic positions after resolution` | resolution left rows without a coordinate, so the parquet bytes would not be reproducible. The refusal counts unplaced rows and shows examples. Cache misses without a recorded history read say “dbSNP may have merged or retired them. Re-derive with the dbSNP history snapshot.” Misses with a recorded read say “dbSNP history was read and supplied no placement”. Each group gives its own rsID count and examples. RM584 groups the other cases by variant count and examples. The reasons can overlap, in order of action. “drop --no-resolve” enables resolution. Where “the resolution table is not read for this build”, author coordinates because enrich cannot place these rows outside GRCh38. With “no resolution.csv”, run `just-dna-enricher enrich` on the module for GRCh38. Only compile can say “the deprecated Ensembl reference supplied no position”. Even a header-only file counts as a table. With “no row for the key in resolution.csv”, check the enrich report for rejected alleles, placements that disagree, an unreachable link or a row authored after the run. `just-dna-enricher enrich --strict` refuses with the reason. A key listed “only on another build” needs a GRCh38 placement, an “incomplete coordinate” needs chrom and start, and a plain “resolution.csv records not_found” calls for checking the rsID or authoring coordinates. If the compiler rejected every locus, “see the refusal above” points to the locus errors both commands return from pre-flight. If “authored coordinate rows already claim every matching event”, check for duplicate claims. All cases end with “Compiling without strict publishes these rows unplaced. That is an author's choice, not a fix.” |
+| `unresolved_positions` | `have unresolved genomic positions after resolution` | resolution left rows without a coordinate, so the parquet bytes would not be reproducible. The refusal counts unplaced rows and shows examples. Cache misses without a recorded history read say “dbSNP may have merged or retired them. Re-derive with the dbSNP history snapshot.” Misses with a recorded read say “dbSNP history was read and supplied no placement”. Each group gives its own rsID count and examples. RM584 groups the other cases by variant count and examples. The reasons can overlap, in order of action. “drop --no-resolve” enables resolution. Where “the resolution table is not read for this build”, the compiler reads no resolution table outside GRCh38: author chrom and start, copying them from `resolution.csv` where enrich placed them (RM683 places an animal's rsIDs there). With “no resolution.csv”, run `just-dna-enricher enrich` on the module for GRCh38. Only compile can say “the deprecated Ensembl reference supplied no position”. Even a header-only file counts as a table. With “no row for the key in resolution.csv”, check the enrich report for rejected alleles, placements that disagree, an unreachable link or a row authored after the run. `just-dna-enricher enrich --strict` refuses with the reason. A key listed “only on another build” needs a GRCh38 placement, an “incomplete coordinate” needs chrom and start, and a plain “resolution.csv records not_found” calls for checking the rsID or authoring coordinates. If the compiler rejected every locus, “see the refusal above” points to the locus errors both commands return from pre-flight. If “authored coordinate rows already claim every matching event”, check for duplicate claims. All cases end with “Compiling without strict publishes these rows unplaced. That is an author's choice, not a fix.” |
 | `genome_build_disagreement` | `whose coordinates the enricher diagnosed as another assembly's` | `verification.json` records the enricher's finding that rows sit on a different assembly than the module's `genome_build`: two authored files contradict each other. Cleared by fixing the coordinates and re-running the checks |
 
 Both phrases are contract, as the four constants above are, and the table is the registry:
 `test_strict_refusal_phrases.py` reads the phrases from it, walks the compiler's source for every
 `strict compile:` literal and refuses one that carries no published phrase, so a third strict-only
 refusal fails the suite until it has a row here. The counts in both sentences vary; the phrases do not.
-Coded errors, with an `errors_summary` beside `warnings_summary`, are RM378, a minor.
+Each finding name in that table is also its error code since 0.14 (RM378).
 
 ### The refusal the PGS terms pass clears
 
@@ -2889,21 +3064,135 @@ The phrase below is contract, like the two above, and `test_missing_terms_refusa
 
 | Finding | Phrase | What it says |
 |---|---|---|
-| `catalog_terms_missing` | `needs catalog_score_terms.csv rows` | the bound score has no term rows. `enrich` fetches them, online. One error per bound model |
+| `catalog_terms_missing` | `needs catalog_score_terms.csv rows` | the bound score has no term rows. `enrich` fetches them, online. One error per bound model. Since 0.14 the finding name is also its error code (RM378) |
 
 **When every error carries the phrase, nothing else that was checked is wrong**, so the host may go on to `enrich` and
 validate again. That second pass is needed: the checks over a score's own terms, its pin included, run only once the rows
 are there. Term rows on another build are a different refusal and do not carry the phrase.
 
+### Error codes (0.14, RM378)
+
+`errors` still carries every refusal with its exact text, and nothing above that a consumer greps
+changed. Beside it, on `ValidationResult`, `CompilationResult` and `ClosureResult`, `errors_summary`
+counts the channel by code: `{code: count}`, summing to `len(errors)`, or empty. It is never partial.
+It is a result-model field and **not in the manifest**: a refused compile writes none, so no reader of a
+published artifact meets one.
+
+- **Each error is a `findings.CodedError`**, the error channel's `CodedWarning`: a `str` that also
+  carries `.code`, a member of `vocab.VALID_ERROR_CODES`. A refusal raised deep in a helper and caught
+  where the table is known (`validate_bins`, a Catalog score's terms) is raised as a
+  `findings.CodedRefusal`, a `ValueError` subclass whose `.error` is the coded sentence, so an existing
+  `except ValueError` still catches it.
+- **A warning raised to an error by `strict` keeps its warning code.** `LadderFinding.text(strict=True)`
+  restates the refusal under the warning's code, so an `errors_summary` key comes from either
+  vocabulary. The two share no member, which `test_error_codes.py` asserts.
+- **`row_rejected` covers every row a row model refused**, whatever the column: pydantic's own message,
+  after `line N [column]`, says which. `module_spec_rejected` is the same for `module_spec.yaml`'s keys,
+  a `species_name` the model refuses included. One row refusal is not `row_rejected`: a `chrom` some build
+  names that the module's build lacks is `contig_not_in_build`, authored or filled, so a consumer looking
+  for a wrong build finds both; that includes a scaffold only another build names (`GL000209.1` in a
+  GRCh38 module), which the row model refuses as a scaffold. A contig no build names, or a scaffold both
+  builds carry, stays `row_rejected` when authored. **Filled, such a contig is not refused at all** (the
+  0.14 review's C1): the fill runs on GRCh38 only, the names no build lists there are GRCh38's own alt
+  and patch loci, which a `resolution.csv` written by live REST before RM400 (0.8.1) still carries beside
+  the primary locus, and 0.13.1 did not refuse them either: the expansion copies the variant onto the
+  alt locus, as it did there. `enrich --rederive` leaves such loci out. The loader and the post-resolution check
+  ask one predicate, `variant_checks._another_build_names_contig`.
+- **Plain strings are accepted and withheld on.** `CompilationResult(errors=["..."])` has been legal since
+  0.6; it gives an empty `errors_summary`. A channel holding some coded and some plain errors raises,
+  because no emission site here builds a plain one. A message reformatted after it was built goes
+  through `findings.restate_error`, which refuses a plain string rather than invent a code.
+- **The CLI prints one line after the errors**, `error codes: <code>=<count>, …`. The `error:` lines
+  themselves are unchanged.
+
+A code names the refusal and carries one remediation, by RM131's rule: two sentences cleared by the
+same edit share a code (`duplicate_row_key` for every table's duplicate key), two cleared differently
+do not. A code used once is fine where its fix is its own. The set is permanent within the major.
+`test_error_codes.py` walks every site that puts a sentence into an error list and asserts none is
+uncoded, asserts the codes the source names equal `VALID_ERROR_CODES`, reaches every code in a test, and
+asserts this table lists every member. A site that restates a refusal under a prefix (`resolution: …`,
+`post-resolution: …`, `<table>: …`) carries the code it was built with and is listed after the sites
+that build it. A member whose site arrives with another 0.14 build names that build in its emission-site
+cell ("(RMn)") until the merge, when the walk names it; none is pending now.
+
+| Code | The finding it names | Remediation | Emission sites (file:function) |
+|---|---|---|---|
+| `spec_dir_missing` | the path given is not a directory | Point the command at the module's spec directory. | `validate.py:_validate_spec` |
+| `module_spec_missing` | no module_spec.yaml in the spec directory | Add `module_spec.yaml` to the spec directory. | `load.py:_load_yaml` |
+| `module_spec_malformed` | module_spec.yaml does not parse into a mapping (bad YAML, empty, a scalar) | Rewrite `module_spec.yaml` as a YAML mapping of top-level keys (`module:`, `genome_build:` …). | `load.py:_load_yaml` |
+| `module_spec_rejected` | a module_spec.yaml field the model refuses; the sentence names the key | Correct the key the message names in `module_spec.yaml`. | `load.py:_load_yaml` |
+| `species_disagrees_with_build` | `species` is not the taxon `genome_build` belongs to | Make `species` the taxon of `genome_build`, or correct `genome_build`. | `validate.py:_validate_spec` |
+| `species_without_genome_build` | a non-human `species` with no `genome_build`, so no row can be read on the human default | State the assembly in `genome_build` (the message lists the taxon's known assemblies). | `validate.py:_validate_spec` |
+| `no_recognized_table` | the directory holds no table kind at all | Add `variants.csv` or a table kind (`pharm_variants.csv`, `diplotypes.csv`, `pgs.csv`, …). | `validate.py:_validate_spec` |
+| `studies_missing` | variants.csv without studies.csv: grounding is mandatory | Add `studies.csv` with a study row (a PMID) for the variants. | `validate.py:_validate_spec` |
+| `table_empty` | a table that is present with a header and no rows | Add rows to the table, or remove the file. | `load.py:load_authored_table`, `validate.py:_validate_spec` |
+| `sidecar_two_copies` | a sidecar present under two legal spellings; neither is preferred | Keep one copy of the sidecar and delete the other (both paths are named). | `pipeline.py:close_module`, `tables.py:_locate_sidecar` |
+| `table_file_missing` | a table the caller named is not at the path | Supply the file at the path named. | `load.py:load_csv_rows` |
+| `table_header_missing` | a CSV with no header row | Add the header row to the CSV. | `load.py:load_csv_rows` |
+| `row_extra_cells` | a row with more values than the header has columns | Realign the row named: it has more cells than the header has columns. | `load.py:load_csv_rows` |
+| `row_rejected` | a row the row model refused, whatever the column (a contig no build names included) | Correct the cell the message names (`line N [column]`) on that row. | `load.py:load_csv_rows` |
+| `duplicate_row_key` | two rows under one key | Keep one of the rows sharing the key, or make them differ in a key column. | `table_checks.py:_validate_table_kind`, `table_checks.py:_open_rows_naming_one_place`, `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
+| `bin_sentinel_repeated` | more than one `unresolved` sentinel in one bin group | Keep one `unresolved` sentinel row per bin group. | `table_checks.py:_validate_table_kind` |
+| `bins_overlap` | two bins select a phenotype for one measurement | Adjust `measure_min`/`measure_max` so no two bins of the group select one measurement. | `binning.py:validate_bins`, `table_checks.py:_validate_table_kind` (`<table>: …`) |
+| `bin_tiling_conflict` | one bin group declares two tilings | State one `measure_tiling` for the group, or leave it empty on the rows that do not state it. | `binning.py:validate_bins`, `table_checks.py:_validate_table_kind` (`<table>: …`) |
+| `haplotype_position_defining_and_open` | a position both defining (`haplotypes.csv`) and open (`haplotype_open_positions.csv`) for one haplotype | Keep the row that states what the source says: drop the position from `haplotypes.csv` or from `haplotype_open_positions.csv`. | `table_checks.py:_cross_validate_open_positions` |
+| `variant_position_inconsistent` | one variant key at two positions | Give the variant key one position across its rows. | `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
+| `variant_ref_inconsistent` | one variant key with two reference alleles | Give the position one reference allele across its rows. | `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
+| `conclusion_wording_conflict` | two wordings of one claim in one register | State one wording of the claim in that register. | `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
+| `contig_not_in_build` | a contig the module's build lacks and another build names, authored or filled by `resolution.csv` (a filled contig no build names, a GRCh38 alt or patch locus, is not refused) | Correct `chrom` or `genome_build`, or re-run `just-dna-enricher enrich` for the module's build when `resolution.csv` filled the contig. A scaffold in `variants.csv` is cleared by `chrom` only: the row model refuses every scaffold, so declaring the build that names it moves the refusal to `row_rejected`. | `load.py:load_csv_rows` (a scaffold only another build names), `validate.py:_authored_contig_errors`, `variant_checks.py:_check_variant_contigs`, `variant_checks.py:_check_build_coordinates`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
+| `coordinate_beyond_contig` | a position past the end of its contig on the build | Correct the position (often an un-lifted coordinate from another build), or declare the build the rows are on. | `variant_checks.py:_check_build_coordinates`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
+| `table_emptied_by_drop` | dropping unusable symbolic alleles would leave a table with no rows | Give the symbolic alleles their lengths, or remove the table. | `allele_checks.py:_emptied_table_errors` |
+| `rsid_withdrawn` | dbSNP withdrew the rsID and nothing places it; fatal in both modes | Remove the row, or re-key it onto a coordinate. | `resolution.py:withdrawn_key_refusals`, `validate.py:_validate_spec` (`resolution: …`), `resolution_step.py:resolve_variants` (`resolution: …`) |
+| `unresolved_positions` | strict only: rows left without a coordinate after resolution | Place the rows (run `just-dna-enricher enrich`, author coordinates, drop `--no-resolve`) or compile without `strict`. | `resolution_step.py:unplaced_refusal` |
+| `vrs_id_mismatch` | a stored `ga4gh:VA.` that is not the id recomputed from its row | Re-derive `resolution.csv`: the stored id is not the one its row computes to. | `vrs_checks.py:_verify_vrs_ids` |
+| `vrs_id_on_incomplete_row` | a `vrs_id` on a row lacking the coordinate or allele it names | Resolve the row, or drop its `vrs_id`. | `vrs_checks.py:_verify_vrs_ids` |
+| `enricher_not_installed` | the deprecated `ensembl_cache` path needs just-dna-enricher | Install `just-dna-enricher`, or precompute `resolution.csv` and compile without `ensembl_cache`. | `pipeline.py:compile_module` |
+| `frequency_counts_impossible` | allele/homozygote counts that cannot hold together | Correct the counts in `frequencies.csv` (or re-run the enricher). | `fact_checks.py:_check_frequency_arithmetic` |
+| `no_sale_terms_undeclared` | no-sale source terms with no non-commercial declaration | Re-run the enricher with `--use non-commercial`, or remove the affected content. | `manifest.py:_check_license_gate` |
+| `genome_build_disagreement` | strict only: verification.json records rows on another assembly | Fix the coordinates the record names and re-run the checks, or compile without `strict`. | `manifest.py:build_disagreement_error` |
+| `provenance_invalid` | provenance.json does not validate | Make `provenance.json` a valid provenance document. | `manifest.py:ancillary_errors` |
+| `provenance_unreadable` | provenance.json could not be read | Make `provenance.json` readable (permissions, encoding, the path given). | `manifest.py:ancillary_errors` |
+| `ancillary_extension_unsupported` | a logo or readme whose extension the manifest cannot carry | Rename the logo or readme to an extension the manifest carries. | `manifest.py:_extension_error` |
+| `overlay_operations_mixed` | one key group carrying more than one operation | Give each overlay key group one operation. | `overrides.py:overlay_coherence_errors`, `overrides.py:_spelling_errors` |
+| `overlay_field_stated_twice` | one cell stated twice under two spellings of a key | State each overlay cell once, under one spelling of the key. | `overrides.py:_spelling_errors` |
+| `overlay_update_invalid` | an update that produces a row the table refuses | Change the update's value so the row it produces validates. | `overrides.py:apply_overrides` |
+| `overlay_insert_invalid` | an insert that does not make a valid row | Supply every column the table requires in the insert, one overlay row per field. | `overrides.py:apply_overrides` |
+| `meta_tier_without_scale` | `tier` stated with no `tier_scale` in module_spec.yaml | Name the scale once as `tier_scale:` in `module_spec.yaml`. | `meta.py:meta_scale_errors` |
+| `meta_rule_set_disagrees` | the rows of one rule_set disagree on a scope column | Make the rows of the rule_set state the same scope column. | `meta.py:build_meta` |
+| `meta_phase_needs_one_gene` | a phase rule whose matches are not in one gene | Narrow the phase rule's members to one gene. | `meta.py:build_meta` |
+| `meta_phase_impossible_contig` | a phase rule on a contig where phase cannot hold | Drop `phase` from the rule, or its members on that contig. | `meta.py:build_meta` |
+| `score_rows_disagree` | the rows of one model or one pgs_id disagree on a column | Make the model's rows (or the pgs_id's rows) state one value for the column. | `scoring.py:_agreement` |
+| `pgs_model_bound_twice` | one model handle binding more than one pgs_id | Bind each model handle to one `pgs_id` in `pgs.csv`. | `scoring.py:binding_errors` |
+| `score_identity_outcome_count_invalid` | an identity-link model with other than one outcome row | Keep one outcome row for an identity-link model, or change its link. | `scoring.py:_class_errors` |
+| `score_outcome_reference_class_invalid` | a model without exactly one reference class its versus names | Give the model exactly one reference class (empty `versus`) that every other outcome's `versus` names. | `scoring.py:_class_errors` |
+| `score_terms_missing` | an unbound model with no terms in model_terms.csv | Add the model's terms to `model_terms.csv`, or bind it to a Catalog score in `pgs.csv`. | `scoring.py:_local_term_errors` |
+| `score_term_zero_coefficient` | coefficient 0, which means deletion only on a bound model | Give the term a non-zero coefficient (0 deletes a term only on a bound model). | `scoring.py:_local_term_errors` |
+| `score_identity_term_extra_field` | an identity model's term stating a phenotype or a covariate | Remove `phenotype`/`covariate` from the identity model's terms. | `scoring.py:_local_term_errors` |
+| `score_term_phenotype_unmatched` | a term phenotype with no non-reference outcome | Name a non-reference outcome of the model in the term's `phenotype`. | `scoring.py:_local_term_errors` |
+| `score_term_locus_repeated` | two terms of one equation at one placed locus | Keep one term per placed locus in each equation. | `scoring.py:_local_term_errors` |
+| `score_equation_incomplete` | an equation without one constant and at least one locus term | Give each equation one constant term and at least one locus term. | `scoring.py:_local_term_errors` |
+| `score_model_undeclared` | terms or references for a model nothing declares | Add the model's outcome row to `meta.csv`, or bind it in `pgs.csv`. | `scoring.py:_check_scoring` |
+| `score_field_on_bound_model` | meta.csv states a field a bound model takes from pgs.csv | Remove the field from `meta.csv`; a bound model takes it from `pgs.csv`. | `scoring.py:_check_scoring` |
+| `score_link_not_identity` | a reference or a Catalog binding on a model whose link is not identity | Set the model's `link` to identity, or remove its reference or Catalog binding. | `catalog_scores.py:_check_scores`, `scoring.py:_check_scoring` |
+| `score_reference_non_autosomal` | a referenced score with terms on X, Y or MT | Remove the score's reference rows, or its terms on X, Y or MT (no sex/dosage columns yet). | `catalog_scores.py:_check_scores`, `scoring.py:_check_scoring` |
+| `catalog_terms_missing` | a bound score with no catalog_score_terms.csv rows: run `enrich` | Run `just-dna-enricher enrich` (online) to fetch the score's Catalog terms. | `catalog_scores.py:_check_scores` |
+| `catalog_terms_wrong_build` | Catalog terms on another source_build than the module's | Re-fetch the Catalog terms on the module's `genome_build`. | `catalog_scores.py:_check_scores` |
+| `catalog_terms_repeated` | catalog_score_terms.csv states one term twice | Re-derive `catalog_score_terms.csv`: it states one term twice. | `pgs.py:scoring_digest`, `catalog_scores.py:_effective_terms`, `catalog_scores.py:_check_scores` (`Bound model …: …`) |
+| `score_override_unappliable` | an authored override of a Catalog score that cannot be applied | Correct the `model_terms.csv` override the message names. | `catalog_scores.py:_effective_terms`, `catalog_scores.py:_check_scores` (`Bound model …: …`) |
+| `score_reference_mean_sd_unpaired` | a reference group with a mean and no sd, or the reverse | State both `mean` and `sd` for the reference group, or neither. | `tables.py:_reference_group_errors` |
+| `score_reference_quantiles_decreasing` | reference quantiles that decrease with the level | Correct the quantile values so they do not decrease as the level rises. | `tables.py:_reference_group_errors` |
+| `closure_spec_invalid` | `close` refused: the spec does not validate | Fix the errors listed after it, then run `close` again. | `pipeline.py:close_module` |
+
 ## CLI, and what it maps onto
 
 `just-dna-compiler` (Typer) is a thin shell over the Python API. Exit 0/1, CI/registry-gateable.
+`validate`, `compile` and `close` print `error codes: <code>=<count>, …` after their error lines (RM378).
 
 | Command | Python API | Notes |
 |---|---|---|
 | `validate <spec>` | `compiler.validate_spec` | `--strip-identity` / `--authority-key`, `--strict/--best-effort`, `--resolve/--no-resolve` and `--ba1-threshold` (RM367: pass the switches the compile will get). Read-only — it never stamps a closure. `test_check_paths.py` asserts the command forwards every `validate_spec` parameter |
 | `close <spec>` | `compiler.close_module` | `--by`, `--private-key`. Writes the RM73 closure into `verification.json`, bound to the authored bytes. Refuses an invalid spec; a warning does not refuse |
-| `compile <spec> <out>` | `compiler.compile_module` | `--strict/--no-strict`, `--resolve/--no-resolve`, `--compression`, `--compiled-by`, `--ensembl-reference`, `--ba1-threshold` (RM278), and the **deprecated** `--ensembl-cache` (routes to the enricher; removed at 1.0). Prints `digest`, `content_signature`, `resolution_mode`/`fully_resolved`/`resolution_signature` |
+| `compile <spec> <out>` | `compiler.compile_module` | `--strict/--no-strict`, `--resolve/--no-resolve`, `--compression`, `--compiled-by`, `--ensembl-reference`, `--ba1-threshold` (RM278), and the **deprecated** `--ensembl-cache` (routes to the enricher; removed at 1.0). Prints `digest`, `content_signature`, `resolution_mode`/`fully_resolved`/`resolution_signature`; `fully_resolved: True (over N variant row(s), every position authored, so nothing needed resolving)` when no resolution table and no `--ensembl-cache` filled a position (RM684), the bare `(over N variant row(s))` otherwise |
 | `signature <spec>` | `compiler.content_signature` | no compile, no reference |
 
 | `reverse <parquet_dir> <out>` | `compiler.reverse_module` | `--resolution/--no-resolution` (default on) + display overrides |
@@ -3123,6 +3412,9 @@ done
 uv run just-dna-compiler sweep "$BEFORE" "$AFTER" --spec-root reference_examples/ --release <new>
 ```
 
+**When a minor adds a key the published reader refuses, sweep both sides on the previous tag's specs**
+(as the 0.14.0 cut did: published 0.13.1 refused every current example's `species`).
+
 **A release that moves the toolchain too** (0.8: polars 1 → 2) builds step 1's BEFORE tree under the
 previous toolchain, by adding `--with polars==<previous polars>` to that `uv run`, and adds the
 fixed-compiler tree before step 2, built by **this** release's compiler (after the bump and `uv sync`)
@@ -3315,6 +3607,7 @@ modules silently vanishing from a catalogue.
 | **`recommendation_strength` (0.5)** | ✅ closed CPIC vocabulary, distinct axis from `evidence_level` | ✅ `diplotypes.parquet` | — | complete |
 | **dosage sensitivity (0.5)** | ✅ `haploinsufficiency`/`triplosensitivity` against `VALID_DOSAGE_SENSITIVITY` | ✅ `gene_metrics.parquet` (in digest, fact-hashed) | — | complete (ClinGen route in the enricher) |
 | **`redistribution` (0.5, settled 0.6)** | ✅ tri-state; `None` ≠ `False` | ✅ `sources.parquet`; per-layer facet + module-wide verdict → **manifest** | ✅ most-restrictive-wins | complete — **recorded here, enforced downstream** (RM27; the ask is in SCHEMAS.md) |
+| **Harmonised GWAS summary statistics (0.14, RM609)** | `gwas_summary_stats.csv` carries each study's tests by module variant and ordered allele pair. Both commands check the injected rows and refuse overrides for this table. | `gwas_summary_stats.parquet` participates in the digest and reverses in row order. The manifest carries a separate fact signature. | `derived_row_orphan` warns on unmatched variant keys. Conflicting results and missing study terms in a present licence table use the usual fact-table warnings. | Injected only. Compiling it leaves `gwas_effects.parquet` unchanged. |
 | **GWAS effect sizes (0.6, RM90)** | ✅ `effect_direction` closed; `effect_measure` open; `effect_unit` free text and **inside the fact hash** | ✅ `gwas_effects.parquet` (in digest, fact-hashed) | ✅ orphan rows warn, never fail | complete (Catalog route in the enricher; fills no `weight` — see MODULE_LIFECYCLE § Stage 3) |
 | **Expression effects (0.7, RM194+RM200)** | ✅ `effect_direction` closed (shared with `GwasEffectRow` — same axis); `effect_measure` open; `effect_unit` null on every AlphaGenome row and **stated rather than invented**; `gene` and `gene_id` both inside the fact hash | ✅ `expression_effects.parquet` (in digest, fact-hashed) | ✅ **no orphan check, deliberately** — the rows are locus-wide by construction, so `gwas_effects`' check would fire on nearly every row | complete (`alphagenome expression`; non-commercial, gated at compile via `sources.csv`) |
 | **weighting declaration (0.6, RM92)** | ✅ three free-text strings, `extra="forbid"` | ✅ `manifest.weighting`; moves neither identity half | — | complete; reversed from the manifest since RM241, like `license`/`panel`/`authorship` |

@@ -886,7 +886,7 @@ wheels = [
 
 [[package]]
 name = "just-dna-compiler"
-version = "0.13.1"
+version = "0.14.0"
 source = { editable = "compiler" }
 dependencies = [
     { name = "just-dna-format" },
@@ -920,7 +920,7 @@ dev = [{ name = "pytest", specifier = ">=9.0.3" }]
 
 [[package]]
 name = "just-dna-enricher"
-version = "0.13.1"
+version = "0.14.0"
 source = { editable = "enricher" }
 dependencies = [
     { name = "duckdb" },
@@ -949,6 +949,10 @@ dev = [
     { name = "polars" },
     { name = "pytest" },
 ]
+supplements = [
+    { name = "openpyxl" },
+    { name = "pypdf" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -967,15 +971,17 @@ requires-dist = [
     { name = "just-dna-compiler", extras = ["compat"], marker = "extra == 'compat'", editable = "compiler" },
     { name = "just-dna-format", editable = "schema" },
     { name = "openpyxl", marker = "extra == 'dev'", specifier = ">=3.1.5" },
+    { name = "openpyxl", marker = "extra == 'supplements'", specifier = ">=3.1.5" },
     { name = "platformdirs", specifier = ">=4.0.0" },
     { name = "polars", marker = "extra == 'dev'", specifier = ">=1.42.0" },
     { name = "protobuf", marker = "extra == 'atlas'", specifier = ">=7.35.1" },
+    { name = "pypdf", marker = "extra == 'supplements'", specifier = ">=7.4.2" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0.3" },
     { name = "python-dotenv", specifier = ">=1.0.1" },
     { name = "tenacity", specifier = ">=9.0.0" },
     { name = "typer", specifier = ">=0.12.0" },
 ]
-provides-extras = ["atlas", "compat", "dev"]
+provides-extras = ["atlas", "compat", "dev", "supplements"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -985,7 +991,7 @@ dev = [
 
 [[package]]
 name = "just-dna-format"
-version = "0.13.1"
+version = "0.14.0"
 source = { editable = "schema" }
 dependencies = [
     { name = "cryptography" },
@@ -1712,6 +1718,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/1b/b6/fd79438df9133195989c368474e765b5b2d5d9a7a9dd153bf6913901f4e2/pymdown_extensions-14.0.1.tar.gz", hash = "sha256:5fd246a805a10c0e79f3ef3b9348c06d6554800d02e782b3434c28b7df892331", size = 924586, upload-time = "2026-12-19T21:36:05.558Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a9/74/1a80db76ce469775a07a1439a0c62d9a950e670319e28905972cc60e4b07/pymdown_extensions-14.0.1-py3-none-any.whl", hash = "sha256:1b55d280bae14180ff4f1322202419b21c9d3e3884a61685cbba3ccb16983c83", size = 292885, upload-time = "2026-12-19T21:36:04.09Z" },
+]
+
+[[package]]
+name = "pypdf"
+version = "7.4.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/34/eb/29d0fc2724ebf0d78be78e6d3f48b2eb3bb44440136b666a0becc2ce99b9/pypdf-7.4.2.tar.gz", hash = "sha256:f1051628b0743fbbb547b7d2a2cfac8a66dafd038605502b8a0f5fd815ce9f59", size = 7301874, upload-time = "2026-12-19T09:25:11.256Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/22/9e/d1dfa9f3fe72390050fff365c34137aab93f9d46771046fdd33ba0281ada/pypdf-7.4.2-py3-none-any.whl", hash = "sha256:50c057d2928b337757944aff50d9da4f72666381f9f94f3684f490f1380bd3f7", size = 441183, upload-time = "2026-12-19T09:25:08.781Z" },
 ]
 
 [[package]]

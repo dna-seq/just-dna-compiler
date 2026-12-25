@@ -21,7 +21,8 @@ and `mt_common_deletion/` (§4 — a `<DEL:4977>` symbolic allele through every 
 them), `hboc_palb2/` (the whole enricher pipeline on one module), `shox_par1/` + `par_boundary/`
 (pseudoautosomal selection, RM32), `grch37_build/` (§11 — the non-GRCh38 case),
 `metaprs_cad/` (§15, a published prediction model by two routes) and `hirisplex/` (§15, three
-multinomial models with intercepts, RM542). Do not maintain a count here; the
+multinomial models with intercepts, RM542) and `fgf5_dog_long_hair/` (§17, a dog module stating its
+species, D31). Do not maintain a count here; the
 directory is the list, and `compiler/tests/test_reference_examples_roundtrip.py` sweeps all of them for
 the Principle 7 fixed point by discovery rather than by a second inventory.
 
@@ -294,7 +295,8 @@ first-level types and the length inside the token (`<DEL:1500>`, `<CNV:TR:30>`; 
 `reference_examples/mt_common_deletion/`) — and the case itself dissolved on the way: 5-HTTLPR is a
 plain indel whose `ref`/`alts` state the two alleles directly, so `S`/`L` are names for sequences
 `variants.csv` already carries. (It is usually read phased with `rs25531`, so it is really a
-mini-diplotype.) What stays unexpressible after RM5 is deliberate: CPIC's IUPAC ambiguity codes.
+mini-diplotype.) CPIC's IUPAC ambiguity codes are no allele after RM5 either; since 0.14 each is an open position,
+a row of `haplotype_open_positions.csv` (RM669).
 The complex-VNTR motif-path form (DAT1 `A-A-B-C-D-…`) is reserved as the home for the sanctioned
 declarative-grammar escape hatch (a regex over an allele string) if a plain count proves too coarse.
 
@@ -669,6 +671,48 @@ hirisplex_eye,brown,rs12913832,,,,,HERC2,A,,5.412669,
 reference class (`blue`) leaves it empty. The insertion rs312262906 states `ref`, `alts` and an `effect_allele`
 that is one of them. The README records how each counted allele was put on the forward strand, which published
 predictions the numbers reproduce, and why the skin model is absent: its parameters are not published.
+
+## 16. Hart 2013 eye and skin colour
+
+[`hart_2013`](../reference_examples/hart_2013) encodes the
+[Hart trial](probes/RM587_HART_2013.md) with three rule sets. The eye set tries a
+colour, then a refinement, then the root exclusion. It follows Figure 2 where the text
+disagrees. Two colours at the same rank remain a conflict. For skin, light precedes
+not dark (two of five homozygotes), while not light is independent. Putting them
+all in one set would suppress a possible second answer.
+
+The strict compile and round trip preserve the rules. The compiled answers agree
+with the direct tree on every complete biallelic genotype. For partial calls, every
+answer given holds for every completion. These checks establish the translation,
+not the model's predictive accuracy. The paper leaves commercial use unsettled.
+
+## 17. A dog module — the species block
+
+Built for real as [`reference_examples/fgf5_dog_long_hair/`](../reference_examples/fgf5_dog_long_hair), the
+proof PROPOSAL_0_14 § 12 asks for (D31). The module states the organism and an assembly of it:
+
+```yaml
+genome_build: ROS_Cfam_1.0
+species: 9615
+species_name: Canis lupus familiaris
+```
+
+and annotates one real variant on a chromosome no human assembly has, FGF5 Cys95Phe (OMIA's `Lh1`), with
+its coordinate authored so no resolver is needed:
+
+```csv
+rsid,chrom,start,ref,alts,genotype,state,conclusion,gene,phenotype,category,actionability
+rs851828354,32,4533621,G,T,T/T,neutral,"Two copies of the FGF5 Cys95Phe allele …",FGF5,Long hair (coat length),coat,descriptive
+```
+
+`compile → reverse → compile` holds `artifact.digest` and `content_signature`, and the reversed spec keeps
+`species`, `species_name` and `genome_build`. `module_species(manifest)` answers `9615` with
+`source="stated"`; a consumer asks that function rather than reading the keys. Every enricher pass whose
+coverage is human refuses the module before reading anything else, with `<command> (<pass>) cannot use
+<source> for stated species 9615.`, and writes nothing. `enrich` declines its human links and writes
+nothing, and `literature` is the one pass not gated on species, since a paper is identified by its
+citation. The README records why the residue is 95 on `NP_001041594.1` and 97
+on Ensembl's protein, what each abstract does and does not say, and that OMIA names no licence.
 
 ## The meta-table (0.8): APOE alleles, KL-VS × ε4 and the legacy tier
 

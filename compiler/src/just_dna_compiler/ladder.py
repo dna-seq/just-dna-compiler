@@ -48,10 +48,10 @@ class LadderFinding:
     `warning` is what `best_effort` emits, code and all. `refusal` is what `strict` says **instead** —
     `None` where the two modes say the same thing, which is the common case and reads as one.
 
-    A refusal is a bare `str` rather than a second `CodedWarning` on purpose: a code classifies a
-    *warning* channel a consumer filters, and an error is already fatal, so a code there would be a
-    second vocabulary over a set with one member. The warning's code is the finding's identity in both
-    modes, and `route` is what keeps them from drifting apart.
+    A refusal is a bare `str` rather than a second `CodedWarning` on purpose: the warning's code is the
+    finding's identity in both modes, and `route` is what keeps them from drifting apart. Since RM378
+    `text(strict=True)` restates the refusal under that code, so the error channel's `errors_summary`
+    counts it as the finding it is rather than losing it to plain prose.
     """
 
     warning: CodedWarning
@@ -59,7 +59,9 @@ class LadderFinding:
 
     def text(self, *, strict: bool) -> str:
         """What this finding says in `strict`, or in `best_effort`."""
-        return (self.refusal or self.warning) if strict else self.warning
+        if strict and self.refusal:
+            return self.warning.restated(self.refusal)
+        return self.warning
 
 
 def route(findings: list[LadderFinding], *, strict: bool) -> tuple[list[str], list[str]]:

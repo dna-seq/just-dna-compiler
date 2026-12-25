@@ -51,7 +51,7 @@ the mode** (`best_effort` warns and carries on; `strict` refuses). What exists t
 | **A drafted table's licence row** | does `sources.csv` record what licensed the rows this append is landing? | `drafting.licence_commit`, handed to every `append_*` as `before_commit` (RM232) | — | — | refuses the run — the table is not committed, so a module never carries drafted rows with no licence record |
 | **Source coverage** | is the locus inside the source's callset at all? `not_covered` ≠ `not_found` | `gnomad.covers_locus` → `frequencies.enrich_frequencies` (**not** a `strict` failure) | — | — | — *(a recording pass: coverage is a fact about the callset)* |
 | **Dataset currency** | a recorded `SourceRow.dataset` vs the release that source publishes **now** (0.7) | `currency.check_dataset_currency` → `enrich()` (reports; `strict` refuses over a superseded release, never over an unreachable source) | `recorded_source` | `recorded_source` | `dataset_currency` |
-| **Variant impact** | an authored variant against the score AlphaGenome published for it — the three questions the local AVI artifact provably cannot answer (0.7, RM193) | `alphagenome_check.check_variant_impact` (**warns in both modes**; non-commercial, so an undeclared run asks nothing. Its own member rather than a second writer of `reference_allele`, which the Atlas also answers — two registries answering an overlapping question get two names, or one source's outage writes a skip against the other's) | `authored` | `alphagenome_avi` | `variant_impact_agreement` |
+| **Variant impact** | an authored variant against the score AlphaGenome published for it — the three questions the local AVI artifact provably cannot answer (0.7, RM193) | `alphagenome_check.check_variant_impact` (**warns in both modes**. The local AVI comparison runs without a declaration. Only a non-commercial use from `--use` or the Atlas licence row permits a request for a straddling allele. Its own member rather than a second writer of `reference_allele`, which the Atlas also answers — two registries answering an overlapping question get two names, or one source's outage writes a skip against the other's) | `authored` | `alphagenome_avi` | `variant_impact_agreement` |
 
 **The last column is the join, and it is asserted rather than promised.** `vocab.py`'s own comment
 says `VALID_VERIFICATION_CHECKS` was audited against *this table* — so a member with an emitter and no
@@ -396,6 +396,145 @@ lazy import* on its deprecated `ensembl_cache` path — it declares no dependenc
 > **[SCHEMAS.md](SCHEMAS.md)** (`ResolutionRow` and the three hashes), **[CONSTITUTION.md](CONSTITUTION.md)**
 > (the 0.5 amendment). Import from the submodule where a symbol lives; `__init__.py` has no re-exports.
 
+## Which species a pass covers (0.14)
+
+A shared gene symbol does not establish species. For example, a human gnomAD constraint for
+`IGF1` would join to a dog's `IGF1`. Before looking in a snapshot, fetching or writing, each
+human-only pass calls `pass_species.require_species(spec_dir, pass_name=...)`. It checks
+the top-level keys in `module_spec.yaml` against `ModuleSpecConfig` before validating the
+`species` field. An unknown key such as `specie` makes the declaration unreadable. The error
+names the file, counts the unknown keys and shows examples. It marks a misplaced field
+such as `name` with `(a module: field)` and identifies non-string YAML keys by value.
+For other unknown keys it suggests the nearest declared top-level field within two
+insertions, deletions or substitutions, as in `genome_bild (did you mean genome_build?)`.
+It leaves the spelling in the file for the author to correct.
+The gate accepts scaffold stubs because it leaves unrelated values to the compiler.
+In a spec with only declared top-level keys, an omitted or null taxon and a stated
+`9606` keep the previous behaviour. A bare table directory also works as before.
+Neither the assembly nor a build override supplies a taxon to refuse on. The usual assembly checks still apply.
+The assembly is read for one thing: a spec that states no species while its `genome_build` is a known
+assembly of another taxon (`just_dna_format.spelling.ASSEMBLIES`, such as `ROS_Cfam_1.0` for the dog)
+still runs, and the pass logs one warning naming the build, its NCBI taxon and that taxon's name. It says the rows and
+checks the pass writes are human facts and asks for `species: <taxon>`, after which the pass refuses. No
+warning comes when the species is stated, when the build is a human one or when `ASSEMBLIES` does not know
+it. A command that gates ahead of a pass which gates again (`check-acmg`, `civic citations`,
+`alphagenome check`) calls only the refusal half there, so a run warns once. `draft-gwas` is the one command
+that runs a second pass inside it: it hands its drafted rsIDs to the `gwas` pass, which writes
+`gwas_effects.csv`, so the run warns once for each of the two passes, under each one's label.
+0.15 will refuse such a module on the build alone until it states its species (RM706, decided by the
+pm on 2026-12-25); 0.14 warns.
+
+`just_dna_enricher.pass_species.PASS_SPECIES` maps public pass names to the command,
+source and covered NCBI taxon ids (`taxa`). A set containing only `9606` means human.
+`None` means species-neutral. The `literature` pass looks up papers by citation.
+`litvar coverage` compares human alleles. Coverage applies to the whole pass, even if
+some checks are disabled. `check-identifiers` covers HGNC, PGS Catalog and OLS4/EFO.
+`draft-model-terms` reads the supplement and checks strand against human Ensembl.
+The registry includes `vrs mint`, which owns its file operations, and excludes local
+helpers that only read, locate or record data.
+
+A mismatch raises `pass_species.SpeciesMismatch`, a `ValueError` naming the stated id, pass
+and source. A broken YAML file or a taxon other than a positive integer (for example,
+`"9606"`, `true` or `0`) raises `pass_species.SpeciesDeclarationError`, a subclass of
+`EnrichmentError`. The existing `enrich.EnrichmentError` and `enrich.outcome.EnrichmentError`
+imports refer to the same base as `pass_species.EnrichmentError`. The CLI exits 1 even with
+`--offline` or a warm cache. Commands pass both exceptions through to the root handler,
+which labels unreadable declarations `UNREADABLE` and mismatches `REFUSED`. The species
+check precedes other spec reads. In particular, `civic citations` checks before locating
+the snapshot or reading the build, and `check-acmg` checks before looking for `variants.csv`.
+
+`enrich` warns and names the human links it declines, including build-independent checks
+such as dbSNP currency. It returns before opening the journal and writes nothing because
+the compiler can use authored coordinates without a `resolution.csv` row (the one exception is
+the module's own Ensembl species answering, below). The decision comes
+before any human-only source is asked: the PGS Catalog terms of a bound score are prepared only
+after it, so a declined run sends the Catalog and its Hub mirror nothing and reads neither
+`pgs.csv` nor `catalog_score_terms.csv` (RM685). The one source it may ask is the module's own
+Ensembl species, below.
+The result keeps recorded rows and reports unresolved subjects. Even when every position
+is known, `EnrichmentResult.declined` carries the same `pass_species.SpeciesDecline` as
+`SpeciesMismatch.declined`. Its `pass_name`, `source` and `species` identify the skipped
+pass, the sources it would consult and the stated taxon. The field is `None` when the
+species gate allowed the run. A manually constructed `SpeciesMismatch` also defaults
+to `declined=None`. Strict mode still refuses unresolved subjects.
+Both `enrich` and `enrich-and-compile` report a decline with `resolution unchanged` and
+the unresolved count. Since RM684, `enrich`'s `rows:` line says why the flag reads as it does
+after a decline, naming the species the sources were declined for. The flag's value does not
+change. `fully_resolved: True (nothing needed resolving: no subject lacked an authored position;
+sources declined for species 9615)` when no row was recorded, `(… no subject lacked an authored or
+recorded position; …)` when an earlier `resolution.csv` row is kept, and `fully_resolved: False
+(left unresolved: sources declined for species 9615)` otherwise. The result carries no subject
+count, so the words claim no position exists: they read the same over zero subjects. A run the
+gate allowed prints the flag bare. For all modules, including human ones, the `enrich` report prints
+`unresolved: N (examples)` when any subjects remain unresolved, capping the examples.
+An optional human pass requested through `enrich-and-compile` still refuses the mismatch.
+
+### An animal's rsIDs through Ensembl's own species (RM683 part 1, 0.14)
+
+Where the module's assembly belongs to a species Ensembl serves, the decline above is not where `enrich`
+ends. `enrich.species_placement.place_species_rsids` runs instead of the human chain, for the one thing
+it can answer: a subject naming an rsID and no coordinate. `ensembl_species.ENSEMBL_SPECIES` maps each
+non-human taxon of the format's `ASSEMBLIES` to its Ensembl production name, and
+`ensembl_species.ensembl_species(genome_build)` reads a build through that table. A test holds the map's
+keys equal to the table's non-human taxa. Which assembly a species is **served** on is not kept by hand:
+`EnsemblSpeciesClient.served_assembly()` asks `/info/assembly/<species>` on every run that asks anything.
+Probed on 2026-12-24 (Ensembl 116):
+
+| Species | Served assembly | Accession |
+| --- | --- | --- |
+| `canis_lupus_familiaris` | `ROS_Cfam_1.0` | `GCA_014441545.1` |
+| `felis_catus` | `F.catus_Fca126_mat1.0` | `GCA_018350175.1` |
+| `bos_taurus` | `ARS-UCD2.0` | `GCA_002263795.4` |
+| `equus_caballus` | `EquCab3.0` | `GCA_002863925.1` |
+| `mus_musculus` | `GRCm39` | `GCA_000001635.9` |
+
+`EnrichmentResult.species_link` is a `SpeciesLink` (`species`, `genome_build`, `served`, `outcome`), and
+`outcome` is one of `ensembl_species.SPECIES_LINK_OUTCOMES`:
+
+- **`asked`**: the module is on the served assembly. The rsIDs go out by batch POST
+  (`EnsemblSpeciesClient.variations`), and each omission is asked again by GET (`variation`), since a
+  batch leaves out a misspelled species' ids too. `EnsemblSpeciesClient.placement` reads a record for the
+  module's assembly into a `SpeciesPlacement`. A placement is a `resolution.csv` row with
+  `source=ensembl-rest` (`species_placement.SPECIES_LINK`; the same service as the human live link, so
+  no new member), `authority=ensembl`, the module's `genome_build`, and `source_release` from
+  `/info/data` (`ensembl_116`). The Ensembl licence row (`ENSEMBL_TERMS`) is written inside the table's
+  commit. Only a 400 whose body reads `<rsid> not found for <species>` is the answered absence, a
+  `not_found` row. Every other outcome writes no row. A transport failure, 5xx, 429 or any other 400
+  goes to `unreachable_rsids`. A record mapped only on another assembly, on a contig the table does not
+  name, or on the reverse strand is withheld with its reason in one warning. This departs from the human
+  REST reader on purpose: RM400 writes an off-primary-only GRCh38 answer as `not_found`, while here a
+  mapping on an unplaced scaffold is a real placement the format cannot hold, not an absence, so the
+  subject stays unanswered and a later run asks again. A one-sided indel is
+  anchored by one base from `/sequence/region/<species>/…?coord_system_version=<build>`, and the base is
+  kept only when the reply's `id` names the module's assembly: Ensembl answers a version it does not
+  serve from the one it does, with no error. An unreadable anchor goes to `unanchored_rsids`. Loci the
+  authored genotype cannot host are an `AlleleMismatch` (`links=("ensembl-rest",)`), never `not_found`.
+  A re-run merges and asks nothing new. Under `--rederive` an answered subject replaces its rows and an
+  unanswered one keeps them.
+- **`other_build`**: Ensembl serves the species on another assembly (CanFam3.1, ARS-UCD1.2, GRCm38 and
+  the rest of the older builds). The warning names both assemblies and both accessions, nothing is asked
+  about an rsID, and nothing is lifted (`@published-identity-not-liftover`).
+- **`not_asked`**: `--offline`. The `ensembl` snapshot lane is human, so the rsIDs are nobody-asked
+  (`unconsulted_rsids`), never absent.
+- **`unreachable`**: the served assembly could not be learned, so every rsID is unreachable.
+
+The client's surface, for a host asking directly: `EnsemblSpeciesClient.served_assembly()` (a
+`ServedAssembly`), `EnsemblSpeciesClient.variation(rsid)` (the record, or `None` for the answered
+absence), `EnsemblSpeciesClient.variations(rsids)` (what one batch settles),
+`EnsemblSpeciesClient.placement(record)` and `EnsemblSpeciesClient.place(rsid)` (a `SpeciesPlacement`
+for the client's assembly), `EnsemblSpeciesClient.data_release()` (`ensembl_116`, or `None`) and
+`EnsemblSpeciesClient.close()`. The pass builds one client per run and closes it when done.
+
+Only `asked` writes, and only under `write`. The other three leave every file as the plain decline does,
+and `strict` still refuses any subject left without a position, before a write. The field is `None` when
+no species applies: a human module, a taxon with no Ensembl species, no rsID left to place, or a
+`genome_build="GRCh38"` override on a dog spec (whose build's taxon is not the stated one). Both CLI
+commands print `Ensembl <species>: <outcome> (module on <build>, served on <assembly>)`, and after
+`asked` they report the write in place of `resolution unchanged`. `declined` still names the human
+links, which stay declined. **The compiler does not yet read these rows**: its table fill is
+GRCh38-bound, so a compile warns `resolution_skipped_cross_build` and leaves the placed rsIDs unfilled
+(RM683's residual).
+
 ## Read beside this: the 2026-09-11 code-first re-derivation
 
 **A second reading of this tier, written from the code alone on 2026-09-11, is in
@@ -445,7 +584,8 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 
 | Module | Role | Notable deps |
 |---|---|---|
-| `enrich` | A package since RM260 — `__init__` re-exports every name `enrich.py` carried; the code is in `subjects`, `outcome`, `build_declaration`, `orchestration`, `verification_records` and `resolution_csv`. Orchestration: `enrich()` runs the resolver chain, writes `resolution.csv` | compiler `_load_csv_rows`, format `ResolutionRow` |
+| `enrich` | A package since RM260 — `__init__` re-exports every name `enrich.py` carried; the code is in `subjects`, `outcome`, `build_declaration`, `orchestration`, `verification_records`, `resolution_csv` and `species_placement` (RM683: an animal's rsIDs through its Ensembl species). Orchestration: `enrich()` runs the resolver chain, writes `resolution.csv` | compiler `_load_csv_rows`, format `ResolutionRow` |
+| `pass_species` | Pass coverage registry, species gate and the reason a run declined a source | format `ModuleSpecConfig`, Pydantic, PyYAML |
 | `transaction` | **0.7** (RM128): the run's durability — staged answers beside the target, the advisory `flock` over the read-modify-write window, and the `(done, total)` progress unit | format `atomic_writer`, stdlib `fcntl` |
 | `parquet_reads` | Classifies local snapshot read failures and formats the lane’s repair instruction from the DuckDB diagnosis (RM505) | `duckdb` |
 | `resolver` | the DuckDB rsid↔coord resolver (moved from the compiler in 0.5); since 0.9 `lookup_loci` by rsID reads the `ensembl_rsid_index` lane first when it pins the core (RM431) | `duckdb`, format, `ensembl_rsid_index_build` |
@@ -468,13 +608,20 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `producers` | **0.7**: which pass fills each machine-produced table, from which source, checking what — the derived counterpart to `drafting.DRAFT_PROVIDERS`, and what lets the docs site's per-table reference name a writer instead of hand-keeping one | `licensing` |
 | `catalog_terms` | Reads the harmonized scoring file for a bound PGS model, stages its rows and compares the author’s fingerprint. | PGS client, format `scoring_digest` |
 | `pgs` | **0.7** (RM163): the PGS Catalog REST client, its release record, and the per-score shape `identifiers` compares against | `httpx`, `tenacity` |
+| `pgs_mirror` | **0.14** (RM551): the read-only Hub client for just-prs's `pgs-catalog` mirror, asked only when the Catalog is unreachable (`PgsCatalogUnreachable`) | `httpx`, `tenacity`, `huggingface-hub` |
 | `licensing` | per-source terms + the declared-use gate; emits `SourceRow` | format `SourceRow` |
 | `clingen` | ClinGen dosage sensitivity → `gene_metrics.csv` rows (CC0, so a module stays sellable) | `httpx`, format |
 | `gene_validity` | RM24: curated gene–disease assertions → `gene_validity.csv` (ClinGen expert panels, GenCC's aggregate; both CC0) | `httpx`, format |
 | `assertions` | RM25: `resolution.csv` + the ClinVar snapshot → `clinical_assertions.csv` (the call **and** the review tier) | `duckdb` via `clinvar`, format |
-| `gwas` | RM90: the GWAS Catalog REST API (v2 since RM354) → `gwas_effects.csv` (published effect sizes **with their units**). Fills no `weight` | `httpx`, format |
+| `gwas` | RM90: the GWAS Catalog REST API (v2 since RM354), or under `--offline` the `gwas_catalog` lane (RM607) → `gwas_effects.csv` (published effect sizes **with their units**). Fills no `weight` | `httpx`, `gwas_catalog`, format |
+| `gwas_catalog` | **0.14** (RM607): the `gwas_catalog` lane's reader. `open_gwas_catalog` (no lane, a lane, or `GwasCatalogLaneError` for one that cannot answer), `read_associations` by linked rsID, `read_gene_contexts` by gene; for RM608's drafter `read_rsid_contexts` by rsID and `read_association_links` / `read_trait_association_links`, every link row of the associations an rsID or a trait matches. Never fetches | `duckdb`, `locations`, `lane_io` |
+| `gwas_catalog_build` | **0.14** (RM607): builds the lane from the newest EBI release folder holding the experimental parquet (`discover_release`), a pinned one, or a local folder; the `gwas-catalog-build` command (`cli.pass_commands.gwas_catalog_build_`) | `httpx`, `polars`, `gwas_catalog` |
+| `gwas_sumstats` | **0.14** (RM609): each named study's harmonised summary statistics → `gwas_summary_stats.csv`, null results included. Range reads through the study's tabix index, or a capped stream; matched by GRCh38 position from `resolution.csv`; one licence row per study from its live record | `httpx`, `tenacity`, `gwas`, format |
+| `gwas_draft` | **0.14** (RM608): start a module from a gene or a trait — `variants.csv` **stubs** drawn from the `gwas_catalog` lane through `gwas_catalog`'s reader, then the `gwas` pass, offline over the same lane, for their rsIDs. Writes no effect row itself | `gwas_catalog`, `gwas`, `drafting`, compiler `draft` |
 | `expression` | RM194/RM200: the Atlas `ListDenseVariantScores` RNA_SEQ interval → `expression_effects.csv` (per-gene direction, **with the distance beside it**). Non-commercial, so an undeclared run writes nothing | `atlas_client`, `gene_spans`, format |
+| `ensembl_species` | **0.14** (RM683): Ensembl REST per species — the served assembly, an rsID's record and an indel's anchor base, for an animal module's own assembly only. `EnsemblSpeciesClient`, `ENSEMBL_SPECIES`, `SpeciesLink`, `SpeciesPlacement`, `ServedAssembly` | `httpx`, `tenacity`, `ensembl` helpers, format `ASSEMBLIES` |
 | `ld_pairs` | **0.8** (RM331): Ensembl REST pairwise LD → `ld_pairs.csv`, r² between each study's `proxy_rsid` and its lead in the study's one superpopulation. Online only | `httpx`, `tenacity`, format |
+| `gtex_eqtl` | **0.14** (RM555): `lookup_eqtl`, one placed allele → `significant`, `tested_null` or `untested` per GTEx v8, with the significant rows and the count of tested pairs; `GtexEqtlReferenceError` for a lane it cannot read | `duckdb`, `gtex_eqtl` lane, format |
 | `opentargets` | **0.8** (RM333/RM239/RM236): the Open Targets snapshot → `locus_to_gene.csv`, `colocalisations.csv`, `consequences.csv`, and the fine-mapping posterior on `gwas_effects.csv`. Reads only the snapshot; coordinates from `resolution.csv`. **0.9** (RM431): the keyed functions `lookup_variants` (chrom + position) and `lookup_consequences` (`variant_id`) | `duckdb`, `opentargets` lane, format |
 | `gene_spans` | RM194: gene symbol → GRCh38 span, out of the operator-built MANE snapshot. A module with a plain name rather than a private helper, so the second caller can find it. RM259 added the reverse, `genes_covering`: a GRCh38 position → every gene whose span plus the 512 kb attribution horizon covers it, a **query hint** for a row with no authored `gene`, never an attribution (50 candidates at HFE H63D, 34 at APOE) | `polars`, `mane` lane |
 | `atlas_client` | RM192: the AlphaGenome Atlas gRPC client — `ListDenseVariantScores` and the interval RPCs, on `[atlas]` (grpcio + protobuf, 19 MB measured) rather than the 550 MB upstream wheel | `grpcio`, `protobuf` (extra) |
@@ -511,7 +658,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `clients` | **0.9**: `LookupClients`, the network-client bundle a session holds, and its derived `CLIENT_FIELDS`. A leaf that imports only the client types it names, so `enrich` can import the bundle at module level; `lookup` re-exports both names | the clients it bundles |
 | `pharmvar` | star-allele definitions + function (`Api-Key` header, 2 rps) | `httpx`, `tenacity` |
 | `cpic` | allele function, diplotype→phenotype, defining variants (PostgREST) | `httpx`, `tenacity` |
-| `cpic_notation` | CPIC's `DEL<bases>`/`INS<bases>`/`UNIT(n)` → a VCF-anchored, left-normalized REF/ALT (RM253); never reads on its own, the caller passes the reference reader | `sequences` |
+| `cpic_notation` | `draft_name(raw)` gives the written spelling. `draft_name_refusal(raw)` gives the grammar's reason for withholding it, or `None` if writable before gene-specific checks (RM625). CPIC's `DEL<bases>`/`INS<bases>`/`UNIT(n)` → a VCF-anchored, left-normalized REF/ALT (RM253); never reads on its own, the caller passes the reference reader | `sequences` |
 | `pgx` | pass 5: cross-check star-allele tables, write the licence table | the three above |
 | `clinpgx_build` | `[dev]`: `summaryAnnotations.zip` → snapshot parquet + pinned `LICENSE.txt`; refuses the retired `clinicalAnnotations.zip` by name | `polars`, `httpx` |
 | `clinpgx` | pass 6: evidence-level cross-check over the snapshot (offline). **0.9** (RM431): the keyed functions `lookup_rsids` and `lookup_genes` | `duckdb` (core, not polars) |
@@ -532,6 +679,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `pharmvar_build` | **`[dev]`** builder (0.5.1): `/genes` → alleles + defining variants. Operator-built, never published | `polars` (lazy), `pharmvar` |
 | `pubmind_build` | **`[dev]`** builder (0.7, RM134): the ANNOVAR-distributed PubMind table → one parquet + `release.json`. Operator-built, and `pubmind publish` **refuses** | `polars` (lazy), `httpx`, `clin_sig` |
 | `mane_build` | **`[dev]`** builder (0.7, RM168): one pinned MANE release → three parquets + `release.json`. Operator-built; there is no `mane publish` because NCBI states a policy rather than a licence | `polars` (lazy), `httpx` |
+| `gtex_eqtl_build` | **0.14** (RM555): the GTEx v8 eQTL tar and MAF01 list → `significant`, `tested_genes`, `tested_variants` + `release.json`, refusing unless the recount reproduces every `num_var` | `polars`, `net` |
 | `opentargets_build` | **`[dev]`** builder (0.8, RM333): one pinned Platform release (26.09) mirrored from EBI's FTP over https → the flattened lane snapshot + `release.json`; `subset_snapshot` cuts a regional or test slice | `polars` (lazy), `httpx` |
 | `ipd_imgt_hla` | HLA allele assignment, withdrawal and release-specific absence | format PGx grammar, compiler table registry |
 | `ipd_imgt_hla_build` | Fetch the tagged IPD lists and licence, verify the release, and install the verbatim files per host | `httpx`, format snapshot |
@@ -539,7 +687,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `strchive` | RM165: the STRchive repeat-locus catalogue — the `repeat_alleles.csv` band cross-check (offline, reports only) | format `binning`, compiler `load_csv_rows` |
 | `strchive_validity` | Records locus assertions for the module’s genes (RM498) | `strchive`, `gene_validity` |
 | `strchive_build` | RM165 builder: download `STRchive-loci.json` + `release.json`. Core `httpx` only, no parquet and no `[dev]` extra | `httpx` |
-| `prs_supplement_draft` | Drafts a paper’s local additive model from a supplementary table. | Ensembl resolver, compiler `draft` |
+| `prs_supplement_draft` | Drafts a paper’s local additive model, or a wide class (multinomial) model, from a supplementary table. | Ensembl resolver, compiler `draft` |
 | `strchive_draft` | RM165: STRchive → `repeat_alleles.csv` **partial** rows — identity only, bands left to a human | `strchive`, compiler `draft` |
 | `ensembl` | live Ensembl REST (the beta GraphQL leg was retired on 2026-11-04), tenacity | `httpx`, `tenacity` |
 | `key_compare` | **0.9** (the RM430 follow-up): how each keyed function compares a key with a cell on every route, `KeyCompare` (`fold` by `gene_key`, `separator` for a joined cell) and `EXACT`, and `KEY_COMPARES`, the one registry by lane, table and column that the keyed functions' local SQL and the remote holder both read (`lane_compare`). A leaf | format (`spelling`, `vrs`) |
@@ -1354,6 +1502,22 @@ by `>` and the anchor. This describes the stated POS. Only the author can tell w
 the intended anchor. An incomplete or ambiguous read gives no spelling. The warning runs even
 with minting off, leaves the token alone and never supplies an ID for it.
 
+Since 0.14 (RM656), a host can read `EnrichmentResult.spellable_deletions` for the request
+without capturing the log. It contains every spelling in encounter order, one per distinct
+chromosome, position and deletion length. Only the log stops at `DETAIL_LIMIT` examples.
+Each frozen `SpellableDeletion` from `just_dna_enricher.enrich.outcome` carries `chrom`, the
+1-based `start`, the upper-case symbolic `token`, the full `ref` including the anchor and the
+one-base `alt` that remains.
+
+Read `EnrichmentResult.spellable_deletions_not_checked` alongside the list: it says whether the
+list is whole. `None` means every candidate was read, so the list is every deletion the reference
+spells (empty when there was no precise deletion, or when the reference spelled none of them).
+`unsupported` means the build has no window reader, so nothing was read. `no_reference` means at
+least one candidate's window could not be read (an unknown contig, or no complete window); the
+list then holds only the candidates that were read and spelled, so it is partial. A candidate
+whose interval runs past the end of its contig, or whose reference holds a base other than ACGT,
+was read: the reference answered, and it spells no deletion there.
+
 **`heteroplasmy.csv` joined the list in 0.5.3, and it is the one row here that is build-dependent.**
 Its coordinates are optional exactly as the PGx ones are, so an rsid-authored heteroplasmy module
 resolved to nothing at all — the same gap PGx had before 0.5, found from the other end when the
@@ -1453,7 +1617,19 @@ zero egress**). Every filled row records the link that won in `source`, so the c
 `strict` raises `EnrichmentError` for an unresolved in-scope variant, a could-not-ask one included. It also refuses when an authored `ref` disagrees with the reference sequence. The reference check is raised *first*, deliberately: a row contradicting the
 genome is a worse diagnosis than a row the chain could not find, so it should be the error the author
 sees. `EnrichmentResult` carries `rows`,
-`unresolved` (variant_keys with no position), `sources`, `mode`, and a `fully_resolved` property.
+`unresolved` (variant_keys with no position), `sources`, `mode`, and a `fully_resolved` property (no subject lacks a position: after a species decline that means authored or recorded, never asked; the CLI says which, RM684).
+Since 0.14, `EnrichmentResult.unplaced_mirrored` holds the compiler's `CodedWarning`
+for unplaced genotypes at mirrored sites, including its `code`, or `None` if there is
+no finding. Strict mode checks this after unresolved variants and before dataset currency.
+
+The enricher calls the compiler's public `positional.unplaced_mirrored_genotypes` function.
+The import guard over `enricher/src` (RM677) rejects private names in compiler imports,
+private segments of compiler module paths, and any read, write or delete of a private
+attribute on an imported compiler module, under an import alias or a name assigned from one. A dunder such as `__file__` counts as private.
+It errs toward flagging: a plain assignment never unbinds a module name, since the walk cannot
+tell which branch runs; only a parameter or a comprehension variable shadows one. It reads the
+source and executes nothing, so `getattr(module, "_x")` and a function body read before the
+import that binds its name are outside it.
 
 **A `not_found` row is written only where a source actually answered (S20, 0.5.4).** `enrich()` used to
 write `ResolutionRow(status="not_found", source="ensembl")` for a request that *failed*, stating in the
@@ -1863,6 +2039,10 @@ lanes each command's code reads equal that field plus `LANES_READ_WITHOUT_A_LICE
 no derived pass writes a licence row any other way. Since RM379 the concordance record writes one per
 consulted authority its call rows name, at the `clin_sig_authority_call` layer.
 
+`producers.TABLES_AWAITING_A_PRODUCER` maps each derived table the compiler can read before its
+pass exists to the reason it needs an injected file. The table page shows that reason. RM609 wave 4
+will register the pass that writes `gwas_summary_stats.csv` and remove its entry from this mapping.
+
 **A derived table's release moving never makes `strict` refuse.** A filled `clinvar`/`clinvar_gkm`
 licence row is a release `--verify-datasets` compares, and both have a currency probe. A source
 publishing past the release that answered is the source working and no authored edit clears it
@@ -2152,6 +2332,16 @@ lane's `.env` load exported in the same call, in any order of `lanes`; what the 
 earlier, an earlier load included, is still read. A key naming no lane raises `ValueError` before
 anything is read. A URL in `locations` raises `ValueError`. Use the `RemoteSnapshots` holder to
 read a remote lane and inspect the route on its answer.
+
+**A host can read the lane's licence before a pull (0.14, RM583).** For each key in
+`CacheLane.licence_sources`, read `licensing.TERMS_BY_SOURCE[key]` for the licence, attribution and
+notice. The Ensembl rsID index names the core's source. For an Ensembl group, consult
+`snapshot_group_terms` for its own licensor. The MITOMAP increment names both MITOMAP and ClinVar.
+MANE has a notice even though `SourceTerms.license` is `None`. An empty tuple instead requires a
+nonblank `CacheLane.no_licence_sources_reason` at construction, as for the ACMG workbook. With keys
+the reason must be `None`. `CacheLane.terms` still controls only the declared-use gate. Its `None`
+makes no statement about the licence or permission to redistribute.
+
 **A lane declares its size and a present one measures it (S97, RM229).** `CacheLane.approx_mb` is an
 order of magnitude in whole megabytes, measured on a provisioned box on 2026-09-11 and rounded up (`1`
 means *at most a megabyte*; Ensembl is ~15 000, the AVI lane ~30 000), so a first-run offer can decide
@@ -2178,6 +2368,7 @@ service* below). Pre-provisioning is therefore a deployment step, not an optimiz
 | **CPIC** 🔒 | `cpic/` | `$JUST_DNA_CPIC_CACHE` | `ensure_cpic_snapshot` | `just-dna-seq/cpic` | alleles / diplotypes / recommendations (`pgx`, `draft`) |
 | **PharmVar** 🔒 | `pharmvar/` | `$JUST_DNA_PHARMVAR_CACHE` | **none, by design** | **never published** | star alleles (`pgx`) |
 | **PubMind** 🔒 | `pubmind/` | `$JUST_DNA_PUBMIND_CACHE` | **none, by design** | **never published** | literature-derived verdicts (RM134) |
+| **GWAS Catalog** ❓ | `gwas_catalog/` | `$JUST_DNA_GWAS_CATALOG_CACHE` | `ensure_gwas_catalog_snapshot` | `just-dna-seq/gwas_catalog` (EBI terms; unpublished until the pm signs off) | one dated release's associations, study ancestry and Ensembl gene contexts (`gwas --offline`, RM607; RM608's drafter) |
 | **CIViC** ✅ | `civic/` | `$JUST_DNA_CIVIC_CACHE` | `ensure_civic_snapshot` | `just-dna-seq/civic` — CC0 | curated cancer interpretations, **`direction` axis only** (RM152); `--submitted` widens the basis from the release's own VCF (RM169) |
 | **MANE** ❓ | `mane/` | `$JUST_DNA_MANE_CACHE` | **none, by design** | **never published** | the transcript numbering frame — summary, changed Select accessions, excluded genes (RM168) |
 | **ClinPGx drug labels** 🔒 | `drug_labels/` | `$JUST_DNA_DRUG_LABELS_CACHE` | `ensure_drug_labels_snapshot` | `just-dna-seq/clinpgx_drug_labels` | what five regulators say about a gene/drug pair (`clinpgx check-labels`) |
@@ -2188,7 +2379,9 @@ service* below). Pre-provisioning is therefore a deployment step, not an optimiz
 | **MITOMAP miss** ⛓ | `mitomap_miss/` | `$JUST_DNA_MITOMAP_MISS_CACHE` | **none — derived** | **not published, deliberately** | what MITOMAP publishes and the ClinVar cache does not (`draft-panel --source mitomap-miss`) |
 | **AlphaGenome AVI** 🔑 | `alphagenome_avi/` | `$JUST_DNA_ALPHAGENOME_AVI_CACHE` | `ensure_alphagenome_avi_snapshot` | `just-dna-seq/alphagenome_avi` — Permissive Use (RM195); `cache pull --only alphagenome_avi` provisions it, and only the 88.5 GB source is behind the sign-in | variant-impact scores for 8.8 B SNVs, `Int32`×10⁵ plus a 466 KB knot table (`alphagenome build --input`, RM191/RM198) |
 | **ClinVar-GKM** ✅ | `clinvar_gkm/` | `$JUST_DNA_CLINVAR_GKM_CACHE` | `ensure_clinvar_gkm_snapshot` | `just-dna-seq/clinvar_gkm` — CC0 (ClinGen's transformation) | the GRCh38 indels of ClinVar-GKM with VRS id, VCF spelling, ClinVar variation and rsID: a **placement witness** a check names (RM305; `clinvar-gkm build`, `currency`, `lookup`, and since 0.9 `publish` for a snapshot already built, RM412) |
+| **GTEx v8** ❓ | `gtex_eqtl/` | `$JUST_DNA_GTEX_EQTL_CACHE` | `ensure_gtex_eqtl_snapshot` | `just-dna-seq/gtex_eqtl` — published (release `gtex_v8`, the pm's sign-off of 2026-12-24) | GTEx v8 significant eQTL pairs with the tested set, so a lookup answers `significant`, `tested_null` or `untested` (`gtex-eqtl build`, RM555) |
 | **Open Targets** ✅ | `opentargets/` | `$JUST_DNA_OPENTARGETS_CACHE` | `ensure_opentargets_snapshot` (public since 0.9, RM412; `_ensure_opentargets_snapshot` in the 0.8 line) | `just-dna-seq/opentargets` — CC0-marked, published by `cache rebuild --only opentargets --publish` or, for a snapshot already built, `opentargets publish` (0.9, RM412) | Platform 26.09 trimmed: GWAS credible sets and members, L2G, GWAS × molecular-QTL coloc, per-transcript consequences (`opentargets enrich`, RM333) |
+| **PGS Catalog** ❓ | `pgs/` | `$JUST_DNA_PGS_CACHE` | **none**, populated per score by `enrich` | local only, redistribution depends on each score and just-prs already maintains a mirror | bound Catalog models, one parquet per score and build |
 
 🔒 = licence-gated (`commercial_use=False`). ❓ = terms **unestablished** (`commercial_use=None`), which
 is a different state and not a weaker one: unknown is not permissive. ⛓ = **derived**: this lane has
@@ -2931,6 +3124,7 @@ at all:
 | Pass | With a snapshot | Without one, online | Without one, `--offline` |
 |---|---|---|---|
 | `enrich` | cache | provision, else live Ensembl/ClinVar/gnomAD | cache only |
+| `gwas` | REST v2; the `gwas_catalog` lane is read only under `--offline` (RM607) | REST v2 | the lane, else skipped with a reason |
 | `gene-metrics` | snapshot (4.1.2 since RM410) | provision, else live API (`gnomad_api_constraint`, no release named: RM417) | snapshot only |
 | `pgx` | snapshot | live PharmVar/CPIC | **skipped, with a reason** |
 | `draft` | snapshot | live CPIC | skipped, with a reason |
@@ -3151,6 +3345,10 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     `KeyCompare.normalize` callable reads an input key when the snapshot already stores the comparison
     spelling. For example, Ensembl accepts an rsID in another case and preserves a COSV identifier verbatim.
     `key_compare.EXACT` compares the whole cell byte for byte.
+    In 0.14, `dbsnp_history` declares a numeric rsID comparison for `merged.rs` and `unsupported.rs`.
+    Both joins read the optional `rs` prefix without regard to case, trim surrounding space and compare
+    the digits as a number against the stored `BIGINT`. A sign, decimal point or exponent makes the
+    key a miss. Each row comes back under the spelling requested. The lane stays local.
   - **Direct lookups.** `gene_metrics.lookup_snapshot` accepts alternate gene spellings and returns
     the records keyed by the snapshot's gene symbols. Ensembl and ClinVar
     `lookup_loci` accept padded rsIDs and primary contigs such as `chr11` and `chrM`. The dictionaries
@@ -3350,6 +3548,28 @@ with the caller's repair setting. This single-directory call returns a tuple
 of frozen `download.CacheFileVerification` results, each with the cache-relative `path`, `answer`,
 `reason` and `reference`. An absent lane yields an empty tuple. The answers in
 `download.VERIFY_ANSWERS` are `equal`, `differs`, `missing` and `cannot_say`.
+
+To check the Hub before pulling, pass the same `CacheLane` to
+`download.published_release(lane) -> str | None` (0.14, RM628). It uses the lane's label reader
+on the published description, including Ensembl's fallback to `manifest.json`. It returns
+`None` when the repository states no label and raises `OSError` when the Hub could not be asked.
+A lane with no repository in `SNAPSHOT_REPO_IDS` raises `ValueError` before any Hub access.
+
+On every `cannot_say` row from `verify_lane`, `CacheFileVerification.cause` names the finding
+and `reason` explains it for a person. `CacheFileVerification.published` holds the Hub label
+only for `another_release` and `release_rewritten`. When the description digest changes, verify
+reads the published label once for the lane at the same commit as the listing. Both fields
+default to `None` and stay `None` for definite answers and for a lookup failure reported by
+`verify_lanes` before it can check any file.
+
+| `download.VERIFY_CAUSES` member | What prevented verification and what to do |
+| --- | --- |
+| `another_release` | The Hub publishes a different label. Pull again to follow that release. |
+| `hub_unavailable` | The Hub query failed. Check access and retry. |
+| `local_unreadable` | A local path, file or group record cannot be read safely, or an interrupted pull left the wrong description on disk. Repair the local copy or finish the pull. |
+| `no_pull_record` | No usable record identifies the files pulled. Use `cache pull` in a fresh directory to obtain a recorded copy. |
+| `release_rewritten` | The Hub changed `release.json` under the same label. Inspect the revised description. |
+| `unattested` | The listing, manifest or pull record lacks a usable digest, release label or attestation for the files. Withhold judgment until that evidence is available. |
 
 
 ## The drafting scaffold — what every provider shares, and what it is allowed to differ on (RM228)
@@ -4035,6 +4255,13 @@ checked — abstaining beats inventing a verdict. A row with a coordinate and no
 total and a few examples separately from failed reads. A symbolic `ref` does not count as missing.
 If every located row has an empty `ref`, the check reports `nothing_to_check` and says that
 nothing was compared. An unsupported assembly still takes precedence.
+
+Since 0.14, `VerificationRecord.missing_ref_count` carries that same total for
+`reference_allele` (RM592). `ran(..., missing_ref_count=...)` records zero when every
+located row stated a base. When all lack one, `skipped(..., missing_ref_count=...)`
+records the full count beside `nothing_to_check` with zero subjects. The field reads as
+`None` on other checks, on older records and when the comparison could not run or was
+not requested. The detail can still name missing bases when sequence access failed.
 
 Reads are cached by `(accession, start, end)`, so a
 module asking about one locus repeatedly costs one round trip, and the same `SequenceProxy` is shared
@@ -5321,6 +5548,93 @@ class, so the mtDNA lane has no MANE frame by construction. And the summary is a
 `identifiers.py`'s HGNC registry and to the Ensembl lane — worth reading before somebody builds a second
 gene cross-map beside it.
 
+## GTEx v8 single-tissue cis-eQTLs (`gtex_eqtl_build.py` + `gtex_eqtl.py`) — RM555
+
+**GTEx v8 does not reflect the most current/accurate data available from the GTEx Portal.** It is the
+release the reporter (S199) named and the only one whose tested set rebuilds offline from open files
+([probe](probes/RM555_EQTL_LANES.md)); releases 10 and 11 publish no list of tested variants, and Open
+Targets' credible sets are not the same object (PROPOSAL_0_14_PT2 § 4 refuses both). The lane holds
+measured associations, which say nothing about causality.
+
+**Three files** under `data/`, each sorted so a lookup by `chrom, start` prunes row groups:
+
+| File (`locations.…`) | Columns | From |
+| --- | --- | --- |
+| `significant.parquet` (`GTEX_EQTL_SIGNIFICANT`) | `chrom, start, ref, alt, gene_id, gene_symbol, tissue, slope, slope_se, pval_nominal` | the 49 `*.v8.signif_variant_gene_pairs.txt.gz` members of `GTEx_Analysis_v8_eQTL.tar` |
+| `tested_genes.parquet` (`GTEX_EQTL_TESTED_GENES`) | `gene_id, tissue, chrom, tss` | the 49 `*.v8.egenes.txt.gz` members, every gene a tissue tested |
+| `tested_variants.parquet` (`GTEX_EQTL_TESTED_VARIANTS`) | `chrom, start, ref, alt` | `WGS_Feature_overlap_collapsed_VEP_short_4torus.MAF01.txt.gz`, the MAF ≥ 0.01 list |
+
+`chrom` is folded through the keying layer (`1`, `X`); alleles are GTEx's own spelling, which no
+listed variant pads on both sides, so `trim_allele` leaves every one unchanged and the stored `start`
+is the POS GTEx drew its window on. The build refuses a list where that stops being true. `tss` is
+`gene_start` on `+` and `gene_end` on `-`; `gene_id` keeps GENCODE v26's version; `tissue` is GTEx's
+spelling (`GTEX_EQTL_TISSUES`). The files carry no UBERON term, so the lane has none.
+
+**The build proves its tested set.** GTEx v8 tested a variant for a gene in a tissue when the variant is
+listed and lies within `GTEX_EQTL_WINDOW` (1 Mb) of the gene's TSS, inclusive at both ends. Before it
+writes anything, `build_snapshot` recounts the listed variants in that window for every (gene, tissue)
+pair and compares each count with the eGenes file's `num_var`; one difference refuses the build with
+`GtexEqtlError`, naming how many pairs differ out of how many and the first few. It also refuses a
+significant pair whose variant is not listed or lies outside its gene's window, a member roster that
+differs from `GTEX_EQTL_TISSUES`, a MAF01 file with no `SNP` column, and a corrupt gzip member.
+`release.json` records `tested_pairs_checked` (the number of pairs recounted) and `tested_set_check`,
+the sentence saying that this is an equality of counts, not proof that the variants are the same ones; neither is a typed field,
+since no reader branches on them. Measured on 2026-12-24 against the real files: the rule reproduces
+`num_var` for all 24,807 Kidney_Cortex and 20,315 Whole_Blood genes, and all 111,169 Kidney_Cortex
+significant pairs fall inside the tested set.
+
+**Building.** `just-dna-enricher gtex-eqtl build` (`gtex_eqtl_app`) and `cache rebuild --only gtex_eqtl`
+both call `gtex_eqtl_build.build_snapshot(out_dir, source=None)`; `--out` defaults to
+`data/repro/gtex_eqtl`. Without `--source` it streams the tar (1.56 GB) and the list (53 MB) from
+`storage.googleapis.com/adult-gtex` through `net.stream_to_file`, records both URLs and digests, and
+writes the access date into the acknowledgement. With `--source DIR` holding both files it records the
+digests, withholds the URLs and leaves `MM/DD/YY` in `LICENSE.txt` for the operator to fill, because
+the build cannot know when the copy was fetched. `GtexEqtlError` covers inconsistent data,
+`GtexEqtlUnavailable` a failed download and `GtexEqtlRetired` an HTTP 410. Its `--publish` route
+targets `DEFAULT_GTEX_EQTL_REPO_ID`; the lane is published there (release `gtex_v8`, signed off by the pm on
+2026-12-24), and `cache pull --only gtex_eqtl` runs `download.ensure_gtex_eqtl_snapshot`.
+`locations.resolve_gtex_eqtl_reference` accepts a directory holding the three files, the notice and
+`release.json` (explicit path, `GTEX_EQTL_CACHE_VAR`, or `default_gtex_eqtl_cache_dir` under
+`GTEX_EQTL_SUBDIR`).
+
+**Reading.** `gtex_eqtl.lookup_eqtl(reference, *, chrom, start, ref, alt, gene_id=None, tissue=None)`
+takes one placed GRCh38 allele (1-based VCF `start`) and returns a `GtexEqtlAnswer` whose `state` is a
+member of `GTEX_EQTL_STATES`:
+
+| `state` | When |
+| --- | --- |
+| `significant` | a pair in scope is in `significant.parquet`; `significant` holds those rows as `GtexEqtlEffect` (`gene_id, gene_symbol, tissue, slope, slope_se, pval_nominal`), sorted by tissue then gene |
+| `tested_null` | the variant is listed, a gene some tissue in scope tested has its TSS within 1 Mb, and no pair in scope is significant |
+| `untested` | the variant is not listed, or no tested gene in scope is within reach |
+
+The scope is every (gene, tissue) pair unless `gene_id` (an Ensembl id, versioned or not; GTEx repeats
+symbols, so a symbol is refused) or `tissue` (one of `GTEX_EQTL_TISSUES`, case aside) narrows it.
+Whatever the scope, the answer carries the significant rows and `tested_pairs`, the **count** of pairs
+tested, never a row per null. `effect_allele` and `other_allele` are GTEx's ALT and REF (`None` when
+the variant is not listed): every slope is on `effect_allele`. A substitution queried with REF and ALT
+swapped against GTEx's spelling finds the same variant and returns the slope unnegated, `effect_allele`
+then being the query's `ref`; the consumer orients it to the module row's effect allele
+(`@unknown-effect-allele`). An indel is never matched swapped, since the swap is the mirrored insertion or
+deletion, a different event (`@hosting-tri-state`). GTEx holds the pseudoautosomal regions on X only, so a
+chrY query inside a PAR is asked at its X partner (`par_partner`, `@par-one-place`); the rest of chrY
+was not tested.
+`chrom, start, ref, alt` on the answer are the query as compared (folded, upper-cased, trimmed), so two
+spellings of one indel give equal answers. `release` is `release.json`'s `dataset` (`gtex_v8`).
+
+A query that is not a placed allele, or names an unknown tissue or a non-Ensembl gene, is a
+`ValueError`. **A lane that cannot be read is `GtexEqtlReferenceError`, never `untested`**
+(`@unreachable-not-absent`): an absent or incomplete snapshot, a `release.json` that is missing, names
+another build or records no row counts, a file whose row count differs from `release.json`'s
+`row_counts` (a short parquet still has a footer), a directory the account cannot list or stat, or bytes
+duckdb cannot read.
+
+**Terms.** `GTEX_EQTL_TERMS` carries the [Portal terms](https://gtexportal.org/home/license), read whole
+from the portal's bundle on 2026-12-15 and again on 2026-12-24 (unchanged): no named licence,
+commercial use unknown (it warns, never gates: `@no-named-licence`), redistribution allowed on the
+condition that a redistributor says the data is not the most current, the fixed acknowledgement
+sentence, and no implied endorsement. The lane's `terms` is `None` and `licence_sources` names the
+key; `LICENSE.txt` carries the notice, the dated acknowledgement and the terms URL.
+
 ## Open Targets (`opentargets_build.py` + `opentargets.py`) — RM333, RM239, RM236
 
 One lane, one licence, four inputs (PROPOSAL_0_8_PT2 §4 question 2): the Platform release's
@@ -5409,7 +5723,7 @@ warning and the CLI's counts are the only record, so a reader of `consequences.c
 supplied allele from an authored one. A row-level column would say it; that is a P5 question left open.
 A withheld key's `gwas_effects.csv` rows keep their posterior and are counted `allele_withheld`.
 
-The author's remedy for either side is `overrides.csv`, as for every derived table: a consequence row
+For derived tables covered by the overlay, the author can use `overrides.csv` in either case. A consequence row
 the fallback wrote is suppressed or corrected by `(variant_key, transcript)`, and a withheld site gets
 the rows the author vouches for as `insert`s, one per field (a `consequences.csv` row by
 `(variant_key, transcript)`, an L2G row by `(study_locus_id, gene_id)` with its `variant_key` among the
@@ -5535,6 +5849,91 @@ crediting only the aggregator credits nobody who did the work.
 > UNKNOWN) is a **mechanism class, not an evidence grade**, and putting it in `classification` would
 > overload the axis (P5). The row shape holds an HPO row perfectly well; what is missing is a link this
 > tier may take the data over.
+
+## Harmonised summary statistics (`gwas_sumstats.py`, online only) — RM609
+
+`just-dna-enricher gwas-summary-stats SPEC --study GCST90448601 [--study …]` fills
+`gwas_summary_stats.csv` with each named study's harmonised test of each module variant, a null result
+included. It is the pass half of RM609 (PROPOSAL_0_14_PT2 § 3); the table, its parquet and its checks
+shipped first. The Python entry is `gwas_sumstats.enrich_gwas_summary_stats`, called with the spec
+directory, the studies and `mode`, `offline`, `write`, `client`, `declared_use` and `max_stream_mb`. It
+returns a `SummaryStatsResult`: the committed rows and every per-study and per-variant outcome below.
+The CLI callback is `gwas_summary_stats_`.
+
+**Finding the file.** The pass reads the study's live record with `SummaryStatsClient.study`, which
+returns a `StudyRecord` (its `terms_of_license` and its folder). It then lists `harmonised/` with
+`SummaryStatsClient.harmonised_files`. Exactly one `*.h.tsv.gz` must be there. None, or more than one,
+means the study could not be read, and the pass never picks one. The two layouts name the file
+differently: GWAS-SSF uses `<accession>.h.tsv.gz`, the legacy layout `<pmid>-<accession>-<efo>.h.tsv.gz`.
+
+**Reading it.** When a `.tbi` sits beside the file, the pass reads the index whole
+(`SummaryStatsClient.read_bytes`, parsed by `TabixIndex.parse`). It reads the header from the first
+64 KB, and then only the byte ranges `TabixIndex.chunks` names for the module's positions
+(`SummaryStatsClient.read_range`). `TabixIndex.contig` finds a chromosome under either spelling,
+through `canonical_contig`, which maps `23`/`24`/`25`/`M` to `X`/`Y`/`MT`. A file without an index,
+or a server that answers a range request with 200, is streamed with `SummaryStatsClient.iter_bytes`,
+inflated, filtered and never kept. `--max-stream-mb` (`DEFAULT_MAX_STREAM_MB`, 1,000 MB of 1,000,000
+bytes) refuses a stated size before the body's first byte (`SummaryStatsStreamRefused`). Any of these
+makes the study could-not-read (`SummaryStatsMismatch`): a range reply that names another range or
+is shorter than it says, a size or ETag that moves between ranges, a block that does not inflate, a
+stream cut off inside a gzip member, an index that points mid-line, at another contig or at a line
+with no readable position, or a header neither layout names. File reads ask for the stored bytes
+(`Accept-Encoding: identity`, read undecoded). A stream that breaks off is asked again by range from the
+byte it broke at, up to eight times (the FTP host closed a 6 MB stream after 2.6 MB on 2026-12-24). `SummaryStatsClient.close` releases the
+transport.
+
+**The two layouts.** The layout is read off the header line. GWAS-SSF columns are read as they are.
+In the legacy layout, position, alleles, beta, odds ratio and frequency come from the `hm_*` columns.
+The unprefixed `beta`, `effect_allele` and `effect_allele_frequency` beside them are the submitted
+values, often in the opposite orientation (rs2476601 in GCST003044: submitted effect A, beta −0.18506;
+harmonised effect G, +0.18506). The standard error and p-value come from the unprefixed columns,
+because an orientation does not change them. `NA` and empty cells are absences, and a line whose
+position harmonisation left `NA` is skipped (14,302 of GCST003044's 124,885 lines). A GWAS-SSF file
+stating `neg_log_10_p_value` in place of `p_value` gives `p_value_num = 10 ** -x` and no verbatim text.
+
+**Matching.** By GRCh38 position from `resolution.csv` (`enrich.subjects.module_resolution_rows`, the
+overlay applied), then by the unordered allele pair, each side trimmed alone. The row keeps the file's
+own effect and other allele and its `hm_code`; nothing is flipped to agree with a curated row. A study
+and a module variant end in one of four outcomes, kept apart in the result: a row (`found`), the
+position held with other alleles only (`other_alleles`), not in the study (`not_in_study`, which is
+never "no effect"), and the study could not be read (`unread`, with its reason). A fifth, `unreadable`,
+is a variant whose window holds a line of another width than the header: on both paths it is neither
+found nor absent, and the line is counted under `withheld` as `line width`. Every outcome reads the same
+window, one base before the variant to past its span. A variant on another
+build (`off_build`) or with no GRCh38 position and ALT (`unplaced`) is not asked. Lines the format
+cannot hold are withheld and counted by column in `withheld` (an `rsid` that is not `rs<digits>` in any
+case among them; `RS7412` is held, as `rs7412`), and so are two different lines one study gives for one
+allele pair (`contested`). A line at a variant's own position naming one allele as both effect and
+other is counted once under `equal alleles` and never matched; its place still holds a line, so a
+variant seeing nothing else there stays `other_alleles`. Such a line a base away is another variant's,
+and one stating no allele is not an equal pair: neither is counted. Under `strict` every counted line
+refuses the run. A p-value of zero keeps its text and withholds `p_value_num`
+(`p_value_underflows`).
+
+**Species and assembly.** Human only (`PASS_SPECIES["enrich_gwas_summary_stats"]`, refused before any
+read through `require_species`). The files are GRCh38 (`SUMMARY_STATS_GENOME_BUILD`), so a resolution
+row on another build is skipped, counted and warned about. A GRCh37 module therefore asks nothing,
+writes nothing, and says so.
+
+**Licence.** One `sources.csv` row per study that gave a row, `source=gwas_catalog:<accession>`
+(`study_source`) at the `gwas_effect` layer (`SUMMARY_STATS_LAYER`), written inside the table's commit
+through `licensing.record_table_sources(..., source_terms=)`. `study_terms` reads the
+record's `terms_of_license`. The CC0 deed is `CC0-1.0` with every right granted; the EMBL-EBI terms are
+`GWAS_CATALOG_TERMS`' reading (redistribution yes, the rest unknown); anything else, "Please Refer to
+ReadMe File" included, is unknown on every axis, kept verbatim in `notice`, warned about and never
+gated. `license_sha256` stays empty: the record states a URL or a pointer sentence, not terms text, and
+a hash of a link would pin nothing. A record that cannot be read withholds the whole study, and no byte
+of its file is fetched.
+
+**Severity.** `best_effort` records what it can and warns once per reason. `strict` refuses, writing
+nothing, when a study could not be read or a matched line was withheld; the refusal names each study's
+reason and is not also logged as a warning. A 410 on the study-record endpoint is `SummaryStatsRetired`:
+the pass stops asking, reports the remaining studies as not asked and keeps the studies already read. A
+410 on one study's folder or file makes that study unread. `--offline` is a no-op with a warning.
+
+**Cost, measured 2026-12-24.** GCST90448601's file is 166 MB, its index 1.4 MB, and each variant one
+64 KB block. The FTP host refused 5 of 20 HTTPS connects (about 50 ms each), so every request gets eight
+attempts. Requests are paced at `gwas_sumstats.DEFAULT_REQUEST_INTERVAL` (0.5 s).
 
 ## Clinical assertions (`assertions.py`, offline capable) — RM25
 
@@ -5674,12 +6073,96 @@ a licence**: the service's own note says the file is "available for text mining"
 terms, so `is_open_access` and `license` stay what Europe PMC said. A BioC hit is `quote_source=fulltext`,
 because that column records how far the search reached and not which host served it.
 
-**A body miss settles only on an authored `supplementary_files=false` (RM496, 0.11).**
+**A body search alone settles a miss only on an authored `supplementary_files=false` (RM496, 0.11).**
 The literature pass writes `true` when Europe PMC returns `hasSuppl=Y` in a PMID or DOI search,
 when a preprint file listing carries `metadata.hasSupplements=true`, or when the JATS body contains
 a `<supplementary-material>` element. A search flag of `N`, a preprint flag of `false`, and silence
 all leave the field blank. None establishes that the body was the whole work. Body and abstract hits
 still count. The report names articles whose body misses remain unchecked.
+
+**Searching supplements (RM496, 0.14).** With `just-dna-enricher[supplements]` installed,
+the online literature pass follows a positive supplement flag only if at least one quote
+remains unfound after checking the body or the available abstract. Europe PMC must say the
+article is open, even when BioC served its body. The pass reads the PMCID's `supplementaryFiles`
+ZIP without inline images. For a DOI-only preprint it requests only files listed as supplements.
+The preprint listing must be a JSON object. A non-null `files` value must be an array.
+Either shape error raises `FulltextUnavailable` before the client requests the body.
+A missing filename or media type leaves that file unread and the JATS body available.
+The pass counts a non-object, an entry without a usable type or an XML entry without a
+filename as a malformed listing entry. It still reads the first named XML body. A malformed
+entry leaves misses unchecked even if the pass reads every identifiable supplement.
+Once every quote matches, the pass stops requesting preprint files. If any remain, the
+body search stays at `fulltext`. Another citation can resume the search from that point.
+Injected clients can provide `EuropePmcClient.download_supplement(identifier, max_bytes=…)`
+for an archive, or take `filename` and `mime_type` as well for a preprint file. The method
+returns bytes and raises `FulltextUnavailable` on failure. The pass also passes `url` when the
+listing named an address for the file, and only then, so a client written before 0.14 keeps working
+until its own `fetch_article` reports addresses.
+
+**A preprint supplement is read from the listing's address (RM671).** Each entry of the
+repository's file listing carries a `url` on `plus.europepmc.org`. The pass follows it when it is
+https on a Europe PMC host, and otherwise asks for the file by name (`type=FILE`). Asking by name
+answers 403 `PDF link has expired or is invalid` for every PDF: all 11 PDF supplements among 25
+files probed from 20 open preprints on 2026-12-24, while the listed address served all 25 and the
+by-name request served the 14 of other types. An address on any other host is ignored. A redirect
+from the listed address is not followed, since it could leave Europe PMC. A redirect or a 4xx there (a 410 too, since it names one file's address, not the route)
+counts as a refusal, and the pass then asks by name. A 5xx there, after its retries, is an outage and
+leaves the file unread as `could not fetch`.
+
+**A supplement download has a time limit (RM671).** `EuropePmcClient.supplement_seconds`
+(`DEFAULT_SUPPLEMENT_SECONDS`, 300 s, refused unless positive) bounds one download, its retries and
+any request by name after a refusal included. A download past it is reported unread as `time limit`
+and not retried. The clock is read between chunks, so one read already waiting can overrun the limit
+by up to `SUPPLEMENT_READ_SECONDS` (120 s). A read may wait that long, rather than the client's 30 s
+`timeout`, because the archive route assembles the ZIP before its first byte. That took 10 to 65 s for
+seven of eight PMCIDs probed, and the archive then arrived at a few kB a second. A large archive can
+therefore stay unread under the default. Raise the limit by passing a client
+(`enrich_literature(europepmc=EuropePmcClient(supplement_seconds=…))`). There is no flag for it yet.
+
+The two live checks in `enricher/tests/test_literature_supplements_live.py` require the
+`supplements` extra and `JUST_DNA_NETWORK_TESTS=1`. One reads PMC10638443's archive (one PDF, 255 kB)
+and compares its members with the JATS listing. The other reads PPR1355706's PDF supplement from its
+listed address. It also asks for PPR1129025's Word file by name with a one-byte allowance, to see that
+request answer. Both require nothing unread and a passage found in a supplement but not in the body.
+On 2026-12-24 they passed in five runs, taking 1.3 to 4.4 minutes each. An offline skip leaves the
+routes unverified.
+
+The pass reads XLSX cells across worksheets with `openpyxl`, UTF-8 CSV, TSV and plain text,
+and PDF text layers with `pypdf`. Like the body reader it joins cells with one space, even
+across rows and sheets. It applies the body's literal and process-isolated regex matcher
+separately to each document. A study counts once even if several files match. A PDF page
+without extractable text or a formula without a cached value makes the file incomplete.
+Hits in readable pages or cells still count. The pass neither runs formulas nor performs OCR.
+The article's terms still apply. Neither files nor extracted text go to the cache or the module.
+
+`enrich_literature(supplement_max_bytes=…)` and `literature --supplement-max-bytes` set a
+positive limit per article per run. `DEFAULT_SUPPLEMENT_MAX_BYTES` is 100 MB (100,000,000
+bytes). The archive download and the sum of its decompressed files must each fit that limit.
+Individual preprint downloads share the allowance. An XLSX file costs its own bytes plus
+the sum of its uncompressed ZIP parts, counted once across both workbook views. If the
+parts exceed the remaining allowance, the pass reports `size cap` without opening the
+workbook in `openpyxl`. A discarded partial transfer costs no
+allowance on retry. The pass checks the length and counts bytes as they arrive. It accepts
+an exactly-at-cap file with a declared length, but refuses a chunked stream of unknown length
+at exactly the cap because another read to prove EOF could cross it. It never searches a
+truncated download. Citations reaching one article share its retrieval and file search.
+Each citation gets an answer for its own quotes.
+
+Only a search of the body and every supplement earns `quote_source=supplement`. Otherwise a
+body search stays at `fulltext` and only hits settle. `LiteratureResult.unread_supplements`
+groups filenames by citation and reason. A malformed entry without a name is identified
+by its position in the listing, starting at one. An empty list means the names were unavailable.
+Coverage gives totals and examples and reports failed body retrievals separately. It
+distinguishes missing readers, unconfirmed open access, a client without download support,
+an unavailable listing, failed or retired requests, invalid archives, missing members, the
+size cap, the time limit, unsupported or unknown types, unreadable files and gaps in PDF or
+workbook text.
+
+A first search runs automatically. For unchanged PMID pins, both a settled `supplement`
+row and a `fulltext` row with outstanding misses stay pinned until `literature --rederive`
+(`enrich_literature(rederive=True)`). Use it after installing readers or raising the cap.
+It repeats the quote search and keeps the identifiers and licence terms. A changed quote
+count still invalidates the pin. DOI-only results last one run. `--no-fulltext` skips the search.
 
 Cited pins with a blank flag can share spare places in a PMID search the pass already needs.
 A complete pre-0.11 pin costs no supplement request. If the shared search fails, the pass retries
@@ -5899,18 +6382,30 @@ module perfectly well-formed and quietly out of date.
   `RsidStatus.live_asked`. A readable live record sets it to `True`, even when the history lane
   establishes the withdrawal, and even when the answer store replayed the id's answer: with a store on,
   the batch asks NCBI's `einfo` for dbSNP's current build once per run and replays only an answer stored
-  under that build, so no `esummary` request goes out for that id. Whether one did is in the run's
-  answer-store usage (`stored`/`live`), per source and release, not per id (RM633 proposes a per-id
-  field). For an omitted UID the history lane can still establish a withdrawal or merge,
-  with `live_asked=False` (RM651). The shared client remembers the omission for the run.
-  A repeat request containing only withheld UIDs raises `EutilsError`. The placement witness
-  lists an omitted rsID as unanswered. The currency check counts all requested rsIDs in a
-  partial batch and warns in both modes about any left without a verdict. If the whole
-  request fails and history answers every requested id, each answer carries `False`. If history
-  cannot cover that failed request, the call raises
+  under that build, so no `esummary` request goes out for that id. For an omitted UID the history
+  lane can still establish a withdrawal or merge, with `live_asked=False` (RM651). The shared client
+  remembers the omission for the run. A repeat request containing only withheld UIDs raises
+  `EutilsError`. The placement witness lists an omitted rsID as unanswered. The currency check counts
+  all requested rsIDs in a partial batch and warns in both modes about any left without a verdict. If
+  the whole request fails and history answers every requested id, each answer carries `False`. If
+  history cannot cover that failed request, the call raises
   `IdentifierUnavailable` as before. The default `None` means there was no live batch, as in
   `classify_rsid`, `history_status` or an offline lookup. Test for `False` explicitly to detect an
   outage. The marker leaves `warning` available for the finding about the id itself.
+
+  Since 0.14 (RM633), `RsidStatus.replayed` says how dbSNP answered **this rsID**. It is `True`
+  for an answer read from the store and `False` for one fetched from `esummary.fcgi`. Both can
+  occur in one batch. Without a completed batch, including offline and during an outage, it is
+  `None`. An injected client that supplies only `esummary` records also leaves `replayed=None`,
+  even though its completed batch sets `live_asked=True`. When the merge check reuses the placement
+  witness's record in `enrich()`, it keeps the source of the first read, including an unknown source.
+
+  The run's answer-store usage (`stored`/`live`) gives totals per source and release.
+  For the individual answers, `EutilsClient.esummary_answers(db, ids)` returns a frozen
+  `eutils.SummaryAnswers` dataclass. `SummaryAnswers.records` maps each UID to its record,
+  including a per-record error. `SummaryAnswers.replayed` maps the same UIDs to the three
+  values above. A forwarding client can forward this method to preserve attribution.
+  `EutilsClient.esummary(db, ids)` still returns the records dictionary alone.
 - **Traits and gene symbols** are module-level with no sidecar column to fill, so they get their own
   command, `just-dna-enricher check-identifiers`. HGNC uses the **exact** `fetch/symbol` and
   `fetch/prev_symbol` endpoints, never `search/` — `search/BRCA1` is fuzzy and returns 19 hits including
@@ -6071,12 +6566,83 @@ reason `EnrichmentResult.clin_sig_not_checked` exists — an empty conflict list
 
 ### Materialize a bound PGS model with `enrich` (RM542, 0.12)
 
-For each `pgs.csv` row with a model, `enrich` reads the build-specific harmonized positions
-URL from the score’s REST record. It downloads the gzip over HTTPS, checks the adjacent EBI
-MD5 before opening the file, and reads the columns by name. A missing build entry, a missing
-file, a failed download or a header naming another score or build leaves that score unanswered.
-An offline run reports which scores nobody asked. A normal run fills gaps. A full `--rederive`
-refreshes complete scores and carries the prior terms of a score it could not read.
+For each `pgs.csv` row with a model, `enrich` fills gaps in the stored terms. A full
+`--rederive` also refreshes complete scores, keeping the previous rows for any score it
+could not read. Since 0.14 each materialization looks in this order.
+
+1. **An author's file.** Give `enrich` or `enrich-and-compile` the option
+   `--pgs-file PATH` (`pgs_file` on `enrich` and `prepare_catalog_terms`). The path can name
+   `<id>_hmPOS_<build>.txt.gz` or a directory of these files. The reader checks a neighbouring
+   `.txt.gz.md5` against the compressed bytes and filename. The verification record says
+   `MD5 absent` when there is no sidecar. A bad checksum refuses the file. If the module already
+   holds terms for a supplied score, both commands require `--rederive` before writing anything.
+   An explicit file takes precedence even during a refresh. It never seeds the shared lane.
+2. **The local `pgs` lane.** Each successful fetch stores the validated terms, score licence,
+   fingerprint and origin together in `data/<id>_hmPOS_<build>.parquet`. The next materialization
+   can use that file even for a different module. `locations.default_pgs_cache_dir` uses
+   `PGS_SUBDIR` under the cache base. `PGS_CACHE_VAR` names the override above.
+   `locations.resolve_pgs_reference` and `cache status` report a lane holding at least one score.
+   `locations.pgs_directory` gives the configured directory even before the first write.
+   Status checks every score footer. The materializer passes `score_file` to the resolver
+   to isolate the requested file, then checks its rows and fingerprint. It names a damaged
+   file by path and continues to EBI when online. `CacheLane.on_demand` means the size
+   depends on the scores requested, so `approx_mb` is unknown. `CacheLane.no_builder_reason`
+   explains why this tier has no bulk builder. There is no bulk pull or publication.
+3. **EBI.** The score's REST record names the build-specific harmonized positions URL.
+   The client downloads the gzip over HTTPS and checks EBI's MD5. Both gzip routes read
+   the columns by name and check the score and build in the header. Both use `pgs.expected_md5`
+   to check the sidecar's digest syntax and filename.
+4. **The just-prs mirror.** Only `PgsCatalogUnreachable`, a subclass of `PgsCatalogUnavailable`,
+   triggers fallback. This covers exhausted transport, HTTP 429 and server failures, and a
+   maintenance page or unreadable JSON response. A missing build, permanent HTTP refusal,
+   checksum failure or rejected term ends the attempt. The reader pins the
+   revision of `just-dna-seq/pgs-catalog` from `CacheLane.mirror_repo` (unset on other lanes),
+   reads `pgs_catalog_header` from the score parquet
+   under `data/scores/` and applies the same term checks. The `scoring_digest` record names
+   the answering source and includes the mirror date even on a cache hit. The score's
+   own licence applies. If neither the header nor the score record supplies terms,
+   previously recorded terms stand and otherwise permission remains unknown.
+
+A full online `--rederive` without a supplied file bypasses the lane and uses
+`PgsCatalogClient.refresh_score` to re-ask REST even on a reused client. A successful
+fetch replaces the cached copy atomically. If neither source can answer, the old copy
+and module rows stand. After a mirror answer, the next online run asks REST for the
+score's licence, even with a stored table. The fingerprints must agree before the lane
+can supply terms for that table. Unknown rights stay unknown until the score supplies them.
+`prepare_catalog_terms(pinned_licenses=…)` takes the set of annotation sources with a
+licence hash so a shared lane can fill a missing pin without rewriting an already pinned table.
+
+`enrich(pgs_mirror=…)` and `prepare_catalog_terms(mirror=…)` accept a `PgsMirrorClient`
+with an injectable HTTP transport. `PgsMirrorClient.revision` reads the commit and date,
+and `PgsMirrorClient.fetch` streams the pinned file into temporary storage. A missing
+file is a `PgsCatalogError`. A failed request raises `PgsMirrorUnavailable`, including
+`PgsMirrorRetired` for HTTP 410. The record retains EBI's reason alongside the mirror result.
+The mirror client honours `HF_ENDPOINT`, ignores `HF_HUB_OFFLINE` and `HF_TOKEN`, and
+is gated by both `--offline` and `download=False`.
+
+`ScoreReport.source` identifies what answered this run. Its closed `catalog_terms.SCORE_SOURCES`
+vocabulary distinguishes `ebi_rest`, `just_prs_mirror`, `pgs_file` (the supplied gzip),
+`local_cache` (the shared lane) and `stored_table` (the module's own rows). No answer gives
+`None`. The optional `ScoreReport.source_release` carries EBI's score `date_release` or the
+mirror revision's modification date, including on a lane hit where known. The two are different
+dates (one score's publication against a whole snapshot's), so a `source_release` never compares across
+sources: read it beside `source`. `ScoreReport` is a pydantic dataclass, so a `source` outside the vocabulary
+raises on construction and on assignment. The record groups
+scores by source and caps the examples within each group.
+
+On `enrich` and `prepare_catalog_terms`, `download=False` withholds Hub fetches. EBI can still
+supply the score or recover a pending licence. If EBI is unreachable the report gives its
+reason and says `mirror not asked: download=False`. Only `--offline` stops after local inputs.
+With `write=False` neither the
+module nor the score lane is written. An offline miss skips the digest check. A local
+answer or a failed local read records a run, with unverifiable scores counted separately.
+
+`max_score_terms` on `enrich` and `prepare_catalog_terms` (`--max-score-terms` on both commands)
+limits each materialization separately. The client checks the REST count before downloading.
+The reader checks the gzip header's `variants_number` and parquet row counts before loading.
+It also stops at the first excess row if the header understates the size or omits it.
+A score over budget is unverifiable and contributes no partial rows. Omitting the limit
+preserves unlimited reads.
 
 `catalog_score_terms.csv` retains zero weights and unplaced rsIDs. Placement comes from
 `hm_chr` and `hm_pos` on `HmPOS_build`. An empty `hm_rsID` falls back to `rsID`. The training
@@ -6114,6 +6680,17 @@ outside a log refuses the score; any other unknown label is read as the additive
 scoring-file format defines, and named. A score the Catalog cannot serve is the
 withhold, never a raise: `prepare_catalog_terms` catches the client's errors per score.
 
+`max_frequency_terms` on `enrich_frequencies` and `model_frequencies` is optional.
+Use `--max-frequency-terms` on `frequencies` or on `enrich-and-compile` with `--frequencies`.
+The combined command rejects the option without that pass. Its count depends on the
+resolution and Catalog rows that `enrich` commits. A refusal leaves that work intact and
+writes no frequency rows. Each GRCh38 model term counts once if it needs rsID placement or adds
+an allele the pass would ask gnomAD about. Existing frequency keys, alleles already
+requested by resolution and loci outside coverage add no frequency cost. Above the cap
+the pass reports the count before the first placement request. Offline comparisons and
+fully covered reruns work even at zero. A resolved frequency row fixes the orientation
+of an unordered Catalog pair, so a rerun skips the opposite orientation.
+
 The frequency compare lives in `model_frequencies.py`. `model_frequencies` collects the placed
 alleles of `model_terms.csv` and the GRCh38 Catalog terms (each a `model_frequencies.Allele`) into a
 `ModelFrequencies`, so the gnomAD pass asks about them, and its `ModelFrequencies.differences` names
@@ -6130,8 +6707,34 @@ and `.ods`, OLE2 for `.xls`) and the format the drafter reads (S233).
 It reads one header line, strips a leading `#` from its first cell and matches names case-insensitively.
 Use a repeatable `--column FIELD=HEADER` to select one of two matching headers or name a paper-specific column.
 An empty or whitespace-only header in `--column FIELD=` leaves that field unread, even when a default
-header matches. Each field can appear only once. The required fields `effect_allele` and `coefficient`
-must still bind to headers.
+header matches. Each field can appear only once. Bind `effect_allele` to the allele the paper counts. For an
+additive score, bind one `coefficient` column. For a class model, bind each class column instead.
+
+**Wide class models (0.14).** Use this mode only when the paper gives one coefficient per copy of
+the counted allele, with one column per non-reference class. The drafter cannot infer that a weight
+is per allele or convert a genotype effect. It does not read long tables with a class on each row.
+
+For example, suppose the variant id column is `variant_id`, the two coefficient headers are `I` and
+`B`, and the intercepts appear together on the row labelled `offset`. For the eye model in
+`reference_examples/hirisplex`, the options would be
+`--class-column intermediate=I --class-column brown=B --reference-class blue --class-sign class-vs-reference --intercept-row offset`.
+In Python, pass `class_column=["intermediate=I", "brown=B"]`, `reference_class="blue"`,
+`class_sign="class-vs-reference"` and `intercept_row="offset"` to `draft_model_terms`.
+
+* Repeat `--class-column CLASS=HEADER` once per equation. Each label supplies the term’s
+  `phenotype`. Leave out `--phenotype` and `--column coefficient=…`.
+* Both `--reference-class CLASS` and `--class-sign` are required. Use `class-vs-reference` to keep
+  the printed signs. Use `reference-vs-class` to negate every estimate, including each intercept.
+  With `--packed coefficient` the drafter checks the interval in its printed orientation first.
+* `--intercept-row VALUE` must match exactly one value in the selected `rsid` column after trimming
+  whitespace. Use `--column rsid=HEADER` for another id header. The drafter writes a
+  `covariate=constant` term per equation from that row, without a strand lookup. Omit the option
+  and the report says **no intercept drafted**. Each equation needs a nonzero constant and at least
+  one locus term to compile.
+* In `meta.csv` the reference outcome comes first with empty `versus`. Each other outcome names
+  that reference in `versus`. All use `link=multinomial_logit` and leave `conclusion` empty.
+  The reference has no terms. Equations follow the order of the flags, with terms in input order
+  within each equation. An incompatible link or reference for that model stops the append.
 
 When the paper gives rsIDs alongside coordinates on another build, use `--column chrom= --column start=`
 to draft by rsID alone. For example, `Position` normally supplies `start` even when `Chromosome` does
@@ -6144,11 +6747,12 @@ not match any `chrom` alias. In Python, pass `column=["chrom=", "start="]` to `d
 | `start` | `chr_position`, `pos`, `position`, `bp` |
 | `effect_allele` (required) | `effect_allele`, `ea` |
 | `other_allele` | `other_allele`, `oa`, `non_effect_allele` |
-| `coefficient` (required) | `effect_weight`, `weight`, `beta`, `coefficient` |
+| `coefficient` (required for identity) | `effect_weight`, `weight`, `beta`, `coefficient` |
 | `frequency` | `allelefrequency_effect`, `eaf`, `maf`, `freq` |
 
 Use explicit bindings for PLINK’s A1 and A2 after establishing which allele the paper counted.
-The report’s **columns dropped** line names every unused column, including gene or trait labels.
+The report’s **columns dropped** line names unused columns, including gene or trait labels.
+Class reports show examples. `SupplementDraftResult.dropped_columns` retains the full list.
 **Fields left unread** counts and names the fields you explicitly skipped, even if the sheet had no
 matching header.
 A row needs an rsID or a chromosome and position. The report counts repeated loci, missing identities,
@@ -6156,6 +6760,26 @@ unusable coefficients and invalid alleles separately. **Zero coefficients droppe
 of terms the local model cannot use. Other coefficients are written as canonical doubles.
 Before validating `coefficient`, `frequency` and `start`, the drafter reads a typeset minus (`−`, U+2212)
 as `-` and leaves all other dashes unchanged.
+
+When a paper prints an estimate and its interval in one cell, use `draft-model-terms` with
+`--packed coefficient` to read Bell 2021’s `-0.12 (-0.14, -0.097)` as `-0.12`. Repeat
+`--packed FIELD` for each numeric field that uses this layout (`coefficient`, `frequency` or
+`start`). In Python, pass the same names to `draft_model_terms`, for example
+`packed=["coefficient", "frequency"]`. An unknown field fails before the drafter opens the file.
+Without `--packed coefficient`, the Bell cell still gives `invalid coefficient`.
+
+A plain number reads as usual. Otherwise the estimate must precede one interval in matching round
+or square brackets. Separate the bounds with a comma, semicolon, `to`, hyphen-minus or en dash.
+Both bounds may be negative, as in `-0.12 [-0.14--0.097]`. An optional two-digit percentage and
+`CI` can precede the brackets or the lower bound, as in `-0.12 (95% CI: -0.14 to -0.097)`.
+The estimate must lie between the printed bounds, including either endpoint. The drafter groups
+failures by field as `not an estimate with its interval`. Neither `0.12 ± 0.01` nor `0.12 (0.003)`
+gives two bounds. The single number in brackets could be a standard error.
+
+The result line and `SupplementDraftResult.packed_cells` count each interval successfully read,
+even if a later check drops the row. Plain numbers contribute zero. Only the estimate goes to
+`ModelTermRow`, which has no interval columns. Position and frequency checks still apply, and
+`--packed frequency` alone does not establish which allele the frequency describes.
 
 For a GRCh38 module, `resolver.lookup_loci_with_candidates` reads the Ensembl snapshot by rsID
 and supplies the alleles at a requested position. Online, the drafter provisions a missing snapshot
@@ -6185,14 +6809,18 @@ compiling. A single-base term leaves the allele hints empty. The local report us
 
 | Kind | Group names |
 | --- | --- |
-| `drafted` | `forward`, `flipped`, `no_witness` |
+| `drafted` | `forward`, `flipped`, `no_witness`, `constant` |
 | `stub` | Every reason in `PRS_SUPPLEMENT_STUB_REASONS` above |
 | `refused` | The reason that rejected the row. Names include field-specific refusals such as `invalid coefficient`. |
 | `dropped` | `zero coefficients dropped` |
-| `note` | `indel event needs review` |
+| `note` | `indel event needs review`, `no intercept drafted` |
 
-Count both `drafted` and `stub` for the terms offered to the append. Add `refused` and `dropped` to
-account for `rows_read`. A noted term appears twice, under its drafted arm and under the review note.
+Count both `drafted` and `stub` for the terms offered to the append. For an identity score, add
+`refused` and `dropped` to account for `rows_read`. For a wide table, `rows_read` still counts input
+rows. A shared allele refusal affects the whole row, while a bad coefficient affects only its class.
+`SupplementDraftResult.class_counts` maps each non-reference class to its term counts by append
+status, including its constant. The CLI shows a bounded sample of those classes and groups refusals
+by reason. The indel review note also appears alongside the term’s drafted group.
 The groups describe the input on every run, even when the file already holds every term.
 
 `SupplementDraftResult.report` is the compiler's `DraftReport` for `model_terms.csv`, or `None` when
@@ -6210,11 +6838,8 @@ a flip. An explicit `--frequency-of minor` withholds even an effect-named column
 
 Each append commits the paper’s annotation licence row. Unknown article terms are recorded as unknown
 for every declared use. The outcome in `meta.csv` holds the optional phenotype and citation. An identity
-model has one outcome and its terms carry an empty phenotype. The drafter writes identity models only. A class model
-(`link` `multinomial_logit`: an outcome row per class, the reference class's `versus` empty, and per other class an
-intercept and a coefficient per counted allele) has no drafter and is authored by hand, as
-`reference_examples/hirisplex` was ([RM620](ROADMAP.md#rm620--no-drafter-reads-a-class-multinomial-model-draft_model_terms-writes-one-additive-score-with-an-identity-outcome-so-a-class-models-intercepts-per-class-coefficients-and-outcome-rows-are-typed-by-hand)). The outcome’s `conclusion`
-is left empty, since a scored row cannot assert a finding (RM661). Fill the allele stubs from
+model has one outcome and its terms carry an empty phenotype. The outcome’s `conclusion` is left empty,
+since a scored row cannot assert a finding (RM661). Fill the allele stubs from
 independent evidence. A later draft can append missing terms while preserving a curated cell or an
 earlier offline stub.
 
@@ -6749,6 +7374,7 @@ absent from it has no recorded terms, which is a different state from having per
 | `mane` | — | ❓ | ❓ | ❓ | NCBI states a *policy* rather than a licence — nothing to refuse and nothing to permit |
 | `pgs_catalog` | — | ❓ | ❓ | ❓ | a **floor**: terms are per score, so `PGS_LICENSE_CLASSES` is consulted per record |
 | `gwas_catalog` | — | ❓ | ❓ | ✅ | redistribution is stated; the other two are not |
+| `gtex_eqtl` | unnamed | ❓ | ❓ | ✅ | GTEx requires conspicuous acknowledgement and a currency notice for v8. Do not imply endorsement. |
 | `opentargets` | CC0-1.0 | ✅ | — | ✅ | the release is **marked** CC0 and the terms of use defer to the original data owners; `notice` carries that clause and the third-party-rights one verbatim (RM333, the owner axis is RM345) |
 | `clingen_allele_registry` | — | ❓ | ❓ | ❓ | |
 
@@ -6799,6 +7425,10 @@ to the flag, which outranks the file in both directions — `--use commercial` a
 `non_commercial` still refuses. The cache lanes (`cache pull`, the builders) have no module and gate on
 the flag alone, and `test_declared_use_recorded.py` walks every `check_declared_use` call site to keep
 the two sets exact.
+
+With `licensing.effective_declared_use(..., preferred_layer=…)` (0.14, RM672), a stated use on
+that layer takes precedence over one on `layer` (default `annotation`). An absent or `unstated`
+declaration leaves the fallback in place. Only the two Atlas passes set `preferred_layer`.
 
 ### Where the terms come from
 
@@ -7406,9 +8036,19 @@ separate step.
   precedence. Appending leaves older rows and their keys alone, so replace those rows with a
   fresh draft to pick up the base.
 - **CPIC `variantallele` carries two shapes that are not plain bases, and they are different
-  findings.** IUPAC ambiguity codes (`R` at CYP2C19 `*2`, `Y` at `*4`) are an *uncertainty CPIC
-  recorded* — expanding `R` would invent two defining variants where CPIC recorded one — and will never
-  be expressible; they are skipped and reported by the client. Deletion/insertion and repeat notations
+  findings.** IUPAC ambiguity codes (`R` at CYP2C19 `*2`, `Y` at `*4`) say that either base fits the
+  allele there. Expanding `R` would invent two defining variants where CPIC recorded one, so no
+  `haplotypes.csv` row can hold one. **Since 0.14 (RM669) the drafter writes each as a row of
+  `haplotype_open_positions.csv`**, the code decoded into its plain bases (`alleles.IUPAC_BASES`), with the
+  same name decision, identification guard and reference base (`ref` from the allele stating every site)
+  as a defining row; the client classifies it and no longer reports it as skipped. 53 positions in 21
+  haplotypes of five genes on the 2026-12-24 snapshot, two of them (CYP2D6 `*4`) by position, having no
+  rsID. `--allele` filters them with the defining rows. An open position the module's `haplotypes.csv`
+  already defines by one base for the same haplotype is **withheld and named** ("open position(s)
+  withheld"), since the compiler refuses a position both defining and open and the drafter never rewrites
+  an authored row. It asks the compiler's own rule (`table_checks.open_position_conflict`) of the defining
+  rows as the compile sees them, an rsID-only row first given its place from the module's `resolution.csv`
+  by the compiler's positional fill (on rows loaded for the question, never written back); one with neither an rsID nor a locus is named too ("open position(s) not drafted"). Deletion/insertion and repeat notations
   (`DELTCT`, `INSCGGG`, `AAAGGGGCG(2)`, UGT1A1's `TA(8)`) are **spelled by the drafter since 0.8
   (RM253)**, as the VCF-anchored, left-normalized indel every measured caller writes: UGT1A1 `*28` is
   `2:233760233 C>CAT`, `*36` is `CAT>C`, `*37` is `C>CATAT`, and the reference count (`*1`'s `TA(7)`) is
@@ -7441,16 +8081,30 @@ separate step.
 
   RM5 was *not* this gap: 0.6 widened the grammar to hold VCF's five **symbolic** alleles
   (`<DEL:1500>`), a deliberately unspelled length, while CPIC's notation names the bases.
+
 - **HGVS-named alleles are written with spaces dropped and `&` for the comma (RM253).** DPYD's
   `c.1129-5923C>G, c.1236G>A (HapB3)` is `c.1129-5923C>G&c.1236G>A(HapB3)` and `c.1003G>T (*11)` is
   `c.1003G>T(*11)`; `HAPLOTYPE_NAME_PATTERN` (`^\S+$`) accepts both on all three PGx models with no
   widening. The comma goes because `MULTI_SEP` would split it, and `&` because every other candidate
   already means something in an allele name (`:` HGVS's reference separator, `+` an intronic offset,
-  `_` a range, `/` a diplotype). `cpic_notation.draft_name` writes a name only when **every** part is HGVS
-  (`c.`/`g.`/`m.`/`n.`), plus CPIC's `Reference`: G6PD's `Mediterranean, Dallas, Panama, …` separates
-  *aliases* with its comma, and an `&` there would claim a compound, so G6PD, CFTR's legacy names,
-  `rs… reference (G)` and HLA's `*57:01` stay skipped. DPYD, RYR1, CACNA1S and MT-RNR1 draft. MT-RNR1's
-  "diplotypes" are single haploid calls, reported in their own bucket rather than as unwritable names.
+  `_` a range, `/` a diplotype).
+  Only an all-HGVS list (`c.`/`g.`/`m.`/`n.` on every part) can use that join. An `&` between
+  aliases such as CFTR's `F508C,S1251N` would claim a compound.
+- **Plain names lose only whitespace (RM625).** `cpic_notation.draft_name` keeps star alleles and
+  `Reference` and writes G6PD's `B (reference)` as `B(reference)`, `A- 202A_376G` as `A-202A_376G`
+  and ABCG2's `rs2231142 reference (G)` as `rs2231142reference(G)`. The function check reads these
+  spellings back unchanged. Before applying `--allele`, the drafter checks the gene's names across
+  functions, definitions and pairs. If distinct names would be written alike, it withholds both.
+- **Name skips are counted once per reason.** Each line counts the affected alleles, defining
+  rows and diplotypes, omits zero counts and quotes a few names and calls. Reasons include
+  an empty name after removing whitespace, a comma between aliases, a reserved separator
+  (`/`, `;`, `|` or `&`), copy-number notation (`≥` in CYP2D6's `*1x≥3`) and a collision.
+  The drafter writes valid HLA names such as `*57:01`. Where CPIC supplies neither a function
+  nor an activity value, only `gene` and `allele` are filled in `allele_function.csv`.
+  Names such as `*5701` and `*58` share one RM334 refusal line, with the model's IPD-IMGT/HLA
+  diagnostic for the first example. CPIC's positive and negative HLA calls, MT-RNR1's haploid
+  calls and G6PD's single calls lack a second half. They are counted separately from pairs
+  with a refused name or entries with extra `/` separators. A pair with two refused names counts once, under the first.
 - **A large star-allele gene needs `--allele` (RM34).** `draft --gene CYP2D6` unfiltered is 16,290
   diplotype rows, 73% `Indeterminate`: faithful, and unreadable. `--allele` takes the set the consumer's
   caller can actually emit (*n* alleles is *n(n+1)/2* pairs, so six make 21 diplotypes) and applies it to
@@ -7459,14 +8113,17 @@ separate step.
   stating every site in the unfiltered gene (RM595, RM603). In CYP2C9 this keeps `*1/*2` available
   when you request `*2`. In CYP2C19 it keeps `*38` and includes `*1` only on request. If no allele
   qualifies or several do, the draft reports that it kept only the requested alleles. The warning
-  lists every kept name in sorted order. That count includes G6PD's `B (reference)` and CFTR's
-  `ivacaftor non-responsive CFTR sequence` in their respective drafts. Neither name fits the
-  grammar, so each gives one skip warning for its defining sites and another for its function row.
+  lists every kept name in sorted order. G6PD's `B(reference)` and CFTR's
+  `ivacaftornon-responsiveCFTRsequence` now appear under their written names.
   The filter matches a name as CPIC spells it or as it is written. An unknown
   allele refuses with the list CPIC publishes; the flag needs a single `--gene`, since `*2` in CYP2C9 and
   `*2` in CYP2C19 are different alleles.
 - **CPIC activity scores are inequality strings** (`"≥3.0"`, `"n/a"`), not numbers, so they do not drop
   into `MeasureBinRow`'s numeric bounds; the raw string is carried and the parsing left to a human.
+  On both live and snapshot recommendations, `CpicRecommendation.activity_score` holds the requested
+  gene's score as text. The live client and snapshot builder use `cpic.recommendation_score(row, gene)`
+  to select that gene from CPIC's `activityscore` map and trim surrounding whitespace. A missing or
+  blank entry gives `None`. The literal `n/a` stays text.
 - **Coordinates are 1-based** in both (verified against Ensembl for rs4244285 → chr10:94781859, which
   PharmVar, CPIC and our own resolution all agree on). Do not convert.
 - **CPIC recommendations are keyed by (gene phenotype, drug, clinical context) and the contexts
@@ -7567,7 +8224,14 @@ cases are reported in both modes and **never refused under `strict`**, in `ClinP
 - `clinpgx_level_differs_from_uncited_annotation`: the row cites no id, and the annotation its
   category or triple reached carries another level.
 
-A cited id that is present but lacks the row's genotype keeps the fall-through and can still refuse.
+The check first tries the cited id and genotype together. Since 0.14 (RM533), if the genotype
+misses and the cited annotation contains a `del` allele, the check uses the annotation's single
+evidence level across genotypes. All 5,190 annotations in `clinpgx_2026-08-05` have one level
+each. If levels disagree within the annotation, the check warns and leaves that comparison
+unsettled. This fallback needs no Ensembl lookup and never applies to an uncited row.
+For other present ids, a missing genotype keeps the category and triple fall-through and can
+still refuse.
+
 Both codes are lane-local, not `VALID_WARNING_CODES` members. They are counted in the record's
 `findings` and named in its `detail`, so an unchanged module publishes the same number it did before.
 Knowing per row that a row cites ClinPGx is RM298's.
@@ -7575,15 +8239,72 @@ Knowing per row that a row cites ClinPGx is RM298's.
 The declared-use gate still applies even though nothing is fetched: the terms were accepted when the
 snapshot was *built*, and using it is the same act.
 
-**`del/del` is skipped for a different reason since 0.6, and the old one became false.** `clinpgx_draft`
-used to report ClinPGx's structural genotypes as something the format could not spell. RM5 widened the
-grammar — `<DEL:1500>` is authorable now — so the block moved: ClinPGx publishes no **length**, and a
-lengthless symbolic allele is a rule the compiler drops. The pass therefore still declines to write
-those rows, because a provider must not hand an author work the next command in the documented workflow
-undoes, and the warning now names the length rather than the grammar. `_CLINPGX_SYMBOLIC` maps the
-source's dialect (`del` → `DEL`) and lives **here, at the boundary**, not in the schema — the `CC` →
-`C/C` rule beside it is the precedent, and a grammar that accepted every source's spelling would owe
-every consumer the union of them.
+**Drafting a deletion (0.14, RM533).** `_CLINPGX_SYMBOLIC` maps ClinPGx's spellings of
+`del`, `ins` and `dup` at the source boundary, just as `CC` becomes `C/C` there. Keeping this
+dialect in the drafter spares every schema consumer from having to read it.
+
+`draft-clinpgx` takes the deleted bases from the other
+allele in a call such as `CTT/del`. For `del/del` it looks for a single sequence stated by siblings
+under the same rsID, including a later `CTT/CTT`. Conflicting siblings leave that call unwritten.
+A bare `del` supplies no length. The skip still names the rsID and says whose length ClinPGx
+does not state. The grammar accepts a symbolic allele such as `<DEL:1500>` since RM5, but the
+compiler drops a lengthless one. The drafter never writes a rule the next command will discard.
+
+For a GRCh38 module, `draft-clinpgx --ensembl-cache PATH` or
+`clinpgx_draft.draft_pharm_variants(ensembl_cache=…)` selects a local Ensembl snapshot. Omitting the argument uses the usual cache lookup, including
+`JUST_DNA_ENSEMBL_CACHE`. Nothing is downloaded. The reader trims each ALT separately.
+A shift within a repeat rotates the deleted sequence, so the drafter compares equal-length
+rotations at that rsID. ClinPGx supplies no coordinate to align independently. The drafter takes
+the snapshot's spelling only when exactly one deletion matches. The skip distinguishes a missing
+or unreadable snapshot, another build, no match and multiple matches. A draft that uses an
+Ensembl spelling credits Ensembl alongside ClinPGx and records Ensembl's own release when known.
+Each refusal names the most frequent rsIDs first and counts the rest.
+
+If Ensembl also lists the reverse change at the same position, `draft-clinpgx` uses
+the same placement check as offline `enrich` (RM536). Select local snapshots with
+`--clinvar-cache PATH` and `--clinvar-gkm-cache PATH`, or pass `clinvar_cache` and
+`clinvar_gkm_cache` to `draft_pharm_variants`. Omitted paths use the usual cache lookup.
+The drafter keeps carrier rows only when the deletion's locus is `same_event` and the
+mirrored insertion's locus is not. Every ALT counts. At rs746071566 both witnesses
+hold the deletion and its mirror, but neither holds the second insertion ALT, so the
+insertion locus is `unplaced`. A shift needing reference sequence stays `undecided`
+in the drafter. The warning names the verdict and witnesses, distinguishes agreement
+on both loci and gives the cache options when no witness could be asked.
+Witnesses supply no cell in `pharm_variants.csv`. Only `enrich` credits them, at the
+`resolution` layer, so a new witness release does not require re-drafting.
+
+On `clinpgx_2026-08-05` and `ensembl-variation-2026_07_13-vep116.0`, 114 candidate
+carrier rows at 27 rsIDs have a matching deletion. Without witnesses the drafter adds
+52 carrier rows at 14 rsIDs. With `clinvar_2026-12-08` and `clinvar_gkm_2026-11-29`,
+four of the 13 mirrored sites pass and nine have an `unplaced` deletion locus.
+That brings the total to 82 carrier rows at 18 rsIDs. The warning counts 28 skipped
+annotations, which would yield 32 rows because one annotation can name several drugs.
+Re-drafting changes `content_signature` when it appends rows.
+
+At CFTR F508del (`rs113993960`), ClinPGx's `CTT` rotates to `TCT` in `7:117559590 ATCT>A`.
+The draft writes `CTT/del` as `A/ATCT` and `del/del` as `A/A`, leaving `CTT/CTT` unchanged.
+The authored identity stays the rsID. To place the rows, run `enrich` with the witness lanes
+before compiling. Check the locus verdicts in `resolution.csv` and compare the ordered REF
+and ALT as well as position and genotype. The duplication `A>ATCT` has the same heterozygous call.
+The homozygote is ambiguous too. At rs3832043, `A/A` spells both `del/del` on `AT>A` and
+homozygous reference on `A>AT`. The measured witnesses leave that deletion `unplaced`,
+so the drafter skips its carriers.
+
+**When a witness is lost (RM673, 0.14).** A drafted row can outlive its placement.
+Before writing, `enrich` tries the compiler's positional fill on the proposed resolution
+table. At a mirrored site it reports `unplaced_mirrored_genotype` for unplaced rows spelled
+entirely in the two exchanged strings. The counts distinguish rows homozygous for the
+insertion's reference from those homozygous for the longer string. Heterozygotes and
+single-allele calls have their own counts. The warning fires for any of these groups; only
+the first adds “When matched on rsID and genotype, a non-carrier reads as homozygous for the deletion
+because the insertion's reference homozygote has the same spelling.”, and only a heterozygote
+adds “The heterozygote reads the same for either event.” Strict enrichment refuses and commits nothing. Even strict compilation only warns.
+
+Select the witnesses with `--clinvar-cache` and `--clinvar-gkm-cache`.
+To place the rows, run `enrich` with the witness lanes and `--rederive`.
+If they answer `unplaced`, author the event's `chrom`, `start` and `ref` on the
+`pharm_variants.csv` rows (the compiler fills `alts`), or remove the rows.
+A consumer should compare the placed event before using the genotype.
 
 **But the rule beside it was narrower than the schema it writes into, and that cost two whole families
 (S44).** `_authored_genotype` took only `CC` — two unseparated bases — on the argument that the general
@@ -7607,8 +8328,8 @@ HTR2C, ACE, TYMS, IFNL4, GSTM3 and CFTR. The unseparated multi-base cell the ori
 against does not exist in the snapshot — every multi-base call arrives slashed — and it is still
 declined. The general rule is now a test rather than a comment: **every spelling this pass declines
 must be one `PharmVariantRow` would also refuse**, walked over the accepted set, so a provider can
-never again be narrower than the format. The converse stays allowed, which is what keeps `del/del`
-skipped.
+never again be narrower than the format. The converse stays allowed, which keeps `del/del`
+skipped when the record supplies no bases.
 
 **And the terms are pinned now.** `SourceTerms.row` has taken `license_text=` all along; this caller
 passed only `declared_use` and `dataset`, so a share-alike source was recorded with a null
@@ -7684,6 +8405,7 @@ Neither command has a local source for an offline lookup.
 | `enrich_gene_validity` | `GeneValidityError` | `GeneValidityUnavailable` |
 | `verify_acmg_sf` | `AcmgSfError` | `AcmgListUnavailable` (carries `skip`) |
 | `enrich_gwas` | `GwasError` | — client and pass share the type; a 410 is `GwasRetired` |
+| `enrich_gwas_summary_stats` | `SummaryStatsError` | — a study that could not be read is reported in `unread` with its cause, never raised; under `strict` the refusal is a plain `SummaryStatsError` whatever the causes (`SummaryStatsUnavailable` is the client's, and the pass catches it per study) |
 | `enrich_pgx` | `PgxEnrichmentError` | — degrades per leg instead of raising |
 | `enrich()` | — | — degrades and withholds; see below |
 
@@ -7738,6 +8460,8 @@ three or four times first. Since RM354:
 | `identifiers.OntologyClient` | an answer: no such term / symbol | `absent` |
 | `gwas.GwasCatalogClient.follow` | an answer: no such study record | that row's ancestry withheld |
 | `gwas.GwasCatalogClient.association_pages` | a failure since v2 — the search answers an unknown rsID with an empty 200 | `GwasNotFound`, a `GwasError` |
+| `gwas_sumstats.SummaryStatsClient.harmonised_files` | an answer: the study publishes no `harmonised/` folder | `None`, the study unread |
+| `gwas_sumstats.SummaryStatsClient.study` | a failure: the Catalog has no such study record | `SummaryStatsError`, the study unread |
 | `literature.EuropePmcClient.fulltext` | no retrievable fulltext | `None`, the withhold |
 | `literature.EuropePmcClient.lookup` | a failure | `LiteratureUnavailable` |
 | `pgs.PgsCatalogClient` | a failure — the Catalog says "no such score" with an empty 200 | `PgsCatalogUnavailable` |
@@ -7749,12 +8473,13 @@ whose body catches an ancestor of a type its decorator retries. It walks the pac
 client roster on purpose: both offenders sat in `test_client_exception_contract.py`'s `exempt` set, and
 a guard that iterates a roster inherits the roster's exemptions.
 
-**`alphagenome check` raises `VariantImpactError` only** (RM193), the pass half of the pair above — a
-consumer calls the pass, so this is the type to write in an `except`. There is deliberately no
-`VariantImpactUnavailable`: the pass has no run it cannot complete.
-Note that a *transport* failure inside it is neither: the pass records the variant as
-`unreachable` and produces no finding, because a service that did not answer has said nothing about
-the caller's data.
+**Callers of `check_variant_impact` (`alphagenome check`) catch two independent exceptions.**
+`VariantImpactError` covers structural errors and the refinement cap (RM193). When an online
+check would ask the Atlas, a commercial declaration raises `licensing.LicenseRefusal` before
+any request (RM668). There is no `VariantImpactUnavailable`. A transport failure during scoring
+leaves the variant `unreachable` and produces no finding, because a service that did not answer
+has said nothing about the caller's data. Exceptions from a caller's `client_factory` propagate
+unchanged.
 
 **The Atlas client has its own ladder, and it is a client rather than a pass** (RM192). It is listed
 apart because its third arm is not a failure at all:
@@ -7833,7 +8558,7 @@ and `EnsemblResolver` are the latter, and are exempt from the contract suite for
 | module | base type | narrowed by |
 |---|---|---|
 | `acmg` | `AcmgSfError` | `AcmgListUnavailable`, `AcmgRetired` (under the one before it; a 410, RM361) |
-| `alphagenome_check` | `VariantImpactError` | — |
+| `alphagenome_check` | `VariantImpactError`, `licensing.LicenseRefusal` (commercial Atlas refinement) | — |
 | `assertions` | `ClinicalAssertionError` | — |
 | `civic_citations` | `CivicCitationsError` | — |
 | `clingen` | `ClinGenError` | `ClinGenUnavailable`, `ClinGenRetired` (under the one before it; a 410, RM361) |
@@ -7841,17 +8566,24 @@ and `EnsemblResolver` are the latter, and are exempt from the contract suite for
 | `clinvar_gkm` | `ClinVarGkmError` | `ClinVarGkmUnavailable` (could not be asked), `ClinVarGkmRetired` (under the one before it; RM354), `ClinVarGkmMismatch` (bytes that are not the file the manifest states; RM305) |
 | `currency` | `ReleaseProbeError` | `ReleaseUnavailable`, `ReleaseRetired` (under the one before it) |
 | `drug_labels` | `DrugLabelError` | `DrugLabelUnavailable`, `DrugLabelRetired` (under the one before it; a 410, RM361) |
-| `enrich` | `EnrichmentError` | — |
+| `enrich` | `EnrichmentError` | `SpeciesDeclarationError` (unreadable YAML or invalid species declaration) |
+| `pass_species` | `SpeciesMismatch` | A stated taxon outside the pass's coverage. This ValueError is never retried. |
 | `fasta` | `FastaConfigurationError` | — |
 | `expression` | `ExpressionError` | `ExpressionUnavailable` |
 | `frequencies` | `FrequencyEnrichmentError` | `FrequencyUnavailable` |
 | `gene_metrics` | `GeneMetricsEnrichmentError` | `GeneMetricsUnavailable` |
 | `gene_validity` | `GeneValidityError` | `GeneValidityUnavailable`, `GeneValidityRetired` (under the one before it; a 410, RM361) |
 | `gwas` | `GwasError` | `GwasNotFound`, `GwasRetired` |
+| `gwas_sumstats` | `SummaryStatsError` | `SummaryStatsUnavailable`, `SummaryStatsRetired` (under the one before it; a 410), `SummaryStatsMismatch` (bytes that cannot be read as asked: a truncated or misplaced range, a block that does not inflate, an index of another file), `SummaryStatsStreamRefused` (an unindexed file over `--max-stream-mb`) |
+| `gwas_catalog` | `GwasCatalogLaneError` (a lane on this machine that cannot answer; the pass reports it as nobody asked) | — |
+| `gwas_catalog_build` | `GwasCatalogBuildError` | `GwasCatalogRetired` (under the one before it; a 410 on a release path) |
+| `gwas_draft` | `GwasDraftError` | — |
 | `identifiers` | `IdentifierCheckError` | `IdentifierUnavailable`, `IdentifierRetired` (under the one before it) |
+| `ensembl_species` | `EnsemblSpeciesError` | `EnsemblSpeciesUnavailable`, `EnsemblSpeciesRetired` (under the one before it; a 410, RM361) |
 | `ld_pairs` | `LdError` | `LdUnavailable`, `LdRetired` (under the one before it) |
 | `literature` | `LiteratureEnrichmentError` | `LiteratureUnavailable`, `FulltextUnavailable` (RM258: the fulltext clients' unanswered request), `FulltextRetired` (under the one before it; a fulltext route's 410, RM361), `LiteratureRetired` (under `LiteratureUnavailable`) |
 | `opentargets` | `OpenTargetsError` | — (it never fetches) |
+| `gtex_eqtl` | `GtexEqtlReferenceError` | — (it never fetches; a lane it cannot read, never an untested answer, RM555) |
 | `litvar` | `LitvarError` | `LitvarUnavailable`, `LitvarRetired` (under the one before it) |
 | `mitomap` | `MitomapError` | `MitomapUnavailable`, `MitomapRetired` (under the one before it; a 410, RM361) |
 | `pgx` | `PgxEnrichmentError` | — |
@@ -7880,7 +8612,8 @@ caller and `except` order never matters. RM310 was the list shape failing: `cach
 | `eutils` | `EutilsError` | `EutilsRateLimitedError`, `EutilsRetired` |
 | `gene_spans` | `GeneSpanError` | — |
 | `gnomad` | `GnomadError` | `RateLimitedError`, `GnomadRetired` |
-| `pgs` | `PgsCatalogError` | `PgsCatalogUnavailable`, `PgsCatalogRetired` (under the one before it) |
+| `pgs` | `PgsCatalogError` | `PgsCatalogUnavailable`, then under it `PgsCatalogRetired` and `PgsCatalogUnreachable` (no usable reply or a transport outage, the one failure that permits the mirror, RM551) |
+| `pgs_mirror` | `PgsCatalogError` (the `pgs` base, so one handler catches either source) | `PgsMirrorUnavailable`, `PgsMirrorRetired` (under the one before it) |
 | `pharmvar` | `PharmVarError` | `PharmVarRetired` |
 | `remote` | `SnapshotRouteUnavailable` | `SnapshotRouteRetired` (a route answered 410; RM430's one type for every remote route, the 410 named under it) |
 
@@ -7898,6 +8631,7 @@ caller and `except` order never matters. RM310 was the list shape failing: `cach
 | `constraint_build` | `ConstraintBuildError` | `ConstraintUnavailable`, `ConstraintRetired` (under the one before it; a 410, RM361) |
 | `cpic_build` | `CpicBuildError` | — |
 | `mane_build` | `ManeBuildError` | `ManeUnavailable`, `ManeRetired` (under the one before it; a 410, RM361) |
+| `gtex_eqtl_build` | `GtexEqtlError` | `GtexEqtlUnavailable`, `GtexEqtlRetired` (a 410 under `GtexEqtlUnavailable`) |
 | `opentargets_build` | `OpenTargetsBuildError` | `OpenTargetsUnavailable`, `OpenTargetsRetired` (under the one before it; a 410, RM361) |
 | `pubmind_build` | `PubMindBuildError` | `PubMindUnavailable`, `PubMindRetired` (under the one before it; a 410, RM361) |
 | `upload` | `PublishRefused` (RM368: every refusal a publish raises) | `ModuleNotPublishable`, `SnapshotNotPublishable` (both still a `FileNotFoundError` within 0.8), `PlanChangedError`, `OrphanedSidecarError`, `RemoteMovedError` (RM386: the repo moved after the plan read it), `PublishCollisionError` → `ToolchainDiffersError` (RM342: the two recorded toolchains differ) |
@@ -7952,6 +8686,8 @@ just-dna-enricher litvar gene HFE                   # every node under a gene, s
 just-dna-enricher dosage spec/ --offline           # no-op with a warning (ClinGen has no snapshot)
 just-dna-enricher gene-validity spec/              # RM24: ClinGen expert-panel gene-disease assertions
 just-dna-enricher gene-validity spec/ --source gencc  # …or GenCC's aggregate of nineteen submitters
+just-dna-enricher alphagenome check spec/         # compare against the local AVI snapshot
+just-dna-enricher alphagenome check spec/ --threshold 3 --use non-commercial  # refine straddling alleles
 just-dna-enricher assertions spec/                 # RM25: ClinVar's call + review tier per allele
 just-dna-enricher assertions spec/ --offline       # snapshot only; no snapshot → no-op with a warning
 
@@ -7979,6 +8715,7 @@ just-dna-enricher check-repeat-bands spec/ --catalogue strchive/  # repeat_allel
 just-dna-enricher template repeat_alleles.csv       # header + required/one-of/never-empty defaults
 just-dna-enricher draft spec/ --gene CYP2C19        # CPIC → haplotypes/allele_function/diplotypes
 just-dna-enricher draft-repeats spec/ --catalogue strchive/  # STRchive → repeat_alleles.csv identity rows
+just-dna-enricher draft-gwas spec/ --gene APOE       # GWAS Catalog lane → variants.csv stubs + gwas_effects.csv
 just-dna-enricher draft spec/ --gene CYP2D6 --allele '*1' --allele '*4' --allele '*10'  # 21 not 16,290
 just-dna-enricher draft spec/ --gene CYP2C19 --drug clopidogrel   # + every clinical context, as rows
 just-dna-enricher draft spec/ --gene CYP2C19 --drug clopidogrel --population NVI  # one context only
@@ -8026,7 +8763,8 @@ verify toggles, not the transaction flags** — it is the offline convenience wr
 `enrich`'s alone. That distinction is the rule worth writing down; the enumeration is not, because
 a flag list restated in prose rots the moment a flag is added, and **`--help` is the authority**.
 `literature` takes
-`--strict/--best-effort`, `--offline`, `--fulltext/--no-fulltext`; `check-identifiers` takes
+`--strict/--best-effort`, `--offline`, `--fulltext/--no-fulltext`, `--doi/--no-doi`,
+`--rederive` and `--supplement-max-bytes`. `check-identifiers` takes
 `--strict`, `--traits/--no-traits`, `--genes/--no-genes`, `--pgs/--no-pgs` (RM163) and, like `check-acmg`, **writes no authored
 cell and records that the question was put**: there is no sidecar column for a module-level identifier
 and filling one from the registry being asked about it would make the comparison vacuous
@@ -8056,6 +8794,7 @@ directly to compose passes, inject clients, or run in-process.
 | `check-identifiers` | `identifiers.check_identifiers` |
 | `check-acmg` | `acmg.verify_acmg_sf` (+ `AcmgReport.by_gene` for the grouped view) |
 | `check-repeat-bands` | `strchive.check_repeat_bands` |
+| `alphagenome check` | `alphagenome_check.check_variant_impact` maps `--threshold` to `threshold` and `--use` to `declared_use`. |
 | `cache status` / `cache pull` / `prepare` / `rebuild` | `locations.resolve_*_reference` / `download.ensure_*_snapshot` / `caches.prepare_caches` / `caches.rebuild_lane` (+ `publish_reference_snapshot` under `--publish`) |
 | `cpic build` / `publish` | `cpic_build.build_snapshot` / `upload.publish_reference_snapshot` |
 | `pharmvar build` | `pharmvar_build.build_snapshot` (no publish — see *The caches*) |
@@ -8064,6 +8803,7 @@ directly to compose passes, inject clients, or run in-process.
 | `opentargets build` / `enrich` | `opentargets_build.download_release` + `build_snapshot` (published through `cache rebuild --publish`, RM408) / `opentargets.enrich_opentargets` |
 | `fasta index` | `fasta_commands.fasta_index` calls `fasta.write_fasta_index` |
 | `dbsnp-history build` | `cache_commands.dbsnp_history_build_` runs the dbSNP history rebuild adapter |
+| `gtex-eqtl build` | `gtex_eqtl_build.build_snapshot` through the cache rebuild adapter |
 | `ipd-imgt-hla build` | `cache_commands.ipd_imgt_hla_build_` calls `ipd_imgt_hla_build.build_snapshot` |
 | `acmg build` | `acmg_build.build_acmg_snapshot` → `acmg.load_acmg_snapshot` |
 | `draft` | `pgx_draft.draft_gene` |
@@ -8072,6 +8812,7 @@ directly to compose passes, inject clients, or run in-process.
 | `mitomap build` / `miss` / `publish` | `mitomap_build.download_mitomap_dump` + `build_snapshot` / `mitomap_miss_build.build_miss_snapshot` (+ `stale_parents`) / `upload.publish_reference_snapshot` |
 | `draft-model-terms` | `prs_supplement_draft.draft_model_terms` |
 | `draft-repeats` | `strchive_draft.draft_repeat_loci` |
+| `draft-gwas` | `gwas_draft.draft_from_gwas` (reading `gwas_catalog.open_gwas_catalog`'s lane) → `gwas.enrich_gwas(offline=True, gwas_catalog_cache=…, rsids=…)`; the callback is `cli.gwas_commands.draft_gwas_` |
 | `strchive build` | `strchive_build.build_strchive_snapshot` → `strchive.load_strchive_catalogue` |
 | `clinpgx build` / `clinpgx check` | `clinpgx_build.download_clinpgx_zip` + `build_snapshot` / `clinpgx.enrich_clinpgx` |
 | `clinpgx build-labels` / `check-labels` | `drug_labels_build.download_drug_labels_zip` + `build_drug_label_snapshot` / `drug_labels.check_drug_labels` |
@@ -8434,12 +9175,116 @@ Each of these files also carries an opt-in live probe (`JUST_DNA_NETWORK_TESTS=1
 services the same questions, so a recording that has drifted away from reality fails loudly instead of
 letting the unit tests pass against a fiction.
 
-## GWAS effect sizes (`gwas.py`, online only) — RM90
+## GWAS effect sizes (`gwas.py`) — RM90, RM607
 
 `just-dna-enricher gwas <spec-dir>` fills `gwas_effects.csv` with the NHGRI-EBI GWAS Catalog's
 published effect sizes for every rsID the module names. **One row per published association**, not
 per variant — rs1800562 alone carries 191 (v2, 2026-11-04) — keyed on the Catalog's own `association_id` and merged
 never clobbered.
+
+**Offline, from one dated release (0.14, RM607).** `gwas --offline` reads the `gwas_catalog` lane
+and asks nobody else. What it writes follows PROPOSAL_0_14_PT2 § 1:
+
+| The lane holds | The row |
+|---|---|
+| associations linked to the rsID | written through the same `_build_row` as v2's, `dataset` naming the lane's release (`gwas_catalog_2026-11-19`) |
+| none | `not_found` at that release |
+| no lane on this machine, or one that cannot answer | no row: `GwasResult.skipped_offline`, with `GwasResult.skipped_reason` saying which, and a warning |
+
+A lane cannot answer when `release.json` is missing or labels another release than it states, a
+payload file is missing, lacks a column the reader names, or holds another row count than the record
+states. Each is the could-not-ask arm (`@unreachable-not-absent`): a truncated or foreign file never
+writes `not_found`. The run reports zero requests. A `dataset=` that contradicts the lane's release
+raises `GwasError`. An injected `client` still wins in both modes.
+
+**Online the pass never reads the lane, and never provisions it.** It asks the REST API as before,
+because the lane is weeks behind the live Catalog (the newest release with the parquet was 2026-11-19
+when the API answered 2026-12-08), and a run never mixes the two. This departs from
+`@ensure-must-be-called`'s shape on purpose (PROPOSAL_0_14_PT2 § 8, the pm's call):
+`ensure_gwas_catalog_snapshot` is called by `cache pull` and `cache prepare`, not by the pass.
+
+**Rows of a later release survive an offline run.** The pass has no `--rederive`; it merges on
+`association_id`, so a row an online run wrote at `gwas_catalog_2026-12-08` is kept byte for byte by an
+offline run at 2026-11-19, and an association the older release lacks is never removed.
+
+`enrich_gwas(rsids=…)` (RM608) asks the named rsIDs instead of the module's subjects: folded, deduped
+and sorted, each its own `variant_key`. An empty list asks nothing and never falls back to the module;
+a value that is not an rsID raises `GwasError` before anything is read. RM608's drafter hands it the
+rsIDs it stubbed, since a placeholder `variants.csv` row makes the module-wide read refuse.
+`enrich_gwas(gwas_catalog_cache=…)` names the lane an offline run reads, ahead of
+`$JUST_DNA_GWAS_CATALOG_CACHE` and the cache base; the drafter passes the directory it read, so its
+`--lane` reaches the pass. Without `offline`, or beside an injected `client`, it raises `GwasError`,
+since the run would never see it.
+
+```bash
+just-dna-enricher cache rebuild --only gwas_catalog --out caches   # or: cache pull --only gwas_catalog
+JUST_DNA_GWAS_CATALOG_CACHE=caches/gwas_catalog just-dna-enricher gwas spec/ --offline
+```
+
+**The lane.** `gwas-catalog-build` (`gwas_catalog_build.build_snapshot`, taking `out_dir`, `source=None`
+and `pin=None`; default `--out data/repro/gwas_catalog`) reads three files from **one** release folder
+under `gwas_catalog_build.GWAS_CATALOG_RELEASES_URL`: `experimental/parquet/associations.parquet` (the
+only file carrying `association_id`), `gwas-catalog-ancestry.tsv`, and
+`experimental/parquet/genomic-contexts.parquet`. The experimental export has no schedule and is not in
+every release (on 2026-12-24 `2026/12/08/` had none and `2026/11/19/` had both files), so with no
+`--release` the builder takes `gwas_catalog_build.discover_release()`: the newest folder whose listings
+name all three. A folder whose `experimental/parquet/` answers 404 is skipped; a listing that fails any
+other way refuses the build rather than falling back to an older release. `--release YYYY-MM-DD` (or
+`cache rebuild --pin gwas_catalog=…`) is checked against the folder's listing before any download, and
+`--source` takes a local `…/YYYY/MM/DD/` folder holding the three files at their published paths
+(`cache rebuild --source gwas_catalog=…`, which takes a file, names that folder's
+`gwas-catalog-ancestry.tsv`). Each
+download goes through `gwas_catalog_build.download_gwas_catalog_file` (`.part`, retried on transport).
+`GwasCatalogBuildError` is every failure to find, fetch or read a release, its subclass
+`GwasCatalogRetired` a 410. `release.json` records `source_release`, `dataset`
+(`gwas_catalog_<date>`), each input's URL (downloads only) and digest, `row_counts` per payload file,
+and `license_sha256`, the digest of the `LICENSE.txt` beside `data/`. EBI ships no licence file, so the
+builder writes one from `GWAS_CATALOG_TERMS`: its notice, attribution and terms URL, one per line
+(`SourceTerms.license_file_text`, the renderer the GTEx builder uses too, which refuses terms with
+nothing to say rather than write a blank file).
+
+The lane holds, under `data/` (`locations.GWAS_CATALOG_ASSOCIATIONS_FILE`,
+`locations.GWAS_CATALOG_CONTEXTS_FILE`):
+
+- `associations.parquet`: **every** association of the release, **one row per `_links.snp` entry**
+  (a nine-SNP haplotype is nine rows sharing one `association_id`). `linked_rsid` is that link's rsID,
+  lower-cased, and null for a link naming a bare position (`chr21:19483180`; about one association in
+  six links nothing else), so those associations are rows a drafter can count; an association with no
+  link at all is one null row. The other columns are `gwas_catalog.ASSOCIATION_COLUMNS` verbatim from
+  the export and `groups` (`BROAD ANCESTRAL CATEGORY` over every stage, split on commas outside
+  parentheses, `NR` kept). This is the shape RM608's drafter reads. The Float32
+  `or_per_copy_num` is stored as its shortest decimal (`0.43`, never `0.4300000071525574`). The rsID
+  index is `_links.snp` because v2's `rs_id=` matches the linked SNP: association 19317440 names
+  `rs1800562-?` and links rs1408272, and both routes list it under rs1408272 only, its allele withheld.
+- `genomic-contexts.parquet`: Ensembl's rows only, reduced to `gwas_catalog.CONTEXT_COLUMNS`
+  (`rs_id`, `gene`, `is_intergenic`, `is_closest_gene`). `mapped_genes` is a bare list, so "inside
+  APOE" and "between APOC1 and APOE" look the same there; `is_intergenic` false is the variant inside
+  the gene, and true with `is_closest_gene` a flank. Rows are kept as published, duplicates included.
+
+The public reader is `gwas_catalog`: `open_gwas_catalog(reference=None)` returns a
+`GwasCatalogLane` (`directory`, `release`, `dataset`, and the payload paths
+`GwasCatalogLane.associations` and `GwasCatalogLane.contexts`),
+`None` when no lane is on this machine, or raises `GwasCatalogLaneError` when one cannot answer;
+`read_associations(lane, rsids)` gives each asked rsID's associations in v2's shape (an rsID absent from
+the mapping has none at that release); `read_gene_contexts(lane, genes)` gives `GenomicContext` rows for
+genes compared case-insensitively, and `read_rsid_contexts(lane, rsids)` the same rows by rsID.
+`read_association_links(lane, rsids)` and `read_trait_association_links(lane, trait)` answer per
+**association** rather than per asked rsID (RM608): every link row of each association an rsID links
+or that names the ontology id exactly (`key_curie` equality, no hierarchy), the SNPs nobody asked
+about and the bare-position links (null `linked_rsid`) included, so a reader can tell a haplotype from
+one variant's claim. Both order by `association_id`, then `linked_rsid` with nulls last, and raise
+`GwasCatalogLaneError` on a failed read. `GWAS_CATALOG_LANE`, `ASSOCIATIONS_SCHEMA`, `LINKED_RSID_COLUMN`
+and `ANCESTRAL_GROUPS_COLUMN` name the rest. `resolve_gwas_catalog_reference` and
+`default_gwas_catalog_cache_dir` locate the lane through `GWAS_CATALOG_CACHE_VAR` and
+`GWAS_CATALOG_SUBDIR`; `cache rebuild --only gwas_catalog --publish` targets
+`DEFAULT_GWAS_CATALOG_REPO_ID` (`just-dna-seq/gwas_catalog`, unpublished until the pm signs off); the
+terms are `GWAS_CATALOG_TERMS`.
+
+**Corrected derivation.** Both routes sort a multi-trait association's `trait_efo_id` and `trait` by
+EFO id, the label travelling with its id, because v2 and the export serve the same set in different
+orders (17836 and 34656695 in the fixture). That moves `gwas_effect_signature` for a table holding a
+multi-trait row written before 0.14. A merge keeps existing rows, so delete `gwas_effects.csv` and
+re-run to adopt it, then recompile; repeat `opentargets enrich` if it filled the fine-mapping columns.
 
 **The subjects come from `enrich.collect_subjects` since RM158, not from `variants.csv` alone.** Five
 authored models carry `rsid`, so a module whose rsIDs live in `haplotypes.csv` or `pharm_variants.csv`
@@ -8456,6 +9301,8 @@ module's variant.
 consumer asked for exactly that (S36); `MODULE_LIFECYCLE` § Stage 3 names the cell, and every check
 here reports rather than repairs. The effect sits beside the authored column and a consumer picks one
 wholesale.
+
+### GWAS effect sizes (`gwas.py`, online only) — RM90
 
 **The pass reads REST API v2 since RM354, because the legacy API is gone.** Probed by hand on
 2026-11-04:
@@ -8585,6 +9432,74 @@ terms in prose (read 2026-08-17). `redistribution=True` is directly supported; *
 which for an aggregator of thousands of publications are not established. Unknown is neither permission
 nor refusal — `taints_commercial_use` requires an explicit `False`, so a null warns rather than gating.
 Do not tidy it to `True`; a test pins it.
+### Starting a module from a gene or a trait (`gwas_draft.py`) — `draft-gwas` (0.14, RM608)
+
+```bash
+just-dna-enricher draft-gwas spec/ --gene APOE                    # variants inside APOE
+just-dna-enricher draft-gwas spec/ --gene APOE --include-flank    # + intergenic, APOE the closest gene
+just-dna-enricher draft-gwas spec/ --trait EFO_0004611 --max-p 5e-8 --max-variants 500
+```
+
+`gwas_draft.draft_from_gwas` reads the offline `gwas_catalog` lane only (PROPOSAL_0_14_PT2 § 2), appends
+one `variants.csv` **stub** per rsID it draws, and then calls
+`gwas.enrich_gwas(spec, offline=True, gwas_catalog_cache=<the lane it read>, rsids=…)` with those rsIDs. **`gwas_effects.csv` keeps one writer**, the pass, so a drafted module and one enriched
+later hold the same rows. The pass needs the explicit list: a stub holds the template placeholder in
+`genotype`, and the module-wide subject read refuses a module carrying one (`variants.csv is invalid`).
+With `rsids` the pass reads no authored table, each rsID is its own `variant_key`, and an empty list
+asks for nothing.
+
+**A stub is identity only.** It carries `rsid` and `gene`; `genotype`, `state` and `conclusion` hold the
+placeholder, so no mode compiles it. An association says an allele goes with a trait, never what a
+genotype means for a person. The provider is `DRAFT_PROVIDERS["gwas_catalog"]`, kind `judgement`,
+`match_on=("rsid",)`: the five-column identity would never match a filled row that added a coordinate,
+and lap 2 would re-add it. Its licence row is `(gwas_catalog, annotation)` inside the table's commit;
+the pass writes its own `(gwas_catalog, gwas_effect)`.
+
+**What draws a variant.**
+
+| Query | Reading | Constant |
+| --- | --- | --- |
+| `--gene` | inside the gene by Ensembl's mapping (`is_intergenic` false in `genomic-contexts.parquet`) | `READING_INSIDE` |
+| `--gene --include-flank` | also intergenic with this gene the closest (`is_closest_gene` true) | `READING_FLANK` |
+| `--trait` | an association naming that exact ontology id, in any CURIE or URI spelling (`key_curie`) | `READING_TRAIT` |
+
+`GwasDraftResult.drawn` maps each rsID to its reading. A context row that does not state `is_intergenic`
+draws nothing (`context_unknown`). The author-reported gene reading is not offered. A trait stub names
+a gene only where the variant lies inside exactly one (`no_single_gene` lists the rest). No hierarchy
+is read, so a child term is not included, and the run says so.
+
+**What drafts nothing, each counted:** a haplotype or interaction association (`multi_snp`, by id), an
+association with no rsID link (`unlinked`; for a gene it cannot be found at all), one above `--max-p`
+(`above_max_p`), and one whose p-value the lane cannot state when `--max-p` is given (`p_unknown`,
+withheld rather than passed). `--max-p` reads the curated mantissa/exponent pair first, since `p_value`
+is 0.0 below float64's range. An rsID another authored table names is reported (`named_elsewhere`) and
+not stubbed; one `variants.csv` already carries comes back `already_present`.
+
+**The limit refuses before anything is written.** `--max-variants` (`DEFAULT_MAX_VARIANTS`, 200) counts
+the stubs the run would add; over it the run raises `GwasDraftError` with the count, and no file moves.
+
+**What the pass records.** Every association of each handed rsID, as a module-wide run would: other
+traits, multi-SNP rows and rows above `--max-p` included. The filters decide which variants are drafted,
+never which effects are recorded. `GwasDraftResult.handed` is every drawn rsID the module now names,
+already-present ones included, so a pass that failed after the stubs were committed
+(`GwasDraftResult.effects_error`, exit 1) is asked again by the next run. `GwasDraftResult.effects` is the
+pass's `GwasResult`; `GwasDraftResult.added` and `GwasDraftResult.already_present` count the stub outcomes. A dry run writes nothing and
+runs no pass.
+
+**One reader of the lane.** The draft opens RM607's lane with `gwas_catalog.open_gwas_catalog`
+(`--lane`, `$JUST_DNA_GWAS_CATALOG_CACHE`, then `<base>/gwas_catalog`) and reads it only through that
+module: `read_gene_contexts` for `--gene`, `read_rsid_contexts` for a trait stub's gene,
+`read_association_links` and `read_trait_association_links` for the associations it weighs. No lane on
+the machine is nobody-asked and raises `GwasDraftError` (a `--lane` directory holding no lane is named in
+the refusal); a lane the reader refuses (no or a contradictory
+`release.json`, a missing file or column, a row count other than the record's) raises `GwasDraftError`
+with the reader's reason, and no file moves. Every read precedes the first write. The pass then reads
+the same directory under `offline`, so a drafted module's `gwas_effects.csv` is the one `gwas --offline`
+writes for those rsIDs, and the run reports zero requests. The pass reads after the stubs commit: one
+that raises, or skips because the lane could not answer it, is `effects_error` and exit 1, and the next
+run hands the same rsIDs again. The draft has no `--offline` of its own, since it never asks the live
+Catalog, and a run never mixes the lane with the REST API (§ 1).
+
 ## LitVar2 / PubTator3 — literature coverage, and the tier that answered (`litvar.py`, online) — RM167
 
 NCBI's LitVar2 indexes the literature **by variant**, and it does so at three tiers that sit beside
@@ -8947,8 +9862,9 @@ with candidates chosen for their terms first, which is the opposite of how this 
 AlphaGenome is the only source in this tier reached on **two surfaces that are not the same source**.
 One is a bulk artifact an operator already holds, re-encoded into a cache lane and read offline; the
 other is a gRPC service queried per variant. They answer different questions, carry different terms,
-and — since RM200 — write **two different `sources.csv` rows**, because one `(source, layer)` key
-cannot carry two licence classes.
+and — since RM200 — go by **two different source names** in the licence table, because one
+`(source, layer)` key cannot carry two licence classes. Only the Atlas pass writes a row
+(`alphagenome expression`, `alphagenome_atlas` at `expression_effect`); the AVI check writes none.
 
 | Surface | Module | What it answers | Licence class |
 |---|---|---|---|
@@ -8957,8 +9873,9 @@ cannot carry two licence classes.
 
 **The split is not a convenience.** `ALPHAGENOME_AVI_TERMS` and `ALPHAGENOME_ATLAS_TERMS` are separate
 `SourceTerms` constants under separate source names, and a module that used both would declare both
-rows — which is the only way `sources.taints_commercial_use` can reach the right verdict. Reading the
-Atlas under `--use unstated` is refused at acquisition, not at write time (`@acquisition-gate-is-not-a-read-gate`).
+rows — which is the only way `sources.taints_commercial_use` can reach the right verdict. With no
+Atlas use declared on the command line or in the licence table, the pass skips the request before
+acquisition (`@acquisition-gate-is-not-a-read-gate`).
 
 ### `alphagenome build` — the artifact, re-encoded (RM191, RM197, RM198)
 
@@ -9000,7 +9917,9 @@ Attests as **`variant_impact_agreement`**, its own member rather than a second w
 get two names, or one source's outage writes a skip against the other's
 (`@one-registrys-outage-may-not-speak-for-another`). Reports, never repairs. Mostly offline: without
 `--threshold` there is no question the local snapshot cannot answer, so the live leg is the exception
-rather than the path. Raises `VariantImpactError` only, never an `*Unavailable` — see *Exception contract*.
+rather than the path. The pass raises `VariantImpactError` for structural errors and
+`licensing.LicenseRefusal` for a commercial Atlas request. A transport failure during scoring returns an
+`unreachable` reason.
 
 The check uses the chromosome, position, REF and first ALT authored in `variants.csv`. If any
 is missing, including on an rsID-only row, it looks up the variant key in `resolution.csv`, with corrections from
@@ -9008,13 +9927,58 @@ is missing, including on an rsID-only row, it looks up the variant key in `resol
 each ALT named by the genotype. For example, HFE's `rs1256311452` has ALTs `G,T` and genotype
 `T/T`, so the check asks about `T`. Threshold refinement uses the same position and allele.
 
-`VariantImpactResult.unanswered` pairs each label with a reason. Five common cases call for
-different responses.
+With `threshold` set, `check_variant_impact` returns one frozen `ThresholdSide` in
+`VariantImpactResult.sides` per distinct scored ALT (0.14, RM658). The list follows module order,
+then placement ALT order, keeping the first occurrence. Without a threshold it is empty.
+`variant` is the positional label from `read_local_scores`, so two ALTs of one rsID can fall on
+opposite sides. An unplaced allele or a miss in the snapshot has no entry.
+
+Every entry keeps the snapshot interval `[phred_lo, phred_hi]`. The values of `side` and `tier`
+come from `THRESHOLD_SIDES` and `THRESHOLD_TIERS`.
+
+| Tier | Side | `phred` |
+| --- | --- | --- |
+| `snapshot` | `above` when the lower bound reaches the threshold, `below` when the whole interval is lower or only its upper bound reaches the threshold | `None` |
+| `snapshot` | `straddles` when the threshold lies strictly inside the interval and no refinement answered | `None` |
+| `atlas` | `above` at or above the threshold, otherwise `below` | The refined PHRED |
+
+`alphagenome check --threshold` prints these entries after the counts. An offline run, an unavailable
+client or an unusable score, including a saturated quantile, leaves a straddling allele undecided.
+The sides and refined scores stay on the result and in command output. The lists `decided`,
+`straddling` and `refined` keep the authored labels, including the rsID when a placement supplied
+the coordinates.
+
+**Atlas use (0.14, RM668 and RM672).** An explicit commercial or non-commercial use from
+`--use` or the Python argument `declared_use` takes precedence. With `unstated` (the default),
+both the check and `enrich_expression` read the `alphagenome_atlas` declaration at
+`expression_effect` first. This is the licence row `alphagenome expression` writes when it
+contributes scores. If it states no use or is absent, both passes honour a hand-written
+`alphagenome_atlas` declaration at `annotation`. The check writes no licence row.
+A declaration for the AVI snapshot (`alphagenome_avi`) does not cover the Atlas.
+Without a threshold, every use gives the same local check.
+
+- With `declared_use="non_commercial"`, the check can ask the Atlas up to `refinement_cap`.
+  The CLI passes a `client_factory` that opens a client only after the check finds straddling
+  alleles and checks the licence and cap. A supplied `client` takes precedence over the factory.
+  A factory must handle its own failures and return `None` for no client (`no_client`).
+  A transport exception it raises reaches the caller unchanged.
+- With no declaration, the check keeps every snapshot side, warns once with the number of
+  straddling alleles and records the skip as `not_permitted`. The cap does not apply.
+- A commercial declaration raises `licensing.LicenseRefusal` before the client opens. If the
+  declaration came from a licence file, the refusal names the file.
+
+An explicit `--offline` keeps the offline path and its cap check. Exceeding the cap raises before
+any request or attestation. In that case `VariantImpactError.result` holds the snapshot result
+and the command prints its sides before exiting with an error. Other `VariantImpactError` instances
+leave `result` at `None`.
+
+`VariantImpactResult.unanswered` pairs each label with a reason. These cases call for different responses.
 
 | Reason | What happened | What to check |
 | --- | --- | --- |
 | `unplaced` (0.13) | The check had no complete authored site and could place no ALT named by the genotype. It could not ask the snapshot. | Read the placement warning below. |
 | `absent_from_snapshot` | The check looked up an allele and found no local score. | Check the snapshot's coverage of that allele. |
+| `not_permitted` (0.14) | The Atlas was never asked. The allele stays `straddles` at tier `snapshot`. | Pass `--use non-commercial` if it describes your use. |
 | `offline` | The threshold needed refinement and the run made no request. | Run online if the interval is insufficient. |
 | `unreachable` | The Atlas did not answer. | Retry later. |
 | `not_scored` | The Atlas supplied no usable score. | Leave the score unknown. A zero is a measured score. |
@@ -9076,6 +10040,11 @@ skip leaves `planned` false, and an error raises as usual. Only a query can repo
 On plans and queries alike, `ExpressionResult.estimated_snvs` and `ExpressionResult.estimated_seconds`
 price the full interval at three substitutions per base and the measured throughput of 1,091 SNVs/s.
 Both are `None` when the interval could not be resolved or the run stopped before resolving it.
+
+If no Atlas client is available, both the plan and the query raise `ExpressionError` after pricing
+the interval (RM665). Catch it as `error` and read `error.result` for the interval, `estimated_snvs`,
+`estimated_seconds` and warnings so far. This `ExpressionResult` has `planned=False` because the
+query could not run. For every other refusal, `ExpressionError.result` is `None`.
 
 ### `atlas generate` — the bindings, and why neither the sources nor the generated code is committed (RM192, RM196)
 

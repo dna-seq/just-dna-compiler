@@ -12,6 +12,7 @@ from just_dna_enricher.alphagenome_check import (
     DEFAULT_REFINEMENT_CAP,
     ImpactClient,
     VariantImpactError,
+    VariantImpactResult,
     check_variant_impact,
 )
 from just_dna_enricher.atlas_protos import ATLAS_IMPORT_FAILURES, client_absence
@@ -20,7 +21,7 @@ from just_dna_enricher.enrich import EnrichmentError
 from just_dna_enricher.expression import DEFAULT_MAX_ROWS, ExpressionError, enrich_expression
 from just_dna_enricher.expression import SIDECAR_NAME as EXPRESSION_SIDECAR
 from just_dna_enricher.lane_io import LaneInspectionError, inspecting, is_directory
-from just_dna_enricher.licensing import sidecar_path
+from just_dna_enricher.licensing import LicenseRefusal, sidecar_path
 from just_dna_enricher.locations import (
     SNAPSHOT_DATA_DIRNAME,
     env_value,
@@ -28,6 +29,7 @@ from just_dna_enricher.locations import (
     repro_out,
     resolve_alphagenome_avi_reference,
 )
+from just_dna_enricher.pass_species import SpeciesDeclarationError, _refuse_stated_species
 from just_dna_enricher.upload import DEFAULT_ALPHAGENOME_AVI_REPO_ID
 
 # ── the AlphaGenome Atlas (RM192) ───────────────────────────────────────────────────────────────
@@ -197,6 +199,15 @@ def alphagenome_check_(
         "--offline",
         help="Never reach the Atlas. Straddling variants are recorded as nobody-asked, not as decided.",
     ),
+    use: str = typer.Option(
+        "unstated",
+        "--use",
+        help=(
+            "Declared use: unstated|non-commercial|commercial. Atlas refinement requires "
+            "--use non-commercial or a non-commercial declaration on the module's Atlas licence row. "
+            "Without a declaration the check reports the local AVI intervals."
+        ),
+    ),
     refinement_cap: int = typer.Option(
         DEFAULT_REFINEMENT_CAP,
         "--refinement-cap",
@@ -212,20 +223,25 @@ def alphagenome_check_(
     — and that set is computed offline, before any request is spent.
     """
     try:
-        client = None
+        # RM667's gate, kept beside RM665's lazy client: the human-only Atlas question is refused for a
+        # module that is not human before anything is asked.
         if threshold is not None and not offline:
-            client = _atlas_client_or_none()
+            # The pass gates again and is the one that warns about an unstated species.
+            _refuse_stated_species(spec, pass_name=check_variant_impact.__name__)
         result = check_variant_impact(
             spec,
             reference=reference,
-            client=client,
+            client_factory=_atlas_client_or_none,
+            declared_use=_use(use),
             threshold=threshold,
             mode="strict" if strict else "best_effort",
             offline=offline,
             refinement_cap=refinement_cap,
         )
-    except VariantImpactError as exc:
+    except (VariantImpactError, LicenseRefusal) as exc:
         typer.secho(f"CHECK FAILED: {exc}", fg=typer.colors.RED, err=True)
+        if isinstance(exc, VariantImpactError) and exc.result is not None:
+            _echo_sides(exc.result)
         raise typer.Exit(code=1) from exc
 
     for note in result.warnings:
@@ -251,6 +267,13 @@ def alphagenome_check_(
         f"{len(result.findings)} finding(s)",
         fg=typer.colors.GREEN,
     )
+    _echo_sides(result)
+
+
+def _echo_sides(result: VariantImpactResult) -> None:
+    for entry in result.sides:
+        point = "" if entry.phred is None else f" PHRED={entry.phred}"
+        typer.echo(f"  {entry.variant} {entry.side} {entry.tier} [{entry.phred_lo}, {entry.phred_hi}]{point}")
 
 
 def _atlas_client_or_none() -> ImpactClient | None:
@@ -420,6 +443,8 @@ def alphagenome_expression_(
             write=not dry_run,
             plan_only=plan,
         )
+    except SpeciesDeclarationError:
+        raise
     except (ExpressionError, EnrichmentError) as exc:
         typer.secho(f"EXPRESSION FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc

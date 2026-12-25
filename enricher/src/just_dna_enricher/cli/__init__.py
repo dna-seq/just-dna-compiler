@@ -26,6 +26,7 @@ from just_dna_enricher.cli.pass_commands import frequencies_ as frequencies_
 from just_dna_enricher.cli.pass_commands import gene_metrics_ as gene_metrics_
 from just_dna_enricher.cli.pass_commands import gene_validity_ as gene_validity_
 from just_dna_enricher.cli.pass_commands import gwas_ as gwas_
+from just_dna_enricher.cli.pass_commands import gwas_summary_stats_ as gwas_summary_stats_
 from just_dna_enricher.cli.pass_commands import literature_ as literature_
 from just_dna_enricher.cli.pass_commands import pgx_ as pgx_
 from just_dna_enricher.cli.pass_commands import ld_pairs_ as ld_pairs_
@@ -63,6 +64,7 @@ from just_dna_enricher.cli.strchive_commands import strchive_app as strchive_app
 from just_dna_enricher.cli.strchive_commands import strchive_build_ as strchive_build_
 from just_dna_enricher.cli.strchive_commands import strchive_publish_ as strchive_publish_
 from just_dna_enricher.cli.clinvar_gkm_commands import clinvar_gkm_app as clinvar_gkm_app
+from just_dna_enricher.cli.gwas_commands import draft_gwas_ as draft_gwas_
 
 # isort: on
 import json as json
@@ -132,6 +134,7 @@ from just_dna_enricher.cli.cache_commands import cache_pull_ as cache_pull_
 from just_dna_enricher.cli.cache_commands import cache_rebuild_ as cache_rebuild_
 from just_dna_enricher.cli.cache_commands import cache_status_ as cache_status_
 from just_dna_enricher.cli.cache_commands import dbsnp_history_app as dbsnp_history_app
+from just_dna_enricher.cli.cache_commands import gtex_eqtl_app as gtex_eqtl_app
 from just_dna_enricher.cli.cache_commands import ipd_imgt_hla_app as ipd_imgt_hla_app
 from just_dna_enricher.cli.civic_commands import _polars as _polars
 from just_dna_enricher.cli.civic_commands import civic_app as civic_app
@@ -285,6 +288,7 @@ app.add_typer(clinpgx_app, name="clinpgx")
 app.add_typer(acmg_app, name="acmg")
 app.add_typer(clinvar_app, name="clinvar")
 app.add_typer(dbsnp_history_app, name="dbsnp-history")
+app.add_typer(gtex_eqtl_app, name="gtex-eqtl")
 app.add_typer(ipd_imgt_hla_app, name="ipd-imgt-hla")
 app.add_typer(cache_app, name="cache")
 app.add_typer(cpic_app, name="cpic")

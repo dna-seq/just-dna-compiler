@@ -13,7 +13,10 @@ def _cyp2c9(spec: Path, *, authored: bool = False, injected: bool = True) -> Non
     spec.mkdir()
     (spec / "module_spec.yaml").write_text(
         "schema_version: '1.0'\nmodule:\n  name: cyp2c9\n  title: CYP2C9\n"
-        "  description: CYP2C9 phase ambiguity\n  report_title: CYP2C9\n",
+        "  description: CYP2C9 phase ambiguity\n  report_title: CYP2C9\n"
+        # Both keys stated (RM652): reverse writes the build back, so an unstated one would warn on
+        # lap 1 only and the lap comparison below would be about the yaml, not the phase finding.
+        "genome_build: GRCh38\nspecies: 9606\n",
         encoding="utf-8",
     )
     haplotypes = ["haplotype_name,rsid,chrom,start,allele,gene,ref"]

@@ -63,7 +63,12 @@ def test_every_reason_in_order(
     assert {word for word in (_FLAG, _BUILD, _FILE) if word in sentence} == set(expected)
     assert sorted(expected, key=sentence.index) == expected
     assert ("run just-dna-enricher enrich" in sentence) == (_FILE in expected)
-    assert ("author coordinates" in sentence and "enrich cannot" in sentence) == (_BUILD in expected)
+    # Since RM683 enrich does place an animal's rsIDs, so the remedy names the compiler, never enrich, as the
+    # one that reads no table off GRCh38.
+    assert ("author coordinates" in sentence and "the compiler reads none outside GRCh38" in sentence) == (
+        _BUILD in expected
+    )
+    assert "enrich cannot" not in sentence
     assert "snapshot read" not in sentence
     _check(sentence)
 

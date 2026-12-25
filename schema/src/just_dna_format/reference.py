@@ -33,7 +33,7 @@ from just_dna_format.expression import ExpressionEffectRow
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
-from just_dna_format.gwas import GwasEffectRow
+from just_dna_format.gwas import GwasEffectRow, GwasSummaryStatRow
 from just_dna_format.ld_pairs import LdPairRow
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
@@ -59,6 +59,7 @@ from just_dna_format.pgs import (
 from just_dna_format.pgx import (
     AlleleFunctionRow,
     DiplotypeRow,
+    HaplotypeOpenPositionRow,
     HaplotypeRow,
     PharmVariantRow,
 )
@@ -101,6 +102,7 @@ _BINNING_MODELS: dict[str, type[BaseModel]] = {
 }
 _PGX_MODELS: dict[str, type[BaseModel]] = {
     "HaplotypeRow": HaplotypeRow,
+    "HaplotypeOpenPositionRow": HaplotypeOpenPositionRow,
     "AlleleFunctionRow": AlleleFunctionRow,
     "DiplotypeRow": DiplotypeRow,
     "PharmVariantRow": PharmVariantRow,
@@ -160,6 +162,7 @@ _FACT_MODELS: dict[str, type[BaseModel]] = {
     "GeneValidityRow": GeneValidityRow,
     "ClinicalAssertionRow": ClinicalAssertionRow,
     "GwasEffectRow": GwasEffectRow,
+    "GwasSummaryStatRow": GwasSummaryStatRow,
     # The concordance record (0.7, RM130). Two models, one table pair, and they are here on the
     # `GeneValidityRow`/`ClinicalAssertionRow` argument rather than the `SourceRow` one: nobody
     # hand-writes a row of either, but between them they introduce three new closed vocabularies

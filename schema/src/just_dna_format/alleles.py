@@ -48,6 +48,25 @@ NUCLEOTIDES: frozenset[str] = frozenset("ACGT")
 #: ALT even once. They are a *sequence* and *genotype* notation, not a variant-record one.
 IUPAC_AMBIGUITY_CODES: frozenset[str] = frozenset("RYSWKMBDHVN")
 
+#: The plain bases each IUPAC degenerate code stands for, one table for its two readers (RM669): the CPIC
+#: drafter decodes a code in a star allele's definition into `haplotype_open_positions.csv`'s `allowed`,
+#: and that column's validator refuses a code letter by naming these bases, so an author is told what to
+#: write instead. Its keys are exactly `IUPAC_AMBIGUITY_CODES`. A star allele's definition is the third
+#: context codes live in, beside sequences and genotypes; a variant record's REF/ALT still never holds one.
+IUPAC_BASES: dict[str, frozenset[str]] = {
+    "R": frozenset("AG"),
+    "Y": frozenset("CT"),
+    "S": frozenset("CG"),
+    "W": frozenset("AT"),
+    "K": frozenset("GT"),
+    "M": frozenset("AC"),
+    "B": frozenset("CGT"),
+    "D": frozenset("AGT"),
+    "H": frozenset("ACT"),
+    "V": frozenset("ACG"),
+    "N": frozenset("ACGT"),
+}
+
 # ── Symbolic / structural alleles (0.6, RM5) ───────────────────────────────────────────────────
 #
 # VCF 4.4 §1.4.5/§5: an ALT allele may be an angle-bracketed symbolic name when the exact sequence is

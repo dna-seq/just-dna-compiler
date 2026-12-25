@@ -31,17 +31,28 @@ collapsing them would pick a trait on the author's behalf.
 
 from typing import ClassVar
 
-from pydantic import ConfigDict, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
-from just_dna_format.base import Companion, PairedFields, both_or_neither, since, vocabulary
+from just_dna_format.base import (
+    CASE_INSENSITIVE_ALLELE,
+    Companion,
+    PairedFields,
+    both_or_neither,
+    since,
+    vocabulary,
+)
+from just_dna_format.keys import cell_key, key_rsid
 from just_dna_format.normalize import normalize_utc_timestamp
 from just_dna_format.spec import CitationPair, validate_pmid_cell
 from just_dna_format.vocab import (
     RECOMMENDED_EFFECT_MEASURES,
     VALID_EFFECT_DIRECTIONS,
     VALID_RESOLUTION_STATUS,
+    canonical_double,
     check_vocab,
+    validate_allele,
     validate_finite,
+    validate_rsid,
 )
 
 # Fact columns feeding `integrity.gwas_effect_signature` — everything but the provenance columns
@@ -414,3 +425,166 @@ class GwasEffectRow(CitationPair, PairedFields):
     def _canonical_fetched_at(cls, v: object) -> str | None:
         """One spelling, enforced on load — see `normalize.normalize_utc_timestamp`."""
         return normalize_utc_timestamp(v)
+
+
+_SUMMARY_RELEASE = since("0.14.0")
+
+
+class GwasSummaryStatRow(BaseModel):
+    """One harmonised test, including null results for which there is no curated association.
+
+    An rsID can cover several allele pairs. Their order matters too, since swapping the pair
+    changes the meaning of the estimate and the frequency. Keep the study's allele spelling on disk.
+    The rsID is stored in its one canonical spelling, and a pair naming one allele twice is refused.
+
+    A `BaseModel`, not an `AuthoredModel`, for `GwasEffectRow`'s reason: a machine-written fact row
+    has no author to guard against a reserved or template cell. It reuses the shared rsID check
+    (`vocab.validate_rsid`) without the authored base.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    _KEY_FIELDS: ClassVar[tuple[str, ...]] = (
+        "study_accession",
+        "variant_key",
+        "effect_allele",
+        "other_allele",
+    )
+
+    study_accession: str = Field(
+        json_schema_extra=_SUMMARY_RELEASE,
+        pattern=r"^GCST[0-9]+$",
+        description="GWAS Catalog study accession. Leading zeros are part of the accession.",
+    )
+    variant_key: str = Field(
+        json_schema_extra=_SUMMARY_RELEASE, description="The module variant's key before expansion."
+    )
+    rsid: str | None = Field(
+        default=None,
+        json_schema_extra=_SUMMARY_RELEASE,
+        description="The study file's dbSNP identifier, if stated. Stored lower-cased (`RS7412` is `rs7412`).",
+    )
+    effect_allele: str = Field(
+        json_schema_extra={**_SUMMARY_RELEASE, **CASE_INSENSITIVE_ALLELE},
+        description="Allele the harmonised file measures the effect against.",
+    )
+    other_allele: str = Field(
+        json_schema_extra={**_SUMMARY_RELEASE, **CASE_INSENSITIVE_ALLELE},
+        description="The comparison allele in the harmonised file.",
+    )
+    beta: float | None = Field(
+        default=None,
+        json_schema_extra=_SUMMARY_RELEASE,
+        description="Signed coefficient on this study's scale.",
+    )
+    odds_ratio: float | None = Field(
+        default=None,
+        ge=0,
+        json_schema_extra=_SUMMARY_RELEASE,
+        description="Odds ratio for the effect allele.",
+    )
+    standard_error: float | None = Field(
+        default=None,
+        ge=0,
+        json_schema_extra=_SUMMARY_RELEASE,
+        description="Standard error reported for this test.",
+    )
+    effect_allele_frequency: float | None = Field(
+        default=None,
+        ge=0,
+        le=1,
+        json_schema_extra=_SUMMARY_RELEASE,
+        description="Frequency of the stated effect allele in the study sample.",
+    )
+    p_value: str | None = Field(
+        default=None,
+        json_schema_extra=_SUMMARY_RELEASE,
+        description="Verbatim p-value, kept even on underflow.",
+    )
+    p_value_num: float | None = Field(
+        default=None,
+        gt=0,
+        le=1,
+        json_schema_extra=_SUMMARY_RELEASE,
+        description="Queryable p-value. Leave empty when the reported value underflows to zero.",
+    )
+    hm_code: int | None = Field(
+        default=None,
+        ge=-(2**63),
+        le=2**63 - 1,
+        json_schema_extra=_SUMMARY_RELEASE,
+        description="Catalog harmonisation code, including evidence of a flip.",
+    )
+    source: str = Field(
+        json_schema_extra=_SUMMARY_RELEASE,
+        description="Source naming this study's licence row in sources.csv.",
+    )
+
+    @field_validator("study_accession", mode="before")
+    @classmethod
+    def _accession(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("effect_allele", "other_allele")
+    @classmethod
+    def _allele(cls, value: str) -> str:
+        value = value.strip()
+        validate_allele(value)
+        return value
+
+    @field_validator("rsid")
+    @classmethod
+    def _rsid(cls, value: str | None) -> str | None:
+        # The rsID is inside the fact hash, so `RS7412` and `rs7412` must be one cell, not two signatures
+        # (`@anything-keyed-is-normalized`). Folded by the key's own rule, then held to the grammar every
+        # other rsID column is: a value that is not an rsID in any case is refused, never kept as written.
+        if value is None:
+            return None
+        return validate_rsid(str(key_rsid(value)))
+
+    @model_validator(mode="after")
+    def _two_alleles(self) -> "GwasSummaryStatRow":
+        # Compared as the key compares them, so `A`/`a` is one allele named twice: a test of nothing.
+        if cell_key(type(self), "effect_allele", self.effect_allele) == cell_key(
+            type(self), "other_allele", self.other_allele
+        ):
+            raise ValueError(
+                f"effect_allele and other_allele are one allele ({self.effect_allele!r}, "
+                f"{self.other_allele!r}): a test needs two"
+            )
+        return self
+
+    @field_validator("variant_key", "source")
+    @classmethod
+    def _nonempty(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("a non-empty value is required")
+        return value.strip()
+
+    @field_validator("beta", "odds_ratio", "standard_error", "effect_allele_frequency", "p_value_num")
+    @classmethod
+    def _number(cls, value: float | None, info: ValidationInfo[object]) -> float | None:
+        # Reverse renders integral floats as integers, so both signs of zero must start alike.
+        return canonical_double(value, info.field_name or "statistic")
+
+    def _canonical_fact(self) -> "GwasSummaryStatRow":
+        """Compare and hash the same key spellings, leaving the stored row intact."""
+        return self.model_copy(
+            update={name: cell_key(type(self), name, getattr(self, name)) for name in self._KEY_FIELDS}
+        )
+
+
+#: The study reports the rsID and harmonisation code. Only the licence link, `source`, is outside.
+GWAS_SUMMARY_STAT_FACT_FIELDS: tuple[str, ...] = (
+    "study_accession",
+    "variant_key",
+    "rsid",
+    "effect_allele",
+    "other_allele",
+    "beta",
+    "odds_ratio",
+    "standard_error",
+    "effect_allele_frequency",
+    "p_value",
+    "p_value_num",
+    "hm_code",
+)

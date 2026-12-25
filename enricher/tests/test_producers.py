@@ -30,6 +30,7 @@ from just_dna_enricher.producers import (
     DERIVED_PRODUCERS,
     LANES_READ_WITHOUT_A_LICENCE_ROW,
     SOURCES_WITHOUT_TERMS,
+    TABLES_AWAITING_A_PRODUCER,
     WRITTEN_BY_EVERY_PASS,
     producers_for,
 )
@@ -74,13 +75,23 @@ def test_every_derived_table_has_a_producer_or_is_named_as_having_none():
     containment being asserted in one direction and the gap left to a reader.
     """
     derived = {csv for csv, _, _ in _FACT_TABLES} | {"resolution.csv"}
-    accounted = set(DERIVED_PRODUCERS) | {
-        csv for csv in derived for sp in sidecar_spellings(csv) if sp in WRITTEN_BY_EVERY_PASS
-    }
+    accounted = (
+        set(DERIVED_PRODUCERS)
+        | set(TABLES_AWAITING_A_PRODUCER)
+        | {csv for csv in derived for sp in sidecar_spellings(csv) if sp in WRITTEN_BY_EVERY_PASS}
+    )
     assert accounted == derived, (
         f"unaccounted derived tables: {sorted(derived - accounted)}; "
         f"named but not derived: {sorted(accounted - derived)}"
     )
+
+
+def test_awaiting_tables_explain_the_gap_and_have_no_writer() -> None:
+    """Registering a writer must retire the reason its table awaited one."""
+    awaiting = set(TABLES_AWAITING_A_PRODUCER)
+    assert awaiting.isdisjoint(DERIVED_PRODUCERS)
+    assert awaiting.isdisjoint(WRITTEN_BY_EVERY_PASS)
+    assert all(reason.strip() for reason in TABLES_AWAITING_A_PRODUCER.values())
 
 
 def test_no_producer_claims_a_table_written_by_every_pass():
@@ -285,3 +296,8 @@ def test_a_derived_pass_writes_its_licence_rows_through_the_one_helper(module: s
     )
     if declared:
         assert writes == {"record_table_sources"}
+
+
+def test_catalog_lane_has_per_score_licensing() -> None:
+    assert "pgs" in _command_reads("enrich")
+    assert "per score" in LANES_READ_WITHOUT_A_LICENCE_ROW["enrich", "pgs"]

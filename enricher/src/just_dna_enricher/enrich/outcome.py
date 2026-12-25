@@ -5,6 +5,7 @@ report (RM260 split this out of the former single-file `enrich.py`).
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from just_dna_format.findings import CodedWarning
 from just_dna_format.keys import RowKey, cell_key, key_of, merge_key
 from just_dna_format.manifest import VerificationRecord
 from just_dna_format.resolution import RESOLUTION_FACT_FIELDS, ResolutionRow
@@ -18,18 +19,17 @@ from just_dna_enricher.clinical import ClinSigComparison, ClinSigConflict, Conco
 from just_dna_enricher.concordance import AnsweredCallReport
 from just_dna_enricher.currency import CurrencyCheck
 from just_dna_enricher.enrich.rederive_words import DRIFT_CASES, DRIFT_PHRASES, RESPELLED_BY_CASE, drift_case
+from just_dna_enricher.ensembl_species import SpeciesLink
 from just_dna_enricher.events import Mint, ReadWindow, alleles_of, covers, no_mint
 from just_dna_enricher.grch37 import BuildDiagnosis
 from just_dna_enricher.identifiers import RsidStatus
 from just_dna_enricher.ipd_imgt_hla import HlaAssignmentCheck
+from just_dna_enricher.pass_species import EnrichmentError as EnrichmentError
+from just_dna_enricher.pass_species import SpeciesDecline
 from just_dna_enricher.placement import PlacementCheck
 from just_dna_enricher.resolver import AlleleMismatch, PairCheck
 from just_dna_enricher.sequences import RefCheck, RefMismatch, SpellingCheck
 from just_dna_enricher.vrs import MintResult
-
-
-class EnrichmentError(RuntimeError):
-    """Raised in strict mode when the chain cannot fully resolve the module."""
 
 
 @dataclass(frozen=True)
@@ -218,6 +218,17 @@ def _rederived_drift(
     return sorted(drift, key=lambda d: d.variant_key), len(compared), dict(sorted(off_primary.items()))
 
 
+@dataclass(frozen=True)
+class SpellableDeletion:
+    """One symbolic deletion and its reference spelling at the stated 1-based VCF anchor."""
+
+    chrom: str
+    start: int
+    token: str
+    ref: str
+    alt: str
+
+
 @dataclass
 class EnrichmentResult:
     rows: list[ResolutionRow]
@@ -390,6 +401,23 @@ class EnrichmentResult:
     # What this run alone would have written, including skips that kept an earlier answer
     # in verification.json. Empty when the run put no records (write=False).
     own_verification_records: list[VerificationRecord] = field(default_factory=list)
+
+    spellable_deletions: list[SpellableDeletion] = field(default_factory=list)
+    """Every distinct deletion the reference spelled, in the warning's encounter order."""
+
+    spellable_deletions_not_checked: str | None = None
+    """Why some candidate could not be checked; set, the list beside it is partial. None: every candidate was read."""
+
+    declined: SpeciesDecline | None = None
+    """The pass and source declined for the stated species, even if all positions were known."""
+
+    species_link: SpeciesLink | None = None
+    """What the run did with the module's Ensembl species in place of the declined human links (RM683):
+    asked it, declined an older build by name, or could not ask. `None` when no such species applies
+    (a human module, a taxon Ensembl does not serve, no rsID to place)."""
+
+    unplaced_mirrored: CodedWarning | None = None
+    """The compiler's finding for unplaced mirrored genotypes on the proposed resolution table, if any."""
 
     @property
     def fully_resolved(self) -> bool:

@@ -16,8 +16,9 @@ to make impossible.
 
 from __future__ import annotations
 
+import types
 from pathlib import Path
-from typing import get_origin
+from typing import Union, get_args, get_origin
 
 import pytest
 from just_dna_format.base import field_vocabularies
@@ -221,6 +222,13 @@ def test_the_stamped_compiler_version_is_accepted_as_the_key_a_consumer_holds() 
     for malformed in ("just-dna-compiler unknown", "0.6", "", "v1"):
         with pytest.raises(ValueError):
             release_version(malformed)
+
+
+@pytest.mark.parametrize("stamp", ["0.14.0rc1", "just-dna-compiler 0.14.0.dev2"])
+def test_prerelease_is_not_a_self_interval_against_the_final_release(stamp: str) -> None:
+    with pytest.raises(ValueError, match="a compiler version stamp must end in MAJOR.MINOR.PATCH") as caught:
+        needs_recompile(stamp, "0.14.0")
+    assert repr(stamp) in str(caught.value)
 
 
 # ── the registries, asserted as equalities ───────────────────────────────────────────────────────
@@ -473,6 +481,8 @@ def _manifest_path_exists(path: str) -> bool:
     A segment after a `dict`-typed field is a key of that mapping, which is how the sweep spells it:
     `_flatten` walks every dict, so RM300's `stats.clin_sig_counts` moves as one path per tier
     (`stats.clin_sig_counts.pathogenic`), and the record must list exactly what the sweep measured.
+    An optional mapping (`dict[...] | None`) is a mapping too: 0.14.0's record was the first to list a
+    key under one (RM594's `compilation.diplotype_pairs.<gene>`, RM266's `diplotype_ambiguities`).
     """
     model = ModuleManifest
     *blocks, leaf = path.split(".")
@@ -480,7 +490,11 @@ def _manifest_path_exists(path: str) -> bool:
         field = model.model_fields.get(block)
         if field is None:
             return False
-        if get_origin(field.annotation) is dict:
+        annotation = field.annotation
+        members = (
+            get_args(annotation) if get_origin(annotation) in (Union, types.UnionType) else (annotation,)
+        )
+        if any(get_origin(member) is dict for member in members):
             return True
         model = next(
             (

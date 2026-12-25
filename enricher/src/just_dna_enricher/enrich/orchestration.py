@@ -14,6 +14,7 @@ from typing import Optional, Protocol, runtime_checkable
 
 from just_dna_compiler.compiler import load_csv_rows, restamp_for_build
 from just_dna_compiler.compiler.manifest import sources_in_use
+from just_dna_compiler.compiler.positional import unplaced_mirrored_genotypes
 from just_dna_compiler.resolution import (
     LocusSpelling,
     contradiction_reason,
@@ -29,11 +30,12 @@ from just_dna_format.alleles import (
     split_genotype,
     strand_flip_explains,
 )
-from just_dna_format.base import derive_variant_key
+from just_dna_format.base import DEFAULT_GENOME_BUILD, derive_variant_key
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.findings import CodedWarning
 from just_dna_format.keys import RowKey, key_allele, key_compared, key_int, key_of, key_variant, merge_key
 from just_dna_format.normalize import now_utc_iso
+from just_dna_format.pgx import PharmVariantRow
 from just_dna_format.resolution import ResolutionRow, source_loci_cell
 from just_dna_format.snapshot import release_label as snapshot_release_label
 from just_dna_format.spec import VariantRow
@@ -89,6 +91,7 @@ from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.enrich.outcome import (
     EnrichmentError,
     EnrichmentResult,
+    SpellableDeletion,
     SubjectDrift,
     _rederived_drift,
     _subject_key,
@@ -107,6 +110,7 @@ from just_dna_enricher.enrich.releases import (
     witness_releases,
 )
 from just_dna_enricher.enrich.resolution_csv import _write_resolution_csv
+from just_dna_enricher.enrich.species_placement import place_species_rsids
 from just_dna_enricher.enrich.subjects import (
     Subject,
     _authored_alt,
@@ -124,7 +128,7 @@ from just_dna_enricher.ensembl import (
     RsidResolver,
     _grch38_base_reader,
 )
-from just_dna_enricher.eutils import EutilsClient, EutilsError
+from just_dna_enricher.eutils import EutilsClient, EutilsError, SummaryAnswers, _read_summary
 from just_dna_enricher.events import authored_event
 from just_dna_enricher.gnomad import GnomadClient, GnomadError
 from just_dna_enricher.grch37 import Grch37Client, diagnose_wrong_build, summarize_build_diagnoses
@@ -140,6 +144,7 @@ from just_dna_enricher.licensing import (
     DRAFTED_LAYERS,
     PGS_TERMS,
     _on_commit,
+    overlaid_input_rows,
     overlay_answers,
     read_sources_file,
     record_table_sources,
@@ -157,7 +162,9 @@ from just_dna_enricher.locations import (
     resolve_pubmind_reference,
 )
 from just_dna_enricher.net import RETIRED, could_not_ask_reason, retired_mark, withheld_reason
+from just_dna_enricher.pass_species import SpeciesMismatch, require_species
 from just_dna_enricher.pgs import PgsCatalogClient
+from just_dna_enricher.pgs_mirror import PgsMirrorClient
 from just_dna_enricher.placement import (
     _DBSNP_WITNESS,
     CLINVAR_GKM_WITNESS,
@@ -227,26 +234,36 @@ class _RecordedEutils(EutilsClient):
     The dbSNP witness reads the merge check's `esummary db=snp` records before the merge check runs, so
     both are served one fetch: the merge check is handed this client and asks only what the witness did
     not. Remember even a withheld UID so neither caller retries it or receives an invented record.
+    A memo hit keeps the first answer's source. Only a read from the answer store counts as a replay.
 
-    **`inner` is a caller's client (RM404)**, asked through its public `esummary`, so its pacing and its
-    transport are the ones used. The wrapper is the run's and the run closes it; `close` reaches only the
-    wrapper's own transport, never `inner`, which stays the caller's to close.
+    **`inner` is a caller's client (RM404)**, asked through its public `esummary_answers` or, if it
+    supplies only records, `esummary`. This keeps its pacing and transport even when the source is
+    unknown. The run closes the wrapper's own transport and leaves `inner` to the caller to close.
     """
 
     inner: EutilsClient | None = None
     _recorded: dict[tuple[str, str], dict[str, JsonValue]] = field(default_factory=dict, repr=False)
+    _replayed: dict[tuple[str, str], bool | None] = field(default_factory=dict, repr=False)
 
-    def esummary(self, db: str, ids: list[str]) -> dict[str, dict[str, JsonValue]]:
+    def esummary_answers(self, db: str, ids: list[str]) -> SummaryAnswers:
         wanted = [uid for uid in dict.fromkeys(ids) if (db, uid) not in self._recorded]
         if wanted:
-            fetched = (self.inner.esummary if self.inner is not None else super().esummary)(db, wanted)
-            self._recorded.update({(db, uid): fetched.get(uid, {}) for uid in wanted})
+            fetched = (
+                _read_summary(self.inner, db, wanted)
+                if self.inner is not None
+                else super().esummary_answers(db, wanted)
+            )
+            self._recorded.update({(db, uid): fetched.records.get(uid, {}) for uid in wanted})
+            self._replayed.update({(db, uid): fetched.replayed.get(uid) for uid in wanted})
         # An empty cache entry remembers the attempt only. An explicit absence carries
         # NCBI's error record and must still reach both callers.
-        readable = {uid: record for uid in ids if (record := self._recorded[(db, uid)])}
+        readable = [uid for uid in dict.fromkeys(ids) if self._recorded[(db, uid)]]
         if ids and not readable:
             raise EutilsError(f"eutils esummary for {db}: no readable records for {len(set(ids))} UID(s)")
-        return readable
+        return SummaryAnswers(
+            records={uid: self._recorded[(db, uid)] for uid in readable},
+            replayed={uid: self._replayed[(db, uid)] for uid in readable},
+        )
 
 
 @runtime_checkable
@@ -305,6 +322,9 @@ def enrich(
     mode: str = "best_effort",
     offline: bool = False,
     pgs_client: PgsCatalogClient | None = None,
+    pgs_mirror: PgsMirrorClient | None = None,
+    pgs_file: Path | None = None,
+    max_score_terms: int | None = None,
     declared_use: str = "unstated",
     ensembl_cache: Path | None = None,
     rsid_index: Path | None = None,
@@ -338,6 +358,9 @@ def enrich(
     answer_store: StoreSetting = None,
 ) -> EnrichmentResult:
     """Resolve a spec's variants into `resolution.csv`. See the module docstring for the chain/modes.
+
+    `download=False` disables Hub fetches, including the PGS mirror. Live services such as
+    EBI REST can still answer. Use `offline=True` to restrict the run to local inputs.
 
     Online answers use the configured per-host SQLite store. `answer_store` accepts an AnswerStore,
     a file or existing directory, or False to disable it. Each call checks fresh release labels
@@ -495,6 +518,9 @@ def enrich(
             mode=mode,
             offline=offline,
             pgs_client=pgs_client,
+            pgs_mirror=pgs_mirror,
+            pgs_file=pgs_file,
+            max_score_terms=max_score_terms,
             declared_use=declared_use,
             ensembl_cache=ensembl_cache,
             rsid_index=rsid_index,
@@ -823,13 +849,18 @@ def _leftovers(recorded: Iterable[ResolutionRow], subjects: Iterable[Subject]) -
     return _Leftovers(tuple(kept), tuple(dropped), tuple(rekeyed))
 
 
-def _warn_spellable_deletions(rows: Iterable[Subject], *, read_window: ReadWindow | None) -> None:
-    """Spell precise VCF deletions at the stated anchor, without guessing the intended POS."""
-    if read_window is None:
-        return
+def _warn_spellable_deletions(
+    rows: Iterable[Subject], *, read_window: ReadWindow | None
+) -> tuple[list[SpellableDeletion], str | None]:
+    """Spell precise VCF deletions at the stated anchor, without guessing the intended POS.
+
+    Returns the spelled deletions and why some candidate could not be checked: `unsupported` when the
+    build has no window reader, `no_reference` when at least one candidate's window could not be read
+    (the list then holds only the others), `None` when every candidate was read.
+    """
     seen: set[RowKey] = set()
-    shown: list[str] = []
-    total = 0
+    records: list[SpellableDeletion] = []
+    unread = False
     for row in rows:
         if row.chrom is None or row.start is None:
             continue
@@ -842,17 +873,26 @@ def _warn_spellable_deletions(rows: Iterable[Subject], *, read_window: ReadWindo
             deletion = parse_symbolic_allele(token)
             if deletion is None or deletion.kind != "DEL" or not deletion.length:
                 continue
+            if read_window is None:
+                return [], "unsupported"
             key = key_of(key_compared("chrom", row.chrom), key_int(row.start), key_int(deletion.length))
             if key in seen:
                 continue
             seen.add(key)
-            spelled = _deletion_spelling(row.chrom, row.start, deletion.length, read_window=read_window)
+            spelled, read = _deletion_spelling(row.chrom, row.start, deletion.length, read_window=read_window)
+            if not read:
+                unread = True
             if spelled is None:
                 continue
-            total += 1
-            if len(shown) < DETAIL_LIMIT:
-                shown.append(f"{row.chrom}:{row.start} {key_allele('allele', token)} {spelled}")
+            ref, alt = spelled
+            records.append(
+                SpellableDeletion(
+                    chrom=row.chrom, start=row.start, token=key_allele("allele", token), ref=ref, alt=alt
+                )
+            )
+    total = len(records)
     if total:
+        shown = [f"{d.chrom}:{d.start} {d.token} {d.ref}>{d.alt}" for d in records[:DETAIL_LIMIT]]
         tail = f" (+{total - len(shown)} more)" if total > len(shown) else ""
         logger.warning(
             CodedWarning(
@@ -861,12 +901,48 @@ def _warn_spellable_deletions(rows: Iterable[Subject], *, read_window: ReadWindo
                 f"Check POS and use the spelled alleles: {examples(shown)}{tail}",
             )
         )
+    # The reason speaks for the list: set whenever one candidate went unread, so a list beside it is
+    # partial, never whole; `None` means every candidate was read (`@unreachable-not-absent`).
+    return records, "no_reference" if unread else None
+
+
+def _check_mirrored_placements(
+    spec_dir: Path, rows: list[ResolutionRow], genome_build: str, *, result: EnrichmentResult
+) -> None:
+    """Preview the compiler's positional fill on the proposed table, before any file commits."""
+    path = spec_dir / "pharm_variants.csv"
+    # Match the compiler’s resolution_skipped_cross_build return in positional.py off GRCh38.
+    if genome_build != DEFAULT_GENOME_BUILD or not rows or not path.exists():
+        return
+    # Subjects collapse drugs and annotations. Read the actual rows for the count and
+    # fill only these temporary objects. The overlay must never enter the merge baseline.
+    pharm, errors, _ = load_csv_rows(path, PharmVariantRow, path.name)
+    if errors:
+        raise EnrichmentError(f"pharm_variants.csv is invalid: {errors[0]}")
+    asserted = overlaid_input_rows(spec_dir, "resolution.csv", rows, error=EnrichmentError)
+    finding = unplaced_mirrored_genotypes(
+        pharm_rows=pharm, resolution_rows=asserted, genome_build=genome_build
+    )
+    result.unplaced_mirrored = finding
+    if finding is None:
+        return
+    message = finding.restated(
+        f"{finding} To place the rows, run enrich with the witness lanes and --rederive. "
+        "If they answer unplaced, author the event's chrom, start and ref on the pharm_variants.csv rows "
+        "(the compiler fills alts), or remove the rows."
+    )
+    if result.mode == "strict":
+        raise EnrichmentError(message.restated(f"strict enrichment: {message}"))
+    logger.warning("%s", message)
 
 
 def _run_enrichment(
     spec_dir: Path,
     *,
     pgs_client: PgsCatalogClient | None,
+    pgs_mirror: PgsMirrorClient | None,
+    pgs_file: Path | None,
+    max_score_terms: int | None,
     declared_use: str,
     mode: str,
     offline: bool,
@@ -908,6 +984,13 @@ def _run_enrichment(
     Split out rather than indented under a `with` so the chain below reads as one straight sequence of
     links and passes, which is how every comment in it is written.
     """
+    # Read the species before the build reader validates the whole spec, so an invalid
+    # taxon reaches the host as a declaration error even without a build override.
+    mismatch = None
+    try:
+        require_species(spec_dir, pass_name=enrich.__name__)
+    except SpeciesMismatch as exc:
+        mismatch = exc
     if genome_build is None:
         genome_build = spec_genome_build(spec_dir)
     # The meta-table's member rsIDs (0.8), read here at the start of the run and never inside the late
@@ -939,9 +1022,14 @@ def _run_enrichment(
     # root or `derived/`, whatever it is called. Reading one copy and writing another would leave the
     # module carrying two, which is the collision (RM49/RM51).
     resolution_path = sidecar_path(spec_dir, "resolution.csv", error=EnrichmentError)
+    recorded_annotations: dict[str, str | None] = {}
     if write:
         # Fail on a placeholder or half-edited licence table now, before the fetch (S98, RM231).
-        require_sources_file(spec_dir, error=EnrichmentError)
+        recorded_annotations = {
+            row.source: row.license_sha256
+            for row in require_sources_file(spec_dir, error=EnrichmentError)
+            if row.layer == "annotation"
+        }
     recorded_rows: list[ResolutionRow] = []
     if resolution_path.exists():
         recorded_rows, errors, _ = load_csv_rows(resolution_path, ResolutionRow, resolution_path.name)
@@ -958,6 +1046,65 @@ def _run_enrichment(
     # the worklist and the recorded rows supply the drift baseline, the prior back-filled rsID,
     # and the carry-forward for a subject this run cannot ask about.
     covered: Mapping[RowKey, list[ResolutionRow]] = {} if rederive else existing
+    # Unlike an assembly mismatch this also rules out build-free human checks (dbSNP
+    # currency, for instance). Stop before even resuming a journal of human answers.
+    if mismatch is not None:
+        logger.warning("Resolver declined human links. %s", mismatch)
+        species_subjects = _subject_rows(spec_dir, variants, genome_build, recorded_rows=recorded_rows)
+        if mismatch.declined is not None:
+            # RM683: an animal's rsIDs through Ensembl's own species, where its assembly is served.
+            placed = place_species_rsids(
+                spec_dir,
+                authored=species_subjects,
+                recorded_rows=recorded_rows,
+                genome_build=genome_build,
+                species_taxon=mismatch.declined.species,
+                declined=mismatch.declined,
+                mode=mode,
+                offline=offline,
+                write=write,
+                rederive=rederive,
+                rederive_subjects=rederive_subjects,
+            )
+            if placed is not None:
+                return placed
+        declined_subjects = _deduplicated(species_subjects)
+        unresolved_keys = [
+            subject.variant_key
+            for subject in declined_subjects
+            if (subject.chrom is None or subject.start is None)
+            and not any(
+                row.chrom is not None and row.start is not None
+                for row in existing.get(_subject_key(subject), ())
+            )
+        ]
+        if mode == "strict" and unresolved_keys:
+            raise EnrichmentError(
+                f"strict enrichment: {len(unresolved_keys)} variant(s) unresolved for this species. "
+                f"{examples(unresolved_keys)}. {mismatch}"
+            ) from mismatch
+        return EnrichmentResult(
+            rows=recorded_rows, unresolved=unresolved_keys, mode=mode, declined=mismatch.declined
+        )
+
+    # The Catalog is a human-only source, so its terms are prepared only once the species decision above
+    # has let the run through: a declined run asks it nothing and reads none of its local inputs (RM685).
+    catalog = prepare_catalog_terms(
+        spec_dir,
+        genome_build,
+        offline=offline,
+        rederive=rederive and rederive_subjects is None,
+        strict=mode == "strict",
+        client=pgs_client,
+        mirror=pgs_mirror,
+        pinned_licenses=frozenset(source for source, pin in recorded_annotations.items() if pin),
+        write=write,
+        download=download,
+        error=EnrichmentError,
+        pgs_file=pgs_file,
+        max_score_terms=max_score_terms,
+    )
+
     # The staged answers, in the target's own directory. `write=False` stages nothing: a caller that
     # touches no file has nothing to commit toward, and staging would leave droppings behind instead.
     journal = ResolutionJournal(resolution_path, genome_build=genome_build, enabled=write, rederive=rederive)
@@ -2485,7 +2632,7 @@ def _run_enrichment(
     checked_keys = {r.variant_key for r in check_rows} if verify_written_only else None
     row_scope = [checked_keys is None or v.variant_key in checked_keys for v in variants]
     check_variants = [v for v, included in zip(variants, row_scope, strict=True) if included]
-    _warn_spellable_deletions(
+    spellable_deletions, spellable_deletions_not_checked = _warn_spellable_deletions(
         (row for row in authored_rows if checked_keys is None or row.variant_key in checked_keys),
         read_window=read_window,
     )
@@ -3130,6 +3277,8 @@ def _run_enrichment(
         build_not_diagnosed=build.not_checked,
         stale_rsids=stale_rsids,
         rsid_warnings=rsid_warnings,
+        spellable_deletions=spellable_deletions,
+        spellable_deletions_not_checked=spellable_deletions_not_checked,
         par_twins_dropped=sorted(par_twins_dropped),
         vrs=mint_result,
         unreachable_rsids=sorted(
@@ -3339,9 +3488,11 @@ def _run_enrichment(
             )
         )
 
+    _check_mirrored_placements(spec_dir, out, genome_build, result=result)
+
     drafted_superseded = _split_by_layer(dataset_currency.behind)[0] if dataset_currency is not None else []
     if mode == "strict" and dataset_currency is not None and drafted_superseded:
-        # Last of the gates, because it is the mildest diagnosis of the five: nothing here contradicts
+        # Last of the gates, because it is the mildest diagnosis: nothing here contradicts
         # the genome or leaves a variant unplaced, it says the module is describing an older release
         # than the one its source serves today.
         #
@@ -3362,15 +3513,6 @@ def _run_enrichment(
             "check off."
         )
 
-    catalog = prepare_catalog_terms(
-        spec_dir,
-        genome_build,
-        offline=offline,
-        rederive=rederive and rederive_subjects is None,
-        strict=mode == "strict",
-        client=pgs_client,
-        error=EnrichmentError,
-    )
     result.catalog_scores = catalog.reports
 
     # ── the commit ─────────────────────────────────────────────────────────────────────────────
@@ -3380,6 +3522,12 @@ def _run_enrichment(
     if write:
         # Said here, after the last refusal: a run that refused, or that writes nothing, moved no row.
         leftovers.report()
+        # A local file without licence text cannot supersede terms already read for this score.
+        score_licenses = {
+            source: text
+            for source, text in catalog.licenses.items()
+            if (text or "").strip() or source not in recorded_annotations
+        }
         commit_catalog_terms(
             catalog,
             before_commit=lambda: record_table_sources(
@@ -3389,7 +3537,7 @@ def _run_enrichment(
                 error=EnrichmentError,
                 answered_every_row=False,
                 declared_use=declared_use,
-                score_licenses=catalog.licenses,
+                score_licenses=score_licenses,
             ),
         )
         if clin_sig_record is not None:

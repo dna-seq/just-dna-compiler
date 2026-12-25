@@ -1,19 +1,20 @@
-# Roadmap — 0.14 and later minors
+# Roadmap — 0.15 and later minors
 
-**What this file is.** The open minors' scope: what 0.14 builds (an even minor, features) and the methylation minor,
-undated. Each item states why it is here. The file is named for the release that will decide its contents, as
-[ROADMAP_0_13.md](history/ROADMAP_0_13.md) was; the 0.14 cut moves it to `docs/history/` and opens the next one with
-what is left. Opened at the 0.13.0 cut (2026-12-23) from ROADMAP_0_13.md's open items; 0.14's build plan is
-[PROPOSAL_0_14](proposals/PROPOSAL_0_14.md) § 10.
+**What this file is.** The open minors' scope: what 0.15 builds (an odd minor, fixes and decided work), what is placed in
+the even minor after it (0.16), and the methylation minor, undated. Each item states why it is here. The file is named for
+the release that will decide its contents, as [ROADMAP_0_14.md](history/ROADMAP_0_14.md) was; the 0.15 cut moves it to
+`docs/history/` and opens the next one with what is left. Opened at the 0.14.0 cut (2026-12-25) from ROADMAP_0_14.md's
+open blocks; 0.14's shipped items are in [ROADMAP_HISTORY.md](ROADMAP_HISTORY.md) § The 0.14 minor.
 
 | Minor | Theme | Items |
 |---|---|---|
-| **0.14** (the even minor after 0.12) | features | RM694, the upgrade note's open-positions sentence scoped (text only, before the cut); RM496's supplement search; RM533's drafted F508del rows (spelling decided by the pm's probe), after RM536 and RM537; RM673, the warning when such a row is left unplaced, with it and blocking the cut; RM677, the enricher's compiler-private import guard widened, beside it and not holding the cut; RM671, a live run of both supplement routes, holding the cut; RM679, five corrections to the species block from just-dna-lite's preview trial, holding it; RM683 part 1, an animal's rsID placed through Ensembl's own species, not holding it; RM684, the enrich line's words when every source is declined, not holding it; RM685, no human source asked on a declined run, holding it; RM663, the phase probe's own 17 cases in the suite, not holding it; RM551 and RM552, offline input for a bound Catalog score; RM555, a per-tissue eQTL lane (S199) from GTEx v8 with its tested set (D19); RM566 repair 2, a public `iter_interval` (S210); RM574 (S214), limits on a bound score, with RM551/RM552; RM378, codes on errors (S129, S213); RM583 (S219), a lane names its licence's sources; RM592's typed counter and RM594's placeable-pairs counts (S221); RM587 (D21), Hart 2013's eye- and skin-colour tree, probed 2026-12-20 (it fits `meta.csv` but for order; shape A plus `min_count`, decided by the person 2026-12-22, D26, with RM28's "any two in a gene"; the plan is [PROPOSAL_0_14](proposals/PROPOSAL_0_14.md)); D23 (the person, 2026-12-20), the GWAS Catalog's bulk downloads as an offline lane for the `gwas` pass, a query by whole gene or trait, and the harmonised summary statistics: probed 2026-12-20 (`probes/GWAS_CATALOG_BULK.md`) and filed as RM607 (the lane, source default the experimental parquet), RM608 (gene and trait drafting, default the mapped in-gene reading) and RM609 (summary statistics per study, a derived table of their own), each shape to this minor's interview; RM620 (S232), a class (multinomial) mode of `draft_model_terms`, both supplement shapes, reference class and sign convention as required flags (sized by the pm 2026-12-21); RM625 (S238), the CPIC drafter writes a plain name verbatim when it fits the pattern with no separator and no `≥`, so G6PD drafts, its skips aggregated by their true reason (candidate 1, sized by the pm 2026-12-21; the whitespace spelling to this minor's interview, the pm's default dropping the space); RM626's minor half (S239), `--packed FIELD` reads an estimate with its bracketed interval under a stated grammar, checked and dropped (candidate 1); RM628 (S241), a public `published_release(lane)` and a closed `cause` with a `published` label on `CacheFileVerification` (candidate 1; both sized by the pm 2026-12-22); RM633 (S245), `RsidStatus.replayed` per rsID (candidate 1, sized by the pm 2026-12-22); RM647's parts 2 and 3 (S247), a declared `rs` compare for the `dbsnp_history` lane (sized by the pm 2026-12-23); RM266, the pairs only phase can separate as data (unparked 2026-12-23 beside the `phase` column, D29); RM642, one activity-score value on CPIC's live and snapshot routes (sized 2026-12-23). **Building since 2026-12-23 on the `0.14` branch, opened from 0.13's (D28); its build plan, with every default that stood in for the interview, is [PROPOSAL_0_14 § 10](proposals/PROPOSAL_0_14.md)**; RM652 (S250), a module's species, with RM666 (a non-human module's chromosomes) and RM667 (human-only passes refuse one), one block (D31, [PROPOSAL_0_14 § 12](proposals/PROPOSAL_0_14.md)); RM665 (S257), a plan's estimate kept when the Atlas client is missing; RM668, the Atlas question of the variant impact check gated on a declared use; RM672, that use read from the licence row `expression` writes; RM669 (S259), a haplotype's open positions, before RM266; RM653 part 2 (S251), a model's call floor, with the `meta.csv` rules; RM656 (S252), the spellable deletions as records on `EnrichmentResult`; RM658 (S253), each allele's side of an impact threshold |
+| **0.15** (the odd minor after 0.14) | fixes and decided work; it cuts only once the three consumers have integrated 0.14 (D24) | Placed in 0.15 as RM_TOC records each, at the cut: RM675, RM680, RM682, RM686, RM687 and RM688 (their 0.15 builds read by the pm 2026-12-25), RM689, RM690 to RM693 (D39), RM710 (the pm, 2026-12-25); the 0.14 review round's fifteen classes, RM695 to RM709, each a minor sized by the pm 2026-12-25 (the round's placements are in [history/ROADMAP_0_14.md](history/ROADMAP_0_14.md)), among them RM706: a human-only pass refuses a module on an animal build that states no species, replacing 0.14's warning |
+| **0.16** (the even minor after 0.15) | features | RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 (only by wrapping sources others publish, D38) |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
 Everything here is **additive under Principles 3/4/8**; an item waiting on a version belongs in
-[ROADMAP_1_0.md](ROADMAP_1_0.md). The 0.12 minor's own record (its scope and the items that joined it) is the closed
-[history/ROADMAP_0_12.md](history/ROADMAP_0_12.md).
+[ROADMAP_1_0.md](ROADMAP_1_0.md). The 0.14 minor's own record (its scope and the review round's placements) is the closed
+[history/ROADMAP_0_14.md](history/ROADMAP_0_14.md).
 
 **Three of these are not work at all.** RM84's own half shipped in the 0.6 PT2 batch, and only the consumer's
 discovery half is open. RM67 is a documented divergence, numbered so it stays findable and does not get re-probed. The
@@ -24,133 +25,10 @@ Indexed in [RM_TOC.md](RM_TOC.md), which is the complete list and the place to l
 
 ---
 
-# 0.14's scope
+# 0.15's scope
 
-An even minor: features and the maintainer's decisions (RELEASE_CYCLE.md § Tic/tac). The table's **0.14** row lists
-them, each with its entry in [ROADMAP.md](ROADMAP.md); the build order is PROPOSAL_0_14 § 10,
-and the seven items not yet built follow [PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md).
-
-## The review round of 0.14 (D39: one round, on 3553ff68), as the pm placed it
-
-All five reports, 2026-12-25. The reviewers' texts are the lead's.
-
-**Before the cut:**
-
-| Class | Ruling |
-|---|---|
-| F1: a module on an animal build is refused for a contig that build lacks, where 0.13 accepted it | Repair (a), text: INTEGRATION_0_14 declares it with the contig table, and RM666's entry cites RM679's precedent. Legal under Principle 3 because no existing module is hit: *measured* 2026-12-25, all 664 module versions the registry and polygon list, and the 15 manifests in `just-dna-seq/annotators`, are GRCh38 |
-| S1: an animal build with no stated `species` gets human facts from the gene-symbol passes, and nothing says so | Repair (a): each gated pass warns once and names the species line to add; a § 4 known issue. Text only, no new code. RM667 rejected a warning where the species is **stated**, and that refusal stays. Whether a pass should refuse on the build alone is a 0.15 item, since it changes D31's reading of a spec |
-| F2: `GwasSummaryStatRow` keeps an rsID as spelled and accepts two equal alleles | Fixed now, by D39's third line: once 0.14 tables exist, a tighter rule would refuse them. The rsID goes through the shared normalizer, and equal alleles are refused. The pass counts a study line it cannot hold, as it does today, and never crashes on one. `p_value` stays verbatim |
-| The `gwas_catalog` lane's repository name | `just-dna-seq/gwas_catalog`, as every other lane is spelled. Nothing is uploaded yet, and the name could not change later. The pm's sign-off covers it |
-| C1: a contig filled from `resolution.csv` is refused when no build names it | A blocker by D39's second line: two real GRCh38 modules that 0.13.1 compiles are refused, on alternate contigs (`HSCHR17_1_CTG5`) that old live lookups recorded. Repair, the narrow one: a filled contig is refused only when another build names it, and any other compiles as in 0.13.1. A test holds a module of that shape, in both modes and through reverse. Its code follows the authored rule |
-
-**0.15, one item per class, known issues in INTEGRATION_0_14 § 4 where a user can meet them:** L1 (a mirrored indel matches a
-summary-statistics line; repair: swap only alleles of equal length), F3, F4, F5, S2, S3, S4, S5, the drafting report's two
-classes (the ClinPGx deletion fallback, the `--include-flank` gene cell), dropping loci off the primary assembly with a counted
-warning (C1's other half, a corrected derivation), C2, C3, and the smaller lane and asset notes as one item.
-
-**C2 is 0.15 with a known issue, not a blocker.** `diplotype_ambiguities` counts two pairs as disagreeing when only their
-`conclusion` text differs, and CPIC drafts write the pair's own name there. So it withholds too much and never gives a wrong
-call. Until it is fixed, § 4 tells a consumer to compare the pairs' `phenotype`, `direction` and `clin_sig` before withholding.
-
-**Filed (the lead, 2026-12-25), one item each, all in [ROADMAP.md](ROADMAP.md).** D1 and D2 are the lead's labels for the
-drafting report's two classes, which that report calls C1 and C2:
-
-| Class | Item |
-|---|---|
-| L1: a mirrored indel matches a summary-statistics line | RM695 |
-| F3: the species reader raises on a stamp it cannot order | RM696 |
-| F4: `species_name` adds a second error when `species` fails | RM697 |
-| F5: two 0.14 manifest additions carry no `since` marker | RM698 |
-| S2: a recorded `resolution.csv` row counts as covered whatever its build | RM699 |
-| S3: RM683's reference-base check was not built for substitutions | RM700 |
-| S4: rows the species pass carries forward are never pruned | RM701 |
-| S5: `prepare_catalog_terms` is invisible to the species registry walk | RM702 |
-| D1: the ClinPGx cited-deletion fallback accepts any genotype | RM703 |
-| D2: `--include-flank` writes the nearest gene into `gene` | RM704 |
-| The smaller lane and asset notes (lanes items 1 to 3, the drafting report's two hygiene notes) | RM705 |
-| S1's follow-up: whether a pass refuses on the build alone | RM706 |
-| C1's other half: loci off the primary assembly dropped with a counted warning | RM707 |
-| C2: diplotype disagreement judged on `conclusion` text | RM708 |
-| C3: a `phase` rule skips the `min_count` reachability check | RM709 |
-
-None of the five fixes adds a public name, so D39 asks for no second round.
-
-## RM496 — the literature pass searches an article's body and never its supplementary files, then settles a supplement quote as missed
-
-**Severity** medium · **Status** open — **the supplement search, a minor, the even minor after 0.12** (moved out of 0.12 by the pm, 2026-12-10); the honest half built and merged into `0.11` 2026-12-07 (6b4a399c, merged 7968e3fb) and shipped in `v0.11.0`, cut 2026-12-10 (sized by the pm, 2026-12-04) ·
-**Owner** enricher (`literature`), format (`literature.settled_quotes`, `VALID_QUOTE_SOURCE`) · **Motivating case**
-S175 in CONSUMER_SUGGESTIONS.md ([dna-seq/just-dna-compiler#53](https://github.com/dna-seq/just-dna-compiler/issues/53),
-just-dna-curation, 2026-11-29) · *related* RM256, RM257, RM258, RM361
-
-**What was seen.** Read off the code and probed live on the reporter's paper, 2026-12-04:
-
-- The pass searches one text per article: the Europe PMC or PMC body (`quote_source = fulltext`), else the abstract
-  (`abstract`). Nothing in `enricher/src/just_dna_enricher/literature.py` asks for supplementary material.
-- **A miss against `fulltext` is settled.** `settled_quotes` counts every quote of a `fulltext` row as looked for "in
-  the whole text", so a quote copied from a supplementary table is published as checked and absent. That is the same
-  shape RM256 fixed for the abstract (a text that is not the whole article settling misses), one layer further out.
-- PMID 36474045 (Aragam 2022) is open access (`PMC9729111`, CC BY, Europe PMC `hasSuppl=Y`). Its full-text XML lists
-  four `<supplementary-material>` items, `MOESM1`–`MOESM3` PDFs and `MOESM4_ESM.xlsx`, the workbook the reporter
-  quotes. Europe PMC's `/{PMCID}/supplementaryFiles?includeInlineImage=false` answered 200 with a 27 MB zip; the same
-  route without the parameter answered 500 once.
-- Reading an `.xlsx` needs `openpyxl`, which the enricher carries only as a `[dev]` extra for the ACMG builder.
-
-**Why it matters.** Every module whose anchor rows quote a GWAS supplement (where per-variant effect sizes live)
-publishes those quotes as missed, so the count reads as an authoring defect where the tool simply did not look.
-
-**Proposed, for the pm to size:**
-
-1. **A patch, the honest half.** A `fulltext` miss on an article Europe PMC flags with supplementary files stops
-   settling: the quote is unchecked, as an abstract miss is, and the pass names the articles where that happened. If
-   that needs the flag stored on `literature.csv`, it is a new optional column and the half moves to the minor; if it
-   can be read at pass time only, it stays a patch (the record would then not carry why).
-2. **A minor, the reporter's option 1.** The pass also fetches open-access supplementary files and searches their
-   text, recording a new `quote_source` member `supplement` (a closed vocabulary gaining a member: minor). Open
-   questions: which file types are read (PDF and spreadsheet text), the dependency (`openpyxl`, and a PDF text
-   reader) at the enricher's runtime rather than in `[dev]`, size limits for archives like this one, the licence of a
-   supplement (per article, `@per-article-terms`), and whether `quote_source` stays per article when one quote is
-   found in the body and another in a supplement.
-
-**Not proposed.** The reporter's option 2 alone (a declared `supplement` source, reported as searched elsewhere):
-it records the author's claim rather than checking it, which the reporter also ranks lower.
-
-**Sized (the pm, 2026-12-04): no patch. The honest half goes in 0.11 and the supplement search in 0.12.**
-`literature.settled_quotes(quotes_authored, quotes_found, quote_source)` reads only the row. So an article read at pass
-time cannot stop a `fulltext` miss settling unless the row says so: a new optional column on `literature.csv`, or a new
-`quote_source` member. Either one is minor-class. Writing `quotes_found` as unknown on such an article fits a patch, and
-is declined: it throws away the quotes that were found in the body. **Half 1 is a fix, so it goes in 0.11**, an odd
-minor, with its shape (a column, or a member) for the lead or triage to choose, as the more complete one. If a route
-with no new column or member turns up, it lands on `main` as a patch instead. **Half 2 is a feature with open
-questions, so it goes in 0.12**: which file types are read, the runtime dependencies, an archive size limit, the
-supplement's licence, and whether `quote_source` stays per article. Those questions go to 0.12's interview. They are
-the enricher's own choices except the dependency weight and the licence reading, which are the real fork.
-
-**Built (2026-12-07, on the `0.11` branch).** Half 1 adds the optional `supplementary_files` flag
-to the per-article row. The manifest and pass settle a body miss only on an authored false.
-The pass names the affected articles and leaves the supplementary files unsearched. For INTEGRATION,
-upgrade readers before writing the column and recompile pre-0.11 pins to correct the manifest's
-`literature.quotes_checked`. An old pin already means unknown, so that correction needs no online
-back-fill.
-
-**Fixed in review round 1 (2026-12-07).** A blank flag on a cited pin rides spare capacity in an
-existing Europe PMC PMID search. If that batch fails, only the required IDs are retried. A pass
-with no PMID lookup has no supplement lookup either. The pass records affirmative search, preprint
-or JATS evidence and preserves a stored true when a later lookup returns `N`. Both article routes
-use the public client surface and accept 0.10 text-only implementations.
-
-**Residuals** A reliable search or preprint negative still needs a recorded real payload checked
-against the article. Pins beyond the spare batch capacity, or handled by a client without a known
-batch size, can remain blank. A false written by the unreleased RM496 build is indistinguishable
-from an authored false. Anyone who ran that build must clear or correct that cell if its absence
-claim came only from Europe PMC. Half 2 is sized for 0.12. Fetching and searching supplements,
-choosing PDF and spreadsheet readers and their runtime dependencies, setting archive size limits, checking reuse
-terms per supplement, adding `supplement` to `quote_source`, and recording the search source when
-body and supplement both yield hits all remain for that minor. The 0.11 cut owes the upgrade note
-for pre-0.11 rows and manifests, and the release records for the corrected literature derivation.
-Full-suite verification of the regex workers, local HTTP fixtures and loopback reachability needs
-a host that permits Unix-domain and loopback sockets. The asynchronous HTTPX network-fence
-check also timed out in this sandbox.
+An odd minor: fixes and decided work (RELEASE_CYCLE.md § Tic/tac). The table's **0.15** row lists the items placed in it,
+each with its entry in [ROADMAP.md](ROADMAP.md); the review round's fifteen are sized (the pm, 2026-12-25), and the pm starts the minor.
 
 # After 0.10: the methylation minor, undated
 

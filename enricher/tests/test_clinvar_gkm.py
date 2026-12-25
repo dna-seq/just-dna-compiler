@@ -221,6 +221,9 @@ def test_release_json_pins_the_release_and_both_digests(built: Path) -> None:
     release = read_release(built)
     assert release is not None
     manifest = _slice_manifest()
+    (source,) = LANES_BY_NAME["clinvar_gkm"].licence_sources
+    assert source == CLINVAR_GKM_TERMS.source
+    assert release.license == TERMS_BY_SOURCE[source].license
     assert release.dataset == clinvar_gkm_release_label(manifest.source_release)
     assert release.source_release == manifest.source_release  # type: ignore[attr-defined]
     assert release.source_sha256 == {

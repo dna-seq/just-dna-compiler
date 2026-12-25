@@ -26,6 +26,13 @@ def test_a_full_rederive_keeps_only_the_licences_the_committed_rows_name(
     resolution = spec / "resolution.csv"
     sources = sources_path(spec, error=EnrichmentError)
     source = credit["authority"] if "authority" in credit else credit["placement_witness"]
+    if source == "clinvar_gkm":
+        # Since RM652's online re-derive every example row names ClinVar-GKM as a second witness, so
+        # the hand row would not be the last row needing its terms. Put the rows back to ClinVar alone.
+        resolution.write_text(resolution.read_text().replace(",clinvar+clinvar_gkm,", ",clinvar,"))
+    before, errors, _ = load_csv_rows(resolution, ResolutionRow, resolution.name)
+    assert not errors
+    assert source not in sources_in_use(before, {}), "the hand row must be the only one naming the source"
     (hand,) = _add(spec, _HAND | credit)
     # A genuinely unused licence beside the hand row's, so suppressing retirement cannot pass.
     record_source_terms(

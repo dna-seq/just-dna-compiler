@@ -31,9 +31,11 @@ COMPILE_ONLY: dict[str, str] = {
 #: Checks the pre-flight asks and the compile inherits through it (seeded warnings, refused errors), or
 #: asks under another name: `_collect_logs` calls `discover_logs`, and the resolution step's helpers call
 #: `_cross_validate_variants`, `_check_build_coordinates` and `_check_contig_ploidy`.
-#: Both paths now call `_cross_validate_phase_ambiguity` directly after the positional fill (RM596).
+#: Both paths call `_phase_ambiguity_warnings` over `_diplotype_ambiguities` after the positional fill
+#: (RM596); the compile keeps the result for `compilation.diplotype_ambiguities` (RM266).
 PREFLIGHT_ONLY: frozenset[str] = frozenset(
     {
+        "_authored_contig_errors",
         "_check_build_coordinates",
         "_check_composite_gene_cells",
         "_check_conclusion_genotypes",
@@ -52,6 +54,7 @@ PREFLIGHT_ONLY: frozenset[str] = frozenset(
         "_check_vcf_pointers",
         "_cross_check_resolution",
         "_cross_validate_haplotype_definitions",
+        "_cross_validate_open_positions",
         "_cross_validate_studies",
         "_cross_validate_variants",
         "_other_ambiguous_warnings",

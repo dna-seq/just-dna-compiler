@@ -85,6 +85,14 @@ class PgsCatalogError(RuntimeError):
     """The PGS Catalog answered something this tier cannot use."""
 
 
+def expected_md5(text: str, filename: str) -> str:
+    """Read the MD5 for this exact scoring filename, rejecting a malformed sidecar."""
+    expected = re.fullmatch(r"([0-9a-fA-F]{32})  (.+)", text.rstrip("\r\n"))
+    if expected is None or expected[2] != filename:
+        raise ValueError("invalid scoring file MD5 sidecar")
+    return expected[1].lower()
+
+
 class PgsCatalogUnavailable(PgsCatalogError):
     """The Catalog could not be asked at all — a failed request, never "it holds no such score".
 
@@ -100,6 +108,10 @@ class PgsCatalogUnavailable(PgsCatalogError):
     the one caller that does translate, into `ReleaseUnavailable`, because a `ReleaseProbe`'s contract
     is an exception and its reason is read off the subclass.
     """
+
+
+class PgsCatalogUnreachable(PgsCatalogUnavailable):
+    """No usable REST reply or a transport outage. Only this permits the mirror."""
 
 
 class PgsCatalogRetired(PgsCatalogUnavailable, EndpointRetired):
@@ -436,6 +448,11 @@ class PgsCatalogClient:
             self._scores[key] = self._get(f"{self.base}/score/{key}")
         return self._scores[key]
 
+    def refresh_score(self, pgs_id: str) -> JsonDict:
+        """Ask REST again even when the caller is reusing this client across runs."""
+        self._scores.pop(pgs_id.strip(), None)
+        return self.score(pgs_id)
+
     def download_scoring_file(self, pgs_id: str, build: str, target: Path) -> None:
         """Stage the REST record's harmonized file and publish it only after checking the EBI MD5."""
         record = self.score(pgs_id)
@@ -450,7 +467,7 @@ class PgsCatalogClient:
                 else None
             )
         except UnexpectedJsonShape as exc:
-            raise PgsCatalogUnavailable(f"PGS Catalog scoring file for {pgs_id}: {exc}") from exc
+            raise PgsCatalogUnreachable(f"PGS Catalog scoring file for {pgs_id}: {exc}") from exc
         if not isinstance(url, str) or not url:
             raise PgsCatalogError(f"{pgs_id} has no harmonized positions file for {build}")
         try:
@@ -463,7 +480,9 @@ class PgsCatalogClient:
         try:
             self._download(url, part)
             part.replace(target)
-        except httpx.HTTPError as exc:
+        except httpx.TransportError as exc:
+            raise PgsCatalogUnreachable(f"{pgs_id} harmonized download failed: {exc}") from exc
+        except (httpx.HTTPError, ValueError) as exc:
             # Wider than the retry's `TransportError` on purpose: a body httpx cannot decode
             # (`DecodingError`) is not retried, but it is still this client's failure, never httpx's.
             raise PgsCatalogUnavailable(f"{pgs_id} harmonized download failed: {exc}") from exc
@@ -475,16 +494,15 @@ class PgsCatalogClient:
         retry_error_callback=_log_give_up,
         stop=attempt_floor(3),
         wait=_jittered_backoff(base=1.0, cap=10.0),
-        retry=retry_if_exception_type(httpx.TransportError),
+        retry=retry_if_exception_type((httpx.TransportError, ValueError)),
         reraise=True,
     )
     def _download(self, url: str, part: Path) -> None:
         self._gate.wait()
         checksum = self._http().get(url + ".md5", follow_redirects=False)
         self._file_status(checksum)
-        expected = re.fullmatch(r"([0-9a-fA-F]{32})  (.+)", checksum.text.rstrip("\r\n"))
-        if expected is None or expected[2] != httpx.URL(url).path.rsplit("/", 1)[-1]:
-            raise httpx.ReadError("invalid scoring file MD5 sidecar")
+        # Retry a bad transfer too, but keep checksum refusal distinct from a transport outage.
+        expected = expected_md5(checksum.text, httpx.URL(url).path.rsplit("/", 1)[-1])
         digest = hashlib.md5(usedforsecurity=False)
         self._gate.wait()
         with self._http().stream("GET", url, follow_redirects=False) as response:
@@ -493,8 +511,8 @@ class PgsCatalogClient:
                 for block in response.iter_bytes():
                     digest.update(block)
                     stream.write(block)
-        if digest.hexdigest() != expected[1].lower():
-            raise httpx.ReadError("scoring file MD5 mismatch")
+        if digest.hexdigest() != expected:
+            raise ValueError("scoring file MD5 mismatch")
 
     @staticmethod
     def _file_status(response: httpx.Response) -> None:
@@ -523,7 +541,10 @@ class PgsCatalogClient:
         # Paced inside the retried function on purpose: a retry then spends a slot of the budget
         # rather than bursting past it.
         self._gate.wait()
-        return self._http().get(url)
+        response = self._http().get(url)
+        if response.status_code >= 500 or response.status_code == 429:
+            raise httpx.ReadError(f"{url} answered {response.status_code}", request=response.request)
+        return response
 
     def _get(self, url: str) -> JsonDict:
         """One GET returning a JSON object, with `httpx` translated away on both legs.
@@ -536,7 +557,9 @@ class PgsCatalogClient:
         try:
             response = self._request(url)
         except (httpx.TransportError, httpx.TimeoutException) as exc:
-            raise PgsCatalogUnavailable(f"{url} could not be reached: {exc}") from exc
+            raise PgsCatalogUnreachable(f"{url} could not be reached: {exc}") from exc
+        except httpx.HTTPError as exc:
+            raise PgsCatalogUnreachable(f"{url} did not answer JSON: {exc}") from exc
         if response.status_code == GONE:
             raise PgsCatalogRetired(retired_message("The PGS Catalog", response))
         if response.status_code >= 400:
@@ -546,8 +569,9 @@ class PgsCatalogClient:
         try:
             payload = _json_object(json.loads(response.text), expected="a PGS Catalog object")
             _json_text(payload.get("license"), expected="license")
+            _json_number(payload.get("variants_number"), expected="variants_number", integer=True)
         except UnexpectedJsonShape as exc:
-            raise PgsCatalogUnavailable(f"{url} answered with unreadable JSON: {exc}") from exc
+            raise PgsCatalogUnreachable(f"{url} answered with unreadable JSON: {exc}") from exc
         except ValueError as exc:
-            raise PgsCatalogUnavailable(f"{url} did not answer JSON: {exc}") from exc
+            raise PgsCatalogUnreachable(f"{url} did not answer JSON: {exc}") from exc
         return payload

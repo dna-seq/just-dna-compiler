@@ -17,6 +17,7 @@ from just_dna_enricher.mitomap_draft import (
     MitomapDraftResult,
     draft_panel_from_mitomap_miss,
 )
+from just_dna_enricher.pass_species import SpeciesDeclarationError
 from just_dna_enricher.pubmind_draft import (
     DEFAULT_MIN_CONFIDENCE,
     PubMindDraftError,
@@ -269,6 +270,8 @@ def draft_panel_(
                 declared_use=_use(use),
                 dry_run=dry_run,
             )
+    except SpeciesDeclarationError:
+        raise
     except (
         CivicDraftError,
         ClinVarDraftError,

@@ -107,6 +107,7 @@ from just_dna_enricher.opentargets_build import (
     VARIANTS_FILE,
 )
 from just_dna_enricher.parquet_reads import SnapshotRow
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.resolver import _typed_rows_connection, probe_table
 
 logger = logging.getLogger(__name__)
@@ -425,6 +426,7 @@ def enrich_opentargets(
     absent coloc or L2G row from it may mean "not read" rather than "not published", and a strict run
     owes an artifact holding everything the release says. `best_effort` writes and warns.
     """
+    require_species(spec_dir, pass_name=enrich_opentargets.__name__)
     spec_dir = Path(spec_dir)
     try:
         resolved = resolve_opentargets_reference(snapshot)

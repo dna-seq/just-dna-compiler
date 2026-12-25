@@ -28,7 +28,7 @@ from just_dna_compiler.compiler import _POSITIONAL_TABLE_KINDS, compile_module, 
 from just_dna_compiler.compiler.positional import _withheld_detail
 from just_dna_compiler.resolution import resolve_from_table, resolve_positional_rows
 from just_dna_format.binning import HeteroplasmyRow
-from just_dna_format.pgx import HaplotypeRow, PharmVariantRow
+from just_dna_format.pgx import HaplotypeOpenPositionRow, HaplotypeRow, PharmVariantRow
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key
 from just_dna_format.scoring import ModelTermRow
 from just_dna_format.spec import VariantRow
@@ -78,6 +78,10 @@ def _positional_row(csv_name: str, *, chrom: str | None) -> Any:
         )
     if csv_name == "haplotypes.csv":
         return HaplotypeRow(haplotype_name="*1", rsid=RSID, chrom=chrom, start=AUTHORED_START, allele="G")
+    if csv_name == "haplotype_open_positions.csv":
+        return HaplotypeOpenPositionRow(
+            haplotype_name="*1", rsid=RSID, chrom=chrom, start=AUTHORED_START, allowed="A,G"
+        )
     if csv_name == "pharm_variants.csv":
         return PharmVariantRow(
             rsid=RSID,

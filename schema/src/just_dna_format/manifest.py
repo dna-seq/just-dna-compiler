@@ -17,15 +17,27 @@ extends it) can share one definition without pulling heavy transitive dependenci
 import re
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from just_dna_format.base import since, vocabulary
 from just_dna_format.identity import (
+    Version,
     is_valid_version,
+    parse_version,
     validate_name,
     validate_namespace,
 )
+from just_dna_format.spelling import ASSEMBLIES, SPECIES_NAMES
 from just_dna_format.vocab import (
     RECOMMENDED_AUTHOR_KINDS,
     VALID_AUTHOR_ROLES,
@@ -282,6 +294,76 @@ class Stats(BaseModel):
         return value
 
 
+class DiplotypeCounts(BaseModel):
+    """Distinct pairs for one gene and the subset placeable from the artifact alone."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    total: int = Field(ge=0, json_schema_extra=since("0.14.0"))
+    placeable: int = Field(ge=0, json_schema_extra=since("0.14.0"))
+
+    @model_validator(mode="after")
+    def _check_subset(self) -> "DiplotypeCounts":
+        if self.placeable > self.total:
+            raise ValueError("placeable diplotype pairs cannot exceed the total")
+        return self
+
+
+#: What separates the haplotype pairs of one `DiplotypeAmbiguityGroup` (RM266): nothing in the module
+#: (`identical`), phase (`phase`), or possibly neither, because a haplotype has open positions (`open`).
+VALID_DIPLOTYPE_AMBIGUITY_KINDS: frozenset[str] = frozenset({"phase", "identical", "open"})
+
+
+class DiplotypeAmbiguityGroup(BaseModel):
+    """Haplotype pairs an unphased genotype cannot tell apart, and what separates them (RM266).
+
+    `phase` and `identical` list a whole group, sorted. For `open`, the first pair names a haplotype
+    with open positions, and each pair after it fits that pair at every site. The relation is not
+    transitive, so the pairs after the first are not said to fit one another.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str = Field(
+        json_schema_extra={
+            **vocabulary("diplotype_ambiguity_kind", VALID_DIPLOTYPE_AMBIGUITY_KINDS),
+            **since("0.14.0"),
+        }
+    )
+    pairs: list[tuple[str, str]] = Field(min_length=2, json_schema_extra=since("0.14.0"))
+
+    @field_validator("kind")
+    @classmethod
+    def _check_kind(cls, value: str) -> str:
+        checked = check_vocab(value, VALID_DIPLOTYPE_AMBIGUITY_KINDS, "kind")
+        if checked is None:
+            raise ValueError("kind is required")
+        return checked
+
+
+class DiplotypeAmbiguities(BaseModel):
+    """One gene's diplotype pairs that an unphased file cannot tell apart, listed whole (RM266)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    groups: list[DiplotypeAmbiguityGroup] = Field(default_factory=list, json_schema_extra=since("0.14.0"))
+    open_complete: bool | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Whether the `open` groups are listed whole. False when they would exceed the pair limit, "
+            "and then none is listed. Absent when no haplotype of the gene has an open position."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _check_open(self) -> "DiplotypeAmbiguities":
+        if self.open_complete is not True and any(group.kind == "open" for group in self.groups):
+            raise ValueError("open diplotype ambiguity groups require open_complete to be true")
+        return self
+
+
 class Compilation(BaseModel):
     """Provenance of the compile that produced this artifact (SPEC §5 trust fields)."""
 
@@ -445,6 +527,27 @@ class Compilation(BaseModel):
     )
     vrs_alleles_identified: int = Field(
         default=0, description="Of those, how many carry a ga4gh:VA. allele id"
+    )
+    diplotype_pairs: dict[str, DiplotypeCounts] | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Distinct pairs per normalized gene and how many are placeable from the artifact alone. "
+            "Both haplotypes must be defined and list every site with a missing ref. "
+            "A caller reading REF from a VCF can place more. Absent without diplotypes.csv."
+        ),
+    )
+    diplotype_ambiguities: dict[str, DiplotypeAmbiguities] | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Per normalized gene, every group of diplotype pairs whose rows disagree and that an "
+            "unphased genotype cannot tell apart: `phase`, `identical` or `open`. The data behind "
+            "the `diplotype_phase_ambiguous` and `diplotype_definitions_identical` warnings. Empty "
+            "when none were found; absent without diplotypes.csv."
+        ),
     )
     # RM304, the module-wide half of "which VRS minted this id"; the per-row half is
     # `ResolutionRow.vrs_spec`. A pin alone cannot survive a merge-not-clobber table mixing runs, and a
@@ -901,6 +1004,14 @@ class ExpressionEffects(BaseModel):
             "rather than just the gene body."
         ),
     )
+
+
+class GwasSummaryStats(BaseModel):
+    """Harmonised GWAS tests carried by this module, including non-significant results."""
+
+    signature: str = Field(description="Fact hash of the harmonised summary statistics.")
+    sources: list[str] = Field(description="Sorted distinct licence sources named by these tests.")
+    row_count: int = Field(ge=0, description="Number of harmonised tests in the table.")
 
 
 class GwasEffects(BaseModel):
@@ -1592,6 +1703,19 @@ class VerificationRecord(BaseModel):
         ),
     )
 
+    missing_ref_count: int | None = Field(
+        default=None,
+        ge=0,
+        exclude_if=lambda value: value is None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Located rows outside reference_allele subjects because they state no reference base. "
+            "This count is a fact in the verification signature, including a reported zero. "
+            "Includes the all-missing case (nothing_to_check). Unset when the check did not run "
+            f"or the producer did not record this count. {UNTRUSTED_NOTE}"
+        ),
+    )
+
     drafted_copies: int | None = Field(
         json_schema_extra=since("0.13.0"),
         default=None,
@@ -1641,6 +1765,10 @@ class VerificationRecord(BaseModel):
         # which is the class the compiler treats as fatal wherever else it appears (an id recorded
         # against no coordinate, two rows disagreeing about `ref`). Refusing at load keeps the two
         # fields' meanings from blurring into "how far did it get".
+        if self.missing_ref_count is not None and (
+            self.check != "reference_allele" or self.skipped not in (None, "nothing_to_check")
+        ):
+            raise ValueError("missing_ref_count requires a reference_allele run or nothing_to_check")
         if self.skipped is not None and (self.subjects or self.findings):
             raise ValueError(
                 f"check {self.check!r} is recorded as skipped ({self.skipped!r}) and also as having "
@@ -1961,7 +2089,7 @@ class Weighting(BaseModel):
 
 
 class MetaSelectorCount(BaseModel):
-    """How many rows one member of one `meta.csv` row matched at compile (0.8, RM28).
+    """How many rows one member of one `meta.parquet` row matched at compile (0.8, RM28).
 
     The compiler expands every selector into the rows it matches and would otherwise discard the count
     (`@dont-discard-computed`); a consumer or a catalog reads it here without opening `meta.parquet`. A
@@ -1970,7 +2098,7 @@ class MetaSelectorCount(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    row: int = Field(description="0-based index of the authored row in `meta.csv` (and `meta.parquet`).")
+    row: int = Field(description="0-based row index in `meta.parquet`, excluding rules.")
     selector: str = Field(description="The member, verbatim as authored in the row's `members` cell.")
     matches: int = Field(ge=0, description="How many rows of the member's table it matched.")
 
@@ -1994,6 +2122,44 @@ class Scoring(BaseModel):
     catalog_terms_signature: str | None = None
 
 
+#: Which evidence answered module_species, including the case where neither source answered.
+VALID_SPECIES_SOURCES: frozenset[str] = frozenset({"stated", "pre_0_14_default", "genome_build", "unknown"})
+
+
+def _species_name(value: str, info: ValidationInfo[object]) -> str:
+    # Both models declare species first so a label can only qualify an author's statement.
+    species = info.data.get("species")
+    if species is None:
+        raise ValueError("species_name requires species (the NCBI taxon id)")
+    if not re.fullmatch(r"[A-Z][a-z]+ [a-z]+(?: [a-z]+)?", value):
+        raise ValueError(
+            "species_name must have a capitalized genus, a lower-case epithet and optionally "
+            "a lower-case subspecies, separated by single spaces"
+        )
+    for taxon, names in SPECIES_NAMES.items():
+        if value in names and species != taxon:
+            raise ValueError(f"species_name {value!r} (NCBI taxon {taxon}) disagrees with species {species}")
+    return value
+
+
+_TaxonId = Annotated[int, Field(strict=True, gt=0)]
+_SpeciesName = Annotated[str, AfterValidator(_species_name)]
+
+
+class SpeciesResult(BaseModel):
+    """The module's NCBI taxon and the source of that reading, never written back."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    species: _TaxonId | None
+    source: str = Field(json_schema_extra=vocabulary("species_source", VALID_SPECIES_SOURCES))
+
+    @field_validator("source")
+    @classmethod
+    def _check_source(cls, value: str) -> str:
+        return check_vocab(value, VALID_SPECIES_SOURCES, "source")
+
+
 class ModuleManifest(BaseModel):
     """Full module manifest (SPEC §4). Written next to the parquets as `manifest.json`."""
 
@@ -2008,6 +2174,22 @@ class ModuleManifest(BaseModel):
         description=(
             "Reference genome build. The reference compiler is GRCh38-bound — the digest is "
             "GRCh38-relative; other builds are recorded but not honored (RM15)."
+        ),
+    )
+    species: _TaxonId | None = Field(
+        default=None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Positive NCBI taxon id (9606 for human). Omitted from manifest.json when unstated "
+            "so only modules stating a species need a species-aware reader for this field."
+        ),
+    )
+    species_name: _SpeciesName | None = Field(
+        default=None,
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "Optional binomial label for species, with an optional subspecies. A known name "
+            "must agree with the taxon id. Omitted from manifest.json when unstated."
         ),
     )
     curator: str | None = None
@@ -2051,8 +2233,8 @@ class ModuleManifest(BaseModel):
     meta_selectors: list[MetaSelectorCount] | None = Field(
         default=None,
         description=(
-            "Every member of every `meta.csv` row with the number of rows it matched at compile, in "
-            "authored order (0.8, RM28). `None` when the module carries no meta.csv."
+            "Every member in `meta.parquet` with the number of rows it matched at compile, in "
+            "authored order (0.8, RM28). Empty for rules alone, `None` without meta.csv."
         ),
     )
 
@@ -2101,6 +2283,10 @@ class ModuleManifest(BaseModel):
             "single-submitter call and a practice guideline is the whole reason the table exists and a "
             "row count alone would discard it."
         ),
+    )
+    gwas_summary_stats: GwasSummaryStats | None = Field(
+        default=None,
+        description="Harmonised GWAS tests, null when the module carries none.",
     )
     gwas_effects: GwasEffects | None = Field(
         default=None,
@@ -2263,6 +2449,48 @@ class ModuleManifest(BaseModel):
     )
 
 
+def compiler_release(stamp: str, *, allow_prerelease: bool) -> Version:
+    """Read a compiler stamp once for both species and release records, which import this module.
+
+    Species lookup needs the release line, so it accepts 0.14.0rc1 and 0.14.0.dev2 as
+    0.14.0. Release records need the exact release and refuse both. Authored versions
+    keep their strict grammar.
+    """
+    token = stamp.strip().rsplit(" ", 1)[-1]
+    if allow_prerelease:
+        token = re.sub(r"(?:(?:a|b|rc)\d+(?:\.dev\d+)?|\.dev\d+)$", "", token)
+    try:
+        return parse_version(token)
+    except ValueError as exc:
+        raise ValueError(
+            f"a compiler version stamp must end in MAJOR.MINOR.PATCH "
+            f"(`0.7.0` or `just-dna-compiler 0.7.0`), got: {stamp!r}"
+        ) from exc
+
+
+def module_species(manifest: ModuleManifest) -> SpeciesResult:
+    """Read the species evidence from a manifest using the same rule as a registry card."""
+    return species_from_fields(
+        species=manifest.species,
+        genome_build=manifest.genome_build,
+        compiler_version=manifest.compilation.compiler_version,
+    )
+
+
+def species_from_fields(
+    *, species: int | None, genome_build: str, compiler_version: str | None
+) -> SpeciesResult:
+    """Prefer a statement, then the legacy human default, then the assembly, else withhold."""
+    if species is not None:
+        return SpeciesResult(species=species, source="stated")
+    stamp = compiler_version
+    if not stamp or not stamp.strip() or compiler_release(stamp, allow_prerelease=True).as_tuple < (0, 14, 0):
+        return SpeciesResult(species=9606, source="pre_0_14_default")
+    assembly = ASSEMBLIES.get(genome_build)
+    taxon = assembly.taxon if assembly is not None else None
+    return SpeciesResult(species=taxon, source="genome_build" if taxon is not None else "unknown")
+
+
 def read_manifest(path: Path) -> ModuleManifest:
     """Load and validate a `manifest.json` from disk."""
     return ModuleManifest.model_validate_json(Path(path).read_text(encoding="utf-8"))
@@ -2274,10 +2502,13 @@ def write_manifest(manifest: ModuleManifest, path: Path) -> Path:
     # Reverse restores the authored keys, including an explicitly unknown digest. Preserve
     # which keys were omitted when the manifest crosses the JSON boundary.
     panel = manifest.panel_provenance
-    exclude = (
-        {"panel_provenance": set(PanelProvenance.model_fields) - panel.model_fields_set}
-        if panel is not None
-        else None
-    )
+    exclude: dict[str, set[str] | bool] = {}
+    if panel is not None:
+        exclude["panel_provenance"] = set(PanelProvenance.model_fields) - panel.model_fields_set
+    # Only the two new keys disappear when absent. Older fields retain their explicit nulls.
+    if manifest.species is None:
+        exclude["species"] = True
+    if manifest.species_name is None:
+        exclude["species_name"] = True
     path.write_text(manifest.model_dump_json(indent=2, exclude=exclude) + "\n", encoding="utf-8")
     return path

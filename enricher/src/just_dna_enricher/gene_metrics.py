@@ -61,6 +61,7 @@ from just_dna_enricher.licensing import (
 )
 from just_dna_enricher.locations import resolve_constraint_reference
 from just_dna_enricher.net import release_dataset, stated_release
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -290,6 +291,7 @@ def enrich_gene_metrics(
     does for the Ensembl and ClinVar snapshots — `--offline` is the switch that turns it off, and there
     is deliberately no separate CLI flag for the same reason there is none there.
     """
+    require_species(spec_dir, pass_name=enrich_gene_metrics.__name__)
     spec_dir = Path(spec_dir)
     # Through the resolver, never joined by hand (RM99): a module keeping its sidecars under
     # `derived/` (RM49) has this file there, and a pass with its own literal would read the split copy
