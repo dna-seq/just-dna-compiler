@@ -2917,6 +2917,13 @@ reader, for which the compiler's own `unknown` stamp says the release is not kno
 
 **Decided (the pm, 2026-12-25):** candidate 1.
 
+**Built (2026-12-25, on the `0.15` branch).** `species_from_fields` skips the legacy human default
+when it cannot order a nonblank compiler stamp. With no stated species it reads the assembly's
+taxon or returns `unknown`. The manifest and registry card use the same rule. Absent and blank
+stamps keep the legacy default. The stamp grammar and `release_version` refusal are unchanged.
+
+**Residuals** none.
+
 ## RM697 — `species_name` adds a second, misleading error ("requires species") when `species` was given and failed its own validation
 
 **Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (F4: the 0.14 review round, 2026-12-25, the format report's Class 4, read at `3553ff68`) · **Owner** format (`manifest._species_name`, on `ModuleManifest` and `ModuleSpecConfig`) · *related* RM652, `@specific-rejection`

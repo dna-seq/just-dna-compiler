@@ -3305,6 +3305,11 @@ build and the compiler stamp or `None`. Both entry points use the same precedenc
 `manifest.compiler_release(stamp, *, allow_prerelease)` reads a bare or package-prefixed
 compiler stamp and returns a `Version`. Only `species_from_fields` passes `allow_prerelease=True`.
 It counts `0.14.0rc1` and `0.14.0.dev2` as 0.14.0 when choosing the species rule.
+If the parser raises `ValueError` for a nonblank stamp, the species reader skips the
+legacy default. It uses the assembly's taxon or returns `None` with source `unknown`.
+This covers the compiler's fallback `just-dna-compiler unknown` when package metadata
+is missing, as well as versions such as `0.14.0.post1` and `0.14.0+g1234`.
+
 `release_records.release_version` passes `False` because a pre-release can lack corrections
 that shipped in the final release. Both it and `needs_recompile` refuse a pre-release with
 `ValueError`, quoting the whole stamp as they do for any unreadable nonblank stamp.

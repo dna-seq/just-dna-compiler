@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM696: species lookup falls back to the assembly when it cannot read the compiler stamp (a minor, for 0.15)
+
+When no species is stated, `module_species` and `species_from_fields` now use the assembly
+for a nonblank stamp they cannot order, including the compiler's own `just-dna-compiler unknown`.
+An unrecognized build then returns `unknown`. An absent or blank stamp still gives the legacy
+human default. `release_version` still refuses an unreadable stamp.
+
 ## 2026-12-25 — RM682: readers can compute a Catalog score’s `jdf1` pin from columns (a minor, for 0.15)
 
 `just_dna_format.pgs.scoring_digest_columns` takes the six term columns as Python sequences, with
