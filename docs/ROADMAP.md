@@ -3245,6 +3245,32 @@ is grouped by reason, never by row).
 
 **Decided (the pm, 2026-12-25):** as wanted, on the `0.15` branch.
 
+## RM714 — `cache rebuild clinvar` reads the monthly VCV XML, so a refresh can take back `assertion_method` answers the published copy already gives
+
+**Severity** medium · **Status** open — **a patch, decided: 0.15** (found and sized by the pm, 2026-12-25, checking the lane's rebuild before its D41 sign-off, enricher 0.14.1) · **Owner** enricher (`caches.py`'s ClinVar rebuild, `clinvar_build.download_vcv_xml`, the publish report) · *related* RM495, `@a-lane-with-two-halves-publishes-the-provenance-of-one`
+
+**What happens.** The rebuild always downloads `DEFAULT_VCV_XML_URL`, ClinVar's monthly `ClinVarVCVRelease_00-latest.xml.gz`,
+while the variants half reads the weekly VCF. Late in a month the XML is weeks older than the VCF, and may be older than
+the XML behind the published copy. Nothing compares the two, and the dry run prints only `would upload 27 file(s)`.
+
+**Evidence** (2026-12-25, the lead's rebuild against the published dataset, every row joined). The published copy's XML is
+the weekly one of 2026-12-08; the rebuild took the monthly one of 2026-11-29. Of the links in both, 1,406
+went from `never` to unanswered and 555 from `only`; unanswered links in all went from 1,093 to 4,561. The dataset's
+label moved forward, from `clinvar_2026-12-08` to `clinvar_2026-12-21`. ClinVar serves the weekly files under
+`xml/weekly_release/`, the newest that day being `ClinVarVCVRelease_2026-1220.xml.gz`.
+
+**Why it matters.** An unanswered link stays eligible as evidence (RM495), so a method paper the published copy
+excludes would be offered again as a citation, under a newer label.
+
+**Decided (the pm, 2026-12-25):**
+
+1. The rebuild reads the newest XML ClinVar lists, weekly or monthly, and records its address and date as today. A
+   listing that cannot be read falls back to the monthly file and says so.
+2. The dry run and the publish compare `vcv_xml_release_date` with the published `release.json`. An older one is
+   refused, naming both dates; a published date that could not be read is reported as unknown, never as fine.
+
+Rejected: only documenting `--vcv-xml-url`, which leaves the refresh dependent on someone remembering it.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
