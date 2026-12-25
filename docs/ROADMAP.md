@@ -2227,7 +2227,7 @@ derived table forces the decision. The comments beside `OVERRIDABLE_TABLES` move
 
 ## RM678 — a file in the spec directory that the format does not carry passes validate and compile with nothing said, and is missing from what the registry serves
 
-**Severity** low · **Status** open — **a patch, decided: 0.13.2** (sized by the pm 2026-12-24: candidate 1 through the channels that exist, `ValidationResult.info` and the compiler's info log, so no new public name; S261, the forge's issue #61, raised by antonkulaga for just-dna-curation, 2026-12-24, at v0.13.1) · **Owner** compiler (`validate`, `compile` reports) · *related* S16, `@misspelled-tables`, `@roster-is-as-wide-as-the-tables-it-reads`, `@publisher-allowlist-derived`
+**Severity** low · **Status** open — **a patch, decided: 0.14.1** (moved from 0.13.2 by the pm 2026-12-25: 0.14.0 came out first, so `main`'s next patch is 0.14.1; sized by the pm 2026-12-24: candidate 1 through the channels that exist, `ValidationResult.info` and the compiler's info log, so no new public name; S261, the forge's issue #61, raised by antonkulaga for just-dna-curation, 2026-12-24, at v0.13.1) · **Owner** compiler (`validate`, `compile` reports) · *related* S16, `@misspelled-tables`, `@roster-is-as-wide-as-the-tables-it-reads`, `@publisher-allowlist-derived`
 
 **What happens.** A spec directory may hold files the format does not know (S16, `@misspelled-tables`): curation notes,
 a registry's receipt. None is read, hashed or in `artifact.files`, so none moves a digest, and the publisher's allowlist
@@ -2289,7 +2289,7 @@ five overrides; it drops its replay once this ships.
 
 ## RM681 — no reference example carries a bound model with overrides or a `score_references` table, and no compiled module is published as test data
 
-**Severity** low · **Status** open — **a patch, decided: the next patch after 0.13.2, candidate 2** (sized by the pm 2026-12-24: the two examples, no release asset; a consumer compiles them from the tag, as just-prs already does with two others, and an archive would put one more artifact to build and verify on every cut; S265, just-prs's lead, 2026-12-24, at v0.13.1) · **Owner** docs and reference examples, the release step · *related* RM542, `@probe-becomes-example`
+**Severity** low · **Status** open — **a patch, decided: 0.14.1 if built by then, else the patch after it, candidate 2** (sized by the pm 2026-12-24: the two examples, no release asset; a consumer compiles them from the tag, as just-prs already does with two others, and an archive would put one more artifact to build and verify on every cut; S265, just-prs's lead, 2026-12-24, at v0.13.1) · **Owner** docs and reference examples, the release step · *related* RM542, `@probe-becomes-example`
 
 **What was asked.** just-prs's module reader needs real compiled modules in its tests: hirisplex and metaprs_cad, a
 bound model whose overrides make it differ from the Catalog (`catalog_identical` false), and one carrying
