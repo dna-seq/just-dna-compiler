@@ -1706,7 +1706,9 @@ class StudyRow(CitationPair, AuthoredModel):
             "several separated by `;` or `|` (never a comma, which many breed names hold). Context, "
             "never a filter: an animal's breed is what its owner says, so a report may say which "
             "breeds a finding was mapped in and must not hide a row on it. Absent means unstated, "
-            "never 'any breed'. Not for a strain or inbred line."
+            "never 'any breed'. Not for a strain or inbred line. It does not tell two rows of one "
+            "paper apart: an estimate per breed is its own row with `stratum: breed` and the breed in "
+            "`stratum_level`."
         ),
     )
 
