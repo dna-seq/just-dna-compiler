@@ -57,8 +57,9 @@ with a different parquet codec and it moves. `content_signature` covers the **cl
 recompile, a column reordering and a compiler upgrade, and moves only when an authored value changes.
 [Why did my digest move?](FAQ.md) is the long answer, and this module is a live case of it: in 0.8 the
 example gained its licence table and the parquets gained columns (`vrs_id`, `resolution_loci`), so
-`digest` is not the one 0.7 printed, in 0.11 the placement struct gained `dbsnp_history_release`, and in 0.12
-`rsid_status` and `fetched_at` (RM547), so it moved again each time, while `content_signature` is unchanged. The third hash,
+`digest` is not the one 0.7 printed, in 0.11 the placement struct gained `dbsnp_history_release`, in 0.12
+`rsid_status` and `fetched_at` (RM547), and in 0.14 the online re-verify re-derived its `resolution.csv` and
+added a ClinVar-GKM licence row (RM652), so it moved again each time, while `content_signature` is unchanged. The third hash,
 `resolution_signature`, covers the injected `resolution.csv` and is printed whenever the compile read
 one.
 

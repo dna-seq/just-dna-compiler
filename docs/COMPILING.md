@@ -43,7 +43,10 @@ header file alone. Run it again with another `--kind` to add a table. The stubs 
 placeholder wherever a person has to decide, so the directory cannot compile until they have:
 
 ```text
+  error: module_spec.yaml []: Value error, unreplaced template placeholder '<<REPLACE>>' in module_spec.yaml: module.description, module.name, module.report_title, module.title. Replace the value, or delete the row if you do not need it.
   error: variants.csv line 2 []: Value error, unreplaced template placeholder '<<REPLACE>>' in VariantRow row: conclusion, genotype, rsid, state. Replace the value, or delete the row if you do not need it.
+  error: studies.csv line 2 []: Value error, unreplaced template placeholder '<<REPLACE>>' in StudyRow row: pmid. Replace the value, or delete the row if you do not need it.
+  error codes: module_spec_rejected=1, row_rejected=2
 ```
 
 `describe <kind>` emits the full machine description — columns, options, requirements — and
@@ -86,6 +89,7 @@ just-dna-compiler validate reference_examples/longevity_studies --strict
 ```
 
 ```text
+  warning: verification.json records 2 finding(s) across 1 check(s): dataset_currency (2 of 2). A finding is a disagreement between this module and a source, not a defect — the archive is the stale side often enough that this never fails a build. Read the record's `detail` for which rows, and record why the module is right in `provenance.json`'s `outranks` where it is.
   warning: 1 of 13 studies.csv rows state population without ancestry (e.g. rs2802292 (PMID 41837379)). Fill ancestry with the 1000 Genomes superpopulation codes the paper states. Several codes are allowed, and population keeps the text a code cannot say. A cohort no superpopulation covers stays uncoded by design and needs no edit.
   warning: 1 site(s) have conflicting study effect units after whitespace normalization (e.g. rs10455872 (4 units, e.g. '-ln(hazard ratio) per copy of the effect allele'; 'log odds of reaching the 90th survival percentile per copy of the effect allele'; 'years of life gained per copy of the effect allele' (+1 more))). Check the spellings in studies.csv or accept a null effect_unit in weights.parquet.
 valid: reference_examples/longevity_studies
@@ -154,6 +158,7 @@ before the Ensembl snapshot switch and again after it, without `--rederive`, loo
 
 ```text
   error: rs10455872: resolution.csv holds two placement sets for this one rsID, under rs10455872 at 6:160589086 A>G [release ensembl-variation-2026_07_13-vep116.0]; and under 6:160589099:A:G at 6:160589099 A>G [release ensembl-variation-2026_07_13-vep116.0]. … Re-derive the table (`just-dna-enricher enrich <spec-dir> --rederive`) or delete resolution.csv and enrich again. Strict refuses until the table places each rsID one way: an artifact compiled from it can publish one identity at two places.
+  error codes: rsid_placements_disagree=1
 ```
 
 The same text is a warning without `--strict`. An rsID left unresolved because two authorities place it
@@ -194,6 +199,7 @@ about says so; one it was asked about says "dbSNP history was read and supplied 
 
 ```text
   error: strict compile: 1 variant(s) have unresolved genomic positions after resolution: rs10455872. A partial artifact would not be byte-reproducible; 1 rsID(s) are absent from the snapshot read: rs10455872. dbSNP may have merged or retired them. Re-derive with the dbSNP history snapshot. Compiling without strict publishes these rows unplaced. That is an author's choice, not a fix.
+  error codes: unresolved_positions=1
 ```
 
 **Under `--strict`**, an `ambiguous` row names the correction a sweep can apply, two update rows in
@@ -201,6 +207,7 @@ about says so; one it was asked about says "dbSNP history was read and supplied 
 
 ```text
   error: strict resolution: rs10455872: the resolution table marks this rsid ambiguous (candidates: rs10455872,rs999999999). The label is a deterministic pick among equals, not a fact; an all-or-nothing artifact should not rest on it. In overrides.csv, add two update rows for table=resolution.csv, subject=rs10455872, member=0: set field=rsid to the chosen rsID and field=status to resolved, or compile without strict.
+  error codes: rsid_ambiguous=1
 ```
 
 The pinned phrases of all three are in [COMPILER.md](COMPILER.md)'s warning-text catalogue, and
@@ -332,6 +339,7 @@ Review stubs before compiling. Leaving a counted allele undecided in a scratch c
 
 ```text
   error: model_terms.csv line 2 []: Value error, unreplaced template placeholder '<<REPLACE>>' in ModelTermRow row: effect_allele. Replace the value, or delete the row if you do not need it.
+  error codes: row_rejected=1
 ```
 
 On the finished [CAD example](REFERENCE_EXAMPLES.md#15-a-published-prediction-model), the README’s strict
@@ -369,14 +377,14 @@ The [scored-model warning catalogue](COMPILER.md#scored-models-012-rm542) gives 
 ```json
 {
   "artifact": {
-    "digest": "sha256:066b90…",
-    "files": [{"name": "haplotypes.parquet", "sha256": "sha256:5de105…", "size": 13513}, "…"]
+    "digest": "sha256:1327bd…",
+    "files": [{"name": "haplotypes.parquet", "sha256": "sha256:b9144e…", "size": 13677}, "…"]
   },
   "content_signature": "sha256:343333…",
   "compilation": {
     "compile_success": true,
     "compiled_by": null,
-    "compiler_version": "just-dna-compiler 0.13.0",
+    "compiler_version": "just-dna-compiler 0.14.0",
     "toolchain": {"polars": "2.2.0", "python": "3.14.8"},
     "warnings": ["…"]
   }
