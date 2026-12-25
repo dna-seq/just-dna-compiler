@@ -237,21 +237,19 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     "0.13.1": (_correction("resolution.csv", "RM602"),),
     # RM607: both gwas routes sort a multi-trait association's `trait_efo_id` and `trait` by EFO id, the label kept with
     # its id, so a fresh run can move `gwas_effect_signature` on a table 0.13 wrote with such a row (INTEGRATION_0_14's
-    # corrected derivations). RM496 (with RM671's preprint route): with the `supplements` extra the literature pass
-    # searches open-access supplements and settles a quote found there as `quote_source=supplement`, where 0.13 settled
-    # it as missed. RM609's `gwas_summary_stats.csv`, RM607's offline lane, RM608's drafted rsIDs, RM669's open
-    # positions as resolution subjects and RM683's species placements add rows to tables or for modules 0.13 had none
-    # for; RM667 and RM685 refuse or decline a module stating a species 0.13 cannot read. RM574 bounds how many model
-    # terms the frequency pass asks and, on a rerun, takes a Catalog pair's orientation from a resolved row already
-    # written. RM551, RM552, RM555, RM583, RM628, RM633, RM642, RM647, RM656, RM658, RM665, RM668, RM672 and RM684
-    # change a lane, a report, a field, a check or words; RM533, RM608, RM620, RM625, RM626 and RM669 change what a
-    # drafter writes into authored tables; RM592 and RM594 move only verification records. The reference examples'
-    # re-verification for RM652 is data refreshed online, not a code change. RM266, RM378, RM587, RM652's compile
-    # half, RM666, RM673 and RM679 are the compile's (RELEASE_RECORDS).
-    "0.14.0": (
-        _correction("gwas_effects.csv", "RM607"),
-        _correction("literature.csv", "RM496", "RM671"),
-    ),
+    # corrected derivations). RM496 (with RM671's preprint route) is a fill, not a correction: 0.13 left a body miss of an
+    # article with supplements unsettled (`settled_quotes` settles a fulltext miss only when `supplementary_files` is
+    # False), so no recorded count is wrong, and a `--rederive` with the `supplements` extra settles it (the 0.11.0
+    # record's RM472/RM459/RM505 reasoning). RM609's `gwas_summary_stats.csv`, RM607's offline lane, RM608's drafted
+    # rsIDs, RM669's open positions as resolution subjects and RM683's species placements add rows to tables or for
+    # modules 0.13 had none for; RM667 and RM685 refuse or decline a module stating a species 0.13 cannot read. RM574
+    # bounds how many model terms the frequency pass asks and, on a rerun, takes a Catalog pair's orientation from a
+    # resolved row already written. RM551, RM552, RM555, RM583, RM628, RM633, RM642, RM647, RM656, RM658, RM665, RM668,
+    # RM672 and RM684 change a lane, a report, a field, a check or words; RM533, RM608, RM620, RM625, RM626 and RM669
+    # change what a drafter writes into authored tables; RM592 moves only a verification record. The reference
+    # examples' re-verification for RM652 is data refreshed online, not a code change. RM266, RM378, RM587, RM594,
+    # RM652's compile half, RM666, RM673 and RM679 are the compile's (RELEASE_RECORDS).
+    "0.14.0": (_correction("gwas_effects.csv", "RM607"),),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
