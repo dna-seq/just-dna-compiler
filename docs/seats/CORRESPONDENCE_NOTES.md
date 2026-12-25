@@ -225,6 +225,11 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0br. **Seventh bump done 2026-12-25** (c9281a79 lock, 79ff91c3 data-sources ledger): eight minor moves, none ledgered;
+   suite 12904 passed with `-W default` (4 warnings, our own ensembl_cache deprecation), ruff, strict mypy and strict
+   docs clean. Built in `.worktrees/liaison-deps-2026-12-25` (unlocked; its branch has no commits, `-d` takes it).
+   `nightly.py done deps` run. Ledger: clinvar (2 weeklies), strchive v2.31.0, clinvar_gkm 12-20, civic 01-Dec behind
+   on the hub; the built column unchecked (/data saturated). Sent to the lead (654885611). **Next bump Friday 2027-01-01.**
 0bq. **S276 answered 2026-12-25** (5050ad7c): lite's winternewt seat, RM669's upgrade-note sentence false for a two-line
    module → **RM694**, a docs fix proposed for 0.14's own note. Replied 654874111, lead and pm 654874166. Owed: the
    pm's placement back to lite (both seats).
