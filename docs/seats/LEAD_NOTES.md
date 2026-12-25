@@ -14,8 +14,7 @@ also in `.worktrees/015/data/interim/flaky-batch-015.txt`). **The handoff there 
    RM718, RM714, RM713, RM715, RM716, RM711** (lead fixes in the landings: RM714's monthly `YYYY-MM` listing pattern,
    RM713's two residuals, RM711's `ClientAbsence` made public, RM715/RM719/RM711 INTEGRATION rows, RM285's five stale
    texts; RM720 filed for its sixth). **Building (chain5, from 20:10 UTC): RM717 and RM721** (CPIC terms by table, on
-   the desk default; desk #1325 due 2026-12-28; ETA 2026-12-27 **to send the pm**: the reply to 655088459 failed,
-   the Zulip plugin had not started after the reload). mypy fixed 9661aeb5 (**a lead-built fix runs mypy too**).
+   the desk default; desk #1325 due 2026-12-28; ETA 2026-12-27 sent to the pm, 655093085). mypy fixed 9661aeb5 (**a lead-built fix runs mypy too**).
    Then: **INTEGRATION_0_15 coverage** (builds say it lacks RM695, RM698, RM704, RM705, RM285 and the canceled RM709:
    `cut-release.py coverage 0.15.0`, fill), a flaky batch (D40) and a full suite. **At the cut:** rebuild `mitomap`
    with the enricher stating 0.15.0, publish on the pm's standing yes (655082240: mitomap_2026-12-03+2026-11-03,
@@ -32,13 +31,15 @@ also in `.worktrees/015/data/interim/flaky-batch-015.txt`). **The handoff there 
    unanswered 1,094; 27 files; hub release.json checked; figures to the pm, 655068081). **mitomap_miss** goes to the pm
    the same way **only after RM285 lands** (the pm, 655055625: one upload, not two). **`setsid` forks: `$!` is not the
    run's pid; write `$$` from inside `sh -c`.**
-4. **Kit pin v0.8.6** (moved 2026-12-25 ~18:50 UTC; vendored triage tools unchanged; the session's reload comes when idle).
+4. **Kit pin v0.8.7** (moved 2026-12-25 ~20:30 UTC; vendored triage tools unchanged; the session's reload comes when idle).
 5. **Tooling to file:** (`file-item.py`'s reservation in the main checkout's RM_TOC is kit
    [#1940](https://github.com/winternewt/agent-seat-blueprints/issues/1940), filed 2026-12-25; meanwhile export `INDEX=<worktree>/docs/RM_TOC.md`); duckdb uncapped by the test thread cap; `cut-release.py` should move the
    release-records `_UNCUT` at a minor cut; CI's docs-site job fetching the AlphaGenome proto at install time (503 twice
    on 2026-12-25); the patch-release molecule should say "prep --packages all three when the release record changes"
    and "move each item still in ROADMAP.md to ROADMAP_HISTORY". B51 finding to agents-kit/builder: the GitHub release
    went out before the claims check (0.14.0). (`codex-build.sh run` now refuses an OUT inside the clone, 9ecf56ae.)
+5b. **/just-dna-cache moves to /data** (october-mx/sysadmin 655092585; the lead said yes, switch after ~21:30 UTC or
+   on the lead's word; a link keeps the path).
 6. **Power cuts** (sysadmin 655012377): october shuts down Mon 2026-12-28 and Tue 2026-12-29, 07:50 to ~12:00 CET; no
    long run across those windows.
 7. **Disk:** root 97 GB free at ~14:30; a build worktree is ~570 MB, its prepare ~4.5 min.
