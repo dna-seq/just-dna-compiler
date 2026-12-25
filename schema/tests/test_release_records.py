@@ -16,8 +16,9 @@ to make impossible.
 
 from __future__ import annotations
 
+import types
 from pathlib import Path
-from typing import get_origin
+from typing import Union, get_args, get_origin
 
 import pytest
 from just_dna_format.base import field_vocabularies
@@ -480,6 +481,8 @@ def _manifest_path_exists(path: str) -> bool:
     A segment after a `dict`-typed field is a key of that mapping, which is how the sweep spells it:
     `_flatten` walks every dict, so RM300's `stats.clin_sig_counts` moves as one path per tier
     (`stats.clin_sig_counts.pathogenic`), and the record must list exactly what the sweep measured.
+    An optional mapping (`dict[...] | None`) is a mapping too: 0.14.0's record was the first to list a
+    key under one (RM594's `compilation.diplotype_pairs.<gene>`, RM266's `diplotype_ambiguities`).
     """
     model = ModuleManifest
     *blocks, leaf = path.split(".")
@@ -487,7 +490,11 @@ def _manifest_path_exists(path: str) -> bool:
         field = model.model_fields.get(block)
         if field is None:
             return False
-        if get_origin(field.annotation) is dict:
+        annotation = field.annotation
+        members = (
+            get_args(annotation) if get_origin(annotation) in (Union, types.UnionType) else (annotation,)
+        )
+        if any(get_origin(member) is dict for member in members):
             return True
         model = next(
             (
