@@ -17,6 +17,10 @@ refuses the build, because "could not ask" about a newer release is not "it has 
 **No file states its release.** The label is the folder's date, carried into `release.json` as
 `source_release` and `dataset` (`gwas_catalog_<date>`), with each input's URL and digest.
 
+**Nor its terms.** EBI ships no licence file and names no licence, so the snapshot writes `LICENSE.txt`
+from `GWAS_CATALOG_TERMS` (notice, attribution, URL; `SourceTerms.license_file_text`, as the GTEx
+builder does) and pins it in `release.json`'s `license_sha256`.
+
 **What the build reads, and what it keeps** (the column names are `gwas_catalog`'s):
 
 * associations: every association, one row per `_links.snp` entry, the reader's `ASSOCIATION_COLUMNS`
@@ -42,7 +46,12 @@ import httpx
 import polars as pl
 from just_dna_format.integrity import sha256_file
 from just_dna_format.normalize import now_utc_iso
-from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME, SnapshotRelease, begin_snapshot_write
+from just_dna_format.snapshot import (
+    SNAPSHOT_DATA_DIRNAME,
+    SNAPSHOT_LICENSE_FILENAME,
+    SnapshotRelease,
+    begin_snapshot_write,
+)
 from tenacity import retry
 
 from just_dna_enricher.gwas_catalog import (
@@ -364,11 +373,17 @@ def build_snapshot(out_dir: Path, *, source: Path | None = None, pin: str | None
             }
         except pl.exceptions.PolarsError as exc:
             raise GwasCatalogBuildError(f"Cannot read GWAS Catalog release {release}: {exc}") from exc
+        # EBI ships no licence file, so the terms the lane is built under travel as one (the pm's upload
+        # condition, 2026-12-24): staged with the data and placed inside the same commit.
+        notice = scratch / SNAPSHOT_LICENSE_FILENAME
+        notice.write_text(GWAS_CATALOG_TERMS.license_file_text(), encoding="utf-8")
+        license_sha256 = sha256_file(notice)
         snapshot = begin_snapshot_write(out_dir)
         data = out_dir / SNAPSHOT_DATA_DIRNAME
         data.mkdir(parents=True, exist_ok=True)
         for name, built in staged.items():
             built.replace(data / name)
+        notice.replace(out_dir / SNAPSHOT_LICENSE_FILENAME)
         snapshot.commit(
             SnapshotRelease(
                 dataset=dataset,
@@ -381,6 +396,7 @@ def build_snapshot(out_dir: Path, *, source: Path | None = None, pin: str | None
                 built_at=now_utc_iso(),
                 builder_version=version("just-dna-enricher"),
                 license=GWAS_CATALOG_TERMS.license,
+                license_sha256=license_sha256,
             )
         )
     return dataset

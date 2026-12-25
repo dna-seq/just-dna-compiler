@@ -35,7 +35,7 @@ from datetime import date
 from pathlib import Path
 
 import duckdb
-from just_dna_format.keys import KeyRsid, key_rsid
+from just_dna_format.keys import KeyRsid, key_curie, key_rsid
 from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME, SnapshotRelease
 from just_dna_format.spelling import gene_key
 from pydantic.config import JsonDict
@@ -263,3 +263,95 @@ def read_gene_contexts(lane: GwasCatalogLane, genes: Sequence[str]) -> list[Geno
             f"The {GWAS_CATALOG_LANE} lane's genomic contexts could not be read: {exc}"
         ) from exc
     return [GenomicContext(rs_id=r[0], gene=r[1], is_intergenic=r[2], is_closest_gene=r[3]) for r in rows]
+
+
+#: `read_rsid_contexts`' query: the builder lower-cases every rs-shaped `rs_id`, so `key_rsid` on the probe meets it.
+_RSID_CONTEXTS_QUERY = (
+    f"SELECT {', '.join(f'c.{column}' for column in CONTEXT_COLUMNS)} FROM read_parquet(?) c "
+    "JOIN (SELECT unnest(?::VARCHAR[]) AS r) p ON c.rs_id = p.r "
+    "ORDER BY c.gene, c.rs_id, c.is_intergenic, c.is_closest_gene"
+)
+
+
+def read_rsid_contexts(lane: GwasCatalogLane, rsids: Sequence[str]) -> list[GenomicContext]:
+    """Every Ensembl context naming one of `rsids`, in the order `read_gene_contexts` gives (RM608).
+
+    The other direction of the same table: a drafter that drew rsIDs by trait asks which genes each
+    lies in. An rsID with no row is the unknown arm, as there.
+    """
+    probe = sorted({key_rsid(rsid) for rsid in rsids})
+    if not probe:
+        return []
+    try:
+        with duckdb.connect() as con:
+            rows = con.execute(_RSID_CONTEXTS_QUERY, [str(lane.contexts), probe]).fetchall()
+    except duckdb.Error as exc:
+        raise GwasCatalogLaneError(
+            f"The {GWAS_CATALOG_LANE} lane's genomic contexts could not be read: {exc}"
+        ) from exc
+    return [GenomicContext(rs_id=r[0], gene=r[1], is_intergenic=r[2], is_closest_gene=r[3]) for r in rows]
+
+
+_LINK_COLUMNS = ", ".join(f"a.{column}" for column in ASSOCIATIONS_SCHEMA)
+#: Every link row of each association one asked rsID links: a semi-join on `association_id`, so an
+#: association's other SNPs, and its bare-position links (null `linked_rsid`), come with it.
+_LINKS_BY_RSID_QUERY = (
+    f"SELECT {_LINK_COLUMNS} FROM read_parquet($path) a WHERE a.association_id IN ("
+    f"SELECT l.association_id FROM read_parquet($path) l JOIN (SELECT unnest($probe::VARCHAR[]) AS rsid) p "
+    f"ON l.{LINKED_RSID_COLUMN} = p.rsid) "
+    f"ORDER BY a.association_id, a.{LINKED_RSID_COLUMN} NULLS LAST"
+)
+#: Every link row whose `efo_traits` names the probe once `:` reads as `_` and case is folded: a
+#: superset of the exact match, which `key_curie` then decides. One association's rows share their
+#: traits, so the rows of an association that matches are all of its rows.
+_LINKS_BY_TRAIT_QUERY = (
+    f"SELECT {_LINK_COLUMNS} FROM read_parquet($path) a "
+    "WHERE list_contains(list_transform(a.efo_traits, lambda x: upper(replace(x.efo_id, ':', '_'))), $probe) "
+    f"ORDER BY a.association_id, a.{LINKED_RSID_COLUMN} NULLS LAST"
+)
+
+
+def _link_rows(lane: GwasCatalogLane, query: str, probe: object) -> list[JsonDict]:
+    try:
+        with duckdb.connect() as con:
+            cursor = con.execute(query, {"path": str(lane.associations), "probe": probe})
+            names = [column[0] for column in cursor.description or ()]
+            rows = cursor.fetchall()
+    except duckdb.Error as exc:
+        raise GwasCatalogLaneError(
+            f"The {GWAS_CATALOG_LANE} lane's associations could not be read: {exc}"
+        ) from exc
+    return [dict(zip(names, row, strict=True)) for row in rows]
+
+
+def read_association_links(lane: GwasCatalogLane, rsids: Sequence[str]) -> list[JsonDict]:
+    """Every link row (`ASSOCIATIONS_SCHEMA`) of each association linking one of `rsids` (RM608).
+
+    Unlike `read_associations`, which answers per asked rsID, this answers per **association**: all
+    of its rows, the SNPs nobody asked about and the bare-position links included, so a reader can
+    tell a haplotype from a single-variant claim. Ordered by `association_id`, then `linked_rsid` with
+    nulls last. A read failure raises `GwasCatalogLaneError`, never an empty list.
+    """
+    probe = sorted({key_rsid(rsid) for rsid in rsids})
+    return _link_rows(lane, _LINKS_BY_RSID_QUERY, probe) if probe else []
+
+
+def read_trait_association_links(lane: GwasCatalogLane, trait: str) -> list[JsonDict]:
+    """Every link row of each association naming the ontology id `trait` exactly (RM608).
+
+    Exactly is `key_curie` equality, so `EFO_0004611` and `efo:0004611` are one id and a child term is
+    another: the lane holds no hierarchy. Linked or not, in `read_association_links`' order.
+    """
+    wanted = key_curie(trait)
+    rows = _link_rows(lane, _LINKS_BY_TRAIT_QUERY, str(wanted).upper().replace(":", "_"))
+    return [row for row in rows if wanted in _trait_keys(row.get("efo_traits"))]
+
+
+def _trait_keys(traits: object) -> set[str]:
+    if not isinstance(traits, list):
+        return set()
+    return {
+        key_curie(item["efo_id"])
+        for item in traits
+        if isinstance(item, dict) and isinstance(item.get("efo_id"), str)
+    }

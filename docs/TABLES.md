@@ -88,6 +88,32 @@ warning honestly.
 **`requires_callable` lives here** rather than on `diplotypes.csv`, because a row here names a locus,
 so a callability claim is about a position the row actually states.
 
+**"Either base fits here" is not a row of this table (0.14).** It is a row of
+`haplotype_open_positions.csv`, below. Writing one of the two bases here is wrong: CYP2C19 `*2` with
+`rs3758581 G` stops matching every person carrying A there.
+
+## haplotype_open_positions.csv
+
+**One row is one position a named haplotype leaves open**: any base in `allowed` fits there, or no call.
+It sits beside `haplotypes.csv` and is the second half of a haplotype's definition, so the row's name,
+gene and position read exactly as they do there. A base outside `allowed` still rules the haplotype out,
+so an open position is a smaller constraint, not none.
+
+**The source said it, and the drafter writes it.** CPIC writes an IUPAC code where a star allele is
+consistent with either base (53 positions in 21 haplotypes of five genes, read on 2026-12-24). The CPIC
+drafter decodes the code into its plain bases and writes the row; an author rarely types one. A code
+letter in `allowed` is refused with the bases it stands for, so the cell a reader compares never holds
+one. Two of CPIC's 53 have no rsID and go by `chrom` and `start`.
+
+**A position is defining or open for a haplotype, never both.** A `haplotypes.csv` row requires one base
+and a row here lets several fit, so the compiler refuses the pair. A haplotype given open positions that
+`haplotypes.csv` does not define is warned about, as an allele used but not defined is.
+
+**The symptom of leaving it out** is the bug this table exists for: a matcher reads an unlisted site as
+the reference base, so "either base" is published as "the reference base" and a carrier of the other one
+goes uncalled. A reader that does not read this table keeps that answer, which is today's, never a worse
+one.
+
 ## allele_function.csv
 
 **One row is one allele-unit** — the canonical star-string is the identity and the required key.

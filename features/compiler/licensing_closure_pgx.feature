@@ -223,6 +223,27 @@ Feature: The licence gate, the closure, and the PGx cross-checks
     # arm: it defines its name for every gene, so a gene-less module reads exactly as before.
 
   # source: compiler/src/just_dna_compiler/compiler/table_checks.py
+  # anchor: _cross_validate_open_positions
+  @code:star_allele_undefined @actionable @both_modes
+  Scenario: an open position of a haplotype nothing defines
+    Given haplotype_open_positions.csv gives CYP2C19 *99 an open position
+    And haplotypes.csv defines CYP2C19 *2 and no *99
+    When the module is validated
+    Then a warning says "its open positions can never apply"
+    # RM669 (0.14). The case is the existing one, a haplotype used but never defined, so it reuses that
+    # case's code: a new code would make a 0.13 reader refuse the manifest over a finding it already knows.
+
+  # source: compiler/src/just_dna_compiler/compiler/table_checks.py
+  # anchor: _cross_validate_open_positions
+  Scenario: one position both defining and open for one haplotype is refused
+    Given haplotypes.csv defines CYP2C19 *2 by rs3758581 G
+    And haplotype_open_positions.csv lists rs3758581 as open for CYP2C19 *2
+    When the module is validated or compiled
+    Then both refuse it, saying the position is "both defining and open"
+    # One row requires one base and the other lets several fit, and nothing orders the two. Asked after
+    # the positional fill, so an rsID-only row and a coordinate-only row at one place meet.
+
+  # source: compiler/src/just_dna_compiler/compiler/table_checks.py
   # anchor: _validate_table_kind
   Scenario: two genes' allele on one variant are two haplotypes.csv rows
     Given haplotypes.csv defines UGT1A1 *2 and UGT1A6 *2 by the same variant and allele

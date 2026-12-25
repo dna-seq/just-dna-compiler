@@ -9,7 +9,7 @@ from just_dna_format.base import DEFAULT_GENOME_BUILD, coordinate_key, derive_va
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.consequences import CONSEQUENCE_FACT_FIELDS, ConsequenceRow
 from just_dna_format.expression import EXPRESSION_FACT_FIELDS, ExpressionEffectRow
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.frequency import FREQUENCY_FACT_FIELDS, FrequencyRow
 from just_dna_format.gene_metrics import GENE_METRICS_FACT_FIELDS, GeneMetricsRow
 from just_dna_format.gene_validity import (
@@ -169,13 +169,19 @@ def _check_frequency_arithmetic(rows: list[FrequencyRow]) -> tuple[list[str], li
         ac, an, hom = row.allele_count, row.allele_number, row.homozygote_count
         if ac is not None and an is not None and ac > an:
             errors.append(
-                f"{where}: allele_count {ac} exceeds allele_number {an} — a count cannot be larger "
-                f"than its own denominator"
+                CodedError(
+                    "frequency_counts_impossible",
+                    f"{where}: allele_count {ac} exceeds allele_number {an} — a count cannot be larger "
+                    f"than its own denominator",
+                )
             )
         if ac is not None and hom is not None and 2 * hom > ac:
             errors.append(
-                f"{where}: homozygote_count {hom} implies at least {2 * hom} alleles, but "
-                f"allele_count is {ac} — each homozygote contributes two"
+                CodedError(
+                    "frequency_counts_impossible",
+                    f"{where}: homozygote_count {hom} implies at least {2 * hom} alleles, but "
+                    f"allele_count is {ac} — each homozygote contributes two",
+                )
             )
         frequency = row.allele_frequency
         if row.faf95 is not None and frequency is not None and row.faf95 > frequency:  # noqa: SIM102

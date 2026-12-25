@@ -118,6 +118,22 @@ class SourceTerms:
             fetched_at=now_utc_iso(),
         )
 
+    def license_file_text(self, *, attribution: str | None = None) -> str:
+        """A snapshot's `LICENSE.txt` for a source that ships no licence file: notice, attribution, URL.
+
+        One line each, in that order, with a trailing newline; `attribution` replaces the constant's when a
+        build has to fill it in (GTEx dates its acknowledgement). A blank field is left out, and terms with
+        nothing to say refuse: a present-and-blank licence file is not terms, and its hash would read as a
+        pin (`@a-failed-fetch-is-not-a-no-op`).
+        """
+        stated = self.attribution if attribution is None else attribution
+        lines = [
+            line for line in (self.notice, stated, self.license_url) if line is not None and line.strip()
+        ]
+        if not lines:
+            raise ValueError(f"{self.source}: the terms state no notice, attribution or URL to write")
+        return "\n".join(lines) + "\n"
+
 
 # ── The terms, as read on 2026-08-02 ────────────────────────────────────────────────────────────
 #

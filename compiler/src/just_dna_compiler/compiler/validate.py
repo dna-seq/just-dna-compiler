@@ -9,7 +9,7 @@ from just_dna_format.base import DEFAULT_GENOME_BUILD, Companion, half_stated
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.consequences import ConsequenceRow
 from just_dna_format.derive import under_panel_significance
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning, restate_error
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
@@ -28,7 +28,7 @@ from just_dna_format.overrides import (
     update_targets,
 )
 from just_dna_format.pgs import CatalogScoreTermRow, PgsRow
-from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeRow
+from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeOpenPositionRow, HaplotypeRow
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
@@ -120,9 +120,11 @@ from just_dna_compiler.compiler.table_checks import (
     _check_study_effect_directions,
     _check_variant_without_study,
     _cross_validate_haplotype_definitions,
+    _cross_validate_open_positions,
     _cross_validate_studies,
     _diplotype_ambiguities,
     _examples,
+    _open_sites_after_fill,
     _phase_ambiguity_warnings,
     _validate_table_kind,
 )
@@ -358,7 +360,12 @@ def _authored_contig_errors(path: Path, *, genome_build: str) -> list[str]:
     """Recover the loader's locations and original spellings on a build or row refusal.
 
     Loaded rows have already lost both the prefix and any rows that failed another field's
-    validation. A contig outside the union already has the loader's own field error.
+    validation. A contig outside the union already has the loader's own field error: `row_rejected`, or
+    `contig_not_in_build` for a scaffold only another build names (`load._names_another_builds_contig`).
+
+    Coded `contig_not_in_build`, not `row_rejected` (RM378, the pm's read): the row model accepted a
+    contig some build names, and the module's build refused it, which is the refusal a consumer
+    looking for a wrong build keys on, authored or filled.
     """
     errors: list[str] = []
     with path.open(encoding="utf-8", newline="") as stream:
@@ -371,7 +378,9 @@ def _authored_contig_errors(path: Path, *, genome_build: str) -> list[str]:
             try:
                 VariantRow.validate_chrom(cell, genome_build=genome_build)
             except ValueError as exc:
-                errors.append(f"variants.csv line {line} [chrom]: Value error, {exc}")
+                errors.append(
+                    CodedError("contig_not_in_build", f"variants.csv line {line} [chrom]: Value error, {exc}")
+                )
     return errors
 
 
@@ -446,7 +455,10 @@ def _validate_spec(
 
     if not spec_dir.is_dir():
         return (
-            ValidationResult(valid=False, errors=[f"Spec directory does not exist: {spec_dir}"]),
+            ValidationResult(
+                valid=False,
+                errors=[CodedError("spec_dir_missing", f"Spec directory does not exist: {spec_dir}")],
+            ),
             [],
         )
 
@@ -501,7 +513,7 @@ def _validate_spec(
         )
         if builds:
             message += f" Known assemblies ({len(builds)}): {', '.join(builds)}."
-        all_errors.append(message)
+        all_errors.append(CodedError("species_without_genome_build", message))
         return (
             ValidationResult(valid=False, errors=all_errors, warnings=all_warnings, info=all_info),
             all_warnings,
@@ -544,8 +556,11 @@ def _validate_spec(
             )
         elif config.species is not None and config.species != taxon:
             all_errors.append(
-                f"module_spec.yaml: species {config.species} disagrees with genome_build "
-                f"{declared_build!r} (NCBI taxon {taxon})."
+                CodedError(
+                    "species_disagrees_with_build",
+                    f"module_spec.yaml: species {config.species} disagrees with genome_build "
+                    f"{declared_build!r} (NCBI taxon {taxon}).",
+                )
             )
 
     # A module composes from optional table kinds (RM2): variants.csv is no longer mandatory — a PGx /
@@ -594,7 +609,7 @@ def _validate_spec(
             not_fully_read.add(csv_name)
         if not rows:
             if not kind_errors:
-                all_errors.append(f"{csv_name} is present but has no rows.")
+                all_errors.append(CodedError("table_empty", f"{csv_name} is present but has no rows."))
         elif not kind_errors:
             # Table-level coherence (bin overlap/gap, single sentinel, duplicate keys) — only when
             # every row validated, so the checks run on a complete, trustworthy set.
@@ -991,15 +1006,28 @@ def _validate_spec(
     # Two definitions read as one where the row that separates them did not load.
     # Count collisions only after the fill (RM596). A missing or disabled table leaves authored refs
     # intact, but if the table failed to load we cannot know which other refs it would have filled.
-    if not_fully_read.isdisjoint({"haplotypes.csv", "resolution.csv"}):
+    # RM669's open positions join the same computation: half a table would publish other counts than the
+    # compile's, so the check waits for that table to load whole too.
+    if not_fully_read.isdisjoint({"haplotypes.csv", "resolution.csv", "haplotype_open_positions.csv"}):
         all_warnings.extend(
             _phase_ambiguity_warnings(
                 _diplotype_ambiguities(
                     haplotypes,
                     _model_rows(survivors.get("diplotypes.csv", []), DiplotypeRow),
+                    open_sites=_open_sites_after_fill(survivors, refused),
                 )
             )
         )
+    # RM669: an open position against the definitions, after the fill so an rsID-only row and a
+    # coordinate-only row at one place meet. Both tables must have loaded whole: a definition that did
+    # not load is not established absent, and a refusal over half a table would name the wrong rows.
+    if not_fully_read.isdisjoint({"haplotypes.csv", "haplotype_open_positions.csv"}):
+        open_errors, open_warnings = _cross_validate_open_positions(
+            haplotypes,
+            _model_rows(survivors.get("haplotype_open_positions.csv", []), HaplotypeOpenPositionRow),
+        )
+        all_errors.extend(open_errors)
+        all_warnings.extend(w for w in open_warnings if w not in all_warnings)
     # Which rows the table would have placed is unknown where it did not load whole.
     if "resolution.csv" not in not_fully_read:
         all_warnings.extend(
@@ -1035,8 +1063,11 @@ def _validate_spec(
     # Composition: a module must carry at least one recognized table kind.
     if not has_variants and not kind_row_counts:
         all_errors.append(
-            "module has no recognized table: add variants.csv or a 0.4 table "
-            "(e.g. pharm_variants.csv, diplotypes.csv, pgs.csv)."
+            CodedError(
+                "no_recognized_table",
+                "module has no recognized table: add variants.csv or a 0.4 table "
+                "(e.g. pharm_variants.csv, diplotypes.csv, pgs.csv).",
+            )
         )
 
     # Grounding (studies) is mandatory for *variant* annotations, so it is required iff variants.csv
@@ -1054,7 +1085,10 @@ def _validate_spec(
             not_fully_read.add("studies.csv")
         if not studies and not study_errors:
             all_errors.append(
-                "studies.csv is present but has no study rows. Grounding evidence is mandatory."
+                CodedError(
+                    "table_empty",
+                    "studies.csv is present but has no study rows. Grounding evidence is mandatory.",
+                )
             )
         # Two encodings of one p-value, compared against each other — authored bytes only, no
         # resolution and no reference, so this belongs to the pre-flight as much as to the compile.
@@ -1064,7 +1098,10 @@ def _validate_spec(
         all_warnings.extend(p_value_warnings)
     elif has_variants:
         all_errors.append(
-            "studies.csv is missing. Grounding evidence is mandatory; add study rows with PMIDs."
+            CodedError(
+                "studies_missing",
+                "studies.csv is missing. Grounding evidence is mandatory; add study rows with PMIDs.",
+            )
         )
 
     # The meta-table (0.8). Loaded here, once `studies` and the survivors are in hand: its rows name
@@ -1225,7 +1262,7 @@ def _validate_spec(
     # that were pinned compile-only. What it still cannot run is the deprecated `ensembl_cache`
     # reference, which it is not handed; with no table beside the spec that reference places the rows,
     # so the coverage judgement is left to the compile (`legacy_reference`).
-    all_errors.extend(f"resolution: {error}" for error in other_refusals)
+    all_errors.extend(restate_error(error, f"resolution: {error}") for error in other_refusals)
     all_warnings.extend(other_warnings)
     resolved_variants = authored_survivors
     legacy_places_rows = legacy_reference and not membership_table

@@ -1251,9 +1251,11 @@ argument for leaving this at a warning.
 
 **Unparked into 0.14, the pm (2026-12-23).** The shape: an optional `manifest.json` field keyed by gene, listing every group in full. Not a parquet: it is small, and a consumer reads it before it joins anything. The warning and its cap stay.
 
-**Built (2026-12-24, on the 0.14 branch)**, to [PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md) § 6. `compilation.diplotype_ambiguities` maps each normalized gene to `groups` (`kind` in `VALID_DIPLOTYPE_AMBIGUITY_KINDS`: `phase`, `identical`, `open`; `pairs`, whole) and `open_complete`. The warnings and the field come from one computation, `table_checks._diplotype_ambiguities`, which `validate` and `compile` both run after the fill, so each gene's group count per kind equals its warning's. `phase` now lists the pairs the warning's example drops. Without open positions the warnings are unchanged. The `open` kind is built and tested against a brute-force expansion over in-memory open positions, behind one seam: `_diplotype_ambiguities(..., open_positions=...)` takes `_OpenPosition` records (`haplotype_name`, `allowed`, `gene`, `rsid`, `chrom`, `start`, `ref`) and matches each to the haplotype rows' own site key. RM669's table is not on this branch, so nothing passes open positions yet. Pairs naming an open haplotype leave `phase` and `identical`. Pairs are bucketed by their genotype outside the open sites and compared site by site, never by expansion. Two open-compared pairs count as disagreeing only when they state different claims for a context both carry (`trait_efo_id`, `drug`, `clinical_context`). At most `OPEN_PAIR_LIMIT` (5,000) pairs per gene are listed, and over it `open_complete` is false with none listed. The warning is a sentence of its own under `diplotype_phase_ambiguous`. Reverse writes none of the field, and `reconstructed_projection` compares it across laps. *Measured* on a CYP2D6 drafted offline from the CPIC snapshot (665 haplotype rows, 16,290 diplotypes), with the 44 IUPAC-coded positions CPIC records as the open positions RM669 would write: without them the warnings are byte-identical to the base's, groups are 263 `identical` and 20 `phase`, equal to the warnings, the check takes 9.9 s against 9.7 s before, and the field is 26 kB. With them: 243 `identical`, 15 `phase`, 228 `open` groups listing 662 pairs, `open_complete` true, all equal to the warnings, 9.6–13.0 s and 41 kB.
+**Built (2026-12-24, on the 0.14 branch)**, to [PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md) § 6. `compilation.diplotype_ambiguities` maps each normalized gene to `groups` (`kind` in `VALID_DIPLOTYPE_AMBIGUITY_KINDS`: `phase`, `identical`, `open`; `pairs`, whole) and `open_complete`. The warnings and the field come from one computation, `table_checks._diplotype_ambiguities`, which `validate` and `compile` both run after the fill, so each gene's group count per kind equals its warning's. `phase` now lists the pairs the warning's example drops. Without open positions the warnings are unchanged. The `open` kind is built and tested against a brute-force expansion over in-memory open positions, behind one seam. **Wired at the RM669 merge (2026-12-24, fix round 2):** `_diplotype_ambiguities(..., open_sites=...)` takes RM669's `table_checks.open_positions` output directly (the interim `_OpenPosition` record and its own rsID-then-coordinate matcher are gone), and both call sites, `validate._validate_spec` and `pipeline.compile_module`, build it with one helper, `_open_sites_after_fill`, from the filled rows with refused ones left out. An open site lands on a haplotype row's site when they share any `site_keys` key, the rule `OpenSite.names` states, so there is one site-key rule; the haplotype is found by RM669's `key_text` name and `key_compared` gene. `OpenSite` gained `ref` so a filled reference base reaches the check. The pre-flight skips the phase sentences while the open table has not loaded whole, as it does for `haplotypes.csv`. Pairs naming an open haplotype leave `phase` and `identical`. Pairs are bucketed by their genotype outside the open sites and compared site by site, never by expansion. Two open-compared pairs count as disagreeing only when they state different claims for a context both carry (`trait_efo_id`, `drug`, `clinical_context`). At most `OPEN_PAIR_LIMIT` (5,000) pairs per gene are listed, and over it `open_complete` is false with none listed. The warning is a sentence of its own under `diplotype_phase_ambiguous`. Reverse writes none of the field, and `reconstructed_projection` compares it across laps. *Measured* on a CYP2D6 drafted offline from the CPIC snapshot (665 haplotype rows, 16,290 diplotypes), with the 44 IUPAC-coded positions CPIC records as the open positions RM669 would write: without them the warnings are byte-identical to the base's, groups are 263 `identical` and 20 `phase`, equal to the warnings, the check takes 9.9 s against 9.7 s before, and the field is 26 kB. With them: 243 `identical`, 15 `phase`, 228 `open` groups listing 662 pairs, `open_complete` true, all equal to the warnings, 9.6–13.0 s and 41 kB.
 
-**Residuals** — to file: wire RM669's loader into the seam at the two call sites, `validate._validate_spec` and `pipeline.compile_module` (the manifest field follows from the second), at the RM669 merge; re-measure the CYP2D6 numbers above on RM669's own drafted table and a filled `resolution.csv` (12 of the 44 positions had no reference base here, so the check counted them as fitting the reference); pairs are spelled as authored here while `diplotype_pairs` keys them through `key_text`, so two spellings of one name are two pairs in this field; the `phase`/`identical` path still decides disagreement over the whole signature group, where one pair's per-drug rows already differ, as before RM266.
+*Re-measured on RM669's own drafted table* (the same CYP2D6 draft, offline, its 44 open rows over 15 haplotypes, written by the drafter): 243 `identical`, 15 `phase`, 228 `open` groups listing 662 pairs, `open_complete` true, the same as on the injected positions, both without a `resolution.csv` and after an offline `enrich` filled one (all 44 open rows then carry a reference base); the builder alone takes 5.2 s, `validate` 19 s and `compile` 37 s whole; reverse and recompile keep `artifact.digest`, `content_signature` and the field. CYP2C19 from the same snapshot: 6 `open` groups, 15 pairs.
+
+**Residuals** — closed: wiring RM669's loader into the seam at both call sites (done at the merge, above) and the re-measure on its drafted table. To file: pairs are spelled as authored here while `diplotype_pairs` keys them through `key_text`, so two spellings of one name are two pairs in this field; the `phase`/`identical` path still decides disagreement over the whole signature group, where one pair's per-drug rows already differ, as before RM266.
 
 **Parked, the pm (2026-11-05)**, out of `ROADMAP_0_9.md`, under the maintainer's rule that a minor takes the zones they name and nothing by default ("'Auto-next minor' was a policy when we didn't have a dedicated decision maker for this"). It reached 0.9 by the 2026-11-03 sweep that moved everything outside 0.8's scope to 0.9. **Unparks when** S116's reporter or another consumer asks for the phase-confusable pairs as data rather than as a warning, when a scope the maintainer highlights touches it, or when the roadmap is empty.
 
@@ -1579,7 +1581,37 @@ has a warning code, which is dropped on the error path today, so part of this is
    model, a classification axis under P5, which the reporter named as the reason it might be wrong. With
    codes, each consumer draws its own line.
 
-**Residuals** none yet.
+**Built (2026-12-24, on the 0.14 branch)**, by [PROPOSAL_0_14_PT2 § 7](proposals/PROPOSAL_0_14_PT2.md), which wins
+over the open questions above. Question 1 took its default: `row_rejected` names every row a model
+refused, so the summary is never partial. Question 3 stays refused. `errors_summary` sits beside
+`warnings_summary` on the three result types, summing to `len(errors)` or empty. It is not in the
+manifest. Each error is a `CodedError` over the closed `VALID_ERROR_CODES`;
+a strict-raised warning keeps its warning code, and the two sets share no member. A helper's refusal
+caught by a caller is a `CodedRefusal`, a `ValueError` subclass. `test_error_codes.py` walks every
+error site (none uncoded, as an equality), holds the named codes equal to the vocabulary, reaches every
+code in a test and holds COMPILER.md's table equal to it. The code table is in
+[COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378), for the pm's read before the merge.
+
+**The pm read the 64 codes and approved with changes (2026-12-24), all applied:** `contig_of_other_build`
+merged into `contig_not_in_build` (one fix, so one code), and `_authored_contig_errors` moved to it from
+`row_rejected`, since the row model accepted the contig and the build refused it (a contig in no build
+stays `row_rejected`, and the loader codes a scaffold only another build names, `GL000209.1` in a GRCh38
+module, as `contig_not_in_build` too, found by the code review); four renames, to name the finding rather than a topic, and MT is not a sex
+chromosome: `score_identity_outcome_count_invalid`, `score_outcome_reference_class_invalid`,
+`score_identity_term_extra_field`, `score_reference_non_autosomal`. Two codes added for sites other
+builds bring: `species_without_genome_build` (RM679's site, coded at the merge into 0.14's fix round 2,
+with its reach test) and `haplotype_position_defining_and_open` (RM669's site, coded at the same fix round's merge, with its reach test; `_SITE_ON_ANOTHER_BRANCH` is empty since). At the build neither
+site was on this branch, so
+`test_error_codes.py` keeps them in `_SITE_ON_ANOTHER_BRANCH`, excluded from the named-site and reach
+equalities; **the walk will name each site at the merge**, which turns that test red until the entry
+comes out and a reach goes in. RM679's `species_name` naming another taxon is a model refusal and
+travels as `module_spec_rejected`. 65 codes. INTEGRATION_0_14 § 1 lists no rows for the set: the
+exemption is `NOT_IN_THE_UPGRADE_NOTE` in `schema/tests/closed_vocabularies.py`, and
+`test_old_reader_breaks.py` asserts its reason by walking every format model's vocabulary bindings.
+
+**Residuals** to file: a `features/` scenario per error code (the corpus walks `VALID_WARNING_CODES`
+only, and widening its scope is a corpus decision); the error sites the other 0.14 builds add, which
+`test_error_codes.py` refuses until each names a code.
 
 ## RM28 — Meta-conclusions (the predicate half)
 
@@ -3014,6 +3046,9 @@ genomic contexts reduced to Ensembl's `rs_id`, `gene`, `is_intergenic`, `is_clos
 is `gwas_catalog.open_gwas_catalog`, with `read_associations` and `read_gene_contexts`, and
 `enrich_gwas(rsids=…)` takes RM608's stubbed rsIDs (`Sequence[str] | None`, RM608's own hunk copied
 verbatim, so the two branches conflict only on neighbouring lines). Both routes sort multi-trait cells, a declared corrected derivation.
+On the pm's condition for the upload (2026-12-24), the lane carries a `LICENSE.txt` rendered from
+`GWAS_CATALOG_TERMS` (notice, attribution, URL, through `SourceTerms.license_file_text`, which the GTEx
+builder now shares) and pins it in `release.json`'s `license_sha256`.
 **What the FTP probe showed** (HTTPS listings and range-read footers, 2026-12-24): `releases/2026/12/08/`
 has the TSVs and no `experimental/`; `2026/11/19/` has `experimental/parquet/associations.parquet`
 (49 MB, 1,206,717 rows in ten row groups), `genomic-contexts.parquet` (94 MB) and the ancestry TSV, so
@@ -3072,15 +3107,22 @@ is dropped, a trait is the exact id, haplotype/interaction and unlinked associat
 `--max-p` reads the mantissa/exponent pair, `--max-variants` (200) refuses before any write. Provider
 `DRAFT_PROVIDERS["gwas_catalog"]`, `match_on=("rsid",)`. The handed set is every drawn rsID the module now names,
 already-present ones included (not only the ones stubbed this run), so a pass that failed after the stubs committed is
-asked again on the next run. **Built against RM607's interface as PT2 § 1 states it**, behind one seam
-(`open_gwas_lane` / `GwasLane`): `data/associations.parquet` (v2 columns, one row per association and `linked_rsid`,
-`multi_snp_haplotype`, `snp_interaction`, `efo_traits`, the p-value pair, `groups`) and `data/genomic-contexts.parquet`
-(`rs_id, gene, is_intergenic, is_closest_gene`); at the merge the seam and `GwasLane.pass_client` point at RM607's
-reader. Tests: `enricher/tests/test_gwas_draft.py` on a lane cut to those columns.
+asked again on the next run. **Built against RM607's interface as PT2 § 1 states it**, behind a stand-in seam,
+and **wired onto RM607's lane at the merge (2026-12-24)**: the seam (`open_gwas_lane`, `GwasLane`, its parquet
+reader and its pass client) is deleted. The draft opens the lane with `gwas_catalog.open_gwas_catalog` (a lane the
+reader refuses raises `GwasDraftError` with its reason, before any write) and reads it through `read_gene_contexts`
+and three readers added beside RM607's for this caller: `read_rsid_contexts`, `read_association_links` and
+`read_trait_association_links`, every link row of each association an rsID or a trait matches, so the haplotype and
+unlinked rules see an association's other SNPs. The effects are `enrich_gwas(offline=True, gwas_catalog_cache=<the
+lane's directory>, rsids=…)`, a new keyword so `--lane` reaches the pass; a pass that skips because the lane could
+not answer it is `effects_error`, like one that raises. One change of behaviour: the pass now reads after the stubs
+commit, where the seam's client was read before them; every read the draft makes still precedes the first write.
+Tests: `enricher/tests/test_gwas_draft.py`, its lane built by RM607's builder from a release folder in the export's
+schema, and one test on RM607's real slice that `draft-gwas --gene HFE` writes the rows `gwas --offline` writes alone.
 
-**Residuals** — to file: the "no rsID link" count PT2 § 2 requires reads rows with a null `linked_rsid`, which RM607's
-draft builder drops at build, so until RM607 keeps them the count reads zero; to file: `GwasLane.pass_client` is a
-second reader of the association payload beside RM607's, to be removed at the merge.
+**Residuals** — none open. The "no rsID link" count reads RM607's null-`linked_rsid` rows, which its builder keeps
+(done at the merge). The second reader of the association payload (`GwasLane.pass_client`) is removed (done at the
+merge).
 
 ## RM609 — the GWAS Catalog's harmonised summary statistics, fetched per study, as a derived table of their own (D23)
 
@@ -4214,6 +4256,43 @@ shapes make an old reader answer worse, and because today's answer is wrong in o
 `rs3758581 G` can go uncalled. The table is optional and written by the drafter; an author rarely types one. It lands before
 RM266, whose phase-confusable pairs are computed from the haplotype definitions and must read an open position as no
 constraint. INTEGRATION_0_14 states the matcher's half: without reading the table, a consumer keeps today's answer.
+
+**Built (2026-12-24, on the `0.14` branch).** To PROPOSAL_0_14_PT2 § 5. The Codex build stopped before editing
+anything, so the lead's Opus seat built it whole. `pgx.HaplotypeOpenPositionRow` is the last `TABLE_KINDS`
+entry (`haplotype_open_positions.csv`): `haplotype_name`, `gene?`, `rsid?` or `chrom?` with `start?`,
+`ref?`, `allowed`, with `HaplotypeRow`'s stamped `variant_key`, `authored_ident` and filled `alts`, so the
+positional fill, `reverse` and `resolution.csv`'s rebuild treat it as they treat `haplotypes.csv`. Key
+`(haplotype_name, variant_key)`, `gene` distinct when stated. `allowed` is stored as plain bases, upper-cased
+and sorted; a code letter is refused naming its bases (`alleles.IUPAC_BASES`, the map the drafter decodes
+with too). `validate` refuses a position both defining and open for one haplotype, after the fill, and warns
+under `star_allele_undefined` about an undefined one when `haplotypes.csv` has rows (a pre-flight check, so
+`compile` refuses and warns through it). The CPIC drafter writes the table where it skipped (53 positions,
+21 haplotypes, five genes on the cached snapshot, run offline; two by position), filters it with `--allele`,
+and withholds, naming them, the open positions the module already defines by one base. The client no longer
+reports an ambiguity as skipped. `table_checks.open_positions(rows)` is the accessor RM266 reads:
+`(gene, name)` → one `OpenSite` per position (its `site_keys`, rsID and place through `just_dna_format.keys`,
+and its allowed bases), with `OpenSite.names(row)` to find the one a defining row names; RM266 reads it at
+both of its call sites since the merge into fix round 2 (2026-12-24), and `OpenSite` gained the row's `ref`
+for it. The same round's code review found one place opened twice for one haplotype under two stamped keys
+(an rsID-only row and a coordinate-only row) passing the table's key check, so row order picked RM266's
+`open` groups; the pre-flight now refuses it after the fill under `duplicate_row_key`. The refusal
+and the drafter share one rule, `open_position_conflict` (a single-base defining event only: an indel
+anchored at the position is another event), and the drafter asks it of defining rows filled from the
+module's `resolution.csv`, as the compile sees them. The enricher's subject collection asks for the table's rsID-only rows. Decided in
+the build: the table is a table kind, so a directory carrying only it counts as a module by `LEAD_PARQUETS`,
+as `model_terms.csv` does; the undefined warning follows the existing check and stays silent without
+`haplotypes.csv`; a reference base outside `allowed` is legal (a haplotype may exclude the reference there). Beyond § 5's words:
+only a single-base defining event conflicts with an open position (an indel or symbolic allele anchored at
+the position is another `variant_key`), a narrowing taken from the code review's hypothetical case, not from
+CPIC data, where no such pair occurs.
+
+**Residuals** to file: the `cyp2c19_star_alleles` reference example defines `*2` by rs12769205 and rs3758581
+`G` where the current CPIC snapshot writes `R`, and its README (with `cyp2c9_warfarin_grch37`'s and
+REFERENCE_EXAMPLES.md's paragraph on it) still says ambiguity rows are skipped, so a re-draft withholds two
+open positions there; re-draft or curate the example. To file: the matcher half is
+just-dna-lite's (read `haplotype_open_positions.parquet` beside `haplotypes.parquet`), handed over through
+module-creator as the entry says. To file: nothing compares `allowed` with the site's `ref`/`alts` from
+`resolution.csv`, so an open position naming a base the locus does not carry is not caught.
 
 ## RM670 — the supplement search reads text, CSV, TSV, XLSX and text-layer PDFs only, so a quote in a scanned page, a Word file or a nested archive stays unsettled
 

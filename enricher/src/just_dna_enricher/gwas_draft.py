@@ -28,24 +28,23 @@ is withheld from a `max_p` filter, never passed by it.
 **The limit refuses before anything is written.** `max_variants` (200 unless raised) counts the stubs
 the run would add; over it the run raises with the count and every file is untouched.
 
-**The lane is behind one seam** (`GwasLane`, opened by `open_gwas_lane`). RM607 builds the lane on
-another branch; this module reads the shape PT2 § 1 specifies (`_ASSOCIATIONS`, `_CONTEXTS` and the
-columns named at each query), and the pass reads it through `GwasLane.pass_client`, a v2-shaped client
-over the same release. At the merge the seam is pointed at RM607's own reader.
+**One reader of the lane.** The lane is RM607's, opened by `gwas_catalog.open_gwas_catalog` and read
+through its functions only: contexts by gene and by rsID, and every link row of the associations an
+rsID or a trait matches. The effects are the `gwas` pass's, run `offline` over the same lane directory,
+so a drafted module's `gwas_effects.csv` is the one `gwas --offline` writes. No lane on this machine
+refuses as nobody-asked; a lane that cannot answer refuses with the reader's reason, before any table
+moves.
 """
 
 import csv
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol
 
-import duckdb
 from just_dna_compiler.draft import DraftReport, PartialRow, append_partial_rows
-from just_dna_format.keys import CURIE_PATTERN, KeyRsid, key_curie, key_rsid
+from just_dna_format.keys import CURIE_PATTERN, KeyRsid, key_rsid
 from just_dna_format.spec import VariantRow
 from just_dna_format.spelling import gene_key
-from pydantic import JsonValue, TypeAdapter, ValidationError
 from pydantic.config import JsonDict
 
 from just_dna_enricher.drafting import (
@@ -55,12 +54,20 @@ from just_dna_enricher.drafting import (
     skip_reason,
 )
 from just_dna_enricher.enrich import EnrichmentError, collect_subjects, spec_genome_build
-from just_dna_enricher.gwas import GWAS_LANE, GwasClient, GwasError, GwasResult, enrich_gwas
-from just_dna_enricher.lane_io import LaneInspectionError, inspected_release, parquet_directory, readable_file
+from just_dna_enricher.gwas import GwasError, GwasResult, enrich_gwas
+from just_dna_enricher.gwas_catalog import (
+    LINKED_RSID_COLUMN,
+    GenomicContext,
+    GwasCatalogLane,
+    GwasCatalogLaneError,
+    open_gwas_catalog,
+    read_association_links,
+    read_gene_contexts,
+    read_rsid_contexts,
+    read_trait_association_links,
+)
 from just_dna_enricher.licensing import GWAS_CATALOG_TERMS
-from just_dna_enricher.locations import _cache_dir, _resolve_parquet_cache
-from just_dna_enricher.net import release_dataset
-from just_dna_enricher.parquet_reads import reading_snapshot
+from just_dna_enricher.locations import GWAS_CATALOG_CACHE_VAR
 from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.verification import examples
 
@@ -76,35 +83,6 @@ _STUBBED: tuple[str, ...] = ("genotype", "state", "conclusion")
 #: The default limit on stubs one run may add (PT2 § 8). LDL cholesterol alone draws 4,736.
 DEFAULT_MAX_VARIANTS = 200
 
-# ── The lane's shape, as PROPOSAL_0_14_PT2 § 1 specifies RM607's lane ────────────────────────────
-# Assumed here until RM607 merges; the lead points these at RM607's constants then.
-#: The association payload: the v2 association columns, one row per (association, linked rsID), with
-#: `linked_rsid` null for an association whose SNP link names no rsID, and the study's ancestry `groups`.
-_ASSOCIATIONS = "associations.parquet"
-#: Ensembl's genomic contexts, reduced to `rs_id, gene, is_intergenic, is_closest_gene`.
-_CONTEXTS = "genomic-contexts.parquet"
-#: The lane's cache directory under the shared base, and the variable that overrides it.
-_LANE_SUBDIR = "gwas_catalog"
-_LANE_CACHE_VAR = "JUST_DNA_GWAS_CATALOG_CACHE"
-#: The v2 association fields `gwas._build_row` reads, which the pass client hands it.
-_PAYLOAD_FIELDS: tuple[str, ...] = (
-    "association_id",
-    "accession_id",
-    "snp_effect_allele",
-    "beta",
-    "or_per_copy_num",
-    "range",
-    "risk_frequency",
-    "p_value",
-    "pvalue_mantissa",
-    "pvalue_exponent",
-    "efo_traits",
-    "pubmed_id",
-)
-
-#: A lane row as the JSON payload `gwas._build_row` reads; a cell JSON cannot hold refuses the read.
-_JSON_RECORD: TypeAdapter[dict[str, JsonValue]] = TypeAdapter(dict[str, JsonValue])
-
 #: How a variant was drawn, one word per reading, so the report can say which drew each.
 READING_INSIDE = "inside"
 READING_FLANK = "flank"
@@ -116,22 +94,8 @@ class GwasDraftError(RuntimeError):
 
 
 @dataclass(frozen=True)
-class GeneContext:
-    """One reduced genomic-context row: where one rsID sits relative to one gene, by Ensembl's mapping.
-
-    `is_intergenic` and `is_closest_gene` are three-valued: `None` is the lane not saying, which draws
-    nothing rather than reading as either answer.
-    """
-
-    rsid: str
-    gene: str
-    is_intergenic: bool | None
-    is_closest_gene: bool | None
-
-
-@dataclass(frozen=True)
-class LaneAssociation:
-    """One association as the drafter weighs it: its linked rsIDs, traits, p-value and shape.
+class _Association:
+    """One association as the drafter weighs it: its linked rsIDs, p-value and shape.
 
     `rsids` is empty for an association whose SNP link names no rsID. `p_value` is the queryable
     number read from the curated mantissa/exponent pair where the lane has one, else from `p_value`,
@@ -141,71 +105,8 @@ class LaneAssociation:
 
     association_id: str
     rsids: tuple[str, ...]
-    efo_ids: tuple[str, ...]
     p_value: float | None
     multi_snp: bool
-
-
-class GwasLane(Protocol):
-    """What the drafter reads from the GWAS Catalog lane: the seam RM607's reader is pointed at."""
-
-    @property
-    def release(self) -> str | None:
-        """The release the lane was built from (`YYYY-MM-DD`), or `None` when it states none."""
-        ...
-
-    def gene_contexts(self, gene: str) -> list[GeneContext]:
-        """Every context row naming `gene`, compared as `gene_key` compares a symbol."""
-        ...
-
-    def rsid_contexts(self, rsids: Sequence[str]) -> list[GeneContext]:
-        """Every context row naming one of `rsids`."""
-        ...
-
-    def associations_for_rsids(self, rsids: Sequence[str]) -> list[LaneAssociation]:
-        """Every association linked to one of `rsids`, with all of its linked rsIDs."""
-        ...
-
-    def associations_for_trait(self, efo_id: str) -> list[LaneAssociation]:
-        """Every association naming the ontology id `efo_id` exactly, linked or not."""
-        ...
-
-    def pass_client(self, rsids: Sequence[str]) -> GwasClient:
-        """A client the `gwas` pass reads, answering for `rsids` from this same release."""
-        ...
-
-
-@dataclass
-class _LaneClient:
-    """The `gwas` pass's view of the lane: v2-shaped association payloads, already in memory.
-
-    Replaced by RM607's own reader at the merge. Kept to the protocol: one page per rsID (an empty
-    page is the Catalog's empty answer, written `not_found`), and a study's ancestry answered from the
-    lane's `groups` in the shape `gwas._ancestry` folds.
-    """
-
-    label: str | None
-    records: dict[str, list[JsonDict]] = field(default_factory=dict)
-    studies: dict[str, JsonDict] = field(default_factory=dict)
-
-    def release(self) -> str | None:
-        return self.label
-
-    def association_pages(self, rsid: str) -> list[list[JsonDict]]:
-        return [self.records.get(key_rsid(rsid), [])]
-
-    def follow(self, url: str) -> JsonDict:
-        return self.studies.get(url, {})
-
-    def study_ancestries_url(self, accession: str) -> str:
-        return accession
-
-    @property
-    def size_refusals(self) -> int:
-        return 0
-
-    def close(self) -> None:
-        """Nothing to release: the read closed its connection before returning."""
 
 
 def _text(value: object) -> str | None:
@@ -226,177 +127,72 @@ def _queryable_p(p_value: object, mantissa: object, exponent: object) -> float |
     return None
 
 
-def _efo_ids(traits: object) -> tuple[str, ...]:
-    if not isinstance(traits, list):
-        return ()
-    ids = (_text(item.get("efo_id")) for item in traits if isinstance(item, dict))
-    return tuple(sorted({value for value in ids if value}))
-
-
-@dataclass(frozen=True)
-class _ParquetLane:
-    """The lane on disk, read with duckdb (`@duckdb-vs-polars`): PT2 § 1's files, never anything else."""
-
-    directory: Path
-    data: Path
-    label: str | None
-
-    @property
-    def release(self) -> str | None:
-        return self.label
-
-    def _rows(self, name: str, sql: str, probe: object) -> list[tuple[object, ...]]:
-        """Run `sql` over one lane file, `{path}` naming it and `$probe` the one parameter."""
-        path = self.data / name
-        if not readable_file(path, GwasDraftError):
-            raise GwasDraftError(
-                f"the GWAS Catalog lane at {self.directory} has no {name}. It was built before the "
-                f"lane carried it; rebuild the lane."
-            )
-        query = sql.replace("{path}", "read_parquet($path)")
-        try:
-            with reading_snapshot(GWAS_LANE, GwasDraftError), duckdb.connect() as con:
-                return list(con.execute(query, {"path": str(path), "probe": probe}).fetchall())
-        except duckdb.Error as exc:
-            raise GwasDraftError(f"the GWAS Catalog lane's {name} could not be read: {exc}") from exc
-
-    def _contexts(self, where: str, parameter: object) -> list[GeneContext]:
-        rows = self._rows(
-            _CONTEXTS,
-            "SELECT rs_id, gene, is_intergenic, is_closest_gene FROM {path} WHERE " + where,
-            parameter,
+def _associations(rows: list[JsonDict]) -> list[_Association]:
+    """Fold the lane's link rows, one per (association, SNP link), into one `_Association` each."""
+    linked: dict[str, set[str]] = {}
+    unlinked_snps: dict[str, int] = {}
+    facts: dict[str, tuple[float | None, bool]] = {}
+    for row in rows:
+        key = _text(row.get("association_id"))
+        if key is None:
+            continue
+        linked.setdefault(key, set())
+        rsid = _text(row.get(LINKED_RSID_COLUMN))
+        if rsid:
+            linked[key].add(key_rsid(rsid))
+        else:
+            # A SNP link naming a bare position is still one of the association's SNPs.
+            unlinked_snps[key] = unlinked_snps.get(key, 0) + 1
+        shaped = _flag(row.get("multi_snp_haplotype")) is True or _flag(row.get("snp_interaction")) is True
+        previous = facts.get(key)
+        facts[key] = (
+            _queryable_p(row.get("p_value"), row.get("pvalue_mantissa"), row.get("pvalue_exponent")),
+            shaped or (previous is not None and previous[1]),
         )
-        out: list[GeneContext] = []
-        for rs_id, gene, intergenic, closest in rows:
-            rsid, symbol = _text(rs_id), _text(gene)
-            if rsid and symbol:
-                out.append(GeneContext(key_rsid(rsid), symbol, _flag(intergenic), _flag(closest)))
-        return out
-
-    def gene_contexts(self, gene: str) -> list[GeneContext]:
-        found = self._contexts("lower(trim(gene)) = $probe", gene_key(gene))
-        return [context for context in found if gene_key(context.gene) == gene_key(gene)]
-
-    def rsid_contexts(self, rsids: Sequence[str]) -> list[GeneContext]:
-        return self._contexts(
-            "lower(trim(rs_id)) IN (SELECT unnest($probe))", sorted({key_rsid(r) for r in rsids})
+    return [
+        _Association(
+            association_id=key,
+            rsids=tuple(sorted(linked[key])),
+            p_value=facts[key][0],
+            multi_snp=facts[key][1] or len(linked[key]) + unlinked_snps.get(key, 0) > 1,
         )
-
-    def _associations(self, where: str, parameter: object) -> list[LaneAssociation]:
-        rows = self._rows(
-            _ASSOCIATIONS,
-            "SELECT association_id, linked_rsid, multi_snp_haplotype, snp_interaction, efo_traits, "
-            "p_value, pvalue_mantissa, pvalue_exponent FROM {path} WHERE " + where,
-            parameter,
-        )
-        linked: dict[str, set[str]] = {}
-        unlinked_snps: dict[str, int] = {}
-        facts: dict[str, tuple[tuple[str, ...], float | None, bool]] = {}
-        for association_id, rsid, haplotype, interaction, traits, p_value, mantissa, exponent in rows:
-            key = _text(association_id)
-            if key is None:
-                continue
-            linked.setdefault(key, set())
-            if _text(rsid):
-                linked[key].add(key_rsid(str(rsid)))
-            else:
-                # A SNP link naming a bare position is still one of the association's SNPs.
-                unlinked_snps[key] = unlinked_snps.get(key, 0) + 1
-            shaped = _flag(haplotype) is True or _flag(interaction) is True
-            previous = facts.get(key)
-            facts[key] = (
-                _efo_ids(traits),
-                _queryable_p(p_value, mantissa, exponent),
-                shaped or (previous is not None and previous[2]),
-            )
-        return [
-            LaneAssociation(
-                association_id=key,
-                rsids=tuple(sorted(linked[key])),
-                efo_ids=facts[key][0],
-                p_value=facts[key][1],
-                multi_snp=facts[key][2] or len(linked[key]) + unlinked_snps.get(key, 0) > 1,
-            )
-            for key in sorted(linked)
-        ]
-
-    def associations_for_rsids(self, rsids: Sequence[str]) -> list[LaneAssociation]:
-        # Every row of each matched association, so a haplotype's other SNPs are seen too.
-        return self._associations(
-            "association_id IN (SELECT association_id FROM {path} "
-            "WHERE lower(linked_rsid) IN (SELECT unnest($probe)))",
-            sorted({key_rsid(r) for r in rsids}),
-        )
-
-    def associations_for_trait(self, efo_id: str) -> list[LaneAssociation]:
-        wanted = key_curie(efo_id)
-        coarse = str(wanted).upper().replace(":", "_")
-        found = self._associations(
-            "list_contains(list_transform(efo_traits, lambda x: upper(replace(x.efo_id, ':', '_'))), $probe)",
-            coarse,
-        )
-        return [a for a in found if any(key_curie(i) == wanted for i in a.efo_ids)]
-
-    def pass_client(self, rsids: Sequence[str]) -> GwasClient:
-        rows = self._rows(
-            _ASSOCIATIONS,
-            f"SELECT linked_rsid, groups, {', '.join(_PAYLOAD_FIELDS)} FROM {{path}} "
-            "WHERE lower(linked_rsid) IN (SELECT unnest($probe)) ORDER BY linked_rsid, association_id",
-            sorted({key_rsid(r) for r in rsids}),
-        )
-        client = _LaneClient(label=self.label)
-        for linked_rsid, groups, *payload in rows:
-            try:
-                record = _JSON_RECORD.validate_python(dict(zip(_PAYLOAD_FIELDS, payload, strict=True)))
-            except ValidationError as exc:
-                raise GwasDraftError(
-                    f"the GWAS Catalog lane's {_ASSOCIATIONS} holds a non-JSON cell: {exc}"
-                ) from exc
-            client.records.setdefault(key_rsid(str(linked_rsid)), []).append(record)
-            accession = _text(record.get("accession_id"))
-            if accession and accession not in client.studies and isinstance(groups, list):
-                client.studies[accession] = {
-                    "_embedded": {
-                        "ancestries": [{"ancestral_groups": [{"ancestral_group": str(g)} for g in groups]}]
-                    }
-                }
-        return client
+        for key in sorted(linked)
+    ]
 
 
-def open_gwas_lane(reference: Path | None = None) -> GwasLane:
-    """Open the GWAS Catalog lane at `reference`, `$JUST_DNA_GWAS_CATALOG_CACHE` or the shared base.
+def _cannot_answer(exc: GwasCatalogLaneError) -> GwasDraftError:
+    """The draft's refusal for a lane RM607's reader says cannot answer, carrying the reader's reason."""
+    return GwasDraftError(f"the GWAS Catalog lane cannot answer, so nothing was drafted: {exc}")
 
-    **The seam.** Everything this module knows about the lane's files sits behind the returned
-    `GwasLane`; at RM607's merge this function is pointed at its reader and nothing else moves.
 
-    Raises `GwasDraftError` when no lane is on this machine (nobody asked, which is not the Catalog
-    holding nothing) and when one is present and cannot be inspected.
+def _open_lane(reference: Path | None) -> GwasCatalogLane:
+    """RM607's lane at `reference`, `$JUST_DNA_GWAS_CATALOG_CACHE` or the shared base, or the refusal.
+
+    No lane is nobody asked, which is not the Catalog holding nothing; a lane that cannot answer
+    refuses with the reader's own reason. Neither may become an empty draft.
     """
     try:
-        directory = (
-            reference
-            if reference is not None
-            else _resolve_parquet_cache(None, _LANE_CACHE_VAR, _cache_dir(_LANE_SUBDIR))
+        lane = open_gwas_catalog(reference)
+    except GwasCatalogLaneError as exc:
+        raise _cannot_answer(exc) from exc
+    if lane is None and reference is not None:
+        raise GwasDraftError(
+            f"no GWAS Catalog lane at {reference}: it holds no readable payload with its release record, so "
+            f"nothing was drafted. Build one with gwas-catalog-build."
         )
-        if directory is None:
-            raise GwasDraftError(
-                f"no GWAS Catalog lane on this machine, so nothing was drafted. Build one, or point at one "
-                f"with --lane or ${_LANE_CACHE_VAR}. Nobody-asked is not the Catalog holding nothing."
-            )
-        data = parquet_directory(Path(directory), GwasDraftError)
-        if data is None:
-            raise GwasDraftError(f"the GWAS Catalog lane at {directory} holds no readable parquet payload")
-        release = inspected_release(Path(directory))
-    except LaneInspectionError as exc:
-        raise GwasDraftError(f"the GWAS Catalog lane could not be inspected: {exc}") from exc
-    return _ParquetLane(Path(directory), data, release.source_release if release else None)
+    if lane is None:
+        raise GwasDraftError(
+            f"no GWAS Catalog lane on this machine, so nothing was drafted. Build one, or point at one "
+            f"with --lane or ${GWAS_CATALOG_CACHE_VAR}. Nobody-asked is not the Catalog holding nothing."
+        )
+    return lane
 
 
 @dataclass
 class GwasDraftResult:
     """What one `draft_from_gwas` run drew, wrote and withheld, and what the pass then recorded."""
 
-    #: `gwas_catalog_<release>`, or the bare lane when the lane states no release.
+    #: `gwas_catalog_<release>`, the label of the lane the run read.
     dataset: str | None = None
     #: rsID → the reading that drew it (`inside`, `flank` or `trait`), for every rsID drafted or kept.
     drawn: dict[str, str] = field(default_factory=dict)
@@ -468,35 +264,50 @@ def _trait_id(trait: str) -> str:
     return token
 
 
+def _placed(contexts: Iterable[GenomicContext]) -> list[tuple[KeyRsid, str, bool | None, bool | None]]:
+    """The lane's context rows as `(rsID key, gene as the lane spells it, is_intergenic, is_closest_gene)`.
+
+    A row naming no rsID or no gene places nothing and is dropped.
+    """
+    out: list[tuple[KeyRsid, str, bool | None, bool | None]] = []
+    for context in contexts:
+        rsid, symbol = _text(context.rs_id), _text(context.gene)
+        if rsid and symbol:
+            out.append((key_rsid(rsid), symbol, _flag(context.is_intergenic), _flag(context.is_closest_gene)))
+    return out
+
+
 def _draw_gene(
-    lane: GwasLane, gene: str, *, include_flank: bool, result: GwasDraftResult
+    lane: GwasCatalogLane, gene: str, *, include_flank: bool, result: GwasDraftResult
 ) -> tuple[dict[str, str], dict[str, str]]:
     """rsID → reading, and rsID → the lane's spelling of the gene, for the gene reading(s) asked for."""
     readings: dict[str, str] = {}
     spelling: dict[str, str] = {}
     unknown: set[str] = set()
-    for context in lane.gene_contexts(gene):
-        if context.is_intergenic is False:
-            readings[context.rsid] = READING_INSIDE
-            spelling[context.rsid] = context.gene
+    for rsid, symbol, intergenic, closest in _placed(read_gene_contexts(lane, [gene])):
+        if gene_key(symbol) != gene_key(gene):
+            continue
+        if intergenic is False:
+            readings[rsid] = READING_INSIDE
+            spelling[rsid] = symbol
         elif not include_flank:
-            if context.is_intergenic is None:
-                unknown.add(context.rsid)
-        elif context.is_intergenic is True and context.is_closest_gene is True:
-            readings.setdefault(context.rsid, READING_FLANK)
-            spelling.setdefault(context.rsid, context.gene)
-        elif context.is_intergenic is None or context.is_closest_gene is None:
-            unknown.add(context.rsid)
+            if intergenic is None:
+                unknown.add(rsid)
+        elif intergenic is True and closest is True:
+            readings.setdefault(rsid, READING_FLANK)
+            spelling.setdefault(rsid, symbol)
+        elif intergenic is None or closest is None:
+            unknown.add(rsid)
     result.context_unknown = sorted(unknown - readings.keys(), key=_rsid_order)
     return readings, spelling
 
 
-def _single_gene(lane: GwasLane, rsids: Iterable[str]) -> dict[str, str]:
+def _single_gene(lane: GwasCatalogLane, rsids: Iterable[str]) -> dict[str, str]:
     """rsID → the one gene it lies inside, for a trait's stubs; an rsID in several genes or none has no entry."""
     inside: dict[str, dict[str, str]] = {}
-    for context in lane.rsid_contexts(sorted(rsids)):
-        if context.is_intergenic is False:
-            inside.setdefault(context.rsid, {}).setdefault(gene_key(context.gene), context.gene)
+    for rsid, symbol, intergenic, _ in _placed(read_rsid_contexts(lane, sorted(rsids))):
+        if intergenic is False:
+            inside.setdefault(rsid, {}).setdefault(gene_key(symbol), symbol)
     return {rsid: next(iter(genes.values())) for rsid, genes in inside.items() if len(genes) == 1}
 
 
@@ -508,7 +319,6 @@ def draft_from_gwas(
     include_flank: bool = False,
     max_p: float | None = None,
     max_variants: int = DEFAULT_MAX_VARIANTS,
-    lane: GwasLane | None = None,
     reference: Path | None = None,
     declared_use: str = "unstated",
     mode: str = "best_effort",
@@ -517,13 +327,16 @@ def draft_from_gwas(
     """Append `variants.csv` stubs for a gene or a trait from the GWAS Catalog lane, then run the pass.
 
     Exactly one of `gene` and `trait`. `max_p` filters associations before variants are counted.
-    `lane` is an opened `GwasLane`; without one, `reference` (or the environment) locates it.
+    `reference` (or the environment) locates the lane; every read of it goes through `gwas_catalog`.
 
     The pass then records **every** association of each handed rsID, as a module-wide `gwas` run
     would: other traits, associations above `max_p` and multi-SNP rows included. The filters decide
     which variants are drafted, never which effects are recorded for them. The handed set is every
     rsID this run drew that the module now names, already-present ones included, so a pass that failed
-    on one lap is asked again on the next. `mode` is the pass's severity ladder.
+    on one lap is asked again on the next. `mode` is the pass's severity ladder. The pass runs
+    `offline` over the directory this run read, always: the draft reads the lane only, and a run never
+    mixes the lane with the live Catalog (PROPOSAL_0_14_PT2 § 1). A pass that raises, or that skips
+    because the lane could not answer it, is `effects_error` after the stubs committed.
 
     A dry run reports what it would add and runs no pass. An over-limit run raises before writing.
     """
@@ -539,8 +352,8 @@ def draft_from_gwas(
         raise GwasDraftError(f"--max-variants must be at least 1, got {max_variants}")
     trait_id = _trait_id(trait) if trait is not None else None
 
-    lane = lane if lane is not None else open_gwas_lane(reference)
-    result = GwasDraftResult(dataset=release_dataset(GWAS_LANE, lane.release))
+    lane = _open_lane(reference)
+    result = GwasDraftResult(dataset=lane.dataset)
     # Refuse an unreadable licence table before the lane is read for rows (S98, RM231).
     commit_licence = licence_commit(
         sources=[GWAS_CATALOG_TERMS.source],
@@ -552,12 +365,15 @@ def draft_from_gwas(
 
     spelling: dict[str, str] = {}
     readings: dict[str, str] = {}
-    associations: list[LaneAssociation] = []
-    if trait_id is not None:
-        associations = lane.associations_for_trait(trait_id)
-    elif gene is not None:
-        readings, spelling = _draw_gene(lane, gene, include_flank=include_flank, result=result)
-        associations = lane.associations_for_rsids(sorted(readings)) if readings else []
+    associations: list[_Association] = []
+    try:
+        if trait_id is not None:
+            associations = _associations(read_trait_association_links(lane, trait_id))
+        elif gene is not None:
+            readings, spelling = _draw_gene(lane, gene, include_flank=include_flank, result=result)
+            associations = _associations(read_association_links(lane, sorted(readings)))
+    except GwasCatalogLaneError as exc:
+        raise _cannot_answer(exc) from exc
     result.associations = len(associations)
 
     survivors: set[str] = set()
@@ -577,7 +393,10 @@ def draft_from_gwas(
         result.without_association = sorted(readings.keys() - survivors, key=_rsid_order)
     else:
         readings = dict.fromkeys(survivors, READING_TRAIT)
-        spelling = _single_gene(lane, survivors)
+        try:
+            spelling = _single_gene(lane, survivors)
+        except GwasCatalogLaneError as exc:
+            raise _cannot_answer(exc) from exc
 
     in_variants, elsewhere = _module_rsids(spec_dir)
     result.named_elsewhere = sorted(survivors & elsewhere, key=_rsid_order)
@@ -608,9 +427,6 @@ def draft_from_gwas(
         )
     result.drawn = {rsid: readings[rsid] for rsid in (*candidates, *result.named_elsewhere)}
     handed = sorted(result.drawn, key=_rsid_order)
-    # Read the pass's slice of the lane before any table moves, so an unreadable payload refuses the
-    # run whole rather than after the stubs are committed.
-    client = lane.pass_client(handed) if handed and not dry_run else None
     if partials:
         result.report = append_partial_rows(
             spec_dir, VARIANTS_CSV, partials, dry_run=dry_run, before_commit=commit_licence
@@ -631,20 +447,40 @@ def draft_from_gwas(
             )
         )
         result.handed = handed
-        if client is not None:
-            try:
-                result.effects = enrich_gwas(
-                    spec_dir,
-                    mode=mode,
-                    client=client,
-                    dataset=result.dataset,
-                    declared_use=declared_use,
-                    rsids=result.handed,
-                )
-            except GwasError as exc:
-                result.effects_error = str(exc)
+        if handed:
+            _run_pass(spec_dir, lane, handed, mode=mode, declared_use=declared_use, result=result)
     result.notes.extend(_notes(result, gene=gene, trait=trait_id, max_p=max_p, dry_run=dry_run))
     return result
+
+
+def _run_pass(
+    spec_dir: Path,
+    lane: GwasCatalogLane,
+    handed: list[str],
+    *,
+    mode: str,
+    declared_use: str,
+    result: GwasDraftResult,
+) -> None:
+    """The `gwas` pass over `handed`, offline over the lane this run read; its outcome goes on `result`."""
+    try:
+        effects = enrich_gwas(
+            spec_dir,
+            mode=mode,
+            offline=True,
+            gwas_catalog_cache=lane.directory,
+            dataset=lane.dataset,
+            declared_use=declared_use,
+            rsids=handed,
+        )
+    except GwasError as exc:
+        result.effects_error = str(exc)
+        return
+    if effects.skipped_offline:
+        # Nobody was asked, which is a failure of this run, never a pass that found nothing.
+        result.effects_error = effects.skipped_reason or "the gwas pass asked nobody"
+        return
+    result.effects = effects
 
 
 def _notes(

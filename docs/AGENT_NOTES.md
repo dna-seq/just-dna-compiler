@@ -250,8 +250,9 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   modules shipped their own hand-built `resolution.csv`, so `resolution._verify` compared the author's
   convention against itself and agreed. `schema/tests/test_coordinate_convention.py` now pins the prose
   to what the minting code does with the number. Two more CPIC traps: `variantallele` carries values `HaplotypeRow.allele`
-  rejects, in **two different kinds** that must not be conflated — **IUPAC ambiguity codes** (`R`), an
-  uncertainty CPIC recorded and never expressible, and **deletion/repeat notations** (`DELTCT`,
+  rejects, in **two different kinds** that must not be conflated — **IUPAC ambiguity codes** (`R`), a
+  statement that either base fits, never a `HaplotypeRow.allele` and since 0.14 a row of
+  `haplotype_open_positions.csv` (RM669), and **deletion/repeat notations** (`DELTCT`,
   `AAAGGGGCG(2)`, 23 in CYP2D6), a grammar gap (RM5) a release could widen; `cpic.unusable_allele_reason`
   names which, and calling the second an ambiguity code was a false claim that survived until a real
   CYP2D6 draft. And activity scores are **inequality strings** (`"≥3.0"`), not numbers, so they don't drop
@@ -393,7 +394,7 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
     IDs (unasked extendability in the layer a human reads); a readable alias carrying its own sequence
     (two spellings of one allele for comparison and identity to resolve). Consequently 5-HTTLPR is
     authored as a plain **indel** (its sequence is known, so the standard says spell it) and CPIC's
-    IUPAC codes stay unexpressible. `<*>` is *not* one of the five — it is an observability claim.
+    IUPAC codes are no allele (since 0.14 an open position, RM669). `<*>` is *not* one of the five — it is an observability claim.
 
 - `@hosting-tri-state` — **Hosting is a THREE-valued question — `hosting_verdict`, not `genotype_fits` (RM31, shipped).** One
   indel has several valid spellings: ClinVar's `X:634689 CAG>C` and Ensembl's `X:634690 AGAG>AG` are the
@@ -1298,6 +1299,16 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   The corpus half of the guard exists because of these two: a static walk proves every *site* names a
   code, and only a run over every reference example proves every *message that arrives* still carries
   one.
+
+  **RM378 put the same on `errors`**, and the boundary bit there too: `compile_module` and `close_module`
+  return the pre-flight's errors, which pydantic has already made plain, so each passes the pre-flight's
+  `errors_summary` beside them. One shape was new. A helper's `ValueError` caught by a caller that adds
+  a table prefix (`validate_bins` under `_validate_table_kind`, the Catalog terms under `_check_scores`)
+  met refusals with different remediations, so the catch site could not name a code without reading the
+  words. The raiser names it (`findings.CodedRefusal`, still a `ValueError`) and the catch narrows to
+  it, so an unrelated `ValueError` is no longer filed as a table refusal. The walk in
+  `test_error_codes.py` seeds producers only from a call that IS the sentence: walking every call nested
+  in an f-string made each fragment helper (`_examples`, `_build_remedy`) a producer of "uncoded" text.
 
 - `@suppression-counts-the-overlay-not-the-effect` — **A record of a correction must be counted over
   the correction, never over what it removed (RM124 × RM131).** `suppress` was the one overlay
@@ -2224,7 +2235,7 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   check filter ordering while you are there: `skipped_unidentified` was counted *before* the `--gene`
   filter, so a "records the source could not identify" count was inflated by the whole database.
 
-- `@draft-allele-filter` — **A large star-allele gene is drafted with `draft --allele`, and the filter covers all three tables.**
+- `@draft-allele-filter` — **A large star-allele gene is drafted with `draft --allele`, and the filter covers all four tables (the open positions since 0.14, RM669).**
   Unfiltered CYP2D6 is 16,290 diplotype rows (73% `Indeterminate`); the author's real bound is the allele
   set their caller emits, and *n* alleles is *n(n+1)/2* pairs. Filtering `diplotypes.csv` alone would
   leave a module naming alleles `haplotypes.csv` never defines — the thing

@@ -305,7 +305,7 @@ def build_snapshot(out_dir: Path, *, source: Path | None = None) -> str:
         if source is None:
             attribution = attribution.replace("MM/DD/YY", now.strftime("%m/%d/%y"))
         notice = work / SNAPSHOT_LICENSE_FILENAME
-        notice.write_text(f"{terms.notice}\n{attribution}\n{terms.license_url}\n", encoding="utf-8")
+        notice.write_text(terms.license_file_text(attribution=attribution), encoding="utf-8")
         label = "gtex_v8"
         # `tested_set_check` and `tested_pairs_checked` ride along untyped: no reader branches on them.
         release = SnapshotRelease.model_validate(

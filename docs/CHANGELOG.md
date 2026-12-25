@@ -41,6 +41,20 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM266 reads RM669's open positions: the `open` kind is filled (a minor, for 0.14)
+
+`compilation.diplotype_ambiguities` now reads `haplotype_open_positions.csv`. A module with open
+positions gets `open` groups and their warning sentence under `diplotype_phase_ambiguous`, and the
+pairs naming an open haplotype leave `phase` and `identical`. `validate` and `compile` read the same
+filled rows, leaving out a refused row, so both publish the same sentences. An open row is placed on a
+haplotype's site when the two share an rsID or a coordinate, the rule `OpenSite.names` states, and the
+haplotype is found by RM669's keys (name case-folded, gene compared as a gene). A pre-flight whose open
+table did not load whole publishes no phase sentence, as it already did for `haplotypes.csv`.
+`table_checks.OpenSite` gains `ref`, the row's reference base, when stated or filled. A module without
+the table publishes what it did before. On CYP2D6 drafted offline from the CPIC snapshot, with its
+`resolution.csv` filled, the field lists 243 `identical`, 15 `phase` and 228 `open` groups (662 pairs),
+`open_complete` true; CYP2C19 lists 6 `open` groups.
+
 ## 2026-12-24 — RM685: a declined `enrich` run asks no human-only source (a minor, for 0.14)
 
 A module stating a non-human species and binding a PGS score had `enrich` ask the PGS Catalog for the score's terms and
@@ -165,7 +179,8 @@ only file carrying `association_id`), the ancestry TSV and the genomic contexts,
 reading of whether a variant lies inside a gene. The builder takes the newest folder that has the
 parquet; on 2026-12-24 that is 2026-11-19, since 2026-12-08 has none. The reader is
 `gwas_catalog.open_gwas_catalog`, and `enrich_gwas(rsids=…)` asks named rsIDs instead of the module's,
-for RM608's drafter.
+for RM608's drafter. EBI ships no licence file, so the lane carries a `LICENSE.txt` with its terms'
+notice, attribution and URL, pinned by `release.json`'s `license_sha256`.
 
 **Corrected derivation.** Both routes now sort a multi-trait association's `trait_efo_id` and `trait`
 by EFO id, the label kept with its id. This can move `gwas_effect_signature` for a table with
@@ -184,7 +199,10 @@ children. Haplotype and interaction associations, and associations with no rsID 
 and are counted. `--max-p` filters associations before variants are counted, and `--max-variants`
 (200) refuses with the count before anything is written. The `gwas` pass gains `rsids=`, an explicit
 subject list that reads no authored table, because a stub's placeholder makes the module-wide read
-refuse. The lane itself is RM607's; this build reads PROPOSAL_0_14_PT2 § 1's shape behind one seam.
+refuse. The lane is RM607's, read through RM607's reader only (`gwas_catalog`, which gains
+`read_rsid_contexts`, `read_association_links` and `read_trait_association_links`), and the pass runs
+offline over the same lane directory (`enrich_gwas(gwas_catalog_cache=…)`), so a drafted module's
+`gwas_effects.csv` holds the rows `gwas --offline` writes and the run makes no request.
 
 ## 2026-12-24 — RM555: a consumer can ask which gene's expression a variant moves, per tissue, or learn it was tested and moves none (a minor, for 0.14)
 
@@ -197,6 +215,39 @@ answering `untested`. The build reproduces GTEx's own `num_var` for every gene a
 and refuses otherwise. GTEx states no named licence: commercial use is unknown and warns, and the snapshot
 carries the required acknowledgement and the notice that v8 is not GTEx's most current data. The lane is
 not yet published; the whole build and the upload are the lead's, after the pm's sign-off.
+
+## 2026-12-24 — RM378: every error carries a code, and `errors_summary` counts them (a minor, for 0.14)
+
+`ValidationResult`, `CompilationResult` and `ClosureResult` gain `errors_summary`, `errors` counted by
+code: complete, or empty for a caller passing plain strings, never partial. Each error is a
+`findings.CodedError` naming a member of the new closed `vocab.VALID_ERROR_CODES`; a warning that
+`strict` raises to an error keeps its warning code. The messages are unchanged, and the three refusals
+published by phrase (S129, S213) carry the codes their tables name: `unresolved_positions`,
+`genome_build_disagreement`, `catalog_terms_missing`. Not in the manifest. The CLI prints
+`error codes: …` after the error lines. New: `CodedError`, `CodedRefusal`, `restate_error`,
+`error_code`, `classify_errors`, `RETIRED_ERROR_CODES`. The code table is
+[COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378): 65 codes after the pm's read. A contig some
+build names and the module's build lacks is `contig_not_in_build` whether authored or filled by
+`resolution.csv`, a scaffold only another build names included; a contig no build names is `row_rejected`. `species_without_genome_build` and
+`haplotype_position_defining_and_open` are published for the sites RM679 and RM669 add. The set is left
+out of INTEGRATION_0_14 § 1's table, since no manifest, spec or verification field binds it.
+
+## 2026-12-24 — RM669: a star allele can say "either base fits here" (a minor, for 0.14)
+
+A new optional authored table, `haplotype_open_positions.csv`, lists the positions a named haplotype leaves
+open: any base in `allowed`, or no call, fits there, and a base outside it still rules the haplotype out.
+CPIC writes such a position as an IUPAC code (CYP2C19 `*2` is `rs4244285 A` plus three positions written
+`R`). The drafter used to drop them, and a matcher then read each as the reference base. `draft --gene` now
+writes them, decoding the code into its plain bases: 53 positions in 21 haplotypes of five genes on the
+cached snapshot, two of them by position because CPIC gives no rsID. The compile fills their positions
+from `resolution.csv` like `haplotypes.csv`'s, and `reverse` gives the authored cells back.
+
+`allowed` holds plain bases only, stored sorted (`G,A` is `A,G`); a code letter is refused with the bases it
+stands for. The compiler refuses a position that is both defining and open for one haplotype, and warns,
+under the existing `star_allele_undefined`, about a haplotype given open positions that `haplotypes.csv`
+does not define. A draft withholds an open position the module already defines by one base, and says so.
+A module without the table is unchanged, and a consumer that does not read it keeps today's answer.
+`table_checks.open_positions(rows)` is the one accessor for the loaded rows.
 
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)
 

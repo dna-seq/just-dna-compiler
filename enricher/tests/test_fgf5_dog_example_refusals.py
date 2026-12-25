@@ -54,6 +54,7 @@ def _required_arguments(spec: Path, name: str) -> dict[str, object]:
     values: dict[str, object] = {
         "gene": "FGF5",
         "genes": ["FGF5"],
+        "studies": ["GCST90448601"],
         "snapshot": spec,
         "reference": None,
         "variants": [],

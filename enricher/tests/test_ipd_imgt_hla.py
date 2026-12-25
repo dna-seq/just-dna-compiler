@@ -278,6 +278,11 @@ def test_assignment_reads_haplotype_names_and_locates_each_finding(
         expected_locations["B*01:99"] = ["diplotypes.csv row 5"]
     if table == "all":
         shutil.copyfile(EXAMPLE / "allele_function.csv", spec / "allele_function.csv")
+        # RM669's open positions name a haplotype too, so the roster below reaches them.
+        (spec / "haplotype_open_positions.csv").write_text(
+            f'gene,haplotype_name,rsid,allowed\nHLA-B,{missing},rs1800562,"A,G"\n'
+        )
+        expected_locations["B" + missing].append("haplotype_open_positions.csv row 2")
         assigned.update(gene[4:] + name for gene, name in known.items())
 
     enrich(spec, offline=True)

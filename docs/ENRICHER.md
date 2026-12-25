@@ -601,10 +601,10 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `gene_validity` | RM24: curated gene–disease assertions → `gene_validity.csv` (ClinGen expert panels, GenCC's aggregate; both CC0) | `httpx`, format |
 | `assertions` | RM25: `resolution.csv` + the ClinVar snapshot → `clinical_assertions.csv` (the call **and** the review tier) | `duckdb` via `clinvar`, format |
 | `gwas` | RM90: the GWAS Catalog REST API (v2 since RM354), or under `--offline` the `gwas_catalog` lane (RM607) → `gwas_effects.csv` (published effect sizes **with their units**). Fills no `weight` | `httpx`, `gwas_catalog`, format |
-| `gwas_catalog` | **0.14** (RM607): the `gwas_catalog` lane's reader. `open_gwas_catalog` (no lane, a lane, or `GwasCatalogLaneError` for one that cannot answer), `read_associations` by linked rsID, `read_gene_contexts` by gene. Never fetches | `duckdb`, `locations`, `lane_io` |
+| `gwas_catalog` | **0.14** (RM607): the `gwas_catalog` lane's reader. `open_gwas_catalog` (no lane, a lane, or `GwasCatalogLaneError` for one that cannot answer), `read_associations` by linked rsID, `read_gene_contexts` by gene; for RM608's drafter `read_rsid_contexts` by rsID and `read_association_links` / `read_trait_association_links`, every link row of the associations an rsID or a trait matches. Never fetches | `duckdb`, `locations`, `lane_io` |
 | `gwas_catalog_build` | **0.14** (RM607): builds the lane from the newest EBI release folder holding the experimental parquet (`discover_release`), a pinned one, or a local folder; the `gwas-catalog-build` command (`cli.pass_commands.gwas_catalog_build_`) | `httpx`, `polars`, `gwas_catalog` |
 | `gwas_sumstats` | **0.14** (RM609): each named study's harmonised summary statistics → `gwas_summary_stats.csv`, null results included. Range reads through the study's tabix index, or a capped stream; matched by GRCh38 position from `resolution.csv`; one licence row per study from its live record | `httpx`, `tenacity`, `gwas`, format |
-| `gwas_draft` | **0.14** (RM608): start a module from a gene or a trait — `variants.csv` **stubs** drawn from the `gwas_catalog` lane, then the `gwas` pass over their rsIDs. Writes no effect row itself | `duckdb`, `gwas`, `drafting`, compiler `draft` |
+| `gwas_draft` | **0.14** (RM608): start a module from a gene or a trait — `variants.csv` **stubs** drawn from the `gwas_catalog` lane through `gwas_catalog`'s reader, then the `gwas` pass, offline over the same lane, for their rsIDs. Writes no effect row itself | `gwas_catalog`, `gwas`, `drafting`, compiler `draft` |
 | `expression` | RM194/RM200: the Atlas `ListDenseVariantScores` RNA_SEQ interval → `expression_effects.csv` (per-gene direction, **with the distance beside it**). Non-commercial, so an undeclared run writes nothing | `atlas_client`, `gene_spans`, format |
 | `ensembl_species` | **0.14** (RM683): Ensembl REST per species — the served assembly, an rsID's record and an indel's anchor base, for an animal module's own assembly only. `EnsemblSpeciesClient`, `ENSEMBL_SPECIES`, `SpeciesLink`, `SpeciesPlacement`, `ServedAssembly` | `httpx`, `tenacity`, `ensembl` helpers, format `ASSEMBLIES` |
 | `ld_pairs` | **0.8** (RM331): Ensembl REST pairwise LD → `ld_pairs.csv`, r² between each study's `proxy_rsid` and its lead in the study's one superpopulation. Online only | `httpx`, `tenacity`, format |
@@ -8018,9 +8018,19 @@ separate step.
   precedence. Appending leaves older rows and their keys alone, so replace those rows with a
   fresh draft to pick up the base.
 - **CPIC `variantallele` carries two shapes that are not plain bases, and they are different
-  findings.** IUPAC ambiguity codes (`R` at CYP2C19 `*2`, `Y` at `*4`) are an *uncertainty CPIC
-  recorded* — expanding `R` would invent two defining variants where CPIC recorded one — and will never
-  be expressible; they are skipped and reported by the client. Deletion/insertion and repeat notations
+  findings.** IUPAC ambiguity codes (`R` at CYP2C19 `*2`, `Y` at `*4`) say that either base fits the
+  allele there. Expanding `R` would invent two defining variants where CPIC recorded one, so no
+  `haplotypes.csv` row can hold one. **Since 0.14 (RM669) the drafter writes each as a row of
+  `haplotype_open_positions.csv`**, the code decoded into its plain bases (`alleles.IUPAC_BASES`), with the
+  same name decision, identification guard and reference base (`ref` from the allele stating every site)
+  as a defining row; the client classifies it and no longer reports it as skipped. 53 positions in 21
+  haplotypes of five genes on the 2026-12-24 snapshot, two of them (CYP2D6 `*4`) by position, having no
+  rsID. `--allele` filters them with the defining rows. An open position the module's `haplotypes.csv`
+  already defines by one base for the same haplotype is **withheld and named** ("open position(s)
+  withheld"), since the compiler refuses a position both defining and open and the drafter never rewrites
+  an authored row. It asks the compiler's own rule (`table_checks.open_position_conflict`) of the defining
+  rows as the compile sees them, an rsID-only row first given its place from the module's `resolution.csv`
+  by the compiler's positional fill (on rows loaded for the question, never written back); one with neither an rsID nor a locus is named too ("open position(s) not drafted"). Deletion/insertion and repeat notations
   (`DELTCT`, `INSCGGG`, `AAAGGGGCG(2)`, UGT1A1's `TA(8)`) are **spelled by the drafter since 0.8
   (RM253)**, as the VCF-anchored, left-normalized indel every measured caller writes: UGT1A1 `*28` is
   `2:233760233 C>CAT`, `*36` is `CAT>C`, `*37` is `C>CATAT`, and the reference count (`*1`'s `TA(7)`) is
@@ -8784,7 +8794,7 @@ directly to compose passes, inject clients, or run in-process.
 | `mitomap build` / `miss` / `publish` | `mitomap_build.download_mitomap_dump` + `build_snapshot` / `mitomap_miss_build.build_miss_snapshot` (+ `stale_parents`) / `upload.publish_reference_snapshot` |
 | `draft-model-terms` | `prs_supplement_draft.draft_model_terms` |
 | `draft-repeats` | `strchive_draft.draft_repeat_loci` |
-| `draft-gwas` | `gwas_draft.draft_from_gwas` → `gwas.enrich_gwas(rsids=…)`; the callback is `cli.gwas_commands.draft_gwas_` |
+| `draft-gwas` | `gwas_draft.draft_from_gwas` (reading `gwas_catalog.open_gwas_catalog`'s lane) → `gwas.enrich_gwas(offline=True, gwas_catalog_cache=…, rsids=…)`; the callback is `cli.gwas_commands.draft_gwas_` |
 | `strchive build` | `strchive_build.build_strchive_snapshot` → `strchive.load_strchive_catalogue` |
 | `clinpgx build` / `clinpgx check` | `clinpgx_build.download_clinpgx_zip` + `build_snapshot` / `clinpgx.enrich_clinpgx` |
 | `clinpgx build-labels` / `check-labels` | `drug_labels_build.download_drug_labels_zip` + `build_drug_label_snapshot` / `drug_labels.check_drug_labels` |
@@ -9183,6 +9193,10 @@ offline run at 2026-11-19, and an association the older release lacks is never r
 and sorted, each its own `variant_key`. An empty list asks nothing and never falls back to the module;
 a value that is not an rsID raises `GwasError` before anything is read. RM608's drafter hands it the
 rsIDs it stubbed, since a placeholder `variants.csv` row makes the module-wide read refuse.
+`enrich_gwas(gwas_catalog_cache=…)` names the lane an offline run reads, ahead of
+`$JUST_DNA_GWAS_CATALOG_CACHE` and the cache base; the drafter passes the directory it read, so its
+`--lane` reaches the pass. Without `offline`, or beside an injected `client`, it raises `GwasError`,
+since the run would never see it.
 
 ```bash
 just-dna-enricher cache rebuild --only gwas_catalog --out caches   # or: cache pull --only gwas_catalog
@@ -9205,7 +9219,11 @@ other way refuses the build rather than falling back to an older release. `--rel
 download goes through `gwas_catalog_build.download_gwas_catalog_file` (`.part`, retried on transport).
 `GwasCatalogBuildError` is every failure to find, fetch or read a release, its subclass
 `GwasCatalogRetired` a 410. `release.json` records `source_release`, `dataset`
-(`gwas_catalog_<date>`), each input's URL (downloads only) and digest, and `row_counts` per payload file.
+(`gwas_catalog_<date>`), each input's URL (downloads only) and digest, `row_counts` per payload file,
+and `license_sha256`, the digest of the `LICENSE.txt` beside `data/`. EBI ships no licence file, so the
+builder writes one from `GWAS_CATALOG_TERMS`: its notice, attribution and terms URL, one per line
+(`SourceTerms.license_file_text`, the renderer the GTEx builder uses too, which refuses terms with
+nothing to say rather than write a blank file).
 
 The lane holds, under `data/` (`locations.GWAS_CATALOG_ASSOCIATIONS_FILE`,
 `locations.GWAS_CATALOG_CONTEXTS_FILE`):
@@ -9231,7 +9249,13 @@ The public reader is `gwas_catalog`: `open_gwas_catalog(reference=None)` returns
 `None` when no lane is on this machine, or raises `GwasCatalogLaneError` when one cannot answer;
 `read_associations(lane, rsids)` gives each asked rsID's associations in v2's shape (an rsID absent from
 the mapping has none at that release); `read_gene_contexts(lane, genes)` gives `GenomicContext` rows for
-genes compared case-insensitively. `GWAS_CATALOG_LANE`, `ASSOCIATIONS_SCHEMA`, `LINKED_RSID_COLUMN`
+genes compared case-insensitively, and `read_rsid_contexts(lane, rsids)` the same rows by rsID.
+`read_association_links(lane, rsids)` and `read_trait_association_links(lane, trait)` answer per
+**association** rather than per asked rsID (RM608): every link row of each association an rsID links
+or that names the ontology id exactly (`key_curie` equality, no hierarchy), the SNPs nobody asked
+about and the bare-position links (null `linked_rsid`) included, so a reader can tell a haplotype from
+one variant's claim. Both order by `association_id`, then `linked_rsid` with nulls last, and raise
+`GwasCatalogLaneError` on a failed read. `GWAS_CATALOG_LANE`, `ASSOCIATIONS_SCHEMA`, `LINKED_RSID_COLUMN`
 and `ANCESTRAL_GROUPS_COLUMN` name the rest. `resolve_gwas_catalog_reference` and
 `default_gwas_catalog_cache_dir` locate the lane through `GWAS_CATALOG_CACHE_VAR` and
 `GWAS_CATALOG_SUBDIR`; `cache rebuild --only gwas_catalog --publish` targets
@@ -9399,8 +9423,8 @@ just-dna-enricher draft-gwas spec/ --trait EFO_0004611 --max-p 5e-8 --max-varian
 ```
 
 `gwas_draft.draft_from_gwas` reads the offline `gwas_catalog` lane only (PROPOSAL_0_14_PT2 § 2), appends
-one `variants.csv` **stub** per rsID it draws, and then calls `gwas.enrich_gwas(spec, rsids=…)` with
-those rsIDs. **`gwas_effects.csv` keeps one writer**, the pass, so a drafted module and one enriched
+one `variants.csv` **stub** per rsID it draws, and then calls
+`gwas.enrich_gwas(spec, offline=True, gwas_catalog_cache=<the lane it read>, rsids=…)` with those rsIDs. **`gwas_effects.csv` keeps one writer**, the pass, so a drafted module and one enriched
 later hold the same rows. The pass needs the explicit list: a stub holds the template placeholder in
 `genotype`, and the module-wide subject read refuses a module carrying one (`variants.csv is invalid`).
 With `rsids` the pass reads no authored table, each rsID is its own `variant_key`, and an empty list
@@ -9444,14 +9468,19 @@ already-present ones included, so a pass that failed after the stubs were commit
 pass's `GwasResult`; `GwasDraftResult.added` and `GwasDraftResult.already_present` count the stub outcomes. A dry run writes nothing and
 runs no pass.
 
-**The lane seam.** `gwas_draft.open_gwas_lane(reference)` resolves the lane (`--lane`,
-`$JUST_DNA_GWAS_CATALOG_CACHE`, then `<base>/gwas_catalog`) and returns a `GwasLane`: `GwasLane.release`,
-`GwasLane.gene_contexts`, `GwasLane.rsid_contexts` (each a list of `GeneContext`),
-`GwasLane.associations_for_rsids` and `GwasLane.associations_for_trait` (each a list of
-`LaneAssociation`), and `GwasLane.pass_client`, a `gwas.GwasClient` over the same release. No lane on the
-machine is nobody-asked and raises; a lane without `genomic-contexts.parquet` cannot answer and raises.
-RM607 builds the lane on its own branch; the reader here follows PT2 § 1's files and columns until the
-seam is pointed at RM607's reader.
+**One reader of the lane.** The draft opens RM607's lane with `gwas_catalog.open_gwas_catalog`
+(`--lane`, `$JUST_DNA_GWAS_CATALOG_CACHE`, then `<base>/gwas_catalog`) and reads it only through that
+module: `read_gene_contexts` for `--gene`, `read_rsid_contexts` for a trait stub's gene,
+`read_association_links` and `read_trait_association_links` for the associations it weighs. No lane on
+the machine is nobody-asked and raises `GwasDraftError` (a `--lane` directory holding no lane is named in
+the refusal); a lane the reader refuses (no or a contradictory
+`release.json`, a missing file or column, a row count other than the record's) raises `GwasDraftError`
+with the reader's reason, and no file moves. Every read precedes the first write. The pass then reads
+the same directory under `offline`, so a drafted module's `gwas_effects.csv` is the one `gwas --offline`
+writes for those rsIDs, and the run reports zero requests. The pass reads after the stubs commit: one
+that raises, or skips because the lane could not answer it, is `effects_error` and exit 1, and the next
+run hands the same rsIDs again. The draft has no `--offline` of its own, since it never asks the live
+Catalog, and a run never mixes the lane with the REST API (§ 1).
 
 ## LitVar2 / PubTator3 — literature coverage, and the tier that answered (`litvar.py`, online) — RM167
 

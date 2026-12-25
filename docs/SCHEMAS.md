@@ -42,7 +42,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `snapshot` | The reference-snapshot layout (`data/`, sidecars, `LICENSE.txt`, `release.json`), the `SnapshotRelease` record, `read_release`/`write_release` and the content parser `parse_release` (0.9), the write order (`begin_snapshot_write`/`begin_block_write`, RM369), the block reader `release_block` (0.12) and the payload predicate (0.8, RM303) | `layout` |
 | `base` | `AuthoredModel` + `derive_variant_key` | `vocab`, `vrs` |
 | `manifest` | The `manifest.json` contract | `identity`, `vocab` |
-| `findings` | `CodedWarning` — a `str` subclass carrying the code its emission site named, and the carried/actionable split (0.7, RM131) | `vocab` |
+| `findings` | `CodedWarning` — a `str` subclass carrying the code its emission site named, and the carried/actionable split (0.7, RM131). Its error-channel twin `CodedError` over `VALID_ERROR_CODES` (`CodedError.restated` for a reformat), with `CodedRefusal` (a `ValueError` carrying one), `restate_error`, `error_code` and `classify_errors`, the `errors_summary` derivation (0.14, RM378) | `vocab` |
 | `release_records` | What each release changed about compiled output + `needs_recompile` + the recomputation roster (0.7, RM126) | `base`, `identity`, `vocab` |
 | `resolution` | `ResolutionRow` (the 0.5 resolution table) | `spelling`, `vocab`, `vrs` |
 | `frequency` | `FrequencyRow` (the 0.5 allele-frequency table) | `spelling`, `vocab`, `vrs` |
@@ -159,6 +159,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
 | `repeat_alleles.csv` | `binning.RepeatAlleleRow` | repeat-count bins (VNTR/STR, HTT CAG) |
 | `heteroplasmy.csv` | `binning.HeteroplasmyRow` | mtDNA allele-fraction bins |
 | `haplotypes.csv` | `pgx.HaplotypeRow` | variant↔star-allele junction |
+| `haplotype_open_positions.csv` | `pgx.HaplotypeOpenPositionRow` | positions a star allele leaves open: any of two or more plain bases fits (0.14, RM669) — see [§ open positions](#open-positions-of-a-star-allele-014-rm669) |
 | `allele_function.csv` | `pgx.AlleleFunctionRow` | star-allele function status |
 | `diplotypes.csv` | `pgx.DiplotypeRow` | canonicalized diplotype pair → phenotype |
 | `pharm_variants.csv` | `pgx.PharmVariantRow` | single-variant drug response (PharmGKB) |
@@ -325,6 +326,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
   | `VALID_WARNING_CODES` | 113 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_ERROR_CODES` | closed | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -528,8 +530,9 @@ is real, and break P3 for a module that already carries an odd cell.
 arbitrary named IDs: it is what VCF offers and it is unasked extendability in the one layer a human
 reads, so it stays gated behind a real consumer report. No readable alias carrying its own sequence
 either — it would create two spellings of one allele that the comparison and identity paths would both
-have to resolve. CPIC's IUPAC codes (`R`) and its `DELTCT`/`AAAGGGGCG(2)` notations stay unexpressible;
-they are not VCF symbolic alleles. And `<*>` is **not** one of the five — it makes an *observability*
+have to resolve. CPIC's IUPAC codes (`R`) and its `DELTCT`/`AAAGGGGCG(2)` notations are
+not VCF symbolic alleles and never an `allele` here: a code is an open position since 0.14 (RM669, a row
+of `haplotype_open_positions.csv`), and a notation is spelled as a plain indel by the drafter (RM253). And `<*>` is **not** one of the five — it makes an *observability*
 claim rather than naming a variant, which is a different axis.
 
 **That different axis is `*`, and it is a `genotype` member since 0.6 (RM59).** VCF's *"allele missing
@@ -959,6 +962,50 @@ grammar as `StudyRow.pmid`, a separate axis from `evidence_level` because one po
 and the other grades it, with its **`doi?`** (0.8, RM336) under the pmid/doi pair rule).
 `HaplotypeRow` and `PharmVariantRow` also carry a **compiler-filled `alts`** since 0.6 — parquet-only,
 never authored, outside the key; see *Stamped identity on the positional tables* above.
+
+#### Open positions of a star allele (0.14, RM669)
+
+`HaplotypeOpenPositionRow` (`haplotype_open_positions.csv`) is the second half of a haplotype's
+definition: a position where any base in `allowed`, or no call, fits the named haplotype. A base outside
+`allowed` still rules the haplotype out. CPIC writes an IUPAC code there (`R` at three of CYP2C19 `*2`'s
+positions, 53 positions in 21 haplotypes of five genes in the 2026-12-24 snapshot), which
+`HaplotypeRow.allele` cannot hold. Before 0.14 the CPIC drafter dropped those positions, and a matcher
+read each as the reference base, the one convention it has for a site a haplotype does not list.
+
+- **Columns.** `haplotype_name` (required, the haplotype-name rule), `gene?` (as on `haplotypes.csv`),
+  `rsid?` or `chrom?` with `start?` (one of the two, `REQUIRED_ANY_OF`), `ref?`, and `allowed`
+  (required): plain bases separated by `pgx.ALLOWED_SEP` (`,`), at least two distinct, stored
+  upper-cased and sorted, so `G,A` and `a, g` are the cell `A,G` (D5). A code letter is refused, naming
+  the bases it stands for (`alleles.IUPAC_BASES`, the code → bases map the drafter decodes with too);
+  anything else that is not one base is refused. Like `HaplotypeRow` it carries the stamped
+  `variant_key`, `authored_ident` and the compiler-filled `alts`, so a position is filled from
+  `resolution.csv` and `reverse` gives the authored cells back. Every field is `since 0.14.0`.
+- **Key.** `(haplotype_name, variant_key)`, with `gene` telling two rows apart only when both state it
+  (RM356's rule). One row per position: two rows giving one position two base sets are two answers to
+  one question. The key compares canonically (`keys.row_key`), as every table new since 0.8 does.
+- **Refused across tables:** a position both defining (`haplotypes.csv`) and open for one haplotype, a
+  shared rsID or coordinate where the defining row is a single-base event (an indel anchored there, or a
+  symbolic allele, is another `variant_key` and no conflict). Asked by `validate` (and so by `compile`,
+  through its pre-flight) after the positional fill, so an rsID-only row and a coordinate-only row at one
+  place meet.
+- **Warned:** a haplotype given open positions that `haplotypes.csv` does not define, under the existing
+  code `star_allele_undefined`, and only when `haplotypes.csv` has rows, the existing check's rule.
+- **The matcher's rule**, which is the consumer's to apply (just-dna-lite): at a listed position the
+  haplotype accepts any base in `allowed`, or no call. A reader that does not read the table keeps
+  today's answer (the reference base at an unlisted site), never a worse one: no old cell changes.
+- **Reading it.** `just_dna_compiler.compiler.table_checks.open_positions(rows)` is the one accessor:
+  `(gene, name)` (the `HaplotypeKey` type, the gene through `keys.key_compared` and `None` for a row
+  stating none, which reaches that name in every gene and which the caller lays over each gene's list; the
+  name through `keys.key_text`, so case-folded) → a list of `table_checks.OpenSite`, one per position:
+  `keys` (the row's `table_checks.site_keys(row)`, its rsID and its folded contig with `start`, each when
+  stated), `allowed` (a frozenset of `keys.KeyAllele`) and `ref` (the row's reference base as a `KeyAllele`,
+  stated or filled, else `None`; not part of `keys`). A reader comparing definitions (RM266) iterates
+  the list to count positions and asks `OpenSite.names(defining_row)` to find the one a defining row names,
+  under whichever half the two share. `table_checks.open_position_conflict(opened, defining)` is the
+  refusal's rule, which the CPIC drafter asks too.
+- **Why a table and not a widened `allele`.** A 0.13 reader compares `HaplotypeRow.allele` literally,
+  so a code there would stop it calling the haplotype for everyone; a boolean "open" column beside a
+  code fails the same way. A new table is the one shape an old reader never meets.
 
 **`requires_callable?` on `HaplotypeRow` and `PharmVariantRow` (0.7, RM70)** — the tri-state bool
 `VariantRow` has carried since 0.4, on the two PGx tables that **name a locus**, so the claim is about

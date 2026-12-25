@@ -11,6 +11,7 @@ from just_dna_format.base import derive_variant_key
 _SURF1 = Path(__file__).parent / "fixtures/s182/resolution.csv"
 _TABLES = {
     "haplotypes.csv": "rsid,gene,haplotype_name,allele\n{rsid},SURF1,*2,{alts}\n",
+    "haplotype_open_positions.csv": 'rsid,gene,haplotype_name,allowed\n{rsid},SURF1,*2,"{ref},{alts}"\n',
     "pharm_variants.csv": "rsid,gene,drug,conclusion\n{rsid},SURF1,simvastatin,c\n",
     "model_terms.csv": "rsid,model,effect_allele,coefficient\n{rsid},score,{alts},1\n",
     "heteroplasmy.csv": "rsid,gene,reference_sequence,measure_min,measure_max,conclusion\n{rsid},SURF1,NC_012920.1,0,1,c\n",

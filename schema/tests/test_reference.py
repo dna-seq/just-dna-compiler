@@ -313,6 +313,7 @@ def test_required_any_of_agrees_with_each_models_own_validator() -> None:
         "VariantRow": {"genotype": "A/G", "state": "risk", "conclusion": "c"},
         "StudyRow": {"pmid": "12345678"},
         "HaplotypeRow": {"haplotype_name": "*4", "allele": "A"},
+        "HaplotypeOpenPositionRow": {"haplotype_name": "*4", "allowed": "A,G"},
         "ModelTermRow": {"model": "local", "coefficient": 0.5},
         "PharmVariantRow": {"drug": "warfarin", "conclusion": "c"},
         # The meta-table's groups are its statement columns rather than identity ones (0.8): a row

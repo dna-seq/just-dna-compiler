@@ -88,6 +88,12 @@ leaves the taxon unknown. Withhold a species-specific match in that case.
 | `VALID_DIPLOTYPE_AMBIGUITY_KINDS` (field binding `diplotype_ambiguity_kind`, RM266) | `identical` |
 | `VALID_DIPLOTYPE_AMBIGUITY_KINDS` (field binding `diplotype_ambiguity_kind`, RM266) | `open` |
 
+`VALID_ERROR_CODES` (RM378) is a new closed set left out of this table, by the pm's ruling (2026-12-24): no
+manifest, spec or verification field binds it, since `errors_summary` is a compiler result field and a
+refused compile writes no manifest; its members are in [COMPILER.md § Error
+codes](COMPILER.md#error-codes-014-rm378), and a host that validates `errors_summary` keys reads the set
+from the format it pins.
+
 Upgrade format before reading new specs or warnings. Older `MetaRow` readers forbid
 unknown fields and refuse `rule_set`, `rule_rank`, `otherwise`, `min_count`, `phase` and
 `call_floor`. For RM653 part 2, read `call_floor` in `meta.parquet` only if the column
@@ -115,6 +121,32 @@ answers. The [schema reference](SCHEMAS.md#ordered-and-counted-rules-014) gives 
 Every manifest the 0.14 compiler writes includes `gwas_summary_stats`. Its value is `null` when
 the module has no such table. The 0.13.0 reader ignores the key because `ModuleManifest` allows
 extra keys. For a module without the table, RM609 changes neither the parquets nor `content_signature`.
+
+### New authored table: open positions of a star allele (RM669)
+
+| Table | Compiled file | Consumer action |
+| --- | --- | --- |
+| `haplotype_open_positions.csv` (`pgx.HaplotypeOpenPositionRow`) | `haplotype_open_positions.parquet` | Include the file in storage and integrity checks when present. A star-allele matcher reads it beside `haplotypes.parquet` (below). |
+
+**The matcher's half.** A row says that at one position the named haplotype accepts any base in `allowed`,
+or no call. A base outside `allowed` still rules the haplotype out. CPIC writes these positions as IUPAC
+codes (53 positions in 21 haplotypes of five genes; CYP2C19 `*2` is open at rs12769205, rs58973490 and
+rs3758581), and until 0.14 the drafter dropped them, so a matcher read each as the reference base. Match a
+position as `haplotypes.parquet`'s rows are matched: by rsID, or by `chrom` and `start` (filled from
+`resolution.csv` where the author gave an rsID only). `allowed` is plain bases, comma-separated, sorted; it never holds a code letter.
+
+**A consumer that does not read the table keeps today's answer**, never a worse one: no cell of
+`haplotypes.csv` changes, and a position is never both defining and open for one haplotype (the compiler
+refuses that). A module without the table is unchanged: the same parquets and both digests.
+
+**Older readers.** No closed vocabulary gains a member, and the undefined-haplotype warning reuses
+`star_allele_undefined`. A 0.13 compiler ignores the file (an unknown file in a spec directory is
+tolerated) and compiles the module without it, which is today's answer. A 0.13 reader of a 0.14 artifact
+sees one more parquet in `artifact.files`. `TABLE_KINDS`, `LEAD_PARQUETS`, `ARTIFACT_PARQUETS`,
+`DRAFTABLE` and `MODULE_LOCUS_TABLES` each gain the table, so a directory carrying only it now counts as a
+module by `LEAD_PARQUETS`, the rule `model_terms.csv` already follows. The CPIC drafter writes it, so a
+re-draft of a CPIC module adds the file: a mirror keeping its own copy of the authored file names (S35) must
+add it.
 
 ### New members of sets that only the enricher holds
 
@@ -180,7 +212,12 @@ A program that branches on one of these meets a value it did not know. No manife
 | `VerificationRecord.missing_ref_count` (RM592) | format | Located rows stating no reference base. All missing gives the count beside `nothing_to_check`. Older records and unrequested checks give `None`. |
 | `verification.ran(..., missing_ref_count=...)`, `verification.skipped(..., missing_ref_count=...)` (RM592) | enricher | Pass the count from `RefCheck` only for `reference_allele`. |
 
+| `pgx.HaplotypeOpenPositionRow`, `pgx.ALLOWED_SEP` (RM669) | format | One position a haplotype leaves open, and the separator of its `allowed` bases. See the table above. |
+| `alleles.IUPAC_BASES` (RM669) | format | The plain bases each IUPAC code stands for. Its keys are `IUPAC_AMBIGUITY_CODES`. |
+| `table_checks.open_positions(rows)`, `table_checks.OpenSite` (`keys`, `allowed`, `ref`, `names(row)`), `table_checks.site_keys(row)`, `table_checks.open_position_conflict(opened, defining)`, `table_checks.HaplotypeKey` (RM669) | compiler | The one accessor for loaded open positions: `(gene, name)` → one `OpenSite` per position, its `keys` (`site_keys`: the rsID and the folded contig with `start`, each when stated) and its `allowed` bases as `keys.KeyAllele`. `OpenSite.names(row)` says whether a defining row names that position, by either half. The name is case-folded (`keys.key_text`). A row stating no gene sits under `None` and applies to that name in every gene; laying it over a gene's list is the caller's step. `open_position_conflict` is the compiler's refusal rule, which the CPIC drafter asks too. |
 | `cpic.recommendation_score(row, gene)` (RM642) | enricher | The requested gene's activity score as trimmed text, or `None` for a missing or blank entry. |
+| `ValidationResult.errors_summary`, `CompilationResult.errors_summary`, `ClosureResult.errors_summary` (RM378) | compiler | `errors` counted by code, summing to `len(errors)`, or empty for plain strings. Keys come from `VALID_ERROR_CODES`, or from `VALID_WARNING_CODES` for a warning `strict` raised to an error. Not in the manifest. |
+| `findings.CodedError`, `findings.CodedRefusal`, `findings.restate_error`, `findings.error_code`, `findings.classify_errors`, `vocab.VALID_ERROR_CODES`, `vocab.RETIRED_ERROR_CODES` (RM378) | format | A coded error sentence (a `str`), a `ValueError` carrying one, the restating route, the code of either kind of coded sentence, and the summary derivation. The table is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378). `pgs.scoring_digest` and `binning.validate_bins` now raise `CodedRefusal`, still a `ValueError`. |
 
 | `ExpressionError.result` (RM665) | enricher | When a plan or query lacks an Atlas client, read the interval, cost estimates and warnings from this `ExpressionResult`. `planned` stays false. Other errors leave `result` at `None`. |
 
@@ -248,10 +285,8 @@ A program that branches on one of these meets a value it did not know. No manife
 | `gwas_catalog.open_gwas_catalog`, `GwasCatalogLane`, `GwasCatalogLaneError`, `read_associations`, `read_gene_contexts`, `GenomicContext` (RM607) | enricher | The lane's reader. `None` is no lane; the error is a lane that cannot answer, never an empty answer. `GWAS_CATALOG_LANE`, `ASSOCIATION_COLUMNS`, `ASSOCIATIONS_SCHEMA`, `LINKED_RSID_COLUMN`, `ANCESTRAL_GROUPS_COLUMN`, `CONTEXT_COLUMNS` name the columns. |
 | `gwas_catalog_build.build_snapshot`, `discover_release`, `download_gwas_catalog_file`, `GWAS_CATALOG_RELEASES_URL`, `GwasCatalogBuildError`, `GwasCatalogRetired`; `gwas-catalog-build` (RM607) | enricher | Build the lane from the newest release folder holding the experimental parquet, a pinned one (`--release`), or a local folder (`--source`). |
 | `GwasResult.skipped_reason` (RM607) | enricher | Why an offline run asked nobody: no lane, or one that cannot answer. `None` when `skipped_offline` is false. |
-| `enrich_gwas(rsids=…)` (RM608) | enricher | Ask the named rsIDs instead of the module's subjects; an empty list asks nothing. |
-
 | `draft-gwas`, `gwas_draft.draft_from_gwas`, `GwasDraftResult`, `GwasDraftError`, `DEFAULT_MAX_VARIANTS` (RM608) | enricher | Start a module from `--gene` or `--trait` off the `gwas_catalog` lane: `variants.csv` stubs (`rsid`, `gene`, placeholders in `genotype`, `state`, `conclusion`), then the `gwas` pass over their rsIDs. Over `--max-variants` (200) it raises with the count and writes nothing. `GwasDraftResult.drawn` names the reading behind each rsID (`READING_INSIDE`, `READING_FLANK`, `READING_TRAIT`); `effects_error` is a pass failure after the stubs committed. |
-| `gwas_draft.open_gwas_lane`, `GwasLane`, `GeneContext`, `LaneAssociation` (RM608) | enricher | The lane seam: release, gene and rsID context rows, associations by rsID or exact trait id, and `GwasLane.pass_client`, a `GwasClient` over the same release. |
+| `gwas_catalog.read_rsid_contexts`, `read_association_links`, `read_trait_association_links`; `enrich_gwas(gwas_catalog_cache=…)` (RM608) | enricher | The drafter reads RM607's lane through these and nothing else: contexts by rsID, and every link row (bare-position links included) of each association an rsID links or that names an ontology id exactly. `gwas_catalog_cache` names the lane an offline pass reads, so `draft-gwas --lane` reaches it; online or beside an injected client it raises `GwasError`. |
 | `enrich_gwas(rsids=…)` (RM608) | enricher | Ask for exactly these rsIDs and read no authored table, so a module holding stubs can be enriched. Each rsID is its own `variant_key`; an empty list asks for nothing; a value that is not an rsID raises `GwasError`. Omitted, the pass reads the module as before. |
 | `DRAFT_PROVIDERS["gwas_catalog"]` (RM608) | enricher | A `variants.csv` provider matched on `rsid` alone. A registry walk over `variants.csv` providers now meets one that never states `state`. |
 
@@ -307,6 +342,14 @@ With no explicit use from `--use` or `declared_use`, both Atlas passes now read 
 back to `annotation`, so the check can refine on a recorded non-commercial use (RM672).
 
 ### CPIC re-drafts (RM625)
+
+**RM669.** A CPIC draft now writes `haplotype_open_positions.csv` where it used to report "N defining
+allele(s) skipped — CPIC records an IUPAC ambiguity code". That warning is gone; the rows are in the new
+table, and `--allele` filters it with the other three. Re-drafting a module drafted before 0.14 appends the
+open positions and changes no existing row. Where a curated `haplotypes.csv` already defines the haplotype by one
+base at such a position (the `cyp2c19_star_alleles` example's `*2` holds rs12769205 and rs3758581 as `G`),
+the draft withholds that open row and names it ("open position(s) withheld"), since the compiler refuses a
+position both defining and open: delete the concrete row and re-draft to take CPIC's statement.
 
 Re-running `draft --gene G6PD` or `draft --gene CFTR` can append allele functions, defining
 variants and diplotypes for plain names. Match on the spelling without whitespace, including
@@ -397,6 +440,13 @@ after the edit. A human module published before 0.14 already reads as human and 
 
 Modules published before 0.14 read as human whatever their build. Human modules need no edit.
 If an author adds `species` to a closed module, ask them to run `close` again after the edit.
+
+A host grading a spec can key on `errors_summary` instead of an error's wording (RM378, S129, S213). The
+three published phrases keep working and carry `unresolved_positions`, `genome_build_disagreement` and
+`catalog_terms_missing`. A host validating the keys reads `VALID_ERROR_CODES` from the format it pins,
+plus `VALID_WARNING_CODES` for a warning `strict` raised to an error. A contig some build names and the
+module's build lacks is `contig_not_in_build` whether the author wrote it or `resolution.csv` filled it;
+a contig no build names, or a scaffold both builds carry, stays `row_rejected`.
 
 ## Per-consumer check / change lists
 

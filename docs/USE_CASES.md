@@ -306,7 +306,8 @@ genotype `A/AT`) on the same `variants.csv` as SNPs — a mixed SNP+indel panel 
 the length inside the token (`<DEL:4977>`, `<CNV:TR:30>`), worked on a real module in
 `reference_examples/mt_common_deletion`. A lengthless token is dropped with a warning and refused under
 `strict`. Dosage and count still route through the copy-number / repeat binning tables; the earlier
-"recognised gap" here is closed, and what stays unexpressible is deliberate (CPIC's IUPAC codes).
+"recognised gap" here is closed. CPIC's IUPAC codes are no allele, and since 0.14 each is an open
+position in `haplotype_open_positions.csv` (RM669).
 
 ### 3c. SNP + PRS + PGx + CNV in one "personal panel"
 

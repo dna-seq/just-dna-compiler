@@ -59,6 +59,7 @@ from just_dna_format.pgs import (
 from just_dna_format.pgx import (
     AlleleFunctionRow,
     DiplotypeRow,
+    HaplotypeOpenPositionRow,
     HaplotypeRow,
     PharmVariantRow,
 )
@@ -101,6 +102,7 @@ _BINNING_MODELS: dict[str, type[BaseModel]] = {
 }
 _PGX_MODELS: dict[str, type[BaseModel]] = {
     "HaplotypeRow": HaplotypeRow,
+    "HaplotypeOpenPositionRow": HaplotypeOpenPositionRow,
     "AlleleFunctionRow": AlleleFunctionRow,
     "DiplotypeRow": DiplotypeRow,
     "PharmVariantRow": PharmVariantRow,

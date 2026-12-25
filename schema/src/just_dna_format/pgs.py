@@ -34,6 +34,7 @@ from typing import ClassVar
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from just_dna_format.base import CASE_INSENSITIVE_ALLELE, AuthoredModel, Companion, since, vocabulary
+from just_dna_format.findings import CodedRefusal
 from just_dna_format.keys import render, row_key
 from just_dna_format.scoring import validate_unit_double
 from just_dna_format.spelling import ChromCell
@@ -335,6 +336,6 @@ def scoring_digest(rows: Sequence[CatalogScoreTermRow]) -> str:
     terms = sorted(tuple(render(part) for part in row_key(row, _JDF1_FIELDS)) for row in rows)
     for first, second in pairwise(terms):
         if first == second:
-            raise ValueError(f"repeated canonical Catalog term {first!r}")
+            raise CodedRefusal("catalog_terms_repeated", f"repeated canonical Catalog term {first!r}")
     payload = json.dumps(terms, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     return "jdf1:" + hashlib.sha256(payload).hexdigest()
