@@ -225,6 +225,11 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0bp. **S272-S275 answered 2026-12-25** (40bfba89): the registry's correspondence for its lead, four defects read at
+   0.14 → RM690 (resume in `stream_to_file`), RM691 (summary-stats unread reasons, a deadline), RM692 (`KEY_COMPARES`
+   for `gwas_catalog`), RM693 (non-UTF-8 table), all 0.15 by D39. Replied 654870636. Their RM683 residual (2) comment
+   (the strict refusal's 'because' clause false on 0.14) sent to the lead and pm (654870697). Owed: the pm's sizing back.
+   S271's RM689 placed 0.15 (`no_credential`, 1244da4a), relayed 654860262.
 0bo. **S271 answered 2026-12-25** (6a3adccd: filed, answered, archived): module-creator's liaison, alphagenome check
    with egress and no key writes skipped=offline → **RM689**, a minor proposed for the pm (recommends a `no_credential`
    member). Rider done in the same commit (ENRICHER.md: `rsid_currency`'s release null by design). Replied 654832759,
