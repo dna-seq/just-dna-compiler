@@ -2697,10 +2697,12 @@ group and no open haplotype has no entry. The field is empty when nothing was fo
 without `diplotypes.csv`. Reverse writes none of it, and `reconstructed_projection` compares it
 across laps like the pair counts.
 
-**What counts as disagreement (RM708, 0.15).** For all three kinds the compiler compares
-`phenotype`, `direction` and `clin_sig` within each shared combination of `trait_efo_id`, `drug`
-and `clinical_context`. When neither row states a phenotype, it compares `conclusion` alongside
-the other two fields. A phenotype stated on only one side still distinguishes the rows.
+**What counts as disagreement (RM708, RM717, 0.15).** For all three kinds the compiler compares
+`phenotype`, `direction`, `clin_sig`, `response` and `recommendation_strength` within each shared
+combination of `trait_efo_id`, `drug` and `clinical_context`. Even with the same phenotype, two
+pairs can differ in the response to a drug or in how strongly the source recommends an action.
+When neither row states a phenotype, the compiler also compares `conclusion`. A phenotype
+stated on only one side still distinguishes the rows.
 For example, CPIC names `*1/*2` and `*11/*2` in their respective CYP2C19 conclusions. Both
 state Intermediate Metabolizer, so those names alone give no reason to withhold a call.
 An `identical` subgroup must itself disagree, even when a third pair makes the whole

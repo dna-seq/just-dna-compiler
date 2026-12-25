@@ -149,9 +149,10 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
   compilation refuses it. Allele membership reads the same placements: a genotype or study effect
   allele that only an off-primary row carried is no longer hosted, so strict compilation refuses it.
 
-- **`diplotype_ambiguities` and its warning counts (RM708).** Two diplotype pairs now disagree only when they state a
-  different `phenotype`, `direction` or `clin_sig` for a context both carry (trait, drug, clinical context); `conclusion`
-  is compared only where a row states no phenotype. 0.14 compared the conclusion text, which CPIC drafts write with the
+- **`diplotype_ambiguities` and its warning counts (RM708, RM717).** Two diplotype pairs now disagree only when they
+  state a different `phenotype`, `direction`, `clin_sig`, `response` or `recommendation_strength` for a context both
+  carry (trait, drug, clinical context); `conclusion` is compared only where a row states no phenotype. Two pairs with
+  one phenotype but different drug advice are listed (RM717). 0.14 compared the conclusion text, which CPIC drafts write with the
   pair's own name, so every pair read as disagreeing (0.14's known issue). A module compiled by 0.14 may list ambiguity
   groups that a 0.15 compile drops; its `content_signature` does not move, and a recompile corrects the manifest.
 

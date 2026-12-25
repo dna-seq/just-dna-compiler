@@ -3739,6 +3739,15 @@ agreeing, so a reader is not told that one file fits two pieces of advice.
 changes once, not twice. The build re-runs RM708's CYP2C19 and CYP2D6 drafts: if `response` text names the pair, as
 `conclusion` does, every group would come back, and then only `recommendation_strength` is added.
 
+**Built (2026-12-25, on the `0.15` branch).** The shared comparison for `phase`, `identical`
+and `open` groups now includes `response` and `recommendation_strength` even when the pairs
+state the same phenotype. The offline CYP2C19 and CYP2D6 drafts leave `response` empty, so
+neither column needed an exception. The context key, `conclusion` fallback and authored
+tables are unchanged.
+
+**Residuals** none: the RM708 behaviour note in `INTEGRATION_0_15.md` now names both fields (the lead, in the
+landing).
+
 ## RM718 — `read_associations` and `lookup_eqtl` still compare in hand-written SQL beside the `KEY_COMPARES` entries RM692 declared for them
 
 **Severity** low · **Status** open — **a minor, decided: 0.15, candidate 1** (placed by the pm, 2026-12-25) (RM692's residual, the lead, 2026-12-25, read at 0.15 `219b43e1`) · **Owner** enricher (`gwas_catalog.read_associations`, `gtex_eqtl.lookup_eqtl`) · *related* RM692, RM454, `@anything-keyed-is-normalized`, `@registry-completeness`
