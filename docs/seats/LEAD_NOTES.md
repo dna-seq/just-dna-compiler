@@ -1,11 +1,11 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-26 00:20 UTC; previously 21:30 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 23:45 UTC; previously 21:30 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**Update 2026-12-26 ~00:20 UTC: 0.14.2 published** (PyPI 2026-12-25 23:23 UTC, the lead under D3; tag `v0.14.2` on
+**Update 2026-12-25 ~23:45 UTC: 0.14.2 published** (PyPI 2026-12-25 23:23 UTC, the lead under D3; tag `v0.14.2` on
 00ebe0a9; GitHub release; SHA-256 match; docs marked published, a6635d5a). Main merged into 0.15 at b7712a62 (RM712
 and RM703 combined in `clinpgx.py`'s index loop; format stays 0.15.0; mypy and 1291 targeted tests green). Kit pin
 v0.8.8. Disk: 186 landed worktrees' `.venv`/`.mypy_cache` deleted (root 49 → 116 GB free); the worktrees stay for
