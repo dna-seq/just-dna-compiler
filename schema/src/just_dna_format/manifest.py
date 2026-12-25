@@ -2128,7 +2128,10 @@ VALID_SPECIES_SOURCES: frozenset[str] = frozenset({"stated", "pre_0_14_default",
 
 def _species_name(value: str, info: ValidationInfo[object]) -> str:
     # Both models declare species first so a label can only qualify an author's statement.
-    species = info.data.get("species")
+    # An omitted id gets the default None. A missing key means the id already failed validation.
+    if "species" not in info.data:
+        return value
+    species = info.data["species"]
     if species is None:
         raise ValueError("species_name requires species (the NCBI taxon id)")
     if not re.fullmatch(r"[A-Z][a-z]+ [a-z]+(?: [a-z]+)?", value):
