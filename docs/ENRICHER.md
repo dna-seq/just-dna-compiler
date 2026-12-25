@@ -418,9 +418,10 @@ still runs, and the pass logs one warning naming the build, its NCBI taxon and t
 checks the pass writes are human facts and asks for `species: <taxon>`, after which the pass refuses. No
 warning comes when the species is stated, when the build is a human one or when `ASSEMBLIES` does not know
 it. A command that gates ahead of a pass which gates again (`check-acmg`, `civic citations`,
-`alphagenome check`) calls only the refusal half there, so a run warns once. `draft-gwas` is the one command
-that runs a second pass inside it: it hands its drafted rsIDs to the `gwas` pass, which writes
-`gwas_effects.csv`, so the run warns once for each of the two passes, under each one's label.
+`alphagenome check`) calls only the refusal half there, so a run warns once. When one pass runs
+another, each warns under its own label. For example, `draft-gwas` hands its drafted rsIDs to
+the `gwas` pass, which writes `gwas_effects.csv`. With the same warning policy, `enrich` and
+`prepare_catalog_terms` each warn when the run reaches Catalog preparation, even without a bound score.
 0.15 will refuse such a module on the build alone until it states its species (RM706, decided by the
 pm on 2026-12-25); 0.14 warns.
 
@@ -432,6 +433,12 @@ some checks are disabled. `check-identifiers` covers HGNC, PGS Catalog and OLS4/
 `draft-model-terms` reads the supplement and checks strand against human Ensembl.
 The registry includes `vrs mint`, which owns its file operations, and excludes local
 helpers that only read, locate or record data.
+
+Since 0.15, `catalog_terms.prepare_catalog_terms` has its own human-only entry under
+`enrich` (RM702). A direct call on a module stating a non-human taxon raises
+`pass_species.SpeciesMismatch` before reading `pgs.csv`, a stored score or a local file,
+or asking the PGS Catalog or its mirror. The exception's `declined` names the pass
+`prepare_catalog_terms` and the source `PGS Catalog`. This applies even with `offline=True`.
 
 A mismatch raises `pass_species.SpeciesMismatch`, a `ValueError` naming the stated id, pass
 and source. A broken YAML file or a taxon other than a positive integer (for example,

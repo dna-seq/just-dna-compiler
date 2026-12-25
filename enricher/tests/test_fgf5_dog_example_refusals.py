@@ -10,7 +10,6 @@ Each pass runs against a copy, never the tracked example, and is offline: the ga
 a pass reads, so nothing else in the copy is ever opened.
 """
 
-import inspect
 import shutil
 from pathlib import Path
 
@@ -19,7 +18,7 @@ import yaml
 from just_dna_enricher.enrich import enrich
 from just_dna_enricher.pass_species import PASS_SPECIES, SpeciesDecline, SpeciesMismatch
 
-from enricher.tests.test_pass_species import _called_passes
+from enricher.tests.test_pass_species import _called_passes, _pass_arguments
 
 _EXAMPLE = Path(__file__).resolve().parents[2] / "reference_examples" / "fgf5_dog_long_hair"
 
@@ -49,32 +48,6 @@ def _files(spec: Path) -> dict[Path, bytes]:
     return {path.relative_to(spec): path.read_bytes() for path in spec.rglob("*") if path.is_file()}
 
 
-def _required_arguments(spec: Path, name: str) -> dict[str, object]:
-    """The required arguments other than the spec, filled from the example's own gene where one is asked."""
-    values: dict[str, object] = {
-        "gene": "FGF5",
-        "genes": ["FGF5"],
-        "studies": ["GCST90448601"],
-        "snapshot": spec,
-        "reference": None,
-        "variants": [],
-        "resolution_rows": [],
-        "file": spec / "variants.csv",
-        "model": "FGF5",
-        "source": "paper",
-        "declared_use": "unstated",
-    }
-    parameters = inspect.signature(_called_passes()[name]).parameters
-    kwargs = {
-        k: values[k]
-        for k, p in parameters.items()
-        if p.default is inspect.Parameter.empty and k != "spec_dir"
-    }
-    if "offline" in parameters:
-        kwargs["offline"] = True
-    return kwargs
-
-
 def test_the_example_states_a_taxon_some_pass_refuses() -> None:
     assert _SPECIES == 9615
     assert _REFUSING, "no pass refuses the example's taxon, so the sweep below proves nothing"
@@ -86,7 +59,7 @@ def test_every_human_only_pass_refuses_the_dog_example(tmp_path: Path, name: str
     before = _files(spec)
     coverage = PASS_SPECIES[name]
     with pytest.raises(SpeciesMismatch) as refused:
-        _called_passes()[name](spec_dir=spec, **_required_arguments(spec, name))
+        _called_passes()[name](**_pass_arguments(spec, name, gene="FGF5"))
     message = str(refused.value)
     label = coverage.command if coverage.command == name else f"{coverage.command} ({name})"
     assert message == f"{label} cannot use {coverage.source} for stated species {_SPECIES!r}."
