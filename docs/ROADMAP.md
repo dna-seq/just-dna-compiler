@@ -3539,7 +3539,7 @@ already reads the FDA's labels through ClinPGx.
 
 ## RM723 — four reference examples carry the pre-0.15 restricted `cpic` row and READMEs saying CPIC forbids sale, which RM721 made untrue for CPIC's curation
 
-**Severity** low · **Status** open — **a minor, proposed** (RM721's residual, the lead, 2026-12-25, read on build/015-rm721 off 0.15) · **Owner** reference examples (`cpic_gene_pairs`, `cyp2c19_star_alleles`, `cyp2c9_warfarin_grch37`, `cyp2d6_structural`) · *related* RM721, `@pgx-research-only`
+**Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25) (RM721's residual, the lead, 2026-12-25, read on build/015-rm721 off 0.15) · **Owner** reference examples (`cpic_gene_pairs`, `cyp2c19_star_alleles`, `cyp2c9_warfarin_grch37`, `cyp2d6_structural`) · *related* RM721, `@pgx-research-only`
 
 **What happens.** Each of the four examples was drafted from CPIC before 0.15, so its `licensing.csv` holds one
 `cpic` annotation row with the old terms (`CC-BY-SA-4.0`, `commercial_use=false`), and READMEs say CPIC's terms
@@ -3552,9 +3552,16 @@ manifests stay correct (no example is sellable, since each holds definitions), s
 shape) and correct the README sentences. Each re-draft moves the example's digests and release records, so it is a
 minor's work and the release records must be re-measured in the same commit.
 
+**Sized, the pm, 2026-12-25: re-draft, never rewrite the rows by hand**, since INTEGRATION_0_15 tells every author the same.
+Three corrections to the text above. `cyp2d6_structural` holds no `haplotypes.csv`, so "each holds definitions" is not
+true of it: the build reads which CPIC tables it drew on, and if none is a definition its manifest bars sale for nothing
+today and opens. `cyp2c9_warfarin_grch37` also carries a `clinpgx` row and stays no-sale whatever CPIC's rows say. Any
+cell an author added by hand is carried across the re-draft and compared. It is built last, before the cut: the
+maintainer's answer on which CPIC tables open could still move the shape.
+
 ## RM724 — the published `cpic` snapshot's dataset card states the old CC BY-SA no-sale terms for all of CPIC
 
-**Severity** low · **Status** open — **a minor, proposed** (RM721's residual, the lead, 2026-12-25, read on build/015-rm721 off 0.15) · **Owner** enricher (`cpic publish`, the `cpic` cache lane's card) · *related* RM721, D41, `@release-json-provenance`
+**Severity** low · **Status** open — **a minor, decided: 0.15, at the cut** (placed by the pm, 2026-12-25) (RM721's residual, the lead, 2026-12-25, read on build/015-rm721 off 0.15) · **Owner** enricher (`cpic publish`, the `cpic` cache lane's card) · *related* RM721, D41, `@release-json-provenance`
 
 **What happens.** RM721 records CPIC's curation as CC0 and its allele definitions as no-sale (`cpic_definitions`).
 The staged publication's README, the dataset card on Hugging Face, still states the old single CC BY-SA no-sale
@@ -3566,9 +3573,13 @@ Live publication was not read (the build ran offline).
 with a card naming both terms by table. A refresh of a published lane is covered by D41 on the pm's written sign-off
 (lane, release label, a dry run's file count, the reason).
 
+**Sized, the pm, 2026-12-25.** The card's text is built and tested in 0.15 before the cut; the upload follows it. The pm
+signs off on a dry run whose rows are compared with the published copy and whose card names CC0 for the curation tables
+and PharmVar's bar for the definition tables, by table name.
+
 ## RM725 — the ClinPGx direct genotype check leaves a documented single multi-base allele unmatched, since RM712 refuses to split an unseparated call longer than two bases
 
-**Severity** low · **Status** open — **a patch, proposed** (RM712's residual, found by its Codex build and checked by the lead, 2026-12-25, on build/0142-rm712 off `main`) · **Owner** enricher (`clinpgx._normalize_genotype`, `enrich_clinpgx`) · *related* RM712, RM703, `@clinpgx-per-genotype`, `@anything-keyed-is-normalized`
+**Severity** low · **Status** open — **a patch, decided: the patch after 0.14.2** (placed by the pm, 2026-12-25) (RM712's residual, found by its Codex build and checked by the lead, 2026-12-25, on build/0142-rm712 off `main`) · **Owner** enricher (`clinpgx._normalize_genotype`, `enrich_clinpgx`) · *related* RM712, RM703, `@clinpgx-per-genotype`, `@anything-keyed-is-normalized`
 
 **What happens.** RM712 stopped comparing sorted characters: ClinPGx's unseparated genotype is split into two
 single bases only when it is at most two nucleotides long, and a longer unseparated call is left unread, since
@@ -3580,6 +3591,11 @@ direct check withholds where it once agreed.
 **What a fix would do.** Read a single unseparated allele as haploid where the contig is haploid (`MT`, or `Y`/`X`
 outside the PARs for a male call the row names), and keep refusing a split anywhere a diploid call is possible. The
 contig comes from the row's resolved locus, which the pass would need to carry.
+
+**Sized, the pm, 2026-12-25.** It does not hold 0.14.2: the check withholds on three records and says nothing false. The
+rule is narrower than proposed: a single unseparated allele is read as haploid on `MT`, and on `Y` outside the PARs;
+never on `X`, since a ClinPGx genotype row does not say whose sex it describes. With no resolved locus the pass keeps
+withholding.
 
 ## RM726 — the Atlas service stubs come from a local generator over protoc's descriptors, where `mypy-protobuf`'s `--mypy_grpc_out` would write them
 
