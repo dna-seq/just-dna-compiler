@@ -3559,6 +3559,23 @@ direct check withholds where it once agreed.
 outside the PARs for a male call the row names), and keep refusing a split anywhere a diploid call is possible. The
 contig comes from the row's resolved locus, which the pass would need to carry.
 
+## RM726 — the Atlas service stubs come from a local generator over protoc's descriptors, where `mypy-protobuf`'s `--mypy_grpc_out` would write them
+
+**Severity** low · **Status** open — **a patch, proposed** (a residual of RM644, filed by the lead 2026-12-25; the pm sizes it) · **Owner** enricher (`atlas_protos.generate`, `enricher/hatch_build.py`) · *related* RM644, RM544
+
+**What happens.** RM644 types the generated Atlas bindings. The messages come from protoc's own `--pyi_out`. The
+service stubs (`*_pb2_grpc.pyi`) are written by `atlas_protos._type_bindings`, about thirty lines that read the
+service descriptors from the same protoc run and bind each `grpc-stubs` callable to its request and response types.
+The same function also rewrites protoc's bare `_Mapping]` to `_Mapping[str, object]]` in the message stubs so strict
+mypy accepts them. Both are a small hand-written generator beside a published one: `mypy-protobuf` ships
+`protoc-gen-mypy_grpc`. The Codex build had no network and could not install it. The generator covers only what the
+pinned protos use (unary RPCs, top-level messages); a nested message type in an RPC would raise `KeyError` at build.
+
+**The fix.** Add `mypy-protobuf` where the bindings are generated (the dev group, and `[build-system] requires` if
+the wheel build keeps writing the stubs), call `--mypy_grpc_out` (and `--mypy_out` if its message stubs remove the
+`_Mapping` rewrite), delete `_type_bindings`. Keep `test_mypy_rejects_atlas_schema_drift` and
+`test_regeneration_types_the_messages_and_service` green; strict mypy over the generated files stays on.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
