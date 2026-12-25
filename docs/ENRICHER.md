@@ -5676,6 +5676,9 @@ member of `GTEX_EQTL_STATES`:
 
 The scope is every (gene, tissue) pair unless `gene_id` (an Ensembl id, versioned or not; GTEx repeats
 symbols, so a symbol is refused) or `tissue` (one of `GTEX_EQTL_TISSUES`, case aside) narrows it.
+Since 0.15, `lookup_eqtl` takes each table's probes and SQL predicates from `lane_compare`.
+The reader still places and orients the allele, applies the 1 Mb window and returns GTEx's
+spelling of a requested tissue.
 Whatever the scope, the answer carries the significant rows and `tested_pairs`, the **count** of pairs
 tested, never a row per null. `effect_allele` and `other_allele` are GTEx's ALT and REF (`None` when
 the variant is not listed): every slope is on `effect_allele`. A substitution queried with REF and ALT
@@ -9413,10 +9416,11 @@ one variant's claim. Both order by `association_id`, then `linked_rsid` with nul
 `GwasCatalogLaneError` on a failed read. `GWAS_CATALOG_LANE`, `ASSOCIATIONS_SCHEMA`, `LINKED_RSID_COLUMN`
 and `ANCESTRAL_GROUPS_COLUMN` name the rest.
 
-Since 0.15 the two context readers and the two link readers take their probes and SQL predicates
-from `lane_compare`. A gene keeps its source spelling in the result. The rsID context and link
+Since 0.15 `read_associations`, the two context readers and the two link readers take their probes
+and SQL predicates from `lane_compare`. A gene keeps its source spelling in the result. The rsID context and link
 readers accept `1800562` as well as `RS1800562` and `rs1800562`. For the separate per-rsID
-mapping from `read_associations`, include the `rs` prefix.
+mapping from `read_associations`, include the `rs` prefix. The batch lookup hashes the requested
+keys and returns each association once per matching rsID, in association ID order.
 
 `resolve_gwas_catalog_reference` and
 `default_gwas_catalog_cache_dir` locate the lane through `GWAS_CATALOG_CACHE_VAR` and

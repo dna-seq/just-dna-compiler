@@ -17,6 +17,7 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
+import duckdb
 import httpx
 import polars as pl
 import pytest
@@ -211,6 +212,81 @@ def test_three_files_with_the_proposals_columns_sorted_for_a_lookup(lane: Path) 
     extra = release.model_extra or {}
     assert extra["tested_pairs_checked"] == tested_genes.height
     assert "not proof that the variants are the same ones" in extra["tested_set_check"]
+
+
+def test_lookup_agrees_with_the_original_sql(lane: Path) -> None:
+    """Compare whole answers on the v8 slice, including the swapped and missing orientations."""
+    data = lane / "data"
+    release = read_release(lane)
+    assert release and release.dataset
+    with duckdb.connect() as con:
+        for start, ref, alt, gene, tissue in (
+            (1408286, "G", "A", _ANKRD65, _KIDNEY),
+            (1408286, "A", "G", _ANKRD65, None),
+            (1409306, "A", "G", None, None),
+            (502653, "G", "T", None, _KIDNEY),
+            (1415754, "CCGCT", "C", _ANKRD65, _KIDNEY),
+            (1415754, "C", "CCGCT", None, None),
+        ):
+            stable = gene.partition(".")[0] if gene else None
+            at = f"chrom = '1' AND start = {start}"
+            filters = f" AND upper(split_part(gene_id, '.', 1)) = '{stable}'" if stable else ""
+            if tissue:
+                filters += f" AND tissue = '{tissue}'"
+            listed = con.execute(
+                f"SELECT ref, alt FROM read_parquet(?) WHERE {at} "
+                "AND ((ref = ? AND alt = ?) OR (? AND ref = ? AND alt = ?)) ORDER BY (ref = ?) DESC LIMIT 1",
+                [
+                    str(data / locations.GTEX_EQTL_TESTED_VARIANTS),
+                    ref,
+                    alt,
+                    len(ref) == len(alt),
+                    alt,
+                    ref,
+                    ref,
+                ],
+            ).fetchall()
+            other, effect = listed[0] if listed else (None, None)
+            tested = 0
+            rows = []
+            if listed:
+                window = locations.GTEX_EQTL_WINDOW
+                (tested,) = con.execute(
+                    "SELECT count(*) FROM read_parquet(?) WHERE chrom = '1' "
+                    f"AND tss BETWEEN {start - window} AND {start + window}{filters}",
+                    [str(data / locations.GTEX_EQTL_TESTED_GENES)],
+                ).fetchall()[0]
+                rows = con.execute(
+                    "SELECT gene_id, gene_symbol, tissue, slope, slope_se, pval_nominal FROM read_parquet(?) "
+                    f"WHERE {at} AND ref = ? AND alt = ?{filters} ORDER BY tissue, gene_id",
+                    [str(data / locations.GTEX_EQTL_SIGNIFICANT), other, effect],
+                ).fetchall()
+            expected = gtex_eqtl.GtexEqtlAnswer(
+                "significant" if rows else "tested_null" if tested else "untested",
+                "1",
+                start,
+                ref,
+                alt,
+                stable,
+                tissue,
+                effect,
+                other,
+                tested,
+                tuple(gtex_eqtl.GtexEqtlEffect(*row) for row in rows),
+                release.dataset,
+            )
+            assert (
+                gtex_eqtl.lookup_eqtl(
+                    lane,
+                    chrom="chr1",
+                    start=start,
+                    ref=ref.lower(),
+                    alt=alt.lower(),
+                    gene_id=f" {gene.lower()} " if gene else None,
+                    tissue=tissue.upper() if tissue else None,
+                )
+                == expected
+            )
 
 
 def test_significant_names_the_allele_the_slope_is_on(lane: Path) -> None:
