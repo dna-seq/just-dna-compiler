@@ -8,6 +8,7 @@ from just_dna_compiler.compiler import load_csv_rows
 from just_dna_compiler.compiler.fact_checks import relatively_close
 from just_dna_compiler.compiler.tables import CATALOG_SCORE_TERMS_CSV
 from just_dna_format.alleles import reverse_complement
+from just_dna_format.base import derive_variant_key
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.pgs import CatalogScoreTermRow
 from just_dna_format.resolution import ResolutionRow
@@ -15,7 +16,7 @@ from just_dna_format.scoring import ModelTermRow
 from just_dna_format.vrs import normalize_chrom
 
 from just_dna_enricher.enrich.build_declaration import spec_genome_build
-from just_dna_enricher.gnomad import FREQUENCY_GENOME_BUILD, GnomadClient
+from just_dna_enricher.gnomad import FREQUENCY_GENOME_BUILD, GnomadClient, covers_locus
 from just_dna_enricher.licensing import sidecar_path
 
 type Allele = tuple[str, int, str, str]
@@ -87,7 +88,14 @@ def _placed(chrom: str | None, start: int | None, ref: str | None, alts: str | N
 
 
 def model_frequencies(
-    spec: Path, resolution: list[ResolutionRow], client: GnomadClient | None, error: type[Exception]
+    spec: Path,
+    resolution: list[ResolutionRow],
+    client: GnomadClient | None,
+    error: type[Exception],
+    *,
+    max_frequency_terms: int | None = None,
+    existing: list[FrequencyRow] | None = None,
+    original: set[Allele] | None = None,
 ) -> ModelFrequencies:
     """Collect the authored and Catalog model terms' placed alleles and frequency claims (GRCh38 only)."""
     result = ModelFrequencies()
@@ -117,6 +125,23 @@ def model_frequencies(
             if row.rsid:
                 by_rsid[row.rsid.lower()].add(allele)
 
+    included = original or set()
+    covered = {r.variant_key for r in existing or ()}
+    # A positive, already pinned allele settles the order of a Catalog pair on a rerun.
+    # Unrelated alleles at the same site cannot answer that question.
+    pinned: dict[tuple[str, int], set[Allele]] = defaultdict(set)
+    for pinned_row in existing or ():
+        if pinned_row.status == "resolved" and pinned_row.genome_build == FREQUENCY_GENOME_BUILD:
+            for placed in _placed(pinned_row.chrom, pinned_row.start, pinned_row.ref, pinned_row.alt):
+                pinned[placed[:2]].add(placed)
+
+    def hypotheses(t: ModelTermRow | CatalogScoreTermRow) -> set[Allele]:
+        if isinstance(t, CatalogScoreTermRow) and t.other_allele:
+            return _placed(t.chrom, t.start, t.other_allele, t.effect_allele) | _placed(
+                t.chrom, t.start, t.effect_allele, t.other_allele
+            )
+        return set()
+
     def placements(t: ModelTermRow | CatalogScoreTermRow) -> set[Allele]:
         chrom = normalize_chrom(t.chrom)
         if chrom and t.start is not None:
@@ -128,11 +153,38 @@ def model_frequencies(
                 resolved = resolved | _placed(chrom, t.start, t.ref, t.alts)
                 if t.ref:
                     resolved = {a for a in resolved if a[2] == t.ref.upper()}
+            if not resolved and isinstance(t, CatalogScoreTermRow):
+                return pinned.get(site, set()) & hypotheses(t)
             return resolved
         return by_rsid.get((t.rsid or "").lower(), set())
 
     terms = [t for t in terms if t.effect_allele]
-    missing = sorted({t.rsid.lower() for t in terms if t.rsid and not placements(t)})
+
+    # Count terms before the first rsID request. One term can require several allele
+    # hypotheses later, and stopping partway would report a comparison on a different set.
+    def would_fetch(allele: Allele) -> bool:
+        chrom, start, ref, alt = allele
+        return (
+            allele not in included
+            and covers_locus(chrom, start) is not False
+            and derive_variant_key(None, chrom, start, ref, alt, build=FREQUENCY_GENOME_BUILD) not in covered
+        )
+
+    missing_ids: set[str] = set()
+    wanted = 0
+    for term in terms:
+        known = placements(term)
+        if term.rsid and not known:
+            missing_ids.add(term.rsid.lower())
+            wanted += 1
+        elif max_frequency_terms is not None and any(would_fetch(a) for a in known or hypotheses(term)):
+            wanted += 1
+    if client is not None and max_frequency_terms is not None and wanted > max_frequency_terms:
+        raise error(
+            f"{wanted} uncovered model terms exceed max_frequency_terms={max_frequency_terms}. "
+            "gnomAD was not asked about any of them."
+        )
+    missing = sorted(missing_ids)
     if client and missing:
         for rsid, loci in client.resolve_rsids(missing).items():
             for locus in loci:
@@ -146,9 +198,7 @@ def model_frequencies(
             result.known.update(alleles)
         elif isinstance(term, CatalogScoreTermRow) and term.other_allele:
             # Author's two alleles are unordered with respect to genomic REF.
-            alleles = _placed(term.chrom, term.start, term.other_allele, effect) | _placed(
-                term.chrom, term.start, effect, term.other_allele
-            )
+            alleles = hypotheses(term)
             result.candidates.update(alleles)
         if term.effect_allele_frequency is not None:
             label = term.model if isinstance(term, ModelTermRow) else term.pgs_id

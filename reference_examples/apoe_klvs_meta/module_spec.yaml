@@ -12,4 +12,5 @@ defaults:
   curator: ai-module-creator
   method: literature-review
 genome_build: GRCh38
+species: 9606
 tier_scale: longevitymap_v2

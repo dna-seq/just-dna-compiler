@@ -44,11 +44,18 @@ from just_dna_enricher.clinvar_gkm import ClinVarGkmClient, ClinVarGkmError, Cli
 from just_dna_enricher.cpic import CpicClient, CpicError, CpicRetired
 from just_dna_enricher.currency import ClinVarReleaseClient, ReleaseRetired, ReleaseUnavailable
 from just_dna_enricher.ensembl import EnsemblResolver, EnsemblSettings
+from just_dna_enricher.ensembl_species import EnsemblSpeciesClient, EnsemblSpeciesError, EnsemblSpeciesRetired
 from just_dna_enricher.eutils import EutilsClient, EutilsError, EutilsRetired, EutilsSettings
 from just_dna_enricher.frequencies import FrequencyUnavailable, enrich_frequencies
 from just_dna_enricher.gnomad import GnomadClient, GnomadError, GnomadRetired, GnomadSettings
 from just_dna_enricher.grch37 import Grch37Client
 from just_dna_enricher.gwas import GwasCatalogClient, GwasError, GwasRetired
+from just_dna_enricher.gwas_sumstats import (
+    SummaryStatsClient,
+    SummaryStatsError,
+    SummaryStatsMismatch,
+    SummaryStatsRetired,
+)
 from just_dna_enricher.identifiers import IdentifierRetired, IdentifierUnavailable, OntologyClient
 from just_dna_enricher.ipd_imgt_hla_build import DEFAULT_PIN, IpdHlaClient, IpdHlaRetired, IpdHlaUnavailable
 from just_dna_enricher.ld_pairs import LD_MIN_INTERVAL, LdClient, LdError, LdRetired
@@ -64,6 +71,7 @@ from just_dna_enricher.literature import (
 from just_dna_enricher.litvar import LitvarClient, LitvarError, LitvarRetired, LitvarUnavailable
 from just_dna_enricher.net import PacingGate, could_not_ask_reason
 from just_dna_enricher.pgs import PgsCatalogClient, PgsCatalogRetired, PgsCatalogUnavailable
+from just_dna_enricher.pgs_mirror import PgsMirrorClient, PgsMirrorRetired, PgsMirrorUnavailable
 from just_dna_enricher.pgx_draft import _reference_reader
 from just_dna_enricher.pharmvar import PharmVarClient, PharmVarError, PharmVarRetired
 from just_dna_enricher.remote import RemoteSnapshots, SnapshotRouteRetired, SnapshotRouteUnavailable
@@ -80,6 +88,7 @@ from enricher.tests.test_ensembl_rest_batch import _RECORDS
 from enricher.tests.test_grch37 import _BRAF_OVERLAP
 from enricher.tests.test_gwas import _ANCESTRIES, _ASSOCIATIONS, _STATS
 from enricher.tests.test_ld_pairs import _EUR, _UNKNOWN
+from enricher.tests.test_literature_doi_only import _PREPRINT_NXML, _REPO_METADATA
 from enricher.tests.test_pgx_draft import _ALLELES, _DEFINITIONS, _LOCATIONS
 from enricher.tests.test_pgx_licensing import _PHARMVAR_GENE
 
@@ -167,6 +176,18 @@ def _clinvar_gkm(handler: Callable[[httpx.Request], httpx.Response]) -> Callable
     return client.parquet_manifest
 
 
+def _ensembl_species(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
+    """RM683's per-species Ensembl REST. A 400 is an answer only when its body names the rsID as not
+    found for the species; a misspelled species is a 400 too, and could-not-ask."""
+    client = EnsemblSpeciesClient(
+        species="canis_lupus_familiaris",
+        genome_build="ROS_Cfam_1.0",
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+        gate=_instant_gate(),
+    )
+    return lambda: client.place("rs851828354")
+
+
 def _ld_pairs(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
     """RM331's Ensembl pairwise LD. A 400 naming a variation is an ANSWER (`LdAnswer.unknown`), so it is
     not what these cases drive; a 404 means the endpoint moved, which is could-not-ask."""
@@ -193,6 +214,11 @@ def _pgs(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], obj
         client=httpx.Client(transport=httpx.MockTransport(handler)), gate=_instant_gate()
     )
     return lambda: client.score("PGS000001")
+
+
+def _pgs_mirror(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
+    client = PgsMirrorClient(transport=httpx.MockTransport(handler))
+    return lambda: client.revision()
 
 
 def _litvar(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
@@ -234,6 +260,16 @@ def _gwas(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], ob
     client = GwasCatalogClient(gate=_instant_gate())
     client._client = httpx.Client(transport=httpx.MockTransport(handler))
     return lambda: client.association_pages("rs1801133")
+
+
+def _gwas_sumstats(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
+    """RM609's study-record read, the first request of every study and the one that gates its file.
+
+    The parent type, because a 200 that is not a study record is `SummaryStatsMismatch` (an answer
+    that cannot be read), while transport and status legs are the `SummaryStatsUnavailable` subclass.
+    """
+    client = SummaryStatsClient(gate=_instant_gate(), transport=httpx.MockTransport(handler))
+    return lambda: client.study("GCST90448601")
 
 
 def _europepmc(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
@@ -288,6 +324,7 @@ CLIENTS = [
     # client really is "the Catalog could not be asked": its own negative is a 200 with an empty
     # body, which never reaches an exception at all.
     ("pgs", _pgs, PgsCatalogUnavailable),
+    ("pgs_mirror", _pgs_mirror, PgsMirrorUnavailable),
     # `LitvarUnavailable` rather than its parent, the same stronger assertion as the two above:
     # every transport and status leg of this client means the index could not be asked. `LitvarError`
     # is the parent and covers the *shape* failures — a 200 whose body is neither the JSON nor the
@@ -306,6 +343,7 @@ CLIENTS = [
     # parent is the exact assertion rather than a weakened one. `GwasNotFound` is the 404 arm, and
     # since v2 (RM354) only `follow` reads it as an answer; `GwasRetired` is the 410 arm.
     ("gwas", _gwas, GwasError),
+    ("gwas_sumstats", _gwas_sumstats, SummaryStatsError),
     # The parent, because one leg this file drives (a 200 HTML page) is an answer the client cannot
     # read rather than an unreachable source; the transport and status legs are the
     # `ClinVarGkmUnavailable` subclass, asserted in `test_clinvar_gkm.py`.
@@ -316,7 +354,19 @@ CLIENTS = [
     ("ld_pairs", _ld_pairs, LdError),
     # Could-not-ask on every leg, one type for every route (RM430's decision D).
     ("remote", _remote, SnapshotRouteUnavailable),
+    # The parent, for `ld_pairs`' reason: a 404 and a 200 that is not a record are not outages. The 5xx
+    # and transport legs are `EnsemblSpeciesUnavailable`, and only one 400 body is an answer (RM683).
+    ("ensembl_species", _ensembl_species, EnsemblSpeciesError),
 ]
+
+
+# HTML and malformed JSON can have a different contract from a transport failure.
+_SHAPE_FAILURES: dict[str, type[Exception]] = {
+    "pgs": pgs.PgsCatalogUnreachable,
+    "litvar": LitvarError,
+    "civic_api": CivicApiError,
+    "gwas_sumstats": SummaryStatsMismatch,
+}
 
 
 def test_every_network_client_in_the_tier_is_covered() -> None:
@@ -499,7 +549,7 @@ def test_a_200_that_is_not_json_surfaces_as_the_tiers_own_error(label, builder, 
     # The tier's type or one of its own ancestors: `litvar` and `civic_api` raise the *parent* here
     # on purpose, since a body that cannot be read is a shape failure rather than unreachability,
     # and their `CLIENTS` rows say so.
-    assert issubclass(error, raised), f"{label} raised {raised.__name__}, outside {error.__name__}'s family"
+    assert raised is _SHAPE_FAILURES.get(label, error)
 
 
 #: Every client's name for a 410 Gone — the source retiring the endpoint (RM354), each a subclass of
@@ -521,13 +571,16 @@ RETIRED_IS_NAMED = {
     "identifiers": IdentifierRetired,
     "currency": ReleaseRetired,
     "pgs": PgsCatalogRetired,
+    "pgs_mirror": PgsMirrorRetired,
     "litvar": LitvarRetired,
     "ld_pairs": LdRetired,
     "civic_api": CivicApiRetired,
     "clinvar_gkm": ClinVarGkmRetired,
     "gwas": GwasRetired,
+    "gwas_sumstats": SummaryStatsRetired,
     # Under the one type every remote route raises (RM430), so a caller still writes one handler.
     "remote": SnapshotRouteRetired,
+    "ensembl_species": EnsemblSpeciesRetired,
 }
 
 #: A permanent 4xx answers the same on every attempt. 400 and 404 are here beside 410 because the
@@ -726,14 +779,17 @@ _WRONG_SHAPES = {
     "identifiers": b'{"_embedded":{"terms":[[]]}}',
     "currency": b"{}",
     "pgs": b"[]",
+    "pgs_mirror": b"[]",
     "litvar": b"{}",
     "civic_api": b'{"data":{"evidenceItems":{"nodes":{"id":1955}}}}',
     "gwas": b'{"_embedded":{"associations":{}}}',
+    "gwas_sumstats": b'{"accession_id":"GCST90448601","terms_of_license":[]}',
     "clinvar_gkm": b"[]",
     "ld_pairs": b"{}",
     "remote": b"[]",
     "grch37": b"{}",
     "ensembl": b'{"mappings":[[]]}',
+    "ensembl_species": b'{"mappings":[[]]}',
     "pmc_bioc": b"{}",
     "pmc_converter": b'{"records":[[]]}',
     "clingen_allele": b'{"genomicAlleles":[[]]}',
@@ -777,6 +833,45 @@ def _preprint(handler: _Handler) -> Callable[[], object]:
         gate=_instant_gate(), _client=httpx.Client(transport=httpx.MockTransport(handler))
     )
     return lambda: client.fetch_preprint_fulltext("PPR1129025")
+
+
+_XML = next(entry for entry in _REPO_METADATA["files"] if entry["type"] == "xml")
+_SUPPLEMENT = next(entry for entry in _REPO_METADATA["files"] if entry["type"] == "supplement")
+_BODY = literature.extract_text(_PREPRINT_NXML)
+
+
+def _preprint_entry(handler: _Handler) -> Callable[[], object]:
+    """Count listing requests separately from the one legitimate JATS download."""
+
+    def read() -> object:
+        downloads: list[str] = []
+
+        def serve(request: httpx.Request) -> httpx.Response:
+            params = request.url.params
+            if params["type"] == "METADATA":
+                return handler(request)
+            assert params["type"] == "FILE"
+            downloads.append(params["fileName"])
+            return httpx.Response(200, text=_PREPRINT_NXML)
+
+        with httpx.Client(transport=httpx.MockTransport(serve)) as http:
+            client = EuropePmcClient(gate=_instant_gate(), _client=http)
+            identifier = _REPO_METADATA["id"]
+            article = client.fetch_article(identifier, preprint=True)
+            assert article is not None
+            report = literature._SupplementReport(remaining=literature.DEFAULT_SUPPLEMENT_MAX_BYTES)
+            # Missing names and MIME types are counted before any optional file reader runs.
+            # Exercise that path on the lean install too.
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setattr(literature, "_SUPPLEMENTS_AVAILABLE", True)
+                texts = report.texts(
+                    client, pmcid=None, preprint_id=identifier, is_open=True, article=article
+                )
+                assert list(texts) == []
+            assert downloads == [_XML["filename"]]
+            return article.text, report.unread
+
+    return read
 
 
 def _bioc_article(handler: _Handler) -> Callable[[], object]:
@@ -834,7 +929,7 @@ _NESTED_REPLIES = [
         "fullTextId",
     ),
     ("europepmc.files", _preprint, FulltextUnavailable, b'{"files":42}', "files"),
-    ("europepmc.file", _preprint, FulltextUnavailable, b'{"files":[[]]}', "file"),
+    ("europepmc.listing", _preprint, FulltextUnavailable, b"[]", "preprint listing"),
     ("pmc_bioc.documents", _bioc_article, FulltextUnavailable, b'[{"documents":[[]]}]', "document"),
     (
         "pmc_bioc.infons",
@@ -880,7 +975,7 @@ def test_wrong_shape_matches_the_unreadable_body(
         with pytest.raises(Exception) as html:
             builder(_serve_html)()
         expected = type(html.value)
-        assert issubclass(error, expected) and not issubclass(expected, TypeError)
+        assert expected is _SHAPE_FAILURES.get(label, error)
         with pytest.raises(expected) as caught:
             call()
         assert type(caught.value) is expected
@@ -898,6 +993,13 @@ def _agency(handler: _Handler) -> Callable[[], object]:
 
 _WITHHELD_REPLIES = [
     *((label, builder, withheld, _WRONG_SHAPES[label]) for label, builder, withheld in WITHHOLDING_CLIENTS),
+    # RM496 round 3: skip the malformed member, count it once and read the named XML beside it.
+    (
+        "europepmc.file",
+        _preprint_entry,
+        (_BODY, {"malformed listing entry": ["entry 1"]}),
+        json.dumps({"files": [[], _XML]}).encode(),
+    ),
     ("pmc_bioc.passages", _pmc_bioc, None, b'{"documents":[{"passages":[[]]}]}'),
     ("grch37.feature", _grch37, None, b"[[]]"),
     (
@@ -1079,9 +1181,14 @@ _SHAPE_SITES = {
     "CivicApiError": {"civic_api.CivicApiClient._fetch_all", "civic_api.CivicApiClient._post"},
     "ClinVarGkmError": {"clinvar_gkm.parse_manifest", "clinvar_gkm._parse_index"},
     "LdError": {"ld_pairs.LdClient.release", "ld_pairs.LdClient.pairwise"},
+    "EnsemblSpeciesError": {
+        "ensembl_species.EnsemblSpeciesClient._object",
+        "ensembl_species.EnsemblSpeciesClient.served_assembly",
+        "ensembl_species.EnsemblSpeciesClient.placement",
+    },
     "EutilsError": {
         "eutils.EutilsClient._get",
-        "eutils.EutilsClient.esummary",
+        "eutils.EutilsClient.esummary_answers",
         "eutils._invalid_uid_envelope",
     },
     "GnomadError": {"gnomad.GnomadClient._post"},
@@ -1106,9 +1213,11 @@ _SHAPE_SITES = {
         "litvar._as_list",
         "litvar._as_pmid",
     },
-    "PgsCatalogUnavailable": {
+    "PgsCatalogUnreachable": {
         "pgs.PgsCatalogClient._get",
         "pgs.PgsCatalogClient.download_scoring_file",
+    },
+    "PgsCatalogUnavailable": {
         "pgs.parse_release",
         "pgs.score_ancestries",
         "pgs.score_cohort_names",
@@ -1120,6 +1229,7 @@ _SHAPE_SITES = {
         "pharmvar.parse_genomic_variant",
     },
     "StrchiveError": {"strchive.parse_locus"},
+    "SummaryStatsMismatch": {"gwas_sumstats.SummaryStatsClient._translated"},
     "return (None, None)": {"ensembl.EnsemblResolver._record_answer"},
     "return CrossrefWork(exists=None)": {
         "literature.CrossrefClient.work",
@@ -1128,7 +1238,7 @@ _SHAPE_SITES = {
     "return ''": {"litvar._detail"},
     "_UnreadableStoredInterval": {"sequences.SequenceProxy._subsequence"},
     "return None": {
-        "eutils.EutilsClient.esummary.summary_record",
+        "eutils.EutilsClient.esummary_answers.summary_record",
         "remote._ProxyReply._withheld_unless_text",
         "remote._ProxyReply._withheld_unless_bool",
         "remote._error_code",
@@ -1139,6 +1249,7 @@ _SHAPE_SITES = {
         "literature._yes_no",
         "eutils.EutilsClient.db_build.probe",
         "ensembl.ensembl_data_release",
+        "ensembl_species.EnsemblSpeciesClient._base",
         "strchive._evidence_by_locus",
     },
     "continue": {
@@ -1353,7 +1464,7 @@ def _leaf_call(client: str, body: object, calls: list[httpx.Request], tmp_path: 
 _BUILDERS: dict[str, _Builder] = {label: build for label, build, _ in [*CLIENTS, *WITHHOLDING_CLIENTS]}
 _BUILDERS.update(
     pharmvar=_pharmvar_alleles,
-    preprint=_preprint,
+    preprint=_preprint_entry,
     doi=_doi_record,
     hub=_hub_listing,
     pmc_bioc=_bioc_article,
@@ -1378,6 +1489,9 @@ _PUBMED = _fixture("pubmed_esummary_payload")
 _GENE = _fixture("gnomad_gene_constraint_payload")
 _GENE["data"]["v0"]["gnomad_constraint"]["flags"] = ["lof_z_outlier"]
 _WORK = _fixture("crossref_works_payload")["10.1038/ng826"]
+# Mutate the supplement, leaving the recorded XML independently retrievable. Its own
+# missing MIME type would use the XML default instead of leaving a supplement unread.
+_PREPRINT_LISTING = {**_REPO_METADATA, "files": [_SUPPLEMENT, _XML]}
 # Each group gives (entry point, record, failure outcome, path prefix, children).
 _WRONG_SHAPES_BY_LEAF = [
     ("stats", _STATS, None, "", "date?"),
@@ -1440,7 +1554,7 @@ _WRONG_SHAPES_BY_LEAF = [
         "",
         "trait_efo.0 trait_efo.0.id? variants_number? name? date_release? license?",
     ),
-    ("positions", _SCORE, PgsCatalogUnavailable, "", "ftp_harmonized_scoring_files.GRCh38.positions"),
+    ("positions", _SCORE, pgs.PgsCatalogUnreachable, "", "ftp_harmonized_scoring_files.GRCh38.positions"),
     (
         "release",
         _fixture("pgs_catalog/info"),
@@ -1629,10 +1743,31 @@ _WRONG_SHAPES_BY_LEAF = [
     ),
     (
         "preprint",
-        _fixture("europepmc_preprint_repo_metadata_PPR1129025"),
+        _REPO_METADATA,
         FulltextUnavailable,
-        "",
-        "metadata.hasSupplements files.0.type files.0.filename files.0.mimeType",
+        "metadata.",
+        "hasSupplements",
+    ),
+    (
+        "preprint",
+        _PREPRINT_LISTING,
+        (_BODY, {"malformed listing entry": [_SUPPLEMENT["filename"]]}),
+        "files.0.",
+        "type",
+    ),
+    (
+        "preprint",
+        _PREPRINT_LISTING,
+        (_BODY, {"missing filename": ["unnamed supplement"]}),
+        "files.0.",
+        "filename",
+    ),
+    (
+        "preprint",
+        _PREPRINT_LISTING,
+        (_BODY, {"unknown file type": [_SUPPLEMENT["filename"]]}),
+        "files.0.",
+        "mimeType",
     ),
     (
         "pmc_bioc",

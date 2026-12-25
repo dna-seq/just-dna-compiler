@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeGuard
 
+import polars as pl
 from dotenv import dotenv_values, find_dotenv, load_dotenv
 from just_dna_format.integrity import sha256_file
 from just_dna_format.snapshot import ACMG_SNAPSHOT_FILENAME as ACMG_SNAPSHOT_FILENAME
@@ -181,6 +182,18 @@ CIVIC_SUBDIR: str = "civic"
 #: like STRchive's.
 ACMG_SUBDIR: str = "acmg_sf"
 
+#: Per-score materializations, populated only by enrich.
+PGS_SUBDIR: str = "pgs"
+
+#: The GWAS Catalog lane (RM607): one dated EBI release's curated associations, with each study's
+#: ancestry folded in, and the Ensembl genomic contexts reduced to whether a variant lies inside a
+#: gene. Both payload files keep the names the release folder gives them (PROPOSAL_0_14_PT2 § 1), so
+#: a reader and the folder they came from say the same thing.
+GWAS_CATALOG_ASSOCIATIONS_FILE: str = "associations.parquet"
+GWAS_CATALOG_CONTEXTS_FILE: str = "genomic-contexts.parquet"
+GWAS_CATALOG_SUBDIR: str = "gwas_catalog"
+GWAS_CATALOG_CACHE_VAR: str = "JUST_DNA_GWAS_CATALOG_CACHE"
+
 #: Directory for the host's IPD-IMGT/HLA allele-name snapshot under the cache base.
 IPD_IMGT_HLA_SUBDIR: str = "ipd_imgt_hla"
 #: Environment variable that selects the host's IPD-IMGT/HLA snapshot directory.
@@ -273,6 +286,7 @@ PHARMVAR_CACHE_VAR: str = "JUST_DNA_PHARMVAR_CACHE"
 PUBMIND_CACHE_VAR: str = "JUST_DNA_PUBMIND_CACHE"
 CIVIC_CACHE_VAR: str = "JUST_DNA_CIVIC_CACHE"
 ACMG_CACHE_VAR: str = "JUST_DNA_ACMG_CACHE"
+PGS_CACHE_VAR: str = "JUST_DNA_PGS_CACHE"
 STRCHIVE_CACHE_VAR: str = "JUST_DNA_STRCHIVE_CACHE"
 DRUG_LABELS_CACHE_VAR: str = "JUST_DNA_DRUG_LABELS_CACHE"
 MANE_CACHE_VAR: str = "JUST_DNA_MANE_CACHE"
@@ -343,7 +357,8 @@ def snapshot_record_missing(cache_dir: Path) -> list[str] | None:
 #: nothing tying the pair, and the Ensembl lane had only the private prefix, so a consumer pinning
 #: `manifest.compilation.ensembl_reference` (`org/repo@<rev>`) took the `org/repo` half by stripping
 #: `datasets/` and `/data` off it (S130). The keys equal the lanes in `caches.CACHE_LANES` with an
-#: `ensure`, asserted by test, and an AST walk refuses a repo id written as a literal anywhere else.
+#: `ensure` and no per-host acquisition, asserted by test. An AST walk refuses a snapshot repo id
+#: written as a literal anywhere else. An on-demand fallback belongs on the lane as `mirror_repo`.
 #: Here rather than in `download` because both the provisioner and the publisher read it, and this is
 #: the leaf they both import: the publisher must not load the resolver stack to name a repo.
 #:
@@ -360,11 +375,13 @@ SNAPSHOT_REPO_IDS: dict[str, str] = {
     "clinpgx": "just-dna-seq/clinpgx",
     "cpic": "just-dna-seq/cpic",
     "drug_labels": "just-dna-seq/clinpgx_drug_labels",
+    "gwas_catalog": "just-dna-seq/gwas_catalog",
     "civic": "just-dna-seq/civic",
     "strchive": "just-dna-seq/strchive",
     "mitomap": "just-dna-seq/mitomap",
     "alphagenome_avi": "just-dna-seq/alphagenome_avi",
     "clinvar_gkm": "just-dna-seq/clinvar_gkm",
+    "gtex_eqtl": "just-dna-seq/gtex_eqtl",
     "opentargets": "just-dna-seq/opentargets",
 }
 
@@ -1048,6 +1065,45 @@ def _resolve_parquet_cache(
     return None
 
 
+def default_pgs_cache_dir(*, load_dotenv_file: bool = True) -> Path:
+    """Default directory for individual bound scores."""
+    return _cache_dir(PGS_SUBDIR, load_dotenv_file=load_dotenv_file)
+
+
+def pgs_directory(explicit: str | Path | None = None, *, load_dotenv_file: bool = True) -> Path:
+    """Where the PGS lane belongs, including when it has not yet been populated."""
+    return _parquet_cache_place(
+        explicit,
+        PGS_CACHE_VAR,
+        default_pgs_cache_dir(load_dotenv_file=load_dotenv_file),
+        load_dotenv_file=load_dotenv_file,
+    )
+
+
+@LaneResolver
+def resolve_pgs_reference(
+    pgs_cache: str | Path | None = None, *, load_dotenv_file: bool = True, score_file: str | None = None
+) -> Path | None:
+    """Inspect one requested file in isolation, or every score footer for a lane-wide status."""
+    root = pgs_directory(pgs_cache, load_dotenv_file=load_dotenv_file)
+    data = root / SNAPSHOT_DATA_DIRNAME
+    if score_file is not None:
+        return root if readable_file(data / score_file) else None
+    found = False
+    with inspecting(root):
+        for path in sorted(parquet_files(data)):
+            if not path.match("PGS*_hmPOS_*.parquet"):
+                continue
+            try:
+                metadata = pl.read_parquet_metadata(path)
+            except pl.exceptions.PolarsError as exc:
+                raise OSError(f"could not read {path}: {exc}") from exc
+            if not metadata.get("origin") or not metadata.get("scoring_digest"):
+                raise OSError(f"invalid cached score or digest at {path}")
+            found = True
+    return root if found else None
+
+
 def default_clinvar_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     """The `<base>/clinvar` directory (same base as the Ensembl cache)."""
     return _cache_dir(CLINVAR_SUBDIR, load_dotenv_file=load_dotenv_file)
@@ -1207,6 +1263,24 @@ def resolve_pharmvar_reference(
     )
 
 
+def default_gwas_catalog_cache_dir(*, load_dotenv_file: bool = True) -> Path:
+    """Default directory for the curated GWAS Catalog."""
+    return _cache_dir(GWAS_CATALOG_SUBDIR, load_dotenv_file=load_dotenv_file)
+
+
+@LaneResolver
+def resolve_gwas_catalog_reference(
+    gwas_catalog_cache: str | Path | None = None, *, load_dotenv_file: bool = True
+) -> Path | None:
+    """Resolve the GWAS Catalog parquet without fetching."""
+    return _resolve_parquet_cache(
+        gwas_catalog_cache,
+        GWAS_CATALOG_CACHE_VAR,
+        default_gwas_catalog_cache_dir(load_dotenv_file=load_dotenv_file),
+        load_dotenv_file=load_dotenv_file,
+    )
+
+
 def default_civic_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     """The `<base>/civic` directory — operator-built for now (see `CIVIC_SUBDIR`)."""
     return _cache_dir(CIVIC_SUBDIR, load_dotenv_file=load_dotenv_file)
@@ -1251,6 +1325,103 @@ def resolve_pubmind_reference(
 def default_mane_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     """The `<base>/mane` directory — operator-built only (see `MANE_SUBDIR`)."""
     return _cache_dir(MANE_SUBDIR, load_dotenv_file=load_dotenv_file)
+
+
+#: Directory of the GTEx v8 single-tissue cis-eQTL snapshot.
+GTEX_EQTL_SUBDIR = "gtex_eqtl"
+#: Explicit path override for the GTEx snapshot.
+GTEX_EQTL_CACHE_VAR = "JUST_DNA_GTEX_EQTL_CACHE"
+#: Both member families of the pinned v8 tar must cover this roster (RM555 tar header probe).
+GTEX_EQTL_TISSUES: frozenset[str] = frozenset(
+    {
+        "Adipose_Subcutaneous",
+        "Adipose_Visceral_Omentum",
+        "Adrenal_Gland",
+        "Artery_Aorta",
+        "Artery_Coronary",
+        "Artery_Tibial",
+        "Brain_Amygdala",
+        "Brain_Anterior_cingulate_cortex_BA24",
+        "Brain_Caudate_basal_ganglia",
+        "Brain_Cerebellar_Hemisphere",
+        "Brain_Cerebellum",
+        "Brain_Cortex",
+        "Brain_Frontal_Cortex_BA9",
+        "Brain_Hippocampus",
+        "Brain_Hypothalamus",
+        "Brain_Nucleus_accumbens_basal_ganglia",
+        "Brain_Putamen_basal_ganglia",
+        "Brain_Spinal_cord_cervical_c-1",
+        "Brain_Substantia_nigra",
+        "Breast_Mammary_Tissue",
+        "Cells_Cultured_fibroblasts",
+        "Cells_EBV-transformed_lymphocytes",
+        "Colon_Sigmoid",
+        "Colon_Transverse",
+        "Esophagus_Gastroesophageal_Junction",
+        "Esophagus_Mucosa",
+        "Esophagus_Muscularis",
+        "Heart_Atrial_Appendage",
+        "Heart_Left_Ventricle",
+        "Kidney_Cortex",
+        "Liver",
+        "Lung",
+        "Minor_Salivary_Gland",
+        "Muscle_Skeletal",
+        "Nerve_Tibial",
+        "Ovary",
+        "Pancreas",
+        "Pituitary",
+        "Prostate",
+        "Skin_Not_Sun_Exposed_Suprapubic",
+        "Skin_Sun_Exposed_Lower_leg",
+        "Small_Intestine_Terminal_Ileum",
+        "Spleen",
+        "Stomach",
+        "Testis",
+        "Thyroid",
+        "Uterus",
+        "Vagina",
+        "Whole_Blood",
+    }
+)
+#: Every significant variant–gene pair of the 49 tissues: `chrom, start, ref, alt, gene_id, gene_symbol, tissue,
+#: slope, slope_se, pval_nominal`, the slope on GTEx's ALT (PROPOSAL_0_14_PT2 § 4).
+GTEX_EQTL_SIGNIFICANT = "significant.parquet"
+#: Every gene each tissue tested: `gene_id, tissue, chrom, tss`.
+GTEX_EQTL_TESTED_GENES = "tested_genes.parquet"
+#: The MAF ≥ 0.01 variant list GTEx v8 tested from: `chrom, start, ref, alt`.
+GTEX_EQTL_TESTED_VARIANTS = "tested_variants.parquet"
+#: The lane's three files under `data/`, in installation order.
+GTEX_EQTL_FILES = (GTEX_EQTL_SIGNIFICANT, GTEX_EQTL_TESTED_GENES, GTEX_EQTL_TESTED_VARIANTS)
+#: GTEx v8's cis window: a listed variant within this many bases of a tested gene's TSS, inclusive, was tested.
+GTEX_EQTL_WINDOW = 1_000_000
+
+
+def default_gtex_eqtl_cache_dir(*, load_dotenv_file: bool = True) -> Path:
+    """The GTEx lane under the shared cache base."""
+    return _cache_dir(GTEX_EQTL_SUBDIR, load_dotenv_file=load_dotenv_file)
+
+
+@LaneResolver
+def resolve_gtex_eqtl_reference(
+    gtex_eqtl_cache: str | Path | None = None, *, load_dotenv_file: bool = True
+) -> Path | None:
+    """Require both tested-set inputs, the positives, the notice and a completed build."""
+    root = _resolve_parquet_cache(
+        gtex_eqtl_cache,
+        GTEX_EQTL_CACHE_VAR,
+        default_gtex_eqtl_cache_dir(load_dotenv_file=load_dotenv_file),
+        load_dotenv_file=load_dotenv_file,
+    )
+    if root is None:
+        return None
+    payload = [root / SNAPSHOT_DATA_DIRNAME / name for name in GTEX_EQTL_FILES]
+    if all(
+        readable_file(path) for path in [*payload, root / SNAPSHOT_LICENSE_FILENAME, root / RELEASE_FILENAME]
+    ):
+        return root
+    return None
 
 
 def default_opentargets_cache_dir(*, load_dotenv_file: bool = True) -> Path:

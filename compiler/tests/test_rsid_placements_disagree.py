@@ -359,15 +359,19 @@ _SHOX_SPLIT = (
 
 
 def test_a_real_module_carrying_a_split_is_silent(tmp_path: Path) -> None:
-    """The walk above is only as good as its corpus, and the corpus lost its split when the examples
-    were regenerated against the split snapshot. So the split is put back into a copy of the real
-    `shox_par1`, and the same check must stay silent on it."""
+    """The walk above is only as good as its corpus. The corpus lost its split when the examples were
+    regenerated against the split snapshot, and RM652's online re-derive wrote one back. So the real
+    `shox_par1` is checked as it stands, then with the split this test pins put in place of whatever
+    rows it carries for the rsID, and the check must stay silent on both."""
     spec = tmp_path / "shox_par1"
     shutil.copytree(_EXAMPLES / "shox_par1", spec)
+    as_is = validate_spec(spec)
+    assert as_is.valid, as_is.errors
+    assert CODE not in as_is.warnings_summary, [w for w in as_is.warnings if _PHRASE in w]
     path = spec / "resolution.csv"
     header, *rows = path.read_text(encoding="utf-8").splitlines(keepends=True)
     kept = [row for row in rows if not row.startswith("rs1569493663,")]
-    assert len(kept) == len(rows) - 1, "shox_par1 no longer carries rs1569493663"
+    assert len(kept) < len(rows), "shox_par1 no longer carries rs1569493663"
     fields = header.rstrip("\n").split(",")
     pad = "," * (len(fields) - _SHOX_SPLIT[0].count(",") - 1)
     path.write_text(header + "".join(kept) + "".join(r.rstrip("\n") + pad + "\n" for r in _SHOX_SPLIT))

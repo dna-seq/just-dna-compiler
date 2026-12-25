@@ -67,6 +67,7 @@ from just_dna_enricher.licensing import (
 )
 from just_dna_enricher.locations import env_value, missing_credential_reason
 from just_dna_enricher.net import release_dataset, stated_release
+from just_dna_enricher.pass_species import require_species
 
 # Guarded at module scope rather than imported inside the function, which is the documented exception
 # to this workspace's no-inline-imports rule and the shape `alphagenome_check` uses. The fallback
@@ -150,6 +151,10 @@ WITHHELD_REASONS: tuple[str, ...] = (
 
 class ExpressionError(RuntimeError):
     """This pass could not do its job. The local half — bad input, an unreadable sidecar, a refusal."""
+
+    def __init__(self, *args: object, result: "ExpressionResult | None" = None) -> None:
+        super().__init__(*args)
+        self.result = result
 
 
 class ExpressionUnavailable(ExpressionError):
@@ -452,6 +457,7 @@ def enrich_expression(
     gap-fills. Delete the file to re-derive it, which costs nothing because no authored judgement
     lives in it.
     """
+    require_species(spec_dir, pass_name=enrich_expression.__name__)
     spec_dir = Path(spec_dir)
     result = ExpressionResult(gene=gene)
     output_path = sidecar_path(spec_dir, SIDECAR_NAME, error=ExpressionError)
@@ -481,7 +487,7 @@ def enrich_expression(
     # `commercial_use=False` an undeclared run is a SKIP, not permission — the tool must not assert a
     # purpose on the operator's behalf.
     declared_use, declared_from = effective_declared_use(
-        spec_dir, ALPHAGENOME_ATLAS_TERMS, declared_use
+        spec_dir, ALPHAGENOME_ATLAS_TERMS, declared_use, preferred_layer=SOURCE_LAYER
     )  # S105
     refusal = check_declared_use(ALPHAGENOME_ATLAS_TERMS, declared_use)
     if declared_from is not None:
@@ -533,7 +539,7 @@ def enrich_expression(
         # and the generator in one sentence, which sent a wheel user missing `[atlas]` off to
         # `atlas generate` and into "grpcio-tools is not installed" — a third error about a fourth
         # thing, when their fix was one `pip install`.
-        raise ExpressionError(f"no Atlas client, so nothing was queried: {client_absence()}")
+        raise ExpressionError(f"no Atlas client, so nothing was queried: {client_absence()}", result=result)
     if plan_only:
         result.planned = True
         return result

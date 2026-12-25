@@ -304,6 +304,23 @@ DRAFT_PROVIDERS: dict[str, DraftProvider] = {
         match_on=("gene", "repeat_unit"),
         kind="judgement",
     ),
+    # RM608. A stub is identity and nothing else, so there is no column to re-read, and `kind` is
+    # `judgement` by elimination. `match_on` is `rsid` alone: the stub carries no coordinate, so the
+    # five-column identity would never match a filled row that added one, and lap 2 would re-add it.
+    "gwas_catalog": DraftProvider(
+        name="gwas_catalog",
+        module="gwas_draft",
+        table="variants.csv",
+        match_on=("rsid",),
+        kind="judgement",
+        precondition=SourcePrecondition(
+            fields=("rsid",),
+            reason=(
+                "the GWAS Catalog lane is read by rsID link: the gene reading runs through rsIDs, and "
+                "an association naming only a bare position drafts nothing, so every stub carries one"
+            ),
+        ),
+    ),
 }
 
 

@@ -65,6 +65,8 @@ from just_dna_enricher import (
     dbsnp_history_build,
     drug_labels_build,
     ensembl_rsid_index_build,
+    gtex_eqtl_build,
+    gwas_catalog_build,
     ipd_imgt_hla_build,
     mane_build,
     mitomap,
@@ -92,6 +94,8 @@ from just_dna_enricher.download import (
     ensure_cpic_snapshot,
     ensure_dbsnp_history_snapshot,
     ensure_drug_labels_snapshot,
+    ensure_gtex_eqtl_snapshot,
+    ensure_gwas_catalog_snapshot,
     ensure_ipd_imgt_hla_snapshot,
     ensure_mitomap_snapshot,
     ensure_opentargets_snapshot,
@@ -113,11 +117,23 @@ from just_dna_enricher.lane_io import (
 from just_dna_enricher.licensing import (
     _DBSNP_TERMS,
     ALPHAGENOME_AVI_TERMS,
+    CIVIC_TERMS,
     CLINPGX_TERMS,
+    CLINVAR_GKM_TERMS,
+    CLINVAR_TERMS,
     CPIC_TERMS,
+    ENSEMBL_TERMS,
+    GNOMAD_TERMS,
+    GTEX_EQTL_TERMS,
+    GWAS_CATALOG_TERMS,
     IPD_IMGT_HLA_TERMS,
+    MANE_TERMS,
+    MITOMAP_TERMS,
+    OPENTARGETS_TERMS,
+    PGS_TERMS,
     PHARMVAR_TERMS,
     PUBMIND_TERMS,
+    STRCHIVE_TERMS,
     LicenseRefusal,
     SourceTerms,
     check_declared_use,
@@ -148,6 +164,10 @@ from just_dna_enricher.locations import (
     ENSEMBL_RSID_INDEX_CACHE_VAR,
     ENSEMBL_RSID_INDEX_SUBDIR,
     ENSEMBL_SUBDIR,
+    GTEX_EQTL_CACHE_VAR,
+    GTEX_EQTL_SUBDIR,
+    GWAS_CATALOG_CACHE_VAR,
+    GWAS_CATALOG_SUBDIR,
     IPD_IMGT_HLA_CACHE_VAR,
     IPD_IMGT_HLA_SUBDIR,
     MANE_CACHE_VAR,
@@ -158,6 +178,8 @@ from just_dna_enricher.locations import (
     MITOMAP_SUBDIR,
     OPENTARGETS_CACHE_VAR,
     OPENTARGETS_SUBDIR,
+    PGS_CACHE_VAR,
+    PGS_SUBDIR,
     PHARMVAR_CACHE_VAR,
     PHARMVAR_SUBDIR,
     PUBMIND_CACHE_VAR,
@@ -179,11 +201,14 @@ from just_dna_enricher.locations import (
     default_drug_labels_cache_dir,
     default_ensembl_cache_dir,
     default_ensembl_rsid_index_cache_dir,
+    default_gtex_eqtl_cache_dir,
+    default_gwas_catalog_cache_dir,
     default_ipd_imgt_hla_cache_dir,
     default_mane_cache_dir,
     default_mitomap_cache_dir,
     default_mitomap_miss_cache_dir,
     default_opentargets_cache_dir,
+    default_pgs_cache_dir,
     default_pharmvar_cache_dir,
     default_pubmind_cache_dir,
     default_strchive_cache_dir,
@@ -202,11 +227,14 @@ from just_dna_enricher.locations import (
     resolve_drug_labels_reference,
     resolve_ensembl_reference,
     resolve_ensembl_rsid_index_reference,
+    resolve_gtex_eqtl_reference,
+    resolve_gwas_catalog_reference,
     resolve_ipd_imgt_hla_reference,
     resolve_mane_reference,
     resolve_mitomap_miss_reference,
     resolve_mitomap_reference,
     resolve_opentargets_reference,
+    resolve_pgs_reference,
     resolve_pharmvar_reference,
     resolve_pubmind_reference,
     resolve_strchive_reference,
@@ -222,6 +250,8 @@ from just_dna_enricher.upload import (
     DEFAULT_CPIC_REPO_ID,
     DEFAULT_DBSNP_HISTORY_REPO_ID,
     DEFAULT_DRUG_LABELS_REPO_ID,
+    DEFAULT_GTEX_EQTL_REPO_ID,
+    DEFAULT_GWAS_CATALOG_REPO_ID,
     DEFAULT_MITOMAP_REPO_ID,
     DEFAULT_STRCHIVE_REPO_ID,
 )
@@ -367,6 +397,8 @@ class CacheLane:
     #: uploads that slice, so a publish command here would be this repository claiming another's
     #: artifact. A per-host lane can also acquire directly from its curators without a publisher.
     publish_repo: str | None
+    #: The declared-use gate. `None` makes no statement about terms. For the lane's licence,
+    #: look up each key in `licence_sources` in `licensing.TERMS_BY_SOURCE`.
     terms: SourceTerms | None
     #: Why there is no `ensure`/`publish_repo`. Stated iff there is none — the guard asserts the
     #: biconditional, because a lane that gained a publish command and kept its excuse would go on
@@ -456,6 +488,20 @@ class CacheLane:
     per_host: bool = False
     #: Explain a failed resolution at an occupied path when the lane can identify the bad file.
     occupied_reason: Callable[[Path], str | None] | None = None
+
+    #: Keys in `TERMS_BY_SOURCE` for the lane, including notices without a named licence.
+    #: Ensembl groups refine the core's terms through `snapshot_group_terms`.
+    licence_sources: tuple[str, ...] = ()
+    #: Why the lane has no registered licence sources. Stated iff `licence_sources` is empty.
+    no_licence_sources_reason: str | None = None
+    no_builder_reason: str | None = None
+    on_demand: bool = False
+    mirror_repo: str | None = None
+
+    def __post_init__(self) -> None:
+        reason = self.no_licence_sources_reason
+        if (reason is None) != bool(self.licence_sources) or (reason is not None and not reason.strip()):
+            raise ValueError(f"{self.name}: state licence sources or a reason for their absence")
 
     @property
     def inspect(self) -> CacheResolver:
@@ -825,6 +871,14 @@ def _rebuild_pubmind(request: RebuildRequest) -> RebuildOutcome:
     )
 
 
+def _rebuild_gtex_eqtl(request: RebuildRequest) -> RebuildOutcome:
+    try:
+        label = gtex_eqtl_build.build_snapshot(request.out_dir, source=request.source)
+    except (gtex_eqtl_build.GtexEqtlError, OSError) as exc:
+        return RebuildOutcome("gtex_eqtl", False, str(exc))
+    return RebuildOutcome("gtex_eqtl", True, label, request.out_dir)
+
+
 def _rebuild_opentargets(request: RebuildRequest) -> RebuildOutcome:
     """Mirror the pinned release (or read `--source`, a directory of `<dataset>/part-*.parquet`) and flatten it.
 
@@ -894,6 +948,15 @@ def _rebuild_mane(request: RebuildRequest) -> RebuildOutcome:
         f"dataset {result.dataset}, " + ", ".join(f"{n} {c}" for n, c in result.rows.items()),
         result.out_dir,
     )
+
+
+def _rebuild_gwas_catalog(request: RebuildRequest) -> RebuildOutcome:
+    name = GWAS_CATALOG_TERMS.source
+    try:
+        label = gwas_catalog_build.build_snapshot(request.out_dir, source=request.source, pin=request.pin)
+    except (gwas_catalog_build.GwasCatalogBuildError, OSError) as exc:
+        return RebuildOutcome(name, False, str(exc))
+    return RebuildOutcome(name, True, label, request.out_dir)
 
 
 def _rebuild_ipd_imgt_hla(request: RebuildRequest) -> RebuildOutcome:
@@ -1225,6 +1288,7 @@ def _rebuild_clinvar_gkm(request: RebuildRequest) -> RebuildOutcome:
 CACHE_LANES: list[CacheLane] = [
     CacheLane(
         name="ensembl",
+        no_builder_reason="prepare-annotations builds the Ensembl snapshot outside this tier",
         approx_mb=15000,
         build_command=None,
         subdir=ENSEMBL_SUBDIR,
@@ -1236,6 +1300,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_snapshot,
         publish_repo=None,
         terms=None,
+        licence_sources=(ENSEMBL_TERMS.source,),
         unbuilt=(
             "built by prepare-annotations, not here: the snapshot is cut from Ensembl's variation VCF "
             "by that repository's pipeline, and this tier only consumes it"
@@ -1258,6 +1323,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=None,
         publish_repo=None,
         terms=None,
+        licence_sources=(ENSEMBL_TERMS.source,),
         # Local only by the registry's answer (the pm, 2026-11-16): both proxy boxes hold the Ensembl lane
         # and build their own, and a pulled index would pin a core its holder may not have.
         unpublished=(
@@ -1287,6 +1353,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_clinvar_snapshot,
         publish_repo=DEFAULT_CLINVAR_REPO_ID,
         terms=None,
+        licence_sources=(CLINVAR_TERMS.source,),
     ),
     CacheLane(
         name="constraint",
@@ -1301,6 +1368,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_constraint_snapshot,
         publish_repo=DEFAULT_CONSTRAINT_REPO_ID,
         terms=None,
+        licence_sources=(GNOMAD_TERMS.source,),
     ),
     CacheLane(
         name="dbsnp_history",
@@ -1315,6 +1383,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_dbsnp_history_snapshot,
         publish_repo=DEFAULT_DBSNP_HISTORY_REPO_ID,
         terms=_DBSNP_TERMS,
+        licence_sources=(_DBSNP_TERMS.source,),
     ),
     CacheLane(
         name="clinpgx",
@@ -1329,6 +1398,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_clinpgx_snapshot,
         publish_repo=DEFAULT_CLINPGX_REPO_ID,
         terms=CLINPGX_TERMS,
+        licence_sources=(CLINPGX_TERMS.source,),
     ),
     CacheLane(
         name="cpic",
@@ -1343,6 +1413,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_cpic_snapshot,
         publish_repo=DEFAULT_CPIC_REPO_ID,
         terms=CPIC_TERMS,
+        licence_sources=(CPIC_TERMS.source,),
     ),
     CacheLane(
         name="drug_labels",
@@ -1357,6 +1428,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_drug_labels_snapshot,
         publish_repo=DEFAULT_DRUG_LABELS_REPO_ID,
         terms=CLINPGX_TERMS,
+        licence_sources=(CLINPGX_TERMS.source,),
     ),
     CacheLane(
         name="pharmvar",
@@ -1371,6 +1443,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=None,
         publish_repo=None,
         terms=PHARMVAR_TERMS,
+        licence_sources=(PHARMVAR_TERMS.source,),
         unpublished=(
             "refused: the bulk data is pulled under a key PharmVar's terms §2 make personal and "
             "non-transferable, and no axis SourceTerms records covers passing that on. Build your "
@@ -1390,10 +1463,28 @@ CACHE_LANES: list[CacheLane] = [
         ensure=None,
         publish_repo=None,
         terms=PUBMIND_TERMS,
+        licence_sources=(PUBMIND_TERMS.source,),
         unpublished=(
             "refused: the ANNOVAR-distributed table is CC BY-NC-ND 4.0, and the snapshot is "
             "adapted material NoDerivatives forbids sharing. Build your own with `pubmind build`"
         ),
+    ),
+    CacheLane(
+        name=GWAS_CATALOG_TERMS.source,
+        # NOT yet measured: the pm's 20 MB of reduced contexts plus the projected associations, from
+        # the 2026-11-19 sources (52 MB and 98 MB). The real build re-measures it (RM229's test).
+        approx_mb=50,
+        build_command="gwas-catalog-build",
+        subdir=GWAS_CATALOG_SUBDIR,
+        env_var=GWAS_CATALOG_CACHE_VAR,
+        serves="one dated release's curated associations, study ancestry and Ensembl gene contexts (gwas --offline)",
+        resolve=resolve_gwas_catalog_reference,
+        default_dir=default_gwas_catalog_cache_dir,
+        rebuild=_rebuild_gwas_catalog,
+        ensure=ensure_gwas_catalog_snapshot,
+        publish_repo=DEFAULT_GWAS_CATALOG_REPO_ID,
+        terms=None,
+        licence_sources=(GWAS_CATALOG_TERMS.source,),
     ),
     CacheLane(
         name="civic",
@@ -1408,6 +1499,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_civic_snapshot,
         publish_repo=DEFAULT_CIVIC_REPO_ID,
         terms=None,
+        licence_sources=(CIVIC_TERMS.source,),
     ),
     CacheLane(
         name="strchive",
@@ -1422,6 +1514,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_strchive_snapshot,
         publish_repo=DEFAULT_STRCHIVE_REPO_ID,
         terms=None,
+        licence_sources=(STRCHIVE_TERMS.source,),
         payload_filename=STRCHIVE_CATALOGUE_FILENAME,
     ),
     CacheLane(
@@ -1442,6 +1535,7 @@ CACHE_LANES: list[CacheLane] = [
         # gate that cannot refuse is a gate nobody should have to read. ClinVar and STRchive have
         # terms constants and a `None` here for the same reason.
         terms=None,
+        licence_sources=(MITOMAP_TERMS.source,),
     ),
     CacheLane(
         name="mitomap_miss",
@@ -1459,6 +1553,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=None,
         publish_repo=None,
         terms=None,
+        licence_sources=(MITOMAP_TERMS.source, CLINVAR_TERMS.source),
         # **A fourth reason, and it is neither a refusal nor an unestablished permission.** Both
         # parents are redistributable — ClinVar is public domain, MITOMAP is CC BY 3.0 — so nothing
         # in the licensing bars publishing this. What bars it is what the artifact *is*: its
@@ -1488,6 +1583,7 @@ CACHE_LANES: list[CacheLane] = [
         ensure=None,
         publish_repo=None,
         terms=None,
+        licence_sources=(MANE_TERMS.source,),
         unpublished=(
             "unestablished: NCBI states a policy rather than a licence, so whether a snapshot of "
             "these bytes may be redistributed has never been answered — which is neither CIViC's "
@@ -1507,11 +1603,32 @@ CACHE_LANES: list[CacheLane] = [
         ensure=None,
         publish_repo=None,
         terms=None,
+        no_licence_sources_reason=(
+            "The ACMG/Elsevier SF v3.3 supplementary workbook states no licence or redistribution grant."
+        ),
         payload_filename=ACMG_SNAPSHOT_FILENAME,
         unpublished=(
             "unestablished: the SF v3.3 list is ACMG/Elsevier supplementary material and nothing "
             "grants redistribution of it. Build your own with `acmg build <workbook.xlsx>`"
         ),
+    ),
+    CacheLane(
+        name="gtex_eqtl",
+        # Inferred, not yet measured on a whole build (RM555, 2026-12-24): Kidney_Cortex's significant pairs as the
+        # lane's parquet are 0.72 of their gzip, times the 1,429 MB of all 49 gzips, plus the 32 MB measured for
+        # `tested_variants` and a few MB of `tested_genes`. The lead's first real build replaces it.
+        approx_mb=1070,
+        build_command="gtex-eqtl build",
+        subdir=GTEX_EQTL_SUBDIR,
+        env_var=GTEX_EQTL_CACHE_VAR,
+        serves="GTEx v8 per-tissue cis-eQTLs with the tested set: significant, tested_null or untested (GRCh38)",
+        resolve=resolve_gtex_eqtl_reference,
+        default_dir=default_gtex_eqtl_cache_dir,
+        rebuild=_rebuild_gtex_eqtl,
+        ensure=ensure_gtex_eqtl_snapshot,
+        publish_repo=DEFAULT_GTEX_EQTL_REPO_ID,
+        terms=None,
+        licence_sources=(GTEX_EQTL_TERMS.source,),
     ),
     CacheLane(
         name="opentargets",
@@ -1532,6 +1649,7 @@ CACHE_LANES: list[CacheLane] = [
         # None, as for CIViC's CC0 lane: a CC0 mark gates no declared use, so there is nothing for
         # `cache rebuild` to check. The terms a module records are written by the pass, per table.
         terms=None,
+        licence_sources=(OPENTARGETS_TERMS.source,),
     ),
     CacheLane(
         name="alphagenome_avi",
@@ -1547,6 +1665,7 @@ CACHE_LANES: list[CacheLane] = [
         publish_repo=DEFAULT_ALPHAGENOME_AVI_REPO_ID,
         publish_command="alphagenome publish",
         terms=ALPHAGENOME_AVI_TERMS,
+        licence_sources=(ALPHAGENOME_AVI_TERMS.source,),
         # **The lane that cannot acquire its own bytes.** Every other buildable lane's adapter starts
         # with a download; this one's input is 88.5 GB behind a sign-in whose eligibility clause is a
         # bar on *who may hold the data at all* — "the AlphaGenome Services aren't available for any
@@ -1586,6 +1705,7 @@ CACHE_LANES: list[CacheLane] = [
         # `terms=None` although `CLINVAR_GKM_TERMS` exists, for MITOMAP's reason: this field is the
         # declared-use gate, and CC0 over public-domain ClinVar refuses no declaration.
         terms=None,
+        licence_sources=(CLINVAR_GKM_TERMS.source,),
     ),
     CacheLane(
         name=IPD_IMGT_HLA_TERMS.source,
@@ -1601,9 +1721,30 @@ CACHE_LANES: list[CacheLane] = [
         ensure_takes_declared_use=True,
         publish_repo=None,
         terms=IPD_IMGT_HLA_TERMS,
+        licence_sources=(IPD_IMGT_HLA_TERMS.source,),
         per_host=True,
         unpublished="refused: the curators ask hosts not to mirror the lists and apply CC BY-ND.",
         approx_mb=1,
+    ),
+    CacheLane(
+        name="pgs",
+        on_demand=True,
+        # The fallback dataset holds individual scores, never a pullable lane snapshot.
+        mirror_repo="just-dna-seq/pgs-catalog",
+        no_builder_reason="enrich fills this lane per score on demand, with no bulk snapshot",
+        build_command="enrich",
+        subdir=PGS_SUBDIR,
+        env_var=PGS_CACHE_VAR,
+        serves="bound Catalog score terms, per build",
+        resolve=resolve_pgs_reference,
+        default_dir=default_pgs_cache_dir,
+        rebuild=None,
+        ensure=None,
+        publish_repo=None,
+        terms=None,
+        licence_sources=(PGS_TERMS.source,),
+        unbuilt="enrich caches individual bound scores on demand, with no bulk build",
+        unpublished="unestablished: redistribution terms are per score and just-prs already provides a mirror",
     ),
 ]
 
@@ -1749,7 +1890,17 @@ def rebuild_lane(lane: CacheLane, request: RebuildRequest) -> RebuildOutcome:
 #: `clinvar_gkm` reads it as a check: ClinVar-GKM serves only its current set, and a pin naming another
 #: refuses the build.
 _PINNABLE: frozenset[str] = frozenset(
-    {"acmg", "civic", "clinvar_gkm", "constraint", "ipd_imgt_hla", "mane", "opentargets", "strchive"}
+    {
+        "acmg",
+        "civic",
+        "clinvar_gkm",
+        "constraint",
+        "gwas_catalog",
+        "ipd_imgt_hla",
+        "mane",
+        "opentargets",
+        "strchive",
+    }
 )
 
 

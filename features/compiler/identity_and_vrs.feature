@@ -20,10 +20,11 @@ Feature: Identity and the VRS verify pass
   Scenario: a non-GRCh38 module is keyed by coordinate instead
     Given a module declaring genome_build "GRCh37"
     When the module is compiled
-    Then the rows are re-keyed by coordinate and a warning names how many
+    Then the rows are re-keyed by coordinate and a warning counts every coordinate-keyed row
     And it says a coordinate key is "**build-relative**"
     And it warns that "the same key means a different locus on another build"
     And the author can do nothing about it short of republishing on GRCh38
+    And for a stated non-human species it omits the advice to publish GRCh38 coordinates (RM679)
     # RM15. Carried because the remedy is not an edit to this module but a change to what identity is.
 
   # source: compiler/src/just_dna_compiler/compiler/variant_checks.py

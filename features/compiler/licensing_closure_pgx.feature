@@ -223,6 +223,27 @@ Feature: The licence gate, the closure, and the PGx cross-checks
     # arm: it defines its name for every gene, so a gene-less module reads exactly as before.
 
   # source: compiler/src/just_dna_compiler/compiler/table_checks.py
+  # anchor: _cross_validate_open_positions
+  @code:star_allele_undefined @actionable @both_modes
+  Scenario: an open position of a haplotype nothing defines
+    Given haplotype_open_positions.csv gives CYP2C19 *99 an open position
+    And haplotypes.csv defines CYP2C19 *2 and no *99
+    When the module is validated
+    Then a warning says "its open positions can never apply"
+    # RM669 (0.14). The case is the existing one, a haplotype used but never defined, so it reuses that
+    # case's code: a new code would make a 0.13 reader refuse the manifest over a finding it already knows.
+
+  # source: compiler/src/just_dna_compiler/compiler/table_checks.py
+  # anchor: _cross_validate_open_positions
+  Scenario: one position both defining and open for one haplotype is refused
+    Given haplotypes.csv defines CYP2C19 *2 by rs3758581 G
+    And haplotype_open_positions.csv lists rs3758581 as open for CYP2C19 *2
+    When the module is validated or compiled
+    Then both refuse it, saying the position is "both defining and open"
+    # One row requires one base and the other lets several fit, and nothing orders the two. Asked after
+    # the positional fill, so an rsID-only row and a coordinate-only row at one place meet.
+
+  # source: compiler/src/just_dna_compiler/compiler/table_checks.py
   # anchor: _validate_table_kind
   Scenario: two genes' allele on one variant are two haplotypes.csv rows
     Given haplotypes.csv defines UGT1A1 *2 and UGT1A6 *2 by the same variant and allele
@@ -236,7 +257,7 @@ Feature: The licence gate, the closure, and the PGx cross-checks
     # lint ask the same predicate, so neither can write or pass a row the compiler then refuses.
 
   # source: compiler/src/just_dna_compiler/compiler/table_checks.py
-  # anchor: _cross_validate_phase_ambiguity
+  # anchor: _phase_ambiguity_warnings
   @code:diplotype_phase_ambiguous @actionable @both_modes
   Scenario: two diplotype rows unphased data cannot tell apart, disagreeing
     Given HFE rows for C282Y/H63D in trans and C282Y-H63D/wt in cis
@@ -249,7 +270,7 @@ Feature: The licence gate, the closure, and the PGx cross-checks
     # restate what the data determines and go stale the moment a haplotype is edited.
 
   # source: compiler/src/just_dna_compiler/compiler/table_checks.py
-  # anchor: _cross_validate_phase_ambiguity
+  # anchor: _diplotype_ambiguities
   Scenario: it compares haplotype PAIRS, never rows, and it is closed-world
     Given a CYP2C19 module with one row per drug and per clinical_context for each pair
     When the module is compiled
@@ -262,7 +283,23 @@ Feature: The licence gate, the closure, and the PGx cross-checks
     # used-but-not-defined check covers that side.
 
   # source: compiler/src/just_dna_compiler/compiler/table_checks.py
-  # anchor: _cross_validate_phase_ambiguity
+  # anchor: _phase_ambiguity_warnings
+  @code:diplotype_phase_ambiguous @actionable @both_modes
+  Scenario: a pair naming a haplotype with open positions fits another pair's genotype
+    Given a haplotype with an open position, where either of two bases fits
+    And a diplotype naming it whose rows disagree with another pair's
+    And at every site some choice of the allowed bases gives both pairs the same two alleles
+    When the module is compiled
+    Then the pair leaves the phase and identical groups and is listed only under open
+    And a warning of its own says "a consumer with unphased calls must withhold rather than" pick one
+    And manifest.compilation.diplotype_ambiguities lists the open group, the open pair first
+    # RM266, for RM669's open positions. Two pairs fit when every site has a base choice in common, and
+    # that relation is not transitive, so they are never merged into the equality groups. The check
+    # never lists every choice: CYP2D6 *4 alone has 20 open positions. Over 5,000 listed pairs for one
+    # gene none is listed and open_complete is false, never a shortened list.
+
+  # source: compiler/src/just_dna_compiler/compiler/table_checks.py
+  # anchor: _phase_ambiguity_warnings
   @code:diplotype_definitions_identical @actionable @both_modes
   Scenario: two diplotype rows whose haplotypes this module defines identically
     Given two diplotypes.csv rows naming haplotypes with identical defining variants

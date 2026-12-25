@@ -67,6 +67,7 @@ from just_dna_enricher.licensing import (
     table_datasets,
 )
 from just_dna_enricher.net import EndpointRetired, raise_if_retired, release_dataset, stated_release
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.transaction import spec_lock
 
 logger = logging.getLogger(__name__)
@@ -460,6 +461,7 @@ def enrich_gene_validity(
     submitter ships a snapshot. An injected `export_text` still wins, because handing over bytes you
     already hold is not egress.
     """
+    require_species(spec_dir, pass_name=enrich_gene_validity.__name__)
     spec_dir = Path(spec_dir)
     if source not in VALID_VALIDITY_SOURCES:
         raise GeneValidityError(

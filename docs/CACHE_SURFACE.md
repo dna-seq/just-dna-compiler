@@ -23,6 +23,7 @@ absent, and **an absent stage must state its reason in a field** — never in a 
 | stage | present when | absent reason lives in |
 | --- | --- | --- |
 | acquire (pull) | `ensure` is set, including a per-host fetch directly from the source | `unpublished` |
+| build (builder module) | `<name>_build.py` exists | `no_builder_reason` |
 | build (unattended) | `rebuild` is set | `unbuilt` |
 | publish | `publish_repo` is set | `unpublished` |
 
@@ -30,6 +31,15 @@ absent, and **an absent stage must state its reason in a field** — never in a 
 **both** directions. The second direction is the one people forget: a lane that gains a publish
 command and keeps its excuse goes on telling operators to build their own, which is worse than never
 having said it.
+
+An **on-demand lane** holds independent files. For `pgs`, `enrich` fills the lane one
+bound score and build at a time. The lane has no bulk builder, pull or publication.
+`CacheLane.mirror_repo` names its upstream fallback mirror. The lane has no entry in
+`SNAPSHOT_REPO_IDS`, so `published_release` raises `ValueError` before any Hub access.
+A staged rename installs each score with its origin, known release, licence information and scoring
+digest. A lane-wide `release.json` would attribute one score's release to every other
+score. Status checks the individual footers and measures bytes on disk. The reader
+checks the requested score's digest. There is no bulk pull record for `cache verify`.
 
 ## Every field, and what breaks if it is wrong
 
@@ -43,10 +53,15 @@ having said it.
 | `occupied_reason` | — | explains why the payload at an occupied path failed verification. IPD checks the two list digests and the licence digest (`test_cache_reports_corrupt_payload`). |
 | `default_dir` | ✅ | where `prepare` **writes**. `resolve` cannot answer this — it returns `None` for an absent cache, which is exactly the case provisioning is for |
 | `env_var` | ✅ | the override. The last lane attribute that was a string literal inside its resolver (RM184) |
+| `no_builder_reason` | — | Required exactly when this tier lacks the builder module, including a build outside this tier or a pass that fills files on demand. |
+| `mirror_repo` | — | Hub repository for individual fallback files. Only `pgs` sets it. |
+| `on_demand` | — | The pass acquires individual files as needed. The total size depends on the bindings. |
 | `rebuild` | ✅ | the unattended adapter, or `None` with `unbuilt` stated |
-| `ensure` | ✅ | the pull, or `None` with `unpublished` stated |
+| `ensure` | ✅ | the pull, or `None` with `unpublished` stated. `cache pull` and `cache prepare` always call it; whether the lane's own pass calls it too is the pass's decision, stated where the pass is documented. `gwas_catalog`'s does not (RM607): `gwas` reads the lane only under `--offline`, where nothing may be fetched, and asks the live Catalog otherwise (PROPOSAL_0_14_PT2 § 8) |
 | `publish_repo` | ✅ | the HF dataset, or `None` |
-| `terms` | ✅ | the `SourceTerms`, or `None`. Drives the `declared_use` gate, and nothing else: it is **not the lane's licence**. `None` means this field gates nothing (a lane may still gate inside its `ensure`, as `ensembl`'s groups do), never that no terms apply (MITOMAP is CC BY 3.0 and `None` here). No lane field names the licence yet (S219, RM583) |
+| `terms` | ✅ | the `SourceTerms`, or `None`. Drives the `declared_use` gate, and nothing else. `None` means this field gates nothing (a lane may still gate inside its `ensure`, as `ensembl`'s groups do), never that no terms apply (MITOMAP is CC BY 3.0 and `None` here). Read the licence through `licence_sources` (S219, RM583) |
+| `licence_sources` | ✅ | tuple of keys into `licensing.TERMS_BY_SOURCE`. Read every key (`mitomap_miss` names both parents), including notices with no named licence (`mane`). For Ensembl groups, `snapshot_group_terms` refines the core terms |
+| `no_licence_sources_reason` | — | required exactly when the tuple is empty. The ACMG workbook states no licence, so `acmg` explains the gap here |
 | `publish_command` | — | needed **only** when the lane has a `publish_repo` and no `rebuild` (RM202) |
 | `unpublished` / `unbuilt` | — | stated iff the stage is absent |
 | `release_label` | — | override only if `release.json`'s `dataset` is not the label. **No lane overrides it** since RM303: write `dataset` through `SnapshotRelease` instead |
@@ -55,13 +70,13 @@ having said it.
 | `ensure_takes_declared_use` | — | `True` when the lane's `ensure` takes `declared_use=`, which `cache prepare` and `cache pull` then pass it (Ensembl group terms and the per-host IPD fetch). Never a name compare in a provisioner (`test_cache_lanes.py::test_a_lane_whose_ensure_takes_the_declared_use_says_so_in_a_field`) |
 | `stale_reason` | — | for a derived lane, why its snapshot no longer matches its parents (`None` when it does or cannot be compared): `cache status` then says `stale` and `cache prepare` leaves it unready, never `present` (0.9; every lane with `parents` states one: `ensembl_rsid_index`, the reader's own verdict, and `mitomap_miss`, `stale_parents`; `test_ensembl_rsid_index.py::test_lane_status_calls_a_stale_index_stale_as_the_reader_refuses_it`, `test_mitomap_miss.py::test_every_derived_lane_says_when_its_parents_moved`) |
 | `parents` | — | for a derived lane; an absent parent is *could not run*, never an empty result. Also a **cost** fact: `provisioning_closure` prices the lane by its parents |
-| `approx_mb` | ✅ | the provisioned size as an order of magnitude in whole MB, rounded up (`1` = at most a megabyte). Measured, never guessed; a test re-measures it against every snapshot the box holds (RM229) |
+| `approx_mb` | bulk | the provisioned size as an order of magnitude in whole MB, rounded up (`1` = at most a megabyte). Measured, never guessed; a test re-measures it against every bulk snapshot the box holds (RM229). On-demand lanes leave this unset and report measured bytes when present |
 | `payload_filename` | — | the one file at the snapshot's root when the payload is not parquet under `data/` (`strchive`, `acmg`). Must agree with what the lane's resolver finds by name (`test_the_field_names_the_root_file_the_lanes_own_resolver_finds`); the publisher reads it, and no code tells a lane apart by its `name` (RM455) |
 
 ## The two routes to publishing, and the trap between them
 
-`cache rebuild --publish` walks lanes **that have a `rebuild` adapter**. That is eleven of the twelve
-publishable lanes, so it reads like the universal route and is not.
+`cache rebuild --publish` walks lanes **that have a `rebuild` adapter**. That is every publishable lane
+but one (count them from `CACHE_LANES`), so it reads like the universal route and is not.
 
 **A lane can be publishable without being rebuildable.** `alphagenome_avi` is: its source is 88.5 GB
 behind a sign-in whose eligibility clause bars classes of holder, so there is nothing for an
@@ -97,7 +112,7 @@ can rank.
 The tests below check each part of the lane. The last two steps also exercise the installed CLI.
 
 **Naming and resolution**
-- [ ] `<name>_build.py` exists, named for the lane, not for the source
+- [ ] `<name>_build.py` exists, named for the lane, not for the source, or `no_builder_reason` explains its absence
       (`test_every_builder_module_has_a_lane_…` — rename the module rather than excepting it)
 - [ ] `locations.<NAME>_SUBDIR`, `<NAME>_CACHE_VAR`, `resolve_<name>_reference`,
       `default_<name>_cache_dir` all exist and are wired into the lane
@@ -143,7 +158,11 @@ The tests below check each part of the lane. The last two steps also exercise th
       and a run of it in `test_a_build_withdraws_its_description_first.py::_RUNS`, RM369)
 - [ ] any `release.json` key a reader acts on is a typed `SnapshotRelease` field
       (`test_release_json_through_the_model.py::test_no_reader_acts_on_an_untyped_release_key`, RM369)
-- [ ] `terms` is a `SourceTerms` whose permission axes are each either **documented** or recorded as
+- [ ] name the lane's `licence_sources` or give a nonblank `no_licence_sources_reason`
+      (`test_every_lane_names_registered_licence_sources_or_explains_their_absence`). Check the keys
+      against producer declarations (`test_licence_sources_match_the_producers_release_lanes`) and
+      any `SnapshotRelease.license` the builder writes in its fixture test.
+- [ ] when the lane gates declared use, `terms` is a `SourceTerms` whose permission axes are each either **documented** or recorded as
       a **reading**, and the difference is written down somewhere — `sources.csv` shows only booleans
       (`test_the_three_permission_axes_each_rest_on_a_different_kind_of_ground`, IPD: `test_enrich_outcomes_and_attribution`)
 - [ ] `release.json` records the source digest and the label a currency check will compare

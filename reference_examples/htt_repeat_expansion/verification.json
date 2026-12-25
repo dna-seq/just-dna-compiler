@@ -1,13 +1,13 @@
 {
-  "module_hash": "sha256:2841bad0b61e14e55e9bae8ff4908ed3fb84df66116b3a121b50529c11ab4df9",
+  "module_hash": "sha256:9d11128f6be220089f9b44ce867df8baa3c316b3e42c9ea3788678953c056e74",
   "signature": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "difficulty": 20,
-  "nonce": 81530,
+  "nonce": 2462281,
   "producer": null,
-  "produced_at": "2026-08-15T23:27:20Z",
+  "produced_at": null,
   "closure": {
-    "closed_at": "2026-08-16T21:47:22Z",
-    "closed_by": "just-dna-format reference corpus",
+    "closed_at": "2026-12-23T23:15:47Z",
+    "closed_by": null,
     "signature": null
   },
   "records": []

@@ -14,13 +14,15 @@ authority), not a licensing one — neither source is sellable.
 coerced:**
 
 * `allele_location_value.variantallele` uses IUPAC ambiguity codes (`R` for A-or-G at CYP2C19
-  rs58973490). `HaplotypeRow.allele` requires plain nucleotides, so an ambiguous definition is
-  reported and skipped — expanding `R` to two rows would invent two defining variants where CPIC
-  recorded one uncertainty.
+  rs58973490). `HaplotypeRow.allele` requires plain nucleotides, and expanding `R` to two rows would
+  invent two defining variants where CPIC recorded one statement. Until 0.14 such a definition was
+  reported and skipped; since RM669 the drafter writes it as a row of `haplotype_open_positions.csv`
+  (the position is open: either base fits), so this client classifies it and no longer reports it.
 * The same column also carries **deletion/insertion and repeat notations** — `DELTCT`,
   `AAAGGGGCG(2)`, `GGA(1)` in CYP2D6 — which are *not* ambiguity codes, and were reported as if they
   were until a real CYP2D6 draft showed them. `unusable_allele_reason` names which of the two a value
-  is; an ambiguity is reported here, and a notation is the drafter's to spell (RM253, `cpic_notation`).
+  is; both are the drafter's now, a notation to spell (RM253, `cpic_notation`) and an ambiguity to write
+  as an open position (RM669).
 * `gene_result.activityscore` is an inequality *string* (`"≥3.0"`, `"n/a"`), not a number, so it does
   not drop into `MeasureBinRow`'s numeric `measure_min`/`measure_max`. The raw string is carried and
   the parsing left to a human, because guessing a bound from `≥3.0` means inventing the upper one.
@@ -71,6 +73,7 @@ from just_dna_enricher.parquet_reads import (
     SnapshotRow,
     _optional_integer,
     _required_text,
+    _stripped_text,
     _text_cell,
 )
 
@@ -96,8 +99,9 @@ def unusable_allele_reason(value: str) -> str | None:
     turned up `DELTCT`, `AAAGGGGCG(2)` and `GGA(1)` beside the genuine codes (`R`, `S`), and the message
     announced all of them as ambiguity codes — a claim about the data that is simply false for a deletion
     or a repeat, and it points an author at the wrong thing. The distinction matters for what happens
-    next, too: an ambiguous base is an *uncertainty CPIC recorded* and will never be expressible, while a
-    structural notation is a **grammar gap** (RM5) that a future release may widen to hold.
+    next, too: an ambiguous base is a statement that either base fits, which `HaplotypeRow.allele` will
+    never hold and which is a row of the open-positions table instead (RM669), while a structural notation
+    is a **grammar gap** (RM5) that a future release may widen to hold.
 
     * `"ambiguity"` — every character is a nucleotide or an IUPAC ambiguity code (`R` = A or G).
     * `"symbolic"` — a symbolic/structural allele **that states no length**. RM5 made the well-formed
@@ -124,9 +128,11 @@ def unusable_allele_reason(value: str) -> str | None:
 
 #: What each `unusable_allele_reason` means, in the author's terms: what CPIC said, and what follows.
 _UNUSABLE_EXPLANATION: dict[str, str] = {
+    # Not reported since RM669 (`_SPELLED_BY_THE_DRAFTER`): the drafter writes the position to
+    # haplotype_open_positions.csv. Kept because this map explains every reason the classifier answers.
     "ambiguity": (
-        "an IUPAC ambiguity code rather than a definite nucleotide (`R` is A-or-G) — an uncertainty it "
-        "recorded, and expanding it would invent defining variants it never stated"
+        "an IUPAC ambiguity code rather than a definite nucleotide (`R` is A-or-G) — a statement that "
+        "either base fits, which is an open position rather than a defining variant"
     ),
     "symbolic": (
         "a symbolic/structural allele stating no length — the grammar holds these since RM5, but only "
@@ -155,8 +161,9 @@ _UNUSABLE_EXPLANATION: dict[str, str] = {
 #: `"notation"` (`DELTCT`, `INSCGGG`, `TA(8)`) used to be reported here as skipped; the drafter now
 #: translates it into a VCF-anchored indel, and reports by reason only what it still cannot spell
 #: (`cpic_notation.NOT_SPELLED_EXPLANATION`). A "skipped" line from here would be false for every row
-#: the drafter goes on to write.
-_SPELLED_BY_THE_DRAFTER: frozenset[str] = frozenset({"notation"})
+#: the drafter goes on to write. `"ambiguity"` joined it with RM669 for the same reason: the drafter
+#: writes each such position to `haplotype_open_positions.csv`, decoding the code there.
+_SPELLED_BY_THE_DRAFTER: frozenset[str] = frozenset({"notation", "ambiguity"})
 
 
 def _unusable_warnings(gene: str, by_reason: dict[str, list[str]]) -> list[str]:
@@ -225,7 +232,7 @@ class CpicRecommendation:
     classification: str | None = None
     recommendation: str | None = None
     implication: str | None = None
-    activity_score: str | dict[str, str] | None = None
+    activity_score: str | None = None
 
 
 # CPIC's recommendation `classification` → `vocab.VALID_RECOMMENDATION_STRENGTH`. `n/a` is absent on
@@ -325,6 +332,12 @@ class CpicRecord(TypedDict, total=False):
     implications: dict[str, str]
     activityscore: dict[str, str] | None
     sequence_location: CpicLocation
+
+
+def recommendation_score(row: CpicRecord, gene: str) -> str | None:
+    """Read one gene's score as text, preserving CPIC's inequalities and literal `n/a`."""
+    scores = row.get("activityscore") or {}
+    return _stripped_text(scores.get(gene))
 
 
 # The gene queries and the snapshot builder index these keys directly, when selected.
@@ -580,7 +593,7 @@ class CpicClient:
                     classification=map_classification(row.get("classification")),
                     recommendation=(row.get("drugrecommendation") or "").strip() or None,
                     implication=(implications.get(gene) or "").strip() or None,
-                    activity_score=(row.get("activityscore") or None),
+                    activity_score=recommendation_score(row, gene),
                 )
             )
         return sorted(out, key=lambda r: (r.population, r.phenotype))
@@ -658,7 +671,7 @@ class CpicClient:
         # Aggregated per reason, not one line per row: a real CYP2D6 draft hits 67 of these, which buries
         # every other finding in the run — the same collapse already applied to the activity scores and
         # the copy-number diplotypes. Grouped by *reason* because the two are different findings with
-        # different fixes (an ambiguity is permanent, a notation is RM5).
+        # different fixes (an ambiguity is an open position since RM669, a notation is RM5).
         unusable: dict[str, list[str]] = {}
         for r in rows:
             location = r.get("sequence_location") or {}

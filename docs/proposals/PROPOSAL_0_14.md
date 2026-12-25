@@ -320,8 +320,8 @@ residue is 95 on `NP_001041594.1` and 97 on Ensembl's protein, so the row names 
 long-haired genotype `T/T`, citing PMID 16879338 (Housley and Venta 2006) and 19713490 (Cadieu 2009); read each abstract
 before wording a conclusion.
 
-**INTEGRATION_0_14 owes the consumers:** `species` is an integer taxon id and the assembly is `genome_build`, both at the
-manifest's top level, and a consumer asks `module_species` rather than reading the keys. just-dna-lite's reader
+**Consumer contract (INTEGRATION_0_14 § 1).** Ask `module_species` for the taxon and its source.
+The manifest carries the integer NCBI taxon id in `species` and the assembly in `genome_build`, both at the top level. just-dna-lite's reader
 (`species.module_requirement`, 6607b3e) takes text only and looks for `assembly`, so it reads `species: 9615` as human
 on GRCh38; run 2026-12-23.
 

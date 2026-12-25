@@ -83,6 +83,7 @@ from just_dna_enricher.net import (
     _json_text,
     could_not_ask_reason,
 )
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
 logger = logging.getLogger(__name__)
@@ -670,6 +671,7 @@ def check_repeat_bands(
     `strict` refusing it would have the format pick the winner. The one thing `strict` still refuses
     is structural — an unreadable table — and that refuses in `best_effort` too.
     """
+    require_species(spec_dir, pass_name=check_repeat_bands.__name__)
     spec_dir = Path(spec_dir)
     result = RepeatBandResult(mode=mode)
 

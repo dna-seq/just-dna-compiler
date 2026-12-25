@@ -278,9 +278,14 @@ def test_every_drafting_command_declares_the_same_dry_run_flag() -> None:
         for command in app.registered_commands
         if command.callback.__name__.startswith("draft")
     }
-    assert set(drafting) == {"draft", "draft-panel", "draft-clinpgx", "draft-repeats", "draft-model-terms"}, (
-        "a new drafting command has to join this guard, not be exempted by it"
-    )
+    assert set(drafting) == {
+        "draft",
+        "draft-panel",
+        "draft-clinpgx",
+        "draft-repeats",
+        "draft-model-terms",
+        "draft-gwas",
+    }, "a new drafting command has to join this guard, not be exempted by it"
 
     declared = {name: _dry_run_declaration(callback) for name, callback in drafting.items()}
     assert len(set(declared.values())) == 1, f"the flag means different things: {declared}"

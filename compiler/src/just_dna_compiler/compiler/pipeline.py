@@ -10,11 +10,11 @@ from just_dna_format.assertions import ClinicalAssertionRow
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.consequences import ConsequenceRow
 from just_dna_format.expression import ExpressionEffectRow
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
-from just_dna_format.gwas import GwasEffectRow
+from just_dna_format.gwas import GwasEffectRow, GwasSummaryStatRow
 from just_dna_format.integrity import resolution_signature as _resolution_signature
 from just_dna_format.keys import key_text, key_variant
 from just_dna_format.layout import SOURCES_CSV, VERIFICATION_JSON, SidecarCollision, sidecar_write_path
@@ -74,6 +74,7 @@ from just_dna_compiler.compiler.fact_checks import (
     _cross_check_gene_metrics,
     _cross_check_gene_validity,
     _cross_check_gwas_effects,
+    _cross_check_gwas_summary_stats,
     _cross_check_literature,
     _cross_check_opentargets,
     split_cited_literature,
@@ -103,6 +104,7 @@ from just_dna_compiler.compiler.manifest import (
     _gene_metrics_block,
     _gene_validity_block,
     _gwas_effects_block,
+    _gwas_summary_stats_block,
     _ld_pairs_block,
     _literature_block,
     _locus_to_gene_block,
@@ -151,7 +153,13 @@ from just_dna_compiler.compiler.subjects import (
     _StudyIndex,
     module_subjects,
 )
-from just_dna_compiler.compiler.table_checks import _cross_validate_phase_ambiguity
+from just_dna_compiler.compiler.table_checks import (
+    _diplotype_ambiguities,
+    _diplotype_ambiguities_field,
+    _diplotype_pairs,
+    _open_sites_after_fill,
+    _phase_ambiguity_warnings,
+)
 from just_dna_compiler.compiler.tables import (
     _FACT_TABLES,
     ANALYTIC_REFERENCES_PARQUET,
@@ -162,6 +170,7 @@ from just_dna_compiler.compiler.tables import (
     META_CSV,
     META_PARQUET,
     META_RESOLVED_PARQUET,
+    META_RULES_PARQUET,
     MODEL_ORGANISMS_CSV,
     MODEL_ORGANISMS_PARQUET,
     OVERRIDES_CSV,
@@ -182,7 +191,7 @@ from just_dna_compiler.compiler.validate import (
     _overlay_targets_missing,
     _validate_spec,
 )
-from just_dna_compiler.compiler.variant_checks import restamp_for_build
+from just_dna_compiler.compiler.variant_checks import _check_variant_contigs, restamp_for_build
 from just_dna_compiler.compiler.vrs_checks import _vrs_coverage
 from just_dna_compiler.compiler.vrs_columns import VrsIds, with_vrs_columns
 from just_dna_compiler.models import ClosureResult, CompilationResult, _Stat
@@ -292,8 +301,14 @@ def compile_module(
     )
     if not validation.valid:
         # The classified list, not `validation.warnings` — a failed compile publishes the same
-        # readable channel a successful one does, and the model's copy has lost its codes.
-        return CompilationResult(success=False, errors=validation.errors, warnings=validation_findings)
+        # readable channel a successful one does, and the model's copy has lost its codes. Its errors
+        # have lost theirs too, so their summary travels beside them (RM378).
+        return CompilationResult(
+            success=False,
+            errors=validation.errors,
+            errors_summary=validation.errors_summary,
+            warnings=validation_findings,
+        )
 
     config, config_errors, _ = _load_yaml(spec_dir / "module_spec.yaml", authority_keys)
     if config is None:
@@ -525,9 +540,12 @@ def compile_module(
                 return CompilationResult(
                     success=False,
                     errors=[
-                        "ensembl_cache resolution now lives in just-dna-enricher (the network tier). "
-                        "Install just-dna-enricher, or precompute resolution.csv and recompile without "
-                        "ensembl_cache."
+                        CodedError(
+                            "enricher_not_installed",
+                            "ensembl_cache resolution now lives in just-dna-enricher (the network tier). "
+                            "Install just-dna-enricher, or precompute resolution.csv and recompile without "
+                            "ensembl_cache.",
+                        )
                     ],
                     warnings=all_warnings,
                 )
@@ -550,10 +568,16 @@ def compile_module(
         if post_errors:
             return CompilationResult(success=False, errors=post_errors, warnings=all_warnings)
 
+    contig_errors = _check_variant_contigs(variants, config.genome_build)
+    if contig_errors:
+        return CompilationResult(success=False, errors=contig_errors, warnings=all_warnings)
+
     # The non-diploid guardrail where `chrom` is final for every row; the pre-flight asks it there too,
     # and the sentences are identical, so the message-dedup collapses them.
     all_warnings.extend(
-        w for w in ploidy_after_resolution(variants, config.genome_build) if w not in all_warnings
+        w
+        for w in ploidy_after_resolution(variants, config.genome_build, species=config.species)
+        if w not in all_warnings
     )
 
     # Outcome axis (orthogonal to the requested `resolution_mode` policy, Principle 5): did every
@@ -641,14 +665,13 @@ def compile_module(
     )
     all_warnings.extend(w for w in fill_warnings if w not in all_warnings)
     # The count must describe the same post-fill rows as the pre-flight's copy (RM596).
-    all_warnings.extend(
-        w
-        for w in _cross_validate_phase_ambiguity(
-            _model_rows(kind_rows.get("haplotypes.csv", []), HaplotypeRow),
-            _model_rows(kind_rows.get("diplotypes.csv", []), DiplotypeRow),
-        )
-        if w not in all_warnings
+    haplotypes = _model_rows(kind_rows.get("haplotypes.csv", []), HaplotypeRow)
+    diplotypes = _model_rows(kind_rows.get("diplotypes.csv", []), DiplotypeRow)
+    # One computation behind the phase warnings and `compilation.diplotype_ambiguities` (RM266).
+    ambiguities = _diplotype_ambiguities(
+        haplotypes, diplotypes, open_sites=_open_sites_after_fill(kind_rows, refused)
     )
+    all_warnings.extend(w for w in _phase_ambiguity_warnings(ambiguities) if w not in all_warnings)
 
     # "What the module carries" is asked once, of `module_subjects` (RM362), over the resolved variants
     # and the filled positional tables — the rows the artifact holds — so every orphan check below, the
@@ -710,6 +733,9 @@ def compile_module(
 
     def _clinical_assertion_checks(rows: list[ClinicalAssertionRow]) -> tuple[list[str], list[str]]:
         return [], list(_cross_check_clinical_assertions(rows, subjects))
+
+    def _gwas_summary_checks(rows: list[GwasSummaryStatRow]) -> tuple[list[str], list[str]]:
+        return [], _cross_check_gwas_summary_stats(rows, subjects)
 
     def _gwas_effect_checks(rows: list[GwasEffectRow]) -> tuple[list[str], list[str]]:
         return [], list(_cross_check_gwas_effects(rows, subjects))
@@ -807,6 +833,7 @@ def compile_module(
             _handler(GeneValidityRow, _gene_validity_checks),
             _handler(ClinicalAssertionRow, _clinical_assertion_checks),
             _handler(GwasEffectRow, _gwas_effect_checks),
+            _handler(GwasSummaryStatRow, _gwas_summary_checks),
             _handler(ExpressionEffectRow, _expression_effect_checks),
             # The Open Targets lane's three (RM333/RM236). Every row is the pass's answer about a variant the
             # module named when it ran, so one it has dropped since is an orphan (RM573).
@@ -910,6 +937,25 @@ def compile_module(
     if ancillary:
         return CompilationResult(success=False, errors=ancillary, warnings=all_warnings)
 
+    # The meta expansion (0.8), on the same view as the pre-flight's: the positional tables filled, and
+    # `variants` as authored (resolution copies the rows it changes, so `authored_variants` is untouched).
+    meta_build = (
+        build_meta(
+            meta_rows,
+            member_tables(authored_variants, kind_rows),
+            config.tier_scale,
+            strict=strict,
+            resolution=placements,
+            genome_build=config.genome_build,
+        )
+        if meta_rows
+        else None
+    )
+    if meta_build is not None:
+        if meta_build.errors:
+            return CompilationResult(success=False, errors=meta_build.errors, warnings=all_warnings)
+        all_warnings.extend(w for w in meta_build.warnings if w not in all_warnings)
+
     output_dir.mkdir(parents=True, exist_ok=True)
     # RM550: a directory compiled into before may hold the parquet of a table this spec no longer has, and
     # `build_artifact` hashes every roster name it finds there. Only roster names go, and only here, below
@@ -955,16 +1001,6 @@ def compile_module(
         annotations_df.write_parquet(output_dir / _annotations_name, compression=compression)
     if studies_df is not None:
         studies_df.write_parquet(output_dir / _studies_name, compression=compression)
-
-    # The meta expansion (0.8), on the same view as the pre-flight's: the positional tables filled, and
-    # `variants` as authored (resolution copies the rows it changes, so `authored_variants` is untouched).
-    meta_build = (
-        build_meta(meta_rows, member_tables(authored_variants, kind_rows), config.tier_scale)
-        if meta_rows
-        else None
-    )
-    if meta_build is not None:
-        all_warnings.extend(w for w in meta_build.warnings if w not in all_warnings)
 
     # 0.4 table kinds (RM1): materialize each present CSV via the generic materializer. The rows were
     # loaded above, before `mkdir`, so the symbolic-allele check could refuse without leaving a
@@ -1063,7 +1099,10 @@ def compile_module(
         for parquet_name, frame in (
             (META_PARQUET, meta_frame(meta_build, module_name)),
             (META_RESOLVED_PARQUET, meta_resolved_frame(meta_build, module_name)),
+            (META_RULES_PARQUET, meta_frame(meta_build, module_name, rules=True)),
         ):
+            if parquet_name == META_RULES_PARQUET and frame.is_empty():
+                continue
             frame.write_parquet(output_dir / parquet_name, compression=compression)
             table_rows[parquet_name] = frame.height
 
@@ -1164,6 +1203,8 @@ def compile_module(
         positional_rows_placed=positional_rows_placed,
         vrs_alleles=vrs_alleles,
         vrs_alleles_identified=vrs_identified,
+        diplotype_pairs=_diplotype_pairs(haplotypes=haplotypes, diplotypes=diplotypes),
+        diplotype_ambiguities=_diplotype_ambiguities_field(ambiguities),
         vrs_version=vrs_version,
         resolution_sig=resolution_sig,
         resolution_sources=resolution_sources,
@@ -1172,6 +1213,7 @@ def compile_module(
         gene_validity=_gene_validity_block(gene_validity_rows),
         clinical_assertions=_clinical_assertions_block(clinical_assertion_rows),
         gwas_effects=_gwas_effects_block(gwas_effect_rows),
+        gwas_summary_stats=_gwas_summary_stats_block(_fact_rows(fact_rows, GwasSummaryStatRow)),
         expression_effects=_expression_effects_block(expression_effect_rows),
         locus_to_gene=_locus_to_gene_block(locus_to_gene_rows),
         colocalisations=_colocalisations_block(colocalisation_rows),
@@ -1244,10 +1286,20 @@ def close_module(
         return ClosureResult(
             closed=False,
             errors=[
-                "This spec does not validate, so its authoring set cannot be declared finished. "
-                "Fix the errors below and close it afterwards.",
+                CodedError(
+                    "closure_spec_invalid",
+                    "This spec does not validate, so its authoring set cannot be declared finished. "
+                    "Fix the errors below and close it afterwards.",
+                ),
                 *validation.errors,
             ],
+            # The pre-flight's errors arrive as plain `str` (a pydantic field), so the summary is the
+            # pre-flight's own plus this refusal's code (RM378), or withheld where the pre-flight withheld.
+            errors_summary=(
+                dict(sorted({**validation.errors_summary, "closure_spec_invalid": 1}.items()))
+                if validation.errors_summary
+                else {}
+            ),
             # Everything the pre-flight found, except its reminder to run *this command* — which is
             # what an author was being told, as the first line of output, while running it. The
             # pre-flight is right to say it and this caller is the one context where it is answered
@@ -1259,7 +1311,7 @@ def close_module(
     try:
         path = sidecar_write_path(spec_dir, VERIFICATION_JSON)
     except SidecarCollision as exc:
-        return ClosureResult(closed=False, errors=[str(exc)])
+        return ClosureResult(closed=False, errors=[CodedError("sidecar_two_copies", str(exc))])
 
     binding = _module_binding(spec_dir)
     stamp = now or now_utc_iso()

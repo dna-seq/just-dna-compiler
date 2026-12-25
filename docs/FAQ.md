@@ -255,7 +255,9 @@ unchecked. → RM256 / RM264 / S109.
 No to both. No `ref`/`alt`/`alts` column has a nucleotide grammar (eleven columns, six models), so
 adding one would reject `N` too and break P3 for modules that compile today. And the expansion reading
 has **no instantiation**: probed across 4,439,382 ClinVar rows and all sixteen modules,
-`R/Y/S/W/K/M/B/D/H/V` appear in REF or ALT **zero** times. → RM5 and the 0.6 idea-book probe.
+`R/Y/S/W/K/M/B/D/H/V` appear in REF or ALT **zero** times. → RM5 and the 0.6 idea-book probe. A star
+allele's *definition* is the one context codes reach, and there a code is decoded at the drafter into
+`haplotype_open_positions.csv`'s plain bases, never stored as a letter (0.14, RM669).
 
 **Should the compiler fill a blank `direction` from `state`?**
 No. `direction_from_state` is sound as a *consumer's* read-time fallback and a fabricated fact in a

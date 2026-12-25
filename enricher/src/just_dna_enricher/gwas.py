@@ -1,7 +1,8 @@
 """The NHGRI-EBI GWAS Catalog pass — published effect sizes as a derived fact table (0.6, RM90).
 
 Fills `gwas_effects.csv` for the variants `variants.csv` names, from the Catalog's REST API **v2**
-(RM354). What it does **not** do is fill `weight`: a consumer asked for exactly that and it is barred —
+(RM354), or under `offline` from one dated release held by the `gwas_catalog` lane (RM607). What it
+does **not** do is fill `weight`: a consumer asked for exactly that and it is barred —
 MODULE_LIFECYCLE § Stage 3 names `weight`/`direction`/`effect_size` in the cells no tool fills, and
 every check in this tier reports rather than repairs. The effect lands in its own table beside the
 authored column, and a consumer chooses between them wholesale.
@@ -60,18 +61,20 @@ The page states no page-size ceiling; RM428's 500 is measured only.
 import csv
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 import httpx
 from just_dna_compiler.compiler import load_csv_rows, load_spec_variants
+from just_dna_format.base import derive_variant_key
 from just_dna_format.gwas import GwasEffectRow
-from just_dna_format.keys import RowKey, merge_key
+from just_dna_format.keys import KeyRsid, RowKey, key_rsid, merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.sources import SourceRow
+from just_dna_format.vocab import validate_rsid
 from pydantic import JsonValue, ValidationError
 from pydantic.config import JsonDict
 from tenacity import retry
@@ -81,6 +84,15 @@ from just_dna_enricher.enrich import (
     collect_subjects,
     spec_genome_build,
 )
+from just_dna_enricher.gwas_catalog import (
+    ANCESTRAL_GROUPS_COLUMN,
+    GWAS_CATALOG_LANE,
+    GwasCatalogLane,
+    GwasCatalogLaneError,
+    open_gwas_catalog,
+    read_associations,
+)
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     GWAS_CATALOG_TERMS,
     _on_commit,
@@ -89,6 +101,7 @@ from just_dna_enricher.licensing import (
     sidecar_path,
     table_datasets,
 )
+from just_dna_enricher.locations import resolve_gwas_catalog_reference
 from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
@@ -106,6 +119,7 @@ from just_dna_enricher.net import (
     retry_if_transient,
     stated_release,
 )
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.verification import examples as _examples
 
 logger = logging.getLogger(__name__)
@@ -116,7 +130,7 @@ DEFAULT_GWAS_ENDPOINT = "https://www.ebi.ac.uk/gwas/rest/api/v2"
 #: On 2026-12-20 its metadata and the stats endpoint both gave 2026-12-08.
 DEFAULT_GWAS_STATS_URL = "https://www.ebi.ac.uk/gwas/api/search/stats"
 #: The bare lane a row's `dataset` carries when the Catalog stated no release (`release_dataset`).
-GWAS_LANE = "gwas_catalog"
+GWAS_LANE = GWAS_CATALOG_LANE
 GWAS_SOURCE = GWAS_CATALOG_TERMS.source
 
 #: Derived from the model, never hand-kept — a parallel list is how `SOURCES_FIELDNAMES` lost a column.
@@ -217,6 +231,9 @@ class GwasResult:
     #: because `strict` reads it (RM100) and because "we dropped some" is not a thing to leave in a log.
     unusable: int = 0
     skipped_offline: bool = False
+    #: Why an `offline` run asked nobody (RM607): no `gwas_catalog` lane on this machine, or one that
+    #: cannot answer. `None` whenever `skipped_offline` is false. Never a `not_found`: nobody was asked.
+    skipped_reason: str | None = None
     #: rsIDs with no complete answer after page read timeouts: no row from their partial pages, and never
     #: in `missing`, which is the Catalog's empty answer (RM606). The shape of `FrequencyResult.unanswered`.
     unanswered: list[str] = field(default_factory=list)
@@ -687,9 +704,12 @@ def _trait_facts(association: JsonDict) -> dict[str, str | None]:
             ids.append((_json_text(trait.get("efo_id"), expected="efo_id") or "").strip())
     except UnexpectedJsonShape as exc:
         raise GwasError(f"GWAS Catalog traits: {exc}") from exc
+    # Bulk and REST order the same set differently. The label is the tie-breaker, never
+    # sorted independently of its id (RM607).
+    pairs = sorted(zip(ids, labels, strict=True))
     return {
-        "trait": ", ".join(x for x in labels if x) or None,
-        "trait_efo_id": ", ".join(x for x in ids if x) or None,
+        "trait": ", ".join(label for _, label in pairs if label) or None,
+        "trait_efo_id": ", ".join(key for key, _ in pairs if key) or None,
     }
 
 
@@ -794,6 +814,23 @@ def _module_subjects(spec_dir: Path) -> list[tuple[str, str]]:
     return sorted(seen.items())
 
 
+def _named_subjects(rsids: Sequence[str]) -> list[tuple[str, str]]:
+    """`(rsid, variant_key)` for rsIDs a caller names, folded, deduplicated and sorted (RM608).
+
+    An rsID row's `variant_key` is its rsID (`derive_variant_key`), so the key a stub will carry once
+    a human fills it is the one written here, and a later module-wide run merges onto these rows.
+    """
+    named: set[str] = set()
+    for raw in rsids:
+        folded = key_rsid(raw)
+        try:
+            validate_rsid(folded)
+        except ValueError as exc:
+            raise GwasError(f"explicit GWAS subjects: {exc}") from exc
+        named.add(folded)
+    return [(rsid, derive_variant_key(rsid, None, None, None)) for rsid in sorted(named)]
+
+
 def _page_request_count(catalog: GwasClient, *, returned: int = 0, size_refusals: int = 0) -> int:
     """Use attempts when available, otherwise the answers and refusals since the run began."""
     # Check the capability, even on a stand-in. Checking against GwasCatalogClient itself would
@@ -801,6 +838,55 @@ def _page_request_count(catalog: GwasClient, *, returned: int = 0, size_refusals
     if isinstance(catalog, _PageCounter):
         return catalog.page_requests
     return returned + size_refusals
+
+
+@dataclass
+class _LaneClient:
+    """The `gwas_catalog` lane presented to the pass as a client, so its rows go through `_build_row`.
+
+    Built from one batch read of every subject (`gwas_catalog.read_associations`), so a lane that
+    cannot be read fails before the first row, never halfway. An rsID the lane holds nothing for is
+    one empty page, the same answer v2's empty 200 gives, and it becomes a `not_found` row stating the
+    lane's release. Ancestry is the association's own `groups`, folded into v2's
+    `/studies/<accession>/ancestries` shape so `_ancestry` reads both routes alike; the "URL" is the
+    accession. Nothing here opens a socket: the pass reports zero requests for a lane run.
+    """
+
+    lane: GwasCatalogLane
+    records: dict[KeyRsid, list[JsonDict]] = field(default_factory=dict)
+    studies: dict[str, JsonDict] = field(default_factory=dict)
+    size_refusals: int = 0
+
+    @classmethod
+    def reading(cls, lane: GwasCatalogLane, rsids: Sequence[str]) -> "_LaneClient":
+        client = cls(lane, read_associations(lane, rsids))
+        for records in client.records.values():
+            for record in records:
+                accession = _verbatim_or_none(record.get("accession_id"))
+                groups = record.get(ANCESTRAL_GROUPS_COLUMN)
+                if not accession or accession in client.studies or not isinstance(groups, list):
+                    continue
+                client.studies[accession] = {
+                    "_embedded": {
+                        "ancestries": [{"ancestral_groups": [{"ancestral_group": g} for g in groups]}]
+                    }
+                }
+        return client
+
+    def release(self) -> str:
+        return self.lane.release
+
+    def association_pages(self, rsid: str) -> list[list[JsonDict]]:
+        return [self.records.get(key_rsid(rsid), [])]
+
+    def study_ancestries_url(self, accession: str) -> str:
+        return accession
+
+    def follow(self, url: str) -> JsonDict:
+        return self.studies.get(url, {})
+
+    def close(self) -> None:
+        """Nothing to release: the read closed its connection before returning."""
 
 
 def enrich_gwas(
@@ -813,15 +899,20 @@ def enrich_gwas(
     dataset: str | None = None,
     declared_use: str = "unstated",
     study_facts: bool = True,
+    rsids: Sequence[str] | None = None,
+    gwas_catalog_cache: Path | None = None,
 ) -> GwasResult:
     """Record the Catalog's published effect sizes for this module's variants.
 
     Existing rows are authoritative and merged, never clobbered — the standing rule for every pass,
     with the standing consequence: to regenerate after a machinery change, delete the file first.
 
-    `offline` makes the pass a no-op with a warning rather than a failure: the Catalog publishes a
-    bulk download, but this pass reads the REST API, and there is no snapshot for it to fall back on.
-    An injected `client` still wins, because handing over a transport you already hold is not egress.
+    `offline` reads the `gwas_catalog` lane, one dated release, and asks nobody else (RM607). With no
+    lane on this machine, or one that cannot answer, the pass writes nothing, warns, and returns
+    `skipped_offline` with the reason: nobody was asked, so no rsID is `not_found`. Online the pass asks
+    the REST API exactly as before and never reads or provisions the lane, because the lane is weeks
+    behind the live Catalog (PROPOSAL_0_14_PT2 § 1 and § 8); a run never mixes the two. An injected
+    `client` still wins in both modes, because handing over a transport you already hold is not egress.
 
     A variant the Catalog holds nothing for gets a **`not_found` row**, unlike
     `enrich_gene_validity`'s silence, and the difference is real rather than stylistic: a curating
@@ -834,19 +925,30 @@ def enrich_gwas(
     answer is a fact rather than a shortfall, and what `strict` reads instead. An exhausted page
     read timeout warns, leaves the rsID in `unanswered` and contributes no rows for it, even from earlier
     pages. Every `strict` refusal leaves the table and its licence row untouched.
+
+    `rsids` names the subjects explicitly instead of reading them off the module (RM608). The
+    drafter hands over the rsIDs it stubbed, because a `variants.csv` stub holds a placeholder
+    `genotype` and `_module_subjects` refuses the module on it, while `gwas_effects.csv` keeps one
+    writer. On that path no authored table is read, each rsID is its own `variant_key` (the key
+    `derive_variant_key` gives an rsID row), and an empty list asks for nothing: it never falls back
+    to the module. A value that is not an rsID refuses the run before anything is fetched.
+
+    `gwas_catalog_cache` names the lane an `offline` run reads, ahead of `$JUST_DNA_GWAS_CATALOG_CACHE`
+    and the cache base; the drafter passes the directory it read, so draft and pass answer from one
+    lane. Online, or beside an injected `client`, it would be a flag the run never sees, so naming it
+    there refuses.
     """
+    require_species(spec_dir, pass_name=enrich_gwas.__name__)
     spec_dir = Path(spec_dir)
+    if gwas_catalog_cache is not None and (not offline or client is not None):
+        raise GwasError(
+            "gwas_catalog_cache names the lane an offline run reads; the online pass and an injected "
+            "client never read it"
+        )
     output_path = sidecar_path(spec_dir, "gwas_effects.csv", error=GwasError)
     if write:
         # Fail on a placeholder or half-edited licence table now, before the fetch (S98, RM231).
         require_sources_file(spec_dir, error=GwasError)
-
-    if offline and client is None:
-        logger.warning(
-            "GWAS pass skipped: --offline. This pass reads the Catalog's REST API and has no "
-            "snapshot to fall back on, so it is a no-op offline rather than a failure."
-        )
-        return GwasResult(skipped_offline=True)
 
     existing_rows: list[GwasEffectRow] = []
     if output_path.exists():
@@ -855,7 +957,10 @@ def enrich_gwas(
             raise GwasError(f"existing {output_path.name} is invalid: {errors[0]}")
         existing_rows = parsed
 
-    subjects = _module_subjects(spec_dir)
+    subjects = _module_subjects(spec_dir) if rsids is None else _named_subjects(rsids)
+    if not subjects and rsids is not None:
+        # The caller named nothing to ask for; there is no module question to report on.
+        return GwasResult(rows=existing_rows)
     if not subjects:
         logger.warning(
             "GWAS pass has no subjects: no row in variants.csv carries an rsID, and the Catalog is "
@@ -863,13 +968,43 @@ def enrich_gwas(
         )
         return GwasResult(rows=existing_rows)
 
+    lane_client: _LaneClient | None = None
+    if offline and client is None:
+        # The third row of PROPOSAL_0_14_PT2 § 1's table: no lane, or a lane that cannot answer, is
+        # nobody asked. Two reasons, two texts, and neither writes a row (`@unreachable-not-absent`).
+        try:
+            # Resolved here, by the lane's own resolver, so the producers walk sees this pass read the
+            # lane whose release its licence row names (`release_lanes`).
+            directory = resolve_gwas_catalog_reference(gwas_catalog_cache)
+            lane = None if directory is None else open_gwas_catalog(directory)
+            lane_client = None if lane is None else _LaneClient.reading(lane, [rsid for rsid, _ in subjects])
+        except (GwasCatalogLaneError, LaneInspectionError) as exc:
+            reason = f"the local GWAS Catalog lane cannot answer: {exc}"
+            logger.warning(
+                "GWAS pass skipped: --offline and %s. Nothing was asked and nothing was written.", reason
+            )
+            return GwasResult(rows=existing_rows, skipped_offline=True, skipped_reason=reason)
+        if lane_client is None:
+            reason = "no local GWAS Catalog lane"
+            logger.warning(
+                "GWAS pass skipped: --offline and %s (`just-dna-enricher cache pull --only %s`). Nothing was "
+                "asked and nothing was written.",
+                reason,
+                GWAS_LANE,
+            )
+            return GwasResult(rows=existing_rows, skipped_offline=True, skipped_reason=reason)
+        if dataset and dataset != lane_client.lane.dataset:
+            raise GwasError(
+                f"dataset {dataset!r} contradicts the GWAS Catalog lane's release {lane_client.lane.dataset!r}"
+            )
+
     owned = client is None
     # `try/finally`, like every sibling pass (RM100). The close used to be a bare
     # `if client is None: catalog.close()` after ~80 lines of fetching and writing, so any
     # exception in between -- a `GwasError`, a sidecar collision, a write failure -- leaked the
     # httpx client. `frequencies`, `gene_metrics` and `enrich` all had this shape already.
     try:
-        catalog = client or GwasCatalogClient()
+        catalog: GwasClient = client if client is not None else lane_client or GwasCatalogClient()
         cache = _LinkCache(fetch=catalog.follow)
         # The Catalog's own release (RM373), never the day this run happened to ask.
         release = dataset or release_dataset(GWAS_LANE, catalog.release())
@@ -964,8 +1099,9 @@ def enrich_gwas(
             rows=out,
             covered=covered,
             missing=missing,
-            requests_made=page_requests + cache.misses,
-            requests_saved=cache.hits,
+            # A lane run opens no socket: its "pages" and study follows are reads of one file.
+            requests_made=0 if lane_client is not None else page_requests + cache.misses,
+            requests_saved=0 if lane_client is not None else cache.hits,
             p_value_underflows=len(underflows),
             unusable=unusable,
             unparsed_effects=len(unparsed),

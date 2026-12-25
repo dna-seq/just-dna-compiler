@@ -17,7 +17,7 @@ from just_dna_format.alleles import (
     symbolic_allele_defect,
 )
 from just_dna_format.base import DEFAULT_GENOME_BUILD, derive_variant_key
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.keys import key_variant
 from just_dna_format.normalize import parse_p_value
 from just_dna_format.resolution import ResolutionRow
@@ -903,9 +903,12 @@ def _emptied_table_errors(rows_by_table: _Tables, drops: dict[str, set[int]]) ->
     refusal stands on its own reason, above.)
     """
     return [
-        f"{table}: every row would be dropped for carrying an unusable symbolic allele, leaving a "
-        f"table that states nothing — so the compile would quietly produce a module that annotates "
-        f"nothing at all. Refused in both modes. Give the alleles their lengths, or remove the table."
+        CodedError(
+            "table_emptied_by_drop",
+            f"{table}: every row would be dropped for carrying an unusable symbolic allele, leaving a "
+            f"table that states nothing — so the compile would quietly produce a module that annotates "
+            f"nothing at all. Refused in both modes. Give the alleles their lengths, or remove the table.",
+        )
         for table, rows in sorted(rows_by_table.items())
         if rows and len(drops.get(table, ())) == len(rows)
     ]

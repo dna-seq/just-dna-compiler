@@ -8,7 +8,7 @@ pipeline, the resolution matrix and the warning-text catalogue a consumer greps.
 
 ```text
 my_module/
-├── module_spec.yaml     the header: title, name, genome_build, defaults
+├── module_spec.yaml     the header: title, name, genome_build, species, defaults
 ├── variants.csv         one CSV per table kind — only the kinds you use
 ├── weights.csv
 ├── meta.csv             optional (since 0.8): statements about rows of the other tables
@@ -43,7 +43,10 @@ header file alone. Run it again with another `--kind` to add a table. The stubs 
 placeholder wherever a person has to decide, so the directory cannot compile until they have:
 
 ```text
+  error: module_spec.yaml []: Value error, unreplaced template placeholder '<<REPLACE>>' in module_spec.yaml: module.description, module.name, module.report_title, module.title. Replace the value, or delete the row if you do not need it.
   error: variants.csv line 2 []: Value error, unreplaced template placeholder '<<REPLACE>>' in VariantRow row: conclusion, genotype, rsid, state. Replace the value, or delete the row if you do not need it.
+  error: studies.csv line 2 []: Value error, unreplaced template placeholder '<<REPLACE>>' in StudyRow row: pmid. Replace the value, or delete the row if you do not need it.
+  error codes: module_spec_rejected=1, row_rejected=2
 ```
 
 `describe <kind>` emits the full machine description — columns, options, requirements — and
@@ -68,6 +71,72 @@ page by construction; they are built rather than committed, so these are absolut
 Each carries a `#columns` anchor for the column list alone. The pages are named for the **current**
 spelling, so `sources.csv`'s page is `tables/licensing/`.
 
+## Say which organism (since 0.14)
+
+`module_spec.yaml` states the organism as an NCBI taxon id in `species:`, beside the assembly in
+`genome_build:`. `scaffold` writes `species: 9606` and `genome_build: GRCh38`, so a module for another
+organism changes both. A module with no `species:` line still compiles, in either mode, but draws the
+`missing_species` warning every time; for a human module the fix is the one line `species: 9606`, and
+it moves neither `digest` nor `content_signature`. A taxon id other than 9606 is part of
+`content_signature`; `species_name:` is an optional display label and is not. The rules, including
+which assemblies are known and what each one's contigs are, are in
+[COMPILER § Species and assembly](COMPILER.md#species-and-assembly-014-rm652-and-rm666) and
+[SCHEMAS § Module species](SCHEMAS.md#module-species-014-rm652).
+
+`reference_examples/fgf5_dog_long_hair` is a dog module: `species: 9615` on `genome_build: ROS_Cfam_1.0`,
+with its one variant on chromosome 32, which no human assembly has. On a copy of it:
+
+```bash
+just-dna-compiler compile ./fgf5_dog_long_hair ./fgf5_out --strict
+```
+
+```text
+compiled: fgf5_out
+digest: sha256:5911261bb6e5c59483a76b7d3f40d07efde5214a0b5b30b0af00127738744ebf
+content_signature: sha256:d039608067825d5f17c4b79ae3fdeb883d85516f9406ec1fe7f0a812376067c2
+resolution_mode: strict  fully_resolved: True (over 1 variant row(s), every position authored, so nothing needed resolving)
+```
+
+The module authors its coordinates, so it compiles under `--strict` with no `resolution.csv`. An animal
+module has to author them: the compiler fills positions from `resolution.csv` on GRCh38 only, whatever
+the species. `manifest.json` carries `species: 9615` and `species_name` beside
+`genome_build`, and `reverse` writes both back.
+
+The species and the assembly have to agree. Three edits, each to a fresh copy and checked with
+`just-dna-compiler validate ./fgf5_dog_long_hair` (which refuses whatever `compile` refuses), show what
+is refused. Deleting the `genome_build:` line leaves a dog module on the human default, which is refused
+before any row is read, with the dog assemblies the compiler knows:
+
+```text
+  error: module_spec.yaml: the module states species 9615 and no genome_build. The default is human GRCh38. State the assembly in genome_build. Known assemblies (3): CanFam3.1, ROS_Cfam_1.0, UU_Cfam_GSD_1.0.
+  error codes: species_without_genome_build=1
+INVALID: fgf5_dog_long_hair
+```
+
+Changing the taxon to the cat's (`species: 9685`, with `species_name:` removed) on the dog assembly:
+
+```text
+  error: module_spec.yaml: species 9685 disagrees with genome_build 'ROS_Cfam_1.0' (NCBI taxon 9615).
+  error codes: species_disagrees_with_build=1
+  …
+INVALID: fgf5_dog_long_hair
+```
+
+And keeping the dog rows under a human header (`genome_build: GRCh38` and no `species:` line) refuses
+the row, since chromosome 32 is not a contig of the stated build:
+
+```text
+  error: variants.csv line 2 [chrom]: Value error, chrom must be one of 1-22, X, Y, MT, got: '32'. A 'chr'/'CHR' prefix is accepted and stripped, and 'M'/'chrM' is accepted as a spelling of MT; an alt contig, scaffold, patch or decoy is not — this format keys on the primary assembly only
+  error codes: contig_not_in_build=1
+  warning: module_spec.yaml: missing species. Add 'species: 9606' or the NCBI taxon id for your organism. If the module was closed, run 'close' again after the edit. A module published before 0.14 needs no edit because it already reads as human.
+  …
+INVALID: fgf5_dog_long_hair
+```
+
+Where the second and third blocks show `…`, the run also printed the stale-verification and no-closure
+warnings that any edit to a closed module draws. If you add `species:` to a module you had closed, run
+`just-dna-compiler close <spec-dir>` again afterwards.
+
 ## Validate first
 
 ```bash
@@ -86,6 +155,7 @@ just-dna-compiler validate reference_examples/longevity_studies --strict
 ```
 
 ```text
+  warning: verification.json records 2 finding(s) across 1 check(s): dataset_currency (2 of 2). A finding is a disagreement between this module and a source, not a defect — the archive is the stale side often enough that this never fails a build. Read the record's `detail` for which rows, and record why the module is right in `provenance.json`'s `outranks` where it is.
   warning: 1 of 13 studies.csv rows state population without ancestry (e.g. rs2802292 (PMID 41837379)). Fill ancestry with the 1000 Genomes superpopulation codes the paper states. Several codes are allowed, and population keeps the text a code cannot say. A cohort no superpopulation covers stays uncoded by design and needs no edit.
   warning: 1 site(s) have conflicting study effect units after whitespace normalization (e.g. rs10455872 (4 units, e.g. '-ln(hazard ratio) per copy of the effect allele'; 'log odds of reaching the 90th survival percentile per copy of the effect allele'; 'years of life gained per copy of the effect allele' (+1 more))). Check the spellings in studies.csv or accept a null effect_unit in weights.parquet.
 valid: reference_examples/longevity_studies
@@ -154,6 +224,7 @@ before the Ensembl snapshot switch and again after it, without `--rederive`, loo
 
 ```text
   error: rs10455872: resolution.csv holds two placement sets for this one rsID, under rs10455872 at 6:160589086 A>G [release ensembl-variation-2026_07_13-vep116.0]; and under 6:160589099:A:G at 6:160589099 A>G [release ensembl-variation-2026_07_13-vep116.0]. … Re-derive the table (`just-dna-enricher enrich <spec-dir> --rederive`) or delete resolution.csv and enrich again. Strict refuses until the table places each rsID one way: an artifact compiled from it can publish one identity at two places.
+  error codes: rsid_placements_disagree=1
 ```
 
 The same text is a warning without `--strict`. An rsID left unresolved because two authorities place it
@@ -194,6 +265,7 @@ about says so; one it was asked about says "dbSNP history was read and supplied 
 
 ```text
   error: strict compile: 1 variant(s) have unresolved genomic positions after resolution: rs10455872. A partial artifact would not be byte-reproducible; 1 rsID(s) are absent from the snapshot read: rs10455872. dbSNP may have merged or retired them. Re-derive with the dbSNP history snapshot. Compiling without strict publishes these rows unplaced. That is an author's choice, not a fix.
+  error codes: unresolved_positions=1
 ```
 
 **Under `--strict`**, an `ambiguous` row names the correction a sweep can apply, two update rows in
@@ -201,6 +273,7 @@ about says so; one it was asked about says "dbSNP history was read and supplied 
 
 ```text
   error: strict resolution: rs10455872: the resolution table marks this rsid ambiguous (candidates: rs10455872,rs999999999). The label is a deterministic pick among equals, not a fact; an all-or-nothing artifact should not rest on it. In overrides.csv, add two update rows for table=resolution.csv, subject=rs10455872, member=0: set field=rsid to the chosen rsID and field=status to resolved, or compile without strict.
+  error codes: rsid_ambiguous=1
 ```
 
 The pinned phrases of all three are in [COMPILER.md](COMPILER.md)'s warning-text catalogue, and
@@ -230,10 +303,11 @@ just-dna-compiler compile reference_examples/apoe_klvs_meta ./apoe_klvs_meta
 ```
 
 ```text
+  warning: verification.json records 2 finding(s) across 1 check(s): dataset_currency (2 of 2). A finding is a disagreement between this module and a source, not a defect — the archive is the stale side often enough that this never fails a build. Read the record's `detail` for which rows, and record why the module is right in `provenance.json`'s `outranks` where it is.
   warning: 4 of 4 studies.csv rows state population without ancestry (e.g. rs429358 (PMID 31413261); rs7412 (PMID 31413261); rs10455872 (PMID 30642433) (+1 more)). Fill ancestry with the 1000 Genomes superpopulation codes the paper states. Several codes are allowed, and population keeps the text a code cannot say. A cohort no superpopulation covers stays uncoded by design and needs no edit.
   warning: 1 of 2 variants have no studies.csv row naming them by rsID or chrom:start:ref (e.g. rs2075650). Find a paper or drop the variant.
 compiled: apoe_klvs_meta
-digest: sha256:871e07660c592da0c37f9f0f729a45f9788082e82ccb291ad0996aeeab37bfc8
+digest: sha256:629a39e67f1644e10d5ea01d0820c9398525015134fcf3164dc211963d28d55e
 content_signature: sha256:79305ea43a8773e6325f73441b4c0858c3a7669565f8cdaf9f3e13a840a32663
 resolution_mode: best_effort  fully_resolved: True (over 6 variant row(s))
 resolution_signature: sha256:576b454c5050039c6c36f70cbfb1e5c2e91ffb38af5097167662a5636c283c00
@@ -331,6 +405,7 @@ Review stubs before compiling. Leaving a counted allele undecided in a scratch c
 
 ```text
   error: model_terms.csv line 2 []: Value error, unreplaced template placeholder '<<REPLACE>>' in ModelTermRow row: effect_allele. Replace the value, or delete the row if you do not need it.
+  error codes: row_rejected=1
 ```
 
 On the finished [CAD example](REFERENCE_EXAMPLES.md#15-a-published-prediction-model), the README’s strict
@@ -341,9 +416,10 @@ just-dna-compiler compile reference_examples/metaprs_cad out/ --strict
 ```
 
 ```text
+  warning: verification.json records 3 finding(s) across 2 check(s): dataset_currency (2 of 2), rsid_currency (1 of 510). A finding is a disagreement between this module and a source, not a defect — the archive is the stale side often enough that this never fails a build. Read the record's `detail` for which rows, and record why the module is right in `provenance.json`'s `outranks` where it is.
   warning: model_terms.csv: 23 strand-ambiguous term(s) lack effect_allele_frequency: e.g. model 'metaprs_cad_supplement' phenotype None rs12027135; model 'metaprs_cad_supplement' phenotype None rs9309245; model 'metaprs_cad_supplement' phenotype None rs2861568 (+20 more).
 compiled: out
-digest: sha256:2f0e9f3c7a9331c205ca788295803f7568c88050146f6dc1b3dc7e37d2e20041
+digest: sha256:ee1ee4f38a569648f804f677d5becf8e318a9a848c5da580f16998145e3a340a
 content_signature: sha256:5339da2b43c3db4fb6425a37296ae8786221b39bff2274b3e8f8269e34c49316
 resolution_mode: None  fully_resolved: True (over 0 variant row(s))
 resolution_signature: sha256:e454e571877a14ea4aa1bce247c53809ee8d64486cef226c33174d04f36d7eaf
@@ -367,14 +443,14 @@ The [scored-model warning catalogue](COMPILER.md#scored-models-012-rm542) gives 
 ```json
 {
   "artifact": {
-    "digest": "sha256:066b90…",
-    "files": [{"name": "haplotypes.parquet", "sha256": "sha256:5de105…", "size": 13513}, "…"]
+    "digest": "sha256:1327bd…",
+    "files": [{"name": "haplotypes.parquet", "sha256": "sha256:b9144e…", "size": 13677}, "…"]
   },
   "content_signature": "sha256:343333…",
   "compilation": {
     "compile_success": true,
     "compiled_by": null,
-    "compiler_version": "just-dna-compiler 0.13.0",
+    "compiler_version": "just-dna-compiler 0.14.0",
     "toolchain": {"polars": "2.2.0", "python": "3.14.8"},
     "warnings": ["…"]
   }
@@ -410,7 +486,7 @@ just-dna-compiler verify ./out --public-key 'GGorZF2yf8gKfK1XlPoh1c4toqVZmsxoNm3
 
 ```text
 verified: out
-digest: sha256:2356656945f4673e74a11f80d094d9f5034d0a6b85d0e8c80e0ced9b10f8d96c  files: 3
+digest: sha256:1327bdd9a9578c3e2796dbd30c24e6dd2c6721f598872ca2c0bc404902497976  files: 3
 signature: verified against the pinned key
 ```
 

@@ -1,0 +1,230 @@
+{
+ "GCST000301": {
+  "_embedded": {
+   "ancestries": [
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "European"
+      }
+     ],
+     "number_of_individuals": 918,
+     "type": "initial"
+    }
+   ]
+  }
+ },
+ "GCST000505": {
+  "_embedded": {
+   "ancestries": [
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "European"
+      }
+     ],
+     "number_of_individuals": 4818,
+     "type": "initial"
+    },
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "European"
+      }
+     ],
+     "number_of_individuals": 3470,
+     "type": "replication"
+    }
+   ]
+  }
+ },
+ "GCST000935": {
+  "_embedded": {
+   "ancestries": [
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "European"
+      }
+     ],
+     "number_of_individuals": 5633,
+     "type": "initial"
+    },
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "European"
+      }
+     ],
+     "number_of_individuals": 3457,
+     "type": "replication"
+    }
+   ]
+  }
+ },
+ "GCST001021": {
+  "_embedded": {
+   "ancestries": [
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "European"
+      }
+     ],
+     "number_of_individuals": 232,
+     "type": "replication"
+    },
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "European"
+      }
+     ],
+     "number_of_individuals": 679,
+     "type": "initial"
+    }
+   ]
+  }
+ },
+ "GCST004003": {
+  "_embedded": {
+   "ancestries": [
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "African American or Afro-Caribbean"
+      },
+      {
+       "ancestral_group": "European"
+      }
+     ],
+     "number_of_individuals": 16389,
+     "type": "replication"
+    },
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "European"
+      }
+     ],
+     "number_of_individuals": 40258,
+     "type": "initial"
+    },
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "East Asian"
+      }
+     ],
+     "number_of_individuals": 15252,
+     "type": "initial"
+    },
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "African American or Afro-Caribbean"
+      }
+     ],
+     "number_of_individuals": 16128,
+     "type": "initial"
+    }
+   ]
+  }
+ },
+ "GCST006144": {
+  "_embedded": {
+   "ancestries": [
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "European"
+      }
+     ],
+     "number_of_individuals": 192,
+     "type": "initial"
+    },
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "European"
+      }
+     ],
+     "number_of_individuals": 172,
+     "type": "replication"
+    }
+   ]
+  }
+ },
+ "GCST006917": {
+  "_embedded": {
+   "ancestries": [
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "European"
+      }
+     ],
+     "number_of_individuals": 1528,
+     "type": "initial"
+    }
+   ]
+  }
+ },
+ "GCST006926": {
+  "_embedded": {
+   "ancestries": [
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "European"
+      }
+     ],
+     "number_of_individuals": 613790,
+     "type": "initial"
+    },
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "European"
+      },
+      {
+       "ancestral_group": "Other (Australia, New Zealand)"
+      }
+     ],
+     "number_of_individuals": null,
+     "type": "replication"
+    }
+   ]
+  }
+ },
+ "GCST90559232": {
+  "_embedded": {
+   "ancestries": [
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "European"
+      }
+     ],
+     "number_of_individuals": 9232,
+     "type": "initial"
+    }
+   ]
+  }
+ },
+ "GCST91006849": {
+  "_embedded": {
+   "ancestries": [
+    {
+     "ancestral_groups": [
+      {
+       "ancestral_group": "East Asian"
+      }
+     ],
+     "number_of_individuals": 7849,
+     "type": "initial"
+    }
+   ]
+  }
+ }
+}

@@ -43,6 +43,8 @@ from just_dna_enricher import (
     dbsnp_history_build,
     drug_labels_build,
     ensembl_rsid_index_build,
+    gtex_eqtl_build,
+    gwas_catalog_build,
     ipd_imgt_hla_build,
     mane_build,
     mitomap_build,
@@ -52,13 +54,18 @@ from just_dna_enricher import (
     pubmind_build,
     strchive_build,
 )
+from just_dna_enricher.caches import LANES_BY_NAME
 from just_dna_enricher.cli.opentargets_commands import opentargets_app
 from just_dna_enricher.clinvar_gkm import ALLELE_FILE, VARIATION_FILE, GkmManifest, parse_manifest
 from just_dna_enricher.cpic import CpicClient
+from just_dna_enricher.licensing import OPENTARGETS_TERMS, TERMS_BY_SOURCE
 from just_dna_enricher.pharmvar import PharmVarClient
 from just_dna_format import snapshot
 from just_dna_format.snapshot import RELEASE_FILENAME, SnapshotRelease, write_release
 from typer.testing import CliRunner
+
+from enricher.tests.test_gtex_eqtl import inputs as gtex_inputs
+from enricher.tests.test_gwas_catalog import release_tree
 
 _ROOT = Path(__file__).resolve().parents[2]
 _ASSETS = _ROOT / "assets"
@@ -170,6 +177,11 @@ def test_opentargets_build_reports_short_reads_and_refuses_bad_counts_before_ins
     assert result.exit_code == 0, result.output
     assert f"partial: variant {count} of {count + 1} parts" in result.output
 
+    (source,) = LANES_BY_NAME["opentargets"].licence_sources
+    assert source == OPENTARGETS_TERMS.source
+    release = snapshot.read_release(out)
+    assert release is not None and release.license == TERMS_BY_SOURCE[source].license
+
     previous = (out / RELEASE_FILENAME).read_bytes()
     payload = _visible(out)
     totals.write_text(json.dumps({"variant": str(count)}))
@@ -228,6 +240,7 @@ def _clinvar_citations(inputs: Path, out_dir: Path, request: pytest.FixtureReque
 
 #: builder module → how to run it, given an inputs directory, the snapshot directory and the request.
 _RUNS: dict[str, Callable[[Path, Path, pytest.FixtureRequest], object]] = {
+    "gwas_catalog_build": lambda i, o, r: gwas_catalog_build.build_snapshot(o, source=release_tree(i)),
     "ipd_imgt_hla_build": lambda i, o, r: ipd_imgt_hla_build.build_snapshot(
         o,
         source=r.getfixturevalue("ipd_files") / "Allelelist.txt",
@@ -284,6 +297,7 @@ _RUNS: dict[str, Callable[[Path, Path, pytest.FixtureRequest], object]] = {
     "mitomap_miss_build": lambda i, o, r: mitomap_miss_build.build_miss_snapshot(
         r.getfixturevalue("mitomap_snapshot"), r.getfixturevalue("tmp_path") / "clinvar", o
     ),
+    "gtex_eqtl_build": lambda i, o, r: gtex_eqtl_build.build_snapshot(o, source=gtex_inputs(i)),
     "opentargets_build": lambda i, o, r: opentargets_build.build_snapshot(
         _opentargets_mirror(i / "mirror"), o
     ),

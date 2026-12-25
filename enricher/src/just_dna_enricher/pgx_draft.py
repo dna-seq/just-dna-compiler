@@ -16,9 +16,15 @@ published table is machine work; deciding what a module says about a patient is 
   see `just_dna_compiler.draft`. Drift against CPIC is `pgx.enrich_pgx`'s finding to report.
 * It **stamps no `authorship`.** The generator transcribes a published table; the human owns the
   module and the record of who wrote it.
-* It **skips what it cannot express rather than coercing it.** CPIC's IUPAC ambiguity codes (`R` at
-  CYP2C19 `*2`) are not nucleotides, and its activity scores are inequality strings (`"≥3.0"`) that
-  fit no numeric bound. Both are reported and left out.
+* It **skips what it cannot express rather than coercing it.** CPIC's activity scores are inequality
+  strings (`"≥3.0"`) that fit no numeric bound; they are reported and left out.
+
+**CPIC's IUPAC ambiguity codes become open positions (RM669).** An `R` at CYP2C19 `*2`'s rs3758581 says
+the allele is consistent with A or G there. It is not a nucleotide, so it is no `haplotypes.csv` row, and
+expanding it into two would invent two defining variants where CPIC recorded one statement. Until 0.14
+it was reported and dropped, and a matcher then read the position as the reference base. It is now a row
+of `haplotype_open_positions.csv`, the code decoded here, at transcription, into the plain bases it
+stands for (`alleles.IUPAC_BASES`).
 * CYP2D6's structural alleles (`*5` whole-gene deletion, `*1x2` duplication) have no defining
   nucleotide event to write, so they are skipped with a warning. That is RM5, not a bug here.
 
@@ -33,19 +39,23 @@ instinctive `-1` introduces an off-by-one.
 """
 
 import logging
-from collections.abc import Hashable, Sequence
+from collections.abc import Hashable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from just_dna_compiler.compiler import load_csv_rows
+from just_dna_compiler.compiler import load_csv_rows, load_overlay
+from just_dna_compiler.compiler.resolution_step import read_resolution
+from just_dna_compiler.compiler.table_checks import open_position_conflict
 from just_dna_compiler.compiler.tables import same_row
 from just_dna_compiler.draft import DraftError, DraftReport, append_rows, natural_key
-from just_dna_format.alleles import NUCLEOTIDES
+from just_dna_compiler.resolution import resolve_positional_rows
+from just_dna_format.alleles import IUPAC_BASES, NUCLEOTIDES
 from just_dna_format.keys import RowKey, key_compared, key_int, key_of, key_rsid, key_text
 from just_dna_format.pgx import (
-    STAR_ALLELE_PATTERN,
+    ALLOWED_SEP,
     AlleleFunctionRow,
     DiplotypeRow,
+    HaplotypeOpenPositionRow,
     HaplotypeRow,
     hla_allele_refusal,
 )
@@ -67,6 +77,7 @@ from just_dna_enricher.cpic_notation import (
     Spelled,
     delins_partner,
     draft_name,
+    draft_name_refusal,
     parse_notation,
     spell,
 )
@@ -80,6 +91,7 @@ from just_dna_enricher.enrich import EnrichmentError, source_build_mismatch
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import CPIC_TERMS, LicenseRefusal, check_declared_use, effective_declared_use
 from just_dna_enricher.locations import resolve_cpic_reference
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.sequences import SequenceProxy, held_by_one_run
 from just_dna_enricher.verification import examples
 
@@ -229,11 +241,91 @@ def _unfilled_haplotypes(path: Path) -> dict[tuple[Hashable, ...], list[Haplotyp
     return by_key
 
 
+@dataclass
+class _Skipped:
+    functions: list[str] = field(default_factory=list)
+    definitions: list[str] = field(default_factory=list)
+    diplotypes: list[str] = field(default_factory=list)
+
+
+_DRAFT_REFUSALS: dict[str, str] = {
+    "hla": "the model requires IPD-IMGT/HLA nomenclature (RM334)",
+    "collision": "spaceless collision with another name of this gene",
+    "single": "one call, not a pair for diplotypes.csv",
+    "multiple": "more than one / separator in a diplotype",
+}
+
+
+@dataclass
+class _Names:
+    written: dict[str, str]
+    refused: dict[str, str]
+    hla_errors: dict[str, str]
+
+
+def _gene_names(gene: str, names: Iterable[str]) -> _Names:
+    """Decide before filtering. Two source names with one spelling must never pick a winner."""
+    refused: dict[str, str] = {}
+    originals: dict[str, str] = {}
+    hla_errors: dict[str, str] = {}
+    for raw in dict.fromkeys(names):
+        name = draft_name(raw)
+        if name is None:
+            reason = draft_name_refusal(raw)
+            if reason is None:
+                # draft_name and draft_name_refusal answer one question; a refusal with no reason is a defect
+                # in that pair, never a name to skip silently.
+                raise RuntimeError(f"draft_name refused {raw!r} but draft_name_refusal names no reason")
+            refused[raw] = reason
+            continue
+        # Ask the model on the written name. It refuses *5701 but accepts *57:01 (RM334).
+        # Its diagnostic quotes an individual name, so keep it apart from the shared reason
+        # until we know the first example the filter leaves in the report.
+        hla_error = hla_allele_refusal(gene, name)
+        if hla_error is not None:
+            hla_errors[raw] = hla_error
+            refused[raw] = _DRAFT_REFUSALS["hla"]
+        else:
+            previous = originals.setdefault(name, raw)
+            if previous != raw:
+                refused[previous] = refused[raw] = _DRAFT_REFUSALS["collision"]
+    written = {raw: name for name, raw in originals.items() if raw not in refused}
+    return _Names(written=written, refused=refused, hla_errors=hla_errors)
+
+
+def _report_skips(
+    gene: str, skipped: dict[str, _Skipped], warnings: list[str], *, hla_errors: dict[str, str]
+) -> None:
+    for reason, group in sorted(skipped.items()):
+        # A reference name can cover every site. Count each lost row, show each name only once.
+        names = list(dict.fromkeys([*group.functions, *group.definitions]))
+        detail = f" Names: {examples([repr(n) for n in names])}." if names else ""
+        if group.diplotypes:
+            detail += f" Calls: {examples([repr(call) for call in group.diplotypes])}."
+        if reason == _DRAFT_REFUSALS["hla"]:
+            # A refused name can occur only in a pair, even when --allele filters out its row.
+            candidates = names or [part.strip() for part in group.diplotypes[0].split(_DIPLOTYPE_SEP)]
+            diagnostic = next(hla_errors[n] for n in candidates if n in hla_errors)
+            detail += f" First example: {diagnostic}."
+        counts = [
+            f"{len(rows)} {label}"
+            for rows, label in (
+                (group.functions, "allele(s)"),
+                (group.definitions, "defining row(s)"),
+                (group.diplotypes, "diplotype(s)"),
+            )
+            if rows
+        ]
+        warnings.append(f"{gene}: {', '.join(counts)} skipped — {reason}.{detail}")
+
+
 def _haplotype_rows(
     variants: list[CpicDefiningVariant],
     read_window: ReadWindow = _no_reference,
     *,
     whole_gene: list[CpicDefiningVariant] | None = None,
+    names: _Names | None = None,
+    skipped: dict[str, _Skipped] | None = None,
     values_at: dict[RowKey, list[tuple[str, str]]] | None = None,
     reference: str | None = None,
     existing_path: Path | None = None,
@@ -246,6 +338,8 @@ def _haplotype_rows(
     `whole_gene` is every defining variant CPIC publishes for the gene, before an `--allele` filter: a
     locus is read as a delins from all of its rows, never from the ones a filter happened to keep.
     The filter passes its already grouped `values_at` and its `reference` decision together.
+    The whole gene's `names` and the shared `skipped` counts keep one naming decision and one
+    warning per reason across functions, definitions and pairs.
     `existing_path` lets an append recognize an older coordinate-only row before filling a new key.
     `unread` is the set `read_window` filled with the local FASTA's own reasons for a read it could not
     serve; the `reference_unreadable` line appends them after its fixed text (RM500), which stays as it is.
@@ -255,11 +349,14 @@ def _haplotype_rows(
     # Aggregated for the third time in this file, and the same reason each time: a real CYP2D6 draft
     # emits ten of these for `*1` alone, one line apiece, which buries the licence row and the allele
     # skips underneath them.
-    skipped_names: set[RowKey] = set()
+    gene = variants[0].gene if variants else "?"
+    definitions = variants if whole_gene is None else whole_gene
+    if names is None:
+        names = _gene_names(gene, (v.allele for v in definitions))
+    groups = {} if skipped is None else skipped
     no_locus: list[str] = []
     not_spelled: dict[str, list[str]] = {}
     if values_at is None:
-        definitions = variants if whole_gene is None else whole_gene
         values_at = _site_values(definitions)
         reference = _reference_allele(definitions[0].gene, values_at, warnings) if definitions else None
     bases = _reference_bases(values_at, reference=reference) if reference is not None else {}
@@ -268,20 +365,13 @@ def _haplotype_rows(
         if not variant.variant_allele:
             continue  # nothing definite to write
         if variant.unusable and variant.unusable != "notation":
-            continue  # already reported by the client
-        name = draft_name(variant.allele)
-        if name is None:
-            # One name can cover every site in the gene (G6PD and CFTR). The naming
-            # failure belongs to the allele, however many defining rows it costs.
-            skipped = key_of(key_compared("gene", variant.gene), key_text(variant.allele))
-            if skipped in skipped_names:
-                continue
-            skipped_names.add(skipped)
-            warnings.append(
-                f"{variant.gene}: {variant.allele!r} is not a star-allele string or an HGVS-named allele "
-                f"this drafter can write — skipped."
-            )
+            # An ambiguity is an open position (`_open_position_rows`, RM669); any other reason is
+            # already reported by the client.
             continue
+        if variant.allele in names.refused:
+            groups.setdefault(names.refused[variant.allele], _Skipped()).definitions.append(variant.allele)
+            continue
+        name = names.written[variant.allele]
         if variant.unusable == "notation":
             label = f"{variant.allele}={variant.variant_allele}"
             parsed = parse_notation(variant.variant_allele)
@@ -337,8 +427,9 @@ def _haplotype_rows(
             if key is not None and same_row(original, unfilled.get(key, [])) is not None:
                 row = original
         rows.append(row)
+    if skipped is None:
+        _report_skips(gene, groups, warnings, hla_errors=names.hla_errors)
     if no_locus:
-        gene = variants[0].gene if variants else "?"
         shown = ", ".join(no_locus[:3])
         rest = f" (+{len(no_locus) - 3} more)" if len(no_locus) > 3 else ""
         warnings.append(
@@ -346,7 +437,6 @@ def _haplotype_rows(
             f"locus for them (no position, or no `chr` on the gene), and a haplotype row identified "
             f"by neither resolves to nothing. e.g. {shown}{rest}."
         )
-    gene = variants[0].gene if variants else "?"
     for reason, unspelled in sorted(not_spelled.items()):
         shown = ", ".join(unspelled[:3])
         rest = f" (+{len(unspelled) - 3} more)" if len(unspelled) > 3 else ""
@@ -358,6 +448,110 @@ def _haplotype_rows(
             f"{NOT_SPELLED_EXPLANATION[reason]}. e.g. {shown}{rest}.{detail}"
         )
     return rows, warnings
+
+
+def _open_position_rows(
+    variants: list[CpicDefiningVariant],
+    *,
+    names: _Names,
+    skipped: dict[str, _Skipped],
+    values_at: dict[RowKey, list[tuple[str, str]]],
+    reference: str | None,
+    warnings: list[str],
+) -> list[HaplotypeOpenPositionRow]:
+    """CPIC's ambiguity codes → `haplotype_open_positions.csv` rows (RM669); the rows it could not place are
+    named on `warnings`.
+
+    The rows `_haplotype_rows` passes over as `"ambiguity"`: one per (haplotype, position), the code decoded
+    into its plain bases (`IUPAC_BASES`), never into two defining rows. The naming decision is the gene's
+    one (`names`), so a name refused there is refused here and counted with its other rows under the same
+    reason. The identification guard is `HaplotypeRow`'s, which this model shares (an rsID, or `chrom` with
+    `start`); two of CPIC's 53 open positions (CYP2D6 `*4`) have no rsID and go by position. `ref` is the
+    reference allele's base at the site, as on a defining row, so a coordinate-only row keys the same way.
+    """
+    bases = _reference_bases(values_at, reference=reference) if reference is not None else {}
+    rows: list[HaplotypeOpenPositionRow] = []
+    no_locus: list[str] = []
+    for variant in variants:
+        if variant.unusable != "ambiguity" or not variant.variant_allele:
+            continue
+        if variant.allele in names.refused:
+            skipped.setdefault(names.refused[variant.allele], _Skipped()).definitions.append(variant.allele)
+            continue
+        if variant.rsid is None and (variant.chrom is None or variant.start is None):
+            no_locus.append(f"{variant.allele}@{variant.start}")
+            continue
+        # `unusable_allele_reason` answers "ambiguity" for a string of bases and codes, so a multi-letter
+        # value is possible in principle; CPIC writes one letter at every one of its 53 (probed 2026-12-24).
+        # A value naming several letters is not one open position and is left to the warning below.
+        allowed = IUPAC_BASES.get(variant.variant_allele)
+        if allowed is None:
+            no_locus.append(f"{variant.allele}={variant.variant_allele}")
+            continue
+        rows.append(
+            HaplotypeOpenPositionRow(
+                haplotype_name=names.written[variant.allele],
+                gene=variant.gene,
+                rsid=variant.rsid,
+                chrom=variant.chrom,
+                start=variant.start,
+                ref=bases.get(_cpic_site(variant)),
+                allowed=ALLOWED_SEP.join(sorted(allowed)),
+            )
+        )
+    if no_locus:
+        gene = variants[0].gene
+        warnings.append(
+            f"{gene}: {len(no_locus)} open position(s) not drafted — CPIC gives no rsID and no usable locus "
+            f"for them, or writes more than one code letter, so no haplotype_open_positions.csv row can hold "
+            f"them: {examples(no_locus)}."
+        )
+    return rows
+
+
+def _withhold_defined_sites(
+    gene: str, rows: list[HaplotypeOpenPositionRow], spec_dir: Path, warnings: list[str]
+) -> list[HaplotypeOpenPositionRow]:
+    """Drop the open positions `haplotypes.csv` already defines by one base for the same haplotype (RM669).
+
+    The compiler refuses a position both defining and open for one haplotype, and drafting never rewrites an
+    authored cell, so appending CPIC's open row beside a concrete one written earlier (a module drafted before
+    0.14, or curated by hand) would turn a compiling module into a refused one. The open row is withheld and
+    named instead; the author decides which statement stays. Sameness is the compiler's own rule
+    (`open_position_conflict`), asked of the defining rows as the compile will see them: an rsID-only row is
+    first given its place from the module's `resolution.csv` by the compiler's positional fill, on rows
+    loaded here and never written back, so it meets a coordinate-only open position at the same place.
+    """
+    path = spec_dir / "haplotypes.csv"
+    if not rows or not path.is_file() or not path.stat().st_size:
+        return rows
+    existing, errors, _ = load_csv_rows(path, HaplotypeRow, path.name)
+    if errors:
+        return rows  # append_rows owns the refusal of an unreadable haplotypes.csv.
+    # The author's overlay applies: this is an input read, never a merge baseline
+    # (`@overlay-read-at-inputs-never-at-baselines`), so the rows are the ones the compile fills from.
+    overrides, overlay_errors, _ = load_overlay(spec_dir)
+    injected = read_resolution(
+        spec_dir, overrides, resolve=True, genome_build=CPIC_GENOME_BUILD, strict=False
+    )
+    if not overlay_errors and injected.consulted and not injected.unread:
+        resolve_positional_rows(existing, injected.table, CPIC_GENOME_BUILD)
+    kept: list[HaplotypeOpenPositionRow] = []
+    withheld: list[str] = []
+    for row in rows:
+        if open_position_conflict(row, existing) is not None:
+            withheld.append(f"{row.haplotype_name}@{row.rsid or f'{row.chrom}:{row.start}'}")
+        else:
+            kept.append(row)
+    if withheld:
+        warnings.append(
+            f"{gene}: {len(withheld)} open position(s) withheld — haplotypes.csv already defines the haplotype "
+            f"at that position, and a position cannot be both defining and open; to take CPIC's open position, "
+            f"delete every row defining the haplotype there (one per base, where the module stated either), "
+            f"and publish the module only once its consumers read haplotype_open_positions, since a reader "
+            f"without it then reads the reference base there (RM694): {examples(withheld)}."
+        )
+    return kept
 
 
 def _spelled_row(
@@ -384,53 +578,22 @@ def _spelled_row(
     )
 
 
-def _split_diplotype(diplotype: str) -> tuple[str, str] | None:
-    """A CPIC diplotype → its two halves under the names they are written as, or `None`."""
-    parts = [p.strip() for p in diplotype.split(_DIPLOTYPE_SEP)]
-    if len(parts) != 2:
-        return None
-    first, second = draft_name(parts[0]), draft_name(parts[1])
-    if first is None or second is None:
-        return None
-    return first, second
+def _pair_or_reason(diplotype: str, *, names: _Names) -> tuple[str, str] | str:
+    """A pair under its written names, or the first reason it cannot be written.
 
-
-def _unparsable_by_reason(diplotypes: Sequence[str]) -> dict[str, list[str]]:
-    """`copy_number` for a pair whose halves are star strings carrying `x`/`≥` copy-number notation;
-    `single` for an entry naming one allele and no pair (MT-RNR1's haploid calls, `m.1555A>G`);
-    `not_star` for a pair whose half is neither a star string nor a name `draft_name` writes.
-
-    `single` is its own bucket since RM253 made MT-RNR1's names writable: filed under `not_star`, its
-    entries were reported as names the drafter cannot write, which is false — they are names it writes
-    in every other table, and what fails is that `diplotypes.csv` is a table of pairs.
+    MT-RNR1's haploid calls have writable names (RM253). The table needs a pair. A single
+    G6PD call or an HLA status also lacks a second half, without implying a haploid gene.
     """
-    out: dict[str, list[str]] = {}
-    for diplotype in diplotypes:
-        halves = [p.strip() for p in diplotype.split(_DIPLOTYPE_SEP)]
-        copy_number = len(halves) == 2 and all(
-            STAR_ALLELE_PATTERN.match(h.replace("≥", "")) or STAR_ALLELE_PATTERN.match(h) for h in halves
-        )
-        bucket = "copy_number" if copy_number else "single" if len(halves) == 1 else "not_star"
-        out.setdefault(bucket, []).append(diplotype)
-    return out
-
-
-#: What each `_unparsable_by_reason` bucket means, in the author's terms.
-_UNPARSABLE_EXPLANATION: dict[str, str] = {
-    "copy_number": (
-        "carry copy-number notation and were skipped — CPIC writes `x≥3`, and `≥` is not a star-string "
-        "character"
-    ),
-    "single": (
-        "name one allele rather than a pair and were skipped — CPIC's call for a haploid gene, which "
-        "diplotypes.csv, a table of pairs, cannot hold"
-    ),
-    "not_star": (
-        "name alleles that are neither star strings nor HGVS names and were skipped — the drafter writes "
-        "a star allele, CPIC's `Reference`, and an HGVS-named allele (`c.1003G>T (*11)` as "
-        "`c.1003G>T(*11)`, RM253), and these are none of the three (legacy or alias names)"
-    ),
-}
+    parts = diplotype.split(_DIPLOTYPE_SEP)
+    if len(parts) == 1:
+        return _DRAFT_REFUSALS["single"]
+    if len(parts) != 2:
+        return _DRAFT_REFUSALS["multiple"]
+    first, second = (part.strip() for part in parts)
+    for raw in (first, second):
+        if raw in names.refused:
+            return names.refused[raw]
+    return names.written[first], names.written[second]
 
 
 def _selected_alleles(
@@ -470,18 +633,11 @@ def _selected_alleles(
 _REFERENCE_NAMES: frozenset[str] = frozenset({"*1", REFERENCE_NAME})
 
 
-def _pair_in(diplotype: str, selected: frozenset[str]) -> bool:
-    """Whether both halves of a diplotype are in the selected set (an unparsable pair is left alone).
-
-    Unparsable means the copy-number/`≥` notation the provider already skips and reports; deciding it
-    here too would report it twice and, worse, would hide it behind a filter message.
-    """
-    pair = _split_diplotype(diplotype)
-    return pair is None or (pair[0] in selected and pair[1] in selected)
+_ParsedPair = tuple[CpicDiplotype, tuple[str, str]]
 
 
 def _recommendation_rows(
-    diplotypes: Sequence[CpicDiplotype],
+    diplotypes: Sequence[_ParsedPair],
     recommendations: Sequence[CpicRecommendation],
     *,
     population: str | None,
@@ -516,9 +672,8 @@ def _recommendation_rows(
     by_key = {(r.phenotype, r.population): r for r in wanted}
     rows: list[DiplotypeRow] = []
     unmatched: set[str] = set()
-    for entry in diplotypes:
-        pair = _split_diplotype(entry.diplotype)
-        if pair is None or entry.phenotype is None:
+    for entry, pair in diplotypes:
+        if entry.phenotype is None:
             continue
         matched = [rec for (phenotype, _), rec in by_key.items() if phenotype == entry.phenotype]
         if not matched:
@@ -563,14 +718,15 @@ def draft_gene(
     client: CpicClient | CpicSnapshotClient | None = None,
     sequences: SequenceProxy | None = None,
 ) -> PgxDraftResult:
-    """Draft one gene's `haplotypes.csv`, `allele_function.csv` and `diplotypes.csv` rows.
+    """Draft one gene's `haplotypes.csv`, `haplotype_open_positions.csv`, `allele_function.csv` and
+    `diplotypes.csv` rows.
 
     Re-runnable and additive: call it once per gene, in any order, as a module grows. Rows already in
     the files are left exactly as they are.
 
-    `alleles` restricts the draft to a set of star alleles (RM34) and is applied to **all three** tables:
-    the defining variants of those alleles, their function rows, and only the diplotypes whose *both*
-    halves are in the set. Filtering one table and not the others would leave a module naming alleles it
+    `alleles` restricts the draft to a set of allele names (RM34, RM625) and is applied to **all four** tables:
+    the defining variants of those alleles and their open positions (RM669), their function rows, and only
+    the diplotypes whose *both* halves are in the set. Filtering one table and not the others would leave a module naming alleles it
     never defines, which is precisely what `_cross_validate_haplotype_definitions` warns about. The unique
     allele stating every site stays in the set. An empty filter takes everything CPIC publishes.
 
@@ -583,6 +739,7 @@ def draft_gene(
     per run, so its cache is shared, and built lazily, so a gene with no notation reads nothing. Under
     `offline` only a local FASTA can supply those bases. Unreadable notation rows are withheld with the reason.
     """
+    require_species(spec_dir, pass_name=draft_gene.__name__)
     declared_use, declared_from = effective_declared_use(spec_dir, CPIC_TERMS, declared_use)  # S105
     skip_reason = check_declared_use(CPIC_TERMS, declared_use)
     if skip_reason:
@@ -680,16 +837,33 @@ def draft_gene(
     values_at = _site_values(defining)
     reference_name = _reference_allele(gene, values_at, warnings) if defining else None
     selected = _selected_alleles(alleles, [a.allele for a in published], gene, reference=reference_name)
+    # Include names found only in definitions or pairs. Filtering must never hide a collision.
+    raw_names = [a.allele for a in published] + [v.allele for v in defining]
+    pair_names: dict[str, None] = {}
+    for entry in diplotypes:
+        parts = entry.diplotype.split(_DIPLOTYPE_SEP)
+        if len(parts) == 2:
+            for part in parts:
+                pair_names[part.strip()] = None
+    # RM334 validates the gene CPIC supplies to AlleleFunctionRow, even if the query was lowercase.
+    # Keep filtered-out names for collision detection. Unparsable pairs are always reported,
+    # so choose the model's example only when reporting the rows that actually survived.
+    names = _gene_names(published[0].gene if published else gene, [*raw_names, *pair_names])
+    skipped: dict[str, _Skipped] = {}
+    # Filter only parsable pairs, once for both phenotype and drug rows. Counting every row used to
+    # read "567 of 16836 drafted" for six alleles: 546 CYP2D6 copy-number pairs (*4x≥3/*95) counted
+    # as kept then skipped. Reporting those individually also buried the allele skips and licence row.
+    parsable = 0
+    kept: list[_ParsedPair] = []
+    for entry in diplotypes:
+        parsed = _pair_or_reason(entry.diplotype, names=names)
+        if isinstance(parsed, str):
+            skipped.setdefault(parsed, _Skipped()).diplotypes.append(entry.diplotype)
+            continue
+        parsable += 1
+        if selected is None or (parsed[0] in selected and parsed[1] in selected):
+            kept.append((entry, parsed))
     if selected is not None:
-        # Filtered once, here, so the three tables and the drug rows all see the same set — the drug rows
-        # are joined onto these same diplotypes below.
-        kept = [d for d in diplotypes if _pair_in(d.diplotype, selected)]
-        # Counted over the **parsable** pairs only, which is what the filter actually decided. Counting
-        # every row instead read "567 of 16836 drafted" for a set of six alleles, because the 546
-        # copy-number rows `_pair_in` deliberately leaves alone were tallied as kept and then skipped by
-        # the notation rule below — two different findings, and the reader could not see either.
-        parsable = [d for d in diplotypes if _split_diplotype(d.diplotype) is not None]
-        kept_parsable = [d for d in kept if _split_diplotype(d.diplotype) is not None]
         reason = (
             f"including CPIC reference {draft_name(reference_name) or reference_name}"
             if reference_name is not None
@@ -697,10 +871,9 @@ def draft_gene(
         )
         warnings.append(
             f"{gene}: --allele kept {len(selected)} allele(s) {', '.join(sorted(selected))} "
-            f"({reason}) — {len(kept_parsable)} of {len(parsable)} "
+            f"({reason}) — {len(kept)} of {parsable} "
             f"diplotype(s) drafted; the rest name an allele outside the set."
         )
-        diplotypes = kept
         published = [a for a in published if (draft_name(a.allele) or a.allele) in selected]
         defining = [v for v in defining if (draft_name(v.allele) or v.allele) in selected]
 
@@ -712,28 +885,29 @@ def draft_gene(
         defining,
         read_window,
         values_at=values_at,
+        names=names,
+        skipped=skipped,
         reference=reference_name,
         existing_path=spec_dir / "haplotypes.csv",
         unread=unread,
     )
     warnings.extend(haplotype_warnings)
+    open_rows = _open_position_rows(
+        defining,
+        names=names,
+        skipped=skipped,
+        values_at=values_at,
+        reference=reference_name,
+        warnings=warnings,
+    )
+    open_rows = _withhold_defined_sites(gene, open_rows, spec_dir, warnings)
 
     function_rows: list[AlleleFunctionRow] = []
     for allele in published:
-        name = draft_name(allele.allele)
-        if name is None:
-            warnings.append(
-                f"{gene}: allele {allele.allele!r} is not a star-allele string or an HGVS-named allele "
-                f"this drafter can write — skipped."
-            )
+        if allele.allele in names.refused:
+            skipped.setdefault(names.refused[allele.allele], _Skipped()).functions.append(allele.allele)
             continue
-        # The model's own HLA rule (RM334), asked rather than restated, on the name the row is written
-        # under: `draft_name` keeps a star allele such as `*5701`, which `AlleleFunctionRow` refuses
-        # for an `HLA-` gene.
-        hla_refusal = hla_allele_refusal(allele.gene, name)
-        if hla_refusal is not None:
-            warnings.append(f"{gene}: allele skipped, {hla_refusal}")
-            continue
+        name = names.written[allele.allele]
         function_rows.append(
             AlleleFunctionRow(
                 gene=allele.gene,
@@ -747,17 +921,10 @@ def draft_gene(
     # Aggregated, not one line per row: CYP2C19 alone produced ~600 identical warnings, which buries
     # every other finding in the run. A cap with the total stated beats a wall with nothing stated.
     unscorable: dict[str, list[str]] = {}
-    unparsable: list[str] = []
-    for entry in diplotypes:
-        pair = _split_diplotype(entry.diplotype)
-        if pair is None:
-            # Aggregated for the same reason the activity scores four lines below are, which this
-            # loop had not learned: a real CYP2D6 draft skips 546 diplotypes whose copy-number
-            # notation carries `≥` (`*4x≥3/*95`), and 546 identical-shaped lines bury every other
-            # finding — including the three allele skips and the licence row. One line, examples,
-            # and the count, so nothing is silently dropped.
-            unparsable.append(entry.diplotype)
-            continue
+    # S106: DPYD's HGVS pairs used to be reported as CYP2D6 copy numbers. Share each actual
+    # reason with the function and definition rows instead of guessing from a failed parse.
+    _report_skips(gene, skipped, warnings, hla_errors=names.hla_errors)
+    for entry, pair in kept:
         if entry.phenotype is None:
             continue  # nothing to conclude; a row whose only content is the pair says nothing
         if entry.activity_score and not _is_numeric(entry.activity_score):
@@ -775,16 +942,6 @@ def draft_gene(
                 phenotype=entry.phenotype,
                 conclusion=f"{entry.gene} {entry.diplotype}: {entry.phenotype}",
             )
-        )
-
-    # Two reasons a pair does not parse, and one sentence described both as copy number (S106):
-    # DPYD's 3,570 pairs are `c.1003G>T (*11)/Reference` — HGVS-named alleles, not star strings at all
-    # — and were reported as CYP2D6's `*4x≥3` shape. Bucketed by which it is, since the fix differs.
-    for bucket, entries in sorted(_unparsable_by_reason(unparsable).items()):
-        shown = ", ".join(entries[:3])
-        rest = f" (+{len(entries) - 3} more)" if len(entries) > 3 else ""
-        warnings.append(
-            f"{gene}: {len(entries)} diplotype(s) {_UNPARSABLE_EXPLANATION[bucket]}. e.g. {shown}{rest}."
         )
 
     for bucket, entries in sorted(unscorable.items()):
@@ -860,7 +1017,7 @@ def draft_gene(
                 )
             warnings.append(f"{gene}: nothing drafted for {drug!r} — {detail}.")
             continue
-        drug_rows, drug_warnings = _recommendation_rows(diplotypes, recommendations, population=population)
+        drug_rows, drug_warnings = _recommendation_rows(kept, recommendations, population=population)
         warnings.extend(drug_warnings)
         diplotype_rows.extend(drug_rows)
 
@@ -879,6 +1036,7 @@ def draft_gene(
         append_rows(spec_dir, csv_name, list(rows), dry_run=dry_run, before_commit=commit_licence)
         for csv_name, rows in (
             ("haplotypes.csv", haplotypes),
+            ("haplotype_open_positions.csv", open_rows),
             ("allele_function.csv", function_rows),
             ("diplotypes.csv", diplotype_rows),
         )

@@ -1,0 +1,507 @@
+"""RM683 part 1: an animal's rsIDs placed through Ensembl's own species, on its served assembly only.
+
+The replies below are the shapes `rest.ensembl.org` served on 2026-12-24 (release 116), trimmed to the
+fields the client reads; the live half is the `network` tests at the end.
+"""
+
+import json
+import logging
+from collections.abc import Callable
+from pathlib import Path
+
+import httpx
+import pytest
+from just_dna_compiler.compiler import compile_module, load_csv_rows, reverse_module
+from just_dna_enricher.cli import app
+from just_dna_enricher.enrich import EnrichmentError, enrich, species_placement
+from just_dna_enricher.ensembl_species import (
+    ENSEMBL_SPECIES,
+    SPECIES_LINK_OUTCOMES,
+    EnsemblSpeciesClient,
+    SpeciesLink,
+    ensembl_species,
+)
+from just_dna_enricher.licensing import ENSEMBL_TERMS, resolution_authority, sources_path
+from just_dna_enricher.net import PacingGate
+from just_dna_format.resolution import ResolutionRow
+from just_dna_format.sources import SourceRow
+from just_dna_format.spelling import ASSEMBLIES
+from typer.testing import CliRunner
+
+_DOG = "canis_lupus_familiaris"
+_MOUSE = "mus_musculus"
+
+#: `/info/assembly/<species>` as served, the fields read.
+_SERVED = {
+    _DOG: {"assembly_name": "ROS_Cfam_1.0", "assembly_accession": "GCA_014441545.1"},
+    _MOUSE: {"assembly_name": "GRCm39", "assembly_accession": "GCA_000001635.9"},
+}
+
+#: The FGF5 Cys95Phe allele (the s12 dog proof module), as `/variation/canis_lupus_familiaris/` served it.
+_FGF5_MAPPING: dict[str, object] = {
+    "coord_system": "primary_assembly",
+    "assembly_name": "ROS_Cfam_1.0",
+    "allele_string": "G/T",
+    "strand": 1,
+    "start": 4533621,
+    "end": 4533621,
+    "seq_region_name": "32",
+}
+
+
+def _fgf5(*mappings: dict[str, object]) -> dict[str, object]:
+    """The FGF5 record, with these mappings in place of its own when any are given."""
+    return {
+        "name": "rs851828354",
+        "source": "Short variant data imported from EVA",
+        "synonyms": [],
+        "mappings": list(mappings) or [_FGF5_MAPPING],
+    }
+
+
+_FGF5 = _fgf5()
+
+#: A mouse insertion, REST's one-sided spelling at an interbase start (`start = end + 1`).
+_INSERTION: dict[str, object] = {
+    "name": "rs3389636921",
+    "synonyms": [],
+    "mappings": [
+        {
+            "coord_system": "chromosome",
+            "assembly_name": "GRCm39",
+            "allele_string": "-/A",
+            "strand": 1,
+            "start": 10000117,
+            "end": 10000116,
+            "seq_region_name": "1",
+        }
+    ],
+}
+
+_YAML = """\
+schema_version: "1.0"
+module:
+  name: dog_demo
+  title: Dog
+  description: fixture
+  report_title: Report
+genome_build: {build}
+species: {taxon}
+"""
+
+type Handler = Callable[[httpx.Request], httpx.Response]
+
+
+def _spec(tmp_path: Path, build: str = "ROS_Cfam_1.0", *, rows: str = "rs851828354,T/T") -> Path:
+    spec = tmp_path / "spec"
+    spec.mkdir(exist_ok=True)
+    (spec / "module_spec.yaml").write_text(_YAML.format(build=build, taxon=ASSEMBLIES[build].taxon))
+    (spec / "variants.csv").write_text(
+        "rsid,genotype,state,conclusion,gene\n"
+        + "".join(f"{rsid},{gt},neutral,x,FGF5\n" for rsid, gt in (r.split(",") for r in rows.split(";")))
+    )
+    return spec
+
+
+def _files(spec: Path) -> dict[Path, bytes]:
+    return {path.relative_to(spec): path.read_bytes() for path in spec.rglob("*") if path.is_file()}
+
+
+def _ensembl(
+    records: dict[str, dict[str, object]],
+    *,
+    species: str = _DOG,
+    served: dict[str, str] | None = None,
+    bases: dict[str, dict[str, str]] | None = None,
+    variation_status: int | None = None,
+    asked: list[str] | None = None,
+) -> Handler:
+    """A REST double answering as the probe saw: absent ids omitted from a batch, a 400 naming them by GET."""
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if asked is not None:
+            asked.append(path)
+        if path == f"/info/assembly/{species}":
+            return httpx.Response(200, json=served or _SERVED[species])
+        if path == "/info/data":
+            return httpx.Response(200, json={"releases": [116]})
+        if path.startswith(f"/sequence/region/{species}/"):
+            region = path.rsplit("/", 1)[1]
+            return httpx.Response(200, json=(bases or {})[region])
+        if variation_status is not None and path.startswith("/variation/"):
+            return httpx.Response(variation_status, json={"error": "upstream is unwell"})
+        if path == f"/variation/{species}" and request.method == "POST":
+            ids = json.loads(request.content)["ids"]
+            return httpx.Response(200, json={rsid: records[rsid] for rsid in ids if rsid in records})
+        if path.startswith(f"/variation/{species}/"):
+            rsid = path.rsplit("/", 1)[1]
+            if rsid in records:
+                return httpx.Response(200, json=records[rsid])
+            return httpx.Response(400, json={"error": f"{rsid} not found for {species}"})
+        return httpx.Response(404, json={"error": f"no route {path}"})
+
+    return respond
+
+
+def _install(monkeypatch: pytest.MonkeyPatch, handler: Handler) -> list[str]:
+    built: list[str] = []
+
+    def factory(species: str, genome_build: str) -> EnsemblSpeciesClient:
+        built.append(f"{species} {genome_build}")
+        return EnsemblSpeciesClient(
+            species=species,
+            genome_build=genome_build,
+            client=httpx.Client(transport=httpx.MockTransport(handler)),
+            gate=PacingGate(interval=0.0, clock=lambda: 0.0, sleeper=lambda _s: None),
+        )
+
+    monkeypatch.setattr(species_placement, "_species_client", factory)
+    return built
+
+
+def _resolution(spec: Path) -> list[ResolutionRow]:
+    rows, errors, _ = load_csv_rows(spec / "resolution.csv", ResolutionRow, "resolution.csv")
+    assert not errors
+    return rows
+
+
+def test_every_non_human_taxon_in_the_assembly_table_names_its_ensembl_species() -> None:
+    animals = {assembly.taxon for assembly in ASSEMBLIES.values()} - {9606}
+    assert set(ENSEMBL_SPECIES) == animals
+    for build, assembly in ASSEMBLIES.items():
+        assert ensembl_species(build) == ENSEMBL_SPECIES.get(assembly.taxon)
+    assert ensembl_species("GRCh38") is None
+
+
+def test_the_species_link_is_ensembls_and_its_terms_constant() -> None:
+    assert resolution_authority(species_placement.SPECIES_LINK) == ENSEMBL_TERMS.source
+
+
+def test_an_outcome_outside_the_vocabulary_is_refused() -> None:
+    assert {"asked", "other_build", "not_asked", "unreachable"} == SPECIES_LINK_OUTCOMES
+    with pytest.raises(ValueError, match="not one of"):
+        SpeciesLink(_DOG, "ROS_Cfam_1.0", None, "lifted")
+
+
+def test_a_dog_rsid_is_placed_on_the_served_assembly(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    built = _install(monkeypatch, _ensembl({"rs851828354": _FGF5}))
+    spec = _spec(tmp_path, rows="rs851828354,T/T;rs999999999999,A/A")
+    result = enrich(spec)
+    assert built == [f"{_DOG} ROS_Cfam_1.0"]
+    assert result.species_link == SpeciesLink(_DOG, "ROS_Cfam_1.0", "ROS_Cfam_1.0", "asked")
+    assert result.declined is not None  # the human links are still declined
+    placed = {r.rsid: r for r in _resolution(spec)}
+    assert placed.keys() == {"rs851828354", "rs999999999999"}
+    fgf5 = placed["rs851828354"]
+    assert (fgf5.chrom, fgf5.start, fgf5.ref, fgf5.alts) == ("32", 4533621, "G", "T")
+    assert (fgf5.genome_build, fgf5.source, fgf5.authority) == ("ROS_Cfam_1.0", "ensembl-rest", "ensembl")
+    assert (fgf5.status, fgf5.source_release) == ("resolved", "ensembl_116")
+    absent = placed["rs999999999999"]
+    assert (absent.status, absent.chrom, absent.genome_build) == ("not_found", None, "ROS_Cfam_1.0")
+    assert result.unresolved == ["rs999999999999"]
+    path = sources_path(spec, error=EnrichmentError)
+    licence, errors, _ = load_csv_rows(path, SourceRow, path.name)
+    assert not errors
+    assert {(r.source, r.layer, r.dataset) for r in licence} == {("ensembl", "resolution", "ensembl_116")}
+
+
+def test_a_second_run_merges_and_asks_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[str] = []
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}, asked=asked))
+    spec = _spec(tmp_path)
+    enrich(spec)
+    first = _files(spec)
+    asked.clear()
+    again = enrich(spec)
+    assert asked == [] and _files(spec) == first
+    assert again.species_link is None and not again.unresolved
+
+
+def test_an_older_build_is_declined_by_name_and_nothing_is_asked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    asked: list[str] = []
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}, asked=asked))
+    spec = _spec(tmp_path, "CanFam3.1")
+    before = _files(spec)
+    result = enrich(spec)
+    assert asked == [f"/info/assembly/{_DOG}"]
+    assert result.species_link == SpeciesLink(_DOG, "CanFam3.1", "ROS_Cfam_1.0", "other_build")
+    assert "Ensembl serves canis_lupus_familiaris on ROS_Cfam_1.0" in caplog.text
+    assert "not on this module's CanFam3.1" in caplog.text
+    assert "nothing is lifted between builds" in caplog.text
+    assert result.unresolved == ["rs851828354"] and not result.rows
+    assert _files(spec) == before
+
+
+def test_an_accession_revision_under_the_same_name_still_places(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    revised = {"assembly_name": "ROS_Cfam_1.0", "assembly_accession": "GCA_014441545.2"}
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}, served=revised))
+    spec = _spec(tmp_path)
+    result = enrich(spec)
+    assert result.species_link is not None and result.species_link.outcome == "asked"
+    assert [(r.chrom, r.start) for r in _resolution(spec)] == [("32", 4533621)]
+    assert "where the assembly table records GCA_014441545.1" in caplog.text
+
+
+def test_offline_is_nobody_asked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    built = _install(monkeypatch, _ensembl({}))
+    spec = _spec(tmp_path)
+    before = _files(spec)
+    result = enrich(spec, offline=True)
+    assert built == []
+    assert result.species_link == SpeciesLink(_DOG, "ROS_Cfam_1.0", None, "not_asked")
+    assert result.unconsulted_rsids == ["rs851828354"] and result.unresolved == ["rs851828354"]
+    assert not result.unreachable_rsids
+    assert (
+        "Nobody asked about 1 rsID(s)" in caplog.text and "the ensembl snapshot lane is human" in caplog.text
+    )
+    assert _files(spec) == before
+
+
+def test_cli_says_the_species_was_asked_and_names_the_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}))
+    spec = _spec(tmp_path)
+    out = CliRunner().invoke(app, ["enrich", str(spec)])
+    assert out.exit_code == 0, out.output
+    assert (
+        "Ensembl canis_lupus_familiaris: asked (module on ROS_Cfam_1.0, served on ROS_Cfam_1.0)" in out.output
+    )
+    assert "enriched:" in out.output and "resolution unchanged" not in out.output
+
+
+def test_cli_keeps_the_decline_line_offline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _install(monkeypatch, _ensembl({}))
+    out = CliRunner().invoke(app, ["enrich", str(_spec(tmp_path)), "--offline"])
+    assert out.exit_code == 0, out.output
+    assert "Ensembl canis_lupus_familiaris: not_asked (module on ROS_Cfam_1.0)" in out.output
+    assert "resolution unchanged" in out.output and "enriched:" not in out.output
+
+
+@pytest.mark.parametrize("status", [503, 404])
+def test_unreachable_writes_no_row_and_rederive_keeps_the_recorded_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, status: int
+) -> None:
+    spec = _spec(tmp_path)
+    recorded = (
+        "variant_key,rsid,chrom,start,ref,alts,genome_build,locus_index,source,authority,status\n"
+        "rs851828354,rs851828354,32,4533621,G,T,ROS_Cfam_1.0,0,ensembl-rest,ensembl,resolved\n"
+    )
+    (spec / "resolution.csv").write_text(recorded)
+    _install(monkeypatch, _ensembl({}, variation_status=status))
+    result = enrich(spec, rederive=True)
+    assert result.unreachable_rsids == ["rs851828354"]
+    assert not result.unresolved  # the carried row still places it
+    assert "could not be asked about 1 rsID(s) (" in caplog.text
+    if status == 503:
+        assert (
+            "unreachable: Ensembl could not be asked" in caplog.text
+            and "a re-run may answer them" in caplog.text
+        )
+    else:
+        assert "refused: Ensembl answered 404" in caplog.text and "a re-run repeats a refusal" in caplog.text
+    assert [(r.chrom, r.start, r.source) for r in _resolution(spec)] == [("32", 4533621, "ensembl-rest")]
+
+
+def test_a_400_that_names_no_absence_is_not_an_absence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        if request.url.path.startswith("/variation/"):
+            return httpx.Response(400, json={"error": "Can not find internal name for species 'x'"})
+        return _ensembl({})(request)
+
+    _install(monkeypatch, refuse)
+    spec = _spec(tmp_path)
+    result = enrich(spec)
+    assert result.unreachable_rsids == ["rs851828354"]
+    assert all(r.status != "not_found" for r in _resolution(spec))
+
+
+def test_a_mapping_on_another_assembly_is_withheld_never_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    moved = _fgf5({**_FGF5_MAPPING, "assembly_name": "ROS_Cfam_2.0"})
+    _install(monkeypatch, _ensembl({"rs851828354": moved}))
+    spec = _spec(tmp_path)
+    result = enrich(spec)
+    assert _resolution(spec) == []
+    assert result.unresolved == ["rs851828354"] and not result.unreachable_rsids
+    assert "mapped on ROS_Cfam_2.0 only" in caplog.text and "with no placement on" in caplog.text
+
+
+def test_a_malformed_foreign_mapping_does_not_cost_the_modules_own_locus(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    foreign: dict[str, object] = {
+        "assembly_name": "CanFam3.1",
+        "start": None,
+        "allele_string": None,
+        "seq_region_name": None,
+    }
+    record = _fgf5(_FGF5_MAPPING, foreign)
+    _install(monkeypatch, _ensembl({"rs851828354": record}))
+    spec = _spec(tmp_path)
+    result = enrich(spec)
+    assert not result.unreachable_rsids
+    assert [(r.chrom, r.start) for r in _resolution(spec)] == [("32", 4533621)]
+
+
+def test_a_scaffold_only_mapping_is_withheld_not_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Unlike the human REST reader (RM400), a placement on a contig the table does not name is a real
+    # placement this format cannot hold, not Ensembl saying the species lacks the rsID.
+    scaffold = _fgf5({**_FGF5_MAPPING, "seq_region_name": "JAAHUQ010000123.1"})
+    _install(monkeypatch, _ensembl({"rs851828354": scaffold}))
+    spec = _spec(tmp_path)
+    result = enrich(spec)
+    assert _resolution(spec) == [] and result.unresolved == ["rs851828354"]
+
+
+def test_a_one_sided_insertion_is_anchored_on_the_assemblys_own_base(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = {"1:10000116..10000116:1": {"id": "chromosome:GRCm39:1:10000116:10000116:1", "seq": "T"}}
+    _install(monkeypatch, _ensembl({"rs3389636921": _INSERTION}, species=_MOUSE, bases=base))
+    spec = _spec(tmp_path, "GRCm39", rows="rs3389636921,T/TA")
+    enrich(spec)
+    [row] = _resolution(spec)
+    assert (row.chrom, row.start, row.ref, row.alts, row.genome_build) == ("1", 10000116, "T", "TA", "GRCm39")
+
+
+def test_a_base_read_from_another_assembly_withholds_the_anchor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Ensembl answers a coord_system_version it does not serve from the one it does, with no error.
+    base = {"1:10000116..10000116:1": {"id": "chromosome:GRCm38:1:10000116:10000116:1", "seq": "T"}}
+    _install(monkeypatch, _ensembl({"rs3389636921": _INSERTION}, species=_MOUSE, bases=base))
+    spec = _spec(tmp_path, "GRCm39", rows="rs3389636921,T/TA")
+    result = enrich(spec)
+    assert result.unanchored_rsids == ["rs3389636921"] and _resolution(spec) == []
+    assert "only as indels whose anchor base on GRCm39" in caplog.text
+
+
+def test_loci_the_genotype_cannot_host_are_a_mismatch_not_a_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}))
+    spec = _spec(tmp_path, rows="rs851828354,A/C")
+    result = enrich(spec)
+    assert [m.rsid for m in result.allele_mismatches] == ["rs851828354"]
+    assert result.allele_mismatches[0].links == ("ensembl-rest",)
+    assert "only at loci the authored genotype cannot host" in caplog.text
+    assert _resolution(spec) == []
+
+
+def test_an_unknown_served_assembly_asks_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    asked: list[str] = []
+
+    def down(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        return httpx.Response(503, json={"error": "upstream is unwell"})
+
+    _install(monkeypatch, down)
+    spec = _spec(tmp_path)
+    before = _files(spec)
+    result = enrich(spec)
+    assert set(asked) == {f"/info/assembly/{_DOG}"}
+    assert result.species_link == SpeciesLink(_DOG, "ROS_Cfam_1.0", None, "unreachable")
+    assert result.unreachable_rsids == ["rs851828354"]
+    assert "which assembly it serves could not be learned" in caplog.text
+    assert _files(spec) == before
+
+
+def test_an_unstated_release_withholds_the_label_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    inner = _ensembl({"rs851828354": _FGF5})
+
+    def no_release(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/info/data":
+            return httpx.Response(503, json={"error": "upstream is unwell"})
+        return inner(request)
+
+    _install(monkeypatch, no_release)
+    spec = _spec(tmp_path)
+    enrich(spec)
+    [row] = _resolution(spec)
+    assert row.status == "resolved" and row.source_release is None
+    assert "Ensembl did not state its data release" in caplog.text
+
+
+def test_strict_refuses_before_writing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}))
+    spec = _spec(tmp_path, rows="rs851828354,T/T;rs999999999999,A/A")
+    before = _files(spec)
+    with pytest.raises(EnrichmentError, match="unresolved for this species"):
+        enrich(spec, mode="strict")
+    assert _files(spec) == before
+
+
+def test_a_grch38_override_on_a_dog_spec_stays_a_plain_decline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    built = _install(monkeypatch, _ensembl({"rs851828354": _FGF5}))
+    spec = _spec(tmp_path)
+    before = _files(spec)
+    result = enrich(spec, genome_build="GRCh38")
+    assert built == [] and result.species_link is None and result.declined is not None
+    assert _files(spec) == before
+
+
+def test_the_enriched_dog_module_still_compiles(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The compiler's table fill is GRCh38-bound (RM683's residual): it warns and compiles unfilled."""
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}))
+    spec = _spec(tmp_path)
+    (spec / "studies.csv").write_text("rsid,pmid\nrs851828354,16879338\n")
+    enrich(spec)
+    compiled = compile_module(spec, tmp_path / "out")
+    assert compiled.success and compiled.manifest is not None, compiled.errors
+    assert compiled.warnings_summary.get("resolution_skipped_cross_build", 0) >= 1, compiled.warnings_summary
+    # P7 over the new shape: a placed row the compile does not apply still round-trips.
+    reverse_module(tmp_path / "out", tmp_path / "reversed")
+    again = compile_module(tmp_path / "reversed", tmp_path / "again")
+    assert again.success and again.manifest is not None, again.errors
+    assert compiled.manifest.artifact.digest == again.manifest.artifact.digest
+    assert compiled.manifest.content_signature == again.manifest.content_signature
+
+
+# ── live ──────────────────────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.network
+@pytest.mark.parametrize("taxon", sorted(ENSEMBL_SPECIES))
+def test_live_each_species_is_served_on_an_assembly_the_table_names(taxon: int) -> None:
+    species = ENSEMBL_SPECIES[taxon]
+    client = EnsemblSpeciesClient(species=species, genome_build="")
+    try:
+        served = client.served_assembly()
+    finally:
+        client.close()
+    assert served.name in ASSEMBLIES and ASSEMBLIES[served.name].taxon == taxon
+    assert ASSEMBLIES[served.name].accession == served.accession
+
+
+@pytest.mark.network
+def test_live_the_fgf5_allele_and_an_absent_rsid(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+    client = EnsemblSpeciesClient(species=_DOG, genome_build="ROS_Cfam_1.0")
+    try:
+        placed = client.place("rs851828354")
+        absent = client.place("rs999999999999")
+        release = client.data_release()
+    finally:
+        client.close()
+    assert placed is not None
+    assert [dict(lo) for lo in placed.loci] == [{"chrom": "32", "start": 4533621, "ref": "G", "alts": "T"}]
+    assert absent is None and release is not None

@@ -78,6 +78,17 @@ class Case:
 
 CASES = [
     Case(
+        "meta_count_unreachable",
+        "min_count=2 exceeds the 1 distinct matched variant",
+        {
+            "variants.csv": "rsid,chrom,start,ref,alts,genotype,state,conclusion\n"
+            "rs1800562,6,26092913,G,A,A/A,risk,c\n",
+            "studies.csv": _HFE_STUDY,
+            "resolution.csv": _HFE_RES,
+            "meta.csv": "members,conclusion,min_count\nvariants[rsid=rs1800562],c,2\n",
+        },
+    ),
+    Case(
         "scoring_digest_mismatch",
         "differs from computed",
         {

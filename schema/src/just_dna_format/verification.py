@@ -73,6 +73,9 @@ _NOTHING_TO_CHECK = "nothing_to_check"
 #: a tolerance abstained on — and joining here moved no signature already on disk, because
 #: `fact_signature` drops a `None` and every earlier record leaves them unset. `independence` is not
 #: here: it is derived from the two sources, and a second copy of a fact is one that can disagree.
+#:
+#: `missing_ref_count` is a coverage fact about the rows the check read (RM592). A reported zero
+#: enters the signature, while an older record that says nothing about missing bases keeps its hash.
 VERIFICATION_FACT_FIELDS: tuple[str, ...] = (
     "check",
     "subjects",
@@ -84,6 +87,7 @@ VERIFICATION_FACT_FIELDS: tuple[str, ...] = (
     "witness_source",
     "undecided",
     "drafted_copies",
+    "missing_ref_count",
 )
 
 #: Leading zero bits the proof-of-work must meet.

@@ -51,6 +51,7 @@ from just_dna_enricher.licensing import (
     table_datasets,
 )
 from just_dna_enricher.model_frequencies import model_frequencies
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -180,6 +181,18 @@ def _variant_id(chrom: str, start: int, ref: str, alt: str) -> str:
     return f"{chrom}-{start}-{ref}-{alt}"
 
 
+def _existing(frequencies_path: Path, *, error: type[Exception]) -> dict[RowKey, FrequencyRow]:
+    existing: dict[RowKey, FrequencyRow] = {}
+    if frequencies_path.exists():
+        rows, errors, _ = load_csv_rows(frequencies_path, FrequencyRow, "frequencies.csv")
+        if errors:
+            raise error(f"existing frequencies.csv is invalid: {errors[0]}")
+        for row in rows:
+            existing[merge_key(row)] = row
+
+    return existing
+
+
 def enrich_frequencies(
     spec_dir: Path,
     *,
@@ -189,8 +202,12 @@ def enrich_frequencies(
     dataset: str = FREQUENCY_DATASET_LABEL,
     write: bool = True,
     client: GnomadClient | None = None,
+    max_frequency_terms: int | None = None,
 ) -> FrequencyResult:
     """Fill `frequencies.csv` from the coordinates already in `resolution.csv`.
+
+    `max_frequency_terms` limits model terms still needing a gnomAD request. The pass checks
+    the resolved roster and existing frequencies before its first request or write.
 
     `populations` restricts the emitted ancestry groups (e.g. `["global"]` keeps the table to one row
     per allele — the human-legibility escape hatch for a module that wants the number, not the
@@ -200,9 +217,16 @@ def enrich_frequencies(
     to `resolution.csv`, and it is what makes a hand-corrected number survive a re-run. Note the same
     consequence, too: to regenerate after a machinery change you must delete the file first.
     """
+    require_species(spec_dir, pass_name=enrich_frequencies.__name__)
     with nullcontext(client) if client is not None or offline else GnomadClient() as gnomad:
         return _enrich_frequencies(
-            Path(spec_dir), mode, populations, dataset, write, None if offline else gnomad
+            Path(spec_dir),
+            mode,
+            populations,
+            dataset,
+            write,
+            None if offline else gnomad,
+            max_frequency_terms=max_frequency_terms,
         )
 
 
@@ -213,6 +237,8 @@ def _enrich_frequencies(
     dataset: str,
     write: bool,
     client: GnomadClient | None,
+    *,
+    max_frequency_terms: int | None,
 ) -> FrequencyResult:
     # Both through the shared resolver: the module may keep either table under `derived/` (RM49), and
     # a pass that read one layout and wrote the other would leave two copies behind.
@@ -245,20 +271,21 @@ def _enrich_frequencies(
     except EnrichmentError as exc:
         raise FrequencyEnrichmentError(str(exc)) from exc
 
-    existing: dict[RowKey, FrequencyRow] = {}
-    if frequencies_path.exists():
-        rows, errors, _ = load_csv_rows(frequencies_path, FrequencyRow, "frequencies.csv")
-        if errors:
-            raise FrequencyEnrichmentError(f"existing frequencies.csv is invalid: {errors[0]}")
-        for row in rows:
-            existing[merge_key(row)] = row
-
+    existing = _existing(frequencies_path, error=FrequencyEnrichmentError)
     alleles, off_build = _alleles_from_resolution(module_rows)
+    original = {a[1:] for a in alleles}
     try:
-        models = model_frequencies(spec_dir, resolution_rows, client, FrequencyEnrichmentError)
+        models = model_frequencies(
+            spec_dir,
+            resolution_rows,
+            client,
+            FrequencyEnrichmentError,
+            max_frequency_terms=max_frequency_terms,
+            existing=list(existing.values()),
+            original=original,
+        )
     except GnomadError as exc:
         raise FrequencyUnavailable(f"gnomAD could not place model terms: {exc}") from exc
-    original = {a[1:] for a in alleles}
     probes = models.candidates - original
     for chrom, start, ref, alt in sorted((models.known | probes) - original):
         key = derive_variant_key(None, chrom, start, ref, alt, build=FREQUENCY_GENOME_BUILD)

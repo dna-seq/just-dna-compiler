@@ -191,6 +191,7 @@ DERIVED_PRODUCERS: dict[str, tuple[DerivedProducer, ...]] = {
             command="gwas",
             module="gwas",
             sources=(GWAS_CATALOG_TERMS.source,),
+            release_lanes=((GWAS_CATALOG_TERMS.source, GWAS_CATALOG_TERMS.source),),
             shares_table_because=(
                 "writes the association rows; `opentargets enrich` fills two columns on them "
                 "(`posterior_probability`, `fine_mapping_method`, RM239) and adds no row"
@@ -206,6 +207,16 @@ DERIVED_PRODUCERS: dict[str, tuple[DerivedProducer, ...]] = {
                 "fills RM239's fine-mapping posterior on rows the `gwas` pass wrote, keyed on their "
                 "(variant, study), and never adds or removes an association"
             ),
+        ),
+    ),
+    "gwas_summary_stats.csv": (
+        DerivedProducer(
+            table="gwas_summary_stats.csv",
+            command="gwas-summary-stats",
+            module="gwas_sumstats",
+            # Each row names its study's own terms (`gwas_catalog:<accession>`); this is the host
+            # they come from, which is the provenance a reader of the table asks about (RM609).
+            sources=(GWAS_CATALOG_TERMS.source,),
         ),
     ),
     "literature.csv": (
@@ -321,6 +332,9 @@ SOURCES_WITHOUT_TERMS: dict[str, str] = {
 #: the reason (RM373; keyed by command since RM379, because one run reads in one module and writes in another). The complement of `DerivedProducer.release_lanes` in the walk over each
 #: module's lane reads, so a lane a pass starts reading is named in one place or the other.
 LANES_READ_WITHOUT_A_LICENCE_ROW: dict[tuple[str, str], str] = {
+    ("enrich", "pgs"): (
+        "Catalog licences are recorded per score from the cached metadata. The lane has no shared release."
+    ),
     ("enrich", "civic"): (
         "read for two checks (`published_refutation`, `evidence_status_currency`) that compare authored "
         "cells with CIViC and write no row of any table, so no licence row is owed for a derived fact"
@@ -332,6 +346,11 @@ LANES_READ_WITHOUT_A_LICENCE_ROW: dict[tuple[str, str], str] = {
 #: its row there, and one that contributes nothing writes none — so naming a producer for it would be
 #: naming whichever pass happened to be listed first.
 WRITTEN_BY_EVERY_PASS: frozenset[str] = frozenset({"licensing.csv", "sources.csv"})
+
+
+#: The compiler can read these tables before an enricher pass can fill them. Registering
+#: a producer requires removing its entry here, so the table page cannot keep a stale reason.
+TABLES_AWAITING_A_PRODUCER: dict[str, str] = {}
 
 
 def producers_for(csv_name: str) -> tuple[DerivedProducer, ...]:

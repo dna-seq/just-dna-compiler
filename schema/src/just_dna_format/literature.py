@@ -72,7 +72,7 @@ from just_dna_format.vocab import (
 # day it ran, so a re-ask that turns `unreachable` into `retrieved` changes the run, not the article.
 #
 # `quote_source` is **out** with `quotes_found`, whose denominator it labels: which text was searched
-# (abstract or fulltext) is what was retrievable on the day. `source`/`status`/`fetched_at` are the
+# (abstract, fulltext or fulltext with supplements) is what was retrievable on the day. `source`/`status`/`fetched_at` are the
 # provenance columns, out as they are in every sibling.
 #
 # `doi_exists` / `doi_checked` are **out, and no reason was ever recorded** (RM365 found them so). They
@@ -220,8 +220,8 @@ class LiteratureRow(BaseModel):
     quote_source: str | None = Field(
         default=None,
         description=(
-            "What the quotes were matched against: fulltext|abstract. Null when neither could be "
-            "retrieved. A hit is conclusive from either, but a *miss* is only conclusive against "
+            "How far the search reached: abstract, fulltext, or supplement (body and every file). "
+            "Hits always settle. Misses settle for supplement, or for "
             "fulltext when `supplementary_files` is false."
         ),
         json_schema_extra={**vocabulary("quote_source", VALID_QUOTE_SOURCE), **since("0.5.0")},
@@ -339,7 +339,7 @@ class LiteratureRow(BaseModel):
     def quotes_checked(self) -> int:
         """How many of this citation's quotes a retrieved text SETTLED, found or missed (RM256, S109).
 
-        Hits settle in either source. A miss settles only after a fulltext search of an article
+        Hits settle anywhere. A miss settles after a body and supplement search, or a fulltext search of an article
         explicitly recorded as having no supplementary files. A null count settles nothing.
 
         **One rule for both tiers.** The enricher's pass report and the compiler's manifest block both
@@ -368,11 +368,12 @@ def settled_quotes(
 ) -> int:
     """Count quotes that the searched text settled, including for a DOI-only citation.
 
-    Omitting `supplementary_files` means unknown, as on a pre-0.11 row. Only hits settle in
-    that case. A fulltext miss settles only when the source explicitly reports no supplements.
+    A hit anywhere settles. A miss settles for `supplement` (body and every file searched),
+    or for `fulltext` with explicit evidence of no supplements. Omitting `supplementary_files`
+    means unknown, as on a pre-0.11 row. A null found count leaves every quote undecided.
     """
     if quotes_found is None:
         return 0
-    if quote_source == "fulltext" and supplementary_files is False:
+    if quote_source == "supplement" or (quote_source == "fulltext" and supplementary_files is False):
         return quotes_authored if quotes_authored is not None else quotes_found
     return quotes_found

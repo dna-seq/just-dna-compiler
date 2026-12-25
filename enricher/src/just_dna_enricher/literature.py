@@ -57,10 +57,17 @@ import logging
 import multiprocessing
 import re
 import xml.etree.ElementTree as ET
+from collections import Counter
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import closing
 from dataclasses import dataclass, field
+from functools import partial
+from io import BytesIO, StringIO
 from multiprocessing.connection import wait as wait_for
 from pathlib import Path
+from time import monotonic
 from typing import Protocol, TypedDict, runtime_checkable
+from zipfile import BadZipFile, ZipFile, ZipInfo
 
 import httpx
 from just_dna_compiler.compiler import load_citing_rows, load_csv_rows, table_citations
@@ -81,6 +88,8 @@ from just_dna_enricher.locations import env_value
 from just_dna_enricher.net import (
     GONE,
     RETIRED,
+    THROTTLED,
+    TRANSIENT_STATUS_FLOOR,
     UNREACHABLE,
     EndpointRetired,
     PacingGate,
@@ -107,6 +116,25 @@ from just_dna_enricher.net import (
     withheld_reason,
 )
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
+
+try:
+    from openpyxl import load_workbook
+    from pypdf import PdfReader
+except ImportError:
+    _SUPPLEMENTS_AVAILABLE = False
+else:
+    _SUPPLEMENTS_AVAILABLE = True
+
+#: Download budget for one article, shared by its files, excluding failed attempts (RM496).
+DEFAULT_SUPPLEMENT_MAX_BYTES = 100_000_000
+#: Wall-clock seconds one supplement download may take, its retries included (RM671). `timeout` bounds
+#: each read, not the transfer: on 2026-12-24 Europe PMC streamed PMC9729111's archive slowly, dropped
+#: it part way, and three attempts from scratch held one live test for 28 minutes.
+DEFAULT_SUPPLEMENT_SECONDS = 300.0
+#: The longest one supplement read may wait, so the limit above is overrun by one read at most. Long
+#: enough for the archive route's first byte, which took 10 to 65 s for seven of eight PMCIDs probed
+#: live on 2026-12-24 while the client's 30 s `timeout` failed and restarted them.
+SUPPLEMENT_READ_SECONDS = 120.0
 
 logger = logging.getLogger(__name__)
 
@@ -445,6 +473,15 @@ class LiteratureResult:
     # Current, count-matched pins with actual body misses, kept for the grouped report.
     fulltext_misses: list[LiteratureRow] = field(default_factory=list)
 
+    # Run-only diagnostics. Never carry filenames or extracted text into verification.json.
+    _supplement_reports: dict[str, "_SupplementReport"] = field(default_factory=dict, init=False)
+    _body_failures: list[str] = field(default_factory=list, init=False)
+
+    @property
+    def unread_supplements(self) -> dict[str, dict[str, list[str]]]:
+        """Unread files grouped by citation and reason. An empty list means names were unavailable."""
+        return {key: report.unread for key, report in self._supplement_reports.items() if report.unread}
+
     @property
     def subject_rows(self) -> list[LiteratureRow]:
         """The rows this run's questions were about: a row for a citation the module still makes.
@@ -487,6 +524,19 @@ class LiteratureResult:
         if self.quotes_without_pmid:
             parts.append(_doi_quote_coverage(self))
         parts.extend(_fulltext_gap_details(self))
+        if self._body_failures:
+            parts.append(
+                f"could not fetch body again for {len(self._body_failures)} article(s): {examples(self._body_failures)}"
+            )
+        if unread := self.unread_supplements:
+            articles = []
+            for subject, groups in sorted(unread.items()):
+                reasons = [
+                    f"{reason} ({len(names)}): {examples(sorted(names))}" if names else reason
+                    for reason, names in sorted(groups.items())
+                ]
+                articles.append(f"{subject} [{'; '.join(reasons)}]")
+            parts.append(f"unread supplements on {len(articles)} article(s): {examples(articles)}")
         return "; ".join(parts)
 
     def _missing_pins(self) -> bool:
@@ -536,6 +586,26 @@ class ArticleText:
     text: str
     supplementary_files: bool | None = None
 
+    # Names from JATS, or the preprint repository's file names and MIME types.
+    _supplement_links: tuple[tuple[str, str], ...] = ()
+    _malformed_entries: tuple[str, ...] = ()
+    # A preprint listing's own download address per file name, when it names one on a Europe PMC
+    # host (RM671): the `type=FILE` request refuses every PDF with a 403 the listed address serves.
+    _supplement_urls: tuple[tuple[str, str], ...] = ()
+
+
+class _OverCap(FulltextUnavailable):
+    """The next file cannot be read in full within this article's budget."""
+
+
+class _NotServedThere(FulltextUnavailable):
+    """A preprint listing's address refused the file (a 4xx) or redirected (never followed): ask by name."""
+
+
+class _OutOfTime(FulltextUnavailable):
+    """A supplement download outlived `EuropePmcClient.supplement_seconds`. Not retried: a second
+    attempt would start again from the first byte with less time than the first one had."""
+
 
 @dataclass
 class EuropePmcClient:
@@ -548,6 +618,8 @@ class EuropePmcClient:
     timeout: float = 30.0
     gate: PacingGate | None = None
     _client: httpx.Client | None = None
+    # Last, so a caller passing the fields above by position is unaffected (RM671).
+    supplement_seconds: float = DEFAULT_SUPPLEMENT_SECONDS
 
     def __post_init__(self) -> None:
         self._pace()
@@ -559,8 +631,13 @@ class EuropePmcClient:
         return self.gate
 
     def _check(self) -> None:
-        """Refuse a `batch_size` below 1, here and again where `lookup` reads it (RM455)."""
+        """Refuse a `batch_size` below 1, here and again where `lookup` reads it (RM455), and a time
+        limit that would make every supplement `time limit` (or, as NaN, never)."""
         check_batch_size(type(self).__name__, self.batch_size)
+        if not self.supplement_seconds > 0:
+            raise ValueError(
+                f"{type(self).__name__}.supplement_seconds must be positive, got {self.supplement_seconds!r}"
+            )
 
     def _http(self) -> httpx.Client:
         if self._client is None:
@@ -595,6 +672,112 @@ class EuropePmcClient:
 
     def _get(self, path: str, params: dict[str, str] | None = None) -> httpx.Response:
         return self._fetch(f"{self.base_url.rstrip('/')}/{path}", params)
+
+    @retry(
+        before_sleep=_log_retry,
+        retry_error_callback=_log_give_up,
+        stop=attempt_floor(3),
+        wait=_jittered_backoff(base=1.0, cap=10.0),
+        retry=retry_if_transient(),
+        reraise=True,
+    )
+    def _stream_supplement(
+        self, url: str, params: dict[str, str], *, max_bytes: int, deadline: float, listed: bool = False
+    ) -> bytes:
+        # A transport failure can arrive after bytes have been received. Never join two
+        # attempts or charge a discarded partial file against the retry's allowance.
+        if max_bytes <= 0:
+            raise _OverCap
+        if monotonic() >= deadline:
+            raise _OutOfTime
+        self._pace().wait()
+        # A read may wait what is left of the allowance, up to `SUPPLEMENT_READ_SECONDS` and never less
+        # than `timeout`, so one read can overrun the deadline by that much and no more.
+        wait = max(self.timeout, min(deadline - monotonic(), SUPPLEMENT_READ_SECONDS))
+        with self._http().stream(
+            "GET",
+            url,
+            params=params,
+            headers={"Accept-Encoding": "identity"},
+            timeout=httpx.Timeout(self.timeout, read=wait),
+            # A listed address was checked to be on a Europe PMC host; a redirect could leave it.
+            follow_redirects=not listed,
+        ) as response:
+            response.raise_for_status()
+            media = response.headers.get("Content-Type", "").partition(";")[0].strip().lower()
+            if response.status_code != 200 or media in {
+                "text/html",
+                "application/json",
+                "application/xml",
+                "text/xml",
+            }:
+                raise FulltextUnavailable
+            length = response.headers.get("Content-Length", "")
+            known = (
+                int(length) if length.isdecimal() and not response.headers.get("Content-Encoding") else None
+            )
+            if known is not None and known > max_bytes:
+                raise _OverCap
+            with BytesIO() as data:
+                for chunk in response.iter_bytes():
+                    remaining = max_bytes - data.tell() - len(chunk)
+                    # Without a declared length another read to prove EOF might exceed the cap.
+                    if remaining < 0 or (remaining == 0 and known is None):
+                        raise _OverCap
+                    if monotonic() >= deadline:
+                        raise _OutOfTime
+                    data.write(chunk)
+                if not data.tell() or (known is not None and data.tell() != known):
+                    raise FulltextUnavailable
+                return data.getvalue()
+
+    def download_supplement(
+        self,
+        identifier: str,
+        *,
+        max_bytes: int,
+        filename: str | None = None,
+        mime_type: str = "",
+        url: str | None = None,
+    ) -> bytes:
+        """Read one bounded archive or listed preprint file, raising FulltextUnavailable on failure.
+
+        A preprint file is read from `url`, the listing's own address for it, when the listing named
+        one, and by the repository's `type=FILE` request when it named none or the address refused it
+        with a 4xx or redirected, since a redirect is not followed off the checked host (RM671). `type=FILE` answers 403 for every PDF. The whole call, retries and that
+        second request included, gets `supplement_seconds`, overrun by one read at most
+        (`SUPPLEMENT_READ_SECONDS`); past it raises `_OutOfTime`.
+        """
+        self._check()  # The field may have been set since the client was built (RM455).
+        deadline = monotonic() + self.supplement_seconds
+        if filename is None:
+            archive = f"{self.base_url.rstrip('/')}/{identifier}/supplementaryFiles"
+            return self._supplement(archive, {"includeInlineImage": "false"}, max_bytes, deadline)
+        if url is not None:
+            try:
+                return self._supplement(url, {}, max_bytes, deadline, listed=True)
+            except _NotServedThere:
+                logger.info("Europe PMC's listed address did not serve %s; asking for it by name", filename)
+        by_name = {"pprId": identifier, "type": "FILE", "fileName": filename, "mimeType": mime_type}
+        return self._supplement(self.repo_url, by_name, max_bytes, deadline)
+
+    def _supplement(
+        self, url: str, params: dict[str, str], max_bytes: int, deadline: float, *, listed: bool = False
+    ) -> bytes:
+        """`_stream_supplement` with its failures translated: the lane's own types, never httpx's."""
+        try:
+            return self._stream_supplement(url, params, max_bytes=max_bytes, deadline=deadline, listed=listed)
+        except httpx.HTTPStatusError as exc:
+            status = exc.response.status_code
+            # A redirect or a refusal from the listed address, a 410 included: that names one file's
+            # address, not the route. An outage there is not a refusal.
+            if listed and status < TRANSIENT_STATUS_FLOOR and status != THROTTLED:
+                raise _NotServedThere from exc
+            if status == GONE:
+                raise FulltextRetired(retired_message("Europe PMC", exc.response)) from exc
+            raise FulltextUnavailable from exc
+        except httpx.HTTPError as exc:
+            raise FulltextUnavailable from exc
 
     def lookup(self, pmids: list[str]) -> dict[str, EuropePmcRecord]:
         """`pmid -> {pmcid, doi, is_open_access, in_epmc, supplementary_files, license, abstract}` for the ids Europe PMC knows.
@@ -807,7 +990,8 @@ class EuropePmcClient:
 
         Two requests: the record's file list (`type=METADATA`), then the JATS file it names
         (`type=FILE`). The file name (`EMS…nxml`) is never guessed, and the PDF the list also names is
-        never used: its link is session-bound (it answered 403 "expired" on 2026-11-04). Ask only for a
+        never used: its link answered 403 "expired" on 2026-11-04, and on 2026-12-24 `type=FILE` answered
+        403 "PDF link has expired or is invalid" for every PDF asked, this one included (RM671). Ask only for a
         preprint whose search record lists a full text (`record_for_doi`'s `preprint_id`), because a
         5xx here then means an outage rather than the repository's "no such copy", which shares it.
         A 200 that is not the list is the fourth leg and withholds too (`@client-exception-contract`).
@@ -826,15 +1010,28 @@ class EuropePmcClient:
                 else None
             )
             files = _json_array(payload.get("files"), expected="preprint files", null_as_empty=True)
-            for raw in files:
-                entry = _json_object(raw, expected="a preprint file")
-                if _json_text(entry.get("type", ""), expected="type", nullable=False) != "xml":
+            links: list[tuple[str, str]] = []
+            urls: list[tuple[str, str]] = []
+            malformed: list[str] = []
+            filename = mime_type = ""
+            for index, raw in enumerate(files, start=1):
+                # A broken file descriptor must not hide the independently named JATS body.
+                # An untyped entry might be a supplement, so keep the gap even after finding XML.
+                entry = raw if isinstance(raw, dict) else {}
+                kind = entry.get("type")
+                name, mime = entry.get("filename"), entry.get("mimeType")
+                name = name if isinstance(name, str) else ""
+                mime = mime if isinstance(mime, str) else ""
+                if not isinstance(kind, str) or not kind.strip() or (kind == "xml" and not name.strip()):
+                    malformed.append(name.strip() or f"entry {index}")
                     continue
-                filename = _json_text(entry.get("filename", ""), expected="filename", nullable=False)
-                if filename:
-                    mime_type = _json_text(entry.get("mimeType", ""), expected="mimeType", nullable=False)
-                    break
-            else:
+                if kind == "supplement":
+                    links.append((name, mime))
+                    if (address := _listed_url(entry.get("url"))) is not None:
+                        urls.append((name, address))
+                elif kind == "xml" and not filename:
+                    filename, mime_type = name, mime
+            if not filename:
                 logger.info("Europe PMC lists no XML full text for %s", preprint_id)
                 return None
             response = self._fetch(
@@ -864,9 +1061,34 @@ class EuropePmcClient:
                 f"Europe PMC's preprint repository answered 200 for {preprint_id}'s JATS with a body that "
                 f"does not parse"
             )
-        if _supplement_presence(flag) is True:
-            return ArticleText(article.text, True)
-        return article
+        # Keep the flag independent of the filenames: a negative listing cannot settle
+        # a miss, and a positive DOI search can still use the links from that listing.
+        presence = _supplement_flag(_supplement_presence(flag), article)
+        return ArticleText(
+            article.text,
+            presence,
+            _supplement_links=tuple(links),
+            _malformed_entries=tuple(malformed),
+            _supplement_urls=tuple(urls),
+        )
+
+
+def _listed_url(raw: object) -> str | None:
+    """A listing's download address, kept only when it is https on a Europe PMC host (RM671).
+
+    Any other address is ignored rather than followed, so a listing can never send the pass to a
+    host whose terms nobody checked; the file is then asked for by name, as before.
+    """
+    if not isinstance(raw, str):
+        return None
+    try:
+        parsed = httpx.URL(raw.strip())
+    except httpx.InvalidURL:
+        return None
+    host = parsed.host.lower()
+    if parsed.scheme != "https" or not (host == "europepmc.org" or host.endswith(".europepmc.org")):
+        return None
+    return str(parsed)
 
 
 @dataclass(frozen=True)
@@ -1388,9 +1610,17 @@ def _jats_article(xml: str) -> ArticleText | None:
         logger.warning("Fulltext parsed as XML with a <%s> root, not a JATS <article>", root.tag)
         return None
     # An element is positive evidence. Silence in the XML cannot rule out an external supplement.
-    has_supplement = root.find(".//{*}supplementary-material") is not None
+    materials = root.findall(".//{*}supplementary-material")
+    links = tuple(
+        (Path(href).name, "")
+        for material in materials
+        for node in material.iter()
+        if (href := node.get("{http://www.w3.org/1999/xlink}href"))
+    )
     return ArticleText(
-        _WHITESPACE.sub(" ", " ".join(root.itertext())).strip(), True if has_supplement else None
+        _WHITESPACE.sub(" ", " ".join(root.itertext())).strip(),
+        True if materials else None,
+        _supplement_links=links,
     )
 
 
@@ -1567,17 +1797,262 @@ def _ask_fulltext(
     return None, aggregate_reason(unanswered) if unanswered else "absent"
 
 
-def _needs_reask(row: LiteratureRow) -> bool:
+def _supplement_text(name: str, data: bytes) -> tuple[str, str | None]:
+    """Return searchable text and any gap. Tabular quotes may span adjacent cells."""
+    suffix = Path(name).suffix.lower()
+    if suffix == ".xlsx":
+        # The value-only view cannot distinguish an uncached formula from an empty cell.
+        # Walk the formula view alongside it, without evaluating any workbook expressions.
+        cells: list[str] = []
+        gap = None
+        with (
+            closing(load_workbook(BytesIO(data), read_only=True, data_only=True)) as book,
+            closing(load_workbook(BytesIO(data), read_only=True)) as formulas,
+        ):
+            for sheet, original in zip(book.worksheets, formulas.worksheets, strict=True):
+                for row, raw in zip(sheet.iter_rows(values_only=True), original.iter_rows(), strict=True):
+                    for value, cell in zip(row, raw, strict=True):
+                        if value is not None:
+                            cells.append(str(value))
+                        elif cell.data_type == "f":
+                            gap = "formula without a cached value"
+        return " ".join(cells), gap
+    if suffix == ".pdf":
+        with PdfReader(BytesIO(data)) as pdf:
+            pages = [page.extract_text() for page in pdf.pages]
+        missing = sum(not page.strip() for page in pages)
+        return " ".join(pages), f"no text layer on {missing} of {len(pages)} pages" if missing else None
+    text = data.decode("utf-8-sig")
+    if "\x00" in text or text.lstrip().lower().startswith(("<html", "<!doctype html", "<?xml")):
+        raise ValueError
+    if suffix == ".txt":
+        return text, None
+    rows = csv.reader(StringIO(text), delimiter="," if suffix == ".csv" else "\t", strict=True)
+    return " ".join(cell for row in rows for cell in row), None
+
+
+@dataclass
+class _SupplementReport:
+    """Keep only the gaps as the matcher consumes each document separately."""
+
+    remaining: int
+    unread: dict[str, list[str]] = field(default_factory=dict)
+    searched: bool = False
+    pending_preprint_files: bool = False
+
+    def _skip(self, name: str, reason: str) -> None:
+        self.unread.setdefault(reason, []).append(name)
+
+    def _member(self, archive: ZipFile, entry: ZipInfo) -> bytes:
+        # The ZIP itself must fit on the wire. Inside it count the actual files, not the
+        # container a second time. Reject large members before opening even a single page.
+        if entry.file_size > self.remaining:
+            raise _OverCap
+        with archive.open(entry) as member:
+            return member.read(self.remaining)
+
+    def _read(self, name: str, read: Callable[[], bytes]) -> Iterator[str]:
+        suffix = Path(name).suffix.lower()
+        if suffix not in {".csv", ".tsv", ".txt", ".xlsx", ".pdf"}:
+            self._skip(name, "unsupported type")
+            return
+        try:
+            data = read()
+            self.remaining -= len(data)
+            if suffix == ".xlsx":
+                # The workbook is itself a ZIP. Reserve its parts once, before either
+                # openpyxl view can inflate them, against the same article allowance.
+                with ZipFile(BytesIO(data)) as workbook:
+                    expanded = sum(part.file_size for part in workbook.infolist())
+                if expanded > self.remaining:
+                    raise _OverCap
+                self.remaining -= expanded
+            text, gap = _supplement_text(name, data)
+        except FulltextUnavailable as exc:
+            self._skip(name, _download_reason(exc))
+            return
+        except Exception:
+            # Both parsers can raise format-specific exceptions well into iteration. A broken
+            # member withholds misses without losing the verdicts from its readable neighbours.
+            self._skip(name, "unreadable file")
+            return
+        if gap:
+            self._skip(name, gap)
+        if not text.strip():
+            if not gap:
+                self._skip(name, "unreadable file")
+            return
+        self.searched = True
+        yield _WHITESPACE.sub(" ", text).strip()
+
+    def texts(
+        self,
+        epmc: EuropePmcClient,
+        *,
+        pmcid: str | None,
+        preprint_id: str | None,
+        is_open: bool | None,
+        article: ArticleText | None,
+    ) -> Iterator[str]:
+        links = article._supplement_links if article else ()
+        urls = dict(article._supplement_urls) if article else {}
+        names = [name for name, _ in links if name.strip()]
+        if article:
+            for malformed in article._malformed_entries:
+                self._skip(malformed, "malformed listing entry")
+        if is_open is not True:
+            self.unread["open access unconfirmed"] = names
+            return
+        if not _SUPPLEMENTS_AVAILABLE:
+            self.unread["install just-dna-enricher[supplements]"] = names
+            return
+        if not hasattr(epmc, "download_supplement"):
+            self.unread["client cannot fetch supplements"] = names
+            return
+        if not pmcid:
+            if not preprint_id or not links:
+                if not (article and article._malformed_entries):
+                    self.unread["could not fetch file list"] = names
+                return
+            for index, (name, mime) in enumerate(links, start=1):
+                self.pending_preprint_files = index < len(links)
+                if not name.strip():
+                    self._skip("unnamed supplement", "missing filename")
+                    continue
+                if not mime.strip():
+                    self._skip(name, "unknown file type")
+                    continue
+                # Passed only when listed, so an injected client written before RM671 keeps working.
+                listed = {"url": urls[name]} if name in urls else {}
+                yield from self._read(
+                    name,
+                    partial(
+                        epmc.download_supplement,
+                        preprint_id,
+                        max_bytes=self.remaining,
+                        filename=name,
+                        mime_type=mime,
+                        **listed,
+                    ),
+                )
+            return
+        try:
+            data = epmc.download_supplement(pmcid, max_bytes=self.remaining)
+            archive = ZipFile(BytesIO(data))
+        except FulltextUnavailable as exc:
+            self.unread[_download_reason(exc)] = names
+            return
+        except (BadZipFile, ValueError, OSError):
+            self.unread["could not fetch a valid archive"] = names
+            return
+        with archive:
+            members = [entry for entry in archive.infolist() if not entry.is_dir()]
+            if not members:
+                self.unread["could not fetch a valid archive"] = names
+                return
+            # The archive can contain more than the JATS lists. A listed file missing from
+            # the other direction, however, prevents a claim to have searched them all.
+            present = {Path(entry.filename).name for entry in members}
+            for name, _ in links:
+                if name not in present:
+                    self._skip(name, "missing from archive")
+            for entry in members:
+                yield from self._read(entry.filename, partial(self._member, archive, entry))
+
+
+def _download_reason(exc: FulltextUnavailable) -> str:
+    if isinstance(exc, _OverCap):
+        return "size cap"
+    if isinstance(exc, _OutOfTime):
+        return "time limit"
+    if isinstance(exc, FulltextRetired):
+        return "could not fetch (route retired)"
+    return "could not fetch"
+
+
+@dataclass
+class _ArticleSearch:
+    """Only articles reached by several citations need to retain text for a second question."""
+
+    shared: bool = False
+    body: tuple[ArticleText | None, str] | None = None
+    files: tuple[_SupplementReport, list[str], Iterator[str]] | None = None
+
+    def fulltext(
+        self, epmc: EuropePmcClient, bioc: PmcBiocClient, pmcid: str | None, is_open: bool | None
+    ) -> tuple[ArticleText | None, str]:
+        if self.body is None:
+            self.body = _ask_fulltext(epmc, bioc, pmcid, is_open)
+        return self.body
+
+
+def _search_quotes(
+    quotes: list[StudyRow],
+    *,
+    article: ArticleText | None,
+    abstract: str | None,
+    supplements: bool | None,
+    epmc: EuropePmcClient,
+    pmcid: str | None,
+    is_open: bool | None,
+    subject: str,
+    result: LiteratureResult,
+    regex_timeout: float,
+    search: _ArticleSearch,
+    supplement_max_bytes: int,
+    preprint_id: str | None = None,
+) -> tuple[int | None, str | None]:
+    body = article.text if article else None
+    text = body or abstract
+    source = "fulltext" if body else "abstract" if abstract else None
+
+    def files_to_search() -> Iterator[str]:
+        if supplements is not True:
+            return
+        # The body is matched before this generator starts. Nothing about an earlier
+        # citation's search should be attributed to a row settled by its body alone.
+        if search.files is not None and is_open is True:
+            report, saved, files = search.files
+        else:
+            report = _SupplementReport(remaining=supplement_max_bytes)
+            files = report.texts(epmc, pmcid=pmcid, preprint_id=preprint_id, is_open=is_open, article=article)
+            saved = []
+        result._supplement_reports[subject] = report
+        if search.shared and is_open is True:
+            # Replay the prefix, then resume the same iterator only if this citation
+            # needs more. Forwarding via yield from files would close it on an early hit.
+            search.files = report, saved, files
+            yield from saved
+            for document in files:
+                saved.append(document)
+                yield document
+        else:
+            yield from files
+
+    found = _quotes_found(
+        quotes,
+        text=text,
+        files=files_to_search(),
+        regex_timeout=regex_timeout,
+        stop_on_hits=bool(preprint_id and not pmcid),
+    )
+    report = result._supplement_reports.get(subject)
+    if body and report and report.searched and not report.unread and not report.pending_preprint_files:
+        source = "supplement"
+    return found, source
+
+
+def _needs_reask(row: LiteratureRow, *, rederive: bool) -> bool:
     """A pinned row whose fulltext question is still open (RM258).
 
     `unreachable` and `retired` were asked and never answered (RM361). A null status on a row that did
     not match against a fulltext was written before the column existed, and is asked once; a null row
     whose quotes were matched against a fulltext already has its answer. `absent` and `retrieved` are
-    settled.
+    settled for the body. A flagged article may still need supplements, but only on explicit re-derivation.
     """
-    if row.fulltext_status in (UNREACHABLE, RETIRED):
-        return True
-    return row.fulltext_status is None and row.quote_source != "fulltext"
+    if row.quote_source in ("fulltext", "supplement"):
+        return rederive
+    return row.fulltext_status in (None, UNREACHABLE, RETIRED)
 
 
 def _lookup_with_backfill(
@@ -1620,6 +2095,8 @@ def enrich_literature(
     check_fulltext: bool = True,
     check_doi: bool = True,
     regex_timeout: float = DEFAULT_REGEX_TIMEOUT,
+    supplement_max_bytes: int = DEFAULT_SUPPLEMENT_MAX_BYTES,
+    rederive: bool = False,
     write: bool = True,
     eutils: EutilsClient | None = None,
     europepmc: EuropePmcClient | None = None,
@@ -1643,7 +2120,8 @@ def enrich_literature(
     `license`, and re-running will not back-fill them, because merge-not-clobber cannot tell an
     absent value from a curator's deliberate blank. Delete the sidecar to re-derive licence terms.
     Cited pins with an unknown `supplementary_files` flag can share a PMID lookup the pass is
-    already making. Only positive supplement evidence fills the flag (RM496).
+    already making. Only positive supplement evidence fills the flag (RM496). Use `rederive=True`
+    to repeat a pinned quote search within `supplement_max_bytes`, keeping identifiers and terms.
 
     `--offline` makes this a no-op with a warning. There is no offline literature snapshot and there
     will not be one; once `literature.csv` is written it *is* the pin, and later compiles read it
@@ -1653,6 +2131,8 @@ def enrich_literature(
     did not put a question has to say so, or the manifest cannot tell it from a run that put one and
     found nothing.
     """
+    if supplement_max_bytes < 1:
+        raise LiteratureEnrichmentError("supplement_max_bytes must be positive")
     spec_dir = Path(spec_dir)
     # `studies.csv` stays a plain join: it is an AUTHORED table and lives in the spec root, and
     # `sidecar_path` is for the machine-written files RM49 allowed under `derived/`.
@@ -1760,23 +2240,6 @@ def enrich_literature(
     # Against the rows rather than the dict's keys, which are merge-key tuples and not bare PMIDs.
     have = {row.pmid for row in existing.values()} - stale_pins
     wanted = [pmid for pmid in citations if pmid not in have]
-    # **Pinned rows whose fulltext question never got an answer are asked that one question again
-    # (RM258).** Everything else on the row stays merged, since answered is per field
-    # (`@answered-is-not-absent`): existence, identifiers and the licence were answered, and dropping
-    # them to get a retry is the refused repair. Only rows with a quote to check, and only when this run
-    # checks fulltext at all.
-    reask = (
-        [
-            row
-            for row in sorted(existing.values(), key=lambda r: int(r.pmid))
-            if row.pmid in have
-            and row.pmid in citations
-            and _has_quote(citations[row.pmid])
-            and _needs_reask(row)
-        ]
-        if check_fulltext
-        else []
-    )
     # A missing source flag is independent of the pinned body, quote counts and identifiers.
     backfill = {
         row.pmid: row
@@ -1811,12 +2274,12 @@ def enrich_literature(
         DoiCitation(doi=key, quotes_authored=_quote_count(doi_cited[key])) for key in sorted(doi_cited)
     ]
     unanswered: list[str] = []
-    if wanted or titled or reask or ask_dois:
+    if wanted or titled or ask_dois:
         owned_eutils = eutils is None
         client = eutils or EutilsClient()
         summaries: dict[str, JsonDict] = {}
         try:
-            if wanted or titled or reask:
+            if wanted or titled:
                 summaries = client.esummary("pubmed", wanted + titled)
         except EutilsError as exc:
             raise LiteratureUnavailable(f"PubMed could not be reached: {exc}") from exc
@@ -1852,13 +2315,35 @@ def enrich_literature(
         bioc = bioc or PmcBiocClient(gate=client.gate)
         try:
             indexed = _lookup_with_backfill(epmc, wanted, backfill, fetched_at)
+            # A PMID and a DOI-only citation can lead to the same PMCID. Resolve identities
+            # first so only shared articles keep their documents. Each row still gets a
+            # verdict about its own quotes, even when both share a single failed download.
+            doi_records = {
+                key: _doi_record(epmc, key)
+                for key in sorted(doi_cited)
+                if check_fulltext and _has_quote(doi_cited[key])
+            }
+            identifiers = {key: _identifiers(summaries.get(key, {})) for key in wanted}
+            pmcids = {
+                key: identifiers[key].get("pmcid") or indexed.get(key, {}).get("pmcid") for key in wanted
+            }
+            frequencies = Counter(pmcids.values())
+            frequencies.update(row.pmcid for row in existing.values() if row.pmid in have)
+            frequencies.update(
+                record.get("pmcid") or record.get("preprint_id")
+                for record, _ in doi_records.values()
+                if record
+            )
+            shared = {
+                key: _ArticleSearch(shared=True) for key, count in frequencies.items() if key and count > 1
+            }
             for pmid in wanted:
                 summary = summaries[pmid]
                 exists = not is_missing(summary)
-                ids = _identifiers(summary)
+                ids = identifiers[pmid]
                 epmc_record = indexed.get(pmid, {})
                 doi = ids.get("doi") or epmc_record.get("doi")
-                pmcid = ids.get("pmcid") or epmc_record.get("pmcid")
+                pmcid = pmcids[pmid]
                 previous = existing.get(key_of(cell_key(LiteratureRow, "pmid", pmid)))
                 supplements = epmc_record.get("supplementary_files")
                 if supplements is None and previous is not None:
@@ -1896,23 +2381,31 @@ def enrich_literature(
                     # closed or fails on it (RM257, S110). Any PMCID qualifies: an article outside
                     # the service's set costs one paced request answering "no copy". How the question
                     # ended is recorded, so an outage is asked again rather than pinned (RM258).
-                    article, fulltext_status = _ask_fulltext(epmc, bioc, pmcid, is_open)
-                    text = article.text if article is not None else None
+                    search = shared.get(pmcid or "", _ArticleSearch())
+                    article, fulltext_status = search.fulltext(epmc, bioc, pmcid, is_open)
                     supplements = _supplement_flag(supplements, article)
-                    if text is not None:
+                    found, quote_source = _search_quotes(
+                        quotes,
+                        article=article,
+                        abstract=epmc_record.get("abstract"),
+                        supplements=supplements,
+                        epmc=epmc,
+                        pmcid=pmcid,
+                        is_open=is_open,
+                        subject=pmid,
+                        result=result,
+                        regex_timeout=regex_timeout,
+                        search=search,
+                        supplement_max_bytes=supplement_max_bytes,
+                    )
+                    if article is not None and article.text:
                         result.fulltext_checked.append(pmid)
-                        quote_source = "fulltext"
-                    else:
+                    elif quote_source == "abstract":
                         # Fall back to the abstract, which Europe PMC serves for paywalled records
                         # too. A HIT here is as conclusive as one in the body; a MISS is not, because
                         # the body was never searched — which is what `quote_source` records, and why
                         # this row still counts as unchecked below.
-                        text = epmc_record.get("abstract")
-                        if text:
-                            result.abstract_checked.append(pmid)
-                            quote_source = "abstract"
-                    if text:
-                        found = _quotes_found(quotes, text, regex_timeout=regex_timeout)
+                        result.abstract_checked.append(pmid)
                 # Costs no request: the title arrived in the same `esummary` response that answered
                 # existence. Outside the `check_fulltext` guard deliberately — this compares the quote
                 # against metadata already held, so it answers even for a paywalled article whose
@@ -1952,27 +2445,75 @@ def enrich_literature(
                         fetched_at=fetched_at,
                     )
                 )
-            # The pinned rows whose fulltext question is still open (RM258): that one question, and a
-            # row rewritten only where the answer changed it. An answer overwrites the quote counts,
+            # Select after the shared lookup: a pin can acquire a positive flag in this very run.
+            # That flag can guide an explicit re-derivation but never reopens a pin on its own.
+            # **Pinned rows whose fulltext question never got an answer are asked that one question again
+            # (RM258).** Everything else on the row stays merged, since answered is per field
+            # (`@answered-is-not-absent`): existence, identifiers and the licence were answered, and dropping
+            # them to get a retry is the refused repair. Only rows with a quote to check, and only when this run
+            # checks fulltext at all.
+            reask = (
+                [
+                    row
+                    for row in sorted(existing.values(), key=lambda r: int(r.pmid))
+                    if row.pmid in have
+                    and row.pmid in citations
+                    and _has_quote(citations[row.pmid])
+                    and _needs_reask(row, rederive=rederive)
+                ]
+                if check_fulltext
+                else []
+            )
+            # Rewrite only where the answer changed the row. An answer overwrites the quote counts,
             # `quote_source` and the status; a request that fails again leaves the row as it was,
             # marked `unreachable`, so the next run asks again.
             for row in reask:
-                article, status = _ask_fulltext(epmc, bioc, row.pmcid, row.is_open_access)
+                search = shared.get(row.pmcid or "", _ArticleSearch())
+                article, status = search.fulltext(epmc, bioc, row.pmcid, row.is_open_access)
+                # An unsuccessful retry must not erase a body already read or hits already pinned.
+                if (article is None or not article.text) and row.quote_source in ("fulltext", "supplement"):
+                    result._body_failures.append(row.pmid)
+                    continue
                 update: dict[str, object] = {"fulltext_status": status}
                 if article is not None:
-                    update["supplementary_files"] = _supplement_flag(row.supplementary_files, article)
+                    supplements = _supplement_flag(row.supplementary_files, article)
                     quotes = [s for s in citations[row.pmid] if s.provenance_quote or s.provenance_regex]
-                    update |= {
-                        "quote_source": "fulltext",
-                        "quotes_found": _quotes_found(quotes, article.text, regex_timeout=regex_timeout),
-                    }
+                    found, source = _search_quotes(
+                        quotes,
+                        article=article,
+                        abstract=None,
+                        supplements=supplements,
+                        epmc=epmc,
+                        pmcid=row.pmcid,
+                        is_open=row.is_open_access,
+                        subject=row.pmid,
+                        result=result,
+                        regex_timeout=regex_timeout,
+                        search=search,
+                        supplement_max_bytes=supplement_max_bytes,
+                    )
                     result.fulltext_checked.append(row.pmid)
+                    if row.quote_source in ("fulltext", "supplement") and (
+                        found is None
+                        or (source != "supplement" and found < (row.quotes_found or 0))
+                        or (
+                            row.quote_source == "supplement"
+                            and source != "supplement"
+                            and found < len(quotes)
+                        )
+                    ):
+                        continue
+                    update |= {
+                        "supplementary_files": supplements,
+                        "quote_source": source,
+                        "quotes_found": found,
+                    }
                 if all(getattr(row, name) == value for name, value in update.items()):
                     continue
                 healed = row.model_copy(update={**update, "fetched_at": fetched_at})
                 result.rows = [healed if r.pmid == row.pmid else r for r in result.rows]
-            # The pinned rows: no row is written for them (the sidecar is authoritative) and the
-            # fulltext is never fetched, but the title comparison needs only the summary — so it
+            # For pins outside the re-ask above no row is written (the sidecar is authoritative) and
+            # the fulltext is never fetched, but the title comparison needs only the summary — so it
             # answers here where `quotes_found` cannot.
             for pmid in titled:
                 if _quote_is_the_title(
@@ -1990,6 +2531,10 @@ def enrich_literature(
                         bioc=bioc,
                         check_doi=check_doi,
                         check_fulltext=check_fulltext,
+                        result=result,
+                        lookup=doi_records.get(key, (None, "absent")),
+                        shared=shared,
+                        supplement_max_bytes=supplement_max_bytes,
                         regex_timeout=regex_timeout,
                     )
                     for key in sorted(doi_cited)
@@ -2093,6 +2638,10 @@ def _check_doi_citation(
     check_doi: bool,
     check_fulltext: bool,
     regex_timeout: float,
+    result: LiteratureResult,
+    lookup: tuple[EuropePmcRecord | None, str],
+    shared: dict[str, _ArticleSearch],
+    supplement_max_bytes: int,
 ) -> DoiCitation:
     """The two questions for one DOI-only citation (RM349): does the DOI exist, and is the quote there.
 
@@ -2109,15 +2658,26 @@ def _check_doi_citation(
     record: EuropePmcRecord | None = None
     article: ArticleText | None = None
     if check_fulltext and quotes:
-        article, status, record = _ask_doi_fulltext(epmc, bioc, doi)
-        text = article.text if article is not None else None
-        if text:
-            quote_source = "fulltext"
-        elif record and record.get("abstract"):
-            text = record["abstract"]
-            quote_source = "abstract"
-        if text:
-            found = _quotes_found(quotes, text, regex_timeout=regex_timeout)
+        record, status = lookup
+        info: EuropePmcRecord = record or {}
+        search = shared.get(info.get("pmcid") or info.get("preprint_id") or "", _ArticleSearch())
+        if record:
+            article, status = _ask_doi_fulltext(epmc, bioc, doi=doi, record=record, search=search)
+        found, quote_source = _search_quotes(
+            quotes,
+            article=article,
+            abstract=info.get("abstract"),
+            supplements=_supplement_flag(info.get("supplementary_files"), article),
+            epmc=epmc,
+            pmcid=info.get("pmcid"),
+            preprint_id=info.get("preprint_id"),
+            is_open=info.get("is_open_access"),
+            subject=doi,
+            result=result,
+            regex_timeout=regex_timeout,
+            search=search,
+            supplement_max_bytes=supplement_max_bytes,
+        )
     return DoiCitation(
         doi=doi,
         exists=work.exists,
@@ -2141,34 +2701,38 @@ def _supplement_flag(flag: bool | None, article: ArticleText | None) -> bool | N
     return article.supplementary_files
 
 
-def _ask_doi_fulltext(
-    epmc: "EuropePmcClient", bioc: "PmcBiocClient", doi: str
-) -> tuple[ArticleText | None, str, EuropePmcRecord | None]:
-    """The fulltext question for a DOI-only citation: `(text, fulltext_status, Europe PMC record)`.
-
-    `fulltext_status` means what it means on a `LiteratureRow` (RM258): `retrieved`, `absent` (Europe
-    PMC holds no record, or a record with no text) or `unreachable` (a request never got an answer).
-    A record carrying a PMC id goes the PMID route (`_ask_fulltext`: Europe PMC, then BioC); a
-    preprint goes to Europe PMC's preprint repository, and only when its record lists a full text.
-    """
+def _doi_record(epmc: EuropePmcClient, doi: str) -> tuple[EuropePmcRecord | None, str]:
+    """Keep an unanswered lookup distinct from an absent record before grouping articles."""
     try:
-        record = epmc.record_for_doi(doi)
+        return epmc.record_for_doi(doi), "absent"
     except LiteratureUnavailable as exc:
         logger.warning("Europe PMC could not be asked for DOI %s (%s)", doi, exc)
-        return None, could_not_ask_reason(exc), None
-    if record is None:
-        return None, "absent", None
+        return None, could_not_ask_reason(exc)
+
+
+def _ask_doi_fulltext(
+    epmc: EuropePmcClient, bioc: PmcBiocClient, *, doi: str, record: EuropePmcRecord, search: _ArticleSearch
+) -> tuple[ArticleText | None, str]:
+    """Ask for a DOI-only citation's text and status once its record is known.
+
+    The status means what it means on a LiteratureRow (RM258). A missing copy is absent,
+    while a request that never answered is unreachable. A PMC id goes the PMID route
+    (Europe PMC, then BioC). Only a preprint listing full text goes to the repository.
+    """
+    if search.body is not None:
+        return search.body
     if record.get("pmcid"):
-        text, status = _ask_fulltext(epmc, bioc, record["pmcid"], record.get("is_open_access"))
-        return text, status, record
+        return search.fulltext(epmc, bioc, record["pmcid"], record.get("is_open_access"))
     if not (preprint_id := record.get("preprint_id")):
-        return None, "absent", record
+        return None, "absent"
     try:
         text = _client_article(epmc, preprint_id, preprint=True)
     except FulltextUnavailable as exc:
         logger.warning("Preprint text for %s was not answered (%s)", doi, exc)
-        return None, could_not_ask_reason(exc), record
-    return text, "retrieved" if text is not None else "absent", record
+        search.body = None, could_not_ask_reason(exc)
+    else:
+        search.body = text, "retrieved" if text is not None else "absent"
+    return search.body
 
 
 def _doi_to_check(studies: list[StudyRow], registry_doi: str | None) -> str | None:
@@ -2733,14 +3297,18 @@ def _fulltext_gap_details(result: LiteratureResult) -> list[str]:
         and c.quotes_found is not None
         and c.quotes_authored > c.quotes_checked()
     )
+    partial = {key for key in result.unread_supplements if result._supplement_reports[key].searched}
     details = []
-    for flag, reason in (
-        (True, "supplementary files were not searched for"),
-        (None, "supplementary file status is unknown for"),
+    for flag, partial_search, reason in (
+        (True, False, "supplementary files were not searched for"),
+        (None, False, "supplementary file status is unknown for"),
+        (True, True, "some supplementary files were unread for"),
     ):
-        names = [name for name, answer in articles if answer is flag]
+        names = [name for name, answer in articles if answer is flag and (name in partial) == partial_search]
         if names:
-            details.append(f"fulltext misses remain unchecked because {reason} {examples(names)}")
+            details.append(
+                f"fulltext misses remain unchecked because on {len(names)} article(s) {reason} {examples(names)}"
+            )
     return details
 
 
@@ -3045,8 +3613,15 @@ def _study_quote_found(study: StudyRow, fulltext: str, *, regex_timeout: float) 
     return False
 
 
-def _quotes_found(quotes: list[StudyRow], text: str, *, regex_timeout: float) -> int | None:
-    """How many of `quotes` the text contains, or `None` when any one of them could not be decided.
+def _quotes_found(
+    quotes: list[StudyRow],
+    *,
+    text: str | None,
+    files: Iterable[str],
+    regex_timeout: float,
+    stop_on_hits: bool,
+) -> int | None:
+    """How many of `quotes` the texts contain, or `None` when any one of them could not be decided.
 
     The one count every quote tally writes (`quotes_found` on a row, a re-ask's heal, a DOI-only
     citation's). `None` withholds the whole count rather than one member of it: `quotes_found` is one
@@ -3054,8 +3629,25 @@ def _quotes_found(quotes: list[StudyRow], text: str, *, regex_timeout: float) ->
     checked and missed (`settled_quotes`). With the count withheld nothing on the row is settled, and
     every quote on it is reported unchecked, which is what an undecided regex is (RM361).
     """
-    verdicts = [_study_quote_found(s, text, regex_timeout=regex_timeout) for s in quotes]
-    if any(verdict is None for verdict in verdicts):
+    # Kleene OR per study. A later hit settles an earlier timeout, a later miss cannot.
+    # Concatenating documents could invent a match across the boundary between two files.
+    verdicts: list[bool | None] = [False] * len(quotes)
+    searched = bool(text)
+    if text:
+        verdicts = [_study_quote_found(study, text, regex_timeout=regex_timeout) for study in quotes]
+        if all(verdict is True for verdict in verdicts):
+            return len(quotes)
+    for document in files:
+        searched = True
+        for index, study in enumerate(quotes):
+            if verdicts[index] is True:
+                continue
+            answer = _study_quote_found(study, document, regex_timeout=regex_timeout)
+            if answer is True or verdicts[index] is not None:
+                verdicts[index] = answer
+        if stop_on_hits and all(verdict is True for verdict in verdicts):
+            return len(quotes)
+    if not searched or any(verdict is None for verdict in verdicts):
         return None
     return sum(1 for verdict in verdicts if verdict)
 

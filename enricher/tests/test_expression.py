@@ -19,7 +19,7 @@ from unittest.mock import Mock
 
 import pytest
 from just_dna_compiler.compiler import load_csv_rows
-from just_dna_enricher import expression
+from just_dna_enricher import expression, licensing
 from just_dna_enricher.cli import app
 from just_dna_enricher.expression import (
     DEFAULT_MAX_ROWS,
@@ -368,6 +368,30 @@ def test_a_covered_run_writes_the_source_row_under_its_own_layer(tmp_path: Path)
     assert "alphagenome_atlas,expression_effect" in table
     assert "alphagenome_avi" not in table
 
+    terms = licensing.ALPHAGENOME_ATLAS_TERMS
+    assert licensing.effective_declared_use(spec, terms, "unstated") == ("unstated", None)
+    assert licensing.effective_declared_use(spec, terms, "unstated", layer=expression.SOURCE_LAYER) == (
+        "non_commercial",
+        "licensing.csv",
+    )
+
+
+def test_expression_reuses_its_written_declaration_without_use(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    stub = _Stub((_score(26090000),))
+    _run(spec, stub)
+    licence = spec / "licensing.csv"
+    before = licence.read_bytes()
+    again = _Stub(stub.scores)
+    result = enrich_expression(
+        spec, "HFE", chrom="6", start=26089000, end=26091000, client=again, mane_cache=spec / "no-mane-lane"
+    )
+    assert not result.skipped and again.asked == stub.asked
+    assert any("use 'non_commercial' read from licensing.csv" in note for note in result.warnings)
+    assert licence.read_bytes() == before
+    with pytest.raises(licensing.LicenseRefusal, match="commercial declaration"):
+        _run(spec, _NeverAsked(), declared_use="commercial")
+
 
 # ── distance, and the bar that needs it ──────────────────────────────────────────────────────────
 
@@ -616,6 +640,27 @@ def test_a_plan_even_with_write_false_refuses_what_a_writing_run_refuses(
         _run(spec, None, plan_only=True, write=False, offline=True)
     assert str(plan.value) == str(query.value)
     assert (invalid or "no Atlas client") in str(plan.value)
+
+
+@pytest.mark.parametrize("plan_only", [True, False], ids=["plan", "query"])
+def test_missing_atlas_client_preserves_the_estimate_and_warnings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, plan_only: bool
+) -> None:
+    spec = _spec(tmp_path)
+    monkeypatch.setattr(expression, "ATLAS_CLIENT_AVAILABLE", False)
+    plan = _run(spec, _NeverAsked(), plan_only=True)
+    assert plan.planned and plan.warnings
+    with pytest.raises(ExpressionError, match="no Atlas client") as error:
+        _run(spec, None, plan_only=plan_only)
+    assert error.value.result == dataclasses.replace(plan, planned=False)
+
+
+def test_invalid_expression_table_refuses_before_pricing(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    (spec / SIDECAR_NAME).write_text("variant_key,gene,dataset\n,,\n")
+    with pytest.raises(ExpressionError, match="invalid") as error:
+        _run(spec, _NeverAsked(), plan_only=True)
+    assert error.value.result is None
 
 
 @pytest.mark.parametrize("flags", [[], ["--dry-run"], ["--offline"]])

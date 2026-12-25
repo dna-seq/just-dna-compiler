@@ -46,7 +46,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from just_dna_format.base import vocabulary
 from just_dna_format.identity import parse_version
-from just_dna_format.manifest import ModuleManifest
+from just_dna_format.manifest import ModuleManifest, compiler_release
 from just_dna_format.vocab import (
     VALID_RELEASE_CHANGE_KINDS,
     VALID_RELEASE_OUTPUT_AXES,
@@ -326,6 +326,8 @@ def release_version(stamp: str) -> str:
     question is the kind of unstated convention that ends up implemented three different ways in
     three different registries, so this accepts either spelling and returns the canonical one.
 
+    A pre-release may lack corrections in the final release, so it cannot identify that release.
+
     Raises on anything else — `just-dna-compiler unknown` included. A malformed version is a caller
     bug, not an unknown *fact*: the tri-state in this module is about whether the table covers an
     interval, and quietly answering `unknown` here would hide a typo behind the same silence a real
@@ -337,15 +339,7 @@ def release_version(stamp: str) -> str:
     caller wrote. The package name is deliberately not checked — one version across the workspace
     is the rule, so `just-dna-format 0.6.6` names the same release.
     """
-    token = stamp.strip().rsplit(" ", 1)[-1]
-    try:
-        parse_version(token)
-    except ValueError as exc:
-        raise ValueError(
-            f"a compiler version stamp must end in MAJOR.MINOR.PATCH "
-            f"(`0.7.0` or `just-dna-compiler 0.7.0`), got: {stamp!r}"
-        ) from exc
-    return token
+    return str(compiler_release(stamp, allow_prerelease=False))
 
 
 @dataclass(frozen=True)
@@ -2327,6 +2321,113 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "`haplotype_site_without_ref` findings read the same on both sides (RM632, RM635); no module carries "
             "`source_row_unused` or `source_terms_unrecorded` (RM655). RM657's wording reaches no "
             "`manifest.verification.checks` until a module is re-enriched, and none was. The rest are enricher-only."
+        ),
+    ),
+    # Measured at the 0.14.0 cut (2026-12-25). `previous` is 0.13.1, the newest published compiler (PyPI, format and
+    # compiler both at 0.13.1). The spec root is v0.13.1's `reference_examples/` (`git archive v0.13.1`), not this
+    # tree's: published 0.13.1 refuses all 26 of this tree's specs, each stating RM652's `species` under
+    # `extra="forbid"`, so BEFORE could not be built from them. Both sides compiled the tag's 24 specs under the lock's
+    # third-party versions (polars 2.2.0, Python 3.14.8), so the compiler is the only variable and no toolchain sweep.
+    # The script is `data/interim/sweep-0.14.0/sweep-run.sh` in the cut worktree.
+    "0.14.0": ReleaseRecord(
+        version="0.14.0",
+        previous="0.13.1",
+        axes={
+            "parquet_schema": False,
+            "parquet_bytes": False,
+            "content_signature": False,
+            "manifest_fields": True,
+            "warnings": True,
+        },
+        manifest_fields=[
+            "compilation.diplotype_ambiguities.hfe.groups",
+            "compilation.diplotype_pairs.apoe.placeable",
+            "compilation.diplotype_pairs.apoe.total",
+            "compilation.diplotype_pairs.cyp2c19.placeable",
+            "compilation.diplotype_pairs.cyp2c19.total",
+            "compilation.diplotype_pairs.cyp2c9.placeable",
+            "compilation.diplotype_pairs.cyp2c9.total",
+            "compilation.diplotype_pairs.hfe.placeable",
+            "compilation.diplotype_pairs.hfe.total",
+            "compilation.diplotype_pairs.kl.placeable",
+            "compilation.diplotype_pairs.kl.total",
+            "compilation.diplotype_pairs.nudt15.placeable",
+            "compilation.diplotype_pairs.nudt15.total",
+            "compilation.diplotype_pairs.tpmt.placeable",
+            "compilation.diplotype_pairs.tpmt.total",
+            "gwas_summary_stats",
+        ],
+        declared=[
+            DeclaredChange(
+                axis="manifest_fields",
+                target="compilation.diplotype_pairs",
+                kind="addition",
+                detail=(
+                    "RM594: per gene, the distinct diplotype pairs and those placeable from the artifact's reference "
+                    "bases alone. Written on the six reference modules carrying `diplotypes.csv` (apoe_epsilon, "
+                    "apoe_klvs_meta, cpic_gene_pairs, cyp2c19_star_alleles, cyp2c9_warfarin_grch37, "
+                    "hfe_compound_het), absent on the rest. A 0.13 `Compilation` drops it on rewrite "
+                    "(INTEGRATION_0_14 § 1)."
+                ),
+                item="RM594",
+            ),
+            DeclaredChange(
+                axis="manifest_fields",
+                target="compilation.diplotype_ambiguities",
+                kind="addition",
+                detail=(
+                    "RM266: per gene, every group of diplotype pairs an unphased genotype cannot separate. Written on "
+                    "the same six modules; it lists a group only on hfe_compound_het (one `phase` group, the pairs "
+                    "its existing `diplotype_phase_ambiguous` warning already named), and is an empty mapping on the "
+                    "other five, which the sweep cannot see as a moved path."
+                ),
+                item="RM266",
+            ),
+            DeclaredChange(
+                axis="manifest_fields",
+                target="gwas_summary_stats",
+                kind="addition",
+                detail=(
+                    "RM609: every manifest the 0.14 compiler writes carries `gwas_summary_stats`, null where the module "
+                    "has no `gwas_summary_stats.csv`, which is all 24 measured modules. A 0.13 `ModuleManifest` "
+                    "allows extra keys and ignores it (INTEGRATION_0_14 § 1)."
+                ),
+                item="RM609",
+            ),
+            DeclaredChange(
+                axis="warnings",
+                target="compilation.warnings",
+                kind="addition",
+                detail=(
+                    "RM652: `missing_species` on all 24 measured modules, none of whose v0.13.1 specs states "
+                    "`species`; the warning says a module published before 0.14 needs no edit, since it reads as "
+                    "human (a new closed member, INTEGRATION_0_14 § 1)."
+                ),
+                item="RM652",
+            ),
+            DeclaredChange(
+                axis="warnings",
+                target="compilation.warnings",
+                kind="addition",
+                detail=(
+                    "RM652: `missing_genome_build` on pathogenic_clinvar, the one measured spec stating no "
+                    "`genome_build` (this tree's spec now states GRCh38; a new closed member)."
+                ),
+                item="RM652",
+            ),
+        ],
+        evidence=(
+            "24 reference module(s) compiled under 0.13.1 and 0.14.0 from one spec root, so the compiler is the "
+            "only variable; modules moved per axis: content_signature 0/24, manifest_fields 24/24, parquet_bytes "
+            "0/24, parquet_schema 0/24, warnings 24/24. The spec root is v0.13.1's reference_examples, since 0.13.1 "
+            "refuses every current spec's `species`; the two examples added since (hart_2013, fgf5_dog_long_hair) are "
+            "in neither tree, so nothing is unmeasured. The manifest moves are RM594's `diplotype_pairs` and RM266's "
+            "`diplotype_ambiguities` on the modules carrying `diplotypes.csv` and RM609's null `gwas_summary_stats` "
+            "on all 24; the warnings are RM652's `missing_species` on all 24 and `missing_genome_build` on "
+            "pathogenic_clinvar. No measured module states a species, opens a position, carries a rule row, "
+            "summary statistics or a non-human contig, so RM652's `species`/`species_name` and signature term, "
+            "RM669's open positions, RM587's `meta_rules.parquet`, RM609's `gwas_summary_stats.parquet`, RM666, "
+            "RM673's `unplaced_mirrored_genotype` and RM679 reach none; RM378's error codes are not in the manifest."
         ),
     ),
 }

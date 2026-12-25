@@ -9,7 +9,7 @@ from just_dna_format.base import DEFAULT_GENOME_BUILD, coordinate_key, derive_va
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.consequences import CONSEQUENCE_FACT_FIELDS, ConsequenceRow
 from just_dna_format.expression import EXPRESSION_FACT_FIELDS, ExpressionEffectRow
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.frequency import FREQUENCY_FACT_FIELDS, FrequencyRow
 from just_dna_format.gene_metrics import GENE_METRICS_FACT_FIELDS, GeneMetricsRow
 from just_dna_format.gene_validity import (
@@ -18,8 +18,13 @@ from just_dna_format.gene_validity import (
     superseded_groups,
     undecidable_groups,
 )
-from just_dna_format.gwas import GWAS_FACT_FIELDS, GwasEffectRow
-from just_dna_format.keys import RowKey, key_rsid, merge_key
+from just_dna_format.gwas import (
+    GWAS_FACT_FIELDS,
+    GWAS_SUMMARY_STAT_FACT_FIELDS,
+    GwasEffectRow,
+    GwasSummaryStatRow,
+)
+from just_dna_format.keys import RowKey, key_fields_of, key_rsid, key_variant, merge_key
 from just_dna_format.ld_pairs import LD_PAIR_FACT_FIELDS, LdPairRow
 from just_dna_format.literature import LITERATURE_FACT_FIELDS, LiteratureRow
 from just_dna_format.locus_genes import (
@@ -63,6 +68,11 @@ FACT_CONTRADICTION_FIELDS: dict[type, tuple[str, ...]] = {
     GeneValidityRow: GENE_VALIDITY_FACT_FIELDS,
     ClinicalAssertionRow: CLINICAL_ASSERTION_FACT_FIELDS,
     GwasEffectRow: GWAS_FACT_FIELDS,
+    # The ordered alleles retain their spelling on disk. Within one normalized key those
+    # spellings cannot contradict each other, so compare only the remaining facts.
+    GwasSummaryStatRow: tuple(
+        name for name in GWAS_SUMMARY_STAT_FACT_FIELDS if name not in key_fields_of(GwasSummaryStatRow)
+    ),
     ExpressionEffectRow: EXPRESSION_FACT_FIELDS,
     LocusToGeneRow: LOCUS_TO_GENE_FACT_FIELDS,
     ColocalisationRow: COLOCALISATION_FACT_FIELDS,
@@ -159,13 +169,19 @@ def _check_frequency_arithmetic(rows: list[FrequencyRow]) -> tuple[list[str], li
         ac, an, hom = row.allele_count, row.allele_number, row.homozygote_count
         if ac is not None and an is not None and ac > an:
             errors.append(
-                f"{where}: allele_count {ac} exceeds allele_number {an} — a count cannot be larger "
-                f"than its own denominator"
+                CodedError(
+                    "frequency_counts_impossible",
+                    f"{where}: allele_count {ac} exceeds allele_number {an} — a count cannot be larger "
+                    f"than its own denominator",
+                )
             )
         if ac is not None and hom is not None and 2 * hom > ac:
             errors.append(
-                f"{where}: homozygote_count {hom} implies at least {2 * hom} alleles, but "
-                f"allele_count is {ac} — each homozygote contributes two"
+                CodedError(
+                    "frequency_counts_impossible",
+                    f"{where}: homozygote_count {hom} implies at least {2 * hom} alleles, but "
+                    f"allele_count is {ac} — each homozygote contributes two",
+                )
             )
         frequency = row.allele_frequency
         if row.faf95 is not None and frequency is not None and row.faf95 > frequency:  # noqa: SIM102
@@ -854,6 +870,24 @@ def _cross_check_clin_sig_concordance(
             f"{table} records {len(orphans)} subject(s) no variant in this module carries: {orphans}. "
             f"The record is rebuilt whole on every run, so this means variants.csv was narrowed since "
             f"the comparison last ran — re-run it rather than editing the table.",
+        )
+    ]
+
+
+def _cross_check_gwas_summary_stats(rows: list[GwasSummaryStatRow], subjects: ModuleSubjects) -> list[str]:
+    """Check the module key before expansion. A file's optional rsID cannot repair a wrong join key."""
+    if subjects.loci_unknown or not subjects.identities or not rows:
+        return []
+    known = {key_variant(identity) for identity in subjects.identities}
+    orphans = {key_variant(row.variant_key) for row in rows} - known
+    if not orphans:
+        return []
+    return [
+        CodedWarning(
+            "derived_row_orphan",
+            f"gwas_summary_stats.csv carries statistics for {len(orphans)} identity(ies) no variant "
+            f"in this module carries. First unmatched key: {min(orphans)}. "
+            "Regenerate the table or restore the variant the row names",
         )
     ]
 

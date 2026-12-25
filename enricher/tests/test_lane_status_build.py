@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import polars as pl
 import pytest
 from just_dna_enricher import ipd_imgt_hla_build, locations
 from just_dna_enricher.caches import CACHE_LANES, LANES_BY_NAME, CacheLane, _lane_verdict, lane_status
@@ -27,12 +28,23 @@ def _payload(directory: Path, lane: CacheLane, ipd_files: Path) -> dict[str, obj
         data = directory / SNAPSHOT_DATA_DIRNAME
         data.mkdir()
         names = (
-            (locations.HISTORY_MERGED, locations.HISTORY_UNSUPPORTED)
+            locations.GTEX_EQTL_FILES
+            if lane.resolve is locations.resolve_gtex_eqtl_reference
+            else (locations.HISTORY_MERGED, locations.HISTORY_UNSUPPORTED)
             if lane.resolve is locations.resolve_dbsnp_history_reference
+            else ("PGS000001_hmPOS_GRCh38.parquet",)
+            if lane.resolve is locations.resolve_pgs_reference
             else ("probe.parquet",)
         )
+        if lane.resolve is locations.resolve_gtex_eqtl_reference:
+            (directory / locations.SNAPSHOT_LICENSE_FILENAME).touch()
         for name in names:
-            (data / name).write_bytes(b"PAR1PAR1")
+            if lane.on_demand:
+                pl.DataFrame({"term": [1]}).write_parquet(
+                    data / name, metadata={"origin": "EBI", "scoring_digest": "probe"}
+                )
+            else:
+                (data / name).write_bytes(b"PAR1PAR1")
     return {}
 
 
@@ -51,7 +63,11 @@ def test_build_fields_across_lanes(lane: CacheLane, record: str, tmp_path: Path,
 
     (status,) = lane_status([lane], locations={lane.name: directory})
     # dbSNP history requires the record to exist. IPD requires the record to attest the payload.
-    occupied = (lane.resolve is locations.resolve_dbsnp_history_reference and record == "missing") or (
+    requires_record = lane.resolve in (
+        locations.resolve_dbsnp_history_reference,
+        locations.resolve_gtex_eqtl_reference,
+    )
+    occupied = (requires_record and record == "missing") or (
         lane.resolve is locations.resolve_ipd_imgt_hla_reference and record in {"missing", "broken"}
     )
     assert status.state == ("occupied" if occupied else "present")

@@ -10,6 +10,7 @@ from typing import Protocol, runtime_checkable
 import yaml
 from just_dna_format.base import DEFAULT_GENOME_BUILD, AuthoredModel
 from just_dna_format.binning import MeasureBinRow
+from just_dna_format.findings import CodedError
 from just_dna_format.integrity import content_signature as _content_signature
 from just_dna_format.normalize import strip_authority_keys
 from just_dna_format.spec import Defaults, ModuleSpecConfig, StudyRow, VariantRow, extract_pmids
@@ -18,7 +19,7 @@ from pydantic import BaseModel, ValidationError
 from just_dna_compiler.compiler.binning_checks import _BINNING_TABLE_KINDS, _CITING_TABLE_KINDS
 from just_dna_compiler.compiler.table_checks import _validate_table_kind
 from just_dna_compiler.compiler.tables import AUTHORED_NON_KIND_TABLES, TABLE_KINDS, _Tables
-from just_dna_compiler.compiler.variant_checks import restamp_for_build
+from just_dna_compiler.compiler.variant_checks import _another_build_names_contig, restamp_for_build
 
 # ── File loading helpers ───────────────────────────────────────────────────────
 
@@ -76,7 +77,7 @@ def _load_yaml(
     strict: any key NOT in the injected set still trips `extra="forbid"`. `dropped` is the sorted list
     of keys actually removed, for the caller to surface as INFO."""
     if not path.exists():
-        return None, [f"module_spec.yaml not found at {path}"], []
+        return None, [CodedError("module_spec_missing", f"module_spec.yaml not found at {path}")], []
     try:
         raw: object = yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as exc:
@@ -84,17 +85,20 @@ def _load_yaml(
         # an unhandled `yaml.parser.ParserError` traceback from inside `validate` — for the one command
         # whose whole job is to report problems in a form an author can act on. pyyaml's own message
         # locates the line and column, so it is kept verbatim and merely labelled.
-        return None, [f"module_spec.yaml is not valid YAML: {exc}"], []
+        return None, [CodedError("module_spec_malformed", f"module_spec.yaml is not valid YAML: {exc}")], []
     if raw is None:
-        return None, ["module_spec.yaml is empty"], []
+        return None, [CodedError("module_spec_malformed", "module_spec.yaml is empty")], []
     if not isinstance(raw, dict):
         # A scalar or a list parses fine and then dies in `model_validate` with a pydantic message
         # about the wrong input type, which does not name the actual problem.
         return (
             None,
             [
-                f"module_spec.yaml must be a mapping of top-level keys (module:, defaults:, …), not "
-                f"{type(raw).__name__}"
+                CodedError(
+                    "module_spec_malformed",
+                    f"module_spec.yaml must be a mapping of top-level keys (module:, defaults:, …), not "
+                    f"{type(raw).__name__}",
+                )
             ],
             [],
         )
@@ -104,11 +108,44 @@ def _load_yaml(
     try:
         return ModuleSpecConfig.model_validate(raw), [], dropped
     except ValidationError as exc:
-        errors = []
+        errors: list[str] = []
         for err in exc.errors():
             loc = " → ".join(str(x) for x in err["loc"])
-            errors.append(f"module_spec.yaml [{loc}]: {err['msg']}")
+            errors.append(CodedError("module_spec_rejected", f"module_spec.yaml [{loc}]: {err['msg']}"))
         return None, errors, dropped
+
+
+def _stated_build_and_species(path: Path) -> tuple[bool, str | None, int | None]:
+    """What a refused `module_spec.yaml` still states (RM679): whether it has a `genome_build` key,
+    that build when it is a usable string, and the taxon when it is a positive integer.
+
+    A refusal elsewhere in the file (a `species_name` naming another taxon, say) leaves no config.
+    Loading a dog module's rows on the human default would then refuse every row on a contig humans
+    lack, one cause reported once per row. A malformed value is the model's to refuse and reads as
+    `None`; a malformed build still counts as stated, so nothing here calls it missing.
+    """
+    try:
+        raw: object = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return False, None, None
+    if not isinstance(raw, dict):
+        return False, None, None
+    build: object = raw.get("genome_build")
+    species: object = raw.get("species")
+    return (
+        build is not None,
+        build if isinstance(build, str) and build.strip() else None,
+        species if isinstance(species, int) and not isinstance(species, bool) and species > 0 else None,
+    )
+
+
+def surplus_cells(raw_row: Mapping[str | None, str | list[str] | None]) -> list[str]:
+    """Return the nonblank cells beyond the CSV header, in their original order."""
+    # DictReader buckets any cells past the header under the `None` key (a list). Silently
+    # dropping them would let a shifted/surplus column slip past `extra="forbid"` — a real
+    # authoring error (a misaligned row) reported as valid. Flag a non-empty surplus instead.
+    # A second pass reading authored cells cannot trust their column names on such a row.
+    return [s for s in (raw_row.get(None) or []) if isinstance(s, str) and s.strip()]
 
 
 def _cells_as_loaded(
@@ -163,21 +200,21 @@ def load_csv_rows[T: BaseModel](
     errors: list[str] = []
     rows: list[T] = []
     if not path.exists():
-        return [], [f"{file_label} not found at {path}"], []
+        return [], [CodedError("table_file_missing", f"{file_label} not found at {path}")], []
 
     with open(path, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         if reader.fieldnames is None:
-            return [], [f"{file_label} has no header row"], []
+            return [], [CodedError("table_header_missing", f"{file_label} has no header row")], []
         for line_num, raw_row in enumerate(reader, start=2):
-            # DictReader buckets any cells past the header under the `None` key (a list). Silently
-            # dropping them would let a shifted/surplus column slip past `extra="forbid"` — a real
-            # authoring error (a misaligned row) reported as valid. Flag a non-empty surplus instead.
-            surplus = [s for s in (raw_row.get(None) or []) if isinstance(s, str) and s.strip()]
+            surplus = surplus_cells(raw_row)
             if surplus:
                 errors.append(
-                    f"{file_label} line {line_num}: more values than header columns "
-                    f"(surplus: {surplus}) — check for a shifted or extra column"
+                    CodedError(
+                        "row_extra_cells",
+                        f"{file_label} line {line_num}: more values than header columns "
+                        f"(surplus: {surplus}) — check for a shifted or extra column",
+                    )
                 )
                 continue
             cleaned = _cells_as_loaded(raw_row)
@@ -189,8 +226,29 @@ def load_csv_rows[T: BaseModel](
             except ValidationError as exc:
                 for err in exc.errors():
                     loc = " → ".join(str(x) for x in err["loc"])
-                    errors.append(f"{file_label} line {line_num} [{loc}]: {err['msg']}")
+                    text = f"{file_label} line {line_num} [{loc}]: {err['msg']}"
+                    if _names_another_builds_contig(row_model, err["loc"], err["input"], genome_build):
+                        errors.append(CodedError("contig_not_in_build", text))
+                    else:
+                        errors.append(CodedError("row_rejected", text))
     return rows, errors, []
+
+
+def _names_another_builds_contig(
+    row_model: type[BaseModel], loc: tuple[int | str, ...], cell: object, genome_build: str
+) -> bool:
+    """Whether a refused `chrom` cell is a contig only another build names (`GL000209.1` in a GRCh38
+    module), which is a wrong build and not a malformed row (RM378, the pm's read).
+
+    The row model refuses an unplaced scaffold whatever the build, so the refusal arrives here as a field
+    error. The predicate is `variant_checks._another_build_names_contig`, the one the post-resolution
+    check asks of a filled contig too, so a contig no build names, or one both builds carry, stays
+    `row_rejected` here and is not refused as filled. A table carrying its own `genome_build`
+    column (a sidecar) is loaded at the default build, so the module's build says nothing about its rows.
+    """
+    if loc != ("chrom",) or not isinstance(cell, str) or "genome_build" in row_model.model_fields:
+        return False
+    return _another_build_names_contig(cell, genome_build)
 
 
 #: The pre-0.5.1 spelling. Kept because it is imported across a package boundary and by consumers
@@ -233,7 +291,7 @@ def load_authored_table(spec_dir: Path, csv_name: str) -> tuple[list[AuthoredMod
     if errors:
         return (rows if table.cites else []), errors, warnings
     if not rows:
-        return [], [f"{table.csv} is present but has no rows."], warnings
+        return [], [CodedError("table_empty", f"{table.csv} is present but has no rows.")], warnings
     key_errors, key_warnings = _validate_table_kind(table.csv, table.model, rows)
     errors.extend(key_errors)
     warnings.extend(key_warnings)
@@ -250,9 +308,10 @@ def load_spec_variants(spec_dir: Path) -> tuple[list[VariantRow], list[str], lis
     build out of `module_spec.yaml`, inject it into every row, and then re-stamp the identities, since
     `VariantRow._freeze_identity` runs at construction where the yaml is not in scope.
 
-    Missing or unreadable yaml falls back to `DEFAULT_GENOME_BUILD`, matching what compiling that
-    directory would assume — this is a read-only check helper, not the enrichment path, which refuses
-    rather than choose a build for a module whose declaration cannot be read (it writes facts back).
+    Missing or unreadable yaml falls back to `DEFAULT_GENOME_BUILD` (compiling that directory refuses
+    it, and `validate` reads a refused file's stated build raw instead, RM679) — this is a read-only
+    check helper, not the enrichment path, which refuses rather than choose a build for a module
+    whose declaration cannot be read (it writes facts back).
 
     Returns `(variants, errors, warnings)`; an absent `variants.csv` is an empty list and one error,
     exactly as `load_csv_rows` reports it.
@@ -265,7 +324,8 @@ def load_spec_variants(spec_dir: Path) -> tuple[list[VariantRow], list[str], lis
     variants, errors, warnings = load_csv_rows(
         spec_dir / "variants.csv", VariantRow, "variants.csv", genome_build=build
     )
-    warnings.extend(restamp_for_build(variants, build))
+    # The stated species decides whether the warning carries the human join advice (RM679).
+    warnings.extend(restamp_for_build(variants, build, species=config.species if config else None))
     return variants, errors, warnings
 
 
@@ -434,7 +494,8 @@ def spec_tables(spec_dir: Path) -> tuple[dict[str, list[BaseModel]], str]:
     hand-editable table a licence audit sends an author looking for.
 
     Raises `ValueError` if a present data CSV fails validation, exactly as `content_signature` does:
-    the contract carries over unchanged, because that function is now this one plus the hash.
+    the contract carries over unchanged. For the full hash also pass the stated species from
+    `load_spec` to the format helper. This public pair keeps its original shape.
     """
     return _tables_for_config(Path(spec_dir), config=None)
 
@@ -492,12 +553,18 @@ def content_signature(spec_dir: Path) -> str:
     folded into each variant row first (`_resolve_spec_defaults`, RM37), because a value written once
     under `defaults:` and the same value written on every row are the same content.
 
-    This is `spec_tables` plus the hash and nothing else, so a consumer wanting the rows behind the
-    digest — per-table or per-row work — calls that instead of restating the roster and the fold (S53).
+    This hashes the `spec_tables` pair plus a stated species. A consumer wanting the rows behind
+    the digest calls that instead of restating the roster and the fold (S53).
     """
     return _signature_for_config(Path(spec_dir), config=None)
 
 
 def _signature_for_config(spec_dir: Path, *, config: ModuleSpecConfig | None) -> str:
-    """Hash the same authored rows on both paths, keeping any authority-key strip from compile."""
-    return _content_signature(*_tables_for_config(spec_dir, config=config))
+    """Hash the same authored rows on both paths, keeping any authority-key strip from compile.
+
+    The defaults, the build and the stated species all come from that one config (RM664, RM652).
+    """
+    if config is None:
+        config, _, _ = _load_yaml(spec_dir / "module_spec.yaml")
+    tables, build = _tables_for_config(spec_dir, config=config)
+    return _content_signature(tables, build, species=config.species if config is not None else None)

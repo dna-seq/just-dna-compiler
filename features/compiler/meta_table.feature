@@ -115,3 +115,13 @@ Feature: The meta-table's members and what they match
     Given a bound model whose effective terms count two alleles at one position
     When the module is validated or compiled
     Then the finding counts "site(s) with multiple counted alleles" and the analytic reference is withheld
+
+  # source: compiler/src/just_dna_compiler/compiler/meta.py
+  # anchor: build_meta
+  @code:meta_count_unreachable @actionable @ladder @parity
+  Scenario: two selectors name only one variant
+    Given a counted row requiring two distinct variants
+    And both members select the same rsID
+    When the module is compiled
+    Then a warning fires whose text contains "distinct matched variant(s)"
+    And strict mode refuses the module

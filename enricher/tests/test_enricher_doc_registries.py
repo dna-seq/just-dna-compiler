@@ -233,7 +233,7 @@ def _rostered_errors() -> set[str]:
     named = set(
         re.findall(
             r"`([A-Z]\w*(?:Error|Unavailable|Refused|NotScored|NotFound|Refusal|Mismatch"
-            r"|Collision|NotPublished|NotPublishable|Retired|Shape))`",
+            r"|Collision|NotPublished|NotPublishable|Retired|Shape|Unreachable))`",
             section,
         )
     )

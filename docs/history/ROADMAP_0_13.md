@@ -1,6 +1,6 @@
 # Roadmap — 0.13 (closed)
 
-**Closed on 2026-12-23, when 0.13.0 was cut.** Its row's 23 items shipped, after two review rounds: round 1's six classes all built into the release (C1 before the preview, K1 with C2 and C3, C4 and C5 after it), round 2 found no blocker. The file's other minors moved to [ROADMAP_0_14.md](../ROADMAP_0_14.md).
+**Closed on 2026-12-23, when 0.13.0 was cut.** Its row's 23 items shipped, after two review rounds: round 1's six classes all built into the release (C1 before the preview, K1 with C2 and C3, C4 and C5 after it), round 2 found no blocker. The file's other minors moved to [ROADMAP_0_14.md](ROADMAP_0_14.md).
 
 **What this file is.** The open minors' scope: what 0.13 builds, the even minor after it, and the methylation minor, undated. Each item states
 why it is here. The file is named for the release that will decide its contents, as
@@ -36,4 +36,4 @@ An odd minor: decided fixes, started by the pm when 10 to 20 are gathered (RELEA
 
 ## RM496 — how it left 0.13
 
-Not 0.13's: its supplement search is the even minor's. The item is open in [ROADMAP_0_14.md](../ROADMAP_0_14.md#rm496--the-literature-pass-searches-an-articles-body-and-never-its-supplementary-files-then-settles-a-supplement-quote-as-missed).
+Not 0.13's: its supplement search is the even minor's. The item is open in [ROADMAP_0_14.md](../ROADMAP_HISTORY.md#rm496--the-literature-pass-searches-an-articles-body-and-never-its-supplementary-files-then-settles-a-supplement-quote-as-missed).

@@ -34,7 +34,7 @@ from just_dna_format.expression import EXPRESSION_FACT_FIELDS
 from just_dna_format.frequency import FREQUENCY_FACT_FIELDS
 from just_dna_format.gene_metrics import GENE_METRICS_FACT_FIELDS
 from just_dna_format.gene_validity import GENE_VALIDITY_FACT_FIELDS
-from just_dna_format.gwas import GWAS_FACT_FIELDS
+from just_dna_format.gwas import GWAS_FACT_FIELDS, GWAS_SUMMARY_STAT_FACT_FIELDS, GwasSummaryStatRow
 from just_dna_format.keys import identity_spelling
 from just_dna_format.ld_pairs import LD_PAIR_FACT_FIELDS
 from just_dna_format.literature import LITERATURE_FACT_FIELDS
@@ -196,6 +196,8 @@ def build_artifact(output_dir: Path, filenames: list[str]) -> Artifact:
 def content_signature(
     tables: Mapping[str, Sequence[BaseModel]],
     genome_build: str = DEFAULT_GENOME_BUILD,
+    *,
+    species: int | None = None,
 ) -> str:
     """Stable content identity over the RAW authored data rows — the canonical, owned algorithm.
 
@@ -221,8 +223,11 @@ def content_signature(
       byte, and only the modules that were being *misidentified* change.
     - **Name/metadata-independent** — the *identity and display* half of `module_spec.yaml` (name,
       version, namespace, title, colour) is excluded, so a metadata edit or a registry strip does not
-      change it. `genome_build` is the one key from that file that does feed the hash, because it is
-      not metadata about the module: it is part of what the rows *mean*.
+      change it. The assembly and a stated `species` are part of what the rows *mean*. Omit an
+      unstated taxon even when the build identifies it, preserving every earlier signature.
+      Explicit human (9606) is equivalent to omission too. Never consult a growing assembly
+      table to decide which statements a stable content identity includes.
+      The display label `species_name` never contributes.
     - **Normalized** — each row is `model_dump(mode="json", exclude_none=True)`, so CSV reformatting
       (whitespace, quoting, column reorder, cell canonicalization like `1.00`→`1.0`) and additive
       schema growth (a new optional column left unset) do not change it. **Allele case is part of
@@ -290,6 +295,8 @@ def content_signature(
         # had — see the `genome_build` bullet above for why this is the existing omit-the-default
         # normalization rather than an exception to it.
         listing.append({"genome_build": genome_build})
+    if species is not None and species != 9606:
+        listing.append({"species": species})
     canonical = json.dumps(listing, sort_keys=True, separators=(",", ":"))
     return sha256_bytes(canonical.encode("utf-8"))
 
@@ -408,6 +415,11 @@ def gwas_effect_signature(rows: Sequence[BaseModel]) -> str:
     the source said rather than of what the module knew.
     """
     return fact_signature(rows, GWAS_FACT_FIELDS)
+
+
+def gwas_summary_stat_signature(rows: Sequence[GwasSummaryStatRow]) -> str:
+    """Hash harmonised GWAS tests in canonical key spelling, independent of row order and licence names."""
+    return fact_signature([row._canonical_fact() for row in rows], GWAS_SUMMARY_STAT_FACT_FIELDS)
 
 
 def expression_effect_signature(rows: Sequence[BaseModel]) -> str:

@@ -66,6 +66,7 @@ _MOVABLE = (
     "gene_validity.csv",
     "clinical_assertions.csv",
     "gwas_effects.csv",
+    "gwas_summary_stats.csv",
     "clin_sig_concordance.csv",
     "clin_sig_authority_calls.csv",
     "expression_effects.csv",
@@ -322,9 +323,10 @@ def test_a_non_table_document_in_the_subdirectory_is_not_called_a_table(tmp_path
 
     result = compile_module(spec_dir, tmp_path / "out", resolve_with_ensembl=True)
     assert result.success, result.errors
-    assert not any("provenance.json" in w or "module_spec.yaml" in w for w in result.warnings), (
-        result.warnings
-    )
+    # Keyed on the subdirectory's paths, as both guarded warnings open: the example this copies carries
+    # a dataset_currency finding whose advice names the root provenance.json, a different document.
+    stray = (f"{DERIVED_SUBDIR}/provenance.json", f"{DERIVED_SUBDIR}/module_spec.yaml")
+    assert not any(name in w for name in stray for w in result.warnings), result.warnings
 
 
 def test_the_near_miss_guard_follows_into_the_subdirectory(tmp_path: Path) -> None:

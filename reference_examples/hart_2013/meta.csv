@@ -1,0 +1,17 @@
+rule_set,rule_rank,phenotype,otherwise,min_count,members,conclusion,pmid
+hart_eye,1,brown,,,"variants[variant_key=rs12913832, genotype=A/A] & variants[variant_key=rs6119471, genotype=G/G]",Hart eye classification: brown.,23771755
+hart_eye,1,brown,,,"variants[variant_key=rs12913832, genotype=A/A] & variants[variant_key=rs16891982, genotype=C/C]",Hart eye classification: brown.,23771755
+hart_eye,1,green,,,"variants[variant_key=rs12913832, genotype=A/A] & variants[variant_key=rs12203592, genotype=T/T]",Hart eye classification: green.,23771755
+hart_eye,1,brown,,,"variants[variant_key=rs12913832, genotype=A/G] & variants[variant_key=rs6119471, genotype=G/G]",Hart eye classification: brown.,23771755
+hart_eye,1,brown,,,"variants[variant_key=rs12913832, genotype=A/G] & variants[variant_key=rs16891982, genotype=C/C]",Hart eye classification: brown.,23771755
+hart_eye,1,green,,,"variants[variant_key=rs12913832, genotype=A/G] & variants[variant_key=rs12203592, genotype=T/T]",Hart eye classification: green.,23771755
+hart_eye,1,green,,,"variants[variant_key=rs12913832, genotype=G/G] & variants[variant_key=rs16891982, genotype=C/C]",Hart eye classification: green.,23771755
+hart_eye,1,blue,,,"variants[variant_key=rs12913832, genotype=G/G] & variants[variant_key=rs12203592, genotype=T/T]",Hart eye classification: blue.,23771755
+hart_eye,2,brown,,,"variants[variant_key=rs12913832, genotype=A/A] & variants[variant_key=rs12896399, genotype=G/G]",Hart eye classification: brown.,23771755
+hart_eye,2,blue,,,"variants[variant_key=rs12913832, genotype=G/G] & variants[variant_key=rs12896399, genotype=T/T]",Hart eye classification: blue.,23771755
+hart_eye,3,not blue,,,"variants[variant_key=rs12913832, genotype=A/A]",Hart eye classification: not blue.,23771755
+hart_eye,3,not blue,,,"variants[variant_key=rs12913832, genotype=A/G]",Hart eye classification: not blue.,23771755
+hart_eye,3,not brown,,,"variants[variant_key=rs12913832, genotype=G/G]",Hart eye classification: not brown.,23771755
+hart_skin_light,1,light,no light-skin rule applies,,"variants[variant_key=rs12913832, genotype=G/G] & variants[variant_key=rs16891982, genotype=G/G] & variants[variant_key=rs1426654, genotype=A/A]",Hart skin classification: light.,23771755
+hart_skin_light,2,not dark,,2,"variants[variant_key=rs12913832, genotype=G/G] & variants[variant_key=rs16891982, genotype=G/G] & variants[variant_key=rs1426654, genotype=A/A] & variants[variant_key=rs1545397, genotype=T/T] & variants[variant_key=rs885479, genotype=A/A]",Hart skin classification: not dark.,23771755
+hart_skin_dark,1,not light,,,"variants[variant_key=rs6119471, genotype=G/G]",Hart skin classification: not light.,23771755

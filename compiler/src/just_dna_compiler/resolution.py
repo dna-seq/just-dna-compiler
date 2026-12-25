@@ -30,7 +30,7 @@ from just_dna_format.alleles import (
     trim_allele,
 )
 from just_dna_format.base import derive_variant_key
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.keys import key_variant
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key, split_source_loci
 from just_dna_format.scoring import ModelTermRow
@@ -863,10 +863,13 @@ def withdrawn_key_refusals(
                     warnings.append(warning)
                 continue
             out.append(
-                f"{key}: dbSNP has WITHDRAWN {locus.rsid or key} — the variant itself was "
-                f"retracted, so the annotation resting on it may be describing nothing. Remove the "
-                f"row or re-key it onto a coordinate; this refuses in best_effort too, unlike a "
-                f"merged or absent rsid."
+                CodedError(
+                    "rsid_withdrawn",
+                    f"{key}: dbSNP has WITHDRAWN {locus.rsid or key} — the variant itself was "
+                    f"retracted, so the annotation resting on it may be describing nothing. Remove the "
+                    f"row or re-key it onto a coordinate; this refuses in best_effort too, unlike a "
+                    f"merged or absent rsid.",
+                )
             )
     return out
 

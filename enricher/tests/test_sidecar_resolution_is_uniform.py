@@ -24,7 +24,11 @@ from pathlib import Path
 
 import pytest
 from just_dna_compiler.compiler import _FACT_TABLES
-from just_dna_enricher.producers import DERIVED_PRODUCERS, WRITTEN_BY_EVERY_PASS
+from just_dna_enricher.producers import (
+    DERIVED_PRODUCERS,
+    TABLES_AWAITING_A_PRODUCER,
+    WRITTEN_BY_EVERY_PASS,
+)
 from just_dna_format.layout import sidecar_spellings, sidecar_write_path
 
 _YAML = (
@@ -36,8 +40,9 @@ _YAML = (
 #: seven derived tables behind (the concordance pair, `expression_effects`, the Open Targets three and
 #: `ld_pairs`) while its comment said it came from the layout module: the AST guard below checks only
 #: the names in it, so a hand-joined `spec_dir / "ld_pairs.csv"` was invisible to the rule this file
-#: exists to enforce.
+#: exists to enforce. Include tables awaiting a pass so even its first write is checked.
 SIDECAR_OWNERS: dict[str, str] = {
+    **dict.fromkeys(TABLES_AWAITING_A_PRODUCER, "no pass writes it yet"),
     **{csv: " + ".join(p.command for p in group) for csv, group in DERIVED_PRODUCERS.items()},
     **{
         spelling: "every pass that consults a source"

@@ -25,7 +25,7 @@ from just_dna_format.expression import ExpressionEffectRow
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
-from just_dna_format.gwas import GwasEffectRow
+from just_dna_format.gwas import GwasEffectRow, GwasSummaryStatRow
 from just_dna_format.ld_pairs import LdPairRow
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
@@ -50,6 +50,13 @@ _MINIMAL: dict[type, dict] = {
     LiteratureRow: {"pmid": "8696333"},
     GeneValidityRow: {"gene": "HFE", "dataset": "clingen_2026-06"},
     ClinicalAssertionRow: {"variant_key": "rs1800562", "dataset": "clinvar_2026-06-27"},
+    GwasSummaryStatRow: {
+        "study_accession": "GCST90476442",
+        "variant_key": "rs1800562",
+        "effect_allele": "A",
+        "other_allele": "G",
+        "source": "GCST90476442",
+    },
     GwasEffectRow: {
         "association_id": "GCST000001",
         "variant_key": "rs1800562",

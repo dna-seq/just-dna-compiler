@@ -88,6 +88,36 @@ warning honestly.
 **`requires_callable` lives here** rather than on `diplotypes.csv`, because a row here names a locus,
 so a callability claim is about a position the row actually states.
 
+**"Either base fits here" is not a row of this table (0.14).** It is a row of
+`haplotype_open_positions.csv`, below. Writing one of the two bases here is wrong: CYP2C19 `*2` with
+`rs3758581 G` stops matching every person carrying A there.
+
+## haplotype_open_positions.csv
+
+**One row is one position a named haplotype leaves open**: any base in `allowed` fits there, or no call.
+It sits beside `haplotypes.csv` and is the second half of a haplotype's definition, so the row's name,
+gene and position read exactly as they do there. A base outside `allowed` still rules the haplotype out,
+so an open position is a smaller constraint, not none.
+
+**The source said it, and the drafter writes it.** CPIC writes an IUPAC code where a star allele is
+consistent with either base (53 positions in 21 haplotypes of five genes, read on 2026-12-24). The CPIC
+drafter decodes the code into its plain bases and writes the row; an author rarely types one. A code
+letter in `allowed` is refused with the bases it stands for, so the cell a reader compares never holds
+one. Two of CPIC's 53 have no rsID and go by `chrom` and `start`.
+
+**A position is defining or open for a haplotype, never both.** A `haplotypes.csv` row requires one base
+and a row here lets several fit, so the compiler refuses the pair. A haplotype given open positions that
+`haplotypes.csv` does not define is warned about, as an allele used but not defined is.
+
+**The symptom of leaving it out** is the bug this table exists for: a matcher reads an unlisted site as
+the reference base, so "either base" is published as "the reference base" and a carrier of the other one
+goes uncalled. A reader that does not read this table keeps that answer, which is today's, as long as
+`haplotypes.csv` keeps its rows. To take an open row an author deletes every defining row the haplotype
+has at that position (a position is defining or open, never both), and that reader then sees nothing
+there and reads the reference base, so its answer changes. Where the module stated either base as two
+lines, one per base, it gets worse: the reader rules out a carrier of the other base it used to call.
+Publish a module that made either deletion only once its consumers read this table.
+
 ## allele_function.csv
 
 **One row is one allele-unit** — the canonical star-string is the identity and the required key.
@@ -236,6 +266,17 @@ The count is the consumer's call (ExpansionHunter, adVNTR, a span genotyper) and
 state the motif it counted. The symptom of a mismatch is a plausible wrong answer rather than a miss:
 a count against a different unit length bins cleanly into the wrong band.
 
+## gwas_summary_stats.csv
+
+One row records a study's test of a module variant in the allele orientation the harmonised file
+reports. A study can test several allele pairs at one rsID. It can also report a null result,
+so there may be no curated association in `gwas_effects.csv` to attach the test to.
+
+A person decides no cells here. If a value disagrees with the study file, check the allele order
+and replace the injected table from that file. A sign that appears reversed against the curated
+association can mean the two files measure opposite alleles. A warning about an unmatched key
+means the test cannot join to a module variant.
+
 ## gene_validity.csv
 
 One row carries one source assertion about a gene and disease. Read the submitter and assertion ID
@@ -373,8 +414,19 @@ member's `drug=` condition is a different job, picking the diplotype or pharm ro
 
 **A person decides every cell, and the compiler decides only what each member matched.** The member
 text is kept verbatim through `reverse`, so a selector the author wrote over a tag set
-(`variants[flags=legacy_longevitymap]`) stays a selector rather than becoming every row it matched. The compiler writes those rows beside it, so a consumer reads matches and never evaluates a
-rule.
+(`variants[flags=legacy_longevitymap]`) stays a selector rather than becoming every row it matched. The compiler writes those rows beside it, so a consumer reads the matches directly.
+
+**Order only the outcomes the source orders.** A rule row can name one outcome of a classifier.
+Read the lowest rank first. Report tied answers together. If an uncalled site could change
+the answer, withhold it. The fallback applies when every rule is false. Put independent
+outcomes in separate sets, as in the Hart skin rules.
+
+A counted row can say “At least two listed variants matched. Both may be on the same
+copy.” A homozygote counts once and will miss a list that names only heterozygotes.
+Use the trans condition only where each allele alone qualifies, including on both
+copies. Keep diplotypes for exceptions such as HFE. On X a hemizygous hit is false
+for “in trans” and needs a row of its own. A list cannot establish that a gene
+has no pathogenic variant.
 
 **Facts live here and nowhere else.** A tier is never repeated on the genotype rows of a locus, so no
 two copies of it can drift apart. Two rows can still state two values for one row they both reach; the

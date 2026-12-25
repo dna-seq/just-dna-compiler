@@ -613,6 +613,12 @@ def test_every_live_client_reads_the_floor_rather_than_a_frozen_constant(
         # RM373. The data release REST answered from (`/info/data`), asked once per run; the outer
         # (`data_release`) translates every failure into an unknown release, never an error.
         "ensembl.EnsemblResolver._rest_info_data",
+        # RM683. Ensembl REST for a non-human species: the retried inners GET or POST (transport, 5xx
+        # and 429 within the `Retry-After` ceiling; a 400 is returned for the caller to read), and the
+        # outers (`_request`, `_http_sequence`) translate into `EnsemblSpeciesUnavailable`, a 410 into
+        # `EnsemblSpeciesRetired`.
+        "ensembl_species.EnsemblSpeciesClient._send",
+        "ensembl_species.EnsemblSpeciesClient._send_sequence",
         "eutils.EutilsClient._request",
         "gnomad.GnomadClient._request",
         "grch37.Grch37Client._get",
@@ -622,6 +628,14 @@ def test_every_live_client_reads_the_floor_rather_than_a_frozen_constant(
         # `_request`, not `_get`, since RM208 — the last client whose transport leg had no
         # translation outside the retry, so `reraise=True` handed a caller raw `httpx`.
         "gwas.GwasCatalogClient._request",
+        # RM607. The release builder's index-page GET: the retried inner raises `httpx`, the outer
+        # (`_listing`) answers a 404 as no folder and translates the rest into `GwasCatalogBuildError`,
+        # a 410 into `GwasCatalogRetired`.
+        "gwas_catalog_build._get_listing",
+        # RM609. The summary-statistics fetches: the retried inners read one bounded body or open a
+        # stream, and the outer (`_translated`) turns every `httpx` failure into the lane's types.
+        "gwas_sumstats.SummaryStatsClient._fetch",
+        "gwas_sumstats.SummaryStatsClient._open_stream",
         # RM167. Same split as the registry leg above: the retried inner fetches, the outer
         # separates LitVar's answered absence (a 400 whose body opens `Variant not found`) from
         # every failure, which it translates.
@@ -638,6 +652,9 @@ def test_every_live_client_reads_the_floor_rather_than_a_frozen_constant(
         # `_fetch`, not `_get`, since RM349: the preprint repository is a second Europe PMC host, so
         # the retried inner takes a URL and `_get` builds the REST one on top of it.
         "literature.EuropePmcClient._fetch",
+        # Retry the whole stream, including a dropped body. download_supplement translates
+        # the final transport or status failure after the retry policy has run.
+        "literature.EuropePmcClient._stream_supplement",
         "literature.PmcIdConverterClient._get",
         "literature.PmcBiocClient._get",
         # RM163's fourth registry. Same split as `identifiers.OntologyClient` above — the
@@ -645,15 +662,20 @@ def test_every_live_client_reads_the_floor_rather_than_a_frozen_constant(
         # `PgsCatalogUnavailable`.
         "pgs.PgsCatalogClient._request",
         "pgs.PgsCatalogClient._download",
+        # RM551. The just-prs mirror on the Hub, asked only after `PgsCatalogUnreachable`: the retried
+        # inner GETs (transport, 5xx and 429 only), the outer (`_get`) translates into `PgsMirrorUnavailable`.
+        "pgs_mirror.PgsMirrorClient._request",
         "pharmvar.PharmVarClient._request",
     }, sorted(found)
     assert all(isinstance(p.stop, attempt_floor) for p in found.values()), [
         type(p.stop) for p in found.values()
     ]
     # The two tightest budgets keep their own, higher default, and the Atlas keeps upstream's
-    # `maxAttempts` from its vendored service config (RM280).
+    # `maxAttempts` from its vendored service config (RM280). The summary-statistics FTP host keeps 8,
+    # measured rather than chosen: it refused 5 of 20 HTTPS connects on 2026-12-24, so three attempts
+    # would fail one study in sixty-four on connects alone (RM609).
     defaults = {p.stop.default for p in found.values()}
-    assert defaults == {3, 4, 5}
+    assert defaults == {3, 4, 5, 8}
 
     class _State:
         attempt_number = 5

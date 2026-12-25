@@ -1,15 +1,22 @@
 """Same-allele comparisons through the frequency pass and the gnomAD HTTP client."""
 
 import csv
+import gzip
+import inspect
 import json
 import re
 from pathlib import Path
 
 import httpx
 import pytest
-from just_dna_enricher.frequencies import enrich_frequencies
+from just_dna_enricher.catalog_terms import _read_file
+from just_dna_enricher.cli import app
+from just_dna_enricher.enrich import enrich
+from just_dna_enricher.frequencies import FrequencyEnrichmentError, enrich_frequencies
 from just_dna_enricher.gnomad import FREQUENCY_DATASET_LABEL, GnomadClient
+from just_dna_enricher.model_frequencies import model_frequencies
 from just_dna_enricher.net import PacingGate
+from typer.testing import CliRunner
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
 
@@ -89,6 +96,11 @@ def test_frequency_roster_and_comparison(
     assert "stated effect-allele frequency differs" in caplog.text
     assert "strand-ambiguous" in caplog.text
     assert len(result.model_frequency_differences) == len(expected)
+    if populations:
+        return
+    client._client.close()
+    repeated = enrich_frequencies(tmp_path, client=client, populations=populations, max_frequency_terms=0)
+    assert repeated.model_frequency_differences == result.model_frequency_differences
 
 
 def test_offline_pinned_frequency_only_compares_identified_alleles(
@@ -161,8 +173,95 @@ def test_terms_without_a_frequency_still_enter_the_roster(tmp_path: Path) -> Non
     http = httpx.Client(
         transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"data": {"v0": node}}))
     )
-    result = enrich_frequencies(tmp_path, client=GnomadClient(gate=PacingGate(0), _client=http))
+    client = GnomadClient(gate=PacingGate(0), _client=http)
+    with pytest.raises(FrequencyEnrichmentError, match="max_frequency_terms=0"):
+        enrich_frequencies(tmp_path, client=client, max_frequency_terms=0)
+    assert "max_frequency_terms" not in inspect.signature(enrich).parameters
+    assert not (tmp_path / "frequencies.csv").exists()
+    refusal = CliRunner().invoke(app, ["frequencies", str(tmp_path), "--max-frequency-terms", "0"])
+    assert refusal.exit_code == 1 and "max_frequency_terms=0" in refusal.output
+    result = enrich_frequencies(tmp_path, client=client, max_frequency_terms=1)
+    http.close()
+    assert enrich_frequencies(tmp_path, client=client, max_frequency_terms=0).rows == result.rows
     assert {(r.chrom, str(r.start), r.ref, r.alt) for r in result.rows} == {
         (row["chrom"], row["start"], row["ref"], row["alts"])
     }
     assert result.model_frequency_differences == []
+
+
+@pytest.mark.parametrize("frequencies", [False, True])
+def test_combined_frequency_limit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, frequencies: bool) -> None:
+    monkeypatch.setattr("just_dna_enricher.enrich.orchestration.ensure_snapshot", lambda *args: None)
+    monkeypatch.setattr(
+        "just_dna_enricher.enrich.orchestration.ensure_clinvar_snapshot", lambda *args, **kwargs: None
+    )
+    monkeypatch.setattr("just_dna_enricher.sequences.SequenceProxy.proxy", lambda *args, **kwargs: None)
+    data = json.loads((ASSETS / "gnomad_v4.1_variant_payload.json").read_text())["data"]
+    node = next(n for n in data.values() if isinstance(n, dict) and n.get("joint"))
+    chrom, start, ref, alt = node["variant_id"].split("-")
+    write_rows(
+        tmp_path / "model_terms.csv",
+        [
+            {
+                "chrom": chrom,
+                "start": start,
+                "ref": ref,
+                "alts": alt,
+                "model": "score",
+                "effect_allele": alt,
+                "coefficient": "1",
+            }
+        ],
+    )
+    args = [
+        "enrich-and-compile",
+        str(tmp_path),
+        str(tmp_path / "out"),
+        "--no-clinvar",
+        "--no-gnomad",
+        "--max-frequency-terms",
+        "0",
+    ]
+    if frequencies:
+        args.append("--frequencies")
+    refusal = CliRunner().invoke(app, args)
+    if frequencies:
+        assert refusal.exit_code == 1 and "max_frequency_terms=0" in refusal.output
+        assert (tmp_path / "resolution.csv").exists()
+    else:
+        assert refusal.exit_code == 2
+        assert "--max-frequency-terms requires --frequencies" in refusal.output
+        assert not (tmp_path / "resolution.csv").exists()
+    assert not (tmp_path / "frequencies.csv").exists() and not (tmp_path / "out").exists()
+
+
+def test_enrich_has_no_frequency_limit(tmp_path: Path) -> None:
+    refusal = CliRunner().invoke(app, ["enrich", str(tmp_path), "--max-frequency-terms", "0", "--offline"])
+    assert refusal.exit_code == 2 and "--max-frequency-terms" in refusal.output
+
+
+def test_limit_before_any_catalog_request(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = Path(__file__).with_name("fixtures") / "pgs" / "PGS000028_hmPOS_GRCh38.txt.gz"
+    with gzip.open(path, "rt") as stream:
+        terms, _ = _read_file(stream, "PGS000028", "GRCh38")
+    write_rows(tmp_path / "catalog_score_terms.csv", [row.model_dump(mode="json") for row in terms])
+    client = GnomadClient()
+    calls: set[str] = set()
+
+    def record(rsids: list[str]) -> dict[str, list[dict[str, str]]]:
+        calls.update(rsids)
+        return {}
+
+    monkeypatch.setattr(client, "resolve_rsids", record)
+    limit = len(terms) - 1
+    with pytest.raises(
+        FrequencyEnrichmentError,
+        match=f"{len(terms)} uncovered model terms exceed max_frequency_terms={limit}",
+    ) as caught:
+        model_frequencies(tmp_path, [], client, FrequencyEnrichmentError, max_frequency_terms=limit)
+    assert "gnomAD was not asked" in str(caught.value) and not calls
+    assert model_frequencies(
+        tmp_path, [], client, FrequencyEnrichmentError, max_frequency_terms=len(terms)
+    ) == model_frequencies(tmp_path, [], client, FrequencyEnrichmentError)
+    assert calls == {r.rsid for r in terms if r.rsid}
+    model_frequencies(tmp_path, [], None, FrequencyEnrichmentError, max_frequency_terms=0)

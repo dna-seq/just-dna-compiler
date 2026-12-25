@@ -5,6 +5,8 @@ against the Aldy / Cyrius / PharmCAT stack:
 
 1. `HaplotypeRow`      — junction: variant ↔ allele is many-to-many (one allele = many variants;
                          one variant recurs across many alleles). One row per (haplotype × variant).
+   `HaplotypeOpenPositionRow` (0.14, RM669) — beside it, a position a haplotype leaves open: any of
+                         two or more plain bases fits there.
 2. `AlleleFunctionRow` — allele-unit → activity value + function category. The **star-string is the
                          canonical identity, stored verbatim** (`*4`, `*1x2`, `*36+*10`); copy
                          number / SV are attributes of the *cis* allele-unit, optional parsed
@@ -23,6 +25,7 @@ from typing import ClassVar
 
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 
+from just_dna_format.alleles import IUPAC_BASES, NUCLEOTIDES
 from just_dna_format.base import (
     CASE_INSENSITIVE_ALLELE,
     AuthoredModel,
@@ -273,6 +276,153 @@ class HaplotypeRow(AuthoredModel):
     def _validate_identification(self) -> "HaplotypeRow":
         if self.rsid is None and (self.chrom is None or self.start is None):
             raise ValueError("a haplotype variant needs an identifier: rsid, or chrom + start")
+        return self
+
+
+#: The separator between the bases of `HaplotypeOpenPositionRow.allowed`, the comma `alts` uses.
+ALLOWED_SEP = ","
+
+
+def _canonical_allowed(value: str) -> str:
+    """`allowed` as stored: plain bases, upper-cased, each once, sorted and comma-joined (D5), or a refusal.
+
+    A code letter is refused rather than expanded, naming the bases it stands for (`IUPAC_BASES`): the
+    column exists so that an old reader, which matches cells literally, never meets one (RM669), and the
+    refusal tells the author the exact cell to write instead. Anything else that is not one plain base
+    is refused too, and fewer than two distinct bases is not an open position: one base is a defining
+    variant, which `haplotypes.csv` already states.
+    """
+    bases: set[str] = set()
+    for token in value.split(ALLOWED_SEP):
+        base = token.strip().upper()
+        if not base:
+            continue
+        if base in IUPAC_BASES:
+            spelled = ALLOWED_SEP.join(sorted(IUPAC_BASES[base]))
+            raise ValueError(
+                f"allowed holds the IUPAC code {base!r}, which stands for {spelled}: write the plain "
+                f"bases ({spelled!r}), so a reader comparing bases never meets a code letter"
+            )
+        if base not in NUCLEOTIDES:
+            raise ValueError(
+                f"allowed holds {token.strip()!r}, which is not one plain base (A, C, G or T); separate "
+                f"the bases with {ALLOWED_SEP!r}, e.g. 'A,G'"
+            )
+        bases.add(base)
+    if len(bases) < 2:
+        raise ValueError(
+            f"allowed names {len(bases)} distinct base(s) ({value!r}); an open position names at least "
+            f"two. One base is a defining variant, a row of haplotypes.csv"
+        )
+    return ALLOWED_SEP.join(sorted(bases))
+
+
+class HaplotypeOpenPositionRow(AuthoredModel):
+    """One position a named haplotype leaves open: any base in `allowed`, or no call, fits it (0.14, RM669).
+
+    CPIC writes an IUPAC code (`R`) where a star allele is consistent with either base, and
+    `HaplotypeRow.allele` holds one defining base, so the draft used to drop those positions and a
+    matcher read each as the reference base, the one convention it has for an unlisted site. CYP2C19
+    `*2` is `rs4244285 A` plus three positions CPIC writes `R`. A row here says what CPIC said. A base
+    outside `allowed` still rules the haplotype out.
+
+    A table of its own rather than a widened `HaplotypeRow.allele`: an old reader compares that cell
+    literally, so a code there would stop it calling the haplotype for everyone, a worse answer than
+    today's. A reader that never reads this table keeps today's answer while `haplotypes.csv` keeps its
+    rows; a module that deletes defining rows to take an open row changes that reader's answer, and one
+    that stated either base as two rows makes it worse, so it is published once its consumers read this
+    table (RM694). The identity columns mirror
+    `HaplotypeRow`'s (an rsID, or `chrom` with `start`), and so does the compile: positions are filled
+    from `resolution.csv` and `reverse` gives the authored cells back.
+
+    Inherits `AuthoredModel` (reserved-namespace guard + shared `rsid` validator)."""
+
+    #: Columns validated as haplotype names, also read by the HLA assignment check.
+    HAPLOTYPE_NAME_COLUMNS: ClassVar[tuple[str, ...]] = ("haplotype_name",)
+
+    #: rsid, or a full coordinate. Mirrors `_validate_identification` below.
+    REQUIRED_ANY_OF: ClassVar[tuple[frozenset[str], ...]] = (
+        frozenset({"rsid"}),
+        frozenset({"chrom", "start"}),
+    )
+
+    haplotype_name: str = Field(
+        json_schema_extra=since("0.14.0"),
+        description="The named haplotype (star allele) that leaves this position open, e.g. *2",
+    )
+    gene: str | None = Field(
+        json_schema_extra=since("0.14.0"),
+        default=None,
+        description="Gene symbol, e.g. CYP2C19, optional as on haplotypes.csv",
+    )
+    rsid: str | None = Field(
+        json_schema_extra=since("0.14.0"), default=None, description="dbSNP id of the position"
+    )
+    chrom: ChromCell = Field(
+        json_schema_extra=since("0.14.0"), default=None, description="Chromosome (position-only rows)"
+    )
+    start: int | None = Field(
+        json_schema_extra=since("0.14.0"),
+        default=None,
+        ge=0,  # 1-based VCF POS, as on haplotypes.csv
+        description="1-based position, VCF POS convention, as on haplotypes.csv; do not subtract one",
+    )
+    ref: str | None = Field(
+        json_schema_extra=since("0.14.0"), default=None, description="Reference base at the position"
+    )
+    alts: str | None = stamped_identity_field(
+        "Alternate allele(s) at this locus, comma-separated: **filled by the compiler** from the injected "
+        "resolution table, never authored, as on haplotypes.csv. It is here so `reverse_module` can "
+        "rebuild `resolution.csv` from this parquet. Parquet-only; outside the key.",
+        first_seen="0.14.0",
+    )
+    allowed: str = Field(
+        json_schema_extra=since("0.14.0"),
+        description=(
+            "The plain bases that fit this haplotype here, comma-separated, e.g. A,G: at least two, "
+            "stored upper-cased and sorted. A code letter such as R is refused, naming the bases it "
+            "stands for. A matcher accepts any of them, or no call, and a base outside them still rules "
+            "the haplotype out"
+        ),
+    )
+    variant_key: str | None = stamped_identity_field(
+        "Frozen machine identity (rsid, else chrom:start:ref), stamped at load from the columns the "
+        "author supplied and never re-derived, the key haplotypes.csv's rows carry. Compiler-managed: "
+        "not authored, never written back by reverse_module.",
+        first_seen="0.14.0",
+    )
+    authored_ident: list[str] | None = stamped_identity_field(
+        "Which identity columns the author actually supplied, from {rsid, chrom, start, ref}. Stamped at "
+        "load like `variant_key`, so the compiler can fill a resolved coordinate into the parquet while "
+        "`reverse_module` re-emits the authored shape. Compiler-managed.",
+        first_seen="0.14.0",
+    )
+    #: The locus's reference base. `allowed` is not here: it is plain bases by its own validator, never a
+    #: symbolic allele, and the filled `alts` stays out for the reason given on `HaplotypeRow`.
+    ALLELE_COLUMNS: ClassVar[tuple[str, ...]] = ("ref",)
+    #: One row per position of one haplotype: the stamped place, never the bases, since two rows giving
+    #: one position two base sets are two answers to one question.
+    _KEY_FIELDS: ClassVar[tuple[str, ...]] = ("haplotype_name", "variant_key")
+    #: `gene` tells two rows apart only when both state it and the values differ, as on `HaplotypeRow`
+    #: (RM356): an unstated gene is unknown (`@absent-is-not-different`).
+    _KEY_DISTINCT_WHEN_STATED: ClassVar[tuple[str, ...]] = ("gene",)
+    #: Keyed on the place, as `HaplotypeRow` is, so a defining row and an open one at one site share a key.
+    _KEY_INCLUDES_ALTS: ClassVar[bool] = False
+
+    @field_validator("allowed")
+    @classmethod
+    def _validate_allowed(cls, v: str) -> str:
+        return _canonical_allowed(v)
+
+    @field_validator(*HAPLOTYPE_NAME_COLUMNS)
+    @classmethod
+    def _validate_haplotype_name(cls, v: str) -> str:
+        return validate_haplotype_name(v, "haplotype_name")
+
+    @model_validator(mode="after")
+    def _validate_identification(self) -> "HaplotypeOpenPositionRow":
+        if self.rsid is None and (self.chrom is None or self.start is None):
+            raise ValueError("an open position needs an identifier: rsid, or chrom + start")
         return self
 
 

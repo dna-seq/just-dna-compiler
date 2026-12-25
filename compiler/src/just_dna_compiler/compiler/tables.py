@@ -27,11 +27,11 @@ from just_dna_format.binning import ActivityPhenotypeRow, CopyNumberRow, Heterop
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.consequences import ConsequenceRow
 from just_dna_format.expression import ExpressionEffectRow
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
-from just_dna_format.gwas import GwasEffectRow
+from just_dna_format.gwas import GwasEffectRow, GwasSummaryStatRow
 from just_dna_format.integrity import newline_normalized_file_entries
 from just_dna_format.keys import RowKey, row_key
 from just_dna_format.layout import VERIFICATION_JSON, SidecarCollision, deprecation_notice, resolve_sidecar
@@ -43,7 +43,13 @@ from just_dna_format.meta import MetaRow
 from just_dna_format.model_organisms import ModelOrganismRow
 from just_dna_format.overrides import OverrideRow, overlay_coherence_errors
 from just_dna_format.pgs import CatalogScoreTermRow, PgsRow
-from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeRow, PharmVariantRow
+from just_dna_format.pgx import (
+    AlleleFunctionRow,
+    DiplotypeRow,
+    HaplotypeOpenPositionRow,
+    HaplotypeRow,
+    PharmVariantRow,
+)
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spelling import comparison_key
@@ -83,6 +89,10 @@ TABLE_KINDS: tuple[tuple[str, str, type[AuthoredModel]], ...] = (
     ("pgs.csv", "pgs.parquet", PgsRow),
     ("pharm_variants.csv", "pharm_variants.parquet", PharmVariantRow),
     ("model_terms.csv", "model_terms.parquet", ModelTermRow),
+    # RM669 (0.14): the positions a haplotype leaves open, beside `haplotypes.csv`. A table kind because it
+    # is part of a haplotype's definition, matched against a genome like the junction rows, and so filled
+    # by position and reversed like them. Last, so the listing order of every older module is unchanged.
+    ("haplotype_open_positions.csv", "haplotype_open_positions.parquet", HaplotypeOpenPositionRow),
 )
 
 # The published just-dna-enricher 0.12.x imports this old private spelling from this module, and its floors carry no
@@ -140,6 +150,7 @@ META_PARQUET: str = "meta.parquet"
 
 
 META_RESOLVED_PARQUET: str = "meta_resolved.parquet"
+META_RULES_PARQUET: str = "meta_rules.parquet"
 
 
 #: The model-organism evidence table (0.8, RM335). Authored, so it is input (raw-byte hashed into
@@ -182,19 +193,27 @@ def _reference_group_errors(rows: Sequence[ScoreReferenceRow]) -> list[str]:
     groups: dict[RowKey, list[ScoreReferenceRow]] = defaultdict(list)
     for row in rows:
         groups[row_key(row, ("model", "ancestry", "cohort"))].append(row)
-    errors = []
+    errors: list[str] = []
     for group, members in groups.items():
         label = f"{SCORE_REFERENCES_CSV} (model, ancestry, cohort) {group}"
         statistics = {r.statistic for r in members}
         if ("mean" in statistics) != ("sd" in statistics):
             present = "mean" if "mean" in statistics else "sd"
-            errors.append(f"{label}: mean and sd must occur together; only {present} is present.")
+            errors.append(
+                CodedError(
+                    "score_reference_mean_sd_unpaired",
+                    f"{label}: mean and sd must occur together; only {present} is present.",
+                )
+            )
         quantiles = sorted((r.level, r.value) for r in members if r.level is not None)
         for (lo, a), (hi, b) in zip(quantiles, quantiles[1:], strict=False):
             if a > b:
                 errors.append(
-                    f"{label}: quantile value must be non-decreasing; level {lo} gives {a}, "
-                    f"level {hi} gives {b}."
+                    CodedError(
+                        "score_reference_quantiles_decreasing",
+                        f"{label}: quantile value must be non-decreasing; level {lo} gives {a}, "
+                        f"level {hi} gives {b}.",
+                    )
                 )
                 break
     return errors
@@ -254,7 +273,7 @@ AUTHORED_NON_KIND_TABLES = (
         # A key group carrying several operations is the overlay's own refusal (RM124).
         row_checks=overlay_coherence_errors,
     ),
-    NonKindTable(META_CSV, (META_PARQUET, META_RESOLVED_PARQUET), MetaRow),
+    NonKindTable(META_CSV, (META_PARQUET, META_RESOLVED_PARQUET, META_RULES_PARQUET), MetaRow),
     # Its `gene` names the gene a mouse experiment altered, not a gene the module's findings are about.
     NonKindTable(MODEL_ORGANISMS_CSV, (MODEL_ORGANISMS_PARQUET,), ModelOrganismRow),
     NonKindTable(
@@ -424,6 +443,7 @@ def same_row[T: BaseModel](row: BaseModel, earlier: list[T]) -> T | None:
 _TABLE_DUPE_KEYS: dict[type[BaseModel], Callable[[BaseModel], _RowKey]] = dict.fromkeys(
     (
         HaplotypeRow,
+        HaplotypeOpenPositionRow,
         AlleleFunctionRow,
         DiplotypeRow,
         PgsRow,
@@ -505,6 +525,7 @@ _FACT_TABLES: tuple[tuple[str, str, type[BaseModel]], ...] = (
     ("gene_validity.csv", "gene_validity.parquet", GeneValidityRow),
     ("clinical_assertions.csv", "clinical_assertions.parquet", ClinicalAssertionRow),
     ("gwas_effects.csv", "gwas_effects.parquet", GwasEffectRow),
+    ("gwas_summary_stats.csv", "gwas_summary_stats.parquet", GwasSummaryStatRow),
     ("clin_sig_concordance.csv", "clin_sig_concordance.parquet", ClinSigConcordanceRow),
     ("clin_sig_authority_calls.csv", "clin_sig_authority_calls.parquet", ClinSigAuthorityCallRow),
     ("expression_effects.csv", "expression_effects.parquet", ExpressionEffectRow),
@@ -637,7 +658,7 @@ def _locate_sidecar(spec_dir: Path, csv_name: str) -> tuple[Path | None, list[st
     try:
         path = resolve_sidecar(spec_dir, csv_name)
     except SidecarCollision as exc:
-        return None, [], [str(exc)]
+        return None, [], [CodedError("sidecar_two_copies", str(exc))]
     if path is None:
         return None, [], []
     notice = deprecation_notice(path, csv_name, shown_as=str(path.relative_to(spec_dir)))

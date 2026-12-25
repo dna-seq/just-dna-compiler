@@ -200,6 +200,16 @@ Feature: Resolution from the injected table
     # Coded by its fix, not by what the row became: the fix is the same, replace or drop the rsID-only row
     # (desk #469, the maintainer).
 
+  # source: compiler/src/just_dna_compiler/compiler/positional.py
+  # anchor: _unplaced_mirrored_genotypes
+  @code:unplaced_mirrored_genotype @actionable @both_modes
+  Scenario: a carrier annotation loses its placement witness
+    Given resolution.csv lists A>ATCT and ATCT>A at the same position for rs113993960
+    And neither locus has a witness and pharm_variants.csv names A/A and A/ATCT by rsID alone
+    When the module is validated and compiled
+    Then the warning counts the "unplaced row(s) at mirrored sites" by genotype
+    And it warns that "a non-carrier reads as homozygous for the deletion"
+
   # source: compiler/src/just_dna_compiler/resolution.py
   # anchor: _resolve_from_table
   @code:rsid_no_hosting_locus @actionable @both_modes

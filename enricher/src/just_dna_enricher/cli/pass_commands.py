@@ -1,11 +1,13 @@
 """The enrichment passes: `enrich`, `frequencies`, `gene-metrics`, `dosage`, `gene-validity`, `gwas`,
-`assertions`, `literature`, `pgx` and `ld-pairs` (RM260 split this out of the former single-file `cli.py`).
+`gwas-summary-stats`, `assertions`, `literature`, `pgx` and `ld-pairs` (RM260 split this out of the former
+single-file `cli.py`).
 """
 
 from pathlib import Path
 
 import typer
 
+from just_dna_enricher import gwas_catalog_build
 from just_dna_enricher.answer_store import answer_usage_lines
 from just_dna_enricher.assertions import (
     ASSERTION_GENOME_BUILD,
@@ -15,20 +17,85 @@ from just_dna_enricher.assertions import (
 from just_dna_enricher.cli._shared import NoAnswerStore, SequenceURI, _mode, _use, app, sequence_source
 from just_dna_enricher.clingen import DEFAULT_CLINGEN_URL, ClinGenError, enrich_dosage_sensitivity
 from just_dna_enricher.currency import unchecked_sentences
-from just_dna_enricher.enrich import EnrichmentError, enrich
+from just_dna_enricher.enrich import EnrichmentError, EnrichmentResult, enrich
 from just_dna_enricher.frequencies import FrequencyEnrichmentError, enrich_frequencies
 from just_dna_enricher.gene_metrics import GeneMetricsEnrichmentError, enrich_gene_metrics
 from just_dna_enricher.gene_validity import CLINGEN_SOURCE as CLINGEN_VALIDITY_SOURCE
 from just_dna_enricher.gene_validity import GeneValidityError, enrich_gene_validity
 from just_dna_enricher.grch37 import summarize_build_diagnoses
 from just_dna_enricher.gwas import GwasError, enrich_gwas
+from just_dna_enricher.gwas_sumstats import (
+    DEFAULT_MAX_STREAM_MB,
+    SUMMARY_STATS_TABLE,
+    SummaryStatsError,
+    enrich_gwas_summary_stats,
+)
 from just_dna_enricher.ld_pairs import LD_PAIRS_CSV, LdError, LdUnavailable, enrich_ld_pairs
 from just_dna_enricher.licensing import LicenseRefusal, sidecar_path, sources_path
-from just_dna_enricher.literature import DoiCitation, LiteratureEnrichmentError, enrich_literature
+from just_dna_enricher.literature import (
+    DEFAULT_SUPPLEMENT_MAX_BYTES,
+    DoiCitation,
+    LiteratureEnrichmentError,
+    enrich_literature,
+)
+from just_dna_enricher.locations import repro_out
+from just_dna_enricher.pass_species import SpeciesDeclarationError
 from just_dna_enricher.pgx import PgxEnrichmentError, enrich_pgx
 from just_dna_enricher.sequences import summarize_ref_mismatches
 from just_dna_enricher.strchive_validity import enrich_strchive_validity
 from just_dna_enricher.verification import examples
+
+
+def _decline_line(unresolved_count: int) -> str:
+    return f"resolution unchanged. Unresolved subjects: {unresolved_count}"
+
+
+def _fully_resolved_reason(result: EnrichmentResult) -> str:
+    """Why the flag reads as it does when the run declined its sources for the stated species (RM684).
+
+    `fully_resolved` only says no subject lacks a position. Beside a decline, `True` alone read as "the
+    sources answered", when nobody was asked: the author had stated every position. The flag keeps its
+    value; the words name what it rests on and the declined species, read off the run's own decision
+    rather than the spec. A run the species gate allowed prints the flag bare, as before.
+
+    A declined run keeps only the rows already recorded, so with none every position present came from
+    the author. The result carries no subject count, so the words make no claim that a position exists:
+    "no subject lacked one" is as true of a module with no subjects as of one whose author stated all.
+    """
+    if result.declined is None or _species_asked(result):
+        # Asked in place of the human links (RM683): the species line above says so, and whatever the flag
+        # reads rests on Ensembl's answer, so neither "nothing needed resolving" nor "declined" is true.
+        return ""
+    species = result.declined.species
+    if not result.fully_resolved:
+        return f" (left unresolved: sources declined for species {species})"
+    if result.rows:
+        return (
+            " (nothing needed resolving: no subject lacked an authored or recorded position; "
+            f"sources declined for species {species})"
+        )
+    return (
+        " (nothing needed resolving: no subject lacked an authored position; "
+        f"sources declined for species {species})"
+    )
+
+
+def _species_asked(result: EnrichmentResult) -> bool:
+    """The module's own Ensembl species was asked in place of the human links (RM683)."""
+    return result.species_link is not None and result.species_link.outcome == "asked"
+
+
+def _left_unchanged(result: EnrichmentResult) -> bool:
+    """A species decline wrote nothing unless the module's Ensembl species was asked in its place (RM683)."""
+    return result.declined is not None and not _species_asked(result)
+
+
+def _species_line(result: EnrichmentResult) -> str | None:
+    link = result.species_link
+    if link is None:
+        return None
+    served = f", served on {link.served}" if link.served is not None else ""
+    return f"Ensembl {link.species}: {link.outcome} (module on {link.genome_build}{served})"
 
 
 @app.command("enrich")
@@ -37,6 +104,15 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
     strict: bool = typer.Option(False, "--strict/--best-effort", help="Fail unless every variant resolves."),
     offline: bool = typer.Option(False, "--offline", help="Cache-only: never touch the network."),
     sequence_uri: SequenceURI = None,
+    pgs_file: Path | None = typer.Option(
+        None,
+        "--pgs-file",
+        exists=True,
+        help="Harmonized <id>_hmPOS_<build>.txt.gz or a directory of these files.",
+    ),
+    max_score_terms: int | None = typer.Option(
+        None, "--max-score-terms", min=0, help="Refuse larger Catalog scores in full (terms per score)."
+    ),
     ensembl_cache: Path | None = typer.Option(
         None, "--ensembl-cache", help="Explicit Ensembl cache dir/.duckdb."
     ),
@@ -135,6 +211,8 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
             spec_dir,
             mode=_mode(strict),
             offline=offline,
+            pgs_file=pgs_file,
+            max_score_terms=max_score_terms,
             sequences=sequence_source(sequence_uri, offline),
             answer_store=False if no_answer_store else None,
             ensembl_cache=ensembl_cache,
@@ -156,18 +234,27 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
             verify_written_only=verify_written_only,
             keep_staging=keep_staging,
         )
+    except SpeciesDeclarationError:
+        raise  # The root group gives an unreadable declaration its own label.
     except EnrichmentError as exc:
         typer.secho(f"ENRICH FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
-    # The path the pass actually wrote, not `spec_dir / <name>` (RM99) — a module keeping its
-    # sidecars under `derived/` is written there, and a guess sends the author to a file that
-    # did not change.
-    typer.secho(
-        f"enriched: {sidecar_path(spec_dir, 'resolution.csv', error=EnrichmentError)}",
-        fg=typer.colors.GREEN,
-    )
+    # A species decline leaves even an existing table untouched. Do not announce it as a write.
+    if (species := _species_line(result)) is not None:
+        typer.echo(species)
+    if _left_unchanged(result):
+        typer.echo(_decline_line(len(result.unresolved)))
+    else:
+        # The path the pass actually wrote, not `spec_dir / <name>` (RM99) — a module keeping its
+        # sidecars under `derived/` is written there, and a guess sends the author to a file that
+        # did not change.
+        typer.secho(
+            f"enriched: {sidecar_path(spec_dir, 'resolution.csv', error=EnrichmentError)}",
+            fg=typer.colors.GREEN,
+        )
     typer.echo(
-        f"rows: {len(result.rows)}  fully_resolved: {result.fully_resolved}  sources: {result.sources}"
+        f"rows: {len(result.rows)}  fully_resolved: {result.fully_resolved}"
+        f"{_fully_resolved_reason(result)}  sources: {result.sources}"
     )
     if result.catalog_scores:
         summaries = [
@@ -182,7 +269,13 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
     for line in answer_usage_lines(result.answer_usage):
         typer.echo(line)
     if result.unresolved:
-        typer.secho(f"  unresolved: {result.unresolved}", fg=typer.colors.YELLOW, err=True)
+        # Keep the count and opening parenthesis together in the registered output template.
+        unresolved = "  unresolved: %s (%s)"
+        typer.secho(
+            unresolved % (len(result.unresolved), examples(result.unresolved)),
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
     if result.par_twins_dropped:
         # Cyan, not yellow: this is not a finding about the module. It is the table being half the size
         # an author might expect, said out loud so the selection is never silent.
@@ -288,6 +381,9 @@ def frequencies_(
     offline: bool = typer.Option(
         False, "--offline", help="No-op with a warning: gnomAD frequency has no offline snapshot."
     ),
+    max_frequency_terms: int | None = typer.Option(
+        None, "--max-frequency-terms", min=0, help="Limit uncovered model terms needing gnomAD requests."
+    ),
     populations: str | None = typer.Option(
         None,
         "--populations",
@@ -307,6 +403,7 @@ def frequencies_(
             mode=_mode(strict),
             offline=offline,
             populations=groups,
+            max_frequency_terms=max_frequency_terms,
             dataset=dataset or FREQUENCY_DATASET_LABEL,
         )
     except FrequencyEnrichmentError as exc:
@@ -503,6 +600,31 @@ def gene_validity_(
         )
 
 
+@app.command("gwas-catalog-build")
+def gwas_catalog_build_(
+    release: str | None = typer.Option(
+        None,
+        "--release",
+        help="Release to build (YYYY-MM-DD). Default: the newest release folder holding the experimental parquet.",
+    ),
+    source: Path | None = typer.Option(
+        None,
+        "--source",
+        exists=True,
+        file_okay=False,
+        help="A local release folder (…/YYYY/MM/DD) holding the three inputs at their published paths.",
+    ),
+    out: Path = typer.Option(repro_out("gwas_catalog"), "--out", file_okay=False),
+) -> None:
+    """Build the gwas_catalog lane from one dated GWAS Catalog release, for `gwas --offline`."""
+    try:
+        label = gwas_catalog_build.build_snapshot(out, source=source, pin=release)
+    except (gwas_catalog_build.GwasCatalogBuildError, OSError) as exc:
+        typer.secho(f"GWAS Catalog build failed: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"{label} in {out}")
+
+
 @app.command("gwas")
 def gwas_(
     spec_dir: Path = typer.Argument(..., exists=True, file_okay=False, help="Module spec directory"),
@@ -510,7 +632,10 @@ def gwas_(
         False, "--strict/--best-effort", help="Severity ladder for findings; see the pass docstring."
     ),
     offline: bool = typer.Option(
-        False, "--offline", help="No-op with a warning: this pass reads the REST API, not a snapshot."
+        False,
+        "--offline",
+        help="Read only the local gwas_catalog lane (one dated release); skip, asking nobody, without one. "
+        "Online the pass asks the live Catalog and never reads the lane.",
     ),
     use: str = typer.Option(
         "unstated",
@@ -547,9 +672,7 @@ def gwas_(
         typer.secho(f"GWAS FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
     if result.skipped_offline:
-        typer.secho(
-            "skipped: --offline (the GWAS Catalog pass has no offline snapshot)", fg=typer.colors.YELLOW
-        )
+        typer.secho(f"skipped: --offline ({result.skipped_reason})", fg=typer.colors.YELLOW)
         return
     unanswered = result.unanswered
     detail = f" ({examples(unanswered)})" if unanswered else ""
@@ -572,6 +695,82 @@ def gwas_(
         f"gwas effects: {sidecar_path(spec_dir, 'gwas_effects.csv', error=GwasError)}",
         fg=typer.colors.GREEN,
     )
+
+
+@app.command("gwas-summary-stats")
+def gwas_summary_stats_(
+    spec_dir: Path = typer.Argument(..., exists=True, file_okay=False, help="Module spec directory"),
+    study: list[str] = typer.Option(
+        ..., "--study", help="A GWAS Catalog study accession (GCST…). Repeat it for several studies."
+    ),
+    strict: bool = typer.Option(
+        False,
+        "--strict/--best-effort",
+        help="Refuse, writing nothing, when a study cannot be read or a matched line cannot be held.",
+    ),
+    offline: bool = typer.Option(
+        False,
+        "--offline",
+        help="No-op with a warning: each study's file is read from the Catalog's FTP host.",
+    ),
+    use: str = typer.Option(
+        "unstated",
+        "--use",
+        help="Declared use recorded on each study's licence row: unstated|non-commercial|commercial.",
+    ),
+    max_stream_mb: int = typer.Option(
+        DEFAULT_MAX_STREAM_MB,
+        "--max-stream-mb",
+        min=1,
+        help="Largest file read whole when a study has no index (MB of 1,000,000 bytes). A larger one is "
+        "refused before its first byte.",
+    ),
+) -> None:
+    """Fill gwas_summary_stats.csv with each named study's harmonised tests of this module's variants.
+
+    Null results included: a row says the study tested the variant, whatever it found. Matched by GRCh38
+    position from resolution.csv and the unordered allele pair; the file's own effect and other allele
+    are kept. A study with a tabix index is read by byte ranges, a few MB; one without is streamed and
+    never kept. Each study's licence comes from its live study record.
+    """
+    try:
+        result = enrich_gwas_summary_stats(
+            spec_dir,
+            study,
+            mode=_mode(strict),
+            offline=offline,
+            declared_use=_use(use),
+            max_stream_mb=max_stream_mb,
+        )
+    except SummaryStatsError as exc:
+        typer.secho(f"GWAS SUMMARY STATISTICS FAILED: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    if result.skipped_offline:
+        typer.secho(
+            "skipped: --offline (summary statistics have no offline snapshot)", fg=typer.colors.YELLOW
+        )
+        return
+    read = ", ".join(f"{s} ({how})" for s, how in sorted(result.read.items())) or "none"
+    typer.secho(
+        f"gwas-summary-stats: studies read: {read}; {len(result.found)} variant test(s) found, "
+        f"{len(result.rows)} row(s) in the table, {result.bytes_read / 1_000_000:.1f} MB read",
+        fg=typer.colors.GREEN,
+    )
+    for label, keys in (
+        ("not in the study (never 'no effect')", result.not_in_study),
+        ("position present with other alleles only", result.other_alleles),
+        ("not asked, resolved off GRCh38", result.off_build),
+        ("not asked, no GRCh38 position and allele in resolution.csv", result.unplaced),
+    ):
+        if keys:
+            typer.secho(f"  {label}: {examples(keys)}", fg=typer.colors.YELLOW)
+    for accession, why in sorted(result.unread.items()):
+        typer.secho(f"  not read, so not asked: {accession}: {why}", fg=typer.colors.YELLOW, err=True)
+    if result.read:
+        typer.secho(
+            f"gwas summary statistics: {sidecar_path(spec_dir, SUMMARY_STATS_TABLE, error=SummaryStatsError)}",
+            fg=typer.colors.GREEN,
+        )
 
 
 @app.command("assertions")
@@ -652,6 +851,15 @@ def literature_(
         "--doi/--no-doi",
         help="Also confirm the authored DOI resolves in Crossref (covers preprints/books).",
     ),
+    rederive: bool = typer.Option(
+        False, "--rederive", help="Repeat pinned body and supplement quote searches."
+    ),
+    supplement_max_bytes: int = typer.Option(
+        DEFAULT_SUPPLEMENT_MAX_BYTES,
+        "--supplement-max-bytes",
+        min=1,
+        help="Maximum supplementary download in bytes per open-access article.",
+    ),
 ) -> None:
     """Fill literature.csv from a module's citations (pass 4, online only).
 
@@ -664,6 +872,8 @@ def literature_(
             spec_dir,
             mode=_mode(strict),
             offline=offline,
+            supplement_max_bytes=supplement_max_bytes,
+            rederive=rederive,
             check_fulltext=check_fulltext,
             check_doi=check_doi,
         )

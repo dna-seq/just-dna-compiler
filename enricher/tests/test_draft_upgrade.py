@@ -14,6 +14,7 @@ from just_dna_enricher.civic_draft import (
     draft_panel_from_civic,
 )
 from just_dna_enricher.drafting import DRAFT_PROVIDERS
+from just_dna_enricher.gwas_draft import draft_from_gwas
 from just_dna_enricher.mitomap_draft import draft_panel_from_mitomap_miss
 from just_dna_enricher.pubmind_draft import draft_gene_panel_from_pubmind
 from just_dna_format.spec import VariantRow
@@ -22,6 +23,7 @@ from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
 from enricher.tests.test_civic_draft import SLICE
 from enricher.tests.test_clinical import FIXTURE, _drafted_panel
 from enricher.tests.test_clinvar_draft import _RECORD
+from enricher.tests.test_gwas_draft import _build_lane
 from enricher.tests.test_pubmind_build import _source_rows, _tiny
 from enricher.tests.test_pubmind_draft import _clinvar_snapshot
 
@@ -90,6 +92,13 @@ def test_fresh_variant_draft_is_already_upgraded(
             draft_panel_from_mitomap_miss(spec, snapshot=request.getfixturevalue("mitomap_miss_snapshot"))
         case "civic":
             draft_panel_from_civic(spec, snapshot=_civic_snapshot(tmp_path), offline=True)
+        case "gwas_catalog":
+            # RM608: a stub states no `state`, so it leaves no upgrade and nothing below to check.
+            draft_from_gwas(spec, gene="APOE", reference=_build_lane(tmp_path / "cache"), dry_run=False)
+            with (spec / "variants.csv").open(encoding="utf-8", newline="") as handle:
+                stubbed = list(csv.DictReader(handle))
+            assert stubbed and {row["state"] for row in stubbed} == {TEMPLATE_PLACEHOLDER}
+            return
         case _:
             pytest.fail(f"Supply a recorded fixture for {provider}")
 

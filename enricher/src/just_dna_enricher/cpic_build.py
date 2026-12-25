@@ -40,9 +40,15 @@ from typing import TYPE_CHECKING
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.snapshot import SnapshotRelease, begin_snapshot_write
 
-from just_dna_enricher.cpic import DEFAULT_CPIC_ENDPOINT, CpicClient, CpicError, CpicRecord, normalize_chrom
+from just_dna_enricher.cpic import (
+    DEFAULT_CPIC_ENDPOINT,
+    CpicClient,
+    CpicError,
+    CpicRecord,
+    normalize_chrom,
+    recommendation_score,
+)
 from just_dna_enricher.locations import SNAPSHOT_DATA_DIRNAME
-from just_dna_enricher.parquet_reads import _stripped_text
 
 try:  # the one guarded optional import (CLAUDE.md): polars is builder-only ([dev] extra)
     import polars as pl
@@ -276,7 +282,6 @@ def build_snapshot(
     for row in recommendations:
         phenotypes = row.get("phenotypes") or {}
         implications = row.get("implications") or {}
-        scores = row.get("activityscore") or {}
         drug = drug_by_id.get(row.get("drugid"))
         if not drug:
             continue
@@ -293,7 +298,7 @@ def build_snapshot(
                     "recommendation": (row.get("drugrecommendation") or "").strip() or None,
                     "implication": (implications.get(gene) or "").strip() or None,
                     # CPIC writes inequalities in per-gene activity scores, so never a float.
-                    "activity_score": _stripped_text(scores.get(gene)),
+                    "activity_score": recommendation_score(row, gene),
                     "gene_count": len(phenotypes),
                 }
             )

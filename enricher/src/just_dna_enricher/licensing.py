@@ -118,6 +118,22 @@ class SourceTerms:
             fetched_at=now_utc_iso(),
         )
 
+    def license_file_text(self, *, attribution: str | None = None) -> str:
+        """A snapshot's `LICENSE.txt` for a source that ships no licence file: notice, attribution, URL.
+
+        One line each, in that order, with a trailing newline; `attribution` replaces the constant's when a
+        build has to fill it in (GTEx dates its acknowledgement). A blank field is left out, and terms with
+        nothing to say refuse: a present-and-blank licence file is not terms, and its hash would read as a
+        pin (`@a-failed-fetch-is-not-a-no-op`).
+        """
+        stated = self.attribution if attribution is None else attribution
+        lines = [
+            line for line in (self.notice, stated, self.license_url) if line is not None and line.strip()
+        ]
+        if not lines:
+            raise ValueError(f"{self.source}: the terms state no notice, attribution or URL to write")
+        return "\n".join(lines) + "\n"
+
 
 # ── The terms, as read on 2026-08-02 ────────────────────────────────────────────────────────────
 #
@@ -464,6 +480,25 @@ GWAS_CATALOG_TERMS = SourceTerms(
         "thousands of underlying publications it summarizes are not established here. Data is "
         "provided 'AS IS' without warranties of any kind."
     ),
+    redistribution=True,
+)
+
+
+#: GTEx Portal terms (RM555, D19), read whole from the portal's bundle (`/license`, `app.c5f9f113.js`) on 2026-12-15
+#: by the probe (`probes/RM555_EQTL_LANES.md` §b.1) and again on 2026-12-24, unchanged. The page calls itself a licence
+#: but names none, so `license` is `None`. Commercial use is neither granted nor forbidden in words: unknown, so it
+#: warns and never gates (`@no-named-licence`). Redistribution is documented, on one condition, that a redistributor
+#: keeping a release other than the most current says so conspicuously; `notice` carries that sentence. The
+#: acknowledgement is GTEx's fixed sentence, using its "the GTEx Portal on MM/DD/YY" limb (the dbGaP limb is "and/or");
+#: a download fills the date. No share-alike clause exists, so that axis stays unstated.
+GTEX_EQTL_TERMS = SourceTerms(
+    source="gtex_eqtl",
+    license_url="https://gtexportal.org/home/license",
+    attribution="The data used for the analyses described in this manuscript were obtained from: "
+    "the GTEx Portal on MM/DD/YY.",
+    notice="GTEx v8 does not reflect the most current/accurate data available from the GTEx Portal. "
+    "Display this notice and the dated acknowledgement conspicuously. Do not imply GTEx Portal "
+    "endorsement. Commercial use is unknown.",
     redistribution=True,
 )
 
@@ -1035,6 +1070,7 @@ TERMS_BY_SOURCE: dict[str, SourceTerms] = {
         MITOMAP_TERMS,
         ALPHAGENOME_AVI_TERMS,
         ALPHAGENOME_ATLAS_TERMS,
+        GTEX_EQTL_TERMS,
         OPENTARGETS_TERMS,
     )
 }
@@ -1203,6 +1239,7 @@ def record_table_sources(
     owned_source: str | None = None,
     declared_use: str = "unstated",
     score_licenses: Mapping[str, str | None] | None = None,
+    source_terms: Mapping[str, SourceTerms] | None = None,
 ) -> list[SourceRow]:
     """Record the terms of every source a derived table's rows came from, `dataset` labelled by the table.
 
@@ -1223,6 +1260,11 @@ def record_table_sources(
     to limit retirement to the same source.
     `retained_sources` names sources cited by rows kept outside the run's answers (RM597).
     Those citations prevent retirement without creating a licence row or changing its label.
+
+    `source_terms` is for a table whose rows each name a work with its own terms (RM609:
+    `gwas_catalog:<accession>`, one study each, read off the study record). It reaches
+    `record_source_terms` as its registry; such a source is never a key of `TERMS_BY_SOURCE`, so no row
+    of it is relabelled or retired here.
 
     **`answered_every_row` is the caller's declaration that this commit is the pass's whole answer**
     (RM383): an `enrich --rederive`, or a table rewritten whole on every run. Then a row of the pass's own
@@ -1270,6 +1312,7 @@ def record_table_sources(
         error=error,
         declared_use=declared_use,
         datasets={source: label for source, label in labels.items() if label},
+        source_terms=source_terms,
     )
 
     def owned(row: SourceRow) -> bool:
@@ -1356,7 +1399,12 @@ def check_declared_use(terms: SourceTerms, declared_use: str) -> str | None:
 
 
 def effective_declared_use(
-    spec_dir: Path, terms: SourceTerms, declared_use: str, layer: str = "annotation"
+    spec_dir: Path,
+    terms: SourceTerms,
+    declared_use: str,
+    layer: str = "annotation",
+    *,
+    preferred_layer: str | None = None,
 ) -> tuple[str, str | None]:
     """The declaration a gate should judge, and where it came from (S105, RM252).
 
@@ -1366,6 +1414,9 @@ def effective_declared_use(
     with `--use non-commercial` was saying *"no use was declared"* about CPIC while the declaration sat
     in the file it had just read, and asking the author to assert the same position a second time —
     which is the fabrication risk the draft's own message warns about, arriving at check time.
+
+    With `preferred_layer`, look there first and fall back to `layer` only if no use was stated
+    there. Both Atlas passes prefer the row expression writes over a hand-written annotation.
 
     Three things this is not. It is not a default: with nothing recorded the answer is still
     `unstated`, and the tool asserts no purpose (`@declared-use-third-axis`). It is not per module: a
@@ -1379,9 +1430,13 @@ def effective_declared_use(
     stated = check_vocab(declared_use, VALID_DECLARED_USE, "declared_use") or declared_use
     if stated != "unstated":
         return stated, None
-    for row in read_sources_file(spec_dir):
-        recorded = row.declared_use or "unstated"
-        if row.source == terms.source and row.layer == layer and recorded != "unstated":
+    rows = read_sources_file(spec_dir)
+    layers = (layer,) if preferred_layer is None else (preferred_layer, layer)
+    for candidate in layers:
+        for row in rows:
+            recorded = row.declared_use or "unstated"
+            if row.source != terms.source or row.layer != candidate or recorded == "unstated":
+                continue
             try:
                 origin = sidecar_write_path(spec_dir, SOURCES_CSV).name
             except SidecarCollision:  # pragma: no cover - read_sources_file already returned [] here

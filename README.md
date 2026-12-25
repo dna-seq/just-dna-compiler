@@ -81,7 +81,7 @@ full map of `docs/` with a grep hint per file.
   non-goals, rules only. Wins over any plan; the reasoning behind each amendment is in
   [`CONSTITUTION_AMENDMENTS_HISTORY.md`](docs/CONSTITUTION_AMENDMENTS_HISTORY.md).
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — open items only, plus the idea-book and the reserved-namespace
-  and 1.0-cleanup trackers. Deferred items sit in [`ROADMAP_0_14.md`](docs/ROADMAP_0_14.md) and
+  and 1.0-cleanup trackers. Deferred items sit in [`ROADMAP_0_15.md`](docs/ROADMAP_0_15.md) and
   [`ROADMAP_1_0.md`](docs/ROADMAP_1_0.md), shipped ones with their rationale in
   [`ROADMAP_HISTORY.md`](docs/ROADMAP_HISTORY.md); [`RM_TOC.md`](docs/RM_TOC.md) indexes every item.
 - [`docs/CHANGELOG.md`](docs/CHANGELOG.md) — what shipped, newest first.
@@ -89,9 +89,10 @@ full map of `docs/` with a grep hint per file.
   [`docs/ENRICHER.md`](docs/ENRICHER.md) — one reference per tier.
 - [`docs/MODULE_LIFECYCLE.md`](docs/MODULE_LIFECYCLE.md) — origin → publish → a consumer's join, and
   what a second pass moves.
-- [`docs/INTEGRATION_0_13.md`](docs/INTEGRATION_0_13.md) — the surface delta a consumer upgrading from
-  0.12 checks against, with the old-reader breaks, the upgrade order and the known issues 0.13 ships
-  with; the current release is 0.13.1, its first patch (the note covers both). The earlier notes are archived: 0.11.0 → 0.12 is
+- [`docs/INTEGRATION_0_14.md`](docs/INTEGRATION_0_14.md) — the surface delta a consumer upgrading from
+  0.13 checks against, with the old-reader breaks, the species block and the known issues 0.14 ships
+  with; the release being cut is 0.14.0. The earlier notes are archived: 0.12 → 0.13 is
+  [`INTEGRATION_0_13.md`](docs/history/INTEGRATION_0_13.md), 0.11.0 → 0.12 is
   [`INTEGRATION_0_12.md`](docs/history/INTEGRATION_0_12.md), 0.10.0 → 0.11 is
   [`INTEGRATION_0_11.md`](docs/history/INTEGRATION_0_11.md), 0.9.0 → 0.10 is
   [`INTEGRATION_0_10.md`](docs/history/INTEGRATION_0_10.md), 0.8.10 → 0.9 is

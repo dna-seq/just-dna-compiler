@@ -59,6 +59,10 @@ def test_every_declared_compare_matches_a_fixture_key(
         canonical, raw = gene_key(gene), f" {gene.title()}\t"
         if compare.separator:
             stored = f"KLC1{compare.separator}{stored}"
+    elif column == "rs":
+        canonical = fixture_keys["rsid"]
+        stored = canonical.removeprefix("rs")
+        raw = f"\t{canonical.upper()} "
     elif column in {"rsid", "id"}:
         stored = canonical = fixture_keys["rsid"]
         raw = f"\t{canonical.upper()} "
@@ -75,7 +79,8 @@ def test_every_declared_compare_matches_a_fixture_key(
         assert compare.exact
         stored = canonical = raw = fixture_keys["start" if column in {"pos", "position"} else column]
     with duckdb.connect() as con:
-        sql = f"SELECT cell FROM (SELECT unnest(?::VARCHAR[]) AS cell) WHERE {compare.predicate('cell')}"
+        dtype = "BIGINT" if column == "rs" else "VARCHAR"
+        sql = f"SELECT cell::VARCHAR FROM (SELECT unnest(?::{dtype}[]) AS cell) WHERE {compare.predicate('cell')}"
         for key in [canonical, raw]:
             found = con.execute(sql, [[stored, None], compare.parameter([None, key])]).fetchall()
             assert found == [(stored,)]
@@ -92,6 +97,15 @@ def test_folded_sql_uses_the_formats_unicode_key() -> None:
             assert [
                 cell for (cell,) in con.execute(sql, [cells, compare.parameter([raw])]).fetchall()
             ] == expected
+
+
+def test_numeric_rsid_predicate_withholds_null_cells_and_ignores_unreadable_keys() -> None:
+    compare = key_compare.lane_compare("dbsnp_history", "merged", "rs")
+    keys = compare.parameter([" RS012345 ", "rs345.1", "rs" + "9" * 30])
+    with duckdb.connect() as con:
+        for negated, expected in [(False, 12345), (True, 345)]:
+            sql = f"SELECT rs FROM unnest(?::BIGINT[]) t(rs) WHERE {compare.predicate('rs', negated=negated)}"
+            assert con.execute(sql, [[345, 12345, None], keys]).fetchall() == [(expected,)]
 
 
 def test_rsid_spelling_reaches_the_pinned_index(
@@ -118,6 +132,7 @@ def test_each_declared_compare_pins_its_wire_description() -> None:
         (False, None, False, False, "exactly"),
         (False, None, False, True, "with the key normalized"),
         (False, None, True, False, "as an rsID (`RS334` is `rs334`)"),
+        (False, None, True, False, "as an rsID's number (`RS334` and `334` are 334)"),
         (True, None, False, False, "by gene_key"),
         (True, ";", False, False, "by gene_key, member by member of a ';'-joined cell"),
     }
