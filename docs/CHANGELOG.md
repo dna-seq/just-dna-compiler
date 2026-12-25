@@ -79,7 +79,15 @@ The lead publishes it once the cut's audit passes (D32).
   a `diplotype_ambiguities` group can join pairs that differ only in `conclusion` (C2, RM708).
 - **Residuals:** each shipped item's, in ROADMAP_HISTORY § The 0.14 minor; RM683 part 2 and RM653 parts 1 and 3 stay
   open for 0.16.
-- **Gates at the cut:** <!-- cut-release: fill -->
+- **Gates at the cut:** the full suite on 8db443fe (14540 passed, 175 skipped; three red: the two tests that read
+  this unfilled line, run green after it was filled, and the pinned-text walk, which read only a module logger named
+  `logger` and missed S1's warning on pass_species' private `_logger`, fixed in 2f17972c and its file rerun green, 598
+  passed); ruff (check and format), the key type gate, strict mypy (0 errors over 230 files) and the strict docs build
+  green on 2f17972c; the release sweep's gate covers the measurement (run on v0.13.1's 24 specs both sides, since
+  published 0.13.1 refuses every current example's `species`); the batch of earlier failures green before the suite
+  (D40); the review round's five fixes each tested on their own and in full run 5; both new lanes published
+  (`just-dna-seq/gtex_eqtl`, `just-dna-seq/gwas_catalog`). The cache-lane gates and CI (`ci.yml`) run at the merge
+  commit on `main`.
 
 ## 2026-12-24 — RM266 reads RM669's open positions: the `open` kind is filled (a minor, for 0.14)
 
