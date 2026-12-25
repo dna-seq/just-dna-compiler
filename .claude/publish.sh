@@ -14,7 +14,7 @@
 #
 # The gates `check` reads, all of them, none skipped:
 #   1. VERSION is D3's to publish: a patch (z >= 1) or an odd minor (0.x.0, x odd). An even minor and a major are the
-#      person's (RELEASE_CYCLE § Tic/tac).
+#      person's (RELEASE_CYCLE § Tic/tac), save 0.14.0, given to the seats by D32 ("for 0.14 only").
 #   2. DIST/SHA256SUMS exists and every file it lists is whole.
 #   3. DIST holds, besides SHA256SUMS and GATES, only just_dna_{format,compiler,enricher}-VERSION wheels and sdists,
 #      each package's pair complete, each listed in SHA256SUMS, and each wheel's METADATA and each sdist's PKG-INFO says Version: VERSION.
@@ -49,6 +49,7 @@ check() {
     say() { printf '%-8s %s\n' "$1" "$2"; [ "$1" = ok ] || bad=1; }
 
     if d3_version "$version"; then say ok "1 $version is a patch or an odd minor: the lead's to publish (D3)"
+    elif [ "$version" = 0.14.0 ]; then say ok "1 0.14.0 is the one even minor given to the seats (D32: once its cut and the pm's audit pass)"
     else say REFUSED "1 $version is an even minor, a major or not X.Y.Z: the person publishes it"; fi
 
     if [ -f "$dist/SHA256SUMS" ] && (cd "$dist" && sha256sum --quiet -c SHA256SUMS >/dev/null 2>&1); then
