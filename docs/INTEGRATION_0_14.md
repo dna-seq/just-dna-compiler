@@ -291,7 +291,7 @@ A program that branches on one of these meets a value it did not know. No manife
 | `PgsMirrorClient.revision`, `PgsMirrorClient.fetch`, `PgsMirrorUnavailable`, `PgsMirrorRetired` (RM551) | enricher | Inject the client with `enrich(pgs_mirror=…)` or `prepare_catalog_terms(mirror=…)`. The latter also accepts `write` and `download`. |
 | `enrich-and-compile --rederive` (RM552) | enricher | Required on both commands to replace stored rows with an explicit file. |
 | `max_frequency_terms` on `enrich_frequencies` and `model_frequencies` (RM574) | enricher | `--max-frequency-terms` limits uncovered model terms before placement. It defaults to unlimited. |
-| `CACHE_LANES` entry `gwas_catalog` (RM607) | enricher | One dated GWAS Catalog release: `data/associations.parquet` and `data/genomic-contexts.parquet` (`locations.GWAS_CATALOG_ASSOCIATIONS_FILE`, `GWAS_CATALOG_CONTEXTS_FILE`). `GWAS_CATALOG_SUBDIR`, `GWAS_CATALOG_CACHE_VAR`, `default_gwas_catalog_cache_dir`, `resolve_gwas_catalog_reference` locate it; `download.ensure_gwas_catalog_snapshot` pulls it from `upload.DEFAULT_GWAS_CATALOG_REPO_ID` (`just-dna-seq/gwas-catalog`). |
+| `CACHE_LANES` entry `gwas_catalog` (RM607) | enricher | One dated GWAS Catalog release: `data/associations.parquet` and `data/genomic-contexts.parquet` (`locations.GWAS_CATALOG_ASSOCIATIONS_FILE`, `GWAS_CATALOG_CONTEXTS_FILE`). `GWAS_CATALOG_SUBDIR`, `GWAS_CATALOG_CACHE_VAR`, `default_gwas_catalog_cache_dir`, `resolve_gwas_catalog_reference` locate it; `download.ensure_gwas_catalog_snapshot` pulls it from `upload.DEFAULT_GWAS_CATALOG_REPO_ID` (`just-dna-seq/gwas_catalog`). |
 | `gwas_catalog.open_gwas_catalog`, `GwasCatalogLane`, `GwasCatalogLaneError`, `read_associations`, `read_gene_contexts`, `GenomicContext` (RM607) | enricher | The lane's reader. `None` is no lane; the error is a lane that cannot answer, never an empty answer. `GWAS_CATALOG_LANE`, `ASSOCIATION_COLUMNS`, `ASSOCIATIONS_SCHEMA`, `LINKED_RSID_COLUMN`, `ANCESTRAL_GROUPS_COLUMN`, `CONTEXT_COLUMNS` name the columns. |
 | `gwas_catalog_build.build_snapshot`, `discover_release`, `download_gwas_catalog_file`, `GWAS_CATALOG_RELEASES_URL`, `GwasCatalogBuildError`, `GwasCatalogRetired`; `gwas-catalog-build` (RM607) | enricher | Build the lane from the newest release folder holding the experimental parquet, a pinned one (`--release`), or a local folder (`--source`). |
 | `GwasResult.skipped_reason` (RM607) | enricher | Why an offline run asked nobody: no lane, or one that cannot answer. `None` when `skipped_offline` is false. |
@@ -332,6 +332,29 @@ A program that branches on one of these meets a value it did not know. No manife
 | `population_without_ancestry` on a stated non-human species | Not emitted. The 1000 Genomes codes describe human cohorts. |
 
 ### Behaviour changes
+
+**Behaviour change (RM666): a 0.13 module on a known non-human build can now be refused.** In 0.13
+every `genome_build` accepted the 25 human contigs (`1`-`22`, `X`, `Y`, `MT`). 0.14 holds each
+`variants.csv` row's `chrom` to its build's own contigs (`VariantRow.validate_chrom(v, genome_build=…)`),
+in `validate` and `compile`, in both modes. The check turns on `genome_build`, not on `species`. A
+module stating one of the builds below with a row on a contig that assembly lacks validated and
+compiled under 0.13, `strict` included. Under 0.14 it is refused as `contig_not_in_build`, with
+`chrom must be a contig of '<build>', got: '<cell>'`. Such a row names a chromosome the assembly does
+not have. Human builds, and every build spelled other than exactly as below (`canfam3.1` included),
+keep the 25 contigs and lose none.
+
+| `genome_build` | Human contigs it lacks |
+| --- | --- |
+| `UU_Cfam_GSD_1.0`, `CanFam3.1` (dog); `ARS-UCD1.2`, `UMD3.1` (cattle); `EquCab3.0`, `EquCab2.0` (horse) | `Y` |
+| `F.catus_Fca126_mat1.0`, `Felis_catus_9.0` (cat) | `1`-`22`, `Y` |
+| `GRCm39`, `GRCm38` (mouse) | `20`, `21`, `22` |
+| `ROS_Cfam_1.0` (dog), `ARS-UCD2.0` (cattle) | none |
+
+The table is `VALID_CHROMOSOMES - ASSEMBLIES[build].contigs` at this release. Reading such a 0.13
+artifact still works, and `module_species` reads it as human (`pre_0_14_default`); recompiling it is
+what refuses. The refusal is legal under Principle 3 because no existing module is hit: the pm
+measured on 2026-12-25 that all 664 module versions the registry and polygon list, and the 15
+manifests in `just-dna-seq/annotators`, are GRCh38.
 
 - **RM642.** `CpicRecommendation.activity_score` narrows to `str | None`. The live client now returns
   the requested gene's score, as the snapshot client already did. Read the field directly and remove
