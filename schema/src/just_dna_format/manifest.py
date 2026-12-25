@@ -2483,8 +2483,17 @@ def species_from_fields(
     """Prefer a statement, then the legacy human default, then the assembly, else withhold."""
     if species is not None:
         return SpeciesResult(species=species, source="stated")
-    stamp = compiler_version
-    if not stamp or not stamp.strip() or compiler_release(stamp, allow_prerelease=True).as_tuple < (0, 14, 0):
+    if compiler_version is None or not compiler_version.strip():
+        use_default = True
+    else:
+        try:
+            release = compiler_release(compiler_version, allow_prerelease=True)
+        except ValueError:
+            # A present stamp such as "just-dna-compiler unknown" cannot establish a legacy release.
+            use_default = False
+        else:
+            use_default = release.as_tuple < (0, 14, 0)
+    if use_default:
         return SpeciesResult(species=9606, source="pre_0_14_default")
     assembly = ASSEMBLIES.get(genome_build)
     taxon = assembly.taxon if assembly is not None else None

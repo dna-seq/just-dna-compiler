@@ -49,16 +49,19 @@ a well-formed query that names a different variant here (the `assertions` and `o
 
 import csv
 import gzip
+import inspect
 import json
 import logging
 import math
 import re
 import struct
+import threading
 import zlib
 from collections.abc import Callable, Iterable, Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from time import monotonic
 
 import httpx
 from just_dna_compiler.compiler import load_csv_rows
@@ -67,9 +70,9 @@ from just_dna_format.gwas import GwasSummaryStatRow
 from just_dna_format.keys import RowKey, cell_key, merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.resolution import ResolutionRow
-from just_dna_format.vocab import validate_allele
+from just_dna_format.vocab import check_vocab, validate_allele
 from pydantic import ValidationError
-from tenacity import retry
+from tenacity import RetryCallState, retry
 
 from just_dna_enricher.enrich import EnrichmentError
 from just_dna_enricher.enrich.subjects import module_resolution_rows
@@ -84,6 +87,9 @@ from just_dna_enricher.licensing import (
     sidecar_path,
 )
 from just_dna_enricher.net import (
+    GONE,
+    RETIRED,
+    UNREACHABLE,
     EndpointRetired,
     PacingGate,
     UnexpectedJsonShape,
@@ -93,6 +99,7 @@ from just_dna_enricher.net import (
     _log_give_up,
     _log_retry,
     attempt_floor,
+    could_not_ask_reason,
     raise_if_retired,
     retry_if_transient,
 )
@@ -109,6 +116,15 @@ SUMMARY_STATS_GENOME_BUILD = "GRCh38"
 #: The ceiling on one streamed file, in MB of 1,000,000 bytes (PT2 § 8). Checked against the server's
 #: `Content-Length` before the first byte of the body, and against the bytes read while streaming.
 DEFAULT_MAX_STREAM_MB = 1000
+#: Seconds for all study reads, including retries and resumed streams.
+DEFAULT_RUN_SECONDS = 3600.0
+#: Seconds for one study, starting with its live record.
+DEFAULT_STUDY_SECONDS = 600.0
+_COULD_NOT_ASK = frozenset({UNREACHABLE, RETIRED})
+#: One reason per unread study. Only the result carries these, never a sidecar.
+SUMMARY_STATS_UNREAD_REASONS: frozenset[str] = _COULD_NOT_ASK | frozenset(
+    {"mismatch", "too_large", "not_published", "time_limit"}
+)
 #: The licence layer of each study's row. `gwas_effect` rather than a new member: the statistics are
 #: GWAS effect estimates from the same Catalog, a value the study publishes identically to everyone, and
 #: a new closed member would make every older reader refuse a `sources.csv` it can otherwise read.
@@ -159,8 +175,8 @@ class SummaryStatsUnavailable(SummaryStatsError):
 
 
 class SummaryStatsRetired(SummaryStatsUnavailable, EndpointRetired):
-    """The host answered HTTP 410 Gone. A fact about the source, raised out of the pass rather than
-    recorded per study, because every study would be unread for the same reason."""
+    """The host answered HTTP 410 Gone. The pass records it per study. Retirement of the study
+    endpoint also leaves every later study unread, while a retired file affects only its study."""
 
 
 class SummaryStatsMismatch(SummaryStatsError):
@@ -173,6 +189,77 @@ class SummaryStatsMismatch(SummaryStatsError):
 class SummaryStatsStreamRefused(SummaryStatsError):
     """A file with no index is larger than `--max-stream-mb`. Refused before the first byte of its body
     when the server states its size, and as soon as the limit is passed when it does not."""
+
+
+class _TimeLimit(SummaryStatsError):
+    """The caller stopped the read or its allowance expired. Neither is a transport failure."""
+
+
+@dataclass(frozen=True)
+class _Budget:
+    """One absolute deadline across the study's requests. Direct client calls have no run deadline."""
+
+    deadline: float = math.inf
+    stop: threading.Event | None = None
+
+    def interruption(self, now: float) -> str | None:
+        if self.stop is not None and self.stop.is_set():
+            return "stopped by the caller"
+        return "time limit reached" if now >= self.deadline else None
+
+    def remaining(self) -> float:
+        now = monotonic()
+        if (why := self.interruption(now)) is not None:
+            raise _TimeLimit(why)
+        return self.deadline - now
+
+    def options(self, method: object) -> dict[str, "_Budget"]:
+        """Keep 0.14 injected methods callable. Never retry a TypeError from inside a request."""
+        self.remaining()
+        if callable(method) and "_budget" in inspect.signature(method).parameters:
+            return {"_budget": self}
+        return {}
+
+    def checked(self, pieces: Iterable[bytes]) -> Iterator[bytes]:
+        """Check on both sides of a read, including the time spent processing the previous chunk."""
+        self.remaining()
+        for piece in pieces:
+            self.remaining()
+            yield piece
+            self.remaining()
+        self.remaining()
+
+
+_BACKOFF = _jittered_backoff(base=0.5, cap=4.0)
+
+
+def _retry_wait(retry_state: RetryCallState) -> float:
+    """Never spend more than the remaining study budget sleeping before another attempt."""
+    budget: _Budget = retry_state.kwargs["budget"]
+    if budget.stop is not None:
+        # Tenacity copies the retry controller per call. A stop during backoff wakes only this call.
+        stop = budget.stop
+
+        def wait_for_stop(seconds: float) -> None:
+            stop.wait(seconds)
+
+        retry_state.retry_object.sleep = wait_for_stop
+    return min(budget.remaining(), _BACKOFF(retry_state))
+
+
+def _check_response(response: httpx.Response, *, budget: _Budget) -> None:
+    """Read only the error body a diagnosis quotes, checking the budget there too."""
+    budget.remaining()
+    if response.status_code == GONE and not response.is_stream_consumed:
+        body = bytearray()
+        for piece in budget.checked(response.iter_bytes()):
+            body.extend(piece)
+            if len(body) >= _SMALL_BODY_LIMIT:
+                break
+        # raise_if_retired reads the body from the status error's response.
+        response = httpx.Response(GONE, request=response.request, content=bytes(body))
+    if response.status_code >= 400:
+        response.raise_for_status()
 
 
 @dataclass(frozen=True)
@@ -212,7 +299,7 @@ class SummaryStatsClient:
 
     def _http(self) -> httpx.Client:
         if self._client is None:
-            self._client = httpx.Client(timeout=self.timeout, transport=self.transport, follow_redirects=True)
+            self._client = httpx.Client(timeout=self.timeout, transport=self.transport)
         return self._client
 
     def close(self) -> None:
@@ -221,36 +308,55 @@ class SummaryStatsClient:
             self._client.close()
             self._client = None
 
+    def _send(self, url: str, headers: dict[str, str], *, budget: _Budget) -> httpx.Response:
+        """Open one response. Follow redirects here so their requests share the same deadline."""
+        client = self._http()
+        request = client.build_request("GET", url, headers=headers)
+        for _ in range(client.max_redirects + 1):
+            budget.remaining()
+            self.gate.wait()
+            timeout = min(self.timeout, budget.remaining())
+            request.extensions["timeout"] = httpx.Timeout(timeout).as_dict()
+            response = client.send(request, stream=True, follow_redirects=False)
+            try:
+                _check_response(response, budget=budget)
+            except BaseException:
+                response.close()
+                raise
+            if response.next_request is None:
+                return response
+            request = response.next_request
+            response.close()
+        raise httpx.TooManyRedirects("Exceeded maximum allowed redirects.", request=request)
+
     @retry(
         before_sleep=_log_retry,
         retry_error_callback=_log_give_up,
         stop=attempt_floor(_ATTEMPTS),
-        wait=_jittered_backoff(base=0.5, cap=4.0),
+        wait=_retry_wait,
         retry=retry_if_transient(),
         reraise=True,
     )
-    def _fetch(self, url: str, *, byte_range: tuple[int, int] | None, limit: int, raw: bool) -> _Reply:
+    def _fetch(
+        self, url: str, *, byte_range: tuple[int, int] | None, limit: int, raw: bool, budget: _Budget
+    ) -> _Reply:
         """One bounded request, body included, so a body that breaks off is retried like a refused connect.
 
         A range request answered 200 is returned with no body read: the server ignored the range, and
         the caller streams instead, under its own limit. `raw` asks for the stored bytes (no content
         coding, read undecoded), which a byte range and a gzip file both need.
         """
-        self.gate.wait()
         headers = {"Accept-Encoding": "identity"} if raw else {}
         if byte_range:
             headers["Range"] = f"bytes={byte_range[0]}-{byte_range[1]}"
-        with self._http().stream("GET", url, headers=headers) as response:
-            if response.status_code >= 400:
-                response.read()
-                response.raise_for_status()
+        with closing(self._send(url, headers, budget=budget)) as response:
             if byte_range is not None and response.status_code != 206:
                 return _Reply(response.status_code, response.headers, b"")
             stated = response.headers.get("Content-Length")
             if stated is not None and stated.isdigit() and int(stated) > limit:
                 raise SummaryStatsMismatch(f"{url} states {int(stated):,} bytes, over {limit:,}")
             body = bytearray()
-            for piece in _raw_pieces(response) if raw else response.iter_bytes():
+            for piece in budget.checked(_raw_pieces(response) if raw else response.iter_bytes()):
                 body.extend(piece)
                 if len(body) > limit:
                     raise SummaryStatsMismatch(f"{url} sent more than {limit:,} bytes")
@@ -273,11 +379,11 @@ class SummaryStatsClient:
         except (ValueError, UnexpectedJsonShape) as exc:
             raise SummaryStatsMismatch(f"the GWAS Catalog's reply from {url} cannot be read: {exc}") from exc
 
-    def study(self, accession: str) -> StudyRecord:
+    def study(self, accession: str, *, _budget: _Budget = _Budget()) -> StudyRecord:
         """The live study record: its licence and where its summary statistics are."""
         url = f"{self.endpoint}/studies/{accession}"
         with self._translated(url):
-            reply = self._fetch(url, byte_range=None, limit=_SMALL_BODY_LIMIT, raw=False)
+            reply = self._fetch(url, byte_range=None, limit=_SMALL_BODY_LIMIT, raw=False, budget=_budget)
             payload = _json_object(json.loads(reply.body), expected="a study record")
             stated = _json_text(payload.get("accession_id"), expected="accession_id")
             terms = _json_text(payload.get("terms_of_license"), expected="terms_of_license")
@@ -290,12 +396,12 @@ class SummaryStatsClient:
             folder=_https(folder.strip()) if folder and folder.strip() else None,
         )
 
-    def harmonised_files(self, folder: str) -> list[str] | None:
+    def harmonised_files(self, folder: str, *, _budget: _Budget = _Budget()) -> list[str] | None:
         """The file names in a study's `harmonised/` folder, or `None` when the folder is absent (404)."""
         url = f"{folder.rstrip('/')}/harmonised/"
         try:
             with self._translated(url):
-                reply = self._fetch(url, byte_range=None, limit=_SMALL_BODY_LIMIT, raw=False)
+                reply = self._fetch(url, byte_range=None, limit=_SMALL_BODY_LIMIT, raw=False, budget=_budget)
                 listing = reply.body.decode("utf-8")
         except SummaryStatsError as exc:
             cause = exc.__cause__
@@ -304,12 +410,14 @@ class SummaryStatsClient:
             raise
         return sorted({name for name in _HREF.findall(listing) if not name.startswith(("http:", "https:"))})
 
-    def read_bytes(self, url: str) -> bytes:
+    def read_bytes(self, url: str, *, _budget: _Budget = _Budget()) -> bytes:
         """A small file whole (a tabix index)."""
         with self._translated(url):
-            return self._fetch(url, byte_range=None, limit=_SMALL_BODY_LIMIT, raw=True).body
+            return self._fetch(url, byte_range=None, limit=_SMALL_BODY_LIMIT, raw=True, budget=_budget).body
 
-    def read_range(self, url: str, start: int, end: int) -> tuple[bytes, int, str | None] | None:
+    def read_range(
+        self, url: str, start: int, end: int, *, _budget: _Budget = _Budget()
+    ) -> tuple[bytes, int, str | None] | None:
         """Bytes `start..end` inclusive, the file's total size and its ETag; `None` when the server
         ignored the range (it answered 200), which the caller reads as a stream.
 
@@ -317,7 +425,7 @@ class SummaryStatsClient:
         server is allowed to shorten a range only at the end of the file.
         """
         with self._translated(url):
-            reply = self._fetch(url, byte_range=(start, end), limit=end - start + 1, raw=True)
+            reply = self._fetch(url, byte_range=(start, end), limit=end - start + 1, raw=True, budget=_budget)
         if reply.status != 206:
             return None
         stated = _CONTENT_RANGE.match(reply.headers.get("Content-Range", "").strip())
@@ -334,7 +442,7 @@ class SummaryStatsClient:
             )
         return reply.body, total, reply.headers.get("ETag")
 
-    def iter_bytes(self, url: str, limit: int) -> Iterator[bytes]:
+    def iter_bytes(self, url: str, limit: int, *, _budget: _Budget = _Budget()) -> Iterator[bytes]:
         """A whole file as it arrives, never kept. Refuses a stated size over `limit` before the body.
 
         A body that breaks off is asked again from the byte it broke at (a range request), up to
@@ -343,14 +451,16 @@ class SummaryStatsClient:
         while streaming is translated like a failed request.
         """
         with self._translated(url):
-            current = [self._open_stream(url, offset=0)]
+            current = [self._open_stream(url, offset=0, budget=_budget)]
         try:
             with self._translated(url):
-                yield from self._resumed(url, current, limit)
+                yield from self._resumed(url, current, limit, budget=_budget)
         finally:
             current[0].close()
 
-    def _resumed(self, url: str, current: list[httpx.Response], limit: int) -> Iterator[bytes]:
+    def _resumed(
+        self, url: str, current: list[httpx.Response], limit: int, *, budget: _Budget
+    ) -> Iterator[bytes]:
         """The body of `current[0]`, reopened from the byte it broke at; the open response stays in `current`."""
         stated = current[0].headers.get("Content-Length")
         if stated is not None and stated.isdigit() and int(stated) > limit:
@@ -361,7 +471,7 @@ class SummaryStatsClient:
         seen, broken = 0, 0
         while True:
             try:
-                for piece in _raw_pieces(current[0]):
+                for piece in budget.checked(_raw_pieces(current[0])):
                     seen += len(piece)
                     self.bytes_read += len(piece)
                     if seen > limit:
@@ -372,12 +482,13 @@ class SummaryStatsClient:
                 return
             except httpx.TransportError as exc:
                 current[0].close()
+                budget.remaining()
                 broken += 1
                 if broken >= _ATTEMPTS:
                     raise SummaryStatsUnavailable(
                         f"{url} broke off {broken} times; the last at byte {seen:,}: {exc}"
                     ) from exc
-            current[0] = self._open_stream(url, offset=seen)
+            current[0] = self._open_stream(url, offset=seen, budget=budget)
             resumed = _CONTENT_RANGE.match(current[0].headers.get("Content-Range", "").strip())
             if current[0].status_code != 206 or resumed is None or int(resumed.group(1)) != seen:
                 raise SummaryStatsUnavailable(
@@ -388,23 +499,16 @@ class SummaryStatsClient:
         before_sleep=_log_retry,
         retry_error_callback=_log_give_up,
         stop=attempt_floor(_ATTEMPTS),
-        wait=_jittered_backoff(base=0.5, cap=4.0),
+        wait=_retry_wait,
         retry=retry_if_transient(),
         reraise=True,
     )
-    def _open_stream(self, url: str, *, offset: int) -> httpx.Response:
+    def _open_stream(self, url: str, *, offset: int, budget: _Budget) -> httpx.Response:
         """Open a streamed GET, from `offset` when it is not zero. Only the opening is retried here."""
-        self.gate.wait()
-        client = self._http()
         headers = {"Accept-Encoding": "identity"}
         if offset:
             headers["Range"] = f"bytes={offset}-"
-        response = client.send(client.build_request("GET", url, headers=headers), stream=True)
-        if response.status_code >= 400:
-            response.read()
-            response.close()
-            response.raise_for_status()
-        return response
+        return self._send(url, headers, budget=budget)
 
 
 def _raw_pieces(response: httpx.Response) -> Iterable[bytes]:
@@ -729,17 +833,19 @@ class _Blocks:
     url: str
     total: int
     etag: str | None
+    budget: _Budget
     cache: dict[int, tuple[bytes, int]] = field(default_factory=dict)
 
     def block(self, offset: int) -> tuple[bytes, int]:
         """The payload of the block at `offset` and the offset of the next one."""
+        self.budget.remaining()
         if offset not in self.cache:
             self._fetch(offset)
         return self.cache[offset]
 
     def _fetch(self, offset: int) -> None:
         end = min(offset + _RANGE_STEP - 1, self.total - 1)
-        reply = self.client.read_range(self.url, offset, end)
+        reply = self.client.read_range(self.url, offset, end, **self.budget.options(self.client.read_range))
         if reply is None:
             raise _RangeIgnored
         data, total, etag = reply
@@ -755,6 +861,7 @@ class _Blocks:
             payload, after = member
             self.cache[offset + at] = (payload, offset + after)
             at = after
+        self.budget.remaining()
         if offset not in self.cache:
             raise SummaryStatsMismatch(f"no whole block starts at byte {offset} of {self.url}")
 
@@ -806,16 +913,21 @@ def _runs(positions: set[int]) -> list[tuple[int, int]]:
 
 
 def _read_indexed(
-    client: SummaryStatsClient, data_url: str, index_url: str, windows: dict[str, set[int]]
+    client: SummaryStatsClient,
+    data_url: str,
+    index_url: str,
+    windows: dict[str, set[int]],
+    *,
+    budget: _Budget,
 ) -> _StudyRead | None:
     """Range reads through the tabix index. `None` when the server ignores ranges, to be streamed."""
-    index = TabixIndex.parse(client.read_bytes(index_url))
-    head = client.read_range(data_url, 0, _BGZF_MAX_BLOCK - 1)
+    index = TabixIndex.parse(client.read_bytes(index_url, **budget.options(client.read_bytes)))
+    head = client.read_range(data_url, 0, _BGZF_MAX_BLOCK - 1, **budget.options(client.read_range))
     if head is None:
         return None
     first_block, total, etag = head
     layout = _layout(_header_line(first_block))
-    blocks = _Blocks(client, data_url, total, etag)
+    blocks = _Blocks(client, data_url, total, etag, budget=budget)
     read = _StudyRead(layout=layout, method="indexed")
     try:
         for chrom, positions in sorted(windows.items()):
@@ -843,10 +955,11 @@ def _header_line(head: bytes) -> bytes:
 
 
 def _read_streamed(
-    client: SummaryStatsClient, data_url: str, windows: dict[str, set[int]], limit: int
+    client: SummaryStatsClient, data_url: str, windows: dict[str, set[int]], limit: int, *, budget: _Budget
 ) -> _StudyRead:
     """The whole file, inflated as it arrives and filtered, never kept."""
-    lines = _gunzip_lines(client.iter_bytes(data_url, limit))
+    pieces = client.iter_bytes(data_url, limit, **budget.options(client.iter_bytes))
+    lines = _gunzip_lines(budget.checked(pieces))
     header = next(lines, None)
     if header is None:
         raise SummaryStatsMismatch(f"{data_url} is empty")
@@ -859,26 +972,32 @@ def _read_streamed(
 
 
 def _read_study(
-    client: SummaryStatsClient, record: StudyRecord, windows: dict[str, set[int]], limit: int
+    client: SummaryStatsClient,
+    record: StudyRecord,
+    windows: dict[str, set[int]],
+    limit: int,
+    *,
+    budget: _Budget,
 ) -> _StudyRead:
     """Find the study's one harmonised file and read the module's windows from it."""
     if record.folder is None:
         raise SummaryStatsError("the study record names no summary-statistics folder")
-    names = client.harmonised_files(record.folder)
+    names = client.harmonised_files(record.folder, **budget.options(client.harmonised_files))
     if names is None:
         raise SummaryStatsError("the study publishes no harmonised/ folder")
     data = [name for name in names if name.endswith(_HARMONISED_SUFFIX)]
     if len(data) != 1:
-        raise SummaryStatsError(
+        error = SummaryStatsMismatch if data else SummaryStatsError
+        raise error(
             f"the study's harmonised/ folder holds {len(data)} *{_HARMONISED_SUFFIX} files, not one: {data[:3]}"
         )
     base = f"{record.folder.rstrip('/')}/harmonised/"
     data_url = base + data[0]
     if data[0] + _INDEX_SUFFIX in names:
-        read = _read_indexed(client, data_url, base + data[0] + _INDEX_SUFFIX, windows)
+        read = _read_indexed(client, data_url, base + data[0] + _INDEX_SUFFIX, windows, budget=budget)
         if read is not None:
             return read
-    return _read_streamed(client, data_url, windows, limit)
+    return _read_streamed(client, data_url, windows, limit, budget=budget)
 
 
 # ── rows ────────────────────────────────────────────────────────────────────────────────────────
@@ -1081,6 +1200,21 @@ class SummaryStatsResult:
     #: Body bytes received from the Catalog and the FTP host.
     bytes_read: int = 0
     skipped_offline: bool = False
+    #: The same accessions as `unread`, each with one SUMMARY_STATS_UNREAD_REASONS member.
+    unread_reasons: dict[str, str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self.unread_reasons = {
+            study: check_vocab(reason, SUMMARY_STATS_UNREAD_REASONS, "unread_reasons")
+            for study, reason in self.unread_reasons.items()
+        }
+
+    def _unread(self, accession: str, message: str, *, reason: str) -> None:
+        self.unread_reasons[accession] = check_vocab(reason, SUMMARY_STATS_UNREAD_REASONS, "unread_reasons")
+        self.unread[accession] = message
+
+    def _unread_examples(self) -> str:
+        return _examples([f"{study}: {why}" for study, why in sorted(self.unread.items())])
 
     def _withheld_lines(self, count: int) -> None:
         """Count lines in a window whose width differs from the header's, under `withheld`."""
@@ -1102,6 +1236,9 @@ def enrich_gwas_summary_stats(
     client: SummaryStatsClient | None = None,
     declared_use: str = "unstated",
     max_stream_mb: int = DEFAULT_MAX_STREAM_MB,
+    run_seconds: float = DEFAULT_RUN_SECONDS,
+    study_seconds: float = DEFAULT_STUDY_SECONDS,
+    stop: threading.Event | None = None,
 ) -> SummaryStatsResult:
     """Record each named study's harmonised tests of this module's variants in `gwas_summary_stats.csv`.
 
@@ -1109,8 +1246,14 @@ def enrich_gwas_summary_stats(
     (`gwas_catalog:<accession>`, layer `gwas_effect`) inside the table's commit. `offline` is a no-op with
     a warning: there is no snapshot of 90 TB to fall back on. Under `strict`, a study that could not be
     read, or a matched line the format cannot hold, refuses the run before anything is written.
+    Only a refusal entirely due to outages or retirements raises `SummaryStatsUnavailable`.
+    The run and study limits include retries. Setting `stop` interrupts this and later reads.
     """
     require_species(spec_dir, pass_name=enrich_gwas_summary_stats.__name__)
+    for name, seconds in (("run_seconds", run_seconds), ("study_seconds", study_seconds)):
+        if not math.isfinite(seconds) or seconds <= 0:
+            raise SummaryStatsError(f"{name} must be finite and positive, got {seconds!r}")
+    run = _Budget(deadline=monotonic() + run_seconds, stop=stop)
     spec_dir = Path(spec_dir)
     accessions = list(dict.fromkeys(study.strip() for study in studies if study.strip()))
     bad = [study for study in accessions if not re.fullmatch(r"GCST[0-9]+", study)]
@@ -1179,26 +1322,43 @@ def enrich_gwas_summary_stats(
         built: dict[RowKey, list[GwasSummaryStatRow]] = {}
         answered: dict[str, StudyRecord] = {}
         retired: str | None = None
+        unavailable: SummaryStatsUnavailable | None = None
         for accession in accessions:
             if retired is not None:
-                result.unread[accession] = f"not asked: {retired}"
+                result._unread(accession, f"not asked: {retired}", reason=RETIRED)
                 continue
+            now = monotonic()
+            if (why := run.interruption(now)) is not None:
+                result._unread(accession, f"not asked: {why}", reason="time_limit")
+                continue
+            budget = _Budget(deadline=min(run.deadline, now + study_seconds), stop=stop)
+            record = None
             try:
-                record = catalog.study(accession)
-            except SummaryStatsRetired as exc:
-                # The study endpoint itself is gone, so no later study can be asked either; the studies
-                # already read are kept (`@incidental-call-isolated`).
-                retired = f"the Catalog retired its study records ({exc})"
-                result.unread[accession] = retired
-                continue
+                record = catalog.study(accession, **budget.options(catalog.study))
+                read = _read_study(catalog, record, windows, limit, budget=budget)
+                budget.remaining()
             except SummaryStatsError as exc:
-                result.unread[accession] = f"study record: {exc}"
-                continue
-            try:
-                read = _read_study(catalog, record, windows, limit)
-            except SummaryStatsError as exc:
-                # A 410 here is about this study's files, not the Catalog: that study is unread.
-                result.unread[accession] = str(exc)
+                message = f"study record: {exc}" if record is None else str(exc)
+                if isinstance(exc, SummaryStatsUnavailable):
+                    reason = could_not_ask_reason(exc)
+                    # As in net.aggregate_reason, an upgrade still matters after a later outage.
+                    if unavailable is None or reason == RETIRED:
+                        unavailable = exc
+                    if record is None and reason == RETIRED:
+                        # The study endpoint itself is gone, so no later study can be asked either; the
+                        # studies already read are kept (`@incidental-call-isolated`). A 410 on a file
+                        # is about this study's files alone, not the Catalog.
+                        retired = message = f"the Catalog retired its study records ({exc})"
+                elif isinstance(exc, _TimeLimit):
+                    reason = "time_limit"
+                elif isinstance(exc, SummaryStatsStreamRefused):
+                    reason = "too_large"
+                elif isinstance(exc, SummaryStatsMismatch):
+                    reason = "mismatch"
+                else:
+                    # A 404, a missing folder or no harmonised file.
+                    reason = "not_published"
+                result._unread(accession, message, reason=reason)
                 continue
             answered[accession] = record
             result.read[accession] = read.method
@@ -1223,14 +1383,21 @@ def enrich_gwas_summary_stats(
 
     # Decided before any warning: under `strict` an escalated finding is an error only (`@one-finding-one-channel`).
     if mode == "strict" and (result.unread or result.withheld):
-        raise SummaryStatsError(
+        message = (
             f"strict GWAS summary statistics: {len(result.unread)} study(ies) could not be read "
-            f"({'; '.join(f'{study}: {why}' for study, why in sorted(result.unread.items())) or 'none'}) and "
+            f"({result._unread_examples() or 'none'}) and "
             f"{sum(result.withheld.values())} matched line(s) were withheld "
             f"({', '.join(f'{column} {n}' for column, n in sorted(result.withheld.items())) or 'none'}), so the "
             "table would not hold what the studies publish. Nothing was written; "
             "use mode='best_effort' to record what is holdable and read the warnings."
         )
+        if (
+            unavailable is not None
+            and not result.withheld
+            and set(result.unread_reasons.values()) <= _COULD_NOT_ASK
+        ):
+            raise SummaryStatsUnavailable(message) from unavailable
+        raise SummaryStatsError(message)
     _report(result)
     if write and result.read:
         contributing = sorted({row.study_accession for row in merged} & set(answered))
@@ -1337,7 +1504,7 @@ def _report(result: SummaryStatsResult) -> None:
             "GWAS summary statistics could not read %d study(ies); no row comes from them and their "
             "variants stay unasked, which is never 'not in the study': %s",
             len(result.unread),
-            "; ".join(f"{study}: {why}" for study, why in sorted(result.unread.items())),
+            result._unread_examples(),
         )
     if result.withheld:
         logger.warning(

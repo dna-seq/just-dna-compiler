@@ -48,6 +48,34 @@ evidence level. At F508del, `A/ATCT` still reaches the level check and `A/G` now
 modes. Identical single bases such as `G/G` remain eligible because ClinPGx alone cannot tell
 the check which base anchors the deletion.
 
+## 2026-12-25 — RM691: GWAS summary statistics report why each study went unread and bound reading time (a minor, for 0.15)
+
+`SummaryStatsResult.unread_reasons` gives one reason per accession beside the sentences in `unread`.
+A strict refusal caused only by outages or retired endpoints raises `SummaryStatsUnavailable`.
+`gwas-summary-stats` takes `--run-seconds` and `--study-seconds`, and a Python caller can also stop
+the run with an event. In best effort, a stopped read leaves completed studies and their licences intact.
+
+## 2026-12-25 — RM696: species lookup falls back to the assembly when it cannot read the compiler stamp (a minor, for 0.15)
+
+When no species is stated, `module_species` and `species_from_fields` now use the assembly
+for a nonblank stamp they cannot order, including the compiler's own `just-dna-compiler unknown`.
+An unrecognized build then returns `unknown`. An absent or blank stamp still gives the legacy
+human default. `release_version` still refuses an unreadable stamp.
+
+## 2026-12-25 — RM682: readers can compute a Catalog score’s `jdf1` pin from columns (a minor, for 0.15)
+
+`just_dna_format.pgs.scoring_digest_columns` takes the six term columns as Python sequences, with
+`pgs_id` and `source_build` alongside them to check that the terms belong together. It gives the same
+pin as `scoring_digest` without constructing a `CatalogScoreTermRow` per term. It needs no table library.
+
+## 2026-12-25 — RM689: `alphagenome check` distinguishes a missing key from an offline run (a minor, for 0.15)
+
+When threshold refinement needs an Atlas client and `ALPHAGENOME_API_KEY` is unset or blank,
+`verification.json` now records `skipped="no_credential"`. With a key set and still no client, the
+record keeps `offline` for now (RM711). A host can find those checks without parsing `detail`. The
+sentence and each variant's `no_client` reason stay the same. An explicit `--offline` still
+records `offline`. Readers need format 0.15 to accept the new skip reason.
+
 ## 2026-12-25 — RM686: `enrich` says when a declined run had no subjects (a minor, for 0.15)
 
 After a species decline, the `fully_resolved: True` line now says `no subjects` when there were none.
@@ -60,7 +88,8 @@ The flag itself is unchanged.
 `just_dna_format.catalog_scores.effective_terms(base_rows, override_rows)` returns the terms a bound
 identity model sums and their `effective_signature`. A reader can check that signature against the
 manifest before scoring. The compiler uses the same result for its signature, redundancy counts
-and analytic reference. The Catalog base and authored overrides still travel separately.
+and analytic reference. The Catalog base and authored overrides still travel separately. `term_locus` is
+the key an override addresses a term by, public so the compiler can share it.
 
 ## 2026-12-25 — RM699: animal modules ask again when a recorded answer belongs to another build (a minor, for 0.15)
 

@@ -26,6 +26,8 @@ from just_dna_enricher.grch37 import summarize_build_diagnoses
 from just_dna_enricher.gwas import GwasError, enrich_gwas
 from just_dna_enricher.gwas_sumstats import (
     DEFAULT_MAX_STREAM_MB,
+    DEFAULT_RUN_SECONDS,
+    DEFAULT_STUDY_SECONDS,
     SUMMARY_STATS_TABLE,
     SummaryStatsError,
     enrich_gwas_summary_stats,
@@ -727,6 +729,14 @@ def gwas_summary_stats_(
         help="Largest file read whole when a study has no index (MB of 1,000,000 bytes). A larger one is "
         "refused before its first byte.",
     ),
+    run_seconds: float = typer.Option(
+        DEFAULT_RUN_SECONDS, "--run-seconds", help="Seconds for all study reads together, including retries."
+    ),
+    study_seconds: float = typer.Option(
+        DEFAULT_STUDY_SECONDS,
+        "--study-seconds",
+        help="Seconds for each study, including its record and file.",
+    ),
 ) -> None:
     """Fill gwas_summary_stats.csv with each named study's harmonised tests of this module's variants.
 
@@ -743,6 +753,8 @@ def gwas_summary_stats_(
             offline=offline,
             declared_use=_use(use),
             max_stream_mb=max_stream_mb,
+            run_seconds=run_seconds,
+            study_seconds=study_seconds,
         )
     except SummaryStatsError as exc:
         typer.secho(f"GWAS SUMMARY STATISTICS FAILED: {exc}", fg=typer.colors.RED, err=True)

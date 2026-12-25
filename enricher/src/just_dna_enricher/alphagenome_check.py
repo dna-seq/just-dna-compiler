@@ -70,6 +70,7 @@ from just_dna_enricher.licensing import (
 )
 from just_dna_enricher.locations import (
     SNAPSHOT_DATA_DIRNAME,
+    env_value,
     resolve_alphagenome_avi_reference,
 )
 from just_dna_enricher.net import could_not_ask_reason
@@ -816,13 +817,19 @@ def check_variant_impact(
             result,
             spec_dir,
             write=write,
-            # `offline` rather than a spelling of its own (RM242). Both this branch and the
-            # `--offline` one above are *the check needs egress and the run had none*, which is what
-            # the member means, and the two absences are told apart by `detail` — the sentence travels
-            # beside the key and never instead of it. It read `"unchecked"`, one of the per-pass
-            # spellings `VALID_VERIFICATION_SKIPS` replaced, so the model refused the record and this
-            # branch raised where it was supposed to attest that nobody asked.
-            record=skipped(CHECK, "offline", detail=note, source=SOURCE_NAME),
+            # RM242 replaced `"unchecked"`, a per-pass spelling outside `VALID_VERIFICATION_SKIPS`
+            # that made the model raise where it should attest that nobody asked. RM689: a missing
+            # key is cleared by a credential, not by egress, so it gets `no_credential`. But this
+            # branch is also reached WITH a key (the extra not installed, the bindings not
+            # generated, a failed connect, a caller passing no client), and `no_credential` would be
+            # false there: only an unusable key is claimed. The other absences keep `offline`, as
+            # before, until RM711 gives them members of their own. `detail` names which it was.
+            record=skipped(
+                CHECK,
+                "no_credential" if not env_value("ALPHAGENOME_API_KEY") else "offline",
+                detail=note,
+                source=SOURCE_NAME,
+            ),
         )
 
     for label, position in requests:
