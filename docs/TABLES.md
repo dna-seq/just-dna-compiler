@@ -111,8 +111,12 @@ and a row here lets several fit, so the compiler refuses the pair. A haplotype g
 
 **The symptom of leaving it out** is the bug this table exists for: a matcher reads an unlisted site as
 the reference base, so "either base" is published as "the reference base" and a carrier of the other one
-goes uncalled. A reader that does not read this table keeps that answer, which is today's, never a worse
-one.
+goes uncalled. A reader that does not read this table keeps that answer, which is today's, as long as
+`haplotypes.csv` keeps its rows. To take an open row an author deletes every defining row the haplotype
+has at that position (a position is defining or open, never both), and that reader then sees nothing
+there and reads the reference base, so its answer changes. Where the module stated either base as two
+lines, one per base, it gets worse: the reader rules out a carrier of the other base it used to call.
+Publish a module that made either deletion only once its consumers read this table.
 
 ## allele_function.csv
 

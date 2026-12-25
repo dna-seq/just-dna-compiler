@@ -546,8 +546,10 @@ def _withhold_defined_sites(
     if withheld:
         warnings.append(
             f"{gene}: {len(withheld)} open position(s) withheld — haplotypes.csv already defines the haplotype "
-            f"by one base there, and a position cannot be both defining and open; delete that row to take "
-            f"CPIC's open position: {examples(withheld)}."
+            f"at that position, and a position cannot be both defining and open; to take CPIC's open position, "
+            f"delete every row defining the haplotype there (one per base, where the module stated either), "
+            f"and publish the module only once its consumers read haplotype_open_positions, since a reader "
+            f"without it then reads the reference base there (RM694): {examples(withheld)}."
         )
     return kept
 

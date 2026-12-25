@@ -135,13 +135,23 @@ rs3758581), and until 0.14 the drafter dropped them, so a matcher read each as t
 position as `haplotypes.parquet`'s rows are matched: by rsID, or by `chrom` and `start` (filled from
 `resolution.csv` where the author gave an rsID only). `allowed` is plain bases, comma-separated, sorted; it never holds a code letter.
 
-**A consumer that does not read the table keeps today's answer**, never a worse one: no cell of
-`haplotypes.csv` changes, and a position is never both defining and open for one haplotype (the compiler
-refuses that). A module without the table is unchanged: the same parquets and both digests.
+**A consumer that does not read the table keeps today's answer while the module's `haplotypes.csv` keeps
+its rows.** Adding the table changes no cell of `haplotypes.csv`, and a position is never both defining and
+open for one haplotype (the compiler refuses that). A module without the table is unchanged: the same
+parquets and both digests.
+
+**That does not hold for a module that deletes defining rows to take an open row** (RM694). The format
+refuses a code letter, so some modules state CPIC's either-base as two `haplotypes.csv` lines for one
+haplotype and position (CYP2C19 `*2` at rs3758581 as `A` and as `G`). To take CPIC's open row the author
+deletes both lines (see *CPIC re-drafts* below), and `haplotypes.csv` then no longer names the position. A
+consumer that does not read `haplotype_open_positions.parquet` reads the reference base there (`A` at
+rs3758581) and rules a G/G `*2` carrier out, which it did not do before. Deleting a single defining line
+changes that consumer's answer too. Publish such a module only once its consumers read the table.
 
 **Older readers.** No closed vocabulary gains a member, and the undefined-haplotype warning reuses
 `star_allele_undefined`. A 0.13 compiler ignores the file (an unknown file in a spec directory is
-tolerated) and compiles the module without it, which is today's answer. A 0.13 reader of a 0.14 artifact
+tolerated) and compiles the module without it, which is today's answer for a module whose `haplotypes.csv`
+kept its rows (above). A 0.13 reader of a 0.14 artifact
 sees one more parquet in `artifact.files`. `TABLE_KINDS`, `LEAD_PARQUETS`, `ARTIFACT_PARQUETS`,
 `DRAFTABLE` and `MODULE_LOCUS_TABLES` each gain the table, so a directory carrying only it now counts as a
 module by `LEAD_PARQUETS`, the rule `model_terms.csv` already follows. The CPIC drafter writes it, so a
@@ -234,7 +244,7 @@ A program that branches on one of these meets a value it did not know. No manife
 | `gwas_sumstats.enrich_gwas_summary_stats(spec_dir, studies, …)`, `gwas_sumstats.SummaryStatsResult` (RM609) | enricher | The pass and what it reports: rows, the studies `read` (indexed or streamed) and `unread` with a reason, `found`, `unreadable`, `other_alleles`, `not_in_study`, `off_build`, `unplaced`, `withheld`, `p_value_underflows`, `bytes_read`. |
 | `gwas-summary-stats SPEC --study GCST… [--strict] [--offline] [--use] [--max-stream-mb]` (RM609) | enricher | The command (`gwas_summary_stats_`). `--offline` is a no-op; `--strict` refuses, writing nothing, when a study cannot be read. |
 | `gwas_sumstats.SummaryStatsClient` (`study`, `harmonised_files`, `read_bytes`, `read_range`, `iter_bytes`, `close`), `gwas_sumstats.StudyRecord` (RM609) | enricher | The client for the Catalog's study records and the FTP host's files. Inject one with `client=`. |
-| `gwas_sumstats.SummaryStatsError`, `SummaryStatsUnavailable`, `SummaryStatsRetired`, `SummaryStatsMismatch`, `SummaryStatsStreamRefused` (RM609) | enricher | Catch the first. The second is could-not-ask, the third a 410 under it. |
+| `gwas_sumstats.SummaryStatsError`, `SummaryStatsUnavailable`, `SummaryStatsRetired`, `SummaryStatsMismatch`, `SummaryStatsStreamRefused` (RM609) | enricher | Around `enrich_gwas_summary_stats` catch the first only: the pass writes each unreadable study's cause into `unread` and raises none of the others, and a `strict` refusal is a plain `SummaryStatsError`. The others are what `SummaryStatsClient` raises: the second is could-not-ask, the third a 410 under it. |
 | `gwas_sumstats.TabixIndex` (`parse`, `contig`, `chunks`), `gwas_sumstats.canonical_contig` (RM609) | enricher | A standard-library tabix reader; `X`/`23`, `Y`/`24` and `MT`/`M`/`25` are one contig. |
 | `gwas_sumstats.study_terms(accession, terms_of_license)`, `gwas_sumstats.study_source(accession)` (RM609) | enricher | One study's `SourceTerms`, and its `gwas_catalog:<accession>` source. |
 | `gwas_sumstats.SUMMARY_STATS_TABLE`, `SUMMARY_STATS_GENOME_BUILD`, `SUMMARY_STATS_LAYER`, `DEFAULT_MAX_STREAM_MB`, `DEFAULT_REQUEST_INTERVAL` (RM609) | enricher | The table, `GRCh38`, the `gwas_effect` licence layer, 1,000 MB and 0.5 s. |
@@ -349,7 +359,11 @@ table, and `--allele` filters it with the other three. Re-drafting a module draf
 open positions and changes no existing row. Where a curated `haplotypes.csv` already defines the haplotype by one
 base at such a position (the `cyp2c19_star_alleles` example's `*2` holds rs12769205 and rs3758581 as `G`),
 the draft withholds that open row and names it ("open position(s) withheld"), since the compiler refuses a
-position both defining and open: delete the concrete row and re-draft to take CPIC's statement.
+position both defining and open: delete the concrete row (both rows, where the module states the position
+as one line per base) and re-draft to take CPIC's statement. Publish the module re-drafted that way only
+once its consumers read `haplotype_open_positions`: after the deletion `haplotypes.csv` no longer names the
+position, so a consumer that does not read the table reads the reference base there. For a module that
+stated `*2` at rs3758581 as both `A` and `G`, that consumer then rules a G/G carrier out (RM694).
 
 Re-running `draft --gene G6PD` or `draft --gene CFTR` can append allele functions, defining
 variants and diplotypes for plain names. Match on the spelling without whitespace, including

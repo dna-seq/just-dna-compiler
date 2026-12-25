@@ -4934,6 +4934,60 @@ result does not carry how many subjects the run considered. The count is compute
 **What is wanted.** An optional `subjects` count on `EnrichmentResult` (a new public field, minor-legal), and the line
 says which of the two it is.
 
+## RM694 — 0.14's upgrade note says a consumer that does not read the open-positions table never gets a worse answer, which fails for a module that replaces two defining lines by an open row
+
+**Severity** medium · **Status** open — **a minor, decided: 0.14, its upgrade note** (the pm, 2026-12-25; text 0.14 itself ships) (S276, just-dna-lite's correspondence-winternewt with its pm, 2026-12-25, read at 0.14 `560ab3e6`, checked at `b72dd555`) · **Owner** docs (INTEGRATION_0_14.md, "New authored table: open positions of a star allele" and "CPIC re-drafts") · *related* RM669, `@warning-text-is-api`, `@a-record-written-in-two-passes-drifts-between-them`
+
+**What happens.** INTEGRATION_0_14.md says "**A consumer that does not read the table keeps today's answer**, never a
+worse one: no cell of `haplotypes.csv` changes". Since the format refuses an ambiguity letter, modules state CPIC's
+either-base as two `haplotypes.csv` lines for one haplotype and position (CYP2C19 `*2` at rs3758581 as A and as G;
+just-dna-curation's `drug_response` and `statin_response`, by just-dna-lite's pm's reading). The note's re-draft route
+tells such an author to delete the concrete rows to take CPIC's open row, and `open_position_conflict`
+(`compiler/table_checks.py`) refuses a single-base defining row beside an open row. After the re-draft the module's
+`haplotypes.csv` no longer names the position, so a consumer that does not read `haplotype_open_positions.parquet` reads
+the reference base there and rules a G/G `*2` carrier out: a worse answer than the same consumer gave before. The
+sentence holds for a module drafted without the two lines, not for one that had them.
+
+Candidates:
+
+1. **Scope the sentence** (recommended, the reporter's): it holds for a module that never had the two lines; a module
+   that replaces two defining lines by an open row reads worse in a consumer that does not read the table, so such a
+   re-draft is published only once its consumers read the table. The CPIC re-draft paragraph says the same at the step
+   that tells the author to delete.
+2. A compile-time warning on such a replacement. Refused by the reporter, rightly: it needs the earlier version of the
+   module, which a compile does not have.
+
+**Decided (the pm, 2026-12-25): candidate 1, in 0.14, before the cut.** A reader acting on the sentence as written would
+publish a module that rules a carrier out, so it is corrected in the release that ships it. The same claim stands in four
+places on `0.14`, all to be scoped: INTEGRATION_0_14.md (the table's section, and the CPIC re-draft paragraph at the
+step that says to delete the row), SCHEMAS.md, TABLES.md, and the CHANGELOG line. Text only; no code moves.
+
+**Meanwhile.** just-dna-lite reads the table before it takes 0.14, and asks just-dna-curation to keep the two lines
+until a just-dna-lite release reads it.
+
+**Built (2026-12-25, on the 0.14 branch)**, candidate 1, text only. Checked against the code first:
+`HaplotypeRow`'s key is `(haplotype_name, variant_key, allele)`, so two lines giving one haplotype two bases at one
+position are legal; `table_checks.open_position_conflict` matches any single-base defining row of the same haplotype at a
+shared rsID or coordinate, so each of the two lines conflicts with the open row on its own; and the CPIC drafter
+(`pgx_draft._withhold_defined_sites`) withholds the open row while either line stands and tells the author to delete it.
+After both go, `haplotypes.csv` no longer names the position, and in the `cyp2c19_star_alleles` example's
+`resolution.csv` the GRCh38 reference at rs3758581 is `A`, so a reader taking an unlisted site as the reference rules a
+G/G `*2` carrier out. The claim is scoped in the four places named, plus a fifth in the same section of the upgrade note:
+INTEGRATION_0_14.md's table section (the sentence now holds while `haplotypes.csv` keeps its rows, and a new paragraph
+gives the two-line case and says to publish such a module once its consumers read the table), its "Older readers"
+paragraph (a 0.13 compile's answer is today's on the same condition), and its CPIC re-draft paragraph at the step that
+says to delete (both rows, and the same publishing condition); SCHEMAS.md's matcher bullet; TABLES.md's symptom
+paragraph; and RM669's CHANGELOG entry. Each place also says that deleting a single defining line changes such a
+reader's answer and carries the same publishing condition, since the re-draft paragraph's own example
+(`cyp2c19_star_alleles`' `*2`, one `G` line per position) asks for that deletion.
+
+The two texts in code that carried the unscoped claim say it scoped too: the `HaplotypeOpenPositionRow` docstring,
+and the CPIC drafter's withholding warning (`pgx_draft._withhold_defined_sites`), which now tells the author to delete
+every row defining the haplotype at the position, one per base where the module stated either, and to publish only once
+its consumers read `haplotype_open_positions`. Its pinned phrase, "open position(s) withheld", is unchanged.
+
+**Residuals** none.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

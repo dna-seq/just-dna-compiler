@@ -328,7 +328,10 @@ class HaplotypeOpenPositionRow(AuthoredModel):
 
     A table of its own rather than a widened `HaplotypeRow.allele`: an old reader compares that cell
     literally, so a code there would stop it calling the haplotype for everyone, a worse answer than
-    today's. A reader that never reads this table keeps today's answer. The identity columns mirror
+    today's. A reader that never reads this table keeps today's answer while `haplotypes.csv` keeps its
+    rows; a module that deletes defining rows to take an open row changes that reader's answer, and one
+    that stated either base as two rows makes it worse, so it is published once its consumers read this
+    table (RM694). The identity columns mirror
     `HaplotypeRow`'s (an rsID, or `chrom` with `start`), and so does the compile: positions are filled
     from `resolution.csv` and `reverse` gives the authored cells back.
 
