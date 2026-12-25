@@ -50,6 +50,30 @@ pin the spec directories and compiler to the same release and compile them in th
 The second example found a defect, fixed here: when a `model_terms.csv` row is refused, `validate`
 no longer also warns that a `meta.csv` selector naming its model matches nothing.
 
+## 2026-12-25 — RM644: mypy checks the Atlas client against the pinned RPCs (a patch, for 0.14.2)
+
+`atlas generate` and the wheel build now generate type stubs alongside the Python bindings.
+A renamed response field or a request sent to the wrong RPC now fails the type check. The
+client no longer keeps its own copy of the message definitions or checks for bindings at each
+call. The `[atlas]` extra and the requests sent on the wire are unchanged.
+
+## 2026-12-25 — RM643: placement verdicts distinguish missing cells from stated values (a patch, for 0.14.2)
+
+After the hosting filter, the enricher used to look up a missing position as VCF position zero
+and a missing chromosome or allele as the text `None`. Either could pick up another locus's
+verdict. The lookup now keeps missing cells empty and folds chromosome aliases and allele case.
+A second spelling of a disputed locus can no longer escape withholding. Only the internal key
+changes. The columns of `resolution.csv` stay the same.
+
+## 2026-12-25 — RM712: ClinPGx compares whole alleles when checking evidence levels (a patch, for 0.14.2)
+
+The direct genotype check used to sort every base together. That let `CTC/TTT` take the level
+published for `CTT/CTT` without a warning. The check now sorts the two alleles intact. ClinPGx's
+`CT` still matches `C/T`. Longer concatenations give no direct match and the existing warning
+counts unanswered rows, including the single `CCCCCCC` allele at MT-RNR1 `rs1556422499`.
+Rerun `clinpgx check` to refresh an earlier comparison. The authored
+table and the separate fallback for cited deletions are unchanged.
+
 ## 2026-12-25 — RM720: `mitomap miss` explains rated indel misses after left-alignment (a patch, for 0.14.2)
 
 Since 0.7.3 the join has left-aligned indels from both MITOMAP and ClinVar against rCRS.
