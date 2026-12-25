@@ -5927,6 +5927,13 @@ directory, the studies and `mode`, `offline`, `write`, `client`, `declared_use` 
 returns a `SummaryStatsResult`: the committed rows and every per-study and per-variant outcome below.
 The CLI callback is `gwas_summary_stats_`.
 
+**Study counts (0.15, RM713).** The command prints the number of studies read and shows a few
+accessions with their read methods. On standard error it groups unread studies by
+`SummaryStatsResult.unread_reasons`. Each line gives the reason, its count out of all unread studies
+and a few accessions with their individual explanations. The command sorts reasons and accessions
+alphabetically and applies `verification.examples` separately to the read list and each unread group.
+The Python result keeps every study.
+
 **Finding the file.** The pass reads the study's live record with `SummaryStatsClient.study`, which
 returns a `StudyRecord` (its `terms_of_license` and its folder). It then lists `harmonised/` with
 `SummaryStatsClient.harmonised_files`. Exactly one `*.h.tsv.gz` must be there. None, or more than one,

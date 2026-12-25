@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM713: `gwas-summary-stats` counts studies and groups unread ones by reason (a minor, for 0.15)
+
+`gwas-summary-stats` now shows the total read and a few studies with their read methods. Each reason
+for leaving studies unread gets one line with its count, the total unread and examples pairing each
+accession with its explanation. The full lists remain available in `SummaryStatsResult`.
+Each variant list now states its total, and a refusal of malformed study accessions shows a few
+with the total instead of all of them.
+
 ## 2026-12-25 — RM285: MITOMAP's starred VUS keeps its panel rating (a minor, for 0.15)
 
 `mitomap build` now records `uncertain_significance` for `[VUS*]` and keeps the star in both
