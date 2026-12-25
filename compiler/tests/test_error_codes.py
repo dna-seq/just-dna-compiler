@@ -791,6 +791,15 @@ def _reach_sv_extent_start(tmp: Path) -> set[str]:
     return _codes(check_sv_extents([extent], [variant])[0])
 
 
+def _reach_sv_extent_lone_chrom(tmp: Path) -> set[str]:
+    """RM688: an extent named by rsID, its lone `chrom` no chromosome of the variant row."""
+    variant = _variant(
+        rsid="rs1667266283", chrom="2", start="47475521", ref="G", alts="<DEL:926>", genotype="<DEL:926>/G"
+    )
+    extent = SvExtentRow(rsid="rs1667266283", chrom="7", allele="<DEL:926>", contained_counts=True)
+    return _codes(check_sv_extents([extent], [variant])[0])
+
+
 def _reach_sv_extent_lone_start(tmp: Path) -> set[str]:
     """RM688: an extent named by rsID, its lone `start` no start of the variant row."""
     variant = _variant(
@@ -1009,6 +1018,7 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
         )
     ),
     "sv_extent_start_outside_range": _reach_sv_extent_start,
+    "sv_extent_chrom_contradicts_variant": _reach_sv_extent_lone_chrom,
     "sv_extent_start_contradicts_variant": _reach_sv_extent_lone_start,
     "table_emptied_by_drop": lambda tmp: _codes(
         _emptied_table_errors({"variants.csv": [_variant(rsid="rs1")]}, {"variants.csv": {0}})

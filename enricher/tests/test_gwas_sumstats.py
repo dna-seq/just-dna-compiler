@@ -411,7 +411,7 @@ def test_a_streamed_file_over_the_limit_is_refused_before_its_body(tmp_path: Pat
 # ── matching outcomes ───────────────────────────────────────────────────────────────────────────
 
 
-def _set_alt(spec: Path, key: str, alt: str, position: str | None = None) -> None:
+def _set_alt(spec: Path, key: str, alt: str, position: str | None = None, *, ref: str | None = None) -> None:
     path = spec / "resolution.csv"
     with path.open() as stream:
         reader = csv.DictReader(stream)
@@ -419,6 +419,8 @@ def _set_alt(spec: Path, key: str, alt: str, position: str | None = None) -> Non
     for row in rows:
         if row["variant_key"] == key:
             row["alts"], row["vrs_id"] = alt, ""
+            if ref is not None:
+                row["ref"] = ref
             if position:
                 row["start"] = position
     with path.open("w", newline="") as stream:
@@ -437,6 +439,30 @@ def test_other_alleles_and_absence_are_reported_apart(tmp_path: Path) -> None:
     assert result.other_alleles == [f"{_SSF}:rs7412"]
     assert result.not_in_study == [f"{_SSF}:rs429358"]
     assert not (spec / "gwas_summary_stats.csv").exists()
+
+
+@pytest.mark.parametrize(("other", "effect"), [("C", "CG"), ("CG", "C")])
+def test_one_study_line_matches_only_its_own_indel(tmp_path: Path, other: str, effect: str) -> None:
+    # Put both events at the fixture's rs7412 position and give the study just one of them.
+    spec = _spec(tmp_path)
+    place = ("19", "44908822")
+    line = _expected("GCST90448601_cut.tsv", place)[place]
+    line.update(other_allele=other, effect_allele=effect, variant_id="_".join((*place, other, effect)))
+    text = f"{'\t'.join(line)}\n{'\t'.join(line.values())}\n".encode()
+    host = _Host({_SSF: _record(_SSF)}, {_SSF: {f"{_SSF}.h.tsv.gz": gzip.compress(text)}})
+    _set_alt(spec, "rs429358", effect, position=line["base_pair_location"], ref=other)
+    _set_alt(spec, "rs7412", other, ref=effect)
+
+    result = enrich_gwas_summary_stats(spec, [_SSF], client=_client(host))
+    assert result.found == [f"{_SSF}:rs429358"]
+    assert result.other_alleles == [f"{_SSF}:rs7412"]
+    assert {(r.variant_key, r.other_allele, r.effect_allele, r.beta) for r in _table(spec)} == {
+        ("rs429358", other, effect, float(line["beta"]))
+    }
+
+
+def test_equal_length_substitutions_still_match_in_either_order() -> None:
+    assert gwas_sumstats._spellings(1000, "AC", "GT") == {(1000, "AC", "GT"), (1000, "GT", "AC")}
 
 
 def test_a_resolution_row_no_table_names_is_not_asked_about(tmp_path: Path) -> None:
