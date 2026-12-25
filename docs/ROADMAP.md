@@ -3356,7 +3356,7 @@ changes once, not twice. The build re-runs RM708's CYP2C19 and CYP2D6 drafts: if
 
 ## RM718 — `read_associations` and `lookup_eqtl` still compare in hand-written SQL beside the `KEY_COMPARES` entries RM692 declared for them
 
-**Severity** low · **Status** open — **a minor, proposed** (RM692's residual, the lead, 2026-12-25, read at 0.15 `219b43e1`) · **Owner** enricher (`gwas_catalog.read_associations`, `gtex_eqtl.lookup_eqtl`) · *related* RM692, RM454, `@anything-keyed-is-normalized`, `@registry-completeness`
+**Severity** low · **Status** open — **a minor, decided: 0.15, candidate 1** (placed by the pm, 2026-12-25) (RM692's residual, the lead, 2026-12-25, read at 0.15 `219b43e1`) · **Owner** enricher (`gwas_catalog.read_associations`, `gtex_eqtl.lookup_eqtl`) · *related* RM692, RM454, `@anything-keyed-is-normalized`, `@registry-completeness`
 
 **What happens.** RM692 declared `gwas_catalog` and `gtex_eqtl` in `KEY_COMPARES` and moved the four GWAS Catalog
 context and link readers onto their entries. Two keyed readers were outside that build and still spell their own
@@ -3370,9 +3370,12 @@ exists to prevent.
 1. **Build both predicates and probes from `lane_compare`** (recommended), as RM692 did for the four readers, and let
    `test_every_keyed_parquet_reader_has_a_compare` reach these two call sites.
 
+**Decided (the pm, 2026-12-25):** candidate 1. The answers must not change: the build compares both readers' output before and
+after on the real lanes, and keeps the hashed probe (`@hash-the-probe`).
+
 ## RM719 — `env_value` interpolates `${VAR}` inside a `.env` value from the file before the process, so since RM710 a cache path built from an exported variable reads the file's copy
 
-**Severity** low · **Status** open — **a minor, proposed** (RM710's residual, the lead, 2026-12-25, read on build/015-rm710 off 0.15 `219bcaac`) · **Owner** enricher (`locations.env_value`, `locations._cache_value`) · *related* RM710, RM301, `@credential-where-read`
+**Severity** low · **Status** open — **a minor, decided: 0.15, candidate 1** (placed by the pm, 2026-12-25; it lands with RM710 or before the cut) (RM710's residual, the lead, 2026-12-25, read on build/015-rm710 off 0.15 `219bcaac`) · **Owner** enricher (`locations.env_value`, `locations._cache_value`) · *related* RM710, RM301, `@credential-where-read`
 
 **What happens.** RM710 moved the cache resolvers from `load_env()` (`load_dotenv(override=False)`) to `env_value`,
 which exports nothing. The two differ in one place the build named and did not change: a `.env` value that
@@ -3384,6 +3387,10 @@ interpolation is rare. Not measured on a real deployment; read from python-doten
 
 1. **Interpolate with the process first in `env_value`** (recommended): the precedence `load_env` had, for every
    caller, with a test where both define the referenced variable. 0.15 then reads a cache path as 0.14 did.
+
+**Decided (the pm, 2026-12-25):** candidate 1. Reproduced the same day with python-dotenv: with `ROOTX` in both, `dotenv_values`
+expands the file's value and `load_dotenv(override=False)` the process's. A regression 0.15 would ship, so it holds the cut.
+Credentials read through `env_value` take the same precedence, which the upgrade note states.
 
 # Not format scope
 
