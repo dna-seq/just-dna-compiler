@@ -37,12 +37,19 @@ Dates are estimates, never commitments. The lead gave its own on 2026-12-25; the
 | What | Lands by | Who | Waits on |
 |---|---|---|---|
 | 0.14.2 on PyPI: RM681, RM712, RM720, RM643, RM644 | 2026-12-27 | lead | nothing |
-| 0.15's last item merged; 30 of 36 are in (as of 2a8f6cd8) | 2026-12-27 | lead | nothing |
+| 0.15's last item merged; all but RM717 and RM721 are in, by the lead's count (2026-12-25) | 2026-12-27 | lead | nothing |
 | 0.15 published | after the row above, its full suite and its review | lead | just-module-creator and just-dna-lite moving to 0.14 (D24); just-dna-registry has |
 | 0.16: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 | after 0.15 is published | lead builds, pm scopes | 0.15 |
-| RM721: CPIC's terms corrected, table by table | 2026-12-27, the pm's estimate until the lead gives its own | lead | the maintainer's desk answer, or its default, for which tables open |
+| RM721: CPIC's terms corrected, table by table | 2026-12-27 | lead | the maintainer's desk answer, or its default, for which tables open |
 | RM317 to RM319, RM433, RM56, RM65, RM66 | no date | pm | the PacBio samples, reported in hand by the maintainer |
 | the 1.0 items ([ROADMAP_1_0.md](ROADMAP_1_0.md)) | no date | pm | the maintainer calling a major |
+
+**The consumers' preview: 0.15 runs one** (the pm, 2026-12-25, D25: a fix minor runs a preview when it makes a consumer move
+something). It does in three places: a human-only pass refuses an animal module that states no species, where 0.14 warned
+(RM706); structural-variant rows get a matching rule and new refusals (RM688); and CPIC's licence row changes, which the
+registry's publish gate reads (RM721). INTEGRATION_0_15 is due when the last planned item merges, the correspondence seat
+sends it that day, and reports go through the pm's triage until the cut. Rejected: no preview, the usual course for a fix
+minor.
 
 **Parked items.** Each names in its entry what unparks it. The pm re-reads those conditions when it scopes each minor, next at
 0.16's.
