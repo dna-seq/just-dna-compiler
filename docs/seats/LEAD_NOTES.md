@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -8,14 +8,15 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 **State at 2026-12-25 ~14:57 UTC: unattended (the person away since ~05:00 UTC).**
 
 1. **0.14.1: published and closed**: release-runs molecule jdcrel-mol-z1d closed (CI run 51794862957 green on c4345623).
-2. **0.15** (origin/0.15 c4f32cd1): RM687, RM688 (+ its open case 099b74a7, roster count b1636590), and wave 1's RM675
-   (d4bdddfe), RM690 (09d247e6), RM708 (beed96e5, with its corrected-derivation line in INTEGRATION_0_15 added by the
-   lead), RM699 (c4f32cd1) landed, each read and its targeted tests run, **no full suite yet**. **Still building:** RM680
-   (`.worktrees/015-rm680`, OUT `<scratchpad>/out/rm680`) and RM686's second run (OUT `out/rm686-2`; the first stopped
-   at its file list, so its brief allows orchestration.py and species_placement.py). The `builds` watcher says each end.
+2. **0.15** (origin/0.15 5f1fbe11): RM687, RM688 (+ its open case 099b74a7, roster count b1636590), and **wave 1 whole**:
+   RM675 (d4bdddfe), RM690 (09d247e6), RM708 (beed96e5), RM699 (c4f32cd1), RM680 (65a2b5e9), RM686 (5f1fbe11), each
+   read and its targeted tests + guards run. **D40 batch green on 5f1fbe11** (594 passed; the 16 files of 0.14's batch,
+   list in `/tmp/claude-1000/s/966912265609/scratchpad/flaky-batch.txt`). **Full suite running on 5f1fbe11** since ~15:08 UTC
+   (`.worktrees/015/data/interim/full-015.out`, last line `exit N`). **Wave 2 building:** RM682, RM689, RM691 launched
+   first; RM696, RM703, RM709 once memory allows (the person's rule: memory-heavy runs paced to fit RAM).
    Landing: read the report and diff against the entry, run its targeted tests + guards at nice 18 `-n 4`, then
-   `land-build.sh WT .worktrees/015 MSGFILE PATHS...` (the 0.15 landing worktree, locked) and push 0.15. When wave 1 is
-   in: the D40 batch (the test files that failed before) then one full suite on 0.15's tip, then wave 2.
+   `land-build.sh WT .worktrees/015 MSGFILE PATHS...` (new files `git add -N` first), test on 015, push 0.15.
+   `.worktrees/015` now has its own `.venv` (`uv sync --all-packages --group dev`).
    Asked the pm (655018582, `wait:`) about a lone `chrom` contradicting the contig; default: refuse under its own code
    `sv_extent_chrom_contradicts_variant`, in wave 4. All 25 entries carry a decision (checked ~14:35).
    Waves: 2 = RM682, RM689, RM691, RM696, RM703, RM709; 3 = RM692, RM693, RM697, RM701, RM702, RM707; 4 = RM695,
