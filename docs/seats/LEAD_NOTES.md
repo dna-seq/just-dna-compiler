@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 16:00 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 17:30 UTC; previously 16:00 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -8,19 +8,28 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 **State at 2026-12-25 ~16:00 UTC: unattended (the person away since ~05:00 UTC).**
 
 1. **0.14.1: published and closed**: release-runs molecule jdcrel-mol-z1d closed (CI run 51794862957 green on c4345623).
-2. **0.15** (origin/0.15 099b74a7): RM687 + RM688 merged, and RM688's open case (lone `start` contradicting the
-   variant, `sv_extent_start_contradicts_variant`, 099b74a7). Asked the pm (655018582, `wait:`) about the sibling case,
-   a lone `chrom` contradicting the contig; default: refuse under its own code `sv_extent_chrom_contradicts_variant`,
-   built in a later wave. **Batch build under way**, the /batch way (build, read the diff, targeted tests, merge into
-   0.15 untested, then the D40 batch and one full suite per wave). All 25 entries carry a decision (checked 15:45).
-   Wave 1: RM675, RM680, RM686, RM690, RM708, RM699 (worktrees `.worktrees/015-rmNNN`, OUT in the scratchpad's `out/`;
-   RM675's OUT went to the clone root `codex-out/` by a relative path: move it after the run and delete the folder).
-   Wave 2: RM682, RM689, RM691, RM696, RM703, RM709. Wave 3: RM692, RM693, RM697, RM701, RM702, RM707. Wave 4: RM695,
-   RM698, RM700, RM704, RM705, RM706, RM710 (+ the lone-chrom case). Briefs: the item entry + the scratchpad's
-   `items/lead-tail.md` (files allowed, six at once). Its cut waits on D24 (registry integrated 0.14; creator building;
-   lite not heard).
+2. **0.15** (origin/0.15 c4f32cd1): RM687, RM688 (+ its open case 099b74a7, roster count b1636590), and wave 1's RM675
+   (d4bdddfe), RM690 (09d247e6), RM708 (beed96e5, with its corrected-derivation line in INTEGRATION_0_15 added by the
+   lead), RM699 (c4f32cd1) landed, each read and its targeted tests run, **no full suite yet**. **Still building:** RM680
+   (`.worktrees/015-rm680`, OUT `<scratchpad>/out/rm680`) and RM686's second run (OUT `out/rm686-2`; the first stopped
+   at its file list, so its brief allows orchestration.py and species_placement.py). The `builds` watcher says each end.
+   Landing: read the report and diff against the entry, run its targeted tests + guards at nice 18 `-n 4`, then
+   `land-build.sh WT .worktrees/015 MSGFILE PATHS...` (the 0.15 landing worktree, locked) and push 0.15. When wave 1 is
+   in: the D40 batch (the test files that failed before) then one full suite on 0.15's tip, then wave 2.
+   Asked the pm (655018582, `wait:`) about a lone `chrom` contradicting the contig; default: refuse under its own code
+   `sv_extent_chrom_contradicts_variant`, in wave 4. All 25 entries carry a decision (checked 15:45).
+   Waves: 2 = RM682, RM689, RM691, RM696, RM703, RM709; 3 = RM692, RM693, RM697, RM701, RM702, RM707; 4 = RM695,
+   RM698, RM700, RM704, RM705, RM706, RM710 (+ the lone-chrom case). Briefs: the item entry (scratchpad `items/item-rmN.md`,
+   extracted from origin/0.15's ROADMAP) + `items/lead-tail.md` (files allowed, call sites included since RM686),
+   launched by `<scratchpad>/launch.sh N` after `codex-build.sh prepare 015-rmN origin/0.15` (~4.5 min, ~570 MB).
+   The scratchpad is /tmp/claude-1000/s/197542624241/scratchpad; if it is gone, re-extract the entries.
+   Its cut waits on D24 (registry integrated 0.14; creator building; lite not heard).
 3. **Lane rebuilds: decided, D41**: clinvar, strchive v2.31.0, clinvar_gkm, civic, each on the pm's written sign-off
-   (lane, label, dry-run file count, reason). `/data` has room now (349 GB free at 15:40): dry runs next, then ask.
+   (lane, label, dry-run file count, reason). **Rehearsal running** (builds for real, uploads nothing): `cache rebuild
+   --only clinvar,clinvar_gkm,civic,strchive --pin civic=2026-12-01 --pin strchive=v2.31.0 --out
+   /cache/just-dna-repro/lanes-1225 --dry-run --publish --rehearse-download`, log `rehearse.log` there. Read each lane's
+   label and file count, ask the pm per lane, then publish (`cache publish` / `--publish` from that out) on its yes.
+   mitomap_miss is stale against clinvar_2026-12-08 (derived, not in D41's four).
 4. **Kit pin v0.8.1**; v0.8.2 announced (655017271), held for the daily Claude batch 2026-12-26 04:45 CET; take it then
    with `move-to-tag.py --take`.
 5. **Tooling to file:** `file-item.py` from a linked worktree writes the reservation into the main checkout's RM_TOC;
@@ -85,6 +94,7 @@ PyPI's JSON; announce; merge main into the minor. 0.12.3 took about 1 h 40 from 
 - Done 2026-12-16 (#831, #845, #705): `.claude/file-item.py` (files an `RMn` whole), `codex-build.sh accept` detached with `accept-wait` and `probe`,
   `.claude/compare-builds.py` (what a change moves in every example's manifest and parquets).
 - #489 and #629 withdrawn 2026-12-19 as habits (D327 hand run), below. #711 is theirs.
+- **Habit (2026-12-25):** a lead-built fix runs the preamble's guard tests too (the roster count went red after 099b74a7).
 - **Habit (2026-12-25):** before a merge commit in the shared checkout, compare `git diff --cached --name-only` with the
   merged branch's file list: a merge commit takes the whole index (e3c083e9 carried correspondence's staged notes, 655004057).
 - **Habits:** never `pytest ... | tail && git push`: the pipe returns tail's exit, so a pytest that ran nothing (a
