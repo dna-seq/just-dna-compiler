@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -15,9 +15,12 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
    behaviour-change rows for RM675/686/689/690/699. The preamble's guard list now names the private-imports guard and
    the compiler invariants (431cca08). **Residuals filed on main, the pm's to
    size:** RM711 (RM689: other no-client absences), RM712 (RM703: ClinPGx direct match sorts characters), RM713 (RM691:
-   uncapped CLI lists). They reach 0.15 when main merges in. **Wave 3 building:** RM692, RM693, RM697, RM701, RM702,
-   RM707. A second full suite runs after wave 3 lands (D40 batch first, list in
-   `/tmp/claude-1000/s/966912265609/scratchpad/flaky-batch.txt`, add `test_clinvar_gkm.py`).
+   uncapped CLI lists), RM715 (RM702: `model_frequencies` ungated). They reach 0.15 when main merges in. **Wave 3:**
+   RM697 (668abeae), RM701 (43d2147a; the lead moved `_leftovers` into `enrich/leftovers.py`, the build had made an
+   import cycle), RM702 (00043af7) landed and pushed with their upgrade-note rows (RM696/RM703 rows added too,
+   8c39112f); RM692, RM693, RM707 builds ended ~17:50 UTC, to land. A second full suite runs after wave 3 lands (D40
+   batch first, list in `/tmp/claude-1000/s/966912265609/scratchpad/flaky-batch.txt`, add `test_clinvar_gkm.py`);
+   start it detached (`setsid nohup`, base v0.8.3).
    Landing: read the report and diff against the entry, run its targeted tests + guards at nice 18 `-n 4`, then
    `land-build.sh WT .worktrees/015 MSGFILE PATHS...` (new files `git add -N` first), test on 015, push 0.15.
    **Never land into `.worktrees/015` while a full suite runs there.** It has its own `.venv`.
@@ -29,14 +32,11 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
    launched by `<scratchpad>/launch.sh N` after `codex-build.sh prepare 015-rmN origin/0.15` (~4.5 min, ~570 MB).
    The scratchpad is /tmp/claude-1000/s/197542624241/scratchpad; if it is gone, re-extract the entries.
    Its cut waits on D24 (registry integrated 0.14; creator building; lite not heard).
-3. **Lane rebuilds: decided, D41**: clinvar, strchive v2.31.0, clinvar_gkm, civic, each on the pm's written sign-off
-   (lane, label, dry-run file count, reason). **Rehearsal running** (builds for real, uploads nothing): `cache rebuild
-   --only clinvar,clinvar_gkm,civic,strchive --pin civic=2026-12-01 --pin strchive=v2.31.0 --out
-   /cache/just-dna-repro/lanes-1225 --dry-run --publish --rehearse-download`, log `rehearse.log` there. Read each lane's
-   label and file count, ask the pm per lane, then publish (`cache publish` / `--publish` from that out) on its yes.
-   mitomap_miss is stale against clinvar_2026-12-08 (derived, not in D41's four).
-4. **Kit pin v0.8.1**; v0.8.2 announced (655017271), held for the daily Claude batch 2026-12-26 04:45 CET; take it then
-   with `move-to-tag.py --take`.
+3. **Lane rebuilds: decided, D41**. Rehearsals done (/cache/just-dna-repro/lanes-1225): clinvar_2026-12-21 (27 files),
+   clinvar_gkm_2026-12-20 (3), civic_01-Dec-2026 (3; pin `civic=01-Dec-2026`, the `2026-12-01` spelling 404s),
+   strchive_v2.31.0 (2). **Asked the pm for D41 sign-off** (655041916, topic `hf lanes`); on its yes publish from
+   that out, quoting the yes. Then mitomap_miss (derived from clinvar, stale) the same way.
+4. **Kit pin v0.8.3** (moved 2026-12-25 ~17:15 UTC; the session's own reload comes when idle).
 5. **Tooling to file:** `file-item.py` from a linked worktree writes the reservation into the main checkout's RM_TOC;
    duckdb uncapped by the test thread cap; `.claude/section-merge.py`'s four defects; `cut-release.py` should move the
    release-records `_UNCUT` at a minor cut; CI's docs-site job fetching the AlphaGenome proto at install time (503 twice
