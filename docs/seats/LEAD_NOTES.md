@@ -1,22 +1,22 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 20:12 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 20:40 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-25 ~20:12 UTC: unattended (the person away since ~05:00 UTC).** Scratchpad of this session:
+**State at 2026-12-25 ~20:40 UTC: unattended (the person away since ~05:00 UTC).** Scratchpad of this session:
 `/tmp/claude-1000/s/922640753850/scratchpad` (items/, launch.sh, out/rmN, msgNNN.txt, handoff.md; the flaky batch
 also in `.worktrees/015/data/interim/flaky-batch-015.txt`). **The handoff there says which wave-4 build is ready.**
 
 1. **0.14.1: published and closed.**
-2. **0.15** (origin/0.15 b71199f9, main merged in at 20:05 UTC): waves 1 to 4 whole; **wave 5 landed: RM719, RM285,
+2. **0.15** (origin/0.15 56243f7d, main merged in at 20:05 UTC): waves 1 to 4 whole; **wave 5 landed: RM719, RM285,
    RM718, RM714, RM713, RM715, RM716, RM711** (lead fixes in the landings: RM714's monthly `YYYY-MM` listing pattern,
    RM713's two residuals, RM711's `ClientAbsence` made public, RM715/RM719/RM711 INTEGRATION rows, RM285's five stale
    texts; RM720 filed for its sixth). **Building (chain5, from 20:10 UTC): RM717 and RM721** (CPIC terms by table, on
    the desk default; desk #1325 due 2026-12-28; ETA 2026-12-27 sent to the pm, 655093085). mypy fixed 9661aeb5 (**a lead-built fix runs mypy too**).
-   Then: **INTEGRATION_0_15 coverage** (builds say it lacks RM695, RM698, RM704, RM705, RM285 and the canceled RM709:
-   `cut-release.py coverage 0.15.0`, fill), a flaky batch (D40) and a full suite. **At the cut:** rebuild `mitomap`
+   **INTEGRATION_0_15 coverage done** (56243f7d, 35 of 35); re-run `cut-release.py coverage 0.15.0` after RM717/RM721.
+   Then a flaky batch (D40) and a full suite. **At the cut:** rebuild `mitomap`
    with the enricher stating 0.15.0, publish on the pm's standing yes (655082240: mitomap_2026-12-03+2026-11-03,
    5 files, only `builder_version`/`built_at` may differ from the 19:16 UTC build in lanes-1225); move **RM282, RM309,
    RM709** (canceled) to history. The cut waits on D24.
