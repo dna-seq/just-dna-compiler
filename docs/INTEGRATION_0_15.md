@@ -38,6 +38,11 @@ checks used `offline` for a missing key as well as for a run without egress.
 2026-12-24: no manifest, spec or verification field binds it. Its members are in [COMPILER.md § Error
 codes](COMPILER.md#error-codes-014-rm378).
 
+| Compiler result only (RM693) | Effect on a 0.14 caller |
+| --- | --- |
+| `not_utf8` in `VALID_ERROR_CODES` | Validation and compilation report the file and byte offset for unreadable UTF-8 in a table or `module_spec.yaml`. |
+| `csv_malformed` in `VALID_ERROR_CODES` | A CSV parser failure now has its own key in `errors_summary`. Neither code occurs in a published file. |
+
 `sv_extents.SV_CALL_REASONS` (RM688, with `widened_only` among its thirteen members) is a new closed set, so it has no
 older reader. It is not in this table: it lives in a function result only (`SvCallVerdict.reason`), and no file
 carries it.
@@ -76,6 +81,8 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 
 | Name | Package | What it answers |
 | --- | --- | --- |
+| `compiler.load.spec_csv_reader(path, *, error=None)` (RM693) | compiler | Read raw draft cells with a context manager that raises `CodedRefusal` or the supplied error type on a decoding or CSV parser failure. |
+| `drafting.draft_digest(..., error=...)` (RM693) | enricher | Choose the exception type for an unreadable projection. The default is `ValueError`. |
 | `pgs.scoring_digest_columns` (RM682) | format | The same `jdf1` pin as `scoring_digest`, from six term columns and the `pgs_id` and `source_build` columns that identify one score on one build. |
 
 | `catalog_scores.effective_terms(base_rows, override_rows)`, `EffectiveScore`, `EffectiveTerm`, `term_locus` (RM680) | format | Which terms a bound identity model sums. Replay the Catalog rows and the model's overrides, then compare the returned `effective_signature` with `BoundScore.effective_signature`. |
@@ -103,6 +110,12 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `net.stream_to_file`, every bulk builder (RM690) | A body cut mid-stream resumes at the first missing byte (`Range` with `If-Range`) when the next 206 continues the same file; otherwise the attempt starts over, and the digest covers the whole file. A 206 answering a request for the whole file is a transport fault: retried, then the lane's `*Unavailable` (it was the lane's size mismatch, read off the manifest). A failed GWAS Catalog download names `--source <release folder>`. |
 | `enrich` on a non-human module whose `resolution.csv` holds answers from another build (RM699) | The species pass asks again, without `--rederive`, when no recorded answer matches the module's build. Offline or after a decline the old row stays and the rsID stays unresolved; `strict` refuses the gap. |
 | `enrich` after a species decline (RM686) | A module with no subjects reads `fully_resolved: True (nothing needed resolving: no subjects; …)`. |
+| `ModuleManifest`, `ModuleSpecConfig` given `species_name` and an invalid `species` (RM697) | Only the `species` error is raised; `species_name requires species` is kept for an omitted or null id. A reader matching both errors sees one. |
+| `enrich` on a non-human module whose `resolution.csv` holds rows for variants no table names (RM701) | The species pass drops their machine rows and keeps their `source=manual` rows in the file alone, as the human pass does; an old key's rows go when the variant is now named under another. Both are said in the run's log. |
+| `module_species`, `species_from_fields` on a module stating no species whose compiler stamp is nonblank and cannot be ordered, `just-dna-compiler unknown` included (RM696) | The species is read from the assembly, so an unrecognized build gives `unknown`; it used to be the legacy human default. An absent or blank stamp still gives that default, and `release_version` still refuses an unreadable stamp. |
+| `enrich_clinpgx` after a direct genotype miss (RM703) | A genotype the cited deletion cannot host (at F508del, `A/G`) warns as unmatched in both modes instead of taking the deletion's evidence level; `A/ATCT` and identical single bases such as `G/G` still reach the level check. |
+| `catalog_terms.prepare_catalog_terms` called directly on a module stating a non-human taxon (RM702) | Raises `pass_species.SpeciesMismatch` before reading `pgs.csv` or a stored score, and before asking the PGS Catalog or its mirror, offline too. `enrich` declined earlier already, so its runs do not move. |
+| `key_compare.lane_compare` / the remote holder's declarations for `gwas_catalog` and `gtex_eqtl` (RM692) | Both lanes now declare their keyed columns instead of answering exact: `gwas_catalog`'s `linked_rsid` and `rs_id` as rsIDs, `gene` by the Unicode gene fold, `efo_traits` by `key_curie` per member; `gtex_eqtl`'s gene ids versionless, tissue names case-folded, site columns by the allele key. `read_gene_contexts` now meets a non-ASCII symbol it used to miss. |
 | `alphagenome check` with no usable `ALPHAGENOME_API_KEY` (RM689) | `verification.json` records `skipped="no_credential"`, not `offline` (§ 1's old-reader break). With a key set and no client (extra, bindings, a failed connect) it keeps `offline` until RM711. |
 
 ### Corrected derivations

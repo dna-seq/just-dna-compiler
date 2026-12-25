@@ -44,11 +44,13 @@ from just_dna_enricher.gwas_catalog import (
     read_associations,
     read_gene_contexts,
 )
+from just_dna_enricher.key_compare import EXACT, KEY_COMPARES, lane_compare
 from just_dna_enricher.licensing import SourceTerms, sources_path
 from just_dna_enricher.net import PacingGate
 from just_dna_enricher.upload import plan_reference_snapshot
 from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.integrity import gwas_effect_signature, sha256_file
+from just_dna_format.keys import key_curie
 from just_dna_format.snapshot import SNAPSHOT_LICENSE_FILENAME, read_release
 from typer.testing import CliRunner
 
@@ -272,6 +274,87 @@ def test_the_contexts_are_reduced_to_ensembls_reading(tmp_path: Path) -> None:
     assert [(c.rs_id, c.is_intergenic, c.is_closest_gene) for c in flank] == [("rs7772063", True, True)]
     # NCBI says rs7772063 lies near ZBTB12; the lane carries Ensembl's reading only.
     assert read_gene_contexts(lane, ["ZBTB12"]) == []
+
+
+def test_gene_contexts_fold_the_stored_symbol_and_keep_its_spelling(tmp_path: Path) -> None:
+    lane = open_gwas_catalog(_build(tmp_path))
+    assert lane is not None
+    frame = pl.read_parquet(lane.contexts)
+    symbol = frame["gene"][0]
+    padded = f"\t{symbol}\u00a0"
+    frame.with_columns(pl.col("gene").replace(symbol, padded)).write_parquet(lane.contexts)
+    expected = {(padded, row["rs_id"]) for row in frame.to_dicts() if row["gene"] == symbol}
+    assert {(c.gene, c.rs_id) for c in read_gene_contexts(lane, [symbol.lower()])} == expected
+
+
+@pytest.mark.parametrize("links", [False, True])
+def test_contexts_and_links_read_bare_rsids_once(tmp_path: Path, links: bool) -> None:
+    lane = open_gwas_catalog(_build(tmp_path))
+    assert lane is not None
+    rsid = next(r["rs_id"] for r in _asset("genomic-contexts.json") if r["gene"]["gene_name"] == "HFE")
+    read = gwas_catalog.read_association_links if links else gwas_catalog.read_rsid_contexts
+    expected = read(lane, [rsid])
+    assert expected
+    assert read(lane, [rsid[2:]]) == read(lane, [rsid.upper(), rsid[2:]]) == expected
+
+
+def test_trait_compare_reads_each_id_and_preserves_accession_case(tmp_path: Path) -> None:
+    lane = open_gwas_catalog(_build(tmp_path))
+    assert lane is not None
+    compare = lane_compare("gwas_catalog", "associations", "efo_traits")
+    rows = pl.read_parquet(lane.associations).to_dicts()
+    traits = next(row["efo_traits"] for row in rows if len(row["efo_traits"]) > 1)
+    assert compare.members(traits) == tuple(key_curie(t["efo_id"]) for t in traits)
+    assert not compare.cell_exact
+    raw = traits[-1]["efo_id"].lower().replace("_", ":")
+    expected = {
+        (r["association_id"], r["linked_rsid"])
+        for r in rows
+        if any(key_curie(t["efo_id"]) == key_curie(raw) for t in r["efo_traits"])
+    }
+    assert {
+        (r["association_id"], r["linked_rsid"]) for r in gwas_catalog.read_trait_association_links(lane, raw)
+    } == expected
+    # An alphabetic suffix belongs to the accession. Only the prefix folds.
+    cells = [traits, [{"efo_id": raw + "a"}], [{"efo_id": raw + "A"}], [], None]
+    with duckdb.connect() as con:
+        for negated, indices in [(False, [2]), (True, [1, 3, 4])]:
+            sql = (
+                "SELECT i FROM unnest(?::STRUCT(efo_id VARCHAR)[][]) WITH ORDINALITY t(cell, i) "
+                f"WHERE {compare.predicate('cell', negated=negated)} ORDER BY i"
+            )
+            assert [
+                i for (i,) in con.execute(sql, [cells, compare.parameter([raw + "a"])]).fetchall()
+            ] == indices
+
+
+@pytest.mark.parametrize(
+    ("table", "column"),
+    [
+        ("genomic-contexts", "gene"),
+        ("genomic-contexts", "rs_id"),
+        ("associations", "linked_rsid"),
+        ("associations", "efo_traits"),
+    ],
+)
+def test_gwas_query_uses_its_own_declaration(
+    tmp_path: Path, table: str, column: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lane = open_gwas_catalog(_build(tmp_path))
+    assert lane is not None
+    rsid = next(r["rs_id"] for r in _asset("genomic-contexts.json") if r["gene"]["gene_name"] == "HFE")
+    trait = next(r["efo_traits"][0]["efo_id"] for r in _asset("parquet_associations.json") if r["efo_traits"])
+    compare = lane_compare("gwas_catalog", table, column)
+    assert not compare.exact
+    monkeypatch.setitem(KEY_COMPARES["gwas_catalog"][table], column, EXACT)
+    if column == "gene":
+        assert not read_gene_contexts(lane, ["hfe"])
+    elif column == "rs_id":
+        assert not gwas_catalog.read_rsid_contexts(lane, [rsid.upper()])
+    elif column == "linked_rsid":
+        assert not gwas_catalog.read_association_links(lane, [rsid.upper()])
+    else:
+        assert not gwas_catalog.read_trait_association_links(lane, trait)
 
 
 def test_a_failed_build_leaves_the_previous_snapshot_whole(tmp_path: Path) -> None:

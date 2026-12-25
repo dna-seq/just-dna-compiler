@@ -49,6 +49,46 @@ expanding an rsID. One `resolution_off_primary` warning counts the skipped rows 
 and changes `artifact.digest` while preserving the authored `content_signature`. Allele membership
 skips the same rows, so an allele only an alt contig carried no longer passes a strict check.
 
+## 2026-12-25 — RM693: unreadable spec files name the file and the cause (a minor, for 0.15)
+
+`validate` and `compile` report `not_utf8` for a table or `module_spec.yaml` that fails to decode,
+with the first bad byte's offset from the start of the file. A CSV parser failure such as a field
+over the size limit gets `csv_malformed` and the parser's reason. Drafters give the same diagnosis
+through their own exceptions, including when `draft-gwas` reads existing rsIDs on a dry run.
+
+## 2026-12-25 — RM692: GWAS Catalog context and link lookups use the declared keys (a minor, for 0.15)
+
+A host reading `KEY_COMPARES` can now find the same GWAS Catalog contexts and links as the drafter.
+Gene symbols compare by `gene_key` on both sides, including Unicode whitespace. The rsID lookups
+accept bare numbers, and a trait matches any `efo_id` in the list by `key_curie`. The registry also
+describes GTEx's versionless Ensembl gene IDs and tissue names. Both lanes remain local.
+
+## 2026-12-25 — RM702: direct PGS Catalog preparation checks the module's species (a minor, for 0.15)
+
+`catalog_terms.prepare_catalog_terms` now raises `SpeciesMismatch` on a module stating a
+non-human taxon before reading score files or asking the PGS Catalog or its mirror.
+`enrich` already declines human sources before it calls this pass.
+
+## 2026-12-25 — RM701: species placement drops machine rows for deleted variants (a minor, for 0.15)
+
+When `enrich` writes a non-human module's `resolution.csv`, it now reports and removes machine
+placements for variants no table names. Hand placements for those variants stay in the file alone.
+If a variant changed keys, the old key's rows go, including hand placements. A lookup that could
+not be answered still leaves the current subject's recorded rows intact.
+
+## 2026-12-25 — RM697: an invalid species id no longer triggers a missing-id error (a minor, for 0.15)
+
+When a spec or manifest pairs `species_name` with a quoted taxon id such as `"9615"`, the
+reader reports only that `species` must be an integer. It reserves `species_name requires species`
+for a label whose id is omitted or null.
+
+## 2026-12-25 — RM709 canceled: a phased rule with one variant is reachable, and a test now pins it (a minor, for 0.15)
+
+The compiler tests now check the same two genotype selectors with and without `phase=trans`.
+One variant can supply the target allele on both copies of a gene. The phased rule therefore
+passes strict validation and round-trips, while the ordinary `min_count=2` rule warns and
+fails under `--strict`. Compiler behaviour is unchanged.
+
 ## 2026-12-25 — RM703: ClinPGx warns again when a genotype cannot fit the cited deletion (a minor, for 0.15)
 
 After a direct genotype miss, `enrich_clinpgx` checks the pair before using the cited deletion's

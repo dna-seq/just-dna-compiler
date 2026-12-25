@@ -39,7 +39,13 @@ from just_dna_compiler.compiler import (
 from just_dna_compiler.compiler.allele_checks import _emptied_table_errors
 from just_dna_compiler.compiler.catalog_scores import _check_scores
 from just_dna_compiler.compiler.fact_checks import _check_frequency_arithmetic
-from just_dna_compiler.compiler.load import _load_yaml, load_authored_table, load_csv_rows
+from just_dna_compiler.compiler.load import (
+    SpecError,
+    _load_yaml,
+    load_authored_table,
+    load_csv_rows,
+    load_spec,
+)
 from just_dna_compiler.compiler.manifest import (
     _check_license_gate,
     ancillary_errors,
@@ -58,6 +64,7 @@ from just_dna_compiler.compiler.variant_checks import (
     _cross_validate_variants,
 )
 from just_dna_compiler.compiler.vrs_checks import _verify_vrs_ids
+from just_dna_compiler.draft import DraftError, append_partial_rows, append_rows
 from just_dna_compiler.ladder import LadderFinding, route
 from just_dna_compiler.models import ClosureResult, CompilationResult, ValidationResult
 from just_dna_compiler.resolution import withdrawn_key_refusals
@@ -702,6 +709,58 @@ def _reach_row_rejected(tmp: Path) -> set[str]:
     return _codes(load_csv_rows(tmp / "variants.csv", VariantRow, "variants.csv")[1])
 
 
+def _reach_unreadable_table(tmp: Path, tail: bytes) -> set[str]:
+    path = _palb2(tmp) / "variants.csv"
+    path.write_bytes(path.read_bytes() + tail)
+    rows, errors, warnings = load_csv_rows(path, VariantRow, path.name)
+    assert not rows and not warnings
+    return _codes(errors)
+
+
+@pytest.mark.parametrize("name", ["module_spec.yaml", "variants.csv", "studies.csv"])
+def test_not_utf8_names_the_absolute_byte_and_refuses_the_whole_file(tmp_path: Path, name: str) -> None:
+    spec = _palb2(tmp_path)
+    path = spec / name
+    # Cross multiple decoder buffers, with multibyte text, CRLF and a truncated final character.
+    prefix = path.read_bytes() + ("# " + "ε" * 9000 + "\r\n").encode()
+    path.write_bytes(prefix + b"\xe2\x82")
+    message = f"{name} is not UTF-8 (the first byte that does not decode is at offset {len(prefix)})"
+    if name == "module_spec.yaml":
+        with pytest.raises(SpecError) as raised:
+            load_spec(path)
+        assert str(raised.value) == message
+    for result in (validate_spec(spec), compile_module(spec, tmp_path / "out")):
+        assert result.errors_summary.get("not_utf8") == 1
+        assert message in result.errors
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("header", [True, False])
+@pytest.mark.parametrize("encoding", [True, False])
+def test_drafts_refuse_unreadable_existing_cells(tmp_path: Path, header: bool, encoding: bool) -> None:
+    spec = _palb2(tmp_path)
+    path = spec / "variants.csv"
+    prefix = b"" if header else path.read_bytes()
+    data = prefix + (b"\xff" if encoding else b"x" * (csv.field_size_limit() + 1))
+    path.write_bytes(data)
+    with pytest.raises(DraftError) as partial:
+        append_partial_rows(spec, path.name, [])
+    with pytest.raises(DraftError) as complete:
+        append_rows(spec, path.name, [])
+    assert path.read_bytes() == data
+    rows, errors, _ = load_csv_rows(path, VariantRow, path.name)
+    assert not rows and _codes(errors) == ({"not_utf8"} if encoding else {"csv_malformed"})
+    assert path.name in errors[0]
+    if encoding:
+        assert f"offset {len(prefix)})" in errors[0]
+    else:
+        assert "field larger than field limit" in errors[0]
+    assert str(partial.value) == str(complete.value) == errors[0]
+    for result in (validate_spec(spec), compile_module(spec, tmp_path / "out")):
+        assert errors[0] in result.errors
+        assert result.errors_summary.get("not_utf8" if encoding else "csv_malformed") == 1
+
+
 def _reach_header_missing(tmp: Path) -> set[str]:
     tmp.mkdir()
     (tmp / "studies.csv").write_text("", encoding="utf-8")
@@ -896,6 +955,8 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
     "sidecar_two_copies": _reach_two_copies,
     "table_file_missing": lambda tmp: _codes(load_csv_rows(tmp / "absent.csv", StudyRow, "absent.csv")[1]),
     "table_header_missing": _reach_header_missing,
+    "not_utf8": lambda tmp: _reach_unreadable_table(tmp, b"\xff"),
+    "csv_malformed": lambda tmp: _reach_unreadable_table(tmp, b"x" * (csv.field_size_limit() + 1)),
     "row_extra_cells": _reach_extra_cells,
     "row_rejected": _reach_row_rejected,
     "duplicate_row_key": lambda tmp: _codes(

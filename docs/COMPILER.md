@@ -103,6 +103,14 @@ looks the name up, not the package.
   `Optional` field like `MeasureBinRow.measure_kind` receives `None` rather than its default and fails
   on *type*) and **`genome_build` is told to each row** rather than read from it. `_load_csv_rows`
   remains as an alias, so nothing that imported it breaks.
+  Since 0.15 an encoding or CSV parser failure returns no rows, even if the failure came after a valid
+  prefix. The error names the file. An encoding error gives the zero-based byte offset in the whole file.
+- **`just_dna_compiler.compiler.load.spec_csv_reader(path, *, error=None)`** (0.15, RM693) is the
+  context manager for reading raw draft cells, including placeholders that a row model would reject.
+  It yields a `csv.DictReader`. Read the header and rows inside the block. On a decoding or CSV parser
+  failure it raises `CodedRefusal` by default, or the exception type supplied as `error=` with the same
+  message. Both `append_rows` and `append_partial_rows` refuse an unreadable table with `DraftError`
+  before writing it.
 - **`load_spec_variants(spec_dir) -> (variants, errors, warnings)`** — a spec directory's
   `variants.csv`, loaded with the build the module declares **and re-stamped for it**. Three steps, not
   one: read `genome_build` out of `module_spec.yaml`, inject it into every row, then `restamp_for_build`
@@ -1960,6 +1968,10 @@ at least one recognized table".
   alleles or opposite readings of an insertion and deletion leave it null. Read the
   allele even for a homozygote when the listed row is heterozygous. One variant can
   meet this condition on both copies, so the distinct-count warning does not apply.
+  For example, the `A/G` and `G/G` rows for `rs12913832` in `hart_2013` both target
+  `G`. With `phase=trans`, a `G/G` call satisfies the rule. With `phase` blank,
+  the same two rows supply only one variant toward `min_count=2`, so both commands
+  warn with `meta_count_unreachable` and refuse under `--strict`.
 
 A scored model stating `call_floor` adds that column to `meta.parquet`. Blank cells stay
 null. Without a stated floor the ordinary schema stays unchanged. Both commands call
@@ -3207,6 +3219,7 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | Code | The finding it names | Remediation | Emission sites (file:function) |
 |---|---|---|---|
 | `spec_dir_missing` | the path given is not a directory | Point the command at the module's spec directory. | `validate.py:_validate_spec` |
+| `not_utf8` | a spec table or `module_spec.yaml` contains invalid UTF-8 | Save the named file as UTF-8. The offset locates the first undecodable byte. | `load.py:_load_yaml`, `load.py:spec_csv_reader` via `load_csv_rows` |
 | `module_spec_missing` | no module_spec.yaml in the spec directory | Add `module_spec.yaml` to the spec directory. | `load.py:_load_yaml` |
 | `module_spec_malformed` | module_spec.yaml does not parse into a mapping (bad YAML, empty, a scalar) | Rewrite `module_spec.yaml` as a YAML mapping of top-level keys (`module:`, `genome_build:` …). | `load.py:_load_yaml` |
 | `module_spec_rejected` | a module_spec.yaml field the model refuses; the sentence names the key | Correct the key the message names in `module_spec.yaml`. | `load.py:_load_yaml` |
@@ -3217,6 +3230,7 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `table_empty` | a table that is present with a header and no rows | Add rows to the table, or remove the file. | `load.py:load_authored_table`, `validate.py:_validate_spec` |
 | `sidecar_two_copies` | a sidecar present under two legal spellings; neither is preferred | Keep one copy of the sidecar and delete the other (both paths are named). | `pipeline.py:close_module`, `tables.py:_locate_sidecar` |
 | `table_file_missing` | a table the caller named is not at the path | Supply the file at the path named. | `load.py:load_csv_rows` |
+| `csv_malformed` | the CSV parser refused the header or a record | Follow the parser's reason in the message. For an oversized field, check the quoting and the field length. | `load.py:spec_csv_reader` via `load_csv_rows` |
 | `table_header_missing` | a CSV with no header row | Add the header row to the CSV. | `load.py:load_csv_rows` |
 | `row_extra_cells` | a row with more values than the header has columns | Realign the row named: it has more cells than the header has columns. | `load.py:load_csv_rows` |
 | `row_rejected` | a row the row model refused, whatever the column (a contig no build names included) | Correct the cell the message names (`line N [column]`) on that row. | `load.py:load_csv_rows` |

@@ -31,6 +31,7 @@ from just_dna_format.keys import RowKey, merge_key
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spelling import ASSEMBLIES
 
+from just_dna_enricher.enrich.leftovers import _leftovers
 from just_dna_enricher.enrich.outcome import EnrichmentError, EnrichmentResult, _subject_key
 from just_dna_enricher.enrich.releases import table_releases
 from just_dna_enricher.enrich.resolution_csv import _write_resolution_csv
@@ -364,8 +365,10 @@ def _asked(
             examples(sorted(unreachable)),
         )
 
-    # Answered replaces its subject's rows; anything not answered keeps what it had (`@rederive-never-shortens`).
-    carried = [row for key, rows in existing.items() if key not in answered for row in rows]
+    # Answered replaces its subject's rows. An unanswered subject keeps what it had
+    # (`@rederive-never-shortens`), including one outside a targeted run, but only while still authored.
+    unanswered = {_subject_key(s) for s in run.subjects} - answered
+    carried = [row for key, rows in existing.items() if key in unanswered for row in rows]
     rows = sorted([*carried, *fresh], key=lambda r: (r.variant_key, r.locus_index))
     outcome = run.result(
         SpeciesLink(species, genome_build, served.name, "asked"),
@@ -376,9 +379,15 @@ def _asked(
         mismatches=mismatches,
     )
     if write:
+        # As on the human path, a deleted variant's hand placement belongs only in the file,
+        # never in the result, the strict gate or the releases credited to this run (RM701).
+        leftovers = _leftovers(recorded_rows, run.subjects)
+        leftovers.report()
         carried_ids = {id(row) for row in carried}
         _write_resolution_csv(
-            rows,
+            sorted([*rows, *leftovers.kept], key=lambda r: (r.variant_key, r.locus_index))
+            if leftovers.kept
+            else rows,
             sidecar_path(spec_dir, "resolution.csv", error=EnrichmentError),
             before_commit=_on_commit(
                 lambda: record_table_sources(

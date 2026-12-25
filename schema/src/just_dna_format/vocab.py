@@ -1953,6 +1953,7 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
     {
         # ── spec directory and module_spec.yaml ──
         "spec_dir_missing",  # the path given is not a directory
+        "not_utf8",  # module_spec.yaml or a spec table cannot be decoded as UTF-8
         "module_spec_missing",  # no module_spec.yaml in the spec directory
         "module_spec_malformed",  # module_spec.yaml does not parse into a mapping (bad YAML, empty, a scalar)
         "module_spec_rejected",  # a module_spec.yaml field the model refuses; the sentence names the key
@@ -1964,6 +1965,7 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         "sidecar_two_copies",  # a sidecar present under two legal spellings; neither is preferred
         # ── reading a CSV ──
         "table_file_missing",  # a table the caller named is not at the path
+        "csv_malformed",  # the CSV parser refused the header or a record
         "table_header_missing",  # a CSV with no header row
         "row_extra_cells",  # a row with more values than the header has columns
         "row_rejected",  # a row the row model refused, whatever the column
