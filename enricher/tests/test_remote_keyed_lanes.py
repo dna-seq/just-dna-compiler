@@ -8,6 +8,7 @@ must equal the local reader's over the same snapshot: same keys, same rows, one 
 import ast
 import hashlib
 import json
+import re
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -29,11 +30,13 @@ from just_dna_enricher import (
     drug_labels_build,
     gene_metrics,
     key_compare,
+    locations,
     opentargets,
     remote,
     resolver,
 )
 from just_dna_enricher import lookup as lookup_module
+from just_dna_enricher.caches import LANES_BY_NAME
 from just_dna_enricher.civic_build import CIVIC_PARQUET, build_snapshot
 from just_dna_enricher.clinvar_gkm import ALLELE_FILE, VARIATION_FILE, WITNESS_PARQUET, parse_manifest
 from just_dna_enricher.clinvar_gkm_build import build_snapshot as build_witness
@@ -588,10 +591,73 @@ def test_cpic_partner_genes_names_no_partner_for_a_row_with_no_gene(tmp_path: Pa
     assert cpic.CpicSnapshotClient(root).partner_genes("CYP2C9", "warfarin") == ["VKORC1"]
 
 
+def test_every_keyed_parquet_reader_has_a_compare() -> None:
+    """Find keyed reads independently of lane_compare, including hand-written SQL and Polars scans."""
+    aliases = {
+        "resolver": "ensembl",
+        "gene_metrics": "constraint",
+        "gene_spans": "mane",
+        "civic_draft": "civic",
+        "alphagenome_check": "alphagenome_avi",
+    }
+    readers: set[str] = set()
+    for path in Path(key_compare.__file__).parent.rglob("*.py"):
+        # Builders filter their inputs too. The generic remote holder serves REMOTE_LANES below.
+        if path.stem.endswith("_build") or path.stem == "remote":
+            continue
+        source = path.read_text(encoding="utf-8")
+        if "parquet" not in source.lower():
+            continue
+        tree = ast.parse(source)
+        strings = " ".join(
+            n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+        )
+        calls = {
+            n.func.attr
+            for n in ast.walk(tree)
+            if isinstance(n, ast.Call)
+            and isinstance(n.func, ast.Attribute)
+            and not isinstance(n.func.value, ast.Constant)
+        }
+        sql = re.search(r"\bread_parquet\s*\(", strings, re.IGNORECASE) and re.search(
+            r"\b(where|join)\b", strings, re.IGNORECASE
+        )
+        equality_filter = any(
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "filter"
+            and any(isinstance(child, ast.Eq) for child in ast.walk(node))
+            for node in ast.walk(tree)
+        )
+        scan = calls & {"scan_parquet", "read_parquet"} and (
+            calls & {"is_in", "eq", "join"} or equality_filter
+        )
+        if sql or scan:
+            readers.add(aliases.get(path.stem, path.stem))
+    # AVI joins the projected site exactly after artifact_contig selects the UCSC-named file.
+    exact = {"alphagenome_avi"}
+    assert readers == set(key_compare.KEY_COMPARES) | exact
+    assert exact.isdisjoint(key_compare.KEY_COMPARES)
+    # Also catch a new lane that opens a snapshot in a way the source walk has never seen.
+    # These have no independent keyed parquet reader: whole-file loads, an index behind
+    # resolver's Ensembl lookup, or a file selected by score before it is read.
+    other = {
+        "acmg",
+        "ipd_imgt_hla",
+        "mitomap",
+        "mitomap_miss",
+        "strchive",
+        "ensembl_rsid_index",
+        "pgs",
+    }
+    assert readers == set(LANES_BY_NAME) - other
+    assert other <= set(LANES_BY_NAME)
+
+
 def test_every_keyed_reader_declares_its_tables_and_keys() -> None:
     """Local-only lookup columns also belong here, without extending the proxy's protocol."""
     tables = {lane: set(entry) for lane, entry in key_compare.KEY_COMPARES.items()}
-    assert set(tables) == set(REMOTE_LANES) | {"mane", "pubmind", "pharmvar", "dbsnp_history"}
+    assert set(REMOTE_LANES) <= set(tables)
     expected = {
         "ensembl": {"homo_sapiens": {"chrom", "start", "id"}},
         "clinvar": {
@@ -600,6 +666,15 @@ def test_every_keyed_reader_declares_its_tables_and_keys() -> None:
         },
         "constraint": {"gnomad_constraint": {"gene"}},
         "dbsnp_history": {Path(name).stem: {"rs"} for name in (HISTORY_MERGED, HISTORY_UNSUPPORTED)},
+        "gwas_catalog": {
+            Path(locations.GWAS_CATALOG_ASSOCIATIONS_FILE).stem: {"linked_rsid", "efo_traits"},
+            Path(locations.GWAS_CATALOG_CONTEXTS_FILE).stem: {"gene", "rs_id"},
+        },
+        "gtex_eqtl": {
+            Path(locations.GTEX_EQTL_SIGNIFICANT).stem: {"chrom", "start", "ref", "alt", "gene_id", "tissue"},
+            Path(locations.GTEX_EQTL_TESTED_GENES).stem: {"chrom", "gene_id", "tissue"},
+            Path(locations.GTEX_EQTL_TESTED_VARIANTS).stem: {"chrom", "start", "ref", "alt"},
+        },
         "mane": {"summary": {"symbol"}},
         "pubmind": {"pubmind": {"chrom", "start", "ref", "alt"}},
         "pharmvar": {"alleles": {"gene"}, "variants": {"gene"}},
@@ -643,7 +718,15 @@ def test_every_keyed_reader_declares_its_tables_and_keys() -> None:
         for column, compare in columns.items()
         if compare.rsid
     }
-    assert declared == set(readers) | {("dbsnp_history", table, "rs") for table in expected["dbsnp_history"]}
+    # The local readers resolve their table at query time. Their tests change one entry at a time.
+    local = {
+        (lane, table, column)
+        for lane in ("dbsnp_history", "gwas_catalog")
+        for table, columns in expected[lane].items()
+        for column in columns
+        if column in {"rs", "linked_rsid", "rs_id"}
+    }
+    assert declared == set(readers) | local
     for (lane, table, column), rsid in readers.items():
         assert REMOTE_LANES[lane].compare(table, column) is rsid
         assert rsid.cell_exact and not rsid.exact

@@ -35,11 +35,11 @@ from datetime import date
 from pathlib import Path
 
 import duckdb
-from just_dna_format.keys import KeyRsid, key_curie, key_rsid
+from just_dna_format.keys import KeyRsid, key_rsid
 from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME, SnapshotRelease
-from just_dna_format.spelling import gene_key
 from pydantic.config import JsonDict
 
+from just_dna_enricher.key_compare import lane_compare
 from just_dna_enricher.lane_io import LaneInspectionError, inspected_release, readable_file
 from just_dna_enricher.licensing import GWAS_CATALOG_TERMS
 from just_dna_enricher.locations import (
@@ -238,12 +238,25 @@ def read_associations(lane: GwasCatalogLane, rsids: Sequence[str]) -> dict[KeyRs
     return found
 
 
-#: `lower(trim(…))` is `gene_key` for the ASCII symbols HGNC assigns; the probe side goes through `gene_key` itself.
-_CONTEXTS_QUERY = (
-    f"SELECT {', '.join(f'c.{column}' for column in CONTEXT_COLUMNS)} FROM read_parquet(?) c "
-    "JOIN (SELECT unnest(?::VARCHAR[]) AS g) p ON lower(trim(c.gene)) = p.g "
-    "ORDER BY c.gene, c.rs_id, c.is_intergenic, c.is_closest_gene"
-)
+def _read_contexts(lane: GwasCatalogLane, *, column: str, values: Sequence[str]) -> list[GenomicContext]:
+    # lower(trim(gene)) suffices for ASCII HGNC symbols alone. Use the declared Unicode fold on
+    # both sides. The builder lower-cases rs-shaped rs_id cells, so only their probe needs folding.
+    compare = lane_compare(GWAS_CATALOG_LANE, lane.contexts.stem, column)
+    probe = compare.parameter(values)
+    if not probe:
+        return []
+    query = (
+        f"SELECT {', '.join(CONTEXT_COLUMNS)} FROM read_parquet(?) WHERE {compare.predicate(column)} "
+        "ORDER BY gene, rs_id, is_intergenic, is_closest_gene"
+    )
+    try:
+        with duckdb.connect() as con:
+            rows = con.execute(query, [str(lane.contexts), probe]).fetchall()
+    except duckdb.Error as exc:
+        raise GwasCatalogLaneError(
+            f"The {GWAS_CATALOG_LANE} lane's genomic contexts could not be read: {exc}"
+        ) from exc
+    return [GenomicContext(rs_id=r[0], gene=r[1], is_intergenic=r[2], is_closest_gene=r[3]) for r in rows]
 
 
 def read_gene_contexts(lane: GwasCatalogLane, genes: Sequence[str]) -> list[GenomicContext]:
@@ -252,25 +265,7 @@ def read_gene_contexts(lane: GwasCatalogLane, genes: Sequence[str]) -> list[Geno
     An rsID with no row here has no Ensembl context in the release, which says nothing about where it
     lies: the unknown arm, never "intergenic".
     """
-    probe = sorted({gene_key(gene) for gene in genes if gene.strip()})
-    if not probe:
-        return []
-    try:
-        with duckdb.connect() as con:
-            rows = con.execute(_CONTEXTS_QUERY, [str(lane.contexts), probe]).fetchall()
-    except duckdb.Error as exc:
-        raise GwasCatalogLaneError(
-            f"The {GWAS_CATALOG_LANE} lane's genomic contexts could not be read: {exc}"
-        ) from exc
-    return [GenomicContext(rs_id=r[0], gene=r[1], is_intergenic=r[2], is_closest_gene=r[3]) for r in rows]
-
-
-#: `read_rsid_contexts`' query: the builder lower-cases every rs-shaped `rs_id`, so `key_rsid` on the probe meets it.
-_RSID_CONTEXTS_QUERY = (
-    f"SELECT {', '.join(f'c.{column}' for column in CONTEXT_COLUMNS)} FROM read_parquet(?) c "
-    "JOIN (SELECT unnest(?::VARCHAR[]) AS r) p ON c.rs_id = p.r "
-    "ORDER BY c.gene, c.rs_id, c.is_intergenic, c.is_closest_gene"
-)
+    return _read_contexts(lane, column="gene", values=genes)
 
 
 def read_rsid_contexts(lane: GwasCatalogLane, rsids: Sequence[str]) -> list[GenomicContext]:
@@ -279,42 +274,30 @@ def read_rsid_contexts(lane: GwasCatalogLane, rsids: Sequence[str]) -> list[Geno
     The other direction of the same table: a drafter that drew rsIDs by trait asks which genes each
     lies in. An rsID with no row is the unknown arm, as there.
     """
-    probe = sorted({key_rsid(rsid) for rsid in rsids})
-    if not probe:
-        return []
-    try:
-        with duckdb.connect() as con:
-            rows = con.execute(_RSID_CONTEXTS_QUERY, [str(lane.contexts), probe]).fetchall()
-    except duckdb.Error as exc:
-        raise GwasCatalogLaneError(
-            f"The {GWAS_CATALOG_LANE} lane's genomic contexts could not be read: {exc}"
-        ) from exc
-    return [GenomicContext(rs_id=r[0], gene=r[1], is_intergenic=r[2], is_closest_gene=r[3]) for r in rows]
+    return _read_contexts(lane, column="rs_id", values=rsids)
 
 
 _LINK_COLUMNS = ", ".join(f"a.{column}" for column in ASSOCIATIONS_SCHEMA)
-#: Every link row of each association one asked rsID links: a semi-join on `association_id`, so an
-#: association's other SNPs, and its bare-position links (null `linked_rsid`), come with it.
-_LINKS_BY_RSID_QUERY = (
-    f"SELECT {_LINK_COLUMNS} FROM read_parquet($path) a WHERE a.association_id IN ("
-    f"SELECT l.association_id FROM read_parquet($path) l JOIN (SELECT unnest($probe::VARCHAR[]) AS rsid) p "
-    f"ON l.{LINKED_RSID_COLUMN} = p.rsid) "
-    f"ORDER BY a.association_id, a.{LINKED_RSID_COLUMN} NULLS LAST"
-)
-#: Every link row whose `efo_traits` names the probe once `:` reads as `_` and case is folded: a
-#: superset of the exact match, which `key_curie` then decides. One association's rows share their
-#: traits, so the rows of an association that matches are all of its rows.
-_LINKS_BY_TRAIT_QUERY = (
-    f"SELECT {_LINK_COLUMNS} FROM read_parquet($path) a "
-    "WHERE list_contains(list_transform(a.efo_traits, lambda x: upper(replace(x.efo_id, ':', '_'))), $probe) "
-    f"ORDER BY a.association_id, a.{LINKED_RSID_COLUMN} NULLS LAST"
-)
 
 
-def _link_rows(lane: GwasCatalogLane, query: str, probe: object) -> list[JsonDict]:
+def _link_rows(lane: GwasCatalogLane, *, column: str, values: Sequence[str]) -> list[JsonDict]:
+    compare = lane_compare(GWAS_CATALOG_LANE, lane.associations.stem, column)
+    probe = compare.parameter(values)
+    if not probe:
+        return []
+    where = compare.predicate(column)
+    if column == LINKED_RSID_COLUMN:
+        # A semi-join on association_id brings the other SNPs and bare-position links (null
+        # linked_rsid) with the match. All rows share their traits, so a trait needs no second scan.
+        where = f"association_id IN (SELECT association_id FROM links WHERE {where})"
+    query = (
+        "WITH links AS NOT MATERIALIZED (SELECT * FROM read_parquet(?)) "
+        f"SELECT {_LINK_COLUMNS} FROM links a WHERE {where} "
+        f"ORDER BY a.association_id, a.{LINKED_RSID_COLUMN} NULLS LAST"
+    )
     try:
         with duckdb.connect() as con:
-            cursor = con.execute(query, {"path": str(lane.associations), "probe": probe})
+            cursor = con.execute(query, [str(lane.associations), probe])
             names = [column[0] for column in cursor.description or ()]
             rows = cursor.fetchall()
     except duckdb.Error as exc:
@@ -332,8 +315,7 @@ def read_association_links(lane: GwasCatalogLane, rsids: Sequence[str]) -> list[
     tell a haplotype from a single-variant claim. Ordered by `association_id`, then `linked_rsid` with
     nulls last. A read failure raises `GwasCatalogLaneError`, never an empty list.
     """
-    probe = sorted({key_rsid(rsid) for rsid in rsids})
-    return _link_rows(lane, _LINKS_BY_RSID_QUERY, probe) if probe else []
+    return _link_rows(lane, column=LINKED_RSID_COLUMN, values=rsids)
 
 
 def read_trait_association_links(lane: GwasCatalogLane, trait: str) -> list[JsonDict]:
@@ -342,16 +324,4 @@ def read_trait_association_links(lane: GwasCatalogLane, trait: str) -> list[Json
     Exactly is `key_curie` equality, so `EFO_0004611` and `efo:0004611` are one id and a child term is
     another: the lane holds no hierarchy. Linked or not, in `read_association_links`' order.
     """
-    wanted = key_curie(trait)
-    rows = _link_rows(lane, _LINKS_BY_TRAIT_QUERY, str(wanted).upper().replace(":", "_"))
-    return [row for row in rows if wanted in _trait_keys(row.get("efo_traits"))]
-
-
-def _trait_keys(traits: object) -> set[str]:
-    if not isinstance(traits, list):
-        return set()
-    return {
-        key_curie(item["efo_id"])
-        for item in traits
-        if isinstance(item, dict) and isinstance(item.get("efo_id"), str)
-    }
+    return _link_rows(lane, column="efo_traits", values=[trait])

@@ -624,7 +624,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `gene_validity` | RM24: curated gene–disease assertions → `gene_validity.csv` (ClinGen expert panels, GenCC's aggregate; both CC0) | `httpx`, format |
 | `assertions` | RM25: `resolution.csv` + the ClinVar snapshot → `clinical_assertions.csv` (the call **and** the review tier) | `duckdb` via `clinvar`, format |
 | `gwas` | RM90: the GWAS Catalog REST API (v2 since RM354), or under `--offline` the `gwas_catalog` lane (RM607) → `gwas_effects.csv` (published effect sizes **with their units**). Fills no `weight` | `httpx`, `gwas_catalog`, format |
-| `gwas_catalog` | **0.14** (RM607): the `gwas_catalog` lane's reader. `open_gwas_catalog` (no lane, a lane, or `GwasCatalogLaneError` for one that cannot answer), `read_associations` by linked rsID, `read_gene_contexts` by gene; for RM608's drafter `read_rsid_contexts` by rsID and `read_association_links` / `read_trait_association_links`, every link row of the associations an rsID or a trait matches. Never fetches | `duckdb`, `locations`, `lane_io` |
+| `gwas_catalog` | **0.14** (RM607): the `gwas_catalog` lane's reader. `open_gwas_catalog` (no lane, a lane, or `GwasCatalogLaneError` for one that cannot answer), `read_associations` by linked rsID, `read_gene_contexts` by gene; for RM608's drafter `read_rsid_contexts` by rsID and `read_association_links` / `read_trait_association_links`, every link row of the associations an rsID or a trait matches. Never fetches | `duckdb`, `locations`, `lane_io`, `key_compare` |
 | `gwas_catalog_build` | **0.14** (RM607): builds the lane from the newest EBI release folder holding the experimental parquet (`discover_release`), a pinned one, or a local folder; the `gwas-catalog-build` command (`cli.pass_commands.gwas_catalog_build_`) | `httpx`, `polars`, `gwas_catalog` |
 | `gwas_sumstats` | **0.14** (RM609): each named study's harmonised summary statistics → `gwas_summary_stats.csv`, null results included. Range reads through the study's tabix index, or a capped stream; matched by GRCh38 position from `resolution.csv`; one licence row per study from its live record | `httpx`, `tenacity`, `gwas`, format |
 | `gwas_draft` | **0.14** (RM608): start a module from a gene or a trait — `variants.csv` **stubs** drawn from the `gwas_catalog` lane through `gwas_catalog`'s reader, then the `gwas` pass, offline over the same lane, for their rsIDs. Writes no effect row itself | `gwas_catalog`, `gwas`, `drafting`, compiler `draft` |
@@ -700,7 +700,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `prs_supplement_draft` | Drafts a paper’s local additive model, or a wide class (multinomial) model, from a supplementary table. | Ensembl resolver, compiler `draft` |
 | `strchive_draft` | RM165: STRchive → `repeat_alleles.csv` **partial** rows — identity only, bands left to a human | `strchive`, compiler `draft` |
 | `ensembl` | live Ensembl REST (the beta GraphQL leg was retired on 2026-11-04), tenacity | `httpx`, `tenacity` |
-| `key_compare` | **0.9** (the RM430 follow-up): how each keyed function compares a key with a cell on every route, `KeyCompare` (`fold` by `gene_key`, `separator` for a joined cell) and `EXACT`, and `KEY_COMPARES`, the one registry by lane, table and column that the keyed functions' local SQL and the remote holder both read (`lane_compare`). A leaf | format (`spelling`, `vrs`) |
+| `key_compare` | **0.9** (the RM430 follow-up): how each keyed function compares a key with a cell on every route, `KeyCompare` (`fold` by `gene_key`, `separator` for a joined cell) and `EXACT`, and `KEY_COMPARES`, the one registry by lane, table and column that the keyed functions' local SQL and the remote holder both read (`lane_compare`). A leaf | format (`keys`, `spelling`, `vrs`) |
 | `dbsnp_history_build` | `dbsnp_history_build.build_snapshot` projects dbSNP's merged and unsupported archives into two lookup tables | DuckDB, format snapshot |
 | `dbsnp_history` | `lookup_history` returns `HistoryAnswers`. It checks `currency_ids` for withdrawals, including ids already `placed`, and resolves final merge targets for Ensembl misses. `currency_history` returns the asked ids' `HistoryRecords` with the archive release. `identifiers.history_status` reads the lane's state alone. Lookup and enrichment weigh that evidence against esummary. `place_unsupported` places the archived alleles and `UNSUPPORTED_REASON` gives the reason. `dbsnp_history.logger` groups misses by cause and reports unreadable history. | DuckDB, resolver |
 | `ensembl_rsid_index_build` | **0.9** (RM431 ask 4): the Ensembl rsID index, rsID → (chrom, start) sorted by rsID, built in duckdb from the split core on disk (`build_rsid_index`), and `core_pin`, what an index pins of its core (the manifest's `release_id` and a digest of its attested `data/` files). A derived lane, local only; `resolver.lookup_loci` reads it | `duckdb`, `locations` |
@@ -3375,6 +3375,16 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     Both joins read the optional `rs` prefix without regard to case, trim surrounding space and compare
     the digits as a number against the stored `BIGINT`. A sign, decimal point or exponent makes the
     key a miss. Each row comes back under the spelling requested. The lane stays local.
+    In 0.15, `gwas_catalog` declares `genomic-contexts.gene` by `gene_key`, and
+    `genomic-contexts.rs_id` and `associations.linked_rsid` as rsIDs. For `associations.efo_traits`,
+    pass the list of records to `members`. Each distinct `efo_id` contributes one `key_curie` key,
+    in list order. The prefix folds and either separator works. The accession keeps its case.
+    The predicate matches any member and ignores the labels.
+    The `gtex_eqtl` declarations describe individual columns. On `tested_genes` and `significant`,
+    `gene_id` compares by upper-case Ensembl ID up to the first dot, and `tissue` by `key_text`
+    against the GTEx v8 names. Contigs fold, positions compare exactly and alleles compare in
+    upper case. Use `lookup_eqtl` for placement, allele orientation and the tested window.
+    Neither lane gains a remote route.
   - **Direct lookups.** `gene_metrics.lookup_snapshot` accepts alternate gene spellings and returns
     the records keyed by the snapshot's gene symbols. Ensembl and ClinVar
     `lookup_loci` accept padded rsIDs and primary contigs such as `chr11` and `chrM`. The dictionaries
@@ -9341,7 +9351,14 @@ or that names the ontology id exactly (`key_curie` equality, no hierarchy), the 
 about and the bare-position links (null `linked_rsid`) included, so a reader can tell a haplotype from
 one variant's claim. Both order by `association_id`, then `linked_rsid` with nulls last, and raise
 `GwasCatalogLaneError` on a failed read. `GWAS_CATALOG_LANE`, `ASSOCIATIONS_SCHEMA`, `LINKED_RSID_COLUMN`
-and `ANCESTRAL_GROUPS_COLUMN` name the rest. `resolve_gwas_catalog_reference` and
+and `ANCESTRAL_GROUPS_COLUMN` name the rest.
+
+Since 0.15 the two context readers and the two link readers take their probes and SQL predicates
+from `lane_compare`. A gene keeps its source spelling in the result. The rsID context and link
+readers accept `1800562` as well as `RS1800562` and `rs1800562`. For the separate per-rsID
+mapping from `read_associations`, include the `rs` prefix.
+
+`resolve_gwas_catalog_reference` and
 `default_gwas_catalog_cache_dir` locate the lane through `GWAS_CATALOG_CACHE_VAR` and
 `GWAS_CATALOG_SUBDIR`; `cache rebuild --only gwas_catalog --publish` targets
 `DEFAULT_GWAS_CATALOG_REPO_ID` (`just-dna-seq/gwas_catalog`, published since 2026-12-25); the

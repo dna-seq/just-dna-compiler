@@ -2814,6 +2814,15 @@ once the build has read its readers and found no fold there.
 
 **Meanwhile.** The registry compares this lane's rsIDs with its own rsID compare; gene keys compare exactly, as declared.
 
+**Built (2026-12-25, on the `0.15` branch).** The two GWAS Catalog context readers and two link
+readers take their predicates and probes from `KEY_COMPARES`, including the Unicode gene fold and
+each trait record's ontology ID. A walk of keyed parquet readers checks the declarations and names
+the exact AVI join. GTEx strips gene versions and folds case, so its column comparisons are declared
+too. The GTEx reader and the separate per-rsID GWAS mapping were outside the four readers changed.
+
+**Residuals** to file: use the declared linked rsID in `read_associations` so bare numbers also reach
+the per-rsID mapping. Build `lookup_eqtl`'s column comparisons from its GTEx declarations.
+
 ## RM693 — a spec table that is not UTF-8 escapes the shared table readers and the drafters as a bare `UnicodeDecodeError`
 
 **Severity** low · **Status** open — **a minor, decided: 0.15, by D39** (the pm, 2026-12-25) (S275, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** compiler (`load.load_csv_rows`, the module-spec loader, `draft.append_partial_rows`), enricher (`gwas_draft._module_rsids`, `drafting._projected_rows`), docs (COMPILER.md's error-code table, ENRICHER.md's catch table) · *related* RM378, `@specific-rejection`, `@client-exception-contract`

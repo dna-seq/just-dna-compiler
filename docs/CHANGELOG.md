@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM692: GWAS Catalog context and link lookups use the declared keys (a minor, for 0.15)
+
+A host reading `KEY_COMPARES` can now find the same GWAS Catalog contexts and links as the drafter.
+Gene symbols compare by `gene_key` on both sides, including Unicode whitespace. The rsID lookups
+accept bare numbers, and a trait matches any `efo_id` in the list by `key_curie`. The registry also
+describes GTEx's versionless Ensembl gene IDs and tissue names. Both lanes remain local.
+
 ## 2026-12-25 — RM703: ClinPGx warns again when a genotype cannot fit the cited deletion (a minor, for 0.15)
 
 After a direct genotype miss, `enrich_clinpgx` checks the pair before using the cited deletion's
