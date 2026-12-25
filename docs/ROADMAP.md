@@ -2964,6 +2964,13 @@ line that is there.
 
 **Decided (the pm, 2026-12-25):** candidate 1.
 
+**Built (2026-12-25, on the `0.15` branch).** The shared `_species_name` validator skips the
+label check when `species` failed validation. Both models still refuse a label with an omitted
+or null id and check the label's spelling and agreement with a valid id. No field, default
+or accepted input changed.
+
+**Residuals** none.
+
 ## RM698 — two 0.14 manifest additions, `ModuleManifest.gwas_summary_stats` and the fields of `GwasSummaryStats`, carry no `since` marker where their siblings do
 
 **Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (F5: the 0.14 review round, 2026-12-25, the format report's Class 5, read at `3553ff68`) · **Owner** format (`manifest.ModuleManifest`, `manifest.GwasSummaryStats`) · *related* RM609, `@a-generic-refusal-cannot-name-its-own-cause`, `@registry-completeness`
@@ -3057,6 +3064,13 @@ travel with the module.
 
 **Decided (the pm, 2026-12-25):** candidate 1.
 
+**Built (2026-12-25, on the `0.15` branch).** The species pass carries unanswered rows only for
+current subjects. At the write, `_leftovers` reports deleted variants and obsolete keys, keeping
+only deleted variants' manual rows in the file and out of the result. This applies to ordinary,
+full and targeted runs. A decline or a run with no rsID to ask about still writes nothing.
+
+**Residuals** none.
+
 ## RM702 — `catalog_terms.prepare_catalog_terms` is a public human-only function taking a spec directory with no species gate, and the registry walk cannot see it
 
 **Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S5: the 0.14 review round, 2026-12-25, the species report's C5, read at `3553ff68`) · **Owner** enricher (`catalog_terms.prepare_catalog_terms`, `pass_species.PASS_SPECIES`) · *related* RM551, RM667, RM685, `@registry-completeness`
@@ -3077,6 +3091,15 @@ caller can reach this one around the gate.
 1. **Give it `require_species` and an entry in `PASS_SPECIES`** (recommended, the reviewer's).
 
 **Decided (the pm, 2026-12-25):** candidate 1. It is a new refusal on a public function, listed under Behaviour changes.
+
+**Built (2026-12-25, on the `0.15` branch).** `prepare_catalog_terms` now calls `require_species`
+before looking for a sidecar. Its `PASS_SPECIES` entry names the PGS Catalog and covers humans only.
+The registry test follows `enrich` into its locked run to find public passes taking a spec and a client.
+A direct call on the dog example with a bound score refuses before either host sees a request.
+The function signature and the earlier decline in `enrich` are unchanged.
+
+**Residuals** RM715 (`model_frequencies` has no species gate, filed on `main`). The upgrade note's
+Behaviour changes row for the direct refusal is written (8c39112f).
 
 ## RM703 — the ClinPGx cited-deletion level fallback accepts any genotype spelling, so a genotype ClinPGx never published no longer raises the unmatched warning
 
@@ -3312,6 +3335,18 @@ authoring defect goes unflagged where the same rule without `phase` is refused.
    name moves.
 
 **Decided (the pm, 2026-12-25):** candidate 1.
+
+**Canceled (2026-12-25, the pm, 655038932): the finding's premise is refuted.** One target on both gene copies
+satisfies `in_trans` (RM28), so a phase rule with one distinct variant is reachable. Candidate 1 was tested and
+reverted; what lands on the `0.15` branch is the build's regression test and a COMPILER example pinning that reading.
+The regression test compiles the Hart example above
+and reads the counted allele from `meta_rules.parquet`. Both matches target `G`. For that one site,
+`in_trans` returns true for `G/G` and false for `A/G`, as [the phase rule](SCHEMAS.md#ordered-and-counted-rules-014)
+requires. With `phase` blank the distinct count is unreachable. Changing `elif` to `if` also refused
+the existing single-target PALB2 and Y PAR rules under `--strict`. The change was tested and
+reverted because it breaks valid 0.14 rules under Principle 3.
+
+**Residuals** none.
 
 ## RM710 — the enricher's cache resolvers export every key of the nearest `.env` into a host's process by default
 

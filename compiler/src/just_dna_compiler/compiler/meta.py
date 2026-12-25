@@ -648,6 +648,8 @@ def build_meta(
                     )
                     withheld.append("direction")
         if row.phase is not None:
+            # A single target on both gene copies satisfies in_trans, so counting
+            # distinct variant keys below would reject a reachable phase rule.
             genes: set[str | None] = set()
             targets: list[str | None] = []
             incompatible: set[str] = set()

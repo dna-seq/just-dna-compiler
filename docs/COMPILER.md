@@ -1951,6 +1951,10 @@ at least one recognized table".
   alleles or opposite readings of an insertion and deletion leave it null. Read the
   allele even for a homozygote when the listed row is heterozygous. One variant can
   meet this condition on both copies, so the distinct-count warning does not apply.
+  For example, the `A/G` and `G/G` rows for `rs12913832` in `hart_2013` both target
+  `G`. With `phase=trans`, a `G/G` call satisfies the rule. With `phase` blank,
+  the same two rows supply only one variant toward `min_count=2`, so both commands
+  warn with `meta_count_unreachable` and refuse under `--strict`.
 
 A scored model stating `call_floor` adds that column to `meta.parquet`. Blank cells stay
 null. Without a stated floor the ordinary schema stays unchanged. Both commands call
