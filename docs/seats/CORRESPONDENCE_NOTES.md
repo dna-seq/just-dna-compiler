@@ -225,6 +225,10 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0bt. **S277 answered 2026-12-25** (2486b4e0): module-creator's liaison, `LaneVerification`'s docstring; fixed on main, no
+   RM (replied 654916347, corrected after a held commit). S276's facts corrected by lite (no published module uses the two-line form),
+   Update line in the same commit. Lesson: `git commit --only` refuses during another seat's merge in this clone; wait for
+   MERGE_HEAD to clear, and name the commit in a reply only after it exists.
 0bs. **RM690-RM694 placed by the pm 2026-12-25** (7d517a5f): RM690-693 in 0.15 with candidates chosen, RM694 in 0.14 and
    built (05e68aa1). Relayed: registry 654899784, lite winternewt 654899820, lite embassy via the secretary 654899917;
    Update lines in the history. S271-S276's owed placements are all done.
