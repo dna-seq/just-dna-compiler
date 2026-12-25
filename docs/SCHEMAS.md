@@ -66,7 +66,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `keys` | The keying layer (RM543, D5, D6): the normalized key types (`KeyText`, `KeyCompared`, `KeyVocab`, `KeyRsid`, `KeyVariant`, `KeyAllele`, `KeyNumber`, `KeyInt`, `KeyBool`, `RowKey`), their normalizers (`key_text`, `key_compared`, `key_rsid`, `key_variant`, `key_allele`, `key_number`, `key_int`, `key_bool`), `cell_key` (a column's rule, read off the model; free text case- and whitespace-folded, an ontology CURIE through `key_curie`), `key_of`, `row_key`, `merge_key` (a derived table's merge identity, every cell canonical, moved here from `base`), `key_fields_of` (a model's declared `_KEY_FIELDS`, the one reader of them; a model declaring none raises `AttributeError`), `render`, and `identity_spelling` with `IDENTITY_SPELLINGS` (how `content_signature` hashes a drug in lower case, a DOI through `spelling.doi_key` and every column in `CURIE_COLUMNS` through `key_curie`). A raw value reaching `key_of` is a static type error that CI's key type gate refuses | `base`, `spelling`, `vocab` |
 | `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `keys`, `pgs`, `pgx`, `scoring`, `spec`, `vocab` |
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
-| `sv_extents` | `SvExtentRow` (`sv_extents.csv`), `StructuralCall`, `SvCallVerdict`, `sv_call_verdict`, `sv_call_matches`, `sv_calls_match` and the named default thresholds — when a sample's structural call is a row's allele (0.15, RM688) | `alleles`, `base`, `keys`, `spelling` |
+| `sv_extents` | `SvExtentRow` (`sv_extents.csv`), `StructuralCall`, `SvCallVerdict`, `sv_call_verdict`, `sv_call_matches`, `sv_any_call_matches` and the named default thresholds — when a sample's structural call is a row's allele (0.15, RM688) | `alleles`, `base`, `keys`, `spelling` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
 | `signing` | Ed25519 private-key signing (over `artifact.digest`) | `integrity`, `manifest`, `cryptography` |
 | `verification` | `verification.json` — the attestation's binding, its proof-of-work and the table's fact hash (0.6, RM45) | `integrity`, `layout`, `manifest`, `signing` |
@@ -429,7 +429,7 @@ is what makes it checkable. **When adding a field that answers a question, find 
 | `vocab.vcf_field_number` | `None` for a key the reserved tables do not carry, **and** for a bare colliding key whose two namespaces disagree |
 | `vocab.is_multi_valued_number` | `None` is not "multi-valued" — withhold, never negate |
 | `alleles.event_profile` | `None` = cannot say (no frame, a symbolic member, RM537, or a `.` missing call, RM538; a `*` is dropped first), which is not "the profile is empty"; a `None` on either side of a comparison is never "different" |
-| `sv_extents.sv_call_verdict` / `SvExtentRow.contained_counts` | `None` = cannot say: a call with no length, a type that cannot be compared (`CNV`, a breakend, `DUP` against `INS`), an overlap from 0.5 up to 0.7, or a covering call the row does not rule on. Never "absent"; several calls combine by Kleene's "or" (`sv_calls_match`) |
+| `sv_extents.sv_call_verdict` / `SvExtentRow.contained_counts` | `None` = cannot say: a call with no length, a type that cannot be compared (`CNV`, a breakend, `DUP` against `INS`), an overlap from 0.5 up to 0.7 (unless the call covers the row and the row counts that), a covering call the row does not rule on, or, where no range is stated, an answer only the call's `CIPOS`/`CIEND` reach. Never "absent"; several calls combine by Kleene's "or" (`sv_any_call_matches`) |
 | `binning.DEFAULT_MEASURE_TILING["activity_score"]` | `None` = neither dense nor gap-checked |
 | `AuthoredModel._KEY_INCLUDES_ALTS` | `None` = stamps nothing, distinguishable from `False` = stamps without `alts` |
 | `Compilation.expanded_keys` / `.expanded_rows` / `.positional_rows` / `.positional_rows_placed` | `None` = this compiler did not say; `0` = it said zero. **Do not coalesce** — it is how the eras are told apart |
@@ -599,7 +599,7 @@ person's file seldom has the start and length a paper states, so the format stat
 `StructuralCall` (`sv_type`, `start` as VCF POS, `length`, the call's own `cipos`/`ciend`, an optional
 `chrom`). It returns `(matches, reason)`: `matches` is `True`, `False` or `None`, and `reason` is one member of
 `SV_CALL_REASONS` (`SV_CALL_REASON_ANSWERS` says which answer each carries). `sv_call_matches` returns the
-answer alone, and `sv_calls_match` combines several calls by Kleene's "or": one match is enough, and an
+answer alone, and `sv_any_call_matches` combines several calls by Kleene's "or": one match is enough, and an
 unknown is never turned into a no. A row with `alts=<DEL:5>,<DUP:9>` is asked once per allele. The call's
 length is `FORMAT/LEN` first (a sample's own extent, as RM314 reads it), else `abs(INFO/SVLEN)`, else
 `END - POS`.
@@ -615,12 +615,18 @@ length is `FORMAT/LEN` first (a sample's own extent, as RM314 reads it), else `a
    on both sides, since `start` is the padding base.
 4. **`INS`.** It has no span on the reference, so: starts within `SV_INSERTION_START_DISTANCE` (500) bases and
    size similarity (shorter over longer) at least `SV_INSERTION_SIZE_SIMILARITY` (0.7).
-5. **Below 0.5, a call covering the row's whole extent** follows `contained_counts`: true, false, or
-   **unknown** when the cell is empty or there is no extent row. Any other call is false. A covering call at an
-   overlap of 0.5 to 0.7 stays unknown whatever the row says, since step 3 has already answered.
+5. **A call covering the row's whole extent** is a match at any overlap when `contained_counts` is true.
+   Below 0.5 such a call follows `contained_counts`: false, or **unknown** when the cell is empty or there is
+   no extent row. Any other call is false. From 0.5 up to 0.7 a covering call the row does not count, or does
+   not rule on, stays **unknown**: it may be the row's own event, measured loosely.
 
-The call's `cipos` and `ciend` widen its side throughout: the placement inside them closest to the row is the
-one compared. A call on another contig, when both sides name one, is false.
+**The call's own `cipos` and `ciend` never turn "could be there" into yes.** The call is first read as
+written. That answer stands when it is yes or unknown, and a no stands when the call widened inside its
+intervals (the placement closest to the row) misses too. When only the widened call matches, or only the
+widened call covers the row, the answer is **unknown** (`widened_only`). This holds for `INS` as for the
+spanning types, and for an extent row that states only `contained_counts`. A call on another contig, when
+both sides name one, is false. (PROPOSAL_0_14_PT2 § 9's addendum of 2026-12-25 made both of these changes to
+the rule as first designed.)
 
 **Which numbers were measured, and which were not.** The deletion thresholds were *measured* on 2026-12-24
 (PROPOSAL_0_14_PT2 § 9): gnomAD v4.1's called extents of seven common deletions (at LCE3B/C, GSTM1, UGT2B17,
@@ -644,7 +650,9 @@ own default part. For `DEL`/`DUP`/`INV` both ranges together replace step 3. Wit
 must fall inside it and the other part is held to step 3's thresholds by itself: a stated start leaves the
 length to size similarity (shorter over longer), a stated length leaves the place to the overlap of two
 intervals of the row's length. Where the stated ranges say no, step 5 decides as it does below an overlap
-of 0.5. An insertion's length is its own: `cipos`/`ciend` widen its start only.
+of 0.5. On a row stating a range the call's widened side is the whole rule, with no as-written first read:
+the paper's range and the call's interval meet or do not. An insertion's length is its own: `cipos`/`ciend`
+widen its start only.
 `contained_counts` is the author's call for step 5. **Refused** (by the model, so `validate` and `compile`
 refuse alike): an allele that is not symbolic, names no type of the five, or carries no length; a half-stated
 range; min above max; a range that leaves out the row's own `start` or the token's length (for a row named by

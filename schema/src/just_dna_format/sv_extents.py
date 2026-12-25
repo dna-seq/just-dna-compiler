@@ -25,7 +25,7 @@ Format tier: pydantic and the standard library only.
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import ClassVar, NamedTuple
 
@@ -45,8 +45,9 @@ from just_dna_format.spelling import ChromCell, fold_chrom
 #: 7 %); duplications and inversions take the same number unmeasured.
 SV_OVERLAP_MATCH: Fraction = Fraction(7, 10)
 
-#: From this reciprocal overlap up to `SV_OVERLAP_MATCH` the answer is unknown, never "no". Below it,
-#: only a call covering the row's whole extent can still count (`contained_counts`).
+#: From this reciprocal overlap up to `SV_OVERLAP_MATCH` the answer is unknown, never "no", unless the call
+#: covers the row's whole extent and the row counts such a call (`contained_counts`), which matches at any
+#: overlap. Below it, only a covering call can still count.
 SV_OVERLAP_UNKNOWN: Fraction = Fraction(1, 2)
 
 #: An insertion has no span on the reference, so its two starts must lie within this many bases.
@@ -58,19 +59,20 @@ SV_INSERTION_START_DISTANCE: int = 500
 SV_INSERTION_SIZE_SIMILARITY: Fraction = Fraction(7, 10)
 
 #: Why `sv_call_verdict` answered as it did. One member per arm, pairwise distinct, so a consumer can tell
-#: the three unknowns apart (`@answered-is-not-absent`). Grouped by the answer each carries.
+#: the unknowns apart (`@answered-is-not-absent`). Grouped by the answer each carries.
 SV_CALL_REASONS: frozenset[str] = frozenset(
     {
         # True
         "overlap",  # reciprocal overlap at least SV_OVERLAP_MATCH
         "within_stated_extent",  # inside every range the extent row states, the rest held to the default
         "insertion_near",  # an insertion within SV_INSERTION_START_DISTANCE and similar in size
-        "contained_counts",  # a larger call covering the row's extent, and the row says that counts
+        "contained_counts",  # a larger call covering the row's extent, the row says it counts: any overlap
         # None
         "type_undecidable",  # CNV, a breakend or an unknown type, or DUP against INS
         "no_length",  # the call states no length
         "overlap_partial",  # reciprocal overlap from SV_OVERLAP_UNKNOWN up to SV_OVERLAP_MATCH
         "contained_unstated",  # a larger call covering the row's extent, and the row does not say
+        "widened_only",  # no stated range, and only the call widened by its CIPOS/CIEND matches or covers
         # False
         "other_contig",  # the call is on another contig
         "type_differs",  # two different first-level types, none of them undecidable
@@ -89,6 +91,7 @@ SV_CALL_REASON_ANSWERS: dict[str, bool | None] = {
     "no_length": None,
     "overlap_partial": None,
     "contained_unstated": None,
+    "widened_only": None,
     "other_contig": False,
     "type_differs": False,
     "contained_not_counted": False,
@@ -271,8 +274,9 @@ class StructuralCall:
     the call's length in bases: `FORMAT/LEN` first (RM314: a sample's own extent), else `abs(INFO/SVLEN)`,
     else `END - POS`. `None` when the call states none, which makes the answer unknown, never "no".
     `cipos` and `ciend` are the record's own confidence intervals, `(low, high)` offsets around POS and
-    END, and widen the call's side of every comparison. `sv_type` is the record's `INFO/SVTYPE` or its ALT
-    token (`DEL`, `<DEL:ME>`, `BND`); only the first level is compared.
+    END. They widen the call's side against a range the extent row states; where no range is stated, an
+    answer only the widened call reaches is unknown (`widened_only`). `sv_type` is the record's
+    `INFO/SVTYPE` or its ALT token (`DEL`, `<DEL:ME>`, `BND`); only the first level is compared.
     """
 
     sv_type: str
@@ -354,12 +358,18 @@ def sv_call_verdict(
        of two intervals of the row's length). Those two readings of 0.7/0.5 were not measured.
     4. **`INS`.** Starts within 500 bases and size similarity at least 0.7 (truvari's numbers), each part
        replaced by a stated range.
-    5. **Where step 3 says no**, a call covering the row's whole extent follows `contained_counts`: true,
-       false, or unknown when unset or when there is no extent row. Any other call is false.
+    5. **A call covering the row's whole extent** is a match whenever `contained_counts` is true, at any
+       overlap. Where step 3 says no, such a call follows `contained_counts`: false, or unknown when unset
+       or when there is no extent row; any other call is false. Between 0.5 and 0.7 a covering call the
+       row does not count stays unknown, since it may be the row's own event measured loosely.
 
-    The call's `cipos`/`ciend` widen its side throughout: the best placement inside them is the one
-    compared. A `ValueError` means the inputs are not a usable row (an allele with no length, an extent
-    row for another allele), never that the call does not match.
+    The call's `cipos`/`ciend` widen its side: the placement inside them closest to the row is the one
+    compared. Against a stated range that is the whole rule, the paper's range and the call's interval
+    meet or do not. Where no range is stated (no extent row, or one stating only `contained_counts`), the
+    call is first read as written: a yes stands, and so does an unknown; a no stands only if the widened
+    call misses too, and is otherwise unknown (`widened_only`), since "could be there" is not "is there"
+    (PROPOSAL_0_14_PT2 § 9, the 2026-12-25 addendum). A `ValueError` means the inputs are not a usable row
+    (an allele with no length, an extent row for another allele), never that the call does not match.
     """
     row_type, row_length = _usable_allele(allele)
     if extent is not None and key_allele("allele", extent.allele) != key_allele("allele", allele):
@@ -373,7 +383,22 @@ def sv_call_verdict(
         return SvCallVerdict(False, "type_differs")
     if call.length is None or abs(call.length) == 0:
         return SvCallVerdict(None, "no_length")
-    length = abs(call.length)
+    widened = _placed_verdict(start, row_type, row_length, call, extent)
+    if extent is not None and (extent.start_min is not None or extent.length_min is not None):
+        return widened
+    as_written = _placed_verdict(
+        start, row_type, row_length, replace(call, cipos=(0, 0), ciend=(0, 0)), extent
+    )
+    if as_written.matches is not False or widened.matches is False:
+        return as_written
+    return SvCallVerdict(None, "widened_only")
+
+
+def _placed_verdict(
+    start: int, row_type: str, row_length: int, call: StructuralCall, extent: SvExtentRow | None
+) -> SvCallVerdict:
+    """Steps 3 to 5 for a call whose type agrees and whose length is known, its intervals taken as given."""
+    length = abs(call.length) if call.length is not None else 0
     (pos_low, pos_high), (end_low, end_high) = call.cipos, call.ciend
     call_starts = (call.start + pos_low, call.start + pos_high)
     # A spanning call's length is END - POS, so its two intervals widen it; an insertion's is its SVLEN, which
@@ -435,17 +460,18 @@ def sv_call_verdict(
         spanning = default
         span_reason = {True: "overlap", None: "overlap_partial", False: "apart"}[spanning]
 
-    if spanning is not False:
-        return SvCallVerdict(spanning, span_reason)
-    # Step 5 decides only where step 3 says no (an overlap below 0.5, or a stated range the call misses): a
-    # covering call at an overlap of 0.5 to 0.7 stays unknown, as PROPOSAL_0_14_PT2 § 9 states.
-    if not (first_low <= row_first and last_high >= row_last):
-        return SvCallVerdict(False, span_reason)
+    if spanning is True:
+        return SvCallVerdict(True, span_reason)
+    # Step 5: a covering call the row counts is a match at any overlap (the § 9 addendum); one the row does not
+    # count, or does not rule on, decides only where step 3 says no, since between 0.5 and 0.7 it may be the
+    # row's own event measured loosely.
+    covers = first_low <= row_first and last_high >= row_last
     counts = extent.contained_counts if extent is not None else None
-    cover_reason = {True: "contained_counts", None: "contained_unstated", False: "contained_not_counted"}[
-        counts
-    ]
-    return SvCallVerdict(counts, cover_reason)
+    if covers and counts is True:
+        return SvCallVerdict(True, "contained_counts")
+    if spanning is None or not covers:
+        return SvCallVerdict(spanning, span_reason)
+    return SvCallVerdict(counts, "contained_not_counted" if counts is False else "contained_unstated")
 
 
 def sv_call_matches(
@@ -460,7 +486,7 @@ def sv_call_matches(
     return sv_call_verdict(start, allele, call, extent, chrom=chrom).matches
 
 
-def sv_calls_match(
+def sv_any_call_matches(
     start: int,
     allele: str,
     calls: Iterable[StructuralCall],

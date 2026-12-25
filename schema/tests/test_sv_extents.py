@@ -6,6 +6,7 @@ calls are a sample's, built around it: each is placed so its reciprocal overlap 
 side of a threshold, and the expected answer is computed from the thresholds rather than typed.
 """
 
+from dataclasses import replace
 from fractions import Fraction
 
 import pytest
@@ -18,9 +19,9 @@ from just_dna_format.sv_extents import (
     SV_OVERLAP_UNKNOWN,
     StructuralCall,
     SvExtentRow,
+    sv_any_call_matches,
     sv_call_matches,
     sv_call_verdict,
-    sv_calls_match,
 )
 from pydantic import ValidationError
 
@@ -108,13 +109,50 @@ def test_another_contig_is_false() -> None:
     )
 
 
-def test_the_calls_own_confidence_intervals_widen_its_side() -> None:
-    """Shifted so far that the point overlap is below 0.5, but CIPOS/CIEND reach back to the row."""
+def test_the_calls_own_confidence_intervals_never_turn_could_be_there_into_yes() -> None:
+    """With no stated range the call is read as written first (the § 9 addendum): a yes stands, a no stands
+    only when the widened call misses too, and an answer only CIPOS/CIEND reach is unknown."""
+    as_written = _deletion(_START + 10, _LENGTH, cipos=(-50, 50), ciend=(-50, 50))
+    assert sv_call_verdict(_START, _ALLELE, as_written) == (True, "overlap")
+    # Shifted so far that the point overlap is below 0.5, but CIPOS/CIEND reach back to the row.
     shift = _LENGTH // 2 + 100
-    point = _deletion(_START + shift, _LENGTH)
-    assert sv_call_matches(_START, _ALLELE, point) is False
+    assert sv_call_matches(_START, _ALLELE, _deletion(_START + shift, _LENGTH)) is False
     widened = _deletion(_START + shift, _LENGTH, cipos=(-shift, 0), ciend=(-shift, 0))
-    assert sv_call_verdict(_START, _ALLELE, widened) == (True, "overlap")
+    assert sv_call_verdict(_START, _ALLELE, widened) == (None, "widened_only")
+    # An extent row stating only contained_counts states no range: the same widened call stays unknown.
+    assert sv_call_verdict(_START, _ALLELE, widened, _extent(contained_counts=False)) == (
+        None,
+        "widened_only",
+    )
+    short_reach = _deletion(_START + shift, _LENGTH, cipos=(-50, 50), ciend=(-50, 50))
+    assert sv_call_verdict(_START, _ALLELE, short_reach) == (False, "apart")
+
+
+def test_a_call_covering_the_row_only_when_widened_is_unknown() -> None:
+    """As written it starts 100 bases into the row; only its CIPOS reaches back over the row's first base."""
+    call = _deletion(_START + 100, 3000, cipos=(-200, 0))
+    assert sv_call_verdict(_START, _ALLELE, replace(call, cipos=(0, 0)), _extent(contained_counts=True)) == (
+        False,
+        "apart",
+    )
+    assert sv_call_verdict(_START, _ALLELE, call, _extent(contained_counts=True)) == (None, "widened_only")
+    # A cover the row does not count is no whether or not the widened call covers: both reads agree.
+    assert sv_call_verdict(_START, _ALLELE, call, _extent(contained_counts=False)) == (False, "apart")
+
+
+def test_an_insertion_near_only_through_its_cipos_is_unknown() -> None:
+    far = StructuralCall("INS", _START + SV_INSERTION_START_DISTANCE + 100, 300)
+    assert sv_call_verdict(_START, "<INS:300>", far) == (False, "apart")
+    reaching = replace(far, cipos=(-200, 0))
+    assert sv_call_verdict(_START, "<INS:300>", reaching) == (None, "widened_only")
+
+
+def test_against_a_stated_range_the_widened_call_is_the_rule() -> None:
+    """A stated range keeps § 9's rule: the paper's range and the call's interval meet or do not."""
+    shift = _LENGTH // 2 + 100
+    widened = _deletion(_START + shift, _LENGTH, cipos=(-shift, 0), ciend=(-shift, 0))
+    stated = _extent(start_min=_START - 10, start_max=_START + 10, length_min=900, length_max=950)
+    assert sv_call_verdict(_START, _ALLELE, widened, stated) == (True, "within_stated_extent")
 
 
 # ── a larger call covering the row's whole extent follows contained_counts ───────────────────────
@@ -189,15 +227,32 @@ def test_a_stated_start_leaves_only_the_length_to_the_default() -> None:
     assert sv_call_verdict(_START, _ALLELE, _deletion(_START + 401, _LENGTH), starts) == (False, "apart")
 
 
-def test_a_covering_call_inside_the_unknown_band_stays_unknown() -> None:
-    """Step 5 decides only where step 3 says no (§ 9): a covering call at an overlap of about 0.6 is unknown
-    even when the row counts covering calls."""
-    covering = _deletion(_START - 300, _LENGTH + 600)
-    assert SV_OVERLAP_UNKNOWN <= _same_start_overlap(_LENGTH + 600) < SV_OVERLAP_MATCH
-    assert sv_call_verdict(_START, _ALLELE, covering, _extent(contained_counts=True)) == (
-        None,
-        "overlap_partial",
-    )
+def _covering(share: float) -> StructuralCall:
+    """A call around the row's whole extent, centred on it, whose reciprocal overlap is about `share`."""
+    length = round(_LENGTH / share)
+    return _deletion(_START - (length - _LENGTH) // 2, length)
+
+
+@pytest.mark.parametrize(
+    ("counts", "expected"),
+    [
+        (True, [(True, "contained_counts"), (True, "contained_counts"), (True, "overlap")]),
+        (False, [(False, "contained_not_counted"), (None, "overlap_partial"), (True, "overlap")]),
+        (None, [(None, "contained_unstated"), (None, "overlap_partial"), (True, "overlap")]),
+    ],
+    ids=["counts", "not_counted", "unset"],
+)
+def test_a_covering_call_the_row_counts_matches_at_any_overlap(
+    counts: bool | None, expected: list[tuple[bool | None, str]]
+) -> None:
+    """The § 9 addendum: one covering call at overlaps of 0.4, 0.6 and 0.75 under each value of
+    `contained_counts`. A counted cover is a match from 0.5 up to 0.7 too; an uncounted or unruled one stays
+    unknown there, since it may be the row's own event measured loosely."""
+    calls = [_covering(share) for share in (0.4, 0.6, 0.75)]
+    overlaps = [Fraction(_LENGTH, call.length or 0) for call in calls]
+    assert overlaps[0] < SV_OVERLAP_UNKNOWN <= overlaps[1] < SV_OVERLAP_MATCH <= overlaps[2]
+    extent = _extent(contained_counts=counts) if counts is not None else None
+    assert [sv_call_verdict(_START, _ALLELE, call, extent) for call in calls] == expected
 
 
 # ── insertions: truvari's numbers ────────────────────────────────────────────────────────────────
@@ -222,10 +277,10 @@ def test_an_insertion_is_matched_by_distance_and_size_similarity() -> None:
 
 def test_several_calls_combine_by_kleene_or() -> None:
     match, unknown, miss = _deletion(_START, _LENGTH), _deletion(_START, None), _deletion(_START, 100)
-    assert sv_calls_match(_START, _ALLELE, [miss, unknown, match]) is True
-    assert sv_calls_match(_START, _ALLELE, [miss, unknown]) is None
-    assert sv_calls_match(_START, _ALLELE, [miss]) is False
-    assert sv_calls_match(_START, _ALLELE, []) is False
+    assert sv_any_call_matches(_START, _ALLELE, [miss, unknown, match]) is True
+    assert sv_any_call_matches(_START, _ALLELE, [miss, unknown]) is None
+    assert sv_any_call_matches(_START, _ALLELE, [miss]) is False
+    assert sv_any_call_matches(_START, _ALLELE, []) is False
 
 
 # ── the inputs a verdict refuses rather than answers ─────────────────────────────────────────────

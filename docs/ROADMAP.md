@@ -4919,18 +4919,19 @@ separate file per sample, read on their side.
 `(rsid, chrom, start, allele)` through `keys`, registered in `_AUTHORED_NON_KIND_MODELS` and the compiler's
 `AUTHORED_NON_KIND_TABLES`) and the rule as one pure function, `sv_call_verdict(start, allele, call, extent=None, *,
 chrom=None) -> SvCallVerdict` (`matches: bool | None`, `reason` in the closed `SV_CALL_REASONS`), with
-`sv_call_matches` (the answer alone) and `sv_calls_match` (Kleene "or" over several calls). The thresholds are named
+`sv_call_matches` (the answer alone) and `sv_any_call_matches` (Kleene "or" over several calls). The thresholds are named
 constants (`SV_OVERLAP_MATCH` 0.7 and `SV_OVERLAP_UNKNOWN` 0.5, measured for deletions; `SV_INSERTION_START_DISTANCE`
 500 and `SV_INSERTION_SIZE_SIMILARITY` 0.7, truvari's and unmeasured). The model refuses § 9's four refusals, so
 `validate` and `compile` refuse alike; `compiler.sv_extent_checks` holds an rsID-named row's start range against the
 described variant row and warns `sv_extent_describes_nothing` (a new warning code) for § 9's one warning, over the
 resolved rows in both commands. `sv_extents.parquet` carries the authored cells verbatim plus the described row's
-`variant_key`/`variant_chrom`/`variant_start`; reverse and the recompile reproduce both digests. Step 5 decides only
-where step 3 says no, as § 9 states, so a covering call at an overlap of 0.5 to 0.7 stays unknown even when the row
-counts it. Two choices § 9 leaves open, made here: with one stated range on a `DEL`/`DUP`/`INV` row, the other
+`variant_key`/`variant_chrom`/`variant_start`; reverse and the recompile reproduce both digests. The pm's § 9
+addendum (2026-12-25) is applied: a covering call the row counts is a match at any overlap, 0.5 to 0.7 included, and
+where no range is stated an answer only the call's `CIPOS`/`CIEND` reach is unknown (`widened_only`, a new reason).
+Two choices § 9 leaves open, made here: with one stated range on a `DEL`/`DUP`/`INV` row, the other
 part is held to the overlap thresholds by itself (the length as size similarity, the place as the overlap of two
-row-length intervals); the call's `CIPOS`/`CIEND` widen its side by taking the placement inside them closest to the
-row, and never an insertion's length. The compiler also refuses two extent rows that describe one variant row's allele (one named by
+row-length intervals); against a stated range the call's `CIPOS`/`CIEND` widen its side by taking the placement inside
+them closest to the row, and never an insertion's length. The compiler also refuses two extent rows that describe one variant row's allele (one named by
 rsID, one by position), which the key alone cannot see.
 Docs: SCHEMAS.md § *When a sample's structural call is the row's allele*, TABLES.md, COMPILER.md, CONSUMING.md.
 

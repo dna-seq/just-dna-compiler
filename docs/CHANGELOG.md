@@ -49,11 +49,12 @@ length, and `contained_counts` (does a larger call covering it count). It compil
 the authored cells for `reverse` and adds the described row's `variant_key`, `variant_chrom` and `variant_start`. A new
 pure function in the format package, `just_dna_format.sv_extents.sv_call_verdict(start, allele, call, extent=None, *,
 chrom=None)`, answers whether one sample call is that allele: true, false or unknown, with a reason; `sv_call_matches`
-returns the answer alone and `sv_calls_match` combines several calls by Kleene's "or". The default for deletions is
+returns the answer alone and `sv_any_call_matches` combines several calls by Kleene's "or". The default for deletions is
 reciprocal overlap: 0.7 matches, 0.5 to 0.7 is unknown (measured on 1,802 published extents, where truvari's defaults
 accepted 7 % and 0.7 accepted 65 %). Duplications and inversions take the same numbers unmeasured; insertions take
-truvari's (500 bases, size similarity 0.7), not measured here. A call with no length, a `CNV` or breakend call, or `DUP`
-against `INS` is unknown. The model refuses a non-symbolic or lengthless allele, a half-stated or inverted range, a
+truvari's (500 bases, size similarity 0.7), not measured here. A covering call the row counts (`contained_counts`) is a
+match at any overlap. A call with no length, a `CNV` or breakend call, or `DUP` against `INS` is unknown, and so, with no
+stated range, is an answer only the call's `CIPOS`/`CIEND` reach. The model refuses a non-symbolic or lengthless allele, a half-stated or inverted range, a
 range leaving out the row's own value, and a row stating nothing beyond its key, in `validate` as in `compile`. A new
 warning code, `sv_extent_describes_nothing`, flags an extent no `variants.csv` row carries. A module without the table
 keeps both digests.
