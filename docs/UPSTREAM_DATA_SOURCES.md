@@ -58,31 +58,41 @@ house algebra: an unknown is never written as a no).
   **2026-12-08** (`build_date` 2026-12-10 14:08Z, line `v1/1.3` still current; published 2026-11-29). `mitomap`'s
   dump unchanged since 2026-12-06 (still behind, sent 12-08). Open Targets' API still 26.09. Ensembl 116, gnomAD
   4.1.2, MANE 1.5, IPD-IMGT/HLA v3.66.0-alpha, dbSNP 157 unchanged. `dbsnp_history` gets a row (it was missing).
+- **Re-measured 2026-12-25 ~03:40Z** (the weekly bump; the 2026-12-20 catch-up bump skipped it), every source and
+  published column live. The built column is **unchecked** tonight: `/data` is saturated (the sysadmin, 654869187) and
+  nothing reads there that need not; it is as on 2026-12-15 below. Moved at the source: `clinvar` (weekly
+  `clinvar_20261221`, the monthly's `Last-Modified` 2026-12-23 04:31Z; published `clinvar_2026-12-08`, so **two
+  weeklies behind**); `strchive` **v2.31.0** (2026-12-23 23:07Z; published still v2.29.1, so two releases behind);
+  `clinvar_gkm` **2026-12-20** (`ClinVarGkmClient.current_release`; published 2026-11-29). `civic` still serves
+  `01-Dec-2026` (200); the hub's `release.json` was rewritten 2026-12-20 20:57Z but still names `01-Nov-2026`.
+  `mitomap`'s dump unchanged since 2026-12-06 (still behind). Open Targets' API still 26.09 (FTP 26.12). Ensembl 116,
+  gnomAD 4.1.2, MANE 1.5, IPD-IMGT/HLA v3.66.0-alpha, dbSNP 157 unchanged. Sent to the lead. 0.14's new lanes
+  (`gtex_eqtl`, published `gtex_v8` 2026-12-24, and the GWAS lanes) join this table when 0.14 reaches `main`.
 - **Next:** weekly, with the dependency bump; earlier when a lane's builder or a source announces a release.
 
-## The table (2026-11-07, re-measured weekly; last 2026-12-15)
+## The table (2026-11-07, re-measured weekly; last 2026-12-25, its built column as of 2026-12-15)
 
 | Lane | Available (source) | Built (this machine) | Published (HF) | Behind? |
 | --- | --- | --- | --- | --- |
 | `ensembl` | Ensembl **116** (REST `/info/data`; FTP tops at `release-116`) | `ensembl-variation-2026_07_13-vep116.0` | `ensembl-variation-2026_07_13-vep116.0` (`ensembl_variations_split`, `manifest.json`; that repo has no `release.json`) | no |
 | `ensembl_rsid_index` | derived from `ensembl` (RM431) | absent here (built only when named: `cache rebuild --only ensembl_rsid_index`) | none (no repo) | follows its parent |
 | `dbsnp_history` | dbSNP **build 157** (`snp/latest_release/release_notes.txt`, 2025-01-15; `snp/archive/` tops at `b157/`) | `dbsnp_157` | `dbsnp_157` | no |
-| `clinvar` | weekly **`clinvar_20261208.vcf.gz`** (read 2026-12-15; the monthly's `Last-Modified` 2026-12-09 15:53Z) | `clinvar_2026-11-29` (this machine; nothing pulled onto /data until the disk moves) | `clinvar_2026-12-08` (built 2026-12-10 22:29Z off this disk, desk #698) | no (published current) |
+| `clinvar` | weekly **`clinvar_20261221.vcf.gz`** (read 2026-12-25; the monthly's `Last-Modified` 2026-12-23 04:31Z) | `clinvar_2026-11-29` (as of 2026-12-15; nothing pulled onto /data until the disk moves) | `clinvar_2026-12-08` (built 2026-12-10 22:29Z, desk #698) | **yes**: two weeklies behind; sent to the lead 2026-12-25 |
 | `constraint` | gnomAD **v4.1.2** (`release/4.1.2/constraint/` exists; so does 4.1.1) | `gnomad_v4.1.2_constraint` (`/data/just-dna-cache/gnomad_constraint/`, pulled 2026-11-09 by the lead, RM420) | `gnomad_v4.1.2_constraint` (published 2026-11-08, builder 0.8.2, 19,511 genes) | no (RM410 moved the builder's default to 4.1.2, `constraint_build.py:61`) |
 | `clinpgx` | unchecked: the archive's `Last-Modified` reads 2025-07-05, older than the label we built, so that header is not the release date | `clinpgx_2026-08-05` | `clinpgx_2026-08-05` | unchecked |
 | `cpic` | unchecked: the label is a hash of the API's answer, so only a rebuild says whether it moved | `cpic_snapshot_b0ffd4c6f010` | `cpic_snapshot_b0ffd4c6f010` | unchecked |
 | `drug_labels` | unchecked (ClinPGx, as above) | `clinpgx_drug_labels_2026-08-05` | `clinpgx_drug_labels_2026-08-05` | unchecked |
 | `pharmvar` | unchecked: personal API key, and the label is a hash | `pharmvar_snapshot_56d4125c2ce4` | none (no repo: the lane is unpublishable) | unchecked |
 | `pubmind` | `hg38_pubmind_db.txt.gz` modified 2026-08-24 | `pubmind_ca224ebf5ef3` (a hash) | none (no repo) | unchecked: a hash label cannot be compared with a date |
-| `civic` | **`01-Dec-2026`** (its VariantSummaries answer 200 to `curl` on 2026-12-15, after 403 on 12-01 and 12-08) | `civic_01-Nov-2026` (pulled 2026-11-08) | `civic_01-Nov-2026` (published 2026-11-07) | **yes**: one monthly behind; sent to the lead 2026-12-15 |
-| `strchive` | **v2.30.0** (GitHub release `dashnowlab/STRchive`, 2026-12-08 23:34Z) | `strchive_v2.29.1` | `strchive_v2.29.1` (built 2026-12-01 03:00Z) | **yes**: one release behind; sent to the lead 2026-12-15 |
+| `civic` | **`01-Dec-2026`** (200 to `curl` on 2026-12-15 and 2026-12-25) | `civic_01-Nov-2026` (re-pulled 2026-12-23) | `civic_01-Nov-2026` (`release.json` rewritten 2026-12-20 20:57Z, label unchanged) | **yes**: one monthly behind; sent 2026-12-15, again 2026-12-25 |
+| `strchive` | **v2.31.0** (GitHub release `dashnowlab/STRchive`, 2026-12-23 23:07Z; v2.30.0 2026-12-08) | `strchive_v2.29.1` | `strchive_v2.29.1` (built 2026-12-01 03:00Z) | **yes**: two releases behind; sent 2026-12-15, again 2026-12-25 |
 | `mitomap` | `mitomap.dump.sql.gz` modified **2026-12-06 06:02Z** (read 2026-12-15, unchanged since 12-08; was 2026-11-25, 2026-11-18, 2026-11-17, 2026-11-11, 2026-11-06) | `mitomap_2026-11-24+2026-11-03` | `mitomap_2026-11-24+2026-11-03` (built 2026-11-28 02:21Z, uploaded after desk #495) | **by `Last-Modified`, yes** since 2026-12-06 (sent to the lead 12-08); whether its tables moved only a rebuild says |
 | `mitomap_miss` | derived from `mitomap` and `clinvar` | no label (`release.json` carries counts only) | none (no repo) | follows its parents |
 | `mane` | **v1.5** (`release_1.5/` is the newest directory) | `mane_grch38_v1.5` | none (no repo) | no |
 | `acmg` | unchecked: the list is a journal supplement, with no index to poll | SF **v3.3** (DOI 10.1016/j.gim.2025.101454) | none (no repo) | unchecked |
 | `opentargets` | **26.12** on the EBI FTP (directory 2026-12-02 16:01, its tables 2026-12-02 14:22), but the platform API still answers `dataVersion` 26.09 (2026-12-08): staged, not yet announced | `opentargets_26.09` | `opentargets_26.09` (published 2026-11-04, readable since 2026-11-07) | **not yet**: behind once the platform serves 26.12; told to the lead as a rebuild to plan |
 | `alphagenome_avi` | unchecked: no release index found yet | absent here | `2026-08-27` | unchecked |
-| `clinvar_gkm` | Parquet set from weekly **2026-12-08** (`v1/1.3`, `build_date` 2026-12-10 14:08Z, dataset `clinvar_2026_12_08_v2_7_3`; the line still `current`) | `clinvar_gkm_2026-11-29` | `clinvar_gkm_2026-11-29` (published 2026-12-04, S178) | **yes**: one weekly behind; sent to the lead 2026-12-15 |
+| `clinvar_gkm` | Parquet set **2026-12-20** (`ClinVarGkmClient.current_release` on `v1/1.3`, read 2026-12-25) | `clinvar_gkm_2026-11-29` | `clinvar_gkm_2026-11-29` (published 2026-12-04, S178) | **yes**: three weeklies behind; sent 2026-12-15, again 2026-12-25 |
 | `ipd_imgt_hla` | **v3.66.0-alpha** (GitHub release `ANHIG/IMGTHLA`, 2026-10-14; v3.65.0-alpha 2026-08-26) | absent here | none (no repo: the curators ask hosts not to mirror, CC BY-ND) | unchecked: nothing built to compare |
 
 ## What the table says
