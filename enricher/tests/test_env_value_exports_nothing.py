@@ -24,6 +24,7 @@ import just_dna_enricher
 import pytest
 from just_dna_enricher import net
 from just_dna_enricher.locations import env_value, missing_credential_reason
+from just_dna_enricher.verification import examples
 
 _FILE = {
     "NCBI_API_KEY": "ncbi-from-dotenv",
@@ -125,19 +126,36 @@ def test_the_retry_floor_rereads_an_exported_value_after_memoizing_the_file(
     assert net.RETRY_ATTEMPTS_ENV in os.environ and os.environ[net.RETRY_ATTEMPTS_ENV] == "9"
 
 
-def test_only_the_cache_resolvers_export_the_dotenv() -> None:
-    """An AST walk: `load_env()` is called in `locations` and nowhere else in the tier.
-
-    `load_env` exports the whole file, and a cache resolver is the one caller documented to do that
-    (with `load_dotenv_file=False` to decline). A credential reader that calls it again is S124 back.
-    """
+def test_no_library_path_exports_the_dotenv() -> None:
+    """Only the public opt-in loader may call load_dotenv. No library caller may invoke either."""
     package = Path(just_dna_enricher.__file__).parent
-    callers = set()
+    callers: list[str] = []
     for path in sorted(package.rglob("*.py")):
+        relative = path.relative_to(package)
+        if relative.parts[0] == "cli":
+            continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
+        aliases = {
+            alias.asname: alias.name
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom)
+            for alias in node.names
+            if alias.asname and alias.name in {"load_env", "load_dotenv"}
+        }
+        allowed = {
+            call
+            for function in tree.body
+            if relative == Path("locations.py")
+            and isinstance(function, ast.FunctionDef)
+            and function.name == "load_env"
+            for call in ast.walk(function)
+            if isinstance(call, ast.Call)
+        }
         for node in ast.walk(tree):
-            if isinstance(node, ast.Call):
-                name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
-                if name == "load_env":
-                    callers.add(path.relative_to(package).as_posix())
-    assert callers == {"locations.py"}
+            if not isinstance(node, ast.Call):
+                continue
+            name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+            name = aliases.get(name, name)
+            if name == "load_env" or (name == "load_dotenv" and node not in allowed):
+                callers.append(f"{relative}:{node.lineno} {name}")
+    assert not callers, f"{len(callers)} exporting calls in the library: {examples(callers)}"

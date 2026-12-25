@@ -2343,7 +2343,7 @@ rebuild where a reader looks, and `cache prepare` leaves it as it is, *unavailab
 `none`, `stale: …`), never `present`. A core on disk that cannot be pinned (no manifest, a file of unstated
 sha256) is stale too, since no index is read beside it; a core that is gone is no moved parent, and the
 index stays `present`. The reader logs the same reason when it refuses an index. Before, both called a
-refused index present. A named lane is judged before any unnamed lane of the call loads `.env`. `looked_in` says which directory the verdict is about (the path given in `locations`, else
+refused index present. A named lane is judged before any unnamed lane of the call reads `.env`. `looked_in` says which directory the verdict is about (the path given in `locations`, else
 the lane's `env_var` if set, else the default), `release` is what the snapshot names, and
 `release_unreadable` is the present-and-unreadable `release.json` — a provenance failure, not a data
 failure.
@@ -2364,10 +2364,9 @@ Pull and prepare report a failed local inspection before treating the target as 
 **A host that configures lane paths itself passes them (S154, RM443):** `lane_status(lanes=None,
 locations={name: path_or_None})`. A named lane is resolved with that path and `load_dotenv_file=False`
 and reports it as `looked_in`; `None` is the lane's own ladder (its variable if exported, else the
-default) read without loading `.env`, so a call naming every lane writes nothing into `os.environ`.
-Unnamed lanes read as before. Named lanes are read first, so none of them sees a variable an unnamed
-lane's `.env` load exported in the same call, in any order of `lanes`; what the process exported
-earlier, an earlier load included, is still read. A key naming no lane raises `ValueError` before
+default) read without consulting `.env`. Unnamed lanes also consult the nearest `.env`. Neither
+lookup writes to `os.environ`. Named lanes are judged first so a named child's staleness check
+cannot inherit an unnamed parent's path from the file. A key naming no lane raises `ValueError` before
 anything is read. A URL in `locations` raises `ValueError`. Use the `RemoteSnapshots` holder to
 read a remote lane and inspect the route on its answer.
 
@@ -2617,28 +2616,29 @@ other ❓ until WGLab answered (RM320).
 **One base, so a single just-dna-lite deployment's cache serves all of them.** Each subdir sits under
 `$JUST_DNA_PIPELINES_CACHE_DIR`, or platformdirs' user cache for `just-dna-pipelines`
 (`~/.cache/just-dna-pipelines` on Linux) when that is unset. Precedence per cache is **explicit argument
-→ its own `$JUST_DNA_*_CACHE` → the base**, and a `.env` beside the working directory is loaded
-automatically (`locations.load_env`, walking up from CWD). Every resolver returns `None` rather than
-guessing when nothing is there.
+→ its own `$JUST_DNA_*_CACHE` → the base**. Every resolver returns `None` when it finds no usable
+snapshot.
 
-**That load writes into `os.environ`, and it is a library path rather than a CLI one — pass
-`load_dotenv_file=False` if that is not wanted.** `load_dotenv` sets every variable the file holds, not
-only the cache ones, so a process that merely asks where the ClinVar cache is inherits whatever
-credentials sit in the nearest `.env` above its working directory. `override=False` means a variable
-already **present** is kept — which reads as the safe direction and has one sharp edge: *deleting* a
-variable is what lets the file supply it, so a test isolating itself with `del os.environ[...]` (or
-`monkeypatch.delenv`) is un-isolated by the next resolve. Set it empty instead; that is the same rule
-the enricher's own tests follow. Every resolver and every `default_*_cache_dir` takes
-`load_dotenv_file`, and since 0.6.3 passing `False` really does reach the load —
-before that it reached none of the six, because the default directory is computed as an *argument* and
-loaded the file on its own way in (S39). **The credential paths export nothing since RM301 (S124).**
-Every client, the PharmVar guard, the AlphaGenome key, the HuggingFace token and the retry floor read
-their one variable through `locations.env_value`: the process environment first, then the nearest
-`.env`, with `load_env`'s precedence and without writing into `os.environ`. So constructing a client no
-longer hands its host the rest of the file. Only the cache resolvers above still export, and they take
-the switch. **RM102** carried the whole question and closed on 2026-08-21 as a decision not to act. It
-was reopened as RM301 when a host's own configuration record turned out to be the boundary its
-trigger named.
+**Cache lookups leave the host's environment alone (0.15, RM710).** Each resolver reads its lane
+variable and each `default_*_cache_dir` reads the base through `locations.env_value`. For each setting
+the process environment wins, even when the value is empty. An empty lane variable falls through
+to the base. An empty base selects platformdirs. Only an absent variable allows a value from the
+nearest `.env`, found by walking up from the working directory. Lookups stop at the first file,
+even if it omits the setting. Pass `load_dotenv_file=False` to skip that search for both settings.
+Cache lookups also respect `PYTHON_DOTENV_DISABLED`.
+
+Before 0.15 even a library call to locate a cache exported every unset key in that file. This could
+restore a credential a test had just removed or leave the next call using a previous checkout's
+paths. Hosts that relied on those exports can call `locations.load_env(override=False)` explicitly.
+It still exports the whole file and keeps existing process values by default. For a path built
+with `${ROOT}`, if the file defines `ROOT` before the path and the shell defines it too,
+`env_value` expands the file's definition. The old loader expanded the shell's. Export the final
+cache path directly to avoid that ambiguity.
+
+Credential readers have used `locations.env_value` since RM301 (S124). This includes the PharmVar
+guard, the AlphaGenome key, the HuggingFace token and the retry floor. RM102 closed on 2026-08-21
+and reopened as RM301 when a host's own configuration record showed why exporting unrelated
+settings mattered.
 
 Inside a cache the layout is fixed, because **four parties have to agree on it** — builder writes,
 publisher uploads, provisioner fetches, reader queries — and every past disagreement was silent:
@@ -2730,8 +2730,8 @@ Four things worth knowing before you run it on a server:
 - **Set `HF_TOKEN`.** Anonymous traffic shares a per-IP pool (500 API / 3,000 resolver calls per 5-minute
   window); a free token roughly doubles it. The usual symptom of not having one is an `ensure_*` that
   looks hung — the client is sleeping on a 429, not stuck. A `.env` beside the working directory is
-  enough: both provisioners and the publisher call `load_env()` before `get_token()`, which otherwise
-  reads only the real environment and `~/.cache/huggingface/token`.
+  enough. Provisioners and the publisher read `HF_TOKEN` through `env_value` before falling back to
+  `get_token()`, which reads the real environment and `~/.cache/huggingface/token`.
 - **`--use` is required for the gated pair, and it is not ceremony.** ClinPGx and CPIC forbid sale, and
   under a data-usage policy the terms are accepted when the data is **taken** — so downloading is the
   act being gated. `unstated` skips them with a reason, `commercial` refuses, `non-commercial`
@@ -4038,27 +4038,24 @@ every lap (`@a-set-that-silences-is-narrower-than-one-that-raises`, taken the ot
   ladder, written once: it was copied per snapshot and the copies had already drifted (ClinVar's silently
   lacked the bare-`.parquet` case its constraint sibling had). `accept_bare_file=True` is the one
   difference, and only the single-file constraint snapshot wants it. `_cache_dir(subdir)` reads
-  `$JUST_DNA_PIPELINES_CACHE_DIR` **at call time**, not at import, so a `.env` loaded by `load_env` can
-  still change the answer — **and since 0.5.2 it calls `load_env()` itself**, which is the fix for a
-  family of "the cache is right there" reports. `_resolve_parquet_cache` loads the environment inside
-  itself, but each `resolve_*_reference` passes `default_*_cache_dir()` as an *argument*, evaluated
+  `$JUST_DNA_PIPELINES_CACHE_DIR` **at call time**. Since 0.5.2 it consults the file itself, through
+  `env_value` since 0.15. This fixes a family of "the cache is right there" reports.
+  `_resolve_parquet_cache` used to load the environment inside itself, but each `resolve_*_reference` passes `default_*_cache_dir()` as an *argument*, evaluated
   before the call: with the base set only in `.env`, the **first** resolve in a process computed its
   default from platformdirs and returned `None`, and every later one was correct. That asymmetry
   produced three separate bug reports — `cache pull` writing into `~/.cache` while `cache status`
   looked in the configured directory and called the snapshot absent moments after a successful pull,
   `draft-panel --offline` refusing with *"no ClinVar snapshot found"* for a snapshot `cache status`
-  reported present, and a test module whose first skip-guard silently skipped. One load, six resolvers,
-  both CLI paths; `override=False`, so a real environment variable still wins.
+  reported present, and a test module whose first skip-guard silently skipped. Reading the base in
+  one place fixed both CLI paths and all the resolvers. An exported base still wins.
 
   **The same argument-position evaluation made `load_dotenv_file=False` a knob that did nothing, in all
   six resolvers, until 0.6.3 (S39).** The load above was unconditional, so it ran before the resolver
   had looked at its own flag — and a caller passing `False` still had the whole `.env` written into
-  `os.environ`. The flag is now threaded through `_cache_dir` and the six `default_*_cache_dir`
-  helpers rather than the load being removed: the unconditional load is the repair described above, and
-  the `True` path is byte-identical. `test_locations.py` pins both directions **and** walks the two
-  families asserting each takes the parameter, so a seventh snapshot's resolver cannot quietly reopen
-  it. Same shape as the watcher's `${BRANCH:-main}`: a knob's disabling value is its own case and needs
-  its own probe, not a reading.
+  `os.environ`. The flag reaches `_cache_dir` through every `default_*_cache_dir` helper.
+  `test_locations.py` walks both families to check the parameter. `test_cache_lanes.py` checks
+  every registered lane with the file enabled and disabled, including a second lookup after
+  a successful read. Neither lookup exports anything.
 - **`locations.read_release(reference)`** — `just_dna_format.snapshot.read_release` since 0.8 (RM303): a
   snapshot's `release.json` as a `SnapshotRelease`, or `None` when it is absent or unreadable (it was a
   dict until 0.8; a caller reading `.get("dataset")` now reads `.dataset`, or `snapshot.release_label`). Written by every builder and, until 0.5.2, read by nothing but `cache status`;

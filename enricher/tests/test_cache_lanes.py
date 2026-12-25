@@ -1012,17 +1012,9 @@ def test_a_builder_that_writes_nothing_is_a_failure_not_a_crash(
 # ── the override variable (S89, RM184) ──────────────────────────────────────────────────────────
 
 
-def test_every_lane_names_the_variable_its_own_resolver_reads(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ipd_files: Path
-) -> None:
-    """`env_var` is a claim about behaviour — *this variable steers this lane* — so it is pinned on
-    behaviour, not on a string comparison: point the variable at a directory shaped to satisfy every
-    resolver's presence test, and the lane must resolve there and nowhere else.
-
-    The base is moved somewhere empty first, so a lane that ignored its own variable and fell through
-    to `<base>/<subdir>` would answer `None` rather than pass by accident.
-    """
-    monkeypatch.setenv(locations.CACHE_BASE_VAR, str(tmp_path / "empty-base"))
+@pytest.fixture
+def lane_payload(tmp_path: Path, ipd_files: Path) -> Path:
+    """One directory satisfying every registered resolver's presence test."""
     probe = tmp_path / "probe"
     (probe / "data").mkdir(parents=True)
     for name in (
@@ -1041,6 +1033,21 @@ def test_every_lane_names_the_variable_its_own_resolver_reads(
     (probe / locations.ACMG_SNAPSHOT_FILENAME).touch()
     ipd_imgt_hla_build.build_snapshot(probe, source=ipd_files / locations.IPD_ALLELE_FILES[0])
     (probe / locations.STRCHIVE_CATALOGUE_FILENAME).touch()
+    return probe
+
+
+def test_every_lane_names_the_variable_its_own_resolver_reads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lane_payload: Path
+) -> None:
+    """`env_var` is a claim about behaviour — *this variable steers this lane* — so it is pinned on
+    behaviour, not on a string comparison: point the variable at a directory shaped to satisfy every
+    resolver's presence test, and the lane must resolve there and nowhere else.
+
+    The base is moved somewhere empty first, so a lane that ignored its own variable and fell through
+    to `<base>/<subdir>` would answer `None` rather than pass by accident.
+    """
+    monkeypatch.setenv(locations.CACHE_BASE_VAR, str(tmp_path / "empty-base"))
+    probe = lane_payload
     for lane in CACHE_LANES:
         monkeypatch.delenv(lane.env_var, raising=False)
     for lane in CACHE_LANES:
@@ -1206,10 +1213,11 @@ def _plant_snapshot(directory: Path, dataset: str) -> Path:
 
 
 def _isolated_dotenv(tmp_path: Path, monkeypatch, lines: dict[str, str]) -> Path:
-    """A `.env` in a fresh working directory, so `load_env` finds this one and no developer's.
+    """A `.env` in a fresh working directory, so `env_value` finds this one and no developer's.
 
-    `load_dotenv` writes `os.environ` behind monkeypatch's back, so every name the file sets is first
-    set and then deleted through monkeypatch: its teardown then removes whatever the load wrote.
+    Guard against a regression to `load_env` (RM710). `load_dotenv` writes `os.environ` behind
+    monkeypatch's back, so every name the file sets is first set and then deleted through
+    monkeypatch. Its teardown then removes whatever the load wrote.
     """
     cwd = tmp_path / "cwd"
     cwd.mkdir()
@@ -1219,6 +1227,41 @@ def _isolated_dotenv(tmp_path: Path, monkeypatch, lines: dict[str, str]) -> Path
         monkeypatch.delenv(name)
     monkeypatch.chdir(cwd)
     return cwd
+
+
+def test_cache_lookups_read_only_the_nearest_file_without_exporting_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lane_payload: Path
+) -> None:
+    """A lane override and the base live outside the worktree. Neither may leak across calls."""
+    base = tmp_path / "empty-base"
+    lines = {lane.env_var: str(lane_payload) for lane in CACHE_LANES}
+    lines[locations.CACHE_BASE_VAR] = str(base)
+    lines["RM710_HOST_SETTING"] = "unrelated"
+    worktree = _isolated_dotenv(tmp_path, monkeypatch, lines) / "worktree"
+    worktree.mkdir()
+    monkeypatch.chdir(worktree)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "empty-platform-cache"))
+
+    for lane in CACHE_LANES:
+        assert lane.default_dir() == base / lane.subdir
+        assert not any(name in os.environ for name in lines), lane.name
+        assert lane.resolve() == lane_payload, lane.name
+        assert not any(name in os.environ for name in lines), lane.name
+        assert lane.resolve(load_dotenv_file=False) is None, lane.name
+        assert lane.default_dir(load_dotenv_file=False) != base / lane.subdir
+        monkeypatch.setenv(lane.env_var, "")
+        assert lane.resolve() is None, lane.name
+        monkeypatch.delenv(lane.env_var)
+
+    monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "yes")
+    for lane in CACHE_LANES:
+        assert lane.default_dir() == lane.default_dir(load_dotenv_file=False)
+        assert lane.resolve() is None, lane.name
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
+
+    # A closer file shadows the old one even for a key the new file omits.
+    (worktree / ".env").write_text(f"{locations.CACHE_BASE_VAR}={base}\n", encoding="utf-8")
+    assert all(lane.resolve() is None for lane in CACHE_LANES)
 
 
 def test_lane_status_without_locations_answers_as_it_did(
@@ -1262,6 +1305,7 @@ def test_lane_status_without_locations_answers_as_it_did(
             expected.append(LaneStatus(lane, "absent", no_ambient_caches / lane.subdir))
     assert lane_status() == expected
     assert lane_status(None, None) == lane_status(locations={}) == expected
+    assert os.getenv(from_dotenv.env_var) is None
 
 
 def test_a_hand_built_lane_without_locations_is_read_as_before(tmp_path: Path, monkeypatch) -> None:
@@ -1349,7 +1393,7 @@ def test_a_lane_named_with_none_climbs_its_default_ladder(
 def test_a_status_call_naming_every_lane_writes_nothing_into_the_environment(
     tmp_path: Path, monkeypatch, no_ambient_caches: Path
 ) -> None:
-    """The second effect S154 named: a bare resolve exports the whole nearest `.env` (RM301's
+    """The second effect S154 named: a bare resolve used to export the whole nearest `.env` (RM301's
     `load_env`). A host that names its lanes configures nothing through the environment, so the call
     must not write it, for a lane given a path or given `None` alike."""
     named_none = LANES_BY_NAME["cpic"]
@@ -1369,8 +1413,8 @@ def test_a_status_call_naming_every_lane_writes_nothing_into_the_environment(
 def test_a_lane_named_with_none_does_not_read_what_another_lanes_resolve_loaded(
     named_first: bool, tmp_path: Path, monkeypatch, no_ambient_caches: Path
 ) -> None:
-    """The order trap. A lane not named still loads `.env` as it always did; a lane named with `None`
-    reads the process environment without loading it. Walked one at a time, the named lane after an
+    """The order trap. An unnamed lane consults `.env` while a lane named with `None`
+    reads only the process environment. Before RM710, walked one at a time, the named lane after an
     unnamed one would read a variable that lane's load had just exported, and before it would not:
     one lane's answer would depend on registry order. Each order runs in a fresh process state."""
     unnamed, named = LANES_BY_NAME["clinvar"], LANES_BY_NAME["cpic"]

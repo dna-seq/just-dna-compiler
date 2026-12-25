@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM710: cache lookups leave the host's environment alone (a minor, for 0.15)
+
+The enricher still finds cache paths in the nearest `.env`, including one above a worktree.
+Resolving a cache or asking for its default directory no longer exports that file's keys into
+`os.environ`. An exported cache setting still wins, even when empty. Hosts that relied on the
+side effect can call `locations.load_env()` explicitly. For paths containing `${ROOT}`, a definition
+earlier in the file now takes precedence over a shell definition of `ROOT` during expansion.
+
 ## 2026-12-25 — RM705: local GTEx builds date the notice and snapshot publishers require pinned licences (a minor, for 0.15)
 
 `gtex-eqtl build --source DIR` fills the acknowledgement from the UTC build date before hashing
