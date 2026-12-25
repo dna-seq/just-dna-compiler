@@ -4,6 +4,23 @@ The seat's working state, a section per part, rewritten to the present before ea
 `just-dna-compiler/liaison` until 2026-12-16, when `just-dna-compiler/triage` merged into it (the kit's D318, the person's
 word in this session the same night).
 
+## Present state (rewritten 2026-12-26 ~00:35 UTC, before a reset)
+
+- **Inbox empty; ledger current** (220 sections). Last answered: S279 (registry's six 0.15-preview questions → RM727,
+  RM728, both placed in 0.15 holding its cut, relayed), S280 (module-creator, polars 1.x `explode` warning; fixed on main
+  baa9e3db for the next patch, no RM).
+- **Releases:** 0.14.0, 0.14.1, 0.14.2 published 2026-12-25; every subscriber told (agent-chat, and lite's correspondence
+  plus longevity-loci through desk-winternewt/secretary, the genie embassy). just-prs told RM681 shipped in 0.14.2.
+- **Forge:** desk #1322 answered 1 and taken; replies posted on #53 (closed), #55, #61 (closed), #63. Still open and cited:
+  #54 (RM497 parked), #55 (RM653 parts 1, 3 → 0.16), #60/#62 (RM648, 0.16), #63 (RM683 part 2 → 0.16), #64 (RM687, 0.15).
+  Each reporter is owed a D35 desk draft at the release that carries their item.
+- **0.15 preview** sent at 11806eca (0by). **D24** (the pm 655133902): registry through; module-creator counts once its 6
+  open 0.14 rows close (its 14 registry-0.44 rows do not hold us); lite counts once 0.14 is on its main. Relay each
+  word to the pm. Owed at 0.15's publish: the diff `git log 11806eca..v0.15.0`, each reporter told (RM710 lite S278;
+  RM689-RM693 S271-S275; RM687 S269; RM727/RM728 S279), D35 desk drafts for #64.
+- **Desk #925** (longevity-loci as subscriber) waits on the person; default applied, update posted 2026-12-25.
+- **Next weekly bump:** Friday 2027-01-01.
+
 ## Triage part
 
 Opened 2026-12-16. Triage's checklist is the section "Handover to just-dna-compiler/correspondence" of
