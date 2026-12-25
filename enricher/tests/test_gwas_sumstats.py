@@ -432,6 +432,38 @@ def test_other_alleles_and_absence_are_reported_apart(tmp_path: Path) -> None:
     assert not (spec / "gwas_summary_stats.csv").exists()
 
 
+def test_a_resolution_row_no_table_names_is_not_asked_about(tmp_path: Path) -> None:
+    """RM572's rule (`module_resolution_rows`): a kept hand placement of a variant no table names is no
+    locus of the module. SLCO1B1 rs4149056 is in the study's cut and in no table of the APOE example, so
+    a pass that asked about every row would write it."""
+    spec = _spec(tmp_path)
+    line = _expected("GCST90448601_cut.tsv", ("12", "21178615"))["12", "21178615"]
+    path = spec / "resolution.csv"
+    with path.open(newline="") as stream:
+        header = next(csv.reader(stream))
+    with path.open("a", newline="") as stream:
+        csv.DictWriter(stream, header).writerow(
+            dict.fromkeys(header, "")
+            | {
+                "variant_key": line["rsid"],
+                "rsid": line["rsid"],
+                "chrom": "12",
+                "start": "21178615",
+                "ref": line["other_allele"],
+                "alts": line["effect_allele"],
+                "genome_build": "GRCh38",
+                "locus_index": "0",
+                "source": "manual",
+                "status": "resolved",
+            }
+        )
+    host = _Host({_SSF: _record(_SSF)}, {_SSF: _ssf_files()})
+    result = enrich_gwas_summary_stats(spec, [_SSF], client=_client(host))
+    assert {r.variant_key for r in result.rows} == {"rs429358", "rs7412"}
+    outcomes = [*result.found, *result.other_alleles, *result.not_in_study, *result.unplaced]
+    assert not [entry for entry in outcomes if line["rsid"] in entry]
+
+
 def test_the_legacy_layout_reads_the_harmonised_columns(tmp_path: Path) -> None:
     spec = _spec(tmp_path, "hfe_hemochromatosis")
     host = _Host({_LEGACY: _record(_LEGACY)}, {_LEGACY: _legacy_files()})
