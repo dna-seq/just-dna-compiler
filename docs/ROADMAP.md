@@ -3262,6 +3262,15 @@ Candidates (the reviewer left the choice to the lead; it turns on D31, so the si
 
 **Decided (the pm, 2026-12-25):** **refuse, without inferring the species.** When the build is a known non-human assembly and `species` is not stated, a human-only pass refuses and names the line to add. It asks for the species and never sets it, so `SpeciesDecline` keeps its meaning and `enrich` asks nothing new. RM667's reason holds here too: the rows would be wrong, and a warning beside wrong rows is not enough. D31 reads a module **compiled** before 0.14 as human, and no published one is on such a build (664 versions measured). Listed under Behaviour changes. This replaces 0.14's warning.
 
+**Built (2026-12-25, on the `0.15` branch).** Human-only passes now refuse an omitted or null
+`species` on a known non-human assembly before reading tables. The refusal names the source and
+the species line to add. The assembly supplies no `SpeciesDecline`, so `enrich` stops without
+asking Ensembl. The early CLI checks use the same gate. Stated taxa, species-neutral passes,
+compiler validation and the reading of older artifacts are unchanged.
+
+**Residuals**: none. The two doc rows the build named (the upgrade note's Behaviour changes row and
+ENRICHER.md's `SpeciesMismatch` exception row) were written by the lead in the same landing.
+
 ## RM707 — the compiler still reads a GRCh38 locus on an alt, patch or decoy contig from `resolution.csv` as a placement, so a stale pre-RM400 row copies a variant onto a contig no build names
 
 **Severity** medium · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round: C1's other half, a corrected derivation; 0.14 ships the narrow repair) (C1's second step: the 0.14 review round, 2026-12-25, the compiler report's C1, read at `3553ff68`) · **Owner** compiler (`resolution.usable_loci`, the one-to-many expansion), docs (the next upgrade note's corrected derivations) · *related* RM400, RM666, `@resolution-reversible`, `@unreachable-not-absent`, `@warning-text-is-api`

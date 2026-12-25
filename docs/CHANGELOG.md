@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM706: human-only passes refuse a known non-human build with no stated species (a minor, for 0.15)
+
+On a dog module with `genome_build: ROS_Cfam_1.0` and no `species`, `gene-metrics` used to warn
+and could still write human gnomAD scores. Human-only passes now stop and name the line to add,
+`species: 9615` in this case. An explicit null counts as missing. The refusal leaves the spec
+untouched and carries no `SpeciesDecline`. Even `enrich` stops before asking Ensembl. The compiler
+still accepts the same specs.
+
 ## 2026-12-25 — RM695: GWAS summary statistics distinguish insertions from mirrored deletions (a minor, for 0.15)
 
 `gwas-summary-stats` now matches an indel only when the study's other and effect alleles match
