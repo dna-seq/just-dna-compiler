@@ -2229,8 +2229,7 @@ derived table forces the decision. The comments beside `OVERRIDABLE_TABLES` move
 that every derived CSV has exactly one overlay decision and that both validation and compilation
 show the reason. No table gained an override, and unknown names keep the existing refusal.
 
-**Residuals** to file: Correct the pre-existing `VALID_ERROR_CODES` count in the `SCHEMAS.md`
-vocabulary roster (66 stated, 67 present on the 0.15 branch).
+**Residuals** none (the `VALID_ERROR_CODES` count the build found stale was corrected on 0.15 in b1636590).
 
 ## RM680 — a consumer scoring a bound model must replay its overrides by hand: the effective terms are built only by the compiler's private `_effective_terms`
 
