@@ -41,6 +41,16 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM705: local GTEx builds date the notice and snapshot publishers require pinned licences (a minor, for 0.15)
+
+`gtex-eqtl build --source DIR` fills the acknowledgement from the UTC build date before hashing
+`LICENSE.txt`. Snapshot planning, rehearsal and publication refuse a missing licence file when
+`release.json` sets `license_sha256`. The GWAS Catalog fixture now documents its bulk release,
+REST records, constructed ancestry stage and terms. `cache rebuild --source gwas_catalog=DIR` and
+`gtex_eqtl=DIR` take the release folder their builders read, checked before the run starts. A live
+probe shows the GWAS Catalog API answers a merged rsID only by its literal links, as the offline
+reader does, so that reader is unchanged.
+
 ## 2026-12-25 — RM704: `draft-gwas --include-flank` leaves the gene empty on flank stubs (a minor, for 0.15)
 
 For a variant drawn because the queried gene is the closest, the run's notes still name that

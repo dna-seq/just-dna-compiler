@@ -4533,6 +4533,12 @@ Each needs a write token (`hf auth login` or `HF_TOKEN`) — a missing one raise
 `huggingface_hub` is a core dependency, imported at module level. Every refusal is a `PublishRefused`
 (RM368, below); the token is the one failure outside that family.
 
+**A pinned licence travels with the snapshot** (0.15, RM705). When `release.json` sets
+`license_sha256`, `plan_reference_snapshot` raises `SnapshotNotPublishable` if the plan cannot
+include a readable `LICENSE.txt`. Rehearsal and publication use the same check before contacting
+the repo. The check requires the file without rehashing it. A snapshot with no pin can still
+publish without a licence file.
+
 **A partial build refuses** (0.9, RM412). `plan_reference_snapshot` refuses, as `SnapshotNotPublishable`, a
 snapshot whose `release.json` records a dataset with `parts_read` below `parts_total`: an `opentargets build
 --parts N` test build, whose absent rows may sit in parts nobody read. The message names each short dataset with
@@ -5648,8 +5654,9 @@ both call `gtex_eqtl_build.build_snapshot(out_dir, source=None)`; `--out` defaul
 `data/repro/gtex_eqtl`. Without `--source` it streams the tar (1.56 GB) and the list (53 MB) from
 `storage.googleapis.com/adult-gtex` through `net.stream_to_file`, records both URLs and digests, and
 writes the access date into the acknowledgement. With `--source DIR` holding both files it records the
-digests, withholds the URLs and leaves `MM/DD/YY` in `LICENSE.txt` for the operator to fill, because
-the build cannot know when the copy was fetched. `GtexEqtlError` covers inconsistent data,
+digests and withholds the URLs. Since 0.15 the local build dates the acknowledgement in `LICENSE.txt`
+from the UTC `built_at` timestamp before pinning the notice. The original download date is unknown.
+`GtexEqtlError` covers inconsistent data,
 `GtexEqtlUnavailable` a failed download and `GtexEqtlRetired` an HTTP 410. Its `--publish` route
 targets `DEFAULT_GTEX_EQTL_REPO_ID`; the lane is published there (release `gtex_v8`, signed off by the pm on
 2026-12-24), and `cache pull --only gtex_eqtl` runs `download.ensure_gtex_eqtl_snapshot`.
@@ -9351,8 +9358,9 @@ name all three. A folder whose `experimental/parquet/` answers 404 is skipped; a
 other way refuses the build rather than falling back to an older release. `--release YYYY-MM-DD` (or
 `cache rebuild --pin gwas_catalog=…`) is checked against the folder's listing before any download, and
 `--source` takes a local `…/YYYY/MM/DD/` folder holding the three files at their published paths
-(`cache rebuild --source gwas_catalog=…`, which takes a file, names that folder's
-`gwas-catalog-ancestry.tsv`). Each
+(`cache rebuild --source gwas_catalog=…` takes that folder too since 0.15, RM705, or that folder's
+`gwas-catalog-ancestry.tsv`; `gtex_eqtl=…` takes its folder the same way, and every other lane one
+file, each checked before the run starts). Each
 download goes through `gwas_catalog_build.download_gwas_catalog_file` and can resume within that call.
 If it fails, the error names `--source <release folder>` for a local copy of the release.
 `GwasCatalogBuildError` is every failure to find, fetch or read a release, its subclass
@@ -9376,6 +9384,8 @@ The lane holds, under `data/` (`locations.GWAS_CATALOG_ASSOCIATIONS_FILE`,
   `or_per_copy_num` is stored as its shortest decimal (`0.43`, never `0.4300000071525574`). The rsID
   index is `_links.snp` because v2's `rs_id=` matches the linked SNP: association 19317440 names
   `rs1800562-?` and links rs1408272, and both routes list it under rs1408272 only, its allele withheld.
+  This example does not establish how REST handles a dbSNP merge. Offline lookup uses the linked
+  rsID alone, so a miss says nothing about associations linked only to a successor in `resolution.csv`.
 - `genomic-contexts.parquet`: Ensembl's rows only, reduced to `gwas_catalog.CONTEXT_COLUMNS`
   (`rs_id`, `gene`, `is_intergenic`, `is_closest_gene`). `mapped_genes` is a bare list, so "inside
   APOE" and "between APOC1 and APOE" look the same there; `is_intergenic` false is the variant inside

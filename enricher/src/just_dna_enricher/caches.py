@@ -492,6 +492,11 @@ class CacheLane:
     #: Keys in `TERMS_BY_SOURCE` for the lane, including notices without a named licence.
     #: Ensembl groups refine the core's terms through `snapshot_group_terms`.
     licence_sources: tuple[str, ...] = ()
+    #: Whether `cache rebuild --source` hands this lane's builder a folder rather than one file (RM705): a
+    #: builder reading several inputs at their published paths (a GWAS Catalog release folder, GTEx's
+    #: archive beside its MAF table) takes the folder that holds them. The CLI checks the path against this
+    #: before the run, so a folder offered to a one-file lane is refused before anything downloads.
+    source_is_folder: bool = False
     #: Why the lane has no registered licence sources. Stated iff `licence_sources` is empty.
     no_licence_sources_reason: str | None = None
     no_builder_reason: str | None = None
@@ -1481,6 +1486,7 @@ CACHE_LANES: list[CacheLane] = [
         resolve=resolve_gwas_catalog_reference,
         default_dir=default_gwas_catalog_cache_dir,
         rebuild=_rebuild_gwas_catalog,
+        source_is_folder=True,
         ensure=ensure_gwas_catalog_snapshot,
         publish_repo=DEFAULT_GWAS_CATALOG_REPO_ID,
         terms=None,
@@ -1625,6 +1631,7 @@ CACHE_LANES: list[CacheLane] = [
         resolve=resolve_gtex_eqtl_reference,
         default_dir=default_gtex_eqtl_cache_dir,
         rebuild=_rebuild_gtex_eqtl,
+        source_is_folder=True,
         ensure=ensure_gtex_eqtl_snapshot,
         publish_repo=DEFAULT_GTEX_EQTL_REPO_ID,
         terms=None,

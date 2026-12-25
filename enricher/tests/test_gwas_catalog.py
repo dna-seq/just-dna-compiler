@@ -47,7 +47,11 @@ from just_dna_enricher.gwas_catalog import (
 from just_dna_enricher.key_compare import EXACT, KEY_COMPARES, lane_compare
 from just_dna_enricher.licensing import SourceTerms, sources_path
 from just_dna_enricher.net import PacingGate
-from just_dna_enricher.upload import plan_reference_snapshot
+from just_dna_enricher.upload import (
+    SnapshotNotPublishable,
+    plan_reference_snapshot,
+    publish_reference_snapshot,
+)
 from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.integrity import gwas_effect_signature, sha256_file
 from just_dna_format.keys import key_curie
@@ -196,6 +200,15 @@ def _api_client(calls: list[str] | None = None) -> GwasCatalogClient:
 
 
 # ── the build ───────────────────────────────────────────────────────────────────────────────────
+
+
+def test_slice_documents_its_release_inputs_and_terms() -> None:
+    readme = (_ASSET / "README.md").read_text(encoding="utf-8")
+    terms_url = gwas.GWAS_CATALOG_TERMS.license_url
+    assert PIN in readme and terms_url and terms_url in readme
+    for path in _ASSET.iterdir():
+        if path.suffix in {".json", ".tsv"}:
+            assert f"`{path.name}`" in readme
 
 
 def test_the_build_keeps_every_association_and_reads_float32_as_published(tmp_path: Path) -> None:
@@ -702,6 +715,27 @@ def test_the_lane_reader_hashes_its_probe(tmp_path: Path) -> None:
     assert "HASH_JOIN" in re.sub(r"\s+", "_", str(plan).upper())
 
 
+def test_publish_refuses_a_missing_pinned_licence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    out = _build(tmp_path)
+    lane = LANES_BY_NAME["gwas_catalog"]
+    notice = out / SNAPSHOT_LICENSE_FILENAME
+    release = read_release(out)
+    assert release and release.license_sha256 == sha256_file(notice)
+    notice.unlink()
+    with pytest.raises(SnapshotNotPublishable) as refused:
+        plan_reference_snapshot(out, lane.publish_repo)
+    assert "license_sha256 pins" in str(refused.value)
+    assert SNAPSHOT_LICENSE_FILENAME in str(refused.value)
+    monkeypatch.setattr("huggingface_hub.HfApi", _Api)
+    with pytest.raises(SnapshotNotPublishable) as publish:
+        publish_reference_snapshot(out, lane.publish_repo)
+    assert str(publish.value) == str(refused.value)
+    run = CliRunner().invoke(
+        app, ["cache", "rebuild", "--only", lane.name, "--out", str(tmp_path), "--publish", "--dry-run"]
+    )
+    assert run.exit_code == 0 and f"WOULD BE REFUSED: {refused.value}" in run.output, run.output
+
+
 def test_the_lane_is_built_pulled_published_and_reported(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -786,6 +820,26 @@ def test_the_fixture_schema_is_the_live_releases(tmp_path: Path) -> None:
     )
     assert _remote_schema(f"{folder}/associations.parquet", tmp_path) == ASSOCIATIONS_SCHEMA
     assert _remote_schema(f"{folder}/genomic-contexts.parquet", tmp_path) == CONTEXTS_SCHEMA
+
+
+@pytest.mark.network
+def test_a_merged_rsid_query_matches_the_literal_link_rule() -> None:
+    """RM705: challenge the offline rule with the dbSNP merge recorded under @ncbi-merge-oracle."""
+    old, current = "rs77121243", "rs334"
+    client = GwasCatalogClient(timeout=120)
+    try:
+        control = [row for page in client.association_pages(current) for row in page]
+        queried = [row for page in client.association_pages(old) for row in page]
+    finally:
+        client.close()
+    # A miss proves nothing unless there are rows a current-id lookup would add.
+    current_only = {
+        row["association_id"] for row in control if _links_rsid(row, current) and not _links_rsid(row, old)
+    }
+    assert current_only, "No current-only associations to distinguish the two lookup rules"
+    returned = {row["association_id"] for row in queried}
+    assert not returned.intersection(current_only), "REST follows the merge to rs334"
+    assert returned == {row["association_id"] for row in queried if _links_rsid(row, old)}
 
 
 @pytest.mark.network

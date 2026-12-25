@@ -303,9 +303,7 @@ def build_snapshot(out_dir: Path, *, source: Path | None = None) -> str:
                 (work / name).unlink()
         now = datetime.now(UTC)
         terms = GTEX_EQTL_TERMS
-        attribution = terms.attribution or ""
-        if source is None:
-            attribution = attribution.replace("MM/DD/YY", now.strftime("%m/%d/%y"))
+        attribution = (terms.attribution or "").replace("MM/DD/YY", now.strftime("%m/%d/%y"))
         notice = work / SNAPSHOT_LICENSE_FILENAME
         atomic_write_text(notice, terms.license_file_text(attribution=attribution))
         label = "gtex_v8"
