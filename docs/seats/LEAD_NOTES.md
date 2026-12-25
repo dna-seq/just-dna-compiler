@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 20:29 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 20:47 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -13,7 +13,7 @@ also in `.worktrees/015/data/interim/flaky-batch-015.txt`). **The handoff there 
 2. **0.15** (origin/0.15 56243f7d, main merged in at 20:05 UTC): waves 1 to 4 whole; **wave 5 landed: RM719, RM285,
    RM718, RM714, RM713, RM715, RM716, RM711** (lead fixes in the landings: RM714's monthly `YYYY-MM` listing pattern,
    RM713's two residuals, RM711's `ClientAbsence` made public, RM715/RM719/RM711 INTEGRATION rows, RM285's five stale
-   texts; RM720 filed for its sixth). **Building (chain5, from 20:10 UTC): RM717 and RM721** (CPIC terms by table, on
+   texts; RM720 filed for its sixth). **RM717 landed (c9a592d7, 20:45 UTC; INTEGRATION's three split tables rejoined, 026b4f95). Building: RM721** (CPIC terms by table, on
    the desk default; desk #1325 due 2026-12-28; ETA 2026-12-27 sent to the pm, 655093085). mypy fixed 9661aeb5 (**a lead-built fix runs mypy too**).
    **INTEGRATION_0_15 coverage done** (56243f7d, 35 of 35); re-run `cut-release.py coverage 0.15.0` after RM717/RM721.
    Then a flaky batch (D40) and a full suite. **At the cut:** rebuild `mitomap`
@@ -34,7 +34,7 @@ also in `.worktrees/015/data/interim/flaky-batch-015.txt`). **The handoff there 
    (the pm, 655082240: nothing to sign), so D41 does not cover its first upload: the person's, never this seat's. **`setsid` forks: `$!` is not the
    run's pid; write `$$` from inside `sh -c`.**
 4. **Kit pin v0.8.7** (moved 2026-12-25 ~20:30 UTC; vendored triage tools unchanged; the session's reload comes when idle).
-5. **Tooling to file:** (`file-item.py`'s reservation in the main checkout's RM_TOC is kit
+5. **Tooling to file:** (land-build should refuse a table split by a blank line in INTEGRATION, as built-under does for Built paragraphs: three sat on origin/0.15 unseen; `file-item.py`'s reservation in the main checkout's RM_TOC is kit
    [#1940](https://github.com/winternewt/agent-seat-blueprints/issues/1940), filed 2026-12-25; meanwhile export `INDEX=<worktree>/docs/RM_TOC.md`); duckdb uncapped by the test thread cap; `cut-release.py` should move the
    release-records `_UNCUT` at a minor cut; CI's docs-site job fetching the AlphaGenome proto at install time (503 twice
    on 2026-12-25); the patch-release molecule should say "prep --packages all three when the release record changes"
