@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM697: an invalid species id no longer triggers a missing-id error (a minor, for 0.15)
+
+When a spec or manifest pairs `species_name` with a quoted taxon id such as `"9615"`, the
+reader reports only that `species` must be an integer. It reserves `species_name requires species`
+for a label whose id is omitted or null.
+
 ## 2026-12-25 — RM709 canceled: a phased rule with one variant is reachable, and a test now pins it (a minor, for 0.15)
 
 The compiler tests now check the same two genotype selectors with and without `phase=trans`.
