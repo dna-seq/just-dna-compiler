@@ -24,6 +24,10 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
 - RM688 (0.15): the pm's § 9 addendum + rename `sv_any_call_matches` on build/014-rm688 66fa1076; four reading choices
   for the pm in the builder's report (widened cover with contained_counts=False is False; a stated range takes the
   widened reading; an as-written unknown keeps its reason; insertions follow widened_only).
+- **D39 review round running** on 3553ff68 (the pm, d67311e8): five Opus reviewers, read-only in `.worktrees/014-review`,
+  brief `scratchpad/review014/BRIEF.md`, reports to `scratchpad/review014/{format,compiler,species,lanes,drafting}.md`.
+  Send the pm the classes as each lands, blockers first; the pm places them. RM688: the pm overruled reading (2) (one
+  stated range widens only its own part); an agent is changing it on build/014-rm688.
 - Residual to file: duckdb connections stay uncapped by the test thread cap (duckdb reads no variable).
 - **Full run 3 (b72dd555): 1 failed, 14,464 passed** — SCHEMAS' vocabulary roster lacked VALID_ERROR_CODES' count;
   fixed in 38d2d13b (roster file green). On 38d2d13b: ruff, format, keytypes, mypy green; the strict docs build was
