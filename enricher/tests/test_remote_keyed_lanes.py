@@ -12,6 +12,7 @@ import re
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import Mock
 
 import duckdb
 import httpx
@@ -29,6 +30,9 @@ from just_dna_enricher import (
     drug_labels,
     drug_labels_build,
     gene_metrics,
+    gtex_eqtl,
+    gtex_eqtl_build,
+    gwas_catalog,
     key_compare,
     locations,
     opentargets,
@@ -42,6 +46,10 @@ from just_dna_enricher.clinvar_gkm import ALLELE_FILE, VARIATION_FILE, WITNESS_P
 from just_dna_enricher.clinvar_gkm_build import build_snapshot as build_witness
 from just_dna_enricher.locations import HISTORY_MERGED, HISTORY_UNSUPPORTED, SNAPSHOT_REPO_IDS
 from just_dna_enricher.remote import REMOTE_LANES, RemoteAnswer, RemoteSnapshots
+
+from enricher.tests.test_gtex_eqtl import _ANKRD65, _KIDNEY
+from enricher.tests.test_gtex_eqtl import inputs as gtex_inputs
+from enricher.tests.test_gwas_catalog import _build as build_catalog
 
 _ASSETS = Path(__file__).resolve().parents[2] / "assets"
 OPENTARGETS_SLICE = _ASSETS / "opentargets_slice"
@@ -591,7 +599,7 @@ def test_cpic_partner_genes_names_no_partner_for_a_row_with_no_gene(tmp_path: Pa
     assert cpic.CpicSnapshotClient(root).partner_genes("CYP2C9", "warfarin") == ["VKORC1"]
 
 
-def test_every_keyed_parquet_reader_has_a_compare() -> None:
+def test_every_keyed_parquet_reader_has_a_compare(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Find keyed reads independently of lane_compare, including hand-written SQL and Polars scans."""
     aliases = {
         "resolver": "ensembl",
@@ -652,6 +660,39 @@ def test_every_keyed_parquet_reader_has_a_compare() -> None:
     }
     assert readers == set(LANES_BY_NAME) - other
     assert other <= set(LANES_BY_NAME)
+
+    # A module can be present above while one of its readers still writes its own SQL.
+    # Observe the actual entries used by these two calls, including each GTEx table separately.
+    gtex_lane = tmp_path / "gtex_eqtl"
+    gtex_eqtl_build.build_snapshot(gtex_lane, source=gtex_inputs(tmp_path / "source"))
+    catalog = gwas_catalog.open_gwas_catalog(build_catalog(tmp_path))
+    assert catalog is not None
+    entries = {
+        ("gwas_catalog", catalog.associations.stem, gwas_catalog.LINKED_RSID_COLUMN),
+        *(
+            ("gtex_eqtl", table, column)
+            for table, columns in key_compare.KEY_COMPARES["gtex_eqtl"].items()
+            for column in columns
+        ),
+    }
+    observed: dict[tuple[str, str, str], Mock] = {}
+    for lane, table, column in entries:
+        columns = key_compare.KEY_COMPARES[lane][table]
+        spy = Mock(wraps=columns[column])
+        observed[lane, table, column] = spy
+        monkeypatch.setitem(columns, column, spy)
+    assert gwas_catalog.read_associations(catalog, ["RS1800562"])
+    answer = gtex_eqtl.lookup_eqtl(
+        gtex_lane,
+        chrom="chr1",
+        start=1408286,
+        ref="g",
+        alt="a",
+        gene_id=_ANKRD65.lower(),
+        tissue=_KIDNEY.lower(),
+    )
+    assert answer.significant
+    assert {key for key, spy in observed.items() if spy.parameter.called and spy.predicate.called} == entries
 
 
 def test_every_keyed_reader_declares_its_tables_and_keys() -> None:

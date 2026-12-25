@@ -1263,7 +1263,7 @@ def enrich_gwas_summary_stats(
     accessions = list(dict.fromkeys(study.strip() for study in studies if study.strip()))
     bad = [study for study in accessions if not re.fullmatch(r"GCST[0-9]+", study)]
     if bad:
-        raise SummaryStatsError(f"not a GWAS Catalog study accession: {bad}")
+        raise SummaryStatsError(f"not a GWAS Catalog study accession ({len(bad)} total): {_examples(bad)}")
     if not accessions:
         raise SummaryStatsError("name at least one study with --study GCST…")
     output_path = sidecar_path(spec_dir, SUMMARY_STATS_TABLE, error=SummaryStatsError)

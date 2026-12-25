@@ -29,6 +29,7 @@ import stat
 import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from datetime import date
 from fnmatch import fnmatch, fnmatchcase
 from glob import escape as glob_escape
 from pathlib import Path, PurePosixPath
@@ -50,12 +51,13 @@ from just_dna_format.manifest import (
     recorded_toolchain,
     toolchains_differ,
 )
-from just_dna_format.snapshot import is_whole_build, release_from_object
+from just_dna_format.snapshot import is_whole_build, parse_release, release_block, release_from_object
 from pydantic import BaseModel, Field
 from pydantic.config import JsonDict
 
 from just_dna_enricher.lane_io import file_mode, parquet_files, readable_file
 from just_dna_enricher.locations import (
+    CITATIONS_DIRNAME,
     RELEASE_FILENAME,
     SNAPSHOT_DATA_DIRNAME,
     SNAPSHOT_LICENSE_FILENAME,
@@ -1627,12 +1629,69 @@ def check_publish_orphans_no_sidecar(
         )
 
 
+def _vcv_date(description: bytes | None) -> date | None:
+    if description is None:
+        return None
+    block = release_block(parse_release(description), CITATIONS_DIRNAME)
+    raw = block.get("vcv_xml_release_date") if isinstance(block, dict) else None
+    if not isinstance(raw, str):
+        return None
+    try:
+        released = date.fromisoformat(raw)
+    except ValueError:
+        return None
+    return released if raw == released.isoformat() else None
+
+
+def _check_vcv_date(
+    plan: SnapshotPlan,
+    *,
+    description: bytes | None,
+    api: huggingface_hub.HfApi,
+    revision: str | None,
+    report: Callable[[str], None] | None,
+) -> None:
+    """Check the citations being sent, including a ClinVar publish to a custom repo (RM714)."""
+    if not any(path.startswith(f"{CITATIONS_DIRNAME}/") for path in plan.files):
+        return
+    local = _vcv_date(description)
+    try:
+        # An unpinned rehearsal must not mistake the Hub client's offline cache for the head.
+        path = huggingface_hub.hf_hub_download(
+            repo_id=plan.repo_id,
+            filename=RELEASE_FILENAME,
+            repo_type="dataset",
+            revision=revision,
+            token=api.token,
+            force_download=revision is None,
+        )
+        remote = Path(path).read_bytes()
+    except Exception:
+        # First publish, inaccessible repo or failed transfer: none establishes a date.
+        remote = None
+    published = _vcv_date(remote)
+    if local is not None and published is not None and local < published:
+        raise SnapshotNotPublishable(
+            f"Local VCV XML {local} is older than the published VCV XML {published} at {plan.repo_id}. "
+            "Rebuild ClinVar with a current XML before publishing."
+        )
+    dates = f"local VCV XML date {local or 'unknown'}, published VCV XML date {published or 'unknown'}"
+    if local is None or published is None:
+        if report is None:
+            logger.warning("could not compare ClinVar releases at %s (%s)", plan.repo_id, dates)
+            return
+        dates = f"could not compare ClinVar releases at {plan.repo_id} ({dates})"
+    if report is not None:
+        report(dates)
+
+
 def rehearse_reference_snapshot(
     snapshot_dir: Path,
     repo_id: str | None = None,
     *,
     payload: str | None = None,
     token: str | None = None,
+    report: Callable[[str], None] | None = None,
 ) -> SnapshotPlan:
     """What `publish_reference_snapshot` would do, short of writing: the plan and the orphan check.
 
@@ -1641,7 +1700,9 @@ def rehearse_reference_snapshot(
     and the rest did not, so their `--dry-run` promised a publish the real run could refuse. Reads the
     published repo's file list; uploads nothing.
     """
-    return _run_snapshot_publish(snapshot_dir, repo_id, payload=payload, token=token, dry_run=True)
+    return _run_snapshot_publish(
+        snapshot_dir, repo_id, payload=payload, token=token, dry_run=True, report=report
+    )
 
 
 class PruneCandidate(BaseModel):
@@ -1845,6 +1906,7 @@ def publish_reference_snapshot(
     commit_message: str | None = None,
     *,
     payload: str | None = None,
+    report: Callable[[str], None] | None = None,
 ) -> SnapshotPlan:
     """Create-or-update a dataset repo and upload a built reference snapshot to its root.
 
@@ -1862,7 +1924,7 @@ def publish_reference_snapshot(
     Raises PermissionError if no token is available.
     """
     return _run_snapshot_publish(
-        snapshot_dir, repo_id, payload=payload, token=token, commit_message=commit_message
+        snapshot_dir, repo_id, payload=payload, token=token, commit_message=commit_message, report=report
     )
 
 
@@ -1875,14 +1937,15 @@ def _run_snapshot_publish(
     commit_message: str | None = None,
     dry_run: bool = False,
     warn_unlabelled: Callable[[], None] | None = None,
+    report: Callable[[str], None] | None = None,
 ) -> SnapshotPlan:
     plan, description = _snapshot_plan(snapshot_dir, repo_id, payload, warn_unlabelled)
-    if dry_run:
-        check_publish_orphans_no_sidecar(plan, token=token)
-        return plan
-    api = ensure_repo(plan.repo_id, token)
-    revision = _head(api, plan.repo_id)
+    api = _read_only_api(token) if dry_run else ensure_repo(plan.repo_id, token)
+    revision = None if dry_run else _head(api, plan.repo_id)
     check_publish_orphans_no_sidecar(plan, api, revision=revision)
+    _check_vcv_date(plan, description=description, api=api, revision=revision, report=report)
+    if dry_run:
+        return plan
     # A declared retirement rides in the same commit as the upload that replaces it (RM186). Listed
     # again at the same revision: both answers are about one pinned state, so they cannot disagree.
     try:

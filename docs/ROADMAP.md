@@ -3563,6 +3563,17 @@ is grouped by reason, never by row).
 
 **Decided (the pm, 2026-12-25):** as wanted, on the `0.15` branch.
 
+**Built (2026-12-25, on the `0.15` branch).** The command uses `examples()` for the read list and
+for each group of unread studies. It gives the read total and each reason's share of the unread
+total, keeping the method or explanation beside each accession shown. Only the command's display
+changed. The pass, its full result and the strict refusal are unchanged.
+
+Both of this build's residuals were built by the lead in the same landing, each with a test that failed first: the
+refusal of malformed accessions shows capped examples and their total, and each of the command's variant lists states
+its total beside its examples.
+
+**Residuals** none.
+
 ## RM714 — `cache rebuild clinvar` reads the monthly VCV XML, so a refresh can take back `assertion_method` answers the published copy already gives
 
 **Severity** medium · **Status** open — **a patch, decided: 0.15** (found and sized by the pm, 2026-12-25, checking the lane's rebuild before its D41 sign-off, enricher 0.14.1) · **Owner** enricher (`caches.py`'s ClinVar rebuild, `clinvar_build.download_vcv_xml`, the publish report) · *related* RM495, `@a-lane-with-two-halves-publishes-the-provenance-of-one`
@@ -3588,6 +3599,21 @@ excludes would be offered again as a citation, under a newer label.
    refused, naming both dates; a published date that could not be read is reported as unknown, never as fine.
 
 Rejected: only documenting `--vcv-xml-url`, which leaves the refresh dependent on someone remembering it.
+
+**Built (2026-12-25, on the `0.15` branch).** The rebuild chooses the newest dated VCV link in the
+monthly and weekly listings, reports a fallback to the monthly file and records the URL it used and
+the release date the XML states. The shared publisher and its rehearsal refuse a regression against
+the destination's citations block, naming both dates. An unknown date is reported and leaves the
+comparison undecided. The standalone citations download keeps its monthly default and explicit URL
+option. No published snapshot was changed.
+
+The lead probed both live listings (2026-12-25): the monthly directory names its file by month only
+(`ClinVarVCVRelease_2026-12.xml.gz`), so the build's day-only pattern found no monthly release and every real run
+fell back to the monthly file. Fixed in the same landing: a month-only name is dated the first of its month (its XML's
+`ReleaseDate` falls at the turn of the month), so a weekly file later in the month wins and one on the first ties, and
+monthly wins a tie; a test over the listings' real rows failed on the build's pattern first.
+
+**Residuals** none.
 
 ## RM715 — `model_frequencies.model_frequencies` is a public human-only function taking a spec directory with no species gate
 
@@ -3680,6 +3706,18 @@ exists to prevent.
 
 **Decided (the pm, 2026-12-25):** candidate 1. The answers must not change: the build compares both readers' output before and
 after on the real lanes, and keeps the hashed probe (`@hash-the-probe`).
+
+**Built (2026-12-25, on the `0.15` branch).** Both readers take probes and predicates from
+`lane_compare`. The GWAS mapping still requires the rs prefix and hashes its batch. GTEx reads
+each table's declarations after placement, with the same orientation and window rules. The
+reader guard now exercises both calls. The old and new answers agreed for the sampled keys
+on four local GWAS Catalog copies and for all three states on two GTEx v8 copies. No remote
+route or new input spelling was added.
+
+The `gwas_draft._notes` type error this build found (`flank` reused for a list and an int, from the lead's RM704
+residual fix) was fixed on `0.15` by the lead in 9661aeb5.
+
+**Residuals** none.
 
 ## RM719 — `env_value` interpolates `${VAR}` inside a `.env` value from the file before the process, so since RM710 a cache path built from an exported variable reads the file's copy
 

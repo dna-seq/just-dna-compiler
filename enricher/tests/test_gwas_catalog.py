@@ -54,7 +54,7 @@ from just_dna_enricher.upload import (
 )
 from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.integrity import gwas_effect_signature, sha256_file
-from just_dna_format.keys import key_curie
+from just_dna_format.keys import key_curie, key_rsid
 from just_dna_format.snapshot import SNAPSHOT_LICENSE_FILENAME, read_release
 from typer.testing import CliRunner
 
@@ -366,6 +366,7 @@ def test_gwas_query_uses_its_own_declaration(
         assert not gwas_catalog.read_rsid_contexts(lane, [rsid.upper()])
     elif column == "linked_rsid":
         assert not gwas_catalog.read_association_links(lane, [rsid.upper()])
+        assert not read_associations(lane, [rsid.upper()])
     else:
         assert not gwas_catalog.read_trait_association_links(lane, trait)
 
@@ -700,6 +701,25 @@ def test_an_association_linking_one_rsid_twice_is_one_record(
     assert [row.association_id for row in rows].count(str(_FLOAT32)) == 1
 
 
+def test_associations_agree_with_the_original_join(tmp_path: Path) -> None:
+    lane = open_gwas_catalog(_build(tmp_path))
+    assert lane is not None
+    columns = gwas_catalog.ASSOCIATIONS_SCHEMA
+    old = (
+        f"SELECT DISTINCT ON (asked, a.association_id) p.rsid AS asked, {', '.join(f'a.{c}' for c in columns)} "
+        "FROM read_parquet(?) a JOIN (SELECT unnest(?::VARCHAR[]) AS rsid) p ON a.linked_rsid = p.rsid "
+        "ORDER BY asked, a.association_id"
+    )
+    with duckdb.connect() as con:
+        for rsids in (["1800562"], [" RS10066908 ", "rs10066908", "1800562", *_RSIDS[1:]], list(_RSIDS)):
+            probe = sorted({key_rsid(rsid) for rsid in rsids})
+            rows = con.execute(old, [str(lane.associations), probe]).fetchall()
+            expected: dict[str, list[dict[str, object]]] = {}
+            for asked, *values in rows:
+                expected.setdefault(asked, []).append(dict(zip(columns, values, strict=True)))
+            assert read_associations(lane, rsids) == expected
+
+
 def test_the_lane_reader_hashes_its_probe(tmp_path: Path) -> None:
     lane = open_gwas_catalog(_build(tmp_path))
     assert lane is not None
@@ -709,9 +729,10 @@ def test_the_lane_reader_hashes_its_probe(tmp_path: Path) -> None:
         "rs4702795": [_HAPLOTYPE],
     }
     with duckdb.connect() as con:
-        plan = con.execute(
-            "EXPLAIN " + gwas_catalog._ASSOCIATIONS_QUERY, [str(lane.associations), ["rs1"]]
-        ).fetchall()
+        column = gwas_catalog.LINKED_RSID_COLUMN
+        compare = lane_compare(gwas_catalog.GWAS_CATALOG_LANE, lane.associations.stem, column)
+        query = gwas_catalog._ASSOCIATIONS_QUERY.format(predicate=compare.predicate(column))
+        plan = con.execute("EXPLAIN " + query, [str(lane.associations), compare.parameter(_RSIDS)]).fetchall()
     assert "HASH_JOIN" in re.sub(r"\s+", "_", str(plan).upper())
 
 

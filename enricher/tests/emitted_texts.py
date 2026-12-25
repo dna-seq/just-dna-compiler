@@ -309,12 +309,18 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("cli.pass_commands", "sources declined for species ", "test_pass_species.py"),
     Carried("cli.pass_commands", "no gnomAD constraint", "test_fact_passes.py"),
     Carried("cli.pass_commands", "ClinVar snapshot inspection failed", "test_unreadable_lane.py"),
+    Carried("cli.pass_commands", "not read, so not asked: ", "test_gwas_sumstats.py"),
     Carried("cli.pass_commands", "no matching literature row", "test_literature.py"),
     Carried(
         "cli.pass_commands", "authored quote(s) were never looked up: literature.csv", "test_literature.py"
     ),
     Text("clinvar", ": not in ", "test_remote_snapshots.py"),
     Carried("clinvar", "ClinVar citations at ", "test_clinvar_citations_unreadable.py"),
+    Carried(
+        "clinvar_build",
+        "falling back to the monthly VCV XML",
+        "test_the_clinvar_rebuild_carries_both_halves.py",
+    ),
     Carried("clinvar_build", "the ClinVar VCV XML", "test_bulk_download_contract.py"),
     Carried("clinvar_build", "could not read the ClinVar VCV XML", "test_clinvar_assertion_method.py"),
     Text("clinvar_build", "citation(s) filed under PubMed whose id is not a PMID"),
@@ -1246,6 +1252,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("upload", "Nothing established a collision", "test_upload.py"),
     Carried("upload", "license_sha256 pins", "test_gwas_catalog.py"),
     Text("upload", "publishing without the sidecar check"),
+    Carried("upload", "older than the published VCV XML", "test_the_clinvar_rebuild_carries_both_halves.py"),
+    Text("upload", "could not compare ClinVar releases", "test_the_clinvar_rebuild_carries_both_halves.py"),
     Text("upload", "no declared retirement can apply"),
     Text("upload", "in this commit"),
     Text("verification", "Could not read the existing"),

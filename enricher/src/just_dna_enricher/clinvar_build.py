@@ -27,11 +27,13 @@ from bisect import bisect_left
 from collections import Counter, defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import date
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import TYPE_CHECKING
 from xml.etree import ElementTree as ET
 
+import httpx
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.snapshot import (
     SnapshotRelease,
@@ -41,10 +43,19 @@ from just_dna_format.snapshot import (
     clinvar_release_label,
 )
 from just_dna_format.spec import extract_pmids
+from tenacity import retry
 
 from just_dna_enricher.clin_sig import normalize_clin_sig
 from just_dna_enricher.locations import CITATIONS_DIRNAME
-from just_dna_enricher.net import EndpointRetired, stream_to_file
+from just_dna_enricher.net import (
+    EndpointRetired,
+    _jittered_backoff,
+    _log_give_up,
+    _log_retry,
+    attempt_floor,
+    retry_if_transient,
+    stream_to_file,
+)
 
 try:  # the one guarded optional import (CLAUDE.md): polars is builder-only ([dev] extra)
     import polars as pl
@@ -324,6 +335,56 @@ def download_var_citations(dest: Path, url: str = DEFAULT_CITATIONS_URL) -> tupl
         what="the ClinVar citations table",
     )
     return streamed.path, streamed.sha256
+
+
+#: A release in either directory: the weekly file is named for its day (`ClinVarVCVRelease_2026-1220`), the
+#: monthly one for its month only (`ClinVarVCVRelease_2026-12`, probed 2026-12-25). A monthly file is dated
+#: the first of its month: its XML's own `ReleaseDate` falls at the turn of the month (2026-11-29 for
+#: `2026-12`, uploaded 2026-12-03), so a weekly file later in the month is newer and one on the first ties.
+_VCV_LINK = re.compile(r"""href=["'](ClinVarVCVRelease_([0-9]{4})-([0-9]{2})([0-9]{2})?\.xml\.gz)["']""")
+
+
+@retry(
+    before_sleep=_log_retry,
+    retry_error_callback=_log_give_up,
+    stop=attempt_floor(3),
+    wait=_jittered_backoff(base=0.5, cap=8.0),
+    retry=retry_if_transient(),
+    reraise=True,
+)
+def _vcv_listing(url: str) -> str:
+    response = httpx.get(url, timeout=60.0, follow_redirects=True)
+    response.raise_for_status()
+    return response.text
+
+
+def _rebuild_vcv_source() -> tuple[str, str]:
+    """The newest dated link and any fallback notice. Only the XML can attest its release date."""
+    monthly = DEFAULT_VCV_XML_URL.removesuffix(VCV_XML_FILENAME)
+    newest: date | None = None
+    selected = DEFAULT_VCV_XML_URL
+    for directory in (monthly, monthly + "weekly_release/"):
+        try:
+            listing = _vcv_listing(directory)
+        except httpx.HTTPError as exc:
+            return DEFAULT_VCV_XML_URL, (
+                f"could not read {directory} ({exc}), falling back to the monthly VCV XML"
+            )
+        found = False
+        for name, year, month, day in _VCV_LINK.findall(listing):
+            try:
+                released = date(int(year), int(month), int(day or 1))
+            except ValueError:
+                continue
+            found = True
+            # Monthly comes first, so the established monthly source wins a same-day tie.
+            if newest is None or released > newest:
+                newest, selected = released, directory + name
+        if not found:
+            return DEFAULT_VCV_XML_URL, (
+                f"no dated VCV release in {directory}, falling back to the monthly VCV XML"
+            )
+    return selected, ""
 
 
 def download_vcv_xml(dest: Path, url: str = DEFAULT_VCV_XML_URL) -> tuple[Path, str]:
