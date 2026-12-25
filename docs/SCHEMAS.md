@@ -3245,6 +3245,10 @@ scientific name and those of its synonyms that fit the label's form (read 2026-1
 `Canis lupus familiaris`, `Canis familiaris` and four older synonyms name 9615. A well-formed
 name outside the table passes. Neither model infers an id from a label.
 
+With a label present, both models report `species_name requires species` if the id is omitted
+or null. If the id fails validation, both report the error on `species` and skip the label
+check (0.15, RM697).
+
 A stated id other than `9606` contributes to
 `content_signature` even when the assembly implies the same id. The literal human id and
 an absent id hash alike, independently of the assembly table. The label never contributes.

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from functools import cache
 from sys import maxunicode
 
+from just_dna_format.keys import CURIE_PATTERN, key_allele, key_curie, key_text
 from just_dna_format.spelling import drug_key, fold_chrom, gene_key
 from just_dna_format.vrs import normalize_chrom
 
@@ -213,6 +214,65 @@ class _RsidNumber(KeyCompare):
         return f'("{column}" IS NOT NULL AND NOT ({test}))' if negated else test
 
 
+class _TraitIds(KeyCompare):
+    """A Catalog cell is a list of structs. Only each member's ontology ID is a key."""
+
+    @property
+    def described(self) -> str:
+        return "by key_curie on each efo_id"
+
+    @property
+    def cell_exact(self) -> bool:
+        return False
+
+    def members(self, cell: object) -> tuple[str, ...]:
+        if not isinstance(cell, list):
+            return ()
+        return tuple(
+            dict.fromkeys(
+                self.key(value)
+                for item in cell
+                if isinstance(item, dict) and isinstance(value := item.get("efo_id"), str) and value.strip()
+            )
+        )
+
+    def predicate(self, column: str, *, negated: bool = False) -> str:
+        # One ID per struct. Upper-casing the entire ID and replacing every colon gives only
+        # a superset: key_curie folds the prefix alone and preserves the accession verbatim.
+        cell = f'"{column}"'
+        whitespace, _ = _gene_alphabet()
+        token = f"trim(trait.efo_id, {whitespace})"
+        pattern = CURIE_PATTERN.pattern
+        prefix = f"regexp_extract({token}, '{pattern}', 1)"
+        accession = f"regexp_extract({token}, '{pattern}', 2)"
+        key = (
+            f"CASE WHEN {prefix} <> '' THEN upper({prefix}) || ':' || {accession} ELSE {_gene_sql(token)} END"
+        )
+        test = f"list_has_any(list_transform({cell}, lambda trait: {key}), ?::VARCHAR[])"
+        return f"({cell} IS NOT NULL AND NOT ({test}))" if negated else test
+
+
+@dataclass(frozen=True, kw_only=True)
+class _GtexScope(KeyCompare):
+    """GTEx stores versioned IDs and the v8 roster's mixed-case ASCII tissue names."""
+
+    description: str
+    expression: str
+
+    @property
+    def described(self) -> str:
+        return self.description
+
+    @property
+    def cell_exact(self) -> bool:
+        return False
+
+    def predicate(self, column: str, *, negated: bool = False) -> str:
+        cell = f'"{column}"'
+        test = f"{self.expression.format(cell=cell)} IN (SELECT unnest(?::VARCHAR[]))"
+        return f"({cell} IS NOT NULL AND NOT ({test}))" if negated else test
+
+
 #: The compare of a column a keyed function declares nothing for: the whole cell, exactly.
 EXACT = KeyCompare()
 
@@ -226,6 +286,24 @@ _RSID_NUMBER = _RsidNumber(rsid=True)
 
 _CHROM = KeyCompare(normalize=_contig)
 _BARE_CHROM = KeyCompare(normalize=_bare_contig)
+
+# Single-column comparisons after lookup_eqtl has placed and oriented the allele.
+_GTEX_SITE = {
+    "chrom": _CHROM,
+    "start": EXACT,
+    "ref": KeyCompare(normalize=lambda value: key_allele("ref", value)),
+    "alt": KeyCompare(normalize=lambda value: key_allele("alt", value)),
+}
+_GTEX_SCOPE = {
+    "gene_id": _GtexScope(
+        normalize=lambda value: value.strip().partition(".")[0].upper(),
+        description="by stable Ensembl gene ID",
+        expression="upper(split_part({cell}, '.', 1))",
+    ),
+    "tissue": _GtexScope(
+        normalize=key_text, description="by tissue name using key_text", expression="lower({cell})"
+    ),
+}
 
 #: Snapshot lookup keys by lane, payload table and column. The remote holder reads the
 #: same declarations for the subset of these keys supported by its protocol.
@@ -242,6 +320,15 @@ KEY_COMPARES: dict[str, dict[str, dict[str, KeyCompare]]] = {
             "gene": _FOLDED,
         },
         "citations": {"variation_id": EXACT},
+    },
+    "gwas_catalog": {
+        "associations": {"linked_rsid": _RSID, "efo_traits": _TraitIds(normalize=key_curie)},
+        "genomic-contexts": {"gene": _FOLDED, "rs_id": _RSID},
+    },
+    "gtex_eqtl": {
+        "significant": {**_GTEX_SITE, **_GTEX_SCOPE},
+        "tested_genes": {"chrom": _CHROM, **_GTEX_SCOPE},
+        "tested_variants": _GTEX_SITE,
     },
     "constraint": {"gnomad_constraint": {"gene": _FOLDED}},
     "mane": {"summary": {"symbol": _FOLDED}},

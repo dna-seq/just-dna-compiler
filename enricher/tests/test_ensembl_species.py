@@ -222,6 +222,76 @@ _RECORDED_HEADER = "variant_key,rsid,chrom,start,genome_build,locus_index,source
 _HUMAN_POSITION = "rs851828354,rs851828354,5,1000000,GRCh38,0,manual,resolved\n"
 
 
+@pytest.mark.parametrize("rederive", [False, True])
+def test_species_write_prunes_a_deleted_placement_but_keeps_the_hand_row_on_disk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, rederive: bool
+) -> None:
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}))
+    spec = _spec(tmp_path)
+    enrich(spec)
+    [placed] = _resolution(spec)
+    # A second, manual row for the same deleted variant must survive independently of the first.
+    path = spec / "resolution.csv"
+    path.write_text(
+        _RECORDED_HEADER
+        + "".join(
+            f"{placed.variant_key},{placed.rsid},{placed.chrom},{placed.start},{placed.genome_build},"
+            f"{index},{source},{placed.status}\n"
+            for index, source in enumerate((placed.source, "manual"))
+        )
+    )
+    _, hand = _resolution(spec)
+    _spec(tmp_path, rows="rs999999999999,A/A")
+    before = _files(spec)
+    caplog.clear()
+    preview = enrich(spec, write=False, rederive=rederive)
+    assert _files(spec) == before
+    assert "Left out of resolution.csv:" not in caplog.text and "Kept in resolution.csv:" not in caplog.text
+    result = enrich(spec, rederive=rederive)
+    assert [r.variant_key for r in result.rows] == result.unresolved == ["rs999999999999"]
+    assert preview.rows == result.rows
+    assert result.sources == [species_placement.SPECIES_LINK]
+    assert _resolution(spec) == [hand, *result.rows]
+    for prefix in ("Left out of resolution.csv:", "Kept in resolution.csv:"):
+        assert any(line.startswith(prefix) and placed.variant_key in line for line in caplog.messages)
+    after = path.read_bytes()
+    caplog.clear()
+    enrich(spec, rederive=True)
+    assert path.read_bytes() == after
+    assert "Left out of resolution.csv:" not in caplog.text and "Kept in resolution.csv:" in caplog.text
+
+
+def test_species_write_removes_the_old_key_even_for_a_hand_placement(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}))
+    spec = _spec(tmp_path)
+    enrich(spec)
+    [placed] = _resolution(spec)
+    old = f"{placed.chrom}:{placed.start}:{placed.ref}"
+    (spec / "resolution.csv").write_text(
+        _RECORDED_HEADER
+        + f"{old},{placed.rsid},{placed.chrom},{placed.start},{placed.genome_build},0,manual,resolved\n"
+    )
+    result = enrich(spec)
+    assert _resolution(spec) == result.rows == [placed]
+    assert f"now keyed {placed.variant_key}" in caplog.text and old in caplog.text
+
+
+def test_species_targeted_rederive_keeps_only_the_still_authored_unanswered_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}))
+    spec = _spec(tmp_path, rows="rs851828354,T/T;rs999999999999,A/A")
+    enrich(spec)
+    placed, _ = _resolution(spec)
+    _spec(tmp_path)
+    _install(monkeypatch, _ensembl({}, variation_status=503))
+    result = enrich(spec, rederive_subjects=[placed.variant_key])
+    assert result.unreachable_rsids == [placed.rsid] and not result.unresolved
+    assert _resolution(spec) == result.rows == [placed]
+
+
 @pytest.mark.parametrize(
     "recorded",
     [_HUMAN_POSITION, "rs851828354,rs851828354,,,GRCh38,0,ensembl-rest,not_found\n"],
