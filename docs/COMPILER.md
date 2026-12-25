@@ -836,7 +836,7 @@ pinned by a test that compiles the same spec with and without unknown files and 
 (The README and logo `manifest.readme` and `manifest.logo` name, the provenance document and the logs
 are not unknown: they travel.)
 
-**What stays behind is named, once, as information** (RM678, 0.13.2). `validate` prints one line from
+**What stays behind is named, once, as information** (RM678, 0.14.1). `validate` prints one line from
 `ValidationResult.info`, and `compile` sends the same line to the `just_dna_compiler.compiler` logger
 at INFO: `Files not carried into the artifact and not uploaded (N): heritability.csv, notes.md`. Every
 such file directly in the spec root or `derived/` is listed, sorted, relative to the spec root; hidden

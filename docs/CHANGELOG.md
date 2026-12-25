@@ -41,7 +41,7 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
-## 2026-12-24 — RM678: validate and compile report files that stay behind (a patch, for 0.13.2)
+## 2026-12-24 — RM678: validate and compile report files that stay behind (a patch, for 0.14.1)
 
 A spec with an extra table such as `heritability.csv` passed both commands without telling the author
 that the registry would never serve it (S261). `validate` now prints one info line and `compile` logs it
