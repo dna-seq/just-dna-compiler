@@ -324,6 +324,9 @@ def test_only_species_uses_the_release_of_a_prerelease(compiled_example: ModuleM
 @pytest.mark.parametrize(
     "stamp",
     [
+        "just-dna-compiler unknown",
+        "just-dna-compiler 0.14.0.post1",
+        "just-dna-compiler 0.14.0+g1234",
         "just-dna-pipelines 2.1",
         "just-dna-compiler",
         "just-dna-compiler 0.6.6 (marketplace-server)",
@@ -331,12 +334,23 @@ def test_only_species_uses_the_release_of_a_prerelease(compiled_example: ModuleM
         "0.14.0rc1junk",
     ],
 )
-def test_unreadable_stamp_quotes_whole_input(compiled_example: ModuleManifest, stamp: str) -> None:
-    module = compiled_example.model_copy(deep=True, update={"species": None})
-    module.compilation.compiler_version = stamp
+@pytest.mark.parametrize("build", ["GRCh38", "CanFam3.1", "unlisted"])
+def test_unorderable_stamp_leaves_species_to_the_build(
+    compiled_example: ModuleManifest, stamp: str, build: str
+) -> None:
     with pytest.raises(ValueError, match="a compiler version stamp must end in MAJOR.MINOR.PATCH") as caught:
-        manifest.module_species(module)
+        release_version(stamp)
     assert repr(stamp) in str(caught.value)
+
+    module = compiled_example.model_copy(deep=True, update={"species": None, "genome_build": build})
+    module.compilation.compiler_version = stamp
+    expected = (
+        manifest.SpeciesResult(species=spelling.ASSEMBLIES[build].taxon, source="genome_build")
+        if build in spelling.ASSEMBLIES
+        else manifest.SpeciesResult(species=None, source="unknown")
+    )
+    assert manifest.module_species(module) == expected
+    assert manifest.species_from_fields(species=None, genome_build=build, compiler_version=stamp) == expected
 
 
 def test_hfe_published_signature(tmp_path: Path) -> None:
