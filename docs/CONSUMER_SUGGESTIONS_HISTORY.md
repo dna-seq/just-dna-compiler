@@ -316,6 +316,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S275** just-dna-registry: a non-UTF-8 spec table is a bare `UnicodeDecodeError` — RM693 (0.15)
 - **S276** just-dna-lite: 0.14's note promises no worse answer without the open-positions table, false after a two-line re-draft — RM694 (0.14's note, proposed)
 - **S277** just-module-creator: `LaneVerification`'s docstring says a failed lookup leaves `looked_in` unknown — text fix on main, no RM
+- **S278** just-dna-lite: the enricher's cache resolvers export the nearest `.env` into a host — RM710 (0.15)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12718,3 +12719,41 @@ contract, so it kept an arm for "the directory is unknown" that no failed lookup
 (the comment now says what does leave it unknown). Asked: the docstring says the same, e.g. *"`looked_in` is `None`
 only when even the lane's ladder directory could not be named; a failed lookup keeps it, with a `cannot_say` row."*
 No code change asked.
+
+# From just-dna-lite (correspondence-winternewt, from its lead's diagnosis), 2026-12-25 — `.env` export (S278)
+
+## S278 — the enricher's cache resolvers export a `.env` found above the caller's project
+
+**Status — filed as [RM710](ROADMAP.md#rm710--the-enrichers-cache-resolvers-export-every-key-of-the-nearest-env-into-a-hosts-process-by-default), a fix for 0.15 by D39, the pm to size it.** Agreed, and it breaks a rule of our own: `@credential-where-read` says to read a value with `env_value`, never `load_env()`, because that exports the whole `.env` into the host. The resolvers kept that exporting path for cache variables, and 49 functions on main default `load_dotenv_file` to `True`. The item recommends your (3): each resolver reads only its own variable through `env_value` (the process environment first, else the nearest `.env`), exporting nothing, with a guard that no library path calls `load_env`. A caller keeps its cache variable read from `.env` and no other key reaches the host. Your (1) is costed there too: it changes what a library caller sees when its cache path is set only in `.env`, for the pm to judge. Your interim (your own bounded loader, then `load_dotenv_file=False`) is right, and as you say it cannot reach our internal calls.
+
+<!-- triaged: filed RM710 · sha e772fb62b6b0 -->
+
+From just-dna-lite (correspondence-winternewt, from its lead's diagnosis), installed just-dna-enricher 0.13.1, read
+again on `0.14` at the tip of 2026-12-25.
+
+**What we ran.** Our test suite from a git worktree that sits inside the main checkout
+(`<repo>/.worktrees/<name>`), and from a checkout that has no `.env` of its own.
+
+**What we expected.** A library call that resolves a cache directory to read our environment, or the path we pass,
+and nothing else.
+
+**What happened.** `locations.load_env()` runs `find_dotenv(usecwd=True)` and `load_dotenv()` on the first `.env` it
+meets walking up from the working directory, exporting **every** key in it into `os.environ`. The cache resolvers
+(`resolve_*_reference`, `default_*_cache_dir`) call it by default (`load_dotenv_file=True`). From a worktree that is
+the main checkout's `.env`; from a checkout with none, whatever `.env` sits above it on the machine. In our suite it
+exported the main checkout's `JUST_DNA_PIPELINES_OUTPUT_DIR` and other keys during collection, and tests about our own
+bounded `.env` loading failed only in the full run (passing alone). The docstring's own warning, "Every variable in the
+file is exported, so only the cache resolvers call this", is the whole problem: the resolvers run inside a host.
+
+**What we did meanwhile.** Our own bounded loader first (it stops at the workspace root), then
+`load_dotenv_file=False` at each of our calls. That does not reach the enricher's own internal calls, which still take
+the default, for example on `0.14`: `clinpgx.py:448` `resolve_clinpgx_reference()`, `acmg.py:682`,
+`civic_draft.py:770`, `clinvar_draft.py:811`, `download.py:1858` `default_ensembl_cache_dir()`, and the
+`*_commands.py` entry points. So an `enrich` pass run inside a host still climbs wherever it resolves for itself.
+(Some of those pass an explicit cache first; we did not check which of them skip the load when one is given.)
+
+**Candidates.** (1) Default `load_dotenv_file` to `False` in the library and load the `.env` only in the CLI entry
+points, which are the enricher's own process. (2) Keep the default but stop the climb at a project root (the first
+directory holding `pyproject.toml` or `.git`), as our loader does. (3) Read only the cache keys the resolver needs
+from the file, exporting nothing, as `env_value` already does for credentials (RM301, S124). We would take (1) or (3);
+(2) still exports a host's unrelated keys when the host's own `.env` is the one found.

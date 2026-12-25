@@ -4918,6 +4918,36 @@ Candidates:
 1. **Run the reachability check for phase rows too: make the `elif` an `if`** (recommended, the reviewer's). No public
    name moves.
 
+## RM710 — the enricher's cache resolvers export every key of the nearest `.env` into a host's process by default
+
+**Severity** medium · **Status** open — **a minor, decided: 0.15, by D39** (bug fixing goes to 0.15; the pm sizes it, and decides whether the default's change is minor-legal as worded) (S278, just-dna-lite's correspondence-winternewt from its lead's diagnosis, 2026-12-25, enricher 0.13.1 and `0.14`'s tip) · **Owner** enricher (`locations.load_env`, the `resolve_*_reference` / `default_*_cache_dir` resolvers and their internal callers) · *related* RM301, S124, `@credential-where-read`, `@test-no-credential`
+
+**What happens.** `locations.load_env()` runs `find_dotenv(usecwd=True)` and `load_dotenv()` on the first `.env` found
+walking up from the working directory, exporting every key into `os.environ`. The cache resolvers call it by default:
+49 functions take `load_dotenv_file: bool = True` (counted on main). A host calling the enricher from a worktree inside
+its main checkout gets the main checkout's `.env`; from a checkout with none, whatever `.env` sits above it on the
+machine. just-dna-lite's suite saw the main checkout's keys exported during collection, and its tests of its own
+bounded `.env` loading failed only in the full run. Passing `load_dotenv_file=False` at the host's own calls does not
+reach the enricher's internal calls (on `0.14`: `clinpgx.py:448`, `acmg.py:682`, `civic_draft.py:770`,
+`clinvar_draft.py:811`, `download.py:1858`, and the command entry points), so an `enrich` pass in a host still climbs.
+
+This is the repository's own rule broken: `@credential-where-read` says to read a value with `env_value`, "never
+`load_env()` — that exports the whole `.env` into the host's environment", and `env_value` already reads one variable
+from the nearest `.env` without exporting the file. The resolvers kept the exporting path for cache variables.
+
+Candidates:
+
+1. **Read only the lane's own variable, export nothing** (recommended): each resolver reads its `env_var` through
+   `env_value` (process environment first, else the nearest `.env`), and `load_env` is called by no library path.
+   What a caller sees for its cache variable is unchanged; no unrelated key reaches the host. A guard walks the
+   package for `load_env(`/`load_dotenv(` outside the command entry points.
+2. Default `load_dotenv_file` to `False` and load the `.env` only in the command entry points. Cost: a library caller
+   relying on a cache path set only in `.env` loses it, a behaviour change the pm judges for a minor.
+3. Keep the default and stop the climb at a project root. Cost: still exports the host's unrelated keys when the host's
+   own `.env` is the one found.
+
+**Meanwhile.** just-dna-lite loads its own bounded `.env` first and passes `load_dotenv_file=False` at its own calls.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
