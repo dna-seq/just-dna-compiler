@@ -124,6 +124,34 @@ tells you what it could not establish and carries the text into `manifest.json`'
 `validate --strict` and `compile --strict` turn the ones about unresolved positions into a refusal
 instead.
 
+## Say which organism
+
+Since 0.14 `module_spec.yaml` carries a `species:` line beside `genome_build`: the NCBI taxon id of the
+organism the module annotates. `apoe_epsilon` states `species: 9606` (human), and
+`just-dna-compiler scaffold` writes that line into every new header. A module without it still
+compiles, but every `validate` and `compile` warns. On a scratch copy of the example with the line
+deleted:
+
+```bash
+uv run just-dna-compiler validate ./apoe_epsilon
+```
+
+```text
+  warning: module_spec.yaml: missing species. Add 'species: 9606' or the NCBI taxon id for your organism. If the module was closed, run 'close' again after the edit. A module published before 0.14 needs no edit because it already reads as human.
+  warning: verification.json is stale: the attestation was computed over different module bytes (sha256:d57313eab7aa3a4b1b08048d7f8c353d8ac17d617ffc7fac374629ce280ea245 vs sha256:9761bf0c225c5f0da58c2d84fc09eaf6c7cee234f8130123f114525b379ca0d5) — the spec has been edited since this was written, so nothing here describes the rows being compiled. The manifest records no verification for this compile, which says nothing rather than claiming a pass. Re-run the checks to attest these bytes, and close the module again.
+  warning: This module records no closure: nothing in it states that authoring is finished, so a consumer cannot tell a spec still being edited from one its author considers done. Run `just-dna-compiler close <spec-dir>` when the module is complete — closing is a deliberate act, it is never stamped by a passing check, and editing any authored file afterwards drops the closure again. Compiling without one is a warning today; requiring it is filed for 1.0 (RM73).
+valid: apoe_epsilon
+```
+
+The first warning is the one about the species. The other two follow from the edit itself: deleting
+the line changed the authored bytes, so the verification record no longer describes them and the
+closure was dropped. That is why the species warning says to run `close` again. Adding the line back
+for a human module changes neither hash: compiled without it, this copy prints the same `digest` and
+`content_signature` as in step 2, because an absent species and `9606` hash alike. Any other taxon id
+is part of `content_signature`. A module for another organism states its own id and an assembly of
+that organism; [Compile a module](COMPILING.md#say-which-organism-since-014) walks through a dog
+module.
+
 ## Round-tripping
 
 A compiled artifact reverses back into the authored spec, and recompiling reproduces it:

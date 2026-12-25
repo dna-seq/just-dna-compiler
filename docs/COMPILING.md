@@ -8,7 +8,7 @@ pipeline, the resolution matrix and the warning-text catalogue a consumer greps.
 
 ```text
 my_module/
-├── module_spec.yaml     the header: title, name, genome_build, defaults
+├── module_spec.yaml     the header: title, name, genome_build, species, defaults
 ├── variants.csv         one CSV per table kind — only the kinds you use
 ├── weights.csv
 ├── meta.csv             optional (since 0.8): statements about rows of the other tables
@@ -70,6 +70,72 @@ page by construction; they are built rather than committed, so these are absolut
 
 Each carries a `#columns` anchor for the column list alone. The pages are named for the **current**
 spelling, so `sources.csv`'s page is `tables/licensing/`.
+
+## Say which organism (since 0.14)
+
+`module_spec.yaml` states the organism as an NCBI taxon id in `species:`, beside the assembly in
+`genome_build:`. `scaffold` writes `species: 9606` and `genome_build: GRCh38`, so a module for another
+organism changes both. A module with no `species:` line still compiles, in either mode, but draws the
+`missing_species` warning every time; for a human module the fix is the one line `species: 9606`, and
+it moves neither `digest` nor `content_signature`. A taxon id other than 9606 is part of
+`content_signature`; `species_name:` is an optional display label and is not. The rules, including
+which assemblies are known and what each one's contigs are, are in
+[COMPILER § Species and assembly](COMPILER.md#species-and-assembly-014-rm652-and-rm666) and
+[SCHEMAS § Module species](SCHEMAS.md#module-species-014-rm652).
+
+`reference_examples/fgf5_dog_long_hair` is a dog module: `species: 9615` on `genome_build: ROS_Cfam_1.0`,
+with its one variant on chromosome 32, which no human assembly has. On a copy of it:
+
+```bash
+just-dna-compiler compile ./fgf5_dog_long_hair ./fgf5_out --strict
+```
+
+```text
+compiled: fgf5_out
+digest: sha256:5911261bb6e5c59483a76b7d3f40d07efde5214a0b5b30b0af00127738744ebf
+content_signature: sha256:d039608067825d5f17c4b79ae3fdeb883d85516f9406ec1fe7f0a812376067c2
+resolution_mode: strict  fully_resolved: True (over 1 variant row(s), every position authored, so nothing needed resolving)
+```
+
+The module authors its coordinates, so it compiles under `--strict` with no `resolution.csv`. An animal
+module has to author them: the compiler fills positions from `resolution.csv` on GRCh38 only, whatever
+the species. `manifest.json` carries `species: 9615` and `species_name` beside
+`genome_build`, and `reverse` writes both back.
+
+The species and the assembly have to agree. Three edits, each to a fresh copy and checked with
+`just-dna-compiler validate ./fgf5_dog_long_hair` (which refuses whatever `compile` refuses), show what
+is refused. Deleting the `genome_build:` line leaves a dog module on the human default, which is refused
+before any row is read, with the dog assemblies the compiler knows:
+
+```text
+  error: module_spec.yaml: the module states species 9615 and no genome_build. The default is human GRCh38. State the assembly in genome_build. Known assemblies (3): CanFam3.1, ROS_Cfam_1.0, UU_Cfam_GSD_1.0.
+  error codes: species_without_genome_build=1
+INVALID: fgf5_dog_long_hair
+```
+
+Changing the taxon to the cat's (`species: 9685`, with `species_name:` removed) on the dog assembly:
+
+```text
+  error: module_spec.yaml: species 9685 disagrees with genome_build 'ROS_Cfam_1.0' (NCBI taxon 9615).
+  error codes: species_disagrees_with_build=1
+  …
+INVALID: fgf5_dog_long_hair
+```
+
+And keeping the dog rows under a human header (`genome_build: GRCh38` and no `species:` line) refuses
+the row, since chromosome 32 is not a contig of the stated build:
+
+```text
+  error: variants.csv line 2 [chrom]: Value error, chrom must be one of 1-22, X, Y, MT, got: '32'. A 'chr'/'CHR' prefix is accepted and stripped, and 'M'/'chrM' is accepted as a spelling of MT; an alt contig, scaffold, patch or decoy is not — this format keys on the primary assembly only
+  error codes: contig_not_in_build=1
+  warning: module_spec.yaml: missing species. Add 'species: 9606' or the NCBI taxon id for your organism. If the module was closed, run 'close' again after the edit. A module published before 0.14 needs no edit because it already reads as human.
+  …
+INVALID: fgf5_dog_long_hair
+```
+
+Where the second and third blocks show `…`, the run also printed the stale-verification and no-closure
+warnings that any edit to a closed module draws. If you add `species:` to a module you had closed, run
+`just-dna-compiler close <spec-dir>` again afterwards.
 
 ## Validate first
 

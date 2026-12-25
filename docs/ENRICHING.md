@@ -386,6 +386,96 @@ spelling of the same file — still read, deprecated, removed at 1.0; a module c
     cache is unpublishable. A source may also publish no licence at all — unknown commercial terms
     **warn**, they do not gate. Read `licensing.csv` before shipping anything commercial.
 
+## Start from the GWAS Catalog, offline (since 0.14)
+
+Two commands read one dated release of the NHGRI-EBI GWAS Catalog from the `gwas_catalog` lane instead
+of asking the live service: `gwas --offline` fills `gwas_effects.csv` for the rsIDs a module already
+names, and `draft-gwas` starts a module from a gene or a trait. Both find the lane through
+`$JUST_DNA_GWAS_CATALOG_CACHE` (the directory holding `release.json` and `data/`), then the cache base.
+`gwas-catalog-build` builds the lane from EBI's release folder, and `cache pull --only gwas_catalog`
+fetches the published copy where there is one (it reports `not published yet` otherwise).
+
+With no lane on the machine, `gwas --offline` asks nobody, writes nothing and says so:
+
+```text
+GWAS pass skipped: --offline and no local GWAS Catalog lane (`just-dna-enricher cache pull --only gwas_catalog`). Nothing was asked and nothing was written.
+skipped: --offline (no local GWAS Catalog lane)
+```
+
+With the lane, on a copy of `reference_examples/hfe_compound_het`:
+
+```bash
+export JUST_DNA_GWAS_CATALOG_CACHE=./gwas_catalog
+just-dna-enricher gwas ./hfe_compound_het --offline
+```
+
+```text
+GWAS pass withheld p_value_num on 7 association(s) whose p-value the Catalog reports below float64's range (it publishes 0.0); the verbatim p_value string is kept and the associations are recorded in full.
+gwas: 259 row(s) for 2 variant(s), 0 with no published association, 0 unanswered; 0 request(s), 0 saved by caching, 7 p-value(s) below float64 range, 0 effect string(s) withheld as unreadable, 0 association(s) with no usable id
+gwas effects: hfe_compound_het/gwas_effects.csv
+```
+
+One row per published association, not per variant, and `0 request(s)`: every row's `dataset` names the
+lane's release (`gwas_catalog_2026-11-19` here), and the pass adds its `(gwas_catalog, gwas_effect)` row
+to `licensing.csv`. It fills no `weight`. Without `--offline` the pass asks the live Catalog and never
+reads the lane, so one run never mixes the two; rows an online run wrote from a later release survive an
+offline run, because the merge is keyed on the Catalog's `association_id`
+([ENRICHER § GWAS effect sizes](ENRICHER.md#gwas-effect-sizes-gwaspy--rm90-rm607)).
+
+`draft-gwas` appends `variants.csv` stubs for every variant inside a gene (`--gene`), or for every
+association naming an exact ontology id (`--trait`), and then runs the same offline pass for the rsIDs it
+drew. Into a freshly scaffolded module, counting only genome-wide significant associations:
+
+```bash
+just-dna-compiler scaffold ./hfe_gwas
+just-dna-enricher draft-gwas ./hfe_gwas --gene HFE --max-p 5e-8
+```
+
+```text
+GWAS pass withheld p_value_num on 7 association(s) whose p-value the Catalog reports below float64's range (it publishes 0.0); the verbatim p_value string is kept and the associations are recorded in full.
+  Associations that name a bare position carry no rsID link and cannot be drawn by gene: the gene reading runs through rsIDs.
+  17 association(s) above --max-p 5e-08 drafted nothing.
+  17 stub(s) carry the placeholder in genotype, state and conclusion. An association says an allele goes with a trait, never what a genotype means for a person, so those cells are yours to write before the module compiles.
+  The gwas pass recorded every association of each handed rsID, as a module-wide run would: other traits and associations above --max-p included.
+added 17 stub(s), 0 already in variants.csv, from 429 association(s) (gwas_catalog_2026-11-19)
+gwas: 429 row(s) for 17 variant(s), 0 with no association: hfe_gwas/gwas_effects.csv
+```
+
+A stub is identity only: `rsid` and `gene`, with the placeholder in `genotype`, `state` and
+`conclusion`, so the module cannot compile until a person has written what each genotype means. The first
+rows of the drafted `variants.csv`, columns `rsid` to `gene` (the file has more on either side):
+
+```text
+rsid,chrom,start,ref,alts,genotype,weight,state,conclusion,negatives,priority,gene
+rs12346,,,,,<<REPLACE>>,,<<REPLACE>>,<<REPLACE>>,,,HFE
+rs707889,,,,,<<REPLACE>>,,<<REPLACE>>,<<REPLACE>>,,,HFE
+```
+
+`--max-p` decides which variants are drafted, never which effects are recorded: the pass writes every
+association of each drafted rsID. A trait is matched exactly, with no ontology hierarchy, and a trait
+stub names a gene only where the variant lies inside exactly one. `--dry-run` reports the counts and
+writes nothing; on a scaffolded module:
+
+```bash
+just-dna-enricher draft-gwas ./ferritin --trait EFO_0004459 --max-p 5e-8 --dry-run
+```
+
+```text
+  EFO_0004459 was matched exactly. The lane holds no ontology hierarchy, so associations naming a child term were not included.
+  18 association(s) name no rsID link and drafted nothing.
+  36 association(s) above --max-p 5e-08 drafted nothing.
+  30 stub(s) leave gene empty: the variant lies inside no single gene by Ensembl's mapping: rs217181, rs411988, rs651007, rs708686, rs744653 and 25 more
+  62 stub(s) would carry the placeholder in genotype, state and conclusion. An association says an allele goes with a trait, never what a genotype means for a person, so those cells are yours to write before the module compiles.
+would add 62 stub(s), 0 already in variants.csv, from 140 association(s) (gwas_catalog_2026-11-19)
+```
+
+A run that would add more than `--max-variants` stubs (200 by default) refuses before writing anything.
+One known issue: `--include-flank` also draws intergenic variants whose closest gene is the one named,
+and writes that nearest gene into the same `gene` cell an in-gene stub fills, so review the `gene` cell
+of stubs drafted with it ([known issues](INTEGRATION_0_14.md#4-known-issues), RM704). The rest of the
+drafter's rules are in
+[ENRICHER § Starting a module from a gene or a trait](ENRICHER.md#starting-a-module-from-a-gene-or-a-trait-gwas_draftpy--draft-gwas-014-rm608).
+
 ## Bring in a published score
 
 The [CAD metaPRS example](REFERENCE_EXAMPLES.md#15-a-published-prediction-model) carries Lu et al.’s score twice.
@@ -998,6 +1088,51 @@ unchecked: 0
 papers on a position node that no allele node claims: 4604
 allele-level questions answered position-level: rs10455872, rs2802292
 ```
+
+## Calling it from Python: what 0.14 added
+
+**GTEx v8 eQTLs** (RM555). `gtex_eqtl.lookup_eqtl` asks the `gtex_eqtl` lane whether one placed GRCh38
+allele is an eQTL. It has no CLI command (`gtex-eqtl` has only `build`). The lane is pulled with `cache pull --only gtex_eqtl` (about
+900 MB) or built with `gtex-eqtl build`, and the function takes its directory:
+
+```python
+from pathlib import Path
+
+from just_dna_enricher.gtex_eqtl import lookup_eqtl
+
+lane = Path("gtex_eqtl")
+# HFE C282Y (rs1800562), GRCh38 6:26092913 G>A
+answer = lookup_eqtl(lane, chrom="6", start=26092913, ref="G", alt="A")
+print(answer.state, answer.release, answer.tested_pairs, len(answer.significant), answer.effect_allele)
+for effect in answer.significant[:3]:
+    print(" ", effect.tissue, effect.gene_symbol, effect.slope, effect.pval_nominal)
+
+hfe = lookup_eqtl(lane, chrom="6", start=26092913, ref="G", alt="A", gene_id="ENSG00000010704")
+print(hfe.state, hfe.tested_pairs)
+
+unlisted = lookup_eqtl(lane, chrom="6", start=26092913, ref="G", alt="T")
+print(unlisted.state, unlisted.tested_pairs)
+```
+
+```text
+significant gtex_v8 2089 45 A
+  Adipose_Subcutaneous U91328.19 -0.875524 1.93883e-24
+  Adipose_Visceral_Omentum U91328.19 -0.866904 6.39046e-16
+  Adrenal_Gland U91328.22 -0.559487 4.2443e-05
+tested_null 49
+untested 0
+```
+
+The three answers are the three states. `significant`: some (gene, tissue) pair in scope is a GTEx
+significant pair, and the answer carries those rows. Here the 45 rows name five nearby genes
+(`U91328.19`, `U91328.22`, `TRIM38`, `SLC17A4`, `BTN2A3P`) and never HFE. `tested_null`: narrowed to HFE's Ensembl id, the variant was tested against HFE in all 49
+tissues and no pair was significant. `untested`: GTEx never tested that allele, which is a different
+answer from tested and null. `tested_pairs` is a count, never a row per null. Every slope is on
+`effect_allele` (GTEx's ALT), so orient it to your row's effect allele before reading a direction. The
+scope narrows by `gene_id` (an Ensembl id; a symbol is refused, since GTEx repeats symbols) or `tissue`.
+A lane that cannot be read raises `GtexEqtlReferenceError`, never `untested`. GTEx v8 is not the
+newest GTEx data, and an eQTL is a measured association, not a cause
+([ENRICHER § GTEx v8](ENRICHER.md#gtex-v8-single-tissue-cis-eqtls-gtex_eqtl_buildpy--gtex_eqtlpy--rm555)).
 
 ## Calling it from Python: what 0.13 added
 
