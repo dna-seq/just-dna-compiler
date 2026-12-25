@@ -3089,9 +3089,8 @@ The registry test follows `enrich` into its locked run to find public passes tak
 A direct call on the dog example with a bound score refuses before either host sees a request.
 The function signature and the earlier decline in `enrich` are unchanged.
 
-**Residuals** to file: list the direct `prepare_catalog_terms` refusal under Behaviour changes in the 0.15
-upgrade note. Gate `model_frequencies` on species and cover it in the registry walk, since a direct call
-on a GRCh38 spec stating a non-human taxon can ask gnomAD for unplaced rsIDs.
+**Residuals** RM715 (`model_frequencies` has no species gate, filed on `main`). The upgrade note's
+Behaviour changes row for the direct refusal is written (8c39112f).
 
 ## RM703 — the ClinPGx cited-deletion level fallback accepts any genotype spelling, so a genotype ClinPGx never published no longer raises the unmatched warning
 
