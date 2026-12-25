@@ -133,8 +133,8 @@ Feature: The skip vocabulary
     # it is a statement that the fetch is not permitted, and `best_effort` means "resolve what you can",
     # never "take what you may not" (`@acquisition-gate-is-not-a-read-gate`).
 
-  # source: enricher/src/just_dna_enricher/alphagenome_check.py
-  # anchor: check_variant_impact
+  # source: enricher/src/just_dna_enricher/cli/alphagenome_commands.py
+  # anchor: _atlas_client_or_none
   @skip:no_credential
   Scenario: the Atlas needs a credential to refine a straddling variant (RM242, RM689)
     Given a local AVI snapshot with a variant straddling the threshold and no `ALPHAGENOME_API_KEY`
@@ -145,3 +145,13 @@ Feature: The skip vocabulary
     # in a single call site — so the model refused the record and the branch RAISED where it was supposed
     # to attest that nobody asked. Guarded since by an AST walk over every literal `skipped()` reason in
     # the workspace, because pinning this branch would pass the day another pass writes `no_snapshot`.
+
+  # source: enricher/src/just_dna_enricher/cli/alphagenome_commands.py
+  # anchor: _atlas_client_or_none
+  @skip:no_client
+  Scenario: the Atlas client cannot load its bindings (RM711)
+    Given a local AVI snapshot with a variant straddling the threshold and a usable `ALPHAGENOME_API_KEY`
+    And a checkout where the Atlas bindings have not been generated
+    When `alphagenome check` runs with egress, `--threshold` and `--use non-commercial`
+    Then the record is a skip with reason "no_client" and detail naming the missing bindings
+    And the variant keeps the snapshot interval

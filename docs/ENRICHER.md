@@ -10109,7 +10109,9 @@ Without a threshold, every use gives the same local check.
 - With `declared_use="non_commercial"`, the check can ask the Atlas up to `refinement_cap`.
   The CLI passes a `client_factory` that opens a client only after the check finds straddling
   alleles and checks the licence and cap. A supplied `client` takes precedence over the factory.
-  A factory must handle its own failures and return `None` for no client (`no_client`).
+  A Python factory may return `None` if it cannot supply a client (`no_client`), or an
+  `alphagenome_check.ClientAbsence(skip=..., detail=...)` naming the skip to record and its cause, as
+  the CLI's factory does.
   A transport exception it raises reaches the caller unchanged.
 - With no declaration, the check keeps every snapshot side, warns once with the number of
   straddling alleles and records the skip as `not_permitted`. The cap does not apply.
@@ -10121,13 +10123,20 @@ any request or attestation. In that case `VariantImpactError.result` holds the s
 and the command prints its sides before exiting with an error. Other `VariantImpactError` instances
 leave `result` at `None`.
 
-**Missing Atlas credential (0.15, RM689).** When refinement is permitted and within the cap
-but no Atlas client is supplied or returned and `ALPHAGENOME_API_KEY` is unset or blank,
-`verification.json` records `skipped="no_credential"`: set the key and rerun the check. With a key
-set, the same branch means a client that could not be set up (the `[atlas]` extra, the bindings, a
-failed connect), and the record keeps `offline` until RM711; `detail` and the CLI diagnostics name
-which. Each straddling allele keeps `no_client` in `unanswered`. With `--offline`, both the record
-and the unanswered alleles say `offline`, even without a key.
+**When no Atlas client opens (0.15, RM689, RM711).** Once refinement is permitted and within
+the cap, the CLI factory reports why it could not open a client. The check prints the explanation
+and saves it in `verification.json` as `detail` alongside the `skipped` reason.
+
+- `no_credential` means the CLI found no usable `ALPHAGENOME_API_KEY`. Set the key and rerun.
+- `no_client` means the CLI could not load the client. The detail distinguishes a missing
+  `[atlas]` extra, missing generated bindings and an older protobuf runtime. A Python call to
+  `check_variant_impact` with neither a client nor a factory also records `no_client`, as does
+  a factory returning `None`. The check never guesses a Python caller's credentials from the environment.
+- `unreachable` means the CLI tried to connect and the Atlas did not answer. Retry later.
+
+In each case the snapshot interval stands and each straddling allele keeps `no_client` in
+`unanswered`. With `--offline` the factory never runs and both the record and the unanswered
+alleles say `offline`, even without a key.
 
 `VariantImpactResult.unanswered` pairs each label with a reason. These cases call for different responses.
 

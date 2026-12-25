@@ -58,7 +58,7 @@ from just_dna_enricher.alphagenome_avi_build import (
     RAW_SCORE_SCALE,
     to_long,
 )
-from just_dna_enricher.atlas_protos import ATLAS_IMPORT_FAILURES, client_absence
+from just_dna_enricher.atlas_protos import ATLAS_IMPORT_FAILURES
 from just_dna_enricher.lane_io import LaneInspectionError, parquet_files, readable_file
 from just_dna_enricher.licensing import (
     ALPHAGENOME_ATLAS_TERMS,
@@ -70,7 +70,6 @@ from just_dna_enricher.licensing import (
 )
 from just_dna_enricher.locations import (
     SNAPSHOT_DATA_DIRNAME,
-    env_value,
     resolve_alphagenome_avi_reference,
 )
 from just_dna_enricher.net import could_not_ask_reason
@@ -580,6 +579,14 @@ def _refine(client: ImpactClient, site: _Site, label: str, result: VariantImpact
     return phred
 
 
+@dataclass(frozen=True, kw_only=True)
+class ClientAbsence:
+    """The factory knows which remedy applies when it cannot supply a client."""
+
+    skip: str
+    detail: str
+
+
 def check_variant_impact(
     spec_dir: Path,
     *,
@@ -591,7 +598,7 @@ def check_variant_impact(
     write: bool = True,
     refinement_cap: int = DEFAULT_REFINEMENT_CAP,
     declared_use: str = "unstated",
-    client_factory: Callable[[], ImpactClient | None] | None = None,
+    client_factory: Callable[[], ImpactClient | ClientAbsence | None] | None = None,
 ) -> VariantImpactResult:
     """Compare a module's variants against AlphaGenome's AVI scores. Reports, never repairs.
 
@@ -602,7 +609,8 @@ def check_variant_impact(
     A commercial declaration raises `LicenseRefusal` before refinement. With no declaration the
     comparison stops at the snapshot. When no client was supplied, `client_factory` opens one
     only once the check has an allowed, bounded request to make. It must handle its own failures
-    and return None for no client. Exceptions from the factory propagate unchanged.
+    and may return None for no client. The CLI factory returns the specific absence instead.
+    Exceptions from the factory propagate unchanged.
 
     `mode` is carried for the report and is **not** a severity ladder here. A model's score
     disagreeing with an author's expectation is not a `strict` matter; what `strict` still refuses is
@@ -794,43 +802,38 @@ def check_variant_impact(
             record=skipped(CHECK, "offline", detail=note, source=SOURCE_NAME),
         )
 
-    if client is None and client_factory is not None:
-        client = client_factory()
     if client is None:
-        # **Which absence, in its own words** (`@specific-rejection`). This read
-        # "(and the [atlas] extra is not installed)" off `ATLAS_CLIENT_AVAILABLE`, which is the
-        # same two-cause fold the expression pass had: on a checkout with the extra installed and
-        # the bindings not generated, that boolean is `False` too, so the reader was told to install
-        # something they already had. `client_absence()` is the one voice for both.
-        absence = client_absence()
-        note = (
-            f"{len(result.straddling)} variant(s) sit inside a knot spanning PHRED {threshold} and "
-            "could not be refined: no Atlas client was supplied"
-            + (f" — {absence}" if absence else "")
-            + ". Pass an ALPHAGENOME_API_KEY, or accept the interval the knot table publishes — "
-            "which is the honest answer for those rows either way."
-        )
-        for label in result.straddling:
-            result.unanswered.append((label, "no_client"))
-        result.warnings.append(note)
-        return _attest(
-            result,
-            spec_dir,
-            write=write,
-            # RM242 replaced `"unchecked"`, a per-pass spelling outside `VALID_VERIFICATION_SKIPS`
-            # that made the model raise where it should attest that nobody asked. RM689: a missing
-            # key is cleared by a credential, not by egress, so it gets `no_credential`. But this
-            # branch is also reached WITH a key (the extra not installed, the bindings not
-            # generated, a failed connect, a caller passing no client), and `no_credential` would be
-            # false there: only an unusable key is claimed. The other absences keep `offline`, as
-            # before, until RM711 gives them members of their own. `detail` names which it was.
-            record=skipped(
-                CHECK,
-                "no_credential" if not env_value("ALPHAGENOME_API_KEY") else "offline",
-                detail=note,
-                source=SOURCE_NAME,
-            ),
-        )
+        supplied = client_factory() if client_factory is not None else None
+        if supplied is None:
+            # A Python caller can supply neither, or a factory can decline without saying why.
+            # Neither tells us anything about the CLI's key or its optional dependencies.
+            supplied = ClientAbsence(
+                skip="no_client",
+                detail=(
+                    "no Atlas client or factory was supplied."
+                    if client_factory is None
+                    else "the client factory returned no Atlas client."
+                ),
+            )
+        # RM242 replaced "unchecked", outside VALID_VERIFICATION_SKIPS, which made the model
+        # raise where it should attest that nobody asked. RM689 distinguished a missing key
+        # from missing egress. Only the factory knows whether a key, a working installation
+        # or a connection was missing (RM711). Keep that diagnosis beside the skip.
+        if isinstance(supplied, ClientAbsence):
+            note = (
+                f"{len(result.straddling)} variant(s) sit inside a knot spanning PHRED {threshold} and "
+                f"could not be refined: {supplied.detail} The knot table's interval still applies."
+            )
+            for label in result.straddling:
+                result.unanswered.append((label, "no_client"))
+            result.warnings.append(note)
+            return _attest(
+                result,
+                spec_dir,
+                write=write,
+                record=skipped(CHECK, supplied.skip, detail=note, source=SOURCE_NAME),
+            )
+        client = supplied
 
     for label, position in requests:
         try:
