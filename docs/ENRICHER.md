@@ -409,21 +409,23 @@ For other unknown keys it suggests the nearest declared top-level field within t
 insertions, deletions or substitutions, as in `genome_bild (did you mean genome_build?)`.
 It leaves the spelling in the file for the author to correct.
 The gate accepts scaffold stubs because it leaves unrelated values to the compiler.
-In a spec with only declared top-level keys, an omitted or null taxon and a stated
-`9606` keep the previous behaviour. A bare table directory also works as before.
-Neither the assembly nor a build override supplies a taxon to refuse on. The usual assembly checks still apply.
-The assembly is read for one thing: a spec that states no species while its `genome_build` is a known
-assembly of another taxon (`just_dna_format.spelling.ASSEMBLIES`, such as `ROS_Cfam_1.0` for the dog)
-still runs, and the pass logs one warning naming the build, its NCBI taxon and that taxon's name. It says the rows and
-checks the pass writes are human facts and asks for `species: <taxon>`, after which the pass refuses. No
-warning comes when the species is stated, when the build is a human one or when `ASSEMBLIES` does not know
-it. A command that gates ahead of a pass which gates again (`check-acmg`, `civic citations`,
-`alphagenome check`) calls only the refusal half there, so a run warns once. When one pass runs
-another, each warns under its own label. For example, `draft-gwas` hands its drafted rsIDs to
-the `gwas` pass, which writes `gwas_effects.csv`. With the same warning policy, `enrich` and
-`prepare_catalog_terms` each warn when the run reaches Catalog preparation, even without a bound score.
-0.15 will refuse such a module on the build alone until it states its species (RM706, decided by the
-pm on 2026-12-25); 0.14 warns.
+A bare table directory and a stated human taxon (`9606`) still pass this gate.
+The usual assembly checks still apply.
+
+Since 0.15 (RM706), if `species` is omitted or null and the spec's `genome_build` names a
+known non-human assembly in `just_dna_format.spelling.ASSEMBLIES`, a human-only pass
+raises `pass_species.SpeciesMismatch` before it reads tables or consults a source.
+In 0.14 it warned and could still write human facts. The refusal names the pass, source,
+file, assembly and taxon, and gives the line to add. For example, for `ROS_Cfam_1.0`
+it asks for `species: 9615` (Canis lupus familiaris). The gate leaves the spec untouched.
+A missing, unknown or human build does not trigger this refusal. A build override
+neither supplies a species nor replaces the spec's build for this check.
+
+With no stated taxon, `SpeciesMismatch.declined` is `None`. Both `enrich` and
+`enrich-and-compile` stop with `REFUSED` and exit 1. They make no Ensembl query.
+Adding the suggested line lets the pass apply its usual coverage rule for that taxon.
+For example, `gene-metrics` still refuses a declared dog module, while `enrich` can
+then try the dog's Ensembl service as described below.
 
 `just_dna_enricher.pass_species.PASS_SPECIES` maps public pass names to the command,
 source and covered NCBI taxon ids (`taxa`). A set containing only `9606` means human.
@@ -440,8 +442,8 @@ Since 0.15, `catalog_terms.prepare_catalog_terms` has its own human-only entry u
 or asking the PGS Catalog or its mirror. The exception's `declined` names the pass
 `prepare_catalog_terms` and the source `PGS Catalog`. This applies even with `offline=True`.
 
-A mismatch raises `pass_species.SpeciesMismatch`, a `ValueError` naming the stated id, pass
-and source. A broken YAML file or a taxon other than a positive integer (for example,
+For a stated taxon outside coverage, `pass_species.SpeciesMismatch` is a `ValueError`
+naming the stated id, pass and source. A broken YAML file or a taxon other than a positive integer (for example,
 `"9606"`, `true` or `0`) raises `pass_species.SpeciesDeclarationError`, a subclass of
 `EnrichmentError`. The existing `enrich.EnrichmentError` and `enrich.outcome.EnrichmentError`
 imports refer to the same base as `pass_species.EnrichmentError`. The CLI exits 1 even with
@@ -450,7 +452,7 @@ which labels unreadable declarations `UNREADABLE` and mismatches `REFUSED`. The 
 check precedes other spec reads. In particular, `civic citations` checks before locating
 the snapshot or reading the build, and `check-acmg` checks before looking for `variants.csv`.
 
-`enrich` warns and names the human links it declines, including build-independent checks
+For a stated non-human taxon, `enrich` warns and names the human links it declines, including build-independent checks
 such as dbSNP currency. It returns before opening the journal and writes nothing because
 the compiler can use authored coordinates without a `resolution.csv` row (the one exception is
 the module's own Ensembl species answering, below). The decision comes
@@ -8673,7 +8675,7 @@ and `EnsemblResolver` are the latter, and are exempt from the contract suite for
 | `currency` | `ReleaseProbeError` | `ReleaseUnavailable`, `ReleaseRetired` (under the one before it) |
 | `drug_labels` | `DrugLabelError` | `DrugLabelUnavailable`, `DrugLabelRetired` (under the one before it; a 410, RM361) |
 | `enrich` | `EnrichmentError` | `SpeciesDeclarationError` (unreadable YAML or invalid species declaration) |
-| `pass_species` | `SpeciesMismatch` | A stated taxon outside the pass's coverage. This ValueError is never retried. |
+| `pass_species` | `SpeciesMismatch` | A stated taxon outside the pass's coverage, or, for a human-only pass, no stated taxon on a known non-human assembly (RM706; its declined attribute is then None). This ValueError is never retried. |
 | `fasta` | `FastaConfigurationError` | — |
 | `expression` | `ExpressionError` | `ExpressionUnavailable` |
 | `frequencies` | `FrequencyEnrichmentError` | `FrequencyUnavailable` |

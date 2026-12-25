@@ -1,6 +1,5 @@
 """Which species each spec-directory pass can answer for (RM667)."""
 
-import logging
 from pathlib import Path
 from typing import NamedTuple
 
@@ -11,8 +10,6 @@ from pydantic import TypeAdapter, ValidationError
 
 from just_dna_enricher.ensembl_species import ENSEMBL_SPECIES
 from just_dna_enricher.verification import examples
-
-_logger = logging.getLogger(__name__)
 
 
 # The gate is also imported by clients used to build enrich.outcome. Keep the base here so
@@ -36,10 +33,10 @@ class SpeciesDecline(NamedTuple):
 
 
 class SpeciesMismatch(ValueError):
-    """The module states a taxon outside the source's coverage."""
+    """The stated taxon is outside coverage, or a non-human build needs a species declaration."""
 
     declined: SpeciesDecline | None
-    """The decision a caller can carry forward without rereading the declaration."""
+    """The decision a caller can carry forward without rereading the declaration. None for an unstated taxon."""
 
     def __init__(self, *args: object, declined: SpeciesDecline | None = None) -> None:
         super().__init__(*args)
@@ -143,19 +140,18 @@ def _label(pass_name: str) -> str:
     return coverage.command if coverage.command == pass_name else f"{coverage.command} ({pass_name})"
 
 
-def _refuse_stated_species(spec_dir: Path | None, *, pass_name: str) -> dict[object, object] | None:
-    """Refuse a stated taxon outside the pass's coverage; return the spec's mapping when it states none.
+def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
+    """Refuse an uncovered stated taxon, including for a partially drafted spec.
 
-    A command that gates ahead of a pass which gates again calls this rather than `require_species`,
-    so the pass's own gate is the one that warns and a run warns once. `None` means there is nothing
-    to warn about: no spec file, a species-neutral pass, or a stated taxon the pass covers.
+    A human-only pass also refuses a known non-human build without a stated species.
+    The assembly tells the author which line to add, never which species to query.
     """
     coverage = PASS_SPECIES[pass_name]
     if spec_dir is None or coverage.taxa is None:
-        return None
+        return
     # These passes also take unfinished drafts and bare tables. Check keys first so a typo cannot
     # look like an omitted species. Validate just the model field, without validating unrelated
-    # scaffold fields. The assembly never supplies a taxon to refuse on. Importing
+    # scaffold fields. The assembly never supplies a stated taxon for a decline. Importing
     # enrich.build_declaration here would also cycle through the clients enrich itself calls.
     path = Path(spec_dir) / "module_spec.yaml"
     try:
@@ -167,50 +163,26 @@ def _refuse_stated_species(spec_dir: Path | None, *, pass_name: str) -> dict[obj
             raise ValueError(f"{len(unknown)} unknown top-level key(s): {examples(unknown)}")
         species = _SPECIES.validate_python(raw.get("species"))
     except FileNotFoundError:
-        return None
+        return
     except (OSError, ValueError, yaml.YAMLError) as exc:
         raise SpeciesDeclarationError(f"Cannot read species from {path}: {exc}") from exc
-    if species is None:
-        return raw
-    if species not in coverage.taxa:
+    if species is not None and species not in coverage.taxa:
         raise SpeciesMismatch(
             f"{_label(pass_name)} cannot use {coverage.source} for stated species {species!r}.",
             declined=SpeciesDecline(pass_name=pass_name, source=coverage.source, species=species),
         )
-    return None
-
-
-def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
-    """Refuse a stated taxon outside the pass's coverage, including for a partially drafted spec.
-
-    A module stating no species while its `genome_build` is a known assembly of another taxon is not
-    refused (D31: the stated species decides): the pass runs and warns once that what it writes is
-    human. The assembly is read only to word that warning.
-    """
-    raw = _refuse_stated_species(spec_dir, pass_name=pass_name)
-    coverage = PASS_SPECIES[pass_name]
-    build = raw.get("genome_build") if raw is not None else None
-    # A malformed build is the compiler's to report; here it only means there is nothing to warn about.
+    # The words claim a human source, so they apply only to a pass whose coverage is human alone.
+    if species is not None or coverage.taxa != _HUMAN:
+        return
+    build = raw.get("genome_build")
+    # A malformed build is the compiler's to report. Only a known animal assembly needs a declaration.
     assembly = ASSEMBLIES.get(build) if isinstance(build, str) else None
-    # The words claim a human source, so they are said only for a pass whose coverage is human alone.
-    if (
-        spec_dir is not None
-        and coverage.taxa == _HUMAN
-        and assembly is not None
-        and assembly.taxon not in _HUMAN
-    ):
+    if assembly is not None and assembly.taxon not in _HUMAN:
         # The scientific name is read off Ensembl's production name, which covers every non-human
         # taxon ASSEMBLIES names (an equality test_ensembl_species holds); SPECIES_NAMES marks none.
         name = ENSEMBL_SPECIES[assembly.taxon].replace("_", " ").capitalize()
-        _logger.warning(
-            "%s uses %s, which covers humans only. %s states no species, but its genome_build %s is an "
-            "assembly of NCBI taxon %s (%s), so the rows and checks this pass writes are human facts. "
-            "Add 'species: %s' to module_spec.yaml; the pass then refuses instead.",
-            _label(pass_name),
-            coverage.source,
-            Path(spec_dir) / "module_spec.yaml",
-            build,
-            assembly.taxon,
-            name,
-            assembly.taxon,
+        raise SpeciesMismatch(
+            f"{_label(pass_name)} uses {coverage.source}, which covers humans only. "
+            f"{path} states no species, but its genome_build {build} is an assembly of NCBI taxon "
+            f"{assembly.taxon} ({name}). Add 'species: {assembly.taxon}' to module_spec.yaml."
         )
