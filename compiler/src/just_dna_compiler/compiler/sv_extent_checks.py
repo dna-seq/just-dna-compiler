@@ -5,7 +5,8 @@ What needs the variant rows is here, run by `validate_spec` and `compile_module`
 rows so the two report one sentence:
 
 * **Refused:** a start range that leaves out the start of the variant row the extent describes, for an
-  extent row named by rsid alone (a row naming its own start is refused by the model already); and two
+  extent row matched by rsid, i.e. not stating both `chrom` and `start` (a row placed by the two is refused
+  by the model already, against its own start; a lone `start` places nothing); and two
   extent rows describing one variant row's allele, one named by rsID and one by position, which the key
   `(rsid, chrom, start, allele)` cannot see and which could state opposite `contained_counts`.
 * **Warned:** an extent row whose allele no `variants.csv` row carries at that variant. It describes
@@ -111,7 +112,10 @@ def check_sv_extents(
                     )
                 )
                 break
-        if extent.start is None and extent.start_min is not None and extent.start_max is not None:
+        # Matched by rsID whenever the row does not name both `chrom` and `start` (`_same_variant`), so a
+        # lone `start` beside the rsID is not a placement and the range is held to the described starts too.
+        by_rsid = extent.chrom is None or extent.start is None
+        if by_rsid and extent.start_min is not None and extent.start_max is not None:
             # An rsID that resolved to several loci describes one of them: refuse only when the range holds
             # none of the described starts. Which locus it is stays withheld in the parquet.
             starts = sorted({v.start for v in described if v.start is not None})
@@ -150,8 +154,12 @@ def sv_extent_frame(
         described = described_variants(extent, variants)
         found_keys = {v.variant_key for v in described if v.variant_key}
         places = {(v.chrom, v.start) for v in described if v.chrom is not None and v.start is not None}
-        keys.append(next(iter(found_keys)) if len(found_keys) == 1 else None)
-        chrom, start = next(iter(places)) if len(places) == 1 else (None, None)
+        # Several described rows leave all three empty together: a key kept beside a withheld place (one
+        # rsID resolved to two loci) would claim the extent describes one row.
+        if len(found_keys) > 1 or len(places) > 1:
+            found_keys, places = set(), set()
+        keys.append(next(iter(found_keys)) if found_keys else None)
+        chrom, start = next(iter(places)) if places else (None, None)
         chroms.append(chrom)
         starts.append(start)
     return _build_table(extents, SvExtentRow, module_name).with_columns(

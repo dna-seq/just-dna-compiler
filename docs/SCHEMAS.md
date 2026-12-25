@@ -663,8 +663,8 @@ written first. An insertion's length is its own:
 `cipos`/`ciend` widen its start only. (The pm ruled the one-range case on 2026-12-25, PROPOSAL_0_14_PT2 § 9.)
 `contained_counts` is the author's call for step 5. **Refused** (by the model, so `validate` and `compile`
 refuse alike): an allele that is not symbolic, names no type of the five, or carries no length; a half-stated
-range; min above max; a range that leaves out the row's own `start` or the token's length (for a row named by
-`rsid` alone, its `start` is the described variant row's, checked by the compiler); a row stating nothing
+range; min above max; a range that leaves out the row's own `start` or the token's length (for a row matched by
+`rsid`, one not stating both `chrom` and `start`, it is the described variant row's `start`, checked by the compiler); a row stating nothing
 beyond its key (`REQUIRED_ANY_OF` spells that as six groups: the variant, and one of `contained_counts`, the
 start range or the length range). **Warned** (`sv_extent_describes_nothing`, both modes): an extent whose allele no
 `variants.csv` row carries at that variant. Only `variants.csv` rows are described for now; `haplotypes.csv`

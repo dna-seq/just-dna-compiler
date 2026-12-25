@@ -77,7 +77,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | Call | Behaviour |
 | --- | --- |
 | `validate`, `compile` on a module stating `breed` (RM687) | A module that is human by its `species`, or by its `genome_build` when it states no species, warns `breed_on_human_module` in both modes. An unknown build with no species withholds the warning. |
-| `validate`, `compile` on a module with `sv_extents.csv` (RM688) | They refuse two extent rows describing one variant row's allele, one named by rsID and one by position (`duplicate_row_key`), and an rsID-named row whose start range holds no start of its variant row (`sv_extent_start_outside_range`). They warn `sv_extent_describes_nothing` for an extent no variant row carries. |
+| `validate`, `compile` on a module with `sv_extents.csv` (RM688) | They refuse two extent rows describing one variant row's allele, one named by rsID and one by position (`duplicate_row_key`), and a row matched by rsID (not stating both `chrom` and `start`) whose start range holds no start of its variant row (`sv_extent_start_outside_range`). They warn `sv_extent_describes_nothing` for an extent no variant row carries. |
 
 ### Corrected derivations
 
