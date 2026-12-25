@@ -2593,7 +2593,10 @@ insertion's length. One stated range widens only its own part (the pm's overrule
 2026-12-25): the other part, an insertion's start distance and step 5's cover are read as written first, and met only
 widened they answer unknown; a row stating both ranges keeps the widened reading for both parts. That the cover
 follows the default, with one range or two, is the builder's reading, which the ruling's two parts do not name. The compiler also refuses two extent rows that describe one variant row's allele (one named by
-rsID, one by position), which the key alone cannot see.
+rsID, one by position), which the key alone cannot see. **The open case, built 2026-12-25 on the pm's ruling (655002918):** an rsID-named row whose lone
+`start` (stated without `chrom`) is no start of the variant its rsID names is refused under its own code,
+`sv_extent_start_contradicts_variant`, since its remedy is the cell (correct or empty `start`), not the range or the
+rsID; one that agrees stays valid, and an unplaced variant row holds nothing.
 Docs: SCHEMAS.md § *When a sample's structural call is the row's allele*, TABLES.md, COMPILER.md, CONSUMING.md.
 
 **Residuals.** (1) `haplotypes.csv` (CYP2D6 `*5`) and RM65's copy-number rows are not described yet; § 9 lets them

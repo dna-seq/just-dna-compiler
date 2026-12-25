@@ -25,7 +25,7 @@ The table is checked against the closed vocabularies of 0.14.0 (the `v0.14.0` ta
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM687) | `breed_on_human_module` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM688) | `sv_extent_describes_nothing` |
 
-`VALID_ERROR_CODES` gains `sv_extent_start_outside_range` (RM688) and stays out of this table, by the pm's ruling of
+`VALID_ERROR_CODES` gains `sv_extent_start_outside_range` and `sv_extent_start_contradicts_variant` (RM688) and stays out of this table, by the pm's ruling of
 2026-12-24: no manifest, spec or verification field binds it. Its members are in [COMPILER.md § Error
 codes](COMPILER.md#error-codes-014-rm378).
 
@@ -77,7 +77,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | Call | Behaviour |
 | --- | --- |
 | `validate`, `compile` on a module stating `breed` (RM687) | A module that is human by its `species`, or by its `genome_build` when it states no species, warns `breed_on_human_module` in both modes. An unknown build with no species withholds the warning. |
-| `validate`, `compile` on a module with `sv_extents.csv` (RM688) | They refuse two extent rows describing one variant row's allele, one named by rsID and one by position (`duplicate_row_key`), and a row matched by rsID (not stating both `chrom` and `start`) whose start range holds no start of its variant row (`sv_extent_start_outside_range`). They warn `sv_extent_describes_nothing` for an extent no variant row carries. |
+| `validate`, `compile` on a module with `sv_extents.csv` (RM688) | They refuse two extent rows describing one variant row's allele, one named by rsID and one by position (`duplicate_row_key`), and a row matched by rsID (not stating both `chrom` and `start`) whose start range holds no start of its variant row (`sv_extent_start_outside_range`), or whose lone `start` (stated without `chrom`) is no start of that variant (`sv_extent_start_contradicts_variant`). They warn `sv_extent_describes_nothing` for an extent no variant row carries. |
 
 ### Corrected derivations
 

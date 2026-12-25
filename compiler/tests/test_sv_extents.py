@@ -128,6 +128,7 @@ def test_an_extent_for_an_allele_no_variant_row_carries_is_warned_in_both_comman
         (",2,47475521,<DEL:926>,,,,,\n", "states nothing beyond its key"),
         (",2,47475521,<DEL:926>,,,,,true\n,2,47475521,<del:926>,,,,,false\n", "duplicate"),
         ("rs1667266283,,,<DEL:926>,1,2,,,\n", "leaves out the variant row's own start"),
+        ("rs1667266283,,995,<DEL:926>,,,,,true\n", "is no start of the variant its rsid names"),
         (
             "rs1667266283,,,<DEL:926>,,,,,true\n,2,47475521,<DEL:926>,,,,,false\n",
             "describes the same variant row and allele",
@@ -151,6 +152,8 @@ def test_validate_refuses_what_compile_refuses(tmp_path: Path, extents: str, phr
         (",2,47475521,<DEL:926>,1,2,,,\n", "row_rejected"),
         # The cross-table refusals need the variant rows: their own code, and a duplicate key the key misses.
         ("rs1667266283,,,<DEL:926>,1,2,,,\n", "sv_extent_start_outside_range"),
+        # A lone `start` contradicting the variant its rsID names: its own code, since its remedy is the cell.
+        ("rs1667266283,,995,<DEL:926>,,,,,true\n", "sv_extent_start_contradicts_variant"),
         ("rs1667266283,,,<DEL:926>,,,,,true\n,2,47475521,<DEL:926>,,,,,false\n", "duplicate_row_key"),
     ],
 )
@@ -230,7 +233,8 @@ def test_an_rsid_resolved_to_two_loci_is_described_at_the_one_its_range_holds() 
 
 def test_an_rsid_named_row_with_a_lone_start_or_chrom_is_held_to_the_described_start() -> None:
     """`chrom` and `start` place a row only together; with one of them the row is matched by rsID, so its
-    range is held to the variant row's start, not to its own lone `start` (the model checks only that)."""
+    range is held to the variant row's start, not to its own lone `start` (the model checks only that).
+    A lone `start` that contradicts the variant is refused too, under its own code."""
     variant = _variant(chrom="2", start=47475521, ref="G", alts="<DEL:926>", genotype="<DEL:926>/G")
     lone_start = SvExtentRow(
         rsid="rs1667266283", start=995, allele="<DEL:926>", start_min=990, start_max=1000
@@ -238,9 +242,13 @@ def test_an_rsid_named_row_with_a_lone_start_or_chrom_is_held_to_the_described_s
     lone_chrom = SvExtentRow(
         rsid="rs1667266283", chrom="2", allele="<DEL:926>", start_min=990, start_max=1000
     )
-    for extent in (lone_start, lone_chrom):
-        errors, _warnings = check_sv_extents([extent], [variant])
-        assert [error_code(e) for e in errors] == ["sv_extent_start_outside_range"], errors
+    errors, _warnings = check_sv_extents([lone_start], [variant])
+    assert [error_code(e) for e in errors] == [
+        "sv_extent_start_contradicts_variant",
+        "sv_extent_start_outside_range",
+    ], errors
+    errors, _warnings = check_sv_extents([lone_chrom], [variant])
+    assert [error_code(e) for e in errors] == ["sv_extent_start_outside_range"], errors
     holding = SvExtentRow(
         rsid="rs1667266283", start=47475521, allele="<DEL:926>", start_min=47475500, start_max=47475600
     )
@@ -252,3 +260,24 @@ def test_a_row_stating_the_allele_only_in_its_genotype_is_described() -> None:
     variant = _variant(genotype="<DEL:926>/G", effect_allele="<DEL:926>")
     extent = SvExtentRow(rsid="rs1667266283", allele="<DEL:926>", contained_counts=True)
     assert check_sv_extents([extent], [variant]) == ([], [])
+
+
+def test_a_lone_start_is_refused_only_when_it_is_no_start_of_the_variant_its_rsid_names() -> None:
+    """The pm's ruling on RM688 (2026-12-25): a lone `start` beside the rsID that disagrees is a wrong cell,
+    refused under its own code; one that agrees stays valid. With an rsID resolved to two loci, agreeing with
+    either is agreeing; with no described start nothing can disagree, so nothing is refused."""
+    loci = [
+        _variant(chrom="2", start=47475521, ref="G", alts="<DEL:926>", genotype="<DEL:926>/G"),
+        _variant(chrom="2", start=47480000, ref="T", alts="<DEL:926>", genotype="<DEL:926>/T"),
+    ]
+    for start in (47475521, 47480000):
+        agreeing = SvExtentRow(rsid="rs1667266283", start=start, allele="<DEL:926>", contained_counts=True)
+        assert check_sv_extents([agreeing], loci) == ([], [])
+    contradicting = SvExtentRow(
+        rsid="rs1667266283", start=47475520, allele="<DEL:926>", contained_counts=True
+    )
+    errors, warnings = check_sv_extents([contradicting], loci)
+    assert [error_code(e) for e in errors] == ["sv_extent_start_contradicts_variant"], errors
+    assert "47475521, 47480000" in errors[0] and warnings == []
+    unplaced = _variant(genotype="<DEL:926>/G", effect_allele="<DEL:926>")
+    assert check_sv_extents([contradicting], [unplaced]) == ([], [])

@@ -55,7 +55,10 @@ accepted 7 % and 0.7 accepted 65 %). Duplications and inversions take the same n
 truvari's (500 bases, size similarity 0.7), not measured here. A covering call the row counts (`contained_counts`) is a
 match at any overlap. A call with no length, a `CNV` or breakend call, or `DUP` against `INS` is unknown, and so, with no
 stated range, is an answer only the call's `CIPOS`/`CIEND` reach. The model refuses a non-symbolic or lengthless allele, a half-stated or inverted range, a
-range leaving out the row's own value, and a row stating nothing beyond its key, in `validate` as in `compile`. A new
+range leaving out the row's own value, and a row stating nothing beyond its key, in `validate` as in `compile`. Against
+the variant rows, both commands refuse an extent named by rsID whose start range holds no start of its variant
+(`sv_extent_start_outside_range`) or whose lone `start`, stated without `chrom`, is no start of it
+(`sv_extent_start_contradicts_variant`, added 2026-12-25 on the pm's ruling; a lone `start` that agrees is valid). A new
 warning code, `sv_extent_describes_nothing`, flags an extent no `variants.csv` row carries. A module without the table
 keeps both digests.
 

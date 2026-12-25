@@ -1979,6 +1979,7 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         "table_emptied_by_drop",  # dropping unusable symbolic alleles would leave a table with no rows
         # ── structural-variant extents (sv_extents.csv, 0.15, RM688) ──
         "sv_extent_start_outside_range",  # an rsID-named extent's start range holds no start of its variant row
+        "sv_extent_start_contradicts_variant",  # an rsID-named extent's lone start is no start of its variant row
         # ── resolution and VRS ──
         "rsid_withdrawn",  # dbSNP withdrew the rsID and nothing places it; fatal in both modes
         "unresolved_positions",  # strict only: rows left without a coordinate after resolution

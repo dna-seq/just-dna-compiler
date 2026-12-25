@@ -664,7 +664,7 @@ written first. An insertion's length is its own:
 `contained_counts` is the author's call for step 5. **Refused** (by the model, so `validate` and `compile`
 refuse alike): an allele that is not symbolic, names no type of the five, or carries no length; a half-stated
 range; min above max; a range that leaves out the row's own `start` or the token's length (for a row matched by
-`rsid`, one not stating both `chrom` and `start`, it is the described variant row's `start`, checked by the compiler); a row stating nothing
+`rsid`, one not stating both `chrom` and `start`, it is the described variant row's `start`, checked by the compiler); for a row matched by `rsid`, a lone `start` that is no start of the variant its rsID names (the compiler, `sv_extent_start_contradicts_variant`: a lone `start` places nothing, and one that agrees is valid); a row stating nothing
 beyond its key (`REQUIRED_ANY_OF` spells that as six groups: the variant, and one of `contained_counts`, the
 start range or the length range). **Warned** (`sv_extent_describes_nothing`, both modes): an extent whose allele no
 `variants.csv` row carries at that variant. Only `variants.csv` rows are described for now; `haplotypes.csv`

@@ -6,7 +6,9 @@ rows so the two report one sentence:
 
 * **Refused:** a start range that leaves out the start of the variant row the extent describes, for an
   extent row matched by rsid, i.e. not stating both `chrom` and `start` (a row placed by the two is refused
-  by the model already, against its own start; a lone `start` places nothing); and two
+  by the model already, against its own start); a lone `start` beside the rsID that equals no start of the
+  variant the rsID names, since it places nothing but contradicts the variant, and the remedy (correct or
+  delete `start`) is not the range's; and two
   extent rows describing one variant row's allele, one named by rsID and one by position, which the key
   `(rsid, chrom, start, allele)` cannot see and which could state opposite `contained_counts`.
 * **Warned:** an extent row whose allele no `variants.csv` row carries at that variant. It describes
@@ -115,18 +117,33 @@ def check_sv_extents(
         # Matched by rsID whenever the row does not name both `chrom` and `start` (`_same_variant`), so a
         # lone `start` beside the rsID is not a placement and the range is held to the described starts too.
         by_rsid = extent.chrom is None or extent.start is None
-        if by_rsid and extent.start_min is not None and extent.start_max is not None:
-            # An rsID that resolved to several loci describes one of them: refuse only when the range holds
-            # none of the described starts. Which locus it is stays withheld in the parquet.
-            starts = sorted({v.start for v in described if v.start is not None})
-            if starts and not any(extent.start_min <= value <= extent.start_max for value in starts):
-                errors.append(
-                    CodedError(
-                        "sv_extent_start_outside_range",
-                        f"{SV_EXTENTS_CSV} {_label(extent)}: the start range {extent.start_min}-{extent.start_max} "
-                        f"leaves out the variant row's own start ({', '.join(map(str, starts))})",
-                    )
+        # An rsID that resolved to several loci describes one of them: refuse only when the cell agrees with
+        # none of the described starts. With no described start (an unplaced variant row) nothing can be held,
+        # so nothing is refused. Which locus it is stays withheld in the parquet.
+        starts = sorted({v.start for v in described if v.start is not None})
+        if by_rsid and extent.start is not None and starts and extent.start not in starts:
+            errors.append(
+                CodedError(
+                    "sv_extent_start_contradicts_variant",
+                    f"{SV_EXTENTS_CSV} {_label(extent)}: its start {extent.start} is no start of the variant "
+                    f"its rsid names ({', '.join(map(str, starts))}); correct start or leave it empty",
                 )
+            )
+        low, high = extent.start_min, extent.start_max
+        if (
+            by_rsid
+            and low is not None
+            and high is not None
+            and starts
+            and not any(low <= v <= high for v in starts)
+        ):
+            errors.append(
+                CodedError(
+                    "sv_extent_start_outside_range",
+                    f"{SV_EXTENTS_CSV} {_label(extent)}: the start range {low}-{high} "
+                    f"leaves out the variant row's own start ({', '.join(map(str, starts))})",
+                )
+            )
     warnings: list[str] = []
     if orphans:
         shown = ", ".join(orphans[:_EXAMPLES]) + (
