@@ -1078,7 +1078,11 @@ def _run_enrichment(
                 f"{examples(unresolved_keys)}. {mismatch}"
             ) from mismatch
         return EnrichmentResult(
-            rows=recorded_rows, unresolved=unresolved_keys, mode=mode, declined=mismatch.declined
+            rows=recorded_rows,
+            subjects=len(declined_subjects),
+            unresolved=unresolved_keys,
+            mode=mode,
+            declined=mismatch.declined,
         )
 
     # The Catalog is a human-only source, so its terms are prepared only once the species decision above
@@ -3255,6 +3259,7 @@ def _run_enrichment(
     result = EnrichmentResult(
         hla_assignment=hla,
         rows=out,
+        subjects=len(subjects),
         unresolved=sorted(set(unresolved)),
         sources=sources,
         mode=mode,

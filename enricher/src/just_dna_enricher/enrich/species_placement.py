@@ -116,6 +116,7 @@ class _Run:
             )
         return EnrichmentResult(
             rows=rows,
+            subjects=len(self.subjects),
             unresolved=unresolved,
             sources=sorted({r.source for r in rows if r.source}),
             mode=self.mode,

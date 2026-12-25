@@ -17,7 +17,7 @@ import just_dna_enricher.cli as cli
 import pytest
 import yaml
 from just_dna_compiler.cli import app as compiler_app
-from just_dna_compiler.compiler import SpecError, compile_module, reverse_module
+from just_dna_compiler.compiler import SpecError, compile_module, load_spec_variants, reverse_module
 from just_dna_enricher import catalog_terms, locations, pass_species
 from just_dna_enricher.caches import CACHE_LANES, CacheLane
 from just_dna_enricher.civic_citations import read_module
@@ -262,7 +262,9 @@ _RECORDED = (
 )
 
 
-@pytest.mark.parametrize("arm", ["declined-authored", "declined-empty", "declined-recorded", "human"])
+@pytest.mark.parametrize(
+    "arm", ["declined-authored", "declined-empty", "empty-with-record", "declined-recorded", "human"]
+)
 def test_the_flag_line_says_why_it_is_true(tmp_path: Path, arm: str) -> None:
     """RM684: `True` beside a decline read as "the sources answered"; the line names the reason instead.
 
@@ -272,17 +274,23 @@ def test_the_flag_line_says_why_it_is_true(tmp_path: Path, arm: str) -> None:
     spec = _spec(tmp_path)
     if arm == "human":
         (spec / "module_spec.yaml").write_text(_YAML + "species: 9606\n")
-    if arm == "declined-recorded":
+    if arm in ("declined-recorded", "empty-with-record"):
         (spec / "resolution.csv").write_text(_RECORDED)
-    elif arm == "declined-empty":
-        # No subject at all: the words must not claim an authored position exists.
+    if arm in ("declined-empty", "empty-with-record"):
+        # No subject at all: the words must not claim an authored position exists, even with a stale row.
         (spec / "variants.csv").unlink()
-    else:
+    elif arm != "declined-recorded":
         (spec / "variants.csv").write_text(_AUTHORED)
     result = CliRunner().invoke(app, ["enrich", str(spec), "--offline"])
     assert result.exit_code == 0, result.output
     out = result.output.splitlines()
-    if arm in ("declined-authored", "declined-empty"):
+    if arm in ("declined-empty", "empty-with-record"):
+        assert any(
+            "fully_resolved: True (nothing needed resolving: no subjects; sources declined for species 9615)"
+            in line
+            for line in out
+        )
+    elif arm == "declined-authored":
         assert (
             "rows: 0  fully_resolved: True (nothing needed resolving: no subject lacked an authored position; "
             "sources declined for species 9615)  sources: []"
@@ -296,6 +304,30 @@ def test_the_flag_line_says_why_it_is_true(tmp_path: Path, arm: str) -> None:
         # A run the species gate allowed prints the flag bare, as before RM684.
         assert any(line.startswith("rows: ") and "fully_resolved: True  sources: [" in line for line in out)
         assert "sources declined for species" not in result.output
+
+
+@pytest.mark.parametrize("route", ["human", "declined", "species-link"])
+def test_subject_count_includes_each_variant_key_once(tmp_path: Path, route: str) -> None:
+    """RM686: HFE has several genotypes at one key and mixes authored positions with rsID-only rows."""
+    spec = _spec(tmp_path)
+    if route == "human":
+        (spec / "module_spec.yaml").write_text(_YAML)
+    shutil.copyfile(_EXAMPLES / "hfe_hemochromatosis" / "variants.csv", spec / "variants.csv")
+    variants, errors, _ = load_spec_variants(spec)
+    assert not errors
+    keys = {row.variant_key for row in variants}
+    assert len(keys) < len(variants)
+    result = enrich(spec, offline=True, write=False, genome_build="GRCh38" if route == "declined" else None)
+    assert (result.declined is None) == (route == "human")
+    assert (result.species_link is not None) == (route == "species-link")
+    assert result.subjects == len(keys)
+
+
+def test_unspecified_subject_count_does_not_mean_empty() -> None:
+    decline = pass_species.SpeciesDecline("enrich", PASS_SPECIES["enrich"].source, 9615)
+    result = EnrichmentResult(rows=[], declined=decline)
+    assert result.subjects is None
+    assert "no subject lacked an authored position" in pass_commands._fully_resolved_reason(result)
 
 
 def test_decline_caps_unresolved_subjects_in_the_report(tmp_path: Path) -> None:

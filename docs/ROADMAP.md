@@ -2440,6 +2440,13 @@ result does not carry how many subjects the run considered. The count is compute
 **What is wanted.** An optional `subjects` count on `EnrichmentResult` (a new public field, minor-legal), and the line
 says which of the two it is.
 
+**Built (2026-12-25, on the `0.15` branch).** All three result paths pass the count of distinct subjects
+to `EnrichmentResult.subjects`. After a species decline, the `enrich` line says `no subjects` for zero,
+even when a recorded row remains. An omitted count stays unknown. The flag and the resolution table
+are unchanged.
+
+**Residuals** none.
+
 ## RM687 — a study of a non-human module has no field for the breed it was measured in, so the breed travels as `population` prose
 
 **Severity** low · **Status** open — **a minor, decided: 0.15** (the pm, 2026-12-24, D39) (S269, the forge's issue #64, raised by antonkulaga for just-dna-curation, 2026-12-24, at v0.13.1 and the merged `0.14` branch) · **Owner** format (`StudyRow`), compiler (the studies parquet, reverse, `table_checks`) · *related* RM652, RM679, RM328, `@optional-column-legal`, `@three-touch-points`, `@field-description-is-a-claim`, `@a-shared-separator-constant-is-not-a-sources-separator`, `@absent-is-not-different`

@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM686: `enrich` says when a declined run had no subjects (a minor, for 0.15)
+
+After a species decline, the `fully_resolved: True` line now says `no subjects` when there were none.
+It used to read the same as a run where the author had supplied every position. The new optional
+`EnrichmentResult.subjects` counts distinct variant keys on every run, including those already placed.
+The flag itself is unchanged.
+
 ## 2026-12-25 — RM680: readers can replay a bound model's overrides with the compiler's own rule (a minor, for 0.15)
 
 `just_dna_format.catalog_scores.effective_terms(base_rows, override_rows)` returns the terms a bound

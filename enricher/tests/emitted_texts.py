@@ -295,6 +295,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("cli.pass_commands", "resolution unchanged. Unresolved subjects:", "test_pass_species.py"),
     Carried("cli.pass_commands", "unresolved: %s (", "test_pass_species.py"),
     Carried("cli.pass_commands", "left unresolved: sources declined for species ", "test_pass_species.py"),
+    Carried("cli.pass_commands", "nothing needed resolving: no subjects; ", "test_pass_species.py"),
     Carried(
         "cli.pass_commands",
         "nothing needed resolving: no subject lacked an authored position; ",
