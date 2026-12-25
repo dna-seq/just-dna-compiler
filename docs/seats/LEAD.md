@@ -98,6 +98,8 @@ The token is read from `~/.pypirc`, a one-line `UV_PUBLISH_TOKEN=` file, into th
 printed, logged, copied or read into the conversation. A tic minor (an even `0.x.0`) and a major stay the
 person's to publish. Agreed: nothing checks it.
 
+**0.14.0 too** (D32; the person, 2026-12-24, in the pm's session: "you have a grant to publish 0.14 as soon as 0.14 cut+audit passes"). This seat publishes 0.14.0 to PyPI through `.claude/publish.sh` once its cut is accepted and the pm says its audit passed, with no further word; a red check or an open blocking class holds it. Later even minors stay the person's (D32).
+
 **What is published, read from the index, never remembered.** Before reminding the person to publish, or saying a
 version is out or not, read `sh <kit>/bin/kit-run.sh drivers/pypi/versions.py` in the clone: each package's
 published versions, with the repository's own beside the newest. Never ask for a version already out (the
@@ -109,7 +111,7 @@ the maintainer's word, 2026-11-12, "treat builder as my word", from the kit's se
 
 **Reference snapshots on Hugging Face** (the person, 2026-12-24: "gogo", in this seat's session, of the gtex_eqtl upload; and "If any uploads are pending on me, you have my go", forwarded by the pm, zulip 654812829). This seat publishes, without asking, the reference-snapshot lanes pending on 2026-12-24 to the public datasets this grant names: `just-dna-seq/gtex_eqtl` and `just-dna-seq/gwas_catalog` ([desk #1011](https://desk.crewese.dev/q/1011)), each on the pm's written sign-off quoted in the lane's record, the token read by the code that uploads, never into the conversation. Not covered, so the person's: a lane or dataset not named here, deleting or rewriting a published dataset.
 
-Not covered, so the person's: publishing a tic minor or a major, or any other package; a force push, rewriting pushed history,
+Not covered, so the person's: publishing a tic minor (save 0.14.0, D32) or a major, or any other package; a force push, rewriting pushed history,
 force-deleting an unmerged branch, a push to another remote.
 
 ## Before a reset
