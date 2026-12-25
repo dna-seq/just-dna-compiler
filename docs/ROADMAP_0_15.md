@@ -8,7 +8,7 @@ open blocks; 0.14's shipped items are in [ROADMAP_HISTORY.md](ROADMAP_HISTORY.md
 
 | Minor | Theme | Items |
 |---|---|---|
-| **0.15** (the odd minor after 0.14) | fixes and decided work; it cuts only once the three consumers have integrated 0.14 (D24) | Placed in 0.15 as RM_TOC records each, at the cut: RM675, RM680, RM682, RM686, RM687 and RM688 (their 0.15 builds read by the pm 2026-12-25), RM689, RM690 to RM693 and RM710 (D39); the 0.14 review round's fifteen classes, RM695 to RM709, each a minor or a patch still to size (the pm's placements are in [history/ROADMAP_0_14.md](history/ROADMAP_0_14.md)) |
+| **0.15** (the odd minor after 0.14) | fixes and decided work; it cuts only once the three consumers have integrated 0.14 (D24) | Placed in 0.15 as RM_TOC records each, at the cut: RM675, RM680, RM682, RM686, RM687 and RM688 (their 0.15 builds read by the pm 2026-12-25), RM689, RM690 to RM693 (D39), RM710 (the pm, 2026-12-25); the 0.14 review round's fifteen classes, RM695 to RM709, each a minor sized by the pm 2026-12-25 (the round's placements are in [history/ROADMAP_0_14.md](history/ROADMAP_0_14.md)), among them RM706: a human-only pass refuses a module on an animal build that states no species, replacing 0.14's warning |
 | **0.16** (the even minor after 0.15) | features | RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 (only by wrapping sources others publish, D38) |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
@@ -28,7 +28,7 @@ Indexed in [RM_TOC.md](RM_TOC.md), which is the complete list and the place to l
 # 0.15's scope
 
 An odd minor: fixes and decided work (RELEASE_CYCLE.md § Tic/tac). The table's **0.15** row lists the items placed in it,
-each with its entry in [ROADMAP.md](ROADMAP.md); the pm sizes the review round's fifteen and starts the minor.
+each with its entry in [ROADMAP.md](ROADMAP.md); the review round's fifteen are sized (the pm, 2026-12-25), and the pm starts the minor.
 
 # After 0.10: the methylation minor, undated
 
