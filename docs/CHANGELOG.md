@@ -50,7 +50,8 @@ test pins that.
 
 ## 2026-12-25 — `v0.14.2`: format, compiler, enricher 0.14.2 (a patch, on `main`)
 
-**Cut on 2026-12-25** on `cut/0.14.2` off `main`. Five items since 0.14.1: RM643, RM712 and RM720 correct the
+**Cut on 2026-12-25** on `cut/0.14.2` off `main`, merged at `00ebe0a9`, **published** to PyPI on 2026-12-26 (the lead,
+under D3), tag `v0.14.2`; the six files' SHA-256 match PyPI's. Five items since 0.14.1: RM643, RM712 and RM720 correct the
 enricher's placement key, ClinPGx genotype match and `mitomap miss` wording; RM644 types the Atlas client from generated
 stubs; RM681 (S265) adds two reference examples for score readers, with the compiler fix one of them found. Format
 moves only because the release record it carries gained this release's entry.
