@@ -3,14 +3,16 @@ row sets, and `spec_tables`/`content_signature` over what was read.
 """
 
 import csv
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from io import TextIOWrapper
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 import yaml
 from just_dna_format.base import DEFAULT_GENOME_BUILD, AuthoredModel
 from just_dna_format.binning import MeasureBinRow
-from just_dna_format.findings import CodedError
+from just_dna_format.findings import CodedError, CodedRefusal, error_code
 from just_dna_format.integrity import content_signature as _content_signature
 from just_dna_format.normalize import strip_authority_keys
 from just_dna_format.spec import Defaults, ModuleSpecConfig, StudyRow, VariantRow, extract_pmids
@@ -80,6 +82,8 @@ def _load_yaml(
         return None, [CodedError("module_spec_missing", f"module_spec.yaml not found at {path}")], []
     try:
         raw: object = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except UnicodeDecodeError as exc:
+        return None, [CodedError("not_utf8", _not_utf8(path, exc.start))], []
     except yaml.YAMLError as exc:
         # A syntax error is the most likely mistake in a hand-written file, and it used to come out as
         # an unhandled `yaml.parser.ParserError` traceback from inside `validate` — for the one command
@@ -126,7 +130,7 @@ def _stated_build_and_species(path: Path) -> tuple[bool, str | None, int | None]
     """
     try:
         raw: object = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError):
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
         return False, None, None
     if not isinstance(raw, dict):
         return False, None, None
@@ -169,6 +173,40 @@ def _cells_as_loaded(
     }
 
 
+def _not_utf8(path: Path, offset: int) -> str:
+    return f"{path.name} is not UTF-8 (the first byte that does not decode is at offset {offset})"
+
+
+def _unreadable_csv(errors: Sequence[str]) -> bool:
+    """A raw second pass would hit the same read failure before it could explain a row refusal."""
+    return any(error_code(e) in {"not_utf8", "csv_malformed"} for e in errors)
+
+
+@contextmanager
+def spec_csv_reader(path: Path, *, error: type[Exception] | None = None) -> Iterator[csv.DictReader[str]]:
+    """Read raw spec cells, translating header and record failures to the caller's error or CodedRefusal.
+
+    Use this for drafts whose placeholders preclude model validation. For validated rows use
+    `load_csv_rows`, which collects the same refusals as coded errors.
+    """
+    with path.open("rb") as raw, TextIOWrapper(raw, encoding="utf-8", newline="") as stream:
+        try:
+            yield csv.DictReader(stream)
+        except UnicodeDecodeError as exc:
+            # The decoder saw only its last chunk, including any unfinished character carried
+            # from the previous chunk. The binary cursor is just past those bytes, even at EOF.
+            offset = raw.tell() - len(exc.object) + exc.start
+            message = _not_utf8(path, offset)
+            if error is None:
+                raise CodedRefusal("not_utf8", message) from exc
+            raise error(message) from exc
+        except csv.Error as exc:
+            message = f"{path.name} cannot be read as CSV: {exc}"
+            if error is None:
+                raise CodedRefusal("csv_malformed", message) from exc
+            raise error(message) from exc
+
+
 def load_csv_rows[T: BaseModel](
     path: Path, row_model: type[T], file_label: str, genome_build: str = DEFAULT_GENOME_BUILD
 ) -> tuple[list[T], list[str], list[str]]:
@@ -202,35 +240,38 @@ def load_csv_rows[T: BaseModel](
     if not path.exists():
         return [], [CodedError("table_file_missing", f"{file_label} not found at {path}")], []
 
-    with open(path, encoding="utf-8", newline="") as f:
-        reader = csv.DictReader(f)
-        if reader.fieldnames is None:
-            return [], [CodedError("table_header_missing", f"{file_label} has no header row")], []
-        for line_num, raw_row in enumerate(reader, start=2):
-            surplus = surplus_cells(raw_row)
-            if surplus:
-                errors.append(
-                    CodedError(
-                        "row_extra_cells",
-                        f"{file_label} line {line_num}: more values than header columns "
-                        f"(surplus: {surplus}) — check for a shifted or extra column",
+    try:
+        with spec_csv_reader(path) as reader:
+            if reader.fieldnames is None:
+                return [], [CodedError("table_header_missing", f"{file_label} has no header row")], []
+            for line_num, raw_row in enumerate(reader, start=2):
+                surplus = surplus_cells(raw_row)
+                if surplus:
+                    errors.append(
+                        CodedError(
+                            "row_extra_cells",
+                            f"{file_label} line {line_num}: more values than header columns "
+                            f"(surplus: {surplus}) — check for a shifted or extra column",
+                        )
                     )
-                )
-                continue
-            cleaned = _cells_as_loaded(raw_row)
-            try:
-                row = row_model.model_validate(cleaned)
-                if isinstance(row, AuthoredModel):
-                    row.with_genome_build(genome_build)
-                rows.append(row)
-            except ValidationError as exc:
-                for err in exc.errors():
-                    loc = " → ".join(str(x) for x in err["loc"])
-                    text = f"{file_label} line {line_num} [{loc}]: {err['msg']}"
-                    if _names_another_builds_contig(row_model, err["loc"], err["input"], genome_build):
-                        errors.append(CodedError("contig_not_in_build", text))
-                    else:
-                        errors.append(CodedError("row_rejected", text))
+                    continue
+                cleaned = _cells_as_loaded(raw_row)
+                try:
+                    row = row_model.model_validate(cleaned)
+                    if isinstance(row, AuthoredModel):
+                        row.with_genome_build(genome_build)
+                    rows.append(row)
+                except ValidationError as exc:
+                    for err in exc.errors():
+                        loc = " → ".join(str(x) for x in err["loc"])
+                        text = f"{file_label} line {line_num} [{loc}]: {err['msg']}"
+                        if _names_another_builds_contig(row_model, err["loc"], err["input"], genome_build):
+                            errors.append(CodedError("contig_not_in_build", text))
+                        else:
+                            errors.append(CodedError("row_rejected", text))
+    except CodedRefusal as exc:
+        # A prefix is not a table. Do not let a partial read determine coverage or a draft key.
+        return [], [exc.error], []
     return rows, errors, []
 
 

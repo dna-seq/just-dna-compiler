@@ -77,6 +77,7 @@ from just_dna_compiler.compiler.load import (
     _load_csv_rows,
     _load_yaml,
     _stated_build_and_species,
+    _unreadable_csv,
     load_authored_table,
     surplus_cells,
 )
@@ -646,7 +647,9 @@ def _validate_spec(
             variants_path, VariantRow, "variants.csv", genome_build=declared_build
         )
         all_errors.extend(var_errors)
-        if var_errors or _check_variant_contigs(variants, declared_build):
+        if not _unreadable_csv(var_errors) and (
+            var_errors or _check_variant_contigs(variants, declared_build)
+        ):
             all_errors.extend(_authored_contig_errors(variants_path, genome_build=declared_build))
         all_warnings.extend(var_warnings)
         if var_errors or not variants:
