@@ -23,6 +23,7 @@ import itertools
 import logging
 import math
 import os
+import re
 import threading
 import time
 from collections.abc import Callable, Iterable, Iterator
@@ -729,7 +730,7 @@ def stream_to_file(
 
     **Retried, but only where retrying is honest.** `httpx.TransportError` covers a connection cut
     mid-body — `RemoteProtocolError` subclasses it, which is the failure that motivated this — and a
-    second attempt genuinely fixes it. A **status** error is not retried: a 404 from a mistyped
+    second attempt genuinely fixes it. A **status** error on a plain GET is final: a 404 from a mistyped
     release tag is the same 404 four times over, and the caller wants it now rather than after three
     backoffs. `attempt_floor` reads `$JUST_DNA_HTTP_RETRY_ATTEMPTS` at retry time like every other
     policy here, so a deployment can raise the floor without touching code (RM42).
@@ -739,10 +740,11 @@ def stream_to_file(
     lane adapters catch their own builder's type — so a leak is not merely untidy, it is a lane that
     cannot report `built=False` (`@client-exception-contract`).
 
-    **Restarted from zero on each attempt.** The hasher and the output file are created inside the
-    attempt, not outside it: a retry that appended to a partial body would produce a file whose
-    digest is real and whose contents are nonsense, which no footer check and no `raise_for_status`
-    would catch.
+    **Resumed only at a verified boundary** (RM690). Blindly appending to a partial body would
+    produce a file whose digest is real and whose contents are nonsense, which no footer check and
+    no `raise_for_status` would catch. Keep the file and hash across attempts, but extend them only
+    for an exact 206 suffix after `If-Range`. A full reply starts both over. An unusable range gets
+    one plain GET in the same attempt, even when this is the last attempt.
 
     **A 410 is the lane's `retired`, never its `error_cls`** (RM361, audit round 2). A source that
     retired the file moved it, and the remedy is an upgrade rather than a re-run; `retired` is the
@@ -788,6 +790,32 @@ def stream_to_file(
 
         nap["sleep"] = wait_for_stop
 
+    hasher = hashlib.sha256()
+    etag: str | None = None
+    last_modified: str | None = None
+    validator: str | None = None
+    size: int | None = None
+
+    def _suffix_size(headers: httpx.Headers, *, offset: int) -> int | None:
+        # A 206 may omit the validators already sent with the 200, but must not contradict them.
+        if (etag is not None and headers.get("ETag", etag) != etag) or (
+            last_modified is not None and headers.get("Last-Modified", last_modified) != last_modified
+        ):
+            return None
+        # Twenty digits cover even unsigned 64-bit offsets. Bound the conversion so a malformed
+        # number cannot trip Python's integer string limit and escape as a ValueError.
+        stated = re.fullmatch(
+            r"bytes ([0-9]{1,20})-([0-9]{1,20})/([0-9]{1,20})",
+            headers.get("Content-Range", "").strip(),
+            re.IGNORECASE,
+        )
+        if stated is None:
+            return None
+        start, end, total = map(int, stated.groups())
+        if start != offset or end < start or end + 1 != total or (size is not None and total != size):
+            return None
+        return total
+
     @retry(
         before_sleep=_log_retry,
         retry_error_callback=_log_give_up,
@@ -798,24 +826,66 @@ def stream_to_file(
         **nap,
     )
     def _attempt() -> StreamedFile:
-        hasher = hashlib.sha256()
-        _stopped()
-        with httpx.stream("GET", url, follow_redirects=True, timeout=timeout) as response:
-            if response.status_code == GONE:
-                response.read()  # a 410's body is the source's own word on where the file went
-            response.raise_for_status()
-            etag = response.headers.get("ETag")
-            last_modified = response.headers.get("Last-Modified")
-            with tmp.open("wb") as handle:
+        nonlocal hasher, etag, last_modified, validator, size
+        while True:
+            _stopped()
+            # HTTP ranges count representation bytes. iter_bytes decodes content codings, so even
+            # a server ignoring identity must never see the decoded offset in a Range request.
+            headers = {"Accept-Encoding": "identity"}
+            offset = handle.tell() if validator else 0
+            if offset and validator:
+                headers.update({"Range": f"bytes={offset}-", "If-Range": validator})
+            with httpx.stream(
+                "GET", url, headers=headers, follow_redirects=True, timeout=timeout
+            ) as response:
+                # A refusal of the range says nothing about a plain GET. Neither does a
+                # successful status without a usable body (e.g. 204). Keep other errors final.
+                status = response.status_code
+                if offset and (status == 416 or (200 <= status < 300 and status not in (200, 206))):
+                    validator = None
+                    continue
+                if status == GONE:
+                    response.read()  # a 410's body is the source's own word on where the file went
+                response.raise_for_status()
+                identity = response.headers.get("Content-Encoding", "identity").lower() == "identity"
+                if status == 206:
+                    if not offset:
+                        raise httpx.RemoteProtocolError("unsolicited partial response")
+                    total = _suffix_size(response.headers, offset=offset) if identity else None
+                    if total is None:
+                        validator = None
+                        continue
+                    size = total
+                else:
+                    # A server ignoring Range or declining If-Range has already sent the replacement.
+                    if handle.tell():
+                        handle.seek(0)
+                        handle.truncate()
+                        hasher = hashlib.sha256()
+                    etag = response.headers.get("ETag")
+                    last_modified = response.headers.get("Last-Modified")
+                    # Weak entity tags cannot be used in If-Range.
+                    validator = etag if etag and not etag.startswith("W/") else last_modified
+                    if not identity:
+                        validator = None
+                    length = response.headers.get("Content-Length", "")
+                    size = int(length) if identity and re.fullmatch(r"[0-9]{1,20}", length) else None
                 for chunk in response.iter_bytes():
                     _stopped()
                     handle.write(chunk)
                     hasher.update(chunk)
-        return StreamedFile(tmp, hasher.hexdigest(), etag, last_modified)
+                if size is not None and handle.tell() != size:
+                    if handle.tell() > size:
+                        validator = None
+                    raise httpx.RemoteProtocolError(
+                        f"incomplete byte range: received {handle.tell()} of {size}"
+                    )
+                return StreamedFile(tmp, hasher.hexdigest(), etag, last_modified)
 
     logger.info("Downloading %s from %s ...", what, url)
     try:
-        streamed = _attempt()
+        with tmp.open("wb") as handle:
+            streamed = _attempt()
     except httpx.HTTPError as exc:
         tmp.unlink(missing_ok=True)
         if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == GONE:
