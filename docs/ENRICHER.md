@@ -442,6 +442,12 @@ Since 0.15, `catalog_terms.prepare_catalog_terms` has its own human-only entry u
 or asking the PGS Catalog or its mirror. The exception's `declined` names the pass
 `prepare_catalog_terms` and the source `PGS Catalog`. This applies even with `offline=True`.
 
+Since 0.15, `model_frequencies.model_frequencies` also checks species on direct calls
+under `frequencies` (RM715). A stated non-human taxon raises `pass_species.SpeciesMismatch`
+before the pass looks for `model_terms.csv` or `catalog_score_terms.csv` or asks gnomAD
+to place an rsID. This holds even on GRCh38 or with `client=None`. The exception's
+`declined` names the pass `model_frequencies` and the source `gnomAD`.
+
 For a stated taxon outside coverage, `pass_species.SpeciesMismatch` is a `ValueError`
 naming the stated id, pass and source. A broken YAML file or a taxon other than a positive integer (for example,
 `"9606"`, `true` or `0`) raises `pass_species.SpeciesDeclarationError`, a subclass of
@@ -685,7 +691,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `clinvar_gkm` | **0.8** (RM305): ClinGen's ClinVar-GKM as an indel-placement **witness**: the manifest/index client, the release label, the three-arm `lane_currency`, and `ClinVarGkmWitness`, the lookup by VRS id, VCF spelling or rsID a check calls. Runs no check of its own. A superseded line is refused by name, with its status and successor, both when reading the weekly release and when diagnosing a manifest 404. **0.9** (RM431): the keyed functions `lookup_variants` and `lookup_rsids`, in duckdb | `httpx`, `tenacity`, `polars`, `duckdb` |
 | `clinvar_gkm_build` | RM305 builder: `allele.parquet` + `variation.parquet` downloaded whole from line `v1/1.3` (since RM499; `v1/1.2` before) and verified against the set's `manifest.json`, cut to the GRCh38 net insertions and deletions, joined to ClinVar variation and rsID. | `polars` (lazy), `httpx` |
 | `_rcrs` | RM273: the revised Cambridge Reference Sequence (NC_012920.1, GRCh38's chrM) as a vendored constant, so `mitomap_miss_build` left-aligns both sides' indels without a fetch | none |
-| `mitomap_draft` | RM171: the rated misses → `variants.csv` + `studies.csv`. Only the rated ones; the photocopies and `VUS*` are each refused for their own stated reason | `mitomap_miss`, compiler `draft` |
+| `mitomap_draft` | RM171: the rated misses → `variants.csv` + `studies.csv`. A `[VUS*]` miss is rated VUS (RM285). ClinVar matches and unrated misses stay out | `mitomap_miss`, compiler `draft` |
 | `clinvar_build` | `[dev]`: VCF → snapshot parquet; `var_citations.txt` → `citations/` (+ its own `release.json` block) | `polars`, `httpx` |
 | `lookup` | authoring lookups — rsID validity/loci, ref/alts + populations, which paper a PMID names. **Writes nothing** | every client above, compiler `hints` |
 | `remote` | **0.9** (RM430): the remote half of a lane's read order, `RemoteSnapshots`: the registry's proxy, then Hugging Face over duckdb `httpfs` at a pinned commit, one `lookup(lane, table, keys)` answering the proxy's contract on both routes, `RemoteAnswer`/`RemoteRoute` saying where each answer came from, `SnapshotRouteUnavailable` for could-not-ask, and `remote_url`, the one URL builder the test fence wraps. Off unless a caller holds one | `duckdb` (`httpfs`), `httpx`, `caches`, `licensing` |
@@ -2630,10 +2636,13 @@ Cache lookups also respect `PYTHON_DOTENV_DISABLED`.
 Before 0.15 even a library call to locate a cache exported every unset key in that file. This could
 restore a credential a test had just removed or leave the next call using a previous checkout's
 paths. Hosts that relied on those exports can call `locations.load_env(override=False)` explicitly.
-It still exports the whole file and keeps existing process values by default. For a path built
-with `${ROOT}`, if the file defines `ROOT` before the path and the shell defines it too,
-`env_value` expands the file's definition. The old loader expanded the shell's. Export the final
-cache path directly to avoid that ambiguity.
+It still exports the whole file and keeps existing process values by default.
+
+**The process also wins inside a file value (0.15, RM719).** With
+`JUST_DNA_PIPELINES_CACHE_DIR=${ROOT}/cache` in `.env`, `env_value` expands the exported `ROOT`,
+even if it is empty. Only when `ROOT` is unset does an earlier definition in the file supply it.
+This preserves 0.14's cache paths. In 0.14 an interpolated credential used the earlier file
+definition first. If you rely on that value, unset the referenced variable before starting the host.
 
 Credential readers have used `locations.env_value` since RM301 (S124). This includes the PharmVar
 guard, the AlphaGenome key, the HuggingFace token and the retry floor. RM102 closed on 2026-08-21
@@ -2928,7 +2937,7 @@ probe that would ask it is parked in
 and the old dry run's behaviour asked for by name. Each lane first prints the line the dry run would
 (`rehearsing: <release>, <origin>, into <out>/<lane>` and the release this machine holds), then downloads and
 builds for real exactly as a run without `--dry-run` does, into the same `<out>/<lane>`, and then rehearses the
-upload (the plan and the orphan check, `upload.rehearse_reference_snapshot`) where that run would publish. The
+upload (the plan, orphan check and ClinVar XML date check, `upload.rehearse_reference_snapshot`) where that run would publish. The
 exit code is the real run's: 1 for a failed build, and a `WOULD BE REFUSED` upload does not move it, as a refused
 publish does not move the real run's.
 Without both `--dry-run` and `--publish` the flag is refused before anything runs, with
@@ -4500,9 +4509,17 @@ plan_upload(module_dir, name, repo_id=None) -> UploadPlan              # the pla
 rehearse_upload(module_dir, name, repo_id=None, token=None, force=False) -> UploadPlan   # the dry run: plan + the versioned-path read
 upload_module(module_dir, name, repo_id=None, token=None, commit_message=None, force=False) -> UploadPlan
 plan_reference_snapshot(snapshot_dir, repo_id=None, *, payload=None) -> SnapshotPlan     # the snapshot plan alone, offline
-rehearse_reference_snapshot(snapshot_dir, repo_id=None, *, payload=None, token=None) -> SnapshotPlan   # the dry run: plan + orphan check
-publish_reference_snapshot(snapshot_dir, repo_id=None, token=None, commit_message=None, *, payload=None) -> SnapshotPlan
+rehearse_reference_snapshot(snapshot_dir, repo_id=None, *, payload=None, token=None, report=None) -> SnapshotPlan
+publish_reference_snapshot(snapshot_dir, repo_id=None, token=None, commit_message=None, *, payload=None, report=None) -> SnapshotPlan
 ```
+
+Since 0.15 (RM714), a plan carrying ClinVar citations also gets a date check at rehearsal and
+publish time. Both compare `citations.vcv_xml_release_date` in the local `release.json` with the
+same field at the destination, even with `clinvar publish --repo`. An older local XML raises
+`SnapshotNotPublishable` with both dates before any upload. Equal or newer XML passes. If either
+date is missing or unreadable, publication can proceed and the report identifies the unknown date.
+The optional `report` callback takes one string with the comparison. Without it, an inconclusive
+comparison logs a warning. The offline `plan_reference_snapshot` reads only the local directory.
 
 `upload_module` uploads `manifest.json` and **every file it declares** — the parquets
 `artifact.files` attests, the logo, the readme, `provenance.json` and every log `manifest.logs` names
@@ -4691,7 +4708,7 @@ because the table carrying them was dropped at upload.
     creating no repo and committing nothing; it refuses as `ALREADY PUBLISHED` or `TOOLCHAIN DIFFERS`
     exactly as the real run would, and an unreachable hub is the same fail-open warning. Every
     snapshot `publish --dry-run` likewise calls `rehearse_reference_snapshot` (plan plus the orphan
-    check); two commands ran that check in their dry run and the rest did not.
+    check and, for ClinVar citations, the XML date check). Previously only two commands rehearsed the orphan check.
   - **One error family.** Every refusal is a `PublishRefused`: `ModuleNotPublishable` and
     `SnapshotNotPublishable` for the plans' refusals, `PlanChangedError`, and the existing
     `PublishCollisionError` / `ToolchainDiffersError` / `OrphanedSidecarError` re-based under it. The
@@ -5673,6 +5690,9 @@ member of `GTEX_EQTL_STATES`:
 
 The scope is every (gene, tissue) pair unless `gene_id` (an Ensembl id, versioned or not; GTEx repeats
 symbols, so a symbol is refused) or `tissue` (one of `GTEX_EQTL_TISSUES`, case aside) narrows it.
+Since 0.15, `lookup_eqtl` takes each table's probes and SQL predicates from `lane_compare`.
+The reader still places and orients the allele, applies the 1 Mb window and returns GTEx's
+spelling of a requested tissue.
 Whatever the scope, the answer carries the significant rows and `tested_pairs`, the **count** of pairs
 tested, never a row per null. `effect_allele` and `other_allele` are GTEx's ALT and REF (`None` when
 the variant is not listed): every slope is on `effect_allele`. A substitution queried with REF and ALT
@@ -5923,6 +5943,13 @@ shipped first. The Python entry is `gwas_sumstats.enrich_gwas_summary_stats`, ca
 directory, the studies and `mode`, `offline`, `write`, `client`, `declared_use` and `max_stream_mb`. It
 returns a `SummaryStatsResult`: the committed rows and every per-study and per-variant outcome below.
 The CLI callback is `gwas_summary_stats_`.
+
+**Study counts (0.15, RM713).** The command prints the number of studies read and shows a few
+accessions with their read methods. On standard error it groups unread studies by
+`SummaryStatsResult.unread_reasons`. Each line gives the reason, its count out of all unread studies
+and a few accessions with their individual explanations. The command sorts reasons and accessions
+alphabetically and applies `verification.examples` separately to the read list and each unread group.
+The Python result keeps every study.
 
 **Finding the file.** The pass reads the study's live record with `SummaryStatsClient.study`, which
 returns a `StudyRecord` (its `terms_of_license` and its folder). It then lists `harmonised/` with
@@ -7855,17 +7882,21 @@ in older two-column caches. The builder's half is `clinvar_build.read_assertion_
 pass returning an `AssertionMethodRoles` (`AssertionMethodRoles.items` yields every counted pair,
 `AssertionMethodRoles.role_for` answers one pair or None); a file that parses but holds no
 `VariationArchive` record is refused, never read as a release that answered nothing. The members are
-`VALID_CLINVAR_ASSERTION_METHOD`, lane-local. `download_vcv_xml` fetches `DEFAULT_VCV_XML_URL` into
+`VALID_CLINVAR_ASSERTION_METHOD`, lane-local. `download_vcv_xml` defaults to the monthly `DEFAULT_VCV_XML_URL` and writes to
 `VCV_XML_FILENAME` beside the snapshot, which the publisher's allowlist leaves out. The citations block in `release.json`
 records the XML URL, SHA-256, release date and counts for each role plus `unanswered`. Without XML
 the three XML source fields are null and only the unanswered count is recorded. Since 0.12 (RM522),
 `source_url` is null for a local `--citations` file and `vcv_xml_url` is null for a local `--vcv-xml`
 file. Each download records its own URL. Both routes pin the input bytes in `source_sha256` and
 `vcv_xml_sha256`. A caller of `clinvar_build.build_citations` names `source_url` and `vcv_xml_url` only
-for bytes it fetched from them (the cache rebuild names ClinVar's two defaults, the URLs it downloaded);
-both default to `None`, which is what a local input records.
-A lane rebuild downloads the 6.1 GB XML and spends about an hour and a half parsing it.
-The raw XML stays local.
+for bytes it fetched from them. Both default to `None`, which is what a local input records.
+
+Since 0.15 (RM714), `cache rebuild --only clinvar` compares the dated VCV links in ClinVar's
+`xml/` and `xml/weekly_release/` listings. It downloads the newest, preferring monthly on a tie.
+If either listing cannot be read or yields no valid dated link, the rebuild reports why it used
+the monthly `00-latest` file. A failed XML download still fails the build. The rebuild records
+the selected URL and takes the date from the XML root's `ReleaseDate`. The 6.1 GB XML stays
+local and takes about an hour and a half to parse.
 
 If the drafter cannot read `citations/citations.parquet` for the PMID links, their roles or their
 breadth, it keeps the drafted variants, adds no study rows and warns once with the path and
@@ -7990,13 +8021,20 @@ rating sets `pathogenic=True` or `benign=True` even for an allele absent from th
 Study rows come from MITOMAP's own `reference.nlmid` links and
 are **position-keyed**, like ClinVar's, because a study is evidence about a locus.
 
+**The star in `Cfrm [VUS*]` (0.15, RM285).** MITOMAP confirms the literature reports while the
+panel rates the variant VUS ([measurement](probes/MITOMAP_STATUS.md#34-what-is-still-undocumented)).
+Both snapshots keep the star in `status` and `status_bracket`. The builder passes `VUS` to the
+shared normalizer, so `clin_sig` is `uncertain_significance` and the bracket leaves the withheld
+counts. Rebuild `mitomap` first and then `mitomap_miss` to pick up the change. Only a miss can
+reach the draft, even when MITOMAP and ClinVar spell the same deletion differently.
+
 **What it refuses, and each for its own reason** — three sentences rather than one skipped count,
 because they send an author somewhere different:
 
 | bucket | why nothing is written |
 |---|---|
 | **photocopy** | the same event is in ClinVar under either spelling (indels left-aligned against a vendored rCRS on both sides since RM273), so that VCEP call already reaches this repository with ClinVar's own provenance. Drafting a second copy attributes it to the wrong publisher, and hands a ClinVar concordance check a copy of ClinVar to agree with (`@tautology-zero`) |
-| **unrated miss** | absent from ClinVar, and MITOMAP published no class this tier may map — no bracket, a bare confirmation token, or `[VUS*]`. A real identity increment, counted, with no significance invented for it |
+| **unrated miss** | absent from ClinVar, and MITOMAP published no class this tier may map — a bare confirmation token or an unmapped bracket such as APOGEE's `[VUS+]` or `[VUS-]`. The lane counts these identities and the drafter skips them |
 | **unmintable** | the published alleles do not spell a VCF pair: prose in an allele column, or no event. A `:` deletion is anchored on the vendored rCRS base at `position-1` since RM293 and joined like any other row, unless MITOMAP's deleted bases disagree with rCRS |
 
 **`genotype` is a placeholder, and the reason is not the contig's.** `clinvar_draft.sole_expressible_genotype`
@@ -9403,10 +9441,11 @@ one variant's claim. Both order by `association_id`, then `linked_rsid` with nul
 `GwasCatalogLaneError` on a failed read. `GWAS_CATALOG_LANE`, `ASSOCIATIONS_SCHEMA`, `LINKED_RSID_COLUMN`
 and `ANCESTRAL_GROUPS_COLUMN` name the rest.
 
-Since 0.15 the two context readers and the two link readers take their probes and SQL predicates
-from `lane_compare`. A gene keeps its source spelling in the result. The rsID context and link
+Since 0.15 `read_associations`, the two context readers and the two link readers take their probes
+and SQL predicates from `lane_compare`. A gene keeps its source spelling in the result. The rsID context and link
 readers accept `1800562` as well as `RS1800562` and `rs1800562`. For the separate per-rsID
-mapping from `read_associations`, include the `rs` prefix.
+mapping from `read_associations`, include the `rs` prefix. The batch lookup hashes the requested
+keys and returns each association once per matching rsID, in association ID order.
 
 `resolve_gwas_catalog_reference` and
 `default_gwas_catalog_cache_dir` locate the lane through `GWAS_CATALOG_CACHE_VAR` and

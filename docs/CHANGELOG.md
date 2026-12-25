@@ -49,13 +49,53 @@ the pairs it missed in `compilation.diplotype_ambiguities`, under `open`. Both `
 `compile` warn `haplotype_multiple_bases` even in strict mode. The rows stay where the author
 put them. Move the bases to `haplotype_open_positions.csv` once all your consumers read it.
 
+## 2026-12-25 — RM715: direct model frequency lookups check the module's species (a minor, for 0.15)
+
+Calling `model_frequencies` directly on a module that states a non-human species now raises
+`SpeciesMismatch` before reading model terms or asking gnomAD to place an rsID, even when
+the module names GRCh38. The `frequencies` command already checked species in `enrich_frequencies`.
+
+## 2026-12-25 — RM713: `gwas-summary-stats` counts studies and groups unread ones by reason (a minor, for 0.15)
+
+`gwas-summary-stats` now shows the total read and a few studies with their read methods. Each reason
+for leaving studies unread gets one line with its count, the total unread and examples pairing each
+accession with its explanation. The full lists remain available in `SummaryStatsResult`.
+Each variant list now states its total, and a refusal of malformed study accessions shows a few
+with the total instead of all of them.
+
+## 2026-12-25 — RM714: ClinVar rebuilds choose the newest weekly or monthly VCV XML (a minor, for 0.15)
+
+`cache rebuild --only clinvar` checks both ClinVar listings and reports when it has to fall back
+to the monthly file. A newer VCF can still come with older citation evidence. Both the publish
+and its dry run now refuse older VCV XML, naming the local and published dates. If either date
+is unknown, the report says which one and leaves the comparison open.
+
+## 2026-12-25 — RM718: GWAS associations and GTEx lookups use the declared keys (a minor, for 0.15)
+
+`read_associations` and `lookup_eqtl` now build their probes and SQL predicates from the
+snapshot key registry. The GWAS Catalog batch still requires the `rs` prefix and uses a hash
+join. GTEx still accepts a versioned or unversioned gene ID and returns the tissue name as
+GTEx spells it. Neither lookup changes the shape of its answer.
+
+## 2026-12-25 — RM285: MITOMAP's starred VUS keeps its panel rating (a minor, for 0.15)
+
+`mitomap build` now records `uncertain_significance` for `[VUS*]` and keeps the star in both
+`status` and `status_bracket`. Earlier snapshots counted that bracket as withheld. Rebuild
+`mitomap`, then `mitomap_miss`, to draft a starred call when ClinVar lacks the event.
+`[VUS+]` and `[VUS-]` still withhold. Unrated misses remain counted and undrafted.
+
+## 2026-12-25 — RM719: exported variables win inside `.env` values (a minor, for 0.15)
+
+With `JUST_DNA_PIPELINES_CACHE_DIR=${ROOT}/cache`, the enricher uses the exported `ROOT` as it did in
+0.14, even if `.env` defines it too. Credentials read through `locations.env_value` now follow the
+same rule. An empty export wins too. Reading a value still exports nothing.
+
 ## 2026-12-25 — RM710: cache lookups leave the host's environment alone (a minor, for 0.15)
 
 The enricher still finds cache paths in the nearest `.env`, including one above a worktree.
 Resolving a cache or asking for its default directory no longer exports that file's keys into
 `os.environ`. An exported cache setting still wins, even when empty. Hosts that relied on the
-side effect can call `locations.load_env()` explicitly. For paths containing `${ROOT}`, a definition
-earlier in the file now takes precedence over a shell definition of `ROOT` during expansion.
+side effect can call `locations.load_env()` explicitly.
 
 ## 2026-12-25 — RM705: local GTEx builds date the notice and snapshot publishers require pinned licences (a minor, for 0.15)
 

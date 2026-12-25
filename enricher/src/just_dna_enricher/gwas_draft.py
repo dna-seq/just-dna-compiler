@@ -531,8 +531,12 @@ def _notes(
         )
     if result.without_association:
         # A flank hit lies between genes with this one closest, never inside it (RM704's residual).
-        flank = len(result.without_association_flank)
-        where = f"lie in {gene}" if not flank else f"lie in {gene} or have it as their closest gene ({flank} of them)"
+        flank_hits = len(result.without_association_flank)
+        where = (
+            f"lie in {gene}"
+            if not flank_hits
+            else f"lie in {gene} or have it as their closest gene ({flank_hits} of them)"
+        )
         notes.append(
             f"{len(result.without_association)} rsID(s) {where} but have no single-variant "
             f"association left to draft from: {examples(result.without_association)}"
