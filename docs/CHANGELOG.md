@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM691: GWAS summary statistics report why each study went unread and bound reading time (a minor, for 0.15)
+
+`SummaryStatsResult.unread_reasons` gives one reason per accession beside the sentences in `unread`.
+A strict refusal caused only by outages or retired endpoints raises `SummaryStatsUnavailable`.
+`gwas-summary-stats` takes `--run-seconds` and `--study-seconds`, and a Python caller can also stop
+the run with an event. In best effort, a stopped read leaves completed studies and their licences intact.
+
 ## 2026-12-25 — RM686: `enrich` says when a declined run had no subjects (a minor, for 0.15)
 
 After a species decline, the `fully_resolved: True` line now says `no subjects` when there were none.

@@ -2762,6 +2762,15 @@ to catch around `enrich_gwas_summary_stats`, and it never leaves the pass there.
 
 **Meanwhile.** The registry quotes the sentence and caps studies, lookups and streamed MB as a stand-in for time.
 
+**Built (2026-12-25, on the `0.15` branch).** `unread_reasons` pairs each sentence with a closed reason,
+and the RM361 walk checks handlers that write the sentence. Strict refusals due solely to outages and
+retirements raise `SummaryStatsUnavailable`. The pass and command bound reads per study and per run,
+including retries and resumed streams. A Python caller can stop reads with an event. The limits are
+cooperative and leave completed studies available in best effort. No reason is written to the module.
+
+**Residuals** RM713 (the command's study lists, uncapped). The RM609 exemption comment and the upgrade
+note's RM690 and RM699 lines were done by the lead at the landing.
+
 ## RM692 — `KEY_COMPARES` declares nothing for `gwas_catalog`, so the declaration answers exact while the lane's readers fold in hand-written SQL
 
 **Severity** low · **Status** open — **a minor, decided: 0.15, by D39** (the pm, 2026-12-25) (S274, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** enricher (`key_compare.KEY_COMPARES`, `gwas_catalog`'s four readers) · *related* RM454, RM608, RM647, `@anything-keyed-is-normalized`, `@registry-completeness`

@@ -40,6 +40,10 @@ carries it.
 | `sv_extent_describes_nothing` (RM688) | Same as above, for a module whose `sv_extents.csv` names an allele no `variants.csv` row carries. |
 | `sv_extents.csv`, `sv_extents.parquet` (RM688) | *Not probed.* A 0.14 compiler does not know the table, and unknown files in a spec directory are tolerated, so we expect it to compile the module without the table. That drops the extents and moves `content_signature`. A 0.14 publisher derives its allow-patterns from `ARTIFACT_PARQUETS`, which has no `sv_extents.parquet`. Upgrade both before you publish a module carrying the table. |
 
+| Enricher result only (RM691) | Effect on a 0.14 reader |
+| --- | --- |
+| `SUMMARY_STATS_UNREAD_REASONS` on `SummaryStatsResult.unread_reasons` | The six members are `unreachable`, `retired`, `mismatch`, `too_large`, `not_published` and `time_limit`. No file carries them. A 0.14 caller can still read the sentences in `unread`. |
+
 Upgrade format first, as in every release.
 
 **Measured:** neither item moves an existing module. RM687's build compiled all 26 reference examples to the same files
@@ -72,6 +76,8 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `sv_extents.SV_OVERLAP_MATCH`, `SV_OVERLAP_UNKNOWN`, `SV_INSERTION_START_DISTANCE`, `SV_INSERTION_SIZE_SIMILARITY` (RM688) | format | The default thresholds: 0.7 and 0.5 reciprocal overlap (measured for deletions), and truvari's 500 bases and 0.7 size similarity for insertions (not measured here). |
 | `SV_EXTENTS_CSV`, `SV_EXTENTS_PARQUET` (RM688) | compiler | The table's and the parquet's names. `sv_extents.parquet` is appended last to `ARTIFACT_PARQUETS`, and `sv_extents.csv` is in `_INPUT_FILES`. |
 | `sv_extent_checks.check_sv_extents`, `described_variants`, `sv_extent_frame` (RM688) | compiler | The cross-table check that `validate` and `compile` both run, the variant rows an extent describes, and the parquet frame. |
+| `gwas_sumstats.SummaryStatsResult.unread_reasons`, `SUMMARY_STATS_UNREAD_REASONS` (RM691) | enricher | One reason for each accession in `unread`. A strict refusal due solely to outages or retirement now raises `SummaryStatsUnavailable`, a subclass of `SummaryStatsError`. |
+| `enrich_gwas_summary_stats(..., run_seconds=..., study_seconds=..., stop=...)` (RM691) | enricher | `--run-seconds` and `--study-seconds` default to `DEFAULT_RUN_SECONDS` (3,600) and `DEFAULT_STUDY_SECONDS` (600). A Python caller can set a `threading.Event` to stop further reads. |
 | `EnrichmentResult.subjects` (RM686) | enricher | How many distinct variant keys the run considered, including those already placed. After a species decline, `enrich` reports `no subjects` for zero. An omitted count defaults to `None` (unknown). |
 
 | `overrides.NON_OVERRIDABLE_TABLE_REASONS` (RM675) | format | Why `OverrideRow` refuses each derived table outside the overlay, keyed by its CSV name. Both licence filenames use the `sources.csv` key. |
