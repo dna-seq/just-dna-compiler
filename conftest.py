@@ -75,7 +75,8 @@ which is how the reaching tests were enumerated.
 8-core machine started about 50 threads: every worker's polars, rayon and BLAS pool took one thread per
 logical core. That is a slowdown, not a speed-up ("Scale threads to real cores number"). So before
 anything below imports polars (the enricher's `remote` does), each pool is capped at the machine's
-physical cores divided by the xdist worker count, which xdist puts in a worker's environment before
+physical cores divided by the xdist worker count and halved again, since many agents' runs stack on
+one machine (the person, the same day: "stacked pytests still waste thread switching"), which xdist puts in a worker's environment before
 this file loads. Polars reads `POLARS_MAX_THREADS` once, at import, so the cap must precede it. A value
 the operator exported wins; one this file wrote in xdist's controller, before the worker count was
 known, is replaced in each worker (`JUST_DNA_TEST_THREAD_CAP` marks it). duckdb reads no variable, so
@@ -116,10 +117,14 @@ def physical_cores() -> int:
     return len(siblings) or os.cpu_count() or 1
 
 
+#: Many agents' test runs stack on one machine, so a run takes half its fair share (the person, 2026-12-25).
+STACKED_RUNS_DIVISOR = 2
+
+
 def threads_per_worker() -> int:
-    """Physical cores over the xdist worker count, at least one."""
+    """Physical cores over the xdist worker count, halved for stacked runs, at least one."""
     workers = int(os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1"))
-    return max(1, physical_cores() // max(1, workers))
+    return max(1, physical_cores() // max(1, workers) // STACKED_RUNS_DIVISOR)
 
 
 #: Set by this file beside the caps it wrote, so an xdist worker can tell its controller's cap (written

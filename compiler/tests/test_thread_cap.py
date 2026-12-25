@@ -1,4 +1,4 @@
-"""Each xdist worker's polars pool is capped at physical cores over workers (the root conftest).
+"""Each xdist worker's polars pool is capped at physical cores over workers, halved (the root conftest).
 
 The person, 2026-12-25: a `-n 4` run on 8 physical cores started about 50 threads, every worker's pool
 one thread per logical core. The cap is set in the root `conftest.py` before polars is imported, since
@@ -26,7 +26,7 @@ def _physical_cores() -> int:
 @pytest.mark.skipif(not Path("/sys/devices/system/cpu").is_dir(), reason="Linux topology only")
 def test_polars_pool_is_physical_cores_over_workers() -> None:
     workers = int(os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1"))
-    expected = max(1, _physical_cores() // workers)
+    expected = max(1, _physical_cores() // workers // 2)  # halved: many agents' runs stack
     if os.environ["POLARS_MAX_THREADS"] != str(expected):
         pytest.skip(f"the operator exported POLARS_MAX_THREADS={os.environ['POLARS_MAX_THREADS']}")
     assert pl.thread_pool_size() == expected
