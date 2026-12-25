@@ -114,8 +114,13 @@ published when the rule was set on 2026-09-27.
 **The lead publishes reference snapshots to HuggingFace on the pm's sign-off** (the maintainer, 2026-11-07:
 "you have HF upload rights on PM's signoff (basically, two-agent consensus instead of human)"). The lead asks
 the pm in the repo's channel, naming the lane, the release label, the dry run's file count and why; the pm's
-written yes is the sign-off, and the commit or note that follows quotes it. A module upload to the registry,
-and every PyPI publish, stay the maintainer's.
+written yes is the sign-off, and the commit or note that follows quotes it. A module upload to the registry
+stays the maintainer's, and so does the PyPI publish of an even minor or a major. The lead publishes patches and odd
+minors itself once the gates are green (DECISIONS D3).
+
+**A patch's steps**, in order: the items on `main` are the scope; the version, the floors, `uv lock` and the CHANGELOG entry in one
+commit; the full suite, D7's static checks and the cache-lane gates green on that commit; CI green; the tag; the lead publishes (D3);
+then step 10 of § Minors. A patch has no interview, no proposal and no review round.
 
 **The item counts in the triage runbook's §4 are a "worth doing" lamp, not a start pistol.** They are
 reported, never asked about, and they never freeze scope.
@@ -202,7 +207,7 @@ reported, never asked about, and they never freeze scope.
    step 6, brought up to what the cut carries, so the correspondence seat can name the changes since the preview),
    the branch merged into `main`, the dists built and
    checked, and the cache-lane gates green (§ Patches; a lane with a repository and nothing published in
-   it blocks the cut). Publishing to PyPI stays the maintainer's; step 10 follows the publish.
+   it blocks the cut). Publishing an even minor to PyPI stays the maintainer's (0.14's is given to the lead, DECISIONS D32), an odd minor's is the lead's (D3); step 10 follows the publish.
    Write the enricher's `DERIVATION_RECORDS` entry for this release.
    **An odd (fix) minor cuts only once the three consumers have integrated the latest even minor** (D24, § Tic/tac):
    just-dna-registry, just-module-creator and just-dna-lite, with each minor-sized defect they reported while integrating

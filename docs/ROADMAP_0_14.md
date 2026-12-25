@@ -30,6 +30,24 @@ An even minor: features and the maintainer's decisions (RELEASE_CYCLE.md § Tic/
 them, each with its entry in [ROADMAP.md](ROADMAP.md); the build order is PROPOSAL_0_14 § 10,
 and the seven items not yet built follow [PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md).
 
+## The review round of 0.14 (D39: one round, on 3553ff68), as the pm placed it
+
+Four of the five reports, 2026-12-25; the compiler's follows. The reviewers' texts are the lead's.
+
+**Before the cut:**
+
+| Class | Ruling |
+|---|---|
+| F1: a module on an animal build is refused for a contig that build lacks, where 0.13 accepted it | Repair (a), text: INTEGRATION_0_14 declares it with the contig table, and RM666's entry cites RM679's precedent. Legal under Principle 3 because no existing module is hit: *measured* 2026-12-25, all 664 module versions the registry and polygon list, and the 15 manifests in `just-dna-seq/annotators`, are GRCh38 |
+| S1: an animal build with no stated `species` gets human facts from the gene-symbol passes, and nothing says so | Repair (a): each gated pass warns once and names the species line to add; a § 4 known issue. Text only, no new code. RM667 rejected a warning where the species is **stated**, and that refusal stays. Whether a pass should refuse on the build alone is a 0.15 item, since it changes D31's reading of a spec |
+| F2: `GwasSummaryStatRow` keeps an rsID as spelled and accepts two equal alleles | Fixed now, by D39's third line: once 0.14 tables exist, a tighter rule would refuse them. The rsID goes through the shared normalizer, and equal alleles are refused. The pass counts a study line it cannot hold, as it does today, and never crashes on one. `p_value` stays verbatim |
+| The `gwas_catalog` lane's repository name | `just-dna-seq/gwas_catalog`, as every other lane is spelled. Nothing is uploaded yet, and the name could not change later. The pm's sign-off covers it |
+
+**0.15, one item per class, known issues in INTEGRATION_0_14 § 4 where a user can meet them:** L1 (a mirrored indel matches a
+summary-statistics line; repair: swap only alleles of equal length), F3, F4, F5, S2, S3, S4, S5, the drafting report's two
+classes (the ClinPGx deletion fallback, the `--include-flank` gene cell), and the smaller lane and asset notes as one item.
+None of the four fixes adds a public name, so D39 asks for no second round.
+
 ## RM496 — the literature pass searches an article's body and never its supplementary files, then settles a supplement quote as missed
 
 **Severity** medium · **Status** open — **the supplement search, a minor, the even minor after 0.12** (moved out of 0.12 by the pm, 2026-12-10); the honest half built and merged into `0.11` 2026-12-07 (6b4a399c, merged 7968e3fb) and shipped in `v0.11.0`, cut 2026-12-10 (sized by the pm, 2026-12-04) ·
