@@ -1,7 +1,8 @@
 # The release steps as a beads run (a pilot, kit item B51)
 
-`after-publish.formula.toml` is step 10 of `docs/RELEASE_CYCLE.md`, one row per step. The page is the authority. Without
-bd, read the file from top to bottom and do what it says.
+`patch-release.formula.toml` is a patch from the cut worktree to the publish (the page's "Patches", with "Minors" step 9),
+in the order the lead ran 0.13.1; `after-publish.formula.toml` is step 10, what follows the publish. One row per step. The
+page is the authority. Without bd, read a file from top to bottom and do what it says.
 
 **The store** is a folder of its own in the home directory, `~/.local/state/just-dna-compiler/release-runs`, never inside
 the clone. Tried on 2026-12-16 with bd 1.3.4: `bd init` inside a clone changed `.gitignore`, hid every `SESSION*.md` from
@@ -12,10 +13,16 @@ Once per machine (CLONE is this repository's folder, written out):
 
     mkdir -p ~/.local/state/just-dna-compiler/release-runs
     cd ~/.local/state/just-dna-compiler/release-runs && bd init -p jdcrel --skip-hooks --skip-agents --non-interactive --role maintainer
-    mkdir -p .beads/formulas && ln -s CLONE/.claude/molecules/after-publish.formula.toml .beads/formulas/
+    mkdir -p .beads/formulas && ln -s CLONE/.claude/molecules/*.formula.toml .beads/formulas/
 
-Each release, when the `pypi` watcher says the version is out. `B` stands for
-`bd -C ~/.local/state/just-dna-compiler/release-runs`:
+On this machine the store exists since 2026-12-16 with after-publish linked; a new formula needs only its own `ln -s`.
+
+`B` stands for `bd -C ~/.local/state/just-dna-compiler/release-runs`. Each patch, before the cut worktree:
+
+    B mol pour patch-release --var version=X.Y.Z --var minor=0_N --var previous=vX.Y.W
+    B update RUN --title "Patch X.Y.Z"
+
+Each release, when the `pypi` watcher says the version is out:
 
     B mol pour after-publish --var version=X.Y.Z --var minor=0_N --var commit=ON_MAIN --var built=BUILT_FROM --var dists=FOLDER
     B update RUN --title "After the publish of X.Y.Z"
