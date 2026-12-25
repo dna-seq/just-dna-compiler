@@ -1,40 +1,37 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 19:45 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-25 ~18:55 UTC: unattended (the person away since ~05:00 UTC).** Scratchpad of this session:
+**State at 2026-12-25 ~19:45 UTC: unattended (the person away since ~05:00 UTC).** Scratchpad of this session:
 `/tmp/claude-1000/s/922640753850/scratchpad` (items/, launch.sh, out/rmN, msgNNN.txt, handoff.md; the flaky batch
 also in `.worktrees/015/data/interim/flaky-batch-015.txt`). **The handoff there says which wave-4 build is ready.**
 
 1. **0.14.1: published and closed.**
-2. **0.15** (origin/0.15 219bcaac): waves 1, 2 and **3 whole**: RM693 (219b43e1), RM707 (6c433720; the lead built its
-   allele-membership residual in the same landing, `_membership_evidence` skips off-primary rows), **RM688's lone
-   chrom** built by the lead (`sv_extent_chrom_contradicts_variant`, the pm's 655038927). RM692's residuals filed as
-   **RM718** on main (788fb39b), the pm's to place. **D40 flaky batch green on 9a1c8501** (1272 passed). **Second full
-   suite (acceptance) over 219bcaac running**: `.worktrees/015/data/interim/accept.out`, last line `accept exit N`;
-   never land into `.worktrees/015` while it runs. **Wave 4's seven builds all ended and were read by the lead**, each fixed up and its targeted tests green
-(RM710's at handoff): RM695, RM698, RM700, RM704, RM705, RM706, RM710 wait to land until the suite ends. **RM719**
-filed on main (99d2c247): RM710's interpolation regression, the pm's to place (0.15, as the lead reads it). **Wave 5** after the suite:
-   merge main into 0.15 first (RM711, RM713 to RM718 and RM285 are filed on main only), then RM285, RM711, RM713, RM714,
-   RM715, RM716, RM717, RM718 and RM719 (the pm placed RM718 and RM719 in 0.15, candidate 1, 12e9c211; **RM719 holds the cut**; RM718 must change no answer: compare both readers before and after on the real lanes, keep the hashed probe). Residuals already filed, the pm's: RM711, RM712, RM713, RM715.
-   **ETAs given to the pm (655045421), in ROADMAP_0_15 "Who lands what" (6e8f5f83):** 0.15's last item 2026-12-27;
-   0.14.2 (RM681, RM712, RM643, RM644) 2026-12-27. 0.15 is 33 items.
+2. **0.15** (origin/0.15 2a8f6cd8): waves 1 to 4 whole; **wave 5 landed so far: RM719 (the cut's hold, gone), RM285,
+   RM718, RM714** (the lead fixed RM714's monthly listing pattern: the monthly file is `YYYY-MM` only). mypy red on
+   0.15 from the lead's own RM704 fix, fixed 9661aeb5 (**habit: a lead-built fix runs mypy too**). **RM716** built,
+   read, tests running. **RM711, RM713, RM715** building (chain5, from ~19:05 UTC); **RM717** after RM716 lands (same
+   ambiguity list). Then: **INTEGRATION_0_15 coverage** (two builds say it lacks RM695, RM698, RM704, RM705 and the
+   canceled RM709: run `cut-release.py coverage 0.15.0` and fill), a flaky batch (D40) and a full suite. **At the cut:**
+   rebuild `mitomap` with the enricher stating 0.15.0 and publish it on the pm's standing yes (655082240: label
+   mitomap_2026-12-03+2026-11-03, 5 files, only `builder_version`/`built_at` may differ from the 19:16 UTC build in
+   lanes-1225); move **RM309** (canceled on its measurement) and RM709 to history. The cut waits on D24.
+   **ETAs given to the pm (655045421):** 0.15's last item 2026-12-27; 0.14.2 (RM681, RM712, RM643, RM644, and **RM720**,
+   the pm's ecb79da6) 2026-12-27, built off main once wave 5's memory is free.
    Landing: read the report and diff against the entry, run its targeted tests + guards at nice 18 `-n 4`, then
    `land-build.sh WT .worktrees/015 MSGFILE PATHS...` (new files `git add -N` first), test on 015, push 0.15. A
-   build's Residuals line naming rows already on 0.15 is corrected before landing. Two prepares at once can collide on
-   git's config lock (rm704, 2026-12-25): make the worktree by hand on the branch, never `-D` it.
-   Its cut waits on D24 (registry integrated 0.14; creator building; lite not heard).
+   build's Residuals line naming rows already on 0.15 is corrected before landing. Prepare one at a time (git's config lock).
 3. **Lane rebuilds, D41**: **published 2026-12-25** on the pm's yes (655042987): civic_01-Dec-2026, clinvar_gkm_2026-12-20,
    strchive_v2.31.0, and **clinvar_2026-12-21 at ~18:40 UTC** (citations rebuilt from the weekly VCV XML 2026-12-20,
    unanswered 1,094; 27 files; hub release.json checked; figures to the pm, 655068081). **mitomap_miss** goes to the pm
    the same way **only after RM285 lands** (the pm, 655055625: one upload, not two). **`setsid` forks: `$!` is not the
    run's pid; write `$$` from inside `sh -c`.**
-4. **Kit pin v0.8.4** (moved 2026-12-25 ~17:30 UTC; vendored triage tools unchanged; the session's reload comes when idle).
-5. **Tooling to file:** `file-item.py` from a linked worktree writes the reservation into the main checkout's RM_TOC;
-   duckdb uncapped by the test thread cap; `cut-release.py` should move the
+4. **Kit pin v0.8.6** (moved 2026-12-25 ~18:50 UTC; vendored triage tools unchanged; the session's reload comes when idle).
+5. **Tooling to file:** (`file-item.py`'s reservation in the main checkout's RM_TOC is kit
+   [#1940](https://github.com/winternewt/agent-seat-blueprints/issues/1940), filed 2026-12-25; meanwhile export `INDEX=<worktree>/docs/RM_TOC.md`); duckdb uncapped by the test thread cap; `cut-release.py` should move the
    release-records `_UNCUT` at a minor cut; CI's docs-site job fetching the AlphaGenome proto at install time (503 twice
    on 2026-12-25); the patch-release molecule should say "prep --packages all three when the release record changes"
    and "move each item still in ROADMAP.md to ROADMAP_HISTORY". B51 finding to agents-kit/builder: the GitHub release

@@ -444,7 +444,7 @@ refuted premise. **Unparks when** a module carries an `overrides.csv` row for th
 
 ## RM309 — a `risk`/`protective` state whose own conclusion negates it goes unflagged
 
-**Severity** low · **Status** open — **a patch** (a hint), parked on a precision measurement · **Owner**
+**Severity** low · **Status** open — **a patch, canceled: measured, and the rule finds no real error** (the pm, 2026-12-25) · **Owner**
 compiler (`conclusion.py`) · **Motivating case** RM279's second rule, 2026-09-28, never measured ·
 *related* RM279, RM308
 
@@ -455,6 +455,22 @@ on a neutral row is correct, and *"does not reduce risk"* can support either sta
 same gate RM279 had**, a hand-judged precision over the reporter's six curated modules plus the
 registry corpus. The gate is satisfiable today, because both the corpus and the rule exist. Like
 RM279 it is patch-class only as a hint, and its compile half would join RM308.
+
+**Measured (the pm, 2026-12-25), and refused.** The rule: a `risk` row whose text negates an increase or a risk, a
+`protective` row whose text negates a reduction or a protection, the negation within four words. Judged by hand, by kind
+of sentence.
+
+- **Published modules and `reference_examples/`** (nine `just-dna-seq/annotators` modules, 819,608 risk or protective
+  rows): 226 hits, **none real**. 206 are one sentence in `lipidmetabolism` ("raising HDL itself has not been shown to
+  protect the heart"), 20 are ClinVar's condition name "not provided" beside "Increased …".
+- **The reporter's older ports**, where the finding came from (874,471 rows): 32 hits, 28 of them "not provided". Of the
+  four curated ones, `rs28933981 C/C` is a wrong match ("was not detected. … decreased"); `rs6025 T/T` names another
+  genotype, which RM279's shipped rule already reports; `rs383830 T/T` states a risk in one population and none in
+  another; and the motivating `rs1799889 G/G` opens "may increase the risk of abdominal aortic aneurysm", so its `risk`
+  is not contradicted.
+
+A negation with no sense of what is negated cannot tell a contradiction from a qualified sentence, and a model that
+could is not something the compiler runs. RM279's genotype rule keeps the one real error here.
 
 ## RM388 — placement readers bypass `usable_loci`
 
@@ -1304,8 +1320,8 @@ axis. That half is RM282.
 
 **Parked, the pm (2026-11-05)**, out of `ROADMAP_0_9.md`, under the maintainer's rule that a minor takes the zones they name and nothing by default ("'Auto-next minor' was a policy when we didn't have a dedicated decision maker for this"). It reached 0.9 by the 2026-11-03 sweep that moved everything outside 0.8's scope to 0.9. **Unparks when** someone runs the survey its own gate below describes, which needs nothing built, when a scope the maintainer highlights touches it, or when the roadmap is empty.
 
-**Severity** low · **Status** open — **a minor, parked** · parked on a survey chosen for
-terms first, and the class is settled by what it finds · **Owner** enricher (source adoption) · **Motivating case** RM166's *"it
+**Severity** low · **Status** open — **a minor, canceled: the survey ran, and it is answered** (the pm, 2026-12-25), its
+fix filed as RM721 and the one new source as RM722 · **Owner** enricher (source adoption) · **Motivating case** RM166's *"it
 wants its own entry"* (also PROPOSAL_0_7_PT2 § the decision), unfiled until the 2026-09-27 postmortem
 sweep (P9) · *related* RM166, RM281, `@pgx-research-only`
 
@@ -1322,6 +1338,14 @@ on every module drafted from them. A commercial author has no PGx source at all.
 **The gate, and why it is satisfiable now.** A survey of PGx sources ranked by terms before content.
 Anyone can do it today and it needs nothing built. If it finds a candidate, adopting it is a normal
 source adoption (a minor). If it finds none, this closes as measured, with the survey as the record.
+
+**The survey ran, the pm, 2026-12-25** ([PGX_SOURCE_TERMS](probes/PGX_SOURCE_TERMS.md)). CPIC states CC0 for
+its content, and `CPIC_TERMS` records ClinPGx's terms in its place. RM721, in 0.15, corrects that for CPIC's own curation;
+its allele definitions come from PharmVar and stay gated until someone who can says otherwise.
+One independent source with usable terms is not read yet, the FDA's table (RM722, parked). Per-genotype annotations
+keep a single, gated source, ClinPGx; the survey found no other among the sources it read.
+
+**Residuals** RM721, RM722
 
 ## RM284 — a skip is a fact about the run, and `verification.json` has no run-level place to keep one
 
@@ -2435,6 +2459,12 @@ release label and licence stated. The layout to match is the human snapshot's (`
 The person: the API serves until parquets exist for cats and dogs. From then the parquet is asked first for that species, and the
 API after it, as for human. The pm's probe of those
 sources' raw files is dropped; what is left to check is each published file and its terms.
+
+**The Ensembl parquets exist (the pm, 2026-12-25).** prepare-annotations published five on 2026-12-25, one per species of the
+0.14 assembly table: `just-dna-seq/ensembl_variations_split_` + `canis_lupus_familiaris`, `felis_catus`, `bos_taurus`,
+`equus_caballus`, `mus_musculus`. Each `release.json` states Ensembl 116, the taxon, the assembly and the licence, and each
+assembly is the one our table names. Their README calls the layout a preview that waits for our reader. So this half
+waits on nothing outside; it stays 0.16's, and the build reads the files themselves first.
 
 **Built (2026-12-24, on the `0.14` branch).** Part 1. `enrich` places an animal module's rsIDs through
 Ensembl's own species. `ensembl_species.ENSEMBL_SPECIES` maps each non-human taxon of the format's
@@ -3770,6 +3800,74 @@ which this build makes untrue, was taken out (both unreleased).
 
 **Residuals** none.
 
+## RM720 — `mitomap miss` warns that "neither side is left-aligned here" on every indel rated miss, while the join has left-aligned both sides since 0.7.3
+
+**Severity** low · **Status** open — **a patch, decided: 0.14.2** (placed by the pm, 2026-12-25: the text is wrong in every release since 0.7.3) (RM285's residual, found by its Codex build and the lead's read, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`cli.mitomap_commands`, the `mitomap miss` summary) · *related* RM285, RM273, RM171, `@warning-text-is-api`
+
+**What happens.** When a `mitomap miss` run has rated misses keyed on an indel, the command prints in yellow:
+"The join is exact and neither side is left-aligned here, so one of those is an absence or a difference of
+anchor and this lane cannot tell you which." (`cli/mitomap_commands.py`, the `rated_miss_indels` branch). Since
+RM273 (0.7.3) the miss build compares events with every indel on both sides left-aligned against rCRS first
+(`mitomap_miss_build`'s module docstring; `mitomap_draft` already says so for a lane built by 0.7.3 or later). So
+the sentence states a property the join no longer has, and the reading it offers ("a difference of anchor") is the
+one left-alignment removed.
+
+**Why it matters.** The warning text is read by an operator deciding whether to draft those rows; it tells them the
+miss count is unreliable for indels when the remaining cause is narrower (a representation left-alignment does not
+reconcile, such as a different event decomposition, or a real absence).
+
+**Repair.** Restate the line to what the join does: both sides left-aligned against rCRS, so a rated indel miss is
+an absence from ClinVar or a spelling left-alignment does not reconcile; pin the new phrase in
+`enricher/tests/emitted_texts.py`. `ROADMAP_HISTORY.md`'s RM171 entry keeps its sentence: it was true when written.
+
+## RM721 — CPIC is recorded as CC BY-SA with no sale, while CPIC states CC0 for its content, so its recommendations are refused commercially
+
+**Severity** medium · **Status** open — **a minor, placed in 0.15** (the pm, 2026-12-25; which tables open waits on the maintainer's desk answer, everything else builds now) · **Owner** enricher (`licensing.CPIC_TERMS`, `cpic.py`, the `cpic` cache lane) · **Motivating case** RM282's terms-first survey, [PGX_SOURCE_TERMS](probes/PGX_SOURCE_TERMS.md) · *related* RM282, RM166, RM286, `@pgx-research-only`, `@gate-is-data-driven`, `@a-hosts-terms-are-not-its-contents-terms`
+
+**What happens.** `CPIC_TERMS` says `CC-BY-SA-4.0`, `share_alike=True`, `commercial_use=False`, "may not be sold". So
+drafting from CPIC needs `--use non-commercial`, and a module holding a CPIC row refuses a commercial declaration at
+compile. ClinPGx's policy page has a section of its own, "CPIC License": CC0, and "the CPIC database and API are also
+bound by these licensing and terms of use". The database repository's `LICENSE.md` has said CC0 since 2020. We read the
+redirect from `cpicpgx.org/license/` as adopting ClinPGx's terms; the page it lands on states CPIC's separately.
+
+**Not one flip for the source.** CPIC's change log says its allele definitions are updated from PharmVar's API, and
+PharmVar bars sale of its content. So the terms go by table, under the default asked on the desk:
+
+- recommendations, phenotypes, allele function and gene-drug pairs, CPIC's own curation: `CC0-1.0`, `share_alike=False`,
+  `commercial_use=True`, `redistribution=True`, the attribution kept (requested, not required, as for ClinGen), the
+  notice carrying CPIC's request to cite and its disclaimer;
+- allele definitions (`haplotypes.csv`, `haplotype_open_positions.csv`): gated as today, the notice naming PharmVar as the
+  reason, until a lawyer or CPIC says its CC0 reaches them.
+
+ClinPGx's and PharmVar's own terms do not move. How two terms for one source are recorded (two `(source, layer)` rows, or
+a second source name) is the build's to propose; the gate must read the stricter one wherever definitions are present.
+
+**To check while building.**
+
+- Every place that says otherwise: the docstring of `cpic.py`, the comment block in `licensing.py`, `ENRICHER.md` (the
+  licence table and "CPIC is not an escape hatch"), `ENRICHING.md`, AGENT_NOTES `@pgx-research-only` with its line in
+  `CLAUDE.md`, and the tests that assert the three sources share one bar.
+- A module already drafted carries the old row in `licensing.csv`: what a re-run does to it, and what its author is told.
+  Four reference examples carry one.
+- A module mixing CPIC with ClinPGx or PharmVar rows must stay refused for commercial use, by those rows.
+- The published `cpic` snapshot's own licence file and `release.json`: whether they restate the old terms, and so need a
+  refresh (the pm's sign-off, D41).
+- The consumers: just-dna-registry's publish gate reads these rows, and just-module-creator's skills may state the no-sale
+  rule. The change gets a line in 0.15's INTEGRATION file.
+
+## RM722 — the FDA's Table of Pharmacogenetic Associations is public domain and independent of ClinPGx, and nothing drafts from it
+
+**Severity** low · **Status** open — **a minor, parked** (the pm, 2026-12-25) · **Owner** enricher (source adoption) · **Motivating case** RM282's survey, [PGX_SOURCE_TERMS](probes/PGX_SOURCE_TERMS.md) § 2 · *related* RM282, RM166, `@pgx-research-only`
+
+RM166 closed the direct FDA route partly because the table's page states no terms. The FDA's website policy does: the
+site's text is "not copyrighted" and in the public domain unless otherwise noted. The table holds 147 rows (drug, gene,
+affected subgroup, description) in three sections by strength of evidence, as HTML with no bulk file, so a lane would read
+a page whose layout may change.
+
+**Unparks when** a module author asks for the regulator's own statement as a source, or the maintainer names the zone. The
+pm re-reads this at each minor's scoping. Until then CPIC covers the commercial case, and the labels cross-check (RM166)
+already reads the FDA's labels through ClinPGx.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
@@ -4272,7 +4370,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM23** — predictor scores | "the acquisition measurement done, and a decision on per-transcript grain" | **Sound.** Both are actions available today; the item is unstarted, not blocked. |
 | **RM68** — a drafting provider off GRCh38 | "an author with a non-GRCh38 module saying which outcome they wanted" | **Sound.** Such modules exist — `reference_examples/grch37_build` is one. |
 | **RM279** — a `conclusion` checked against its own row (filed 2026-09-27) | a measured precision for the locus-restricted rule | **Sound, and met on 2026-09-28**: 10 of 10 real over 653,706 rows, shipped as a hint. |
-| **RM309** — a `state` its own conclusion negates (filed 2026-09-28) | a hand-judged precision over the reporter's six curated modules and the registry corpus | **Sound.** The corpus and the rule both exist today, and RM279 met the same gate the day this was filed. |
+| **RM309** — a `state` its own conclusion negates (filed 2026-09-28) | met 2026-12-25: the precision was measured, and the item is canceled | **Closed.** No real finding on the published modules. |
 | **RM388** — placement readers bypass `usable_loci` (parked 2026-11-05) | a real table reaching compile with a row off the module's build or a `not_found` row with coordinates | **Sound.** Anyone who hand-writes or merges a `resolution.csv` can produce one today; nothing needs the fix to exist first. |
 | **RM390** — the enricher does not say what compile will refuse (parked 2026-11-05) | an author reporting an `enrich` that passed and a `compile --strict` that refused | **Sound.** The refusal already fires at compile, so the report can come in through `Sn` today. |
 | **RM261** — strip comments from the enricher wheel (parked 2026-11-05) | the wheel's size becomes a reported problem, or the packaging is reworked | **Sound.** Anyone installing the wheel can report its size today. |
@@ -4282,7 +4380,8 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM237** — a recurrent-CNV region has nowhere to be written (parked 2026-11-05) | an author wants to write a recurrent-CNV region and cannot | **Sound on the looser reading**, as RM28's tail: an author saying *"I want to write this and cannot"*. |
 | **RM240** — the ClawBio nutrition panel in the corpus (parked 2026-11-05) | the corpus is asked for a nutrigenomics example, or RM188 unparks | **Sound.** The translation is already run. |
 | **RM281** — `clinicalVariants.zip` unread (parked 2026-11-05) | an author needs a row that archive carries and `summaryAnnotations.zip` does not | **Sound.** Both archives are public today. |
-| **RM282** — the PGx lane has one licence class (parked 2026-11-05) | someone runs the source survey its entry describes | **Sound.** The survey needs nothing built. |
+| **RM282** — the PGx lane has one licence class (parked 2026-11-05) | met 2026-12-25: the survey ran, and the item is canceled | **Closed.** CPIC states CC0 (RM721); the FDA's table is RM722. |
+| **RM722** — the FDA's pharmacogenetic table unread (parked 2026-12-25) | an author asks for the regulator's own statement as a source, or the maintainer names the zone | **Sound.** The table is public today. |
 | **RM284** — no run-level place for a skip in `verification.json` (parked 2026-11-05) | a reader needs to know, from `verification.json` alone, that a run could not reach a source | **Sound.** Skips happen today. |
 | **RM287** — ClinGen dosage has no snapshot lane (parked 2026-11-05) | an offline deployment reports a dosage pass that never ran | **Sound.** `skipped_offline` already says so in every offline run. |
 | **RM296** — a PRS has no condition → conclusion table (parked 2026-11-05) | an author writes a PRS module that needs a score → conclusion band | **Sound.** The author holds the problem; `pgs.csv` exists. |
