@@ -2,6 +2,7 @@
 
 import ast
 import csv
+import json
 import re
 from pathlib import Path
 
@@ -10,7 +11,10 @@ import pytest
 from just_dna_enricher import clinvar_build, key_compare
 from just_dna_enricher.ensembl_rsid_index_build import build_rsid_index
 from just_dna_enricher.resolver import lookup_loci
+from just_dna_format.keys import key_curie
 from just_dna_format.spelling import gene_key
+
+from enricher.tests.test_gtex_eqtl import _ANKRD65, _KIDNEY
 
 _ASSETS = Path(__file__).resolve().parents[2] / "assets"
 
@@ -63,7 +67,25 @@ def test_every_declared_compare_matches_a_fixture_key(
         canonical = fixture_keys["rsid"]
         stored = canonical.removeprefix("rs")
         raw = f"\t{canonical.upper()} "
-    elif column in {"rsid", "id"}:
+    elif column == "efo_traits":
+        rows = json.loads((_ASSETS / "gwas_catalog_slice" / "parquet_associations.json").read_text())
+        traits = next(row["efo_traits"] for row in rows if len(row["efo_traits"]) > 1)
+        raw = traits[-1]["efo_id"].lower().replace("_", ":")
+        with duckdb.connect() as con:
+            sql = f"SELECT 1 FROM (SELECT ? AS cell) WHERE {compare.predicate('cell')}"
+            assert con.execute(sql, [traits, compare.parameter([raw])]).fetchall() == [(1,)]
+        assert compare.key(raw) == key_curie(raw)
+        return
+    elif column == "gene_id":
+        stored = _ANKRD65
+        canonical, raw = stored.split(".")[0], f" {stored.lower()} "
+    elif column == "tissue":
+        stored = _KIDNEY
+        canonical, raw = stored.lower(), f" {stored.upper()} "
+    elif lane == "gtex_eqtl" and column in {"ref", "alt"}:
+        stored = canonical = fixture_keys[column]
+        raw = f" {stored.lower()} "
+    elif column in {"rsid", "id", "rs_id", "linked_rsid"}:
         stored = canonical = fixture_keys["rsid"]
         raw = f"\t{canonical.upper()} "
     elif column == "chrom":
@@ -84,6 +106,14 @@ def test_every_declared_compare_matches_a_fixture_key(
         for key in [canonical, raw]:
             found = con.execute(sql, [[stored, None], compare.parameter([None, key])]).fetchall()
             assert found == [(stored,)]
+
+
+@pytest.mark.parametrize(("column", "stored"), [("gene_id", _ANKRD65), ("tissue", _KIDNEY)])
+def test_gtex_scope_compares_the_versionless_gene_and_folded_tissue(column: str, stored: str) -> None:
+    for table in ("significant", "tested_genes"):
+        compare = key_compare.lane_compare("gtex_eqtl", table, column)
+        assert not compare.cell_exact
+        assert compare.members(stored) == (compare.key(stored.partition(".")[0].lower()),)
 
 
 def test_folded_sql_uses_the_formats_unicode_key() -> None:
@@ -131,6 +161,9 @@ def test_each_declared_compare_pins_its_wire_description() -> None:
     assert declared == {
         (False, None, False, False, "exactly"),
         (False, None, False, True, "with the key normalized"),
+        (False, None, False, True, "by key_curie on each efo_id"),
+        (False, None, False, True, "by stable Ensembl gene ID"),
+        (False, None, False, True, "by tissue name using key_text"),
         (False, None, True, False, "as an rsID (`RS334` is `rs334`)"),
         (False, None, True, False, "as an rsID's number (`RS334` and `334` are 334)"),
         (True, None, False, False, "by gene_key"),
