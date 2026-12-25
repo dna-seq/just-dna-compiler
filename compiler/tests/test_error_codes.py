@@ -1156,16 +1156,27 @@ def _fill_second_locus(spec: Path, chrom: str) -> None:
 def test_a_filled_contig_no_build_names_compiles_and_round_trips(strict: bool, tmp_path: Path) -> None:
     """0.14 review C1: a GRCh38 alt-locus placement from a pre-RM400 resolution.csv is on the right
     build, so it is not refused as a wrong one. 0.13.1 compiled the shape, the expansion copying the
-    variant onto the alt locus; 0.14 does the same in both modes, and the artifact round-trips."""
+    variant onto the alt locus. 0.14 did the same in both modes. From 0.15 the recorded fact still
+    round-trips, but only the primary locus places the row (RM707)."""
     spec = _palb2(tmp_path)
+    expected = {
+        (row["chrom"], int(row["start"]))
+        for row in _read_csv(spec / "resolution.csv")
+        if row["rsid"] == _FILLED_RSID
+    }
     _fill_second_locus(spec, "HSCHR17_1_CTG5")
     validation = validate_spec(spec, strict=strict)
     first = compile_module(spec, tmp_path / "out", strict=strict)
     assert validation.valid, validation.errors
     assert first.success, first.errors
     assert first.manifest is not None
-    weights = set(pl.read_parquet(tmp_path / "out" / "weights.parquet", columns=["chrom"])["chrom"])
-    assert "HSCHR17_1_CTG5" in weights and "16" in weights
+    weights = pl.read_parquet(tmp_path / "out" / "weights.parquet").filter(pl.col("rsid") == _FILLED_RSID)
+    assert set(weights.select("chrom", "start").rows()) == expected
+    assert set(weights["variant_key"]) == {_FILLED_RSID}
+    for report in (validation, first, first.manifest.compilation):
+        assert report.warnings_summary["resolution_off_primary"] == 1
+        [warning] = [w for w in report.warnings if "off the GRCh38 primary assembly" in w]
+        assert "resolution.csv" in warning and "enrich --rederive" in warning
 
     reverse_module(tmp_path / "out", tmp_path / "rev")
     again = compile_module(tmp_path / "rev", tmp_path / "again", strict=strict)
@@ -1173,6 +1184,8 @@ def test_a_filled_contig_no_build_names_compiles_and_round_trips(strict: bool, t
     assert again.manifest is not None
     assert again.manifest.content_signature == first.manifest.content_signature
     assert again.manifest.artifact.digest == first.manifest.artifact.digest
+    assert again.manifest.compilation.resolution_signature == first.manifest.compilation.resolution_signature
+    assert again.warnings_summary["resolution_off_primary"] == 1
 
 
 @pytest.mark.parametrize(

@@ -25,6 +25,10 @@ The table is checked against the closed vocabularies of 0.14.0 (the `v0.14.0` ta
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM687) | `breed_on_human_module` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM688) | `sv_extent_describes_nothing` |
 | `VALID_VERIFICATION_SKIPS` (field binding `verification_skip`, RM689) | `no_credential` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM707) | `resolution_off_primary` |
+
+A 0.14 reader rejects `resolution_off_primary` in `compilation.warnings_summary`. Upgrade format
+before reading manifests that carry it.
 
 A 0.14 reader rejects `no_credential` in `VerificationRecord.skipped`, both in `verification.json` and
 in a manifest carrying that record. Upgrade format before reading those records. Earlier AlphaGenome
@@ -102,6 +106,16 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `alphagenome check` with no usable `ALPHAGENOME_API_KEY` (RM689) | `verification.json` records `skipped="no_credential"`, not `offline` (§ 1's old-reader break). With a key set and no client (extra, bindings, a failed connect) it keeps `offline` until RM711. |
 
 ### Corrected derivations
+
+- **GRCh38 placements from `resolution.csv` (RM707).** Check older modules for alt, patch or decoy
+  contigs in the sidecar, particularly answers from live REST before 0.8.1. For example, 0.14 could
+  copy a chromosome 17 variant onto `HSCHR17_2_CTG5`. Recompile with 0.15 to remove those extra
+  `weights.parquet` rows. A single surviving placement keeps the authored rsID key. The corrected
+  bytes change `artifact.digest` while `content_signature` stays the same. Publish the corrected
+  artifact as a new version. To refresh the sidecar itself, run `just-dna-enricher enrich --rederive`
+  on the spec. If no primary placement remains, an rsID-only variant stays unplaced and strict
+  compilation refuses it. Allele membership reads the same placements: a genotype or study effect
+  allele that only an off-primary row carried is no longer hosted, so strict compilation refuses it.
 
 - **`diplotype_ambiguities` and its warning counts (RM708).** Two diplotype pairs now disagree only when they state a
   different `phenotype`, `direction` or `clin_sig` for a context both carry (trait, drug, clinical context); `conclusion`
