@@ -2258,6 +2258,25 @@ Candidates:
 `validate` prints it, and `compile` names a shipped log on the compiler's info log the same way. One info line in each, listing the
 files neither read nor carried. A public field for the list would be a new name, so a minor's; nobody asked for one.
 
+**Built (2026-12-24, on the `main` branch, by the lead).** The shared pre-flight names every file directly in the spec
+root or `derived/` that is neither read nor carried, sorted, relative to the spec root, in one line of
+`ValidationResult.info`: `validate` prints it, `compile` logs it once at INFO on `just_dna_compiler.compiler`. The known set
+is the compiler's own (`_KNOWN_SPEC_FILES`, every legal place of each derived table, and the README, logo, provenance and
+logs the run selects, explicit paths included), so no read table can be listed. No public name, warning, code or
+manifest field; digests unchanged. Two calls of the lead's, recorded with the rejected alternative: the list is whole,
+not capped at three examples as the build first had it (a cap hides the one file the author meant behind notes that sort
+first), and hidden files are left out (a git-backed module would otherwise print `.gitignore` on every run). Run by hand:
+validate over all 24 reference examples names nothing; a copied example with five strays names the four visible ones at
+`validate`. The `compile` command prints no INFO log line, this one as little as the shipped-log line beside it, so at a
+terminal the author reads it from `validate`; a library caller with INFO logging gets it from both (pm told).
+Merged onto `main` for 0.14.1 on 2026-12-25, where a code review found a third call: a name is matched by the
+file it reaches (`lstat`'s device and inode), not by its spelling, because on a case-insensitive filesystem
+`README.md` opens the `Readme.md` that the directory listing returns and the roster named a shipped readme. A
+symlink stays its own entry, so a shipped link leaves its target named; a second hard link to a read file is no
+longer listed, since its bytes travel under the first name.
+
+**Residuals** none.
+
 ## RM680 — a consumer scoring a bound model must replay its overrides by hand: the effective terms are built only by the compiler's private `_effective_terms`
 
 **Severity** low · **Status** open — **a minor, decided: 0.15, candidate 1** (sized by the pm 2026-12-24: decided work with a new public name; just-prs has a replay of its own gated on the signature, so nothing waits and 0.14's cut is not held; S265, just-prs's lead, 2026-12-24, at v0.13.1) · **Owner** format (a public replay), compiler (`catalog_scores` calls it) · *related* `@dont-discard-computed`, `@fieldnames-from-model`, RM542
