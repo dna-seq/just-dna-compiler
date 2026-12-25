@@ -33,6 +33,7 @@ from pathlib import Path
 
 import duckdb
 from just_dna_compiler.compiler import load_csv_rows
+from just_dna_format.alleles import NUCLEOTIDES, split_genotype
 from just_dna_format.pgx import PharmVariantRow
 from just_dna_format.snapshot import SnapshotRelease, read_release
 from just_dna_format.sources import SourceRow
@@ -384,6 +385,24 @@ def _genes_from_rows(
         con.close()
 
 
+def _fits_deletion(genotype: str | None, *, deleted_bases: set[str]) -> bool:
+    """Could the drafter spell this pair from the cited deletion without knowing its anchor?"""
+    if not genotype:
+        return False
+    alleles = split_genotype(genotype.upper())
+    if len(alleles) != 2:
+        return False
+    anchor, longer = sorted(alleles, key=len)
+    if anchor not in NUCLEOTIDES or not longer.startswith(anchor):
+        return False
+    # del/del leaves just the anchor on both copies. Only Ensembl could tell us which
+    # base it is. For a mixed pair, left alignment can rotate the stated bases (CTT → TCT).
+    if longer == anchor:
+        return True
+    tail = longer[1:]
+    return any(len(tail) == len(bases) and tail in bases + bases for bases in deleted_bases)
+
+
 def enrich_clinpgx(
     spec_dir: Path,
     *,
@@ -513,6 +532,7 @@ def enrich_clinpgx(
     by_annotation: dict[tuple[str | None, str | None], str] = {}
     levels_by_annotation: dict[str, set[str]] = {}
     deletion_annotations: set[str] = set()
+    bases_by_annotation: dict[str, set[str]] = {}
     by_category: dict[tuple[str, str, str | None, str | None], str] = {}
     by_triple: dict[tuple[str, str, str | None], set[str]] = {}
     for annotation in snapshot_rows:
@@ -524,8 +544,19 @@ def enrich_clinpgx(
         by_annotation.setdefault((annotation["annotation_id"], genotype), level)
         if accession := annotation["annotation_id"]:
             levels_by_annotation.setdefault(accession, set()).add(level)
-            if any(token.strip().lower() == "del" for token in (annotation["genotype"] or "").split("/")):
+            # Keep allele boundaries here. The direct lookup's sorted characters lose
+            # both the anchor and the order needed to test a rotation (RM703).
+            parts = [token.strip().upper() for token in (annotation["genotype"] or "").split("/")]
+            if "DEL" in parts:
                 deletion_annotations.add(accession)
+            # A mixed sibling states the bases in either order (DEL/T or T/del).
+            # A homozygous sibling can state them too, as CTT/CTT or compact TT.
+            if len(parts) == 1 and len(parts[0]) == 2:
+                parts = list(parts[0])
+            if len(parts) == 2 and ("DEL" in parts or parts[0] == parts[1]):
+                bases = parts[1] if parts[0] == "DEL" else parts[0]
+                if bases and set(bases) <= NUCLEOTIDES:
+                    bases_by_annotation.setdefault(accession, set()).add(bases)
         for drug in MULTI_SEP.split(annotation["drugs"] or ""):
             drug = drug_key(drug)
             if not drug:
@@ -572,6 +603,15 @@ def enrich_clinpgx(
             # identifies the level even when the spelling changes. Never index that spelling
             # for uncited rows: the mirrored insertion can have the very same genotype.
             if reported is None and row.annotation_id in deletion_annotations:
+                # A neighbouring annotation cannot supply the missing genotype for
+                # this citation, even if it shares the drug and category.
+                if not _fits_deletion(
+                    row.genotype, deleted_bases=bases_by_annotation.get(row.annotation_id, set())
+                ):
+                    subject = f"{row.rsid} + {row.drug}"
+                    result.unmatched.append(subject)
+                    cited_misses.append(subject)
+                    continue
                 levels = levels_by_annotation[row.annotation_id]
                 if len(levels) > 1:
                     result.warnings.append(

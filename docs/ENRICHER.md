@@ -8282,11 +8282,18 @@ cases are reported in both modes and **never refused under `strict`**, in `ClinP
 - `clinpgx_level_differs_from_uncited_annotation`: the row cites no id, and the annotation its
   category or triple reached carries another level.
 
-The check first tries the cited id and genotype together. Since 0.14 (RM533), if the genotype
-misses and the cited annotation contains a `del` allele, the check uses the annotation's single
-evidence level across genotypes. All 5,190 annotations in `clinpgx_2026-08-05` have one level
-each. If levels disagree within the annotation, the check warns and leaves that comparison
-unsettled. This fallback needs no Ensembl lookup and never applies to an uncited row.
+The check first tries the cited id and genotype together. Since 0.14 (RM533), a miss on a
+cited annotation containing `del` can still use the annotation's single evidence level across
+genotypes. From 0.15 (RM703), the pair must fit the deletion. One allele is a single anchor
+base. The other is that same base followed by the deleted sequence or a cyclic rotation of it.
+Only siblings under the cited id can supply that sequence. For example, `CTT/del` admits
+`A/ATCT`, while `A/GTCT` and `A/G` go to `unmatched` and warn even in `strict`.
+
+For `del/del`, both copies carry just the anchor. The check makes no Ensembl lookup, so it
+accepts any identical pair of single bases, including `G/G` at F508del. It cannot confirm the
+actual anchor. All 5,190 annotations in `clinpgx_2026-08-05` have one level each. If levels
+disagree within the annotation, the check warns and leaves the fallback comparison unsettled.
+This fallback never applies to an uncited row.
 For other present ids, a missing genotype keeps the category and triple fall-through and can
 still refuse.
 
