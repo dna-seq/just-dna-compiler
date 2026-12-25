@@ -4456,6 +4456,32 @@ Candidates:
 
 **Meanwhile.** The registry catches `UnicodeDecodeError` and `csv.Error` around every drafter and answers 422.
 
+## RM694 — 0.14's upgrade note says a consumer that does not read the open-positions table never gets a worse answer, which fails for a module that replaces two defining lines by an open row
+
+**Severity** medium · **Status** open — **a minor, proposed for 0.14's upgrade note** (a docs fix to text 0.14 itself ships; the pm places it under D39, the lead's branch) (S276, just-dna-lite's correspondence-winternewt with its pm, 2026-12-25, read at 0.14 `560ab3e6`, checked at `b72dd555`) · **Owner** docs (INTEGRATION_0_14.md, "New authored table: open positions of a star allele" and "CPIC re-drafts") · *related* RM669, `@warning-text-is-api`, `@a-record-written-in-two-passes-drifts-between-them`
+
+**What happens.** INTEGRATION_0_14.md says "**A consumer that does not read the table keeps today's answer**, never a
+worse one: no cell of `haplotypes.csv` changes". Since the format refuses an ambiguity letter, modules state CPIC's
+either-base as two `haplotypes.csv` lines for one haplotype and position (CYP2C19 `*2` at rs3758581 as A and as G;
+just-dna-curation's `drug_response` and `statin_response`, by just-dna-lite's pm's reading). The note's re-draft route
+tells such an author to delete the concrete rows to take CPIC's open row, and `open_position_conflict`
+(`compiler/table_checks.py`) refuses a single-base defining row beside an open row. After the re-draft the module's
+`haplotypes.csv` no longer names the position, so a consumer that does not read `haplotype_open_positions.parquet` reads
+the reference base there and rules a G/G `*2` carrier out: a worse answer than the same consumer gave before. The
+sentence holds for a module drafted without the two lines, not for one that had them.
+
+Candidates:
+
+1. **Scope the sentence** (recommended, the reporter's): it holds for a module that never had the two lines; a module
+   that replaces two defining lines by an open row reads worse in a consumer that does not read the table, so such a
+   re-draft is published only once its consumers read the table. The CPIC re-draft paragraph says the same at the step
+   that tells the author to delete.
+2. A compile-time warning on such a replacement. Refused by the reporter, rightly: it needs the earlier version of the
+   module, which a compile does not have.
+
+**Meanwhile.** just-dna-lite reads the table before it takes 0.14, and asks just-dna-curation to keep the two lines
+until a just-dna-lite release reads it.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

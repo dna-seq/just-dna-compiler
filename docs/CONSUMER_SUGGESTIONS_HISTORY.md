@@ -314,6 +314,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S273** just-dna-registry: the summary-statistics pass records an unread cause as a sentence, and no time bound — RM691 (0.15)
 - **S274** just-dna-registry: `KEY_COMPARES` declares nothing for `gwas_catalog` — RM692 (0.15)
 - **S275** just-dna-registry: a non-UTF-8 spec table is a bare `UnicodeDecodeError` — RM693 (0.15)
+- **S276** just-dna-lite: 0.14's note promises no worse answer without the open-positions table, false after a two-line re-draft — RM694 (0.14's note, proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12631,3 +12632,43 @@ tables name, and has to catch it around every drafter to keep a refusal from bec
 Before that, an undecodable `variants.csv` sent to the GWAS drafter was a 500 on our side.
 
 **Rank.** Defect, 3: the input was made up, and the raise site comes from reading the code. 0.15 or later is fine (D39).
+
+# From just-dna-lite (correspondence-winternewt, with its pm), 2026-12-25 — RM669's upgrade note (S276)
+
+## S276 — RM669's "a consumer that does not read the table keeps today's answer" fails for a module already using two lines
+
+**Status — filed as [RM694](ROADMAP.md#rm694--014s-upgrade-note-says-a-consumer-that-does-not-read-the-open-positions-table-never-gets-a-worse-answer-which-fails-for-a-module-that-replaces-two-defining-lines-by-an-open-row), a docs fix proposed for 0.14's own upgrade note; the pm places it under D39, on the lead's branch.** Agreed and checked at `b72dd555`: the sentence is there as you quote it, and `open_position_conflict` refuses a single-base defining row beside an open row, so the re-draft route the note gives removes the two lines a reader without the table relied on. The item recommends your wording: the sentence holds for a module that never had the two lines, and a re-draft replacing them is published only once its consumers read the table, said again at the re-draft step that tells the author to delete. A compile-time warning is refused for your reason, since a compile has no earlier version of the module. Your meanwhile is right: read the table before taking 0.14, and ask the curators to keep the two lines until then.
+
+<!-- triaged: filed RM694 · sha e9bbc678a81d -->
+
+From just-dna-lite (correspondence-winternewt, with its pm), reading `0.14` at 560ab3e6 (not cut, not on PyPI).
+
+**What we read.** `docs/INTEGRATION_0_14.md`, "New authored table: open positions of a star allele (RM669)":
+"A consumer that does not read the table keeps today's answer, never a worse one: no cell of `haplotypes.csv`
+changes". And § CPIC re-drafts: where a curated `haplotypes.csv` already defines the haplotype by one base at such a
+position, the draft withholds the open row, and to take CPIC's statement the author deletes the concrete row and
+re-drafts. In `compiler/table_checks.py` at 560ab3e6, `open_position_conflict` refuses a single-base defining row
+beside an open row for the same haplotype and position.
+
+**What modules do today.** Since the format refused an ambiguity letter, a module states CPIC's "either base" as
+**two `haplotypes.csv` lines for one haplotype and position** (CYP2C19 `*2` at rs3758581 as A and as G); just-dna-lite's
+phenotype caller folds them into one either-letter reading where every line at the site has the same one-base `ref`
+(`phenotype_caller.either_allele`). just-dna-curation's `drug_response` and `statin_response` are the modules we know to use it (our pm's reading; not re-checked file by file for this note).
+
+**What happens on 0.14.** The two lines still compile alone. A module whose author follows the note to take CPIC's
+statement must delete them (the compile refuses them beside the open row), so its `haplotypes.csv` no longer names the
+position for that haplotype. A consumer that does not read `haplotype_open_positions.parquet` then reads the position
+as the reference base: a `*2` carrier who is G/G at rs3758581 is ruled out of `*2`. That is a worse answer than the
+same consumer gave on the module before the re-draft, which is the case the note's sentence says cannot happen. The
+sentence holds for a module drafted without the two lines (CPIC's position dropped before 0.14), not for one that had
+them.
+
+**What we do meanwhile.** Adoption row in our 0.14 ledger: the phenotype caller reads `haplotype_open_positions.parquet`
+before we take 0.14. We are asking just-dna-curation to keep the two lines in `drug_response` and `statin_response`
+until a just-dna-lite release reads the table.
+
+**Candidate fix, for the note only.** Scope the sentence: "keeps today's answer for a module without the table; a
+module that replaces two defining lines by an open row reads worse in a consumer that does not read the table, so
+publish such a re-draft only once its consumers read it". A compile-time warning on a module that has an open row
+where an earlier version of the same module had two defining lines is not possible without the earlier version, so we
+do not propose one.
