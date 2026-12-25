@@ -230,6 +230,9 @@ Open, in order:
    (embassy 654948374): five `ensembl_variations_split_<species>` datasets; location sent to the pm (654948977), lite
    told the pm owns RM683 part 2 (654948949). RM710 placed (d62603e3, our candidate 1 = lite's 3; my first relay named
    lite's 1, corrected). Owed at 0.14's publish: the item-by-item diff to the five subscribers.
+   The same parquet news landed on forge #63 (antonkulaga's account, written by lite's Claude, 08:57Z): answered already
+   through the embassy (654948949), so no forge reply drafted; #63's own reply (8052848421) stands. Relays confirmed by the
+   secretary: lite 654948937, longevity-loci 654948944.
 0bu. **S278 answered 2026-12-25** (58bb0688): lite's winternewt seat, the cache resolvers export the nearest `.env` →
    **RM710**, 0.15 by D39 (recommends `env_value` per lane). Replied, pm told. Owed: the pm's sizing back to lite.
 0bt. **S277 answered 2026-12-25** (2486b4e0): module-creator's liaison, `LaneVerification`'s docstring; fixed on main, no
