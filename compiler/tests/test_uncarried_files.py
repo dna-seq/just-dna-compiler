@@ -179,3 +179,27 @@ def test_compile_logs_only_the_file_notice_from_validation(
     assert result.success, result.errors
     assert _logged(caplog) == [_line({"notes.md"})]
     assert "namespace" not in caplog.text
+
+
+def test_a_file_the_compile_reaches_under_another_spelling_is_not_listed(spec: Path) -> None:
+    # On a case-insensitive filesystem `README.md` opens `Readme.md`: one entry, two spellings. A hard link
+    # gives this filesystem the same shape, two names reaching one entry, so the second name is not listed.
+    readme = spec / README_CANDIDATES[0]
+    readme.write_text("# APOE\n", encoding="utf-8")
+    (spec / "Readme.md").hardlink_to(readme)
+    (spec / "notes.md").touch()
+    roster = [line for line in validate_spec(spec).info if _NOTICE in line]
+    assert roster == [_line({"notes.md"})]
+
+
+def test_a_shipped_symlink_leaves_its_target_named(
+    spec: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # A symlink is its own entry: the readme travels under the link's name, never under the target's.
+    (spec / "notes.md").write_text("# APOE\n", encoding="utf-8")
+    guide = spec / "guide.md"
+    guide.symlink_to(spec / "notes.md")
+    caplog.set_level(logging.INFO, logger=_LOGGER)
+    result = compile_module(spec, tmp_path / "out", readme_file=guide)
+    assert result.success, result.errors
+    assert _logged(caplog) == [_line({"README.md", "notes.md"})]

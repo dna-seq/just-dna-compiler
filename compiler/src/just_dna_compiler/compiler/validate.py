@@ -307,6 +307,14 @@ def _check_study_effect_units(
 _UNCARRIED_FILES_PREFIX = "Files not carried into the artifact and not uploaded"
 
 
+def _entry_identity(path: Path) -> tuple[int, int] | None:
+    """The directory entry a path reaches, as `(st_dev, st_ino)`, the link itself for a symlink; `None` if absent."""
+    if not path.exists(follow_symlinks=False):
+        return None
+    stat = path.lstat()
+    return stat.st_dev, stat.st_ino
+
+
 def _uncarried_files_info(spec_dir: Path, *, shipped: Iterable[Path | None]) -> str | None:
     """Name every file directly in the spec root or `derived/` that is neither read nor carried (RM678).
 
@@ -323,12 +331,16 @@ def _uncarried_files_info(spec_dir: Path, *, shipped: Iterable[Path | None]) -> 
     # Resolve directories so an explicit path and a spec reached through ".." agree. Keep each
     # filename as given: shipping a symlink does not also ship its target under the target's name.
     known.update(path.parent.resolve() / path.name for path in shipped if path is not None)
+    # Compare the entries the known paths reach, not their spellings: on a case-insensitive filesystem
+    # `README.md` opens the `Readme.md` that `iterdir` returns, and that file is read and shipped.
+    # `lstat` keeps a symlink's own entry, so its target is still named under the target's name.
+    reached = {identity for path in known if (identity := _entry_identity(path)) is not None}
     names = sorted(
         path.relative_to(root).as_posix()
         for directory in (root, root / DERIVED_SUBDIR)
         if directory.is_dir()
         for path in directory.iterdir()
-        if path not in known and path.is_file() and not path.name.startswith(".")
+        if path.is_file() and not path.name.startswith(".") and _entry_identity(path) not in reached
     )
     if not names:
         return None

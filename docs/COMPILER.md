@@ -842,7 +842,9 @@ at INFO: `Files not carried into the artifact and not uploaded (N): heritability
 such file directly in the spec root or `derived/` is listed, sorted, relative to the spec root; hidden
 files (`.gitignore`, `.DS_Store`) are left out, and a file in a subdirectory is not looked at. The
 names come from the same derived sets the compiler reads by, so a table kind it reads cannot be listed,
-and an explicit README, logo or provenance path leaves the default one behind and named. It is never a
+and an explicit README, logo or provenance path leaves the default one behind and named. A name is matched by the
+file it reaches, so on a case-insensitive filesystem the `Readme.md` that `README.md` opens is not listed; a
+symlink is its own file, so a shipped link leaves its target named. It is never a
 `Finding`, carries no warning code, never enters the manifest and never changes the verdict: a warning
 per file would fire on every module that keeps notes, and one that always fires stops being read.
 
