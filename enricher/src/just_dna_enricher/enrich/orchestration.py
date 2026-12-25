@@ -2267,10 +2267,15 @@ def _run_enrichment(
                     if v.chrom is None:
                         pieces = _filled_pieces(v.constraint, locus, read_window)
                         if [locus_key(p) for p, _ in pieces] != [locus_key(locus)]:
-                            spelling.respelled.append(
-                                f"{v.rsid} {_spelled(*locus_key(locus))} → "
-                                + " + ".join(_spelled(*locus_key(p)) for p, _ in pieces)
+                            # The report quotes the link and the written pieces in their own spelling.
+                            before = _spelled(
+                                locus["chrom"], locus["start"], locus.get("ref"), locus.get("alts")
                             )
+                            after = " + ".join(
+                                _spelled(p["chrom"], p["start"], p.get("ref"), p.get("alts"))
+                                for p, _ in pieces
+                            )
+                            spelling.respelled.append(f"{v.rsid} {before} → {after}")
                     else:
                         pieces = [({**locus}, _spelling_of(locus, read_window).verdict)]
                     written.extend(

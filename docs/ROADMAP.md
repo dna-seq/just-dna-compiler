@@ -2055,6 +2055,15 @@ three-valued: an absent cell should stay absent (`None`) in the key. It should n
 pass). The fix: key on `tuple[str | None, int | None, str | None, str | None]` built through `just_dna_format.keys`,
 with a test where a locus with an absent `ref` and one whose `ref` cell is `None` as text get different verdicts.
 
+**Built (2026-12-25, on the `main` branch).** `placement.locus_key` uses `just_dna_format.keys` for
+each stated cell and keeps every missing cell as `None` in the existing `LocusSpelling` tuple.
+The placement check collects verdicts across equivalent spellings so a later spelling cannot
+erase a dispute. Tests cover distinct verdicts for a missing and a literal `None` reference,
+a missing position beside zero, and withholding in either input order. The source cells, allele
+validation and table layouts are unchanged.
+
+**Residuals** none.
+
 ## RM644 — the AlphaGenome Atlas client types protoc's generated messages by hand-written protocols, where `protoc --pyi_out` would generate them
 
 **Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: a build and typing change no caller sees; any patch after 0.14's cut, never holding one) · proposed (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`atlas_client`, the build that generates `just_dna_enricher.generated.*`) · *related* RM544
