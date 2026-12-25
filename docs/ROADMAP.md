@@ -3191,6 +3191,23 @@ Candidates:
 
 **Decided (the pm, 2026-12-25):** candidate 1. The change is minor-legal: a caller's cache variable reads as before, no signature moves, and `load_env` stays public. Listed under Behaviour changes, since a host may have leaned on the exported keys without knowing it.
 
+## RM711 — `alphagenome check` with a key and no Atlas client still records `offline`, whose gloss says the run had no egress
+
+**Severity** low · **Status** open — **a minor, proposed** (RM689's residual, found by its Codex build and the lead's read, 2026-12-25, on the `0.15` branch) · **Owner** format (`VALID_VERIFICATION_SKIPS`), enricher (`alphagenome_check.check_variant_impact`'s no-client branch, `cli.alphagenome_commands._atlas_client_or_none`) · *residual of* RM689 · *related* RM242, RM254, `@unreachable-not-absent`, `@specific-rejection`
+
+**What happens.** RM689 gave a missing `ALPHAGENOME_API_KEY` its own skip, `no_credential`. The no-client branch it
+changed is reached four ways, though (`_atlas_client_or_none`'s own docstring lists them): no usable key, the `[atlas]`
+extra not installed, the bindings not generated or the runtime protobuf older than the gencode (RM254), a failed
+`connect`; plus a Python caller passing no client and no factory. RM689's premise ("this branch is the only one a
+missing credential reaches") read the branch as the key's. As built, the record says `no_credential` only when the key is
+unusable, and every other absence keeps `offline`, the false statement RM689 named: the run had egress, and what clears
+it is a package install, a `generate`, or the service answering. Only `detail` tells them apart.
+
+**What is wanted.** Each absence recorded under a member that names what clears it: a failed connect is `unreachable`
+(asked, never answered) where the pass can know it; an absent or unloadable client library needs a member of its own (or
+a decided existing one). The pass sees only `client is None`, so the reason has to travel with the absence (the factory
+returning a reason, or `client_absence()` consulted at the branch), never inferred from the environment alone.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
