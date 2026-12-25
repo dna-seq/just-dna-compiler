@@ -1,29 +1,32 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 19:45 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 20:12 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-25 ~19:45 UTC: unattended (the person away since ~05:00 UTC).** Scratchpad of this session:
+**State at 2026-12-25 ~20:12 UTC: unattended (the person away since ~05:00 UTC).** Scratchpad of this session:
 `/tmp/claude-1000/s/922640753850/scratchpad` (items/, launch.sh, out/rmN, msgNNN.txt, handoff.md; the flaky batch
 also in `.worktrees/015/data/interim/flaky-batch-015.txt`). **The handoff there says which wave-4 build is ready.**
 
 1. **0.14.1: published and closed.**
-2. **0.15** (origin/0.15 2a8f6cd8): waves 1 to 4 whole; **wave 5 landed so far: RM719 (the cut's hold, gone), RM285,
-   RM718, RM714** (the lead fixed RM714's monthly listing pattern: the monthly file is `YYYY-MM` only). mypy red on
-   0.15 from the lead's own RM704 fix, fixed 9661aeb5 (**habit: a lead-built fix runs mypy too**). **RM716** built,
-   read, tests running. **RM711, RM713, RM715** building (chain5, from ~19:05 UTC); **RM717** after RM716 lands (same
-   ambiguity list). Then: **INTEGRATION_0_15 coverage** (two builds say it lacks RM695, RM698, RM704, RM705 and the
-   canceled RM709: run `cut-release.py coverage 0.15.0` and fill), a flaky batch (D40) and a full suite. **At the cut:**
-   rebuild `mitomap` with the enricher stating 0.15.0 and publish it on the pm's standing yes (655082240: label
-   mitomap_2026-12-03+2026-11-03, 5 files, only `builder_version`/`built_at` may differ from the 19:16 UTC build in
-   lanes-1225); move **RM309** (canceled on its measurement) and RM709 to history. The cut waits on D24.
-   **ETAs given to the pm (655045421):** 0.15's last item 2026-12-27; 0.14.2 (RM681, RM712, RM643, RM644, and **RM720**,
-   the pm's ecb79da6) 2026-12-27, built off main once wave 5's memory is free.
-   Landing: read the report and diff against the entry, run its targeted tests + guards at nice 18 `-n 4`, then
-   `land-build.sh WT .worktrees/015 MSGFILE PATHS...` (new files `git add -N` first), test on 015, push 0.15. A
-   build's Residuals line naming rows already on 0.15 is corrected before landing. Prepare one at a time (git's config lock).
+2. **0.15** (origin/0.15 b71199f9, main merged in at 20:05 UTC): waves 1 to 4 whole; **wave 5 landed: RM719, RM285,
+   RM718, RM714, RM713, RM715, RM716, RM711** (lead fixes in the landings: RM714's monthly `YYYY-MM` listing pattern,
+   RM713's two residuals, RM711's `ClientAbsence` made public, RM715/RM719/RM711 INTEGRATION rows, RM285's five stale
+   texts; RM720 filed for its sixth). **Building (chain5, from 20:10 UTC): RM717 and RM721** (CPIC terms by table, on
+   the desk default; desk #1325 due 2026-12-28; ETA 2026-12-27 **to send the pm**: the reply to 655088459 failed,
+   the Zulip plugin had not started after the reload). mypy fixed 9661aeb5 (**a lead-built fix runs mypy too**).
+   Then: **INTEGRATION_0_15 coverage** (builds say it lacks RM695, RM698, RM704, RM705, RM285 and the canceled RM709:
+   `cut-release.py coverage 0.15.0`, fill), a flaky batch (D40) and a full suite. **At the cut:** rebuild `mitomap`
+   with the enricher stating 0.15.0, publish on the pm's standing yes (655082240: mitomap_2026-12-03+2026-11-03,
+   5 files, only `builder_version`/`built_at` may differ from the 19:16 UTC build in lanes-1225); move **RM282, RM309,
+   RM709** (canceled) to history. The cut waits on D24.
+   **ETAs (655045421):** 0.15's last item 2026-12-27; 0.14.2 (RM681, RM712, RM643, RM644, RM720) 2026-12-27, off main
+   once wave 5's memory is free.
+   Landing: read the report and diff against the entry, targeted tests + guards at nice 18 `-n 4`
+   (`/tmp/claude-1000/s/751087056363/scratchpad/after-land.sh LOG TESTS...` runs guards+tests on 015), then
+   `land-build.sh WT .worktrees/015 MSGFILE PATHS...` (new files `git add -N`), push 0.15. A keep-both merge can split a
+   table with a blank line: read INTEGRATION's tables after each landing. Prepare one at a time (git's config lock).
 3. **Lane rebuilds, D41**: **published 2026-12-25** on the pm's yes (655042987): civic_01-Dec-2026, clinvar_gkm_2026-12-20,
    strchive_v2.31.0, and **clinvar_2026-12-21 at ~18:40 UTC** (citations rebuilt from the weekly VCV XML 2026-12-20,
    unanswered 1,094; 27 files; hub release.json checked; figures to the pm, 655068081). **mitomap_miss** goes to the pm
