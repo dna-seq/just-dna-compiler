@@ -408,7 +408,7 @@ just-dna-enricher draft-model-terms reference_examples/metaprs_cad --file metapr
 ```
 
 ```text
-540 rows read; 510 terms added
+540 rows read; 510 terms added; 0 packed cells
 forward 335 (including 0 no_witness), flipped 0, stubbed 175, refused 0, zero dropped 30
 zero coefficients dropped: 30 (rs6537746, rs1689800, rs312949, rs9854454, rs12493885 and 25 more)
 prs_supplement_palindromic: 57 (rs12027135, rs10890238, rs984222, rs11810571, rs9309245 and 52 more) (stub)
@@ -440,7 +440,7 @@ just-dna-enricher draft-model-terms ./metaprs --file metaprs_weights.tsv \
 ```
 
 ```text
-40 rows read; 0 terms added
+40 rows read; 0 terms added; 0 packed cells
 already_present: 38
 forward 0 (including 0 no_witness), flipped 0, stubbed 38, refused 0, zero dropped 2
 …
@@ -451,7 +451,7 @@ in the table. With one coefficient changed in the file (rs36096196, 0.0392 to 0.
 matched, left as it is, and listed with both values:
 
 ```text
-40 rows read; 0 terms would be added
+40 rows read; 0 terms would be added; 0 packed cells
 already_present: 37
 differs: 1 (('metaprs_cad_supplement', '', 'rs36096196', '', '', ''): differs — coefficient: authored '0.0392' vs source 0.04 (left unchanged))
 …

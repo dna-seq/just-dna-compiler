@@ -480,12 +480,14 @@ print(studies.schema["variant_loci"] == studies.schema["proxy_loci"], studies["v
 ```
 
 ```text
-{'population_without_ancestry': 1, 'study_effect_units_disagree': 1}
+{'population_without_ancestry': 1, 'study_effect_units_disagree': 1, 'verification_findings_recorded': 1}
 True 13 13
 ```
 
 Every study key in this module is also in `variants.csv`, so all 13 `variant_loci` cells are null, and the column
-is still there. `needs_recompile` names the five items behind the move for a module compiled under 0.12.0:
+is still there. (The third warning is the example's `dataset_currency` record, re-verified for 0.14; a 0.13.0
+compile of the example as it stood then printed only the first two.) For a module compiled under 0.12.0,
+`needs_recompile` names the five items behind the 0.13 move:
 
 ```python
 from just_dna_format.release_records import needs_recompile
@@ -596,7 +598,7 @@ the matched terms, labelled with its basis and coverage. See the
 They do not give the person’s disease risk. An altered Catalog score loses its published reference.
 `analytic_score_references.parquet`, when present, estimates a mean and SD from training frequencies under
 Hardy–Weinberg equilibrium and independent loci. The example has no analytic reference (`analytic_models` is
-zero). Through 0.13 there is no composite model or calibration procedure beyond that analytic reference. Two
+zero). Through 0.14 there is no composite model or calibration procedure beyond that analytic reference. Two
 counted alleles at one site have dependent dosages. The format has no covariance for them, so the compiler
 withholds the analytic reference for a score that retains both.
 
