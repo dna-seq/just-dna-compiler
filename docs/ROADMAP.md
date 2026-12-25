@@ -3273,7 +3273,7 @@ Rejected: only documenting `--vcv-xml-url`, which leaves the refresh dependent o
 
 ## RM715 — `model_frequencies.model_frequencies` is a public human-only function taking a spec directory with no species gate
 
-**Severity** low · **Status** open — **a minor, proposed** (RM702's residual, found by its Codex build, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`model_frequencies.model_frequencies`, `pass_species.PASS_SPECIES`) · *residual of* RM702 · *related* RM667, `@registry-completeness`
+**Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, beside RM702) (RM702's residual, found by its Codex build, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`model_frequencies.model_frequencies`, `pass_species.PASS_SPECIES`) · *residual of* RM702 · *related* RM667, `@registry-completeness`
 
 **What happens.** `model_frequencies(spec, resolution, client, error, …)` is public, takes a spec directory and a
 gnomAD client, and calls no `require_species`. Its only caller, `enrich_frequencies`, gates first, so the CLI is safe;
@@ -3286,6 +3286,52 @@ through `enrich_frequencies`, so the walk does not see it.
 host asked, an entry in `PASS_SPECIES` (under `frequencies`, gnomAD, human only), and the registry walk covering it,
 so a direct call on the dog example refuses with `SpeciesMismatch`. A new refusal on a public function, listed under
 Behaviour changes, so a minor.
+
+**Decided (the pm, 2026-12-25):** as wanted, on the `0.15` branch.
+
+## RM716 — two `haplotypes.csv` rows giving one haplotype two bases at one position are read as the last row, so the ambiguity list misses pairs, silently
+
+**Severity** medium · **Status** open — **a minor, decided: 0.15** (just-dna-lite's correspondence, 2026-12-25, reading 0.14.0's code; run and sized by the pm the same day at 0.14.1) · **Owner** compiler (`table_checks._diplotype_ambiguities`), docs (TABLES.md's `haplotypes.csv`, COMPILER.md's warning catalogue, the 0.15 upgrade note) · *related* RM669, RM266, RM694, `@specific-rejection`
+
+**What happens.** Before 0.14 had `haplotype_open_positions.csv`, a module could say "A or G fits here" only as two
+`haplotypes.csv` rows at one position. just-dna-lite reports a published one that does: `*2` at rs3758581 in
+just-dna-seq/drug_response 0.1.3.
+`_diplotype_ambiguities` keeps one base per haplotype and position (`by_haplotype…[variant] = allele`), so the last row
+wins and the first is dropped. Nothing is said about the two rows in `validate` or `compile`.
+
+**Evidence** (2026-12-25, run at 0.14.1 on CYP2C19's shape: `*1` G and `*38` A at rs3758581, `*2` rs4244285 A). With
+`*2` given A and G as two rows, in either order, `*1/*2` and `*2/*38` get no group. With the same fact as one open
+position they get one group of kind `open`. Both pairs fit one unphased genotype, so the group is right. `reference_examples/cyp2c19_star_alleles` with a second
+base added for `*2` at rs3758581 passes `validate`, and no message names the two rows.
+
+**Why it matters.** The missing group is what tells a consumer to withhold a call. just-dna-lite does not read the
+field yet, so nobody is misled today.
+
+**Decided (the pm, 2026-12-25):**
+
+1. The computation takes every base the rows state at that position as allowed, as an open position does, so the group
+   is listed whichever way the module is written.
+2. One new warning, in both modes, names the haplotype, the position and the bases, and says to move them to
+   `haplotype_open_positions.csv`, once the module's consumers read that table (RM694). It moves nothing itself.
+
+Rejected: refusing the two rows (published modules carry them, Principle 3); the warning alone, which leaves a wrong
+list in the manifest.
+
+## RM717 — the ambiguity list does not compare `response` or `recommendation_strength`, so two indistinguishable pairs with different drug advice get no group
+
+**Severity** low · **Status** open — **a minor, decided: 0.15** (just-dna-lite's correspondence, 2026-12-25; read on `0.15` and sized by the pm the same day) · **Owner** compiler (`table_checks._rows_disagree`) · *related* RM708, RM266
+
+**What happens.** Two pairs one unphased genotype fits are listed only when their rows disagree. On `0.15`, since RM708,
+`_rows_disagree` compares `phenotype`, `direction` and `clin_sig` within one trait, drug and clinical context, and falls
+back to `conclusion` only without a phenotype. Rows that differ only in `response` or `recommendation_strength` count as
+agreeing, so a reader is not told that one file fits two pieces of advice.
+
+**Evidence.** Read from the code, not run. just-dna-lite tried 25 couples across drug_response 0.1.3, statin_response
+0.3.0 and longevitymap 3.0.3; all 16 with a call agree on advice, so no published module meets this today.
+
+**Decided (the pm, 2026-12-25):** add both columns to the compared fields. RM708 is not released, so its comparison
+changes once, not twice. The build re-runs RM708's CYP2C19 and CYP2D6 drafts: if `response` text names the pair, as
+`conclusion` does, every group would come back, and then only `recommendation_strength` is added.
 
 # Not format scope
 
