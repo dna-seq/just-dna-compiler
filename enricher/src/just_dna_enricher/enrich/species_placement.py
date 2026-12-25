@@ -268,10 +268,17 @@ def _asked(
     non_nucleotide: list[str] = []
     mismatches: list[AlleleMismatch] = []
     for s in asking:
-        assert s.rsid is not None
-        if s.rsid not in answers:
+        rsid = s.rsid
+        if rsid is None:
+            # `asking` keeps only subjects that carry an rsID; one without is a caller's defect, said
+            # here rather than stripped under `python -O` (0.13 review C5).
+            raise EnrichmentError(
+                f"Ensembl {species} placement was handed {s.variant_key} with no rsID, though only "
+                f"subjects carrying one are asked"
+            )
+        if rsid not in answers:
             continue
-        placement = answers[s.rsid]
+        placement = answers[rsid]
         key = _subject_key(s)
         if placement is None:
             answered.add(key)
@@ -280,22 +287,22 @@ def _asked(
         loci = list(placement.loci)
         if not loci:
             if placement.unanchored:
-                unanchored.append(s.rsid)
+                unanchored.append(rsid)
             elif placement.non_nucleotide and not (
                 placement.other_assemblies or placement.off_contig or placement.other_strand
             ):
                 # Ensembl's own "no variation here" (RM271): permanent, so an answered absence.
-                non_nucleotide.append(s.rsid)
+                non_nucleotide.append(rsid)
                 answered.add(key)
                 fresh.append(_row(s, genome_build, release, status="not_found"))
             else:
-                withheld.setdefault(_withheld_reason(placement), []).append(s.rsid)
+                withheld.setdefault(_withheld_reason(placement), []).append(rsid)
             continue
         hosted = _hosted(constraints.get(s.variant_key, [s.constraint]), loci)
         if not hosted:
             # Answered, and every locus rejected (RM382): the species has the rsID, so no `not_found`.
             answered.add(key)
-            mismatches.append(_mismatch(s, loci))
+            mismatches.append(_mismatch(rsid, s, loci))
             continue
         answered.add(key)
         fresh.extend(
@@ -430,10 +437,10 @@ def _hosted(constraints: list[str | None], loci: list[ResolvedLocus]) -> list[Re
     return [lo for lo, kept in zip(loci, keep, strict=True) if kept]
 
 
-def _mismatch(s: Subject, loci: list[ResolvedLocus]) -> AlleleMismatch:
-    assert s.rsid is not None
+def _mismatch(rsid: str, s: Subject, loci: list[ResolvedLocus]) -> AlleleMismatch:
+    """`rsid` is `s.rsid`, already checked present by the one caller."""
     return AlleleMismatch(
-        rsid=s.rsid,
+        rsid=rsid,
         genotype=s.constraint or "",
         loci=tuple(f"{lo.get('chrom')}:{lo.get('start')} {lo.get('ref')}>{lo.get('alts')}" for lo in loci),
         offered=tuple(f"{lo.get('ref')}>{lo.get('alts')}" for lo in loci),
