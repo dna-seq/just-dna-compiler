@@ -225,6 +225,8 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0bw. **PUSH HOLD on main** (the lead 654960921, 2026-12-25 ~09:55Z): no push to main until the lead says 0.14.0 is out
+   (the merge, cache gates, CI, publish; a push cancels CI). Commits stay local. Then: the item-by-item diff to the five.
 0bv. **0.14 green at 9916efc4** (the lead 654934390): subscribers told to move from 242dc246 (agent-chat 654948855;
    lite's correspondence and longevity-loci via the secretary 654948879). **lite's per-species parquets published**
    (embassy 654948374): five `ensembl_variations_split_<species>` datasets; location sent to the pm (654948977), lite
