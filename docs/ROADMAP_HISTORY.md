@@ -30,6 +30,64 @@ up.
 
 
 
+# The 0.14.x patch line
+
+Patches on `main` after the 0.14.0 cut (2026-12-25), newest first; moved here at the 0.14.1 cut (2026-12-25).
+
+## RM678 — a file in the spec directory that the format does not carry passes validate and compile with nothing said, and is missing from what the registry serves
+
+**SHIPPED, cut 2026-12-25 as `v0.14.1`.** Built on `main` — a patch.
+
+**Severity** low · **Status** open — **a patch, decided: 0.14.1** (moved from 0.13.2 by the pm 2026-12-25: 0.14.0 came out first, so `main`'s next patch is 0.14.1; sized by the pm 2026-12-24: candidate 1 through the channels that exist, `ValidationResult.info` and the compiler's info log, so no new public name; S261, the forge's issue #61, raised by antonkulaga for just-dna-curation, 2026-12-24, at v0.13.1) · **Owner** compiler (`validate`, `compile` reports) · *related* S16, `@misspelled-tables`, `@roster-is-as-wide-as-the-tables-it-reads`, `@publisher-allowlist-derived`
+
+**What happens.** A spec directory may hold files the format does not know (S16, `@misspelled-tables`): curation notes,
+a registry's receipt. None is read, hashed or in `artifact.files`, so none moves a digest, and the publisher's allowlist
+(derived from what the manifest attests, plus the README and logo `manifest.readme` and `manifest.logo` name) never
+uploads one. That is the contract and stays. What the report adds: nothing in either run says so. The curators placed
+a heritability table there (S260), saw validate and compile green and the content signature unchanged, and told other
+teams to read a file the registry then answered 404 for. Only `.csv` and `.json` names one small edit from a known
+table get a word (`_check_misspelled_tables`).
+
+**Why a warning per unknown file was refused before, and still is.** The tolerance exists for files an author keeps on
+purpose; a warning on each of them fires on every module that keeps notes, under both modes and in the manifest's
+published warnings, and a warning that always fires stops being read (the S16 entry's own argument).
+
+Candidates:
+
+1. **A roster, not a finding** (recommended). `validate` and `compile` name, once, the files in the spec directory
+   (and `derived/`) that are neither read nor carried: "not carried into the artifact and not uploaded: notes.md,
+   heritability.csv". Logged at info level and returned in the report's own field, never a `Finding`, never a warning
+   code, never in the manifest, so the tolerance and every digest stay as they are. The names come from the same
+   derived set `_KNOWN_SPEC_FILES` and `README_CANDIDATES`/`LOGO_EXTENSIONS` give, so a new table kind cannot be listed
+   as uncarried. Cost: a report field is a public name, so its shape wants settling once; and a line an author sees on
+   every run of a module with notes.
+2. **A warning per unknown file, no code.** Refused: above.
+3. **Docs only** (the FAQ and COMPILING say an unknown file does not travel). Cost: the author in the report read the
+   docs' signal, two green runs, not the docs; nothing at the step they were looking at would change.
+
+**What the pm decided (2026-12-24).** Candidate 1, without its new report field: `ValidationResult.info` already exists and
+`validate` prints it, and `compile` names a shipped log on the compiler's info log the same way. One info line in each, listing the
+files neither read nor carried. A public field for the list would be a new name, so a minor's; nobody asked for one.
+
+**Built (2026-12-24, on the `main` branch, by the lead).** The shared pre-flight names every file directly in the spec
+root or `derived/` that is neither read nor carried, sorted, relative to the spec root, in one line of
+`ValidationResult.info`: `validate` prints it, `compile` logs it once at INFO on `just_dna_compiler.compiler`. The known set
+is the compiler's own (`_KNOWN_SPEC_FILES`, every legal place of each derived table, and the README, logo, provenance and
+logs the run selects, explicit paths included), so no read table can be listed. No public name, warning, code or
+manifest field; digests unchanged. Two calls of the lead's, recorded with the rejected alternative: the list is whole,
+not capped at three examples as the build first had it (a cap hides the one file the author meant behind notes that sort
+first), and hidden files are left out (a git-backed module would otherwise print `.gitignore` on every run). Run by hand:
+validate over all 24 reference examples names nothing; a copied example with five strays names the four visible ones at
+`validate`. The `compile` command prints no INFO log line, this one as little as the shipped-log line beside it, so at a
+terminal the author reads it from `validate`; a library caller with INFO logging gets it from both (pm told).
+Merged onto `main` for 0.14.1 on 2026-12-25, where a code review found a third call: a name is matched by the
+file it reaches (`lstat`'s device and inode), not by its spelling, because on a case-insensitive filesystem
+`README.md` opens the `Readme.md` that the directory listing returns and the roster named a shipped readme. A
+symlink stays its own entry, so a shipped link leaves its target named; a second hard link to a read file is no
+longer listed, since its bytes travel under the first name.
+
+**Residuals** none
+
 # The 0.14 minor
 
 The 41 items of 0.14's row (an even minor, features and the maintainer's decisions), cut as `v0.14.0` on 2026-12-25.
