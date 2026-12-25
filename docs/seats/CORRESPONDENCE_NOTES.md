@@ -225,6 +225,9 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0bs. **RM690-RM694 placed by the pm 2026-12-25** (7d517a5f): RM690-693 in 0.15 with candidates chosen, RM694 in 0.14 and
+   built (05e68aa1). Relayed: registry 654899784, lite winternewt 654899820, lite embassy via the secretary 654899917;
+   Update lines in the history. S271-S276's owed placements are all done.
 0br. **Seventh bump done 2026-12-25** (c9281a79 lock, 79ff91c3 data-sources ledger): eight minor moves, none ledgered;
    suite 12904 passed with `-W default` (4 warnings, our own ensembl_cache deprecation), ruff, strict mypy and strict
    docs clean. Built in `.worktrees/liaison-deps-2026-12-25` (unlocked; its branch has no commits, `-d` takes it).
