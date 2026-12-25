@@ -3599,7 +3599,7 @@ withholding.
 
 ## RM726 — the Atlas service stubs come from a local generator over protoc's descriptors, where `mypy-protobuf`'s `--mypy_grpc_out` would write them
 
-**Severity** low · **Status** open — **a patch, proposed** (a residual of RM644, filed by the lead 2026-12-25; the pm sizes it) · **Owner** enricher (`atlas_protos.generate`, `enricher/hatch_build.py`) · *related* RM644, RM544
+**Severity** low · **Status** open — **a patch, decided: the patch after 0.14.2** (placed by the pm, 2026-12-25) (a residual of RM644, filed by the lead 2026-12-25) · **Owner** enricher (`atlas_protos.generate`, `enricher/hatch_build.py`) · *related* RM644, RM544
 
 **What happens.** RM644 types the generated Atlas bindings. The messages come from protoc's own `--pyi_out`. The
 service stubs (`*_pb2_grpc.pyi`) are written by `atlas_protos._type_bindings`, about thirty lines that read the
@@ -3614,9 +3614,11 @@ the wheel build keeps writing the stubs), call `--mypy_grpc_out` (and `--mypy_ou
 `_Mapping` rewrite), delete `_type_bindings`. Keep `test_mypy_rejects_atlas_schema_drift` and
 `test_regeneration_types_the_messages_and_service` green; strict mypy over the generated files stays on.
 
+**Sized, the pm, 2026-12-25.** The published generator replaces ours, beside RM725. It holds nothing.
+
 ## RM727 — `alphagenome check` says `no_client` for every unrefined variant while its record names the real skip
 
-**Severity** low · **Status** open — **a minor, proposed: a fix in 0.15 before its cut (D39), for the pm to place** (S279, just-dna-registry's correspondence, 2026-12-25, its question 5, read at origin/0.15 11806eca) · **Owner** enricher (`alphagenome_check.check_variant_impact`'s no-client branch) · *residual of* RM689, RM711 · *related* `@answered-is-not-absent`, `@two-vocabularies-that-do-not-meet-withhold`
+**Severity** low · **Status** open — **a minor, decided: 0.15, before its cut** (placed by the pm, 2026-12-25) (S279, just-dna-registry's correspondence, 2026-12-25, its question 5, read at origin/0.15 11806eca) · **Owner** enricher (`alphagenome_check.check_variant_impact`'s no-client branch) · *residual of* RM689, RM711 · *related* `@answered-is-not-absent`, `@two-vocabularies-that-do-not-meet-withhold`
 
 **What happens.** On the no-client branch (`alphagenome_check.py`, the `isinstance(supplied, ClientAbsence)` arm)
 `result.unanswered` gets `(label, "no_client")` for every straddling variant, while the record written beside it is
@@ -3637,9 +3639,12 @@ the per-variant string now reads as that member.
    per-variant word means *no client object*, the record says why. Cost: two vocabularies that do not meet, on one
    result.
 
+**Sized, the pm, 2026-12-25: candidate 1.** The word is new and unpublished, so nobody reads it yet. A test pins the
+per-variant reason to the record's skip for every `ClientAbsence` arm, not for the missing key alone.
+
 ## RM728 — RM706's refusal reaches a caller only as `SpeciesMismatch` with `declined is None`, with no code or typed cause
 
-**Severity** low · **Status** open — **a minor, proposed: for the pm to size (0.15 by D39 if a fix, else 0.16)** (S279, just-dna-registry's correspondence, 2026-12-25, its question 3, read at origin/0.15 11806eca) · **Owner** enricher (`pass_species.SpeciesMismatch`, `enrich.orchestration`) · *related* RM706, RM378, RM667, `@warning-code-names-the-finding`, `@finding-loses-its-code-at-a-boundary`
+**Severity** low · **Status** open — **a minor, decided: 0.15, before its cut** (placed by the pm, 2026-12-25) (S279, just-dna-registry's correspondence, 2026-12-25, its question 3, read at origin/0.15 11806eca) · **Owner** enricher (`pass_species.SpeciesMismatch`, `enrich.orchestration`) · *related* RM706, RM378, RM667, `@warning-code-names-the-finding`, `@finding-loses-its-code-at-a-boundary`
 
 **What happens.** From 0.15 a module on a known non-human assembly that states no `species` is refused by every
 human-only pass and by `enrich` (RM706): they raise `pass_species.SpeciesMismatch` with `declined=None`. The same
@@ -3654,6 +3659,11 @@ a host that keys on codes for every other refusal has to special-case this one.
 2. **A code from `VALID_ERROR_CODES`** carried on the exception and on the refusal `enrich` prints, so the host reads
    it as it reads RM378's codes. A new closed member: an old-reader break listed in § 1 of the release's note.
 3. **Both**, the code naming the finding and the cause field reading it for Python callers.
+
+**Sized, the pm, 2026-12-25: candidate 1, before the cut.** The refusal is new in 0.15; once published, hosts build on
+`declined is None`. `cause` is a closed `frozenset` with its validator (P6), stated at every place that raises, and a
+walk over those places holds it equal to the vocabulary. The message stays as it is. Rejected: candidates 2 and 3, since a
+member of `VALID_ERROR_CODES` is permanent and breaks an old reader, for a refusal that never reaches a manifest.
 
 # Not format scope
 
