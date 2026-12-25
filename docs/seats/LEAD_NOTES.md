@@ -1,111 +1,34 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 01:28 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 ~10:45 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-25 01:28 UTC: the person's /batch, closing 0.14** (D39: scope closed; expedite; only blockers hold the cut).
-The person is away (unattended since ~00:30 UTC); no question of the lead's waits on them.
+**State at 2026-12-25 ~10:45 UTC: 0.14.0 is PUBLISHED** (PyPI, all three packages, read back; tag v0.14.0 at the
+merge commit 55c22f85; GitHub release with the notes). The person's /batch for 0.14 is done. The push hold is lifted.
 
-- **0.14 tip d5f3526a** (pushed): everything in scope merged, incl. fix2 (RM378 with the pm's read, RM669 + RM266
-  wired, RM608 on RM607's reader, the gwas_catalog LICENSE.txt, seam fixes).
-- **Full run 2 (e4e45ba6): 10 reds**, 3 fixed in fix2. **The other 7 in fix round 3, three Opus agents**:
-  `build/014-fix3a` (gtex_eqtl: in-place LICENSE write, hand-built coordinate key, `untested` in ENRICHER's roster),
-  `014-fix3b` (clients: `gwas_catalog_build._get_listing` unwalked, the gated-snapshots floor roster, an assert in
-  `species_placement.py`), `014-fix3c` (`gwas_sumstats.py` in the module-rows reader roster). Merge each into 0.14.
-- **Fix round 3 merged** (3c b8b2066f, 3a 9d7358e2, 3b 560ab3e6). **Flaky batch green** (16 files, 587 passed,
-  `scratchpad/flaky-batch.txt`). RM683's false 'enrich cannot place' remedy fixed (b72dd555). **Full run 3 over
-  b72dd555 started ~02:30 UTC** (`.worktrees/014/data/interim/accept.out`). The machine's load was ~200 and /data
-  saturated at the time; not a reason to wait (the person, 2026-12-23).
-- **0.14 tip after run 3:** roster fix 38d2d13b, build/014-text merged (RM694 in five docs + two code texts, RM691's line),
-  main merged (the test thread cap 3afcadc5, the person's 2026-12-25 correction). Flaky batch on it: 660 passed (6.5 min,
-  was 14). **Full run 4 started ~04:45 UTC** — the cut's proof. Green → correspondence + pm (D39 review round).
-- RM688 (0.15): the pm's § 9 addendum + rename `sv_any_call_matches` on build/014-rm688 66fa1076; four reading choices
-  for the pm in the builder's report (widened cover with contained_counts=False is False; a stated range takes the
-  widened reading; an as-written unknown keeps its reason; insertions follow widened_only).
-- **D39 review round running** on 3553ff68 (the pm, d67311e8): five Opus reviewers, read-only in `.worktrees/014-review`,
-  brief `scratchpad/review014/BRIEF.md`, reports to `scratchpad/review014/{format,compiler,species,lanes,drafting}.md`.
-  Send the pm the classes as each lands, blockers first; the pm places them. Landed: lanes (no blocker; L1 indel mirror
-  in gwas_sumstats, 0.15/recommended; 654905496), format (F1 a B2 by letter: RM666 refuses a 0.13 non-human-build
-  module's absent contig, repair (a) declare it; F2 GwasSummaryStatRow validators before the cut?; 654905685, the pm's
-  call owed). Species (S1), drafting landed too. **The pm placed reports 1-4 (33967101, 654907062): before the cut F1 (a)
-  text, S1 (a) warning (no new code), F2 in, repo `just-dna-seq/gwas_catalog`**; building in `build/014-s1warn`,
-  `014-f2`, `014-f1repo`; the 0.15 items filing in `build/file-review` (off main, merge into main). Then merge all,
-  flaky batch, full run 5 on the final code (run 4 proves the pre-fix tip), the GWAS upload under the new name, cut.
-  Compiler report landed (654912982): C1 a B2 on real dogfood (a filled GRCh38 alt contig now refused; the narrow
-  repair is building speculatively in `build/014-c1contig`, the pm's ruling owed), C2/C3 0.15 (C2 asked: before the cut?).
-  **Cut prepared: `cut/0.14.0` 852484e9 (pushed)**, only the gates line left; shipped list (41) sent to the pm for
-  confirmation (654945454). The gwas_catalog upload is the person's move, desk #1011 (`~/moves/run-1011.sh`); if kit rule
-  56 lands first, upload it myself and tell the pm. D40 batch on the cut running (`scratchpad/flaky-cut.log`), then
-  `codex-build.sh accept .worktrees/cut-0.14.0`, fill the gates line, hold pushes (pm + correspondence), merge into
-  main, dists OFF /data (/data returned corrupted bytes to just-vcf), lane gates, CI, publish under D32.
-  **Cut accepted: cut/0.14.0 9ae82b1f (pushed)**: suite on 8db443fe 14540 passed (3 red: gates-line ×2, the text walk
-  fixed 2f17972c); static + strict docs green on 2f17972c; gates line filled. Waiting on the pm's audit word (D32,
-  asked 654960387). Then: ask pm + correspondence to hold pushes to main; merge cut/0.14.0 into main (keep-both for
-  CHANGELOG); `uv build --package just-dna-{format,compiler,enricher} --out-dir /cache/just-dna-repro/dist-0.14.0`
-  (OFF /data), SHA256SUMS, twine check, a clean install + compile; `sh .claude/publish.sh gates CLONE DIST`; push main,
-  CI green; `publish.sh check/publish 0.14.0 DIST COMMIT`; tag; after-publish (pour the formula).
-  Pm confirmed the 41 (654945764) and asked: RM676/RM549/RM638 closed, main merged, 0.15 row, § 4 S1 sentence,
-  COMPILER sweep sentence (`build/cut-closes`), and guides for 0.14's surfaces, never holding the cut (`build/cut-guides`).
-  D40 batch on cut/0.14.0: 1034 passed. Then merge both into cut/0.14.0, acceptance, gates line, pm's audit word.
-  **gwas_catalog PUBLISHED** (just-dna-seq/gwas_catalog, release gwas_catalog_2026-11-19, from EBI pinned; every
-  release.json field equal to the signed one but built_at; ~11:00 UTC), under the builder's grant (8d9f9d13); the pm
-  checks the published copy and closes desk #1011. The cut's lane gate is no longer held.
-  **0.14 GREEN at 9916efc4** (full run 5 over 4b604237: one red, pass_species' logger, fixed; static + docs green on
-  9916efc4); correspondence and pm told (654934390). **The cut is being prepared** in `.worktrees/cut-0.14.0` (branch
-  `cut/0.14.0`, locked) by an Opus agent: prep, sweep vs published 0.13.1, records, INTEGRATION finished, close with the
-  shipped list (pm to confirm), docs pass, CHANGELOG heading. Then the lead: acceptance on the cut, gates line, the pm and
-  correspondence hold pushes, merge into main, dists, lane gates (**blocked: the gwas_catalog lane has a repository and
-  nothing published, which step 9 says blocks the cut; its upload awaits kit rule 56's widening or the person's allow**),
-  CI, publish (D32), after-publish. Finished worktrees unlocked (12; ~7.5 GB, root disk at 97%).
-  **All five review fixes merged into 0.14, plus main: tip 4b604237 (pushed).** F1+rename, F2, C1 (+C2 § 4, the helper
-  made private), S1 (require_species' signature unchanged), the § 4 lines for RM695/699/703/704. The batch of earlier
-  failures plus the fixes' tests runs on it (`scratchpad/flaky-batch3.log`); green → full run 5, then the sweep, CI, the
-  gwas_catalog rebuild + upload under `just-dna-seq/gwas_catalog` (automode rule or the person's allow), the cut.
-  **Full run 4 (3553ff68) GREEN.** The pm placed the whole round (876396d8): five fixes, no second round. Merged into
-  0.14 (9591362a, pushed): F1 text + repo rename, F2. Still out: S1 (`build/014-s1warn`; asked to drop its public
-  keyword `warn_unstated` for a private refusal helper, else D39's second round), C1 (`build/014-c1contig`, plus C2's § 4
-  line). The fifteen 0.15 items RM695-RM709 merged into main (47343b75). Still owed on 0.14: § 4 lines for the 0.15
-  classes a user can meet (RM695 L1, RM699 S2, RM703 D1, RM704 D2). Then main into 0.14, the batch, full run 5, the
-  sweep, CI, the upload (`just-dna-seq/gwas_catalog`), the cut. Tool defect to file: `file-item.py` from a linked
-  worktree writes the reservation into the main checkout's RM_TOC (its `[triage]` paths resolve there). RM688: the pm overruled reading (2) (one
-  stated range widens only its own part); an agent is changing it on build/014-rm688.
-- Residual to file: duckdb connections stay uncapped by the test thread cap (duckdb reads no variable).
-- **Full run 3 (b72dd555): 1 failed, 14,464 passed** — SCHEMAS' vocabulary roster lacked VALID_ERROR_CODES' count;
-  fixed in 38d2d13b (roster file green). On 38d2d13b: ruff, format, keytypes, mypy green; the strict docs build was
-  running at 04:10 UTC. If it is green, 0.14 is green but for the doc-only text fixes on `build/014-text` (RM694 in four
-  places, RM691's catch-table line; the pm's 7d517a5f), merged after a doc-test run, not a full run (docs only).
-  Then: tell correspondence (lite moves to the green tip) and the pm (D39's one review round).
-- (Kept for the next batch:) **The person's rule (654829313, the pm's reading): before full run 3, a flaky batch**: every test FILE that failed
-  in runs 1 and 2 (run 2's list: `scratchpad/run2-suite.log`; run 1's: test_enricher_doc_registries,
-  test_no_shipped_asserts), plus known flaky, on the merged tip; full run 3 only when that batch is green.
-- **Lanes:** gtex_eqtl **published** (just-dna-seq/gtex_eqtl) and checked by the pm byte for byte; the 97/36/38
-  matched. gwas_catalog: rebuilt with LICENSE.txt at `/data/just-dna-repro/014b/gwas_catalog` (counts equal, the pm's
-  condition met, no new sign-off); **its upload is refused by the auto-mode classifier** (kit
-  [#1811](https://github.com/winternewt/agent-seat-blueprints/issues/1811), tooling seen, 654815922): waits on the
-  person's allow of `cache rebuild --only gwas_catalog --out /data/just-dna-repro/014pub --publish` in `.worktrees/014`,
-  **or the kit's rule**: agents-kit/tooling is writing it in rules/AUTOMODE.md (654854603); when it says it is on the
-  trunk, run `sh "$BLUEPRINTS_KIT/bin/py.sh" "$BLUEPRINTS_KIT/bin/automode.py" --apply` here, then retry the upload.
-  The pm dropped the builder_version re-stamp wish (654819790).
-- **Then:** one review round over the whole branch (D39), only blockers fixed; the cut; the lead publishes (D32).
-  Tell correspondence when the tip is green (lite starts from it; 242dc246 until then).
-- **0.15 work, built, unmerged:** RM687 (`build/014-rm687`, 1fb916c2; INTEGRATION_0_15 lines in its report; the pm's
-  call owed: should `breed` narrow `duplicate_study_citation`), RM688 (`build/014-rm688`, 6d4c3677; five decisions for
-  the pm in its report). RM686, RM689 (S271) 0.15.
-- **The pm asked (654813277, after 0.14):** add to `.blueprints.toml`
-  `[seat.pm.watch.dashboards]` `cmd = "sh kit:bin/py.sh kit:classes/desk/watch-dashboards.py just-dna-compiler pm"`;
-  the releases page reads `origin/0.14` and `build/014-fix2` (tell the pm if the staging branch name changes: it is
-  `build/014-fix3*` now).
-- **RM678 (0.13.2)** waits on `build/0132-rm678` (9fd95a71): acceptance and landing on main after 0.14.
-- **Lane rebuilds owed after 0.14** (correspondence's weekly re-measure, 79ff91c3, none urgent): clinvar (source
-  clinvar_20261221, hub 2026-12-08), strchive v2.31.0 (hub v2.29.1), clinvar_gkm 2026-12-20 (hub 2026-11-29), civic
-  01-Dec-2026 (hub 01-Nov-2026; its release.json was rewritten 2026-12-20 with the November label: check whether that
-  rebuild fetched November). Each upload on the pm's sign-off. **RM694** (INTEGRATION_0_14's RM669 sentence false for
-  a module stating either-base as two haplotypes.csv lines): a docs fix, the pm places it; do it after run 3.
-- **Keep 20068926, 242dc246, 29e8eb90 reachable on origin until 0.14 is published** (D34).
-- Merge habit: `git -c merge.conflictStyle=diff3 merge --no-ff -F MSG`; keep-both for docs; tell agents to review THEIR
-  worktree; `prepare` one at a time. Daily line posted 2026-12-25 ~01:00 UTC.
+**Next, in order:**
+1. **After-publish** (RELEASE_CYCLE step 10): pour `.claude/molecules/after-publish.formula.toml` in the release-runs
+   store (`bd -C ~/.local/state/just-dna-compiler/release-runs mol pour after-publish --var version=0.14.0 --var minor=0_14
+   --var commit=55c22f85 --var built=55c22f85 --var dists=/cache/just-dna-repro/dist-0.14.0`) and work it: the
+   CHANGELOG/INTEGRATION "published" commit, the docs refresh, correspondence's item-by-item diff to the subscribers
+   (on my word), the pm's post-publish re-sort. Tell correspondence and the pm 0.14.0 is out.
+2. **0.15 opens:** a `0.15` branch off main (D28 practice: the next minor opens at the cut); RM687
+   (`build/014-rm687`, 1fb916c2; INTEGRATION_0_15 lines in its report) and RM688 (`build/014-rm688` 6f04fe93; two
+   pm rulings owed: the cover under one/both ranges, the two-placement case) merge there; RM686, RM689, RM690-RM710.
+3. **0.13.2 (RM678, `build/0132-rm678` 9fd95a71):** acceptance on main, then the first pour of
+   `patch-release.formula.toml` (the builder's B51 pilot; its plan line expects 2026-12-27).
+4. **Lane rebuilds owed** (correspondence's weekly re-measure, 79ff91c3): clinvar, strchive v2.31.0, clinvar_gkm,
+   civic (check whether the 2026-12-20 rebuild fetched November). Each upload needs a grant: my brief's hub grant
+   covers only gtex_eqtl and gwas_catalog (8d9f9d13); a standing grant for every lane is a desk question for the person.
+5. **Tooling to file:** `file-item.py` from a linked worktree writes the reservation into the main checkout's RM_TOC;
+   duckdb connections stay uncapped by the test thread cap; `.claude/section-merge.py`'s four defects.
+6. Worktrees: `.worktrees/cut-0.14.0` (locked; unlock now, its branches merged), `014` (0.14-local), the 0.15 builds.
+   Keep 20068926, 242dc246, 29e8eb90 reachable until... 0.14 is published now: D34's hold ends.
+
+**The person's corrections today:** test thread pools at physical cores / workers / 2 (root conftest, d2e852ab);
+a flaky batch before each full suite (D40).
 
 ## How a patch is cut
 
