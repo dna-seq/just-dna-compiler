@@ -3,7 +3,7 @@ ROADMAP_HISTORY.md :: RM126 :: filed rather than :: self
 ROADMAP_HISTORY.md :: RM165 :: left for its own item :: homed
 ROADMAP_HISTORY.md :: RM232 :: still owes :: self
 ROADMAP_HISTORY.md :: RM28 :: filed separately :: homed
-ROADMAP_HISTORY.md :: RM665 :: belongs to rm659 :: homed
+ROADMAP_HISTORY.md :: RM665 :: belongs to rm659 :: self
 ROADMAP_HISTORY.md :: The second signal was filed rather :: filed rather than :: homed
 history/ROADMAP_0_7.md :: The premise this item exists to :: filed rather than :: self
 history/ROADMAP_HISTORY_0_6.md :: RM106 :: still owes :: self

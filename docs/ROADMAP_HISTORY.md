@@ -846,7 +846,7 @@ close it.
 
 ## RM566 — `enrich_expression` fetches and holds a whole interval before it tests the row cap, so a run it will refuse costs the full query
 
-**SHIPPED, cut 2026-12-25 as `v0.14.0`.** Built on the `0.14` branch; repair 1 shipped in 0.12.0.
+**SHIPPED, cut 2026-12-25 as `v0.14.0`.** Closed on the `0.14` branch with no code; repair 1 shipped in 0.12.0.
 
 **Residuals** none
 
