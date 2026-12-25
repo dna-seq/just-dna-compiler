@@ -523,10 +523,8 @@ about selected subjects, even when an unselected subject has no row on this buil
   name, or on the reverse strand is withheld with its reason in one warning. This departs from the human
   REST reader on purpose: RM400 writes an off-primary-only GRCh38 answer as `not_found`, while here a
   mapping on an unplaced scaffold is a real placement the format cannot hold, not an absence, so the
-  subject stays unanswered and a later run asks again. A one-sided indel is
-  anchored by one base from `/sequence/region/<species>/…?coord_system_version=<build>`, and the base is
-  kept only when the reply's `id` names the module's assembly: Ensembl answers a version it does not
-  serve from the one it does, with no error. An unreadable anchor goes to `unanchored_rsids`. Loci the
+  subject stays unanswered and a later run asks again. A one-sided indel takes its anchor from the
+  preceding base. An unreadable anchor goes to `unanchored_rsids`. Loci the
   authored genotype cannot host are an `AlleleMismatch` (`links=("ensembl-rest",)`), never `not_found`.
   A re-run merges and asks nothing new. Under `--rederive` an answered subject replaces its rows and an
   unanswered one keeps them.
@@ -536,6 +534,15 @@ about selected subjects, even when an unselected subject has no row on this buil
 - **`not_asked`**: `--offline`. The `ensembl` snapshot lane is human, so the rsIDs are nobody-asked
   (`unconsulted_rsids`), never absent.
 - **`unreachable`**: the served assembly could not be learned, so every rsID is unreachable.
+
+Since 0.15 (RM700), the client checks each single-base substitution after trimming shared flanks.
+It reads one base per locus at the 1-based position it would write, shared by all ALTs there.
+As for an indel's anchor, it asks `/sequence/region/<species>/…?coord_system_version=<build>` and
+accepts a base only when the reply's `id` names the module's assembly. Ensembl answers a version
+it does not serve from the one it does, with no error. A disagreement with the mapping's reference
+base or an unreadable base withholds that locus. Other placements survive. If none remain, the
+warning distinguishes the two reasons and the rsID stays unanswered, even if another mapping has
+no nucleotide allele.
 
 The client's surface, for a host asking directly: `EnsemblSpeciesClient.served_assembly()` (a
 `ServedAssembly`), `EnsemblSpeciesClient.variation(rsid)` (the record, or `None` for the answered
@@ -646,7 +653,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `gwas_sumstats` | **0.14** (RM609): each named study's harmonised summary statistics → `gwas_summary_stats.csv`, null results included. Range reads through the study's tabix index, or a capped stream; matched by GRCh38 position from `resolution.csv`; one licence row per study from its live record | `httpx`, `tenacity`, `gwas`, format |
 | `gwas_draft` | **0.14** (RM608): start a module from a gene or a trait — `variants.csv` **stubs** drawn from the `gwas_catalog` lane through `gwas_catalog`'s reader, then the `gwas` pass, offline over the same lane, for their rsIDs. Writes no effect row itself | `gwas_catalog`, `gwas`, `drafting`, compiler `draft` |
 | `expression` | RM194/RM200: the Atlas `ListDenseVariantScores` RNA_SEQ interval → `expression_effects.csv` (per-gene direction, **with the distance beside it**). Non-commercial, so an undeclared run writes nothing | `atlas_client`, `gene_spans`, format |
-| `ensembl_species` | **0.14** (RM683): Ensembl REST per species — the served assembly, an rsID's record and an indel's anchor base, for an animal module's own assembly only. `EnsemblSpeciesClient`, `ENSEMBL_SPECIES`, `SpeciesLink`, `SpeciesPlacement`, `ServedAssembly` | `httpx`, `tenacity`, `ensembl` helpers, format `ASSEMBLIES` |
+| `ensembl_species` | **0.14** (RM683): Ensembl REST per species — the served assembly, an rsID's record, an indel's anchor base and, since 0.15, a substitution's reference base, for an animal module's own assembly only. `EnsemblSpeciesClient`, `ENSEMBL_SPECIES`, `SpeciesLink`, `SpeciesPlacement`, `ServedAssembly` | `httpx`, `tenacity`, `ensembl` helpers, format `ASSEMBLIES` |
 | `ld_pairs` | **0.8** (RM331): Ensembl REST pairwise LD → `ld_pairs.csv`, r² between each study's `proxy_rsid` and its lead in the study's one superpopulation. Online only | `httpx`, `tenacity`, format |
 | `gtex_eqtl` | **0.14** (RM555): `lookup_eqtl`, one placed allele → `significant`, `tested_null` or `untested` per GTEx v8, with the significant rows and the count of tested pairs; `GtexEqtlReferenceError` for a lane it cannot read | `duckdb`, `gtex_eqtl` lane, format |
 | `opentargets` | **0.8** (RM333/RM239/RM236): the Open Targets snapshot → `locus_to_gene.csv`, `colocalisations.csv`, `consequences.csv`, and the fine-mapping posterior on `gwas_effects.csv`. Reads only the snapshot; coordinates from `resolution.csv`. **0.9** (RM431): the keyed functions `lookup_variants` (chrom + position) and `lookup_consequences` (`variant_id`) | `duckdb`, `opentargets` lane, format |

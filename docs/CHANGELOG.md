@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM700: species placements check a substitution's reference base (a minor, for 0.15)
+
+Before writing a single-base substitution to an animal module's `resolution.csv`, `enrich` now
+reads the base at that position from Ensembl on the module's assembly. A disagreement or an
+unreadable base withholds that placement. Other verified placements for the rsID still stand.
+An ordinary run reuses recorded answers. Use `--rederive` to check them again.
+
 ## 2026-12-25 — RM698: the GWAS summary statistics block reports its first release (a minor, for 0.15)
 
 `base.field_first_seen` now reports `0.14.0` for `ModuleManifest.gwas_summary_stats` and for
