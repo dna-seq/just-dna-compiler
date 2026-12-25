@@ -5,6 +5,17 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
+**Update 2026-12-25 ~23:00 UTC (usage limit hit mid-cut):** RM644 (f1965c67) and RM681 (b4c70852, with the lead's
+`meta.py` selector fix) landed and pushed to main; RM726 filed (RM644's residual). **0.14.2 cut** in
+`.worktrees/cut-0.14.2` (locked), branch `cut/0.14.2`, commits c2139c88 + 261972e3: versions all three 0.14.2,
+measured-zero release record (28/28, `data/interim/sweep-0.14.2/`), DERIVATION_RECORDS resolution.csv (RM643),
+INTEGRATION_0_14 § 1 0.14.2 section (coverage 49/49), five items to history. **Acceptance running** (started ~22:58 UTC,
+log `.worktrees/cut-0.14.2/data/interim/accept.out`, known red: the two test_cut_release tests reading the unfilled
+gates line). Next: read acceptance; run lint/format/mypy/strict docs by hand if it stops red; fill the CHANGELOG gates
+line; merge cut into main; dists + `publish.sh gates` at the merge; CI; publish (D3); tag; GH release; merge main into 0.15.
+The main checkout's venv lacks the `pypdf` extra (mypy import-not-found there only); its Atlas bindings were regenerated.
+
+
 **State at 2026-12-25 ~21:30 UTC: unattended (the person away since ~05:00 UTC).** Scratchpads: builds and items in
 `/tmp/claude-1000/s/922640753850/scratchpad` (items/ and items142/, launch.sh, launch142.sh, out/rmN, out142/rmN,
 msgNNN.txt); `after-land.sh` (guards + tests on 015, now with the retry roster and split-table tests) in
