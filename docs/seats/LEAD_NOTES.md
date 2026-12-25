@@ -29,7 +29,11 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   Send the pm the classes as each lands, blockers first; the pm places them. Landed: lanes (no blocker; L1 indel mirror
   in gwas_sumstats, 0.15/recommended; 654905496), format (F1 a B2 by letter: RM666 refuses a 0.13 non-human-build
   module's absent contig, repair (a) declare it; F2 GwasSummaryStatRow validators before the cut?; 654905685, the pm's
-  call owed). Waiting: compiler, species, drafting. RM688: the pm overruled reading (2) (one
+  call owed). Species (S1), drafting landed too. **The pm placed reports 1-4 (33967101, 654907062): before the cut F1 (a)
+  text, S1 (a) warning (no new code), F2 in, repo `just-dna-seq/gwas_catalog`**; building in `build/014-s1warn`,
+  `014-f2`, `014-f1repo`; the 0.15 items filing in `build/file-review` (off main, merge into main). Then merge all,
+  flaky batch, full run 5 on the final code (run 4 proves the pre-fix tip), the GWAS upload under the new name, cut.
+  Waiting: the compiler report. RM688: the pm overruled reading (2) (one
   stated range widens only its own part); an agent is changing it on build/014-rm688.
 - Residual to file: duckdb connections stay uncapped by the test thread cap (duckdb reads no variable).
 - **Full run 3 (b72dd555): 1 failed, 14,464 passed** — SCHEMAS' vocabulary roster lacked VALID_ERROR_CODES' count;
