@@ -15,7 +15,7 @@ maintainers = [
 # the 0.5 amendment scoping the network tier + HuggingFace here). This is the only package allowed to
 # fetch; format and compiler stay strictly inject-only.
 dependencies = [
-    "just-dna-format>=0.14.0",
+    "just-dna-format>=0.15.0",
     "just-dna-compiler>=0.14.0",
     "duckdb>=1.3.0",
     "platformdirs>=4.0.0",

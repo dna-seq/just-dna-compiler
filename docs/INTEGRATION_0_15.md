@@ -1,0 +1,107 @@
+# Integrating 0.15 — what changed against the 0.14 surfaces
+
+**A preview, in progress.** Opened with the `0.15` branch on 2026-12-25, the day 0.14.0 was published, when the first
+two 0.15 items merged (RM687, RM688). It grows as each item merges (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6)
+and is complete only at the 0.15 cut; until then a section here can still change. It is written in the shape of
+[INTEGRATION_0_14.md](INTEGRATION_0_14.md), for the consumers named there.
+
+**What 0.15 is.** An odd minor (fixes and decided work, RELEASE_CYCLE.md § Tic/tac), scoped in
+[ROADMAP_0_15.md](ROADMAP_0_15.md). Everything 0.14 changed is in [INTEGRATION_0_14.md](INTEGRATION_0_14.md) and is
+not repeated here.
+
+**Versions on the branch.** `just-dna-format` is 0.15.0 on the branch and both other tiers' floors on it are
+`>=0.15.0`, because the compiler now imports `just_dna_format.sv_extents`, which no published format carries. The
+compiler and the enricher stay at 0.14.0 until the cut, which moves all three by one number.
+
+## 1. The surface delta
+
+### Old-reader breaks
+
+The table is checked against the closed vocabularies of 0.14.0 (the `v0.14.0` tag) by
+`schema/tests/test_old_reader_breaks.py`, so it lists every new closed member of `just-dna-format`.
+
+| Closed vocabulary and field binding | New member |
+| --- | --- |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM687) | `breed_on_human_module` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM688) | `sv_extent_describes_nothing` |
+
+`VALID_ERROR_CODES` gains `sv_extent_start_outside_range` (RM688) and stays out of this table, by the pm's ruling of
+2026-12-24: no manifest, spec or verification field binds it. Its members are in [COMPILER.md § Error
+codes](COMPILER.md#error-codes-014-rm378).
+
+`sv_extents.SV_CALL_REASONS` (RM688, with `widened_only` among its thirteen members) is a new closed set, so it has no
+older reader. It is not in this table: it lives in a function result only (`SvCallVerdict.reason`), and no file
+carries it.
+
+| RM687 and RM688 surface | What a 0.14 reader does |
+| --- | --- |
+| `StudyRow.breed` (`studies.csv`'s `breed` column, RM687) | A 0.14 spec reader refuses a `studies.csv` stating `breed` (`extra="forbid"`). The column is in `studies.parquet` only when a row states one. |
+| `breed_on_human_module` (RM687) | A 0.14 manifest reader refuses a manifest whose `warnings_summary` carries the code. It fires only on a module that is human by its `species` or its `genome_build` and still states a breed. |
+| `sv_extent_describes_nothing` (RM688) | Same as above, for a module whose `sv_extents.csv` names an allele no `variants.csv` row carries. |
+| `sv_extents.csv`, `sv_extents.parquet` (RM688) | *Not probed.* A 0.14 compiler does not know the table, and unknown files in a spec directory are tolerated, so we expect it to compile the module without the table. That drops the extents and moves `content_signature`. A 0.14 publisher derives its allow-patterns from `ARTIFACT_PARQUETS`, which has no `sv_extents.parquet`. Upgrade both before you publish a module carrying the table. |
+
+Upgrade format first, as in every release.
+
+**Measured:** neither item moves an existing module. RM687's build compiled all 26 reference examples to the same files
+and digests (`.claude/compare-builds.py` against the `0.14` worktree). A module with no `sv_extents.csv` keeps both
+digests (`compiler/tests/test_sv_extents.py`).
+
+### New authored table: structural-variant extents (RM688)
+
+| Table | Compiled file | Consumer action |
+| --- | --- | --- |
+| `sv_extents.csv` (`sv_extents.SvExtentRow`) | `sv_extents.parquet` | Include the file in storage and integrity checks when present. Join it to a variant by `variant_key` and the allele. When you match a sample's structural call to the row's allele, call `sv_call_verdict` instead of writing your own rule. |
+
+The table is keyed `(rsid, chrom, start, allele)`. It states how exactly a paper placed a `variants.csv` row's symbolic
+allele: a `start_min`–`start_max` range, a `length_min`–`length_max` range, and `contained_counts`. The parquet keeps
+the authored cells verbatim and adds `variant_key`, `variant_chrom` and `variant_start`. All three stay empty when the
+extent describes several distinct rows, or none. The rule and its thresholds are in [SCHEMAS.md § When a sample's
+structural call is the row's allele](SCHEMAS.md#when-a-samples-structural-call-is-the-rows-allele-015-rm688). The
+consumer recipe is in [CONSUMING.md](CONSUMING.md).
+
+### New public names and fields
+
+| Name | Package | What it answers |
+| --- | --- | --- |
+| `StudyRow.breed` (RM687) | format | The breeds a non-human study's animals came from, as free text. A cell splits on `;` or `\|` and never on a comma. It enters `content_signature` only when stated. |
+| `sv_extents.SvExtentRow` (RM688) | format | One `sv_extents.csv` row. The model refuses § 9's four cases: an allele that is not symbolic or carries no length, a half-stated or inverted range, a range that leaves out the row's own value, and a row that states nothing beyond its key. |
+| `sv_extents.sv_call_verdict(start, allele, call, extent=None, *, chrom=None)`, `SvCallVerdict`, `StructuralCall` (RM688) | format | Whether one sample call is the row's allele. `matches` is true, false or `None`, and `reason` is a member of `SV_CALL_REASONS`. |
+| `sv_extents.sv_call_matches`, `sv_extents.sv_any_call_matches` (RM688) | format | The answer alone, and Kleene's "or" over several calls. |
+| `sv_extents.SV_CALL_REASONS`, `SV_CALL_REASON_ANSWERS` (RM688) | format | Why the verdict answered as it did, one member per arm, and the answer each reason carries. |
+| `sv_extents.SV_OVERLAP_MATCH`, `SV_OVERLAP_UNKNOWN`, `SV_INSERTION_START_DISTANCE`, `SV_INSERTION_SIZE_SIMILARITY` (RM688) | format | The default thresholds: 0.7 and 0.5 reciprocal overlap (measured for deletions), and truvari's 500 bases and 0.7 size similarity for insertions (not measured here). |
+| `SV_EXTENTS_CSV`, `SV_EXTENTS_PARQUET` (RM688) | compiler | The table's and the parquet's names. `sv_extents.parquet` is appended last to `ARTIFACT_PARQUETS`, and `sv_extents.csv` is in `_INPUT_FILES`. |
+| `sv_extent_checks.check_sv_extents`, `described_variants`, `sv_extent_frame` (RM688) | compiler | The cross-table check that `validate` and `compile` both run, the variant rows an extent describes, and the parquet frame. |
+
+### Behaviour changes
+
+| Call | Behaviour |
+| --- | --- |
+| `validate`, `compile` on a module stating `breed` (RM687) | A module that is human by its `species`, or by its `genome_build` when it states no species, warns `breed_on_human_module` in both modes. An unknown build with no species withholds the warning. |
+| `validate`, `compile` on a module with `sv_extents.csv` (RM688) | They refuse two extent rows describing one variant row's allele, one named by rsID and one by position (`duplicate_row_key`), and an rsID-named row whose start range holds no start of its variant row (`sv_extent_start_outside_range`). They warn `sv_extent_describes_nothing` for an extent no variant row carries. |
+
+### Corrected derivations
+
+None yet.
+
+## 2. Per-consumer check / change lists
+
+### Module authors and compiler operators (including just-module-creator)
+
+- A non-human study can state its breed in `studies.csv`'s `breed` column. Separate several breeds with `;` or `|`,
+  never a comma: breed names contain commas.
+- A structural `variants.csv` row can carry an `sv_extents.csv` row that says how exact the paper's extent was.
+
+### just-dna-registry (spec storage, catalog, serving)
+
+- Store and serve `sv_extents.csv` and `sv_extents.parquet` with the module, and pin a format of 0.15 or later before
+  you validate a spec or a manifest carrying either RM687 or RM688 surface.
+
+### just-dna-lite (the reference consumer)
+
+- Match a sample's structural call through `sv_extents.sv_call_verdict`, passing the allele's `sv_extents.parquet` row
+  when one exists, and withhold on `None`.
+
+## 3. Known issues
+
+The residuals the two merged items left, each in its ROADMAP entry: RM688 describes `variants.csv` only, and its
+duplication, inversion and insertion thresholds are unmeasured.
