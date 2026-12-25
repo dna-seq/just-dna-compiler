@@ -5,9 +5,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
-**State at 2026-12-25 ~17:35 UTC: unattended (the person away since ~05:00 UTC).** Scratchpad of this session:
-`/tmp/claude-1000/s/922640753850/scratchpad` (items/, launch.sh, out/rmN, flaky-batch.txt; a copy of the batch in
-`.worktrees/015/data/interim/flaky-batch-015.txt`).
+**State at 2026-12-25 ~18:55 UTC: unattended (the person away since ~05:00 UTC).** Scratchpad of this session:
+`/tmp/claude-1000/s/922640753850/scratchpad` (items/, launch.sh, out/rmN, msgNNN.txt, handoff.md; the flaky batch
+also in `.worktrees/015/data/interim/flaky-batch-015.txt`). **The handoff there says which wave-4 build is ready.**
 
 1. **0.14.1: published and closed.**
 2. **0.15** (origin/0.15 219bcaac): waves 1, 2 and **3 whole**: RM693 (219b43e1), RM707 (6c433720; the lead built its
@@ -15,10 +15,11 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
    chrom** built by the lead (`sv_extent_chrom_contradicts_variant`, the pm's 655038927). RM692's residuals filed as
    **RM718** on main (788fb39b), the pm's to place. **D40 flaky batch green on 9a1c8501** (1272 passed). **Second full
    suite (acceptance) over 219bcaac running**: `.worktrees/015/data/interim/accept.out`, last line `accept exit N`;
-   never land into `.worktrees/015` while it runs. **Wave 4's seven Codex builds running** (RM695, RM698, RM700,
-   RM704, RM705, RM706, RM710), OUT `<scratchpad>/out/rmN`, worktrees `.worktrees/015-rmN`. **Wave 5** after the suite:
+   never land into `.worktrees/015` while it runs. **Wave 4's seven builds all ended and were read by the lead**, each fixed up and its targeted tests green
+(RM710's at handoff): RM695, RM698, RM700, RM704, RM705, RM706, RM710 wait to land until the suite ends. **RM719**
+filed on main (99d2c247): RM710's interpolation regression, the pm's to place (0.15, as the lead reads it). **Wave 5** after the suite:
    merge main into 0.15 first (RM711, RM713 to RM718 and RM285 are filed on main only), then RM285, RM711, RM713, RM714,
-   RM715, RM716, RM717, RM718 (if the pm places it). Residuals already filed, the pm's: RM711, RM712, RM713, RM715.
+   RM715, RM716, RM717, RM718 and RM719 (if the pm places them). Residuals already filed, the pm's: RM711, RM712, RM713, RM715.
    **ETAs given to the pm (655045421), in ROADMAP_0_15 "Who lands what" (6e8f5f83):** 0.15's last item 2026-12-27;
    0.14.2 (RM681, RM712, RM643, RM644) 2026-12-27. 0.15 is 33 items.
    Landing: read the report and diff against the entry, run its targeted tests + guards at nice 18 `-n 4`, then
