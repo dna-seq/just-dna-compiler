@@ -35,6 +35,10 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   flaky batch, full run 5 on the final code (run 4 proves the pre-fix tip), the GWAS upload under the new name, cut.
   Compiler report landed (654912982): C1 a B2 on real dogfood (a filled GRCh38 alt contig now refused; the narrow
   repair is building speculatively in `build/014-c1contig`, the pm's ruling owed), C2/C3 0.15 (C2 asked: before the cut?).
+  **All five review fixes merged into 0.14, plus main: tip 4b604237 (pushed).** F1+rename, F2, C1 (+C2 § 4, the helper
+  made private), S1 (require_species' signature unchanged), the § 4 lines for RM695/699/703/704. The batch of earlier
+  failures plus the fixes' tests runs on it (`scratchpad/flaky-batch3.log`); green → full run 5, then the sweep, CI, the
+  gwas_catalog rebuild + upload under `just-dna-seq/gwas_catalog` (automode rule or the person's allow), the cut.
   **Full run 4 (3553ff68) GREEN.** The pm placed the whole round (876396d8): five fixes, no second round. Merged into
   0.14 (9591362a, pushed): F1 text + repo rename, F2. Still out: S1 (`build/014-s1warn`; asked to drop its public
   keyword `warn_unstated` for a private refusal helper, else D39's second round), C1 (`build/014-c1contig`, plus C2's § 4
