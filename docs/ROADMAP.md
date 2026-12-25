@@ -2625,7 +2625,9 @@ follows the default, with one range or two, is the builder's reading, which the 
 rsID, one by position), which the key alone cannot see. **The open case, built 2026-12-25 on the pm's ruling (655002918):** an rsID-named row whose lone
 `start` (stated without `chrom`) is no start of the variant its rsID names is refused under its own code,
 `sv_extent_start_contradicts_variant`, since its remedy is the cell (correct or empty `start`), not the range or the
-rsID; one that agrees stays valid, and an unplaced variant row holds nothing.
+rsID; one that agrees stays valid, and an unplaced variant row holds nothing. **The lone `chrom`, built 2026-12-25 on the
+pm's ruling (655038927):** a lone `chrom` naming no chromosome of that variant is refused under
+`sv_extent_chrom_contradicts_variant`, with the same limits (any locus of a multi-locus rsID agrees, compared folded).
 Docs: SCHEMAS.md § *When a sample's structural call is the row's allele*, TABLES.md, COMPILER.md, CONSUMING.md.
 
 **Residuals.** (1) `haplotypes.csv` (CYP2D6 `*5`) and RM65's copy-number rows are not described yet; § 9 lets them
@@ -2912,6 +2914,14 @@ repair.
 
 **Decided (the pm, 2026-12-25):** candidate 1.
 
+**Built (2026-12-25, on the `0.15` branch).** The matcher trims the study's other and effect alleles
+as REF and ALT and tries the reverse order only for equal lengths. A test puts both events at one
+position and checks that only the matching event receives the study's beta, in both directions.
+The mirror gets `other_alleles`. The pass keeps existing rows and adds no column, code or public name.
+
+**Residuals**: none. The module docstring the build named, which still called every pair unordered,
+was corrected by the lead in the same landing.
+
 ## RM696 — `species_from_fields` raises on a compiler stamp it cannot order, the compiler's own fallback stamp among them, where it has an `unknown` arm to withhold with
 
 **Severity** medium · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (F3: the 0.14 review round, 2026-12-25, the format report's Class 3, read at `3553ff68`) · **Owner** format (`manifest.species_from_fields`, `manifest.compiler_release`) · *related* RM652, D31, `@an-absent-input-is-the-unknown-arm-and-a-malformed-one-is-the-refusal`
@@ -2999,6 +3009,13 @@ where every sibling says so.
 
 **Decided (the pm, 2026-12-25):** candidate 1.
 
+**Built (2026-12-25, on the `0.15` branch).** Added `since("0.14.0")` to
+`ModuleManifest.gwas_summary_stats` and every field of `GwasSummaryStats`. Tests read both
+levels through `field_first_seen`. The block remains optional, its fields remain required
+and the compiler writes the same manifest.
+
+**Residuals** none.
+
 ## RM699 — the species placement pass counts a recorded `resolution.csv` row as covered or placed whatever its build, so a GRCh38 row left from before the species was stated keeps the module's own species from ever being asked
 
 **Severity** medium · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S2: the 0.14 review round, 2026-12-25, the species report's C2, read at `3553ff68`) · **Owner** enricher (`species_placement`, `enrich/orchestration.py`'s decline path) · *related* RM683, RM684, `@restamp-for-build`, `@build-in-manifest-only`
@@ -3054,6 +3071,13 @@ Candidates (the reviewer ranks neither; the first is what RM683 was sized to do)
 2. Record the dropped check as an addendum to RM683, with the reason (`allele_string` is the reference by construction).
 
 **Decided (the pm, 2026-12-25):** candidate 1. RM683 was sized with this check, and a placement no one compared to the reference is the kind of error a reader cannot see.
+
+**Built (2026-12-25, on the `0.15` branch).** The species client now checks each single-base substitution
+against Ensembl's sequence for the module's assembly. It reads once per trimmed locus, even with several
+ALTs. A mismatch or an unreadable base withholds that locus without turning the rsID into an absence.
+The indel anchor read, the human resolver and the rules for carrying recorded rows forward are unchanged.
+
+**Residuals** none.
 
 ## RM701 — the species placement pass carries every recorded row forward, so a row for a subject no longer authored is never pruned
 
@@ -3263,6 +3287,15 @@ Candidates (the reviewer left the choice to the lead; it turns on D31, so the si
 2. Keep 0.14's warning as the answer, and close this item with the reason recorded beside RM667's.
 
 **Decided (the pm, 2026-12-25):** **refuse, without inferring the species.** When the build is a known non-human assembly and `species` is not stated, a human-only pass refuses and names the line to add. It asks for the species and never sets it, so `SpeciesDecline` keeps its meaning and `enrich` asks nothing new. RM667's reason holds here too: the rows would be wrong, and a warning beside wrong rows is not enough. D31 reads a module **compiled** before 0.14 as human, and no published one is on such a build (664 versions measured). Listed under Behaviour changes. This replaces 0.14's warning.
+
+**Built (2026-12-25, on the `0.15` branch).** Human-only passes now refuse an omitted or null
+`species` on a known non-human assembly before reading tables. The refusal names the source and
+the species line to add. The assembly supplies no `SpeciesDecline`, so `enrich` stops without
+asking Ensembl. The early CLI checks use the same gate. Stated taxa, species-neutral passes,
+compiler validation and the reading of older artifacts are unchanged.
+
+**Residuals**: none. The two doc rows the build named (the upgrade note's Behaviour changes row and
+ENRICHER.md's `SpeciesMismatch` exception row) were written by the lead in the same landing.
 
 ## RM707 — the compiler still reads a GRCh38 locus on an alt, patch or decoy contig from `resolution.csv` as a placement, so a stale pre-RM400 row copies a variant onto a contig no build names
 

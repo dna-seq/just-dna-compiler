@@ -32,7 +32,13 @@ from pathlib import Path
 import just_dna_format
 import pytest
 from just_dna_format.base import AuthoredModel, field_first_seen, since
-from just_dna_format.manifest import ModuleManifest, ProvenanceDoc, SpeciesResult, VerificationDoc
+from just_dna_format.manifest import (
+    GwasSummaryStats,
+    ModuleManifest,
+    ProvenanceDoc,
+    SpeciesResult,
+    VerificationDoc,
+)
 from just_dna_format.reference import _ALL_MODELS
 from just_dna_format.release_records import ReleaseRecord
 from just_dna_format.snapshot import SnapshotRelease
@@ -387,6 +393,14 @@ def test_the_marker_is_a_plain_dict_a_consumer_can_read_offline() -> None:
     """The point of the ask: any tool rendering our findings answers *when did this column appear*
     without importing our validators or parsing `model_fields` itself."""
     assert since("0.6.5") == {"first_seen": "0.6.5"}
+
+
+def test_manifest_dates_the_gwas_summary_stats_block() -> None:
+    assert field_first_seen(ModuleManifest)["gwas_summary_stats"] == "0.14.0"
+
+
+def test_gwas_summary_stats_dates_every_field() -> None:
+    assert field_first_seen(GwasSummaryStats) == dict.fromkeys(GwasSummaryStats.model_fields, "0.14.0")
 
 
 def test_panel_provenance_authored_contract() -> None:

@@ -409,21 +409,23 @@ For other unknown keys it suggests the nearest declared top-level field within t
 insertions, deletions or substitutions, as in `genome_bild (did you mean genome_build?)`.
 It leaves the spelling in the file for the author to correct.
 The gate accepts scaffold stubs because it leaves unrelated values to the compiler.
-In a spec with only declared top-level keys, an omitted or null taxon and a stated
-`9606` keep the previous behaviour. A bare table directory also works as before.
-Neither the assembly nor a build override supplies a taxon to refuse on. The usual assembly checks still apply.
-The assembly is read for one thing: a spec that states no species while its `genome_build` is a known
-assembly of another taxon (`just_dna_format.spelling.ASSEMBLIES`, such as `ROS_Cfam_1.0` for the dog)
-still runs, and the pass logs one warning naming the build, its NCBI taxon and that taxon's name. It says the rows and
-checks the pass writes are human facts and asks for `species: <taxon>`, after which the pass refuses. No
-warning comes when the species is stated, when the build is a human one or when `ASSEMBLIES` does not know
-it. A command that gates ahead of a pass which gates again (`check-acmg`, `civic citations`,
-`alphagenome check`) calls only the refusal half there, so a run warns once. When one pass runs
-another, each warns under its own label. For example, `draft-gwas` hands its drafted rsIDs to
-the `gwas` pass, which writes `gwas_effects.csv`. With the same warning policy, `enrich` and
-`prepare_catalog_terms` each warn when the run reaches Catalog preparation, even without a bound score.
-0.15 will refuse such a module on the build alone until it states its species (RM706, decided by the
-pm on 2026-12-25); 0.14 warns.
+A bare table directory and a stated human taxon (`9606`) still pass this gate.
+The usual assembly checks still apply.
+
+Since 0.15 (RM706), if `species` is omitted or null and the spec's `genome_build` names a
+known non-human assembly in `just_dna_format.spelling.ASSEMBLIES`, a human-only pass
+raises `pass_species.SpeciesMismatch` before it reads tables or consults a source.
+In 0.14 it warned and could still write human facts. The refusal names the pass, source,
+file, assembly and taxon, and gives the line to add. For example, for `ROS_Cfam_1.0`
+it asks for `species: 9615` (Canis lupus familiaris). The gate leaves the spec untouched.
+A missing, unknown or human build does not trigger this refusal. A build override
+neither supplies a species nor replaces the spec's build for this check.
+
+With no stated taxon, `SpeciesMismatch.declined` is `None`. Both `enrich` and
+`enrich-and-compile` stop with `REFUSED` and exit 1. They make no Ensembl query.
+Adding the suggested line lets the pass apply its usual coverage rule for that taxon.
+For example, `gene-metrics` still refuses a declared dog module, while `enrich` can
+then try the dog's Ensembl service as described below.
 
 `just_dna_enricher.pass_species.PASS_SPECIES` maps public pass names to the command,
 source and covered NCBI taxon ids (`taxa`). A set containing only `9606` means human.
@@ -440,8 +442,8 @@ Since 0.15, `catalog_terms.prepare_catalog_terms` has its own human-only entry u
 or asking the PGS Catalog or its mirror. The exception's `declined` names the pass
 `prepare_catalog_terms` and the source `PGS Catalog`. This applies even with `offline=True`.
 
-A mismatch raises `pass_species.SpeciesMismatch`, a `ValueError` naming the stated id, pass
-and source. A broken YAML file or a taxon other than a positive integer (for example,
+For a stated taxon outside coverage, `pass_species.SpeciesMismatch` is a `ValueError`
+naming the stated id, pass and source. A broken YAML file or a taxon other than a positive integer (for example,
 `"9606"`, `true` or `0`) raises `pass_species.SpeciesDeclarationError`, a subclass of
 `EnrichmentError`. The existing `enrich.EnrichmentError` and `enrich.outcome.EnrichmentError`
 imports refer to the same base as `pass_species.EnrichmentError`. The CLI exits 1 even with
@@ -450,7 +452,7 @@ which labels unreadable declarations `UNREADABLE` and mismatches `REFUSED`. The 
 check precedes other spec reads. In particular, `civic citations` checks before locating
 the snapshot or reading the build, and `check-acmg` checks before looking for `variants.csv`.
 
-`enrich` warns and names the human links it declines, including build-independent checks
+For a stated non-human taxon, `enrich` warns and names the human links it declines, including build-independent checks
 such as dbSNP currency. It returns before opening the journal and writes nothing because
 the compiler can use authored coordinates without a `resolution.csv` row (the one exception is
 the module's own Ensembl species answering, below). The decision comes
@@ -521,10 +523,8 @@ about selected subjects, even when an unselected subject has no row on this buil
   name, or on the reverse strand is withheld with its reason in one warning. This departs from the human
   REST reader on purpose: RM400 writes an off-primary-only GRCh38 answer as `not_found`, while here a
   mapping on an unplaced scaffold is a real placement the format cannot hold, not an absence, so the
-  subject stays unanswered and a later run asks again. A one-sided indel is
-  anchored by one base from `/sequence/region/<species>/…?coord_system_version=<build>`, and the base is
-  kept only when the reply's `id` names the module's assembly: Ensembl answers a version it does not
-  serve from the one it does, with no error. An unreadable anchor goes to `unanchored_rsids`. Loci the
+  subject stays unanswered and a later run asks again. A one-sided indel takes its anchor from the
+  preceding base. An unreadable anchor goes to `unanchored_rsids`. Loci the
   authored genotype cannot host are an `AlleleMismatch` (`links=("ensembl-rest",)`), never `not_found`.
   A re-run merges and asks nothing new. Under `--rederive` an answered subject replaces its rows and an
   unanswered one keeps them.
@@ -534,6 +534,15 @@ about selected subjects, even when an unselected subject has no row on this buil
 - **`not_asked`**: `--offline`. The `ensembl` snapshot lane is human, so the rsIDs are nobody-asked
   (`unconsulted_rsids`), never absent.
 - **`unreachable`**: the served assembly could not be learned, so every rsID is unreachable.
+
+Since 0.15 (RM700), the client checks each single-base substitution after trimming shared flanks.
+It reads one base per locus at the 1-based position it would write, shared by all ALTs there.
+As for an indel's anchor, it asks `/sequence/region/<species>/…?coord_system_version=<build>` and
+accepts a base only when the reply's `id` names the module's assembly. Ensembl answers a version
+it does not serve from the one it does, with no error. A disagreement with the mapping's reference
+base or an unreadable base withholds that locus. Other placements survive. If none remain, the
+warning distinguishes the two reasons and the rsID stays unanswered, even if another mapping has
+no nucleotide allele.
 
 The client's surface, for a host asking directly: `EnsemblSpeciesClient.served_assembly()` (a
 `ServedAssembly`), `EnsemblSpeciesClient.variation(rsid)` (the record, or `None` for the answered
@@ -644,7 +653,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `gwas_sumstats` | **0.14** (RM609): each named study's harmonised summary statistics → `gwas_summary_stats.csv`, null results included. Range reads through the study's tabix index, or a capped stream; matched by GRCh38 position from `resolution.csv`; one licence row per study from its live record | `httpx`, `tenacity`, `gwas`, format |
 | `gwas_draft` | **0.14** (RM608): start a module from a gene or a trait — `variants.csv` **stubs** drawn from the `gwas_catalog` lane through `gwas_catalog`'s reader, then the `gwas` pass, offline over the same lane, for their rsIDs. Writes no effect row itself | `gwas_catalog`, `gwas`, `drafting`, compiler `draft` |
 | `expression` | RM194/RM200: the Atlas `ListDenseVariantScores` RNA_SEQ interval → `expression_effects.csv` (per-gene direction, **with the distance beside it**). Non-commercial, so an undeclared run writes nothing | `atlas_client`, `gene_spans`, format |
-| `ensembl_species` | **0.14** (RM683): Ensembl REST per species — the served assembly, an rsID's record and an indel's anchor base, for an animal module's own assembly only. `EnsemblSpeciesClient`, `ENSEMBL_SPECIES`, `SpeciesLink`, `SpeciesPlacement`, `ServedAssembly` | `httpx`, `tenacity`, `ensembl` helpers, format `ASSEMBLIES` |
+| `ensembl_species` | **0.14** (RM683): Ensembl REST per species — the served assembly, an rsID's record, an indel's anchor base and, since 0.15, a substitution's reference base, for an animal module's own assembly only. `EnsemblSpeciesClient`, `ENSEMBL_SPECIES`, `SpeciesLink`, `SpeciesPlacement`, `ServedAssembly` | `httpx`, `tenacity`, `ensembl` helpers, format `ASSEMBLIES` |
 | `ld_pairs` | **0.8** (RM331): Ensembl REST pairwise LD → `ld_pairs.csv`, r² between each study's `proxy_rsid` and its lead in the study's one superpopulation. Online only | `httpx`, `tenacity`, format |
 | `gtex_eqtl` | **0.14** (RM555): `lookup_eqtl`, one placed allele → `significant`, `tested_null` or `untested` per GTEx v8, with the significant rows and the count of tested pairs; `GtexEqtlReferenceError` for a lane it cannot read | `duckdb`, `gtex_eqtl` lane, format |
 | `opentargets` | **0.8** (RM333/RM239/RM236): the Open Targets snapshot → `locus_to_gene.csv`, `colocalisations.csv`, `consequences.csv`, and the fine-mapping posterior on `gwas_effects.csv`. Reads only the snapshot; coordinates from `resolution.csv`. **0.9** (RM431): the keyed functions `lookup_variants` (chrom + position) and `lookup_consequences` (`variant_id`) | `duckdb`, `opentargets` lane, format |
@@ -5943,8 +5952,12 @@ position harmonisation left `NA` is skipped (14,302 of GCST003044's 124,885 line
 stating `neg_log_10_p_value` in place of `p_value` gives `p_value_num = 10 ** -x` and no verbatim text.
 
 **Matching.** By GRCh38 position from `resolution.csv` (`enrich.subjects.module_resolution_rows`, the
-overlay applied), then by the unordered allele pair, each side trimmed alone. The row keeps the file's
-own effect and other allele and its `hm_code`; nothing is flipped to agree with a curated row. A study
+overlay applied), then by the allele pair. The pass trims the study pair and each module REF/ALT
+pair separately. Equal-length alleles match in either order. Since 0.15 (RM695), an indel matches
+only when the study's other allele corresponds to REF and its effect allele to ALT. For example,
+other `C` and effect `CG` match the insertion `C>CG`. If that is the only line at the site, the
+deletion `CG>C` gets `other_alleles`. The row keeps the file's own effect and other allele and its
+`hm_code`. Nothing is flipped to agree with a curated row. A study
 and a module variant end in one of four outcomes, kept apart in the result: a row (`found`), the
 position held with other alleles only (`other_alleles`), not in the study (`not_in_study`, which is
 never "no effect"), and the study could not be read (`unread`, with its reason). A fifth, `unreadable`,
@@ -8673,7 +8686,7 @@ and `EnsemblResolver` are the latter, and are exempt from the contract suite for
 | `currency` | `ReleaseProbeError` | `ReleaseUnavailable`, `ReleaseRetired` (under the one before it) |
 | `drug_labels` | `DrugLabelError` | `DrugLabelUnavailable`, `DrugLabelRetired` (under the one before it; a 410, RM361) |
 | `enrich` | `EnrichmentError` | `SpeciesDeclarationError` (unreadable YAML or invalid species declaration) |
-| `pass_species` | `SpeciesMismatch` | A stated taxon outside the pass's coverage. This ValueError is never retried. |
+| `pass_species` | `SpeciesMismatch` | A stated taxon outside the pass's coverage, or, for a human-only pass, no stated taxon on a known non-human assembly (RM706; its declined attribute is then None). This ValueError is never retried. |
 | `fasta` | `FastaConfigurationError` | — |
 | `expression` | `ExpressionError` | `ExpressionUnavailable` |
 | `frequencies` | `FrequencyEnrichmentError` | `FrequencyUnavailable` |

@@ -329,7 +329,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_SKIPS` | 10 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
   | `VALID_WARNING_CODES` | 116 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
-  | `VALID_ERROR_CODES` | 69 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
+  | `VALID_ERROR_CODES` | 70 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -665,7 +665,7 @@ written first. An insertion's length is its own:
 `contained_counts` is the author's call for step 5. **Refused** (by the model, so `validate` and `compile`
 refuse alike): an allele that is not symbolic, names no type of the five, or carries no length; a half-stated
 range; min above max; a range that leaves out the row's own `start` or the token's length (for a row matched by
-`rsid`, one not stating both `chrom` and `start`, it is the described variant row's `start`, checked by the compiler); for a row matched by `rsid`, a lone `start` that is no start of the variant its rsID names (the compiler, `sv_extent_start_contradicts_variant`: a lone `start` places nothing, and one that agrees is valid); a row stating nothing
+`rsid`, one not stating both `chrom` and `start`, it is the described variant row's `start`, checked by the compiler); for a row matched by `rsid`, a lone `start` that is no start of the variant its rsID names (the compiler, `sv_extent_start_contradicts_variant`: a lone `start` places nothing, and one that agrees is valid), and a lone `chrom` naming no chromosome of it (`sv_extent_chrom_contradicts_variant`, the same reading); a row stating nothing
 beyond its key (`REQUIRED_ANY_OF` spells that as six groups: the variant, and one of `contained_counts`, the
 start range or the length range). **Warned** (`sv_extent_describes_nothing`, both modes): an extent whose allele no
 `variants.csv` row carries at that variant. Only `variants.csv` rows are described for now; `haplotypes.csv`
@@ -4056,6 +4056,8 @@ estimate. Compilation never copies a standard error across tables.
 
 `ModuleManifest.gwas_summary_stats` holds a `GwasSummaryStats` block with `row_count`, sorted distinct
 `sources` and `signature` for the injected rows. The block is `null` when there are no tests.
+`base.field_first_seen` reports `0.14.0` for the block on `ModuleManifest` and for each of its fields
+on `GwasSummaryStats`.
 `integrity.gwas_summary_stat_signature` hashes the fields in `gwas.GWAS_SUMMARY_STAT_FACT_FIELDS`
 using normalized key spellings. Only the licence link `source` lies outside the fact set.
 Repeated keys warn under `fact_rows_contradict` only where both rows state different facts.
