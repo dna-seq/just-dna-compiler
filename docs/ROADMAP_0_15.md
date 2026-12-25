@@ -37,10 +37,10 @@ Dates are estimates, never commitments. The lead gave its own on 2026-12-25; the
 | What | Lands by | Who | Waits on |
 |---|---|---|---|
 | 0.14.2 on PyPI: RM681, RM712, RM643, RM644 | 2026-12-27 | lead | nothing |
-| 0.15's last item merged; 19 of 35 are in | 2026-12-27 | lead | nothing |
+| 0.15's last item merged; 26 of 35 are in | 2026-12-27 | lead | nothing |
 | 0.15 published | after the row above, its full suite and its review | lead | just-module-creator and just-dna-lite moving to 0.14 (D24); just-dna-registry has |
-| 0.16: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 | after 0.15 is published | lead builds, pm scopes | 0.15; RM683 part 2 also on just-dna-lite naming where its animal tables are published |
-| RM282's survey, RM309's measurement | 2026-12-31 | pm | nothing |
+| 0.16: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 | after 0.15 is published | lead builds, pm scopes | 0.15 |
+| RM282's survey | 2026-12-31 | pm | nothing |
 | RM317 to RM319, RM433, RM56, RM65, RM66 | no date | pm | the PacBio samples, reported in hand by the maintainer |
 | the 1.0 items ([ROADMAP_1_0.md](ROADMAP_1_0.md)) | no date | pm | the maintainer calling a major |
 

@@ -430,7 +430,7 @@ refuted premise. **Unparks when** a module carries an `overrides.csv` row for th
 
 ## RM309 — a `risk`/`protective` state whose own conclusion negates it goes unflagged
 
-**Severity** low · **Status** open — **a patch** (a hint), parked on a precision measurement · **Owner**
+**Severity** low · **Status** open — **a patch, canceled: measured, and the rule finds no real error** (the pm, 2026-12-25) · **Owner**
 compiler (`conclusion.py`) · **Motivating case** RM279's second rule, 2026-09-28, never measured ·
 *related* RM279, RM308
 
@@ -441,6 +441,22 @@ on a neutral row is correct, and *"does not reduce risk"* can support either sta
 same gate RM279 had**, a hand-judged precision over the reporter's six curated modules plus the
 registry corpus. The gate is satisfiable today, because both the corpus and the rule exist. Like
 RM279 it is patch-class only as a hint, and its compile half would join RM308.
+
+**Measured (the pm, 2026-12-25), and refused.** The rule: a `risk` row whose text negates an increase or a risk, a
+`protective` row whose text negates a reduction or a protection, the negation within four words. Judged by hand, by kind
+of sentence.
+
+- **Published modules and `reference_examples/`** (nine `just-dna-seq/annotators` modules, 819,608 risk or protective
+  rows): 226 hits, **none real**. 206 are one sentence in `lipidmetabolism` ("raising HDL itself has not been shown to
+  protect the heart"), 20 are ClinVar's condition name "not provided" beside "Increased …".
+- **The reporter's older ports**, where the finding came from (874,471 rows): 32 hits, 28 of them "not provided". Of the
+  four curated ones, `rs28933981 C/C` is a wrong match ("was not detected. … decreased"); `rs6025 T/T` names another
+  genotype, which RM279's shipped rule already reports; `rs383830 T/T` states a risk in one population and none in
+  another; and the motivating `rs1799889 G/G` opens "may increase the risk of abdominal aortic aneurysm", so its `risk`
+  is not contradicted.
+
+A negation with no sense of what is negated cannot tell a contradiction from a qualified sentence, and a model that
+could is not something the compiler runs. RM279's genotype rule keeps the one real error here.
 
 ## RM388 — placement readers bypass `usable_loci`
 
@@ -2400,6 +2416,12 @@ The person: the API serves until parquets exist for cats and dogs. From then the
 API after it, as for human. The pm's probe of those
 sources' raw files is dropped; what is left to check is each published file and its terms.
 
+**The Ensembl parquets exist (the pm, 2026-12-25).** prepare-annotations published five on 2026-12-25, one per species of the
+0.14 assembly table: `just-dna-seq/ensembl_variations_split_` + `canis_lupus_familiaris`, `felis_catus`, `bos_taurus`,
+`equus_caballus`, `mus_musculus`. Each `release.json` states Ensembl 116, the taxon, the assembly and the licence, and each
+assembly is the one our table names. Their README calls the layout a preview that waits for our reader. So this half
+waits on nothing outside; it stays 0.16's, and the build reads the files themselves first.
+
 **Built (2026-12-24, on the `0.14` branch).** Part 1. `enrich` places an animal module's rsIDs through
 Ensembl's own species. `ensembl_species.ENSEMBL_SPECIES` maps each non-human taxon of the format's
 `ASSEMBLIES` to its Ensembl species (dog, cat, cattle, horse, mouse; a test holds the two equal), and
@@ -3914,7 +3936,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM23** — predictor scores | "the acquisition measurement done, and a decision on per-transcript grain" | **Sound.** Both are actions available today; the item is unstarted, not blocked. |
 | **RM68** — a drafting provider off GRCh38 | "an author with a non-GRCh38 module saying which outcome they wanted" | **Sound.** Such modules exist — `reference_examples/grch37_build` is one. |
 | **RM279** — a `conclusion` checked against its own row (filed 2026-09-27) | a measured precision for the locus-restricted rule | **Sound, and met on 2026-09-28**: 10 of 10 real over 653,706 rows, shipped as a hint. |
-| **RM309** — a `state` its own conclusion negates (filed 2026-09-28) | a hand-judged precision over the reporter's six curated modules and the registry corpus | **Sound.** The corpus and the rule both exist today, and RM279 met the same gate the day this was filed. |
+| **RM309** — a `state` its own conclusion negates (filed 2026-09-28) | met 2026-12-25: the precision was measured, and the item is canceled | **Closed.** No real finding on the published modules. |
 | **RM388** — placement readers bypass `usable_loci` (parked 2026-11-05) | a real table reaching compile with a row off the module's build or a `not_found` row with coordinates | **Sound.** Anyone who hand-writes or merges a `resolution.csv` can produce one today; nothing needs the fix to exist first. |
 | **RM390** — the enricher does not say what compile will refuse (parked 2026-11-05) | an author reporting an `enrich` that passed and a `compile --strict` that refused | **Sound.** The refusal already fires at compile, so the report can come in through `Sn` today. |
 | **RM261** — strip comments from the enricher wheel (parked 2026-11-05) | the wheel's size becomes a reported problem, or the packaging is reworked | **Sound.** Anyone installing the wheel can report its size today. |
