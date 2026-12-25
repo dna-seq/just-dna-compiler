@@ -532,3 +532,14 @@ The person, in the pm's session: "before full, first run flaky batch". As the pm
 `0.14`, the test files that failed in the earlier full runs, plus any known to be flaky, run first on the merged tip. The full run
 starts once that batch is green. Why: a full run takes over an hour, and a failure already known is found in minutes. The batch replaces nothing: the full
 suite still has to be green before the cut (D36, D39). Rejected: going straight into run 3.
+
+## D41 — the lead uploads refreshed copies of every published reference dataset on the pm's sign-off (2026-12-25)
+
+The person, on the desk's #1316, choosing option 1 of two: "1". So the lead rebuilds and uploads a refreshed copy of any
+reference dataset already published on Hugging Face once the pm has signed off in writing (the lane, the release label,
+a dry run's file count, the reason), as RELEASE_CYCLE.md has said since the maintainer's 2026-11-07 rule ("you have HF
+upload rights on PM's signoff (basically, two-agent consensus instead of human)"). Why: the lead's grant as written on
+2026-12-24 named only the two new datasets (gtex_eqtl, gwas_catalog) and left every other dataset the person's, so four
+published copies (clinvar, strchive, clinvar_gkm, civic) stood behind their sources with no one able to refresh them; the
+two records disagreed. Deleting a published dataset or rewriting its history stays the person's, as do a new dataset and
+a module upload to the registry. Rejected: option 2, each refresh's upload waiting for the person's yes on the desk.
