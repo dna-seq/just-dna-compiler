@@ -26,7 +26,10 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   widened reading; an as-written unknown keeps its reason; insertions follow widened_only).
 - **D39 review round running** on 3553ff68 (the pm, d67311e8): five Opus reviewers, read-only in `.worktrees/014-review`,
   brief `scratchpad/review014/BRIEF.md`, reports to `scratchpad/review014/{format,compiler,species,lanes,drafting}.md`.
-  Send the pm the classes as each lands, blockers first; the pm places them. RM688: the pm overruled reading (2) (one
+  Send the pm the classes as each lands, blockers first; the pm places them. Landed: lanes (no blocker; L1 indel mirror
+  in gwas_sumstats, 0.15/recommended; 654905496), format (F1 a B2 by letter: RM666 refuses a 0.13 non-human-build
+  module's absent contig, repair (a) declare it; F2 GwasSummaryStatRow validators before the cut?; 654905685, the pm's
+  call owed). Waiting: compiler, species, drafting. RM688: the pm overruled reading (2) (one
   stated range widens only its own part); an agent is changing it on build/014-rm688.
 - Residual to file: duckdb connections stay uncapped by the test thread cap (duckdb reads no variable).
 - **Full run 3 (b72dd555): 1 failed, 14,464 passed** — SCHEMAS' vocabulary roster lacked VALID_ERROR_CODES' count;
