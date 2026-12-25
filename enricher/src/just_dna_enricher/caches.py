@@ -2044,8 +2044,10 @@ def _rebuild_detail(lane: CacheLane, looked_in: Path | None = None) -> str:
 class LaneVerification:
     """One selected lane, the directory checked and its cache-relative file verdicts.
 
-    An absent lane retains its directory and has no files. Only a failed lookup leaves
-    `looked_in` unknown, with a `cannot_say` row explaining the failure.
+    An absent lane retains its directory and has no files. A failed lookup keeps the directory too
+    (`_inspect_unnamed_lane` names the ladder's directory whatever `inspect()` raised), with a
+    `cannot_say` row explaining the failure. `looked_in` is `None` only when even the ladder's
+    directory could not be named (S277).
     """
 
     lane: CacheLane

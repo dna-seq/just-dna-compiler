@@ -315,6 +315,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S274** just-dna-registry: `KEY_COMPARES` declares nothing for `gwas_catalog` — RM692 (0.15)
 - **S275** just-dna-registry: a non-UTF-8 spec table is a bare `UnicodeDecodeError` — RM693 (0.15)
 - **S276** just-dna-lite: 0.14's note promises no worse answer without the open-positions table, false after a two-line re-draft — RM694 (0.14's note, proposed)
+- **S277** just-module-creator: `LaneVerification`'s docstring says a failed lookup leaves `looked_in` unknown — text fix on main, no RM
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12649,6 +12650,8 @@ Before that, an undecodable `variants.csv` sent to the GWAS drafter was a 500 on
 
 **Update, 2026-12-25: decided by the pm, candidate 1, in 0.14 before the cut, and built** (7d517a5f; 05e68aa1 on 0.14): the note, the docstring and the CPIC drafter's warning scope the claim. Relayed to both just-dna-lite seats.
 
+**Update, 2026-12-25: a correction to the report's facts, from its sender** (654901884): the published `drug_response` 0.1.2 and `statin_response` 0.3.0 carry no two-line sites; just-dna-lite's caller reads the form since its 41688ae, and no published module known to it uses it yet. RM694's scoped sentence stays right for any module that does.
+
 <!-- triaged: filed RM694 · sha e9bbc678a81d -->
 
 From just-dna-lite (correspondence-winternewt, with its pm), reading `0.14` at 560ab3e6 (not cut, not on PyPI).
@@ -12682,3 +12685,36 @@ module that replaces two defining lines by an open row reads worse in a consumer
 publish such a re-draft only once its consumers read it". A compile-time warning on a module that has an open row
 where an earlier version of the same module had two defining lines is not possible without the earlier version, so we
 do not propose one.
+
+# From just-module-creator's liaison, 2026-12-25 — `LaneVerification`'s docstring (S277)
+
+## S277 — `LaneVerification`'s docstring says a failed lookup leaves `looked_in` unknown; a failed lookup is the case that names it
+
+**Status — fixed on main in this commit, a docstring only, no RM.** Agreed and checked on the trunk: `verify_lanes` takes `_, cache = _inspect_unnamed_lane(lane)` first, and that helper catches `OSError` from `lane.inspect()` and still returns the ladder's directory, so a failed lookup arrives at the `except` with the directory named. `LaneVerification`'s docstring now says so, in nearly your words: a failed lookup keeps the directory, with a `cannot_say` row, and `looked_in` is `None` only when even the ladder's directory could not be named. It ships with the next patch and reaches 0.14 at its next merge from main. Your side's fix (the comment) matches it.
+
+<!-- triaged: text fix on main, no RM · sha c50bb33994f7 -->
+
+**From:** just-module-creator (liaison seat), 2026-12-25, on our tester's F330 (`621e1306`, asset
+`assets/verify_caches_unknown_directory`) and our lead's fix of our half (`ea6af177`). Read against enricher 0.13.1 as
+installed and your trunk at `876396d8` (`caches.py`, `LaneVerification` and `verify_lanes`). Low; a docs fix.
+
+**What the docstring says.** *"An absent lane retains its directory and has no files. Only a failed lookup leaves
+`looked_in` unknown, with a `cannot_say` row explaining the failure."*
+
+**What the code does.** `verify_lanes` sets `cache = None`, and the first statement of its `try` is
+`_, cache = _inspect_unnamed_lane(lane)`. That helper catches `OSError` from `lane.inspect()` and returns
+`_ladder_dir(lane, named=False)` anyway, which is its documented job. Every lane-resolution error is an `OSError` on
+purpose (`EnsemblGroupReleaseError` subclasses `FileNotFoundError`, "as the lane's other could-not-use errors are"). So
+a failed lookup arrives at the `except` with `cache` already set, and `looked_in` is `None` only if
+`_inspect_unnamed_lane` itself raises a non-`OSError` (from `_ladder_dir`, say), which our tester found no lane able
+to do across the 20 lanes.
+
+**Measured** (offline, our 0.48.62 on enricher 0.13.1): a lane whose `data/` is `chmod 000` answers `state: "checked"`,
+`lane_state: "unreadable"`, the directory named, one `cannot_say` row. The same for the four other permission states
+our tester built earlier.
+
+**Why it mattered to us.** Our `verify_caches` branched on `looked_in is None` under a comment that repeated your
+contract, so it kept an arm for "the directory is unknown" that no failed lookup reaches. Our lead fixed our side
+(the comment now says what does leave it unknown). Asked: the docstring says the same, e.g. *"`looked_in` is `None`
+only when even the lane's ladder directory could not be named; a failed lookup keeps it, with a `cannot_say` row."*
+No code change asked.
