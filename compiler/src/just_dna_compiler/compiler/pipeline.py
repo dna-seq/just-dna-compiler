@@ -115,6 +115,7 @@ from just_dna_compiler.compiler.manifest import (
     _verification_block,
     ancillary_errors,
     build_disagreement_error,
+    logger,
     module_stats,
     sources_in_use,
 )
@@ -191,6 +192,7 @@ from just_dna_compiler.compiler.tables import (
     _variant_key,
 )
 from just_dna_compiler.compiler.validate import (
+    _UNCARRIED_FILES_PREFIX,
     _check_study_effect_units,
     _overlay_targets_missing,
     _validate_spec,
@@ -303,6 +305,11 @@ def compile_module(
         logo_file=logo_file,
         readme_file=readme_file,
     )
+    # Only the file notice belongs on the compile log. The pre-flight also reports authority
+    # keys and non-reserved flags to the author through ValidationResult.info.
+    for note in validation.info:
+        if note.startswith(_UNCARRIED_FILES_PREFIX):
+            logger.info("%s", note)
     if not validation.valid:
         # The classified list, not `validation.warnings` — a failed compile publishes the same
         # readable channel a successful one does, and the model's copy has lost its codes. Its errors

@@ -250,6 +250,9 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     # examples' re-verification for RM652 is data refreshed online, not a code change. RM266, RM378, RM587, RM594,
     # RM652's compile half, RM666, RM673 and RM679 are the compile's (RELEASE_RECORDS).
     "0.14.0": (_correction("gwas_effects.csv", "RM607"),),
+    # 0.14.1 moves the enricher only to carry the compiler floor: RM678 is the compile's and the enricher's code is
+    # unchanged since 0.14.0, so no derivation is corrected.
+    "0.14.1": (),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
@@ -266,7 +269,7 @@ _RELEASES = tuple(
         (11, 0),
         (12, 3),
         (13, 1),
-        (14, 0),
+        (14, 1),
     )
     for patch in range(last_patch + 1)
 )

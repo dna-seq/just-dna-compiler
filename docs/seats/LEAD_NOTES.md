@@ -1,34 +1,39 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 ~10:45 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-25 ~10:45 UTC: 0.14.0 is PUBLISHED** (PyPI, all three packages, read back; tag v0.14.0 at the
-merge commit 55c22f85; GitHub release with the notes). The person's /batch for 0.14 is done. The push hold is lifted.
+**State at 2026-12-25 12:20 UTC: unattended (the person away since ~05:00 UTC); 0.14.1's cut in acceptance.**
 
-**Next, in order:**
-1. **After-publish** (RELEASE_CYCLE step 10): pour `.claude/molecules/after-publish.formula.toml` in the release-runs
-   store (`bd -C ~/.local/state/just-dna-compiler/release-runs mol pour after-publish --var version=0.14.0 --var minor=0_14
-   --var commit=55c22f85 --var built=55c22f85 --var dists=/cache/just-dna-repro/dist-0.14.0`) and work it: the
-   CHANGELOG/INTEGRATION "published" commit, the docs refresh, correspondence's item-by-item diff to the subscribers
-   (on my word), the pm's post-publish re-sort. Tell correspondence and the pm 0.14.0 is out.
-2. **0.15 opens:** a `0.15` branch off main (D28 practice: the next minor opens at the cut); RM687
-   (`build/014-rm687`, 1fb916c2; INTEGRATION_0_15 lines in its report) and RM688 (`build/014-rm688` 6f04fe93; two
-   pm rulings owed: the cover under one/both ranges, the two-placement case) merge there; RM686, RM689, RM690-RM710.
-3. **0.13.2 (RM678, `build/0132-rm678` 9fd95a71):** acceptance on main, then the first pour of
-   `patch-release.formula.toml` (the builder's B51 pilot; its plan line expects 2026-12-27).
-4. **Lane rebuilds owed** (correspondence's weekly re-measure, 79ff91c3): clinvar, strchive v2.31.0, clinvar_gkm,
-   civic (check whether the 2026-12-20 rebuild fetched November). Each upload needs a grant: my brief's hub grant
-   covers only gtex_eqtl and gwas_catalog (8d9f9d13); a standing grant for every lane is a desk question for the person.
+1. **0.14.1 cut** (molecule jdcrel-mol-e1m in the release-runs store; `bd -C ~/.local/state/just-dna-compiler/release-runs
+   list --status open`): worktree `.worktrees/cut-0.14.1` (locked), branch `cut/0.14.1` pushed at 5bf8e0ec. Steps 01-07
+   closed: all three packages 0.14.1 (format moves because the release record lives in it: run prep with
+   `--packages` all three, as 0.13.1 did), sweep a measured zero (26 modules, every axis 0/26; script
+   `data/interim/sweep-0.14.1/sweep-run.sh` in the clone), DERIVATION_RECORDS empty, INTEGRATION_0_14 § 1 patch section
+   (coverage 44/44), RM678 moved to ROADMAP_HISTORY under a new "0.14.x patch line" (it had stayed in ROADMAP.md when it
+   landed). Step 08 acceptance started 12:10 UTC (`sh .claude/codex-build.sh accept-wait .worktrees/cut-0.14.1`), the two
+   gates-line tests deselected as known red. Then 09 gates line, 10 hold pm/correspondence, 11 merge, 12-17 dists, gates,
+   CI, notes, publish under D3, after-publish. RM681 not built: next patch.
+2. **Kit pin v0.8.1** (announcement 654991251, the batch watcher says move): after 0.14.1's acceptance, so the vendored
+   triage tools' drift test cannot turn red mid-cut. `bin/move-to-tag.py --root /sources/just-dna-compiler --take v0.8.1`,
+   then compare `.claude/`'s vendored triage tools with the kit's `classes/triage/`.
+3. **0.15** (origin/0.15 f5ff3e84): RM687 + RM688 merged, format 0.15.0, INTEGRATION_0_15 started. Next: the rest of
+   ROADMAP_0_15's items in parallel batches (D40); its cut waits on registry, creator and lite integrating 0.14 (D24).
+4. **Lane rebuilds owed** (79ff91c3): clinvar, strchive v2.31.0, clinvar_gkm, civic. Upload `blocked: desk #1316`
+   (filed 2026-12-25: RELEASE_CYCLE's 2026-11-07 rule vs the priming's two-dataset grant; default uploads nothing else).
 5. **Tooling to file:** `file-item.py` from a linked worktree writes the reservation into the main checkout's RM_TOC;
-   duckdb connections stay uncapped by the test thread cap; `.claude/section-merge.py`'s four defects.
-6. Worktrees: `.worktrees/cut-0.14.0` (locked; unlock now, its branches merged), `014` (0.14-local), the 0.15 builds.
-   Keep 20068926, 242dc246, 29e8eb90 reachable until... 0.14 is published now: D34's hold ends.
+   duckdb uncapped by the test thread cap; `.claude/section-merge.py`'s four defects; `cut-release.py` should move the
+   release-records `_UNCUT` at a minor cut (fixed by hand on 0.15 in cd2697ea); CI's docs-site job fetching the AlphaGenome
+   proto at install time (503 twice on 2026-12-25). B51 finding to agents-kit/builder: the GitHub release went out before
+   the claims check (0.14.0).
+6. **Disk:** the root disk hit 99 % at ~11:45 UTC (another repository's growth; just-vcf's lead freed 62 GB). Our
+   `.worktrees/` holds ~89 GB, 23 GB in `012-docs`; those of 0.11/0.12 are unlocked and the person's to remove.
 
 **The person's corrections today:** test thread pools at physical cores / workers / 2 (root conftest, d2e852ab);
-a flaky batch before each full suite (D40).
+a flaky batch before each full suite of a minor (D40). **Grants added today, as handed by the seat-builder:** the two
+pending HF lanes (8d9f9d13) and 0.14.0's publish under D32 (b7afeb37).
 
 ## How a patch is cut
 
@@ -89,7 +94,7 @@ PyPI's JSON; announce; merge main into the minor. 0.12.3 took about 1 h 40 from 
 ## Seats and tools
 
 - Seated 2026-11-03. The trust register (`docs/TRUST.md`) is the pm's to ask again after 1.0.
-- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.418 since 2026-12-25 ~11:15 UTC (carries rule 56 of 2026-12-25) (the pin in `.claude/settings.local.json`; vendored triage tools equal the kit's); after each move compare `.claude/`'s vendored triage tools with the
+- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.419 since 2026-12-25 ~11:45 UTC (the pin in `.claude/settings.local.json`; vendored triage tools equal the kit's); after each move compare `.claude/`'s vendored triage tools with the
   pinned kit's `classes/triage/` (`test_triage_tools.py` goes red on drift). Kit paths through `$BLUEPRINTS_KIT`, never a version.
 - A new script's mode: `git commit --only` drops a staged `--chmod=+x` (kit #1082), so commit it plainly after reading the staged list.
 - `.leak_words` is local only (git-excluded): refill it when the clone is re-made. claim.sh and land.sh refuse on it.

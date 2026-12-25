@@ -1418,8 +1418,10 @@ def _validate_table_kind(
 
 
 # Every filename the spec directory has a meaning for. Derived from the table registries rather than
-# listed, so a new table kind cannot be missed here. Used only to recognise a *near miss* — a spec
-# directory may carry anything else it likes (see `_check_misspelled_tables`).
+# listed, so a new table kind cannot be missed here. Used to recognise a *near miss* (see
+# `_check_misspelled_tables`) and, with the files a compile ships, to name the files it neither reads
+# nor carries (RM678, `validate._uncarried_files_info`) — a spec directory may carry anything else it
+# likes, and that notice is information, never a finding.
 _KNOWN_SPEC_FILES: frozenset[str] = frozenset(
     {"module_spec.yaml", "variants.csv", "studies.csv", _PROVENANCE_FILE, VERIFICATION_JSON}
     | set(_TABLE_KIND_CSVS)

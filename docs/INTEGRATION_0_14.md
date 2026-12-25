@@ -1,6 +1,7 @@
 # Integrating 0.14 — what changed against the 0.13 surfaces
 
-**Complete for the release** (the 0.14.0 cut, 2026-12-25), not yet published. It was opened with the `0.14` branch
+**Published** to PyPI on 2026-12-25: all three packages published as 0.14.0, tag `v0.14.0` on 55c22f85. The first patch was published as 0.14.1 on 2026-12-25 (tag `v0.14.1` on e3c083e9) and is at the end of § 1.
+**Complete for the release** (the 0.14.0 cut, 2026-12-25). It was opened with the `0.14` branch
 (2026-12-23), which was cut from `0.13` before 0.13's own cut and took 0.13 in as it moved (DECISIONS D28), and grew as
 each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was the early page
 [PREVIEW_0_14.md](PREVIEW_0_14.md) (D34), sent on 2026-12-24 while seven features were still unbuilt; § 5 names what
@@ -175,12 +176,12 @@ A program that branches on one of these meets a value it did not know. No manife
 | `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `local_cache` | new set |
 | `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `stored_table` | new set |
 | `CACHE_LANES`, `lane_status` (RM551) | `pgs` | No local score lane. An empty lane counts as unavailable in `cache prepare` because only a binding can populate it. |
-| `CACHE_LANES`, `lane_status` (RM607) | `gwas_catalog` | No GWAS Catalog lane. It is unpublished until the pm signs off, so `cache pull --only gwas_catalog` finds nothing until then. |
+| `CACHE_LANES`, `lane_status` (RM607) | `gwas_catalog` | No GWAS Catalog lane. The lane is published (`just-dna-seq/gwas_catalog`, release `gwas_catalog_2026-11-19`), so `cache pull --only gwas_catalog` fetches it. |
 
 | `gtex_eqtl.GTEX_EQTL_STATES` on `GtexEqtlAnswer.state` (RM555) | `significant` | new set |
 | `gtex_eqtl.GTEX_EQTL_STATES` on `GtexEqtlAnswer.state` (RM555) | `tested_null` | new set |
 | `gtex_eqtl.GTEX_EQTL_STATES` on `GtexEqtlAnswer.state` (RM555) | `untested` | new set |
-| `CACHE_LANES`, `lane_status` (RM555) | `gtex_eqtl` | No eQTL lane. Unpublished until the pm signs the artifact off, so `cache prepare` reports it unavailable until an operator builds it. |
+| `CACHE_LANES`, `lane_status` (RM555) | `gtex_eqtl` | No eQTL lane. The lane is published (`just-dna-seq/gtex_eqtl`, release `gtex_v8`), so `cache pull --only gtex_eqtl` fetches it. |
 | `download.VERIFY_CAUSES` | `another_release` | new set |
 | `download.VERIFY_CAUSES` | `hub_unavailable` | new set |
 | `download.VERIFY_CAUSES` | `local_unreadable` | new set |
@@ -468,6 +469,27 @@ The reference examples were re-verified online for RM652 (live `rsid_status`, Cl
 the 25 examples and no `content_signature`; no code change moves a byte. The same 18 now carry a
 `dataset_currency` finding, so `validate` and `compile` print one more warning line on them.
 
+### 0.14.1, the first patch (2026-12-25)
+
+Published as 0.14.1 on 2026-12-25, tag `v0.14.1` on `e3c083e9`.
+
+All three packages move to 0.14.1. Format moves only because its release record gained this release's entry, and the
+enricher only to carry the compiler floor; no closed member is new and no public name is added, so no reader breaks.
+What a consumer may see:
+
+- **RM678 (S261), compiler:** `validate` prints one info line, and `compile` logs it at INFO, naming every file directly
+  in the spec root or `derived/` that is neither read nor carried into the artifact, hidden files left out:
+  `Files not carried into the artifact and not uploaded (2): heritability.csv, notes.md`. The files still stay local,
+  as before. The `compile` command prints no INFO line, so at a terminal the line is read from `validate`. Warnings,
+  the manifest and every digest are unchanged; a consumer reading `ValidationResult.info` gains one entry on such a
+  spec.
+
+`RELEASE_RECORDS["0.14.1"]` is a measured zero: 26 reference modules compiled under 0.14.0 and 0.14.1 moved on no
+axis, so for a 0.14.0 stamp `needs_recompile(stamp, "0.14.1")` reports nothing moved; an older stamp gets 0.14.0's
+moved axes, as before. `DERIVATION_RECORDS["0.14.1"]` corrects no
+derivation, so `needs_rederive("0.14.0", "0.14.1", table)` is `False` for every table. § 4's known issues stand; RM700
+was added there after 0.14.0 was published and is not fixed by this patch.
+
 ## 2. Per-consumer check / change lists
 
 ### Module authors and compiler operators (including just-module-creator)
@@ -517,6 +539,13 @@ unlikely to meet it. Until 0.15 swaps only alleles of equal length, read a `foun
 recorded row for a variant as covered, so a GRCh38 row left from a run made before the module stated its species keeps
 the pass from asking Ensembl's animal species. Run `enrich --rederive` after stating `species:` on a module that was
 enriched before.
+
+**An animal substitution is placed without its reference base read (RM700).** The species placement pass reads a base
+from Ensembl's sequence endpoint only to anchor an insertion or a deletion. A single-base substitution is written with
+the reference taken from Ensembl's own allele string, never compared with the assembly, although RM683 was sized to
+check it and to write no row on a mismatch. That allele string is the assembly's reference by construction, so a wrong
+`ref` needs a mapping Ensembl itself got wrong, and none has been seen. Until 0.15 reads one base per substitution and
+withholds the row on a mismatch, check a placed animal SNV's `ref` against the assembly where it matters.
 
 **A ClinPGx check can pass a genotype the deletion cannot produce (RM703).** For a row citing a deletion annotation,
 `clinpgx check` takes the annotation's evidence level for any authored genotype spelling, where 0.13 reported a spelling

@@ -47,12 +47,10 @@ deferral is filed against the release that will decide it:
 Code comments citing "ROADMAP item N" / "ROADMAP 0.3 item 5b" are historical breadcrumbs — follow them
 to [CHANGELOG.md](CHANGELOG.md) / [COMPILER.md](COMPILER.md).
 
-**Status:** **0.9.0 is cut, and not yet tagged or published** — all three packages at `0.9.0`, cut on
-2026-11-19 from the `0.9` branch; publishing is the maintainer's, and the tag `v0.9.0` follows the publish. What a
-consumer checks and changes is [INTEGRATION_0_9.md](history/INTEGRATION_0_9.md), and the cut's own entry is in
-[CHANGELOG.md](CHANGELOG.md). The previous cut was **`v0.8.10`** (2026-11-19, all three packages at `0.8.10`),
-the last of ten patches on the 0.8 line, which is published and tagged before 0.9.0 is; PyPI's latest at the
-0.9.0 cut was 0.8.9.
+**Status:** **0.14.1 is the latest release**: all three packages at `0.14.1`, published and tagged on 2026-12-25, hours
+after 0.14.0. `0.15`, a fix minor, is open on its own branch ([ROADMAP_0_15.md](ROADMAP_0_15.md)). What a consumer
+checks and changes is [INTEGRATION_0_14.md](INTEGRATION_0_14.md); every cut since the ones below has its entry in
+[CHANGELOG.md](CHANGELOG.md).
 
 **0.8.0 was cut, tagged and published** — all three packages at `0.8.0`, on 2026-11-05. The
 tag is `v0.8.0` at `e97339a3`, and PyPI has the three releases as of 19:56 UTC that day; what a
@@ -2225,39 +2223,6 @@ one is a fix (`@specific-rejection`). The class predates RM609.
 registry is disjoint from `OVERRIDABLE_TABLES` and that every derived table is in exactly one of the two, so the next
 derived table forces the decision. The comments beside `OVERRIDABLE_TABLES` move into the registry's reasons.
 
-## RM678 — a file in the spec directory that the format does not carry passes validate and compile with nothing said, and is missing from what the registry serves
-
-**Severity** low · **Status** open — **a patch, decided: 0.14.1** (moved from 0.13.2 by the pm 2026-12-25: 0.14.0 came out first, so `main`'s next patch is 0.14.1; sized by the pm 2026-12-24: candidate 1 through the channels that exist, `ValidationResult.info` and the compiler's info log, so no new public name; S261, the forge's issue #61, raised by antonkulaga for just-dna-curation, 2026-12-24, at v0.13.1) · **Owner** compiler (`validate`, `compile` reports) · *related* S16, `@misspelled-tables`, `@roster-is-as-wide-as-the-tables-it-reads`, `@publisher-allowlist-derived`
-
-**What happens.** A spec directory may hold files the format does not know (S16, `@misspelled-tables`): curation notes,
-a registry's receipt. None is read, hashed or in `artifact.files`, so none moves a digest, and the publisher's allowlist
-(derived from what the manifest attests, plus the README and logo `manifest.readme` and `manifest.logo` name) never
-uploads one. That is the contract and stays. What the report adds: nothing in either run says so. The curators placed
-a heritability table there (S260), saw validate and compile green and the content signature unchanged, and told other
-teams to read a file the registry then answered 404 for. Only `.csv` and `.json` names one small edit from a known
-table get a word (`_check_misspelled_tables`).
-
-**Why a warning per unknown file was refused before, and still is.** The tolerance exists for files an author keeps on
-purpose; a warning on each of them fires on every module that keeps notes, under both modes and in the manifest's
-published warnings, and a warning that always fires stops being read (the S16 entry's own argument).
-
-Candidates:
-
-1. **A roster, not a finding** (recommended). `validate` and `compile` name, once, the files in the spec directory
-   (and `derived/`) that are neither read nor carried: "not carried into the artifact and not uploaded: notes.md,
-   heritability.csv". Logged at info level and returned in the report's own field, never a `Finding`, never a warning
-   code, never in the manifest, so the tolerance and every digest stay as they are. The names come from the same
-   derived set `_KNOWN_SPEC_FILES` and `README_CANDIDATES`/`LOGO_EXTENSIONS` give, so a new table kind cannot be listed
-   as uncarried. Cost: a report field is a public name, so its shape wants settling once; and a line an author sees on
-   every run of a module with notes.
-2. **A warning per unknown file, no code.** Refused: above.
-3. **Docs only** (the FAQ and COMPILING say an unknown file does not travel). Cost: the author in the report read the
-   docs' signal, two green runs, not the docs; nothing at the step they were looking at would change.
-
-**What the pm decided (2026-12-24).** Candidate 1, without its new report field: `ValidationResult.info` already exists and
-`validate` prints it, and `compile` names a shipped log on the compiler's info log the same way. One info line in each, listing the
-files neither read nor carried. A public field for the list would be a new name, so a minor's; nobody asked for one.
-
 ## RM680 — a consumer scoring a bound model must replay its overrides by hand: the effective terms are built only by the compiler's private `_effective_terms`
 
 **Severity** low · **Status** open — **a minor, decided: 0.15, candidate 1** (sized by the pm 2026-12-24: decided work with a new public name; just-prs has a replay of its own gated on the signature, so nothing waits and 0.14's cut is not held; S265, just-prs's lead, 2026-12-24, at v0.13.1) · **Owner** format (a public replay), compiler (`catalog_scores` calls it) · *related* `@dont-discard-computed`, `@fieldnames-from-model`, RM542
@@ -2289,7 +2254,7 @@ five overrides; it drops its replay once this ships.
 
 ## RM681 — no reference example carries a bound model with overrides or a `score_references` table, and no compiled module is published as test data
 
-**Severity** low · **Status** open — **a patch, decided: 0.14.1 if built by then, else the patch after it, candidate 2** (sized by the pm 2026-12-24: the two examples, no release asset; a consumer compiles them from the tag, as just-prs already does with two others, and an archive would put one more artifact to build and verify on every cut; S265, just-prs's lead, 2026-12-24, at v0.13.1) · **Owner** docs and reference examples, the release step · *related* RM542, `@probe-becomes-example`
+**Severity** low · **Status** open — **a patch, decided: 0.14.2, candidate 2** (sized by the pm 2026-12-24: the two examples, no release asset; a consumer compiles them from the tag, as just-prs already does with two others, and an archive would put one more artifact to build and verify on every cut; S265, just-prs's lead, 2026-12-24, at v0.13.1) · **Owner** docs and reference examples, the release step · *related* RM542, `@probe-becomes-example`
 
 **What was asked.** just-prs's module reader needs real compiled modules in its tests: hirisplex and metaprs_cad, a
 bound model whose overrides make it differ from the Catalog (`catalog_identical` false), and one carrying
@@ -3142,9 +3107,9 @@ GRCh38, so it is not an instance. Not a regression: 0.13 gave every module human
 
 **What 0.14 does about it.** The pm took repair (a) for 0.14: each gated pass warns once, naming the assembly's taxon,
 the source, and the species line to add, with a § 4 known issue. RM667's refusal of a warning where the species is
-**stated** stays. What is left is whether the pass should refuse.
+**stated** stays. Whether the pass should refuse was left to this item, and is decided below: it refuses.
 
-**Why this is a question, not a fix.** Repair (b) changes D31's reading of a spec, and the record points both ways:
+**Why it needed a decision.** Repair (b) changes D31's reading of a spec, and the record points both ways:
 
 - D31 rejected "the field alone" because a dog module "would be given human gene scores", which is what happens here.
 - D31 also says "All pre 0.14 modules are considered homo-sapiens w/o exception", and rejected refusing a spec that

@@ -107,6 +107,8 @@ _RELEASES: frozenset[str] = frozenset(
         "0.13.1",
         # Cut and published 2026-12-25 (a tic minor).
         "0.14.0",
+        # The first patch after 0.14.0, cut on `main` 2026-12-25; it moved all three packages.
+        "0.14.1",
         _UNCUT,
     }
 )

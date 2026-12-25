@@ -2430,4 +2430,22 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "RM673's `unplaced_mirrored_genotype` and RM679 reach none; RM378's error codes are not in the manifest."
         ),
     ),
+    # Measured at the 0.14.1 cut (2026-12-25). `previous` is 0.14.0, the newest published compiler (PyPI, format and
+    # compiler both at 0.14.0), and BEFORE was compiled by it from this tree's `reference_examples/`, pinned to the
+    # lock's third-party versions. The script is `data/interim/sweep-0.14.1/sweep-run.sh` in the clone.
+    "0.14.1": ReleaseRecord(
+        version="0.14.1",
+        previous="0.14.0",
+        # A measured zero. RM678 adds a line `validate` prints and `compile` logs at INFO, naming spec files that
+        # are neither read nor carried; it is no warning and reaches no manifest field, parquet or signature.
+        axes=dict.fromkeys(VALID_RELEASE_OUTPUT_AXES, False),
+        manifest_fields=[],
+        declared=[],
+        evidence=(
+            "26 reference module(s) compiled under 0.14.0 and 0.14.1 from one spec root, so the compiler is the "
+            "only variable; modules moved per axis: content_signature 0/26, manifest_fields 0/26, parquet_bytes "
+            "0/26, parquet_schema 0/26, warnings 0/26. RM678's line names uncarried files at INFO and in "
+            "`validate`'s output, never in `compilation.warnings`, so no axis can see it."
+        ),
+    ),
 }

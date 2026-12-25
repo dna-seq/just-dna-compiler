@@ -72,12 +72,43 @@ warning `breed_on_human_module` in both modes; an unknown build with no species 
 manifest carrying that code, and a `studies.csv` stating `breed`.** Upgrade format first. Built on a branch off 0.14,
 placed in 0.15 by D39.
 
+## 2026-12-25 — `v0.14.1`: format, compiler, enricher 0.14.1 (a patch, on `main`)
+
+**Cut on 2026-12-25** on `cut/0.14.1` off `main`, merged at `e3c083e9`, **published** to PyPI on 2026-12-25 (the lead,
+under D3), tag `v0.14.1`; the six files' SHA-256 match PyPI's. One item since 0.14.0: RM678 (S261), `validate` and `compile` name the
+spec files that are neither read nor carried into the artifact. Format moves only because the release record it carries
+gained this release's entry, and the enricher only to carry the compiler floor.
+
+- **Versions and floors (one number per cut):** format 0.14.1, compiler 0.14.1, enricher 0.14.1; floors compiler `just-dna-format>=0.14.1`, enricher `just-dna-format>=0.14.1`, enricher `just-dna-compiler>=0.14.1`, enricher `just-dna-compiler[compat]>=0.14.1`. Third-party floors and PyPI's latest at the cut: no third-party floor moved. PyPI's latest at the cut is 0.14.0 for all three.
+- **Old-reader breaks:** none. No closed vocabulary gained a member and no public name is new.
+- **The release record** (`RELEASE_RECORDS["0.14.1"]`): a measured zero, 26 reference modules compiled under 0.14.0 and
+  0.14.1, no axis moved in any. RM678's line is info, never a warning, and reaches no manifest field.
+- **The derivation record** (`DERIVATION_RECORDS["0.14.1"]`): empty. The enricher's code did not change, so
+  `needs_rederive("0.14.0", "0.14.1", table)` is `False` for every table.
+- **Known issues:** INTEGRATION_0_14 § 4 stands, with RM700 added after 0.14.0 was published; none is fixed here.
+- **Residuals:** none from RM678. RM681 (two reference examples, placed in 0.14.1 if built by then) was not built
+  before the cut and goes to the next patch.
+- **Gates at the cut:** the full suite on the cut branch at 5bf8e0ec (14555 passed, 175 skipped; the two tests
+  reading this then-unfilled line deselected as known red, and green on the commit that fills it); the release sweep's
+  gate; ruff, ruff format, mypy, the key type gate and the strict docs build green.
+
+## 2026-12-24 — RM678: validate and compile report files that stay behind (a patch, for 0.14.1)
+
+A spec with an extra table such as `heritability.csv` passed both commands without telling the author
+that the registry would never serve it (S261). `validate` now prints one info line and `compile` logs it
+at INFO, naming every file directly in the spec root or `derived/` that is neither read nor carried
+(hidden files left out): `Files not carried into the artifact and not uploaded (2): heritability.csv,
+notes.md`. The `compile` command itself prints no INFO line (nor the shipped-log one beside it), so at a terminal the
+line is read from `validate`. The files still stay local, as S16 has it; warnings, the manifest and every digest are
+unchanged.
+
 ## 2026-12-25 — `v0.14.0`: format, compiler, enricher 0.14.0 (a minor, the `0.14` branch)
 
 **Cut on 2026-12-25** from `cut/0.14.0` (the `0.14` branch at 9916efc4 with `main` merged in). An even minor (features
 and the maintainer's decisions): its row's 41 items, after one review round (D39, below), and the consumers' early preview
 (PREVIEW_0_14, D34), sent at 99eb40de while seven features were unbuilt; INTEGRATION_0_14 § 5 names what changed since.
-The lead publishes it once the cut's audit passes (D32).
+Published to PyPI on 2026-12-25 by the lead under D32, once the cut's audit passed at 9ae82b1f; tagged `v0.14.0` on the
+merge commit 55c22f85.
 
 - **Versions and floors (one number per cut):** format 0.14.0, compiler 0.14.0, enricher 0.14.0; floors compiler `just-dna-format>=0.14.0`, enricher `just-dna-format>=0.14.0`, enricher `just-dna-compiler>=0.14.0`, enricher `just-dna-compiler[compat]>=0.14.0`. Third-party floors and PyPI's latest at the cut: no runtime third-party floor moved; the enricher gains an optional `supplements` extra (`openpyxl>=3.1.5`, `pypdf>=7.4.2`) for RM496's supplement search. PyPI's latest at the cut is 0.13.1 for all three.
 - **Old-reader breaks: raise the format floor first.** New closed members (INTEGRATION_0_14 § 1): the warning codes
@@ -117,8 +148,9 @@ The lead publishes it once the cut's audit passes (D32).
   green on 2f17972c; the release sweep's gate covers the measurement (run on v0.13.1's 24 specs both sides, since
   published 0.13.1 refuses every current example's `species`); the batch of earlier failures green before the suite
   (D40); the review round's five fixes each tested on their own and in full run 5; both new lanes published
-  (`just-dna-seq/gtex_eqtl`, `just-dna-seq/gwas_catalog`). The cache-lane gates and CI (`ci.yml`) run at the merge
-  commit on `main`.
+  (`just-dna-seq/gtex_eqtl`, `just-dna-seq/gwas_catalog`). The cache-lane gates and CI (`ci.yml`) passed at the merge
+  commit on `main`, 55c22f85: CI run 51763879764, green after one rerun of the docs-site job, which had failed on a
+  GitHub 503 fetching an AlphaGenome proto.
 
 ## 2026-12-24 — RM266 reads RM669's open positions: the `open` kind is filled (a minor, for 0.14)
 

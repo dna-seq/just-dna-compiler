@@ -827,12 +827,28 @@ the affected sites because their allele dosages are dependent. The compiler with
 whose mean or SD exceeds the finite double range. Recompiling a reversed module regenerates the parquet.
 
 **A file the compiler has no meaning for is ignored, and that is a contract** (S16). A spec directory
-may carry a README (every `reference_examples/` module does), curation notes, or a publisher's receipt
+may carry curation notes, an extra table the format has no kind for, or a publisher's receipt
 recording the identity a registry stamps — those keys cannot live in `module_spec.yaml`, where
 `extra="forbid"` rejects them precisely because the registry owns them. Such a file is not read, not
-hashed, and not in `artifact.files`, so it **cannot move `artifact.digest`**; pinned by a test that
-compiles the same spec with and without two unknown files and compares digests. The one exception is a
-**near miss**: an unknown `.csv` within one small edit of a table name (`varaints.csv`) warns, because
+hashed, and not in `artifact.files`, so it **cannot move `artifact.digest`** or `content_signature`,
+and the publisher, whose allowlist is derived from what the manifest attests, never uploads it;
+pinned by a test that compiles the same spec with and without unknown files and compares digests.
+(The README and logo `manifest.readme` and `manifest.logo` name, the provenance document and the logs
+are not unknown: they travel.)
+
+**What stays behind is named, once, as information** (RM678, 0.14.1). `validate` prints one line from
+`ValidationResult.info`, and `compile` sends the same line to the `just_dna_compiler.compiler` logger
+at INFO: `Files not carried into the artifact and not uploaded (N): heritability.csv, notes.md`. Every
+such file directly in the spec root or `derived/` is listed, sorted, relative to the spec root; hidden
+files (`.gitignore`, `.DS_Store`) are left out, and a file in a subdirectory is not looked at. The
+names come from the same derived sets the compiler reads by, so a table kind it reads cannot be listed,
+and an explicit README, logo or provenance path leaves the default one behind and named. A name is matched by the
+file it reaches, so on a case-insensitive filesystem the `Readme.md` that `README.md` opens is not listed; a
+symlink is its own file, so a shipped link leaves its target named. It is never a
+`Finding`, carries no warning code, never enters the manifest and never changes the verdict: a warning
+per file would fire on every module that keeps notes, and one that always fires stops being read.
+
+The one exception is a **near miss**: an unknown `.csv` within one small edit of a table name (`varaints.csv`) warns, because
 "ignored" is the wrong answer for a typo — every row in that file is being silently dropped from a green
 compile. The check is edit-distance-keyed rather than "any unknown csv" on purpose, so it cannot undo the
 tolerance above. It reads `.json` as well as `.csv` since 0.6, which covers `verification.json` and
