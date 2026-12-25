@@ -11,9 +11,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 2. **0.15** (origin/0.15 5f1fbe11): RM687, RM688 (+ its open case 099b74a7, roster count b1636590), and **wave 1 whole**:
    RM675 (d4bdddfe), RM690 (09d247e6), RM708 (beed96e5), RM699 (c4f32cd1), RM680 (65a2b5e9), RM686 (5f1fbe11), each
    read and its targeted tests + guards run. **D40 batch green on 5f1fbe11** (594 passed; the 16 files of 0.14's batch,
-   list in `/tmp/claude-1000/s/966912265609/scratchpad/flaky-batch.txt`). **Full suite running on 5f1fbe11** since ~15:08 UTC
-   (`.worktrees/015/data/interim/full-015.out`, last line `exit N`). **Wave 2 building:** RM682, RM689, RM691 launched
-   first; RM696, RM703, RM709 once memory allows (the person's rule: memory-heavy runs paced to fit RAM).
+   list in `/tmp/claude-1000/s/966912265609/scratchpad/flaky-batch.txt`). **Full suite running on 5f1fbe11** since ~15:12 UTC
+   (`.worktrees/015/data/interim/full-015.out`, last line `exit N`). **Wave 2 building, all six:** RM682, RM689, RM691,
+   RM696, RM703, RM709 (OUT `/tmp/claude-1000/s/197542624241/scratchpad/out/rmN`); watch `free -g` (the person's rule:
+   memory-heavy runs paced to fit RAM).
    Landing: read the report and diff against the entry, run its targeted tests + guards at nice 18 `-n 4`, then
    `land-build.sh WT .worktrees/015 MSGFILE PATHS...` (new files `git add -N` first), test on 015, push 0.15.
    `.worktrees/015` now has its own `.venv` (`uv sync --all-packages --group dev`).
