@@ -26,6 +26,13 @@ The table is checked against the closed vocabularies of 0.14.0 (the `v0.14.0` ta
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM688) | `sv_extent_describes_nothing` |
 | `VALID_VERIFICATION_SKIPS` (field binding `verification_skip`, RM689) | `no_credential` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM707) | `resolution_off_primary` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM716) | `haplotype_multiple_bases` |
+
+A 0.14 reader rejects `haplotype_multiple_bases` in `compilation.warnings_summary` (RM716).
+Upgrade format before reading these manifests. Recompile modules that give one haplotype several
+bases at a position in `haplotypes.csv`. The old compiler kept the last base in its ambiguity check
+and could miss pairs. The new manifest lists them under `open` when their claims disagree.
+Keep the original rows until all consumers read `haplotype_open_positions.csv`.
 
 A 0.14 reader rejects `resolution_off_primary` in `compilation.warnings_summary`. Upgrade format
 before reading manifests that carry it.

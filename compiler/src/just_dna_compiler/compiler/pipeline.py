@@ -694,7 +694,7 @@ def compile_module(
     diplotypes = _model_rows(kind_rows.get("diplotypes.csv", []), DiplotypeRow)
     # One computation behind the phase warnings and `compilation.diplotype_ambiguities` (RM266).
     ambiguities = _diplotype_ambiguities(
-        haplotypes, diplotypes, open_sites=_open_sites_after_fill(kind_rows, refused)
+        haplotypes, diplotypes, open_sites=_open_sites_after_fill(kind_rows, refused), warnings=all_warnings
     )
     all_warnings.extend(w for w in _phase_ambiguity_warnings(ambiguities) if w not in all_warnings)
 

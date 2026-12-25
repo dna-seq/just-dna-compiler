@@ -65,6 +65,12 @@ The UGT1A genes share exons 2–5, so UGT1A1's `*2` and UGT1A6's `*2` can be def
 and allele; with both genes stated they are two rows, and with either left empty the compiler refuses
 the second as a duplicate, because an empty gene says nothing about which gene the row is not.
 
+**Several bases at one position (0.15).** Older modules sometimes give one haplotype two rows
+at the same site, for example CYP2C19 `*2` with A and G at rs3758581. The diplotype ambiguity
+check allows either base and warns `haplotype_multiple_bases`. Both rows survive compilation
+and reverse. Once every consumer reads `haplotype_open_positions.csv`, replace the two rows
+with one open position listing `"A,G"`. Keeping both forms at once is an error.
+
 **A haplotype carries the reference allele at every site of its gene that it does not list.** This
 is the PharmVar/CPIC reading, and the compiler's phase-ambiguity check already computes with it: an
 unlisted site and a row whose `allele` equals its own `ref` mean the same thing. So a sparse table is

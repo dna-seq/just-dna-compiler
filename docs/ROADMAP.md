@@ -3621,6 +3621,14 @@ field yet, so nobody is misled today.
 Rejected: refusing the two rows (published modules carry them, Principle 3); the warning alone, which leaves a wrong
 list in the manifest.
 
+**Built (2026-12-25, on the `0.15` branch).** The ambiguity check uses all distinct plain bases
+that defining rows give a haplotype at one site, in either order, through the same `open` comparison
+as an explicit open position. Both commands warn `haplotype_multiple_bases` in both modes, even
+without diplotypes. The compiler leaves the rows in place. Migration waits for consumers to read
+the open table (RM694). The disagreement rule is unchanged.
+
+**Residuals** none.
+
 ## RM717 — the ambiguity list does not compare `response` or `recommendation_strength`, so two indistinguishable pairs with different drug advice get no group
 
 **Severity** low · **Status** open — **a minor, decided: 0.15** (just-dna-lite's correspondence, 2026-12-25; read on `0.15` and sized by the pm the same day) · **Owner** compiler (`table_checks._rows_disagree`) · *related* RM708, RM266
