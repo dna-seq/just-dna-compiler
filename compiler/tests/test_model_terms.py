@@ -9,7 +9,9 @@ from just_dna_compiler.compiler import compile_module, reverse_module, validate_
 from just_dna_compiler.compiler.subjects import module_subjects
 from just_dna_compiler.resolution import PositionalFill, resolve_positional_rows
 from just_dna_format.base import authored_field_names
+from just_dna_format.catalog_scores import effective_terms
 from just_dna_format.meta import MetaRow
+from just_dna_format.pgs import CatalogScoreTermRow
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.vrs import VRS_SPEC_VERSION, derive_vrs_allele_id
 
@@ -555,6 +557,20 @@ def test_bound_overlay_round_trip(tmp_path: Path, altered: bool) -> None:
     assert result.success, result.errors
     block = result.manifest.scoring
     entry = block.bound_models[PGS["model"]]
+    # A consumer sees the filled positions. A ref filled alone by resolution is not an
+    # authored allele pair, so omit just that cell when validating the model rows.
+    base = pl.read_parquet(out / "catalog_score_terms.parquet").select(*CatalogScoreTermRow.model_fields)
+    overrides = pl.read_parquet(out / "model_terms.parquet").select(*ModelTermRow.model_fields)
+    edits = []
+    for row in overrides.iter_rows(named=True):
+        if row["alts"] is None and "ref" not in (row["authored_ident"] or []):
+            row["ref"] = None
+        edits.append(ModelTermRow.model_validate(row))
+    replay = effective_terms(
+        [CatalogScoreTermRow.model_validate(r) for r in base.iter_rows(named=True)], edits
+    )
+    assert replay.effective_signature == entry.effective_signature
+    assert replay.redundant == entry.redundant
     assert entry.pgs_id == PGS["pgs_id"] and entry.catalog_identical is (not altered)
     assert (entry.redundant, entry.alteration) == ((0, len(terms)) if altered else (len(terms), 0))
     assert sum("authored override(s)" in w for w in result.warnings) == 1

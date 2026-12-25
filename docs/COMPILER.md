@@ -816,6 +816,11 @@ of an altered score use its effective terms. Its published calibration rows are 
 `score_references.parquet`. When any rows are withheld, `authored_score_references.parquet`
 preserves the complete authored sequence for reverse.
 
+Since 0.15 the compiler calls [`just_dna_format.catalog_scores.effective_terms`](SCHEMAS.md#replaying-a-bound-identity-score-015-rm680)
+for the terms it uses in the analytic reference, the effective signature, the redundant edit count
+and the count of shared sites. A reader can replay the two parquets with the same function and
+compare the result to `BoundScore.effective_signature` before scoring.
+
 An identity score with one stated ancestry other than `multi`, distinct loci, and a training
 frequency at every locus can carry `analytic_score_references.parquet`. Its row gives the mean
 Σ 2pw and SD √(Σ 2p(1−p)w²), assuming Hardy–Weinberg equilibrium and independent loci. Here
@@ -3236,8 +3241,8 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `score_reference_non_autosomal` | a referenced score with terms on X, Y or MT | Remove the score's reference rows, or its terms on X, Y or MT (no sex/dosage columns yet). | `catalog_scores.py:_check_scores`, `scoring.py:_check_scoring` |
 | `catalog_terms_missing` | a bound score with no catalog_score_terms.csv rows: run `enrich` | Run `just-dna-enricher enrich` (online) to fetch the score's Catalog terms. | `catalog_scores.py:_check_scores` |
 | `catalog_terms_wrong_build` | Catalog terms on another source_build than the module's | Re-fetch the Catalog terms on the module's `genome_build`. | `catalog_scores.py:_check_scores` |
-| `catalog_terms_repeated` | catalog_score_terms.csv states one term twice | Re-derive `catalog_score_terms.csv`: it states one term twice. | `pgs.py:scoring_digest`, `catalog_scores.py:_effective_terms`, `catalog_scores.py:_check_scores` (`Bound model …: …`) |
-| `score_override_unappliable` | an authored override of a Catalog score that cannot be applied | Correct the `model_terms.csv` override the message names. | `catalog_scores.py:_effective_terms`, `catalog_scores.py:_check_scores` (`Bound model …: …`) |
+| `catalog_terms_repeated` | catalog_score_terms.csv states one term twice | Re-derive `catalog_score_terms.csv`: it states one term twice. | `pgs.py:scoring_digest`, format `catalog_scores.py:_replay`, compiler `catalog_scores.py:_check_scores` (`Bound model …: …`) |
+| `score_override_unappliable` | an authored override of a Catalog score that cannot be applied | Correct the `model_terms.csv` override the message names. | format `catalog_scores.py:_replay`, compiler `catalog_scores.py:_check_scores` (`Bound model …: …`) |
 | `score_reference_mean_sd_unpaired` | a reference group with a mean and no sd, or the reverse | State both `mean` and `sd` for the reference group, or neither. | `tables.py:_reference_group_errors` |
 | `score_reference_quantiles_decreasing` | reference quantiles that decrease with the level | Correct the quantile values so they do not decrease as the level rises. | `tables.py:_reference_group_errors` |
 | `closure_spec_invalid` | `close` refused: the spec does not validate | Fix the errors listed after it, then run `close` again. | `pipeline.py:close_module` |

@@ -6,9 +6,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from fractions import Fraction
 
+from just_dna_format.catalog_scores import EffectiveTerm, _locus, effective_terms
 from just_dna_format.findings import CodedError, CodedRefusal, CodedWarning
-from just_dna_format.integrity import catalog_score_term_signature, fact_signature
-from just_dna_format.keys import KeyAllele, RowKey, key_allele, key_compared, key_rsid, key_text, row_key
+from just_dna_format.integrity import catalog_score_term_signature
+from just_dna_format.keys import RowKey, key_rsid, key_text
 from just_dna_format.manifest import BoundScore, Scoring
 from just_dna_format.meta import MetaRow
 from just_dna_format.pgs import CatalogScoreTermRow, PgsRow, scoring_digest
@@ -19,21 +20,7 @@ from just_dna_compiler.compiler.scoring import _outcome_model
 from just_dna_compiler.compiler.table_checks import _examples
 from just_dna_compiler.ladder import LadderFinding, route
 
-
-class _EffectiveTerm(BaseModel):
-    """Canonical scoring fields. An authored event can have several non-counted alleles."""
-
-    rsid: str | None
-    chrom: str | None
-    start: int | None
-    effect_allele: str
-    other_allele: str | None
-    coefficient: float
-    effect_allele_frequency: float | None
-
-
-_EFFECTIVE_FIELDS = tuple(_EffectiveTerm.model_fields)
-_Term = CatalogScoreTermRow | ModelTermRow | _EffectiveTerm
+_Term = ModelTermRow | EffectiveTerm
 
 
 class _AnalyticReference(BaseModel):
@@ -55,11 +42,6 @@ class _ScoreBuild:
     withheld: set[str] = field(default_factory=set)
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
-
-
-def _locus(term: _Term) -> RowKey:
-    fields = ("chrom", "start") if term.chrom is not None and term.start is not None else ("rsid",)
-    return row_key(term, fields)
 
 
 def _analytic(
@@ -110,119 +92,6 @@ def _analytic(
     if not math.isfinite(sd):
         return None
     return _AnalyticReference(model=model, ancestry=groups.pop(), mean=mean, sd=sd)
-
-
-def _replacement(edit: ModelTermRow, base: _EffectiveTerm | None, *, counted: KeyAllele) -> _EffectiveTerm:
-    # Resolution can fill ref alone. Only an authored allele pair states the other allele.
-    if edit.ref and edit.alts:
-        alleles = {
-            key_allele("other_allele", allele)
-            for allele in (edit.ref, *edit.alts.split(","))
-            if allele.strip()
-        }
-    elif base:
-        alleles = {
-            key_allele("other_allele", allele) for allele in (base.effect_allele, base.other_allele) if allele
-        }
-    else:
-        alleles = set()
-    others = alleles - {counted}
-    other = ",".join(sorted(others)) if (edit.alts or len(others) == 1) and others else None
-    chrom, start = edit.chrom, edit.start
-    if chrom is None or start is None:
-        chrom, start = (base.chrom, base.start) if base else (None, None)
-    rsid = edit.rsid or (base.rsid if base else None)
-    return _EffectiveTerm(
-        rsid=key_rsid(rsid) if rsid else None,
-        chrom=key_compared("chrom", chrom) if chrom else None,
-        start=start,
-        effect_allele=counted,
-        other_allele=other,
-        coefficient=edit.coefficient,
-        effect_allele_frequency=edit.effect_allele_frequency,
-    )
-
-
-def _scored(term: _EffectiveTerm) -> tuple[object, ...]:
-    """The fields a score is computed from. Redundancy is judged on these alone: a published
-    calibration describes the score, and `effect_allele_frequency` changes no score (it feeds only the
-    analytic reference), so an override that restates a Catalog term without its frequency alters
-    nothing that calibration describes and must not withhold it (D14 c)."""
-    return tuple(getattr(term, name) for name in _EFFECTIVE_FIELDS if name != "effect_allele_frequency")
-
-
-def _effective_terms(
-    base: Sequence[CatalogScoreTermRow], edits: Sequence[ModelTermRow]
-) -> tuple[dict[RowKey, dict[str, _EffectiveTerm]], int]:
-    by_place: dict[RowKey, dict[str, _EffectiveTerm]] = defaultdict(dict)
-    by_id: dict[str, set[RowKey]] = defaultdict(set)
-    needs_ids = any(len(_locus(edit)) == 1 for edit in edits)
-    for row in base:
-        place = _locus(row)
-        term = _EffectiveTerm.model_validate(
-            dict(zip(_EFFECTIVE_FIELDS, row_key(row, _EFFECTIVE_FIELDS), strict=True))
-        )
-        if term.effect_allele in by_place[place]:
-            raise CodedRefusal(
-                "catalog_terms_repeated",
-                f"repeated locus {place} with effect allele {term.effect_allele} in catalog_score_terms.csv",
-            )
-        by_place[place][term.effect_allele] = term
-        if needs_ids and term.rsid is not None:
-            by_id[term.rsid].add(place)
-    # Match every edit to the pristine base before applying any: deleting one allele
-    # must not change which term a later override can address at the same site.
-    replacements: dict[tuple[RowKey, str], _EffectiveTerm | None] = {}
-    redundant = 0
-    for edit in edits:
-        if edit.covariate is not None or edit.phenotype is not None:
-            raise CodedRefusal(
-                "score_override_unappliable", "an identity score takes only locus terms with no phenotype"
-            )
-        place = _locus(edit)
-        if len(place) == 1 and edit.rsid is not None:
-            matches = by_id.get(key_rsid(edit.rsid), set())
-            if len(matches) > 1:
-                raise CodedRefusal(
-                    "score_override_unappliable",
-                    f"unplaced rsID {edit.rsid} matches {len(matches)} Catalog loci",
-                )
-            if matches:
-                place = next(iter(matches))
-        if edit.effect_allele is None:
-            raise CodedRefusal(
-                "score_override_unappliable",
-                "a locus term requires effect_allele to say which allele is counted",
-            )
-        counted = key_allele("effect_allele", edit.effect_allele)
-        alleles = by_place[place]
-        if len(alleles) > 1 and counted not in alleles:
-            site = ":".join(map(str, place))
-            raise CodedRefusal(
-                "score_override_unappliable",
-                f"override effect allele {counted} cannot match: "
-                f"{site} has {len(alleles)} base effect alleles: {_examples(sorted(alleles))}",
-            )
-        allele = next(iter(alleles)) if len(alleles) == 1 else counted
-        target = (place, allele)
-        if target in replacements:
-            raise CodedRefusal(
-                "score_override_unappliable",
-                f"repeated locus {place} for effect allele {target[1]} in authored overrides",
-            )
-        original = alleles.get(allele)
-        if edit.coefficient == 0:
-            replacements[target] = None
-            redundant += int(original is None)
-        else:
-            term = _replacement(edit, original, counted=counted)
-            redundant += int(original is not None and _scored(original) == _scored(term))
-            replacements[target] = term
-    for (place, allele), replacement in replacements.items():
-        by_place[place].pop(allele, None)
-        if replacement is not None:
-            by_place[place][replacement.effect_allele] = replacement
-    return by_place, redundant
 
 
 def _digest_findings(binding: PgsRow, digest: str, strict: bool) -> tuple[list[str], list[str]]:
@@ -311,14 +180,15 @@ def _check_scores(
                 continue
             try:
                 digest = scoring_digest(rows)
-                by_site, redundant = _effective_terms(rows, edits)
+                replay = effective_terms(base_rows=rows, override_rows=edits)
             except CodedRefusal as exc:
                 result.errors.append(exc.error.restated(f"{label}: {exc}"))
                 continue
             errors, warnings = _digest_findings(binding, digest, strict)
             result.errors.extend(errors)
             result.warnings.extend(warnings)
-            effective = [term for alleles in by_site.values() for term in alleles.values()]
+            effective = replay.terms
+            redundant = replay.redundant
             alteration = len(edits) - redundant
             summaries[model] = BoundScore(
                 pgs_id=binding.pgs_id,
@@ -326,7 +196,7 @@ def _check_scores(
                 redundant=redundant,
                 alteration=alteration,
                 scoring_digest=digest,
-                effective_signature=fact_signature(effective, _EFFECTIVE_FIELDS),
+                effective_signature=replay.effective_signature,
             )
             if edits:
                 result.warnings.append(
@@ -350,7 +220,7 @@ def _check_scores(
                         f"{label}: sex and X dosage coding have no reference columns yet.",
                     )
                 )
-            shared_sites = sum(len(alleles) > 1 for alleles in by_site.values())
+            shared_sites = replay.shared_sites
             if shared_sites:
                 result.warnings.append(
                     CodedWarning(
