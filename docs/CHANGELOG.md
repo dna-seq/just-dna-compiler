@@ -61,7 +61,8 @@ The flag itself is unchanged.
 `just_dna_format.catalog_scores.effective_terms(base_rows, override_rows)` returns the terms a bound
 identity model sums and their `effective_signature`. A reader can check that signature against the
 manifest before scoring. The compiler uses the same result for its signature, redundancy counts
-and analytic reference. The Catalog base and authored overrides still travel separately.
+and analytic reference. The Catalog base and authored overrides still travel separately. `term_locus` is
+the key an override addresses a term by, public so the compiler can share it.
 
 ## 2026-12-25 — RM699: animal modules ask again when a recorded answer belongs to another build (a minor, for 0.15)
 

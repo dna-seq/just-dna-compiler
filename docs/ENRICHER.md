@@ -2849,6 +2849,8 @@ as the bytes on the server.
 Only a 206 whose `Content-Range` runs from N to the end and agrees with the known size and validators
 continues the same file and SHA-256. A 200 replaces the partial body and starts a fresh hash. An unusable
 2xx response to a range request or a 416 (range unsatisfiable) gets one plain GET in that attempt.
+A 206 answering a request for the whole file is a transport fault (`unsolicited partial response`): it is
+retried like a broken connection and then raised as the lane's outage type, never written as a short file.
 Other HTTP errors still reach the caller immediately. Giving up removes the partial file, so a later build starts from scratch.
 
 **Two refusals a payload-less directory earns (2026-09-09).** `resolve()` answering `None` means the
