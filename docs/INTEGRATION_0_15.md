@@ -27,7 +27,6 @@ The table is checked against the closed vocabularies of 0.14.0 (the `v0.14.0` ta
 | `VALID_VERIFICATION_SKIPS` (field binding `verification_skip`, RM689) | `no_credential` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM707) | `resolution_off_primary` |
 | `VALID_VERIFICATION_SKIPS` (field binding `verification_skip`, RM711) | `no_client` |
-
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM716) | `haplotype_multiple_bases` |
 
 A 0.14 reader rejects `haplotype_multiple_bases` in `compilation.warnings_summary` (RM716).
