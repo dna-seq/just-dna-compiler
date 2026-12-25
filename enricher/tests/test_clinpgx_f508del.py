@@ -584,6 +584,41 @@ def test_deletion_miss_cannot_take_a_neighbours_level(spec: Path, records: pl.Da
     assert result.unmatched == [f"{_RSID} + {cited['drugs']}"]
 
 
+@pytest.mark.parametrize(
+    ("published", "authored"),
+    [
+        ("CTT/CTT", "CTC/TTT"),  # same bases across different alleles
+        ("CTT/CTT", "CTT/TCT"),  # same bases within a different allele
+        ("CTT/CTT", "CT/TCTT"),  # identical concatenation, different boundary
+        ("CTTCTT", "CTT/CTT"),
+        ("CTTCTT", "CTTCTT"),
+        ("CTT//CTT", "CTT/CTT"),
+        ("CTTCTT", ""),  # an unreadable source call cannot match a missing cell
+    ],
+)
+def test_direct_genotype_misses(spec: Path, records: pl.DataFrame, published: str, authored: str) -> None:
+    # Isolate direct matching from the cited deletion fallback. Exercise the id,
+    # category and bare triple separately, with the right level to expose silent hits.
+    siblings = records.filter(pl.col("genotype") == "CTT/CTT").head(3)
+    _snapshot(spec, siblings.with_columns(genotype=pl.lit(published)))
+    cited, category, bare = siblings.iter_rows(named=True)
+    (spec / "pharm_variants.csv").write_text(
+        "rsid,drug,genotype,annotation_id,phenotype_category,evidence_level,conclusion\n"
+        f"{_RSID},{cited['drugs']},{authored},{cited['annotation_id']},,{cited['evidence_level']},cited\n"
+        f"{_RSID},{category['drugs']},{authored},,efficacy,{category['evidence_level']},category\n"
+        f"{_RSID},{bare['drugs']},{authored},,,{bare['evidence_level']},bare\n",
+        encoding="utf-8",
+    )
+    result = _check(spec, "strict")
+    assert result.unmatched == [f"{_RSID} + {r['drugs']}" for r in (cited, category, bare)]
+    assert not result.conflicts and not result.withheld
+    for kind, rows in (("cited", [cited]), ("uncited", [category, bare])):
+        assert any(
+            f"{len(rows)} {kind} authored annotation(s) have no matching genotype" in warning
+            for warning in result.warnings
+        )
+
+
 def test_mixed_misses_only_reassure_the_uncited_row(spec: Path, records: pl.DataFrame) -> None:
     siblings = records.filter(pl.col("genotype") == "CTT/CTT")
     _snapshot(spec, siblings)

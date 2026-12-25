@@ -584,7 +584,9 @@ def build_meta(
                     )
                 )
                 reference = row.link == "multinomial_logit" and row.versus is None
-                if not row_matches and not reference:
+                # A refused row may be the one the selector names, as in the arm below (RM565).
+                partly_read = f"{member.table}.csv" in not_fully_read
+                if not row_matches and not reference and not partly_read:
                     warnings.append(
                         CodedWarning(
                             "meta_selector_matches_nothing", _matches_nothing(index, text, member.table)

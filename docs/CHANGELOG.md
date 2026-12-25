@@ -331,6 +331,67 @@ warning `breed_on_human_module` in both modes; an unknown build with no species 
 manifest carrying that code, and a `studies.csv` stating `breed`.** Upgrade format first. Built on a branch off 0.14,
 placed in 0.15 by D39.
 
+## 2026-12-26 — S280: the GWAS Catalog builder no longer warns under polars 1.x (a patch, for the next one)
+
+`gwas_catalog_build._ancestry` passes `empty_as_null=True` to its `explode`, as `_associations` already did, so a
+build on polars 1.x no longer prints polars' `empty_as_null` DeprecationWarning (just-module-creator's report, S280).
+No output moves: a category cell that splits into no group gives its study none under either polars default, and a
+test pins that.
+
+## 2026-12-25 — `v0.14.2`: format, compiler, enricher 0.14.2 (a patch, on `main`)
+
+**Cut on 2026-12-25** on `cut/0.14.2` off `main`, merged at `00ebe0a9`, **published** to PyPI on 2026-12-25 (the lead,
+under D3), tag `v0.14.2`; the six files' SHA-256 match PyPI's. Five items since 0.14.1: RM643, RM712 and RM720 correct the
+enricher's placement key, ClinPGx genotype match and `mitomap miss` wording; RM644 types the Atlas client from generated
+stubs; RM681 (S265) adds two reference examples for score readers, with the compiler fix one of them found. Format
+moves only because the release record it carries gained this release's entry.
+
+- **Versions and floors (one number per cut):** format 0.14.2, compiler 0.14.2, enricher 0.14.2; floors compiler `just-dna-format>=0.14.2`, enricher `just-dna-format>=0.14.2`, enricher `just-dna-compiler>=0.14.2`, enricher `just-dna-compiler[compat]>=0.14.2`. Third-party floors and PyPI's latest at the cut: no third-party floor moved. PyPI's latest at the cut is 0.14.1 for all three.
+- **Old-reader breaks:** none. No closed vocabulary gained a member and no public name is new.
+- **The release record** (`RELEASE_RECORDS["0.14.2"]`): a measured zero, 28 reference modules compiled under 0.14.1 and
+  0.14.2, no axis moved in any. RM681's withholding acts only where `compile` already refuses.
+- **The derivation record** (`DERIVATION_RECORDS["0.14.2"]`): one correction, `resolution.csv` (RM643), so
+  `needs_rederive("0.14.1", "0.14.2", "resolution.csv")` is `True` and every other table `False`.
+- **Known issues:** INTEGRATION_0_14 § 4 stands; none is fixed here.
+- **Residuals:** RM725 (RM712's: a single multi-base haploid allele left unmatched) and RM726 (RM644's: the
+  local service-stub generator). RM681's defect was fixed in its landing.
+- **Gates at the cut:** the full suite on the cut branch at 261972e3 (14653 passed, 175 skipped; the two tests
+  reading this then-unfilled line deselected as known red, and green on the commit that fills it); the release sweep's
+  gate; ruff, ruff format, mypy, the key type gate and the strict docs build green.
+
+## 2026-12-25 — RM681: readers can test a bound score override and a score distribution (a patch, for 0.14.2)
+
+Two [reference examples](REFERENCE_EXAMPLES.md#15-a-published-prediction-model) compile offline.
+`metaprs_cad_override` replaces one PGS002262 coefficient and sets `catalog_identical` to false.
+`rs334_dosage` supplies a mean, SD and quantiles in `score_references.parquet`. Consumers can
+pin the spec directories and compiler to the same release and compile them in their tests.
+The second example found a defect, fixed here: when a `model_terms.csv` row is refused, `validate`
+no longer also warns that a `meta.csv` selector naming its model matches nothing.
+
+## 2026-12-25 — RM644: mypy checks the Atlas client against the pinned RPCs (a patch, for 0.14.2)
+
+`atlas generate` and the wheel build now generate type stubs alongside the Python bindings.
+A renamed response field or a request sent to the wrong RPC now fails the type check. The
+client no longer keeps its own copy of the message definitions or checks for bindings at each
+call. The `[atlas]` extra and the requests sent on the wire are unchanged.
+
+## 2026-12-25 — RM643: placement verdicts distinguish missing cells from stated values (a patch, for 0.14.2)
+
+After the hosting filter, the enricher used to look up a missing position as VCF position zero
+and a missing chromosome or allele as the text `None`. Either could pick up another locus's
+verdict. The lookup now keeps missing cells empty and folds chromosome aliases and allele case.
+A second spelling of a disputed locus can no longer escape withholding. Only the internal key
+changes. The columns of `resolution.csv` stay the same.
+
+## 2026-12-25 — RM712: ClinPGx compares whole alleles when checking evidence levels (a patch, for 0.14.2)
+
+The direct genotype check used to sort every base together. That let `CTC/TTT` take the level
+published for `CTT/CTT` without a warning. The check now sorts the two alleles intact. ClinPGx's
+`CT` still matches `C/T`. Longer concatenations give no direct match and the existing warning
+counts unanswered rows, including the single `CCCCCCC` allele at MT-RNR1 `rs1556422499`.
+Rerun `clinpgx check` to refresh an earlier comparison. The authored
+table and the separate fallback for cited deletions are unchanged.
+
 ## 2026-12-25 — RM720: `mitomap miss` explains rated indel misses after left-alignment (a patch, for 0.14.2)
 
 Since 0.7.3 the join has left-aligned indels from both MITOMAP and ClinVar against rCRS.

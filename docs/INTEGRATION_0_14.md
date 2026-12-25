@@ -1,6 +1,6 @@
 # Integrating 0.14 — what changed against the 0.13 surfaces
 
-**Published** to PyPI on 2026-12-25: all three packages published as 0.14.0, tag `v0.14.0` on 55c22f85. The first patch was published as 0.14.1 on 2026-12-25 (tag `v0.14.1` on e3c083e9) and is at the end of § 1.
+**Published** to PyPI on 2026-12-25: all three packages published as 0.14.0, tag `v0.14.0` on 55c22f85. The first patch was published as 0.14.1 on 2026-12-25 (tag `v0.14.1` on e3c083e9) and is at the end of § 1, followed by 0.14.2, the second patch, published on 2026-12-25 (tag `v0.14.2` on 00ebe0a9).
 **Complete for the release** (the 0.14.0 cut, 2026-12-25). It was opened with the `0.14` branch
 (2026-12-23), which was cut from `0.13` before 0.13's own cut and took 0.13 in as it moved (DECISIONS D28), and grew as
 each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was the early page
@@ -479,6 +479,42 @@ axis, so for a 0.14.0 stamp `needs_recompile(stamp, "0.14.1")` reports nothing m
 moved axes, as before. `DERIVATION_RECORDS["0.14.1"]` corrects no
 derivation, so `needs_rederive("0.14.0", "0.14.1", table)` is `False` for every table. § 4's known issues stand; RM700
 was added there after 0.14.0 was published and is not fixed by this patch.
+
+### 0.14.2, the second patch (2026-12-25)
+
+Cut on 2026-12-25 on `main`, published to PyPI on 2026-12-25, tag `v0.14.2`.
+
+All three packages move to 0.14.2. Format moves only because its release record gained this release's entry. No
+closed member is new and no public name is added, so no reader breaks. What a consumer may see:
+
+- **RM643, enricher:** the placement check behind `resolution.csv` no longer keys a missing position as VCF position
+  0, or a missing chromosome or allele as the text `None`, so such a row can no longer take another locus's witness
+  verdict. The key now also folds chromosome aliases and allele case, so a second spelling of a disputed locus is
+  withheld like the first. The columns are unchanged. `DERIVATION_RECORDS["0.14.2"]` records this as a correction, so
+  `needs_rederive("0.14.1", "0.14.2", "resolution.csv")` is `True`.
+- **RM712, enricher:** `clinpgx check` compares the two alleles of a genotype whole, so `CTC/TTT` no longer takes the
+  level published for `CTT/CTT`. ClinPGx's two-base `CT` still matches `C/T`. A longer concatenation, such as the
+  single `CCCCCCC` allele at MT-RNR1 `rs1556422499`, gives no direct match and is counted by the existing warning
+  (RM725 tracks that allele). Re-run `clinpgx check` to refresh a recorded comparison; the authored tables are
+  unchanged.
+- **RM720, enricher:** the `mitomap miss` warning on a rated indel miss says both sides are left-aligned against rCRS
+  and that the miss is either absent from the ClinVar snapshot or a spelling left-alignment cannot reconcile. A
+  `mitomap draft` note is qualified the same way for a lane built by 0.7.3 or later. A consumer grepping the old
+  sentence ("neither side is left-aligned here") must change it.
+- **RM644, enricher:** `atlas generate` and the wheel build write type stubs beside the Atlas bindings, and strict mypy
+  now checks the generated package. A checkout that still holds bindings generated before 0.14.2 must run
+  `just-dna-enricher atlas generate` again before type checking; a wheel user needs nothing. The `[atlas]` extra and
+  the requests on the wire are unchanged. The local service-stub generator it adds is RM726.
+- **RM681 (S265), reference examples and compiler:** two new examples, `reference_examples/metaprs_cad_override` (a
+  bound PGS002262 with one replaced coefficient, so `catalog_identical` is false while the Catalog `scoring_digest`
+  holds) and `reference_examples/rs334_dosage` (`score_references.parquet` with a mean, SD and two quantiles from
+  recorded gnomAD v4.1 counts). A consumer compiles them from the `v0.14.2` tag with the matching compiler; no release
+  asset carries them. The compiler's `validate` no longer also warns `meta_selector_matches_nothing` for a `meta.csv`
+  selector over `model_terms.csv` when a row of that table was refused.
+
+`RELEASE_RECORDS["0.14.2"]` is a measured zero: 28 reference modules compiled under 0.14.1 and 0.14.2 moved on no
+axis, so `needs_recompile(stamp, "0.14.2")` reports nothing moved. § 4's known issues stand; none is fixed by this
+patch.
 
 ## 2. Per-consumer check / change lists
 

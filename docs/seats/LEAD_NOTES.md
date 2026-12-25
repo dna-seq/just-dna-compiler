@@ -1,35 +1,46 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 21:22 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 21:30 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-25 ~20:18 UTC: unattended (the person away since ~05:00 UTC).** Scratchpad of this session:
-`/tmp/claude-1000/s/922640753850/scratchpad` (items/, launch.sh, out/rmN, msgNNN.txt, handoff.md; the flaky batch
-also in `.worktrees/015/data/interim/flaky-batch-015.txt`). **The handoff there says which wave-4 build is ready.**
+**Update 2026-12-25 ~23:00 UTC (usage limit hit mid-cut):** RM644 (f1965c67) and RM681 (b4c70852, with the lead's
+`meta.py` selector fix) landed and pushed to main; RM726 filed (RM644's residual). **0.14.2 cut** in
+`.worktrees/cut-0.14.2` (locked), branch `cut/0.14.2`, commits c2139c88 + 261972e3: versions all three 0.14.2,
+measured-zero release record (28/28, `data/interim/sweep-0.14.2/`), DERIVATION_RECORDS resolution.csv (RM643),
+INTEGRATION_0_14 § 1 0.14.2 section (coverage 49/49), five items to history. **Acceptance running** (started ~22:58 UTC,
+log `.worktrees/cut-0.14.2/data/interim/accept.out`, known red: the two test_cut_release tests reading the unfilled
+gates line). Next: read acceptance; run lint/format/mypy/strict docs by hand if it stops red; fill the CHANGELOG gates
+line; merge cut into main; dists + `publish.sh gates` at the merge; CI; publish (D3); tag; GH release; merge main into 0.15.
+The main checkout's venv lacks the `pypdf` extra (mypy import-not-found there only); its Atlas bindings were regenerated.
+
+
+**State at 2026-12-25 ~21:30 UTC: unattended (the person away since ~05:00 UTC).** Scratchpads: builds and items in
+`/tmp/claude-1000/s/922640753850/scratchpad` (items/ and items142/, launch.sh, launch142.sh, out/rmN, out142/rmN,
+msgNNN.txt); `after-land.sh` (guards + tests on 015, now with the retry roster and split-table tests) in
+`/tmp/claude-1000/s/751087056363/scratchpad`. The handoff of 21:30 UTC adds only what this lacks.
 
 1. **0.14.1: published and closed.**
-2. **0.15** (origin/0.15 56243f7d, main merged in at 20:05 UTC): waves 1 to 4 whole; **wave 5 landed: RM719, RM285,
-   RM718, RM714, RM713, RM715, RM716, RM711** (lead fixes in the landings: RM714's monthly `YYYY-MM` listing pattern,
-   RM713's two residuals, RM711's `ClientAbsence` made public, RM715/RM719/RM711 INTEGRATION rows, RM285's five stale
-   texts; RM720 filed for its sixth). **RM717 landed (c9a592d7, 20:45 UTC; INTEGRATION's three split tables rejoined, 026b4f95; land-build now refuses a split table, c4fd29fa, which also fixed
-   ten in the published INTEGRATION_0_14; 0.15 gets it with the next merge of main). Building: RM721** (CPIC terms by table, on
-   the desk default; desk #1325 due 2026-12-28; ETA 2026-12-27 sent to the pm, 655093085). mypy fixed 9661aeb5 (**a lead-built fix runs mypy too**).
-   **INTEGRATION_0_15 coverage done** (56243f7d, 35 of 35); re-run `cut-release.py coverage 0.15.0` after RM717/RM721.
-   Then a flaky batch (D40) and a full suite. **At the cut:** rebuild `mitomap`
-   with the enricher stating 0.15.0, publish on the pm's standing yes (655082240: mitomap_2026-12-03+2026-11-03,
-   5 files, only `builder_version`/`built_at` may differ from the 19:16 UTC build in lanes-1225); move **RM282, RM309,
-   RM709** (canceled) to history. The cut waits on D24.
-   **ETAs (655045421):** 0.15's last item 2026-12-27; 0.14.2 (RM681, RM712, RM643, RM644, RM720) 2026-12-27.
-   **0.14.2: RM720 landed on main (d067a86b, its draft-note residual built in the landing). Building: RM712, RM643
-   (from 20:22 UTC), RM681, RM644 (from 21:20 UTC)** (`.worktrees/0142-rmN` off origin/main, scratchpad
-   `launch142.sh N...`, items142/, out142/rmN; launch log launch142.log). The pm (655093605): INTEGRATION_0_15 due when RM717 and RM721 merged.
-   Landing: read the report and diff against the entry, targeted tests + guards at nice 18 `-n 4`
-   (`/tmp/claude-1000/s/751087056363/scratchpad/after-land.sh LOG TESTS...` runs guards+tests on 015), then
-   `land-build.sh WT .worktrees/015 MSGFILE PATHS...` (new files `git add -N`), push 0.15. A keep-both merge can split a
-   table with a blank line: read INTEGRATION's tables after each landing. Prepare one at a time (git's config lock).
-3. **Lane rebuilds, D41**: **published 2026-12-25** on the pm's yes (655042987): civic_01-Dec-2026, clinvar_gkm_2026-12-20,
+2. **0.15** (origin/0.15 11806eca): **every planned item has merged** (wave 5, then RM717 c9a592d7 and RM721 76307ab8 with
+   the lead's landing fixes, see RM721's Residuals line). INTEGRATION_0_15 complete (37 of 37 by `cut-release.py
+   coverage 0.15.0`); told the pm and correspondence (655108344) so the preview can go. 0.15 had a red guard since wave 5
+   (retry roster, 2eec83af) and a format red (11806eca), both fixed. **Next: the flaky batch (D40,
+   `.worktrees/015/data/interim/flaky-batch-015.txt`), then the full acceptance** (`sh .claude/codex-build.sh accept 015`,
+   detached; it stops at the first red: run lint, format, keytypes, mypy and the strict docs build by hand after one).
+   Then the review rounds (RELEASE_CYCLE § Minors). **At the cut:** rebuild `mitomap` with the enricher stating 0.15.0 and
+   publish on the pm's standing yes (655082240: mitomap_2026-12-03+2026-11-03, 5 files, only `builder_version`/`built_at`
+   may differ from the 19:16 UTC build in lanes-1225); RM724 (the `cpic` card) on the pm's sign-off; move **RM282, RM309,
+   RM709** (canceled) to history. The cut waits on D24. New items for the pm to place: RM723, RM724 (RM721's), RM725 (RM712's).
+3. **0.14.2** (ETA 2026-12-27; main 6a2ab08b): **RM720 (d067a86b), RM712 (621c23ff), RM643 (6a2ab08b) landed on main.
+   RM681 and RM644 builds ended** (exit 0, `.worktrees/0142-rm681`, `0142-rm644`, reports in out142/): read, land, then
+   cut 0.14.2 by "How a patch is cut" (a D3 publish; prep `--packages` all three when the release record changes).
+   **RM644 touched `pyproject.toml`** (protoc pyi generation?): read that hunk first, and `uv lock` if a dependency moved.
+   **RM681 adds two reference examples**: the whole compiler suite before its commit (a habit below).
+   Landing: read the report and diff against the entry, targeted tests + guards at nice 18 `-n 4`, then
+   `land-build.sh WT . MSGFILE PATHS...` for main (new files `git add -N`); it now exits 3 on a split INTEGRATION table.
+   After 0.14.2 merges to main, merge main into 0.15.
+3b. **Lane rebuilds, D41**: **published 2026-12-25** on the pm's yes (655042987): civic_01-Dec-2026, clinvar_gkm_2026-12-20,
    strchive_v2.31.0, and **clinvar_2026-12-21 at ~18:40 UTC** (citations rebuilt from the weekly VCV XML 2026-12-20,
    unanswered 1,094; 27 files; hub release.json checked; figures to the pm, 655068081). **mitomap_miss is unpublished**
    (the pm, 655082240: nothing to sign), so D41 does not cover its first upload: the person's, never this seat's. **`setsid` forks: `$!` is not the
@@ -97,6 +108,9 @@ PyPI's JSON; announce; merge main into the minor. 0.12.3 took about 1 h 40 from 
 - Done 2026-12-16 (#831, #845, #705): `.claude/file-item.py` (files an `RMn` whole), `codex-build.sh accept` detached with `accept-wait` and `probe`,
   `.claude/compare-builds.py` (what a change moves in every example's manifest and parquets).
 - #489 and #629 withdrawn 2026-12-19 as habits (D327 hand run), below. #711 is theirs.
+- **Habit (2026-12-25):** chain an edit script and its commit with `&&`, never a newline: an assertion that failed
+  left 80327d92 committed with the wrong message. And the landing guards include `test_gated_snapshots.py` (the
+  retry roster went red unseen through wave 5).
 - **Habit (2026-12-25):** never read the load average (`uptime`): the forge gate refuses it (D255), the desktop alone holds 34; pace by `free -g` and swap.
 - **Habit (2026-12-25):** a lead-built fix runs the preamble's guard tests too (the roster count went red after 099b74a7).
 - **Habit (2026-12-25):** before a merge commit in the shared checkout, compare `git diff --cached --name-only` with the

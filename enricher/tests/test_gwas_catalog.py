@@ -873,3 +873,21 @@ def test_the_live_api_answers_the_fixture_rows_alike() -> None:
     recorded = next(a for a in _asset("api_associations.json") if a["association_id"] == _MERGED)
     assert live[_MERGED]["snp_effect_allele"] == recorded["snp_effect_allele"]
     assert live[_MERGED]["_links"]["snp"] == recorded["_links"]["snp"]
+
+
+def test_ancestry_drops_a_cell_with_no_group_under_either_polars_default(tmp_path: Path) -> None:
+    """S280: `_ancestry` states `empty_as_null` rather than leaning on polars 1.x's default, which 2.x flips.
+
+    A category cell that splits into no group (`" , "`) gives its study no ancestral group, and the study with real
+    groups keeps both, in sorted order; the same answer under either default, now pinned by the explicit argument.
+    """
+    studies = tmp_path / "studies.tsv"
+    studies.write_text(
+        "STUDY ACCESSION\tBROAD ANCESTRAL CATEGORY\nGCST1\tEuropean, East Asian\nGCST2\t , \nGCST3\t\n",
+        encoding="utf-8",
+    )
+    groups = {
+        row["STUDY ACCESSION"]: row[gwas_catalog_build.ANCESTRAL_GROUPS_COLUMN]
+        for row in gwas_catalog_build._ancestry(studies).collect().to_dicts()
+    }
+    assert groups == {"GCST1": ["East Asian", "European"]}

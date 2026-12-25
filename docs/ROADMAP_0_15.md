@@ -8,7 +8,7 @@ open blocks; 0.14's shipped items are in [ROADMAP_HISTORY.md](ROADMAP_HISTORY.md
 
 | Minor | Theme | Items |
 |---|---|---|
-| **0.15** (the odd minor after 0.14) | fixes and decided work; it cuts only once the three consumers have integrated 0.14 (D24) | Placed in 0.15 as RM_TOC records each, at the cut: RM675, RM680, RM682, RM686, RM687 and RM688 (their 0.15 builds read by the pm 2026-12-25), RM689, RM690 to RM693 (D39), RM710 (the pm, 2026-12-25); the 0.14 review round's fifteen classes, RM695 to RM709, each a minor sized by the pm 2026-12-25 (the round's placements are in [history/ROADMAP_0_14.md](history/ROADMAP_0_14.md)), among them RM706: a human-only pass refuses a module on an animal build that states no species, replacing 0.14's warning; RM711 and RM713, residuals of RM689 and RM691, RM714, the ClinVar rebuild, RM715, RM702's residual, and RM716 and RM717, just-dna-lite's two findings on the diplotype ambiguity list, RM285, MITOMAP's `VUS*`, and RM718 and RM719, residuals of RM692 and RM710 (the pm, 2026-12-25), and RM721 (CPIC's terms, RM282's survey). RM709 is canceled: its build showed the rule it called unreachable can hold |
+| **0.15** (the odd minor after 0.14) | fixes and decided work; it cuts only once the three consumers have integrated 0.14 (D24) | Placed in 0.15 as RM_TOC records each, at the cut: RM675, RM680, RM682, RM686, RM687 and RM688 (their 0.15 builds read by the pm 2026-12-25), RM689, RM690 to RM693 (D39), RM710 (the pm, 2026-12-25); the 0.14 review round's fifteen classes, RM695 to RM709, each a minor sized by the pm 2026-12-25 (the round's placements are in [history/ROADMAP_0_14.md](history/ROADMAP_0_14.md)), among them RM706: a human-only pass refuses a module on an animal build that states no species, replacing 0.14's warning; RM711 and RM713, residuals of RM689 and RM691, RM714, the ClinVar rebuild, RM715, RM702's residual, and RM716 and RM717, just-dna-lite's two findings on the diplotype ambiguity list, RM285, MITOMAP's `VUS*`, and RM718 and RM719, residuals of RM692 and RM710 (the pm, 2026-12-25), RM721 (CPIC's terms, RM282's survey), and its residuals RM723 (four examples re-drafted) and RM724 (the published `cpic` card); RM727 and RM728, just-dna-registry's two findings on the preview (S279). RM709 is canceled: its build showed the rule it called unreachable can hold |
 | **0.16** (the even minor after 0.15) | features | RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 (only by wrapping sources others publish, D38) |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
@@ -37,10 +37,11 @@ Dates are estimates, never commitments. The lead gave its own on 2026-12-25; the
 | What | Lands by | Who | Waits on |
 |---|---|---|---|
 | 0.14.2 on PyPI: RM681, RM712, RM720, RM643, RM644 | 2026-12-27 | lead | nothing |
-| 0.15's last item merged; all but RM717 and RM721 are in, by the lead's count (2026-12-25) | 2026-12-27 | lead | nothing |
+| 0.15's last planned item merged, and the consumers' preview sent (11806eca) | done 2026-12-25 | lead, correspondence | |
 | 0.15 published | after the row above, its full suite and its review | lead | just-module-creator and just-dna-lite moving to 0.14 (D24); just-dna-registry has |
 | 0.16: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 | after 0.15 is published | lead builds, pm scopes | 0.15 |
-| RM721: CPIC's terms corrected, table by table | 2026-12-27 | lead | the maintainer's desk answer, or its default, for which tables open |
+| RM727, RM728 (the pm's estimate), then RM723 and RM724's card text (the lead's date) | 2026-12-28 | lead | nothing; RM723 goes last, in case the maintainer opens other CPIC tables |
+| RM725 and RM726, the patch after 0.14.2 | 2026-12-30 | lead | 0.14.2 |
 | RM317 to RM319, RM433, RM56, RM65, RM66 | no date | pm | the PacBio samples, reported in hand by the maintainer |
 | the 1.0 items ([ROADMAP_1_0.md](ROADMAP_1_0.md)) | no date | pm | the maintainer calling a major |
 

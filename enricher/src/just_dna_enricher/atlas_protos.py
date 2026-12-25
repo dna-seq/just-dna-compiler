@@ -33,6 +33,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -170,6 +171,50 @@ def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _type_bindings(staged: Path, descriptors: bytes) -> None:
+    """Bind grpc-stubs' generic callables to protoc's request and response types (RM644).
+
+    The Python gRPC plugin assigns the methods inside an untyped constructor. Read their
+    signatures from the same compilation as the messages, without importing a generated module
+    (which could still be cached from the last build). The pinned RPCs use top-level messages.
+    """
+    if _descriptor_set is None:  # pragma: no cover - grpcio-tools itself requires protobuf
+        raise ImportError("Generating Atlas service stubs requires protobuf")
+    files = _descriptor_set.FromString(descriptors).file
+    messages = {
+        f".{source.package}.{message.name}": f"{Path(source.name).stem}_pb2.{message.name}"
+        for source in files
+        for message in source.message_type
+    }
+    for source in files:
+        path = Path(source.name)
+        # protoc accepts field dictionaries alongside nested messages but emits a bare
+        # Mapping for them. Supply its key and value types so strict mypy checks the stubs too.
+        stub = staged / f"{path.stem}_pb2.pyi"
+        stub.write_text(stub.read_text().replace("_Mapping]", "_Mapping[str, object]]"))
+
+        lines = [f"# Generated from {path.name} by atlas_protos.generate."]
+        if source.service:
+            package = ".".join(path.parent.parts)
+            lines.append("import grpc")
+            lines.extend(f"from {package} import {Path(file.name).stem}_pb2" for file in files)
+        for service in source.service:
+            lines.extend(
+                [
+                    "",
+                    f"class {service.name}Stub:",
+                    "    def __init__(self, channel: grpc.Channel) -> None: ...",
+                ]
+            )
+            for method in service.method:
+                request = messages[method.input_type]
+                response = messages[method.output_type]
+                send = "Stream" if method.client_streaming else "Unary"
+                receive = "Stream" if method.server_streaming else "Unary"
+                lines.append(f"    {method.name}: grpc.{send}{receive}MultiCallable[{request}, {response}]")
+        (staged / f"{path.stem}_pb2_grpc.pyi").write_text("\n".join(lines) + "\n")
+
+
 def generate(
     out_dir: Path | None = None,
     *,
@@ -205,24 +250,30 @@ def generate(
         (staged / name).write_text(rewritten)
 
     try:
-        subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "grpc_tools.protoc",
-                f"-I{root}",
-                f"--python_out={root}",
-                f"--grpc_python_out={root}",
-                *(f"{staged_prefix}{name}" for name in PROTOS),
-            ],
-            check=True,
-        )
+        with tempfile.TemporaryDirectory() as tmp:
+            descriptor_path = Path(tmp) / "atlas.pb"
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "grpc_tools.protoc",
+                    f"-I{root}",
+                    f"--python_out={root}",
+                    f"--pyi_out={root}",
+                    f"--descriptor_set_out={descriptor_path}",
+                    f"--grpc_python_out={root}",
+                    *(f"{staged_prefix}{name}" for name in PROTOS),
+                ],
+                check=True,
+            )
+            descriptors = descriptor_path.read_bytes()
     except FileNotFoundError as exc:  # pragma: no cover - grpcio-tools absent
         raise ProtoFetchError(
             "grpcio-tools is not installed. It is build-time only and lives in the [dev] group: "
             "`uv sync` from a checkout, or `pip install grpcio-tools`."
         ) from exc
 
+    _type_bindings(staged, descriptors)
     for package in (out, staged):
         (package / "__init__.py").touch()
     # The channel reads this at connect time, so it sits where the runtime looks rather than where
@@ -230,10 +281,6 @@ def generate(
     shutil.copyfile(sources / SERVICE_CONFIG_NAME, out / SERVICE_CONFIG_NAME)
     shutil.copyfile(sources / LICENSE_NAME, out / LICENSE_NAME)
     return out
-
-
-if __name__ == "__main__":
-    print(f"bindings written to {generate()}")
 
 
 #: The generated module every Atlas caller ultimately needs. Named once here so the two absences
@@ -262,6 +309,18 @@ except ImportError:  # pragma: no cover - no protobuf at all: the gencode check 
     _ProtobufVersionError = _MissingVersionError
 
 ATLAS_IMPORT_FAILURES: tuple[type[Exception], ...] = (ImportError, RuntimeError, _ProtobufVersionError)
+
+try:
+    from google.protobuf.descriptor_pb2 import FileDescriptorSet as _FileDescriptorSet
+
+    _descriptor_set: type[_FileDescriptorSet] | None = _FileDescriptorSet
+except ATLAS_IMPORT_FAILURES:  # descriptor_pb2 itself checks the runtime version at import.
+    _descriptor_set = None
+
+
+if __name__ == "__main__":
+    print(f"bindings written to {generate()}")
+
 
 #: The gencode stamp `protoc` writes as the first statement of `atlas_service_pb2.py`.
 _GENCODE_STAMP = re.compile(

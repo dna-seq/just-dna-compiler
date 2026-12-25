@@ -250,7 +250,8 @@ def _ancestry(path: Path) -> pl.LazyFrame:
     return (
         table.lazy()
         .with_columns(pl.col(_CATEGORY).replace_strict(split, default=None, return_dtype=pl.List(pl.String)))
-        .explode(_CATEGORY)
+        # `empty_as_null`: a cell mapping to no group explodes to a null row, which the filter drops (S280).
+        .explode(_CATEGORY, empty_as_null=True)
         .filter(pl.col(_CATEGORY).is_not_null())
         .group_by(_ACCESSION)
         .agg(pl.col(_CATEGORY).unique().sort().alias(ANCESTRAL_GROUPS_COLUMN))

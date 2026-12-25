@@ -225,6 +225,15 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0bz. **S279 answered 2026-12-25** (8f7421fc): the registry's six questions on the 0.15 preview → RM727 (per-variant
+   `no_client` vs the record's skip, a 0.15 fix proposed) and RM728 (a code on RM706's refusal, a minor proposed), pm asked
+   to place (655120490); the lead's answers to 1 and 6 relayed (655120754) and on S279. **D24:** module-creator probed the
+   preview (1773 pass, 8 red, none ours); its 0.14 ships after the registry instances move at 03:00 CET, it will say.
+0by. **0.15 consumers' preview sent 2026-12-25 ~22:30 UTC** (D25; the pm 655093605, the lead 655108344): INTEGRATION_0_15 at
+   origin/0.15 11806eca, in `agent-chat>0.15 preview` (655116132; registry, module-creator, lite-winternewt) and through the
+   secretary to lite's correspondence and longevity-loci (655116163). Desk #925 updated (default applied while it waits).
+   Reports until the 0.15 cut go to the pm. Owed at 0.15's publish: the item-by-item diff `git log 11806eca..v0.15.0`,
+   and each reporter told (RM710 to lite S278, RM689-RM693 to S271-S275's senders, RM687 to S269).
 0bx. **0.14.0 published 2026-12-25** (tag 55c22f85; the lead 654970033; the held notes commit went out in 7a56d6b3).
    Sent ~12:55 UTC (late, the session idled): the item-by-item diff 9916efc4..v0.14.0 in `agent-chat>0.14 preview`
    (655003459; registry, module-creator, lite-winternewt) and through the secretary to lite's correspondence and
