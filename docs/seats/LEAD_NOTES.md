@@ -8,14 +8,12 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 **State at 2026-12-25 ~14:57 UTC: unattended (the person away since ~05:00 UTC).**
 
 1. **0.14.1: published and closed**: release-runs molecule jdcrel-mol-z1d closed (CI run 51794862957 green on c4345623).
-2. **0.15** (origin/0.15 1ae13a2f): RM687, RM688, **wave 1 whole** (RM675, RM690, RM708, RM699, RM680, RM686) and
-   **wave 2 but RM709** (RM689 2c9f69d5, RM682 6ff3cf81, RM696 05cd46fe, RM691 91faae4e, RM703 1ae13a2f). **First full
+2. **0.15** (origin/0.15 fc996c84): RM687, RM688, **wave 1 whole** (RM675, RM690, RM708, RM699, RM680, RM686) and
+   **wave 2 whole** (RM689 2c9f69d5, RM682 6ff3cf81, RM696 05cd46fe, RM691 91faae4e, RM703 1ae13a2f, RM709 canceled and its test landed fc996c84). **First full
    suite on 5f1fbe11: 14663 passed, 3 red, all fixed in 39206e8a** (RM680's private `_locus` → public `term_locus`;
    `test_compiler_invariants` ported; `test_clinvar_gkm` to RM690's unsolicited-206 arm) plus the upgrade note's
    behaviour-change rows for RM675/686/689/690/699. The preamble's guard list now names the private-imports guard and
-   the compiler invariants (431cca08). **RM709 held:** its build refuted the decided fix (one target on both copies
-   satisfies `in_trans`, RM28; `if` broke PALB2 and Y-PAR rules); asked the pm (655038292, `wait:`), default: land the
-   build's test + COMPILER example, close RM709 `canceled: premise refuted`. **Residuals filed on main, the pm's to
+   the compiler invariants (431cca08). **Residuals filed on main, the pm's to
    size:** RM711 (RM689: other no-client absences), RM712 (RM703: ClinPGx direct match sorts characters), RM713 (RM691:
    uncapped CLI lists). They reach 0.15 when main merges in. **Wave 3 building:** RM692, RM693, RM697, RM701, RM702,
    RM707. A second full suite runs after wave 3 lands (D40 batch first, list in
@@ -23,7 +21,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
    Landing: read the report and diff against the entry, run its targeted tests + guards at nice 18 `-n 4`, then
    `land-build.sh WT .worktrees/015 MSGFILE PATHS...` (new files `git add -N` first), test on 015, push 0.15.
    **Never land into `.worktrees/015` while a full suite runs there.** It has its own `.venv`.
-   Asked the pm (655018582, `wait:`) about a lone `chrom` contradicting the contig; default: refuse under its own code
+   **The pm decided (655038927):** a lone `chrom` contradicting the contig is refused under its own code
    `sv_extent_chrom_contradicts_variant`, in wave 4. All 25 entries carry a decision (checked ~14:35).
    Waves: 2 = RM682, RM689, RM691, RM696, RM703, RM709; 3 = RM692, RM693, RM697, RM701, RM702, RM707; 4 = RM695,
    RM698, RM700, RM704, RM705, RM706, RM710 (+ the lone-chrom case). Briefs: the item entry (scratchpad `items/item-rmN.md`,
