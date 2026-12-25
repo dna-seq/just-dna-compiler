@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM675: an override naming an excluded table says why the table is outside the overlay (a minor, for 0.15)
+
+An `overrides.csv` row naming `clin_sig_authority_calls.csv` now tells the author to record their
+answer on `clin_sig_concordance.csv` and explains why the archive's call must stand. Each excluded
+table has its own explanation in `just_dna_format.overrides.NON_OVERRIDABLE_TABLE_REASONS`.
+An unknown name still gets the list of allowed tables. The set of valid overrides is unchanged.
+
 ## 2026-12-24 — RM688: when a sample's structural call is a row's allele, and how exact a paper's extent was (a minor, for 0.15)
 
 Built on a branch off 0.14 and placed in 0.15 by D39. A new optional table, `sv_extents.csv`, keyed by variant and
