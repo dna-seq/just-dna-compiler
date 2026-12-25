@@ -3193,7 +3193,7 @@ Candidates:
 
 ## RM711 — `alphagenome check` with a key and no Atlas client still records `offline`, whose gloss says the run had no egress
 
-**Severity** low · **Status** open — **a minor, proposed** (RM689's residual, found by its Codex build and the lead's read, 2026-12-25, on the `0.15` branch) · **Owner** format (`VALID_VERIFICATION_SKIPS`), enricher (`alphagenome_check.check_variant_impact`'s no-client branch, `cli.alphagenome_commands._atlas_client_or_none`) · *residual of* RM689 · *related* RM242, RM254, `@unreachable-not-absent`, `@specific-rejection`
+**Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25: beside RM689, whose `no_credential` is not released yet) (RM689's residual, found by its Codex build and the lead's read, 2026-12-25, on the `0.15` branch) · **Owner** format (`VALID_VERIFICATION_SKIPS`), enricher (`alphagenome_check.check_variant_impact`'s no-client branch, `cli.alphagenome_commands._atlas_client_or_none`) · *residual of* RM689 · *related* RM242, RM254, `@unreachable-not-absent`, `@specific-rejection`
 
 **What happens.** RM689 gave a missing `ALPHAGENOME_API_KEY` its own skip, `no_credential`. The no-client branch it
 changed is reached four ways, though (`_atlas_client_or_none`'s own docstring lists them): no usable key, the `[atlas]`
@@ -3208,9 +3208,14 @@ it is a package install, a `generate`, or the service answering. Only `detail` t
 a decided existing one). The pass sees only `client is None`, so the reason has to travel with the absence (the factory
 returning a reason, or `client_absence()` consulted at the branch), never inferred from the environment alone.
 
+**Decided (the pm, 2026-12-25):** a failed `connect` records the existing `unreachable`. One new member, `no_client` ("the
+check needs a client the run could not load or was not given"), covers the missing extra, the unusable bindings and a
+caller that passes neither a client nor a factory; `detail` says which. `no_credential` stays the unusable key's, and
+`offline` is left for a run that really had no egress. The factory hands the reason back with the absence.
+
 ## RM712 — the ClinPGx direct genotype match compares sorted characters, so two different multi-base calls match each other
 
-**Severity** low · **Status** open — **a patch, proposed** (RM703's residual, found by its Codex build and checked by the lead, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`clinpgx._normalize_genotype`, its callers in `enrich_clinpgx`) · *residual of* RM703 · *related* RM533, `@clinpgx-per-genotype`, `@anything-keyed-is-normalized`, `@one-normalizer-two-spellings`
+**Severity** low · **Status** open — **a patch, decided: 0.14.2** (placed by the pm, 2026-12-25: 0.14.1 already attaches the wrong level) (RM703's residual, found by its Codex build and checked by the lead, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`clinpgx._normalize_genotype`, its callers in `enrich_clinpgx`) · *residual of* RM703 · *related* RM533, `@clinpgx-per-genotype`, `@anything-keyed-is-normalized`, `@one-normalizer-two-spellings`
 
 **What happens.** `_normalize_genotype` strips `/` and `|` and sorts the remaining characters, so `C/T` (ours) and `CT`
 (ClinPGx's) meet. Over multi-base alleles it loses both the allele boundaries and the base order: `CTC/TTT` and
@@ -3222,9 +3227,13 @@ RM703 just narrowed the level fallback for.
 (`just_dna_format.alleles.split_genotype` and the `keys` normalizer), with ClinPGx's concatenated diploid form split
 only where it is unambiguous (two single bases); both sides' raw spellings tested (`@one-normalizer-two-spellings`).
 
+**Decided (the pm, 2026-12-25):** as wanted, on `main` for 0.14.2. The defect is in 0.14.1 (`clinpgx.py:166`) and gives a
+row a level published for another genotype, silently. A ClinPGx spelling that cannot be split is left unmatched and
+counted by the existing warning, never guessed.
+
 ## RM713 — `gwas-summary-stats` prints every read and every unread study on its own, uncapped
 
-**Severity** low · **Status** open — **a patch, proposed** (RM691's residual, found by its Codex build, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`cli.pass_commands.gwas_summary_stats_`) · *residual of* RM691 · *related* RM409
+**Severity** low · **Status** open — **a patch, decided: 0.15** (placed by the pm, 2026-12-25: it groups by RM691's causes, which 0.15 adds) (RM691's residual, found by its Codex build, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`cli.pass_commands.gwas_summary_stats_`) · *residual of* RM691 · *related* RM409
 
 **What happens.** The command joins every read study into one line and prints one line per unread study, with no cap,
 while the pass's own report and the strict refusal already cap through `examples()`. A run over many studies floods the
@@ -3233,6 +3242,8 @@ terminal with the one list the house elsewhere bounds.
 **What is wanted.** The command's read and unread lines go through `examples()` with their totals, and the unread line
 carries each study's `unread_reasons` member beside its sentence, grouped by reason (a per-row line needing collapsing
 is grouped by reason, never by row).
+
+**Decided (the pm, 2026-12-25):** as wanted, on the `0.15` branch.
 
 # Not format scope
 
