@@ -35,6 +35,11 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   flaky batch, full run 5 on the final code (run 4 proves the pre-fix tip), the GWAS upload under the new name, cut.
   Compiler report landed (654912982): C1 a B2 on real dogfood (a filled GRCh38 alt contig now refused; the narrow
   repair is building speculatively in `build/014-c1contig`, the pm's ruling owed), C2/C3 0.15 (C2 asked: before the cut?).
+  **Cut prepared: `cut/0.14.0` 852484e9 (pushed)**, only the gates line left; shipped list (41) sent to the pm for
+  confirmation (654945454). The gwas_catalog upload is the person's move, desk #1011 (`~/moves/run-1011.sh`); if kit rule
+  56 lands first, upload it myself and tell the pm. D40 batch on the cut running (`scratchpad/flaky-cut.log`), then
+  `codex-build.sh accept .worktrees/cut-0.14.0`, fill the gates line, hold pushes (pm + correspondence), merge into
+  main, dists OFF /data (/data returned corrupted bytes to just-vcf), lane gates, CI, publish under D32.
   **0.14 GREEN at 9916efc4** (full run 5 over 4b604237: one red, pass_species' logger, fixed; static + docs green on
   9916efc4); correspondence and pm told (654934390). **The cut is being prepared** in `.worktrees/cut-0.14.0` (branch
   `cut/0.14.0`, locked) by an Opus agent: prep, sweep vs published 0.13.1, records, INTEGRATION finished, close with the
