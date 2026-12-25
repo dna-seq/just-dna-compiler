@@ -45,9 +45,9 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   Pm confirmed the 41 (654945764) and asked: RM676/RM549/RM638 closed, main merged, 0.15 row, § 4 S1 sentence,
   COMPILER sweep sentence (`build/cut-closes`), and guides for 0.14's surfaces, never holding the cut (`build/cut-guides`).
   D40 batch on cut/0.14.0: 1034 passed. Then merge both into cut/0.14.0, acceptance, gates line, pm's audit word.
-  **Upload:** the builder handed a grant for the two pending lanes (committed as handed, 8d9f9d13); pin v0.1.417 carries
-  rule 56; when the automode watcher reports it applied, check `~/moves/1011.txt` is absent, retry the gwas_catalog
-  upload ONCE into /cache/just-dna-repro/014pub from `.worktrees/014`, and tell the pm (it closes desk #1011).
+  **gwas_catalog PUBLISHED** (just-dna-seq/gwas_catalog, release gwas_catalog_2026-11-19, from EBI pinned; every
+  release.json field equal to the signed one but built_at; ~11:00 UTC), under the builder's grant (8d9f9d13); the pm
+  checks the published copy and closes desk #1011. The cut's lane gate is no longer held.
   **0.14 GREEN at 9916efc4** (full run 5 over 4b604237: one red, pass_species' logger, fixed; static + docs green on
   9916efc4); correspondence and pm told (654934390). **The cut is being prepared** in `.worktrees/cut-0.14.0` (branch
   `cut/0.14.0`, locked) by an Opus agent: prep, sweep vs published 0.13.1, records, INTEGRATION finished, close with the
