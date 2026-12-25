@@ -442,7 +442,7 @@ def test_python_no_client_does_not_infer_a_cause_from_the_key(
         assert "no Atlas client or factory was supplied" in record.detail
 
 
-@pytest.mark.parametrize("failure", ["extra", "bindings", "protobuf", "import", "connect"])
+@pytest.mark.parametrize("failure", ["extra", "bindings", "protobuf", "import", "connect", "retired"])
 def test_cli_client_absence_records_the_factory_diagnosis(
     avi: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
 ) -> None:
@@ -452,9 +452,11 @@ def test_cli_client_absence_records_the_factory_diagnosis(
 
     def unavailable(key: str) -> ac.ImpactClient:
         assert key == "set-but-no-client"
+        if failure == "retired":
+            raise AtlasRetired("metadata: the Atlas does not implement the method asked (UNIMPLEMENTED)")
         raise AtlasUnavailable("channel timed out")
 
-    if failure == "connect":
+    if failure in ("connect", "retired"):
         monkeypatch.setattr(atlas_client, "connect", unavailable)
     else:
         monkeypatch.setattr(ac, "ATLAS_CLIENT_AVAILABLE", False)
@@ -482,10 +484,13 @@ def test_cli_client_absence_records_the_factory_diagnosis(
     assert run.exit_code == 0, run.exception
     assert "no_client" in run.stdout and "straddles snapshot" in run.stdout
     (record,) = (r for r in read_verification(spec / VERIFICATION_JSON).records if r.check == ac.CHECK)
-    assert record.skipped == ("unreachable" if failure == "connect" else "no_client")
+    assert record.skipped == {"connect": "unreachable", "retired": "retired"}.get(failure, "no_client")
     assert record.detail and record.detail in run.stderr and "ALPHAGENOME_API_KEY" not in record.detail
     if failure == "connect":
         assert "the Atlas could not be reached" in record.detail and "channel timed out" in record.detail
+    elif failure == "retired":
+        assert "the Atlas retired the method asked" in record.detail and "UNIMPLEMENTED" in record.detail
+        assert "could not be reached" not in record.detail
     elif failure == "import":
         assert "could not load the Atlas client" in record.detail
     else:

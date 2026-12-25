@@ -30,6 +30,7 @@ from just_dna_enricher.locations import (
     repro_out,
     resolve_alphagenome_avi_reference,
 )
+from just_dna_enricher.net import RETIRED, could_not_ask_reason
 from just_dna_enricher.pass_species import SpeciesDeclarationError, require_species
 from just_dna_enricher.upload import DEFAULT_ALPHAGENOME_AVI_REPO_ID
 
@@ -320,7 +321,11 @@ def _atlas_client_or_none() -> ImpactClient | ClientAbsence:
     try:
         return connect(key)
     except AtlasError as exc:
-        return ClientAbsence(skip="unreachable", detail=f"the Atlas could not be reached ({exc}).")
+        # A method the Atlas no longer implements is its 410: `retired`, cleared by an upgrade, never
+        # recorded as an outage a re-run would clear (RM361).
+        if (reason := could_not_ask_reason(exc)) == RETIRED:
+            return ClientAbsence(skip=reason, detail=f"the Atlas retired the method asked ({exc}).")
+        return ClientAbsence(skip=reason, detail=f"the Atlas could not be reached ({exc}).")
 
 
 def _resolve_avi_snapshot() -> Path | None:

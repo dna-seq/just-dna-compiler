@@ -59,7 +59,8 @@ now counts in the comparison described under RM708. Recompile to refresh
 
 ## 2026-12-25 — RM711: `alphagenome check` records why the Atlas client could not open (a minor, for 0.15)
 
-A failed connection now records `unreachable` in `verification.json`. A missing or unloadable
+A failed connection now records `unreachable` in `verification.json`, or `retired` when the Atlas
+no longer implements the method asked (an upgrade clears it, a re-run does not). A missing or unloadable
 Atlas client records `no_client`, with the remedy in `detail`. The same skip covers a Python
 caller that supplies no client and a factory that returns `None`. The CLI still records
 `no_credential` for an unusable key and `offline` for an offline run. A 0.14 reader needs a

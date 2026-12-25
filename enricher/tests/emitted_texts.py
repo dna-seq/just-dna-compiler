@@ -270,6 +270,9 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("cli.alphagenome_commands", "no Atlas client", "test_alphagenome_threshold.py"),
     Carried("cli.alphagenome_commands", "could not load the Atlas client", "test_alphagenome_threshold.py"),
     Carried("cli.alphagenome_commands", "the Atlas could not be reached", "test_alphagenome_threshold.py"),
+    Carried(
+        "cli.alphagenome_commands", "the Atlas retired the method asked", "test_alphagenome_threshold.py"
+    ),
     Carried("cli.alphagenome_commands", "AVI snapshot could not be read", "test_unreadable_lane.py"),
     Carried(
         "cli.authoring_commands", "An empty header leaves the field unread", "test_prs_supplement_draft.py"
