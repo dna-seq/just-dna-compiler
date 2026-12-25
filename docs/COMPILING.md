@@ -102,8 +102,9 @@ module has to author them: the compiler fills positions from `resolution.csv` on
 the species. `manifest.json` carries `species: 9615` and `species_name` beside
 `genome_build`, and `reverse` writes both back.
 
-The species and the assembly have to agree, and three edits to the same copy show what the compiler
-refuses. Deleting the `genome_build:` line leaves a dog module on the human default, which is refused
+The species and the assembly have to agree. Three edits, each to a fresh copy and checked with
+`just-dna-compiler validate ./fgf5_dog_long_hair` (which refuses whatever `compile` refuses), show what
+is refused. Deleting the `genome_build:` line leaves a dog module on the human default, which is refused
 before any row is read, with the dog assemblies the compiler knows:
 
 ```text
@@ -117,6 +118,8 @@ Changing the taxon to the cat's (`species: 9685`, with `species_name:` removed) 
 ```text
   error: module_spec.yaml: species 9685 disagrees with genome_build 'ROS_Cfam_1.0' (NCBI taxon 9615).
   error codes: species_disagrees_with_build=1
+  …
+INVALID: fgf5_dog_long_hair
 ```
 
 And keeping the dog rows under a human header (`genome_build: GRCh38` and no `species:` line) refuses
@@ -126,11 +129,12 @@ the row, since chromosome 32 is not a contig of the stated build:
   error: variants.csv line 2 [chrom]: Value error, chrom must be one of 1-22, X, Y, MT, got: '32'. A 'chr'/'CHR' prefix is accepted and stripped, and 'M'/'chrM' is accepted as a spelling of MT; an alt contig, scaffold, patch or decoy is not — this format keys on the primary assembly only
   error codes: contig_not_in_build=1
   warning: module_spec.yaml: missing species. Add 'species: 9606' or the NCBI taxon id for your organism. If the module was closed, run 'close' again after the edit. A module published before 0.14 needs no edit because it already reads as human.
+  …
 INVALID: fgf5_dog_long_hair
 ```
 
-The second and third edits also print the stale-verification and no-closure warnings that any edit to a
-closed module draws; they are left out above. If you add `species:` to a module you had closed, run
+Where the second and third blocks show `…`, the run also printed the stale-verification and no-closure
+warnings that any edit to a closed module draws. If you add `species:` to a module you had closed, run
 `just-dna-compiler close <spec-dir>` again afterwards.
 
 ## Validate first
