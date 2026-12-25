@@ -48,6 +48,19 @@ placements for variants no table names. Hand placements for those variants stay 
 If a variant changed keys, the old key's rows go, including hand placements. A lookup that could
 not be answered still leaves the current subject's recorded rows intact.
 
+## 2026-12-25 — RM697: an invalid species id no longer triggers a missing-id error (a minor, for 0.15)
+
+When a spec or manifest pairs `species_name` with a quoted taxon id such as `"9615"`, the
+reader reports only that `species` must be an integer. It reserves `species_name requires species`
+for a label whose id is omitted or null.
+
+## 2026-12-25 — RM709 canceled: a phased rule with one variant is reachable, and a test now pins it (a minor, for 0.15)
+
+The compiler tests now check the same two genotype selectors with and without `phase=trans`.
+One variant can supply the target allele on both copies of a gene. The phased rule therefore
+passes strict validation and round-trips, while the ordinary `min_count=2` rule warns and
+fails under `--strict`. Compiler behaviour is unchanged.
+
 ## 2026-12-25 — RM703: ClinPGx warns again when a genotype cannot fit the cited deletion (a minor, for 0.15)
 
 After a direct genotype miss, `enrich_clinpgx` checks the pair before using the cited deletion's
