@@ -392,8 +392,8 @@ Two commands read one dated release of the NHGRI-EBI GWAS Catalog from the `gwas
 of asking the live service: `gwas --offline` fills `gwas_effects.csv` for the rsIDs a module already
 names, and `draft-gwas` starts a module from a gene or a trait. Both find the lane through
 `$JUST_DNA_GWAS_CATALOG_CACHE` (the directory holding `release.json` and `data/`), then the cache base.
-`cache pull --only gwas_catalog` provisions it, and `gwas-catalog-build` builds it from EBI's release
-folder.
+`gwas-catalog-build` builds the lane from EBI's release folder, and `cache pull --only gwas_catalog`
+fetches the published copy where there is one (it reports `not published yet` otherwise).
 
 With no lane on the machine, `gwas --offline` asks nobody, writes nothing and says so:
 
@@ -442,7 +442,8 @@ gwas: 429 row(s) for 17 variant(s), 0 with no association: hfe_gwas/gwas_effects
 ```
 
 A stub is identity only: `rsid` and `gene`, with the placeholder in `genotype`, `state` and
-`conclusion`, so the module cannot compile until a person has written what each genotype means:
+`conclusion`, so the module cannot compile until a person has written what each genotype means. The first
+rows of the drafted `variants.csv`, columns `rsid` to `gene` (the file has more on either side):
 
 ```text
 rsid,chrom,start,ref,alts,genotype,weight,state,conclusion,negatives,priority,gene
@@ -1091,7 +1092,7 @@ allele-level questions answered position-level: rs10455872, rs2802292
 ## Calling it from Python: what 0.14 added
 
 **GTEx v8 eQTLs** (RM555). `gtex_eqtl.lookup_eqtl` asks the `gtex_eqtl` lane whether one placed GRCh38
-allele is an eQTL. It has no CLI command. The lane is pulled with `cache pull --only gtex_eqtl` (about
+allele is an eQTL. It has no CLI command (`gtex-eqtl` has only `build`). The lane is pulled with `cache pull --only gtex_eqtl` (about
 900 MB) or built with `gtex-eqtl build`, and the function takes its directory:
 
 ```python
