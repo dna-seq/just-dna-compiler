@@ -2912,6 +2912,14 @@ repair.
 
 **Decided (the pm, 2026-12-25):** candidate 1.
 
+**Built (2026-12-25, on the `0.15` branch).** The matcher trims the study's other and effect alleles
+as REF and ALT and tries the reverse order only for equal lengths. A test puts both events at one
+position and checks that only the matching event receives the study's beta, in both directions.
+The mirror gets `other_alleles`. The pass keeps existing rows and adds no column, code or public name.
+
+**Residuals**: none. The module docstring the build named, which still called every pair unordered,
+was corrected by the lead in the same landing.
+
 ## RM696 — `species_from_fields` raises on a compiler stamp it cannot order, the compiler's own fallback stamp among them, where it has an `unknown` arm to withhold with
 
 **Severity** medium · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (F3: the 0.14 review round, 2026-12-25, the format report's Class 3, read at `3553ff68`) · **Owner** format (`manifest.species_from_fields`, `manifest.compiler_release`) · *related* RM652, D31, `@an-absent-input-is-the-unknown-arm-and-a-malformed-one-is-the-refusal`
