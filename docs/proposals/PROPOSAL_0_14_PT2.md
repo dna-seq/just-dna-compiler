@@ -277,3 +277,104 @@ an unpublished lane.
   PROPOSAL_0_14 § 10 said. 200 variants at most unless raised.
 - § 3: 1,000 MB at most for a streamed study.
 - § 6: 5,000 pairs at most for one gene.
+
+## 9. RM688: a structural variant's extent, and when a sample's call is that variant
+
+Added 2026-12-24 after § 8's order was set. It is built in 0.15, not 0.14 ([D39](../DECISIONS.md)); the design stands
+as written.
+
+**The rule everyone would copy is too strict here.** Truvari's defaults (both ends within 500 bases, size similarity 0.7)
+compare two sets of calls. *Measured* 2026-12-24 on seven common deletions (at LCE3B/C, GSTM1, UGT2B17, APOBEC3B, IRGM, NEGR1 and HBA):
+gnomAD v4.1's called extent, against the 1,802 distinct extents in dbVar (by Ensembl) that overlap it by at least half.
+
+| Rule | Published extents it accepts, of 1,802 |
+|---|---|
+| truvari's defaults | 126 (7 %) |
+| reciprocal overlap at least 0.8 | 876 (49 %) |
+| **reciprocal overlap at least 0.7** | **1,163 (65 %)** |
+| reciprocal overlap at least 0.6 | 1,472 (82 %) |
+
+The other side, on chr22 20–50 Mb: passing deletions with allele frequency at least 1 % that match a *different* one.
+
+| Rule | 50 to 999 bases, of 193 | 1 kb and over, of 85 |
+|---|---|---|
+| truvari's defaults | 15 | 15 |
+| overlap 0.8 | 0 | 14 |
+| **overlap 0.7** | **4** | **17** |
+| overlap 0.5 | 12 | 25 |
+
+**What this does not show.** The 1,802 are chosen by overlap, so the shares are relative and not a recall. Many dbVar extents come from
+arrays, coarser than a paper's breakpoints. Some "different" pairs may be one event called twice. gnomAD is a merged callset, not one person's file.
+CFHR3/1 (its top call failed a filter) and CYP2D6 were run and left out: at CYP2D6 no published extent reached 0.7, so a
+whole-gene deletion beside a near-copy of the gene stays hard under any rule. Only deletions were measured.
+
+**The default rule**, for a row that states no interval. It answers true, false or unknown:
+
+1. **Type.** The first-level types agree. `CNV`, a breakend, or `DUP` against `INS` is **unknown**; any other difference is false.
+2. **Length.** A call with no length is **unknown**, never absent.
+3. **Extent, for `DEL`, `DUP` and `INV`.** Reciprocal overlap at least 0.7 is a match, and from 0.5 up to 0.7 is **unknown**. Below 0.5,
+   step 5 decides. Overlap is read on the affected bases, which start one after the row's `start` (the padding base).
+4. **Extent, for `INS`.** It has no span on the reference, so: `start` within 500 bases and size similarity at least 0.7. These are
+   truvari's numbers, taken over and not measured here.
+5. **A larger call that covers the row's whole extent** follows `contained_counts`: true, false, or **unknown** when unset.
+   Any other call is false.
+
+Several calls combine by Kleene's "or": one match is enough, and an unknown is never turned into a no.
+
+**A new optional table, `sv_extents.csv`:**
+
+| Column | Required | Says |
+|---|---|---|
+| `rsid`, or `chrom` with `start` | one of the two | the variant, as on `variants.csv` |
+| `allele` | yes | the symbolic allele, with its length, e.g. `<DEL:1500>` |
+| `start_min`, `start_max` | no, both or neither | the range the paper gives for `start`, in the same convention |
+| `length_min`, `length_max` | no, both or neither | the range the paper gives for the length |
+| `contained_counts` | no | whether a larger call covering this one counts as carrying it |
+
+- **Key:** variant and allele. The length is in the token, so two deletions at one position are two rows.
+- **A stated range replaces that part of step 3 or 4.** The call must fall inside it, after its own `CIPOS` and `CIEND` widen it. A part
+  with no stated range is held to the default.
+- **Refused:** an allele that is not symbolic or has no length; a range that leaves out the row's own value; min above max; a row
+  stating nothing beyond its key.
+- **Warned:** an allele no `variants.csv` row carries at that position.
+- **Compile:** a parquet of its own, positions filled from `resolution.csv`, and `reverse` gives the authored cells back.
+
+**One function in the format package** takes the row, the optional extent row and one call's type, start, length and intervals, and
+returns `bool | None`, so consumers do not each write the rule. It reads no file. The numbers are named constants
+beside it, and SCHEMAS.md states the rule in words.
+
+**First for `variants.csv` only.** The key does not depend on the table, so `haplotypes.csv` (CYP2D6 `*5`) and RM65's
+copy-number rows can join later under the same rule.
+
+**Refused:** truvari's numbers as the default for deletions, for the 7 % above; columns on the variant row, since a tolerance is per
+allele; a module-level tolerance, which would give one module two meanings of the same row.
+
+**Tests.** Each arm of the rule, unknowns included, with real extents from the seven deletions; the padding base; each refusal by
+`validate` as by `compile`; the round trip; a module without the table keeps both digests.
+
+**Addendum, 2026-12-25: what the build showed.** Read on `build/014-rm688` (6d4c3677). Two changes to the rule above:
+
+1. **A covering call that the row counts is a match at any overlap.** As written, step 5 applies only below 0.5. With
+   `contained_counts` true, a covering call at an overlap of 0.4 then answers yes, at 0.6 unknown and at 0.75 yes. The
+   author has already said that such a call counts, so from 0.5 up to 0.7 it is **true** as well. With `contained_counts`
+   false or unset that band stays **unknown**: the call may be the row's own event, measured loosely.
+2. **An answer reached only by widening the call is unknown.** The build moves a call inside its `CIPOS` and `CIEND` to
+   the place closest to the row, and compares that. Under the default rule this turns "could be there" into yes. So the
+   call is first read as written, and that answer stands when it is yes. When only the widened call matches, or only the
+   widened call covers the row, the answer is **unknown**. When even the widened call misses, it is no. A stated range keeps
+   the rule above: there the paper's range and the call's interval meet or do not.
+
+Three choices of the build are accepted:
+
+- With one stated range on a `DEL`, `DUP` or `INV`, the other part is held to 0.7 and 0.5 by itself.
+- `CIPOS` and `CIEND` never widen an insertion's length.
+- Two extent rows describing one variant row's allele, one by rsID and one by position, are refused.
+
+**Names.** The warning code `sv_extent_describes_nothing` stays: it names the finding. `sv_call_matches` (one call) stays, and
+`sv_calls_match` becomes **`sv_any_call_matches`**. One letter apart, the two were easy to swap, and the new name says how several
+calls combine.
+
+The thresholds for duplications and inversions, and those for insertions, stay as they are, and stay marked as not measured.
+
+**Tests for the two changes:** one covering call at overlaps of 0.4, 0.6 and 0.75 under each value of `contained_counts`;
+one call that matches as written, one that matches only when widened, and one that misses even then.

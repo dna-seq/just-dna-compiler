@@ -225,6 +225,39 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0br. **Seventh bump done 2026-12-25** (c9281a79 lock, 79ff91c3 data-sources ledger): eight minor moves, none ledgered;
+   suite 12904 passed with `-W default` (4 warnings, our own ensembl_cache deprecation), ruff, strict mypy and strict
+   docs clean. Built in `.worktrees/liaison-deps-2026-12-25` (unlocked; its branch has no commits, `-d` takes it).
+   `nightly.py done deps` run. Ledger: clinvar (2 weeklies), strchive v2.31.0, clinvar_gkm 12-20, civic 01-Dec behind
+   on the hub; the built column unchecked (/data saturated). Sent to the lead (654885611). **Next bump Friday 2027-01-01.**
+0bq. **S276 answered 2026-12-25** (5050ad7c): lite's winternewt seat, RM669's upgrade-note sentence false for a two-line
+   module → **RM694**, a docs fix proposed for 0.14's own note. Replied 654874111, lead and pm 654874166. Owed: the
+   pm's placement back to lite (both seats).
+0bp. **S272-S275 answered 2026-12-25** (40bfba89): the registry's correspondence for its lead, four defects read at
+   0.14 → RM690 (resume in `stream_to_file`), RM691 (summary-stats unread reasons, a deadline), RM692 (`KEY_COMPARES`
+   for `gwas_catalog`), RM693 (non-UTF-8 table), all 0.15 by D39. Replied 654870636. Their RM683 residual (2) comment
+   (the strict refusal's 'because' clause false on 0.14) sent to the lead and pm (654870697). Owed: the pm's sizing back.
+   S271's RM689 placed 0.15 (`no_credential`, 1244da4a), relayed 654860262.
+0bo. **S271 answered 2026-12-25** (6a3adccd: filed, answered, archived): module-creator's liaison, alphagenome check
+   with egress and no key writes skipped=offline → **RM689**, a minor proposed for the pm (recommends a `no_credential`
+   member). Rider done in the same commit (ENRICHER.md: `rsid_currency`'s release null by design). Replied 654832759,
+   pm told 654832778. Owed: the pm's placement back to module-creator's liaison. Daily line posted 654832793.
+0bn. **D39 (2026-12-24, the person via the pm): 0.14 ships early, scope closed**; RM687 and RM688 move to 0.15. Relayed
+   (302fc754 Update lines): curators via module-creator 654813494, lite 654813437 (secretary) + 654813465 (RM688's
+   § 9 rule). #64 forge draft revised (#996 comment 8047841460: separator `|`/`;`, release 0.15). S269's and S270's
+   owed placements are done. Owed at 0.14's publish: the item-by-item diff to the five subscribers.
+0bm. **S270 answered 2026-12-24** (6b521bd1 filed, 3da3f56c answered and archived): lite via the embassy, structural-
+   variant matching → **RM688**, a minor proposed for the pm's 0.14 preview triage (per-allele extent table, a default
+   rule, three-valued `contained_counts`). Answered through the secretary (654805775), lite's winternewt seat
+   (654805796), pm/lead (654805820). Owed: the pm's placement back to lite.
+0bl. **lite builds the per-species Ensembl parquet** (its correspondence via the embassy, 654803176/654803180; the
+   winternewt seat's "nothing builds one", 654795922, read only lite's trunk): dog, cat, cattle, horse, mouse, Ensembl
+   116, on lite's HF org beside `ensembl_variations_split`, our snapshot layout + release.json; newest build of each
+   species only (their maintainer). pm told (654803960). Owed: the location to the pm when lite sends it (D38's wrap).
+0bk. **S269 answered 2026-12-24** (64961a91 filed, a14ffaf2 answered and archived): forge #64, the curators, a study's
+   breed → **RM687**, a minor proposed (`breed` on `StudyRow`, their shape; open: separator, release). pm/lead told
+   (654803419), curators via module-creator (sent after). The #64 forge reply joined #996 (comment 8046718992), posts
+   at 03:00 CET with the rest; `extract.py` reads it. Owed: the pm's sizing back to the curators.
 0bj. **S265-S268 answered 2026-12-24** (54bc553b, 8260d8d8): S265 just-prs test data + effective terms → RM680
    (0.15), RM681 (patch after 0.13.2), just-prs told. S266 just-prs jdf1: RM682 (a minor proposed) + its PGS mapping
    question with the pm (654778956), owed back to just-prs. S267 lite per-species sources + S268 forge #63 (Ensembl
@@ -235,13 +268,12 @@ Open, in order:
 0bi. **Desk #571 answered 1 (2026-12-24)**: status comments posted on forge #53, #54 (open: RM496 0.14, RM497 parked), #56, #57, #58 (shipped, closed); recorded on #571, taken.
 0bh. **S264 placements relayed 2026-12-24** (654735859 → 654736694): RM679 holds the 0.14 cut (items 2, 4-7); page fixed (1, 3, 8).
 0bg. **D35, 2026-12-24** (1d620ad8): replies to outside contributors on our own issues are drafted in a desk item,
-   deadline next day 03:00 CET, posted as drafted on silence (priming, liaison grant). **Due 2026-12-25 03:00 CET
-   (02:00 UTC):** read desk #957 and #996 for any word; then post #957's two drafts (#59 as closing comment, closing it
-   as a duplicate; #55) and #996's four (#60, #61, #62 in its body; #63 in its comment 8045725810, the D38 revision; never the superseded 8043880988 or 8044114506) with `gh issue comment`, record each with
-   `post.py --issue N --upstream URL`, take both items. A background timer was set in this session; a new holder acts
-   from this line. The #63 draft was revised to the pm's sizing in #996 comment 8044114506 (the old one said RM684 withholds
-   the flag); the 03:00 run posts the revision. Drafts extracted verbatim to session 733c4cea's scratchpad `forge/`, re-extract
-   at the deadline (`extract.py`) and guard each post on no seat comment yet. #996 needed `--override`: ask.py's not-a-question filter refuses this pattern; filed as kit #1801.
+   deadline next day 03:00 CET, posted as drafted on silence (priming, liaison grant). **Done 2026-12-25 03:00 CET**: no
+   word on desk #957 or #996; the seven drafts re-extracted byte-identical and posted, signed as the seat: #59
+   (8052839731, then closed as a duplicate via `gh api … state_reason=duplicate`), #55 (8052845584), #60 (8052846356),
+   #61 (8052847041), #62 (8052847728), #63 (8052848421), #64 (8052849142). Each recorded on its desk item
+   (`post.py --upstream`), #957 and #996 taken. Owed: each reporter told the release that carries their item, at it.
+   ask.py's not-a-question filter refuses the D35 pattern (kit #1801, `--override`).
 0bf. **lite asked ETAs 2026-12-24** (654690230): the lead's (654690959) relayed (654691171): rm652 on 0.14 ~15:30 UTC,
    rm667 ~17:30 UTC, 242dc246 still fine; 0.14.0 no earlier than ~12-29, likely early January. Species merged: 0.14 tip
    537133a5 sent to both lite seats (654765443, 654765472) as untested. **Owed:** confirm to both when the lead says its

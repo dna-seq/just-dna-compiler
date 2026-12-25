@@ -4988,6 +4988,308 @@ its consumers read `haplotype_open_positions`. Its pinned phrase, "open position
 
 **Residuals** none.
 
+## RM687 — a study of a non-human module has no field for the breed it was measured in, so the breed travels as `population` prose
+
+**Severity** low · **Status** open — **a minor, decided: 0.15** (the pm, 2026-12-24, D39) (S269, the forge's issue #64, raised by antonkulaga for just-dna-curation, 2026-12-24, at v0.13.1 and the merged `0.14` branch) · **Owner** format (`StudyRow`), compiler (the studies parquet, reverse, `table_checks`) · *related* RM652, RM679, RM328, `@optional-column-legal`, `@three-touch-points`, `@field-description-is-a-claim`, `@a-shared-separator-constant-is-not-a-sources-separator`, `@absent-is-not-different`
+
+**What happens.** `StudyRow` carries `population` (free text, since 0.2.0) and `ancestry` (the 1000 Genomes
+superpopulation codes, closed and multi-valued, since 0.8.0, RM328). A breed fits neither: a dog study in Collies can
+only write "Collie" into `population`, where no reader can key on it. RM679 (0.14) stops `population_without_ancestry`
+firing on a stated non-human species, which is right (its advice is 1000 Genomes codes), so on 0.14 nothing asks an
+animal module's curator for the breed either.
+
+**The asker's shape** (their words in S269). `breed` on the study row, free text, repeatable, no closed vocabulary:
+registries disagree, a landrace is in no registry, and a mixed dog belongs to none, so a closed list forces a false
+cell. On the study, not the variant row, because one row can rest on three studies in three breeds. Not shared with a
+strain, an inbred line, whose rows do not generalise as a breed's do. No frequency, since most breeds have no counted
+cohort. One rule of use in the field's description: a sample's breed is what its owner says, so the field is context
+and never a filter; a report may say which breeds a finding was mapped in and must not hide a row on it.
+
+**Checked here.** Legal as an optional authored column (P3, P8): an unset optional field is left out of
+`content_signature` (`model_dump(exclude_none=True)`), so no published module's identity moves (`@optional-column-legal`).
+Three touch points: the model, the studies parquet's row dict and schema, and reverse's field list (`@three-touch-points`).
+The asker's no-frequency point needs nothing: no field here invites one.
+
+Candidates:
+
+1. **`breed: list[str] | None` on `StudyRow`** (recommended), free text, multi-valued as `ancestry` is, a list column in
+   the studies parquet, carried by reverse. Its description states the asker's rule (context, never a filter) and that
+   absent means unstated, never "any breed". A `breed` on a module whose species is human, stated or derived from a human build (RM652), warns
+   (a new closed code): a contradiction an author can fix, not a refusal. Cost: one authored column; the
+   separator question below.
+2. **A wider `subpopulation`** for breed, strain and human sub-cohorts in one column. Cost: it mixes the claims the
+   asker separates (a strain describes a line, not an animal), and a reader keying on it must parse which kind it is.
+3. **Keep it in `population`, with a documented `breed:` prefix.** Cost: prose parsing, the thing the ask exists to end.
+
+**Open for sizing.**
+
+- **The separator.** `ancestry` splits on the shared `,;|`. Codes have no comma; breed names may (an inverted index
+  spelling such as "Retriever, Labrador"; parentheses for varieties). Measure real registry spellings before choosing
+  the split (`@a-shared-separator-constant-is-not-a-sources-separator`).
+- **Strain** is not filed: the asker keeps it out of this field, and no one has asked for it yet. A mouse module (GRCm39
+  is C57BL/6J's assembly) is where that request would come from.
+- **Release.** It rides with RM652's species block; whether 0.14, whose features are being built (D37), or 0.16 is the
+  pm's call.
+
+**Sized (the pm, 2026-12-24): 0.15, candidate 1.** First placed in 0.14 by D4; moved the same evening, not started, when the
+person asked for an early 0.14 (D39). It is decided work, so an odd minor takes it.
+
+- **The separator is `|` or `;`, never a comma.** *Measured* on the Vertebrate Breed Ontology (`vbo.obo`, read
+  2026-12-24): of 19,977 breed names, 15,336 hold a comma ("Broholmeren, Denmark (Dog)"), and none holds `;` or `|`. So the
+  field does not use the shared `MULTI_SEP`, its description says so, and a test keeps a name with a comma whole.
+- **Reverse writes `|`.** Order is kept as authored, blanks are dropped, an exact repeat is stated once.
+- The warning is for a `breed` on a module whose species is human, stated or derived. An animal study with no breed draws
+  no warning: absent means unstated.
+- Strain stays out, as the entry says.
+
+**Decided (the pm, 2026-12-25): `breed` does not narrow `duplicate_study_citation`**, nor the drafter's sameness test, as
+built. It is context, as `ancestry` is, which was left out too; two breed lists may overlap (`Collie|Basenji` and `Collie`),
+so "different" would not mean two claims. An estimate per breed is written with `stratum: breed` and `stratum_level`,
+which already tells the rows apart; `breed`'s description says so.
+
+## RM688 — a structural-variant row cannot say how exact its extent is, and the format states no rule for when a sample's call is that row's variant
+
+**Severity** medium · **Status** open — **a minor, decided: 0.15, designed** (the pm, 2026-12-24, D39) (S270, just-dna-lite's correspondence for its maintainer, through the embassy, 2026-12-24, read on 0.13.1) · **Owner** format (the allele grammar's semantics, a new optional table or columns), docs (SCHEMAS.md "The allele grammar") · *related* RM5, RM65, RM314, RM315, RM537, `@symbolic-alleles`, `@hosting-tri-state`, `@measure-tiling`, `@one-normalizer-two-spellings`, the three-valued algebra
+
+**What happens.** A row can carry a symbolic allele with its length in the token (`<DEL:1500>`, RM5), and SCHEMAS.md
+says how a sample's extent is read (`FORMAT/LEN` first, `INFO/END` only where it is absent, RM314). Nothing says when
+a sample's structural call *is* the row's variant. A small variant matches by position and alleles; a deletion in a
+person's file rarely has the start and length a paper states. So each consumer invents a rule, and one module gives
+different answers in two apps. just-dna-lite matches nothing meanwhile; declined, it would match on exact type, start
+and length, which reads almost every real call as absent.
+
+**The three asks.** (1) An optional per-row statement of how exact the extent is: a breakpoint tolerance, or a
+confidence interval on start and length, as papers give them. (2) A documented default rule for a row stating none.
+(3) Whether a row may say that a larger call containing it also counts (a whole-gene deletion containing an exon
+deletion): a decision about the evidence, so the author's.
+
+**Checked here.** The rule the asker cites is just-vcf's `concordance` (`SvMatching`, its origin/main 94d2c32): truvari
+bench's defaults, same first-level type, the two extents within `refdist` 500 bases, size similarity at least
+`pctsize` 0.7, reciprocal overlap at least `pctovl` **0.0**, each side widened by its own `CIPOS`/`CIEND`. So the share
+that gates it by default is size similarity, not overlap. Those defaults were set for callset against callset; a
+paper's stated extent against one call is a different comparison, so they are a starting point, not a finding.
+
+**Charter.** A tolerance describes the claim (how exactly the paper placed its breakpoints), never the sample, so it is
+annotation (the data-agnostic north star); a default rule is stated semantics, as the binning tiling rules are (P1),
+not code. Additive and optional (P3, P8). The SCHEMAS.md argument against an `SVLEN` column holds here too: a
+tolerance is per ALT (`alts=<DEL:5>,<DUP:9>`), so a scalar column on the variant row cannot carry it.
+
+Candidates:
+
+1. **A per-allele extent table plus a stated default** (recommended): an optional `sv_extents.csv` keyed by
+   `(variant_key, allele)`, one concern, carrying the paper's interval on start and on length and a three-valued
+   `contained_counts`. SCHEMAS.md states the rule a consumer applies where the table says nothing: same first-level type,
+   then extents agree within the row's interval if stated, else within the stated default, the sample's own `CIPOS`/
+   `CIEND` widening its side. A sample call with no length is unknown, withheld, never absent. A larger call containing
+   the row's extent counts when `contained_counts` is true, does not when false, and is reported as unknown when unset.
+   Cost: a new authored table (full cost), and a default the format must defend.
+2. **Columns on the variant row** (`pos_ci`, `len_ci`, `contained_counts`), allowed only with a single symbolic ALT.
+   Cost: a row-level home that three of the allele columns lack (`genotype`, `HaplotypeRow.allele`,
+   `VariantRow.effect_allele`, as SCHEMAS.md records for `SVLEN`), and a refusal for the multi-ALT case.
+3. **The default rule only**, documented, no authored statement. Cost: a paper's precise breakpoints and its "a larger
+   deletion counts" are lost, and the default must fit every paper.
+
+**Open for sizing.** Which tables first (`variants.csv` alone, or `haplotypes.csv` too, for CYP2D6's `*5` deletion);
+the default's numbers, and whether they are a constant or a module-level field; whether a copy-number row joins the same
+rule once it is positional (RM65's implementation half). The asker's facts: their two public genomes' small-variant files
+carry no symbolic alleles, only spelled-out indels (404 and 753 over 50 bases), and structural calls arrive in a
+separate file per sample, read on their side.
+
+**Sized (the pm, 2026-12-24): 0.15, candidate 1's direction** (first 0.14 by D4, moved the same evening by D39). **The build follows § 9 of
+[PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md)** (the pm, the same day), which wins over this entry where they differ. § 9 settles:
+
+- **The default's numbers, measured.** Truvari's defaults compare two callsets. The case here is a paper's stated extent
+  against one sample's call, so the numbers were tried on published deletions beside called ones: truvari's accept 7 % of them, reciprocal
+  overlap at 0.7 accepts 65 %.
+- **Which tables first:** `variants.csv` alone. `haplotypes.csv` (CYP2D6 `*5`) and RM65's copy-number rows can join later under
+  the same rule.
+- **The unknown arm in full:** a call with no length, a type written differently, and a containing call where the row does
+  not say whether it counts.
+
+**Decided on the build (the pm, 2026-12-25, `build/014-rm688`):** two changes before it merges into 0.15 and three
+choices accepted as built. The reasons are in [PROPOSAL_0_14_PT2 § 9](proposals/PROPOSAL_0_14_PT2.md), its addendum.
+
+## RM689 — a check skipped for a missing credential is recorded as `offline`, whose gloss says the run had no egress
+
+**Severity** low · **Status** open — **a minor, decided: 0.15, candidate 1** (the pm, 2026-12-25, D39) (S271, just-module-creator's liaison, 2026-12-25, read on enricher 0.13.1 and trunk `a7bf83d8`) · **Owner** format (`VALID_VERIFICATION_SKIPS`, its gloss), enricher (`alphagenome_check.check_variant_impact`'s no-client branch), docs (ENRICHER.md) · *reopens* RM242's choice of member · *related* RM242, S48, `@unreachable-not-absent`, `@specific-rejection`, `@warning-code-names-the-finding`
+
+**What happens.** `alphagenome check` run with egress and no `ALPHAGENOME_API_KEY` writes `skipped: "offline"` into
+`verification.json`, the same record an `--offline` run writes; only `detail` tells the two apart. The member's gloss
+in `vocab.py` is *the check needs egress and the run had none*, and the comment at the no-client branch repeats it. The
+second run had egress and lacked a credential, so the record publishes a false statement about the publisher's run.
+
+**Why RM242's reasoning does not settle it.** RM242 picked `offline` because a new member would make a consumer learn
+a ninth spelling for what `detail` already says. Three things it did not weigh, all checked here:
+
+1. **The vocabulary splits its members by what clears them.** Its own comment keeps `not_requested` and `offline`
+   apart because only the second is "cleared by re-running with egress", and keeps `not_permitted` apart because a
+   licence refusal is cleared by a declaration, and folding it into `offline` "would send a reader looking for a
+   network problem that does not exist". A missing key is cleared by a credential, not by egress: by that rule it is a
+   member of its own.
+2. **The pass already tells them apart.** `check_variant_impact` records each unrefined variant in
+   `result.unanswered` as `"offline"` on the `--offline` branch and `"no_client"` on this one; only the record
+   collapses them.
+3. **A host cannot filter on it.** Listing "checks that would run here with a key set" means parsing `detail`'s prose,
+   the shape of the registry's S48 (a cap named only in prose).
+
+**The class, measured.** Of the workspace's `skipped(…)` call sites, this branch is the only one a missing credential
+reaches today: `NCBI_API_KEY` and `JUST_DNA_CONTACT_EMAIL` change rate limits, not whether a check runs, and the
+PharmVar key serves drafting and its cache, not a verification record. So the item is the vocabulary's: whichever
+member is chosen covers the next credentialed check too.
+
+Candidates:
+
+1. **A member for a missing credential** (`no_credential`; recommended, by the vocabulary's own clearing rule and the
+   `not_permitted` precedent). The no-client branch writes it and `detail` keeps the sentence. Cost: a new closed
+   member is an old-reader break, listed in the release's upgrade note § 1, so minor-class; and it reverses RM242's
+   stated choice.
+2. **Keep `offline` and fix its gloss** to *needs egress, or the credential it needs, and the run had neither*.
+   Patch-scope text. Cost: the comment's "only the second is cleared by re-running with egress" must be rewritten too,
+   or the block contradicts itself; and the typed field still cannot be filtered on the credential.
+3. **Leave the gloss and say in ENRICHER.md that `offline` covers a missing credential.** Cost: the record and the
+   vocabulary keep the false sentence; only a reader of the docs is told.
+
+**Decided (the pm, 2026-12-25): candidate 1, `no_credential`, in 0.15.** The vocabulary already splits its members by
+what clears them, so this follows its own rule, and `retired` was added the same way. It does not hold 0.14 (D39): the
+record's `detail` states the true cause, and a new member stays legal in any later minor. The build writes the member
+at the no-client branch, leaves `offline` and its gloss as they are, says in the vocabulary's comment that a credential
+clears it, and lists it in the upgrade note's § 1 as an old-reader break. It reverses RM242's choice of member, and
+RM242's entry in ROADMAP_HISTORY gets a pointer here when it ships.
+
+**Meanwhile.** just-module-creator passes the record through verbatim and is not blocked.
+
+## RM690 — `net.stream_to_file` restarts a broken download from byte zero, so a host that cuts a large body mid-stream fails a bulk build every time
+
+**Severity** medium · **Status** open — **a minor, decided: 0.15, by D39** (the pm, 2026-12-25) (S272, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** enricher (`net.stream_to_file`, `gwas_catalog_build.download_gwas_catalog_file`) · *recurrence of* RM187 · *related* RM409, RM607, RM609, `@a-failed-fetch-is-not-a-no-op`, `@client-exception-contract`
+
+**What happens.** `stream_to_file` retries a transport error up to `attempt_floor(3)` times, and every attempt opens a
+plain GET with a fresh hasher and file: "Restarted from zero on each attempt" (its docstring; ENRICHER.md: "A retry
+re-fetches from byte zero: there is no resume"). EBI's FTP host cuts large bodies mid-stream: this repository's own 014b
+build log records `received 34423725 bytes, expected 98331404` on the `gwas_catalog` lane (by size,
+`genomic-contexts.parquet`), recovered on a later attempt; the registry's build of the same lane failed all three. A
+failed build keeps nothing (the `.part` is removed and the inputs sit in a `TemporaryDirectory`), and the give-up passes
+no `remedy=`, so it does not name `--source`, the route that worked.
+
+**RM187's two reasons for not resuming are now answered.** The host's range support is measured: RM607 read the release
+folder's parquet footers by range, and RM609's `SummaryStatsClient._resumed` resumes a broken stream on the same host,
+accepting only a 206 that starts at the byte it broke at. And the digest across two responses is one `hashlib` object
+and one open file fed by both, in order; `If-Range` with the first response's `ETag` (else `Last-Modified`, both already
+captured on `StreamedFile`) makes a changed file answer 200, which falls back to today's restart.
+
+Candidates:
+
+1. **`stream_to_file` resumes** (recommended): on a transport error after bytes arrived, the next attempt asks
+   `Range: bytes=N-` with `If-Range`; a 206 starting at N continues the same hasher and file, anything else restarts from
+   zero as today. Every bulk builder gains it at once. Plus **`remedy=` on the `gwas_catalog` download** naming
+   `--source <release folder>`.
+2. The `gwas_catalog` lane only, with RM609's measured attempt count for this host. Cost: every other `stream_to_file`
+   lane keeps the policy that failed.
+3. Keep fetched inputs across a failed build, so a re-run asks only for what is missing. Cost: a cache with its own
+   invalidation, where a resume needs none; worth it only if (1) proves insufficient.
+
+**Decided (the pm, 2026-12-25): candidate 1, both halves, in 0.15.** Candidate 3 is not built. The test cuts a real
+local stream part-way and holds four answers: a 206 at the right byte resumes with the whole file's digest, a 206 at
+another byte restarts, a 200 restarts, and a changed `ETag` restarts.
+
+**Meanwhile.** The registry fetched the inputs with a resuming client and built with `--source`.
+
+## RM691 — the GWAS summary-statistics pass records why a study went unread as a sentence, against RM361, and nothing bounds a run in time
+
+**Severity** medium · **Status** open — **a minor, decided: 0.15, by D39** (the pm, 2026-12-25) (S273, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** enricher (`gwas_sumstats.enrich_gwas_summary_stats`, `SummaryStatsResult`, `SummaryStatsClient`), docs (ENRICHER.md's catch table, INTEGRATION_0_14.md) · *related* RM361, RM409, RM609, RM671, `@unreachable-not-absent`, `@client-exception-contract`, `@answered-is-not-absent`
+
+**What happens, the cause.** RM361's rule (ENRICHER.md) is that a handler records a could-not-ask reason with
+`net.could_not_ask_reason(exc)`: `retired` for a 410, `unreachable` for an outage, because an upgrade clears one and a
+re-run the other. `SummaryStatsResult.unread: dict[str, str]` is filled with the exception's sentence at four arms
+(`gwas_sumstats.py:1161`, `:1169`, `:1172`, `:1178`, checked at 0.14), though typed causes exist
+(`SummaryStatsUnavailable`, `…Retired`, `…Mismatch`, `…StreamRefused`). The RM361 walk keys on arms that write the word
+`unreachable`, so these pass it. `SummaryStatsUnavailable` never leaves the pass (every client call sits inside the study
+loop's `except SummaryStatsError`), and the `strict` refusal is a plain `SummaryStatsError` whatever the causes, while
+the catch table and INTEGRATION_0_14 tell a caller to catch it for "the source could not be reached". The
+`SummaryStatsRetired` docstring ("raised out of the pass rather than recorded per study") contradicts RM609's built
+behaviour.
+
+**What happens, the time.** `SummaryStatsClient.timeout` is httpx's per-read wait, not a request's. Each request gets
+eight attempts, a broken stream is reopened up to eight times with each reopen itself retried, and `max_stream_mb` caps
+bytes, not time. Nothing bounds a run or stops it from outside; RM409 (`stream_to_file`'s `_stop`) and RM671
+(`EuropePmcClient.supplement_seconds`, reported as `time limit`) are this tier's precedents, and RM671's own residual is
+that its limit reached only the client field.
+
+Candidates (recommended: all of 1 to 4, and 5 with 4):
+
+1. **A cause per study**, additive: `unread_reasons: dict[str, str]` beside `unread`, `unreachable`/`retired` from
+   `could_not_ask_reason` and closed members for the rest (`mismatch`, `too_large`, `not_published`, `time_limit`); the
+   RM361 walk widened to the arms that write `str(exc)`. Alternative shape: `LiteratureResult.unread_supplements`'s
+   `dict[accession, dict[reason, str]]`.
+2. Under `strict`, raise `SummaryStatsUnavailable` when every unread study was could-not-ask, so the catch table is true.
+3. The `SummaryStatsRetired` docstring corrected.
+4. **A deadline per run (and per study)** reachable from `enrich_gwas_summary_stats` and the command, not only the
+   client: a study that runs out is `unread` with `time_limit`, studies already read are kept.
+5. A `threading.Event` stop, as RM409, checked between requests and chunks.
+
+**Decided (the pm, 2026-12-25): 1 to 5, in 0.15**, candidate 1 in its first shape (`unread_reasons: dict[str, str]`
+beside `unread`): a study has one reason, and `unread` stays as it is. Under 2, a mix of causes keeps the plain
+`SummaryStatsError`. **One line is 0.14's:** ENRICHER.md and INTEGRATION_0_14 name `SummaryStatsUnavailable` as something
+to catch around `enrich_gwas_summary_stats`, and it never leaves the pass there. 0.14's text says so (the causes are in
+`unread`, a `strict` refusal is a plain `SummaryStatsError`), and 0.15 changes the behaviour. It does not hold 0.14 beyond that text.
+
+**Meanwhile.** The registry quotes the sentence and caps studies, lookups and streamed MB as a stand-in for time.
+
+## RM692 — `KEY_COMPARES` declares nothing for `gwas_catalog`, so the declaration answers exact while the lane's readers fold in hand-written SQL
+
+**Severity** low · **Status** open — **a minor, decided: 0.15, by D39** (the pm, 2026-12-25) (S274, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** enricher (`key_compare.KEY_COMPARES`, `gwas_catalog`'s four readers) · *related* RM454, RM608, RM647, `@anything-keyed-is-normalized`, `@registry-completeness`
+
+**What happens.** `KEY_COMPARES` has no `gwas_catalog` entry (checked at 0.14), so `lane_compare("gwas_catalog", …)`
+answers `EXACT` for every column. The lane's readers, which RM608's drafter reads through, compare in their own SQL:
+`read_gene_contexts` by `lower(trim(gene))` against a `gene_key` probe (the ASCII-only pairing RM454 replaced elsewhere
+with the derived Unicode fold), `read_rsid_contexts` and `read_association_links` through `key_rsid` against columns
+the builder lower-cases, and `read_trait_association_links` by `upper(replace(efo_id, ':', '_'))`. `key_compare.py`'s
+own header says each keyed function builds its SQL from its entry "so the two routes cannot compare apart", and RM454's
+changelog says every keyed snapshot compare is declared. A host reading the declaration with `hfe` finds nothing where
+the reader finds rows, and an empty answer reads as "no context for this gene". The guard iterates declared entries
+only, so a lane with none passes; RM647 declared `dbsnp_history` though it is local-only, so local is no exemption.
+(`gtex_eqtl` has no entry either; its keys are Ensembl ids, where exact may be right, and the guard below makes that a
+statement.)
+
+Candidates (recommended: both):
+
+1. **Declare the lane**: `associations` (`linked_rsid` as an rsID), `genomic-contexts` (`gene` by `gene_key`, `rs_id` as
+   an rsID) and the trait compare, and build the four queries from those entries, as RM454 did for the others.
+2. **A completeness guard**: every module with a keyed lane reader either has an entry or is named as compared exactly
+   (`gtex_eqtl`'s Ensembl ids, if so judged), an equality over the walked set.
+
+**Decided (the pm, 2026-12-25): both, in 0.15.** `gtex_eqtl` is named as compared exactly, with its reason (Ensembl ids),
+once the build has read its readers and found no fold there.
+
+**Meanwhile.** The registry compares this lane's rsIDs with its own rsID compare; gene keys compare exactly, as declared.
+
+## RM693 — a spec table that is not UTF-8 escapes the shared table readers and the drafters as a bare `UnicodeDecodeError`
+
+**Severity** low · **Status** open — **a minor, decided: 0.15, by D39** (the pm, 2026-12-25) (S275, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** compiler (`load.load_csv_rows`, the module-spec loader, `draft.append_partial_rows`), enricher (`gwas_draft._module_rsids`, `drafting._projected_rows`), docs (COMPILER.md's error-code table, ENRICHER.md's catch table) · *related* RM378, `@specific-rejection`, `@client-exception-contract`
+
+**What happens.** `gwas_draft._module_rsids` opens `variants.csv` as UTF-8 and iterates it with no `except` (checked at
+0.14), before the dry-run branch, so a byte that is not UTF-8 raises `UnicodeDecodeError` out of `draft_from_gwas`;
+`draft-gwas` catches `(GwasDraftError, DraftError)` only. The shared readers have the same gap: `load_csv_rows` (whose
+other refusals are `CodedError`s since RM378), the module-spec loader (catches `yaml.YAMLError` only),
+`append_partial_rows`, and `drafting._projected_rows`, reached by the ClinVar, ClinPGx, CPIC and PubMind drafters. The
+tier already answers it elsewhere: `require_species` turns an undecodable `module_spec.yaml` into
+`SpeciesDeclarationError`, the manifest checks report `not_utf8` with the first bad byte's offset, and `mane_build`
+translates the error. The input was made up by the reporter; the raise sites are read from the code.
+
+Candidates:
+
+1. **At the readers** (recommended): `load_csv_rows` and the spec loader refuse with a `CodedError` under a code
+   COMPILER.md names (a new `table_not_utf8`, or `not_utf8` if one code should cover both tiers), naming the file and the
+   first bad byte's offset; each raw-`open` reader raises its caller's own error type with the same sentence.
+2. `draft_from_gwas` alone raises `GwasDraftError` from `_module_rsids`, the rest later. Cost: four other entry points
+   keep the bare builtin.
+
+**Decided (the pm, 2026-12-25): candidate 1, in 0.15, under one code, `not_utf8`**, for the tables and
+`module_spec.yaml` alike. The remedy is one (save the file as UTF-8), so it is one code, and the manifest checks already
+use that word. A `csv.Error` at the same readers gets the same treatment in the same change if the build can produce one
+from a real file; it needs its own code, since its remedy is another.
+
+**Meanwhile.** The registry catches `UnicodeDecodeError` and `csv.Error` around every drafter and answers 422.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

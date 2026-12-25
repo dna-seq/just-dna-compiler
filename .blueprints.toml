@@ -47,6 +47,10 @@ cmd = "sh kit:bin/py.sh kit:classes/desk/watch-answers.py just-dna-compiler pm"
 [seat.pm.watch.pypi]
 cmd = "sh kit:bin/py.sh kit:drivers/pypi/watch-pypi.py"
 
+# The desk's schedule wakes the pm to refresh its releases dashboard (the person asked for the page; the pm, 2026-12-24).
+[seat.pm.watch.dashboards]
+cmd = "sh kit:bin/py.sh kit:classes/desk/watch-dashboards.py just-dna-compiler pm"
+
 [seat.pm.zulip]
 pool = "~/.config/agent-seat-blueprints/zulip/pool"
 

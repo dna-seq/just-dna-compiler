@@ -70,6 +70,17 @@ enricher.
 Loopback and Unix sockets stay open: several tests serve real HTTP on `127.0.0.1` on purpose. Set
 `JUST_DNA_NETWORK_GUARD_LOG` to a file to have every refusal append `test<TAB>host<TAB>via` there,
 which is how the reaching tests were enumerated.
+
+**Thread pools share the physical cores (the person, 2026-12-25).** A run of `-n 4` on a 16-thread,
+8-core machine started about 50 threads: every worker's polars, rayon and BLAS pool took one thread per
+logical core. That is a slowdown, not a speed-up ("Scale threads to real cores number"). So before
+anything below imports polars (the enricher's `remote` does), each pool is capped at the machine's
+physical cores divided by the xdist worker count, which xdist puts in a worker's environment before
+this file loads. Polars reads `POLARS_MAX_THREADS` once, at import, so the cap must precede it. A value
+the operator exported wins; one this file wrote in xdist's controller, before the worker count was
+known, is replaced in each worker (`JUST_DNA_TEST_THREAD_CAP` marks it). duckdb reads no variable, so
+its connections are not capped here. `compiler/tests/test_thread_cap.py` fails if polars stops taking
+the cap.
 """
 
 import ipaddress
@@ -81,15 +92,56 @@ from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import pytest
+#: The pool-size variables each worker caps (polars, rayon, tokio, OpenMP, OpenBLAS, MKL).
+THREAD_POOL_VARIABLES = (
+    "POLARS_MAX_THREADS",
+    "RAYON_NUM_THREADS",
+    "TOKIO_WORKER_THREADS",
+    "OMP_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "MKL_NUM_THREADS",
+)
+
+
+def physical_cores() -> int:
+    """Distinct physical cores this process may run on, from Linux's topology; else the logical count."""
+    topology = Path("/sys/devices/system/cpu")
+    if not topology.is_dir() or not hasattr(os, "sched_getaffinity"):
+        return os.cpu_count() or 1
+    siblings = {
+        sibling_list.read_text(encoding="utf-8").strip()
+        for cpu in os.sched_getaffinity(0)
+        if (sibling_list := topology / f"cpu{cpu}" / "topology" / "thread_siblings_list").is_file()
+    }
+    return len(siblings) or os.cpu_count() or 1
+
+
+def threads_per_worker() -> int:
+    """Physical cores over the xdist worker count, at least one."""
+    workers = int(os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1"))
+    return max(1, physical_cores() // max(1, workers))
+
+
+#: Set by this file beside the caps it wrote, so an xdist worker can tell its controller's cap (written
+#: before the worker count was known, and inherited) from one the operator exported.
+THREAD_CAP_MARKER = "JUST_DNA_TEST_THREAD_CAP"
+
+_inherited = os.environ.get(THREAD_CAP_MARKER)
+_cap = str(threads_per_worker())
+for _variable in THREAD_POOL_VARIABLES:
+    if _variable not in os.environ or os.environ[_variable] == _inherited:
+        os.environ[_variable] = _cap
+os.environ[THREAD_CAP_MARKER] = _cap
+
+import pytest  # noqa: E402  (after the thread caps: polars reads its own at import)
 
 try:
-    import grpc
+    import grpc  # noqa: E402
 except ImportError:  # the enricher's optional AlphaGenome extra; the other tiers never install it
     grpc = None
 
 try:
-    from just_dna_enricher import remote
+    from just_dna_enricher import remote  # noqa: E402
 except ImportError:  # a format- or compiler-only environment holds no enricher, and no duckdb URL to fence
     remote = None
 

@@ -290,7 +290,9 @@ stale, one function does not. What to hold onto when wiring a new pass into it:
 - **The attestation is bound to the module's authored bytes.** Edit `variants.csv` afterwards and the
   compiler drops the block with a warning — correctly, because the checks were put against rows that no
   longer exist. Re-running the pass re-attests. Currency of the *source* is a different question and is
-  read off each record's own `release`.
+  read off each record's own `release`. A `null` there is not always a missing answer: `rsid_currency`'s
+  is null by design, because dbSNP publishes a build number per record and no release for the service,
+  so there is nothing true to put in it (S271's rider).
 
 **Which of these attest, and which are recording passes rather than checks.** Every member of
 `VALID_VERIFICATION_CHECKS` either has an emitter or says RESERVED beside itself, and
