@@ -146,20 +146,48 @@ def _writes_unreachable(node: ast.AST) -> bool:
     return False
 
 
+def _writes_unread_sentence(node: ast.AST, exception: str | None) -> bool:
+    """RM691: an unread entry can carry the exception's words without ever spelling 'unreachable'."""
+    if not exception:
+        return False
+    # The paired writer takes the sentence and a reason. It still has to ask the exception.
+    if isinstance(node, ast.Call) and getattr(node.func, "attr", None) == "_unread":
+        return True
+    if not isinstance(node, ast.Assign):
+        return False
+    if not any(
+        isinstance(target, ast.Subscript)
+        and getattr(target.value, "attr", getattr(target.value, "id", None)) == "unread"
+        for target in node.targets
+    ):
+        return False
+    for part in ast.walk(node.value):
+        if isinstance(part, ast.FormattedValue) and getattr(part.value, "id", None) == exception:
+            return True
+        if (
+            isinstance(part, ast.Call)
+            and getattr(part.func, "id", None) == "str"
+            and part.args
+            and getattr(part.args[0], "id", None) == exception
+        ):
+            return True
+    return False
+
+
 def _handler_violations() -> list[str]:
     """Every `except` arm that writes an `unreachable` reason without asking `could_not_ask_reason`.
 
     A handler holds the exception, so it is the one place the reason can be read off it; a literal
     `"unreachable"` (or a `*_unreachable` spelling, or the `UNREACHABLE` constant, or an f-string
     opening with the word) written there without the helper records a 410 as an outage — the RM354
-    shape eight handlers had.
+    shape eight handlers had. A sentence recorded in `unread` needs the same check (RM691).
     """
     found: list[str] = []
     for path in sorted(_SRC.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for handler in (n for n in ast.walk(tree) if isinstance(n, ast.ExceptHandler)):
             nodes = [n for stmt in handler.body for n in ast.walk(stmt)]
-            writes = any(_writes_unreachable(n) for n in nodes)
+            writes = any(_writes_unreachable(n) or _writes_unread_sentence(n, handler.name) for n in nodes)
             asks = any(
                 isinstance(n, ast.Call)
                 and getattr(n.func, "id", getattr(n.func, "attr", None)) == "could_not_ask_reason"
@@ -956,3 +984,27 @@ def test_a_gated_or_refused_hub_is_not_nothing_published() -> None:
     assert _hub_says_absent(RepositoryNotFoundError("404"))
     assert not _hub_says_absent(GatedRepoError("gated"))
     assert not _hub_says_absent(refused)
+
+
+@pytest.mark.parametrize("expression", ["str(error)", "f'study record: {error}'"])
+def test_a_sentence_in_unread_needs_a_cause(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, expression: str
+) -> None:
+    monkeypatch.setitem(globals(), "_SRC", tmp_path)
+    (tmp_path / "pass.py").write_text(
+        "try:\n    client.study(key)\nexcept RuntimeError as error:\n"
+        f"    result.unread[key] = {expression}\n",
+        encoding="utf-8",
+    )
+    assert _handler_violations() == ["pass.py:3"]
+
+
+def test_guard_checks_the_pass_even_when_it_pairs_the_sentence_with_a_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _SRC / "gwas_sumstats.py"
+    (tmp_path / path.name).write_text(
+        path.read_text(encoding="utf-8").replace("could_not_ask_reason(exc)", "'mismatch'"), encoding="utf-8"
+    )
+    monkeypatch.setitem(globals(), "_SRC", tmp_path)
+    assert _handler_violations()

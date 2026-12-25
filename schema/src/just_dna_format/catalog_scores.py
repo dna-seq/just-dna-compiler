@@ -51,7 +51,8 @@ class EffectiveScore:
     shared_sites: int
 
 
-def _locus(term: CatalogScoreTermRow | ModelTermRow | EffectiveTerm) -> RowKey:
+def term_locus(term: CatalogScoreTermRow | ModelTermRow | EffectiveTerm) -> RowKey:
+    """The key an override addresses a term by: chromosome and start, or the rsID of an unplaced term."""
     if term.chrom is not None and term.start is not None:
         return key_of(key_compared("chrom", term.chrom), key_int(term.start))
     return key_of(key_rsid(term.rsid) if term.rsid is not None else None)
@@ -108,9 +109,9 @@ def _replay(
 ) -> tuple[tuple[EffectiveTerm, ...], int, int]:
     by_place: dict[RowKey, dict[str, EffectiveTerm]] = defaultdict(dict)
     by_id: dict[str, set[RowKey]] = defaultdict(set)
-    needs_ids = any(len(_locus(edit)) == 1 for edit in edits)
+    needs_ids = any(len(term_locus(edit)) == 1 for edit in edits)
     for row in base:
-        place = _locus(row)
+        place = term_locus(row)
         term = _TERM_ADAPTER.validate_python(
             dict(zip(_EFFECTIVE_FIELDS, row_key(row, _EFFECTIVE_FIELDS), strict=True))
         )
@@ -131,7 +132,7 @@ def _replay(
             raise CodedRefusal(
                 "score_override_unappliable", "an identity score takes only locus terms with no phenotype"
             )
-        place = _locus(edit)
+        place = term_locus(edit)
         if len(place) == 1 and edit.rsid is not None:
             matches = by_id.get(key_rsid(edit.rsid), set())
             if len(matches) > 1:

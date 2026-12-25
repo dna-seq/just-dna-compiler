@@ -2326,6 +2326,13 @@ billion rows are roughly 22 hours of one core, and scores can be hashed in paral
 - **Test:** equal to `scoring_digest` on RM676's vector, on real scores holding an indel, a multi-allelic site, an unplaced
   term, a zero and a negative zero, and on random dirty spellings of the same terms.
 
+**Built (2026-12-25, on the `0.15` branch).** `pgs.scoring_digest_columns` checks one score and
+build, validates the six term columns and computes the same `jdf1` pin without building row models.
+It shares the locus rule, canonical keys, sorting, duplicate refusal and byte encoding with the row path.
+The row API and published pins stay unchanged. No dependency or file format was added.
+
+**Residuals** none.
+
 ## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
 
 **Severity** low · **Status** open — **a minor, decided: part 1 in 0.14, not holding the cut; part 2 in 0.16, only by wrapping sources others publish (D38)** (sized by the pm 2026-12-24, the person told and free to change it; S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
@@ -2679,6 +2686,14 @@ RM242's entry in ROADMAP_HISTORY gets a pointer here when it ships.
 
 **Meanwhile.** just-module-creator passes the record through verbatim and is not blocked.
 
+**Built (2026-12-25, on the `0.15` branch).** `check_variant_impact` writes the new closed skip
+`no_credential` when Atlas refinement has no client and `ALPHAGENOME_API_KEY` is unusable. The
+detail sentence, per-variant `no_client` and explicit `--offline` path are unchanged. With a key set,
+the same branch (extra missing, bindings missing, a failed connect, a caller's `None`) keeps
+`offline`, as before: `no_credential` would be false there (the lead, at the landing).
+
+**Residuals** RM711 (a member for each other no-client absence).
+
 ## RM690 — `net.stream_to_file` restarts a broken download from byte zero, so a host that cuts a large body mid-stream fails a bulk build every time
 
 **Severity** medium · **Status** open — **a minor, decided: 0.15, by D39** (the pm, 2026-12-25) (S272, just-dna-registry's correspondence for its lead, 2026-12-25, read at 0.14 `d5f3526a`) · **Owner** enricher (`net.stream_to_file`, `gwas_catalog_build.download_gwas_catalog_file`) · *recurrence of* RM187 · *related* RM409, RM607, RM609, `@a-failed-fetch-is-not-a-no-op`, `@client-exception-contract`
@@ -2761,6 +2776,15 @@ to catch around `enrich_gwas_summary_stats`, and it never leaves the pass there.
 `unread`, a `strict` refusal is a plain `SummaryStatsError`), and 0.15 changes the behaviour. It does not hold 0.14 beyond that text.
 
 **Meanwhile.** The registry quotes the sentence and caps studies, lookups and streamed MB as a stand-in for time.
+
+**Built (2026-12-25, on the `0.15` branch).** `unread_reasons` pairs each sentence with a closed reason,
+and the RM361 walk checks handlers that write the sentence. Strict refusals due solely to outages and
+retirements raise `SummaryStatsUnavailable`. The pass and command bound reads per study and per run,
+including retries and resumed streams. A Python caller can stop reads with an event. The limits are
+cooperative and leave completed studies available in best effort. No reason is written to the module.
+
+**Residuals** RM713 (the command's study lists, uncapped). The RM609 exemption comment and the upgrade
+note's RM690 and RM699 lines were done by the lead at the landing.
 
 ## RM692 — `KEY_COMPARES` declares nothing for `gwas_catalog`, so the declaration answers exact while the lane's readers fold in hand-written SQL
 
@@ -2901,6 +2925,13 @@ reader, for which the compiler's own `unknown` stamp says the release is not kno
    no surface changes.
 
 **Decided (the pm, 2026-12-25):** candidate 1.
+
+**Built (2026-12-25, on the `0.15` branch).** `species_from_fields` skips the legacy human default
+when it cannot order a nonblank compiler stamp. With no stated species it reads the assembly's
+taxon or returns `unknown`. The manifest and registry card use the same rule. Absent and blank
+stamps keep the legacy default. The stamp grammar and `release_version` refusal are unchanged.
+
+**Residuals** none.
 
 ## RM697 — `species_name` adds a second, misleading error ("requires species") when `species` was given and failed its own validation
 
@@ -3065,6 +3096,14 @@ silently on these rsIDs.
    without Ensembl. Anything else goes back to `unmatched`. Internal only.
 
 **Decided (the pm, 2026-12-25):** candidate 1.
+
+**Built (2026-12-25, on the `0.15` branch).** After a direct miss, the cited deletion's level applies
+only to a pair sharing one anchor and differing by a rotation of the bases stated under that id,
+or to two copies of a single base. Other calls go straight to the existing unmatched warning.
+There is no Ensembl lookup, so the review's `G/G` remains eligible under the decided exception.
+Direct genotype matching and the public surface are unchanged.
+
+**Residuals** RM712 (the direct match compares sorted characters, so `CTC/TTT` matches `CTT/CTT`).
 
 ## RM704 — `draft-gwas --include-flank` writes the nearest gene into `variants.csv`'s `gene` cell with nothing in the row marking it as between genes
 

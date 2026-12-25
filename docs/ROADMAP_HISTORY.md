@@ -21382,6 +21382,9 @@ count each turn the suite red.
 
 ## RM242 — `alphagenome check` without an API key raised where it was supposed to attest *nobody asked*
 
+**Update for 0.15 (RM689).** The no-client branch now records `no_credential`. This supersedes
+the choice of `offline` below and keeps the vocabulary guard.
+
 **Severity** medium · **Status** ✅ **shipped 2026-09-13 in the uncut 0.7 line**, enricher only — one
 literal and one walking guard; no model, parquet or manifest change · **Owner** enricher
 (`alphagenome_check.check_variant_impact`) · **Found by** the RM149 Gherkin drafting round, from an

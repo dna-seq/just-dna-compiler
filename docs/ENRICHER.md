@@ -2849,6 +2849,8 @@ as the bytes on the server.
 Only a 206 whose `Content-Range` runs from N to the end and agrees with the known size and validators
 continues the same file and SHA-256. A 200 replaces the partial body and starts a fresh hash. An unusable
 2xx response to a range request or a 416 (range unsatisfiable) gets one plain GET in that attempt.
+A 206 answering a request for the whole file is a transport fault (`unsolicited partial response`): it is
+retried like a broken connection and then raised as the lane's outage type, never written as a short file.
 Other HTTP errors still reach the caller immediately. Giving up removes the partial file, so a later build starts from scratch.
 
 **Two refusals a payload-less directory earns (2026-09-09).** `resolve()` answering `None` means the
@@ -5949,9 +5951,41 @@ gated. `license_sha256` stays empty: the record states a URL or a pointer senten
 a hash of a link would pin nothing. A record that cannot be read withholds the whole study, and no byte
 of its file is fetched.
 
+**Unread studies (0.15, RM691).** `SummaryStatsResult.unread` keeps the explanation for each accession.
+`SummaryStatsResult.unread_reasons` has the same keys and one member of
+`gwas_sumstats.SUMMARY_STATS_UNREAD_REASONS` per study. Both maps belong to this run alone.
+
+| Reason | What happened |
+| --- | --- |
+| `unreachable` | The request failed, or a broken stream could not be resumed. A re-run may succeed. |
+| `retired` | The host answered 410. Check for an upgrade. This includes studies skipped after the study endpoint retired. |
+| `mismatch` | The answer could not be read as requested, including a listing with several harmonised files. |
+| `too_large` | The file exceeded the streaming cap. |
+| `not_published` | A 404, no folder in the record, no harmonised folder or no harmonised file. |
+| `time_limit` | A deadline expired or the caller stopped the run. The sentence distinguishes a stop. |
+
+**Time limits (0.15, RM691).** `enrich_gwas_summary_stats` takes `run_seconds` (`--run-seconds`,
+`gwas_sumstats.DEFAULT_RUN_SECONDS`, 3,600) and `study_seconds` (`--study-seconds`,
+`gwas_sumstats.DEFAULT_STUDY_SECONDS`, 600). Both must be finite and positive. The earlier deadline
+applies. A study gets its own clock from the request for its record through the end of its file read.
+A new attempt, redirect or stream resume spends the same allowance. Reaching the study limit leaves
+the next study its turn. Reaching the run limit or setting the optional `stop` (`threading.Event`)
+leaves the current and remaining studies unread. Completed studies still contribute in `best_effort`.
+
+The limits are cooperative. The client checks between requests and chunks and caps the request timeout
+and retry backoff at the time remaining. For an injected client with 0.14 method signatures the pass
+checks between calls and streamed chunks. A pacing wait or an in-flight operation can finish after the
+deadline. `SummaryStatsClient.timeout` still bounds an individual network wait. Matching completed
+reads and committing their rows and licences can finish after the last read.
+
 **Severity.** `best_effort` records what it can and warns once per reason. `strict` refuses, writing
-nothing, when a study could not be read or a matched line was withheld; the refusal names each study's
-reason and is not also logged as a warning. A 410 on the study-record endpoint is `SummaryStatsRetired`:
+nothing, when a study could not be read or a matched line was withheld. The refusal gives the totals
+and examples without also logging the warning. In 0.15 catch `SummaryStatsUnavailable` first for a
+refusal caused entirely by `unreachable` or `retired`, then `SummaryStatsError` for other cases,
+including mixed causes and withheld lines. If both an outage and a retirement contributed to
+`SummaryStatsUnavailable`, its chained cause preserves the retirement for `net.could_not_ask_reason`.
+In 0.14 the pass raised plain `SummaryStatsError` for
+every strict refusal. A 410 on the study-record endpoint is `SummaryStatsRetired`:
 the pass stops asking, reports the remaining studies as not asked and keeps the studies already read. A
 410 on one study's folder or file makes that study unread. `--offline` is a no-op with a warning.
 
@@ -8248,11 +8282,18 @@ cases are reported in both modes and **never refused under `strict`**, in `ClinP
 - `clinpgx_level_differs_from_uncited_annotation`: the row cites no id, and the annotation its
   category or triple reached carries another level.
 
-The check first tries the cited id and genotype together. Since 0.14 (RM533), if the genotype
-misses and the cited annotation contains a `del` allele, the check uses the annotation's single
-evidence level across genotypes. All 5,190 annotations in `clinpgx_2026-08-05` have one level
-each. If levels disagree within the annotation, the check warns and leaves that comparison
-unsettled. This fallback needs no Ensembl lookup and never applies to an uncited row.
+The check first tries the cited id and genotype together. Since 0.14 (RM533), a miss on a
+cited annotation containing `del` can still use the annotation's single evidence level across
+genotypes. From 0.15 (RM703), the pair must fit the deletion. One allele is a single anchor
+base. The other is that same base followed by the deleted sequence or a cyclic rotation of it.
+Only siblings under the cited id can supply that sequence. For example, `CTT/del` admits
+`A/ATCT`, while `A/GTCT` and `A/G` go to `unmatched` and warn even in `strict`.
+
+For `del/del`, both copies carry just the anchor. The check makes no Ensembl lookup, so it
+accepts any identical pair of single bases, including `G/G` at F508del. It cannot confirm the
+actual anchor. All 5,190 annotations in `clinpgx_2026-08-05` have one level each. If levels
+disagree within the annotation, the check warns and leaves the fallback comparison unsettled.
+This fallback never applies to an uncited row.
 For other present ids, a missing genotype keeps the category and triple fall-through and can
 still refuse.
 
@@ -8429,7 +8470,7 @@ Neither command has a local source for an offline lookup.
 | `enrich_gene_validity` | `GeneValidityError` | `GeneValidityUnavailable` |
 | `verify_acmg_sf` | `AcmgSfError` | `AcmgListUnavailable` (carries `skip`) |
 | `enrich_gwas` | `GwasError` | — client and pass share the type; a 410 is `GwasRetired` |
-| `enrich_gwas_summary_stats` | `SummaryStatsError` | — a study that could not be read is reported in `unread` with its cause, never raised; under `strict` the refusal is a plain `SummaryStatsError` whatever the causes (`SummaryStatsUnavailable` is the client's, and the pass catches it per study) |
+| `enrich_gwas_summary_stats` | `SummaryStatsError` | `SummaryStatsUnavailable` since 0.15, only under `strict` when all unread studies were unreachable or retired and no lines were withheld. In 0.14 only the client raised it. |
 | `enrich_pgx` | `PgxEnrichmentError` | — degrades per leg instead of raising |
 | `enrich()` | — | — degrades and withholds; see below |
 
@@ -8466,7 +8507,8 @@ three or four times first. Since RM354:
   (RM361): `retired` for a 410 (every `*Retired` carries `net.EndpointRetired`), `unreachable` for an
   outage, because the two are cleared by different things (an upgrade, a re-run). An AST walk refuses
   an `except` arm that writes an unreachable reason without it, an f-string opening with the word
-  included. **The owners are walked by what they call**: every module-level class *and function* that
+  included. Since 0.15 the walk also checks handlers recording the exception as a sentence in
+  `unread` (RM691). **The owners are walked by what they call**: every module-level class *and function* that
   opens an `httpx` transport names its 410 (a function-style fetcher such as `clingen.fetch_curation_list`
   raises its lane's `*Retired` too; audit round 2). A client whose contract is a withheld
   value rather than an exception mixes in `net.Withholding`, keeps the withhold, and says `retired`
@@ -9996,6 +10038,14 @@ An explicit `--offline` keeps the offline path and its cap check. Exceeding the 
 any request or attestation. In that case `VariantImpactError.result` holds the snapshot result
 and the command prints its sides before exiting with an error. Other `VariantImpactError` instances
 leave `result` at `None`.
+
+**Missing Atlas credential (0.15, RM689).** When refinement is permitted and within the cap
+but no Atlas client is supplied or returned and `ALPHAGENOME_API_KEY` is unset or blank,
+`verification.json` records `skipped="no_credential"`: set the key and rerun the check. With a key
+set, the same branch means a client that could not be set up (the `[atlas]` extra, the bindings, a
+failed connect), and the record keeps `offline` until RM711; `detail` and the CLI diagnostics name
+which. Each straddling allele keeps `no_client` in `unanswered`. With `--offline`, both the record
+and the unanswered alleles say `offline`, even without a key.
 
 `VariantImpactResult.unanswered` pairs each label with a reason. These cases call for different responses.
 
