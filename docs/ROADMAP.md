@@ -4515,7 +4515,7 @@ until a just-dna-lite release reads it.
 
 ## RM695 — the summary-statistics matcher accepts a study line in either allele order for an indel, so one line answers for a deletion and for its mirrored insertion
 
-**Severity** medium · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (L1: the 0.14 review round, 2026-12-25, the lanes report's Class 1, read at `3553ff68`) · **Owner** enricher (`gwas_sumstats._spellings`, `gwas_sumstats._match`) · *related* RM449, RM609, `@hosting-tri-state`
+**Severity** medium · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (L1: the 0.14 review round, 2026-12-25, the lanes report's Class 1, read at `3553ff68`) · **Owner** enricher (`gwas_sumstats._spellings`, `gwas_sumstats._match`) · *related* RM449, RM609, `@hosting-tri-state`
 
 **What happens.** `_spellings` builds both orientations of every study line, `{trim(p, first, second), trim(p,
 second, first)}`, whatever the alleles' lengths (`gwas_sumstats.py:969-975` at `3553ff68`), and `_match` accepts any
@@ -4557,9 +4557,11 @@ Candidates:
 2. If the inferred indel order is not to be relied on: withhold an indel match whose order is not established, and
    count it with `other_alleles`. Neither candidate moves a name, a column or a code.
 
+**Decided (the pm, 2026-12-25):** candidate 1.
+
 ## RM696 — `species_from_fields` raises on a compiler stamp it cannot order, the compiler's own fallback stamp among them, where it has an `unknown` arm to withhold with
 
-**Severity** medium · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (F3: the 0.14 review round, 2026-12-25, the format report's Class 3, read at `3553ff68`) · **Owner** format (`manifest.species_from_fields`, `manifest.compiler_release`) · *related* RM652, D31, `@an-absent-input-is-the-unknown-arm-and-a-malformed-one-is-the-refusal`
+**Severity** medium · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (F3: the 0.14 review round, 2026-12-25, the format report's Class 3, read at `3553ff68`) · **Owner** format (`manifest.species_from_fields`, `manifest.compiler_release`) · *related* RM652, D31, `@an-absent-input-is-the-unknown-arm-and-a-malformed-one-is-the-refusal`
 
 **What happens.** `species_from_fields` (`manifest.py:2480` at `3553ff68`) calls `compiler_release` (`:2452`) to tell
 a pre-0.14 artifact from a later one, and `compiler_release` raises `ValueError` on any stamp that is not
@@ -4588,9 +4590,11 @@ Candidates:
    reviewer's) and fall through to the `genome_build` and `unknown` arms. `release_version`'s refusal is untouched, and
    no surface changes.
 
+**Decided (the pm, 2026-12-25):** candidate 1.
+
 ## RM697 — `species_name` adds a second, misleading error ("requires species") when `species` was given and failed its own validation
 
-**Severity** low · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (F4: the 0.14 review round, 2026-12-25, the format report's Class 4, read at `3553ff68`) · **Owner** format (`manifest._species_name`, on `ModuleManifest` and `ModuleSpecConfig`) · *related* RM652, `@specific-rejection`
+**Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (F4: the 0.14 review round, 2026-12-25, the format report's Class 4, read at `3553ff68`) · **Owner** format (`manifest._species_name`, on `ModuleManifest` and `ModuleSpecConfig`) · *related* RM652, `@specific-rejection`
 
 **What happens.** The `species_name` validator (`manifest.py:2129` at `3553ff68`) reads `info.data["species"]`. When
 `species` failed its own validation, it is absent from `info.data`, and the label then reports that it requires a
@@ -4609,9 +4613,11 @@ Candidates:
 1. **Skip the label check when `species` is absent from `info.data` but the input carried a value** (recommended, the
    reviewer's). Moves no surface.
 
+**Decided (the pm, 2026-12-25):** candidate 1.
+
 ## RM698 — two 0.14 manifest additions, `ModuleManifest.gwas_summary_stats` and the fields of `GwasSummaryStats`, carry no `since` marker where their siblings do
 
-**Severity** low · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (F5: the 0.14 review round, 2026-12-25, the format report's Class 5, read at `3553ff68`) · **Owner** format (`manifest.ModuleManifest`, `manifest.GwasSummaryStats`) · *related* RM609, `@a-generic-refusal-cannot-name-its-own-cause`, `@registry-completeness`
+**Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (F5: the 0.14 review round, 2026-12-25, the format report's Class 5, read at `3553ff68`) · **Owner** format (`manifest.ModuleManifest`, `manifest.GwasSummaryStats`) · *related* RM609, `@a-generic-refusal-cannot-name-its-own-cause`, `@registry-completeness`
 
 **What happens.** `ModuleManifest.gwas_summary_stats` (`manifest.py:2287` at `3553ff68`) and the fields of
 `GwasSummaryStats` (`manifest.py:1009`) were added in 0.14 and carry no `since("0.14.0")`. The other 0.14 manifest
@@ -4627,9 +4633,11 @@ Candidates:
 
 1. **Add the markers** (recommended, the reviewer's). Moves nothing.
 
+**Decided (the pm, 2026-12-25):** candidate 1.
+
 ## RM699 — the species placement pass counts a recorded `resolution.csv` row as covered or placed whatever its build, so a GRCh38 row left from before the species was stated keeps the module's own species from ever being asked
 
-**Severity** medium · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S2: the 0.14 review round, 2026-12-25, the species report's C2, read at `3553ff68`) · **Owner** enricher (`species_placement`, `enrich/orchestration.py`'s decline path) · *related* RM683, RM684, `@restamp-for-build`, `@build-in-manifest-only`
+**Severity** medium · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S2: the 0.14 review round, 2026-12-25, the species report's C2, read at `3553ff68`) · **Owner** enricher (`species_placement`, `enrich/orchestration.py`'s decline path) · *related* RM683, RM684, `@restamp-for-build`, `@build-in-manifest-only`
 
 **What happens.** The species pass decides what it still has to ask from the rows already recorded, keyed on
 `variant_key` alone: `covered = set(existing)` (`species_placement.py:153-163` at `3553ff68`), and `placed` reads any
@@ -4652,9 +4660,11 @@ Candidates:
    the reviewer's), on the species path and the decline path. No public surface changes. Whether the human path's
    carry-forward takes the same condition is for the build to decide; it predates 0.14.
 
+**Decided (the pm, 2026-12-25):** candidate 1, on the species path and the decline path. The human path keeps its carry-forward: off GRCh38 it asks nothing, so there is no re-ask to win.
+
 ## RM700 — RM683's sized reference-base check was built for indels only, so a species placement of a substitution is written without its reference base read
 
-**Severity** low · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S3: the 0.14 review round, 2026-12-25, the species report's C3, read at `3553ff68`) · **Owner** enricher (`ensembl_species`), docs (RM683's record) · *related* RM683, `@ref-mismatch-causes`
+**Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S3: the 0.14 review round, 2026-12-25, the species report's C3, read at `3553ff68`) · **Owner** enricher (`ensembl_species`), docs (RM683's record) · *related* RM683, `@ref-mismatch-causes`
 
 **What happens.** RM683's sizing reads: "the reference base is checked against `sequence/region/<species>`. A mismatch
 writes no row." The build reads a base only to anchor an indel: `_base` is reached only on the `"-" in sides` branch
@@ -4673,9 +4683,11 @@ Candidates (the reviewer ranks neither; the first is what RM683 was sized to do)
 1. **Read one base per substitution placement and withhold the row on a mismatch.** No surface change.
 2. Record the dropped check as an addendum to RM683, with the reason (`allele_string` is the reference by construction).
 
+**Decided (the pm, 2026-12-25):** candidate 1. RM683 was sized with this check, and a placement no one compared to the reference is the kind of error a reader cannot see.
+
 ## RM701 — the species placement pass carries every recorded row forward, so a row for a subject no longer authored is never pruned
 
-**Severity** low · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S4: the 0.14 review round, 2026-12-25, the species report's C4, read at `3553ff68`) · **Owner** enricher (`species_placement`) · *related* RM683, `@rederive-never-shortens`
+**Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S4: the 0.14 review round, 2026-12-25, the species report's C4, read at `3553ff68`) · **Owner** enricher (`species_placement`) · *related* RM683, `@rederive-never-shortens`
 
 **What happens.** `carried` keeps every recorded row this run did not answer (`species_placement.py:353` at
 `3553ff68`), including rows for subjects the module no longer authors. The human path sorts those out with
@@ -4690,9 +4702,11 @@ Candidates:
 
 1. **Route the species pass's carry-forward through `_leftovers`** (recommended, the reviewer's), as the human path does.
 
+**Decided (the pm, 2026-12-25):** candidate 1.
+
 ## RM702 — `catalog_terms.prepare_catalog_terms` is a public human-only function taking a spec directory with no species gate, and the registry walk cannot see it
 
-**Severity** low · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S5: the 0.14 review round, 2026-12-25, the species report's C5, read at `3553ff68`) · **Owner** enricher (`catalog_terms.prepare_catalog_terms`, `pass_species.PASS_SPECIES`) · *related* RM551, RM667, RM685, `@registry-completeness`
+**Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S5: the 0.14 review round, 2026-12-25, the species report's C5, read at `3553ff68`) · **Owner** enricher (`catalog_terms.prepare_catalog_terms`, `pass_species.PASS_SPECIES`) · *related* RM551, RM667, RM685, `@registry-completeness`
 
 **What happens.** `prepare_catalog_terms(spec, build, …)` is public (0.14's upgrade note names it in RM551's row), asks
 the PGS Catalog, and has no `require_species`. `test_every_cli_pass_declares_species` (`test_pass_species.py:565` at
@@ -4710,9 +4724,11 @@ Candidates:
 
 1. **Give it `require_species` and an entry in `PASS_SPECIES`** (recommended, the reviewer's).
 
+**Decided (the pm, 2026-12-25):** candidate 1. It is a new refusal on a public function, listed under Behaviour changes.
+
 ## RM703 — the ClinPGx cited-deletion level fallback accepts any genotype spelling, so a genotype ClinPGx never published no longer raises the unmatched warning
 
-**Severity** medium · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (D1: the 0.14 review round, 2026-12-25, the drafting report's C1, read at `3553ff68`) · **Owner** enricher (`clinpgx.enrich_clinpgx`, the cited-deletion fallback) · *related* RM533, RM673, RM674, `@clinpgx-per-genotype`
+**Severity** medium · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (D1: the 0.14 review round, 2026-12-25, the drafting report's C1, read at `3553ff68`) · **Owner** enricher (`clinpgx.enrich_clinpgx`, the cited-deletion fallback) · *related* RM533, RM673, RM674, `@clinpgx-per-genotype`
 
 **What happens.** RM533 lets a row citing a ClinPGx annotation that holds a `del` genotype match on the annotation's
 evidence level when its genotype has no direct match. The level it compares is right, since ClinPGx's evidence level
@@ -4737,9 +4753,11 @@ Candidates:
    `{x, x+rot(B)}` with one anchor `x`. The homozygous single-base form stays accepted, since its anchor is unknown
    without Ensembl. Anything else goes back to `unmatched`. Internal only.
 
+**Decided (the pm, 2026-12-25):** candidate 1.
+
 ## RM704 — `draft-gwas --include-flank` writes the nearest gene into `variants.csv`'s `gene` cell with nothing in the row marking it as between genes
 
-**Severity** low · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (D2: the 0.14 review round, 2026-12-25, the drafting report's C2, read at `3553ff68`) · **Owner** enricher (`gwas_draft`, `draft-gwas --include-flank`) · *related* RM608, `@gene-locus-relationship`
+**Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (D2: the 0.14 review round, 2026-12-25, the drafting report's C2, read at `3553ff68`) · **Owner** enricher (`gwas_draft`, `draft-gwas --include-flank`) · *related* RM608, `@gene-locus-relationship`
 
 **What happens.** With `--include-flank`, the drafter sets `spelling[rsid] = symbol` for a link that is `intergenic is
 True and closest is True` (`gwas_draft.py:296-298` at `3553ff68`), so an intergenic variant gets the nearest gene in
@@ -4759,9 +4777,11 @@ Candidates (neither moves a public surface):
    gene already do (`no_single_gene`).
 2. Record the reading in the licence or draft provenance row.
 
+**Decided (the pm, 2026-12-25):** candidate 1. The run's notes still name the nearest gene.
+
 ## RM705 — the 0.14 review round's smaller lane and asset notes: a GTEx build from `--source` keeps `MM/DD/YY`, the publisher sends a `license_sha256` without its file, merged rsIDs offline are unmeasured, and the GWAS Catalog slice has no README
 
-**Severity** low · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (the 0.14 review round, 2026-12-25: the lanes report's smaller items 1 to 3, the drafting report's hygiene notes, read at `3553ff68`) · **Owner** enricher (`gtex_eqtl_build`, the snapshot publisher, `resolve_gwas_catalog_reference`, the `gwas_catalog` lane reader), assets (`assets/gwas_catalog_slice/`) · *related* RM607, `@a-publish-may-not-orphan-the-bytes-it-stops-describing`, `@rsid-not-per-allele`, `@ncbi-merge-oracle`
+**Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (the 0.14 review round, 2026-12-25: the lanes report's smaller items 1 to 3, the drafting report's hygiene notes, read at `3553ff68`) · **Owner** enricher (`gtex_eqtl_build`, the snapshot publisher, `resolve_gwas_catalog_reference`, the `gwas_catalog` lane reader), assets (`assets/gwas_catalog_slice/`) · *related* RM607, `@a-publish-may-not-orphan-the-bytes-it-stops-describing`, `@rsid-not-per-allele`, `@ncbi-merge-oracle`
 
 Four notes, each small, filed together as the pm placed them. The lanes report's fourth smaller item (the
 `gwas_catalog` repository's name) is fixed in 0.14 and is not here.
@@ -4788,9 +4808,11 @@ The drafting report also notes that the FGF5 dog example's coordinate and rsID (
 example's README says so). Its internal claims agree with each other. That is recorded here so it is not lost; it owes
 a check once a source that answers for a non-human rsID is in reach, which is RM15's ground.
 
+**Decided (the pm, 2026-12-25):** all four, with a fifth: `cache rebuild --source gwas_catalog=<folder>` refuses the release folder that the lane's own builder takes (*seen* 2026-12-25), so the option accepts a folder for a lane whose source is one. Item 1 fills the date; item 2 refuses.
+
 ## RM706 — whether a gene-symbol pass should refuse a module whose `genome_build` is a non-human assembly but which states no species, since the species gate reads only a stated taxon
 
-**Severity** medium · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round: "Whether a pass should refuse on the build alone is a 0.15 item, since it changes D31's reading of a spec"; 0.14 ships repair (a), a warning) (S1's follow-up: the 0.14 review round, 2026-12-25, the species report's C1, repair (b), read at `3553ff68`) · **Owner** enricher (`pass_species.require_species`, `SpeciesDecline`, the gated passes), docs (ENRICHER.md's "Which species a pass covers") · *related* RM667, RM683, RM685, D31, `@warning-text-is-api`
+**Severity** medium · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round: "Whether a pass should refuse on the build alone is a 0.15 item, since it changes D31's reading of a spec"; 0.14 ships repair (a), a warning) (S1's follow-up: the 0.14 review round, 2026-12-25, the species report's C1, repair (b), read at `3553ff68`) · **Owner** enricher (`pass_species.require_species`, `SpeciesDecline`, the gated passes), docs (ENRICHER.md's "Which species a pass covers") · *related* RM667, RM683, RM685, D31, `@warning-text-is-api`
 
 **What happens.** The species gate reads only a **stated** taxon: `pass_species.py:152` reads `raw.get("species")`,
 and `:157` refuses only when `species is not None` (at `3553ff68`). A module whose `genome_build` is a non-human
@@ -4837,9 +4859,11 @@ Candidates (the reviewer left the choice to the lead; it turns on D31, so the si
    recorded decision. Half a day or more, with tests.
 2. Keep 0.14's warning as the answer, and close this item with the reason recorded beside RM667's.
 
+**Decided (the pm, 2026-12-25):** **refuse, without inferring the species.** When the build is a known non-human assembly and `species` is not stated, a human-only pass refuses and names the line to add. It asks for the species and never sets it, so `SpeciesDecline` keeps its meaning and `enrich` asks nothing new. RM667's reason holds here too: the rows would be wrong, and a warning beside wrong rows is not enough. D31 reads a module **compiled** before 0.14 as human, and no published one is on such a build (664 versions measured). Listed under Behaviour changes. This replaces 0.14's warning.
+
 ## RM707 — the compiler still reads a GRCh38 locus on an alt, patch or decoy contig from `resolution.csv` as a placement, so a stale pre-RM400 row copies a variant onto a contig no build names
 
-**Severity** medium · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round: C1's other half, a corrected derivation; 0.14 ships the narrow repair) (C1's second step: the 0.14 review round, 2026-12-25, the compiler report's C1, read at `3553ff68`) · **Owner** compiler (`resolution.usable_loci`, the one-to-many expansion), docs (the next upgrade note's corrected derivations) · *related* RM400, RM666, `@resolution-reversible`, `@unreachable-not-absent`, `@warning-text-is-api`
+**Severity** medium · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round: C1's other half, a corrected derivation; 0.14 ships the narrow repair) (C1's second step: the 0.14 review round, 2026-12-25, the compiler report's C1, read at `3553ff68`) · **Owner** compiler (`resolution.usable_loci`, the one-to-many expansion), docs (the next upgrade note's corrected derivations) · *related* RM400, RM666, `@resolution-reversible`, `@unreachable-not-absent`, `@warning-text-is-api`
 
 **What happens.** RM400 (0.8.1, CHANGELOG 2026-11-07) stopped live REST writing placements on GRCh38 patch and alt
 contigs, and `enrich --rederive` leaves recorded ones out. The compiler's resolution read does not follow:
@@ -4869,9 +4893,11 @@ Candidates:
    derivation: rows leave `weights.parquet` and `artifact.digest` moves on such modules, so the upgrade note declares
    it. The warning text is an API once published, and a new code is a closed member to declare.
 
+**Decided (the pm, 2026-12-25):** candidate 1, with one new warning code. Declared under Corrected derivations.
+
 ## RM708 — diplotype disagreement is judged on `conclusion` text, which CPIC drafts write with the pair's own name, so two pairs with one phenotype always disagree
 
-**Severity** medium · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round; 0.14 ships a § 4 known issue) (C2: the 0.14 review round, 2026-12-25, the compiler report's C2, read at `3553ff68`) · **Owner** compiler (`table_checks._rows_disagree`, `table_checks._pairs_disagree`, `diplotype_ambiguities`) · *related* RM669, RM266, RM625, `@the-signal-may-already-be-firing-with-the-wrong-words`
+**Severity** medium · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round; 0.14 ships a § 4 known issue) (C2: the 0.14 review round, 2026-12-25, the compiler report's C2, read at `3553ff68`) · **Owner** compiler (`table_checks._rows_disagree`, `table_checks._pairs_disagree`, `diplotype_ambiguities`) · *related* RM669, RM266, RM625, `@the-signal-may-already-be-firing-with-the-wrong-words`
 
 **What happens.** `_rows_disagree` and `_pairs_disagree` (`table_checks.py:505`, `:510` at `3553ff68`) compare
 `(conclusion, phenotype, direction, clin_sig)`. A CPIC draft's phenotype rows carry `conclusion = "CYP2C19 *1/*2:
@@ -4896,9 +4922,11 @@ Candidates (either moves only derived warning counts and `diplotype_ambiguities`
    states no phenotype (listed first by the reviewer, and the comparison 0.14's known issue tells a consumer to make).
 2. Mask the pair's own names out of the conclusion before comparing.
 
+**Decided (the pm, 2026-12-25):** candidate 1. A corrected derivation, and it ends 0.14's known issue.
+
 ## RM709 — a `phase` rule in `meta.csv` skips the `min_count` reachability check, so a phased rule that can never hold passes silently, `strict` included
 
-**Severity** low · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (C3: the 0.14 review round, 2026-12-25, the compiler report's C3, read at `3553ff68`) · **Owner** compiler (`meta.build_meta`) · *related* RM28, `@parity-by-check`
+**Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (C3: the 0.14 review round, 2026-12-25, the compiler report's C3, read at `3553ff68`) · **Owner** compiler (`meta.build_meta`) · *related* RM28, `@parity-by-check`
 
 **What happens.** In `meta.py`'s `build_meta`, the `if row.phase is not None:` branch (the phase gene and contig
 checks) is followed by `elif row.min_count is not None …`, the `meta_count_unreachable` check. `MetaRow` forces
@@ -4918,9 +4946,11 @@ Candidates:
 1. **Run the reachability check for phase rows too: make the `elif` an `if`** (recommended, the reviewer's). No public
    name moves.
 
+**Decided (the pm, 2026-12-25):** candidate 1.
+
 ## RM710 — the enricher's cache resolvers export every key of the nearest `.env` into a host's process by default
 
-**Severity** medium · **Status** open — **a minor, decided: 0.15, by D39** (bug fixing goes to 0.15; the pm sizes it, and decides whether the default's change is minor-legal as worded) (S278, just-dna-lite's correspondence-winternewt from its lead's diagnosis, 2026-12-25, enricher 0.13.1 and `0.14`'s tip) · **Owner** enricher (`locations.load_env`, the `resolve_*_reference` / `default_*_cache_dir` resolvers and their internal callers) · *related* RM301, S124, `@credential-where-read`, `@test-no-credential`
+**Severity** medium · **Status** open — **a minor, decided: 0.15** (the pm, 2026-12-25) (S278, just-dna-lite's correspondence-winternewt from its lead's diagnosis, 2026-12-25, enricher 0.13.1 and `0.14`'s tip) · **Owner** enricher (`locations.load_env`, the `resolve_*_reference` / `default_*_cache_dir` resolvers and their internal callers) · *related* RM301, S124, `@credential-where-read`, `@test-no-credential`
 
 **What happens.** `locations.load_env()` runs `find_dotenv(usecwd=True)` and `load_dotenv()` on the first `.env` found
 walking up from the working directory, exporting every key into `os.environ`. The cache resolvers call it by default:
@@ -4947,6 +4977,8 @@ Candidates:
    own `.env` is the one found.
 
 **Meanwhile.** just-dna-lite loads its own bounded `.env` first and passes `load_dotenv_file=False` at its own calls.
+
+**Decided (the pm, 2026-12-25):** candidate 1. The change is minor-legal: a caller's cache variable reads as before, no signature moves, and `load_env` stays public. Listed under Behaviour changes, since a host may have leaned on the exported keys without knowing it.
 
 # Not format scope
 
