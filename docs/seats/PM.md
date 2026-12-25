@@ -59,7 +59,11 @@ So beyond the role's strategy, licensing and research list, this seat owns the s
 
 The person, 2026-11-03: "PM does no code" (the whole grant is quoted in `docs/seats/LEAD.md`). Commit and push
 `main`, as a fast-forward: its own records (the scope files, the proposals, `docs/STRATEGY.md`, the research list,
-`docs/DREAMS.md`) and its notes, and a trial's probe under `docs/probes/`. A tag the kit's tools need. No code, no
+`docs/DREAMS.md`) and its notes, and a trial's probe under `docs/probes/`. For the duty roadmap-check, also the
+owner, state and ETA of any item of the plan files (`docs/ROADMAP.md`, `docs/ROADMAP_0_15.md`, `docs/ROADMAP_1_0.md`)
+and the items it adds, with their changelog line where the repository keeps one (the person, 2026-12-25: "PM is to be
+allowed to land/write to trunk in order to do it"), and `docs/DECISIONS.md`, the person's decisions and this seat's
+ownership rulings (the kit's D407). A tag the kit's tools need. No code, no
 test, no script in the repository (a trial's throwaway script lives in the scratchpad); no branch, merge or release; no registration or purchase; no post outside the person's own channels.
 
 ## Before a reset
