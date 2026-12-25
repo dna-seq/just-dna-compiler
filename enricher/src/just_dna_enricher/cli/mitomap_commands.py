@@ -197,8 +197,9 @@ def mitomap_miss_(
     if result.rated_miss_indels:
         typer.secho(
             f"  {result.rated_miss_indels} of {result.rated_misses} rated miss(es) key on an indel. "
-            f"The join is exact and neither side is left-aligned here, so one of those is an "
-            f"absence or a difference of anchor and this lane cannot tell you which.",
+            "Indels on both sides are left-aligned against rCRS before the exact join. "
+            "A missed indel may be absent from the ClinVar snapshot or spelled in a way that "
+            "left-alignment cannot reconcile.",
             fg=typer.colors.YELLOW,
             err=True,
         )

@@ -3450,6 +3450,14 @@ reconcile, such as a different event decomposition, or a real absence).
 an absence from ClinVar or a spelling left-alignment does not reconcile; pin the new phrase in
 `enricher/tests/emitted_texts.py`. `ROADMAP_HISTORY.md`'s RM171 entry keeps its sentence: it was true when written.
 
+**Built (2026-12-25, on the `main` branch).** The `mitomap miss` warning now says both sides
+are left-aligned against rCRS and leaves open an absence from the ClinVar snapshot or a spelling
+that left-alignment cannot reconcile. A CLI test pins the wording and checks both counts against
+the output parquet. The join, the draft command and RM171's historical account are unchanged.
+
+**Residuals** none: the lead qualified `mitomap_draft`'s note for a lane built by 0.7.3 or later in the landing (an
+event join rules out a spelling left-alignment reconciles, not every one), with a test that failed first.
+
 ## RM721 — CPIC is recorded as CC BY-SA with no sale, while CPIC states CC0 for its content, so its recommendations are refused commercially
 
 **Severity** medium · **Status** open — **a minor, placed in 0.15** (the pm, 2026-12-25; which tables open waits on the maintainer's desk answer, everything else builds now) · **Owner** enricher (`licensing.CPIC_TERMS`, `cpic.py`, the `cpic` cache lane) · **Motivating case** RM282's terms-first survey, [PGX_SOURCE_TERMS](probes/PGX_SOURCE_TERMS.md) · *related* RM282, RM166, RM286, `@pgx-research-only`, `@gate-is-data-driven`, `@a-hosts-terms-are-not-its-contents-terms`
@@ -3497,6 +3505,50 @@ a page whose layout may change.
 **Unparks when** a module author asks for the regulator's own statement as a source, or the maintainer names the zone. The
 pm re-reads this at each minor's scoping. Until then CPIC covers the commercial case, and the labels cross-check (RM166)
 already reads the FDA's labels through ClinPGx.
+
+## RM723 — four reference examples carry the pre-0.15 restricted `cpic` row and READMEs saying CPIC forbids sale, which RM721 made untrue for CPIC's curation
+
+**Severity** low · **Status** open — **a minor, proposed** (RM721's residual, the lead, 2026-12-25, read on build/015-rm721 off 0.15) · **Owner** reference examples (`cpic_gene_pairs`, `cyp2c19_star_alleles`, `cyp2c9_warfarin_grch37`, `cyp2d6_structural`) · *related* RM721, `@pgx-research-only`
+
+**What happens.** Each of the four examples was drafted from CPIC before 0.15, so its `licensing.csv` holds one
+`cpic` annotation row with the old terms (`CC-BY-SA-4.0`, `commercial_use=false`), and READMEs say CPIC's terms
+forbid sale (`cyp2c19_star_alleles/README.md`: a draft is "skipped when the use is unstated"). Since RM721 the
+drafter writes `cpic` as CC0 and puts the no-sale terms on a separate `cpic_definitions` row, only when a definition
+table contributes; it keeps an old row on a re-draft and says so. The examples therefore teach the old shape. Their
+manifests stay correct (no example is sellable, since each holds definitions), so nothing is wrong at compile.
+
+**What a fix would do.** Re-draft each example under 0.15 in a fresh spec (or rewrite its licence rows to the two-row
+shape) and correct the README sentences. Each re-draft moves the example's digests and release records, so it is a
+minor's work and the release records must be re-measured in the same commit.
+
+## RM724 — the published `cpic` snapshot's dataset card states the old CC BY-SA no-sale terms for all of CPIC
+
+**Severity** low · **Status** open — **a minor, proposed** (RM721's residual, the lead, 2026-12-25, read on build/015-rm721 off 0.15) · **Owner** enricher (`cpic publish`, the `cpic` cache lane's card) · *related* RM721, D41, `@release-json-provenance`
+
+**What happens.** RM721 records CPIC's curation as CC0 and its allele definitions as no-sale (`cpic_definitions`).
+The staged publication's README, the dataset card on Hugging Face, still states the old single CC BY-SA no-sale
+terms for every table; neither the local snapshot nor its `release.json` carries a licence file or terms. The card
+errs on the strict side, so no reader is misled into a use CPIC forbids, but it no longer matches the enricher.
+Live publication was not read (the build ran offline).
+
+**What a fix would do.** Read the live card, then rebuild and publish the lane once 0.15's enricher states 0.15.0,
+with a card naming both terms by table. A refresh of a published lane is covered by D41 on the pm's written sign-off
+(lane, release label, a dry run's file count, the reason).
+
+## RM725 — the ClinPGx direct genotype check leaves a documented single multi-base allele unmatched, since RM712 refuses to split an unseparated call longer than two bases
+
+**Severity** low · **Status** open — **a patch, proposed** (RM712's residual, found by its Codex build and checked by the lead, 2026-12-25, on build/0142-rm712 off `main`) · **Owner** enricher (`clinpgx._normalize_genotype`, `enrich_clinpgx`) · *related* RM712, RM703, `@clinpgx-per-genotype`, `@anything-keyed-is-normalized`
+
+**What happens.** RM712 stopped comparing sorted characters: ClinPGx's unseparated genotype is split into two
+single bases only when it is at most two nucleotides long, and a longer unseparated call is left unread, since
+nothing in the pass can tell `CTT` (one allele) from `C`+`TT`. Three MT-RNR1 records in the provisioned ClinPGx
+snapshot (`rs1556422499` among them) spell `CCCCCCC` as one haploid allele, and their annotation text says so. Before
+RM712 they matched an authored `CCCCCCC` by sorted characters (by accident); since RM712 they are unmatched, so the
+direct check withholds where it once agreed.
+
+**What a fix would do.** Read a single unseparated allele as haploid where the contig is haploid (`MT`, or `Y`/`X`
+outside the PARs for a male call the row names), and keep refusing a split anywhere a diploid call is possible. The
+contig comes from the row's resolved locus, which the pass would need to carry.
 
 # Not format scope
 

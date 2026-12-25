@@ -26,6 +26,7 @@ from just_dna_enricher.caches import (
     lane_name,
     rebuild_lane,
 )
+from just_dna_enricher.cli import app
 from just_dna_enricher.clin_sig import normalize_clin_sig
 from just_dna_enricher.mitomap import MITOMAP_VCEP_CLASSES, MitomapError, parse_status
 from just_dna_enricher.mitomap_build import build_snapshot as build_mitomap_snapshot
@@ -38,6 +39,7 @@ from just_dna_enricher.mitomap_miss_build import (
     parent_pin,
     stale_parents,
 )
+from typer.testing import CliRunner
 
 pl = pytest.importorskip("polars")
 
@@ -127,6 +129,38 @@ def test_a_respelled_clinvar_indel_is_a_photocopy_not_a_rated_miss(
     row = pl.read_parquet(result.parquet_file).filter(pl.col("start") == 7471).to_dicts()[0]
     assert row["bucket"] == "photocopy"
     assert row["clinvar_variation_id"] is not None
+
+
+def test_miss_cli_explains_rated_indels_after_left_alignment(
+    parents: tuple[Path, Path], tmp_path: Path
+) -> None:
+    mitomap, clinvar = parents
+    out = tmp_path / "miss"
+    result = CliRunner().invoke(
+        app,
+        [
+            "mitomap",
+            "miss",
+            "--mitomap-cache",
+            str(mitomap),
+            "--clinvar-cache",
+            str(clinvar),
+            "--out",
+            str(out),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    rated = pl.read_parquet(out / "data" / MISS_PARQUET).filter(pl.col("bucket") == "rated_miss")
+    indels = rated.filter(pl.col("key_shape") == "indel")
+    assert not indels.is_empty()
+    assert f"{indels.height} of {rated.height} rated miss(es) key on an indel." in result.stderr
+    assert "Indels on both sides are left-aligned against rCRS" in result.stderr
+    assert (
+        "absent from the ClinVar snapshot or spelled in a way that left-alignment cannot reconcile"
+        in result.stderr
+    )
+    assert "neither side is left-aligned" not in result.stderr
+    assert "difference of anchor" not in result.stderr
 
 
 def test_every_source_row_lands_in_exactly_one_bucket(parents, tmp_path: Path) -> None:
