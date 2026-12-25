@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-26 — S280: the GWAS Catalog builder no longer warns under polars 1.x (a patch, for the next one)
+
+`gwas_catalog_build._ancestry` passes `empty_as_null=True` to its `explode`, as `_associations` already did, so a
+build on polars 1.x no longer prints polars' `empty_as_null` DeprecationWarning (just-module-creator's report, S280).
+No output moves: a category cell that splits into no group gives its study none under either polars default, and a
+test pins that.
+
 ## 2026-12-25 — `v0.14.2`: format, compiler, enricher 0.14.2 (a patch, on `main`)
 
 **Cut on 2026-12-25** on `cut/0.14.2` off `main`. Five items since 0.14.1: RM643, RM712 and RM720 correct the

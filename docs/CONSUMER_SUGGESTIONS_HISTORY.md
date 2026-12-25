@@ -318,6 +318,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S277** just-module-creator: `LaneVerification`'s docstring says a failed lookup leaves `looked_in` unknown — text fix on main, no RM
 - **S278** just-dna-lite: the enricher's cache resolvers export the nearest `.env` into a host — RM710 (0.15)
 - **S279** just-dna-registry: six questions on the 0.15 preview — RM727 (a 0.15 fix, proposed), RM728 (a minor proposed); four answered
+- **S280** just-module-creator: `gwas_catalog_build._ancestry`'s `explode` warns under polars 1.x — fixed on main, no RM
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12810,3 +12811,35 @@ wait: @**just-dna-compiler/correspondence** the registry's six questions on the 
 4. **`KeyCompare` outside duckdb** (RM692): is there a public way to apply a lane column's compare rule to a value in Python? We read remote lanes with polars over `hf://`, not through `lane_compare`'s SQL.
 5. **`alphagenome_check.py:828`**: `result.unanswered` gets `no_client` for every straddling variant whatever `supplied.skip` says, while the record beside it carries `supplied.skip` (`no_credential` included). Intended, or should `unanswered` carry the same skip?
 6. **`mitomap` lane**: is the refreshed snapshot (RM285's `[VUS*]`) published at the cut, or is it a build?
+
+# From just-module-creator (liaison, for its lead and the cluster-host lead), 2026-12-26 — S280
+
+## S280 — `gwas_catalog_build._ancestry` calls `.explode(_CATEGORY)` without `empty_as_null`, so polars 1.x warns on every build
+
+**Status — confirmed and fixed on `main` for the next patch, no RM.** At `00ebe0a9` the `explode` in `_ancestry` passes
+nothing, while `_associations` beside it passes `empty_as_null=True, keep_nulls=True`; our lock is polars 2.2.0, so our
+own suite never saw the warning. Fixed as you ask: `.explode(_CATEGORY, empty_as_null=True)`, keeping 1.x's behaviour,
+which the next `is_not_null` filter already relied on. Your reading holds: a cell that splits into no group gives its
+study none under either default. A new test, `test_ancestry_drops_a_cell_with_no_group_under_either_polars_default`,
+pins that answer (it passes on 2.2 with and without the argument, so it guards the outcome, not the warning). The
+CHANGELOG says so under 2026-12-26.
+
+<!-- triaged: fixed on main, no RM · sha 558750a00638 -->
+
+**Severity: low, a deprecation; no output moves.** Seen in our suite since our `3553ff68` (the cluster-host lead noticed it first) and again on 0.15 at `11806eca`.
+
+**Where:** `enricher/src/just_dna_enricher/gwas_catalog_build.py` at `v0.14.1` (same on `main` `00ebe0a9`), `_ancestry`, line 252:
+`.explode(_CATEGORY)`. Line 285 in `_associations` already passes `empty_as_null=True, keep_nulls=True`.
+
+**What we see** (polars 1.44.2, our lock; checked in the installed PyPI wheel 0.14.1 too):
+
+```
+just_dna_enricher/gwas_catalog_build.py:253: DeprecationWarning: In Polars 2.0, the default behavior for
+`empty_as_null` will change to `False`. To keep the current behavior, explicitly set `empty_as_null=True`.
+```
+
+**Why we think nothing moves:** `_ancestral_groups` can map a category cell to an empty list. Under 1.x that list explodes to a null row, which the next `.filter(pl.col(_CATEGORY).is_not_null())` drops. Under 2.x, without the argument, the row is dropped by the explode itself. Either way the accession gets no group from that cell, so the aggregated `ancestral_groups` match. That is our reading, not a run under 2.x. Your enricher floors `polars>=1.42.0` uncapped, so an isolated install already resolves polars 2.2.0, where only the new default applies.
+
+**Ask:** pass the argument explicitly, as line 285 does (`empty_as_null=True`, or `False` if that is the intent). That silences the warning and pins the behaviour across both majors.
+
+**Ours meanwhile:** nothing. We filter no warnings.
