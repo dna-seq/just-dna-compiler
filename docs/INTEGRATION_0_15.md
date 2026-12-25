@@ -100,6 +100,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `enrich` on a non-human module whose `resolution.csv` holds answers from another build (RM699) | The species pass asks again, without `--rederive`, when no recorded answer matches the module's build. Offline or after a decline the old row stays and the rsID stays unresolved; `strict` refuses the gap. |
 | `enrich` after a species decline (RM686) | A module with no subjects reads `fully_resolved: True (nothing needed resolving: no subjects; …)`. |
 | `ModuleManifest`, `ModuleSpecConfig` given `species_name` and an invalid `species` (RM697) | Only the `species` error is raised; `species_name requires species` is kept for an omitted or null id. A reader matching both errors sees one. |
+| `enrich` on a non-human module whose `resolution.csv` holds rows for variants no table names (RM701) | The species pass drops their machine rows and keeps their `source=manual` rows in the file alone, as the human pass does; an old key's rows go when the variant is now named under another. Both are said in the run's log. |
 | `alphagenome check` with no usable `ALPHAGENOME_API_KEY` (RM689) | `verification.json` records `skipped="no_credential"`, not `offline` (§ 1's old-reader break). With a key set and no client (extra, bindings, a failed connect) it keeps `offline` until RM711. |
 
 ### Corrected derivations
