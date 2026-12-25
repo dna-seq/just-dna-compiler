@@ -179,7 +179,8 @@ only file carrying `association_id`), the ancestry TSV and the genomic contexts,
 reading of whether a variant lies inside a gene. The builder takes the newest folder that has the
 parquet; on 2026-12-24 that is 2026-11-19, since 2026-12-08 has none. The reader is
 `gwas_catalog.open_gwas_catalog`, and `enrich_gwas(rsids=…)` asks named rsIDs instead of the module's,
-for RM608's drafter.
+for RM608's drafter. EBI ships no licence file, so the lane carries a `LICENSE.txt` with its terms'
+notice, attribution and URL, pinned by `release.json`'s `license_sha256`.
 
 **Corrected derivation.** Both routes now sort a multi-trait association's `trait_efo_id` and `trait`
 by EFO id, the label kept with its id. This can move `gwas_effect_signature` for a table with
