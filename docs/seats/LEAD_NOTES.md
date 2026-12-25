@@ -29,8 +29,8 @@ also in `.worktrees/015/data/interim/flaky-batch-015.txt`). **The handoff there 
    the same way **only after RM285 lands** (the pm, 655055625: one upload, not two). **`setsid` forks: `$!` is not the
    run's pid; write `$$` from inside `sh -c`.**
 4. **Kit pin v0.8.4** (moved 2026-12-25 ~17:30 UTC; vendored triage tools unchanged; the session's reload comes when idle).
-5. **Tooling to file:** `file-item.py` from a linked worktree writes the reservation into the main checkout's RM_TOC;
-   duckdb uncapped by the test thread cap; `cut-release.py` should move the
+5. **Tooling to file:** (`file-item.py`'s reservation in the main checkout's RM_TOC is kit
+   [#1940](https://github.com/winternewt/agent-seat-blueprints/issues/1940), filed 2026-12-25; meanwhile export `INDEX=<worktree>/docs/RM_TOC.md`); duckdb uncapped by the test thread cap; `cut-release.py` should move the
    release-records `_UNCUT` at a minor cut; CI's docs-site job fetching the AlphaGenome proto at install time (503 twice
    on 2026-12-25); the patch-release molecule should say "prep --packages all three when the release record changes"
    and "move each item still in ROADMAP.md to ROADMAP_HISTORY". B51 finding to agents-kit/builder: the GitHub release
