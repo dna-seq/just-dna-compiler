@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM699: animal modules ask again when a recorded answer belongs to another build (a minor, for 0.15)
+
+A GRCh38 position or `not_found` left in `resolution.csv` before the author declared a dog
+module's species used to prevent `enrich` from asking Ensembl's dog. The species pass now asks
+again without `--rederive` when no answer matches the module's build. Offline or after a decline,
+the old position stays on disk and the rsID stays unresolved. Strict mode refuses the gap.
+The human resolver's carry-forward is unchanged.
+
 ## 2026-12-25 — RM708: a pair's name alone no longer makes its diplotype ambiguous (a minor, for 0.15)
 
 CPIC writes the pair's name into `conclusion` even when two pairs have the same phenotype. The
