@@ -22,7 +22,7 @@ did not (B51 finding for the builder); 05, 07-10 building on `build/after-014`; 
 2. **0.15 opens:** a `0.15` branch off main (D28 practice: the next minor opens at the cut); RM687
    (`build/014-rm687`, 1fb916c2; INTEGRATION_0_15 lines in its report) and RM688 (`build/014-rm688` 6f04fe93; two
    pm rulings owed: the cover under one/both ranges, the two-placement case) merge there; RM686, RM689, RM690-RM710.
-3. **0.13.2 (RM678, `build/0132-rm678` 9fd95a71):** acceptance on main, then the first pour of
+3. **0.14.1 (RM678 on `build/0141-rm678` a3a307bc, RM700 § 4 line; RM681 unbuilt):** acceptance running, then the first pour of
    `patch-release.formula.toml` (the builder's B51 pilot; its plan line expects 2026-12-27).
 4. **Lane rebuilds owed** (correspondence's weekly re-measure, 79ff91c3): clinvar, strchive v2.31.0, clinvar_gkm,
    civic (check whether the 2026-12-20 rebuild fetched November). Each upload needs a grant: my brief's hub grant
