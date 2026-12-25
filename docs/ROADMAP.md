@@ -5300,6 +5300,408 @@ from a real file; it needs its own code, since its remedy is another.
 
 **Meanwhile.** The registry catches `UnicodeDecodeError` and `csv.Error` around every drafter and answers 422.
 
+
+
+
+
+
+
+
+## RM695 — the summary-statistics matcher accepts a study line in either allele order for an indel, so one line answers for a deletion and for its mirrored insertion
+
+**Severity** medium · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (L1: the 0.14 review round, 2026-12-25, the lanes report's Class 1, read at `3553ff68`) · **Owner** enricher (`gwas_sumstats._spellings`, `gwas_sumstats._match`) · *related* RM449, RM609, `@hosting-tri-state`
+
+**What happens.** `_spellings` builds both orientations of every study line, `{trim(p, first, second), trim(p,
+second, first)}`, whatever the alleles' lengths (`gwas_sumstats.py:969-975` at `3553ff68`), and `_match` accepts any
+member of that set (`:1250-1252`). `trim_allele` keeps the anchor, so a deletion `(p, CA, C)` and the mirrored
+insertion `(p, C, CA)` both match the same line. This is RM449's class (`@hosting-tri-state`: a mirrored insertion and
+deletion at one position read one genotype as opposite events). The GTEx reader in the same release refuses exactly
+this swap (`gtex_eqtl.py`, `swap = len(query_ref) == len(query_alt)`), and 0.14's upgrade note says of it "a swapped
+indel does not: it is the mirrored event". The summary-statistics matcher has no such condition.
+
+**Evidence** (the 0.14 review round, 2026-12-25, the lanes reviewer, run on the test suite's doubles and the real lanes):
+
+- A module holding a deletion and its mirror at 1:1000, against a study whose one line is `{effect CA, other C}`: both
+  variants come back `found`, each with that same row (`effect CA other C beta 0.5`). One line cannot be both events,
+  so at least one row is a false claim, whatever the file's allele order.
+- End to end through `enrich_gwas_summary_stats`, with the real GCST90448601 record: `apoe_epsilon`'s rs7412 resolved
+  as the deletion 19:44908822 CG>C, against a file holding only the insertion line `effect=CG other=C` (`variant_id
+  19_44908822_C_CG`). The output is `found ['GCST90448601:rs7412']` with `effect CG other C beta 0.25`, and no warning.
+  The answer should have been `other_alleles`.
+- Frequency: GTEx v8's MAF ≥ 1% list holds 762,535 indels among 10,770,860 variants, and no anchor carries both `a>b`
+  and `b>a` with unequal lengths. Common mirrored pairs essentially do not occur. A rare module event against a common
+  mirror was not measured.
+
+**The order the files use.** Every fixture line orders the pair as REF, then the effect allele: GWAS-SSF's
+`variant_id` equals `chr_pos_<other>_<effect>` on both of its lines, and the legacy layout's `hm_variant_id` equals
+`chr_pos_<hm_other>_<hm_effect>` on all 10 placed lines. All of those lines are SNVs, so other = REF is established for
+SNVs and only inferred for indels.
+
+**Why it matters.** It is a wrong answer with no warning: a module's deletion takes the effect size a study published
+for the insertion. The reviewer recommended the repair before the 0.14 cut, as one condition that moves no public
+surface; the pm placed it in 0.15, since no real instance was found. PROPOSAL_0_14_PT2 §3 chose "the unordered allele
+pair" without addressing indels, and neither FAQ.md, ROADMAP_HISTORY nor ENRICHER.md records a reason that refuses the
+repair.
+
+
+1. **Accept the swapped orientation only when the two alleles have equal length** (recommended, the pm's wording), as
+   the GTEx reader does, so an indel matches only as `(other, effect) == (ref, alt)`. A test with an insertion line
+   against a deletion locus.
+2. If the inferred indel order is not to be relied on: withhold an indel match whose order is not established, and
+   count it with `other_alleles`. Neither candidate moves a name, a column or a code.
+
+## RM696 — `species_from_fields` raises on a compiler stamp it cannot order, the compiler's own fallback stamp among them, where it has an `unknown` arm to withhold with
+
+**Severity** medium · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (F3: the 0.14 review round, 2026-12-25, the format report's Class 3, read at `3553ff68`) · **Owner** format (`manifest.species_from_fields`, `manifest.compiler_release`) · *related* RM652, D31, `@an-absent-input-is-the-unknown-arm-and-a-malformed-one-is-the-refusal`
+
+**What happens.** `species_from_fields` (`manifest.py:2480` at `3553ff68`) calls `compiler_release` (`:2452`) to tell
+a pre-0.14 artifact from a later one, and `compiler_release` raises `ValueError` on any stamp that is not
+`MAJOR.MINOR.PATCH` with an optional pre-release. The function already has an `unknown` arm, and raising is not
+withholding. Three stamps it raises on:
+
+- `just-dna-compiler unknown`, the compiler's **own** fallback stamp when its package metadata is absent
+  (`compiler/.../manifest.py:112-116`);
+- `just-dna-compiler 0.14.0.post1` and `just-dna-compiler 0.14.0+g1234`, both legal PEP 440 versions.
+
+**Evidence** (the 0.14 review round, 2026-12-25, the format reviewer, run):
+`species_from_fields(species=None, genome_build='GRCh38', compiler_version='just-dna-compiler unknown')` raises `a
+compiler version stamp must end in MAJOR.MINOR.PATCH …`, and so do the `.post1` and `+g1234` stamps. Not seen in the
+wild: `module_species` raised on none of the six real manifests on the reviewer's machine (stamps 0.3.0 to 0.7.1), and
+the repository holds no compiled `manifest.json`.
+
+**Why it matters.** A host that compiles from an uninstalled tree stamps `unknown`, and every species read of that
+artifact then raises instead of answering. The reviewer rates that a B1 for such a host, and not proven in the wild.
+`@an-absent-input-is-the-unknown-arm-and-a-malformed-one-is-the-refusal` is the rule to read before the repair:
+`release_version` refuses a malformed stamp on purpose, and that refusal stays. The question here is the species
+reader, for which the compiler's own `unknown` stamp says the release is not known.
+
+
+1. **In `species_from_fields`, read a stamp that cannot be ordered as "not known to be pre-0.14"** (recommended, the
+   reviewer's) and fall through to the `genome_build` and `unknown` arms. `release_version`'s refusal is untouched, and
+   no surface changes.
+
+## RM697 — `species_name` adds a second, misleading error ("requires species") when `species` was given and failed its own validation
+
+**Severity** low · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (F4: the 0.14 review round, 2026-12-25, the format report's Class 4, read at `3553ff68`) · **Owner** format (`manifest._species_name`, on `ModuleManifest` and `ModuleSpecConfig`) · *related* RM652, `@specific-rejection`
+
+**What happens.** The `species_name` validator (`manifest.py:2129` at `3553ff68`) reads `info.data["species"]`. When
+`species` failed its own validation, it is absent from `info.data`, and the label then reports that it requires a
+species as well, though one was given.
+
+**Evidence** (the 0.14 review round, 2026-12-25, the format reviewer, run):
+`ModuleManifest.model_validate({..., 'species': '9615', 'species_name': 'Canis familiaris'})` under `strict=True`
+gives two errors: `('species',) Input should be a valid integer` and `('species_name',) species_name requires
+species`. `ModuleSpecConfig` does the same.
+
+**Why it matters.** The verdict is right and the second sentence is wrong: it sends an author looking for a missing
+line that is there.
+
+
+1. **Skip the label check when `species` is absent from `info.data` but the input carried a value** (recommended, the
+   reviewer's). Moves no surface.
+
+## RM698 — two 0.14 manifest additions, `ModuleManifest.gwas_summary_stats` and the fields of `GwasSummaryStats`, carry no `since` marker where their siblings do
+
+**Severity** low · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (F5: the 0.14 review round, 2026-12-25, the format report's Class 5, read at `3553ff68`) · **Owner** format (`manifest.ModuleManifest`, `manifest.GwasSummaryStats`) · *related* RM609, `@a-generic-refusal-cannot-name-its-own-cause`, `@registry-completeness`
+
+**What happens.** `ModuleManifest.gwas_summary_stats` (`manifest.py:2287` at `3553ff68`) and the fields of
+`GwasSummaryStats` (`manifest.py:1009`) were added in 0.14 and carry no `since("0.14.0")`. The other 0.14 manifest
+additions do: `species`, `species_name`, the `diplotype_*` fields and `missing_ref_count`.
+
+**Evidence** (the 0.14 review round, 2026-12-25, the format reviewer, read). `test_first_seen` passed (58 passed),
+because it walks the authored models only, so nothing measures the manifest's markers.
+
+**Why it matters.** Cosmetic today. A reader of the manifest model cannot tell from the field when it first appeared,
+where every sibling says so.
+
+
+1. **Add the markers** (recommended, the reviewer's). Moves nothing.
+
+## RM699 — the species placement pass counts a recorded `resolution.csv` row as covered or placed whatever its build, so a GRCh38 row left from before the species was stated keeps the module's own species from ever being asked
+
+**Severity** medium · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S2: the 0.14 review round, 2026-12-25, the species report's C2, read at `3553ff68`) · **Owner** enricher (`species_placement`, `enrich/orchestration.py`'s decline path) · *related* RM683, RM684, `@restamp-for-build`, `@build-in-manifest-only`
+
+**What happens.** The species pass decides what it still has to ask from the rows already recorded, keyed on
+`variant_key` alone: `covered = set(existing)` (`species_placement.py:153-163` at `3553ff68`), and `placed` reads any
+row's chrom and start (`:95-100`). The decline path's `unresolved_keys` does the same (`orchestration.py:1072-1080`).
+No row's `genome_build` is compared with the module's. The human path's carry-forward is equally build-blind, and that
+predates 0.14.
+
+**Evidence** (the 0.14 review round, 2026-12-25, the species reviewer). Run: a module stating dog on `ROS_Cfam_1.0`,
+rsID-only, plus a hand-written `GRCh38` row at `5:1000000`. Offline `enrich` gives `rows: 1 unresolved: []
+fully_resolved: True species_link: None`: the dog was never asked, and online it would not be either. Read, not run,
+the ordinary path: a run made before the author stated the species can leave a GRCh38 `not_found` row, which stays in
+`covered`, so the species pass never asks Ensembl's dog for that rsID unless `--rederive` is given.
+
+**Why it matters.** A module reads as fully resolved on its own species while every placement it holds is another
+assembly's, and nothing says so.
+
+
+1. **Count a recorded row as covered or placed only when `row.genome_build` equals the module's build** (recommended,
+   the reviewer's), on the species path and the decline path. No public surface changes. Whether the human path's
+   carry-forward takes the same condition is for the build to decide; it predates 0.14.
+
+## RM700 — RM683's sized reference-base check was built for indels only, so a species placement of a substitution is written without its reference base read
+
+**Severity** low · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S3: the 0.14 review round, 2026-12-25, the species report's C3, read at `3553ff68`) · **Owner** enricher (`ensembl_species`), docs (RM683's record) · *related* RM683, `@ref-mismatch-causes`
+
+**What happens.** RM683's sizing reads: "the reference base is checked against `sequence/region/<species>`. A mismatch
+writes no row." The build reads a base only to anchor an indel: `_base` is reached only on the `"-" in sides` branch
+(`ensembl_species.py:366-381` at `3553ff68`). RM683's "Built" text and ENRICHER.md describe only the indel anchor read,
+so the docs are honest about what was built; the departure from the sizing has no addendum.
+
+**Evidence** (the 0.14 review round, 2026-12-25, the species reviewer, run on the test double): an FGF5 mapping served
+as `A/T` where the base double answers `G` is placed as `('32', 4533621, 'A', 'T', 'resolved')`. The requests made are
+`/info/assembly`, `/info/data` and `/variation/…/rs851828354`, with no `/sequence/` request.
+
+**Why it matters.** No real wrong row is shown: Ensembl's own `allele_string` is the assembly's reference by
+construction. What is missing is the check the sizing promised, and the record that it was dropped.
+
+Candidates (the reviewer ranks neither; the first is what RM683 was sized to do):
+
+1. **Read one base per substitution placement and withhold the row on a mismatch.** No surface change.
+2. Record the dropped check as an addendum to RM683, with the reason (`allele_string` is the reference by construction).
+
+## RM701 — the species placement pass carries every recorded row forward, so a row for a subject no longer authored is never pruned
+
+**Severity** low · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S4: the 0.14 review round, 2026-12-25, the species report's C4, read at `3553ff68`) · **Owner** enricher (`species_placement`) · *related* RM683, `@rederive-never-shortens`
+
+**What happens.** `carried` keeps every recorded row this run did not answer (`species_placement.py:353` at
+`3553ff68`), including rows for subjects the module no longer authors. The human path sorts those out with
+`_leftovers`; the species path does not.
+
+**Evidence** (the 0.14 review round, 2026-12-25, the species reviewer): read, not run.
+
+**Why it matters.** `resolution.csv` on a non-human module keeps placements for variants the author deleted, and they
+travel with the module.
+
+
+1. **Route the species pass's carry-forward through `_leftovers`** (recommended, the reviewer's), as the human path does.
+
+## RM702 — `catalog_terms.prepare_catalog_terms` is a public human-only function taking a spec directory with no species gate, and the registry walk cannot see it
+
+**Severity** low · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S5: the 0.14 review round, 2026-12-25, the species report's C5, read at `3553ff68`) · **Owner** enricher (`catalog_terms.prepare_catalog_terms`, `pass_species.PASS_SPECIES`) · *related* RM551, RM667, RM685, `@registry-completeness`
+
+**What happens.** `prepare_catalog_terms(spec, build, …)` is public (0.14's upgrade note names it in RM551's row), asks
+the PGS Catalog, and has no `require_species`. `test_every_cli_pass_declares_species` (`test_pass_species.py:565` at
+`3553ff68`) walks only the functions reached from CLI commands, and this one is reached only through `enrich`, so the
+walk does not see it: it is not exempted with a reason, it is missing.
+
+**Evidence** (the 0.14 review round, 2026-12-25, the species reviewer, read). Its only caller is safe: since RM685
+`enrich` calls it after the species decline (`orchestration.py:1092`). A host calling it directly on a dog module
+would ask the Catalog.
+
+**Why it matters.** RM667's rule is that no pass writes human facts into another species' module, and a library
+caller can reach this one around the gate.
+
+
+1. **Give it `require_species` and an entry in `PASS_SPECIES`** (recommended, the reviewer's).
+
+## RM703 — the ClinPGx cited-deletion level fallback accepts any genotype spelling, so a genotype ClinPGx never published no longer raises the unmatched warning
+
+**Severity** medium · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (D1: the 0.14 review round, 2026-12-25, the drafting report's C1, read at `3553ff68`) · **Owner** enricher (`clinpgx.enrich_clinpgx`, the cited-deletion fallback) · *related* RM533, RM673, RM674, `@clinpgx-per-genotype`
+
+**What happens.** RM533 lets a row citing a ClinPGx annotation that holds a `del` genotype match on the annotation's
+evidence level when its genotype has no direct match. The level it compares is right, since ClinPGx's evidence level
+belongs to the annotation. But the fallback block runs for any such row whatever its genotype
+(`clinpgx.py:574` at `3553ff68`), so the 0.13 warning that the authored genotype matches nothing ClinPGx holds is lost.
+It reaches only rows citing one of the deletion annotations: 42 rsIDs in `clinpgx_2026-08-05`.
+
+**Evidence** (the 0.14 review round, 2026-12-25, the drafting reviewer, run offline). A row citing annotation
+1447964142 (F508del, cysteamine) with the correct level, through `enrich_clinpgx(mode="strict", offline=True)`:
+`A/ATCT` and `G/G` both give `unmatched: [] warnings: []`. `G/G` is no genotype at that site, yet it passes `strict`
+silently. The same probe against the 0.13 sources gives, for both genotypes, `unmatched: ['rs113993960 + cysteamine']`
+and `1 authored annotation(s) have no matching ClinPGx record: …`. So for `G/G` this is a regression; for `A/ATCT` it is
+RM533's intended change.
+
+**Why it matters.** A narrowing of a check that `strict` relied on: a genotype ClinPGx never published is now accepted
+silently on these rsIDs.
+
+
+1. **Take the fallback only for a genotype the deletion could produce in the drafter's frame** (recommended, the
+   reviewer's): take the stated deleted bases `B` from the annotation's own siblings and accept alleles of the form
+   `{x, x+rot(B)}` with one anchor `x`. The homozygous single-base form stays accepted, since its anchor is unknown
+   without Ensembl. Anything else goes back to `unmatched`. Internal only.
+
+## RM704 — `draft-gwas --include-flank` writes the nearest gene into `variants.csv`'s `gene` cell with nothing in the row marking it as between genes
+
+**Severity** low · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (D2: the 0.14 review round, 2026-12-25, the drafting report's C2, read at `3553ff68`) · **Owner** enricher (`gwas_draft`, `draft-gwas --include-flank`) · *related* RM608, `@gene-locus-relationship`
+
+**What happens.** With `--include-flank`, the drafter sets `spelling[rsid] = symbol` for a link that is `intergenic is
+True and closest is True` (`gwas_draft.py:296-298` at `3553ff68`), so an intergenic variant gets the nearest gene in
+`variants.csv`'s `gene`. The flank reading is opt-in, and it is named in the run's notes and in
+`GwasDraftResult.drawn`, but the cell persists and the note does not. A later reader sees `gene=APOE` on an intergenic
+variant, the same cell a variant inside the gene carries.
+
+**Evidence** (the 0.14 review round, 2026-12-25, the drafting reviewer): read, not run against a real lane; the logic is
+plain at the lines above.
+
+**Why it matters.** The module states a gene–variant relationship the source did not: the Catalog said "nearest",
+the cell says "in".
+
+Candidates (neither moves a public surface):
+
+1. **Leave `gene` empty for flank stubs** (recommended, listed first by the reviewer), as trait stubs outside a single
+   gene already do (`no_single_gene`).
+2. Record the reading in the licence or draft provenance row.
+
+## RM705 — the 0.14 review round's smaller lane and asset notes: a GTEx build from `--source` keeps `MM/DD/YY`, the publisher sends a `license_sha256` without its file, merged rsIDs offline are unmeasured, and the GWAS Catalog slice has no README
+
+**Severity** low · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (the 0.14 review round, 2026-12-25: the lanes report's smaller items 1 to 3, the drafting report's hygiene notes, read at `3553ff68`) · **Owner** enricher (`gtex_eqtl_build`, the snapshot publisher, `resolve_gwas_catalog_reference`, the `gwas_catalog` lane reader), assets (`assets/gwas_catalog_slice/`) · *related* RM607, `@a-publish-may-not-orphan-the-bytes-it-stops-describing`, `@rsid-not-per-allele`, `@ncbi-merge-oracle`
+
+Four notes, each small, filed together as the pm placed them. The lanes report's fourth smaller item (the
+`gwas_catalog` repository's name) is fixed in 0.14 and is not here.
+
+1. **A GTEx build from `--source` leaves the dated acknowledgement as the literal `MM/DD/YY`** (read, not run: it needs
+   the 1.6 GB inputs). `gtex_eqtl_build.py` fills the date only under `if source is None:`. A snapshot built from local
+   inputs and then published would carry an unfilled acknowledgement. **Repair:** fill it from the build date, or refuse
+   to publish a placeholder.
+2. **The publisher does not require the licence file a `release.json` pins** (read). `resolve_gtex_eqtl_reference`
+   requires `LICENSE.txt`, `resolve_gwas_catalog_reference` does not, and the publish plan adds `LICENSE.txt` only "if
+   readable". A `gwas_catalog` snapshot that lost its `LICENSE.txt` would still publish, with a `license_sha256` pinning
+   a file nobody receives. Not a normal run. **Repair:** the publisher refuses when `license_sha256` is set and the file
+   is absent.
+3. **Offline `not_found` is not measured for merged rsIDs** (unproven: it needs the network). The lane keys on
+   `_links.snp` literally, and GWAS_CATALOG_BULK §3 says the offline/online equality "covers neither case" of a merged
+   rsID. **Repair:** probe the REST API on one merged rsID; if REST matches it, the offline reader looks up
+   `rsid_current` from `resolution.csv` too.
+4. **`assets/gwas_catalog_slice/` (added in 0.14 by RM607) has no README.** Every sibling slice states its provenance,
+   release and terms. The GWAS Catalog places no restriction (`licensing.GWAS_CATALOG_TERMS`), so this is no licence
+   breach, only a missing provenance record. **Repair:** a README in the siblings' shape.
+
+The drafting report also notes that the FGF5 dog example's coordinate and rsID (`rs851828354` at `ROS_Cfam_1.0`
+32:4533621 G>T) were not verified, since the brief barred fetching and no workspace source answers for a dog rsID (the
+example's README says so). Its internal claims agree with each other. That is recorded here so it is not lost; it owes
+a check once a source that answers for a non-human rsID is in reach, which is RM15's ground.
+
+## RM706 — whether a gene-symbol pass should refuse a module whose `genome_build` is a non-human assembly but which states no species, since the species gate reads only a stated taxon
+
+**Severity** medium · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round: "Whether a pass should refuse on the build alone is a 0.15 item, since it changes D31's reading of a spec"; 0.14 ships repair (a), a warning) (S1's follow-up: the 0.14 review round, 2026-12-25, the species report's C1, repair (b), read at `3553ff68`) · **Owner** enricher (`pass_species.require_species`, `SpeciesDecline`, the gated passes), docs (ENRICHER.md's "Which species a pass covers") · *related* RM667, RM683, RM685, D31, `@warning-text-is-api`
+
+**What happens.** The species gate reads only a **stated** taxon: `pass_species.py:152` reads `raw.get("species")`,
+and `:157` refuses only when `species is not None` (at `3553ff68`). A module whose `genome_build` is a non-human
+assembly and which states no species is valid in 0.14 (its only species warning is `missing species. Add 'species:
+9615'`), and every gene-symbol pass writes human facts into it. The format reads the same module otherwise: from the
+0.14.0 stamp on, `species_from_fields(species=None, genome_build="ROS_Cfam_1.0", compiler_version="0.14.0")` returns
+`species=9615 source='genome_build'`.
+
+**Evidence** (the 0.14 review round, 2026-12-25, the species reviewer, run on real data). `dog_nosp` is
+`reference_examples/fgf5_dog_long_hair` with its `species` and `species_name` lines deleted and `genome_build:
+ROS_Cfam_1.0` kept; `validate` prints `valid`. `just-dna-enricher gene-metrics <dir> --offline` exits 0 with `rows: 1
+genes covered: 1 sources: ['gnomad']`, and `gene_metrics.csv` gains the **human** FGF5 row (`ENSG00000138675`,
+`ENST00000312465`) from the local gnomAD constraint snapshot. The same command on the module stating `species: 9615`
+exits 1 with `REFUSED: gene-metrics (enrich_gene_metrics) cannot use gnomAD for stated species 9615.` The dosage pass
+behaves the same (a ClinGen-shaped line the reviewer wrote; the pass behaviour is real). Run: `gene_metrics.py:294`,
+`clingen.py:285`. Read only, the same mechanism with no build check found: `gene_validity.py:464`,
+`identifiers.py:1663`, `strchive_validity.py:31`, `ld_pairs.py:571`, `gwas.py:941` (rsID-keyed, so a dog rsID likely
+answers absent; unverified). `enrich`'s build-free human checks online are unproven. `opentargets.py:279` skips rows off
+GRCh38, so it is not an instance. Not a regression: 0.13 gave every module human facts.
+
+**What 0.14 does about it.** The pm took repair (a) for 0.14: each gated pass warns once, naming the assembly's taxon,
+the source, and the species line to add, with a § 4 known issue. RM667's refusal of a warning where the species is
+**stated** stays. What is left is whether the pass should refuse.
+
+**Why this is a question, not a fix.** Repair (b) changes D31's reading of a spec, and the record points both ways:
+
+- D31 rejected "the field alone" because a dog module "would be given human gene scores", which is what happens here.
+- D31 also says "All pre 0.14 modules are considered homo-sapiens w/o exception", and rejected refusing a spec that
+  leaves out either key before 1.0 (Principles 3 and 8). A spec directory carries no compiler stamp, so the enricher
+  cannot tell a pre-0.14 spec from a 0.14 one, and `genome_build` was free text in 0.13: a 0.13-valid spec could name
+  `GRCm38`, and D31 calls it human.
+- RM667 decided "The gate reads the stated species only … and infers no species from a build", and ENRICHER.md says
+  "Neither the assembly nor a build override supplies a taxon".
+- PROPOSAL_0_14 §12 asserts the non-human builds are ones "nothing published declares"; the reviewer did not check
+  that. The pm's F1 ruling measured it on 2026-12-25: all 664 module versions the registry and polygon list, and the
+  15 manifests in `just-dna-seq/annotators`, are GRCh38.
+
+Candidates (the reviewer left the choice to the lead; it turns on D31, so the sizing decides it):
+
+1. **Refuse, inferring the taxon from the build in `require_species`** (repair (b)). Then `enrich` reaches RM683's
+   placement. Costs: every human pass refuses a 0.13-valid spec on a non-human build string, against D31's "pre-0.14
+   is human"; `SpeciesDecline.species` and the message "for stated species N" are documented as the stated taxon, so
+   both need rewording; `enrich` starts asking Ensembl and writing rows for these modules; it reverses RM667's
+   recorded decision. Half a day or more, with tests.
+2. Keep 0.14's warning as the answer, and close this item with the reason recorded beside RM667's.
+
+## RM707 — the compiler still reads a GRCh38 locus on an alt, patch or decoy contig from `resolution.csv` as a placement, so a stale pre-RM400 row copies a variant onto a contig no build names
+
+**Severity** medium · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round: C1's other half, a corrected derivation; 0.14 ships the narrow repair) (C1's second step: the 0.14 review round, 2026-12-25, the compiler report's C1, read at `3553ff68`) · **Owner** compiler (`resolution.usable_loci`, the one-to-many expansion), docs (the next upgrade note's corrected derivations) · *related* RM400, RM666, `@resolution-reversible`, `@unreachable-not-absent`, `@warning-text-is-api`
+
+**What happens.** RM400 (0.8.1, CHANGELOG 2026-11-07) stopped live REST writing placements on GRCh38 patch and alt
+contigs, and `enrich --rederive` leaves recorded ones out. The compiler's resolution read does not follow:
+`usable_loci` (`resolution.py:749` at `3553ff68`) treats such a row as a locus, and the one-to-many expansion copies
+the variant onto it. 0.13.1 published those copies: extra `weights.parquet` rows keyed `HSCHR17_2_CTG5:543860:C:A,T`
+beside the chr17 rows. In 0.14 the post-resolution contig check (RM666) refused these modules; the pm took the narrow
+repair for 0.14 (a filled contig is refused only when another build names it, so these compile as in 0.13.1, copies
+included). This item is the second step the reviewer proposed.
+
+**Evidence** (the 0.14 review round, 2026-12-25, the compiler reviewer, run). A sweep over the 8
+`/sources/modules_dogfooding/work/*` modules and the 5 `data/output/corrected_modules/*`: `work_aggression_anger_snps`
+and `work_risk_impulsivity_snps` compile under 0.13.1 and carry alt-contig loci (`HSCHR17_1_CTG5`, `HSCHR17_2_CTG5`,
+`HSCHR3_4_CTG1`) in `resolution.csv`, for example
+`rs2261201,rs2261201,HSCHR17_1_CTG5,509430,C,"G,A",GRCh38,1,,,,ensembl-rest,ensembl,resolved,,,live,`. Every affected rsID
+also has a primary-assembly locus (rs2106785, rs70600, rs2261201, rs17650842, rs17661015, rs62055701, rs62062288 on 17;
+rs1694933 on 3). Both files were last committed on 2026-08-21, before 0.8.1; that they came from pre-RM400 live REST is
+an inference (`source=ensembl-rest`, `fetched_at` empty). A grep over every `resolution.csv` under the dogfood modules,
+`data/` and `reference_examples/` finds only these two. Plain `enrich` was not run, so it is not shown to drop them.
+
+**Why it matters.** A module carries rows on contigs that no snapshot and no consumer's call set will ever name,
+because a lookup from before RM400 left them in its sidecar, and nothing tells the author to re-derive.
+
+
+1. **Drop off-primary GRCh38 loci at `usable_loci`, with one counted warning naming `resolution.csv` and `enrich
+   --rederive`** (recommended, the reviewer's and the pm's): RM400's rule on the compiler side. It is a corrected
+   derivation: rows leave `weights.parquet` and `artifact.digest` moves on such modules, so the upgrade note declares
+   it. The warning text is an API once published, and a new code is a closed member to declare.
+
+## RM708 — diplotype disagreement is judged on `conclusion` text, which CPIC drafts write with the pair's own name, so two pairs with one phenotype always disagree
+
+**Severity** medium · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round; 0.14 ships a § 4 known issue) (C2: the 0.14 review round, 2026-12-25, the compiler report's C2, read at `3553ff68`) · **Owner** compiler (`table_checks._rows_disagree`, `table_checks._pairs_disagree`, `diplotype_ambiguities`) · *related* RM669, RM266, RM625, `@the-signal-may-already-be-firing-with-the-wrong-words`
+
+**What happens.** `_rows_disagree` and `_pairs_disagree` (`table_checks.py:505`, `:510` at `3553ff68`) compare
+`(conclusion, phenotype, direction, clin_sig)`. A CPIC draft's phenotype rows carry `conclusion = "CYP2C19 *1/*2:
+Intermediate Metabolizer"`, so two pairs with the same phenotype always disagree, even when their drug rows are
+identical. The comparator predates 0.14; in 0.14 it reaches the new `open` kind, and the groups are published as data
+with "withhold a call between the pairs of any group".
+
+**Evidence** (the 0.14 review round, 2026-12-25, the compiler reviewer, run offline).
+`reference_examples/cyp2c19_star_alleles` re-drafted (`just-dna-enricher draft --gene CYP2C19 --offline --use
+non-commercial --cpic-cache data/caches/cpic`) added 3 open rows and withheld 2, as documented. Its 0.14 compile lists
+3 `open` groups (`*1/*2 fits *11/*2`, `*1/*35 fits *15/*35`, `*1/*4 fits *17/*4`); every pair is Intermediate
+Metabolizer with the same clopidogrel rows, so all three differ only in the conclusion text. On CYP2D6 drafted offline,
+102 of 228 `open`, 10 of 15 `phase` and 154 of 243 `identical` groups differ only in conclusion text.
+
+**Why it matters.** It withholds too much and never gives a wrong call: a consumer following the field withholds the
+phenotype for an unphased `*1/*2` in a re-drafted CYP2C19 module. Until the fix, 0.14's § 4 tells a consumer to compare
+the pairs' `phenotype`, `direction` and `clin_sig` before withholding.
+
+Candidates (either moves only derived warning counts and `diplotype_ambiguities`, and no public name):
+
+1. **Judge disagreement on `(phenotype, direction, clin_sig)`**, falling back to `conclusion` only where a context
+   states no phenotype (listed first by the reviewer, and the comparison 0.14's known issue tells a consumer to make).
+2. Mask the pair's own names out of the conclusion before comparing.
+
+## RM709 — a `phase` rule in `meta.csv` skips the `min_count` reachability check, so a phased rule that can never hold passes silently, `strict` included
+
+**Severity** low · **Status** open — **a minor or patch to size: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (C3: the 0.14 review round, 2026-12-25, the compiler report's C3, read at `3553ff68`) · **Owner** compiler (`meta.build_meta`) · *related* RM28, `@parity-by-check`
+
+**What happens.** In `meta.py`'s `build_meta`, the `if row.phase is not None:` branch (the phase gene and contig
+checks) is followed by `elif row.min_count is not None …`, the `meta_count_unreachable` check. `MetaRow` forces
+`min_count=2` on every phase row, so a phase row never reaches it.
+
+**Evidence** (the 0.14 review round, 2026-12-25, the compiler reviewer, run). `hart_2013` plus one rule, `min_count=2,
+phase=trans, members=variants[rs12913832 A/G] & variants[rs12913832 G/G]`, one distinct variant: valid with no warning
+in default mode, and valid with no error under `--strict`. The same rule with `phase` empty warns `meta.csv line 18:
+min_count=2 exceeds the 1 distinct matched variant(s). This rule can never hold.` and is refused under `--strict`
+(`{'meta_count_unreachable': 1}`).
+
+**Why it matters.** The published rule evaluates to "not satisfied", which is right for what was authored, but the
+authoring defect goes unflagged where the same rule without `phase` is refused.
+
+
+1. **Run the reachability check for phase rows too: make the `elif` an `if`** (recommended, the reviewer's). No public
+   name moves.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

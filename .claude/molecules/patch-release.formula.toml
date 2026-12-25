@@ -1,0 +1,216 @@
+# A patch release, from the cut worktree to the publish: docs/RELEASE_CYCLE.md "Patches" (and "Minors" step 9, which a
+# patch borrows), one row per step, so a fresh session sees what is done. after-publish.formula.toml takes over at the end.
+# The page is the authority: where this file and the page differ, follow the page and say so to the lead.
+# By hand, without bd: read the steps below from top to bottom; each says what to run and when it is done.
+# Every step: run its "Done when" check FIRST. Already so: close the step with the check's output as the reason.
+# A close reason quotes the check's output, never "done".
+# Read a step raw (README.md beside this file): bd show wraps at 80 columns and drops backslashes.
+# "(as run on 0.13.1)" marks a command the lead ran at that cut (2026-12-24); "(not run)" a check nobody has run yet.
+# The order is 0.13.1's, merge first: publish.sh check needs CI, the gates and the dists at one commit, and CI runs only
+# on main, so dists built on the cut branch had to be built and gated again after the merge (0.12.1; the lead's retro
+# tally of 2026-12-20, item 5).
+formula = "patch-release"
+description = "Cut patch {{version}} in a worktree, merge it into main, build, gate, CI, publish. RELEASE_CYCLE.md Patches."
+version = 1
+type = "workflow"
+
+[vars.version]
+description = "The patch, X.Y.Z with Z >= 1, without the v"
+required = true
+pattern = "^[0-9]+\\.[0-9]+\\.[1-9][0-9]*$"
+
+[vars.minor]
+description = "Its minor as the upgrade note's file name has it, e.g. 0_13"
+required = true
+pattern = "^[0-9]+_[0-9]+$"
+
+[vars.previous]
+description = "The tag of the release before it, e.g. v0.13.0"
+required = true
+pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+
+[[steps]]
+id = "worktree"
+title = "01 A locked cut worktree off origin/main"
+description = """
+Run, in the clone: git fetch && git worktree add -q .worktrees/cut-{{version}} -b cut/{{version}} origin/main && git worktree lock --reason "lead: cut {{version}}" .worktrees/cut-{{version}}
+Done when: git worktree list | grep 'cut-{{version}}.*locked' prints the line. (as run on 0.13.1)
+Every later step runs in that worktree, called WT below, unless it says the clone.
+Source: not on the page (both cuts did it; the page says "built and cut on main").
+"""
+
+[[steps]]
+id = "prep"
+title = "02 Versions, floors, lock and the CHANGELOG heading"
+needs = ["worktree"]
+description = """
+Run, in WT: python3 .claude/cut-release.py prep {{version}} && uv sync -q --all-packages --group dev
+prep refuses a tree with changes: run it first, before any edit. It picks the packages that moved since {{previous}}; --packages overrides it.
+Done when: python3 .claude/cut-release.py check exits 0 for the versions (the heading's text is filled in step 07). (as run on 0.13.1)
+Source: the page, "One number per cut".
+"""
+
+[[steps]]
+id = "sweep"
+title = "03 The release sweep: the published compiler against the cut, every reference module"
+needs = ["prep"]
+description = """
+Run docs/COMPILER.md's release-sweep recipe (grep -n 'sweep "$BEFORE" "$AFTER"' docs/COMPILER.md) in the background, after
+step 02's uv sync: BEFORE built from reference_examples/ under the newest PUBLISHED compiler, read off PyPI now (never a local
+tag; pin just-dna-format too only when it was published at that number), fresh mktemp trees, then the sweep with
+--release {{version}}. Write the commands to data/interim/sweep-{{version}}/sweep-run.sh and keep that file: 0.13.1's script
+lived in its cut worktree and went with it, so the recipe on the page is the one durable copy.
+Done when: it ends with the release gate passing; the close reason quotes that line. (as run on 0.13.1, about 4 minutes)
+Source: the page, "Minors" step 9 (sweeps, the lock's third-party versions); the how, docs/COMPILER.md's sweep section.
+"""
+
+[[steps]]
+id = "records"
+title = "04 Release and derivation records, measured; the version in test_first_seen"
+needs = ["sweep"]
+description = """
+Fill the release record and DERIVATION_RECORDS from what the sweep measured: a measured zero unless a module moved. Add {{version}}
+to the release list in schema/tests/test_first_seen.py.
+Done when: every clause of the record matches the sweep's measurement, read clause by clause (0.13.1: four over-claims found
+that way, one a `carried` that was not); the close reason gives the clauses checked. (not run as a check)
+Source: the page, "Minors" step 9; test_first_seen is not on the page.
+"""
+
+[[steps]]
+id = "note"
+title = "05 The upgrade note's patch section; every CHANGELOG entry in it"
+needs = ["records"]
+description = """
+Write the patch's section in docs/INTEGRATION_{{minor}}.md.
+Done when: python3 .claude/cut-release.py coverage {{version}} prints N/N. (as run on 0.13.1: 40/40)
+Source: the page, "Minors" step 9 (the upgrade note).
+"""
+
+[[steps]]
+id = "scope"
+title = "06 Patch scope: no new public name, and every recompile or rederive claim run"
+needs = ["note"]
+description = """
+Diff the public names from {{previous}} to the cut (no new field, table, public function, method or CLI surface on a patch).
+Run each needs_recompile / needs_rederive claim the note makes, then: uv run just-dna-compiler sweep before after --release {{version}}
+Done when: the close reason lists no new public name and each claim with what running it printed. (as run on 0.13.1, once)
+Source: the page, "A commit on main is patch scope only".
+"""
+
+[[steps]]
+id = "commit"
+title = "07 The CHANGELOG cut heading filled, all but its gates line; committed and pushed"
+needs = ["scope"]
+description = """
+Fill the cut heading of docs/CHANGELOG.md, leaving "Gates at the cut" for step 09. A patch closes no roadmap file:
+`cut-release.py close` refuses a patch version, and each patch item's entry already moved to ROADMAP_HISTORY when it
+landed on main (0.13.1's cut only touched those entries' Residuals lines). Check that every item the heading names is in
+ROADMAP_HISTORY (grep -n '^## RMn' docs/ROADMAP_HISTORY.md). Then: python3 .claude/cut-release.py check
+Commit "{{version}} cut: ..." and git push origin cut/{{version}}.
+Done when: check exits 0 and git ls-remote origin refs/heads/cut/{{version}} prints the commit. (as run on 0.13.1)
+"""
+
+[[steps]]
+id = "acceptance"
+title = "08 Acceptance on the cut branch: the full suite, lint, key types, strict docs"
+needs = ["commit"]
+description = """
+Run, detached: sh .claude/codex-build.sh accept .worktrees/cut-{{version}}   (0.13.1: about 48 minutes)
+Two tests read the gates line, which step 09 fills, so they are red on this run by construction: a report naming only them is a pass.
+Acceptance stops at its first red: after a red suite, run the rest by hand, ruff check, ruff format --check, mypy,
+python3 .github/scripts/key_type_gate.py, and uv run --group docs properdocs build --strict -f mkdocs.yml.
+A real red: fix, commit, rerun the tests that read the changed files.
+Done when: every red is the gates line's or fixed, each fix's tests rerun green, and the hand-run checks exit 0; the close reason
+names each. (as run on 0.13.1: 12900 passed, 3 failed, 2 of them the gates line)
+"""
+
+[[steps]]
+id = "gates-line"
+title = "09 The gates line filled and committed"
+needs = ["acceptance"]
+description = """
+Fill "Gates at the cut" in the cut heading with what step 08 measured, saying where the full suite was not green on the final commit.
+Done when: the two gates-line tests pass and the commit is pushed to cut/{{version}}. (as run on 0.13.1)
+"""
+
+[[steps]]
+id = "hold"
+title = "10 The pm and the correspondence seat hold their pushes to main"
+needs = ["gates-line"]
+description = """
+Ask both in the repository's channel to hold pushes to main until the publish, with the expected wait (CI took about 35 minutes on 0.13.1).
+A push to main while CI runs cancels the run. Your own notes commits stay local until the publish.
+Done when: both acknowledged; the close reason quotes their message ids. At 0.13.1 no acknowledgement was seen; at 0.12.1 both came in 3 minutes. (not run as a check)
+"""
+
+[[steps]]
+id = "merge"
+title = "11 The cut merged into main"
+needs = ["hold"]
+description = """
+Run, in the clone on main: git merge --no-ff --no-commit cut/{{version}}; then coverage {{version}}, check, and the roadmap tests on the
+merged tree; then commit. A CHANGELOG conflict: .claude/keep-both.py, then remove any duplicated heading by hand (0.12.1).
+Done when: git log -1 --format=%H main is the merge commit, called COMMIT below, and those checks exit 0. (as run on 0.13.1)
+"""
+
+[[steps]]
+id = "dists"
+title = "12 Dists built at COMMIT, checked, with SHA256SUMS"
+needs = ["merge"]
+description = """
+Run, for each package that moved (format, compiler, enricher): uv build --package just-dna-PKG --out-dir data/interim/dist-{{version}}
+Then, in that folder: sha256sum *.whl *.tar.gz > SHA256SUMS
+"Checked" (the page, "Minors" step 9): uvx twine@latest check data/interim/dist-{{version}}/*, and install them in a clean environment and
+compile real modules (0.12.1 did both; 0.13.1 did neither).
+Done when: twine check passes and the clean install compiles. (twine and the install as run on 0.12.1)
+"""
+
+[[steps]]
+id = "lane-gates"
+title = "13 The cache-lane gates at COMMIT, recorded"
+needs = ["dists"]
+description = """
+Run: sh .claude/publish.sh gates CLONE data/interim/dist-{{version}}   (CLONE the clone's folder written out, on main at COMMIT)
+Done when: data/interim/dist-{{version}}/GATES has a line "prerelease-gates COMMIT passed". (as run on 0.13.1, about a minute)
+Source: the page, "Every cut, patch or minor, passes the cache-lane gates first".
+"""
+
+[[steps]]
+id = "push"
+title = "14 main pushed; CI starts"
+needs = ["lane-gates"]
+description = """
+Run: git push origin main
+Done when: gh run list --workflow ci.yml --commit COMMIT --limit 1 shows a run. (as run on 0.13.1)
+"""
+
+[[steps]]
+id = "notes"
+title = "15 The release notes, while CI runs"
+needs = ["push"]
+description = """
+python3 .claude/cut-release.py notes {{version}} makes the skeleton at data/interim/release/v{{version}}-notes.md; fill it.
+Done when: python3 .claude/cut-release.py check --notes data/interim/release/v{{version}}-notes.md exits 0. (as run on 0.13.1)
+after-publish's notes and claims steps then find the file filled.
+"""
+
+[[steps]]
+id = "ci"
+title = "16 CI green on COMMIT"
+needs = ["push"]
+description = """
+Run, in the background: gh run watch RUN --exit-status --interval 60
+Done when: it exits 0. A red is a fix on a new commit, and steps 11 to 16 again for it. (as run on 0.13.1)
+"""
+
+[[steps]]
+id = "publish"
+title = "17 Published under D3, then after-publish"
+needs = ["ci", "notes"]
+description = """
+Run: sh .claude/publish.sh check {{version}} data/interim/dist-{{version}} COMMIT
+Every gate ok: sh .claude/publish.sh publish {{version}} data/interim/dist-{{version}} COMMIT
+Done when: publish exits 0 and its read-back lists {{version}} for each moved package. (as run on 0.13.1)
+Then pour after-publish with commit=COMMIT and built=COMMIT (the files were built on main). Lift the hold of step 10 once the tag is pushed.
+A patch is the lead's to publish (D3, docs/seats/LEAD.md's Grant); the page's "every PyPI publish stays the maintainer's" predates it.
+"""

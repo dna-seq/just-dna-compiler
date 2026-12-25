@@ -370,6 +370,16 @@ Three choices of the build are accepted:
 - `CIPOS` and `CIEND` never widen an insertion's length.
 - Two extent rows describing one variant row's allele, one by rsID and one by position, are refused.
 
+**How change 2 reads in four cases** (the builder's questions, 66fa1076):
+
+- One exception to change 2: a cover reached only by widening, with `contained_counts` false, is **no**. As written the call
+  misses, and as widened it is a cover the author does not count, so both readings say no.
+- **With one stated range, each part follows its own rule.** The stated part may be met by the widened call. The other part is
+  still under the default, so if only the widened call meets it the answer is unknown. Otherwise stating a start range
+  would loosen the length.
+- A call that is unknown as written keeps its own reason, even when the widened call would match.
+- Insertions follow change 2 as well: their start can be widened.
+
 **Names.** The warning code `sv_extent_describes_nothing` stays: it names the finding. `sv_call_matches` (one call) stays, and
 `sv_calls_match` becomes **`sv_any_call_matches`**. One letter apart, the two were easy to swap, and the new name says how several
 calls combine.

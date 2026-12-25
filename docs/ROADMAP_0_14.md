@@ -30,6 +30,52 @@ An even minor: features and the maintainer's decisions (RELEASE_CYCLE.md § Tic/
 them, each with its entry in [ROADMAP.md](ROADMAP.md); the build order is PROPOSAL_0_14 § 10,
 and the seven items not yet built follow [PROPOSAL_0_14_PT2](proposals/PROPOSAL_0_14_PT2.md).
 
+## The review round of 0.14 (D39: one round, on 3553ff68), as the pm placed it
+
+All five reports, 2026-12-25. The reviewers' texts are the lead's.
+
+**Before the cut:**
+
+| Class | Ruling |
+|---|---|
+| F1: a module on an animal build is refused for a contig that build lacks, where 0.13 accepted it | Repair (a), text: INTEGRATION_0_14 declares it with the contig table, and RM666's entry cites RM679's precedent. Legal under Principle 3 because no existing module is hit: *measured* 2026-12-25, all 664 module versions the registry and polygon list, and the 15 manifests in `just-dna-seq/annotators`, are GRCh38 |
+| S1: an animal build with no stated `species` gets human facts from the gene-symbol passes, and nothing says so | Repair (a): each gated pass warns once and names the species line to add; a § 4 known issue. Text only, no new code. RM667 rejected a warning where the species is **stated**, and that refusal stays. Whether a pass should refuse on the build alone is a 0.15 item, since it changes D31's reading of a spec |
+| F2: `GwasSummaryStatRow` keeps an rsID as spelled and accepts two equal alleles | Fixed now, by D39's third line: once 0.14 tables exist, a tighter rule would refuse them. The rsID goes through the shared normalizer, and equal alleles are refused. The pass counts a study line it cannot hold, as it does today, and never crashes on one. `p_value` stays verbatim |
+| The `gwas_catalog` lane's repository name | `just-dna-seq/gwas_catalog`, as every other lane is spelled. Nothing is uploaded yet, and the name could not change later. The pm's sign-off covers it |
+| C1: a contig filled from `resolution.csv` is refused when no build names it | A blocker by D39's second line: two real GRCh38 modules that 0.13.1 compiles are refused, on alternate contigs (`HSCHR17_1_CTG5`) that old live lookups recorded. Repair, the narrow one: a filled contig is refused only when another build names it, and any other compiles as in 0.13.1. A test holds a module of that shape, in both modes and through reverse. Its code follows the authored rule |
+
+**0.15, one item per class, known issues in INTEGRATION_0_14 § 4 where a user can meet them:** L1 (a mirrored indel matches a
+summary-statistics line; repair: swap only alleles of equal length), F3, F4, F5, S2, S3, S4, S5, the drafting report's two
+classes (the ClinPGx deletion fallback, the `--include-flank` gene cell), dropping loci off the primary assembly with a counted
+warning (C1's other half, a corrected derivation), C2, C3, and the smaller lane and asset notes as one item.
+
+**C2 is 0.15 with a known issue, not a blocker.** `diplotype_ambiguities` counts two pairs as disagreeing when only their
+`conclusion` text differs, and CPIC drafts write the pair's own name there. So it withholds too much and never gives a wrong
+call. Until it is fixed, § 4 tells a consumer to compare the pairs' `phenotype`, `direction` and `clin_sig` before withholding.
+
+**Filed (the lead, 2026-12-25), one item each, all in [ROADMAP.md](ROADMAP.md).** D1 and D2 are the lead's labels for the
+drafting report's two classes, which that report calls C1 and C2:
+
+| Class | Item |
+|---|---|
+| L1: a mirrored indel matches a summary-statistics line | RM695 |
+| F3: the species reader raises on a stamp it cannot order | RM696 |
+| F4: `species_name` adds a second error when `species` fails | RM697 |
+| F5: two 0.14 manifest additions carry no `since` marker | RM698 |
+| S2: a recorded `resolution.csv` row counts as covered whatever its build | RM699 |
+| S3: RM683's reference-base check was not built for substitutions | RM700 |
+| S4: rows the species pass carries forward are never pruned | RM701 |
+| S5: `prepare_catalog_terms` is invisible to the species registry walk | RM702 |
+| D1: the ClinPGx cited-deletion fallback accepts any genotype | RM703 |
+| D2: `--include-flank` writes the nearest gene into `gene` | RM704 |
+| The smaller lane and asset notes (lanes items 1 to 3, the drafting report's two hygiene notes) | RM705 |
+| S1's follow-up: whether a pass refuses on the build alone | RM706 |
+| C1's other half: loci off the primary assembly dropped with a counted warning | RM707 |
+| C2: diplotype disagreement judged on `conclusion` text | RM708 |
+| C3: a `phase` rule skips the `min_count` reachability check | RM709 |
+
+None of the five fixes adds a public name, so D39 asks for no second round.
+
 ## RM496 — the literature pass searches an article's body and never its supplementary files, then settles a supplement quote as missed
 
 **Severity** medium · **Status** open — **the supplement search, a minor, the even minor after 0.12** (moved out of 0.12 by the pm, 2026-12-10); the honest half built and merged into `0.11` 2026-12-07 (6b4a399c, merged 7968e3fb) and shipped in `v0.11.0`, cut 2026-12-10 (sized by the pm, 2026-12-04) ·

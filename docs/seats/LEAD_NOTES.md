@@ -18,6 +18,32 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   `scratchpad/flaky-batch.txt`). RM683's false 'enrich cannot place' remedy fixed (b72dd555). **Full run 3 over
   b72dd555 started ~02:30 UTC** (`.worktrees/014/data/interim/accept.out`). The machine's load was ~200 and /data
   saturated at the time; not a reason to wait (the person, 2026-12-23).
+- **0.14 tip after run 3:** roster fix 38d2d13b, build/014-text merged (RM694 in five docs + two code texts, RM691's line),
+  main merged (the test thread cap 3afcadc5, the person's 2026-12-25 correction). Flaky batch on it: 660 passed (6.5 min,
+  was 14). **Full run 4 started ~04:45 UTC** — the cut's proof. Green → correspondence + pm (D39 review round).
+- RM688 (0.15): the pm's § 9 addendum + rename `sv_any_call_matches` on build/014-rm688 66fa1076; four reading choices
+  for the pm in the builder's report (widened cover with contained_counts=False is False; a stated range takes the
+  widened reading; an as-written unknown keeps its reason; insertions follow widened_only).
+- **D39 review round running** on 3553ff68 (the pm, d67311e8): five Opus reviewers, read-only in `.worktrees/014-review`,
+  brief `scratchpad/review014/BRIEF.md`, reports to `scratchpad/review014/{format,compiler,species,lanes,drafting}.md`.
+  Send the pm the classes as each lands, blockers first; the pm places them. Landed: lanes (no blocker; L1 indel mirror
+  in gwas_sumstats, 0.15/recommended; 654905496), format (F1 a B2 by letter: RM666 refuses a 0.13 non-human-build
+  module's absent contig, repair (a) declare it; F2 GwasSummaryStatRow validators before the cut?; 654905685, the pm's
+  call owed). Species (S1), drafting landed too. **The pm placed reports 1-4 (33967101, 654907062): before the cut F1 (a)
+  text, S1 (a) warning (no new code), F2 in, repo `just-dna-seq/gwas_catalog`**; building in `build/014-s1warn`,
+  `014-f2`, `014-f1repo`; the 0.15 items filing in `build/file-review` (off main, merge into main). Then merge all,
+  flaky batch, full run 5 on the final code (run 4 proves the pre-fix tip), the GWAS upload under the new name, cut.
+  Compiler report landed (654912982): C1 a B2 on real dogfood (a filled GRCh38 alt contig now refused; the narrow
+  repair is building speculatively in `build/014-c1contig`, the pm's ruling owed), C2/C3 0.15 (C2 asked: before the cut?).
+  **Full run 4 (3553ff68) GREEN.** The pm placed the whole round (876396d8): five fixes, no second round. Merged into
+  0.14 (9591362a, pushed): F1 text + repo rename, F2. Still out: S1 (`build/014-s1warn`; asked to drop its public
+  keyword `warn_unstated` for a private refusal helper, else D39's second round), C1 (`build/014-c1contig`, plus C2's § 4
+  line). The fifteen 0.15 items RM695-RM709 merged into main (47343b75). Still owed on 0.14: § 4 lines for the 0.15
+  classes a user can meet (RM695 L1, RM699 S2, RM703 D1, RM704 D2). Then main into 0.14, the batch, full run 5, the
+  sweep, CI, the upload (`just-dna-seq/gwas_catalog`), the cut. Tool defect to file: `file-item.py` from a linked
+  worktree writes the reservation into the main checkout's RM_TOC (its `[triage]` paths resolve there). RM688: the pm overruled reading (2) (one
+  stated range widens only its own part); an agent is changing it on build/014-rm688.
+- Residual to file: duckdb connections stay uncapped by the test thread cap (duckdb reads no variable).
 - **Full run 3 (b72dd555): 1 failed, 14,464 passed** — SCHEMAS' vocabulary roster lacked VALID_ERROR_CODES' count;
   fixed in 38d2d13b (roster file green). On 38d2d13b: ruff, format, keytypes, mypy green; the strict docs build was
   running at 04:10 UTC. If it is green, 0.14 is green but for the doc-only text fixes on `build/014-text` (RM694 in four
@@ -112,7 +138,7 @@ PyPI's JSON; announce; merge main into the minor. 0.12.3 took about 1 h 40 from 
 ## Seats and tools
 
 - Seated 2026-11-03. The trust register (`docs/TRUST.md`) is the pm's to ask again after 1.0.
-- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.413 since 2026-12-25 ~03:45 UTC (the pin in `.claude/settings.local.json`; vendored triage tools equal the kit's); after each move compare `.claude/`'s vendored triage tools with the
+- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.414 since 2026-12-25 ~05:15 UTC (the pin in `.claude/settings.local.json`; vendored triage tools equal the kit's); after each move compare `.claude/`'s vendored triage tools with the
   pinned kit's `classes/triage/` (`test_triage_tools.py` goes red on drift). Kit paths through `$BLUEPRINTS_KIT`, never a version.
 - A new script's mode: `git commit --only` drops a staged `--chmod=+x` (kit #1082), so commit it plainly after reading the staged list.
 - `.leak_words` is local only (git-excluded): refill it when the clone is re-made. claim.sh and land.sh refuse on it.
