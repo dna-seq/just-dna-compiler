@@ -3498,6 +3498,35 @@ a page whose layout may change.
 pm re-reads this at each minor's scoping. Until then CPIC covers the commercial case, and the labels cross-check (RM166)
 already reads the FDA's labels through ClinPGx.
 
+## RM723 — four reference examples carry the pre-0.15 restricted `cpic` row and READMEs saying CPIC forbids sale, which RM721 made untrue for CPIC's curation
+
+**Severity** low · **Status** open — **a minor, proposed** (RM721's residual, the lead, 2026-12-25, read on build/015-rm721 off 0.15) · **Owner** reference examples (`cpic_gene_pairs`, `cyp2c19_star_alleles`, `cyp2c9_warfarin_grch37`, `cyp2d6_structural`) · *related* RM721, `@pgx-research-only`
+
+**What happens.** Each of the four examples was drafted from CPIC before 0.15, so its `licensing.csv` holds one
+`cpic` annotation row with the old terms (`CC-BY-SA-4.0`, `commercial_use=false`), and READMEs say CPIC's terms
+forbid sale (`cyp2c19_star_alleles/README.md`: a draft is "skipped when the use is unstated"). Since RM721 the
+drafter writes `cpic` as CC0 and puts the no-sale terms on a separate `cpic_definitions` row, only when a definition
+table contributes; it keeps an old row on a re-draft and says so. The examples therefore teach the old shape. Their
+manifests stay correct (no example is sellable, since each holds definitions), so nothing is wrong at compile.
+
+**What a fix would do.** Re-draft each example under 0.15 in a fresh spec (or rewrite its licence rows to the two-row
+shape) and correct the README sentences. Each re-draft moves the example's digests and release records, so it is a
+minor's work and the release records must be re-measured in the same commit.
+
+## RM724 — the published `cpic` snapshot's dataset card states the old CC BY-SA no-sale terms for all of CPIC
+
+**Severity** low · **Status** open — **a minor, proposed** (RM721's residual, the lead, 2026-12-25, read on build/015-rm721 off 0.15) · **Owner** enricher (`cpic publish`, the `cpic` cache lane's card) · *related* RM721, D41, `@release-json-provenance`
+
+**What happens.** RM721 records CPIC's curation as CC0 and its allele definitions as no-sale (`cpic_definitions`).
+The staged publication's README, the dataset card on Hugging Face, still states the old single CC BY-SA no-sale
+terms for every table; neither the local snapshot nor its `release.json` carries a licence file or terms. The card
+errs on the strict side, so no reader is misled into a use CPIC forbids, but it no longer matches the enricher.
+Live publication was not read (the build ran offline).
+
+**What a fix would do.** Read the live card, then rebuild and publish the lane once 0.15's enricher states 0.15.0,
+with a card naming both terms by table. A refresh of a published lane is covered by D41 on the pm's written sign-off
+(lane, release label, a dry run's file count, the reason).
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
