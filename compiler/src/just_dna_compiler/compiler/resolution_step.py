@@ -324,8 +324,8 @@ _NO_TABLE_REASONS: frozenset[str] = frozenset({"disabled", "build", "missing", "
 _UNPLACED_WORDS: dict[str, str] = {
     "disabled": "drop --no-resolve to enable resolution.",
     "build": (
-        "the resolution table is not read for this build. You must author coordinates "
-        "because enrich cannot place these rows outside GRCh38."
+        "the resolution table is not read for this build: the compiler reads none outside GRCh38, so "
+        "author coordinates (chrom and start), copying them from resolution.csv where enrich placed them."
     ),
     "missing": "no resolution.csv was supplied. For GRCh38, run just-dna-enricher enrich on the module.",
     "legacy": "the deprecated Ensembl reference supplied no position for these rows.",
