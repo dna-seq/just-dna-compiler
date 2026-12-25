@@ -475,6 +475,33 @@ refused as having no recognized table, and the genes it names are not counted am
 is about. A model-organism finding that should move a person's result belongs in a finding table with a
 human study behind it, never here.
 
+## sv_extents.csv
+
+**One row is one structural allele of a `variants.csv` row, and how exactly its paper placed it.** The row
+names its variant as `variants.csv` does (`rsid`, or `chrom` with `start`) and the allele by its token with
+its length, `<DEL:1500>`. Variant and allele are the key: a row with `alts=<DEL:5>,<DUP:9>` has two
+extents, and two deletions of different lengths at one position are two rows. A row that states nothing
+beyond its key is refused, since the default rule already applies to an allele with no row.
+
+**A person decides every cell, and each one is optional but the key.** `start_min`/`start_max` is the
+range the paper gives for `start`, in the same VCF POS convention; `length_min`/`length_max` is its range
+for the length. Each pair is both or neither, and each must hold the row's own value. `contained_counts`
+is the author's call about the evidence: whether a larger call covering this one (a whole-gene deletion
+around an exon deletion) counts as carrying it. Empty means the paper does not say, and a consumer then
+reports such a call as unknown.
+
+**Why it is its own table.** A tolerance is per allele, so a column on the variant row could describe one
+ALT of a multi-allelic row and not the other, which is SCHEMAS.md's argument against an `SVLEN` column.
+And a module-level tolerance would let one row mean two things in two modules, so the format states one
+default rule (SCHEMAS.md, *When a sample's structural call is the row's allele*) and this table is where a
+paper's own precision overrides it.
+
+**The symptom when it is wrong.** An extent row whose allele no `variants.csv` row carries at that variant
+describes nothing the module matches, and draws `sv_extent_describes_nothing`: usually the length in the
+token differs from the variant row's `alts` (`<DEL:1500>` against `<DEL:1550>`), or the row names the
+padding base one off. The parquet beside it carries the described row's `variant_key` and place, empty when
+none or several rows match, so an empty `variant_key` there is the same finding read off the artifact.
+
 ## licensing.csv
 
 **One row is one data source, at one layer of the module, with the terms it was used under** — keyed

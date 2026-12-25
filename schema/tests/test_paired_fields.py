@@ -112,6 +112,7 @@ _BASE_ROWS: dict[str, dict[str, object]] = {
         "authority": "clinvar",
         "status": "no_record",
     },
+    "SvExtentRow": {"rsid": "rs1667266283", "allele": "<DEL:926>", "contained_counts": True},
 }
 
 #: A legal value for every column any companion rule names, keyed by column. Equality again: a rule
@@ -149,6 +150,10 @@ _SAMPLE: dict[str, object] = {
     "placement_verdict": "same_event",
     "authored_event": "same_event",
     "judged_coordinate": "13:48041104",
+    "start_min": 47475421,
+    "start_max": 47475621,
+    "length_min": 900,
+    "length_max": 1000,
 }
 
 _PAIRED_MODELS: dict[str, type[BaseModel]] = {
@@ -230,7 +235,7 @@ def test_no_new_refusal_lands_on_a_published_authored_column() -> None:
         and issubclass(_PAIRED_MODELS[name], AuthoredModel)
         # Both columns may be introduced together. A pair mixing releases still needs review.
         and {field_first_seen(_PAIRED_MODELS[name]).get(col) for col in (rule.field, *rule.needs)}
-        not in ({"0.8.0"}, {"0.12.0"})
+        not in ({"0.8.0"}, {"0.12.0"}, {"0.15.0"})
     }
     assert published == _REFUSING_SINCE_BEFORE_0_8
 

@@ -1995,6 +1995,34 @@ The compiler's part is small and deliberately so:
   reason is at `tables.MODEL_ORGANISMS_CSV`: a mouse lifespan finding is nothing a genome is matched
   against.
 
+## The structural-variant extent table (0.15, RM688) — checked against the variant rows
+
+`sv_extents.csv` says how exactly a paper placed a `variants.csv` row's structural allele (the model and the
+matching rule are in [SCHEMAS.md § When a sample's structural call is the row's allele](SCHEMAS.md#when-a-samples-structural-call-is-the-rows-allele-015-rm688)).
+It is registered in `AUTHORED_NON_KIND_TABLES` (`SV_EXTENTS_CSV`, `SV_EXTENTS_PARQUET`), so it is input, keyed
+on `(rsid, chrom, start, allele)` through `_TABLE_DUPE_KEYS` with every cell canonical, and never a lead table.
+
+- **One loader on both sides, and the model refuses what one row can say wrong by itself**: an allele that is
+  not a usable symbolic allele, a half-stated or inverted range, a range leaving out the row's own start or
+  the token's length, a row stating nothing beyond its key. These are load errors, fatal in both modes.
+- **`sv_extent_checks.check_sv_extents`** reads the rows against the **resolved** variant rows, in
+  `validate_spec` and `compile_module` alike (above `output_dir.mkdir()`), so an rsID-named variant has its
+  place. `sv_extent_checks.described_variants` is the match: an extent naming its position matches by
+  position (and by rsID too when both rows state one), an extent naming an rsID alone matches by rsID, and the
+  row must carry the allele in `alts`, `genotype` or `effect_allele` after case folding. It refuses a start
+  range that holds none of the described rows' starts for an extent named by rsID alone (an rsID resolved to
+  several loci describes one of them), and two extent rows describing one variant row's allele (one named by
+  rsID, one by position, which the key cannot see). It warns `sv_extent_describes_nothing` (both modes, one
+  sentence with the count and five examples) for an extent no row carries. The pre-flight skips
+  it on the deprecated `ensembl_cache` path, where only the compile sees the resolved rows.
+- **`sv_extent_checks.sv_extent_frame` writes `sv_extents.parquet`**: every authored cell verbatim, in
+  authored order, then `variant_key`, `variant_chrom` and `variant_start` of the one variant row the extent
+  describes (for an rsID-named extent, the place `resolution.csv` gave that row). None or several distinct
+  rows leave the three empty rather than picking. `reverse` writes the authored columns back through the
+  generic writer, so the three fall away and the recompile derives them again.
+- **Matching a sample's call is the consumer's**, through `just_dna_format.sv_extents.sv_call_verdict`. The
+  compiler reads no sample and applies no rule.
+
 ## The authored tables that are not table kinds (0.8, RM357) — one registry, one loader
 
 `overrides.csv`, `meta.csv` and `model_organisms.csv` share a category: a human writes every row, so
@@ -2200,6 +2228,7 @@ overrides                                                         ← the author
 meta  meta_resolved  meta_rules                                   ← the meta-table (0.8; meta_rules 0.14); not lead tables
 model_organisms                                                   ← the model-organism table (0.8, RM335); not a lead table
 score_references  authored_score_references                       ← usable distributions and the authored copy when withholding
+sv_extents                                                        ← the structural-variant extent table (0.15, RM688); not a lead table
 ```
 
 **It is not digest order, and this section said it was.** `artifact_digest` sorts the listing by name
@@ -2231,7 +2260,7 @@ including which columns the compiler stamps rather than reads, is in
   `model_terms.parquet` since 0.12 and `haplotype_open_positions.parquet` since 0.14 (RM669). Discovery and the publisher use this roster to identify a module.
 - **`_INPUT_FILES`** (feed `manifest.inputs`, raw-bytes hashed): `module_spec.yaml` + `variants.csv` +
   `studies.csv` + the 11 table-kind CSVs + `overrides.csv` (0.7 — every row of it is written by a
-  human, which is what puts it here) + `meta.csv` and `model_organisms.csv` (0.8) + `score_references.csv` (0.12) — the authored
+  human, which is what puts it here) + `meta.csv` and `model_organisms.csv` (0.8) + `score_references.csv` (0.12) + `sv_extents.csv` (0.15) — the authored
   surface, and the reason only the *other* files gained a second legal name and location in 0.6. **`resolution.csv` is deliberately NOT here** (nor in
   `ARTIFACT_PARQUETS`) — it is a multi-producer artifact hashed only by the normalized `resolution_signature`
   (a raw-bytes hash would be unstable across enricher/human/reverse producers). Every derived-fact
@@ -2290,6 +2319,8 @@ asymmetry below is intended: **rows are preserved, presentation is normalized.**
 - **`model_organisms.parquet`** (0.8, RM335) is in authored row order: the generic materializer writes
   the CSV's rows as they stand, and `test_model_organisms_compile.py` compiles twice and compares the
   bytes.
+- **`sv_extents.parquet`** (0.15, RM688) is in authored row order: the generic materializer writes the
+  CSV's rows as they stand and the three derived columns follow them row for row.
 
 **Normalized, not preserved.** Column order and cell formatting in every reversed CSV; the
 `curator`/`method` blank-vs-explicit split; unphased genotype allele order.
@@ -2479,6 +2510,8 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
     `disagrees on call_floor` for two different numbers on one model, or a number on some of its
     outcome rows and a blank on others.
 
+- **structural-variant extents** (0.15) — `sv_extent_describes_nothing`: `describe nothing the module matches`,
+  in both modes
 - **keys** (0.12) — `duplicate_row_by_spelling`
 - **verification and closure** — `verification_two_copies`, `verification_unreadable`,
   `verification_stale`, `verification_findings_recorded`, `module_not_closed`,

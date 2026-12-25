@@ -39,6 +39,7 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import StudyRow, VariantRow
+from just_dna_format.sv_extents import SvExtentRow
 from just_dna_format.verification import (
     attest,
     attestation_failure,
@@ -153,6 +154,7 @@ from just_dna_compiler.compiler.subjects import (
     _StudyIndex,
     module_subjects,
 )
+from just_dna_compiler.compiler.sv_extent_checks import check_sv_extents, sv_extent_frame
 from just_dna_compiler.compiler.table_checks import (
     _diplotype_ambiguities,
     _diplotype_ambiguities_field,
@@ -178,6 +180,8 @@ from just_dna_compiler.compiler.tables import (
     SCORE_REFERENCES_CSV,
     SCORE_REFERENCES_PARQUET,
     SNP_CORE_PARQUETS,
+    SV_EXTENTS_CSV,
+    SV_EXTENTS_PARQUET,
     TABLE_KINDS,
     _build_table,
     _fact_rows,
@@ -396,6 +400,13 @@ def compile_module(
     all_warnings.extend(w for w in model_organism_warnings if w not in all_warnings)
     if model_organism_errors:
         return CompilationResult(success=False, errors=model_organism_errors, warnings=all_warnings)
+    # The structural-variant extent table (0.15, RM688), loaded and refused here on the same terms. It is
+    # checked against the variant rows once they are resolved, below, and written beside them.
+    loaded_extent_rows, extent_errors, extent_warnings = non_kind[SV_EXTENTS_CSV]
+    extent_rows = _model_rows(loaded_extent_rows, SvExtentRow)
+    all_warnings.extend(w for w in extent_warnings if w not in all_warnings)
+    if extent_errors:
+        return CompilationResult(success=False, errors=extent_errors, warnings=all_warnings)
 
     # The source-independent resolution table (0.5), if authored/produced beside the spec. When
     # present it is the *preferred* resolution path: the compiler consumes already-resolved facts and
@@ -579,6 +590,13 @@ def compile_module(
         for w in ploidy_after_resolution(variants, config.genome_build, species=config.species)
         if w not in all_warnings
     )
+
+    # The extent rows against the variant rows they describe, now that an rsID-named row has its place.
+    # The pre-flight asks the same function over its resolved rows, so the sentences dedupe on the message.
+    sv_errors, sv_warnings = check_sv_extents(extent_rows, variants)
+    all_warnings.extend(w for w in sv_warnings if w not in all_warnings)
+    if sv_errors:
+        return CompilationResult(success=False, errors=sv_errors, warnings=all_warnings)
 
     # Outcome axis (orthogonal to the requested `resolution_mode` policy, Principle 5): did every
     # in-scope variant resolve to a genomic position? Vacuously true for a table-kind-only module —
@@ -1112,6 +1130,13 @@ def compile_module(
         model_organism_df = _build_table(model_organism_rows, ModelOrganismRow, module_name)
         model_organism_df.write_parquet(output_dir / MODEL_ORGANISMS_PARQUET, compression=compression)
         table_rows[MODEL_ORGANISMS_PARQUET] = model_organism_df.height
+
+    # The structural-variant extent table (0.15, RM688): authored cells verbatim for `reverse_module`, and
+    # the key and place of the variant row each extent describes.
+    if extent_rows:
+        extent_df = sv_extent_frame(extent_rows, variants, module_name)
+        extent_df.write_parquet(output_dir / SV_EXTENTS_PARQUET, compression=compression)
+        table_rows[SV_EXTENTS_PARQUET] = extent_df.height
 
     if scores.analytic:
         analytic_df = _build_table(scores.analytic, _AnalyticReference, module_name)

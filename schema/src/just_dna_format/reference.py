@@ -73,6 +73,7 @@ from just_dna_format.spec import (
     StudyRow,
     VariantRow,
 )
+from just_dna_format.sv_extents import SvExtentRow
 from just_dna_format.vocab import (
     MISPLACED_COLUMN_REASONS,
     RESERVED_NAMES_0_4,
@@ -206,6 +207,8 @@ _AUTHORED_NON_KIND_MODELS: dict[str, type[BaseModel]] = {
     "MetaRow": MetaRow,
     "ModelOrganismRow": ModelOrganismRow,
     "ScoreReferenceRow": ScoreReferenceRow,
+    # The structural-variant extent table (0.15, RM688): describes a variants.csv row's symbolic allele.
+    "SvExtentRow": SvExtentRow,
 }
 
 _ALL_MODELS: dict[str, type[BaseModel]] = {

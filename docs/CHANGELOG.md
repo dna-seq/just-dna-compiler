@@ -41,6 +41,24 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM688: when a sample's structural call is a row's allele, and how exact a paper's extent was (a minor, for 0.15)
+
+Built on a branch off 0.14 and placed in 0.15 by D39. A new optional table, `sv_extents.csv`, keyed by variant and
+allele, states how exactly a paper placed a `variants.csv` row's structural allele: a range for `start`, a range for the
+length, and `contained_counts` (does a larger call covering it count). It compiles to `sv_extents.parquet`, which keeps
+the authored cells for `reverse` and adds the described row's `variant_key`, `variant_chrom` and `variant_start`. A new
+pure function in the format package, `just_dna_format.sv_extents.sv_call_verdict(start, allele, call, extent=None, *,
+chrom=None)`, answers whether one sample call is that allele: true, false or unknown, with a reason; `sv_call_matches`
+returns the answer alone and `sv_any_call_matches` combines several calls by Kleene's "or". The default for deletions is
+reciprocal overlap: 0.7 matches, 0.5 to 0.7 is unknown (measured on 1,802 published extents, where truvari's defaults
+accepted 7 % and 0.7 accepted 65 %). Duplications and inversions take the same numbers unmeasured; insertions take
+truvari's (500 bases, size similarity 0.7), not measured here. A covering call the row counts (`contained_counts`) is a
+match at any overlap. A call with no length, a `CNV` or breakend call, or `DUP` against `INS` is unknown, and so, with no
+stated range, is an answer only the call's `CIPOS`/`CIEND` reach. The model refuses a non-symbolic or lengthless allele, a half-stated or inverted range, a
+range leaving out the row's own value, and a row stating nothing beyond its key, in `validate` as in `compile`. A new
+warning code, `sv_extent_describes_nothing`, flags an extent no `variants.csv` row carries. A module without the table
+keeps both digests.
+
 ## 2026-12-24 — RM687: a study's `breed` (a minor, for 0.15)
 
 `studies.csv` takes an optional `breed` column (S269): the breed(s) a non-human study's animals were drawn from, free

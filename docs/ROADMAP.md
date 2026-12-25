@@ -2607,6 +2607,39 @@ separate file per sample, read on their side.
 **Decided on the build (the pm, 2026-12-25, `build/014-rm688`):** two changes before it merges into 0.15 and three
 choices accepted as built. The reasons are in [PROPOSAL_0_14_PT2 § 9](proposals/PROPOSAL_0_14_PT2.md), its addendum.
 
+**Built (2026-12-24, on a branch off 0.14, `build/014-rm688`; placed in 0.15 by D39).** As § 9 designs it, for
+`variants.csv` only. `just_dna_format.sv_extents` carries `SvExtentRow` (the new optional `sv_extents.csv`, keyed
+`(rsid, chrom, start, allele)` through `keys`, registered in `_AUTHORED_NON_KIND_MODELS` and the compiler's
+`AUTHORED_NON_KIND_TABLES`) and the rule as one pure function, `sv_call_verdict(start, allele, call, extent=None, *,
+chrom=None) -> SvCallVerdict` (`matches: bool | None`, `reason` in the closed `SV_CALL_REASONS`), with
+`sv_call_matches` (the answer alone) and `sv_any_call_matches` (Kleene "or" over several calls). The thresholds are named
+constants (`SV_OVERLAP_MATCH` 0.7 and `SV_OVERLAP_UNKNOWN` 0.5, measured for deletions; `SV_INSERTION_START_DISTANCE`
+500 and `SV_INSERTION_SIZE_SIMILARITY` 0.7, truvari's and unmeasured). The model refuses § 9's four refusals, so
+`validate` and `compile` refuse alike; `compiler.sv_extent_checks` holds an rsID-named row's start range against the
+described variant row and warns `sv_extent_describes_nothing` (a new warning code) for § 9's one warning, over the
+resolved rows in both commands. `sv_extents.parquet` carries the authored cells verbatim plus the described row's
+`variant_key`/`variant_chrom`/`variant_start`; reverse and the recompile reproduce both digests. The pm's § 9
+addendum (2026-12-25) is applied: a covering call the row counts is a match at any overlap, 0.5 to 0.7 included, and
+on a part no stated range replaces an answer only the call's `CIPOS`/`CIEND` reach is unknown (`widened_only`, a
+new reason). With one stated range on a `DEL`/`DUP`/`INV` row, the other part is held to the overlap thresholds by
+itself (the length as size similarity, the place as the overlap of two row-length intervals); against a stated range
+the call's `CIPOS`/`CIEND` widen its side by taking the placement inside them closest to the row, and never an
+insertion's length. One stated range widens only its own part (the pm's overrule of the builder's reading 2,
+2026-12-25): the other part, an insertion's start distance and step 5's cover are read as written first, and met only
+widened they answer unknown; a row stating both ranges keeps the widened reading for both parts. That the cover
+follows the default, with one range or two, is the builder's reading, which the ruling's two parts do not name. The compiler also refuses two extent rows that describe one variant row's allele (one named by
+rsID, one by position), which the key alone cannot see.
+Docs: SCHEMAS.md § *When a sample's structural call is the row's allele*, TABLES.md, COMPILER.md, CONSUMING.md.
+
+**Residuals.** (1) `haplotypes.csv` (CYP2D6 `*5`) and RM65's copy-number rows are not described yet; § 9 lets them
+join under the same key later, unfiled. (2) Duplications and inversions take the deletion thresholds unmeasured, and
+the insertion thresholds are truvari's unmeasured; a measurement round for each is unfiled. (3) The seven deletions
+§ 9 measured on are not in the repository, so the tests use ClinVar's 926 bp MSH2 deletion (rs1667266283) as the row
+and calls placed around it, not those extents. (4) 0.15 has no upgrade note yet: the new table, the new public names
+and the new closed member `sv_extent_describes_nothing` go into INTEGRATION_0_15 when it opens, and the field marks
+say `0.15.0`, which this branch's `test_first_seen` (uncut 0.14.0) and `test_old_reader_breaks` (INTEGRATION_0_14)
+do not yet know.
+
 ## RM689 — a check skipped for a missing credential is recorded as `offline`, whose gloss says the run had no egress
 
 **Severity** low · **Status** open — **a minor, decided: 0.15, candidate 1** (the pm, 2026-12-25, D39) (S271, just-module-creator's liaison, 2026-12-25, read on enricher 0.13.1 and trunk `a7bf83d8`) · **Owner** format (`VALID_VERIFICATION_SKIPS`, its gloss), enricher (`alphagenome_check.check_variant_impact`'s no-client branch), docs (ENRICHER.md) · *reopens* RM242's choice of member · *related* RM242, S48, `@unreachable-not-absent`, `@specific-rejection`, `@warning-code-names-the-finding`

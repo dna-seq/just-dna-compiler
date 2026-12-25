@@ -218,6 +218,33 @@ For a diploid call, ask whether the variants occur on opposite copies.
 See the [phasing examples](probes/VCF_PHASING.md#2-what-our-plan-said-run-against-it) for calls
 where comparing slots alone reverses the answer.
 
+## Matching a structural call (0.15)
+
+A `variants.csv` row can carry a structural allele with its length, `<DEL:926>`. A sample's deletion seldom
+has exactly the paper's start and length, so equality would read almost every real call as absent. Do not
+write a rule of your own: `just_dna_format.sv_extents.sv_call_verdict` is the format's, and it answers true,
+false or unknown with the reason.
+
+```python
+from just_dna_format.sv_extents import StructuralCall, sv_call_verdict
+
+# The module row: the 926 bp MSH2 deletion at 2:47475521, no sv_extents.csv row.
+# A sample's call: SVTYPE=DEL, POS=47475530, SVLEN=-800, CIPOS=-10,10, CIEND=-10,10.
+call = StructuralCall("DEL", 47475530, abs(-800), cipos=(-10, 10), ciend=(-10, 10), chrom="chr2")
+print(sv_call_verdict(47475521, "<DEL:926>", call, chrom="2"))
+# SvCallVerdict(matches=True, reason='overlap')
+```
+
+Pass the call's POS, not its first deleted base, and its length as `FORMAT/LEN` (the sample's own extent),
+else `abs(INFO/SVLEN)`, else `END - POS`. When the module carries `sv_extents.parquet`, read the row for that allele and pass it as
+`extent` (`SvExtentRow.model_validate` over its authored columns); its `variant_key`, `variant_chrom` and
+`variant_start` say which `weights.parquet` row it describes. Several calls in one region go through
+`sv_any_call_matches`, which never turns an unknown into a no. An unknown (`None`) is withheld like every other
+unknown in the schema: no length, a `CNV` or breakend call, an overlap between 0.5 and 0.7 (a larger call
+the row counts is a match there), a larger call the row does not rule on, or a call that meets a part no stated
+range replaces only once its `CIPOS`/`CIEND` widen it. The deletion thresholds were measured; the insertion ones are truvari's and
+were not ([SCHEMAS.md](SCHEMAS.md#when-a-samples-structural-call-is-the-rows-allele-015-rm688)).
+
 ## 4. Check what you are allowed to do with it
 
 Licensing is **data**, carried in the module's own licence table and summarised in the manifest — it is
