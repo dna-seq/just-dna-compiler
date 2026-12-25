@@ -57,7 +57,9 @@ moves only because the release record it carries gained this release's entry.
 - **Known issues:** INTEGRATION_0_14 § 4 stands; none is fixed here.
 - **Residuals:** RM725 (RM712's: a single multi-base haploid allele left unmatched) and RM726 (RM644's: the
   local service-stub generator). RM681's defect was fixed in its landing.
-- **Gates at the cut:** <!-- cut-release: fill -->
+- **Gates at the cut:** the full suite on the cut branch at 261972e3 (14653 passed, 175 skipped; the two tests
+  reading this then-unfilled line deselected as known red, and green on the commit that fills it); the release sweep's
+  gate; ruff, ruff format, mypy, the key type gate and the strict docs build green.
 
 ## 2026-12-25 — RM681: readers can test a bound score override and a score distribution (a patch, for 0.14.2)
 
