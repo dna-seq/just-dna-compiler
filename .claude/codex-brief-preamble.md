@@ -52,7 +52,8 @@ Rules for this build:
   name (a build of 0.12.1 took `*1` for CPIC's reference row; CYP2C19's is `*38`). Say in your report what you probed.
 - **The repository-wide guard tests run on every build**, whatever the brief lists: `schema/tests/test_one_normalizer_per_kind.py`,
   `enricher/tests/test_sequence_readers.py`, `enricher/tests/test_every_new_text_is_pinned.py`,
-  `schema/tests/test_new_public_names.py`, and every test that walks the reference examples (find them by grep). Each
+  `schema/tests/test_new_public_names.py`, `schema/tests/test_private_tier_imports.py` (a tier imports only another
+  tier's public names), `enricher/tests/test_compiler_invariants.py`, and every test that walks the reference examples (find them by grep). Each
   of these has turned an acceptance red after a build that did not run it.
 - **An unsettled question is decided, never a stop**: where this brief leaves something open, decide it by the house
   rules (the Constitution, then CLAUDE.md and its AGENT_NOTES entry, then the nearest precedent in the code), build

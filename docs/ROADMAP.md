@@ -367,7 +367,7 @@ The trackers further down are the other live part of this file: the reserved-nam
 
 ## RM285 — the MITOMAP lane's two open remainders: `VUS*` withheld, and the unrated-miss identity rows
 
-**Severity** low · **Status** open — **a patch** (either answer is drafter behaviour), two decisions first; the anchoring pass shipped as RM293 ·
+**Severity** low · **Status** open — **a patch, decided: 0.15** (sized by the pm, 2026-12-25; it moves the `mitomap` lane's `clin_sig`, so it waits for a minor's lane rebuild); the anchoring pass shipped as RM293 ·
 **Owner** enricher (`mitomap_miss_build`, `mitomap_draft`) · **Motivating case**
 RM171's *"Still open, and none of it blocking"* paragraph and PROPOSAL_0_7_PT3 § *What a first cut
 still owes*, never filed, found by the 2026-09-27 postmortem sweep (P12) · *related* RM171, RM273, RM293
@@ -390,9 +390,22 @@ RM171 listed what it left, and nothing carried the list. Checked on 2026-09-27 a
 Indel normalization, RM171's fourth remainder, is RM273 (1). The MITOMAP snapshot has been on HuggingFace since
 2026-09-03 (`just-dna-seq/mitomap`), so RM171's publish remainder is already closed.
 
+**Decided (the pm, 2026-12-25):**
+
+1. **`VUS*` maps to `uncertain_significance`.** Measured on the local `mitomap` snapshot against ClinVar 2026-12-21
+   ([MITOMAP_STATUS § 3.4](probes/MITOMAP_STATUS.md)): the star stands on every row that is both `Cfrm` and rated VUS (23 of
+   23) and on no other (all 138 plain `VUS` rows are `Reported`). ClinVar's expert-panel rating of the same variant is
+   uncertain significance on all 22 of them it carries. So the star marks MITOMAP's own "confirmed" beside a panel VUS;
+   the class is VUS. The status cell keeps the star. `VUS+` and `VUS-`, one row each, stay withheld.
+2. **The unrated misses stay counted and undrafted.** A row with no classification states nothing an author could check,
+   and 388 of them would be 388 blanks to fill.
+
+The build corrects the texts that call the star undefined (`mitomap.py`, `mitomap_draft.py`, `mitomap_miss_build.py`,
+AGENT_NOTES), and the `mitomap` and `mitomap_miss` lanes are rebuilt after it.
+
 ## RM311 — a `gene_validity.csv` correction the source has since adopted, or superseded, says nothing
 
-**Severity** low · **Status** open — **a patch** if both arms reuse existing codes (a new one would make it a minor), a decision first · **Owner** schema (`gene_validity`, `overrides`) + compiler ·
+**Severity** low · **Status** open — **a minor, parked** (the pm, 2026-12-25: until a module corrects a `gene_validity.csv` row) · **Owner** schema (`gene_validity`, `overrides`) + compiler ·
 **Motivating case** RM290's refuted premise, 2026-09-29 · *related* RM290, RM108, RM117
 
 When ClinGen adopts an author's corrected classification, it publishes a newer curation in the same
@@ -406,6 +419,14 @@ differs, the correction patches history while a newer curation says something el
 (`gene_validity_superseded` is the nearest existing code). A group whose currency is undecidable
 withholds, as `classify_currency` already does. **What to decide:** whether the second arm is the
 existing superseded finding or a new code, which sizes this item.
+
+**Decided (the pm, 2026-12-25):** the second arm needs a **new code**, so this is a minor. `gene_validity_superseded`
+tells the author nothing is wrong and nothing is theirs to do; a correction aimed at a superseded row asks them to look
+again, and a code stands for one remediation. The first arm reuses `overlay_answer_vindicated`, whose remedy is the same:
+retire the row.
+
+**Parked, the pm (2026-12-25).** No shipped example overrides `gene_validity.csv`, and the case that filed this was a
+refuted premise. **Unparks when** a module carries an `overrides.csv` row for that table.
 
 ## RM309 — a `risk`/`protective` state whose own conclusion negates it goes unflagged
 
@@ -3474,6 +3495,186 @@ written by the lead in the same landing.
 **Residuals** RM719 (interpolation inside a `.env` value takes the file's variable before the process's,
 filed on `main`).
 
+## RM711 — `alphagenome check` with a key and no Atlas client still records `offline`, whose gloss says the run had no egress
+
+**Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25: beside RM689, whose `no_credential` is not released yet) (RM689's residual, found by its Codex build and the lead's read, 2026-12-25, on the `0.15` branch) · **Owner** format (`VALID_VERIFICATION_SKIPS`), enricher (`alphagenome_check.check_variant_impact`'s no-client branch, `cli.alphagenome_commands._atlas_client_or_none`) · *residual of* RM689 · *related* RM242, RM254, `@unreachable-not-absent`, `@specific-rejection`
+
+**What happens.** RM689 gave a missing `ALPHAGENOME_API_KEY` its own skip, `no_credential`. The no-client branch it
+changed is reached four ways, though (`_atlas_client_or_none`'s own docstring lists them): no usable key, the `[atlas]`
+extra not installed, the bindings not generated or the runtime protobuf older than the gencode (RM254), a failed
+`connect`; plus a Python caller passing no client and no factory. RM689's premise ("this branch is the only one a
+missing credential reaches") read the branch as the key's. As built, the record says `no_credential` only when the key is
+unusable, and every other absence keeps `offline`, the false statement RM689 named: the run had egress, and what clears
+it is a package install, a `generate`, or the service answering. Only `detail` tells them apart.
+
+**What is wanted.** Each absence recorded under a member that names what clears it: a failed connect is `unreachable`
+(asked, never answered) where the pass can know it; an absent or unloadable client library needs a member of its own (or
+a decided existing one). The pass sees only `client is None`, so the reason has to travel with the absence (the factory
+returning a reason, or `client_absence()` consulted at the branch), never inferred from the environment alone.
+
+**Decided (the pm, 2026-12-25):** a failed `connect` records the existing `unreachable`. One new member, `no_client` ("the
+check needs a client the run could not load or was not given"), covers the missing extra, the unusable bindings and a
+caller that passes neither a client nor a factory; `detail` says which. `no_credential` stays the unusable key's, and
+`offline` is left for a run that really had no egress. The factory hands the reason back with the absence.
+
+## RM712 — the ClinPGx direct genotype match compares sorted characters, so two different multi-base calls match each other
+
+**Severity** low · **Status** open — **a patch, decided: 0.14.2** (placed by the pm, 2026-12-25: 0.14.1 already attaches the wrong level) (RM703's residual, found by its Codex build and checked by the lead, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`clinpgx._normalize_genotype`, its callers in `enrich_clinpgx`) · *residual of* RM703 · *related* RM533, `@clinpgx-per-genotype`, `@anything-keyed-is-normalized`, `@one-normalizer-two-spellings`
+
+**What happens.** `_normalize_genotype` strips `/` and `|` and sorts the remaining characters, so `C/T` (ours) and `CT`
+(ClinPGx's) meet. Over multi-base alleles it loses both the allele boundaries and the base order: `CTC/TTT` and
+`CTT/CTT` both become `CCTTTT`, so an authored call ClinPGx never published matches a record it did publish, and the
+row takes that record's level with no `unmatched` warning. It reaches the indel and deletion annotations, the rows
+RM703 just narrowed the level fallback for.
+
+**What is wanted.** One canonical genotype key that keeps each allele whole and sorts the alleles, not the bases
+(`just_dna_format.alleles.split_genotype` and the `keys` normalizer), with ClinPGx's concatenated diploid form split
+only where it is unambiguous (two single bases); both sides' raw spellings tested (`@one-normalizer-two-spellings`).
+
+**Decided (the pm, 2026-12-25):** as wanted, on `main` for 0.14.2. The defect is in 0.14.1 (`clinpgx.py:166`) and gives a
+row a level published for another genotype, silently. A ClinPGx spelling that cannot be split is left unmatched and
+counted by the existing warning, never guessed.
+
+## RM713 — `gwas-summary-stats` prints every read and every unread study on its own, uncapped
+
+**Severity** low · **Status** open — **a patch, decided: 0.15** (placed by the pm, 2026-12-25: it groups by RM691's causes, which 0.15 adds) (RM691's residual, found by its Codex build, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`cli.pass_commands.gwas_summary_stats_`) · *residual of* RM691 · *related* RM409
+
+**What happens.** The command joins every read study into one line and prints one line per unread study, with no cap,
+while the pass's own report and the strict refusal already cap through `examples()`. A run over many studies floods the
+terminal with the one list the house elsewhere bounds.
+
+**What is wanted.** The command's read and unread lines go through `examples()` with their totals, and the unread line
+carries each study's `unread_reasons` member beside its sentence, grouped by reason (a per-row line needing collapsing
+is grouped by reason, never by row).
+
+**Decided (the pm, 2026-12-25):** as wanted, on the `0.15` branch.
+
+## RM714 — `cache rebuild clinvar` reads the monthly VCV XML, so a refresh can take back `assertion_method` answers the published copy already gives
+
+**Severity** medium · **Status** open — **a patch, decided: 0.15** (found and sized by the pm, 2026-12-25, checking the lane's rebuild before its D41 sign-off, enricher 0.14.1) · **Owner** enricher (`caches.py`'s ClinVar rebuild, `clinvar_build.download_vcv_xml`, the publish report) · *related* RM495, `@a-lane-with-two-halves-publishes-the-provenance-of-one`
+
+**What happens.** The rebuild always downloads `DEFAULT_VCV_XML_URL`, ClinVar's monthly `ClinVarVCVRelease_00-latest.xml.gz`,
+while the variants half reads the weekly VCF. Late in a month the XML is weeks older than the VCF, and may be older than
+the XML behind the published copy. Nothing compares the two, and the dry run prints only `would upload 27 file(s)`.
+
+**Evidence** (2026-12-25, the lead's rebuild against the published dataset, every row joined). The published copy's XML is
+the weekly one of 2026-12-08; the rebuild took the monthly one of 2026-11-29. Of the links in both, 1,406
+went from `never` to unanswered and 555 from `only`; unanswered links in all went from 1,093 to 4,561. The dataset's
+label moved forward, from `clinvar_2026-12-08` to `clinvar_2026-12-21`. ClinVar serves the weekly files under
+`xml/weekly_release/`, the newest that day being `ClinVarVCVRelease_2026-1220.xml.gz`.
+
+**Why it matters.** An unanswered link stays eligible as evidence (RM495), so a method paper the published copy
+excludes would be offered again as a citation, under a newer label.
+
+**Decided (the pm, 2026-12-25):**
+
+1. The rebuild reads the newest XML ClinVar lists, weekly or monthly, and records its address and date as today. A
+   listing that cannot be read falls back to the monthly file and says so.
+2. The dry run and the publish compare `vcv_xml_release_date` with the published `release.json`. An older one is
+   refused, naming both dates; a published date that could not be read is reported as unknown, never as fine.
+
+Rejected: only documenting `--vcv-xml-url`, which leaves the refresh dependent on someone remembering it.
+
+## RM715 — `model_frequencies.model_frequencies` is a public human-only function taking a spec directory with no species gate
+
+**Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, beside RM702) (RM702's residual, found by its Codex build, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`model_frequencies.model_frequencies`, `pass_species.PASS_SPECIES`) · *residual of* RM702 · *related* RM667, `@registry-completeness`
+
+**What happens.** `model_frequencies(spec, resolution, client, error, …)` is public, takes a spec directory and a
+gnomAD client, and calls no `require_species`. Its only caller, `enrich_frequencies`, gates first, so the CLI is safe;
+a host calling it directly on a module whose `genome_build` is GRCh38 and whose `species` states another taxon asks
+gnomAD for the unplaced rsIDs (RM702's build ran it on such a fixture with an injected client, and the client was
+reached). The registry walk RM702 widened follows `enrich` and the CLI passes, and this function is reached only
+through `enrich_frequencies`, so the walk does not see it.
+
+**What is wanted.** As RM702 did for `prepare_catalog_terms`: `require_species` first, before any file is read or any
+host asked, an entry in `PASS_SPECIES` (under `frequencies`, gnomAD, human only), and the registry walk covering it,
+so a direct call on the dog example refuses with `SpeciesMismatch`. A new refusal on a public function, listed under
+Behaviour changes, so a minor.
+
+**Decided (the pm, 2026-12-25):** as wanted, on the `0.15` branch.
+
+## RM716 — two `haplotypes.csv` rows giving one haplotype two bases at one position are read as the last row, so the ambiguity list misses pairs, silently
+
+**Severity** medium · **Status** open — **a minor, decided: 0.15** (just-dna-lite's correspondence, 2026-12-25, reading 0.14.0's code; run and sized by the pm the same day at 0.14.1) · **Owner** compiler (`table_checks._diplotype_ambiguities`), docs (TABLES.md's `haplotypes.csv`, COMPILER.md's warning catalogue, the 0.15 upgrade note) · *related* RM669, RM266, RM694, `@specific-rejection`
+
+**What happens.** Before 0.14 had `haplotype_open_positions.csv`, a module could say "A or G fits here" only as two
+`haplotypes.csv` rows at one position. just-dna-lite reports a published one that does: `*2` at rs3758581 in
+just-dna-seq/drug_response 0.1.3.
+`_diplotype_ambiguities` keeps one base per haplotype and position (`by_haplotype…[variant] = allele`), so the last row
+wins and the first is dropped. Nothing is said about the two rows in `validate` or `compile`.
+
+**Evidence** (2026-12-25, run at 0.14.1 on CYP2C19's shape: `*1` G and `*38` A at rs3758581, `*2` rs4244285 A). With
+`*2` given A and G as two rows, in either order, `*1/*2` and `*2/*38` get no group. With the same fact as one open
+position they get one group of kind `open`. Both pairs fit one unphased genotype, so the group is right. `reference_examples/cyp2c19_star_alleles` with a second
+base added for `*2` at rs3758581 passes `validate`, and no message names the two rows.
+
+**Why it matters.** The missing group is what tells a consumer to withhold a call. just-dna-lite does not read the
+field yet, so nobody is misled today.
+
+**Decided (the pm, 2026-12-25):**
+
+1. The computation takes every base the rows state at that position as allowed, as an open position does, so the group
+   is listed whichever way the module is written.
+2. One new warning, in both modes, names the haplotype, the position and the bases, and says to move them to
+   `haplotype_open_positions.csv`, once the module's consumers read that table (RM694). It moves nothing itself.
+
+Rejected: refusing the two rows (published modules carry them, Principle 3); the warning alone, which leaves a wrong
+list in the manifest.
+
+## RM717 — the ambiguity list does not compare `response` or `recommendation_strength`, so two indistinguishable pairs with different drug advice get no group
+
+**Severity** low · **Status** open — **a minor, decided: 0.15** (just-dna-lite's correspondence, 2026-12-25; read on `0.15` and sized by the pm the same day) · **Owner** compiler (`table_checks._rows_disagree`) · *related* RM708, RM266
+
+**What happens.** Two pairs one unphased genotype fits are listed only when their rows disagree. On `0.15`, since RM708,
+`_rows_disagree` compares `phenotype`, `direction` and `clin_sig` within one trait, drug and clinical context, and falls
+back to `conclusion` only without a phenotype. Rows that differ only in `response` or `recommendation_strength` count as
+agreeing, so a reader is not told that one file fits two pieces of advice.
+
+**Evidence.** Read from the code, not run. just-dna-lite tried 25 couples across drug_response 0.1.3, statin_response
+0.3.0 and longevitymap 3.0.3; all 16 with a call agree on advice, so no published module meets this today.
+
+**Decided (the pm, 2026-12-25):** add both columns to the compared fields. RM708 is not released, so its comparison
+changes once, not twice. The build re-runs RM708's CYP2C19 and CYP2D6 drafts: if `response` text names the pair, as
+`conclusion` does, every group would come back, and then only `recommendation_strength` is added.
+
+## RM718 — `read_associations` and `lookup_eqtl` still compare in hand-written SQL beside the `KEY_COMPARES` entries RM692 declared for them
+
+**Severity** low · **Status** open — **a minor, decided: 0.15, candidate 1** (placed by the pm, 2026-12-25) (RM692's residual, the lead, 2026-12-25, read at 0.15 `219b43e1`) · **Owner** enricher (`gwas_catalog.read_associations`, `gtex_eqtl.lookup_eqtl`) · *related* RM692, RM454, `@anything-keyed-is-normalized`, `@registry-completeness`
+
+**What happens.** RM692 declared `gwas_catalog` and `gtex_eqtl` in `KEY_COMPARES` and moved the four GWAS Catalog
+context and link readers onto their entries. Two keyed readers were outside that build and still spell their own
+compare. `read_associations` (`_ASSOCIATIONS_QUERY`) joins `linked_rsid` to a `key_rsid` probe with a plain `=`, where
+the declared `_RSID` compare would also fold a bare number. `lookup_eqtl` filters `gene_id` with
+`upper(split_part(gene_id, '.', 1))` and `tissue` by GTEx's own spelling in SQL it writes itself, beside the
+`_GTEX_SCOPE` and `_GTEX_SITE` entries that say the same thing. Today each hand-written compare agrees with its entry
+as far as the lead read; the gap is that nothing holds them together, which is the drift `key_compare.py`'s header
+exists to prevent.
+
+1. **Build both predicates and probes from `lane_compare`** (recommended), as RM692 did for the four readers, and let
+   `test_every_keyed_parquet_reader_has_a_compare` reach these two call sites.
+
+**Decided (the pm, 2026-12-25):** candidate 1. The answers must not change: the build compares both readers' output before and
+after on the real lanes, and keeps the hashed probe (`@hash-the-probe`).
+
+## RM719 — `env_value` interpolates `${VAR}` inside a `.env` value from the file before the process, so since RM710 a cache path built from an exported variable reads the file's copy
+
+**Severity** low · **Status** open — **a minor, decided: 0.15, candidate 1** (placed by the pm, 2026-12-25; it lands with RM710 or before the cut) (RM710's residual, the lead, 2026-12-25, read on build/015-rm710 off 0.15 `219bcaac`) · **Owner** enricher (`locations.env_value`, `locations._cache_value`) · *related* RM710, RM301, `@credential-where-read`
+
+**What happens.** RM710 moved the cache resolvers from `load_env()` (`load_dotenv(override=False)`) to `env_value`,
+which exports nothing. The two differ in one place the build named and did not change: a `.env` value that
+interpolates another variable (`JUST_DNA_PIPELINES_CACHE_DIR=${ROOT}/cache`) when both the process and the file
+define `ROOT`. Under `override=False` the process's `ROOT` won inside the expansion, as it wins for a plain key;
+through `env_value` the file's `ROOT` is used. So on 0.15 a host exporting its own `ROOT` gets a different cache
+base than on 0.14, with no error. The same reading already applied to credentials read through `env_value`, where
+interpolation is rare. Not measured on a real deployment; read from python-dotenv's two code paths by the build.
+
+1. **Interpolate with the process first in `env_value`** (recommended): the precedence `load_env` had, for every
+   caller, with a test where both define the referenced variable. 0.15 then reads a cache path as 0.14 did.
+
+**Decided (the pm, 2026-12-25):** candidate 1. Reproduced the same day with python-dotenv: with `ROOTX` in both, `dotenv_values`
+expands the file's value and `load_dotenv(override=False)` the process's. A regression 0.15 would ship, so it holds the cut.
+Credentials read through `env_value` take the same precedence, which the upgrade note states.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
@@ -4014,6 +4215,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM568** — an analytic mean and SD for a score weighting two alleles at one site (parked 2026-12-15) | a consumer shows a multi-allelic Catalog score against a reference distribution | **Sound.** Such scores already bind (RM553), so a consumer can meet it with the fix unbuilt. |
 | **RM637** — a hand-placed coordinate-only haplotype row reads as a copied one after reverse (parked 2026-12-23) | a module places such a site by hand | **Sound.** An author can do it today; no shipped example has. |
 | **RM650** — the gene symbol in `content_signature` is hashed as spelled (parked 2026-12-23) | an HGNC symbol table readable offline in the compile path, or a consumer reporting two modules that differ only by a gene's case | **Sound.** Either can happen first. |
+| **RM311** — a `gene_validity.csv` correction whose target the source has since replaced (parked 2026-12-25) | a module carries an `overrides.csv` row for `gene_validity.csv` | **Sound.** The table is overridable today; no shipped example does it. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
 a *consumer report that would have to describe the unbuilt thing* — the `Sn` inbox is a channel

@@ -1,35 +1,47 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-25 12:20 UTC: unattended (the person away since ~05:00 UTC); 0.14.1's cut in acceptance.**
+**State at 2026-12-25 ~18:55 UTC: unattended (the person away since ~05:00 UTC).** Scratchpad of this session:
+`/tmp/claude-1000/s/922640753850/scratchpad` (items/, launch.sh, out/rmN, msgNNN.txt, handoff.md; the flaky batch
+also in `.worktrees/015/data/interim/flaky-batch-015.txt`). **The handoff there says which wave-4 build is ready.**
 
-1. **0.14.1 cut** (molecule jdcrel-mol-e1m in the release-runs store; `bd -C ~/.local/state/just-dna-compiler/release-runs
-   list --status open`): worktree `.worktrees/cut-0.14.1` (locked), branch `cut/0.14.1` pushed at 5bf8e0ec. Steps 01-07
-   closed: all three packages 0.14.1 (format moves because the release record lives in it: run prep with
-   `--packages` all three, as 0.13.1 did), sweep a measured zero (26 modules, every axis 0/26; script
-   `data/interim/sweep-0.14.1/sweep-run.sh` in the clone), DERIVATION_RECORDS empty, INTEGRATION_0_14 § 1 patch section
-   (coverage 44/44), RM678 moved to ROADMAP_HISTORY under a new "0.14.x patch line" (it had stayed in ROADMAP.md when it
-   landed). Step 08 acceptance started 12:10 UTC (`sh .claude/codex-build.sh accept-wait .worktrees/cut-0.14.1`), the two
-   gates-line tests deselected as known red. Then 09 gates line, 10 hold pm/correspondence, 11 merge, 12-17 dists, gates,
-   CI, notes, publish under D3, after-publish. RM681 not built: next patch.
-2. **Kit pin v0.8.1** (announcement 654991251, the batch watcher says move): after 0.14.1's acceptance, so the vendored
-   triage tools' drift test cannot turn red mid-cut. `bin/move-to-tag.py --root /sources/just-dna-compiler --take v0.8.1`,
-   then compare `.claude/`'s vendored triage tools with the kit's `classes/triage/`.
-3. **0.15** (origin/0.15 f5ff3e84): RM687 + RM688 merged, format 0.15.0, INTEGRATION_0_15 started. Next: the rest of
-   ROADMAP_0_15's items in parallel batches (D40); its cut waits on registry, creator and lite integrating 0.14 (D24).
-4. **Lane rebuilds owed** (79ff91c3): clinvar, strchive v2.31.0, clinvar_gkm, civic. Upload `blocked: desk #1316`
-   (filed 2026-12-25: RELEASE_CYCLE's 2026-11-07 rule vs the priming's two-dataset grant; default uploads nothing else).
+1. **0.14.1: published and closed.**
+2. **0.15** (origin/0.15 219bcaac): waves 1, 2 and **3 whole**: RM693 (219b43e1), RM707 (6c433720; the lead built its
+   allele-membership residual in the same landing, `_membership_evidence` skips off-primary rows), **RM688's lone
+   chrom** built by the lead (`sv_extent_chrom_contradicts_variant`, the pm's 655038927). RM692's residuals filed as
+   **RM718** on main (788fb39b), the pm's to place. **D40 flaky batch green on 9a1c8501** (1272 passed). **Second full
+   suite (acceptance) over 219bcaac running**: `.worktrees/015/data/interim/accept.out`, last line `accept exit N`;
+   never land into `.worktrees/015` while it runs. **Wave 4's seven builds all ended and were read by the lead**, each fixed up and its targeted tests green
+(RM710's at handoff): RM695, RM698, RM700, RM704, RM705, RM706, RM710 wait to land until the suite ends. **RM719**
+filed on main (99d2c247): RM710's interpolation regression, the pm's to place (0.15, as the lead reads it). **Wave 5** after the suite:
+   merge main into 0.15 first (RM711, RM713 to RM718 and RM285 are filed on main only), then RM285, RM711, RM713, RM714,
+   RM715, RM716, RM717, RM718 and RM719 (the pm placed RM718 and RM719 in 0.15, candidate 1, 12e9c211; **RM719 holds the cut**; RM718 must change no answer: compare both readers before and after on the real lanes, keep the hashed probe). Residuals already filed, the pm's: RM711, RM712, RM713, RM715.
+   **ETAs given to the pm (655045421), in ROADMAP_0_15 "Who lands what" (6e8f5f83):** 0.15's last item 2026-12-27;
+   0.14.2 (RM681, RM712, RM643, RM644) 2026-12-27. 0.15 is 33 items.
+   Landing: read the report and diff against the entry, run its targeted tests + guards at nice 18 `-n 4`, then
+   `land-build.sh WT .worktrees/015 MSGFILE PATHS...` (new files `git add -N` first), test on 015, push 0.15. A
+   build's Residuals line naming rows already on 0.15 is corrected before landing. Two prepares at once can collide on
+   git's config lock (rm704, 2026-12-25): make the worktree by hand on the branch, never `-D` it.
+   Its cut waits on D24 (registry integrated 0.14; creator building; lite not heard).
+3. **Lane rebuilds, D41**: **published 2026-12-25** on the pm's yes (655042987): civic_01-Dec-2026, clinvar_gkm_2026-12-20,
+   strchive_v2.31.0, and **clinvar_2026-12-21 at ~18:40 UTC** (citations rebuilt from the weekly VCV XML 2026-12-20,
+   unanswered 1,094; 27 files; hub release.json checked; figures to the pm, 655068081). **mitomap_miss** goes to the pm
+   the same way **only after RM285 lands** (the pm, 655055625: one upload, not two). **`setsid` forks: `$!` is not the
+   run's pid; write `$$` from inside `sh -c`.**
+4. **Kit pin v0.8.4** (moved 2026-12-25 ~17:30 UTC; vendored triage tools unchanged; the session's reload comes when idle).
 5. **Tooling to file:** `file-item.py` from a linked worktree writes the reservation into the main checkout's RM_TOC;
-   duckdb uncapped by the test thread cap; `.claude/section-merge.py`'s four defects; `cut-release.py` should move the
-   release-records `_UNCUT` at a minor cut (fixed by hand on 0.15 in cd2697ea); CI's docs-site job fetching the AlphaGenome
-   proto at install time (503 twice on 2026-12-25). B51 finding to agents-kit/builder: the GitHub release went out before
-   the claims check (0.14.0).
-6. **Disk:** the root disk hit 99 % at ~11:45 UTC (another repository's growth; just-vcf's lead freed 62 GB). Our
-   `.worktrees/` holds ~89 GB, 23 GB in `012-docs`; those of 0.11/0.12 are unlocked and the person's to remove.
+   duckdb uncapped by the test thread cap; `cut-release.py` should move the
+   release-records `_UNCUT` at a minor cut; CI's docs-site job fetching the AlphaGenome proto at install time (503 twice
+   on 2026-12-25); the patch-release molecule should say "prep --packages all three when the release record changes"
+   and "move each item still in ROADMAP.md to ROADMAP_HISTORY". B51 finding to agents-kit/builder: the GitHub release
+   went out before the claims check (0.14.0). (`codex-build.sh run` now refuses an OUT inside the clone, 9ecf56ae.)
+6. **Power cuts** (sysadmin 655012377): october shuts down Mon 2026-12-28 and Tue 2026-12-29, 07:50 to ~12:00 CET; no
+   long run across those windows.
+7. **Disk:** root 97 GB free at ~14:30; a build worktree is ~570 MB, its prepare ~4.5 min.
 
 **The person's corrections today:** test thread pools at physical cores / workers / 2 (root conftest, d2e852ab);
 a flaky batch before each full suite of a minor (D40). **Grants added today, as handed by the seat-builder:** the two
@@ -47,10 +59,8 @@ PyPI's JSON; announce; merge main into the minor. 0.12.3 took about 1 h 40 from 
 
 ## Retro items
 
-- **`.claude/section-merge.py`, four defects an Opus reviewer found (2026-12-24), `unattended`, mine:** an edit to a
-  section the other side deleted is dropped silently; a `#` line inside a code fence is taken for a heading; a missing
-  final newline merges two sections onto one line; it crashes on a path that exists on one side only. Each fixed with a
-  test that fails first.
+- **`.claude/section-merge.py`, four defects an Opus reviewer found (2026-12-24): done 2026-12-25, 0bb82a85**, each
+  with a test that failed first (`schema/tests/test_section_merge.py`).
 
 - **`keep-both.py` revived a built item's planned line: done 2026-12-22 (94535c1d).** land-build merges with diff3 and
   keep-both drops a line the other side deleted. A hand merge of 0.13 into a build branch: `git -c
@@ -83,6 +93,9 @@ PyPI's JSON; announce; merge main into the minor. 0.12.3 took about 1 h 40 from 
 - Done 2026-12-16 (#831, #845, #705): `.claude/file-item.py` (files an `RMn` whole), `codex-build.sh accept` detached with `accept-wait` and `probe`,
   `.claude/compare-builds.py` (what a change moves in every example's manifest and parquets).
 - #489 and #629 withdrawn 2026-12-19 as habits (D327 hand run), below. #711 is theirs.
+- **Habit (2026-12-25):** a lead-built fix runs the preamble's guard tests too (the roster count went red after 099b74a7).
+- **Habit (2026-12-25):** before a merge commit in the shared checkout, compare `git diff --cached --name-only` with the
+  merged branch's file list: a merge commit takes the whole index (e3c083e9 carried correspondence's staged notes, 655004057).
 - **Habits:** never `pytest ... | tail && git push`: the pipe returns tail's exit, so a pytest that ran nothing (a
   wrong test path) still pushed RM626's merge on 2026-12-22 (tests then 74 passed after the fact); redirect to a file and test `$?`;
   a merge report leads with what now works, about eight lines, detail in the commit (#489); a wake that changes nothing gets one line naming what it waits on (#629); a push only behind `&&` after its test, and never while CI runs on a commit that must be judged (a newer push cancels it); a new

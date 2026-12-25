@@ -497,6 +497,11 @@ Three things, each measured:
    `VUS]","0.000%` (38×) and `VUS*]","0.000` (5×) — so the `*` is a real distinguishing mark in the
    data, and no legend on any of the four pages defines it. It occurs **only on `VUS`**, never on
    `P`, `LP`, `LB` or `B`, in either table. What it means is not established here.
+   **Established 2026-12-25 (RM285), by measurement, not by a legend.** Over both tables of the local snapshot, the star
+   is on all 23 rows that are `Cfrm` and rated VUS, and on no other; the 138 plain `VUS` rows are all `Reported`. Joined to
+   ClinVar 2026-12-21 by position and alleles, 22 of the 23 carry a 3-star rating, *Uncertain significance* on every
+   one (the 23rd, `T3273del`, did not join). The star marks a panel VUS beside MITOMAP's own "confirmed". McCormick
+   2020's full text (PMC7717623) does not mention it.
 2. **`Conflicting reports` (16 rows) and `Unclear` (12 rows in `rtmutation`)** — neither is in any
    legend text found.
 3. **The 34-row qualifier tail and the 28 prose `cfrm_date` cells** — no legend, no key, no pattern
