@@ -137,12 +137,12 @@ class SourceTerms:
 
 # ── The terms, as read on 2026-08-02 ────────────────────────────────────────────────────────────
 #
-# All three pharmacogenomics sources are CC BY-SA 4.0 **plus** a separate contractual bar on sale, so
+# ClinPGx and PharmVar are CC BY-SA 4.0 **plus** a separate contractual bar on sale, so
 # `commercial_use=False` for each. Do not read a bare "CC BY-SA 4.0" line as permission to sell — the
 # CC grant covers the content while the surrounding terms restrict the use, and PharmVar in particular
 # states the licence and the restriction in adjacent sentences.
 #
-# **All five permit redistribution**, so `redistribution=True` throughout — CC BY-SA and CC0 both grant
+# **These sources permit redistribution**, so `redistribution=True` throughout — CC BY-SA and CC0 both grant
 # it explicitly, and Apache-2.0 does too. It is recorded rather than left null because null means "the
 # terms could not be established", which is a different and weaker statement than "they allow it". The
 # axis exists for the sources this workspace does NOT yet reach: OMIM and dbNSFP are academic-use-only,
@@ -172,14 +172,35 @@ CLINPGX_TERMS = SourceTerms(
     redistribution=True,
 )
 
-# CPIC merged into ClinPGx, and `cpicpgx.org/license/` now 302-redirects to the ClinPGx data usage
-# policy — so CPIC is NOT an unrestricted alternative to ClinPGx, it is the same terms.
+# The redirect from cpicpgx.org/license/ goes to the ClinPGx policy after their merger, but
+# "CPIC License" there gives the database and API their own terms. As for ClinGen, attribution
+# is requested. Record it without turning the request into a condition (RM721).
 CPIC_TERMS = SourceTerms(
     source="cpic",
-    license="CC-BY-SA-4.0",
+    license="CC0-1.0",
     license_url="https://www.clinpgx.org/page/dataUsagePolicy",
     attribution="CPIC (https://cpicpgx.org), part of ClinPGx",
-    notice="ShareAlike; CPIC/ClinPGx data may not be sold for private or commercial use.",
+    notice=(
+        "CPIC requests attribution to CPIC whenever possible and appropriate. CPIC's terms of use and "
+        "disclaimer on the policy page apply."
+    ),
+    share_alike=False,
+    commercial_use=True,
+    redistribution=True,
+)
+
+# CPIC updates allele definitions from PharmVar. No row identifies which came from it, so keep
+# the stricter terms for the entire table pending clarification. Both rows must be annotation:
+# another layer would hide the restriction from the compile gate.
+CPIC_DEFINITION_TERMS = SourceTerms(
+    source="cpic_definitions",
+    license="CC-BY-SA-4.0",
+    license_url="https://www.pharmvar.org/terms-and-conditions",
+    attribution="CPIC (https://cpicpgx.org), allele definitions updated from PharmVar (https://www.pharmvar.org)",
+    notice=(
+        "CPIC allele definitions include updates from PharmVar. Retain PharmVar's research-only, "
+        "ShareAlike and no-sale restrictions until CPIC's CC0 coverage is clarified."
+    ),
     share_alike=True,
     commercial_use=False,
     redistribution=True,
@@ -209,8 +230,8 @@ PHARMVAR_TERMS = SourceTerms(
 # column exists to carry it) while `share_alike` stays False: a request is not a licence condition,
 # and recording it as one would overstate the obligation the module is under.
 #
-# Worth stating plainly because it is the exception in this file: ClinGen is the one annotation-layer
-# source here that a module can be *sold* on. Every PGx upstream above forbids it.
+# ClinGen and CPIC curation both permit commercial use at the annotation layer. A module
+# including a restricted PGx source as well still carries that restriction.
 CLINGEN_TERMS = SourceTerms(
     source="clingen",
     license="CC0-1.0",
@@ -1051,6 +1072,7 @@ TERMS_BY_SOURCE: dict[str, SourceTerms] = {
         IPD_IMGT_HLA_TERMS,
         CLINPGX_TERMS,
         CPIC_TERMS,
+        CPIC_DEFINITION_TERMS,
         PHARMVAR_TERMS,
         CLINGEN_TERMS,
         GENCC_TERMS,

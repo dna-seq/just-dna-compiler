@@ -2051,13 +2051,16 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
     `literature`-layer `sources.csv` row any more, so that layer is **unconditionally** exempt from the
     orphan check (S23's conditional could no longer distinguish anything). `frequency` still warns.
 
-- `@pgx-research-only` — **PharmGKB is now ClinPGx, and every PGx upstream is research-only.** `api.pharmgkb.org` was
+- `@pgx-research-only` — **PharmGKB is now ClinPGx. Read CPIC terms by table (RM721).** `api.pharmgkb.org` was
   **retired 2026-07-20** and no longer resolves; the successor is `api.clinpgx.org` with paths and
-  formats unchanged. ClinPGx is the umbrella that merged PharmGKB + CPIC + PharmCAT, so **CPIC is not
-  an unrestricted alternative** — `cpicpgx.org/license/` 302-redirects to the ClinPGx data usage
-  policy. All three sources (ClinPGx, CPIC, PharmVar) are **CC BY-SA 4.0 plus a contractual no-sale
-  clause**, so none is sellable: don't read a bare "CC BY-SA" line as permission to sell, read the
-  surrounding terms (`docs/vendor/pharmvar_lic.txt` §3 is the PharmVar one). Ensembl/dbSNP already cover
+  formats unchanged. ClinPGx is the umbrella that merged PharmGKB + CPIC + PharmCAT, and `cpicpgx.org/license/`
+  redirects to ClinPGx's usage policy. The redirect hid a distinction. That page gives CPIC's curation
+  its own CC0 terms, including the database and API. ClinPGx and PharmVar still bar sale under their
+  terms alongside CC BY-SA 4.0 (PharmVar §3 in `docs/vendor/pharmvar_lic.txt`). CPIC updates its allele
+  definitions from PharmVar and does not mark which ones. Keep both definition tables and the whole
+  snapshot gated until CC0 coverage is clear. Record `cpic_definitions` beside `cpic` at `annotation`
+  because a different layer would hide the restriction from the compiler. See
+  [the terms probe](probes/PGX_SOURCE_TERMS.md). Ensembl/dbSNP already cover
   rsID→coordinate, so never wire ClinPGx/CPIC as a resolution link — that keeps the coordinate layer
   unrestricted. PharmVar needs an **`Api-Key:` header** (not `X-API-KEY`) at **2 rps**, and its ToS §2
   makes the key personal — never bake one into a module, fixture, or snapshot. API schema:

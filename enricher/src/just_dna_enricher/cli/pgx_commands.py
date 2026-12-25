@@ -32,7 +32,7 @@ from just_dna_enricher.drug_labels import (
 )
 from just_dna_enricher.licensing import (
     CLINPGX_TERMS,
-    CPIC_TERMS,
+    CPIC_DEFINITION_TERMS,
     PHARMVAR_TERMS,
     LicenseRefusal,
     check_declared_use,
@@ -182,7 +182,7 @@ def cpic_build_(
     declared = _use(use)
     try:
         # The terms are accepted when the data is TAKEN, so the gate runs before the fetch.
-        reason = check_declared_use(CPIC_TERMS, declared)
+        reason = check_declared_use(CPIC_DEFINITION_TERMS, declared)
     except LicenseRefusal as exc:
         typer.secho(f"REFUSED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
@@ -218,8 +218,8 @@ def cpic_publish_(
 ) -> None:
     """Create-or-update the dataset repo and upload the built CPIC snapshot (publisher/dev).
 
-    Publishable because CPIC's recorded terms permit redistribution — CC BY-SA grants sharing under
-    share-alike plus attribution, which `sources.csv` carries. PharmVar has no equivalent command, and
+    CPIC curation is CC0. The definition rows retain share-alike and attribution, which
+    `licensing.csv` carries. Both permit redistribution. PharmVar has no equivalent command, and
     that is the design rather than an omission.
     """
     from just_dna_enricher.upload import (

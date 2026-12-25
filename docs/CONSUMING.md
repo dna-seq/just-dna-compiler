@@ -254,7 +254,8 @@ never a compiler flag and never a mode. Three axes, and they are independent:
 - **`redistribution`** — recorded, and deliberately *not* gated yet.
 - unknown terms — a source may publish no licence at all. That **warns**; it does not gate.
 
-A module built from ClinPGx, CPIC or PharmVar is research-only and no-sale. If you are building a
+A module built from ClinPGx or PharmVar, or holding CPIC's allele definitions, is research-only and
+no-sale; CPIC's own curation (functions, phenotypes, recommendations) is CC0 since 0.15. If you are building a
 commercial product, read the per-source rows rather than the headline licence: a host's terms are not
 its contents' terms, so the licence at the top is a floor each record may override.
 

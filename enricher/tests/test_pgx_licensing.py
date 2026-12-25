@@ -168,13 +168,12 @@ def _cpic_client() -> CpicClient:
 
 
 # ── the terms themselves ────────────────────────────────────────────────────────────────────────
-def test_no_pgx_source_permits_sale() -> None:
-    """The finding that drove the design: CC BY-SA does NOT mean sellable here.
-
-    All three layer a contractual bar on sale on top of the CC grant, so swapping ClinPGx for CPIC or
-    PharmVar does not escape it. Pinned so a future edit cannot quietly flip one to `True`.
-    """
-    for terms in (CLINPGX_TERMS, CPIC_TERMS, PHARMVAR_TERMS):
+def test_cpic_curation_alone_permits_sale() -> None:
+    assert CPIC_TERMS.license == "CC0-1.0"
+    assert CPIC_TERMS.commercial_use is True and CPIC_TERMS.share_alike is False
+    assert CPIC_TERMS.redistribution is True and CPIC_TERMS.attribution
+    assert "requests attribution" in CPIC_TERMS.notice and "disclaimer" in CPIC_TERMS.notice
+    for terms in (CLINPGX_TERMS, PHARMVAR_TERMS):
         assert terms.license == "CC-BY-SA-4.0"
         assert terms.share_alike is True
         assert terms.commercial_use is False, f"{terms.source} must not be marked sellable"
@@ -353,7 +352,7 @@ def test_pass_refuses_a_commercial_declaration_and_fetches_nothing(tmp_path: Pat
     assert not (tmp_path / "spec" / _LICENCE_CSV).exists()
 
 
-def test_pass_skips_when_nothing_is_declared(tmp_path: Path) -> None:
+def test_pass_skips_only_pharmvar_when_nothing_is_declared(tmp_path: Path) -> None:
     """Conservative default: the tool must not assert a purpose on the user's behalf."""
     recorder: list[httpx.Request] = []
     result = enrich_pgx(
@@ -363,7 +362,8 @@ def test_pass_skips_when_nothing_is_declared(tmp_path: Path) -> None:
         cpic_client=_cpic_client(),
     )
     assert recorder == []
-    assert result.rows == [] and len(result.skipped) == 2
+    assert {r.source for r in result.rows} == {"cpic"}
+    assert {reason.split()[0] for reason in result.skipped} == {"pharmvar"}
 
 
 def test_pass_cross_checks_and_records_terms(tmp_path: Path) -> None:
@@ -649,8 +649,7 @@ def test_a_run_that_reached_no_authority_never_reads_as_clean(tmp_path: Path) ->
 def test_a_licence_refusal_is_not_a_connectivity_problem(tmp_path: Path) -> None:
     """`not_permitted` rather than `offline`: this one is cleared by a declaration, not by egress.
 
-    The pass ran online with two working clients and consulted neither, because nothing was declared
-    and both sources forbid sale. Folding that into `offline` would send a reader hunting a network
+    The pass requested only PharmVar, which forbids sale, with no declaration. Folding that into `offline` would send a reader hunting a network
     problem that does not exist — which is why the vocabulary keeps the two apart.
     """
     spec = _spec(tmp_path)
@@ -658,7 +657,7 @@ def test_a_licence_refusal_is_not_a_connectivity_problem(tmp_path: Path) -> None
         spec,
         declared_use="unstated",
         pharmvar_client=_pharmvar_client(),
-        cpic_client=_cpic_client(),
+        use_cpic=False,
     )
     record = _record(spec)
     assert record.skipped == "not_permitted" and record.subjects == 0

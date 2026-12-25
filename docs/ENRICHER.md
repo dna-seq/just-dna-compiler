@@ -2408,7 +2408,7 @@ service* below). Pre-provisioning is therefore a deployment step, not an optimiz
 | **ClinVar** | `clinvar/` | `$JUST_DNA_CLINVAR_CACHE` | `ensure_clinvar_snapshot` | `just-dna-seq/clinvar` | records + `citations/` (`enrich`, `draft-panel`) |
 | **gnomAD constraint** | `gnomad_constraint/` | `$JUST_DNA_GNOMAD_CONSTRAINT_CACHE` | `ensure_constraint_snapshot` | `just-dna-seq/gnomad_constraint` | v4.1 gene constraint (`gene-metrics`) |
 | **ClinPGx** 🔒 | `clinpgx/` | `$JUST_DNA_CLINPGX_CACHE` | `ensure_clinpgx_snapshot` | `just-dna-seq/clinpgx` | clinical annotations (`clinpgx check`) |
-| **CPIC** 🔒 | `cpic/` | `$JUST_DNA_CPIC_CACHE` | `ensure_cpic_snapshot` | `just-dna-seq/cpic` | alleles / diplotypes / recommendations (`pgx`, `draft`) |
+| **CPIC** 🔒 | `cpic/` | `$JUST_DNA_CPIC_CACHE` | `ensure_cpic_snapshot` | `just-dna-seq/cpic` | alleles / definitions / diplotypes / recommendations (`pgx`, `draft`) |
 | **PharmVar** 🔒 | `pharmvar/` | `$JUST_DNA_PHARMVAR_CACHE` | **none, by design** | **never published** | star alleles (`pgx`) |
 | **PubMind** 🔒 | `pubmind/` | `$JUST_DNA_PUBMIND_CACHE` | **none, by design** | **never published** | literature-derived verdicts (RM134) |
 | **GWAS Catalog** ❓ | `gwas_catalog/` | `$JUST_DNA_GWAS_CATALOG_CACHE` | `ensure_gwas_catalog_snapshot` | `just-dna-seq/gwas_catalog` (EBI terms) — published 2026-12-25 (release `gwas_catalog_2026-11-19`) | one dated release's associations, study ancestry and Ensembl gene contexts (`gwas --offline`, RM607; RM608's drafter) |
@@ -2741,7 +2741,7 @@ Four things worth knowing before you run it on a server:
   looks hung — the client is sleeping on a 429, not stuck. A `.env` beside the working directory is
   enough. Provisioners and the publisher read `HF_TOKEN` through `env_value` before falling back to
   `get_token()`, which reads the real environment and `~/.cache/huggingface/token`.
-- **`--use` is required for the gated pair, and it is not ceremony.** ClinPGx and CPIC forbid sale, and
+- **`--use` is required for the gated pair, and it is not ceremony.** ClinPGx and the definitions in the full CPIC snapshot carry no-sale terms, and
   under a data-usage policy the terms are accepted when the data is **taken** — so downloading is the
   act being gated. `unstated` skips them with a reason, `commercial` refuses, `non-commercial`
   proceeds. Same three states as everywhere else; the tool will not assert a purpose for you.
@@ -3303,8 +3303,8 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
   commit. A 429 can send some of a session's lookups to the Hub and others to the proxy, so each answer
   carries its own. This traces an answer; it does not detect two copies under one label with different
   bytes.
-- **Licences.** A remote read is an acquisition: before a lane is asked on any route, the lane's terms
-  (`CACHE_LANES`) go through `check_declared_use(terms, declared_use)`. A refusal raises `LicenseRefusal`;
+- **Licences.** A remote read is an acquisition: before a lane is asked on any route, its table terms
+  (`CacheLane.terms_for_table`, including the CPIC split) go through `check_declared_use(terms, declared_use)`. A refusal raises `LicenseRefusal`;
   a skip is `SnapshotRouteUnavailable` with no route and the skip's reason. A lane whose registry entry
   states no terms is not gated, as `cache rebuild` reads it.
 - **Closing.** `close()` takes the holder's lock, refuses every lookup from then on (`ValueError`, the text
@@ -7402,33 +7402,51 @@ the root onto a module that is split, leaves two copies), and **two copies is a 
 paths**, raised as the calling pass's own error. Never a merge and never newest-wins — these tables
 are hand-overridable, so two copies are two claims.
 
-### The bottom line first: a PGx module is non-commercial only
+### Which PGx tables restrict commercial use
 
-**Every PGx upstream forbids sale, and PGx tables are the layer that taints, so one drafted row settles
-it for the whole module.** ClinPGx, CPIC and PharmVar each carry CC BY-SA 4.0 *plus* a contractual bar on
-selling the data, which `licensing.{CLINPGX,CPIC,PHARMVAR}_TERMS` each record as
-`commercial_use=False`. The PGx tables —
-`haplotypes.csv`, `allele_function.csv`, `diplotypes.csv`, `pharm_variants.csv` — are the module's own
-authored annotation, so their `SourceRow` sits at the `annotation` layer, and that is the one layer
-`sources.taints_commercial_use` treats as tainting. The verdict is **most-restrictive-wins, module-wide**:
-mixing in a permissive source cannot launder a restricted one, and the compile refuses in **both** modes
-unless the licence table records `declared_use=non_commercial` for every tainting source. `unstated` is not a
-loophole — it is the absence of a declaration, which is exactly what the gate is looking for.
+**CPIC curation is CC0 (0.15, RM721).** The [terms probe](probes/PGX_SOURCE_TERMS.md) distinguishes
+CPIC's own recommendations, phenotypes, allele functions and gene–drug pairs from allele definitions
+updated from PharmVar. `licensing.CPIC_TERMS` records the curation as `cpic`. CPIC requests attribution
+and the notice points to its disclaimer. The request imposes no share-alike obligation.
 
-`reference_examples/cyp2c19_star_alleles/licensing.csv` is the shape: one CPIC row,
-`commercial_use=false`, `declared_use=non_commercial`.
-`reference_examples/pgx_slco1b1_simvastatin/licensing.csv` is the same with a licence hash pinned from the
+On a fresh spec, `draft` with `--use commercial` or no declaration reads only the curation. It writes
+`allele_function.csv` and `diplotypes.csv` where CPIC has rows, including the requested drugs. It says
+why it withheld definitions. Without those data, `--allele` keeps just the requested alleles. Use
+`pgx --no-pharmvar` to check function against CPIC alone commercially. The default check also asks
+PharmVar, whose gate still refuses commercial use.
+
+**Definitions need a non-commercial declaration.** A draft contributing to `haplotypes.csv` or
+`haplotype_open_positions.csv` records `licensing.CPIC_DEFINITION_TERMS` under `cpic_definitions`
+alongside `cpic`. A later run with no flag reads the declaration on `cpic_definitions` when
+present, so an earlier unstated use for curation cannot hide it. The snapshot label and function projection stay on `cpic`. Both rows use
+`annotation` because that is where `sources.taints_commercial_use` reads restrictions. In either
+compile mode every restricted row needs its own `declared_use=non_commercial`. A CPIC CC0 row
+cannot clear a definition, ClinPGx or PharmVar restriction. The module verdict remains false.
+
+**Older modules keep their terms.** For example, `reference_examples/cyp2c19_star_alleles/licensing.csv`
+has one restricted `cpic` row. A re-draft reports that it kept the restriction and can add the separate
+definition row. A commercial draft refuses an existing restriction. Recompiling alone changes nothing.
+For a commercial module, draft into a fresh spec and carry over only content whose provenance you
+have checked. To migrate in place, first account for both definition tables, keep any restrictions
+they need and review the old row against a fresh draft before updating it. Preserve other sources.
+
+**A whole CPIC download or build includes definitions.** It still needs `--use non-commercial`.
+For keyed remote reads, `caches.CacheLane.terms_for_table(table=...)` returns the acquisition terms
+for that table. CPIC's `allele_definitions` and unrecognized tables retain the full lane gate.
+The other registered CPIC tables use CC0. Other lanes keep their usual gate.
+
+`reference_examples/pgx_slco1b1_simvastatin/licensing.csv` shows a ClinPGx restriction with a licence hash pinned from the
 bytes it was read out of (`license_sha256`, `dataset=clinpgx_2025-07-05`).
 
 And **declaring is asserting, not proving** — the gate's own closing sentence says so. Recording
 `non_commercial` states how the module will be used; nothing in the compiler can check that, and it does
 not pretend to.
 
-Two things the flat "non-commercial" summary does *not* say, both of which matter:
+Two other restrictions matter for distribution and use.
 
 - **It is not "unrestricted if you give it away."** Sale and distribution are different rights.
-  `redistribution` is a third recorded axis and it is deliberately **not gated** (RM27) — all three PGx
-  sources record `redistribution=true`, since CC BY-SA expressly permits sharing under share-alike plus
+  `redistribution` is a third recorded axis and it is deliberately **not gated** (RM27) — these PGx
+  rows record `redistribution=true`. CC0 permits sharing and CC BY-SA permits it under share-alike plus
   attribution, so nothing in this workspace trips it today. But the axis exists precisely because
   academic-use-only sources (OMIM, dbNSFP) permit neither, and "non-commercial" is the reading that would
   hide the difference.
@@ -7445,7 +7463,8 @@ Two things the flat "non-commercial" summary does *not* say, both of which matte
 | Source | Endpoint | Auth | Licence | Sellable |
 |---|---|---|---|---|
 | **ClinPGx** (ex-PharmGKB) | `api.clinpgx.org` | none | CC BY-SA 4.0 **+ no-sale clause** | ❌ |
-| **CPIC** | `api.cpicpgx.org/v1` (PostgREST) | none | same policy | ❌ |
+| **CPIC curation** (revisited 2026-12-25) | `api.cpicpgx.org/v1` (PostgREST) | none | CC0-1.0 | ✅ |
+| **CPIC allele definitions** | `api.cpicpgx.org/v1` | none | PharmVar restrictions retained pending clarification | ❌ |
 | **PharmVar** | `www.pharmvar.org/api-service` | `Api-Key` header, 2 rps | CC BY-SA 4.0 **+ research-use-only** | ❌ |
 | Ensembl / dbSNP | already in the chain | none | unrestricted | ✅ |
 | **PubMind** *(read 2026-08-28, answered 2026-09-28, RM134/RM320)* | `openbioinformatics.org/annovar/download/hg38_pubmind_db.txt.gz` | none | CC BY-NC-ND 4.0 | ❌ |
@@ -7461,13 +7480,12 @@ Three things follow, and each shaped the code:
 **`api.pharmgkb.org` is gone.** Retired 2026-07-20; the successor is `api.clinpgx.org` with paths and
 formats unchanged. ClinPGx is the umbrella that merged PharmGKB, CPIC and PharmCAT.
 
-**CPIC is not an escape hatch.** `cpicpgx.org/license/` 302-redirects to the ClinPGx data usage
-policy, so CPIC carries ClinPGx's terms. Preferring PharmVar for the star-allele layer is a
-*data-authority* choice — it is the naming authority for CYP star alleles — not a licensing one.
+**The redirect leads to separate terms.** `cpicpgx.org/license/` redirects to the ClinPGx policy.
+Its “CPIC License” section covers the database and API. PharmVar remains the naming authority for
+CYP star alleles, which is why the function check asks it first.
 
-**No PGx source is sellable** — the consequence for a module is drawn out above. Each layers a
-contractual bar on sale *on top of* the CC grant, so a bare "CC BY-SA 4.0" line is not permission to
-sell; read the surrounding terms. Since the coordinate
+**Read the surrounding terms.** ClinPGx and PharmVar add a contractual bar on sale to CC BY-SA 4.0.
+Since the coordinate
 layer is already covered by Ensembl/dbSNP, ClinPGx and CPIC are deliberately **never** wired as
 resolution links — that keeps coordinates unrestricted and leaves nothing to declare there.
 
@@ -7493,7 +7511,8 @@ absent from it has no recorded terms, which is a different state from having per
 | `mitomap` | CC BY 3.0 | ✅ | — | ✅ | a **floor**: the host grants it "unless otherwise noted", so a per-record note outranks it |
 | `alphagenome_avi` | AlphaGenome Services Additional Terms | ✅ | — | ✅ | Permissive Use (RM195); the *sign-in* bars classes of holder, which no column says |
 | `clinpgx` | CC BY-SA 4.0 | ❌ | ✅ | ✅ | + a contractual bar on sale, on top of the CC grant |
-| `cpic` | CC BY-SA 4.0 | ❌ | ✅ | ✅ | `cpicpgx.org/license/` 302s to ClinPGx's policy |
+| `cpic` | CC0-1.0 | ✅ | — | ✅ | CPIC requests citation of its curation |
+| `cpic_definitions` | CC BY-SA 4.0 | ❌ | ✅ | ✅ | retain PharmVar's no-sale terms for definitions until clarified |
 | `pharmvar` | CC BY-SA 4.0 | ❌ | ✅ | ✅ | research-use-only, and the key is **personal and non-transferable** |
 | `cadd` | CADD terms of use (University of Washington) | ❌ | ❓ | ❓ | reached only as the split Ensembl release's `cadd` group (RM437); "freely available for all non-commercial applications", a commercial one needs a UW licence |
 | `pubmind` | CC BY-NC-ND 4.0 | ❌ | — | ✅ | **NoDerivatives**: adapted material may not be shared, which is why the snapshot is never published (RM320) |
@@ -7543,13 +7562,12 @@ has a module directory — `pgx`'s two legs, the CPIC/ClinPGx/ClinVar/AlphaGenom
 goes through `licensing.effective_declared_use(spec_dir, terms, declared_use)` before
 `check_declared_use`: the flag when it states one, otherwise the row an earlier run recorded for **that
 source at that layer** in the licence table, otherwise `unstated`. So `pgx` on a module drafted under
-`--use non-commercial` no longer says *"cpic forbids sale and no use was declared"* about the file it
-has just read; it runs the CPIC leg, reports `recorded_use={"cpic": "non_commercial"}` (the summary
+`--use non-commercial` runs the CPIC leg, reports `recorded_use={"cpic": "non_commercial"}` (the summary
 line says where the declaration came from), and PharmVar — which has no row — still asks. Three
 things it is not: not a default (`unstated` on disk is not a declaration, and with no row the tool
 asserts nothing); not per module (a declaration for CPIC says nothing about PharmVar); and not a change
-to the flag, which outranks the file in both directions — `--use commercial` against a recorded
-`non_commercial` still refuses. The cache lanes (`cache pull`, the builders) have no module and gate on
+to the flag, which outranks the file in both directions. A source that forbids sale still refuses
+`--use commercial` even with a recorded non-commercial declaration. The cache lanes (`cache pull`, the builders) have no module and gate on
 the flag alone, and `test_declared_use_recorded.py` walks every `check_declared_use` call site to keep
 the two sets exact.
 
@@ -7603,8 +7621,8 @@ they have different consequences, so they are worth keeping apart:
 **The resolution half always handled this, which is why only the gated sources were at issue.** Ensembl,
 ClinVar and gnomAD constraint each have a snapshot, a `locations` resolver and an `ensure_*`, so a hosted
 `enrich()` is cache-served and `--offline` is genuinely zero-egress — and all three are
-`commercial_use=True`, so there is nothing to gate anyway. The gated set is precisely the three PGx
-sources, and until 0.5.1 none of them had a working cache path:
+`commercial_use=True`, so there is nothing to gate anyway. All three whole PGx snapshots remain gated.
+Until 0.5.1 none of them had a working cache path:
 
 | Gated source | Snapshot builder | `locations` resolver | `ensure_*` | Runtime pass |
 |---|---|---|---|---|
@@ -8251,12 +8269,13 @@ separate step.
 - **A large star-allele gene needs `--allele` (RM34).** `draft --gene CYP2D6` unfiltered is 16,290
   diplotype rows, 73% `Indeterminate`: faithful, and unreadable. `--allele` takes the set the consumer's
   caller can actually emit (*n* alleles is *n(n+1)/2* pairs, so six make 21 diplotypes) and applies it to
-  **all three** tables at once, because a module that names an allele it never defines is what
-  `_cross_validate_haplotype_definitions` exists to warn about. The filter adds the unique allele
+  **all permitted** tables at once, because a module that names an allele it never defines is what
+  `_cross_validate_haplotype_definitions` exists to warn about. With definitions permitted, the filter adds the unique allele
   stating every site in the unfiltered gene (RM595, RM603). In CYP2C9 this keeps `*1/*2` available
   when you request `*2`. In CYP2C19 it keeps `*38` and includes `*1` only on request. If no allele
   qualifies or several do, the draft reports that it kept only the requested alleles. The warning
-  lists every kept name in sorted order. G6PD's `B(reference)` and CFTR's
+  lists every kept name in sorted order when definitions were read. Otherwise it reports
+  the total and examples, and says the reference was not checked. G6PD's `B(reference)` and CFTR's
   `ivacaftornon-responsiveCFTRsequence` now appear under their written names.
   The filter matches a name as CPIC spells it or as it is written. An unknown
   allele refuses with the list CPIC publishes; the flag needs a single `--gene`, since `*2` in CYP2C9 and
@@ -8860,7 +8879,7 @@ just-dna-enricher assertions spec/ --offline       # snapshot only; no snapshot 
 # Caches — provision once, then every gated pass runs with zero egress. See "The caches".
 just-dna-enricher cache status                     # what is present, where, which release
 just-dna-enricher cache pull                       # the ungated published lanes, from HuggingFace
-just-dna-enricher cache pull --use non-commercial  # …and ClinPGx, CPIC and the drug labels, which forbid sale
+just-dna-enricher cache pull --use non-commercial  # …and ClinPGx, the full CPIC snapshot and drug labels
 just-dna-enricher cache pull --only clinvar
 just-dna-enricher cpic build --use non-commercial                 # whole CPIC → data/repro/cpic ([dev])
 just-dna-enricher cpic publish cpic/ --repo org/cpic              # redistribution is granted
@@ -8879,7 +8898,7 @@ just-dna-enricher check-repeat-bands spec/ --catalogue strchive/  # repeat_allel
 
 # Authoring — templating and drafting (the compiler owns the offline half; see COMPILER.md)
 just-dna-enricher template repeat_alleles.csv       # header + required/one-of/never-empty defaults
-just-dna-enricher draft spec/ --gene CYP2C19        # CPIC → haplotypes/allele_function/diplotypes
+just-dna-enricher draft spec/ --gene CYP2C19        # CPIC curation → allele_function/diplotypes
 just-dna-enricher draft-repeats spec/ --catalogue strchive/  # STRchive → repeat_alleles.csv identity rows
 just-dna-enricher draft-gwas spec/ --gene APOE       # GWAS Catalog lane → variants.csv stubs + gwas_effects.csv
 just-dna-enricher draft spec/ --gene CYP2D6 --allele '*1' --allele '*4' --allele '*10'  # 21 not 16,290

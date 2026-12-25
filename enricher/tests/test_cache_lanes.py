@@ -37,7 +37,16 @@ from just_dna_enricher.caches import (
 )
 from just_dna_enricher.cli import app, cache_commands
 from just_dna_enricher.clinvar import clinvar_dataset_label
-from just_dna_enricher.licensing import CLINPGX_TERMS, MANE_TERMS, MITOMAP_TERMS, TERMS_BY_SOURCE
+from just_dna_enricher.cpic_build import DEFINING_PARQUET
+from just_dna_enricher.key_compare import KEY_COMPARES
+from just_dna_enricher.licensing import (
+    CLINPGX_TERMS,
+    CPIC_DEFINITION_TERMS,
+    CPIC_TERMS,
+    MANE_TERMS,
+    MITOMAP_TERMS,
+    TERMS_BY_SOURCE,
+)
 from just_dna_enricher.producers import DERIVED_PRODUCERS
 from just_dna_format.snapshot import release_label as snapshot_release_label
 from typer.testing import CliRunner
@@ -299,6 +308,22 @@ def test_licence_sources_match_the_producers_release_lanes() -> None:
     assert {lane.name: set(lane.licence_sources) for lane in CACHE_LANES if lane.name in by_lane} == by_lane
 
 
+def test_only_the_cpic_definitions_table_keeps_the_no_sale_gate_on_a_keyed_read() -> None:
+    """RM721: CPIC's curation is CC0 and its allele definitions keep PharmVar's bar. Every keyed table of the lane
+    except `allele_definitions` gates on the CC0 terms, that one and any table not keyed gate on the lane's own (the
+    stricter, which whole-lane acquisition always uses), and no other lane declares table terms."""
+    cpic = LANES_BY_NAME["cpic"]
+    assert cpic.terms is CPIC_DEFINITION_TERMS
+    definitions = Path(DEFINING_PARQUET).stem
+    assert definitions in KEY_COMPARES["cpic"]
+    gates = {table: cpic.terms_for_table(table=table) for table in KEY_COMPARES["cpic"]}
+    assert {table for table, terms in gates.items() if terms is CPIC_TERMS} == set(KEY_COMPARES["cpic"]) - {
+        definitions
+    }
+    assert gates[definitions] is CPIC_DEFINITION_TERMS
+    assert [lane.name for lane in CACHE_LANES if lane.table_terms] == ["cpic"]
+
+
 def test_the_licence_gated_lanes_are_the_ones_carrying_terms() -> None:
     """Derived from `licensing`, not restated: the gate `cache pull` applies comes from this field.
 
@@ -317,11 +342,14 @@ def test_the_licence_gated_lanes_are_the_ones_carrying_terms() -> None:
     `pubmind` joined on 2026-10-02 (RM320), when WGLab answered that its table is CC BY-NC-ND 4.0.
     Its lane has no `ensure`, so the field gates `cache rebuild` there rather than `cache pull`.
     """
+    cpic = LANES_BY_NAME["cpic"]
+    assert set(cpic.licence_sources) == {"cpic", "cpic_definitions"}
+    assert cpic.terms_for_table(table="unclassified") is cpic.terms
     gated = {lane.name: lane.terms.source for lane in CACHE_LANES if lane.terms is not None}
     assert gated == {
         "alphagenome_avi": "alphagenome_avi",
         "clinpgx": "clinpgx",
-        "cpic": "cpic",
+        "cpic": "cpic_definitions",
         "drug_labels": "clinpgx",
         "dbsnp_history": "dbsnp",
         "pharmvar": "pharmvar",

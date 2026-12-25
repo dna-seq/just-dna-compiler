@@ -42,7 +42,8 @@ def draft_(
         "--allele",
         help=(
             "Draft only these alleles, in all four tables, open positions included (repeatable). The "
-            "gene's one CPIC reference allele, the one stating every site, is kept too (`*38` for CYP2C19, `*1` for CYP2C9). "
+            "gene's one CPIC reference allele, the one stating every site, is kept too when "
+            "definitions are permitted (`*38` for CYP2C19, `*1` for CYP2C9). "
             "A star allele, or an HGVS-named one as CPIC spells it or as it is "
             "written (`c.1003G>T(*11)`). "
             "A caller emits a bounded allele set, and n alleles is n(n+1)/2 pairs — CYP2D6 is 16,290 "
@@ -58,8 +59,8 @@ def draft_(
         "unstated",
         "--use",
         help=(
-            "Declared use: unstated | non-commercial | commercial. CPIC forbids sale, so a draft is "
-            "SKIPPED when unstated and REFUSED when commercial."
+            "Declared use: unstated | non-commercial | commercial. Only non-commercial use includes "
+            "PharmVar-derived definitions. CPIC functions, phenotypes and recommendations are CC0."
         ),
     ),
     offline: bool = typer.Option(

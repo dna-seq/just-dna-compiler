@@ -673,7 +673,7 @@ class RemoteSnapshots:
 
     def _lookup(self, lane: str, table: str, wanted: _Keys) -> RemoteAnswer:
         """`lookup` past its checks, counted in flight so `close()` waits for it."""
-        self._admit(lane)
+        self._admit(lane, table=table)
         spec = REMOTE_LANES[lane]
         wanted = _read_as_compared(spec, table, wanted)
         fell_through: str | None = None
@@ -724,13 +724,13 @@ class RemoteSnapshots:
             answer.route.revision,
         )
 
-    def _admit(self, lane: str) -> None:
+    def _admit(self, lane: str, *, table: str) -> None:
         """The licence gate, before a lane's remote read on any route: a remote read is an acquisition.
 
         A lane whose registry entry states no terms is not gated (the rebuild gate's reading of `None`).
         A refusal raises `LicenseRefusal`; a skip reason makes the lane could-not-ask, saying it.
         """
-        terms = LANES_BY_NAME[lane].terms
+        terms = LANES_BY_NAME[lane].terms_for_table(table=table)
         if terms is None:
             return
         reason = check_declared_use(terms, self.declared_use)

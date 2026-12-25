@@ -320,7 +320,8 @@ def _licence_table(spec_dir: Path) -> Path:
 
 
 def test_the_cpic_source_is_recorded_so_the_licence_gate_can_see_it() -> None:
-    """CPIC is CC BY-SA with a no-sale clause. A module built from it that records no source leaves
+    """A CPIC-drafted module must record its source: its definitions carry a no-sale clause (since 0.15 on
+    their own `cpic_definitions` row, the curation being CC0). A module that records no source leaves
     the compile gate nothing to key on — which is what the provider used to produce."""
     sources = list(csv.DictReader(io.StringIO(_licence_table(_CYP2C19).read_text())))
     cpic = [s for s in sources if s["source"] == "cpic"]

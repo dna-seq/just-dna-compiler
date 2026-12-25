@@ -5,10 +5,10 @@ rather than a bespoke query language. It covers the layers PharmVar does not —
 metabolizer phenotype and the prescribing recommendations built on it — and reaches genes outside
 PharmVar's fifteen.
 
-**CPIC is not a licence escape hatch.** It merged into ClinPGx, and `cpicpgx.org/license/` now
-302-redirects to the ClinPGx data usage policy, so its terms are ClinPGx's terms: CC BY-SA plus a bar
-on sale. Preferring PharmVar for star alleles is a *data-authority* choice (PharmVar is the naming
-authority), not a licensing one — neither source is sellable.
+**CPIC curation is CC0.** After the merger, `cpicpgx.org/license/` redirects to ClinPGx's policy,
+whose CPIC section covers the database and API separately. PharmVar is the naming authority for CYP
+star alleles and feeds CPIC's definitions. Keep those definitions under the no-sale gate until their
+coverage is clear. Function grades, phenotypes and recommendations can be read independently.
 
 **Three shapes here do not map cleanly onto this workspace's models, and are surfaced rather than
 coerced:**

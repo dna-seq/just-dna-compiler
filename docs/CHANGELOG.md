@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM721: CPIC recommendations can be drafted for commercial use (a minor, for 0.15)
+
+`draft` can now take CPIC's allele functions, phenotypes and prescribing recommendations under
+CC0 with commercial or unstated use. The CPIC function check also accepts either declaration.
+CPIC updates its allele definitions from PharmVar, so only a non-commercial draft reads them.
+Either definition table adds a restricted `cpic_definitions` row to `licensing.csv`. The whole
+snapshot stays gated. Re-running a draft keeps and reports an older restricted `cpic` row.
+ClinPGx and PharmVar keep their restrictions.
+
 ## 2026-12-25 — RM717: diplotype ambiguity groups include differences in drug advice (a minor, for 0.15)
 
 Two pairs that fit the same unphased genotype can share a phenotype yet differ in `response`

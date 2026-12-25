@@ -856,11 +856,17 @@ def test_a_gated_lane_is_skipped_under_an_unstated_use_and_nothing_is_asked(loop
     assert asked == [] and loopback_hub.requests == []
 
 
-def test_a_commercial_use_against_a_no_sale_lane_is_refused(loopback_hub) -> None:
-    holder = RemoteSnapshots(hf_base_url=loopback_hub.base_url, declared_use="commercial")
-    with holder, pytest.raises(LicenseRefusal):
-        holder.lookup("cpic", "genes", {"gene": ["CYP2C19"]})
-    assert loopback_hub.requests == []
+@pytest.mark.parametrize("use", ["commercial", "unstated"])
+def test_remote_cpic_gates_only_definitions(use: str) -> None:
+    with RemoteSnapshots(huggingface=False, declared_use=use) as holder:
+        for table in remote.REMOTE_LANES["cpic"].compares:
+            if table == "allele_definitions":
+                error = LicenseRefusal if use == "commercial" else SnapshotRouteUnavailable
+                with pytest.raises(error, match="forbid"):
+                    holder.lookup("cpic", table, {"gene": ["CYP2C19"]})
+            else:
+                with pytest.raises(SnapshotRouteUnavailable, match="Hugging Face is off"):
+                    holder.lookup("cpic", table, {"gene": ["CYP2C19"]})
 
 
 def test_a_declared_non_commercial_use_reads_a_gated_lane(httpfs, loopback_hub, tmp_path: Path) -> None:

@@ -286,13 +286,18 @@ just-dna-enricher draft-panel ./my_module --gene BRCA1
 just-dna-enricher draft-repeats ./my_module --gene FMR1
 ```
 
-CPIC and ClinPGx forbid sale, so without `--use` those two draft nothing and say why:
+On a fresh module, CPIC drafts functions, phenotypes and requested drug recommendations under
+CC0, including with `--use commercial`. CPIC asks for citation. Without a non-commercial declaration
+the draft skips allele definitions and cannot add a reference allele to your filter. CPIC updates
+definitions from PharmVar, which bars sale. The same restriction applies to a whole CPIC snapshot.
+ClinPGx still requires `--use non-commercial`.
 
-```text
-  skipped: cpic forbids sale and no use was declared, so it was skipped. Re-run with --use non-commercial to record a declaration (https://www.clinpgx.org/page/dataUsagePolicy).
-```
+An older draft may already record a restriction under `cpic`. Re-running preserves it and tells you.
+For commercial use, start a fresh draft and check the origin of any rows you bring over, especially
+in `haplotypes.csv` and `haplotype_open_positions.csv`. New drafts record the restriction for these
+tables separately under `cpic_definitions` in `licensing.csv`.
 
-With it, the CPIC draft for CYP2C9, into a freshly scaffolded `draft_mod`, reports per table:
+With `--use non-commercial`, the CPIC draft for CYP2C9, into a freshly scaffolded `draft_mod`, reports per table:
 
 ```text
 CYP2C9:
@@ -384,7 +389,7 @@ spelling of the same file — still read, deprecated, removed at 1.0; a module c
 
 !!! warning "Licensing follows the source, and some of it is research-only"
 
-    ClinPGx, CPIC and PharmVar are CC BY-SA with no-sale terms. PharmVar needs your own key and its
+    ClinPGx, PharmVar and CPIC allele definitions carry no-sale restrictions. PharmVar needs your own key and its
     cache is unpublishable. A source may also publish no licence at all — unknown commercial terms
     **warn**, they do not gate. Read `licensing.csv` before shipping anything commercial.
 

@@ -104,6 +104,7 @@ from just_dna_enricher.download import (
     verify_lane,
 )
 from just_dna_enricher.ipd_imgt_hla_snapshot import payload_problem
+from just_dna_enricher.key_compare import KEY_COMPARES
 from just_dna_enricher.lane_io import (
     LaneInspectionError,
     entries,
@@ -120,6 +121,7 @@ from just_dna_enricher.licensing import (
     CLINPGX_TERMS,
     CLINVAR_GKM_TERMS,
     CLINVAR_TERMS,
+    CPIC_DEFINITION_TERMS,
     CPIC_TERMS,
     ENSEMBL_TERMS,
     GNOMAD_TERMS,
@@ -497,11 +499,22 @@ class CacheLane:
     #: archive beside its MAF table) takes the folder that holds them. The CLI checks the path against this
     #: before the run, so a folder offered to a one-file lane is refused before anything downloads.
     source_is_folder: bool = False
+    #: Tables a keyed read may gate on narrower terms than the lane's own (RM721): `cpic`'s curation tables are
+    #: CC0 while its `allele_definitions` keep PharmVar's no-sale bar, which `terms` carries for the whole lane.
+    #: Declared on the lane, as data, so the gate names no lane; a table absent here gates on `terms`.
+    table_terms: tuple[tuple[str, SourceTerms], ...] = ()
     #: Why the lane has no registered licence sources. Stated iff `licence_sources` is empty.
     no_licence_sources_reason: str | None = None
     no_builder_reason: str | None = None
     on_demand: bool = False
     mirror_repo: str | None = None
+
+    def terms_for_table(self, *, table: str) -> SourceTerms | None:
+        """The terms a keyed read of one table is gated on: its `table_terms` entry, else the lane's `terms`.
+
+        Whole-snapshot acquisition (rebuild, ensure) always gates on `terms`, the strictest the lane holds.
+        """
+        return dict(self.table_terms).get(table, self.terms)
 
     def __post_init__(self) -> None:
         reason = self.no_licence_sources_reason
@@ -747,7 +760,7 @@ def _rebuild_clinpgx(request: RebuildRequest) -> RebuildOutcome:
 
 
 def _rebuild_cpic(request: RebuildRequest) -> RebuildOutcome:
-    refused = _gate(CPIC_TERMS, request.declared_use, "cpic")
+    refused = _gate(CPIC_DEFINITION_TERMS, request.declared_use, "cpic")
     if refused is not None:
         return refused
     try:
@@ -1423,8 +1436,13 @@ CACHE_LANES: list[CacheLane] = [
         rebuild=_rebuild_cpic,
         ensure=ensure_cpic_snapshot,
         publish_repo=DEFAULT_CPIC_REPO_ID,
-        terms=CPIC_TERMS,
-        licence_sources=(CPIC_TERMS.source,),
+        terms=CPIC_DEFINITION_TERMS,
+        licence_sources=(CPIC_TERMS.source, CPIC_DEFINITION_TERMS.source),
+        table_terms=tuple(
+            (table, CPIC_TERMS)
+            for table in sorted(KEY_COMPARES["cpic"])
+            if table != Path(cpic_build.DEFINING_PARQUET).stem
+        ),
     ),
     CacheLane(
         name="drug_labels",
