@@ -957,7 +957,9 @@ def _rehearse_upload(lane: CacheLane, built: Path, *, built_by: str) -> None:
     from just_dna_enricher.upload import PublishRefused, rehearse_reference_snapshot
 
     try:
-        plan = rehearse_reference_snapshot(built, lane.publish_repo, payload=lane.payload_filename)
+        plan = rehearse_reference_snapshot(
+            built, lane.publish_repo, payload=lane.payload_filename, report=typer.echo
+        )
     except (PublishRefused, PermissionError, ImportError) as exc:
         typer.secho(f"      WOULD BE REFUSED: {exc}", fg=typer.colors.RED, err=True)
         return
@@ -1006,7 +1008,9 @@ def _publish_rebuilt(lane: CacheLane, outcome: RebuildOutcome) -> None:
         )
         return
     try:
-        plan = publish_reference_snapshot(snapshot_dir, lane.publish_repo, payload=lane.payload_filename)
+        plan = publish_reference_snapshot(
+            snapshot_dir, lane.publish_repo, payload=lane.payload_filename, report=typer.echo
+        )
     except (PublishRefused, PermissionError, ImportError) as exc:
         typer.secho(f"    PUBLISH FAILED: {exc}", fg=typer.colors.RED, err=True)
         return

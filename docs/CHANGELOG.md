@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM714: ClinVar rebuilds choose the newest weekly or monthly VCV XML (a minor, for 0.15)
+
+`cache rebuild --only clinvar` checks both ClinVar listings and reports when it has to fall back
+to the monthly file. A newer VCF can still come with older citation evidence. Both the publish
+and its dry run now refuse older VCV XML, naming the local and published dates. If either date
+is unknown, the report says which one and leaves the comparison open.
+
 ## 2026-12-25 — RM718: GWAS associations and GTEx lookups use the declared keys (a minor, for 0.15)
 
 `read_associations` and `lookup_eqtl` now build their probes and SQL predicates from the

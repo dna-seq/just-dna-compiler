@@ -106,12 +106,14 @@ def clinvar_publish_(
     # snapshot dry run rehearses now, inside the real run's `try`).
     try:
         if dry_run:
-            plan = rehearse_reference_snapshot(snapshot_dir, repo_id)
+            plan = rehearse_reference_snapshot(snapshot_dir, repo_id, report=typer.echo)
             typer.echo(f"Would upload to {plan.repo_id}:")
             for f in plan.files:
                 typer.echo(f"  • {f}")
             return
-        plan = publish_reference_snapshot(snapshot_dir, repo_id, commit_message=commit_message)
+        plan = publish_reference_snapshot(
+            snapshot_dir, repo_id, commit_message=commit_message, report=typer.echo
+        )
     except (PublishRefused, PermissionError, ImportError) as exc:
         typer.secho(
             f"{'WOULD BE REFUSED' if dry_run else 'PUBLISH FAILED'}: {exc}", fg=typer.colors.RED, err=True
