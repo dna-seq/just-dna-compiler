@@ -309,6 +309,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("cli.pass_commands", "sources declined for species ", "test_pass_species.py"),
     Carried("cli.pass_commands", "no gnomAD constraint", "test_fact_passes.py"),
     Carried("cli.pass_commands", "ClinVar snapshot inspection failed", "test_unreadable_lane.py"),
+    Carried("cli.pass_commands", "not read, so not asked: ", "test_gwas_sumstats.py"),
     Carried("cli.pass_commands", "no matching literature row", "test_literature.py"),
     Carried(
         "cli.pass_commands", "authored quote(s) were never looked up: literature.csv", "test_literature.py"

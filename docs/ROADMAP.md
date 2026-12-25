@@ -3563,6 +3563,17 @@ is grouped by reason, never by row).
 
 **Decided (the pm, 2026-12-25):** as wanted, on the `0.15` branch.
 
+**Built (2026-12-25, on the `0.15` branch).** The command uses `examples()` for the read list and
+for each group of unread studies. It gives the read total and each reason's share of the unread
+total, keeping the method or explanation beside each accession shown. Only the command's display
+changed. The pass, its full result and the strict refusal are unchanged.
+
+Both of this build's residuals were built by the lead in the same landing, each with a test that failed first: the
+refusal of malformed accessions shows capped examples and their total, and each of the command's variant lists states
+its total beside its examples.
+
+**Residuals** none.
+
 ## RM714 — `cache rebuild clinvar` reads the monthly VCV XML, so a refresh can take back `assertion_method` answers the published copy already gives
 
 **Severity** medium · **Status** open — **a patch, decided: 0.15** (found and sized by the pm, 2026-12-25, checking the lane's rebuild before its D41 sign-off, enricher 0.14.1) · **Owner** enricher (`caches.py`'s ClinVar rebuild, `clinvar_build.download_vcv_xml`, the publish report) · *related* RM495, `@a-lane-with-two-halves-publishes-the-provenance-of-one`

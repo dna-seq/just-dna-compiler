@@ -764,9 +764,10 @@ def gwas_summary_stats_(
             "skipped: --offline (summary statistics have no offline snapshot)", fg=typer.colors.YELLOW
         )
         return
-    read = ", ".join(f"{s} ({how})" for s, how in sorted(result.read.items())) or "none"
+    read = [f"{s} ({how})" for s, how in sorted(result.read.items())]
     typer.secho(
-        f"gwas-summary-stats: studies read: {read}; {len(result.found)} variant test(s) found, "
+        f"gwas-summary-stats: studies read: {examples(read) or 'none'} ({len(read)} total); "
+        f"{len(result.found)} variant test(s) found, "
         f"{len(result.rows)} row(s) in the table, {result.bytes_read / 1_000_000:.1f} MB read",
         fg=typer.colors.GREEN,
     )
@@ -777,9 +778,18 @@ def gwas_summary_stats_(
         ("not asked, no GRCh38 position and allele in resolution.csv", result.unplaced),
     ):
         if keys:
-            typer.secho(f"  {label}: {examples(keys)}", fg=typer.colors.YELLOW)
+            typer.secho(f"  {label} ({len(keys)} total): {examples(keys)}", fg=typer.colors.YELLOW)
+    by_reason: dict[str, list[str]] = {}
     for accession, why in sorted(result.unread.items()):
-        typer.secho(f"  not read, so not asked: {accession}: {why}", fg=typer.colors.YELLOW, err=True)
+        reason = result.unread_reasons[accession]
+        by_reason.setdefault(reason, []).append(f"{accession}: {why}")
+    for reason, studies in sorted(by_reason.items()):
+        typer.secho(
+            f"  not read, so not asked: {reason} ({len(studies)} of {len(result.unread)} unread): "
+            f"{examples(studies)}",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
     if result.read:
         typer.secho(
             f"gwas summary statistics: {sidecar_path(spec_dir, SUMMARY_STATS_TABLE, error=SummaryStatsError)}",
