@@ -2379,7 +2379,7 @@ service* below). Pre-provisioning is therefore a deployment step, not an optimiz
 | **MITOMAP miss** ⛓ | `mitomap_miss/` | `$JUST_DNA_MITOMAP_MISS_CACHE` | **none — derived** | **not published, deliberately** | what MITOMAP publishes and the ClinVar cache does not (`draft-panel --source mitomap-miss`) |
 | **AlphaGenome AVI** 🔑 | `alphagenome_avi/` | `$JUST_DNA_ALPHAGENOME_AVI_CACHE` | `ensure_alphagenome_avi_snapshot` | `just-dna-seq/alphagenome_avi` — Permissive Use (RM195); `cache pull --only alphagenome_avi` provisions it, and only the 88.5 GB source is behind the sign-in | variant-impact scores for 8.8 B SNVs, `Int32`×10⁵ plus a 466 KB knot table (`alphagenome build --input`, RM191/RM198) |
 | **ClinVar-GKM** ✅ | `clinvar_gkm/` | `$JUST_DNA_CLINVAR_GKM_CACHE` | `ensure_clinvar_gkm_snapshot` | `just-dna-seq/clinvar_gkm` — CC0 (ClinGen's transformation) | the GRCh38 indels of ClinVar-GKM with VRS id, VCF spelling, ClinVar variation and rsID: a **placement witness** a check names (RM305; `clinvar-gkm build`, `currency`, `lookup`, and since 0.9 `publish` for a snapshot already built, RM412) |
-| **GTEx v8** ❓ | `gtex_eqtl/` | `$JUST_DNA_GTEX_EQTL_CACHE` | `ensure_gtex_eqtl_snapshot` | `just-dna-seq/gtex_eqtl` — not yet published; the upload waits on the pm's sign-off | GTEx v8 significant eQTL pairs with the tested set, so a lookup answers `significant`, `tested_null` or `untested` (`gtex-eqtl build`, RM555) |
+| **GTEx v8** ❓ | `gtex_eqtl/` | `$JUST_DNA_GTEX_EQTL_CACHE` | `ensure_gtex_eqtl_snapshot` | `just-dna-seq/gtex_eqtl` — published (release `gtex_v8`, the pm's sign-off of 2026-12-24) | GTEx v8 significant eQTL pairs with the tested set, so a lookup answers `significant`, `tested_null` or `untested` (`gtex-eqtl build`, RM555) |
 | **Open Targets** ✅ | `opentargets/` | `$JUST_DNA_OPENTARGETS_CACHE` | `ensure_opentargets_snapshot` (public since 0.9, RM412; `_ensure_opentargets_snapshot` in the 0.8 line) | `just-dna-seq/opentargets` — CC0-marked, published by `cache rebuild --only opentargets --publish` or, for a snapshot already built, `opentargets publish` (0.9, RM412) | Platform 26.09 trimmed: GWAS credible sets and members, L2G, GWAS × molecular-QTL coloc, per-transcript consequences (`opentargets enrich`, RM333) |
 | **PGS Catalog** ❓ | `pgs/` | `$JUST_DNA_PGS_CACHE` | **none**, populated per score by `enrich` | local only, redistribution depends on each score and just-prs already maintains a mirror | bound Catalog models, one parquet per score and build |
 
@@ -5591,8 +5591,8 @@ writes the access date into the acknowledgement. With `--source DIR` holding bot
 digests, withholds the URLs and leaves `MM/DD/YY` in `LICENSE.txt` for the operator to fill, because
 the build cannot know when the copy was fetched. `GtexEqtlError` covers inconsistent data,
 `GtexEqtlUnavailable` a failed download and `GtexEqtlRetired` an HTTP 410. Its `--publish` route
-targets `DEFAULT_GTEX_EQTL_REPO_ID` once the pm signs the artifact off; once published,
-`cache pull --only gtex_eqtl` runs `download.ensure_gtex_eqtl_snapshot`.
+targets `DEFAULT_GTEX_EQTL_REPO_ID`; the lane is published there (release `gtex_v8`, signed off by the pm on
+2026-12-24), and `cache pull --only gtex_eqtl` runs `download.ensure_gtex_eqtl_snapshot`.
 `locations.resolve_gtex_eqtl_reference` accepts a directory holding the three files, the notice and
 `release.json` (explicit path, `GTEX_EQTL_CACHE_VAR`, or `default_gtex_eqtl_cache_dir` under
 `GTEX_EQTL_SUBDIR`).

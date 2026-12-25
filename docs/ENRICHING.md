@@ -10,7 +10,9 @@ Everything here reports. Nothing here repairs your authored values.
 **Check the species before running a pass.** If `module_spec.yaml` states `species: 9615`
 (dog), `gene-metrics` exits 1 before using human gnomAD data, even with `--offline`.
 Check the taxon id in the message. If it is correct, skip the named human source.
-`enrich` warns which human links it skipped and leaves `resolution.csv` untouched.
+`enrich` warns which human links it skipped. Online it places the module's rsIDs through Ensembl's own species and
+writes those rows into `resolution.csv` (RM683); offline, or for a module whose positions are all authored, it leaves
+the file as it was.
 You can still run `literature` to check citations. A human module (`species: 9606`) or
 one without a species statement follows the usual steps below.
 
