@@ -17,12 +17,13 @@
 #    file is resolved by keeping both sides (.claude/keep-both.py); a conflict anywhere else aborts the merge and
 #    exits 4 with the files named, the target left as it was.
 # 4. Checks that every `**Built` paragraph the merge added to docs/ROADMAP.md sits under one of the items the branch
-#    names (.claude/built-under.py; desk #911, retro item 2), then unlocks WT and prints the line that removes it.
+#    names (.claude/built-under.py; desk #911, retro item 2) and that no docs/INTEGRATION_*.md has a table a blank line
+#    cuts in two (.claude/split-tables.py), then unlocks WT and prints the line that removes it.
 # 5. Names the desk items MSGFILE cites (`desk #N`), so their Taken line is posted in the same turn (desk #650).
 #
 # It never pushes and never runs the tests: the lead reads the merged CHANGELOG top and the diff, runs the suite at
 # nice 18, and pushes. Exit 0 landed; 2 a refusal before anything changed; 4 a conflict it would not resolve; 3 landed,
-# but a Built paragraph sits under another item: move it, commit, then push.
+# but a Built paragraph sits under another item or a table is split: fix it, commit, then push.
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -124,6 +125,8 @@ git -C "$target" log --oneline -1
 # 4. each Built paragraph the merge added sits under its own item
 built_home=0
 python3 "$HERE/built-under.py" "$target" "$branch" || built_home=3
+# 4b. no upgrade note has a table a blank line cut in two (a keep-both of two appended rows leaves one)
+python3 "$HERE/split-tables.py" "$target" || built_home=3
 
 # 4. unlock the build worktree for the person
 git -C "$CLONE" worktree unlock "$wt" 2>/dev/null || true
@@ -136,6 +139,6 @@ if [ -n "$desk" ]; then
     echo "desk: this landing cites desk item(s) $desk: post each one's **Taken:** line now (classes/desk/post.py), where the step was the lead's"
 fi
 if [ "$built_home" != 0 ]; then
-    echo "land-build: landed, but a Built paragraph sits under another item (above): move it under its own heading, commit, then push" >&2
+    echo "land-build: landed, but a Built paragraph sits under another item or a table is split (above): fix it, commit, then push" >&2
     exit 3
 fi
