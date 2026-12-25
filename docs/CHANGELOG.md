@@ -584,7 +584,7 @@ option for other numeric fields or pass their names as `packed` to `draft_model_
 checks that the bounds contain the estimate, counts the intervals read and writes only the estimates.
 A lone standard error in brackets still costs the row. The default reading is unchanged.
 
-## 2026-12-24 — RM676: SCHEMAS states how a `jdf1` coefficient is spelled, and prints the vector's bytes (a patch, for 0.13.2)
+## 2026-12-24 — RM676: SCHEMAS states how a `jdf1` coefficient is spelled, and prints the vector's bytes (a patch, for 0.14.0)
 
 SCHEMAS said a `jdf1` fingerprint renders numbers "in canonical decimal form", which reads as `0`, `1`
 and `0.00001`. The bytes hash Python's float repr: 0 and -0 are `0.0`, 1 is `1.0`, 0.00001 is `1e-05`,

@@ -1961,40 +1961,6 @@ defer to 'when roadmap is empty/someone steps on this defect'". **Unparks when**
 than the installed `dbsnp_history` lane and a sample of re-supported ids shows a `chrpos` without `spdi`, or a real run
 writes a dbSNP row with no alleles, or the roadmap is empty.
 
-## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
-
-**Severity** low · **Status** open — **a patch, built on `main` 2026-12-16, uncut** (one docs sentence; RM547's residual,
-filed by the lead 2026-12-14; decided by the pm 2026-12-16, below) · **Owner** compiler, enricher · *related* RM547, RM546, D13
-
-RM547 gives `rsid_status` and `fetched_at` a parquet home, so a reverse-only copy of a module replays D13's dated
-reminder offline. Two edges remain where it does not match the online run:
-- **A recorded `live` answer is re-judged.** Under the decided scope (only a non-`live` status keeps a locus), a
-  `live` observation rides only a locus something else keeps. A reverse-only copy whose locus was withheld has no
-  recorded answer, so an offline run judges the id from the dbSNP history snapshot and may warn where the online run
-  did not (the pm, 2026-12-14, choosing RM547's option B).
-- **A withdrawal recorded only on an unpositioned sibling row is lost.** When a key's positioned row carries the
-  placement and a separate evidence row with no locus carries the withdrawal, the parquets have nowhere to put the
-  second, and reverse drops the reminder (measured by RM547's build: one warning before reverse, none after). The
-  compiler reference states the boundary.
-
-Either both edges are accepted and documented as the reverse path's limits, or each gets a carrier; the pm decides.
-
-**Decided (the pm, 2026-12-16, unattended): both edges are accepted as the reverse path's limits; neither gets a
-carrier.** Measured on the reference corpus at `cut/0.12`: of 970 recorded `live` rows, none is an rsID the dbSNP
-history lane lists unsupported, so edge 1 has no case to re-judge; no key mixes a positioned row with an
-unpositioned one, and the enricher writes either the positioned loci or one `not_found` row per subject, so edge 2
-arises only from a hand edit or rows carried across runs. A carrier for edge 1 is the option RM547 rejected (every
-`live` locus kept, so each routine re-enrichment moves the bytes); one for edge 2 means an unpositioned locus in a
-struct whose contract is positioned loci only, which RM451's `[]` reading rests on. COMPILER.md already states edge 2
-(§ reverse, "a withdrawal recorded only on an unpositioned sibling"); **left: one sentence there for edge 1** (a
-withheld `live` answer is re-judged offline from the history snapshot and may warn where the online run did not), a
-patch on `main`, docs only. Closes `done` when that sentence lands. Unparks if a real module hits either edge.
-
-**Built (2026-12-16, on the `main` branch).** The sentence for edge 1 is in COMPILER.md § reverse, beside edge 2's. No code
-moved.
-
-**Residuals** none
-
 ## RM568 — a score that weights two alleles at one site gets no analytic mean and SD, since their counts depend on each other
 
 **Severity** low · **Status** open — **a minor, parked until a consumer asks** (RM553's residual, filed by the lead
@@ -2031,21 +1997,6 @@ copied row; if no real module carries the first, say so and park the item on tha
 **Parked, the pm (2026-12-23).** Of the shipped examples only `cpic_gene_pairs` has coordinate-only haplotype sites (nine), and
 its three resolution rows with no `authority` are machine-written, so nothing real loses evidence today. **Unparks when** a
 module places such a site by hand.
-
-## RM638 — `test_strand` assigns its `site` parameter to the Ensembl stub without narrowing out the empty-tuple marker, so the strict type check cannot verify the fixture's value type
-
-**Severity** low · **Status** open — **a minor, 0.13, decided** (RM615's residual, filed at its landing on 0.13, 2026-12-22; a test-only change with no public name, built with RM544's strict type check, which wants it green) · **Owner** enricher tests (`test_prs_supplement_draft.test_strand`) · *related* RM615, RM544
-
-`test_strand` takes `site: tuple[str, str] | tuple[()] | None`, where `()` is the parametrize marker for "the stub
-has no entry for rs1". It guards with `if site != ():` and then assigns `sites["rs1"] = site`. A `!=` comparison
-against `()` does not narrow the union, so mypy still sees `tuple[()]` in the assigned value and the stub's value type
-is unverified. The repair narrows by shape before the assignment (`if site is not None and len(site) == 2`, or an
-explicit absence sentinel), with no change to what the test asserts. Found by RM615's build, which touched the test.
-
-**Built (2026-12-22, on the `0.13` branch).** `test_strand` now assigns only `None` or a pair of alleles
-to the stub. The empty tuple still leaves the key absent. The assertions are unchanged. RM638 leaves the plan.
-
-**Residuals** none.
 
 ## RM643 — `placement.locus_key` stringifies a missing cell, so an absent `ref` or `alts` and the literal text `None` are one key
 
@@ -2273,30 +2224,6 @@ one is a fix (`@specific-rejection`). The class predates RM609.
 `vocab.RESERVED_NAME_REASONS`), read by the `table` validator so such a row is refused with its reason; a test that the
 registry is disjoint from `OVERRIDABLE_TABLES` and that every derived table is in exactly one of the two, so the next
 derived table forces the decision. The comments beside `OVERRIDABLE_TABLES` move into the registry's reasons.
-
-## RM676 — SCHEMAS says a `jdf1` coefficient is in "canonical decimal form", and the bytes hash Python's float repr
-
-**Severity** medium · **Status** open — **a patch**, decided: 0.13.1 if it lands before that cut, else the next patch (sized by the pm 2026-12-24) · **Owner** docs (`SCHEMAS.md`, the `pgs.scoring_digest` paragraph), schema tests · *related* RM551, `@anything-keyed-is-normalized`
-
-**What is wrong.** `pgs.scoring_digest` renders a coefficient through `keys.render`, which is `json.dumps` of the float: 0
-and -0 give `0.0`, 1 gives `1.0`, 0.00001 gives `1e-05`, 1e16 gives `1e+16` (run 2026-12-24). SCHEMAS says only "numbers
-in canonical decimal form", which a reader takes as `0`, `1` and `0.00001`. A second implementation written from that
-sentence gets another digest for every score with a whole-number or very small weight. The pm made the same mistake
-giving just-prs a vector, and corrected it the same hour (just-prs is about to publish the digest, its B3).
-
-**Direction.** Say how each slot is written (`start` a plain integer, the coefficient Python's float repr, with those five
-examples) and print the pinned vector's exact bytes beside its digest. A test reads the bytes out of SCHEMAS and hashes
-them with plain SHA-256 to `EXPECTED`, so the page cannot drift. The digest does not change: `jdf1` is frozen, and
-published pins stand.
-
-**Built (2026-12-24, on the `main` branch, by the lead).** The `pgs.scoring_digest` paragraph says the chromosome folds
-(`chr15` is `15`), `start` is a plain integer and the coefficient is Python's float repr, with the five examples (0 and
--0 `0.0`, 1 `1.0`, 0.50 `0.5`, 0.00001 `1e-05`, 1e16 `1e+16`), each checked against `render(row_key(...))` on the
-model. It prints the pinned vector's bytes in a marked block beside the digest.
-`test_schemas_prints_the_vector_bytes_that_hash_to_the_pin` hashes that block with plain SHA-256 to `EXPECTED`. With
-the coefficient spelled `0` on the page, the test goes red. No code or digest moves.
-
-**Residuals** none.
 
 ## RM678 — a file in the spec directory that the format does not carry passes validate and compile with nothing said, and is missing from what the registry serves
 
