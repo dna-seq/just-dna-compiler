@@ -19,6 +19,7 @@ import json
 import math
 import os
 import struct
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -196,6 +197,53 @@ def test_bindings_regenerate_from_the_vendored_sources(tmp_path):
         for suffix in ("", "_grpc")
     }
     assert produced == expected, produced
+
+
+def test_regeneration_types_the_messages_and_service(tmp_path: Path) -> None:
+    """The same build supplies both halves, including every message a service imports."""
+    out = atlas_protos.generate(tmp_path / "generated", include_root=tmp_path)
+    bindings = out / atlas_protos.STAGE_PREFIX
+    assert {path.stem for path in bindings.glob("*_pb2*.pyi")} == {
+        path.stem for path in bindings.glob("*_pb2*.py")
+    }
+
+
+def test_mypy_rejects_atlas_schema_drift(tmp_path: Path) -> None:
+    """A changed response field and the wrong request must both fail through the real client."""
+    probe = tmp_path / "atlas_schema_probe.py"
+    probe.write_text(
+        "from just_dna_enricher import atlas_client as ac\n"
+        "from just_dna_enricher.generated._alphagenome_atlas_protos import atlas_service_pb2 as pb\n"
+        "def check(client: ac.AtlasClient) -> None:\n"
+        "    rpc = client._stub.ListDenseVariantScores\n"
+        "    page = client._call(rpc, pb.ListDenseVariantScoresRequest(), ())\n"
+        "    _ = page.renamed_page_token\n"
+        "    rpc(pb.GetDenseVariantScoresRequest())\n"
+    )
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "mypy",
+            "--output=json",
+            str(CLIENT_SOURCE),
+            str(atlas_protos.OUT_DIR),
+            str(probe),
+        ],
+        cwd=Path(__file__).resolve().parents[2],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+    errors = [json.loads(line) for line in result.stdout.splitlines()]
+    # Mypy can replay the same probe's diagnostics with a previous pytest temp directory.
+    assert {Path(error["file"]).name for error in errors} == {probe.name}, errors
+    assert {error["code"] for error in errors} == {"attr-defined", "arg-type"}, errors
+    messages = {error["code"]: error["message"] for error in errors}
+    assert "ListDenseVariantScoresResponse" in messages["attr-defined"]
+    assert "renamed_page_token" in messages["attr-defined"]
+    assert "GetDenseVariantScoresRequest" in messages["arg-type"]
+    assert "ListDenseVariantScoresRequest" in messages["arg-type"]
 
 
 # ── decode and the Phred transform ──────────────────────────────────────────────────────────────

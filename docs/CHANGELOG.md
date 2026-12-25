@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM644: mypy checks the Atlas client against the pinned RPCs (a patch, for 0.14.2)
+
+`atlas generate` and the wheel build now generate type stubs alongside the Python bindings.
+A renamed response field or a request sent to the wrong RPC now fails the type check. The
+client no longer keeps its own copy of the message definitions or checks for bindings at each
+call. The `[atlas]` extra and the requests sent on the wire are unchanged.
+
 ## 2026-12-25 — RM720: `mitomap miss` explains rated indel misses after left-alignment (a patch, for 0.14.2)
 
 Since 0.7.3 the join has left-aligned indels from both MITOMAP and ClinVar against rCRS.
