@@ -421,8 +421,8 @@ it. A command that gates ahead of a pass which gates again (`check-acmg`, `civic
 `alphagenome check`) calls only the refusal half there, so a run warns once. `draft-gwas` is the one command
 that runs a second pass inside it: it hands its drafted rsIDs to the `gwas` pass, which writes
 `gwas_effects.csv`, so the run warns once for each of the two passes, under each one's label.
-Whether a pass should refuse on the build alone is open for 0.15, because D31 lets the stated
-species decide.
+0.15 will refuse such a module on the build alone until it states its species (RM706, decided by the
+pm on 2026-12-25); 0.14 warns.
 
 `just_dna_enricher.pass_species.PASS_SPECIES` maps public pass names to the command,
 source and covered NCBI taxon ids (`taxa`). A set containing only `9606` means human.
