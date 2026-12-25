@@ -46,7 +46,8 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 **Cut on 2026-12-25** from `cut/0.14.0` (the `0.14` branch at 9916efc4 with `main` merged in). An even minor (features
 and the maintainer's decisions): its row's 41 items, after one review round (D39, below), and the consumers' early preview
 (PREVIEW_0_14, D34), sent at 99eb40de while seven features were unbuilt; INTEGRATION_0_14 § 5 names what changed since.
-The lead publishes it once the cut's audit passes (D32).
+Published to PyPI on 2026-12-25 by the lead under D32, once the cut's audit passed at 9ae82b1f; tagged `v0.14.0` on the
+merge commit 55c22f85.
 
 - **Versions and floors (one number per cut):** format 0.14.0, compiler 0.14.0, enricher 0.14.0; floors compiler `just-dna-format>=0.14.0`, enricher `just-dna-format>=0.14.0`, enricher `just-dna-compiler>=0.14.0`, enricher `just-dna-compiler[compat]>=0.14.0`. Third-party floors and PyPI's latest at the cut: no runtime third-party floor moved; the enricher gains an optional `supplements` extra (`openpyxl>=3.1.5`, `pypdf>=7.4.2`) for RM496's supplement search. PyPI's latest at the cut is 0.13.1 for all three.
 - **Old-reader breaks: raise the format floor first.** New closed members (INTEGRATION_0_14 § 1): the warning codes
@@ -86,8 +87,9 @@ The lead publishes it once the cut's audit passes (D32).
   green on 2f17972c; the release sweep's gate covers the measurement (run on v0.13.1's 24 specs both sides, since
   published 0.13.1 refuses every current example's `species`); the batch of earlier failures green before the suite
   (D40); the review round's five fixes each tested on their own and in full run 5; both new lanes published
-  (`just-dna-seq/gtex_eqtl`, `just-dna-seq/gwas_catalog`). The cache-lane gates and CI (`ci.yml`) run at the merge
-  commit on `main`.
+  (`just-dna-seq/gtex_eqtl`, `just-dna-seq/gwas_catalog`). The cache-lane gates and CI (`ci.yml`) passed at the merge
+  commit on `main`, 55c22f85: CI run 51763879764, green after one rerun of the docs-site job, which had failed on a
+  GitHub 503 fetching an AlphaGenome proto.
 
 ## 2026-12-24 — RM266 reads RM669's open positions: the `open` kind is filled (a minor, for 0.14)
 
