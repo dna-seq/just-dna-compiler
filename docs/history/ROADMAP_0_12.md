@@ -141,4 +141,4 @@ and an odd one the decided fixes.
 
 ## RM496 — how it left 0.12
 
-Its supplement search was placed in the even minor after 0.12, unchanged. The item is open in [ROADMAP_0_13.md](../ROADMAP_0_14.md#rm496--the-literature-pass-searches-an-articles-body-and-never-its-supplementary-files-then-settles-a-supplement-quote-as-missed).
+Its supplement search was placed in the even minor after 0.12, unchanged. The item is open in [ROADMAP_0_13.md](../ROADMAP_HISTORY.md#rm496--the-literature-pass-searches-an-articles-body-and-never-its-supplementary-files-then-settles-a-supplement-quote-as-missed).
