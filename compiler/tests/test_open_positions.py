@@ -341,6 +341,53 @@ def test_open_positions_make_pairs_open_the_same_in_validate_and_compile(tmp_pat
     assert all(g.kind != "open" for e in plain_field.values() for g in e.groups)
 
 
+@pytest.mark.parametrize(
+    ("axis", "value"), [("response", "normal response"), ("recommendation_strength", "moderate")]
+)
+def test_open_pairs_with_one_phenotype_but_different_advice_round_trip(
+    tmp_path: Path, axis: str, value: str
+) -> None:
+    """RM717: change just one cell of two otherwise matching clopidogrel recommendations."""
+    spec = _spec(tmp_path, open_rows=_star2_open())
+    table = spec / "diplotypes.csv"
+    with table.open() as source:
+        rows = [
+            row
+            for row in csv.DictReader(source)
+            if row["drug"] == "clopidogrel"
+            and (row["haplotype_a"], row["haplotype_b"]) in {("*1", "*2"), ("*2", "*38")}
+        ]
+    first, second = rows
+    for row in rows:
+        row["response"] = "reduced response"
+    assert first[axis] == second[axis] != value
+    second[axis] = value
+    with table.open("w", newline="") as target:
+        writer = csv.DictWriter(target, fieldnames=list(first))
+        writer.writeheader()
+        writer.writerows(rows)
+
+    checked = validate_spec(spec)
+    out = tmp_path / "out"
+    built = compile_module(spec, out)
+    assert checked.valid and built.success and built.manifest is not None, built.errors
+    field = built.manifest.compilation.diplotype_ambiguities
+    assert field is not None
+    (group,) = field["cyp2c19"].groups
+    assert group.kind == "open"
+    assert set(group.pairs) == {(r["haplotype_a"], r["haplotype_b"]) for r in rows}
+    (warning,) = _open_sentences(built.warnings)
+    assert _open_sentences(checked.warnings) == [warning]
+
+    restored = tmp_path / "restored"
+    reverse_module(out, restored)
+    again = compile_module(restored, tmp_path / "again")
+    assert again.success and again.manifest is not None, again.errors
+    assert again.manifest.compilation.diplotype_ambiguities == field
+    assert again.manifest.artifact.digest == built.manifest.artifact.digest
+    assert again.manifest.content_signature == built.manifest.content_signature
+
+
 def test_an_open_row_placed_by_coordinate_opens_the_same_pairs(tmp_path: Path) -> None:
     """The site rule is RM669's `site_keys`: a row naming the place by `chrom`+`start` (here `chr10`) meets
     the rsID-keyed definitions after the fill exactly as the rsID row does."""

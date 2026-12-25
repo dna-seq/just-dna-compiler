@@ -50,6 +50,13 @@ Either definition table adds a restricted `cpic_definitions` row to `licensing.c
 snapshot stays gated. Re-running a draft keeps and reports an older restricted `cpic` row.
 ClinPGx and PharmVar keep their restrictions.
 
+## 2026-12-25 — RM717: diplotype ambiguity groups include differences in drug advice (a minor, for 0.15)
+
+Two pairs that fit the same unphased genotype can share a phenotype yet differ in `response`
+or `recommendation_strength` for the same trait, drug and clinical context. Either difference
+now counts in the comparison described under RM708. Recompile to refresh
+`compilation.diplotype_ambiguities` and the corresponding warning counts.
+
 ## 2026-12-25 — RM711: `alphagenome check` records why the Atlas client could not open (a minor, for 0.15)
 
 A failed connection now records `unreachable` in `verification.json`. A missing or unloadable
@@ -323,6 +330,13 @@ before. A breed on a module that is human, by its stated `species` or else by it
 warning `breed_on_human_module` in both modes; an unknown build with no species withholds it. **A 0.14 reader refuses a
 manifest carrying that code, and a `studies.csv` stating `breed`.** Upgrade format first. Built on a branch off 0.14,
 placed in 0.15 by D39.
+
+## 2026-12-25 — RM720: `mitomap miss` explains rated indel misses after left-alignment (a patch, for 0.14.2)
+
+Since 0.7.3 the join has left-aligned indels from both MITOMAP and ClinVar against rCRS.
+The warning now explains that a missed indel may be absent from the ClinVar snapshot or
+spelled in a way that left-alignment cannot reconcile. `mitomap draft`'s note on such a lane said the same
+rows were absent "under any spelling"; it now says the same two readings. The join and its counts are unchanged.
 
 ## 2026-12-25 — `v0.14.1`: format, compiler, enricher 0.14.1 (a patch, on `main`)
 

@@ -8030,6 +8030,11 @@ three draft a *panel*: ClinVar's snapshot is 4.4 M records and CIViC's is a canc
 unfiltered draft from either is not a panel but the source. This one's snapshot **is** the increment,
 so `--gene` filters where it exists and is not required; the other three still refuse an empty one.
 
+**Reading the indel warning.** When a rated miss is an indel, `mitomap miss` reports how many
+of the rated misses are indels. The join left-aligns indels on both sides against rCRS before
+comparing them. A miss alone cannot tell you whether the ClinVar snapshot lacks the event or
+represents it differently. For example, left-alignment cannot combine several records into one event.
+
 **What it writes.** Identity as MITOMAP publishes it (`chrom=MT`, `start`, `ref`, `alts`), the `gene`
 where `locus` names exactly one, the disease string verbatim as `phenotype`, and `clin_sig` from the
 bracketed ClinGen mtDNA VCEP rating through the one shared normalizer. Where `STATE_BY_CLIN_SIG`
@@ -8067,7 +8072,7 @@ per row** carrying the alleles and the flags MITOMAP did publish. A MITOMAP-draf
 compile until a human writes those cells; that is the cost of the adoption rather than a defect in it.
 
 **Four more things the draft says out loud.** A drafted row keying on an indel is named. Since RM273
-the lane compares events, so such a row is absent from ClinVar under any spelling; an increment built
+the lane compares events, so no ClinVar spelling left-aligns to the same key. An increment built
 before that compared spellings, and on the real lane five of the six rated misses were ClinVar's own
 calls at another anchor, so the note tells an author holding an older build to rebuild it. A row whose `allele` *name*
 states a variable number of copies while the allele columns state one definite pair is named too: the

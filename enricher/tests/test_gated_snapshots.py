@@ -632,6 +632,9 @@ def test_every_live_client_reads_the_floor_rather_than_a_frozen_constant(
         # (`_listing`) answers a 404 as no folder and translates the rest into `GwasCatalogBuildError`,
         # a 410 into `GwasCatalogRetired`.
         "gwas_catalog_build._get_listing",
+        # RM714. The ClinVar builder's two VCV XML index pages (monthly, then weekly): retried on transport,
+        # 5xx and 429; `_rebuild_vcv_source` falls back to the monthly file, saying so, on any other failure.
+        "clinvar_build._vcv_listing",
         # RM609. The summary-statistics fetches: the retried inners read one bounded body or open a
         # stream, and the outer (`_translated`) turns every `httpx` failure into the lane's types.
         "gwas_sumstats.SummaryStatsClient._fetch",

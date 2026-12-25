@@ -96,7 +96,6 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `compiler.load.spec_csv_reader(path, *, error=None)` (RM693) | compiler | Read raw draft cells with a context manager that raises `CodedRefusal` or the supplied error type on a decoding or CSV parser failure. |
 | `drafting.draft_digest(..., error=...)` (RM693) | enricher | Choose the exception type for an unreadable projection. The default is `ValueError`. |
 | `pgs.scoring_digest_columns` (RM682) | format | The same `jdf1` pin as `scoring_digest`, from six term columns and the `pgs_id` and `source_build` columns that identify one score on one build. |
-
 | `catalog_scores.effective_terms(base_rows, override_rows)`, `EffectiveScore`, `EffectiveTerm`, `term_locus` (RM680) | format | Which terms a bound identity model sums. Replay the Catalog rows and the model's overrides, then compare the returned `effective_signature` with `BoundScore.effective_signature`. |
 | `StudyRow.breed` (RM687) | format | The breeds a non-human study's animals came from, as free text. A cell splits on `;` or `\|` and never on a comma. It enters `content_signature` only when stated. |
 | `sv_extents.SvExtentRow` (RM688) | format | One `sv_extents.csv` row. The model refuses § 9's four cases: an allele that is not symbolic or carries no length, a half-stated or inverted range, a range that leaves out the row's own value, and a row that states nothing beyond its key. |
@@ -109,7 +108,6 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `gwas_sumstats.SummaryStatsResult.unread_reasons`, `SUMMARY_STATS_UNREAD_REASONS` (RM691) | enricher | One reason for each accession in `unread`. A strict refusal due solely to outages or retirement now raises `SummaryStatsUnavailable`, a subclass of `SummaryStatsError`. |
 | `enrich_gwas_summary_stats(..., run_seconds=..., study_seconds=..., stop=...)` (RM691) | enricher | `--run-seconds` and `--study-seconds` default to `DEFAULT_RUN_SECONDS` (3,600) and `DEFAULT_STUDY_SECONDS` (600). A Python caller can set a `threading.Event` to stop further reads. |
 | `EnrichmentResult.subjects` (RM686) | enricher | How many distinct variant keys the run considered, including those already placed. After a species decline, `enrich` reports `no subjects` for zero. An omitted count defaults to `None` (unknown). |
-
 | `overrides.NON_OVERRIDABLE_TABLE_REASONS` (RM675) | format | Why `OverrideRow` refuses each derived table outside the overlay, keyed by its CSV name. Both licence filenames use the `sources.csv` key. |
 
 ### Behaviour changes
@@ -135,6 +133,9 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `model_frequencies.model_frequencies(spec, ...)` called directly on a module whose species is not human (RM715) | Raises `pass_species.SpeciesMismatch` before reading a model term or asking gnomAD, as `enrich-frequencies` already refused at the command. 0.14 answered with human gnomAD frequencies for the animal module's placed alleles. A caller that wants the human answer for a human module changes nothing. |
 | `key_compare.lane_compare` / the remote holder's declarations for `gwas_catalog` and `gtex_eqtl` (RM692) | Both lanes now declare their keyed columns instead of answering exact: `gwas_catalog`'s `linked_rsid` and `rs_id` as rsIDs, `gene` by the Unicode gene fold, `efo_traits` by `key_curie` per member; `gtex_eqtl`'s gene ids versionless, tissue names case-folded, site columns by the allele key. `read_gene_contexts` now meets a non-ASCII symbol it used to miss. |
 | `alphagenome check` with no usable `ALPHAGENOME_API_KEY` (RM689), or with a key and no Atlas client (RM711) | `verification.json` records `skipped="no_credential"` for an unusable key, `no_client` when the `[atlas]` extra, the generated bindings or a supplied client is missing, and `unreachable` for a failed connect, never `offline`, which is left to a run with no egress (§ 1's old-reader breaks: both members are new). `detail` names the cause. |
+| `base.field_first_seen` for `ModuleManifest.gwas_summary_stats` and `GwasSummaryStats.signature`, `.sources`, `.row_count` (RM698) | Answers `0.14.0`, where 0.14 answered `None` as if the fields had no first release. Model metadata only: no compiled manifest moves. |
+| `draft-gwas --include-flank` (RM704) | A variant drawn because the queried gene is only the nearest one gets an empty `gene` cell in `variants.csv`; the run's notes and `GwasDraftResult.drawn = flank` still say why it was drawn. Rows drafted by 0.14 keep their cell, since drafting never mutates: review gene cells an earlier flank draft filled. |
+| `gtex-eqtl build --source DIR`, the snapshot publisher and `cache rebuild --source` (RM705) | The local build dates the acknowledgement from the UTC build date before hashing `LICENSE.txt`. Planning, rehearsing or publishing a snapshot whose `release.json` sets `license_sha256` refuses when the licence file is missing. `cache rebuild --source gwas_catalog=DIR` and `gtex_eqtl=DIR` take the release folder their builders read, checked before the run. |
 
 ### Corrected derivations
 
@@ -148,11 +149,27 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
   compilation refuses it. Allele membership reads the same placements: a genotype or study effect
   allele that only an off-primary row carried is no longer hosted, so strict compilation refuses it.
 
-- **`diplotype_ambiguities` and its warning counts (RM708).** Two diplotype pairs now disagree only when they state a
-  different `phenotype`, `direction` or `clin_sig` for a context both carry (trait, drug, clinical context); `conclusion`
-  is compared only where a row states no phenotype. 0.14 compared the conclusion text, which CPIC drafts write with the
+- **`diplotype_ambiguities` and its warning counts (RM708, RM717).** Two diplotype pairs now disagree only when they
+  state a different `phenotype`, `direction`, `clin_sig`, `response` or `recommendation_strength` for a context both
+  carry (trait, drug, clinical context); `conclusion` is compared only where a row states no phenotype. Two pairs with
+  one phenotype but different drug advice are listed (RM717). 0.14 compared the conclusion text, which CPIC drafts write with the
   pair's own name, so every pair read as disagreeing (0.14's known issue). A module compiled by 0.14 may list ambiguity
   groups that a 0.15 compile drops; its `content_signature` does not move, and a recompile corrects the manifest.
+
+- **`mitomap` lane `clin_sig` and `mitomap-miss` drafts (RM285).** MITOMAP's starred `[VUS*]` is the ClinGen panel's
+  VUS beside MITOMAP's `Cfrm`, so it now maps to `uncertain_significance` (23 rows of the current lane, 10 in `mmutation`
+  and 13 in `rtmutation`) where 0.14 withheld it; APOGEE's `[VUS+]` and `[VUS-]` still withhold. A `[VUS*]` miss is a
+  rated miss and `draft-panel --source mitomap-miss` drafts it. Rebuild both lanes (`mitomap build`, then `mitomap miss`),
+  or pull the refreshed `mitomap` snapshot once it is published with 0.15.
+
+- **`gwas_summary_stats.csv` rows for indels (RM695).** The matcher reads an indel only in the study's other-then-effect
+  order: a deletion's line no longer answers for the mirrored insertion, which is a different event
+  (`@hosting-tri-state`). A table 0.14 filled may hold a row for a mirrored indel, and the pass merges rather than
+  replaces (`@sidecar-authoritative`): delete `gwas_summary_stats.csv` and re-run `gwas-summary-stats` to correct it. Substitutions are matched in both orders as before.
+
+<!-- no-integration: RM713: the command's printed lists only; `SummaryStatsResult` and the strict refusal are unchanged -->
+<!-- no-integration: RM718: the two readers build the same SQL from the key registry; no answer moves (measured on the real lanes) -->
+<!-- no-integration: RM709: canceled; a test pins the reachable phased rule and nothing else changed -->
 
 ## 2. Per-consumer check / change lists
 
