@@ -5,8 +5,10 @@
 
 
 A section changed on one side only takes that side; one deleted on one side and unchanged on the other is deleted;
-one changed on both sides differently is reported on stderr and ours is kept (exit 3). Order follows theirs, with
-sections new on ours placed after the section that precedes them in ours.
+one changed on both sides differently, or edited on one side and deleted on the other, is reported on stderr and the
+surviving text kept (exit 3). Order follows theirs, with sections theirs lacks placed after the section that precedes
+them in ours. A `#` line inside a fenced code block is not a heading; a file absent at a revision reads as empty; every
+section ends in a newline, so a last section without one cannot join the next.
 """
 
 import subprocess
@@ -15,8 +17,17 @@ import sys
 
 def sections(text: str) -> tuple[str, list[tuple[str, str]]]:
     head, out, key, buf = [], [], None, []
+    fence: str | None = None
+    if text and not text.endswith("\n"):
+        text += "\n"
     for line in text.splitlines(keepends=True):
-        if line.startswith(("# ", "## ")):
+        stripped = line.lstrip()
+        heading = fence is None and line.startswith(("# ", "## "))
+        if fence is None and stripped.startswith(("```", "~~~")):
+            fence = stripped[:3]
+        elif fence is not None and stripped.startswith(fence):
+            fence = None
+        if heading:
             if key is None:
                 head = buf
             else:
@@ -31,6 +42,12 @@ def sections(text: str) -> tuple[str, list[tuple[str, str]]]:
 
 
 def show(rev: str, path: str) -> str:
+    """The file at `rev`, or empty where the revision does not carry it (added or deleted on one side)."""
+    if subprocess.run(["git", "cat-file", "-e", f"{rev}:{path}"], capture_output=True).returncode != 0:
+        subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}"], capture_output=True, check=True
+        )
+        return ""
     return subprocess.run(["git", "show", f"{rev}:{path}"], capture_output=True, text=True, check=True).stdout
 
 
@@ -74,7 +91,7 @@ def main() -> int:
     order = [k for k, _ in t]
     okeys = [k for k, _ in o]
     for i, k in enumerate(okeys):
-        if k in td or k in bd:
+        if k in td:
             continue
         prev = next((okeys[j] for j in range(i - 1, -1, -1) if okeys[j] in order), None)
         order.insert(order.index(prev) + 1 if prev else 0, k)
