@@ -2389,8 +2389,8 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
                 kind="addition",
                 detail=(
                     "RM609: every manifest the 0.14 compiler writes carries `gwas_summary_stats`, null where the module "
-                    "has no `gwas_summary_stats.csv`, which is all 24 measured modules. A 0.13 manifest reader "
-                    '(`extra="forbid"`) refuses the key (INTEGRATION_0_14 § 1).'
+                    "has no `gwas_summary_stats.csv`, which is all 24 measured modules. A 0.13 `ModuleManifest` "
+                    "allows extra keys and ignores it (INTEGRATION_0_14 § 1)."
                 ),
                 item="RM609",
             ),
