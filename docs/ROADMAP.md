@@ -3392,6 +3392,26 @@ interpolation is rare. Not measured on a real deployment; read from python-doten
 expands the file's value and `load_dotenv(override=False)` the process's. A regression 0.15 would ship, so it holds the cut.
 Credentials read through `env_value` take the same precedence, which the upgrade note states.
 
+## RM720 — `mitomap miss` warns that "neither side is left-aligned here" on every indel rated miss, while the join has left-aligned both sides since 0.7.3
+
+**Severity** low · **Status** open — **a patch, proposed** (RM285's residual, found by its Codex build and the lead's read, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`cli.mitomap_commands`, the `mitomap miss` summary) · *related* RM285, RM273, RM171, `@warning-text-is-api`
+
+**What happens.** When a `mitomap miss` run has rated misses keyed on an indel, the command prints in yellow:
+"The join is exact and neither side is left-aligned here, so one of those is an absence or a difference of
+anchor and this lane cannot tell you which." (`cli/mitomap_commands.py`, the `rated_miss_indels` branch). Since
+RM273 (0.7.3) the miss build compares events with every indel on both sides left-aligned against rCRS first
+(`mitomap_miss_build`'s module docstring; `mitomap_draft` already says so for a lane built by 0.7.3 or later). So
+the sentence states a property the join no longer has, and the reading it offers ("a difference of anchor") is the
+one left-alignment removed.
+
+**Why it matters.** The warning text is read by an operator deciding whether to draft those rows; it tells them the
+miss count is unreliable for indels when the remaining cause is narrower (a representation left-alignment does not
+reconcile, such as a different event decomposition, or a real absence).
+
+**Repair.** Restate the line to what the join does: both sides left-aligned against rCRS, so a rated indel miss is
+an absence from ClinVar or a spelling left-alignment does not reconcile; pin the new phrase in
+`enricher/tests/emitted_texts.py`. `ROADMAP_HISTORY.md`'s RM171 entry keeps its sentence: it was true when written.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
