@@ -3333,6 +3333,22 @@ agreeing, so a reader is not told that one file fits two pieces of advice.
 changes once, not twice. The build re-runs RM708's CYP2C19 and CYP2D6 drafts: if `response` text names the pair, as
 `conclusion` does, every group would come back, and then only `recommendation_strength` is added.
 
+## RM718 — `read_associations` and `lookup_eqtl` still compare in hand-written SQL beside the `KEY_COMPARES` entries RM692 declared for them
+
+**Severity** low · **Status** open — **a minor, proposed** (RM692's residual, the lead, 2026-12-25, read at 0.15 `219b43e1`) · **Owner** enricher (`gwas_catalog.read_associations`, `gtex_eqtl.lookup_eqtl`) · *related* RM692, RM454, `@anything-keyed-is-normalized`, `@registry-completeness`
+
+**What happens.** RM692 declared `gwas_catalog` and `gtex_eqtl` in `KEY_COMPARES` and moved the four GWAS Catalog
+context and link readers onto their entries. Two keyed readers were outside that build and still spell their own
+compare. `read_associations` (`_ASSOCIATIONS_QUERY`) joins `linked_rsid` to a `key_rsid` probe with a plain `=`, where
+the declared `_RSID` compare would also fold a bare number. `lookup_eqtl` filters `gene_id` with
+`upper(split_part(gene_id, '.', 1))` and `tissue` by GTEx's own spelling in SQL it writes itself, beside the
+`_GTEX_SCOPE` and `_GTEX_SITE` entries that say the same thing. Today each hand-written compare agrees with its entry
+as far as the lead read; the gap is that nothing holds them together, which is the drift `key_compare.py`'s header
+exists to prevent.
+
+1. **Build both predicates and probes from `lane_compare`** (recommended), as RM692 did for the four readers, and let
+   `test_every_keyed_parquet_reader_has_a_compare` reach these two call sites.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
