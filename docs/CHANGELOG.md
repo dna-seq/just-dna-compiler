@@ -49,6 +49,20 @@ accession with its explanation. The full lists remain available in `SummaryStats
 Each variant list now states its total, and a refusal of malformed study accessions shows a few
 with the total instead of all of them.
 
+## 2026-12-25 — RM714: ClinVar rebuilds choose the newest weekly or monthly VCV XML (a minor, for 0.15)
+
+`cache rebuild --only clinvar` checks both ClinVar listings and reports when it has to fall back
+to the monthly file. A newer VCF can still come with older citation evidence. Both the publish
+and its dry run now refuse older VCV XML, naming the local and published dates. If either date
+is unknown, the report says which one and leaves the comparison open.
+
+## 2026-12-25 — RM718: GWAS associations and GTEx lookups use the declared keys (a minor, for 0.15)
+
+`read_associations` and `lookup_eqtl` now build their probes and SQL predicates from the
+snapshot key registry. The GWAS Catalog batch still requires the `rs` prefix and uses a hash
+join. GTEx still accepts a versioned or unversioned gene ID and returns the tissue name as
+GTEx spells it. Neither lookup changes the shape of its answer.
+
 ## 2026-12-25 — RM285: MITOMAP's starred VUS keeps its panel rating (a minor, for 0.15)
 
 `mitomap build` now records `uncertain_significance` for `[VUS*]` and keeps the star in both

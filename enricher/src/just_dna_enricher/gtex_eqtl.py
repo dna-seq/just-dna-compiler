@@ -35,10 +35,12 @@ from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME, read_release
 from just_dna_format.spelling import ASSEMBLIES
 from just_dna_format.vrs import par_partner
 
+from just_dna_enricher.key_compare import lane_compare
 from just_dna_enricher.lane_io import inspecting
 from just_dna_enricher.locations import (
     GTEX_EQTL_FILES,
     GTEX_EQTL_SIGNIFICANT,
+    GTEX_EQTL_SUBDIR,
     GTEX_EQTL_TESTED_GENES,
     GTEX_EQTL_TESTED_VARIANTS,
     GTEX_EQTL_TISSUES,
@@ -131,7 +133,7 @@ def _scope(gene_id: str | None, tissue: str | None) -> tuple[str | None, str | N
     """A named gene as its stable Ensembl id, and a named tissue as GTEx spells it; `ValueError` for neither."""
     stable = None
     if gene_id is not None:
-        stable = gene_id.strip().split(".")[0].upper()
+        stable = lane_compare(GTEX_EQTL_SUBDIR, Path(GTEX_EQTL_TESTED_GENES).stem, "gene_id").key(gene_id)
         if not _GENE_ID.match(stable):
             raise ValueError(
                 f"Name the gene by its Ensembl id (ENSG…), not {gene_id!r}: GTEx repeats gene symbols"
@@ -182,6 +184,26 @@ def _verified(reference: Path) -> tuple[dict[str, str], str]:
     return paths, release.dataset
 
 
+def _predicates(filename: str, **keys: str | int | None) -> tuple[str, list[list[str]]]:
+    """One bound probe per stated key, using the declaration for the table being read."""
+    table = Path(filename).stem
+    clauses: list[str] = []
+    probes: list[list[str]] = []
+    for column, value in keys.items():
+        if value is None:
+            continue
+        compare = lane_compare(GTEX_EQTL_SUBDIR, table, column)
+        probe = compare.parameter([value])
+        clauses.append(compare.predicate(column))
+        probes.append(probe)
+        # Literal chrom and start, as `opentargets._variants_over` does: a bound integer prunes no row group.
+        # Only a whole-cell match permits this extra pruning filter on the native parquet column.
+        if column in {"chrom", "start"} and compare.cell_exact and len(probe) == 1:
+            literal = str(int(probe[0])) if column == "start" else _literal(probe[0])
+            clauses.append(f"{column} = {literal}")
+    return " AND ".join(clauses), probes
+
+
 def lookup_eqtl(
     reference: Path,
     *,
@@ -201,30 +223,20 @@ def lookup_eqtl(
     contig, position, query_ref, query_alt = _query_key(chrom, start, ref, alt)
     stable, spelled = _scope(gene_id, tissue)
     paths, release = _verified(reference)
-    # Literal chrom and start, as `opentargets._variants_over` does: a bound integer prunes no row group.
-    at = f"chrom = {_literal(contig)} AND start = {int(position)}"
-    filters = ""
-    if stable is not None:
-        filters += f" AND upper(split_part(gene_id, '.', 1)) = {_literal(stable)}"
-    if spelled is not None:
-        filters += f" AND tissue = {_literal(spelled)}"
+    at, site = _predicates(GTEX_EQTL_TESTED_VARIANTS, chrom=contig, start=position)
+    direct, alleles = _predicates(GTEX_EQTL_TESTED_VARIANTS, ref=query_ref, alt=query_alt)
+    # The swapped spelling is the same variant only for a substitution: swapping an indel's alleles turns
+    # a deletion into the mirrored insertion, a different event (`@hosting-tri-state`, RM449).
+    swapped = "FALSE"
+    reverse: list[list[str]] = []
+    if len(query_ref) == len(query_alt):
+        swapped, reverse = _predicates(GTEX_EQTL_TESTED_VARIANTS, ref=query_alt, alt=query_ref)
     try:
         with duckdb.connect() as con:
-            # The swapped spelling is the same variant only for a substitution: swapping an indel's alleles turns
-            # a deletion into the mirrored insertion, a different event (`@hosting-tri-state`, RM449).
-            swap = len(query_ref) == len(query_alt)
             listed = con.execute(
-                f"SELECT ref, alt FROM read_parquet(?) WHERE {at} "
-                "AND ((ref = ? AND alt = ?) OR (? AND ref = ? AND alt = ?)) ORDER BY (ref = ?) DESC LIMIT 1",
-                [
-                    paths[GTEX_EQTL_TESTED_VARIANTS],
-                    query_ref,
-                    query_alt,
-                    swap,
-                    query_alt,
-                    query_ref,
-                    query_ref,
-                ],
+                f"WITH candidates AS (SELECT ref, alt, ({direct}) AS preferred FROM read_parquet(?) WHERE {at}) "
+                f"SELECT ref, alt FROM candidates WHERE preferred OR ({swapped}) ORDER BY preferred DESC LIMIT 1",
+                [*alleles, paths[GTEX_EQTL_TESTED_VARIANTS], *site, *reverse],
             ).fetchall()
             if not listed:
                 return GtexEqtlAnswer(
@@ -242,15 +254,27 @@ def lookup_eqtl(
                     release,
                 )
             other, effect = listed[0]
+            genes, gene_probes = _predicates(
+                GTEX_EQTL_TESTED_GENES, chrom=contig, gene_id=gene_id, tissue=tissue
+            )
             (tested,) = con.execute(
-                f"SELECT count(*) FROM read_parquet(?) WHERE chrom = {_literal(contig)} "
-                f"AND tss BETWEEN {int(position) - GTEX_EQTL_WINDOW} AND {int(position) + GTEX_EQTL_WINDOW}{filters}",
-                [paths[GTEX_EQTL_TESTED_GENES]],
+                f"SELECT count(*) FROM read_parquet(?) WHERE {genes} "
+                f"AND tss BETWEEN {int(position) - GTEX_EQTL_WINDOW} AND {int(position) + GTEX_EQTL_WINDOW}",
+                [paths[GTEX_EQTL_TESTED_GENES], *gene_probes],
             ).fetchall()[0]
+            pairs, pair_probes = _predicates(
+                GTEX_EQTL_SIGNIFICANT,
+                chrom=contig,
+                start=position,
+                ref=other,
+                alt=effect,
+                gene_id=gene_id,
+                tissue=tissue,
+            )
             rows = con.execute(
                 "SELECT gene_id, gene_symbol, tissue, slope, slope_se, pval_nominal FROM read_parquet(?) "
-                f"WHERE {at} AND ref = ? AND alt = ?{filters} ORDER BY tissue, gene_id",
-                [paths[GTEX_EQTL_SIGNIFICANT], other, effect],
+                f"WHERE {pairs} ORDER BY tissue, gene_id",
+                [paths[GTEX_EQTL_SIGNIFICANT], *pair_probes],
             ).fetchall()
     except (duckdb.Error, OSError) as exc:
         raise GtexEqtlReferenceError(f"Cannot read the GTEx snapshot behind {reference}: {exc}") from exc
