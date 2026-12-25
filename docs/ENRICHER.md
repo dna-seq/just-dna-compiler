@@ -2630,10 +2630,13 @@ Cache lookups also respect `PYTHON_DOTENV_DISABLED`.
 Before 0.15 even a library call to locate a cache exported every unset key in that file. This could
 restore a credential a test had just removed or leave the next call using a previous checkout's
 paths. Hosts that relied on those exports can call `locations.load_env(override=False)` explicitly.
-It still exports the whole file and keeps existing process values by default. For a path built
-with `${ROOT}`, if the file defines `ROOT` before the path and the shell defines it too,
-`env_value` expands the file's definition. The old loader expanded the shell's. Export the final
-cache path directly to avoid that ambiguity.
+It still exports the whole file and keeps existing process values by default.
+
+**The process also wins inside a file value (0.15, RM719).** With
+`JUST_DNA_PIPELINES_CACHE_DIR=${ROOT}/cache` in `.env`, `env_value` expands the exported `ROOT`,
+even if it is empty. Only when `ROOT` is unset does an earlier definition in the file supply it.
+This preserves 0.14's cache paths. In 0.14 an interpolated credential used the earlier file
+definition first. If you rely on that value, unset the referenced variable before starting the host.
 
 Credential readers have used `locations.env_value` since RM301 (S124). This includes the PharmVar
 guard, the AlphaGenome key, the HuggingFace token and the retry floor. RM102 closed on 2026-08-21

@@ -87,6 +87,20 @@ def test_the_first_resolve_in_a_process_finds_a_dotenv_only_cache(dotenv_only_ca
     assert out["DEFAULT"] == str(root / "clinvar")
 
 
+def test_cache_base_expands_the_exported_root_before_the_file_root(
+    dotenv_only_cache: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, work = dotenv_only_cache
+    monkeypatch.setenv("RM719_ROOT", str(root.parent))
+    (work / ".env").write_text(
+        f"RM719_ROOT={work}\n{locations.CACHE_BASE_VAR}=${{RM719_ROOT}}/{root.name}\n",
+        encoding="utf-8",
+    )
+    out = _run(_PROBE, work)
+    assert out["DEFAULT"] == str(root / "clinvar")
+    assert out["FIRST"] == out["SECOND"] == out["DEFAULT"]
+
+
 def test_without_the_load_the_first_resolve_really_did_miss(dotenv_only_cache) -> None:
     """The demonstration, on the old arrangement rather than an assertion about it.
 
