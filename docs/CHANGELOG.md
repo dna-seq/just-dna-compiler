@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM702: direct PGS Catalog preparation checks the module's species (a minor, for 0.15)
+
+`catalog_terms.prepare_catalog_terms` now raises `SpeciesMismatch` on a module stating a
+non-human taxon before reading score files or asking the PGS Catalog or its mirror.
+`enrich` already declines human sources before it calls this pass.
+
 ## 2026-12-25 — RM701: species placement drops machine rows for deleted variants (a minor, for 0.15)
 
 When `enrich` writes a non-human module's `resolution.csv`, it now reports and removes machine

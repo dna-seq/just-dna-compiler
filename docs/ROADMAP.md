@@ -3083,6 +3083,16 @@ caller can reach this one around the gate.
 
 **Decided (the pm, 2026-12-25):** candidate 1. It is a new refusal on a public function, listed under Behaviour changes.
 
+**Built (2026-12-25, on the `0.15` branch).** `prepare_catalog_terms` now calls `require_species`
+before looking for a sidecar. Its `PASS_SPECIES` entry names the PGS Catalog and covers humans only.
+The registry test follows `enrich` into its locked run to find public passes taking a spec and a client.
+A direct call on the dog example with a bound score refuses before either host sees a request.
+The function signature and the earlier decline in `enrich` are unchanged.
+
+**Residuals** to file: list the direct `prepare_catalog_terms` refusal under Behaviour changes in the 0.15
+upgrade note. Gate `model_frequencies` on species and cover it in the registry walk, since a direct call
+on a GRCh38 spec stating a non-human taxon can ask gnomAD for unplaced rsIDs.
+
 ## RM703 — the ClinPGx cited-deletion level fallback accepts any genotype spelling, so a genotype ClinPGx never published no longer raises the unmatched warning
 
 **Severity** medium · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (D1: the 0.14 review round, 2026-12-25, the drafting report's C1, read at `3553ff68`) · **Owner** enricher (`clinpgx.enrich_clinpgx`, the cited-deletion fallback) · *related* RM533, RM673, RM674, `@clinpgx-per-genotype`

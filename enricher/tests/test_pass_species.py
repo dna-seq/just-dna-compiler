@@ -562,9 +562,9 @@ def _commands(group: Typer) -> Iterator[Callable[..., object]]:
 def _called_passes() -> dict[str, Callable[..., object]]:
     """Follow CLI helpers and simple local name or attribute aliases to public passes.
 
-    Only the callee's signature identifies a spec. The walk stops outside the CLI and cannot
-    enumerate dynamic dispatch, partials or ambiguous aliases. The handler guard treats an
-    unresolved call as reaching a gate.
+    Only the callee's signature identifies a spec. Beyond the CLI also inspect the passes
+    taking a client in the locked enrichment run. The walk cannot enumerate dynamic dispatch,
+    partials or ambiguous aliases. The handler guard treats an unresolved call as reaching a gate.
     """
     found: dict[str, Callable[..., object]] = {}
     local: set[Callable[..., object]] = set()
@@ -582,10 +582,15 @@ def _called_passes() -> dict[str, Callable[..., object]]:
                     todo.append(target)
                 elif (
                     not target.__name__.startswith("_")
+                    # Inside enrich, an injected client distinguishes a nested source pass
+                    # from local table helpers and the species-specific placement path.
+                    and (caller is not _run_enrichment or "client" in inspect.signature(target).parameters)
                     and target is not pass_species.require_species
                     and {"spec", "spec_dir"} & inspect.signature(target).parameters.keys()
                 ):
                     calls.add(target)
+                    if target is enrich:
+                        todo.append(_run_enrichment)
         local.update(calls & _LOCAL_IO)
         passes = calls - _LOCAL_IO
         # A command doing its own spec IO (vrs mint) has no pass behind it.
@@ -1058,6 +1063,38 @@ def test_civic_citations_checks_species_before_resolving_the_snapshot(
     assert "REFUSED: civic citations" in result.stderr
 
 
+def _pass_arguments(spec: Path, name: str, *, gene: str) -> dict[str, object]:
+    """Supply each pass's required arguments and its own spelling of the spec keyword, offline."""
+    parameters = inspect.signature(_called_passes()[name]).parameters
+    values: dict[str, object] = {
+        "spec": spec,
+        "spec_dir": spec,
+        "client": None,
+        "error": EnrichmentError,
+        "offline": True,
+        "rederive": False,
+        "strict": False,
+        "gene": gene,
+        "genes": [gene],
+        "snapshot": spec,
+        "reference": None,
+        "variants": [],
+        "resolution_rows": [],
+        "file": spec / "variants.csv",
+        "model": gene,
+        "source": "paper",
+        "declared_use": "unstated",
+        "studies": ["GCST90448601"],
+    }
+    if "build" in parameters:
+        values["build"] = spec_genome_build(spec)
+    return {
+        k: values[k]
+        for k, p in parameters.items()
+        if p.default is inspect.Parameter.empty or k in {"spec", "spec_dir", "offline"}
+    }
+
+
 @pytest.mark.parametrize(
     "name",
     [
@@ -1071,29 +1108,9 @@ def test_refusal_precedes_even_local_input_validation(tmp_path: Path, name: str)
     (spec / "variants.csv").write_text("broken\ninvalid\n")
     before = _files(spec)
     function = _called_passes()[name]
-    parameters = inspect.signature(function).parameters
-    values: dict[str, object] = {
-        "gene": "IGF1",
-        "genes": ["IGF1"],
-        "snapshot": spec,
-        "reference": None,
-        "variants": [],
-        "resolution_rows": [],
-        "file": spec / "variants.csv",
-        "model": "IGF1",
-        "source": "paper",
-        "declared_use": "unstated",
-        "studies": ["GCST90448601"],
-    }
-    kwargs = {
-        k: values[k]
-        for k, p in parameters.items()
-        if p.default is inspect.Parameter.empty and k != "spec_dir"
-    }
-    if "offline" in parameters:
-        kwargs["offline"] = True
+    kwargs = _pass_arguments(spec, name, gene="IGF1")
     with pytest.raises(SpeciesMismatch) as refused:
-        function(spec_dir=spec, **kwargs)
+        function(**kwargs)
     assert "species 9615" in str(refused.value)
     assert "cannot use" in str(refused.value)
     assert PASS_SPECIES[name].command in str(refused.value)
@@ -1194,6 +1211,29 @@ class _ScoredDog:
         assert self.catalog.requests == [] and self.mirrored == []
         # Ensembl's species-free release probe, or a path naming the dog; never a human endpoint.
         assert all(path == "/info/data" or f"/{_DOG}" in path for path in self.ensembl), self.ensembl
+
+
+def test_direct_catalog_pass_refuses_before_asking_either_host(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dog = _ScoredDog(tmp_path, monkeypatch, authored=True)
+    before = _files(dog.spec)
+    with pytest.raises(SpeciesMismatch) as refused:
+        catalog_terms.prepare_catalog_terms(
+            dog.spec,
+            spec_genome_build(dog.spec),
+            offline=False,
+            rederive=True,
+            strict=False,
+            client=dog.catalog.client,
+            mirror=dog.mirror(),
+            error=EnrichmentError,
+        )
+    dog.assert_no_human_source()
+    assert refused.value.declined == pass_species.SpeciesDecline(
+        pass_name=catalog_terms.prepare_catalog_terms.__name__, source="PGS Catalog", species=9615
+    )
+    assert _files(dog.spec) == before
 
 
 @pytest.mark.parametrize("write", [True, False])
@@ -1465,30 +1505,10 @@ def test_every_human_only_pass_reaches_the_unstated_species_warning(
     spec = _spec(tmp_path, species=None)
     (spec / "variants.csv").write_text("broken\ninvalid\n")
     function = _called_passes()[name]
-    parameters = inspect.signature(function).parameters
-    values: dict[str, object] = {
-        "gene": "IGF1",
-        "genes": ["IGF1"],
-        "snapshot": spec,
-        "reference": None,
-        "variants": [],
-        "resolution_rows": [],
-        "file": spec / "variants.csv",
-        "model": "IGF1",
-        "source": "paper",
-        "declared_use": "unstated",
-        "studies": ["GCST90448601"],
-    }
-    kwargs = {
-        k: values[k]
-        for k, p in parameters.items()
-        if p.default is inspect.Parameter.empty and k != "spec_dir"
-    }
-    if "offline" in parameters:
-        kwargs["offline"] = True
+    kwargs = _pass_arguments(spec, name, gene="IGF1")
     with caplog.at_level("WARNING"):
         try:
-            function(spec_dir=spec, **kwargs)
+            function(**kwargs)
         except SpeciesMismatch:
             raise
         except Exception:
