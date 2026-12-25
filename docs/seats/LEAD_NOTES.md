@@ -1,11 +1,11 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 17:30 UTC; previously 16:00 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-25 ~16:00 UTC: unattended (the person away since ~05:00 UTC).**
+**State at 2026-12-25 ~14:57 UTC: unattended (the person away since ~05:00 UTC).**
 
 1. **0.14.1: published and closed**: release-runs molecule jdcrel-mol-z1d closed (CI run 51794862957 green on c4345623).
 2. **0.15** (origin/0.15 c4f32cd1): RM687, RM688 (+ its open case 099b74a7, roster count b1636590), and wave 1's RM675
@@ -17,7 +17,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
    `land-build.sh WT .worktrees/015 MSGFILE PATHS...` (the 0.15 landing worktree, locked) and push 0.15. When wave 1 is
    in: the D40 batch (the test files that failed before) then one full suite on 0.15's tip, then wave 2.
    Asked the pm (655018582, `wait:`) about a lone `chrom` contradicting the contig; default: refuse under its own code
-   `sv_extent_chrom_contradicts_variant`, in wave 4. All 25 entries carry a decision (checked 15:45).
+   `sv_extent_chrom_contradicts_variant`, in wave 4. All 25 entries carry a decision (checked ~14:35).
    Waves: 2 = RM682, RM689, RM691, RM696, RM703, RM709; 3 = RM692, RM693, RM697, RM701, RM702, RM707; 4 = RM695,
    RM698, RM700, RM704, RM705, RM706, RM710 (+ the lone-chrom case). Briefs: the item entry (scratchpad `items/item-rmN.md`,
    extracted from origin/0.15's ROADMAP) + `items/lead-tail.md` (files allowed, call sites included since RM686),
@@ -40,7 +40,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
    went out before the claims check (0.14.0). (`codex-build.sh run` now refuses an OUT inside the clone, 9ecf56ae.)
 6. **Power cuts** (sysadmin 655012377): october shuts down Mon 2026-12-28 and Tue 2026-12-29, 07:50 to ~12:00 CET; no
    long run across those windows.
-7. **Disk:** root 97 GB free at 15:40; a build worktree is ~570 MB, its prepare ~4.5 min.
+7. **Disk:** root 97 GB free at ~14:30; a build worktree is ~570 MB, its prepare ~4.5 min.
 
 **The person's corrections today:** test thread pools at physical cores / workers / 2 (root conftest, d2e852ab);
 a flaky batch before each full suite of a minor (D40). **Grants added today, as handed by the seat-builder:** the two
