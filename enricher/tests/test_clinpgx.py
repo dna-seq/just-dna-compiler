@@ -32,6 +32,7 @@ from just_dna_enricher.clinpgx import (
     VALID_CLINPGX_WITHHELD_CODES,
     ClinPgxEnrichmentError,
     WithheldLevel,
+    _normalize_genotype,
     enrich_clinpgx,
     load_snapshot,
 )
@@ -359,6 +360,33 @@ def test_genotype_spelling_is_normalized_across_the_two_conventions(snapshot: Pa
         declared_use="non_commercial",
     )
     assert result.conflicts == [] and result.unmatched == []
+
+
+@pytest.mark.parametrize(
+    ("published", "authored", "key"),
+    [
+        ("CT", "C/T", "C/T"),
+        ("tc", "T|c", "C/T"),
+        ("CTT/CTT", "ctt/CTT", "CTT/CTT"),
+        ("CTT/AGG", "ctt|AGG", "AGG/CTT"),
+        ("CTT|AGG", "agg/CTT", "AGG/CTT"),
+        ("A", "a", "A"),
+    ],
+)
+def test_direct_genotype_key(published: str, authored: str, key: str) -> None:
+    assert _normalize_genotype(published, clinpgx=True) == key
+    assert _normalize_genotype(authored, clinpgx=False) == key
+
+
+def test_only_clinpgx_concatenates_two_bases(snapshot: Path, tmp_path: Path) -> None:
+    """An authored CT names one allele. Only the phased pair can contradict the level for CT."""
+    _, stale = _stale(_faithful_rows())
+    calls = [{**stale, "genotype": call} for call in ("t|C", "CT")]
+    result = enrich_clinpgx(
+        _spec(tmp_path, _csv(calls)), snapshot=snapshot, declared_use="non_commercial", offline=True
+    )
+    assert [c.genotype for c in result.conflicts] == ["t|C"]
+    assert result.unmatched == [f"{stale['rsid']} + {stale['drug']}"]
 
 
 def test_the_pinned_licence_hash_reaches_the_source_row(snapshot: Path, tmp_path: Path) -> None:

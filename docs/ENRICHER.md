@@ -7885,6 +7885,11 @@ three draft a *panel*: ClinVar's snapshot is 4.4 M records and CIViC's is a canc
 unfiltered draft from either is not a panel but the source. This one's snapshot **is** the increment,
 so `--gene` filters where it exists and is not required; the other three still refuse an empty one.
 
+**Reading the indel warning.** When a rated miss is an indel, `mitomap miss` reports how many
+of the rated misses are indels. The join left-aligns indels on both sides against rCRS before
+comparing them. A miss alone cannot tell you whether the ClinVar snapshot lacks the event or
+represents it differently. For example, left-alignment cannot combine several records into one event.
+
 **What it writes.** Identity as MITOMAP publishes it (`chrom=MT`, `start`, `ref`, `alts`), the `gene`
 where `locus` names exactly one, the disease string verbatim as `phenotype`, and `clin_sig` from the
 bracketed ClinGen mtDNA VCEP rating through the one shared normalizer. Where `STATE_BY_CLIN_SIG`
@@ -7915,7 +7920,7 @@ per row** carrying the alleles and the flags MITOMAP did publish. A MITOMAP-draf
 compile until a human writes those cells; that is the cost of the adoption rather than a defect in it.
 
 **Four more things the draft says out loud.** A drafted row keying on an indel is named. Since RM273
-the lane compares events, so such a row is absent from ClinVar under any spelling; an increment built
+the lane compares events, so no ClinVar spelling left-aligns to the same key. An increment built
 before that compared spellings, and on the real lane five of the six rated misses were ClinVar's own
 calls at another anchor, so the note tells an author holding an older build to rebuild it. A row whose `allele` *name*
 states a variable number of copies while the allele columns state one definite pair is named too: the
@@ -8211,6 +8216,16 @@ three of the reference example's correctly-authored levels as stale. The lookup 
 `annotation_id` → `(rsid, drug, genotype, category)` → the bare triple, and when the bare triple
 matches several annotations at *different* levels the row is reported as **unchecked** rather than
 compared against an arbitrary one.
+
+**Direct matches compare whole alleles (0.14.2, RM712).** At all three lookups the check ignores
+case, phase and the order of the two alleles. It preserves the bases in each allele, so `CTC/TTT`
+cannot match `CTT/CTT`. ClinPGx's `CT` matches authored `C/T` or `T|C`. An authored `CT` names
+one allele. A single base can match on its own. A longer pair needs an explicit separator in
+the snapshot. The check has no resolved alleles from which to infer a split, so it leaves a
+longer unseparated spelling out of the genotype lookup. The citation still exists. If no lookup
+or cited deletion fallback answers, the existing cited or uncited warning counts the miss.
+This also affects `CCCCCCC` at MT-RNR1 `rs1556422499`. The drafter accepts it as one allele,
+but the direct check cannot establish that from the genotype cell alone.
 
 Severity follows the **mode ladder**, unlike the allele-function check beside it. An evidence level
 is ClinPGx's own metadata about its own annotation, so a difference means the module is stale — not

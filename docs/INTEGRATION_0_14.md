@@ -169,7 +169,6 @@ A program that branches on one of these meets a value it did not know. No manife
 | `alphagenome_check.THRESHOLD_SIDES` | `straddles` | new set |
 | `alphagenome_check.THRESHOLD_TIERS` | `snapshot` | new set |
 | `alphagenome_check.THRESHOLD_TIERS` | `atlas` | new set |
-
 | `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `ebi_rest` | new set |
 | `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `just_prs_mirror` | new set |
 | `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM552) | `pgs_file` | new set |
@@ -177,7 +176,6 @@ A program that branches on one of these meets a value it did not know. No manife
 | `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `stored_table` | new set |
 | `CACHE_LANES`, `lane_status` (RM551) | `pgs` | No local score lane. An empty lane counts as unavailable in `cache prepare` because only a binding can populate it. |
 | `CACHE_LANES`, `lane_status` (RM607) | `gwas_catalog` | No GWAS Catalog lane. The lane is published (`just-dna-seq/gwas_catalog`, release `gwas_catalog_2026-11-19`), so `cache pull --only gwas_catalog` fetches it. |
-
 | `gtex_eqtl.GTEX_EQTL_STATES` on `GtexEqtlAnswer.state` (RM555) | `significant` | new set |
 | `gtex_eqtl.GTEX_EQTL_STATES` on `GtexEqtlAnswer.state` (RM555) | `tested_null` | new set |
 | `gtex_eqtl.GTEX_EQTL_STATES` on `GtexEqtlAnswer.state` (RM555) | `untested` | new set |
@@ -215,31 +213,25 @@ A program that branches on one of these meets a value it did not know. No manife
 | `manifest.module_species`, `SpeciesResult.species`, `SpeciesResult.source`, `VALID_SPECIES_SOURCES` | format | The stated taxon, the legacy human default, the assembly's taxon or an unknown answer, with its source. |
 | `manifest.species_from_fields(*, species, genome_build, compiler_version)` (RM679) | format | The same answer as `module_species` from the three values a registry card holds. `module_species` calls it. |
 | `restamp_for_build(variants, genome_build, *, species=None)` (RM679) | compiler | Pass the stated taxon so a non-human module's `non_grch38_variant_keys` omits the gnomAD/ClinVar advice. `load_spec_variants` passes it. |
-
 | `Compilation.diplotype_ambiguities`, `manifest.DiplotypeAmbiguities`, `manifest.DiplotypeAmbiguityGroup`, `manifest.VALID_DIPLOTYPE_AMBIGUITY_KINDS` (RM266) | format | Per normalized gene, every group of diplotype pairs whose rows disagree and that an unphased genotype cannot separate, by `kind` (`phase`, `identical`, `open`), listed whole; `open_complete` says whether the `open` groups are. Withhold a call between the pairs of any group. Absent without `diplotypes.csv`. |
 | `table_checks.OPEN_PAIR_LIMIT`, `table_checks.OPEN_POSITIONS_PHRASE` (RM266) | compiler | The 5,000-pair limit on one gene's `open` groups, and the phrase the `open` sentence of `diplotype_phase_ambiguous` carries. |
 | `Compilation.diplotype_pairs`, `manifest.DiplotypeCounts` (RM594) | format | Per normalized gene, `total` distinct pairs and the subset `placeable` from the artifact alone. A caller reading REF from a VCF can place more. Absent without `diplotypes.csv`. |
 | `VerificationRecord.missing_ref_count` (RM592) | format | Located rows stating no reference base. All missing gives the count beside `nothing_to_check`. Older records and unrequested checks give `None`. |
 | `verification.ran(..., missing_ref_count=...)`, `verification.skipped(..., missing_ref_count=...)` (RM592) | enricher | Pass the count from `RefCheck` only for `reference_allele`. |
-
 | `pgx.HaplotypeOpenPositionRow`, `pgx.ALLOWED_SEP` (RM669) | format | One position a haplotype leaves open, and the separator of its `allowed` bases. See the table above. |
 | `alleles.IUPAC_BASES` (RM669) | format | The plain bases each IUPAC code stands for. Its keys are `IUPAC_AMBIGUITY_CODES`. |
 | `table_checks.open_positions(rows)`, `table_checks.OpenSite` (`keys`, `allowed`, `ref`, `names(row)`), `table_checks.site_keys(row)`, `table_checks.open_position_conflict(opened, defining)`, `table_checks.HaplotypeKey` (RM669) | compiler | The one accessor for loaded open positions: `(gene, name)` → one `OpenSite` per position, its `keys` (`site_keys`: the rsID and the folded contig with `start`, each when stated) and its `allowed` bases as `keys.KeyAllele`. `OpenSite.names(row)` says whether a defining row names that position, by either half. The name is case-folded (`keys.key_text`). A row stating no gene sits under `None` and applies to that name in every gene; laying it over a gene's list is the caller's step. `open_position_conflict` is the compiler's refusal rule, which the CPIC drafter asks too. |
 | `cpic.recommendation_score(row, gene)` (RM642) | enricher | The requested gene's activity score as trimmed text, or `None` for a missing or blank entry. |
 | `ValidationResult.errors_summary`, `CompilationResult.errors_summary`, `ClosureResult.errors_summary` (RM378) | compiler | `errors` counted by code, summing to `len(errors)`, or empty for plain strings. Keys come from `VALID_ERROR_CODES`, or from `VALID_WARNING_CODES` for a warning `strict` raised to an error. Not in the manifest. |
 | `findings.CodedError`, `findings.CodedRefusal`, `findings.restate_error`, `findings.error_code`, `findings.classify_errors`, `vocab.VALID_ERROR_CODES`, `vocab.RETIRED_ERROR_CODES` (RM378) | format | A coded error sentence (a `str`), a `ValueError` carrying one, the restating route, the code of either kind of coded sentence, and the summary derivation. The table is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378). `pgs.scoring_digest` and `binning.validate_bins` now raise `CodedRefusal`, still a `ValueError`. |
-
 | `ExpressionError.result` (RM665) | enricher | When a plan or query lacks an Atlas client, read the interval, cost estimates and warnings from this `ExpressionResult`. `planned` stays false. Other errors leave `result` at `None`. |
-
 | `alphagenome_check.ThresholdSide` (RM658) | enricher | Frozen record of the positional `variant`, `side`, `tier`, snapshot `phred_lo` and `phred_hi`, and `phred` only for an Atlas answer. |
 | `VariantImpactResult.sides` | enricher | One entry per scored ALT in module and placement order, empty without a threshold. The command prints the same answers after the counts. |
 | `VariantImpactError.result` | enricher | Snapshot result on refinement cap refusal, otherwise `None`. |
 | `check_variant_impact(declared_use=…)` (RM668) | enricher | Declares the Atlas use for this run. Defaults to `"unstated"`. Only `"non_commercial"` permits refinement. |
 | `check_variant_impact(client_factory=…)` (RM668) | enricher | Called without arguments only for permitted online refinement within the cap when no `client` was supplied. Return a client or `None` for no client. Handle failures in the factory. A transport exception it raises propagates unchanged. |
 | `alphagenome check --use` (RM668) | enricher | CLI spelling of `declared_use`. Pass `--use non-commercial` if it describes your use. The check saves no declaration. |
-
 | `cpic_notation.draft_name_refusal(raw)` (RM625) | enricher | Why the name grammar withholds a spelling, or `None` if it passes. The drafter checks HLA nomenclature and collisions separately. |
-
 | `producers.TABLES_AWAITING_A_PRODUCER` (RM609) | enricher | Empty again since the pass landed: `gwas_summary_stats.csv` now has its producer, `gwas-summary-stats`. |
 | `gwas_sumstats.enrich_gwas_summary_stats(spec_dir, studies, …)`, `gwas_sumstats.SummaryStatsResult` (RM609) | enricher | The pass and what it reports: rows, the studies `read` (indexed or streamed) and `unread` with a reason, `found`, `unreadable`, `other_alleles`, `not_in_study`, `off_build`, `unplaced`, `withheld`, `p_value_underflows`, `bytes_read`. |
 | `gwas-summary-stats SPEC --study GCST… [--strict] [--offline] [--use] [--max-stream-mb]` (RM609) | enricher | The command (`gwas_summary_stats_`). `--offline` is a no-op; `--strict` refuses, writing nothing, when a study cannot be read. |
@@ -299,6 +291,13 @@ A program that branches on one of these meets a value it did not know. No manife
 | `gwas_catalog.read_rsid_contexts`, `read_association_links`, `read_trait_association_links`; `enrich_gwas(gwas_catalog_cache=…)` (RM608) | enricher | The drafter reads RM607's lane through these and nothing else: contexts by rsID, and every link row (bare-position links included) of each association an rsID links or that names an ontology id exactly. `gwas_catalog_cache` names the lane an offline pass reads, so `draft-gwas --lane` reaches it; online or beside an injected client it raises `GwasError`. |
 | `enrich_gwas(rsids=…)` (RM608) | enricher | Ask for exactly these rsIDs and read no authored table, so a module holding stubs can be enriched. Each rsID is its own `variant_key`; an empty list asks for nothing; a value that is not an rsID raises `GwasError`. Omitted, the pass reads the module as before. |
 | `DRAFT_PROVIDERS["gwas_catalog"]` (RM608) | enricher | A `variants.csv` provider matched on `rsid` alone. A registry walk over `variants.csv` providers now meets one that never states `state`. |
+| `DEFAULT_SUPPLEMENT_MAX_BYTES`, `enrich_literature(supplement_max_bytes=…)`, `--supplement-max-bytes` | enricher | RM496. Per-article limit on downloads and uncompressed files, 100 MB by default. |
+| `EuropePmcClient.download_supplement` | enricher | RM496. Read a bounded Europe PMC archive or listed preprint file. |
+| `LiteratureResult.unread_supplements` | enricher | RM496. Unread files grouped by citation and reason. |
+| `enrich_literature(rederive=True)`, `literature --rederive` | enricher | RM496. Repeat pinned quote searches. |
+| `draft_pharm_variants(ensembl_cache=…)`, `draft-clinpgx --ensembl-cache PATH` (RM533) | enricher | Select a local GRCh38 Ensembl directory or `.duckdb` for deletion spellings. Omit it to use the usual cache lookup. |
+| `draft_pharm_variants(clinvar_cache=…)`, `draft-clinpgx --clinvar-cache PATH` (RM533) | enricher | Select a local ClinVar snapshot for mirrored deletions. Omit it to use the usual cache lookup. |
+| `draft_pharm_variants(clinvar_gkm_cache=…)`, `draft-clinpgx --clinvar-gkm-cache PATH` (RM533) | enricher | Select a local ClinVar-GKM indel snapshot for mirrored deletions. Omit it to use the usual cache lookup. |
 
 ### Behaviour changes since the first 0.14 build
 
@@ -410,15 +409,6 @@ For consumers matching warning text, each line now gives nonzero counts followed
 | “name alleles that are neither star strings nor HGVS names … (legacy or alias names)” | Pairs of writable names are drafted. An alias list gives `skipped — a comma separates aliases, and writing & would claim an HGVS compound`. |
 | “carry copy-number notation and were skipped — CPIC writes `x≥3`” | `skipped — copy-number notation (≥) has no defining nucleotide event` |
 | “name one allele rather than a pair … haploid gene” | `skipped — one call, not a pair for diplotypes.csv` |
-
-| `DEFAULT_SUPPLEMENT_MAX_BYTES`, `enrich_literature(supplement_max_bytes=…)`, `--supplement-max-bytes` | enricher | RM496. Per-article limit on downloads and uncompressed files, 100 MB by default. |
-| `EuropePmcClient.download_supplement` | enricher | RM496. Read a bounded Europe PMC archive or listed preprint file. |
-| `LiteratureResult.unread_supplements` | enricher | RM496. Unread files grouped by citation and reason. |
-| `enrich_literature(rederive=True)`, `literature --rederive` | enricher | RM496. Repeat pinned quote searches. |
-
-| `draft_pharm_variants(ensembl_cache=…)`, `draft-clinpgx --ensembl-cache PATH` (RM533) | enricher | Select a local GRCh38 Ensembl directory or `.duckdb` for deletion spellings. Omit it to use the usual cache lookup. |
-| `draft_pharm_variants(clinvar_cache=…)`, `draft-clinpgx --clinvar-cache PATH` (RM533) | enricher | Select a local ClinVar snapshot for mirrored deletions. Omit it to use the usual cache lookup. |
-| `draft_pharm_variants(clinvar_gkm_cache=…)`, `draft-clinpgx --clinvar-gkm-cache PATH` (RM533) | enricher | Select a local ClinVar-GKM indel snapshot for mirrored deletions. Omit it to use the usual cache lookup. |
 
 ### Re-drafting a ClinPGx module (RM533)
 

@@ -383,7 +383,8 @@ def _event_join_sentence(release: SnapshotRelease) -> str:
     if version >= _EVENT_JOIN_SINCE:
         return (
             f"{built} by {release.builder_version}, which compares events (both sides left-aligned "
-            f"against rCRS), so these are absent from ClinVar under any spelling."
+            f"against rCRS), so no ClinVar record left-aligns to these events: each is absent from the snapshot "
+            f"or spelled in a way left-alignment cannot reconcile (several records for one event, say)."
         )
     return (
         f"{built} by {release.builder_version}, before 0.7.3, so it compared spellings: five of the real "

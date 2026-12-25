@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 21:22 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -13,23 +13,26 @@ also in `.worktrees/015/data/interim/flaky-batch-015.txt`). **The handoff there 
 2. **0.15** (origin/0.15 56243f7d, main merged in at 20:05 UTC): waves 1 to 4 whole; **wave 5 landed: RM719, RM285,
    RM718, RM714, RM713, RM715, RM716, RM711** (lead fixes in the landings: RM714's monthly `YYYY-MM` listing pattern,
    RM713's two residuals, RM711's `ClientAbsence` made public, RM715/RM719/RM711 INTEGRATION rows, RM285's five stale
-   texts; RM720 filed for its sixth). **Building (chain5, from 20:10 UTC): RM717 and RM721** (CPIC terms by table, on
+   texts; RM720 filed for its sixth). **RM717 landed (c9a592d7, 20:45 UTC; INTEGRATION's three split tables rejoined, 026b4f95; land-build now refuses a split table, c4fd29fa, which also fixed
+   ten in the published INTEGRATION_0_14; 0.15 gets it with the next merge of main). Building: RM721** (CPIC terms by table, on
    the desk default; desk #1325 due 2026-12-28; ETA 2026-12-27 sent to the pm, 655093085). mypy fixed 9661aeb5 (**a lead-built fix runs mypy too**).
    **INTEGRATION_0_15 coverage done** (56243f7d, 35 of 35); re-run `cut-release.py coverage 0.15.0` after RM717/RM721.
    Then a flaky batch (D40) and a full suite. **At the cut:** rebuild `mitomap`
    with the enricher stating 0.15.0, publish on the pm's standing yes (655082240: mitomap_2026-12-03+2026-11-03,
    5 files, only `builder_version`/`built_at` may differ from the 19:16 UTC build in lanes-1225); move **RM282, RM309,
    RM709** (canceled) to history. The cut waits on D24.
-   **ETAs (655045421):** 0.15's last item 2026-12-27; 0.14.2 (RM681, RM712, RM643, RM644, RM720) 2026-12-27, off main
-   once wave 5's memory is free.
+   **ETAs (655045421):** 0.15's last item 2026-12-27; 0.14.2 (RM681, RM712, RM643, RM644, RM720) 2026-12-27.
+   **0.14.2: RM720 landed on main (d067a86b, its draft-note residual built in the landing). Building: RM712, RM643
+   (from 20:22 UTC), RM681, RM644 (from 21:20 UTC)** (`.worktrees/0142-rmN` off origin/main, scratchpad
+   `launch142.sh N...`, items142/, out142/rmN; launch log launch142.log). The pm (655093605): INTEGRATION_0_15 due when RM717 and RM721 merged.
    Landing: read the report and diff against the entry, targeted tests + guards at nice 18 `-n 4`
    (`/tmp/claude-1000/s/751087056363/scratchpad/after-land.sh LOG TESTS...` runs guards+tests on 015), then
    `land-build.sh WT .worktrees/015 MSGFILE PATHS...` (new files `git add -N`), push 0.15. A keep-both merge can split a
    table with a blank line: read INTEGRATION's tables after each landing. Prepare one at a time (git's config lock).
 3. **Lane rebuilds, D41**: **published 2026-12-25** on the pm's yes (655042987): civic_01-Dec-2026, clinvar_gkm_2026-12-20,
    strchive_v2.31.0, and **clinvar_2026-12-21 at ~18:40 UTC** (citations rebuilt from the weekly VCV XML 2026-12-20,
-   unanswered 1,094; 27 files; hub release.json checked; figures to the pm, 655068081). **mitomap_miss** goes to the pm
-   the same way **only after RM285 lands** (the pm, 655055625: one upload, not two). **`setsid` forks: `$!` is not the
+   unanswered 1,094; 27 files; hub release.json checked; figures to the pm, 655068081). **mitomap_miss is unpublished**
+   (the pm, 655082240: nothing to sign), so D41 does not cover its first upload: the person's, never this seat's. **`setsid` forks: `$!` is not the
    run's pid; write `$$` from inside `sh -c`.**
 4. **Kit pin v0.8.7** (moved 2026-12-25 ~20:30 UTC; vendored triage tools unchanged; the session's reload comes when idle).
 5. **Tooling to file:** (`file-item.py`'s reservation in the main checkout's RM_TOC is kit
@@ -94,6 +97,7 @@ PyPI's JSON; announce; merge main into the minor. 0.12.3 took about 1 h 40 from 
 - Done 2026-12-16 (#831, #845, #705): `.claude/file-item.py` (files an `RMn` whole), `codex-build.sh accept` detached with `accept-wait` and `probe`,
   `.claude/compare-builds.py` (what a change moves in every example's manifest and parquets).
 - #489 and #629 withdrawn 2026-12-19 as habits (D327 hand run), below. #711 is theirs.
+- **Habit (2026-12-25):** never read the load average (`uptime`): the forge gate refuses it (D255), the desktop alone holds 34; pace by `free -g` and swap.
 - **Habit (2026-12-25):** a lead-built fix runs the preamble's guard tests too (the roster count went red after 099b74a7).
 - **Habit (2026-12-25):** before a merge commit in the shared checkout, compare `git diff --cached --name-only` with the
   merged branch's file list: a merge commit takes the whole index (e3c083e9 carried correspondence's staged notes, 655004057).
