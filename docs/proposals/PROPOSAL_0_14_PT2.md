@@ -370,6 +370,10 @@ Three choices of the build are accepted:
 - `CIPOS` and `CIEND` never widen an insertion's length.
 - Two extent rows describing one variant row's allele, one by rsID and one by position, are refused.
 
+**Names.** The warning code `sv_extent_describes_nothing` stays: it names the finding. `sv_call_matches` (one call) stays, and
+`sv_calls_match` becomes **`sv_any_call_matches`**. One letter apart, the two were easy to swap, and the new name says how several
+calls combine.
+
 The thresholds for duplications and inversions, and those for insertions, stay as they are, and stay marked as not measured.
 
 **Tests for the two changes:** one covering call at overlaps of 0.4, 0.6 and 0.75 under each value of `contained_counts`;
