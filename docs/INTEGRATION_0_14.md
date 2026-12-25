@@ -1,6 +1,6 @@
 # Integrating 0.14 — what changed against the 0.13 surfaces
 
-**Published** to PyPI on 2026-12-25: all three packages published as 0.14.0, tag `v0.14.0` on 55c22f85. The first patch was published as 0.14.1 on 2026-12-25 (tag `v0.14.1` on e3c083e9) and is at the end of § 1, followed by 0.14.2, the second patch, published on 2026-12-26 (tag `v0.14.2` on 00ebe0a9).
+**Published** to PyPI on 2026-12-25: all three packages published as 0.14.0, tag `v0.14.0` on 55c22f85. The first patch was published as 0.14.1 on 2026-12-25 (tag `v0.14.1` on e3c083e9) and is at the end of § 1, followed by 0.14.2, the second patch, published on 2026-12-25 (tag `v0.14.2` on 00ebe0a9).
 **Complete for the release** (the 0.14.0 cut, 2026-12-25). It was opened with the `0.14` branch
 (2026-12-23), which was cut from `0.13` before 0.13's own cut and took 0.13 in as it moved (DECISIONS D28), and grew as
 each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was the early page
@@ -482,7 +482,7 @@ was added there after 0.14.0 was published and is not fixed by this patch.
 
 ### 0.14.2, the second patch (2026-12-25)
 
-Cut on 2026-12-25 on `main`, published to PyPI on 2026-12-26, tag `v0.14.2`.
+Cut on 2026-12-25 on `main`, published to PyPI on 2026-12-25, tag `v0.14.2`.
 
 All three packages move to 0.14.2. Format moves only because its release record gained this release's entry. No
 closed member is new and no public name is added, so no reader breaks. What a consumer may see:
