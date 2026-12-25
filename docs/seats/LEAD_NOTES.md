@@ -35,6 +35,13 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   flaky batch, full run 5 on the final code (run 4 proves the pre-fix tip), the GWAS upload under the new name, cut.
   Compiler report landed (654912982): C1 a B2 on real dogfood (a filled GRCh38 alt contig now refused; the narrow
   repair is building speculatively in `build/014-c1contig`, the pm's ruling owed), C2/C3 0.15 (C2 asked: before the cut?).
+  **0.14 GREEN at 9916efc4** (full run 5 over 4b604237: one red, pass_species' logger, fixed; static + docs green on
+  9916efc4); correspondence and pm told (654934390). **The cut is being prepared** in `.worktrees/cut-0.14.0` (branch
+  `cut/0.14.0`, locked) by an Opus agent: prep, sweep vs published 0.13.1, records, INTEGRATION finished, close with the
+  shipped list (pm to confirm), docs pass, CHANGELOG heading. Then the lead: acceptance on the cut, gates line, the pm and
+  correspondence hold pushes, merge into main, dists, lane gates (**blocked: the gwas_catalog lane has a repository and
+  nothing published, which step 9 says blocks the cut; its upload awaits kit rule 56's widening or the person's allow**),
+  CI, publish (D32), after-publish. Finished worktrees unlocked (12; ~7.5 GB, root disk at 97%).
   **All five review fixes merged into 0.14, plus main: tip 4b604237 (pushed).** F1+rename, F2, C1 (+C2 § 4, the helper
   made private), S1 (require_species' signature unchanged), the § 4 lines for RM695/699/703/704. The batch of earlier
   failures plus the fixes' tests runs on it (`scratchpad/flaky-batch3.log`); green → full run 5, then the sweep, CI, the
