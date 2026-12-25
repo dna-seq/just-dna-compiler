@@ -59,8 +59,8 @@ def _fully_resolved_reason(result: EnrichmentResult) -> str:
     rather than the spec. A run the species gate allowed prints the flag bare, as before.
 
     A declined run keeps only the rows already recorded, so with none every position present came from
-    the author. The result carries no subject count, so the words make no claim that a position exists:
-    "no subject lacked one" is as true of a module with no subjects as of one whose author stated all.
+    the author. A recorded row may outlive its subject, so check for zero subjects first (RM686).
+    Without a count, keep "no subject lacked one" because it makes no claim that a position exists.
     """
     if result.declined is None or _species_asked(result):
         # Asked in place of the human links (RM683): the species line above says so, and whatever the flag
@@ -69,6 +69,8 @@ def _fully_resolved_reason(result: EnrichmentResult) -> str:
     species = result.declined.species
     if not result.fully_resolved:
         return f" (left unresolved: sources declined for species {species})"
+    if result.subjects == 0:
+        return f" (nothing needed resolving: no subjects; sources declined for species {species})"
     if result.rows:
         return (
             " (nothing needed resolving: no subject lacked an authored or recorded position; "

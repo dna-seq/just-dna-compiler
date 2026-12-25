@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM686: `enrich` says when a declined run had no subjects (a minor, for 0.15)
+
+After a species decline, the `fully_resolved: True` line now says `no subjects` when there were none.
+It used to read the same as a run where the author had supplied every position. The new optional
+`EnrichmentResult.subjects` counts distinct variant keys on every run, including those already placed.
+The flag itself is unchanged.
+
 ## 2026-12-24 — RM688: when a sample's structural call is a row's allele, and how exact a paper's extent was (a minor, for 0.15)
 
 Built on a branch off 0.14 and placed in 0.15 by D39. A new optional table, `sv_extents.csv`, keyed by variant and
