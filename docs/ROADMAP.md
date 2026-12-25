@@ -47,12 +47,10 @@ deferral is filed against the release that will decide it:
 Code comments citing "ROADMAP item N" / "ROADMAP 0.3 item 5b" are historical breadcrumbs — follow them
 to [CHANGELOG.md](CHANGELOG.md) / [COMPILER.md](COMPILER.md).
 
-**Status:** **0.9.0 is cut, and not yet tagged or published** — all three packages at `0.9.0`, cut on
-2026-11-19 from the `0.9` branch; publishing is the maintainer's, and the tag `v0.9.0` follows the publish. What a
-consumer checks and changes is [INTEGRATION_0_9.md](history/INTEGRATION_0_9.md), and the cut's own entry is in
-[CHANGELOG.md](CHANGELOG.md). The previous cut was **`v0.8.10`** (2026-11-19, all three packages at `0.8.10`),
-the last of ten patches on the 0.8 line, which is published and tagged before 0.9.0 is; PyPI's latest at the
-0.9.0 cut was 0.8.9.
+**Status:** **0.14.1 is the latest release**: all three packages at `0.14.1`, published and tagged on 2026-12-25, hours
+after 0.14.0. `0.15`, a fix minor, is open on its own branch ([ROADMAP_0_15.md](ROADMAP_0_15.md)). What a consumer
+checks and changes is [INTEGRATION_0_14.md](INTEGRATION_0_14.md); every cut since the ones below has its entry in
+[CHANGELOG.md](CHANGELOG.md).
 
 **0.8.0 was cut, tagged and published** — all three packages at `0.8.0`, on 2026-11-05. The
 tag is `v0.8.0` at `e97339a3`, and PyPI has the three releases as of 19:56 UTC that day; what a
@@ -2256,7 +2254,7 @@ five overrides; it drops its replay once this ships.
 
 ## RM681 — no reference example carries a bound model with overrides or a `score_references` table, and no compiled module is published as test data
 
-**Severity** low · **Status** open — **a patch, decided: 0.14.1 if built by then, else the patch after it, candidate 2** (sized by the pm 2026-12-24: the two examples, no release asset; a consumer compiles them from the tag, as just-prs already does with two others, and an archive would put one more artifact to build and verify on every cut; S265, just-prs's lead, 2026-12-24, at v0.13.1) · **Owner** docs and reference examples, the release step · *related* RM542, `@probe-becomes-example`
+**Severity** low · **Status** open — **a patch, decided: 0.14.2, candidate 2** (sized by the pm 2026-12-24: the two examples, no release asset; a consumer compiles them from the tag, as just-prs already does with two others, and an archive would put one more artifact to build and verify on every cut; S265, just-prs's lead, 2026-12-24, at v0.13.1) · **Owner** docs and reference examples, the release step · *related* RM542, `@probe-becomes-example`
 
 **What was asked.** just-prs's module reader needs real compiled modules in its tests: hirisplex and metaprs_cad, a
 bound model whose overrides make it differ from the Catalog (`catalog_identical` false), and one carrying
@@ -3050,9 +3048,9 @@ GRCh38, so it is not an instance. Not a regression: 0.13 gave every module human
 
 **What 0.14 does about it.** The pm took repair (a) for 0.14: each gated pass warns once, naming the assembly's taxon,
 the source, and the species line to add, with a § 4 known issue. RM667's refusal of a warning where the species is
-**stated** stays. What is left is whether the pass should refuse.
+**stated** stays. Whether the pass should refuse was left to this item, and is decided below: it refuses.
 
-**Why this is a question, not a fix.** Repair (b) changes D31's reading of a spec, and the record points both ways:
+**Why it needed a decision.** Repair (b) changes D31's reading of a spec, and the record points both ways:
 
 - D31 rejected "the field alone" because a dog module "would be given human gene scores", which is what happens here.
 - D31 also says "All pre 0.14 modules are considered homo-sapiens w/o exception", and rejected refusing a spec that

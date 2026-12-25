@@ -1,6 +1,7 @@
 # 0.14, part 2: the seven features not yet built
 
-**Status: live, opened 2026-12-24 by the pm.** The person: "make a proposal for all unbuilt features into 0.14". So all seven
+**Status: concluded 2026-12-25, at the 0.14.0 cut; opened 2026-12-24 by the pm.** §§ 1 to 7 shipped in 0.14.0. § 9 is
+RM688's design, which 0.15 builds, and it stays in force until that lands in a release. The person: "make a proposal for all unbuilt features into 0.14". So all seven
 stay in 0.14 ([desk #999](https://github.com/fogbank-isles/desk/issues/999)). Each section says what a user gets, the shape, the three answers, the tests and
 what is refused. It wins over [PROPOSAL_0_14](PROPOSAL_0_14.md) § 10 and over an item's entry where they differ. The facts
 marked *measured* were run on 2026-12-24.

@@ -1,6 +1,7 @@
 # 0.14: ordered and counted rules on `meta.csv`, and the minor's build plan
 
-**Status: live, opened 2026-12-22 by the pm.** Carries RM587 (Hart 2013's rule tree) and the "any two" half of RM28.
+**Status: concluded 2026-12-25, at the 0.14.0 cut; opened 2026-12-22 by the pm.** What shipped is in
+[ROADMAP_HISTORY](../ROADMAP_HISTORY.md). Carries RM587 (Hart 2013's rule tree) and the "any two" half of RM28.
 The shape is decided ([D26](../DECISIONS.md)); §7 holds what is still the person's. It is built on the 0.14 branch,
 opened from 0.13's on 2026-12-23 ([D28](../DECISIONS.md)). §10 is the whole minor's build plan. The trial behind it is [RM587_HART_2013](../probes/RM587_HART_2013.md), extended in §5.
 

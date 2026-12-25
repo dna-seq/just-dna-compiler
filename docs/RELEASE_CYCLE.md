@@ -73,7 +73,7 @@ worth doing.
 
 **A commit on `main` is patch scope only.** Anything that sizes as a minor under Principle 3 (a new
 field, table, public function, method or CLI surface) never lands on `main`, not even uncut: it goes on
-the open minor branch (named for the minor, as `0.8` and `0.9` were; normally none is open between a cut and the next minor; `0.14` is open, opened on 2026-12-23 beside 0.13 before its cut, DECISIONS D28), or it is filed and waits for one. Everything on `main` must be
+the open minor branch (named for the minor, as `0.8` and `0.9` were; normally none is open between a cut and the next minor; `0.15` is open, opened on 2026-12-25 at the 0.14.0 publish), or it is filed and waits for one. Everything on `main` must be
 cuttable as a patch at any moment, because the next patch is cut from whatever `main` holds.
 
 This was implicit until 2026-09-25 and broke the day before: the triage seat committed RM256, RM257,
@@ -207,7 +207,7 @@ reported, never asked about, and they never freeze scope.
    step 6, brought up to what the cut carries, so the correspondence seat can name the changes since the preview),
    the branch merged into `main`, the dists built and
    checked, and the cache-lane gates green (§ Patches; a lane with a repository and nothing published in
-   it blocks the cut). Publishing an even minor to PyPI stays the maintainer's (0.14's is given to the lead, DECISIONS D32), an odd minor's is the lead's (D3); step 10 follows the publish.
+   it blocks the cut). Publishing an even minor to PyPI stays the maintainer's (0.14's alone was given to the lead, DECISIONS D32), an odd minor's, 0.15's next, is the lead's (D3); step 10 follows the publish.
    Write the enricher's `DERIVATION_RECORDS` entry for this release.
    **An odd (fix) minor cuts only once the three consumers have integrated the latest even minor** (D24, § Tic/tac):
    just-dna-registry, just-module-creator and just-dna-lite, with each minor-sized defect they reported while integrating

@@ -33,8 +33,8 @@ edited as routine work (a sixth, `docs/seats/`, is live: the seats' primings and
   consumer thread, `ROADMAP_0_7.md`, `ROADMAP_0_8.md`, `ROADMAP_0_9.md`, `ROADMAP_0_10.md`, `ROADMAP_0_11.md`, `ROADMAP_0_12.md`, `ROADMAP_0_13.md` and `ROADMAP_0_14.md`, and the superseded upgrade notes
   (`INTEGRATION_0_6.md`, `INTEGRATION_0_7.md`, `INTEGRATION_0_8.md`, `INTEGRATION_0_9.md`, `INTEGRATION_0_10.md`, `INTEGRATION_0_11.md`, `INTEGRATION_0_12.md`, `INTEGRATION_0_13.md`). **Count the halves from `ls`, never from a sentence here** —
   each has been split more than once, at the release boundary of the day.
-- **`docs/proposals/`** — the `PROPOSAL_*` design threads, **eleven concluded; `PROPOSAL_0_14` and its
-  `PT2` still read live, though 0.14.0 shipped their items** (count from `ls`). A live one wins over the
+- **`docs/proposals/`** — the `PROPOSAL_*` design threads, **all concluded; `PROPOSAL_0_14_PT2` § 9
+  (RM688) stays in force until 0.15 ships it** (count from `ls`). A live one wins over the
   roadmap files until its items land; a closed one is closed against reopening its own decisions, never
   against recording a new one taken inside the same release. **Read a proposal beside
   its items' ROADMAP_HISTORY entries, never alone** — entries there say things their own probe or
