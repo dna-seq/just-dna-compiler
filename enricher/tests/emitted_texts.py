@@ -292,6 +292,9 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "HGNC could not be asked. Gene status is unknown. (",
         "test_client_exception_contract.py",
     ),
+    Carried(
+        "cli.mitomap_commands", "Indels on both sides are left-aligned against rCRS", "test_mitomap_miss.py"
+    ),
     Carried("cli.pass_commands", "resolution unchanged. Unresolved subjects:", "test_pass_species.py"),
     Carried("cli.pass_commands", "unresolved: %s (", "test_pass_species.py"),
     Carried("cli.pass_commands", "left unresolved: sources declined for species ", "test_pass_species.py"),
