@@ -579,8 +579,8 @@ The preview was [PREVIEW_0_14.md](PREVIEW_0_14.md), sent on 2026-12-24 at 99eb40
   build, one error for a stated non-human species with no build, `spelling.SPECIES_NAMES`,
   `manifest.species_from_fields`, no human ancestry advice for another species); RM683 part 1, so `enrich` now places an
   animal module's rsIDs through Ensembl's own species, where the preview's § 2.8 said only the literature pass runs;
-  RM684's `fully_resolved` wording and RM685's declined run that asks no human source (§ 1); RM694, the open-positions
-  sentence scoped (§ 1). RM687 and RM688 are 0.15.
+  RM684's `fully_resolved` wording (§ 1); RM694, the open-positions sentence scoped (§ 1). RM687 and RM688 are 0.15.
+- **From RM684's build review:** RM685, a declined run asks no human source (§ 1).
 - **The species block's proof module**, `reference_examples/fgf5_dog_long_hair/`: the FGF5 variant the preview named, as
   a dog module that compiles under `--strict` and round-trips.
 - **The review round** (D39, one round, on 3553ff68): C1, a contig filled from `resolution.csv` is refused only when
@@ -588,7 +588,7 @@ The preview was [PREVIEW_0_14.md](PREVIEW_0_14.md), sent on 2026-12-24 at 99eb40
   contig table in § 1's RM666 behaviour change; S1, a human-only pass warns once on an animal build with no species
   (§ 4); F2, `GwasSummaryStatRow` lower-cases its rsID, refuses a value that is no rsID and refuses two equal alleles. The
   round's other classes are 0.15 items (RM695 to RM709); the ones a user can meet are in § 4.
-- **From `main`:** 0.13.1's patches (RM651, RM661, RM664, in [INTEGRATION_0_13](history/INTEGRATION_0_13.md) § 1) and RM676's
+- **From `main`:** 0.13.1's patches (listed in [INTEGRATION_0_13](history/INTEGRATION_0_13.md) § 1) and RM676's
   SCHEMAS paragraph on how a `jdf1` coefficient is spelled.
 
 <!-- no-integration: RM663: tests only, the phase rule's 17 probe cases in the format suite; no surface moves -->
