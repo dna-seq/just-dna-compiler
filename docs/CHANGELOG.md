@@ -322,6 +322,13 @@ warning `breed_on_human_module` in both modes; an unknown build with no species 
 manifest carrying that code, and a `studies.csv` stating `breed`.** Upgrade format first. Built on a branch off 0.14,
 placed in 0.15 by D39.
 
+## 2026-12-25 — RM720: `mitomap miss` explains rated indel misses after left-alignment (a patch, for 0.14.2)
+
+Since 0.7.3 the join has left-aligned indels from both MITOMAP and ClinVar against rCRS.
+The warning now explains that a missed indel may be absent from the ClinVar snapshot or
+spelled in a way that left-alignment cannot reconcile. `mitomap draft`'s note on such a lane said the same
+rows were absent "under any spelling"; it now says the same two readings. The join and its counts are unchanged.
+
 ## 2026-12-25 — `v0.14.1`: format, compiler, enricher 0.14.1 (a patch, on `main`)
 
 **Cut on 2026-12-25** on `cut/0.14.1` off `main`, merged at `e3c083e9`, **published** to PyPI on 2026-12-25 (the lead,

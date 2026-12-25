@@ -338,6 +338,8 @@ def test_a_lane_built_before_the_event_join_is_told_to_rebuild_on_its_own_builde
     assert "0.7.2" in old and "2026-09-27T00:27:01Z" in old and "Rebuild" in old
     live = _event_join_sentence(SnapshotRelease.model_validate(_LIVE_LANE))
     assert "0.10.0" in live and "Rebuild" not in live
+    # RM720's residual: an event join rules out a spelling difference left-alignment reconciles, not every one.
+    assert "under any spelling" not in live and "cannot reconcile" in live
     assert "predates" not in old + live, "the date test is gone"
 
 
@@ -346,7 +348,7 @@ def test_a_lane_naming_no_builder_is_said_to_be_unknown() -> None:
         text = _event_join_sentence(
             SnapshotRelease.model_validate({**_LIVE_LANE, "builder_version": version})
         )
-        assert "unknown" in text and "so these are absent from ClinVar" not in text, version
+        assert "unknown" in text and "no ClinVar record left-aligns" not in text, version
 
 
 @pytest.mark.parametrize(
