@@ -1,9 +1,10 @@
 # Integrating 0.14 — what changed against the 0.13 surfaces
 
-**Draft.** Opened with the `0.14` branch (2026-12-23), which was cut from `0.13` before 0.13's own cut and takes 0.13
-in as it moves (DECISIONS D28). It grows as each item merges, and is complete when the last planned item merges,
-before the first review round (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). It is written in the shape of
-[INTEGRATION_0_13.md](INTEGRATION_0_13.md), for the consumers named there.
+**Complete for the release** (the 0.14.0 cut, 2026-12-25), not yet published. It was opened with the `0.14` branch
+(2026-12-23), which was cut from `0.13` before 0.13's own cut and took 0.13 in as it moved (DECISIONS D28), and grew as
+each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was the early page
+[PREVIEW_0_14.md](PREVIEW_0_14.md) (D34), sent on 2026-12-24 while seven features were still unbuilt; § 5 names what
+changed since. It is written in the shape of [INTEGRATION_0_13.md](INTEGRATION_0_13.md), for the consumers named there.
 
 **What 0.14 is.** An even minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac), scoped in
 [ROADMAP_0_14.md](ROADMAP_0_14.md), with the build plan in
@@ -14,9 +15,8 @@ before the first review round (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6
 
 ### Old-reader breaks
 
-Every new closed member of `just-dna-format` against 0.13.0. Until 0.13.0 is tagged no test can measure this
-table, so each item that adds a member adds its row here as it merges; `schema/tests/test_old_reader_breaks.py`
-moves to this note and to the `v0.13.0` tag once 0.13 is cut.
+The table is checked against the closed vocabularies of 0.13.0 (the `v0.13.0` tag; 0.13.1 added none) by
+`schema/tests/test_old_reader_breaks.py`, so it lists every new closed member of `just-dna-format`.
 
 | Closed vocabulary and field binding | New member |
 | --- | --- |
@@ -308,6 +308,9 @@ A program that branches on one of these meets a value it did not know. No manife
 | `enrich` (RM574) | No longer takes `max_frequency_terms`. Pass it to `enrich_frequencies`. On `enrich-and-compile`, `--max-frequency-terms` requires `--frequencies`. The pass checks the newly committed rows and leaves enrichment intact on refusal. |
 | `enrich(download=False)`, `prepare_catalog_terms(download=False)` (RM551) | For bound scores this withholds only the Hub mirror. EBI can still supply scores and licences. Use `offline=True` to ask neither service. |
 | `gwas --offline`, `enrich_gwas(offline=True)` (RM607) | Was a no-op with a warning. Now reads the `gwas_catalog` lane and writes rows labelled with its release, or skips with `skipped_reason` when no lane can answer. Online runs are unchanged: they ask the live Catalog and never read the lane. |
+| `enrich` on a module stating a non-human species and binding a PGS score (RM685) | The PGS Catalog step now runs only after the species decision lets the run through, so a declined run asks neither the Catalog nor its Hub mirror and reads neither `pgs.csv` nor `catalog_score_terms.csv`. On an allowed run an invalid `resolution.csv` refuses before the Catalog is asked. No field, printed line or manifest change. |
+| `enrich`'s `fully_resolved` line and `compile`'s `(over N variant row(s))` line (RM684) | After a species decline the flag keeps its value and says what it rests on: `fully_resolved: True (nothing needed resolving: no subject lacked an authored position; sources declined for species 9615)`, or `fully_resolved: False (left unresolved: sources declined for species 9615)`. A run the species gate allowed prints the flag bare. `compile` appends `, every position authored, so nothing needed resolving` inside the parenthesis when no resolution table and no `--ensembl-cache` filled a position. A grep for `fully_resolved: True` or `(over N variant row(s)` still matches. |
+| The literature pass's supplement search on a preprint (RM671) | A preprint's PDF supplement is read from the address Europe PMC's file listing gives, when that is https on a Europe PMC host, where a request by name was refused with a 403 and the file left `could not fetch`. One supplement download, its retries included, stops at `EuropePmcClient.supplement_seconds` (300 s by default) and the file is reported unread as `time limit`. |
 
 ### Changed diagnostics for RM652 and RM666
 
@@ -488,7 +491,7 @@ contig no build names (a GRCh38 alt or patch locus in a `resolution.csv` written
 refused, as under 0.13.1; this check adds and drops no rows (the two dogfood modules affected compile
 to 0.13.1's `artifact.digest`).
 
-## Per-consumer check / change lists
+## 3. Per-consumer check / change lists for the supplement search (RM496)
 
 - **just-dna-registry and just-dna-lite**. Upgrade format before accepting `literature.csv`
   rows carrying `quote_source=supplement` (RM496). Use `LiteratureRow.quotes_checked()`
@@ -557,3 +560,37 @@ Metabolizer`). So a group of any kind (`phase`, `identical`, `open`) can join pa
 `direction` and `clin_sig` agree. Until
 this is fixed in 0.15, a consumer compares `phenotype`, `direction` and `clin_sig` across a group's pairs
 before withholding a call on it. The fault only withholds too often: it never produces a wrong call.
+
+## 5. What changed since the preview
+
+The preview was [PREVIEW_0_14.md](PREVIEW_0_14.md), sent on 2026-12-24 at 99eb40de with the install commits 20068926
+(`0.14`), 242dc246 (`build/014-rm652`) and 29e8eb90 (`build/014-rm667`). The release differs from it, item by item:
+
+- **The version.** All three packages are 0.14.0, so the preview's § 2.5 no longer holds: a module compiled by 0.14
+  that states no species reads by its build (`genome_build`) or as `unknown`, never as `pre_0_14_default`.
+- **Not built at the preview, built now:** the `gtex_eqtl` lane and `lookup_eqtl` (RM555, published as
+  `just-dna-seq/gtex_eqtl`, release `gtex_v8`); the offline `gwas_catalog` lane behind `gwas --offline` (RM607);
+  `draft-gwas --gene/--trait` (RM608); `haplotype_open_positions.csv` (RM669); `Compilation.diplotype_ambiguities`
+  (RM266, reading RM669's open positions); `errors_summary` and `VALID_ERROR_CODES` (RM378); and RM609's
+  `gwas-summary-stats` pass, which fills the table the preview listed as built.
+- **Built and in review at the preview, landed now:** RM533 with `unplaced_mirrored_genotype` (RM673), RM668, RM672 and
+  RM658, RM609's table, RM496's supplement search (with RM671's preprint route and time limit, § 1), RM594 and RM592,
+  RM551, RM552 and RM574, RM642, RM625 and RM665. Each is in § 1 as it shipped.
+- **From consumers' reports since the preview:** RM679's five corrections to the species block (`T2T-CHM13v2.0` is a known
+  build, one error for a stated non-human species with no build, `spelling.SPECIES_NAMES`,
+  `manifest.species_from_fields`, no human ancestry advice for another species); RM683 part 1, so `enrich` now places an
+  animal module's rsIDs through Ensembl's own species, where the preview's § 2.8 said only the literature pass runs;
+  RM684's `fully_resolved` wording and RM685's declined run that asks no human source (§ 1); RM694, the open-positions
+  sentence scoped (§ 1). RM687 and RM688 are 0.15.
+- **The species block's proof module**, `reference_examples/fgf5_dog_long_hair/`: the FGF5 variant the preview named, as
+  a dog module that compiles under `--strict` and round-trips.
+- **The review round** (D39, one round, on 3553ff68): C1, a contig filled from `resolution.csv` is refused only when
+  another build names it, so the two dogfood modules on GRCh38 alt loci compile to 0.13.1's `artifact.digest`; F1, the
+  contig table in § 1's RM666 behaviour change; S1, a human-only pass warns once on an animal build with no species
+  (§ 4); F2, `GwasSummaryStatRow` lower-cases its rsID, refuses a value that is no rsID and refuses two equal alleles. The
+  round's other classes are 0.15 items (RM695 to RM709); the ones a user can meet are in § 4.
+- **From `main`:** 0.13.1's patches (RM651, RM661, RM664, in [INTEGRATION_0_13](INTEGRATION_0_13.md) § 1) and RM676's
+  SCHEMAS paragraph on how a `jdf1` coefficient is spelled.
+
+<!-- no-integration: RM663: tests only, the phase rule's 17 probe cases in the format suite; no surface moves -->
+<!-- no-integration: RM677: tests only, the enricher's import guard over compiler privates; no surface moves -->
