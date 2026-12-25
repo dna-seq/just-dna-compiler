@@ -102,8 +102,10 @@ id = "commit"
 title = "07 The CHANGELOG cut heading filled, all but its gates line; committed and pushed"
 needs = ["scope"]
 description = """
-Fill the cut heading of docs/CHANGELOG.md, leaving "Gates at the cut" for step 09. Move the shipped items out of the roadmap
-(python3 .claude/cut-release.py close {{version}} --shipped RMa,RMb,...). Then: python3 .claude/cut-release.py check
+Fill the cut heading of docs/CHANGELOG.md, leaving "Gates at the cut" for step 09. A patch closes no roadmap file:
+`cut-release.py close` refuses a patch version, and each patch item's entry already moved to ROADMAP_HISTORY when it
+landed on main (0.13.1's cut only touched those entries' Residuals lines). Check that every item the heading names is in
+ROADMAP_HISTORY (grep -n '^## RMn' docs/ROADMAP_HISTORY.md). Then: python3 .claude/cut-release.py check
 Commit "{{version}} cut: ..." and git push origin cut/{{version}}.
 Done when: check exits 0 and git ls-remote origin refs/heads/cut/{{version}} prints the commit. (as run on 0.13.1)
 """
