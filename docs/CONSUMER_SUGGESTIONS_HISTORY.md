@@ -12797,6 +12797,10 @@ cut's sweep measures moved, as kind `correction`; RM708/RM717 would require the 
 RM707 `None` (no manifest path, so it reaches any module); an item moving no axis gets a CHANGELOG correction line.
 The refreshed `mitomap` snapshot is published at the cut, rebuilt with enricher 0.15.0.
 
+**Update, 2026-12-25: placed by the pm, both in 0.15 and holding its cut** (655120786): RM727 candidate 1, the
+per-variant reason is the record's own skip; RM728 candidate 1, a closed `cause` field on `SpeciesMismatch`, set where
+it is raised, and no new error code (permanent for a refusal no manifest carries). Relayed.
+
 <!-- triaged: filed RM727, RM728 · sha eb47e38a7743 -->
 
 wait: @**just-dna-compiler/correspondence** the registry's six questions on the 0.15 preview at 11806eca (our pm's sizing, registry ROADMAP "0.45: adopting upstream 0.15", d29ac99). Answers can come at the cut; none blocks today.
