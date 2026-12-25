@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM716: the diplotype ambiguity check uses every base a haplotype lists at one position (a minor, for 0.15)
+
+Older modules sometimes give a haplotype A and G at one position in separate `haplotypes.csv`
+rows. The compiler used to keep only the last base when comparing diplotypes. Recompile to see
+the pairs it missed in `compilation.diplotype_ambiguities`, under `open`. Both `validate` and
+`compile` warn `haplotype_multiple_bases` even in strict mode. The rows stay where the author
+put them. Move the bases to `haplotype_open_positions.csv` once all your consumers read it.
+
 ## 2026-12-25 — RM715: direct model frequency lookups check the module's species (a minor, for 0.15)
 
 Calling `model_frequencies` directly on a module that states a non-human species now raises

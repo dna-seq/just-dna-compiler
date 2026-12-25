@@ -542,3 +542,40 @@ def test_validate_and_compile_publish_the_same_phase_warnings(tmp_path: Path) ->
     phase = [w for w in checked.warnings if _kind(w) is not None]
     assert phase and phase == [w for w in built.manifest.compilation.warnings if w in phase]
     assert len([w for w in built.manifest.compilation.warnings if w in phase]) == len(phase)
+
+
+def test_repeated_bases_follow_the_same_site_and_reference_rules_as_open_rows() -> None:
+    """One gene-less definition, three bases, only one site. A known reference outside them rules it out."""
+    rows = [
+        HaplotypeRow(haplotype_name="*2", chrom=chrom, start=94842866, allele=base)
+        for chrom, base in [("10", "G"), ("chr10", "C"), ("10", "t")]
+    ]
+    other = _row("*3", "rs4244285", "G", "G")
+    pairs = [
+        DiplotypeRow(gene="G", haplotype_a=name, haplotype_b=name, conclusion=name) for name in ("*2", "*3")
+    ]
+    unknown = _diplotype_ambiguities([other, *rows], pairs)
+    assert unknown is not None and unknown["g"].open == [[("*2", "*2"), ("*3", "*3")]]
+    rows[0] = rows[0].model_copy(update={"ref": "A", "rsid": "rs3758581"})
+    known = _diplotype_ambiguities([other, *rows], pairs)
+    assert known is not None and known["g"].open == [] and known["g"].open_complete is True
+    (warning,) = _cross_validate_phase_ambiguity([other, *rows], pairs)
+    assert "*2 at rs3758581 (C,G,T)" in warning
+
+
+def test_only_distinct_bases_of_one_haplotype_open_a_site() -> None:
+    row = _row("*2", "rs3758581", "G", "A")
+    for change in ({"gene": "H", "allele": "A"}, {"allele": "g"}, {"allele": "GA"}, {"allele": "R"}):
+        assert not _cross_validate_phase_ambiguity([row, row.model_copy(update=change)], [])
+    rows = [row, row.model_copy(update={"allele": "a", "gene": "g"})]
+    (warning,) = _cross_validate_phase_ambiguity(rows, [])
+    assert "*2 at rs3758581 (A,G)" in warning
+
+
+def test_multiple_base_warning_counts_sites_and_bounds_sorted_examples() -> None:
+    sites = ("rs3758581", "rs12769205", "rs58973490", "rs4244285")
+    rows = [_row("*2", site, base) for site in sites for base in ("A", "G")]
+    (warning,) = _cross_validate_phase_ambiguity(rows, [])
+    assert f"{len(sites)} haplotype position(s)" in warning
+    assert "(+1 more)" in warning
+    assert _cross_validate_phase_ambiguity(rows[::-1], []) == [warning]

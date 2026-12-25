@@ -2521,7 +2521,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **binning tables** — `bin_tiling_inferred`, `bin_tiling_contradicted`, `bin_coverage_gap`,
   `bins_ungrounded`, `measure_field_fractional`, `measurement_spans_bins`, `deprecated_bin_modifier`
 - **PGx tables** — `star_allele_undefined`, `diplotype_definitions_identical`,
-  `diplotype_phase_ambiguous`, `haplotype_site_without_ref`
+  `diplotype_phase_ambiguous`, `haplotype_multiple_bases`, `haplotype_site_without_ref`
 - **studies and literature** — `variant_without_study`, `study_variant_orphan`, `duplicate_study_citation`,
   `study_effect_units_disagree`,
   `p_value_encodings_disagree`, `study_effect_allele_not_at_locus`, `phenotype_class_unrecognized`,
@@ -2734,7 +2734,15 @@ the same sentences; a pre-flight whose open table did not load whole publishes n
 its haplotype by RM669's keys: the name through `keys.key_text`, the gene through `keys.key_compared`, a
 gene-less row reaching that name in every gene. One no haplotype row names is a site of its own. Its
 reference base is the open row's `ref`, else a haplotype row's at that site. A module without the table
-gets the warnings byte for byte as they were before RM266.
+gets the warnings byte for byte as they were before RM266 except for the alternative bases below.
+
+**Several defining bases at one position (RM716, 0.15).** When `haplotypes.csv` gives the same
+haplotype different plain bases at one site, `validate` and `compile` warn `haplotype_multiple_bases`
+in both modes, even without diplotypes. The warning says “multiple bases at one position”, counts
+the affected haplotype positions and shows up to three examples such as `CYP2C19 *2 at rs3758581 (A,G)`.
+The ambiguity check treats all those bases as allowed, using the same `open` groups and pair limit
+as an explicit open position. Row order cannot select a base. The compiler keeps the defining rows.
+Move those alternatives to `haplotype_open_positions.csv` once your consumers read that table.
 
 **Open positions (RM669, 0.14).** `haplotype_open_positions.csv` is a table kind, so the positional fill,
 the parquet and `reverse` treat it as they treat `haplotypes.csv` (it is filled from `resolution.csv`, and its
