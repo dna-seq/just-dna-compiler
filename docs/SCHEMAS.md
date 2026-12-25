@@ -992,7 +992,11 @@ read each as the reference base, the one convention it has for a site a haplotyp
   code `star_allele_undefined`, and only when `haplotypes.csv` has rows, the existing check's rule.
 - **The matcher's rule**, which is the consumer's to apply (just-dna-lite): at a listed position the
   haplotype accepts any base in `allowed`, or no call. A reader that does not read the table keeps
-  today's answer (the reference base at an unlisted site), never a worse one: no old cell changes.
+  today's answer (the reference base at an unlisted site) while `haplotypes.csv` keeps its rows: the
+  table changes no old cell. A module that deletes defining rows to take an open row changes that
+  reader's answer, one row or two; one that stated either base as two rows (CYP2C19 `*2` at rs3758581
+  as `A` and `G`) makes it worse, since the reader then reads the reference `A` there and rules a G/G
+  carrier out. Either such module is published once its consumers read the table (RM694).
 - **Reading it.** `just_dna_compiler.compiler.table_checks.open_positions(rows)` is the one accessor:
   `(gene, name)` (the `HaplotypeKey` type, the gene through `keys.key_compared` and `None` for a row
   stating none, which reaches that name in every gene and which the caller lays over each gene's list; the

@@ -246,7 +246,11 @@ from `resolution.csv` like `haplotypes.csv`'s, and `reverse` gives the authored 
 stands for. The compiler refuses a position that is both defining and open for one haplotype, and warns,
 under the existing `star_allele_undefined`, about a haplotype given open positions that `haplotypes.csv`
 does not define. A draft withholds an open position the module already defines by one base, and says so.
-A module without the table is unchanged, and a consumer that does not read it keeps today's answer.
+A module without the table is unchanged, and a consumer that does not read it keeps today's answer while
+the module's `haplotypes.csv` keeps its rows. A module that deletes a defining row to take the open row
+changes such a consumer's answer, which then reads the reference base there; where it stated either base as
+two lines, the consumer rules a carrier of the other one out. Such a module is published once its consumers
+read the table (RM694).
 `table_checks.open_positions(rows)` is the one accessor for the loaded rows.
 
 ## 2026-12-24 — RM667: the species check suggests a spelling for a mistyped key (a minor, for 0.14)

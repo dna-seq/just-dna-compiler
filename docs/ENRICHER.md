@@ -8387,7 +8387,7 @@ Neither command has a local source for an offline lookup.
 | `enrich_gene_validity` | `GeneValidityError` | `GeneValidityUnavailable` |
 | `verify_acmg_sf` | `AcmgSfError` | `AcmgListUnavailable` (carries `skip`) |
 | `enrich_gwas` | `GwasError` | — client and pass share the type; a 410 is `GwasRetired` |
-| `enrich_gwas_summary_stats` | `SummaryStatsError` | `SummaryStatsUnavailable`; a study that could not be read is reported in `unread`, not raised, unless `strict` |
+| `enrich_gwas_summary_stats` | `SummaryStatsError` | — a study that could not be read is reported in `unread` with its cause, never raised; under `strict` the refusal is a plain `SummaryStatsError` whatever the causes (`SummaryStatsUnavailable` is the client's, and the pass catches it per study) |
 | `enrich_pgx` | `PgxEnrichmentError` | — degrades per leg instead of raising |
 | `enrich()` | — | — degrades and withholds; see below |
 
