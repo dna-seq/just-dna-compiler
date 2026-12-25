@@ -35,6 +35,18 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   flaky batch, full run 5 on the final code (run 4 proves the pre-fix tip), the GWAS upload under the new name, cut.
   Compiler report landed (654912982): C1 a B2 on real dogfood (a filled GRCh38 alt contig now refused; the narrow
   repair is building speculatively in `build/014-c1contig`, the pm's ruling owed), C2/C3 0.15 (C2 asked: before the cut?).
+  **Cut prepared: `cut/0.14.0` 852484e9 (pushed)**, only the gates line left; shipped list (41) sent to the pm for
+  confirmation (654945454). The gwas_catalog upload is the person's move, desk #1011 (`~/moves/run-1011.sh`); if kit rule
+  56 lands first, upload it myself and tell the pm. D40 batch on the cut running (`scratchpad/flaky-cut.log`), then
+  `codex-build.sh accept .worktrees/cut-0.14.0`, fill the gates line, hold pushes (pm + correspondence), merge into
+  main, dists OFF /data (/data returned corrupted bytes to just-vcf), lane gates, CI, publish under D32.
+  **0.14 GREEN at 9916efc4** (full run 5 over 4b604237: one red, pass_species' logger, fixed; static + docs green on
+  9916efc4); correspondence and pm told (654934390). **The cut is being prepared** in `.worktrees/cut-0.14.0` (branch
+  `cut/0.14.0`, locked) by an Opus agent: prep, sweep vs published 0.13.1, records, INTEGRATION finished, close with the
+  shipped list (pm to confirm), docs pass, CHANGELOG heading. Then the lead: acceptance on the cut, gates line, the pm and
+  correspondence hold pushes, merge into main, dists, lane gates (**blocked: the gwas_catalog lane has a repository and
+  nothing published, which step 9 says blocks the cut; its upload awaits kit rule 56's widening or the person's allow**),
+  CI, publish (D32), after-publish. Finished worktrees unlocked (12; ~7.5 GB, root disk at 97%).
   **All five review fixes merged into 0.14, plus main: tip 4b604237 (pushed).** F1+rename, F2, C1 (+C2 § 4, the helper
   made private), S1 (require_species' signature unchanged), the § 4 lines for RM695/699/703/704. The batch of earlier
   failures plus the fixes' tests runs on it (`scratchpad/flaky-batch3.log`); green → full run 5, then the sweep, CI, the
@@ -142,7 +154,7 @@ PyPI's JSON; announce; merge main into the minor. 0.12.3 took about 1 h 40 from 
 ## Seats and tools
 
 - Seated 2026-11-03. The trust register (`docs/TRUST.md`) is the pm's to ask again after 1.0.
-- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.414 since 2026-12-25 ~05:15 UTC (the pin in `.claude/settings.local.json`; vendored triage tools equal the kit's); after each move compare `.claude/`'s vendored triage tools with the
+- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.416 since 2026-12-25 ~09:00 UTC (the pin in `.claude/settings.local.json`; vendored triage tools equal the kit's); after each move compare `.claude/`'s vendored triage tools with the
   pinned kit's `classes/triage/` (`test_triage_tools.py` goes red on drift). Kit paths through `$BLUEPRINTS_KIT`, never a version.
 - A new script's mode: `git commit --only` drops a staged `--chmod=+x` (kit #1082), so commit it plainly after reading the staged list.
 - `.leak_words` is local only (git-excluded): refill it when the clone is re-made. claim.sh and land.sh refuse on it.
