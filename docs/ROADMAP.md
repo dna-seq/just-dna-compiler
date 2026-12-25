@@ -3066,6 +3066,14 @@ silently on these rsIDs.
 
 **Decided (the pm, 2026-12-25):** candidate 1.
 
+**Built (2026-12-25, on the `0.15` branch).** After a direct miss, the cited deletion's level applies
+only to a pair sharing one anchor and differing by a rotation of the bases stated under that id,
+or to two copies of a single base. Other calls go straight to the existing unmatched warning.
+There is no Ensembl lookup, so the review's `G/G` remains eligible under the decided exception.
+Direct genotype matching and the public surface are unchanged.
+
+**Residuals** RM712 (the direct match compares sorted characters, so `CTC/TTT` matches `CTT/CTT`).
+
 ## RM704 — `draft-gwas --include-flank` writes the nearest gene into `variants.csv`'s `gene` cell with nothing in the row marking it as between genes
 
 **Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (D2: the 0.14 review round, 2026-12-25, the drafting report's C2, read at `3553ff68`) · **Owner** enricher (`gwas_draft`, `draft-gwas --include-flank`) · *related* RM608, `@gene-locus-relationship`

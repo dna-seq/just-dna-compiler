@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM703: ClinPGx warns again when a genotype cannot fit the cited deletion (a minor, for 0.15)
+
+After a direct genotype miss, `enrich_clinpgx` checks the pair before using the cited deletion's
+evidence level. At F508del, `A/ATCT` still reaches the level check and `A/G` now warns in both
+modes. Identical single bases such as `G/G` remain eligible because ClinPGx alone cannot tell
+the check which base anchors the deletion.
+
 ## 2026-12-25 — RM686: `enrich` says when a declined run had no subjects (a minor, for 0.15)
 
 After a species decline, the `fully_resolved: True` line now says `no subjects` when there were none.

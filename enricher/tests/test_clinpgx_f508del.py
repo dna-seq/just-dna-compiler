@@ -522,6 +522,68 @@ def test_carrier_needs_a_cited_deletion_with_one_level(spec: Path, records: pl.D
             assert not any("curator may annotate" in w for w in result.warnings)
 
 
+@pytest.mark.parametrize(
+    "genotype",
+    ["A/G", "A/GTCT", "A/ATC", "A/ATTT", "ATCT/ATCT", "A", "", "*/*"],
+)
+def test_incompatible_cited_deletion_warns_in_strict(
+    spec: Path, records: pl.DataFrame, genotype: str
+) -> None:
+    cited = records.row(0, named=True)
+    _snapshot(spec, records)
+    (spec / "pharm_variants.csv").write_text(
+        "rsid,drug,genotype,annotation_id,evidence_level,conclusion\n"
+        f"{_RSID},{cited['drugs']},{genotype},{cited['annotation_id']},{cited['evidence_level']},carrier\n",
+        encoding="utf-8",
+    )
+    result = _check(spec, "strict")
+    assert result.unmatched == [f"{_RSID} + {cited['drugs']}"]
+    assert any("cited authored annotation(s) have no matching genotype" in w for w in result.warnings)
+
+
+@pytest.mark.parametrize(
+    ("siblings", "genotype", "matches"),
+    [
+        (["CTT/del"], "A/ACTT", True),
+        (["CTT/del"], "atct|a", True),
+        (["del/del", "CTT/CTT"], "G/GTTC", True),
+        (["del/del"], "G/G", True),  # ClinPGx alone cannot identify the anchor.
+        (["del/del"], "A/ATCT", False),  # Only other annotations state CTT.
+    ],
+)
+def test_deletion_uses_only_the_cited_siblings(
+    spec: Path, records: pl.DataFrame, siblings: list[str], genotype: str, matches: bool
+) -> None:
+    cited = records.row(0, named=True)
+    group = pl.col("annotation_id") == cited["annotation_id"]
+    _snapshot(spec, records.filter(~group | pl.col("genotype").is_in(siblings)).reverse())
+    (spec / "pharm_variants.csv").write_text(
+        "rsid,drug,genotype,annotation_id,evidence_level,conclusion\n"
+        f"{_RSID},{cited['drugs']},{genotype},{cited['annotation_id']},{cited['evidence_level']},carrier\n",
+        encoding="utf-8",
+    )
+    result = _check(spec, "strict")
+    assert result.compared == 1
+    assert result.unmatched == ([] if matches else [f"{_RSID} + {cited['drugs']}"])
+    if matches:
+        assert not result.warnings
+
+
+def test_deletion_miss_cannot_take_a_neighbours_level(spec: Path, records: pl.DataFrame) -> None:
+    cited = records.row(0, named=True)
+    # Leave the direct CTT/CTT match only on another annotation for this drug.
+    group = pl.col("annotation_id") == cited["annotation_id"]
+    neighbours = records.filter(~group).with_columns(drugs=pl.lit(cited["drugs"]))
+    _snapshot(spec, pl.concat([records.filter(group & (pl.col("genotype") == "CTT/del")), neighbours]))
+    (spec / "pharm_variants.csv").write_text(
+        "rsid,drug,genotype,annotation_id,evidence_level,conclusion\n"
+        f"{_RSID},{cited['drugs']},CTT/CTT,{cited['annotation_id']},{cited['evidence_level']},carrier\n",
+        encoding="utf-8",
+    )
+    result = _check(spec, "strict")
+    assert result.unmatched == [f"{_RSID} + {cited['drugs']}"]
+
+
 def test_mixed_misses_only_reassure_the_uncited_row(spec: Path, records: pl.DataFrame) -> None:
     siblings = records.filter(pl.col("genotype") == "CTT/CTT")
     _snapshot(spec, siblings)
