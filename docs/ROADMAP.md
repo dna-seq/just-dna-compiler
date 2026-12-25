@@ -2080,6 +2080,15 @@ by hand, and nothing checks them against the generated code: a field renamed ups
 the runtime check. Lift the `generated.*` override for the `.pyi` files. Test: mypy over `atlas_client` with the
 protocols removed.
 
+**Built (2026-12-25, on the `main` branch).** The build generates message stubs with `--pyi_out`
+and types the service calls from the same run's descriptors and `grpc-stubs`. Strict mypy checks
+the generated files and the client without the handwritten protocols or runtime binding checks.
+The regression test exercises a missing response field and a mismatched request. The public
+constructor and runtime dependencies are unchanged. The offline build lacked `mypy-protobuf`,
+so the service generator covers the pinned client RPCs with their top-level message types.
+
+**Residuals** RM726
+
 
 
 

@@ -10083,6 +10083,12 @@ build backend is **hatchling** rather than `uv_build` (RM196): the bindings are 
 and `uv_build` has no build hook. Backends are declared per package, so the other two tiers are
 untouched.
 
+Since 0.14.2, the same build writes the type stubs that strict mypy checks (RM644). Protoc's
+`--pyi_out` supplies the messages. The generator reads the service descriptors from that run to
+give each `grpc-stubs` callable its request and response types. If a checkout still has only the
+Python bindings, run `just-dna-enricher atlas generate` again before type checking. Wheel users
+need no new dependency.
+
 **Three defects only real execution could find**, each one a case where every offline fixture agreed
 with the code that built it: the Atlas wants `chr22` on the wire where a module stores `22` (now fixed
 by the client owning the spelling, as it already owns the 0-based/1-based conversion); a snapshot's
