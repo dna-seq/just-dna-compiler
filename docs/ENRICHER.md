@@ -552,6 +552,14 @@ links, which stay declined. **The compiler does not yet read these rows**: its t
 GRCh38-bound, so a compile warns `resolution_skipped_cross_build` and leaves the placed rsIDs unfilled
 (RM683's residual).
 
+When the species pass writes `resolution.csv`, it applies the same rule as the human pass (RM701).
+An unanswered subject keeps its rows while any table still names it, even outside a targeted
+re-derivation. For a variant no table names, the pass drops machine rows and keeps `source=manual`
+rows in the file alone. They contribute nothing to the result or its source list. If the module
+still names the variant under a different key, the pass drops the old key's rows, including manual
+placements. The run reports the rows it dropped and the hand placements it kept. If no rsID needs a lookup,
+the file stays untouched. Use `--rederive` to recheck the remaining rsIDs and prune on that write.
+
 ## Read beside this: the 2026-09-11 code-first re-derivation
 
 **A second reading of this tier, written from the code alone on 2026-09-11, is in

@@ -2955,6 +2955,13 @@ line that is there.
 
 **Decided (the pm, 2026-12-25):** candidate 1.
 
+**Built (2026-12-25, on the `0.15` branch).** The shared `_species_name` validator skips the
+label check when `species` failed validation. Both models still refuse a label with an omitted
+or null id and check the label's spelling and agreement with a valid id. No field, default
+or accepted input changed.
+
+**Residuals** none.
+
 ## RM698 — two 0.14 manifest additions, `ModuleManifest.gwas_summary_stats` and the fields of `GwasSummaryStats`, carry no `since` marker where their siblings do
 
 **Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (F5: the 0.14 review round, 2026-12-25, the format report's Class 5, read at `3553ff68`) · **Owner** format (`manifest.ModuleManifest`, `manifest.GwasSummaryStats`) · *related* RM609, `@a-generic-refusal-cannot-name-its-own-cause`, `@registry-completeness`
@@ -3047,6 +3054,13 @@ travel with the module.
 1. **Route the species pass's carry-forward through `_leftovers`** (recommended, the reviewer's), as the human path does.
 
 **Decided (the pm, 2026-12-25):** candidate 1.
+
+**Built (2026-12-25, on the `0.15` branch).** The species pass carries unanswered rows only for
+current subjects. At the write, `_leftovers` reports deleted variants and obsolete keys, keeping
+only deleted variants' manual rows in the file and out of the result. This applies to ordinary,
+full and targeted runs. A decline or a run with no rsID to ask about still writes nothing.
+
+**Residuals** none.
 
 ## RM702 — `catalog_terms.prepare_catalog_terms` is a public human-only function taking a spec directory with no species gate, and the registry walk cannot see it
 
@@ -3313,6 +3327,18 @@ authoring defect goes unflagged where the same rule without `phase` is refused.
    name moves.
 
 **Decided (the pm, 2026-12-25):** candidate 1.
+
+**Canceled (2026-12-25, the pm, 655038932): the finding's premise is refuted.** One target on both gene copies
+satisfies `in_trans` (RM28), so a phase rule with one distinct variant is reachable. Candidate 1 was tested and
+reverted; what lands on the `0.15` branch is the build's regression test and a COMPILER example pinning that reading.
+The regression test compiles the Hart example above
+and reads the counted allele from `meta_rules.parquet`. Both matches target `G`. For that one site,
+`in_trans` returns true for `G/G` and false for `A/G`, as [the phase rule](SCHEMAS.md#ordered-and-counted-rules-014)
+requires. With `phase` blank the distinct count is unreachable. Changing `elif` to `if` also refused
+the existing single-target PALB2 and Y PAR rules under `--strict`. The change was tested and
+reverted because it breaks valid 0.14 rules under Principle 3.
+
+**Residuals** none.
 
 ## RM710 — the enricher's cache resolvers export every key of the nearest `.env` into a host's process by default
 
