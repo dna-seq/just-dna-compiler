@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM681: readers can test a bound score override and a score distribution (a patch, for 0.14.2)
+
+Two [reference examples](REFERENCE_EXAMPLES.md#15-a-published-prediction-model) compile offline.
+`metaprs_cad_override` replaces one PGS002262 coefficient and sets `catalog_identical` to false.
+`rs334_dosage` supplies a mean, SD and quantiles in `score_references.parquet`. Consumers can
+pin the spec directories and compiler to the same release and compile them in their tests.
+The second example found a defect, fixed here: when a `model_terms.csv` row is refused, `validate`
+no longer also warns that a `meta.csv` selector naming its model matches nothing.
+
 ## 2026-12-25 — RM644: mypy checks the Atlas client against the pinned RPCs (a patch, for 0.14.2)
 
 `atlas generate` and the wheel build now generate type stubs alongside the Python bindings.
