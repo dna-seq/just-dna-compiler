@@ -1,39 +1,30 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 17:02 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 17:34 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-25 ~14:57 UTC: unattended (the person away since ~05:00 UTC).**
+**State at 2026-12-25 ~17:35 UTC: unattended (the person away since ~05:00 UTC).** Scratchpad of this session:
+`/tmp/claude-1000/s/922640753850/scratchpad` (items/, launch.sh, out/rmN, flaky-batch.txt; a copy of the batch in
+`.worktrees/015/data/interim/flaky-batch-015.txt`).
 
-1. **0.14.1: published and closed**: release-runs molecule jdcrel-mol-z1d closed (CI run 51794862957 green on c4345623).
-2. **0.15** (origin/0.15 fc996c84): RM687, RM688, **wave 1 whole** (RM675, RM690, RM708, RM699, RM680, RM686) and
-   **wave 2 whole** (RM689 2c9f69d5, RM682 6ff3cf81, RM696 05cd46fe, RM691 91faae4e, RM703 1ae13a2f, RM709 canceled and its test landed fc996c84). **First full
-   suite on 5f1fbe11: 14663 passed, 3 red, all fixed in 39206e8a** (RM680's private `_locus` → public `term_locus`;
-   `test_compiler_invariants` ported; `test_clinvar_gkm` to RM690's unsolicited-206 arm) plus the upgrade note's
-   behaviour-change rows for RM675/686/689/690/699. The preamble's guard list now names the private-imports guard and
-   the compiler invariants (431cca08). **Residuals filed on main, the pm's to
-   size:** RM711 (RM689: other no-client absences), RM712 (RM703: ClinPGx direct match sorts characters), RM713 (RM691:
-   uncapped CLI lists), RM715 (RM702: `model_frequencies` ungated; the pm placed it in 0.15). **Wave 3:** RM697
-   (668abeae), RM701 (43d2147a; the lead moved `_leftovers` into `enrich/leftovers.py`, the build had made an import
-   cycle), RM702 (00043af7), RM692 (5e492497) landed and pushed with their upgrade-note rows (RM696/RM703 rows added
-   too, 8c39112f). **RM693 and RM707 built, to land** (big: 15 and 11 files; RM707's residual is allele membership in
-   `allele_checks.py`; RM692's two residuals, `read_associations` and `lookup_eqtl` not built from their
-   declarations, are **not yet filed**). Then the D40 batch and a second full suite, detached (`setsid nohup`; base
-   v0.8.3), then waves 4 and 5: RM695, RM698, RM700, RM704, RM705, RM706, RM710, the lone-chrom case, RM711, RM713,
-   RM714, RM715, RM716, RM717. **ETAs given to the pm (655045421):** 0.15's last item 2026-12-27; 0.14.2 (RM681,
-   RM712, RM643, RM644) 2026-12-27.
+1. **0.14.1: published and closed.**
+2. **0.15** (origin/0.15 219bcaac): waves 1, 2 and **3 whole**: RM693 (219b43e1), RM707 (6c433720; the lead built its
+   allele-membership residual in the same landing, `_membership_evidence` skips off-primary rows), **RM688's lone
+   chrom** built by the lead (`sv_extent_chrom_contradicts_variant`, the pm's 655038927). RM692's residuals filed as
+   **RM718** on main (788fb39b), the pm's to place. **D40 flaky batch green on 9a1c8501** (1272 passed). **Second full
+   suite (acceptance) over 219bcaac running**: `.worktrees/015/data/interim/accept.out`, last line `accept exit N`;
+   never land into `.worktrees/015` while it runs. **Wave 4's seven Codex builds running** (RM695, RM698, RM700,
+   RM704, RM705, RM706, RM710), OUT `<scratchpad>/out/rmN`, worktrees `.worktrees/015-rmN`. **Wave 5** after the suite:
+   merge main into 0.15 first (RM711, RM713 to RM718 and RM285 are filed on main only), then RM285, RM711, RM713, RM714,
+   RM715, RM716, RM717, RM718 (if the pm places it). Residuals already filed, the pm's: RM711, RM712, RM713, RM715.
+   **ETAs given to the pm (655045421), in ROADMAP_0_15 "Who lands what" (6e8f5f83):** 0.15's last item 2026-12-27;
+   0.14.2 (RM681, RM712, RM643, RM644) 2026-12-27. 0.15 is 33 items.
    Landing: read the report and diff against the entry, run its targeted tests + guards at nice 18 `-n 4`, then
-   `land-build.sh WT .worktrees/015 MSGFILE PATHS...` (new files `git add -N` first), test on 015, push 0.15.
-   **Never land into `.worktrees/015` while a full suite runs there.** It has its own `.venv`.
-   **The pm decided (655038927):** a lone `chrom` contradicting the contig is refused under its own code
-   `sv_extent_chrom_contradicts_variant`, in wave 4. All 25 entries carry a decision (checked ~14:35).
-   Waves: 2 = RM682, RM689, RM691, RM696, RM703, RM709; 3 = RM692, RM693, RM697, RM701, RM702, RM707; 4 = RM695,
-   RM698, RM700, RM704, RM705, RM706, RM710 (+ the lone-chrom case). Briefs: the item entry (scratchpad `items/item-rmN.md`,
-   extracted from origin/0.15's ROADMAP) + `items/lead-tail.md` (files allowed, call sites included since RM686),
-   launched by `<scratchpad>/launch.sh N` after `codex-build.sh prepare 015-rmN origin/0.15` (~4.5 min, ~570 MB).
-   The scratchpad is /tmp/claude-1000/s/197542624241/scratchpad; if it is gone, re-extract the entries.
+   `land-build.sh WT .worktrees/015 MSGFILE PATHS...` (new files `git add -N` first), test on 015, push 0.15. A
+   build's Residuals line naming rows already on 0.15 is corrected before landing. Two prepares at once can collide on
+   git's config lock (rm704, 2026-12-25): make the worktree by hand on the branch, never `-D` it.
    Its cut waits on D24 (registry integrated 0.14; creator building; lite not heard).
 3. **Lane rebuilds, D41**: **published 2026-12-25** on the pm's yes (655042987): civic_01-Dec-2026 (data unchanged,
    only release.json moved), clinvar_gkm_2026-12-20, strchive_v2.31.0. **clinvar_2026-12-21 waits**: the pm's yes holds
@@ -41,11 +32,11 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
    2026-12-20 or later and `unanswered` is at most ~1,100 (it was 4,561 from the monthly 2026-11-29 XML). That rebuild
    runs detached (pid 3393893, log /cache/just-dna-repro/lanes-1225/clinvar-citations.log, last line `exit N`). Post
    the two figures to the pm (topic `hf lanes`), then `clinvar publish /cache/just-dna-repro/lanes-1225/clinvar`
-   (dry-run first, 27 files), then mitomap_miss to the pm the same way. **`setsid` forks: `$!` is not the run's pid;
+   (dry-run first, 27 files), then mitomap_miss to the pm the same way **only after RM285 lands** (the pm, 655055625: one upload, not two). **`setsid` forks: `$!` is not the run's pid;
    write `$$` from inside `sh -c`.** A duplicate run once collided on `var_citations.txt.part`.
-4. **Kit pin v0.8.3** (moved 2026-12-25 ~17:15 UTC; the session's own reload comes when idle).
+4. **Kit pin v0.8.4** (moved 2026-12-25 ~17:30 UTC; vendored triage tools unchanged; the session's reload comes when idle).
 5. **Tooling to file:** `file-item.py` from a linked worktree writes the reservation into the main checkout's RM_TOC;
-   duckdb uncapped by the test thread cap; `.claude/section-merge.py`'s four defects; `cut-release.py` should move the
+   duckdb uncapped by the test thread cap; `cut-release.py` should move the
    release-records `_UNCUT` at a minor cut; CI's docs-site job fetching the AlphaGenome proto at install time (503 twice
    on 2026-12-25); the patch-release molecule should say "prep --packages all three when the release record changes"
    and "move each item still in ROADMAP.md to ROADMAP_HISTORY". B51 finding to agents-kit/builder: the GitHub release
