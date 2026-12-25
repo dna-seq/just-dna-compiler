@@ -75,7 +75,9 @@ def _emissions(tree: ast.Module) -> list[tuple[int, list[str]]]:
                 | ast.Attribute(value=ast.Name(id="warnings"), attr="warn")
             ):
                 texts = node.args[:1]
-            case ast.Attribute(value=ast.Name(id="logger" | "logging"), attr=level) if level in _LEVELS:
+            case ast.Attribute(value=ast.Name(id="logger" | "_logger" | "logging"), attr=level) if (
+                level in _LEVELS
+            ):
                 texts = node.args[:1]
             case ast.Attribute(value=ast.Name(id=name) | ast.Attribute(attr=name), attr=method) if (
                 "warning" in name and method in ("append", "extend")
