@@ -1244,6 +1244,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Text("upload", "which is not uploaded"),
     Text("upload", "Nothing established a collision", "test_upload.py"),
+    Carried("upload", "license_sha256 pins", "test_gwas_catalog.py"),
     Text("upload", "publishing without the sidecar check"),
     Text("upload", "no declared retirement can apply"),
     Text("upload", "in this commit"),

@@ -3201,6 +3201,19 @@ a check once a source that answers for a non-human rsID is in reach, which is RM
 
 **Decided (the pm, 2026-12-25):** all four, with a fifth: `cache rebuild --source gwas_catalog=<folder>` refuses the release folder that the lane's own builder takes (*seen* 2026-12-25), so the option accepts a folder for a lane whose source is one. Item 1 fills the date; item 2 refuses.
 
+**Built (2026-12-25, on the `0.15` branch).** Local GTEx builds date the acknowledgement from
+`built_at` before pinning it. Snapshot planning, rehearsal and publication refuse a missing
+`LICENSE.txt` when `release.json` pins it. The GWAS Catalog slice has a provenance README.
+An opt-in REST test compares rs77121243 with its successor rs334; the lead ran it live on
+2026-12-25 and it passed: REST answers the old id only with associations that link it literally,
+never rs334's, so the offline reader's literal `_links.snp` rule already agrees with REST and no
+`rsid_current` lookup is added. The fifth part, built by the lead: `cache rebuild --source` takes a
+folder for a lane whose builder reads one (`CacheLane.source_is_folder`, set for `gwas_catalog` and
+`gtex_eqtl`; the GWAS Catalog lane still takes its ancestry file too), and a one-file lane still
+refuses a folder before the run. The FGF5 check remains with RM15, as the entry records.
+
+**Residuals**: none.
+
 ## RM706 — whether a gene-symbol pass should refuse a module whose `genome_build` is a non-human assembly but which states no species, since the species gate reads only a stated taxon
 
 **Severity** medium · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round: "Whether a pass should refuse on the build alone is a 0.15 item, since it changes D31's reading of a spec"; 0.14 ships repair (a), a warning) (S1's follow-up: the 0.14 review round, 2026-12-25, the species report's C1, repair (b), read at `3553ff68`) · **Owner** enricher (`pass_species.require_species`, `SpeciesDecline`, the gated passes), docs (ENRICHER.md's "Which species a pass covers") · *related* RM667, RM683, RM685, D31, `@warning-text-is-api`

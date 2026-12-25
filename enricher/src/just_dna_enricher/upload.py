@@ -58,6 +58,7 @@ from just_dna_enricher.lane_io import file_mode, parquet_files, readable_file
 from just_dna_enricher.locations import (
     RELEASE_FILENAME,
     SNAPSHOT_DATA_DIRNAME,
+    SNAPSHOT_LICENSE_FILENAME,
     SNAPSHOT_REPO_IDS,
     SNAPSHOT_ROOT_FILENAMES,
     SNAPSHOT_SIDECAR_DIRNAMES,
@@ -1450,8 +1451,10 @@ class SnapshotPlan(BaseModel):
     )
 
 
-def _checked_description(snapshot_dir: Path, warn_unlabelled: Callable[[], None] | None) -> bytes | None:
-    """Read the description once. The gate checks the bytes that will be hashed and sent."""
+def _checked_description(
+    snapshot_dir: Path, warn_unlabelled: Callable[[], None] | None
+) -> tuple[bytes | None, str | None]:
+    """Read the description and its licence pin once. The gate checks the bytes that will be hashed and sent."""
     path = snapshot_dir / RELEASE_FILENAME
     description: bytes | None = None
     record = None
@@ -1466,6 +1469,7 @@ def _checked_description(snapshot_dir: Path, warn_unlabelled: Callable[[], None]
     except (OSError, ValueError) as exc:
         problem = str(exc)
 
+    release = None
     if warn_unlabelled is not None:
         release = release_from_object(record, source=str(path), problem=problem)
         if release is None or not (release.dataset or "").strip():
@@ -1485,7 +1489,7 @@ def _checked_description(snapshot_dir: Path, warn_unlabelled: Callable[[], None]
         ) from exc
     if warn_unlabelled is None and record is not None:
         # Library callers also get the model's warnings about unrelated mistyped fields.
-        release_from_object(record, source=str(path))
+        release = release_from_object(record, source=str(path))
     if whole is False:
         short = [f"{name} {read} of {total} parts" for name, (read, total) in short_reads.items()]
         raise SnapshotNotPublishable(
@@ -1493,7 +1497,7 @@ def _checked_description(snapshot_dir: Path, warn_unlabelled: Callable[[], None]
             f"whoever pulls it would take a row missing from a part nobody read for an answer. Publish a "
             f"whole build (for Open Targets, one `opentargets build` made without --parts)."
         )
-    return description
+    return description, release.license_sha256 if release is not None else None
 
 
 def plan_reference_snapshot(
@@ -1523,7 +1527,7 @@ def _snapshot_plan(
     payload: str | None,
     warn_unlabelled: Callable[[], None] | None = None,
 ) -> tuple[SnapshotPlan, bytes | None]:
-    description = _checked_description(snapshot_dir, warn_unlabelled)
+    description, license_sha256 = _checked_description(snapshot_dir, warn_unlabelled)
     if payload is not None:
         if not readable_file(snapshot_dir / payload, SnapshotNotPublishable):
             raise SnapshotNotPublishable(
@@ -1550,13 +1554,18 @@ def _snapshot_plan(
     # Walked from `locations.SNAPSHOT_ROOT_FILENAMES`, never listed here. A file this function does
     # not name is a file the publish silently drops, and the snapshot still looks complete on the
     # other side — which is how a share-alike snapshot went out without its terms
-    # (`@publisher-allowlist-derived`). Absence stays normal: only ClinPGx carries a licence and only
-    # the AVI lane carries a knot table.
+    # (`@publisher-allowlist-derived`). Absence can be normal: only the AVI lane carries a knot table,
+    # and a licence travels with ClinPGx and other snapshots that ship terms. A pin promises the file.
     files.extend(
         name
         for name in SNAPSHOT_ROOT_FILENAMES
         if name != RELEASE_FILENAME and readable_file(snapshot_dir / name, SnapshotNotPublishable)
     )
+    if license_sha256 is not None and SNAPSHOT_LICENSE_FILENAME not in files:
+        raise SnapshotNotPublishable(
+            f"{snapshot_dir / RELEASE_FILENAME}: license_sha256 pins {SNAPSHOT_LICENSE_FILENAME}, "
+            f"but the file is missing. Restore it or rebuild the snapshot before publishing."
+        )
     if description is not None:
         files.append(RELEASE_FILENAME)
     return SnapshotPlan(repo_id=repo_id or DEFAULT_CLINVAR_REPO_ID, files=files), description
