@@ -42,8 +42,8 @@ from just_dna_enricher.events import Allele, same_event
 from just_dna_enricher.licensing import sources_path
 from just_dna_enricher.lookup import LookupClients
 from just_dna_enricher.net import PacingGate
-from just_dna_enricher.placement import _dbsnp_placements, compare_placements
-from just_dna_enricher.sequences import SequenceProxy, normalize_locus, spelling_verdict
+from just_dna_enricher.placement import PlacementCheck, _dbsnp_placements, compare_placements, locus_key
+from just_dna_enricher.sequences import ResolvedLocus, SequenceProxy, normalize_locus, spelling_verdict
 from just_dna_enricher.verification import ran
 from just_dna_enricher.vrs import VrsMinter
 from just_dna_format.integrity import resolution_signature
@@ -219,6 +219,64 @@ def test_a_different_allele_of_the_rsid_is_unplaced_never_a_disagreement() -> No
     assert check.disagreements == [] and check.subjects == 0
     assert check.single_witness == ["rs1"]
     assert check.row_columns("rs1", placed["rs1"][0]) == ("clinvar", "unplaced")
+
+
+def test_missing_ref_and_literal_none_retrieve_different_placement_verdicts() -> None:
+    # Neither ref names a nucleotide allele. Exercise the row lookup with distinct verdicts
+    # directly, since the allele judge would independently call both unplaced.
+    rsid = "rs4988235"
+    chrom, start, _, alt = ENSEMBL[rsid]
+    missing: ResolvedLocus = {"chrom": chrom, "start": start, "alts": alt}
+    literal: ResolvedLocus = {**missing, "ref": "None"}
+    check = PlacementCheck()
+    check.rows[rsid, locus_key(missing)] = ("clinvar", "unplaced")
+    check.rows[rsid, locus_key(literal)] = ("clinvar", "undecided")
+    assert check.row_columns(rsid, {**missing, "ref": None}) == ("clinvar", "unplaced")
+    assert check.row_columns(rsid, literal) == ("clinvar", "undecided")
+
+
+def test_missing_position_never_inherits_a_witness_at_vcf_zero() -> None:
+    rsid = "rs4988235"
+    chrom, _, ref, alt = ENSEMBL[rsid]
+    missing: ResolvedLocus = {"chrom": chrom, "start": None, "ref": ref, "alts": alt}
+    zero: ResolvedLocus = {**missing, "start": 0}
+    check = compare_placements(
+        {rsid: [missing, zero]},
+        {rsid: "ensembl"},
+        {"clinvar": {rsid: [zero]}},
+        mint=_mint(VrsMinter(offline=True)),
+        read_window=None,
+    )
+    assert check.row_columns(rsid, missing) == ("clinvar", "unplaced")
+    assert check.row_columns(rsid, zero) == ("clinvar", "same_event")
+
+
+def test_absent_locus_cells_stay_absent_in_the_key() -> None:
+    assert locus_key({"chrom": None, "start": None}) == (None, None, None, None)
+    literal: ResolvedLocus = {"chrom": "None", "start": 0, "ref": None, "alts": "None"}
+    assert locus_key(literal) == ("None", 0, None, "NONE")
+
+
+@pytest.mark.parametrize("alias_first", [True, False])
+def test_withholding_follows_the_normalized_locus_without_rewriting_it(alias_first: bool) -> None:
+    rsid = "rs8176719"
+    chrom, start, ref, alt = ENSEMBL[rsid]
+    locus: ResolvedLocus = {"chrom": chrom, "start": start, "ref": ref, "alts": alt}
+    alias: ResolvedLocus = {**locus, "chrom": f"chr{chrom}", "ref": ref.lower(), "alts": alt.lower()}
+    original = alias.copy()
+    wc, ws, wr, wa = CLINVAR[rsid]
+    witness: ResolvedLocus = {"chrom": wc, "start": ws, "ref": wr, "alts": wa}
+    check = compare_placements(
+        {rsid: [alias, locus] if alias_first else [locus, alias]},
+        {rsid: "ensembl"},
+        {"clinvar": {rsid: [witness]}},
+        mint=_mint(_minter()),
+        read_window=read,
+    )
+    assert not check.keeps(rsid, alias)
+    assert not check.keeps(rsid, locus)
+    assert check.withheld == [rsid]
+    assert alias == original
 
 
 def test_a_clinvar_fill_has_no_independent_witness_here() -> None:
@@ -1062,6 +1120,28 @@ def _weights_ids(spec: Path, out: Path) -> dict[tuple, list | None]:
     return {
         (r["chrom"], r["start"], r["ref"], ",".join(r["alts"])): r["vrs_id"] for r in df.iter_rows(named=True)
     }
+
+
+@pytest.mark.usefixtures("recorded_alignment_window")
+def test_respelling_shows_the_links_alleles_before_key_normalization(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_ambient_caches: Path
+) -> None:
+    rsid = "rs72613567"
+    chrom, start, ref, alt = ENSEMBL[rsid]
+    source: ResolvedLocus = {"chrom": chrom, "start": start, "ref": ref.lower(), "alts": alt.lower()}
+
+    class Resolver:
+        def resolve_rsid(self, requested: str) -> tuple[list[ResolvedLocus], str]:
+            assert requested == rsid
+            return [source], "ensembl-rest"
+
+    spec = _spec(tmp_path, {rsid: GENOTYPES[rsid]})
+    result = _enrich(spec, tmp_path, monkeypatch, ensembl_cache=None, resolver=Resolver())
+    assert result.spelling is not None
+    contig, pos, left_ref, left_alt = CLINVAR[rsid]
+    assert result.spelling.respelled == [
+        f"{rsid} {chrom}:{start} {ref.lower()}>{alt.lower()} → {contig}:{pos} {left_ref}>{left_alt}"
+    ]
 
 
 @pytest.mark.usefixtures("recorded_alignment_window")

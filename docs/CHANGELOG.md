@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM643: placement verdicts distinguish missing cells from stated values (a patch, for 0.14.2)
+
+After the hosting filter, the enricher used to look up a missing position as VCF position zero
+and a missing chromosome or allele as the text `None`. Either could pick up another locus's
+verdict. The lookup now keeps missing cells empty and folds chromosome aliases and allele case.
+A second spelling of a disputed locus can no longer escape withholding. Only the internal key
+changes. The columns of `resolution.csv` stay the same.
+
 ## 2026-12-25 — RM712: ClinPGx compares whole alleles when checking evidence levels (a patch, for 0.14.2)
 
 The direct genotype check used to sort every base together. That let `CTC/TTT` take the level
