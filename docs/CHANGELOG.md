@@ -41,6 +41,24 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — `v0.14.2`: format, compiler, enricher 0.14.2 (a patch, on `main`)
+
+**Cut on 2026-12-25** on `cut/0.14.2` off `main`. Five items since 0.14.1: RM643, RM712 and RM720 correct the
+enricher's placement key, ClinPGx genotype match and `mitomap miss` wording; RM644 types the Atlas client from generated
+stubs; RM681 (S265) adds two reference examples for score readers, with the compiler fix one of them found. Format
+moves only because the release record it carries gained this release's entry.
+
+- **Versions and floors (one number per cut):** format 0.14.2, compiler 0.14.2, enricher 0.14.2; floors compiler `just-dna-format>=0.14.2`, enricher `just-dna-format>=0.14.2`, enricher `just-dna-compiler>=0.14.2`, enricher `just-dna-compiler[compat]>=0.14.2`. Third-party floors and PyPI's latest at the cut: no third-party floor moved. PyPI's latest at the cut is 0.14.1 for all three.
+- **Old-reader breaks:** none. No closed vocabulary gained a member and no public name is new.
+- **The release record** (`RELEASE_RECORDS["0.14.2"]`): a measured zero, 28 reference modules compiled under 0.14.1 and
+  0.14.2, no axis moved in any. RM681's withholding acts only where `compile` already refuses.
+- **The derivation record** (`DERIVATION_RECORDS["0.14.2"]`): one correction, `resolution.csv` (RM643), so
+  `needs_rederive("0.14.1", "0.14.2", "resolution.csv")` is `True` and every other table `False`.
+- **Known issues:** INTEGRATION_0_14 § 4 stands; none is fixed here.
+- **Residuals:** RM725 (RM712's: a single multi-base haploid allele left unmatched) and RM726 (RM644's: the
+  local service-stub generator). RM681's defect was fixed in its landing.
+- **Gates at the cut:** <!-- cut-release: fill -->
+
 ## 2026-12-25 — RM681: readers can test a bound score override and a score distribution (a patch, for 0.14.2)
 
 Two [reference examples](REFERENCE_EXAMPLES.md#15-a-published-prediction-model) compile offline.

@@ -2448,4 +2448,23 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "`validate`'s output, never in `compilation.warnings`, so no axis can see it."
         ),
     ),
+    # Measured at the 0.14.2 cut (2026-12-25). `previous` is 0.14.1, the newest published compiler (PyPI, format and
+    # compiler both at 0.14.1), and BEFORE was compiled by it from this tree's `reference_examples/`, pinned to the
+    # lock's third-party versions. The script is `data/interim/sweep-0.14.2/sweep-run.sh` in the clone.
+    "0.14.2": ReleaseRecord(
+        version="0.14.2",
+        previous="0.14.1",
+        # A measured zero. RM681's compiler change withholds `meta_selector_matches_nothing` when the table a link
+        # selector reads had a refused row; a compile stops at that load error, so only `validate` sees it, and the
+        # two new reference examples compile the same under both releases. The other four items are the enricher's.
+        axes=dict.fromkeys(VALID_RELEASE_OUTPUT_AXES, False),
+        manifest_fields=[],
+        declared=[],
+        evidence=(
+            "28 reference module(s) compiled under 0.14.1 and 0.14.2 from one spec root, so the compiler is the "
+            "only variable; modules moved per axis: content_signature 0/28, manifest_fields 0/28, parquet_bytes "
+            "0/28, parquet_schema 0/28, warnings 0/28. RM681's withholding acts only on a spec with a refused "
+            "row, which `compile` refuses before any output, so no axis can see it."
+        ),
+    ),
 }
