@@ -34,7 +34,9 @@ apart and a consumer joins them.
   that study whole: no file byte is fetched, so its rows are never written under terms nobody read.
 
 **Matching** is by GRCh38 position from `resolution.csv` (`module_resolution_rows`), then by the
-unordered allele pair, each side trimmed alone (`trim_allele`, as `per_alt_loci` trims). The stored row
+allele pair, each side trimmed alone (`trim_allele`, as `per_alt_loci` trims): the study's other allele
+as REF and its effect allele as ALT, and the reverse order only for a substitution, since swapping an
+indel's alleles names the mirrored event (RM695). The stored row
 keeps the file's effect and other allele and its `hm_code`; nothing is flipped to agree with a curated
 row. For one study and one module variant there are four outcomes, kept apart: a row (a null result
 included); the position present with other alleles (no row, reported apart); not in the study (no row,
@@ -1106,10 +1108,13 @@ def _one_allele(cells: list[str], layout: _Layout) -> bool:
     )
 
 
-def _spellings(position: int, first: str, second: str) -> set[tuple[int, str, str]]:
-    """Both orientations of a file's allele pair, each trimmed alone."""
-    first, second = first.strip().upper(), second.strip().upper()
-    return {trim_allele(position, first, second), trim_allele(position, second, first)}
+def _spellings(position: int, effect: str, other: str) -> set[tuple[int, str, str]]:
+    """Trim each allowed orientation alone. Swapping an indel would match the mirrored event."""
+    effect, other = effect.strip().upper(), other.strip().upper()
+    spellings = {trim_allele(position, other, effect)}
+    if len(other) == len(effect):
+        spellings.add(trim_allele(position, effect, other))
+    return spellings
 
 
 # ── licence ─────────────────────────────────────────────────────────────────────────────────────
@@ -1454,7 +1459,9 @@ def _match(
             for cells in by_place.get((locus.chrom, position), []):
                 if _one_allele(cells, layout):
                     continue
-                if locus.trimmed not in _spellings(position, cells[layout.effect], cells[layout.other]):
+                if locus.trimmed not in _spellings(
+                    position, effect=cells[layout.effect], other=cells[layout.other]
+                ):
                     continue
                 matched = True
                 try:

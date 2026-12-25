@@ -5945,8 +5945,12 @@ position harmonisation left `NA` is skipped (14,302 of GCST003044's 124,885 line
 stating `neg_log_10_p_value` in place of `p_value` gives `p_value_num = 10 ** -x` and no verbatim text.
 
 **Matching.** By GRCh38 position from `resolution.csv` (`enrich.subjects.module_resolution_rows`, the
-overlay applied), then by the unordered allele pair, each side trimmed alone. The row keeps the file's
-own effect and other allele and its `hm_code`; nothing is flipped to agree with a curated row. A study
+overlay applied), then by the allele pair. The pass trims the study pair and each module REF/ALT
+pair separately. Equal-length alleles match in either order. Since 0.15 (RM695), an indel matches
+only when the study's other allele corresponds to REF and its effect allele to ALT. For example,
+other `C` and effect `CG` match the insertion `C>CG`. If that is the only line at the site, the
+deletion `CG>C` gets `other_alleles`. The row keeps the file's own effect and other allele and its
+`hm_code`. Nothing is flipped to agree with a curated row. A study
 and a module variant end in one of four outcomes, kept apart in the result: a row (`found`), the
 position held with other alleles only (`other_alleles`), not in the study (`not_in_study`, which is
 never "no effect"), and the study could not be read (`unread`, with its reason). A fifth, `unreadable`,
