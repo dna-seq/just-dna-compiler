@@ -676,6 +676,20 @@ def test_a_line_naming_one_allele_twice_is_counted_and_the_rest_written(tmp_path
         }
 
 
+def test_a_one_allele_line_a_base_away_or_with_no_alleles_is_not_counted(tmp_path: Path) -> None:
+    # One base before rs7412, inside its window: another variant's line, ignored like any neighbour. And
+    # a line at its own place stating no allele is no "equal" pair.
+    real = b"19\t44908822\tT\tC\t-0.024612\t0.0137771\t0.042693\t0.07402867904919352\t19_44908822_C_T\trs7412\tlo\t10\r\n"
+    before = real.replace(b"\t44908822\tT\tC\t", b"\t44908821\tG\tG\t").replace(b"\trs7412\t", b"\trs1\t")
+    absent = real.replace(b"\tT\tC\t", b"\tNA\tNA\t")
+    text = _cut("GCST90448601_cut.tsv")
+    text = text.replace(real, before + real + absent)
+    files = {f"{_SSF}.h.tsv.gz": gzip.compress(text)}
+    host = _Host({_SSF: _record(_SSF)}, {_SSF: files})
+    result = enrich_gwas_summary_stats(_spec(tmp_path), [_SSF], client=_client(host), mode="strict")
+    assert result.withheld == {} and result.found == [f"{_SSF}:rs429358", f"{_SSF}:rs7412"]
+
+
 def test_an_rsid_cell_is_folded_and_one_that_is_not_an_rsid_withholds_its_line(tmp_path: Path) -> None:
     text = _cut("GCST90448601_cut.tsv").replace(b"\trs429358\t", b"\tRS429358\t")
     text = text.replace(b"\trs7412\t", b"\trs7412x\t")
