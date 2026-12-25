@@ -1002,7 +1002,7 @@ allele-level questions answered position-level: rs10455872, rs2802292
 ## Calling it from Python: what 0.13 added
 
 A host that runs the enricher in-process, rather than through the CLI, has these new surfaces. Each is described
-in the reference, and [Integrating 0.13](INTEGRATION_0_13.md#built-surfaces-a-consumer-calls) says what a caller
+in the reference, and [Integrating 0.13](history/INTEGRATION_0_13.md#built-surfaces-a-consumer-calls) says what a caller
 changes:
 
 - `caches.verify_lanes(names, repair=False)`, the call behind `cache verify`, and

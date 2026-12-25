@@ -3,12 +3,12 @@
 **Published** to PyPI on 2026-12-23 as 0.13.0, all three packages, tag `v0.13.0` on 7c204034; 0.13.1, the first patch, published 2026-12-24 (tag `v0.13.1`), is in § 1. **Complete for the release** (the 0.13.0 cut); it was complete for the preview at the merge of the row's last item, RM646, into the `0.13` branch, and § 5 names what changed since. It was
 reopened there on 2026-12-21, after the 0.12.0 re-cut (D22) shipped everything the branch had built, and grew as
 each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). It is written in the shape of
-[INTEGRATION_0_12.md](history/INTEGRATION_0_12.md), for the four consumers named there, **just-dna-registry**,
+[INTEGRATION_0_12.md](INTEGRATION_0_12.md), for the four consumers named there, **just-dna-registry**,
 **just-dna-lite**, **just-dna-pipelines** (inside just-dna-lite) and **just-module-creator**, and for
 **just-dna-curation**, which reported two of its items.
 
 **What 0.13 is.** An odd minor (fixes and decided work, RELEASE_CYCLE.md § Tic/tac), scoped in
-[ROADMAP_0_13.md](history/ROADMAP_0_13.md), closed at the cut. Its whole row is built; each item's section below says what merged. 0.12's patches are already in it: the branch
+[ROADMAP_0_13.md](ROADMAP_0_13.md), closed at the cut. Its whole row is built; each item's section below says what merged. 0.12's patches are already in it: the branch
 holds `main`.
 
 **It runs the consumers' preview** (D25, decided by the pm on 2026-12-21). A fix minor normally skips the preview, but
@@ -348,7 +348,7 @@ the sweep, which passes no authority keys: recompile a module compiled with them
 ## 3. Per-consumer check / change lists
 
 Written from this repository's own record of each consumer (the correspondence seat's notes, the consumers'
-suggestions in [CONSUMER_SUGGESTIONS_HISTORY.md](CONSUMER_SUGGESTIONS_HISTORY.md)); no consumer checkout was re-read
+suggestions in [CONSUMER_SUGGESTIONS_HISTORY.md](../CONSUMER_SUGGESTIONS_HISTORY.md)); no consumer checkout was re-read
 for this file. 0.13 is the release D24 holds until just-dna-registry, just-module-creator and just-dna-lite have each
 integrated 0.12.0.
 

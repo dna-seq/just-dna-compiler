@@ -872,7 +872,7 @@ fills a ClinVar flag.
 
 `content_signature` now hashes the bare lower-case DOI and sorted ontology identifiers in
 `PREFIX:accession` form. A DOI URL and the same DOI written bare hash alike, as do `EFO_0004340`
-and `efo:0004340`. Authored cells and gene case are unchanged. The [upgrade note](INTEGRATION_0_13.md#corrected-derivations)
+and `efo:0004340`. Authored cells and gene case are unchanged. The [upgrade note](history/INTEGRATION_0_13.md#corrected-derivations)
 names the reference modules whose signatures move under this corrected derivation.
 
 ## 2026-12-22 — RM605: study units survive differences in spacing (a minor, for 0.13)

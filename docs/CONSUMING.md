@@ -441,10 +441,10 @@ literature.csv False
 
 ## 9. What 0.13 adds, and what to re-derive
 
-0.13 is a fixes release. [Integrating 0.13](INTEGRATION_0_13.md) lists every change by surface. Raise the format
+0.13 is a fixes release. [Integrating 0.13](history/INTEGRATION_0_13.md) lists every change by surface. Raise the format
 tier first again: a 0.12 `just-dna-format` refuses every verification record a 0.13 enricher writes, because each
 carries the new `drafted_copies` field, and it refuses a manifest whose `compilation.warnings_summary` names one of
-the new warning codes ([old-reader breaks](INTEGRATION_0_13.md#old-reader-breaks)). What a recompile moves:
+the new warning codes ([old-reader breaks](history/INTEGRATION_0_13.md#old-reader-breaks)). What a recompile moves:
 
 - **`studies.parquet` gains `variant_loci`** (RM604): a study lead's placements, in the same struct as
   `proxy_loci`, so `reverse` can restore them when no variant table carries the key. The column is written on
@@ -534,7 +534,7 @@ From 0.12.0 both `True` answers come from 0.12's patches (RM631 for `resolution.
 derivation that the wheel's record leaves out: `enrich --rederive` on a coordinate-only haplotype site (no rsID)
 now writes its authored alleles as ALTs into `resolution.csv`, with their ids where available and a `left_aligned`
 verdict, and a recompile can then fill `vrs_id` in `haplotypes.parquet` (RM601,
-[corrected derivations](INTEGRATION_0_13.md#corrected-derivations)). So asked from 0.12.3, the 0.13.0 wheel answers
+[corrected derivations](history/INTEGRATION_0_13.md#corrected-derivations)). So asked from 0.12.3, the 0.13.0 wheel answers
 `False`. The record names RM601 from 0.13.1, where the same script prints a `0.13.0 ('RM601',)` line and `True` on
 the last line. On the 0.13.0 wheel, make that call yourself: re-derive and recompile any module with
 coordinate-only haplotype sites.
@@ -606,8 +606,10 @@ withholds the analytic reference for a score that retains both.
 - **[MODULE_LIFECYCLE.md](MODULE_LIFECYCLE.md)** — where a module comes from and what a second version
   moves.
 - **[FAQ.md](FAQ.md)** — settled questions, keyed by the question you would actually ask.
-- **[Upgrading to 0.13](INTEGRATION_0_13.md)** — the 0.12 → 0.13 surface delta, the old-reader breaks,
-  the upgrade order and the known issues 0.13.0 ships with.
+- **[Upgrading to 0.14](INTEGRATION_0_14.md)** — the 0.13 → 0.14 surface delta, the old-reader breaks, the species
+  block and the known issues 0.14.0 ships with.
+- **[Upgrading to 0.13](history/INTEGRATION_0_13.md)** (archived) — the 0.12 → 0.13 surface delta, the old-reader breaks,
+  the upgrade order and the known issues 0.13.0 shipped with.
 - **[Upgrading to 0.12](history/INTEGRATION_0_12.md)** (archived) — the 0.11.0 → 0.12 surface delta, the old-reader
   breaks and the known issues 0.12.0 shipped with.
 - **[Upgrading to 0.11](history/INTEGRATION_0_11.md)** (archived) — the 0.10.0 → 0.11 surface delta, the

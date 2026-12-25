@@ -4,12 +4,12 @@
 (2026-12-23), which was cut from `0.13` before 0.13's own cut and took 0.13 in as it moved (DECISIONS D28), and grew as
 each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was the early page
 [PREVIEW_0_14.md](PREVIEW_0_14.md) (D34), sent on 2026-12-24 while seven features were still unbuilt; § 5 names what
-changed since. It is written in the shape of [INTEGRATION_0_13.md](INTEGRATION_0_13.md), for the consumers named there.
+changed since. It is written in the shape of [INTEGRATION_0_13.md](history/INTEGRATION_0_13.md), for the consumers named there.
 
 **What 0.14 is.** An even minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac), scoped in
 [ROADMAP_0_14.md](history/ROADMAP_0_14.md), closed at the cut, with the build plan in
 [PROPOSAL_0_14.md](proposals/PROPOSAL_0_14.md) § 10. Everything 0.13 changed is in
-[INTEGRATION_0_13.md](INTEGRATION_0_13.md) and is not repeated here.
+[INTEGRATION_0_13.md](history/INTEGRATION_0_13.md) and is not repeated here.
 
 ## 1. The surface delta
 
@@ -589,7 +589,7 @@ The preview was [PREVIEW_0_14.md](PREVIEW_0_14.md), sent on 2026-12-24 at 99eb40
   contig table in § 1's RM666 behaviour change; S1, a human-only pass warns once on an animal build with no species
   (§ 4); F2, `GwasSummaryStatRow` lower-cases its rsID, refuses a value that is no rsID and refuses two equal alleles. The
   round's other classes are 0.15 items (RM695 to RM709); the ones a user can meet are in § 4.
-- **From `main`:** 0.13.1's patches (RM651, RM661, RM664, in [INTEGRATION_0_13](INTEGRATION_0_13.md) § 1) and RM676's
+- **From `main`:** 0.13.1's patches (RM651, RM661, RM664, in [INTEGRATION_0_13](history/INTEGRATION_0_13.md) § 1) and RM676's
   SCHEMAS paragraph on how a `jdf1` coefficient is spelled.
 
 <!-- no-integration: RM663: tests only, the phase rule's 17 probe cases in the format suite; no surface moves -->
