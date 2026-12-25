@@ -8474,6 +8474,21 @@ Neither command has a local source for an offline lookup.
 | `enrich_pgx` | `PgxEnrichmentError` | — degrades per leg instead of raising |
 | `enrich()` | — | — degrades and withholds; see below |
 
+**Unreadable draft tables (0.15, RM693).** A UTF-8 decoding failure names the file and the first
+bad byte's zero-based offset. A CSV parser failure names the file and gives the parser's reason.
+These local failures also reach the caller on a dry run. The original exception is chained when
+reading raw cells.
+
+| Read | Catch |
+| --- | --- |
+| `draft_from_gwas` reading existing rsIDs in `variants.csv` | `GwasDraftError` |
+| `draft_gene_panel` reading the ClinVar projection | `ClinVarDraftError` |
+| `draft_pharm_variants` reading the ClinPGx projection | `ClinPgxEnrichmentError` |
+| `draft_gene` reading the CPIC projection | `CpicError` |
+| `draft_gene_panel_from_pubmind` reading the PubMind projection | `PubMindDraftError` |
+| `drafting.draft_digest` or `drafting.draft_check` | The type passed as `error=`, defaulting to `ValueError` |
+| The compiler's append step in a drafter | `just_dna_compiler.draft.DraftError` |
+
 **Three layers, really, and the third is where two clients were wrong (RM208).** Inside a client the
 **retrying half is its own function and the translation sits outside it** — `eutils._request`/`_get`,
 `cpic._request`, `gnomad._request`, and since RM208 `literature.CrossrefClient` and

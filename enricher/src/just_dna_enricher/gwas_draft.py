@@ -36,11 +36,11 @@ refuses as nobody-asked; a lane that cannot answer refuses with the reader's rea
 moves.
 """
 
-import csv
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from just_dna_compiler.compiler.load import spec_csv_reader
 from just_dna_compiler.draft import DraftReport, PartialRow, append_partial_rows
 from just_dna_format.keys import CURIE_PATTERN, KeyRsid, key_rsid
 from just_dna_format.spec import VariantRow
@@ -238,8 +238,8 @@ def _module_rsids(spec_dir: Path) -> tuple[set[KeyRsid], set[KeyRsid]]:
     in_variants: set[KeyRsid] = set()
     path = spec_dir / VARIANTS_CSV
     if path.is_file():
-        with path.open(encoding="utf-8", newline="") as handle:
-            for row in csv.DictReader(handle):
+        with spec_csv_reader(path, error=GwasDraftError) as reader:
+            for row in reader:
                 text = (row.get("rsid") or "").strip()
                 if text:
                     in_variants.add(key_rsid(text))

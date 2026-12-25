@@ -34,6 +34,11 @@ checks used `offline` for a missing key as well as for a run without egress.
 2026-12-24: no manifest, spec or verification field binds it. Its members are in [COMPILER.md § Error
 codes](COMPILER.md#error-codes-014-rm378).
 
+| Compiler result only (RM693) | Effect on a 0.14 caller |
+| --- | --- |
+| `not_utf8` in `VALID_ERROR_CODES` | Validation and compilation report the file and byte offset for unreadable UTF-8 in a table or `module_spec.yaml`. |
+| `csv_malformed` in `VALID_ERROR_CODES` | A CSV parser failure now has its own key in `errors_summary`. Neither code occurs in a published file. |
+
 `sv_extents.SV_CALL_REASONS` (RM688, with `widened_only` among its thirteen members) is a new closed set, so it has no
 older reader. It is not in this table: it lives in a function result only (`SvCallVerdict.reason`), and no file
 carries it.
@@ -72,6 +77,8 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 
 | Name | Package | What it answers |
 | --- | --- | --- |
+| `compiler.load.spec_csv_reader(path, *, error=None)` (RM693) | compiler | Read raw draft cells with a context manager that raises `CodedRefusal` or the supplied error type on a decoding or CSV parser failure. |
+| `drafting.draft_digest(..., error=...)` (RM693) | enricher | Choose the exception type for an unreadable projection. The default is `ValueError`. |
 | `pgs.scoring_digest_columns` (RM682) | format | The same `jdf1` pin as `scoring_digest`, from six term columns and the `pgs_id` and `source_build` columns that identify one score on one build. |
 
 | `catalog_scores.effective_terms(base_rows, override_rows)`, `EffectiveScore`, `EffectiveTerm`, `term_locus` (RM680) | format | Which terms a bound identity model sums. Replay the Catalog rows and the model's overrides, then compare the returned `effective_signature` with `BoundScore.effective_signature`. |

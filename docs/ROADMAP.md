@@ -2842,6 +2842,15 @@ from a real file; it needs its own code, since its remedy is another.
 
 **Meanwhile.** The registry catches `UnicodeDecodeError` and `csv.Error` around every drafter and answers 422.
 
+**Built (2026-12-25, on the `0.15` branch).** The shared loaders report `not_utf8` with the filename
+and absolute byte offset. A field beyond the CSV parser's limit reproduced `csv.Error`, now reported
+as `csv_malformed`. The draft appenders, GWAS rsID reader and draft projections use the same messages
+through their callers' error types. Validation skips a second raw read of an unreadable variants table.
+The CSV dialect and field limit stay unchanged. The registry's own handlers are outside this build.
+
+**Residuals**: none. The two integration-note rows the build named, for RM696 and RM703, were
+already on the `0.15` branch (8c39112f).
+
 
 
 

@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM693: unreadable spec files name the file and the cause (a minor, for 0.15)
+
+`validate` and `compile` report `not_utf8` for a table or `module_spec.yaml` that fails to decode,
+with the first bad byte's offset from the start of the file. A CSV parser failure such as a field
+over the size limit gets `csv_malformed` and the parser's reason. Drafters give the same diagnosis
+through their own exceptions, including when `draft-gwas` reads existing rsIDs on a dry run.
+
 ## 2026-12-25 — RM703: ClinPGx warns again when a genotype cannot fit the cited deletion (a minor, for 0.15)
 
 After a direct genotype miss, `enrich_clinpgx` checks the pair before using the cited deletion's

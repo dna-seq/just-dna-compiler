@@ -386,6 +386,12 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "Regenerate the table or restore the variant the row names",
         "../../compiler/tests/test_gwas_summary_stats.py",
     ),
+    Carried(
+        "just_dna_compiler.compiler.load",
+        "is not UTF-8 (the first byte that does not decode is at offset",
+        "test_draft_read_errors.py",
+    ),
+    Carried("just_dna_compiler.compiler.load", "cannot be read as CSV", "test_draft_read_errors.py"),
     Text("concordance", "Wrote the clinical-significance concordance record"),
     Text("concordance", "is present but unreadable"),
     Text("concordance", "dropped calls from unconsulted authorities", "test_concordance_dropped_calls.py"),

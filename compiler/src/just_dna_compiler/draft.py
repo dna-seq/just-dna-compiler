@@ -76,6 +76,7 @@ from just_dna_compiler.compiler import (
     _load_csv_rows,
     _scalar_cell,
 )
+from just_dna_compiler.compiler.load import _unreadable_csv, spec_csv_reader
 from just_dna_compiler.compiler.table_checks import _distinct_study_rows
 from just_dna_compiler.compiler.tables import _RowKey, same_row
 
@@ -523,6 +524,8 @@ def append_rows(
     # to delete a file that says nothing.
     if path.exists() and path.stat().st_size > 0:
         existing_rows, errors, _ = _load_csv_rows(path, model, csv_name)
+        if _unreadable_csv(errors):
+            raise DraftError(errors[0])
         if errors:
             stub_lines = _placeholder_lines(path)
             if stub_lines:
@@ -746,9 +749,12 @@ def append_partial_rows(
     list_fields = _list_fields(model)
 
     existing_header: list[str] = []
+    previous: list[dict[str, str]] = []
     if path.exists() and path.stat().st_size > 0:
-        with open(path, encoding="utf-8", newline="") as handle:
-            existing_header = next(csv.reader(handle), [])
+        with spec_csv_reader(path, error=DraftError) as reader:
+            existing_header = list(reader.fieldnames or [])
+            if existing_header:
+                previous = [{name: row.get(name, "") for name in existing_header} for row in reader]
 
     # The header grows to fit what this batch fills, the same way `append_rows` does — and, as there,
     # what the batch fills is decided over the rows that will actually be WRITTEN, after the loop
@@ -762,7 +768,6 @@ def append_partial_rows(
     # in fieldnames`, on every shipped example whose CSV predates a column the model has since gained.
     header = existing_header or fieldnames
     model_fieldnames = fieldnames
-    previous = _render_existing(path, header) if existing_header else []
 
     # The covered-set is built from ONE `match_on`, so every partial in a batch must share it. A
     # provider computing `match_on` per row from whichever identity cells that row happened to carry
@@ -819,8 +824,7 @@ def append_partial_rows(
     if dry_run or not to_write:
         return DraftReport(csv_name, path, outcomes, written=False, header_extended=extended)
 
-    if extended:
-        previous = _render_existing(path, fieldnames) if existing_header else []
+    # DictWriter fills the newly added columns with empty cells on every existing row.
     merged, shifted = place_rows(previous, to_write, group_by)
     path.parent.mkdir(parents=True, exist_ok=True)
     # Atomic: the author's own file, see `append_rows`.

@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Protocol
 
 from just_dna_compiler.compiler import load_csv_rows
+from just_dna_compiler.compiler.load import spec_csv_reader
 from just_dna_compiler.draft import authoring_requirements
 from just_dna_format.draft_rows import DraftRow
 from just_dna_format.integrity import sha256_bytes
@@ -531,17 +532,17 @@ DRAFT_PROJECTIONS: dict[str, DraftProjection] = {
 }
 
 
-def draft_digest(spec_dir: Path, source: str) -> str | None:
+def draft_digest(spec_dir: Path, source: str, *, error: type[Exception] = ValueError) -> str | None:
     """Hash `source`'s drafted table as it stands on disk, or `None` when there is nothing to hash.
 
     `None` for a source that drafts nothing, for a table this module does not carry, and for one that
     carries no rows — all three are "no copy has been established", which is the state that leaves a
     check running.
     """
-    return _table_digest(_projected_rows(spec_dir, source))
+    return _table_digest(_projected_rows(spec_dir, source, error=error))
 
 
-def _projected_rows(spec_dir: Path, source: str) -> list[tuple[str, bool]]:
+def _projected_rows(spec_dir: Path, source: str, *, error: type[Exception]) -> list[tuple[str, bool]]:
     """The one projection for both hashes, in file order, with whether each row states a claim."""
     projection = DRAFT_PROJECTIONS.get(source)
     if projection is None:
@@ -551,11 +552,11 @@ def _projected_rows(spec_dir: Path, source: str) -> list[tuple[str, bool]]:
         return []
     columns = (*projection.identity, *projection.checked)
     projected: list[tuple[str, bool]] = []
-    with path.open(encoding="utf-8", newline="") as handle:
+    with spec_csv_reader(path, error=error) as reader:
         # `(cell or "").strip()` for the same reason the compiler's loader normalizes: a trailing
         # space an editor left behind is not an edit to the claim, and treating it as one would
         # re-enable the full check for nothing.
-        for row in csv.DictReader(handle):
+        for row in reader:
             cells = [(row.get(name) or "").strip() for name in columns]
             projected.append((_UNIT.join(cells), any(cells[len(projection.identity) :])))
     return projected
@@ -576,7 +577,7 @@ def _before_draft(spec_dir: Path, provider: DraftProvider, *, error: type[Except
     """Capture only the provider's projection before any table or licence can be replaced."""
     path = sidecar_path(spec_dir, DRAFT_ROWS_CSV, error=error)
     records = _read_rows(path, error=error)
-    rows = _projected_rows(spec_dir, provider.name)
+    rows = _projected_rows(spec_dir, provider.name, error=error)
     licence = [
         r
         for r in require_sources_file(spec_dir, error=error)
@@ -616,7 +617,7 @@ def _record_rows(
     started = any(row.source == source for row in rows)
     if not started and not before.established:
         return
-    added = Counter(_row_digests(_projected_rows(spec_dir, source))) - before.digests
+    added = Counter(_row_digests(_projected_rows(spec_dir, source, error=error))) - before.digests
     if not added and (started or not before.digests):
         return
     if not started:
@@ -651,7 +652,7 @@ def stamp_draft_digest(spec_dir: Path, source: str, layer: str, *, error: type[E
     Called unconditionally by a provider that wrote anything: a run that appended no row leaves the
     projection unchanged, so the restamp is a no-op rather than a special case to guard.
     """
-    digest = draft_digest(spec_dir, source)
+    digest = draft_digest(spec_dir, source, error=error)
     path = sources_path(spec_dir, error=error)
     if not path.exists():
         return None
@@ -722,7 +723,7 @@ def draft_check(
     row_scope: Sequence[bool] | None = None,
 ) -> DraftCheck:
     """Answer in file order before any leg filters rows. Consume each recorded occurrence once."""
-    rows = _projected_rows(spec_dir, source)
+    rows = _projected_rows(spec_dir, source, error=error)
     unknown = (None,) * len(rows)
     labels = [(r.dataset or "").strip() for r in sources if r.source == source and r.layer == "annotation"]
     if not dataset or not labels or any(label != dataset for label in labels):
