@@ -11,11 +11,12 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
    B51 finding for agents-kit/builder: the GitHub release went out before step 05's claim check (4 of 40 claims were
    wrong; re-published). To file: CI's docs-site job fails when GitHub answers 503 for the AlphaGenome proto the
    enricher's build fetches at install time (twice today, rerun green): a build that fetches from the network.
-2. **0.14.1** (`build/0141-rm678` a3a307bc: RM678 merged onto main, relabelled 0.14.1; RM700's § 4 line; a review fix
-   matching files by identity). **Acceptance running** (`.worktrees/0141-rm678/data/interim/accept.out`). Green → land on
-   main (`.claude/land-build.sh` or a no-ff merge), then pour `patch-release` (version=0.14.1 minor=0_14 previous=v0.14.0)
-   and work it: the cut needs INTEGRATION_0_14's patch subsection (coverage 0.14.1 fails until then), the sweep against
-   published 0.14.0, records, publish under D3. RM681 is unbuilt (waits for the next patch); RM643/RM644 may ride.
+2. **0.14.1: landed on main (ce836f01)**, acceptance green but the notes-stamp test main had fixed. Next: **cut it**:
+   `bd -C ~/.local/state/just-dna-compiler/release-runs mol pour patch-release --var version=0.14.1 --var minor=0_14
+   --var previous=v0.14.0` and work it from step 01 (the cut worktree off origin/main, prep, the sweep against published
+   0.14.0 per COMPILER.md's recipe, records, INTEGRATION_0_14's patch subsection so `coverage 0.14.1` passes, acceptance,
+   gates line, hold, merge, dists in /cache, lane gates, CI, `publish.sh` under D3, then after-publish). First pour of the
+   B51 pilot; the builder's plan line expects it. RM681 unbuilt (next patch); RM643/RM644 may ride.
 3. **0.15** (origin/0.15 f5ff3e84): RM687 + RM688 merged, format 0.15.0 with floors >=0.15.0, INTEGRATION_0_15 started,
    a new error code `sv_extent_start_outside_range` (told the pm, 654983350). Next: build the rest of ROADMAP_0_15's 27
    items in parallel (the /batch way: build, merge untested, full run, fix, repeat; D40 batch before each full suite);
