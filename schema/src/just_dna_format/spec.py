@@ -80,6 +80,11 @@ from just_dna_format.vocab import MULTI_SEP as _MULTI_SEP
 from just_dna_format.vrs import normalize_chrom as normalize_chrom
 from just_dna_format.vrs import sole_build_naming_contig
 
+# `StudyRow.breed`'s separator (RM687), its own rule rather than `_MULTI_SEP`'s `,;|`. Measured on the
+# Vertebrate Breed Ontology (`vbo.obo`, read 2026-12-24): 15,336 of 19,977 breed names hold a comma
+# ("Broholmeren, Denmark (Dog)") and none holds `;` or `|`.
+_BREED_SEP: re.Pattern[str] = re.compile(r"[;|]")
+
 # The orthogonal-axis vocabularies and identifier grammars now live in `vocab` (shared across the
 # authored models). `VALID_DIRECTIONS`/`VALID_SIGNIFICANCE`/`VALID_CLIN_SIG` (and `ALLELE_PATTERN`)
 # are re-exported here for backward compatibility. Spec-only vocabularies stay below.
@@ -1688,10 +1693,49 @@ class StudyRow(CitationPair, AuthoredModel):
         ),
     )
 
+    # RM687 (S269): the breed(s) a non-human study was measured in. Free text, because registries
+    # disagree, a landrace is in no registry and a mixed animal belongs to none, so a closed list would
+    # force a false cell. Not a strain (an inbred line), and no frequency beside it. Split on `;` or `|`
+    # only, never on the shared `MULTI_SEP`: 15,336 of the 19,977 breed names in the Vertebrate Breed
+    # Ontology hold a comma, none a `;` or `|` (`@a-shared-separator-constant-is-not-a-sources-separator`).
+    breed: list[str] | None = Field(
+        default=None,
+        json_schema_extra=since("0.15.0"),
+        description=(
+            "The breed(s) this study's animals were drawn from, free text as the paper names them, "
+            "several separated by `;` or `|` (never a comma, which many breed names hold). Context, "
+            "never a filter: an animal's breed is what its owner says, so a report may say which "
+            "breeds a finding was mapped in and must not hide a row on it. Absent means unstated, "
+            "never 'any breed'. Not for a strain or inbred line."
+        ),
+    )
+
     @field_validator("effect_direction")
     @classmethod
     def _check_effect_direction(cls, v: str | None) -> str | None:
         return check_vocab(v, VALID_EFFECT_DIRECTIONS, "effect_direction")
+
+    @field_validator("breed", mode="before")
+    @classmethod
+    def _split_breed(cls, v: object) -> object:
+        # A CSV cell arrives as a string: split on the breed rule, never `_MULTI_SEP` (see the field).
+        if isinstance(v, str):
+            return _BREED_SEP.split(v)
+        return v
+
+    @field_validator("breed")
+    @classmethod
+    def _tidy_breed(cls, v: list[str] | None) -> list[str] | None:
+        # Authored order kept, blanks dropped, an exact repeat stated once. Here rather than in the
+        # split so a list handed in directly gets the same rule, its members split again: reverse
+        # writes `|`-joined, so `["Collie;Basenji"]` kept whole would read back as two breeds on the
+        # next lap (P7). An empty list is `None`, because `content_signature`'s `exclude_none` would
+        # otherwise hash `[]` as a statement.
+        if v is None:
+            return None
+        pieces = (piece.strip() for member in v for piece in _BREED_SEP.split(member))
+        tokens = list(dict.fromkeys(piece for piece in pieces if piece))
+        return tokens or None
 
     @property
     def variant_key(self) -> str | None:

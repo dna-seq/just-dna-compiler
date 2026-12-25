@@ -705,6 +705,18 @@ is the same `increase`/`decrease` used by `GwasEffectRow`. A direction with no a
 The null is zero for `beta`, `log(OR)` and `log(HR)`, and one for `OR`, `HR` and `RR`.
 An estimate at the null, `NR` or another measure with no known scale yields no verdict.
 
+**`breed?` (0.15, RM687, S269).** The breed(s) a non-human study's animals were drawn from: free text,
+multi-valued, no closed vocabulary (registries disagree, a landrace is in none and a mixed animal belongs
+to none). The cell splits on `;` or `|` and **never on a comma**, so it does not use the shared
+`MULTI_SEP`: 15,336 of the 19,977 names in the Vertebrate Breed Ontology hold one ("Broholmeren, Denmark
+(Dog)"). Authored order is kept, blanks drop, an exact repeat is stated once, and a cell with nothing
+left is unstated. `studies.parquet` carries it as a list column only when some row states one, and
+reverse writes it `|`-joined. It enters `content_signature` only when stated. It is context and never a
+filter: an animal's breed is what its owner says. Absent means unstated, never "any breed", and a strain
+or inbred line is not a breed. A breed on a module that is human, by its stated `species` or else by its
+`genome_build`'s taxon, draws `breed_on_human_module` in both modes; an unknown build with no species
+withholds it.
+
 **The pmid/doi pair (0.8, RM336) — one rule on every table that cites.** `pmid` never holds a DOI: a
 cell whose only identifier is a DOI is refused, naming the DOI, the way RM50 refuses a PMC id, because
 `10.1101/2025.03.01.640000` used to parse as six PubMed ids (`10`, `1101`, …) that the literature pass

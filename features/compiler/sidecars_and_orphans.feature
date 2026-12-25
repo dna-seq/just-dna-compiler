@@ -328,6 +328,18 @@ Feature: Derived sidecars, their arithmetic, and their orphans
     And a cohort no superpopulation covers needs no edit
     And a module stating a non-human species draws no such warning (RM679)
 
+  # source: compiler/src/just_dna_compiler/compiler/table_checks.py
+  # anchor: _check_breed_on_human_module
+  @code:breed_on_human_module @actionable @both_modes
+  Scenario: a study states a breed on a human module
+    Given a module whose species is 9606, or which states no species on a human genome_build
+    And studies.csv rows of which some state a breed
+    When the module is compiled
+    Then the compile succeeds
+    And one warning fires whose text contains "studies.csv rows state a breed on a human module"
+    And it counts the rows stating a breed out of all study rows and names up to the first three
+    And a dog module stating a breed draws no such warning, nor a module on an unknown build stating no species (RM687)
+
   # source: compiler/src/just_dna_compiler/compiler/fact_checks.py
   # anchor: _cross_check_literature
   @code:citation_not_in_pubmed @actionable @both_modes

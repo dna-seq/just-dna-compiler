@@ -2519,6 +2519,32 @@ built. It is context, as `ancestry` is, which was left out too; two breed lists 
 so "different" would not mean two claims. An estimate per breed is written with `stratum: breed` and `stratum_level`,
 which already tells the rows apart; `breed`'s description says so.
 
+**Built (2026-12-24, on a branch off 0.14, placed in 0.15 by D39).** `StudyRow.breed: list[str] | None`, `since
+0.15.0`, split by its own declared rule (`spec._BREED_SEP`, `;` or `|`) in a `before` validator and tidied in an
+`after` one (authored order, blanks dropped, exact repeats once, nothing left is `None`), so a list handed in directly
+gets the same rule. Three touch points: the model, `_build_studies` (a `List(Utf8)` column, dropped through
+`_omit_unstated_columns` when no row states one, beside `effect_direction`), and reverse (`STUDIES_CSV_FIELDS` and the
+row dict, `|`-joined). `content_signature` follows `ancestry`: the authored list when stated, nothing when not. The
+warning `breed_on_human_module` (`table_checks._check_breed_on_human_module`, pre-flight only, beside RM557's check)
+fires when the stated `species` is 9606 or, with none stated, the build's taxon is; it names the basis, counts the rows
+out of all study rows and names up to three. `compiler/tests/test_study_breed.py` holds both separators, a real comma
+name kept whole, the tidy rule, the signature, the dog example with `German Shepherd Dog;Labrador Retriever` and
+`Broholmeren, Denmark (Dog)|Collie` through compile → reverse → compile with equal `artifact.digest` and
+`content_signature` in both modes, the absent column, and the warning on both human bases, both modes, plus its two
+withholds. *Measured* with `.claude/compare-builds.py` against the `0.14` worktree: 26 of 26 reference examples, no move,
+no file digest moved.
+
+**Residuals** — at the 0.15 merge: INTEGRATION_0_15 § 1 lists `VALID_WARNING_CODES` / `breed_on_human_module` as an
+old-reader break and the surface table names `StudyRow.breed`; until 0.15 opens, `test_first_seen` (whose uncut
+release is still 0.14.0) and `test_old_reader_breaks` (comparing v0.13.0 against INTEGRATION_0_14) fail on this branch
+by design. For the pm: `breed` does not narrow `duplicate_study_citation` or the drafting
+sameness test (`table_checks._narrowing_cells`), so two rows of one paper on one variant that differ only in breed
+warn as one claim written twice, and a drafter would not append the second. PROPOSAL_0_8_PT2 § 3 item 16 decided the
+narrowing set "these three and no more" and left `ancestry` out, and the sizing above says nothing either way, so this
+build does not add it. *Probed* on the dog example: two rows differing only in breed draw `duplicate_study_citation`
+once, as a warning in both modes, never escalated under `--strict`; written with `stratum: breed` and
+`stratum_level: Collie` / `Basenji` they draw nothing, so a breed-stratified estimate can say so today. Strain stays unfiled, as the entry says.
+
 ## RM688 — a structural-variant row cannot say how exact its extent is, and the format states no rule for when a sample's call is that row's variant
 
 **Severity** medium · **Status** open — **a minor, decided: 0.15, designed** (the pm, 2026-12-24, D39) (S270, just-dna-lite's correspondence for its maintainer, through the embassy, 2026-12-24, read on 0.13.1) · **Owner** format (the allele grammar's semantics, a new optional table or columns), docs (SCHEMAS.md "The allele grammar") · *related* RM5, RM65, RM314, RM315, RM537, `@symbolic-alleles`, `@hosting-tri-state`, `@measure-tiling`, `@one-normalizer-two-spellings`, the three-valued algebra

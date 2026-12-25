@@ -684,6 +684,9 @@ def _build_studies(
                     else None
                 ),
                 "effect_direction": s.effect_direction,
+                # RM687: the breed(s) the study was measured in, in authored order. Omitted below when
+                # no row states one, so a module without it keeps its bytes.
+                "breed": s.breed,
             }
         )
     schema: _Schema = {
@@ -728,5 +731,6 @@ def _build_studies(
         "proxy_loci": pl.List(RESOLUTION_LOCUS_DTYPE),
         "variant_loci": pl.List(RESOLUTION_LOCUS_DTYPE),
         "effect_direction": pl.Utf8,
+        "breed": pl.List(pl.Utf8),
     }
-    return _omit_unstated_columns(pl.DataFrame(records, schema=schema), ("effect_direction",))
+    return _omit_unstated_columns(pl.DataFrame(records, schema=schema), ("effect_direction", "breed"))

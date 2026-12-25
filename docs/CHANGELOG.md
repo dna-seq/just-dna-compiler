@@ -41,6 +41,19 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-24 — RM687: a study's `breed` (a minor, for 0.15)
+
+`studies.csv` takes an optional `breed` column (S269): the breed(s) a non-human study's animals were drawn from, free
+text, several in one cell. The cell splits on `;` or `|` and never on a comma, because 15,336 of the 19,977 names in
+the Vertebrate Breed Ontology hold one ("Broholmeren, Denmark (Dog)"); `ancestry` and the other multi-valued cells keep
+the shared `,;|`. Authored order is kept, blanks drop, an exact repeat is stated once. `studies.parquet` carries it as a
+list column only when a row states one, reverse writes it `|`-joined, and `content_signature` takes it only when
+stated, so every existing module keeps its bytes: all 26 reference examples compile to the same files and digests as
+before. A breed on a module that is human, by its stated `species` or else by its `genome_build`, draws the new
+warning `breed_on_human_module` in both modes; an unknown build with no species withholds it. **A 0.14 reader refuses a
+manifest carrying that code, and a `studies.csv` stating `breed`.** Upgrade format first. Built on a branch off 0.14,
+placed in 0.15 by D39.
+
 ## 2026-12-25 — `v0.14.0`: format, compiler, enricher 0.14.0 (a minor, the `0.14` branch)
 
 **Cut on 2026-12-25** from `cut/0.14.0` (the `0.14` branch at 9916efc4 with `main` merged in). An even minor (features

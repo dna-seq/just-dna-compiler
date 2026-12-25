@@ -461,6 +461,8 @@ def test_every_column_the_studies_writer_declares_is_actually_written(tmp_path: 
         "proxy_rsid": "rs4970836",
         "effect_unit": "years of parental lifespan per allele",
         "effect_direction": "increase",
+        # RM687: two breeds on the breed rule's separator (warns on this human module, refuses nothing).
+        "breed": "Collie;Basenji",
     }
     # Derived from the model, so a column added to StudyRow without a value here fails loudly rather
     # than being quietly excluded from the guard.

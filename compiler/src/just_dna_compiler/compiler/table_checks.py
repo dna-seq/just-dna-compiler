@@ -37,7 +37,7 @@ from just_dna_format.pgx import (
 )
 from just_dna_format.resolution import authored_coordinate_key
 from just_dna_format.spec import StudyRow, VariantRow, citation_key, cited_as
-from just_dna_format.spelling import gene_key
+from just_dna_format.spelling import ASSEMBLIES, gene_key
 from just_dna_format.vocab import EFFECT_MEASURE_NULLS, RECOMMENDED_PHENOTYPE_CLASSES
 from pydantic import BaseModel
 
@@ -1273,6 +1273,40 @@ def _check_population_without_ancestry(studies: list[StudyRow], *, species: int 
             f"({_examples(missing)}). Fill ancestry with the 1000 Genomes superpopulation codes the "
             "paper states. Several codes are allowed, and population keeps the text a code cannot say. "
             "A cohort no superpopulation covers stays uncoded by design and needs no edit.",
+        )
+    ]
+
+
+def _check_breed_on_human_module(
+    studies: list[StudyRow], *, species: int | None, genome_build: str
+) -> list[str]:
+    """Study rows stating a `breed` on a module that is human, stated or read off the build (RM687).
+
+    Human only when the module says so: a stated `species`, else the taxon of a known `genome_build`. An
+    unstated species on an unknown build withholds, and an animal study with no breed draws nothing,
+    since absent means unstated. A warning in both modes and never a refusal: the author fixes one of
+    two cells, and which one is theirs to say. Counted in authored order so the message is stable.
+    """
+    if species is not None:
+        taxon: int | None = species
+    else:
+        assembly = ASSEMBLIES.get(genome_build)
+        taxon = assembly.taxon if assembly is not None else None
+    if taxon != 9606:
+        return []
+    stated = [
+        f"{row.variant_key or 'module'} (PMID {cited_as(row.pmid, row.doi)})" for row in studies if row.breed
+    ]
+    if not stated:
+        return []
+    basis = f"species {species}" if species is not None else f"genome_build {genome_build!r}"
+    return [
+        CodedWarning(
+            "breed_on_human_module",
+            f"{len(stated)} of {len(studies)} studies.csv rows state a breed on a human module ({basis}; "
+            f"{_examples(stated)}). breed is for a non-human study. If the module is about another "
+            "species, state its species and genome_build; if it is human, clear breed and keep any "
+            "cohort text in population.",
         )
     ]
 
