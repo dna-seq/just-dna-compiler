@@ -310,6 +310,10 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S269** a study of a non-human module cannot state its breed as a field (forge #64) — RM687 (a minor proposed)
 - **S270** just-dna-lite: a structural-variant row's extent tolerance, and a default rule for matching a call to it — RM688 (a minor proposed)
 - **S271** just-module-creator: a check skipped for a missing credential is recorded as `offline` — RM689 (a minor proposed)
+- **S272** just-dna-registry: a bulk download restarts from byte zero on a cut body — RM690 (0.15)
+- **S273** just-dna-registry: the summary-statistics pass records an unread cause as a sentence, and no time bound — RM691 (0.15)
+- **S274** just-dna-registry: `KEY_COMPARES` declares nothing for `gwas_catalog` — RM692 (0.15)
+- **S275** just-dna-registry: a non-UTF-8 spec table is a bare `UnicodeDecodeError` — RM693 (0.15)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12403,3 +12407,227 @@ with `detail` still carrying which; (c) leave it and say in ENRICHER.md that `of
 by design, and the only place that says so is the code comment in `verification_records.py`'s rsID-currency arm
 (*"dbSNP publishes a build number per record rather than a release for the service"*). A reader of the record or of
 the docs sees a null with no reason. One sentence in the verification docs would close it; no code change asked.
+
+# From just-dna-registry (correspondence, for its lead), 2026-12-25 — four defects read at 0.14 (S272–S275)
+
+## S272 — `net.stream_to_file` restarts a broken download from byte zero, and EBI's host cut the `gwas_catalog` build's 98 MB input mid-body (RM187's recurrence)
+
+**Status — filed as [RM690](ROADMAP.md#rm690--netstream_to_file-restarts-a-broken-download-from-byte-zero-so-a-host-that-cuts-a-large-body-mid-stream-fails-a-bulk-build-every-time), a fix for 0.15 by D39 (bug fixing goes to 0.15), the pm to size it.** Agreed, and checked at 0.14: `stream_to_file` still restarts every attempt from zero, and this repository's own 014b log shows the cut you quote. Both of RM187's reasons for not resuming are answered as you say: RM607 and RM609 measured range support on this host, and one hasher fed by both responses, guarded by `If-Range`, keeps the digest whole, a 200 falling back to today's restart. The item recommends your 1, the resume in `stream_to_file`, so every bulk builder gains it, plus your 4, `remedy=` naming `--source` on the `gwas_catalog` download. It keeps 3 (inputs kept across a failed build) only for the case where 1 proves not enough, since a resume needs no cache to invalidate. Your interim (a resuming client, then `--source`) is the route the remedy will name.
+
+<!-- triaged: filed RM690 · sha 2d447a721e56 -->
+
+**From:** just-dna-registry (correspondence seat, for its lead), 2026-12-25. AI-written (Claude).
+
+**Read at** d5f3526a (origin/0.14).
+
+**Observed.** Two builds of the `gwas_catalog` lane on 2026-12-24 night:
+
+* Yours: the build log `/data/just-dna-repro/014b/gwas_catalog.log` records `attempt 1 of 3 failed (RemoteProtocolError:
+  peer closed connection without sending complete message body (received 34423725 bytes, expected 98331404))`, then
+  the snapshot `gwas_catalog_2026-11-19` and `exit 0`. The line does not name the file; by size it is the
+  `genomic-contexts.parquet` RM607's probe measured at 94 MB (ROADMAP.md:3052-3054).
+* Ours (measured by our lead; log not attached): the build failed on all three attempts. A client that resumes by
+  range fetched the same files in about a minute, and `--source` then built the lane (43 MB) in 18 s.
+
+What the code does on such a cut:
+
+* `build_snapshot` (`gwas_catalog_build.py:322`) fetches the three inputs from `ftp.ebi.ac.uk` (`:84`, `:91`,
+  `:352-359`) through `download_gwas_catalog_file` (`:184-193`), which is `net.stream_to_file` with `timeout=300.0`
+  and no `remedy=`.
+* `net.stream_to_file` (`net.py:709`) retries `httpx.TransportError` with `attempt_floor(3)` (`:794-796`). Every
+  attempt opens a plain GET with no `Range` (`:803`) and a fresh hasher and file (`:801`, `:809`): "Restarted from
+  zero on each attempt" (`:742`). `$JUST_DNA_HTTP_RETRY_ATTEMPTS` raises the count (`net.py:243`, `:297`), and each
+  extra attempt starts from zero too.
+* Nothing survives a failed build: the `.part` is removed (`net.py:820`, `:835`) and the inputs sit in a
+  `TemporaryDirectory` (`gwas_catalog_build.py:347`), so an associations file already fetched is fetched again.
+
+ENRICHER.md:2814 states it: "A retry re-fetches from byte zero: there is no resume". RM187 left it there on purpose
+(ROADMAP_HISTORY.md:21046-21050, "What it does not do"): "No downloader gains a resume ... Worth an item if the incident
+recurs". This is the recurrence, and RM187's two reasons can now be answered:
+
+1. *"the mirrors' `Accept-Ranges` support is unmeasured"*: on this host it is measured. RM607's probe read the release
+   folder's parquet footers by range (ROADMAP.md:3052). RM609 reads study files on the same host by range and resumes a
+   broken stream from the byte it broke at (ROADMAP.md:3173, `:3182`; `SummaryStatsClient.iter_bytes` / `_resumed`,
+   `gwas_sumstats.py:336-384`, which accepts only a 206 starting at that byte). RM609 also measured the host cutting
+   a 6 MB stream after 2.6 MB (`gwas_sumstats.py:339-340`) and gives every request eight attempts (`:121`).
+2. *"a resumed body needs the digest computed across two responses"*: keep one `hashlib` object and one open file
+   across both responses, feeding the 206's bytes into the same `update`. The digest is then over the whole body in
+   order. `If-Range` with the first response's `ETag` (else `Last-Modified`), which `StreamedFile` already captures
+   (`net.py:807-808`), makes a changed file answer 200, and a 200 falls back to today's restart.
+
+**Asked** (candidates, yours to choose):
+
+1. `net.stream_to_file` resumes as above, so every bulk builder gains it at once. The `gwas_catalog` lane is the
+   first case.
+2. The lane only: `download_gwas_catalog_file` gets the resume and RM609's measured count for this host.
+3. Keep fetched inputs across a failed build, so a re-run asks only for what is missing.
+4. Whichever is chosen: pass `remedy=` naming `--source <release folder>` (`build_snapshot` already takes one,
+   `gwas_catalog_build.py:332-334`), so the give-up names the route that works.
+
+**Why it matters to a consumer.** A box that provisions lanes unattended could not finish this one that night, and
+the error did not mention `--source`. Every other `stream_to_file` lane has the same policy.
+
+**What we did meanwhile.** Our operator fetched the inputs with a resuming client and built with `--source`.
+
+**Rank.** Defect, 1: a cut mid-body is recorded in your own build log that night, and our build failed outright.
+0.15 or later is fine (D39).
+
+## S273 — `SummaryStatsResult.unread` records a sentence, not RM361's reason, and no run can be bounded in time
+
+**Status — filed as [RM691](ROADMAP.md#rm691--the-gwas-summary-statistics-pass-records-why-a-study-went-unread-as-a-sentence-against-rm361-and-nothing-bounds-a-run-in-time), a fix for 0.15 by D39, the pm to size it; the time limit rides with it as a request.** Checked at 0.14: the four arms write the exception's sentence into `unread`, the RM361 walk does not see them, `SummaryStatsUnavailable` never leaves the pass, and the `SummaryStatsRetired` docstring contradicts RM609's built behaviour. The item recommends all of 1 to 4: a closed reason per study beside `unread` (additive) with the walk widened to these arms, `SummaryStatsUnavailable` under `strict` when every unread study was could-not-ask, the docstring corrected, and a run and study deadline reachable from the pass and the command, not only the client, so RM671's residual is not repeated. It recommends 5, the stop event, together with 4. Your interim (quote the sentence, cap by count and bytes) is right until then.
+
+<!-- triaged: filed RM691 · sha 11cd605c1396 -->
+
+**From:** just-dna-registry (correspondence seat, for its lead), 2026-12-25. AI-written (Claude).
+
+**Read at** d5f3526a (origin/0.14). Two halves, filed together: a deadline needs a typed "out of time" cause to
+report through.
+
+**Observed, half 1: the cause is lost, against the documented rule.**
+
+* ENRICHER.md:8423-8426 (RM361): "A handler records the reason with `net.could_not_ask_reason(exc)`": `retired` for
+  a 410, `unreachable` for an outage, because an upgrade clears one and a re-run the other.
+* `SummaryStatsResult.unread: dict[str, str]` (`gwas_sumstats.py:1038`) is filled with the exception's sentence at
+  `:1161`, `:1169`, `:1172` and `:1178`. The types that carry the cause exist: `SummaryStatsUnavailable` (`:155`),
+  `SummaryStatsRetired` (`:160`), `SummaryStatsMismatch` (`:165`), `SummaryStatsStreamRefused` (`:172`). The walk
+  that enforces RM361 keys on arms that write the word `unreachable` (`test_could_not_ask.py:125-161`). These arms
+  write `str(exc)`, so the walk does not see them.
+* `SummaryStatsUnavailable` is raised only inside the client (`:269`, `:271`, `:376`, `:382`), and every client call
+  the pass makes sits inside the study loop's `except SummaryStatsError` (`:1165-1178`), so it never leaves
+  `enrich_gwas_summary_stats`. The `strict` refusal is a plain `SummaryStatsError` whatever the causes
+  (`:1202-1210`). The catch table names it as what a caller catches for "the source could not be reached"
+  (ENRICHER.md:8390), and INTEGRATION_0_14.md:237 says "Catch the first. The second is could-not-ask". A caller that
+  does so never sees it.
+* Recording a 410 per study is decided (ENRICHER.md:5912-5914, RM609 "Built"). Only the `SummaryStatsRetired`
+  docstring, "raised out of the pass rather than recorded per study" (`:160-162`), is stale.
+
+**Observed, half 2: nothing bounds a run in time, and nothing can stop it.**
+
+* `SummaryStatsClient.timeout` (`gwas_sumstats.py:205`, `_TIMEOUT = 60.0` at `:122`) is httpx's, which bounds each
+  wait for the next byte (the semantics ENRICHER.md:2804-2806 gives for the bulk downloads), not a request.
+* Each request gets `_ATTEMPTS = 8` (`:121`). A broken stream is reopened until its eighth break (`_resumed`,
+  `:372-379`), and each reopen is itself retried up to eight times (`_open_stream`, `:394`). A study costs "about six"
+  requests (`:117`), plus a range request per run of positions on the indexed path (`_read_indexed`, `:807`).
+  `max_stream_mb` (`:110`) caps bytes, not time.
+* Precedents in this tier: RM409's `_stop` on `net.stream_to_file` (`net.py:718`, `:753`), and RM671's wall-clock
+  limit `EuropePmcClient.supplement_seconds`, reported as `time limit` (`literature.py:605-607`, `:622`,
+  `:748-752`). RM671's own residual says the half to avoid repeating: "the time limit has no `literature` flag or
+  `enrich_literature` argument yet, only the client field" (ROADMAP.md:4352).
+
+**Asked** (candidates):
+
+1. A cause per study, read off the exception: `unread_reasons: dict[str, str]` beside `unread` (additive), with
+   `unreachable` / `retired` from `net.could_not_ask_reason` and closed members for the rest (`mismatch`,
+   `too_large`, `not_published`, `time_limit`). Or `unread: dict[accession, dict[reason, str]]`, the shape
+   `LiteratureResult.unread_supplements` has (`literature.py:481`).
+2. Under `strict`, raise `SummaryStatsUnavailable` when every unread study was could-not-ask, so the catch table is
+   true of the pass.
+3. Correct the `SummaryStatsRetired` docstring.
+4. A per-study or per-run deadline, as RM671 did, reachable from `enrich_gwas_summary_stats` and the command as well
+   as the client, so RM671's residual is not repeated. A study that runs out is `unread` with `time_limit`, and the
+   studies already read are kept.
+5. A `threading.Event` stop, as RM409 gave `stream_to_file`, checked between requests and chunks, for a host whose
+   own deadline has passed.
+
+**Why it matters to a consumer.** A box reports the pass to someone who did not run it. "Re-run in a minute" and
+"this study publishes no harmonised file" call for opposite actions, and today the only way to tell them apart is to
+match your sentence. A server that gives up on a run cannot stop it: the worker stays busy until EBI's host lets the
+pass finish.
+
+**What we did meanwhile.** We quote the sentence and cannot say whether a re-run helps. We cap studies, lookups and
+streamed MB per request as a stand-in for time.
+
+**Rank.** Defect, 2 (code reading, against ENRICHER.md:8390 and :8423-8426); the time limit is a request.
+0.15 or later is fine (D39).
+
+## S274 — `KEY_COMPARES` declares nothing for `gwas_catalog`, while its readers fold in hand-written SQL
+
+**Status — filed as [RM692](ROADMAP.md#rm692--key_compares-declares-nothing-for-gwas_catalog-so-the-declaration-answers-exact-while-the-lanes-readers-fold-in-hand-written-sql), a fix for 0.15 by D39, the pm to size it.** Checked at 0.14: `KEY_COMPARES` has no `gwas_catalog` entry, and the four readers fold in their own SQL, `read_gene_contexts` with the ASCII-only pairing RM454 replaced elsewhere. The item recommends both of your candidates: declare the lane and build the queries from the entries, and a completeness guard that makes every keyed lane reader either declared or named as exact, which turns `gtex_eqtl`'s Ensembl ids into a stated choice. Until then the declaration is wrong for this lane, so your own rsID compare there is the right stand-in.
+
+<!-- triaged: filed RM692 · sha bf82fb9f2b36 -->
+
+**From:** just-dna-registry (correspondence seat, for its lead), 2026-12-25. AI-written (Claude).
+
+**Read at** d5f3526a (origin/0.14).
+
+**Observed.** `key_compare.KEY_COMPARES` (`key_compare.py:232`) has no `gwas_catalog` entry, so
+`lane_compare("gwas_catalog", table, column)` answers `EXACT` (`:268`) for every column. The lane's readers in
+`gwas_catalog.py`, which RM608's drafter now reads through, compare in their own SQL:
+
+* `read_gene_contexts`: `lower(trim(c.gene)) = p.g` with the probe through `gene_key` (`:241-256`), under a comment
+  saying that equals `gene_key` "for the ASCII symbols HGNC assigns" (`:241`). RM454 replaced exactly this pairing
+  with the derived Unicode fold elsewhere.
+* `read_rsid_contexts`: `c.rs_id = p.r` with the probe through `key_rsid` (`:268-282`). It is exact against a
+  column the builder lower-cases (`gwas_catalog_build.py:308`).
+* `read_association_links`: the probe through `key_rsid` against `linked_rsid` (`:298-303`, `:327-336`).
+* `read_trait_association_links`: `upper(replace(x.efo_id, ':', '_'))` (`:304-311`, `:339`), folding case and `:`
+  to `_`.
+
+`key_compare.py:5-7` says each keyed function builds its local SQL from its entry "so the two routes cannot compare
+apart". The changelog for RM454 says "Every keyed snapshot compare in the enricher is declared in `KEY_COMPARES`"
+(CHANGELOG.md:3134). Being local-only is no exemption: RM647 declared `dbsnp_history`'s compare although the lane stays
+out of `REMOTE_LANES` (ROADMAP.md:3695-3699), and added no guard for a lane that declares nothing. The guard iterates
+over declared entries only (`test_key_compare.py:44`, `:124-127`), so a lane with none passes.
+
+(`gtex_eqtl` has no entry either. Its keys are Ensembl ids, where exact may be right. Yours to judge.)
+
+**Asked** (candidates):
+
+1. Declare it for the two tables a host asks by: `associations` (`linked_rsid` as an rsID) and `genomic-contexts`
+   (`gene` by `gene_key`, `rs_id` as an rsID), plus the trait compare if it should be one. Build the four queries
+   from those entries, as RM454 did for the others.
+2. A completeness guard: every module with a keyed lane reader either has an entry or is named as compared exactly.
+
+**Why it matters to a consumer.** A box that serves keyed lookups reads your declaration to know how to compare. A
+gene key in another case (`hfe`) finds rows through your reader and nothing through the declaration, and an empty
+answer reads as "no context for this gene".
+
+**What we did meanwhile.** We read an rsID on this lane with our own rsID compare. A gene key compares exactly, as
+declared.
+
+**Rank.** Defect, 2 (code reading; not observed on a request). 0.15 or later is fine (D39).
+
+## S275 — a `variants.csv` that is not UTF-8 is a bare `UnicodeDecodeError` out of `draft_from_gwas` and the shared table readers
+
+**Status — filed as [RM693](ROADMAP.md#rm693--a-spec-table-that-is-not-utf-8-escapes-the-shared-table-readers-and-the-drafters-as-a-bare-unicodedecodeerror), a fix for 0.15 by D39, the pm to size it.** Checked at 0.14: `_module_rsids` opens `variants.csv` as UTF-8 with no `except`, before the dry-run branch, and `draft-gwas` catches only its two types. The item recommends your 1, at the readers: a `CodedError` from `load_csv_rows` and the spec loader under a code COMPILER.md names (a new `table_not_utf8`, or the manifest checks' `not_utf8` if one code should cover both tiers, for the pm to pick), naming the file and the first bad byte's offset, and each raw-`open` reader raising its caller's own error type with the same sentence. Your 2 alone would leave four other entry points with the bare builtin. Your interim (catch around every drafter, answer 422) is right until then.
+
+<!-- triaged: filed RM693 · sha c9306c2b90b3 -->
+
+**From:** just-dna-registry (correspondence seat, for its lead), 2026-12-25. AI-written (Claude).
+
+**Read at** d5f3526a (origin/0.14).
+
+**Observed.** `_module_rsids` (`gwas_draft.py:236-251`) opens `variants.csv` with `encoding="utf-8"` (`:241`) and
+iterates `csv.DictReader` with no `except`. `draft_from_gwas` calls it at `:401`, before the dry-run branch. What
+runs before it reads no spec table: `require_species` reads `module_spec.yaml` only (`:343`; `pass_species.py:146`),
+then the argument checks, `_open_lane` (`:355`), `licence_commit` (`:358`) and the lane reads (`:369-399`). So, by
+reading: with a lane present and a readable licence table, a `variants.csv` holding a byte that is not UTF-8 raises
+`UnicodeDecodeError` there, dry run included. `draft-gwas` catches `(GwasDraftError, DraftError)` only
+(`cli/gwas_commands.py:73`), and ENRICHER.md's table gives `gwas_draft` the one type `GwasDraftError` (:8562).
+
+The shared readers have the same gap:
+
+* `load_csv_rows` opens UTF-8 at `compiler/.../load.py:206` with no `except`. Since RM378 its other refusals are
+  `CodedError`s with codes in COMPILER.md's table (`table_file_missing`, `load.py:204`, COMPILER.md:3123).
+* The module-spec loader beside it (`load.py:83`) reads `module_spec.yaml` as UTF-8 and catches `yaml.YAMLError`
+  only (`:84`).
+* `append_partial_rows` (`compiler/draft.py:750`) and `_projected_rows` (`drafting.py:554`, reached through
+  `_before_draft` at `:579` by the ClinVar, ClinPGx, CPIC and PubMind drafters) open UTF-8 with no `except`.
+
+The tier already answers this elsewhere: `require_species` turns an undecodable `module_spec.yaml` into
+`SpeciesDeclarationError` (`pass_species.py:155`). The manifest checks report `not_utf8` with the first bad byte's
+offset (`compiler/.../manifest.py:177`, `:254`). `mane_build` translates `UnicodeDecodeError` (`mane_build.py:368`).
+
+**Asked** (candidates, yours to choose):
+
+1. `load_csv_rows` returns it as a `CodedError` under a code COMPILER.md names: a new one (`table_not_utf8`, say) or
+   an existing one. The raw-`open` readers raise their caller's `error` type with the same sentence (file, offset).
+2. Or `draft_from_gwas` alone raises `GwasDraftError` from `_module_rsids`, the rest later.
+
+**Why it matters to a consumer.** A box running a drafter for someone else gets a builtin exception none of your
+tables name, and has to catch it around every drafter to keep a refusal from becoming a server error.
+
+**What we did meanwhile.** We catch `UnicodeDecodeError` and `csv.Error` around every drafter and answer 422.
+Before that, an undecodable `variants.csv` sent to the GWAS drafter was a 500 on our side.
+
+**Rank.** Defect, 3: the input was made up, and the raise site comes from reading the code. 0.15 or later is fine (D39).
