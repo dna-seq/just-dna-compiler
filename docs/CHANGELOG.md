@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM708: a pair's name alone no longer makes its diplotype ambiguous (a minor, for 0.15)
+
+CPIC writes the pair's name into `conclusion` even when two pairs have the same phenotype. The
+compiler now compares `phenotype`, `direction` and `clin_sig` in each shared context, using the
+conclusion only where the phenotype is absent. This corrects the 0.14 finding for `phase`,
+`identical` and `open` groups. Recompile to refresh `compilation.diplotype_ambiguities` and the
+corresponding warnings. The diplotype rows and their authored conclusions stay intact.
+
 ## 2026-12-25 — RM690: bulk downloads resume after a connection breaks (a minor, for 0.15)
 
 A host that drops a large download part-way through can now send just the remaining bytes on the next
