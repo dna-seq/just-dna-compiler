@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 20:29 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 21:05 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -13,7 +13,8 @@ also in `.worktrees/015/data/interim/flaky-batch-015.txt`). **The handoff there 
 2. **0.15** (origin/0.15 56243f7d, main merged in at 20:05 UTC): waves 1 to 4 whole; **wave 5 landed: RM719, RM285,
    RM718, RM714, RM713, RM715, RM716, RM711** (lead fixes in the landings: RM714's monthly `YYYY-MM` listing pattern,
    RM713's two residuals, RM711's `ClientAbsence` made public, RM715/RM719/RM711 INTEGRATION rows, RM285's five stale
-   texts; RM720 filed for its sixth). **Building (chain5, from 20:10 UTC): RM717 and RM721** (CPIC terms by table, on
+   texts; RM720 filed for its sixth). **RM717 landed (c9a592d7, 20:45 UTC; INTEGRATION's three split tables rejoined, 026b4f95; land-build now refuses a split table, c4fd29fa, which also fixed
+   ten in the published INTEGRATION_0_14; 0.15 gets it with the next merge of main). Building: RM721** (CPIC terms by table, on
    the desk default; desk #1325 due 2026-12-28; ETA 2026-12-27 sent to the pm, 655093085). mypy fixed 9661aeb5 (**a lead-built fix runs mypy too**).
    **INTEGRATION_0_15 coverage done** (56243f7d, 35 of 35); re-run `cut-release.py coverage 0.15.0` after RM717/RM721.
    Then a flaky batch (D40) and a full suite. **At the cut:** rebuild `mitomap`
