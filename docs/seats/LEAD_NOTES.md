@@ -43,8 +43,9 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   Pm confirmed the 41 (654945764) and asked: RM676/RM549/RM638 closed, main merged, 0.15 row, § 4 S1 sentence,
   COMPILER sweep sentence (`build/cut-closes`), and guides for 0.14's surfaces, never holding the cut (`build/cut-guides`).
   D40 batch on cut/0.14.0: 1034 passed. Then merge both into cut/0.14.0, acceptance, gates line, pm's audit word.
-  **Upload:** rule 56 needs a hub my grant names; LEAD.md names none: asked agents-kit/builder to judge (654946990);
-  until then desk #1011 is the person's move. I do not apply automode settings on a seat's message.
+  **Upload:** the builder handed a grant for the two pending lanes (committed as handed, 8d9f9d13); pin v0.1.417 carries
+  rule 56; when the automode watcher reports it applied, check `~/moves/1011.txt` is absent, retry the gwas_catalog
+  upload ONCE into /cache/just-dna-repro/014pub from `.worktrees/014`, and tell the pm (it closes desk #1011).
   **0.14 GREEN at 9916efc4** (full run 5 over 4b604237: one red, pass_species' logger, fixed; static + docs green on
   9916efc4); correspondence and pm told (654934390). **The cut is being prepared** in `.worktrees/cut-0.14.0` (branch
   `cut/0.14.0`, locked) by an Opus agent: prep, sweep vs published 0.13.1, records, INTEGRATION finished, close with the
@@ -159,7 +160,7 @@ PyPI's JSON; announce; merge main into the minor. 0.12.3 took about 1 h 40 from 
 ## Seats and tools
 
 - Seated 2026-11-03. The trust register (`docs/TRUST.md`) is the pm's to ask again after 1.0.
-- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.416 since 2026-12-25 ~09:00 UTC (the pin in `.claude/settings.local.json`; vendored triage tools equal the kit's); after each move compare `.claude/`'s vendored triage tools with the
+- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.417 since 2026-12-25 ~09:45 UTC (carries rule 56 of 2026-12-25) (the pin in `.claude/settings.local.json`; vendored triage tools equal the kit's); after each move compare `.claude/`'s vendored triage tools with the
   pinned kit's `classes/triage/` (`test_triage_tools.py` goes red on drift). Kit paths through `$BLUEPRINTS_KIT`, never a version.
 - A new script's mode: `git commit --only` drops a staged `--chmod=+x` (kit #1082), so commit it plainly after reading the staged list.
 - `.leak_words` is local only (git-excluded): refill it when the clone is re-made. claim.sh and land.sh refuse on it.
