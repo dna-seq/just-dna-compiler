@@ -52,9 +52,9 @@ The lead publishes it once the cut's audit passes (D32).
 - **Old-reader breaks: raise the format floor first.** New closed members (INTEGRATION_0_14 § 1): the warning codes
   `meta_count_unreachable`, `unplaced_mirrored_genotype`, `unknown_genome_build`, `missing_species` and
   `missing_genome_build`; phase `trans`; `quote_source=supplement`; the diplotype ambiguity kinds `phase`, `identical`
-  and `open`; the four species sources; and 34 contigs `VariantRow.chrom` now accepts on their own builds (dog `23`-`38`,
-  cat `A1`-`F2`). `VerificationRecord.missing_ref_count` is written under `extra="forbid"`, so a 0.13 reader refuses a
-  verification record a 0.14 enricher writes; a 0.13 `MetaRow` refuses the rule columns and `call_floor`; a 0.13 spec
+  and `open`; the four species sources; and 34 contigs `VariantRow.chrom` now accepts on their own builds (`23`-`38` on dog,
+  cattle and horse builds, cat `A1`-`F2`). `VerificationRecord.missing_ref_count` is new under `extra="forbid"` and
+  written only on a `reference_allele` record that counts one, so a 0.13 reader refuses such a record; a 0.13 `MetaRow` refuses the rule columns and `call_floor`; a 0.13 spec
   reader refuses `species` and `species_name` and a 0.13 manifest reader drops them. A human module compiled by 0.14
   without `species: 9606` carries `missing_species`, which a 0.13 reader refuses.
 - **The release record** (`RELEASE_RECORDS["0.14.0"]`): measured against published 0.13.1 over v0.13.1's 24
@@ -62,10 +62,10 @@ The lead publishes it once the cut's audit passes (D32).
   `manifest_fields` moved on 24 (RM594's `diplotype_pairs` and RM266's `diplotype_ambiguities` on the six modules with
   `diplotypes.csv`, RM609's null `gwas_summary_stats` on all), warnings on 24 (RM652's `missing_species`, and
   `missing_genome_build` on pathogenic_clinvar); `content_signature`, `parquet_schema` and `parquet_bytes` on none.
-- **The derivation record** (`DERIVATION_RECORDS["0.14.0"]`): two corrections. `gwas_effects.csv` (RM607: a multi-trait
-  association's traits sorted by EFO id, which can move `gwas_effect_signature`) and `literature.csv` (RM496 with RM671:
-  a quote found in a supplement is settled as `quote_source=supplement`, where 0.13 settled it missed). The record's
-  comment names every other item and why it corrects no derived row.
+- **The derivation record** (`DERIVATION_RECORDS["0.14.0"]`): one correction, `gwas_effects.csv` (RM607: a multi-trait
+  association's traits sorted by EFO id, which can move `gwas_effect_signature`). RM496's supplement search is a fill:
+  0.13 left a body miss of an article with supplements unsettled, so no recorded count is wrong. The record's comment
+  names every other item and why it corrects no derived row.
 - **Reviews:** one round (D39, five reports, on 3553ff68). Five rulings before the cut: C1, a blocker (a contig filled
   from `resolution.csv` is refused only when another build names it, so two real GRCh38 modules compile as under 0.13.1),
   F1 (RM666's refusal of a contig an animal build lacks, declared with its table), S1 (a human-only pass warns once on an
