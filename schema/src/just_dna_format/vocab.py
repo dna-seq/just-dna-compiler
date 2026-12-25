@@ -1132,6 +1132,8 @@ VALID_VERIFICATION_CHECKS: frozenset[str] = frozenset(
 # `licensing.check_declared_use`'s outcome and is deliberately its own member: a check skipped because
 # a source's terms bar the fetch is cleared by a *declaration*, not by egress or by a flag, so folding
 # it into `offline` would send a reader looking for a network problem that does not exist.
+# The same rule gives `no_credential` its own member (RM689). Supplying the missing credential
+# clears that skip even when the run already had egress and permission to ask.
 #
 # The set is the union of how the passes already spell their own skips (`skipped_offline`,
 # `no_snapshot`, `unusable_snapshot`, `unchecked`, ClinPGx's licensing `skipped`), mapped onto one axis
@@ -1140,6 +1142,7 @@ VALID_VERIFICATION_SKIPS: frozenset[str] = frozenset(
     {
         "not_requested",  # the caller switched this check off
         "offline",  # the check needs egress and the run had none
+        "no_credential",  # the check needs a credential the run did not supply
         "no_reference",  # no snapshot / sequence / list was provisioned to compare against
         "unreachable",  # the source was asked and never answered (a failed request, not a no)
         "retired",  # the source answered HTTP 410: it retired the endpoint asked, cleared by an upgrade

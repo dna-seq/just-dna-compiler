@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM689: `alphagenome check` distinguishes a missing key from an offline run (a minor, for 0.15)
+
+When threshold refinement needs an Atlas client and `ALPHAGENOME_API_KEY` is unset or blank,
+`verification.json` now records `skipped="no_credential"`. With a key set and still no client, the
+record keeps `offline` for now (RM711). A host can find those checks without parsing `detail`. The
+sentence and each variant's `no_client` reason stay the same. An explicit `--offline` still
+records `offline`. Readers need format 0.15 to accept the new skip reason.
+
 ## 2026-12-25 — RM686: `enrich` says when a declined run had no subjects (a minor, for 0.15)
 
 After a species decline, the `fully_resolved: True` line now says `no subjects` when there were none.

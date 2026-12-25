@@ -24,6 +24,11 @@ The table is checked against the closed vocabularies of 0.14.0 (the `v0.14.0` ta
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM687) | `breed_on_human_module` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM688) | `sv_extent_describes_nothing` |
+| `VALID_VERIFICATION_SKIPS` (field binding `verification_skip`, RM689) | `no_credential` |
+
+A 0.14 reader rejects `no_credential` in `VerificationRecord.skipped`, both in `verification.json` and
+in a manifest carrying that record. Upgrade format before reading those records. Earlier AlphaGenome
+checks used `offline` for a missing key as well as for a run without egress.
 
 `VALID_ERROR_CODES` gains `sv_extent_start_outside_range` and `sv_extent_start_contradicts_variant` (RM688) and stays out of this table, by the pm's ruling of
 2026-12-24: no manifest, spec or verification field binds it. Its members are in [COMPILER.md § Error

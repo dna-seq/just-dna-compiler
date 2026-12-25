@@ -9997,6 +9997,14 @@ any request or attestation. In that case `VariantImpactError.result` holds the s
 and the command prints its sides before exiting with an error. Other `VariantImpactError` instances
 leave `result` at `None`.
 
+**Missing Atlas credential (0.15, RM689).** When refinement is permitted and within the cap
+but no Atlas client is supplied or returned and `ALPHAGENOME_API_KEY` is unset or blank,
+`verification.json` records `skipped="no_credential"`: set the key and rerun the check. With a key
+set, the same branch means a client that could not be set up (the `[atlas]` extra, the bindings, a
+failed connect), and the record keeps `offline` until RM711; `detail` and the CLI diagnostics name
+which. Each straddling allele keeps `no_client` in `unanswered`. With `--offline`, both the record
+and the unanswered alleles say `offline`, even without a key.
+
 `VariantImpactResult.unanswered` pairs each label with a reason. These cases call for different responses.
 
 | Reason | What happened | What to check |
