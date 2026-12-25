@@ -186,7 +186,9 @@ def test_a_file_the_compile_reaches_under_another_spelling_is_not_listed(spec: P
     # gives this filesystem the same shape, two names reaching one entry, so the second name is not listed.
     readme = spec / README_CANDIDATES[0]
     readme.write_text("# APOE\n", encoding="utf-8")
-    (spec / "Readme.md").hardlink_to(readme)
+    alias = spec / "Readme.md"
+    if not alias.exists():  # a case-insensitive filesystem already reaches the readme by this name
+        alias.hardlink_to(readme)
     (spec / "notes.md").touch()
     roster = [line for line in validate_spec(spec).info if _NOTICE in line]
     assert roster == [_line({"notes.md"})]

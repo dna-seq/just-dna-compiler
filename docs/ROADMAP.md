@@ -2269,6 +2269,11 @@ first), and hidden files are left out (a git-backed module would otherwise print
 validate over all 24 reference examples names nothing; a copied example with five strays names the four visible ones at
 `validate`. The `compile` command prints no INFO log line, this one as little as the shipped-log line beside it, so at a
 terminal the author reads it from `validate`; a library caller with INFO logging gets it from both (pm told).
+Merged onto `main` for 0.14.1 on 2026-12-25, where a code review found a third call: a name is matched by the
+file it reaches (`lstat`'s device and inode), not by its spelling, because on a case-insensitive filesystem
+`README.md` opens the `Readme.md` that the directory listing returns and the roster named a shipped readme. A
+symlink stays its own entry, so a shipped link leaves its target named; a second hard link to a read file is no
+longer listed, since its bytes travel under the first name.
 
 **Residuals** none.
 
