@@ -3285,6 +3285,19 @@ because a lookup from before RM400 left them in its sidecar, and nothing tells t
 
 **Decided (the pm, 2026-12-25):** candidate 1, with one new warning code. Declared under Corrected derivations.
 
+**Built (2026-12-25, on the `0.15` branch).** `usable_loci` skips GRCh38 alt, patch and decoy rows
+before fill and expansion. Both commands count them once under `resolution_off_primary` and name
+`enrich --rederive`. The sidecar and the facts carried for reverse stay intact. A key with only
+off-primary loci supplies no position. The existing wrong-build refusal still applies. The upgrade
+note records the corrected derivation and the old-reader break.
+
+The build named one gap, built by the lead in the same landing: allele membership
+(`allele_checks._membership_evidence`) still read the skipped rows, so at rs2261201, whose primary
+locus has C/G/T, the A on `HSCHR17_1_CTG5` let an A/C genotype or a study effect allele A pass
+strict compilation. An off-primary row is no membership evidence now.
+
+**Residuals**: none.
+
 ## RM708 — diplotype disagreement is judged on `conclusion` text, which CPIC drafts write with the pair's own name, so two pairs with one phenotype always disagree
 
 **Severity** medium · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round; 0.14 ships a § 4 known issue) (C2: the 0.14 review round, 2026-12-25, the compiler report's C2, read at `3553ff68`) · **Owner** compiler (`table_checks._rows_disagree`, `table_checks._pairs_disagree`, `diplotype_ambiguities`) · *related* RM669, RM266, RM625, `@the-signal-may-already-be-firing-with-the-wrong-words`

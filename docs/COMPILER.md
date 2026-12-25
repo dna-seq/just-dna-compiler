@@ -1551,6 +1551,13 @@ Pure, and mirrors the DuckDB resolver's semantics from the injected table:
 
 GRCh38-bound (a non-GRCh38 module is skipped with a warning; `not_found`/wrong-build rows are ignored).
 
+From 0.15, `resolution.usable_loci` skips GRCh38 alt, patch and decoy loci before the SNP and
+positional fills (RM707). A primary locus beside an alt locus therefore gives a single fill.
+Multiple primary loci still expand in their recorded order. The compiler keeps the injected facts
+for `resolution_signature` and carries the recorded loci for reverse, so recompiling a reversed
+module skips the same placements. A contig belonging to another build still reaches the
+`contig_not_in_build` check.
+
 #### Hosting is a three-valued question (RM31)
 
 `hosting_verdict(genotype, ref, alts)` answers *can this locus host that genotype* with `True` / `False` /
@@ -1790,6 +1797,8 @@ fails in `strict` — enumerated and enforced in `compiler/tests/test_resolution
 | Authored shape / mishap | `best_effort` | `strict` | Round-trip |
 |---|---|---|---|
 | rsid only, 1:1 fill | ✅ | ✅ | stable |
+| rsid only, a primary GRCh38 locus and an alt locus | ⚠️ fills from the primary locus and warns once | same | stable |
+| rsid only, only off-primary GRCh38 loci | ⚠️ leaves the position unset and warns | ❌ refuses with “no primary GRCh38 placement” | stable |
 | rsid only, one-to-many (every locus can host the genotype) | ✅ | ✅ | stable |
 | rsid only, pseudoautosomal pair (X + Y, same place) | ✅ | ✅ | stable — the compiler names it as one place; the enricher decides whether both reach the table |
 | coordinate + alt, rsid resolved | ✅ | ✅ | stable |
@@ -2497,6 +2506,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **coordinates and the build** — `missing_species`, `missing_genome_build`, `unknown_genome_build`, `non_grch38_variant_keys`, `contig_ploidy_undecidable`,
   `contig_ploidy_mismatch`
 - **resolution** — `resolution_disabled`, `resolution_not_injected`, `resolution_skipped_cross_build`,
+  `resolution_off_primary`,
   `positional_identity_contradicted`, `positional_rows_unjoinable`, `unplaced_mirrored_genotype`, `rsid_unresolved`,
   `rsid_without_resolution_label`, `rsid_expanded_to_multiple_loci`, `rsid_genotype_reads_as_two_events`, `rsid_ambiguous`,
   `rsid_ambiguous_one_variant`,
@@ -2743,6 +2753,12 @@ filled, else `None`, never part of `keys`); `OpenSite.names(row)` says whether a
 position. RM266's `diplotype_ambiguities` is that reader (above). `table_checks.open_position_conflict(opened, defining)` is the refusal's
 rule: same name, genes not differing when both are stated, a shared site key, and a single-base defining
 event (an indel anchored at the position is another `variant_key`).
+
+**Off-primary placements (RM707).** In both modes, `validate` and `compile` report
+`resolution_off_primary` once per affected GRCh38 module. “resolution.csv: ignored N locus row(s)
+off the GRCh38 primary assembly” counts rows after overrides, before any genotype expansion.
+The warning recommends `just-dna-enricher enrich --rederive`. It also applies to positional-only
+modules. With `--no-resolve` the compiler skips the table and withholds this finding.
 
 **Missing or empty resolution table (RM590).** When resolution runs without an injected cache
 and a variant needs a position, `validate` and `compile` report `resolution_not_injected` once
@@ -3179,8 +3195,9 @@ published artifact meets one.
   builds carry, stays `row_rejected` when authored. **Filled, such a contig is not refused at all** (the
   0.14 review's C1): the fill runs on GRCh38 only, the names no build lists there are GRCh38's own alt
   and patch loci, which a `resolution.csv` written by live REST before RM400 (0.8.1) still carries beside
-  the primary locus, and 0.13.1 did not refuse them either: the expansion copies the variant onto the
-  alt locus, as it did there. `enrich --rederive` leaves such loci out. The loader and the post-resolution check
+  the primary locus. Both 0.13.1 and 0.14 copied the variant onto the alt locus. From 0.15 the fill
+  skips that placement and warns (`resolution_off_primary`, RM707). `enrich --rederive` leaves such
+  loci out. The loader and the post-resolution check
   ask one predicate, `variant_checks._another_build_names_contig`.
 - **Plain strings are accepted and withheld on.** `CompilationResult(errors=["..."])` has been legal since
   0.6; it gives an empty `errors_summary`. A channel holding some coded and some plain errors raises,

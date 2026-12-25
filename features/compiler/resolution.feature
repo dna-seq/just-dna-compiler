@@ -39,6 +39,16 @@ Feature: Resolution from the injected table
     # flag, which is the rule a warning quantifying over a table follows (`@warning-text-is-api`).
     # Renaming the parameter is a 1.0 conversation, because it is part of a published signature.
 
+  # source: compiler/src/just_dna_compiler/resolution.py
+  # anchor: _off_primary_warning
+  @code:resolution_off_primary @actionable @both_modes
+  Scenario: a stale alt placement cannot multiply a variant
+    Given resolution.csv places one rsID on chromosome 17 and on two alt contigs
+    When the module is compiled with several genotypes for that rsID
+    Then each genotype has just its chromosome 17 weight
+    And one warning counts the two rows "off the GRCh38 primary assembly"
+    And it names "resolution.csv" and "enrich --rederive"
+
   # source: compiler/src/just_dna_compiler/compiler/positional.py
   # anchor: _apply_positional_resolution
   @code:resolution_skipped_cross_build @carried @both_modes

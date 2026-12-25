@@ -50,6 +50,8 @@ from just_dna_compiler.ladder import route
 from just_dna_compiler.resolution import (
     _examples,
     _hostable_loci,
+    _off_primary,
+    _off_primary_warning,
     _resolve_from_table,
     placement_disagreements,
     usable_loci,
@@ -197,6 +199,8 @@ def read_resolution(
     out.warnings.extend(
         _vrs_coverage_warnings(rows, unplaced_recorded=_snapshot_unplaced_rsids_recorded(spec_dir))
     )
+    if warning := _off_primary_warning(rows, genome_build):
+        out.warnings.append(warning)
     placement_refusals, placement_warnings = route(placement_disagreements(rows, genome_build), strict=strict)
     out.errors.extend(placement_refusals)
     out.warnings.extend(placement_warnings)
@@ -337,6 +341,7 @@ _UNPLACED_WORDS: dict[str, str] = {
         "Run just-dna-enricher enrich --strict, which refuses with the reason."
     ),
     "other_build": "resolution.csv lists the key only on another build. Supply a GRCh38 placement.",
+    "off_primary": "resolution.csv provides no primary GRCh38 placement. Run enrich --rederive.",
     "incomplete": "resolution.csv gives an incomplete coordinate. Supply both chrom and start.",
     "not_found": "resolution.csv records not_found. Check the rsID or author its coordinates.",
     "rejected": "the compiler rejected every locus for the genotype (see the refusal above).",
@@ -385,6 +390,8 @@ def _table_arm(variant: VariantRow, table: dict[str, list[ResolutionRow]]) -> st
     on_build = [row for row in rows if row.genome_build == DEFAULT_GENOME_BUILD]
     if not on_build:
         return "other_build"
+    if any(_off_primary(row) for row in on_build):
+        return "off_primary"
     if any(row.status == "not_found" for row in on_build):
         return "not_found"
     return "incomplete"

@@ -1755,6 +1755,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         # ── resolution ──
         "resolution_disabled",  # `--no-resolve` switched off an injected table that exists
         "resolution_not_injected",  # nothing was injected, so unpositioned rows stay unresolved
+        "resolution_off_primary",  # GRCh38 loci outside the primary assembly in resolution.csv (RM707)
         "resolution_skipped_cross_build",  # resolution is GRCh38-bound and this module is not (RM15)
         "positional_identity_contradicted",  # a positional row's authored identity the table disagrees with
         "haplotype_site_without_ref",  # a definition omits a site whose reference base is missing

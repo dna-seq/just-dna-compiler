@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM707: stale GRCh38 placements no longer add weights on alt contigs (a minor, for 0.15)
+
+The compiler skips alt, patch and decoy loci in `resolution.csv` before filling positions or
+expanding an rsID. One `resolution_off_primary` warning counts the skipped rows and points to
+`enrich --rederive`. Recompiling an affected module removes the extra `weights.parquet` rows
+and changes `artifact.digest` while preserving the authored `content_signature`. Allele membership
+skips the same rows, so an allele only an alt contig carried no longer passes a strict check.
+
 ## 2026-12-25 — RM693: unreadable spec files name the file and the cause (a minor, for 0.15)
 
 `validate` and `compile` report `not_utf8` for a table or `module_spec.yaml` that fails to decode,

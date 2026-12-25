@@ -35,8 +35,9 @@ from just_dna_format.keys import key_variant
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key, split_source_loci
 from just_dna_format.scoring import ModelTermRow
 from just_dna_format.spec import VariantRow
+from just_dna_format.spelling import ASSEMBLY_CONTIGS
 from just_dna_format.vocab import RSID_PATTERN
-from just_dna_format.vrs import normalize_chrom, par_partner, split_vrs_ids
+from just_dna_format.vrs import normalize_chrom, par_partner, sole_build_naming_contig, split_vrs_ids
 from pydantic import BaseModel
 
 from just_dna_compiler.ladder import LadderFinding, route
@@ -147,7 +148,12 @@ def resolve_from_table(
     Returns a `ResolutionOutcome` — see its docstring for the three severity channels, and
     COMPILER.md § Resolution for the full matrix.
     """
-    return _resolve_from_table(variants, resolution, genome_build, withdrawals_checked=False)
+    outcome = _resolve_from_table(variants, resolution, genome_build, withdrawals_checked=False)
+    # The commands count over the active table in read_resolution, even without variants.csv.
+    rows = (row for group in resolution.values() for row in group)
+    if warning := _off_primary_warning(rows, genome_build):
+        outcome.plain_warnings.append(warning)
+    return outcome
 
 
 def _resolve_from_table(
@@ -190,7 +196,10 @@ def _resolve_from_table(
 
         if v.rsid is not None and v.chrom is None:
             # need position: fill from the table, or expand a one-to-many rsid
-            if not loci:
+            if not loci and rows and any(_off_primary(row) for row in rows):
+                # The key IS in the table. The counted warning explains why it places nothing.
+                patched.append(v)
+            elif not loci:
                 warnings.append(
                     CodedWarning(
                         "rsid_unresolved",
@@ -746,17 +755,54 @@ def _examples(labels: list[str], limit: int = 3) -> str:
     return shown if len(labels) <= limit else f"{shown} … and {len(labels) - limit} more"
 
 
+def _off_primary(row: ResolutionRow) -> bool:
+    """A recorded GRCh38 placement to skip, leaving wrong-build evidence for RM666.
+
+    ChromCell already folds primary names. ASSEMBLY_CONTIGS includes the GRCh38 primary
+    assembly and every other assembly's named chromosomes. Keep the latter and scaffolds
+    exclusive to another build visible to the post-fill refusal, just as for authored rows.
+    """
+    return (
+        row.genome_build == "GRCh38"
+        and row.status != "not_found"
+        and row.chrom is not None
+        and row.chrom not in ASSEMBLY_CONTIGS
+        and sole_build_naming_contig(row.chrom) in (None, row.genome_build)
+    )
+
+
+def _off_primary_warning(rows: Iterable[ResolutionRow], genome_build: str) -> CodedWarning | None:
+    """Count the active table once, independent of how many genotypes or tables use each key."""
+    if genome_build != "GRCh38":
+        return None
+    count = sum(_off_primary(row) for row in rows)
+    if not count:
+        return None
+    return CodedWarning(
+        "resolution_off_primary",
+        f"resolution.csv: ignored {count} locus row(s) off the GRCh38 primary assembly. "
+        "Run just-dna-enricher enrich --rederive to refresh the table.",
+    )
+
+
 def usable_loci(rows: Sequence[ResolutionRow] | None, genome_build: str) -> list[ResolutionRow]:
     """Rows that are for this build and record an actual locus (not a `not_found` sentinel).
 
     The one placement predicate: the SNP-core fill, the positional fill, `unresolved_subjects` and
     `subjects.identity_placements` (RM362's "does the module sit here") all read a table through it, so
     a row that places nothing places nothing for every one of them. Public since that fourth caller.
+    Skip stale GRCh38 alt, patch and decoy placements before choosing between fill and expansion
+    (RM707). Keep the recorded rows intact for resolution_signature and reverse.
     """
     if not rows:
         return []
     return [
-        r for r in rows if r.genome_build == genome_build and r.status != "not_found" and r.chrom is not None
+        r
+        for r in rows
+        if r.genome_build == genome_build
+        and r.status != "not_found"
+        and r.chrom is not None
+        and not _off_primary(r)
     ]
 
 

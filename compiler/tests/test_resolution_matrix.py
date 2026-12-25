@@ -28,7 +28,10 @@ from pathlib import Path
 import polars as pl
 import pytest
 from just_dna_compiler.compiler import compile_module, content_signature, reverse_module, validate_spec
+from just_dna_compiler.resolution import resolve_from_table, usable_loci
 from just_dna_format.base import derive_variant_key
+from just_dna_format.resolution import ResolutionRow
+from just_dna_format.spec import VariantRow
 from just_dna_format.vrs import derive_vrs_allele_id
 
 _YAML = "schema_version: '1.0'\nmodule:\n  name: demo\n  title: D\n  description: d\n  report_title: D\ngenome_build: GRCh38\n"
@@ -89,7 +92,19 @@ class Case:
     table_says_more: bool = False
 
 
+# The two alt mappings recorded alongside chromosome 17 for rs2261201 in aggression_anger_snps.
+_PRIMARY = _row("rs2261201", "rs2261201", 17, 46277183, "C", '"G,T"')
+_ALT = _row("rs2261201", "rs2261201", "HSCHR17_1_CTG5", 509430, "C", '"G,A"', 1)
+_ALT += _row("rs2261201", "rs2261201", "HSCHR17_2_CTG5", 979572, "C", '"G,T"', 2)
+_CALLS = "rs2261201,,,,,C/G,risk,c\nrs2261201,,,,,G/G,ref,c\n"
+_PRIMARY_AND_ALT = Case(
+    "rsid only, primary and alt loci", _CALLS, _PRIMARY + _ALT, stable=True, strict_refuses=False
+)
+_OFF_PRIMARY_ONLY = Case("rsid only, off primary only", _CALLS, _ALT, stable=True, strict_refuses=True)
+
 CASES: list[Case] = [
+    _PRIMARY_AND_ALT,
+    _OFF_PRIMARY_ONLY,
     # ── the four authored shapes, cleanly resolved: all stable, all compile in strict ──────────
     Case(
         "rsid-only, 1:1 fill",
@@ -338,6 +353,84 @@ def _spec(root: Path, case: Case) -> Path:
         (spec / "pharm_variants.csv").write_text(_PHARM_HEADER + case.pharm)
     (spec / "resolution.csv").write_text(_RES_HEADER + case.resolution)
     return spec
+
+
+def test_off_primary_only_leaves_the_position_unknown(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, _OFF_PRIMARY_ONLY)
+    result = compile_module(spec, tmp_path / "out")
+    assert result.success, result.errors
+    weights = pl.read_parquet(tmp_path / "out" / "weights.parquet")
+    assert set(weights.select("chrom", "start").rows()) == {(None, None)}
+    assert result.warnings_summary["resolution_off_primary"] == 1
+    assert not any("not in the resolution table" in w for w in result.warnings)
+    strict = validate_spec(spec, strict=True)
+    assert not strict.valid
+    assert any("no primary GRCh38 placement" in e for e in strict.errors)
+    assert not any("incomplete coordinate" in e or "not_found" in e for e in strict.errors)
+
+
+def test_off_primary_count_is_per_active_row(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, _PRIMARY_AND_ALT)
+    result = compile_module(spec, tmp_path / "out", strict=True)
+    assert result.success, result.errors
+    assert result.manifest is not None
+    assert result.manifest.compilation.expanded_keys == 0
+    [message] = [w for w in result.warnings if "off the GRCh38 primary assembly" in w]
+    assert f"ignored {len(_ALT.splitlines())} locus row(s)" in message
+    assert "resolution_off_primary" not in validate_spec(spec, resolve_with_ensembl=False).warnings_summary
+    (spec / "overrides.csv").write_text(
+        "table,subject,member,field,operation,value,reason\n"
+        "resolution.csv,rs2261201,1,,suppress,,alt mapping\n"
+    )
+    validation = validate_spec(spec)
+    assert validation.valid, validation.errors
+    remaining = len(_ALT.splitlines()) - 1
+    assert any(f"ignored {remaining} locus row(s)" in w for w in validation.warnings)
+
+
+def test_positional_only_uses_the_primary_answer(tmp_path: Path) -> None:
+    source = Path(__file__).resolve().parents[2] / "reference_examples" / "pgx_slco1b1_simvastatin"
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    (spec / "module_spec.yaml").write_text(_YAML)
+    (spec / "pharm_variants.csv").write_bytes((source / "pharm_variants.csv").read_bytes())
+    with (source / "resolution.csv").open(newline="") as stream:
+        [primary] = csv.DictReader(stream)
+    patch = {**primary, "chrom": "HG76_PATCH", "locus_index": "1", "vrs_id": "", "vrs_spec": ""}
+    _write_loci(spec, [primary, patch])
+    result = compile_module(spec, tmp_path / "out", strict=True)
+    assert result.success, result.errors
+    rows = pl.read_parquet(tmp_path / "out" / "pharm_variants.parquet")
+    assert set(rows.select("chrom", "start").rows()) == {(primary["chrom"], int(primary["start"]))}
+    assert result.warnings_summary["resolution_off_primary"] == 1
+
+
+def test_an_allele_only_an_off_primary_locus_hosts_is_not_membership(tmp_path: Path) -> None:
+    """RM707: membership reads the placements the fill reads. The A at rs2261201 is on HSCHR17_1_CTG5 only."""
+    case = Case("rsid only, allele on the alt locus only", "rs2261201,,,,,A/C,risk,c\n", _PRIMARY + _ALT, True, True)
+    spec = _spec(tmp_path, case)
+    strict = validate_spec(spec, strict=True)
+    assert not strict.valid
+    assert any("A/C" in e for e in strict.errors), strict.errors
+    hosted = Case("rsid only, allele on the primary locus", "rs2261201,,,,,C/T,risk,c\n", _PRIMARY + _ALT, True, False)
+    assert validate_spec(_spec(tmp_path / "hosted", hosted), strict=True).valid
+
+
+def test_usable_loci_and_direct_fill_exclude_only_stale_grch38_placements() -> None:
+    primary = ResolutionRow(variant_key="rs2261201", rsid="rs2261201", chrom="chr17", start=46277183)
+    # RM400's REST fixture includes a patch and an unplaced scaffold beside the alt locus.
+    stale = [
+        primary.model_copy(update={"chrom": name})
+        for name in ("HSCHR17_1_CTG5", "HG76_PATCH", "chrUn_KI270742v1")
+    ]
+    other = stale[0].model_copy(update={"genome_build": "GRCh37"})
+    rows = [*stale, primary, other]
+    assert usable_loci(rows, "GRCh38") == [primary]
+    assert usable_loci(rows, "GRCh37") == [other]
+    variant = VariantRow(rsid=primary.rsid, genotype="C/G", state="risk", conclusion="ARL17B")
+    outcome = resolve_from_table([variant], {primary.variant_key: rows})
+    assert [v.chrom for v in outcome.variants] == [primary.chrom]
+    assert [w for w in outcome.warnings if f"ignored {len(stale)} locus row(s)" in w]
 
 
 def _signatures(spec: Path, out: Path):
