@@ -3095,8 +3095,8 @@ published artifact meets one.
   builds carry, stays `row_rejected` when authored. **Filled, such a contig is not refused at all** (the
   0.14 review's C1): the fill runs on GRCh38 only, the names no build lists there are GRCh38's own alt
   and patch loci, which a `resolution.csv` written by live REST before RM400 (0.8.1) still carries beside
-  the primary locus, and the module compiles as it did under 0.13.1, the expansion copying the variant
-  onto the alt locus. `enrich --rederive` leaves such loci out. The loader and the post-resolution check
+  the primary locus, and 0.13.1 did not refuse them either: the expansion copies the variant onto the
+  alt locus, as it did there. `enrich --rederive` leaves such loci out. The loader and the post-resolution check
   ask one predicate, `variant_checks.another_build_names_contig`.
 - **Plain strings are accepted and withheld on.** `CompilationResult(errors=["..."])` has been legal since
   0.6; it gives an empty `errors_summary`. A channel holding some coded and some plain errors raises,

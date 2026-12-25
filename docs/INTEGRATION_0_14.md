@@ -462,7 +462,8 @@ plus `VALID_WARNING_CODES` for a warning `strict` raised to an error. A contig s
 module's build lacks is `contig_not_in_build` whether the author wrote it or `resolution.csv` filled it;
 an authored contig no build names, or a scaffold both builds carry, stays `row_rejected`. Filled, a
 contig no build names (a GRCh38 alt or patch locus in a `resolution.csv` written before 0.8.1) is not
-refused: such a module compiles as under 0.13.1, with the same `artifact.digest`.
+refused, as under 0.13.1; this check adds and drops no rows (the two dogfood modules affected compile
+to 0.13.1's `artifact.digest`).
 
 ## Per-consumer check / change lists
 
