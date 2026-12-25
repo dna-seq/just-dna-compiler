@@ -283,6 +283,9 @@ nothing. Both `enrich` and `enrich-and-compile` report that resolution stayed un
 Citation lookup with `literature` still runs. For every module, including human ones,
 `enrich` now prints the unresolved total and a capped list of examples, as in
 `unresolved: 2 (rs2152382691, rs332)`.
+A module whose `genome_build` is an animal assembly but which states no species is still not refused:
+each human-only pass warns once that what it writes is human and names the `species:` line to add
+(0.14 review S1; a known issue in INTEGRATION_0_14 § 4).
 
 
 

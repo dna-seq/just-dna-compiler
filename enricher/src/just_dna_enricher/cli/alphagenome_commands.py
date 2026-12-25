@@ -226,7 +226,8 @@ def alphagenome_check_(
         # RM667's gate, kept beside RM665's lazy client: the human-only Atlas question is refused for a
         # module that is not human before anything is asked.
         if threshold is not None and not offline:
-            require_species(spec, pass_name=check_variant_impact.__name__)
+            # The pass gates again and is the one that warns about an unstated species.
+            require_species(spec, pass_name=check_variant_impact.__name__, warn_unstated=False)
         result = check_variant_impact(
             spec,
             reference=reference,

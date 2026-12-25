@@ -231,7 +231,8 @@ def civic_citations_(
     from just_dna_enricher.enrich import spec_genome_build
     from just_dna_enricher.locations import resolve_civic_reference
 
-    require_species(spec, pass_name=draft_civic_citations.__name__)
+    # The pass gates again and is the one that warns about an unstated species.
+    require_species(spec, pass_name=draft_civic_citations.__name__, warn_unstated=False)
     try:
         reference = snapshot if snapshot is not None else resolve_civic_reference()
     except LaneInspectionError as exc:

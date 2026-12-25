@@ -201,7 +201,7 @@ A program that branches on one of these meets a value it did not know. No manife
 | `ensembl_species.EnsemblSpeciesClient`, `EnsemblSpeciesError`, `EnsemblSpeciesUnavailable`, `EnsemblSpeciesRetired` (RM683) | enricher | Ensembl REST for one species on one assembly: `served_assembly()`, `variation(rsid)` (`None` is the answered absence), `variations(rsids)`, `placement(record)`, `place(rsid)`, `data_release()`. Catch `EnsemblSpeciesError`; the subclasses say could-not-ask and retired. |
 | `ensembl_species.ENSEMBL_SPECIES`, `ensembl_species.ensembl_species(genome_build)`, `ServedAssembly`, `SpeciesPlacement` (RM683) | enricher | Taxon → Ensembl species for every non-human taxon in `ASSEMBLIES`; the served assembly as Ensembl names it; one record read for an assembly, with why each mapping placed nothing. |
 | `enrich.species_placement.place_species_rsids`, `SPECIES_LINK` (RM683) | enricher | The pass `enrich` runs for an animal module; rows are written under `source=ensembl-rest`, `authority=ensembl`. |
-| `pass_species.PASS_SPECIES`, `pass_species.require_species` (RM667) | enricher | Inspect coverage by pass name or check a spec directory with `require_species(spec_dir, pass_name=...)`. |
+| `pass_species.PASS_SPECIES`, `pass_species.require_species` (RM667) | enricher | Inspect coverage by pass name or check a spec directory with `require_species(spec_dir, pass_name=...)`. It warns about an unstated species on an animal build; `warn_unstated=False` leaves that to a pass called after it. |
 | `pass_species.SpeciesMismatch`, `pass_species.SpeciesDeclarationError` (RM667) | enricher | A host's `except ValueError` now catches a species refusal. Catch `SpeciesMismatch` first to report it separately. Unreadable YAML, an unknown top-level key in `module_spec.yaml` or an invalid taxon raises `SpeciesDeclarationError`, a subclass of `pass_species.EnrichmentError` (the same class as `enrich.EnrichmentError`). Neither calls for a retry. The CIViC and MITOMAP drafters now refuse a half-authored spec with flat top-level keys such as `name` and `version`, as `validate` and `compile` already did. |
 | `EnrichmentResult.declined`, `SpeciesMismatch.declined`, `pass_species.SpeciesDecline` (RM667) | enricher | Read `pass_name`, `source` and `species` to see what the run declined. A fully resolved `enrich` result can still carry a decline. The field is `None` when the gate allowed the run. Both `enrich` and `enrich-and-compile` report a decline. For all modules, including human ones, `enrich` now prints `unresolved: N (examples)` with a capped list in place of the full list. |
 | `ModuleSpecConfig.species`, `ModuleManifest.species` (RM652) | format | Optional NCBI taxon id, included in `integrity.content_signature` via `species=` only when stated and different from 9606. |
@@ -474,6 +474,14 @@ a contig no build names, or a scaffold both builds carry, stays `row_rejected`.
   missing readers or increasing the cap.
 
 ## 4. Known issues
+
+**An animal module that states no species gets human facts from the gene-symbol passes (0.14 review S1).**
+A module whose `genome_build` is a dog, cat, cattle, horse or mouse assembly but which has no `species:`
+line is not refused. `gene-metrics`, `dosage`, `gene-validity`, `check-identifiers`, `strchive-validity`,
+`ld-pairs`, `gwas` and the other human-only passes still look its genes up by symbol in human sources
+and write human rows. Each pass now warns once, naming the build and its taxon, and says which line to
+add. State the species, as in `species: 9615`; the human passes then refuse the module. Whether a
+pass should refuse on the build alone is a 0.15 question.
 
 **The `gtex_eqtl` lane is not published yet (RM555).** `cache pull --only gtex_eqtl` has nothing to fetch
 until the pm signs the artifact off and the lead uploads it. Until then an operator builds it with

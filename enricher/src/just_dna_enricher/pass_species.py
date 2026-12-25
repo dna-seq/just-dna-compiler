@@ -1,13 +1,17 @@
 """Which species each spec-directory pass can answer for (RM667)."""
 
+import logging
 from pathlib import Path
 from typing import NamedTuple
 
 import yaml
 from just_dna_format.spec import ModuleInfo, ModuleSpecConfig
+from just_dna_format.spelling import ASSEMBLIES
 from pydantic import TypeAdapter, ValidationError
 
 from just_dna_enricher.verification import examples
+
+logger = logging.getLogger(__name__)
 
 
 # The gate is also imported by clients used to build enrich.outcome. Keep the base here so
@@ -132,15 +136,22 @@ def _unknown_keys(raw: dict[object, object]) -> list[str]:
     return sorted(unknown)
 
 
-def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
-    """Refuse a stated taxon outside the pass's coverage, including for a partially drafted spec."""
+def require_species(spec_dir: Path | None, *, pass_name: str, warn_unstated: bool = True) -> None:
+    """Refuse a stated taxon outside the pass's coverage, including for a partially drafted spec.
+
+    A module stating no species while its `genome_build` is a known assembly of another taxon is not
+    refused (D31: the stated species decides): the pass runs and warns once that what it writes is
+    human. `warn_unstated=False` is for a command that gates ahead of a pass which gates again, so
+    the run warns once.
+    """
     coverage = PASS_SPECIES[pass_name]
     if spec_dir is None or coverage.taxa is None:
         return
     # These passes also take unfinished drafts and bare tables. Check keys first so a typo cannot
-    # look like an omitted species. Validate just the model field, without
-    # validating unrelated scaffold fields or inferring anything from the assembly. Importing
-    # enrich.build_declaration here would also cycle through the clients enrich itself calls.
+    # look like an omitted species. Validate just the model field, without validating unrelated
+    # scaffold fields. The assembly never supplies a taxon to refuse on; it is read only to word the
+    # warning below. Importing enrich.build_declaration here would also cycle through the clients
+    # enrich itself calls.
     path = Path(spec_dir) / "module_spec.yaml"
     try:
         raw: object = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -154,9 +165,27 @@ def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
         return
     except (OSError, ValueError, yaml.YAMLError) as exc:
         raise SpeciesDeclarationError(f"Cannot read species from {path}: {exc}") from exc
-    if species is not None and species not in coverage.taxa:
-        label = coverage.command if coverage.command == pass_name else f"{coverage.command} ({pass_name})"
-        raise SpeciesMismatch(
-            f"{label} cannot use {coverage.source} for stated species {species!r}.",
-            declined=SpeciesDecline(pass_name=pass_name, source=coverage.source, species=species),
+    label = coverage.command if coverage.command == pass_name else f"{coverage.command} ({pass_name})"
+    if species is not None:
+        if species not in coverage.taxa:
+            raise SpeciesMismatch(
+                f"{label} cannot use {coverage.source} for stated species {species!r}.",
+                declined=SpeciesDecline(pass_name=pass_name, source=coverage.source, species=species),
+            )
+        return
+    build = raw.get("genome_build")
+    # A malformed build is the compiler's to report; here it only means there is nothing to warn about.
+    assembly = ASSEMBLIES.get(build) if isinstance(build, str) else None
+    # The words claim a human source, so they are said only for a pass whose coverage is human alone.
+    if warn_unstated and coverage.taxa == _HUMAN and assembly is not None and assembly.taxon not in _HUMAN:
+        logger.warning(
+            "%s uses %s, which covers humans only. %s states no species, but its genome_build %s is an "
+            "assembly of NCBI taxon %s, so the rows and checks this pass writes are human facts. "
+            "Add 'species: %s' to module_spec.yaml; the pass then refuses instead.",
+            label,
+            coverage.source,
+            path,
+            build,
+            assembly.taxon,
+            assembly.taxon,
         )

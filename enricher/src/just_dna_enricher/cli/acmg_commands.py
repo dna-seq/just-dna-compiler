@@ -50,7 +50,8 @@ def check_acmg_(
     over how many rows, which is the one thing a downstream reader cannot reconstruct from the
     artifact (RM45/RM72).
     """
-    require_species(spec_dir, pass_name=verify_acmg_sf.__name__)
+    # The pass gates again and is the one that warns about an unstated species.
+    require_species(spec_dir, pass_name=verify_acmg_sf.__name__, warn_unstated=False)
     if not (spec_dir / "variants.csv").exists():
         # Nothing attested — see `check-identifiers`: `acmg_sf` is a `variants.csv` column, so with no
         # such file the check does not apply and there is no claim to have an opinion about.

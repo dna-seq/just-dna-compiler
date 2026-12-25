@@ -1280,3 +1280,178 @@ def test_alpha_check_refuses_before_opening_the_client(
     result = CliRunner().invoke(app, ["alphagenome", "check", str(_spec(tmp_path)), "--threshold", "1"])
     assert result.exit_code == 1
     assert "species 9615" in result.output and "AlphaGenome" in result.output
+
+
+# 0.14 review S1: a module on an animal build that states no species is not refused (D31), but every
+# human-only pass says once that what it writes is human.
+_HUMAN_FACTS = "is an assembly of NCBI taxon 9615, so the rows and checks this pass writes are human facts."
+_DOG_ADVICE = "Add 'species: 9615' to module_spec.yaml; the pass then refuses instead."
+
+
+def _unstated_dog(tmp_path: Path) -> Path:
+    """The FGF5 dog example with its species lines removed and its `genome_build` kept."""
+    spec = tmp_path / "dog"
+    shutil.copytree(_EXAMPLES / "fgf5_dog_long_hair", spec)
+    path = spec / "module_spec.yaml"
+    lines = path.read_text().splitlines(keepends=True)
+    path.write_text("".join(line for line in lines if not line.startswith(("species:", "species_name:"))))
+    assert yaml.safe_load(path.read_text())["genome_build"] == "ROS_Cfam_1.0"
+    return spec
+
+
+def _species_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        r.getMessage() for r in caplog.records if r.name == pass_species.__name__ and r.levelname == "WARNING"
+    ]
+
+
+@pytest.fixture(scope="module")
+def fgf5_snapshot(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A constraint snapshot answering FGF5 with a human row, as the provisioned v4.1 snapshot does."""
+    root = tmp_path_factory.mktemp("constraint_fgf5")
+    lines = _SLICE.read_text().splitlines(keepends=True)
+    assert lines[0].split("\t")[0] == "gene"
+    # BRCA1's transcripts under FGF5's symbol: a human gene's constraint, as a symbol lookup returns it.
+    fgf5 = ["FGF5" + line.removeprefix("BRCA1") for line in lines[1:] if line.startswith("BRCA1\t")]
+    tsv = root / "slice.tsv"
+    tsv.write_text("".join([*lines, *fgf5]))
+    build_snapshot(tsv, root / "snapshot")
+    return root / "snapshot"
+
+
+def test_unstated_species_on_an_animal_build_warns_once_and_still_writes(
+    tmp_path: Path, fgf5_snapshot: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    spec = _unstated_dog(tmp_path)
+    with caplog.at_level("WARNING"):
+        metrics = enrich_gene_metrics(spec, offline=True, constraint_cache=fgf5_snapshot)
+    [warning] = _species_warnings(caplog)
+    assert warning.startswith("gene-metrics (enrich_gene_metrics) uses gnomAD, which covers humans only.")
+    assert (
+        "states no species, but its genome_build ROS_Cfam_1.0 is an assembly of NCBI taxon 9615, so the rows "
+        "and checks this pass writes are human facts. Add 'species: 9615' to module_spec.yaml; the pass then "
+        "refuses instead."
+    ) in warning
+    assert {(row.gene, row.status) for row in metrics.rows} == {("FGF5", "resolved")}
+    assert "FGF5" in sidecar_path(spec, "gene_metrics.csv", error=EnrichmentError).read_text()
+
+    caplog.clear()
+    with caplog.at_level("WARNING"):
+        dosage = enrich_dosage_sensitivity(
+            spec, curation_text=_CURATION_TSV.replace("BRCA1\t672", "FGF5\t2250")
+        )
+    [warning] = _species_warnings(caplog)
+    assert warning.startswith("dosage (enrich_dosage_sensitivity) uses ClinGen, which covers humans only.")
+    assert _HUMAN_FACTS in warning and _DOG_ADVICE in warning
+    assert dosage.covered == ["FGF5"]
+
+
+@pytest.mark.parametrize(
+    ("args", "label"),
+    [
+        (["check-acmg"], "check-acmg (verify_acmg_sf)"),
+        (["civic", "citations"], "civic citations (draft_civic_citations)"),
+        (["alphagenome", "check", "--threshold", "1"], "alphagenome check (check_variant_impact)"),
+    ],
+)
+def test_unstated_species_warns_once_through_a_command_that_gates_twice(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    args: list[str],
+    label: str,
+) -> None:
+    """These commands gate ahead of a pass that gates again; the run still warns once."""
+    spec = _unstated_dog(tmp_path)
+    monkeypatch.setattr(locations, "resolve_civic_reference", lambda: tmp_path / "no_civic_snapshot")
+    monkeypatch.setattr(alphagenome_commands, "_atlas_client_or_none", lambda: None)
+    offline = [] if args[0] == "alphagenome" else ["--offline"]
+    with caplog.at_level("WARNING"):
+        CliRunner().invoke(app, [*args, str(spec), *offline])
+    [warning] = _species_warnings(caplog)
+    assert warning.startswith(f"{label} uses ")
+    assert _HUMAN_FACTS in warning
+
+
+def test_unstated_species_command_warns_and_writes(
+    tmp_path: Path, fgf5_snapshot: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    spec = _unstated_dog(tmp_path)
+    with caplog.at_level("WARNING"):
+        result = CliRunner().invoke(
+            app, ["gene-metrics", str(spec), "--offline", "--constraint-cache", str(fgf5_snapshot)]
+        )
+    assert result.exit_code == 0, result.output
+    [warning] = _species_warnings(caplog)
+    assert _HUMAN_FACTS in warning and _DOG_ADVICE in warning
+    assert "REFUSED" not in result.output
+    assert "genes covered: 1" in result.output
+
+
+def test_stated_species_still_refuses_without_the_warning(
+    tmp_path: Path, fgf5_snapshot: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    spec = tmp_path / "dog"
+    shutil.copytree(_EXAMPLES / "fgf5_dog_long_hair", spec)
+    before = _files(spec)
+    with caplog.at_level("WARNING"), pytest.raises(SpeciesMismatch, match="stated species 9615"):
+        enrich_gene_metrics(spec, offline=True, constraint_cache=fgf5_snapshot)
+    assert _species_warnings(caplog) == []
+    assert _files(spec) == before
+
+
+@pytest.mark.parametrize("build", ["GRCh38", "GRCh37", "T2T-CHM13", "NotAnAssembly", None, "[ROS_Cfam_1.0]"])
+def test_no_warning_off_a_known_animal_build(
+    tmp_path: Path, snapshot: Path, caplog: pytest.LogCaptureFixture, build: str | None
+) -> None:
+    spec = _spec(tmp_path, species=None, gene="BRCA1")
+    path = spec / "module_spec.yaml"
+    text = path.read_text().replace("genome_build: CanFam3.1\n", "")
+    path.write_text(text if build is None else text + f"genome_build: {build}\n")
+    with caplog.at_level("WARNING"):
+        metrics = enrich_gene_metrics(spec, offline=True, constraint_cache=snapshot)
+    assert _species_warnings(caplog) == []
+    assert {row.gene for row in metrics.rows} == {"BRCA1"}
+
+
+@pytest.mark.parametrize("name", sorted(PASS_SPECIES))
+def test_every_human_only_pass_reaches_the_unstated_species_warning(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, name: str
+) -> None:
+    """Each public pass, run on a species-less dog spec whose tables are broken, warns once before it fails."""
+    spec = _spec(tmp_path, species=None)
+    (spec / "variants.csv").write_text("broken\ninvalid\n")
+    function = _called_passes()[name]
+    parameters = inspect.signature(function).parameters
+    values: dict[str, object] = {
+        "gene": "IGF1",
+        "genes": ["IGF1"],
+        "snapshot": spec,
+        "reference": None,
+        "variants": [],
+        "resolution_rows": [],
+        "file": spec / "variants.csv",
+        "model": "IGF1",
+        "source": "paper",
+        "declared_use": "unstated",
+        "studies": ["GCST90448601"],
+    }
+    kwargs = {
+        k: values[k]
+        for k, p in parameters.items()
+        if p.default is inspect.Parameter.empty and k != "spec_dir"
+    }
+    if "offline" in parameters:
+        kwargs["offline"] = True
+    with caplog.at_level("WARNING"):
+        try:
+            function(spec_dir=spec, **kwargs)
+        except SpeciesMismatch:
+            raise
+        except Exception:
+            # The broken tables fail the pass after the gate. Only the warning is asked about.
+            pass
+    coverage = PASS_SPECIES[name]
+    label = coverage.command if coverage.command == name else f"{coverage.command} ({name})"
+    expected = [label] if coverage.taxa == frozenset({9606}) else []
+    assert [w.partition(" uses ")[0] for w in _species_warnings(caplog)] == expected
