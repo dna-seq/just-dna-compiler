@@ -4295,7 +4295,7 @@ separate file per sample, read on their side.
 
 ## RM689 — a check skipped for a missing credential is recorded as `offline`, whose gloss says the run had no egress
 
-**Severity** low · **Status** open — **a minor proposed, for the pm to place under D39** (S271, just-module-creator's liaison, 2026-12-25, read on enricher 0.13.1 and trunk `a7bf83d8`) · **Owner** format (`VALID_VERIFICATION_SKIPS`, its gloss), enricher (`alphagenome_check.check_variant_impact`'s no-client branch), docs (ENRICHER.md) · *reopens* RM242's choice of member · *related* RM242, S48, `@unreachable-not-absent`, `@specific-rejection`, `@warning-code-names-the-finding`
+**Severity** low · **Status** open — **a minor, decided: 0.15, candidate 1** (the pm, 2026-12-25, D39) (S271, just-module-creator's liaison, 2026-12-25, read on enricher 0.13.1 and trunk `a7bf83d8`) · **Owner** format (`VALID_VERIFICATION_SKIPS`, its gloss), enricher (`alphagenome_check.check_variant_impact`'s no-client branch), docs (ENRICHER.md) · *reopens* RM242's choice of member · *related* RM242, S48, `@unreachable-not-absent`, `@specific-rejection`, `@warning-code-names-the-finding`
 
 **What happens.** `alphagenome check` run with egress and no `ALPHAGENOME_API_KEY` writes `skipped: "offline"` into
 `verification.json`, the same record an `--offline` run writes; only `detail` tells the two apart. The member's gloss
@@ -4332,6 +4332,13 @@ Candidates:
    or the block contradicts itself; and the typed field still cannot be filtered on the credential.
 3. **Leave the gloss and say in ENRICHER.md that `offline` covers a missing credential.** Cost: the record and the
    vocabulary keep the false sentence; only a reader of the docs is told.
+
+**Decided (the pm, 2026-12-25): candidate 1, `no_credential`, in 0.15.** The vocabulary already splits its members by
+what clears them, so this follows its own rule, and `retired` was added the same way. It does not hold 0.14 (D39): the
+record's `detail` states the true cause, and a new member stays legal in any later minor. The build writes the member
+at the no-client branch, leaves `offline` and its gloss as they are, says in the vocabulary's comment that a credential
+clears it, and lists it in the upgrade note's § 1 as an old-reader break. It reverses RM242's choice of member, and
+RM242's entry in ROADMAP_HISTORY gets a pointer here when it ships.
 
 **Meanwhile.** just-module-creator passes the record through verbatim and is not blocked.
 
