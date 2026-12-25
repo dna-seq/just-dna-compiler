@@ -45,6 +45,7 @@ from tempfile import TemporaryDirectory
 import httpx
 import polars as pl
 from just_dna_format.integrity import sha256_file
+from just_dna_format.layout import atomic_write_text
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.snapshot import (
     SNAPSHOT_DATA_DIRNAME,
@@ -376,7 +377,7 @@ def build_snapshot(out_dir: Path, *, source: Path | None = None, pin: str | None
         # EBI ships no licence file, so the terms the lane is built under travel as one (the pm's upload
         # condition, 2026-12-24): staged with the data and placed inside the same commit.
         notice = scratch / SNAPSHOT_LICENSE_FILENAME
-        notice.write_text(GWAS_CATALOG_TERMS.license_file_text(), encoding="utf-8")
+        atomic_write_text(notice, GWAS_CATALOG_TERMS.license_file_text())
         license_sha256 = sha256_file(notice)
         snapshot = begin_snapshot_write(out_dir)
         data = out_dir / SNAPSHOT_DATA_DIRNAME

@@ -26,8 +26,10 @@ from tempfile import TemporaryDirectory
 
 import polars as pl
 from just_dna_format.alleles import trim_allele
+from just_dna_format.base import coordinate_key
 from just_dna_format.integrity import sha256_file
 from just_dna_format.keys import key_compared
+from just_dna_format.layout import atomic_write_text
 from just_dna_format.snapshot import (
     SNAPSHOT_DATA_DIRNAME,
     SNAPSHOT_LICENSE_FILENAME,
@@ -129,7 +131,7 @@ def _tested_variants(path: Path) -> pl.DataFrame:
     # its window on, so the build refuses rather than store a coordinate the recount did not test.
     padded = variants.filter((pl.col("ref").str.len_bytes() > 1) & (pl.col("alt").str.len_bytes() > 1))
     moved = [
-        f"{chrom}:{start}:{ref}:{alt}"
+        coordinate_key(chrom, start, ref, alt)
         for chrom, start, ref, alt in padded.select(_KEY).iter_rows()
         if trim_allele(start, ref, alt) != (start, ref, alt)
     ]
@@ -305,7 +307,7 @@ def build_snapshot(out_dir: Path, *, source: Path | None = None) -> str:
         if source is None:
             attribution = attribution.replace("MM/DD/YY", now.strftime("%m/%d/%y"))
         notice = work / SNAPSHOT_LICENSE_FILENAME
-        notice.write_text(terms.license_file_text(attribution=attribution), encoding="utf-8")
+        atomic_write_text(notice, terms.license_file_text(attribution=attribution))
         label = "gtex_v8"
         # `tested_set_check` and `tested_pairs_checked` ride along untyped: no reader branches on them.
         release = SnapshotRelease.model_validate(
