@@ -34,7 +34,7 @@ up.
 
 The 41 items of 0.14's row (an even minor, features and the maintainer's decisions), cut as `v0.14.0` on 2026-12-25.
 RM683 part 1 and RM653 part 2 shipped in it too; both stay open in [ROADMAP.md](ROADMAP.md) for their later parts.
-RM676, a docs patch built on `main` for a 0.13.2 that was never cut, shipped in it as well. The scope
+RM676, a docs patch built on `main` for 0.13.2 before any 0.13.2 was cut, shipped in it as well. The scope
 and the review round's placements are in [history/ROADMAP_0_14.md](history/ROADMAP_0_14.md).
 
 ## RM496 — the literature pass searches an article's body and never its supplementary files, then settles a supplement quote as missed
@@ -2363,7 +2363,7 @@ is reported for these rows — run `enrich` with the witness lanes before compil
 
 ## RM676 — SCHEMAS says a `jdf1` coefficient is in "canonical decimal form", and the bytes hash Python's float repr
 
-**SHIPPED, cut 2026-12-25 as `v0.14.0`.** Built on `main` as a patch for 0.13.2, which was never cut, and merged into the `0.14` branch.
+**SHIPPED, cut 2026-12-25 as `v0.14.0`.** Built on `main` as a patch for 0.13.2, not yet cut, and merged into the `0.14` branch.
 
 **Residuals** none
 
