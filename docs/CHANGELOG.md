@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM709 canceled: a phased rule with one variant is reachable, and a test now pins it (a minor, for 0.15)
+
+The compiler tests now check the same two genotype selectors with and without `phase=trans`.
+One variant can supply the target allele on both copies of a gene. The phased rule therefore
+passes strict validation and round-trips, while the ordinary `min_count=2` rule warns and
+fails under `--strict`. Compiler behaviour is unchanged.
+
 ## 2026-12-25 — RM686: `enrich` says when a declined run had no subjects (a minor, for 0.15)
 
 After a species decline, the `fully_resolved: True` line now says `no subjects` when there were none.
