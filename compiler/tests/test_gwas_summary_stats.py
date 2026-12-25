@@ -150,6 +150,8 @@ def test_stats_round_trip_without_cross_fill(spec: Path, tmp_path: Path) -> None
         ("hm_code", "1.5"),
         ("hm_code", str(2**63)),
         ("odds_ratio", "-1"),
+        ("rsid", "rs1800562x"),
+        ("other_allele", "a"),
     ],
 )
 def test_bad_stats_refused_before_output(spec: Path, tmp_path: Path, field: str, value: str) -> None:

@@ -151,7 +151,9 @@ and keep the file's orientation and `hm_code`. The legacy layout is read from it
 study that gives a row gets its own licence row, `gwas_catalog:<accession>` at the `gwas_effect` layer,
 from the live study record's `terms_of_license`; a record that cannot be read withholds the study. The
 pass is human and GRCh38 only. `producers.TABLES_AWAITING_A_PRODUCER` is now empty, and
-`licensing.record_table_sources` takes `source_terms`.
+`licensing.record_table_sources` takes `source_terms`. A row's `rsid` is stored lower-cased and refused
+when it is no rsID, and a row naming one allele as both effect and other is refused; the pass counts
+such a study line under `withheld` (`rsid`, `equal alleles`) and writes the rest.
 
 ## 2026-12-24 — RM683 part 1: an animal's rsIDs are placed through Ensembl's own species (a minor, for 0.14)
 

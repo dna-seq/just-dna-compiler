@@ -64,7 +64,7 @@ import httpx
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_format.alleles import trim_allele
 from just_dna_format.gwas import GwasSummaryStatRow
-from just_dna_format.keys import RowKey, merge_key
+from just_dna_format.keys import RowKey, cell_key, merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.resolution import ResolutionRow
 from pydantic import ValidationError
@@ -966,6 +966,17 @@ def _build_row(
     return row, underflowed
 
 
+def _one_allele(cells: list[str], layout: _Layout) -> bool:
+    """Whether a line names one allele as both effect and other, compared as the row's key compares them.
+
+    `GwasSummaryStatRow` refuses such a pair, and no module locus spells one, so the line can never be
+    matched: it is counted here, once per line, rather than left to fall through the match unseen.
+    """
+    return cell_key(GwasSummaryStatRow, "effect_allele", cells[layout.effect]) == cell_key(
+        GwasSummaryStatRow, "other_allele", cells[layout.other]
+    )
+
+
 def _spellings(position: int, first: str, second: str) -> set[tuple[int, str, str]]:
     """Both orientations of a file's allele pair, each trimmed alone."""
     first, second = first.strip().upper(), second.strip().upper()
@@ -1051,7 +1062,8 @@ class SummaryStatsResult:
     off_build: list[str] = field(default_factory=list)
     #: Module variants with no GRCh38 position and allele to match, not asked.
     unplaced: list[str] = field(default_factory=list)
-    #: Matched lines withheld because the format cannot hold a cell, by the column at fault.
+    #: Matched lines withheld because the format cannot hold a cell, by the column at fault. Three keys
+    #: name a reason instead: `line width`, `equal alleles` (a line naming one allele twice) and `contested`.
     withheld: dict[str, int] = field(default_factory=dict)
     #: Rows kept with `p_value_num` withheld, the p-value being below float64's range.
     p_value_underflows: int = 0
@@ -1247,11 +1259,19 @@ def _match(
     by_place: dict[tuple[str, int], list[list[str]]] = {}
     for cells in read.lines:
         by_place.setdefault((canonical_contig(cells[layout.chrom]), int(cells[layout.pos])), []).append(cells)
+    # A line naming one allele twice is a line the format cannot hold, counted once however many loci
+    # share its window. Its place still holds a line, so a variant seeing nothing else there stays
+    # `other_alleles`, as before.
+    one_allele = sum(_one_allele(cells, layout) for cells in read.lines)
+    if one_allele:
+        result.withheld["equal alleles"] = result.withheld.get("equal alleles", 0) + one_allele
     outcome: dict[str, str] = {}
     for locus in loci:
         matched = False
         for position in range(locus.start - 1, locus.start + locus.span + 1):
             for cells in by_place.get((locus.chrom, position), []):
+                if _one_allele(cells, layout):
+                    continue
                 if locus.trimmed not in _spellings(position, cells[layout.effect], cells[layout.other]):
                     continue
                 matched = True

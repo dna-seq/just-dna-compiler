@@ -31,7 +31,7 @@ collapsing them would pick a trait on the author's behalf.
 
 from typing import ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from just_dna_format.base import (
     CASE_INSENSITIVE_ALLELE,
@@ -41,7 +41,7 @@ from just_dna_format.base import (
     since,
     vocabulary,
 )
-from just_dna_format.keys import cell_key
+from just_dna_format.keys import cell_key, key_rsid
 from just_dna_format.normalize import normalize_utc_timestamp
 from just_dna_format.spec import CitationPair, validate_pmid_cell
 from just_dna_format.vocab import (
@@ -52,6 +52,7 @@ from just_dna_format.vocab import (
     check_vocab,
     validate_allele,
     validate_finite,
+    validate_rsid,
 )
 
 # Fact columns feeding `integrity.gwas_effect_signature` — everything but the provenance columns
@@ -433,7 +434,12 @@ class GwasSummaryStatRow(BaseModel):
     """One harmonised test, including null results for which there is no curated association.
 
     An rsID can cover several allele pairs. Their order matters too, since swapping the pair
-    changes the meaning of the estimate and the frequency. Keep the study's spelling on disk.
+    changes the meaning of the estimate and the frequency. Keep the study's allele spelling on disk.
+    The rsID is stored in its one canonical spelling, and a pair naming one allele twice is refused.
+
+    A `BaseModel`, not an `AuthoredModel`, for `GwasEffectRow`'s reason: a machine-written fact row
+    has no author to guard against a reserved or template cell. It reuses the shared rsID check
+    (`vocab.validate_rsid`) without the authored base.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -455,7 +461,7 @@ class GwasSummaryStatRow(BaseModel):
     rsid: str | None = Field(
         default=None,
         json_schema_extra=_SUMMARY_RELEASE,
-        description="The study file's dbSNP identifier, if stated.",
+        description="The study file's dbSNP identifier, if stated. Stored lower-cased (`RS7412` is `rs7412`).",
     )
     effect_allele: str = Field(
         json_schema_extra={**_SUMMARY_RELEASE, **CASE_INSENSITIVE_ALLELE},
@@ -524,6 +530,28 @@ class GwasSummaryStatRow(BaseModel):
         value = value.strip()
         validate_allele(value)
         return value
+
+    @field_validator("rsid")
+    @classmethod
+    def _rsid(cls, value: str | None) -> str | None:
+        # The rsID is inside the fact hash, so `RS7412` and `rs7412` must be one cell, not two signatures
+        # (`@anything-keyed-is-normalized`). Folded by the key's own rule, then held to the grammar every
+        # other rsID column is: a value that is not an rsID in any case is refused, never kept as written.
+        if value is None:
+            return None
+        return validate_rsid(str(key_rsid(value)))
+
+    @model_validator(mode="after")
+    def _two_alleles(self) -> "GwasSummaryStatRow":
+        # Compared as the key compares them, so `A`/`a` is one allele named twice: a test of nothing.
+        if cell_key(type(self), "effect_allele", self.effect_allele) == cell_key(
+            type(self), "other_allele", self.other_allele
+        ):
+            raise ValueError(
+                f"effect_allele and other_allele are one allele ({self.effect_allele!r}, "
+                f"{self.other_allele!r}): a test needs two"
+            )
+        return self
 
     @field_validator("variant_key", "source")
     @classmethod
