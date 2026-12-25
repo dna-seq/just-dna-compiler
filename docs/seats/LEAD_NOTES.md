@@ -7,12 +7,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 **State at 2026-12-25 11:18 UTC: 0.14.0 is PUBLISHED and its after-publish nearly done; 0.15 is open; 0.14.1 is in acceptance.**
 
-1. **After-publish of 0.14.0** (poured: release-runs store, root `jdcrel-mol-w1f`, `bd -C ~/.local/state/just-dna-compiler/release-runs`):
-   steps 01-10 closed. **11** waits on CI run 51773686980 (main 17411439, the docs refresh); **12** tell the pm and announce
-   (one message to the pm and the announcement, each with https://github.com/dna-seq/just-dna-compiler/releases/tag/v0.14.0;
-   close the step with both message ids); **13** desk items, the cut's worktrees unlocked (done), notes at the present.
-   B51 finding for agents-kit/builder: I created the GitHub release before step 05's claim check (the formula orders it
-   after); the check found 4 of 40 claims wrong and the release was re-published.
+1. **After-publish of 0.14.0: complete** (13/13 closed in the release-runs store; pm 654986108, announcement 654986131).
+   B51 finding for agents-kit/builder: the GitHub release went out before step 05's claim check (4 of 40 claims were
+   wrong; re-published). To file: CI's docs-site job fails when GitHub answers 503 for the AlphaGenome proto the
+   enricher's build fetches at install time (twice today, rerun green): a build that fetches from the network.
 2. **0.14.1** (`build/0141-rm678` a3a307bc: RM678 merged onto main, relabelled 0.14.1; RM700's § 4 line; a review fix
    matching files by identity). **Acceptance running** (`.worktrees/0141-rm678/data/interim/accept.out`). Green → land on
    main (`.claude/land-build.sh` or a no-ff merge), then pour `patch-release` (version=0.14.1 minor=0_14 previous=v0.14.0)
