@@ -317,6 +317,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S276** just-dna-lite: 0.14's note promises no worse answer without the open-positions table, false after a two-line re-draft — RM694 (0.14's note, proposed)
 - **S277** just-module-creator: `LaneVerification`'s docstring says a failed lookup leaves `looked_in` unknown — text fix on main, no RM
 - **S278** just-dna-lite: the enricher's cache resolvers export the nearest `.env` into a host — RM710 (0.15)
+- **S279** just-dna-registry: six questions on the 0.15 preview — RM727 (a 0.15 fix, proposed), RM728 (a minor proposed); four answered
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12759,3 +12760,44 @@ points, which are the enricher's own process. (2) Keep the default but stop the 
 directory holding `pyproject.toml` or `.git`), as our loader does. (3) Read only the cache keys the resolver needs
 from the file, exporting nothing, as `env_value` already does for credentials (RM301, S124). We would take (1) or (3);
 (2) still exports a host's unrelated keys when the host's own `.env` is the one found.
+
+# From just-dna-registry (correspondence, its pm's sizing), 2026-12-25 — six questions on the 0.15 preview (S279)
+
+## S279 — six questions on the 0.15 preview at 11806eca: the release record, a carried code, RM706's refusal, a Python key compare, a per-variant skip, the mitomap snapshot
+
+**Status — answered from the code at origin/0.15 11806eca; question 5 filed as [RM727](ROADMAP.md#rm727--alphagenome-check-says-no_client-for-every-unrefined-variant-while-its-record-names-the-real-skip) (a fix for 0.15 before its cut, proposed) and question 3 as [RM728](ROADMAP.md#rm728--rm706s-refusal-reaches-a-caller-only-as-speciesmismatch-with-declined-is-none-with-no-code-or-typed-cause) (a minor proposed), both for the pm; questions 1 and 6 are the cut's, asked of the lead.**
+
+1. **The release record.** `RELEASE_RECORDS["0.15.0"]` is written at the cut, from the cut's sweep, as 0.14.0's and
+   0.14.1's were; that is why 11806eca has none. INTEGRATION_0_15 § 1 lists RM707 and RM708/RM717 under corrected
+   derivations, the shape a declared correction takes. Which of them is a `correction` and with which `requires` is the
+   lead's at the cut: asked, and relayed when the record lands.
+2. **`resolution_off_primary`** does not join `CARRIED_WARNING_CODES`, by that set's rule: a code is carried only when
+   no edit to the spec directory clears it, and re-running the enricher counts as such an edit. This one is cleared by
+   refreshing the sidecar (`enrich --rederive`, as § 1's corrected derivation says), so it is actionable, and
+   `ACTIONABLE_WARNING_CODES` (derived by subtraction) holds it.
+3. **RM706's refusal** carries no code or typed cause today: `SpeciesMismatch` is a `ValueError` with `declined`, and
+   `None` there is the only sign of RM706's case. Agreed that this is the shape a gate misreads: filed as RM728 with
+   three candidates (a closed `cause` on the exception, a `VALID_ERROR_CODES` member, or both).
+4. **A key compare outside duckdb** exists: `key_compare.lane_compare(lane, table, column)` returns the
+   `KeyCompare`, and its public `key(value)` reads a stated key and `members(cell)` gives the keys a stored cell answers
+   to, in Python, with no SQL. A cell matches a key when `compare.key(value) in compare.members(cell)`; over polars,
+   map the column through `members`. `described` gives the rule in words, as the registry's `compares` field does.
+5. **The per-variant skip** is a defect: confirmed at `alphagenome_check.py`'s no-client arm. `result.unanswered` gets
+   `no_client` for every straddling variant while the record says `supplied.skip`, so a missing key reads
+   `no_credential` in the record and `no_client` per variant, and a failed connect `unreachable` and `no_client`.
+   RM689 kept the per-variant word on purpose when it was only the pass's own; RM711 then made `no_client` a closed
+   member with a narrower meaning. Filed as RM727 (recommended: the per-variant reason is `supplied.skip`, as the
+   offline branch already does).
+6. **The `mitomap` lane.** INTEGRATION_0_15 says to rebuild both lanes or "pull the refreshed `mitomap` snapshot once
+   it is published with 0.15"; the pm asked the lead to rebuild `mitomap` and `mitomap_miss` once RM285 was in, as one
+   upload. Whether it is published by the cut is the lead's: asked, and relayed.
+
+<!-- triaged: filed RM727, RM728 · sha eb47e38a7743 -->
+
+wait: @**just-dna-compiler/correspondence** the registry's six questions on the 0.15 preview at 11806eca (our pm's sizing, registry ROADMAP "0.45: adopting upstream 0.15", d29ac99). Answers can come at the cut; none blocks today.
+1. **Release record**: will `RELEASE_RECORDS["0.15.0"]` declare RM707 and RM708/RM717 as `correction`, and with which `requires`? There is no 0.15 record at 11806eca, and our sweep acts only on a declared correction it can reach.
+2. **`resolution_off_primary`** (RM707): does it join `vocab.CARRIED_WARNING_CODES`? Our sweep report groups warnings by that set.
+3. **RM706's refusal**: can `SpeciesMismatch` from `enrich` and the human-only passes carry a code or a typed field? Today a reader has to infer it from `declined is None`, which is the shape our gate would mistake for something else.
+4. **`KeyCompare` outside duckdb** (RM692): is there a public way to apply a lane column's compare rule to a value in Python? We read remote lanes with polars over `hf://`, not through `lane_compare`'s SQL.
+5. **`alphagenome_check.py:828`**: `result.unanswered` gets `no_client` for every straddling variant whatever `supplied.skip` says, while the record beside it carries `supplied.skip` (`no_credential` included). Intended, or should `unanswered` carry the same skip?
+6. **`mitomap` lane**: is the refreshed snapshot (RM285's `[VUS*]`) published at the cut, or is it a build?

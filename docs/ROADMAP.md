@@ -3614,6 +3614,47 @@ the wheel build keeps writing the stubs), call `--mypy_grpc_out` (and `--mypy_ou
 `_Mapping` rewrite), delete `_type_bindings`. Keep `test_mypy_rejects_atlas_schema_drift` and
 `test_regeneration_types_the_messages_and_service` green; strict mypy over the generated files stays on.
 
+## RM727 — `alphagenome check` says `no_client` for every unrefined variant while its record names the real skip
+
+**Severity** low · **Status** open — **a minor, proposed: a fix in 0.15 before its cut (D39), for the pm to place** (S279, just-dna-registry's correspondence, 2026-12-25, its question 5, read at origin/0.15 11806eca) · **Owner** enricher (`alphagenome_check.check_variant_impact`'s no-client branch) · *residual of* RM689, RM711 · *related* `@answered-is-not-absent`, `@two-vocabularies-that-do-not-meet-withhold`
+
+**What happens.** On the no-client branch (`alphagenome_check.py`, the `isinstance(supplied, ClientAbsence)` arm)
+`result.unanswered` gets `(label, "no_client")` for every straddling variant, while the record written beside it is
+`skipped(CHECK, supplied.skip, …)`: `no_credential` for an unusable key (RM689), `no_client` for a missing extra,
+bindings or supplied client, `unreachable` for a failed connect (RM711). So one run states two different reasons for
+one absence, and the per-variant word for a missing key or a failed connect is the closed member that RM711 gave a
+narrower meaning (*no client could be built*). The `--offline` branch is consistent: both say `offline`.
+
+**How it came about.** RM689's build kept "per-variant `no_client` … unchanged" on purpose, when `no_client` was only
+the pass's own word. RM711 then made `no_client` a closed `VALID_VERIFICATION_SKIPS` member with its own gloss, and
+the per-variant string now reads as that member.
+
+**Candidates.**
+1. **The per-variant reason is `supplied.skip`** (recommended): one reason per absence, the same word in both places,
+   as the offline branch already does. A reader of `unanswered` who matched `no_client` for a missing key sees
+   `no_credential`; nothing published moves, since 0.15 is not cut.
+2. **Keep `no_client` per variant and say so** in `CheckResult.unanswered`'s docstring and ENRICHER.md: the
+   per-variant word means *no client object*, the record says why. Cost: two vocabularies that do not meet, on one
+   result.
+
+## RM728 — RM706's refusal reaches a caller only as `SpeciesMismatch` with `declined is None`, with no code or typed cause
+
+**Severity** low · **Status** open — **a minor, proposed: for the pm to size (0.15 by D39 if a fix, else 0.16)** (S279, just-dna-registry's correspondence, 2026-12-25, its question 3, read at origin/0.15 11806eca) · **Owner** enricher (`pass_species.SpeciesMismatch`, `enrich.orchestration`) · *related* RM706, RM378, RM667, `@warning-code-names-the-finding`, `@finding-loses-its-code-at-a-boundary`
+
+**What happens.** From 0.15 a module on a known non-human assembly that states no `species` is refused by every
+human-only pass and by `enrich` (RM706): they raise `pass_species.SpeciesMismatch` with `declined=None`. The same
+exception with a `SpeciesDecline` means a stated taxon outside coverage. A host's gate tells the two apart only by
+`declined is None`, and the registry reports that a `None` there reads in its gate as "nothing was declined", the
+human module's shape on `EnrichmentResult.declined`. The refusal carries no code from `VALID_ERROR_CODES` (RM378), so
+a host that keys on codes for every other refusal has to special-case this one.
+
+**Candidates.**
+1. **A typed cause on the exception**: `SpeciesMismatch.cause`, a closed member (`species_unstated` for RM706's
+   case, `taxon_outside_coverage` for a decline), kept beside `declined`. Additive on the enricher; no manifest field.
+2. **A code from `VALID_ERROR_CODES`** carried on the exception and on the refusal `enrich` prints, so the host reads
+   it as it reads RM378's codes. A new closed member: an old-reader break listed in § 1 of the release's note.
+3. **Both**, the code naming the finding and the cause field reading it for Python callers.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
