@@ -18,6 +18,11 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   `scratchpad/flaky-batch.txt`). RM683's false 'enrich cannot place' remedy fixed (b72dd555). **Full run 3 over
   b72dd555 started ~02:30 UTC** (`.worktrees/014/data/interim/accept.out`). The machine's load was ~200 and /data
   saturated at the time; not a reason to wait (the person, 2026-12-23).
+- **Full run 3 (b72dd555): 1 failed, 14,464 passed** — SCHEMAS' vocabulary roster lacked VALID_ERROR_CODES' count;
+  fixed in 38d2d13b (roster file green). On 38d2d13b: ruff, format, keytypes, mypy green; the strict docs build was
+  running at 04:10 UTC. If it is green, 0.14 is green but for the doc-only text fixes on `build/014-text` (RM694 in four
+  places, RM691's catch-table line; the pm's 7d517a5f), merged after a doc-test run, not a full run (docs only).
+  Then: tell correspondence (lite moves to the green tip) and the pm (D39's one review round).
 - (Kept for the next batch:) **The person's rule (654829313, the pm's reading): before full run 3, a flaky batch**: every test FILE that failed
   in runs 1 and 2 (run 2's list: `scratchpad/run2-suite.log`; run 1's: test_enricher_doc_registries,
   test_no_shipped_asserts), plus known flaky, on the merged tip; full run 3 only when that batch is green.
