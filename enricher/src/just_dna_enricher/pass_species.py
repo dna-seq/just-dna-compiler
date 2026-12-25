@@ -12,7 +12,7 @@ from pydantic import TypeAdapter, ValidationError
 from just_dna_enricher.ensembl_species import ENSEMBL_SPECIES
 from just_dna_enricher.verification import examples
 
-logger = logging.getLogger(__name__)
+_logger = logging.getLogger(__name__)
 
 
 # The gate is also imported by clients used to build enrich.outcome. Keep the base here so
@@ -201,7 +201,7 @@ def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
         # The scientific name is read off Ensembl's production name, which covers every non-human
         # taxon ASSEMBLIES names (an equality test_ensembl_species holds); SPECIES_NAMES marks none.
         name = ENSEMBL_SPECIES[assembly.taxon].replace("_", " ").capitalize()
-        logger.warning(
+        _logger.warning(
             "%s uses %s, which covers humans only. %s states no species, but its genome_build %s is an "
             "assembly of NCBI taxon %s (%s), so the rows and checks this pass writes are human facts. "
             "Add 'species: %s' to module_spec.yaml; the pass then refuses instead.",
