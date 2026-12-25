@@ -1,37 +1,40 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 16:00 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-25 14:00 UTC: unattended (the person away since ~05:00 UTC); 0.14.1 PUBLISHED.**
+**State at 2026-12-25 ~16:00 UTC: unattended (the person away since ~05:00 UTC).**
 
-1. **0.14.1: published** to PyPI under D3 (13:36 UTC), tagged `v0.14.1` on e3c083e9, GitHub release out, announced
-   (655013588), after-publish docs c4345623. Release-runs molecule jdcrel-mol-z1d: only **step 11 (CI green on a commit
-   holding c4345623)** and **step 13** (the notes, done here; worktrees unlocked) remain open: `bd -C
-   ~/.local/state/just-dna-compiler/release-runs list --status open`, close 11 with the run id once `gh run list --branch
-   main --workflow ci.yml --status success` shows one whose head contains c4345623 (run on c4345623 was in progress at
-   14:00). Unlocked, safe to remove: `.worktrees/cut-0.14.1`, `.worktrees/after-0141`, `.worktrees/015-main0141`.
-2. **0.15** (origin/0.15 e4e97b58, main's 0.14.1 merged in): RM687 + RM688 merged, format 0.15.0, INTEGRATION_0_15
-   started. The pm (655002918) placed RM688's open case in 0.15 before its review: an extent row whose lone `start`
-   equals no start of its rsID's variant is refused with its own error code; check whether f5ff3e84 already did it. Next:
-   the rest of ROADMAP_0_15's items in parallel batches (D40). Its cut waits on D24: registry integrated 0.14 (0.44.0 on
-   PyPI, 655012083); creator building it now (655011836); lite not heard.
-3. **Lane rebuilds: decided, D41** (desk #1316 answered "1", 5199dd6c): clinvar, strchive v2.31.0, clinvar_gkm, civic
-   are mine to rebuild and upload on the pm's written sign-off per lane (lane, label, dry-run file count, reason).
-   `unattended`; check /data's room first (the sysadmin's scrub of /data was clean, 655014171).
-4. **Kit pin v0.8.1**, moved 14:00 UTC (vendored triage tools equal the kit's); takes effect at this seat's next start.
+1. **0.14.1: published**; release-runs molecule jdcrel-mol-z1d: step 11 (CI green on a commit holding c4345623) waits on
+   run 51794862957 (in progress at 15:30), then close 11, 13 (blocked by 11 in bd) and the molecule. Don't push to `main`
+   while that run is unjudged.
+2. **0.15** (origin/0.15 099b74a7): RM687 + RM688 merged, and RM688's open case (lone `start` contradicting the
+   variant, `sv_extent_start_contradicts_variant`, 099b74a7). Asked the pm (655018582, `wait:`) about the sibling case,
+   a lone `chrom` contradicting the contig; default: refuse under its own code `sv_extent_chrom_contradicts_variant`,
+   built in a later wave. **Batch build under way**, the /batch way (build, read the diff, targeted tests, merge into
+   0.15 untested, then the D40 batch and one full suite per wave). All 25 entries carry a decision (checked 15:45).
+   Wave 1: RM675, RM680, RM686, RM690, RM708, RM699 (worktrees `.worktrees/015-rmNNN`, OUT in the scratchpad's `out/`;
+   RM675's OUT went to the clone root `codex-out/` by a relative path: move it after the run and delete the folder).
+   Wave 2: RM682, RM689, RM691, RM696, RM703, RM709. Wave 3: RM692, RM693, RM697, RM701, RM702, RM707. Wave 4: RM695,
+   RM698, RM700, RM704, RM705, RM706, RM710 (+ the lone-chrom case). Briefs: the item entry + the scratchpad's
+   `items/lead-tail.md` (files allowed, six at once). Its cut waits on D24 (registry integrated 0.14; creator building;
+   lite not heard).
+3. **Lane rebuilds: decided, D41**: clinvar, strchive v2.31.0, clinvar_gkm, civic, each on the pm's written sign-off
+   (lane, label, dry-run file count, reason). `/data` has room now (349 GB free at 15:40): dry runs next, then ask.
+4. **Kit pin v0.8.1**; v0.8.2 announced (655017271), held for the daily Claude batch 2026-12-26 04:45 CET; take it then
+   with `move-to-tag.py --take`.
 5. **Tooling to file:** `file-item.py` from a linked worktree writes the reservation into the main checkout's RM_TOC;
    duckdb uncapped by the test thread cap; `.claude/section-merge.py`'s four defects; `cut-release.py` should move the
    release-records `_UNCUT` at a minor cut; CI's docs-site job fetching the AlphaGenome proto at install time (503 twice
    on 2026-12-25); the patch-release molecule should say "prep --packages all three when the release record changes"
-   (format holds it) and "move each item still in ROADMAP.md to ROADMAP_HISTORY" (RM678 was left there). B51 finding to
-   agents-kit/builder: the GitHub release went out before the claims check (0.14.0).
+   and "move each item still in ROADMAP.md to ROADMAP_HISTORY". B51 finding to agents-kit/builder: the GitHub release
+   went out before the claims check (0.14.0). `codex-build.sh run` takes a relative OUT against the cwd (it went to the
+   clone root): resolve it, or refuse one outside the scratchpad.
 6. **Power cuts** (sysadmin 655012377): october shuts down Mon 2026-12-28 and Tue 2026-12-29, 07:50 to ~12:00 CET; no
    long run across those windows.
-7. **Disk:** root hit 99 % at ~11:45 UTC, 77 GB free since. Our `.worktrees/` ~89 GB, 23 GB in `012-docs`; the
-   0.11/0.12 worktrees are unlocked and the person's to remove.
+7. **Disk:** root 97 GB free at 15:40; a build worktree is ~570 MB, its prepare ~4.5 min.
 
 **The person's corrections today:** test thread pools at physical cores / workers / 2 (root conftest, d2e852ab);
 a flaky batch before each full suite of a minor (D40). **Grants added today, as handed by the seat-builder:** the two
