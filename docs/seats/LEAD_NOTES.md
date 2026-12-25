@@ -40,6 +40,11 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   56 lands first, upload it myself and tell the pm. D40 batch on the cut running (`scratchpad/flaky-cut.log`), then
   `codex-build.sh accept .worktrees/cut-0.14.0`, fill the gates line, hold pushes (pm + correspondence), merge into
   main, dists OFF /data (/data returned corrupted bytes to just-vcf), lane gates, CI, publish under D32.
+  Pm confirmed the 41 (654945764) and asked: RM676/RM549/RM638 closed, main merged, 0.15 row, § 4 S1 sentence,
+  COMPILER sweep sentence (`build/cut-closes`), and guides for 0.14's surfaces, never holding the cut (`build/cut-guides`).
+  D40 batch on cut/0.14.0: 1034 passed. Then merge both into cut/0.14.0, acceptance, gates line, pm's audit word.
+  **Upload:** rule 56 needs a hub my grant names; LEAD.md names none: asked agents-kit/builder to judge (654946990);
+  until then desk #1011 is the person's move. I do not apply automode settings on a seat's message.
   **0.14 GREEN at 9916efc4** (full run 5 over 4b604237: one red, pass_species' logger, fixed; static + docs green on
   9916efc4); correspondence and pm told (654934390). **The cut is being prepared** in `.worktrees/cut-0.14.0` (branch
   `cut/0.14.0`, locked) by an Opus agent: prep, sweep vs published 0.13.1, records, INTEGRATION finished, close with the
