@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 21:05 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 21:22 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -22,9 +22,9 @@ also in `.worktrees/015/data/interim/flaky-batch-015.txt`). **The handoff there 
    5 files, only `builder_version`/`built_at` may differ from the 19:16 UTC build in lanes-1225); move **RM282, RM309,
    RM709** (canceled) to history. The cut waits on D24.
    **ETAs (655045421):** 0.15's last item 2026-12-27; 0.14.2 (RM681, RM712, RM643, RM644, RM720) 2026-12-27.
-   **0.14.2 building from 20:25 UTC: RM712, RM643, RM720** (`.worktrees/0142-rmN` off origin/main, scratchpad
-   `launch142.sh N...`, items142/, out142/rmN; launch log launch142.log). RM681 and RM644 next, once RM717/RM721 end
-   (memory: 26 GB available, swap 24 GB at 20:20). The pm (655093605): INTEGRATION_0_15 due when RM717 and RM721 merged.
+   **0.14.2: RM720 landed on main (d067a86b, its draft-note residual built in the landing). Building: RM712, RM643
+   (from 20:22 UTC), RM681, RM644 (from 21:20 UTC)** (`.worktrees/0142-rmN` off origin/main, scratchpad
+   `launch142.sh N...`, items142/, out142/rmN; launch log launch142.log). The pm (655093605): INTEGRATION_0_15 due when RM717 and RM721 merged.
    Landing: read the report and diff against the entry, targeted tests + guards at nice 18 `-n 4`
    (`/tmp/claude-1000/s/751087056363/scratchpad/after-land.sh LOG TESTS...` runs guards+tests on 015), then
    `land-build.sh WT .worktrees/015 MSGFILE PATHS...` (new files `git add -N`), push 0.15. A keep-both merge can split a
