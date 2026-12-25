@@ -375,7 +375,7 @@ SNAPSHOT_REPO_IDS: dict[str, str] = {
     "clinpgx": "just-dna-seq/clinpgx",
     "cpic": "just-dna-seq/cpic",
     "drug_labels": "just-dna-seq/clinpgx_drug_labels",
-    "gwas_catalog": "just-dna-seq/gwas-catalog",
+    "gwas_catalog": "just-dna-seq/gwas_catalog",
     "civic": "just-dna-seq/civic",
     "strchive": "just-dna-seq/strchive",
     "mitomap": "just-dna-seq/mitomap",

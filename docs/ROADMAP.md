@@ -3063,7 +3063,7 @@ as the lane does, so both list the association under the link only. The first co
 Ensembl rows; the lane keeps them, and the real build shows whether the pm's 2,405,441 did. **Still to run, by the
 lead:** the real build (`cache rebuild --only gwas_catalog`, which should pick 2026-11-19), checking
 the contexts count against 2,405,441, the in-gene counts against § 2's table and the lane's size
-against `approx_mb=50` (an estimate until then); and the publish to `just-dna-seq/gwas-catalog`, after
+against `approx_mb=50` (an estimate until then); and the publish to `just-dna-seq/gwas_catalog`, after
 the pm's sign-off.
 
 **Residuals** to file: run a merged rsID (a v2 SNP record with `merged` set) through both routes, since
