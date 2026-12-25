@@ -21,7 +21,8 @@ def draft_gwas_(
     include_flank: bool = typer.Option(
         False,
         "--include-flank",
-        help="With --gene, also the variants between genes whose closest gene is this one.",
+        help="With --gene, also draft variants between genes whose closest gene is this one. "
+        "The notes name the closest gene and the flank stubs leave gene empty.",
     ),
     max_p: float | None = typer.Option(
         None, "--max-p", help="Count only associations at or below this p-value. No default."
@@ -51,7 +52,7 @@ def draft_gwas_(
 ) -> None:
     """Draft variants.csv stubs for a gene or a trait from the GWAS Catalog lane, then run the gwas pass.
 
-    Each stub carries `rsid` and `gene`; `genotype`, `state` and `conclusion` hold the placeholder, so
+    Stubs carry `rsid` and optional `gene`. `genotype`, `state` and `conclusion` hold the placeholder, so
     the module cannot compile until a person writes them. An association says an allele goes with a
     trait, never what a genotype means for a person. The gwas pass then records every association of
     each drafted rsID in gwas_effects.csv. Haplotype and interaction associations, and associations

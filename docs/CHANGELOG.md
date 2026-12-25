@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM704: `draft-gwas --include-flank` leaves the gene empty on flank stubs (a minor, for 0.15)
+
+For a variant drawn because the queried gene is the closest, the run's notes still name that
+gene and `GwasDraftResult.drawn` still says `flank`. Only variants mapped inside the queried gene
+get its name in `variants.csv`. Drafting again leaves existing rows untouched, so review any
+gene cells filled by earlier flank drafts.
+
 ## 2026-12-25 — RM700: species placements check a substitution's reference base (a minor, for 0.15)
 
 Before writing a single-base substitution to an animal module's `resolution.csv`, `enrich` now
