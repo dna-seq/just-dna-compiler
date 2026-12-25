@@ -3675,6 +3675,17 @@ interpolation is rare. Not measured on a real deployment; read from python-doten
 expands the file's value and `load_dotenv(override=False)` the process's. A regression 0.15 would ship, so it holds the cut.
 Credentials read through `env_value` take the same precedence, which the upgrade note states.
 
+**Built (2026-12-25, on the `0.15` branch).** `env_value` now uses python-dotenv's `override=False`
+when expanding file values, without exporting them. The cache resolver keeps 0.14's choice of
+directory. Credential readers now prefer even an empty export to an earlier file definition and
+still use that definition when the variable is unset. The upgrade note's Behaviour changes table
+was outside this build's edit scope.
+
+The upgrade note's Behaviour changes row was written by the lead in the same landing, and RM710's CHANGELOG caveat,
+which this build makes untrue, was taken out (both unreleased).
+
+**Residuals** none.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

@@ -41,13 +41,18 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM719: exported variables win inside `.env` values (a minor, for 0.15)
+
+With `JUST_DNA_PIPELINES_CACHE_DIR=${ROOT}/cache`, the enricher uses the exported `ROOT` as it did in
+0.14, even if `.env` defines it too. Credentials read through `locations.env_value` now follow the
+same rule. An empty export wins too. Reading a value still exports nothing.
+
 ## 2026-12-25 — RM710: cache lookups leave the host's environment alone (a minor, for 0.15)
 
 The enricher still finds cache paths in the nearest `.env`, including one above a worktree.
 Resolving a cache or asking for its default directory no longer exports that file's keys into
 `os.environ`. An exported cache setting still wins, even when empty. Hosts that relied on the
-side effect can call `locations.load_env()` explicitly. For paths containing `${ROOT}`, a definition
-earlier in the file now takes precedence over a shell definition of `ROOT` during expansion.
+side effect can call `locations.load_env()` explicitly.
 
 ## 2026-12-25 — RM705: local GTEx builds date the notice and snapshot publishers require pinned licences (a minor, for 0.15)
 
