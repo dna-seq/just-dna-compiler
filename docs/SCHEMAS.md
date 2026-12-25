@@ -68,7 +68,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
 | `sv_extents` | `SvExtentRow` (`sv_extents.csv`), `StructuralCall`, `SvCallVerdict`, `sv_call_verdict`, `sv_call_matches`, `sv_any_call_matches` and the named default thresholds — when a sample's structural call is a row's allele (0.15, RM688) | `alleles`, `base`, `keys`, `spelling` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
-| `catalog_scores` | `effective_terms` replays a bound model's overrides and returns its terms and signature (0.15, RM680) | `findings`, `integrity`, `keys`, `pgs`, `scoring` |
+| `catalog_scores` | `effective_terms` replays a bound model's overrides and returns its terms and signature; `term_locus` is the key an override addresses a term by (0.15, RM680) | `findings`, `integrity`, `keys`, `pgs`, `scoring` |
 | `signing` | Ed25519 private-key signing (over `artifact.digest`) | `integrity`, `manifest`, `cryptography` |
 | `verification` | `verification.json` — the attestation's binding, its proof-of-work and the table's fact hash (0.6, RM45) | `integrity`, `layout`, `manifest`, `signing` |
 | `draft_rows` | `DraftRow` — `draft_rows.csv`, the local record of which projected rows a drafter wrote; never compiled, never published (0.13, RM560) | `base` |
@@ -326,7 +326,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_SUPERPOPULATIONS` | 5 (closed) | the 1000 Genomes superpopulation codes: what `StudyRow.ancestry` binds, and — plus `multi` — `pgs.VALID_TRAINING_ANCESTRY`, derived from it so the codes are one list (RM328) |
   | `VALID_SOURCE_LAYERS` | 14 (closed) | |
   | `VALID_VERIFICATION_CHECKS` | 29 (closed) |  |
-  | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
+  | `VALID_VERIFICATION_SKIPS` | 10 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
   | `VALID_WARNING_CODES` | 115 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
   | `VALID_ERROR_CODES` | 67 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
@@ -2670,6 +2670,20 @@ enter it. The effective signature in `scoring.bound_models` uses `fact_signature
 six canonical fields plus the counted allele’s frequency, with native numeric types. An authored
 event with several non-counted alleles represents them in sorted, comma-separated order.
 
+#### Computing the same pin from columns (0.15, RM682)
+
+`just_dna_format.pgs.scoring_digest_columns` takes eight equal-length Python sequences by keyword.
+Pass the six term columns `rsid`, `chrom`, `start`, `effect_allele`, `other_allele` and `coefficient`,
+plus `pgs_id` and `source_build` for every term. The last two columns must identify one score on
+one build and stay outside the hash. A caller with those labels in a file header can repeat each
+label for the length of the file. Use `to_list()` on a Polars column or `to_pylist()` on an Arrow column.
+
+The inputs are the cells of `CatalogScoreTermRow`. Use `None` for a missing rsID or other allele.
+An unplaced term needs an rsID and `None` for both chromosome and start. Numeric cells can be numbers
+or their string spellings. The function validates cells and uses the same key rules, sort and JSON
+encoding as `scoring_digest`, without building a row model per term. An empty score, a partial
+placement, a term without a key, an invalid cell or a repeated canonical term refuses the whole call.
+
 #### Replaying a bound identity score (0.15, RM680)
 
 `just_dna_format.catalog_scores.effective_terms(base_rows, override_rows)` returns an immutable
@@ -2779,6 +2793,10 @@ everything" and "never compared"). The layer that outlives the run had inherited
 `check`/`subjects`/`findings`/`skipped`/`source`/`release`/`checked_source`/`witness_source`/`undecided`/
 `drafted_copies`/`missing_ref_count`. Prose, the timestamp and the derived `independence` are out. The compiler
 confirms it and stamps `manifest.verification`.
+
+- **`VerificationRecord.skipped` (RM689, 0.15)** gains `no_credential` for a check that needs a
+  credential the run did not supply. `offline` still means the check needed egress and the run
+  had none. Older AlphaGenome records used `offline` for both cases and still read unchanged.
 
 - **`VerificationRecord.missing_ref_count` (RM592, 0.14)** counts located rows outside
   `reference_allele`'s `subjects` because they lack a reference base. An all-missing input

@@ -27,15 +27,23 @@ how to caveat them; no sample, genotype, or computed score lives here.
 import hashlib
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Iterator, Sequence
+from functools import lru_cache
 from itertools import pairwise
 from typing import ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator, model_validator
 
-from just_dna_format.base import CASE_INSENSITIVE_ALLELE, AuthoredModel, Companion, since, vocabulary
+from just_dna_format.base import (
+    CASE_INSENSITIVE_ALLELE,
+    AuthoredModel,
+    Companion,
+    case_insensitive_allele_fields,
+    since,
+    vocabulary,
+)
 from just_dna_format.findings import CodedRefusal
-from just_dna_format.keys import render, row_key
+from just_dna_format.keys import cell_key, render, row_key
 from just_dna_format.scoring import validate_unit_double
 from just_dna_format.spelling import ChromCell
 from just_dna_format.vocab import (
@@ -301,9 +309,13 @@ class CatalogScoreTermRow(BaseModel):
     def _catalog_locus(self) -> "CatalogScoreTermRow":
         if self.source != f"pgs_catalog:{self.pgs_id}":
             raise ValueError(f"source must be pgs_catalog:{self.pgs_id}")
-        if (self.chrom is None) != (self.start is None) or (self.chrom is None and self.rsid is None):
-            raise ValueError("a Catalog term needs chrom and start together, or an rsid for an unplaced term")
+        _require_locus(self.chrom, self.start, self.rsid)
         return self
+
+
+def _require_locus(chrom: str | None, start: int | str | None, rsid: str | None) -> None:
+    if (chrom is None) != (start is None) or (chrom is None and rsid is None):
+        raise ValueError("a Catalog term needs chrom and start together, or an rsid for an unplaced term")
 
 
 #: The licensed `source` is provenance, outside this fact signature.
@@ -331,11 +343,81 @@ def scoring_digest(rows: Sequence[CatalogScoreTermRow]) -> str:
     SHA-256 over compact UTF-8 JSON of lexicographically sorted arrays of six canonical strings.
     Empty cells occupy their slot. The build label, frequencies and provenance are outside the pin.
     """
-    if len({(r.pgs_id, r.source_build) for r in rows}) != 1:
+    _require_one_score((r.pgs_id, r.source_build) for r in rows)
+    return _jdf1(tuple(render(part) for part in row_key(row, _JDF1_FIELDS)) for row in rows)
+
+
+def _require_one_score(scores: Iterable[tuple[str, str]]) -> tuple[str, str]:
+    distinct = set(scores)
+    if len(distinct) != 1:
         raise ValueError("scoring_digest requires terms of one pgs_id and one source_build")
-    terms = sorted(tuple(render(part) for part in row_key(row, _JDF1_FIELDS)) for row in rows)
+    return distinct.pop()
+
+
+def _jdf1(canonical: Iterable[tuple[str, ...]]) -> str:
+    terms = sorted(canonical)
     for first, second in pairwise(terms):
         if first == second:
             raise CodedRefusal("catalog_terms_repeated", f"repeated canonical Catalog term {first!r}")
     payload = json.dumps(terms, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     return "jdf1:" + hashlib.sha256(payload).hexdigest()
+
+
+def _jdf1_column(name: str, values: Sequence[object]) -> Iterator[str]:
+    # Rebuild once per column, including the field's constraints and ChromCell's input fold.
+    # The two decorator validators live on the row class, outside the annotation.
+    annotation = CatalogScoreTermRow.model_fields[name].rebuild_annotation()
+    if name == "coefficient":
+        number: TypeAdapter[float] = TypeAdapter(annotation)
+        validated = (CatalogScoreTermRow._weight(number.validate_python(v)) for v in values)
+        return (render(cell_key(CatalogScoreTermRow, name, v)) for v in validated)
+
+    field: TypeAdapter[str | int | None] = TypeAdapter(annotation)
+    allele = name in case_insensitive_allele_fields(CatalogScoreTermRow)
+
+    def canonical(raw: object) -> str:
+        value = field.validate_python(raw)
+        if allele and isinstance(value, str):
+            value = CatalogScoreTermRow._allele(value)
+        return render(cell_key(CatalogScoreTermRow, name, value))
+
+    # A score repeats a handful of contigs and alleles millions of times. Keep only a bounded
+    # dictionary per such column, local to this call. Positions and rsIDs are mostly distinct.
+    if allele or name == "chrom":
+        return map(lru_cache(maxsize=256, typed=True)(canonical), values)
+    return map(canonical, values)
+
+
+def scoring_digest_columns(
+    *,
+    pgs_id: Sequence[str],
+    source_build: Sequence[str],
+    rsid: Sequence[str | None],
+    chrom: Sequence[str | None],
+    start: Sequence[int | str | None],
+    effect_allele: Sequence[str],
+    other_allele: Sequence[str | None],
+    coefficient: Sequence[float | str],
+) -> str:
+    """Return the same jdf1 pin as scoring_digest without constructing a model per term.
+
+    Supply aligned Python columns, using None for missing cells. The score and build columns
+    establish the scope of the call and never enter the six strings hashed for each term.
+    """
+    columns: dict[str, Sequence[object]] = {
+        "rsid": rsid,
+        "chrom": chrom,
+        "start": start,
+        "effect_allele": effect_allele,
+        "other_allele": other_allele,
+        "coefficient": coefficient,
+    }
+    if any(len(column) != len(pgs_id) for column in (source_build, *columns.values())):
+        raise ValueError("scoring_digest_columns requires columns of the same length")
+    score, build = _require_one_score(zip(pgs_id, source_build, strict=True))
+    for name, value in (("pgs_id", score), ("source_build", build)):
+        TypeAdapter(CatalogScoreTermRow.model_fields[name].rebuild_annotation()).validate_python(value)
+    for contig, position, identifier in zip(chrom, start, rsid, strict=True):
+        _require_locus(contig, position, identifier)
+    canonical = (_jdf1_column(name, columns[name]) for name in _JDF1_FIELDS)
+    return _jdf1(zip(*canonical, strict=True))

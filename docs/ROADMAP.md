@@ -2326,6 +2326,13 @@ billion rows are roughly 22 hours of one core, and scores can be hashed in paral
 - **Test:** equal to `scoring_digest` on RM676's vector, on real scores holding an indel, a multi-allelic site, an unplaced
   term, a zero and a negative zero, and on random dirty spellings of the same terms.
 
+**Built (2026-12-25, on the `0.15` branch).** `pgs.scoring_digest_columns` checks one score and
+build, validates the six term columns and computes the same `jdf1` pin without building row models.
+It shares the locus rule, canonical keys, sorting, duplicate refusal and byte encoding with the row path.
+The row API and published pins stay unchanged. No dependency or file format was added.
+
+**Residuals** none.
+
 ## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
 
 **Severity** low · **Status** open — **a minor, decided: part 1 in 0.14, not holding the cut; part 2 in 0.16, only by wrapping sources others publish (D38)** (sized by the pm 2026-12-24, the person told and free to change it; S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`
@@ -2678,6 +2685,14 @@ clears it, and lists it in the upgrade note's § 1 as an old-reader break. It re
 RM242's entry in ROADMAP_HISTORY gets a pointer here when it ships.
 
 **Meanwhile.** just-module-creator passes the record through verbatim and is not blocked.
+
+**Built (2026-12-25, on the `0.15` branch).** `check_variant_impact` writes the new closed skip
+`no_credential` when Atlas refinement has no client and `ALPHAGENOME_API_KEY` is unusable. The
+detail sentence, per-variant `no_client` and explicit `--offline` path are unchanged. With a key set,
+the same branch (extra missing, bindings missing, a failed connect, a caller's `None`) keeps
+`offline`, as before: `no_credential` would be false there (the lead, at the landing).
+
+**Residuals** RM711 (a member for each other no-client absence).
 
 ## RM690 — `net.stream_to_file` restarts a broken download from byte zero, so a host that cuts a large body mid-stream fails a bulk build every time
 

@@ -260,12 +260,18 @@ def test_a_local_file_the_manifest_does_not_describe_is_refused(tmp_path: Path) 
 
 def test_a_partial_answer_to_a_whole_download_is_refused(tmp_path: Path) -> None:
     """R2 once answered a range request with 200 and the whole file (LANES §4). The mirror case is a
-    206 and a slice where the whole file was asked for; the status alone does not fail the transport,
-    so the size against the manifest must."""
+    206 and a slice where the whole file was asked for. Since RM690 the transport refuses it itself,
+    as an unsolicited partial response (retried, then the lane's outage type): no slice reaches the
+    manifest's size check, and nothing is left on disk."""
     body = (SLICE / ALLELE_FILE).read_bytes()
     partial = _static(body[:4096], 206, {"Content-Range": f"bytes 0-4095/{len(body)}"})
-    with serve({"/allele.parquet": partial}) as base, pytest.raises(ClinVarGkmMismatch, match="partial"):
-        download_input(ALLELE_FILE, _slice_manifest(), tmp_path / ALLELE_FILE, url=f"{base}/allele.parquet")
+    target = tmp_path / ALLELE_FILE
+    with (
+        serve({"/allele.parquet": partial}) as base,
+        pytest.raises(ClinVarGkmUnavailable, match="unsolicited partial response"),
+    ):
+        download_input(ALLELE_FILE, _slice_manifest(), target, url=f"{base}/allele.parquet")
+    assert not target.exists()
 
 
 def test_a_file_overwritten_after_the_manifest_was_read_is_refused(tmp_path: Path) -> None:
