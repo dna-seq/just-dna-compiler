@@ -3198,6 +3198,14 @@ Candidates (either moves only derived warning counts and `diplotype_ambiguities`
 
 **Decided (the pm, 2026-12-25):** candidate 1. A corrected derivation, and it ends 0.14's known issue.
 
+**Built (2026-12-25, on the `0.15` branch).** All three kinds compare `phenotype`, `direction`
+and `clin_sig` within shared contexts, falling back to `conclusion` where no phenotype is stated.
+An `identical` subgroup is checked independently of the wider `phase` group. Validate and compile
+use the same result for warnings, and compile publishes the corrected groups. No pair names are
+masked and no authored cells, parquet columns or public names changed.
+
+**Residuals** none.
+
 ## RM709 — a `phase` rule in `meta.csv` skips the `min_count` reachability check, so a phased rule that can never hold passes silently, `strict` included
 
 **Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (C3: the 0.14 review round, 2026-12-25, the compiler report's C3, read at `3553ff68`) · **Owner** compiler (`meta.build_meta`) · *related* RM28, `@parity-by-check`
