@@ -7,9 +7,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 **State at 2026-12-25 ~16:00 UTC: unattended (the person away since ~05:00 UTC).**
 
-1. **0.14.1: published**; release-runs molecule jdcrel-mol-z1d: step 11 (CI green on a commit holding c4345623) waits on
-   run 51794862957 (in progress at 15:30), then close 11, 13 (blocked by 11 in bd) and the molecule. Don't push to `main`
-   while that run is unjudged.
+1. **0.14.1: published and closed**: release-runs molecule jdcrel-mol-z1d closed (CI run 51794862957 green on c4345623).
 2. **0.15** (origin/0.15 099b74a7): RM687 + RM688 merged, and RM688's open case (lone `start` contradicting the
    variant, `sv_extent_start_contradicts_variant`, 099b74a7). Asked the pm (655018582, `wait:`) about the sibling case,
    a lone `chrom` contradicting the contig; default: refuse under its own code `sv_extent_chrom_contradicts_variant`,
@@ -30,8 +28,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
    release-records `_UNCUT` at a minor cut; CI's docs-site job fetching the AlphaGenome proto at install time (503 twice
    on 2026-12-25); the patch-release molecule should say "prep --packages all three when the release record changes"
    and "move each item still in ROADMAP.md to ROADMAP_HISTORY". B51 finding to agents-kit/builder: the GitHub release
-   went out before the claims check (0.14.0). `codex-build.sh run` takes a relative OUT against the cwd (it went to the
-   clone root): resolve it, or refuse one outside the scratchpad.
+   went out before the claims check (0.14.0). (`codex-build.sh run` now refuses an OUT inside the clone, 9ecf56ae.)
 6. **Power cuts** (sysadmin 655012377): october shuts down Mon 2026-12-28 and Tue 2026-12-29, 07:50 to ~12:00 CET; no
    long run across those windows.
 7. **Disk:** root 97 GB free at 15:40; a build worktree is ~570 MB, its prepare ~4.5 min.
