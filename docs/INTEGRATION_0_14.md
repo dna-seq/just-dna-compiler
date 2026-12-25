@@ -518,6 +518,13 @@ recorded row for a variant as covered, so a GRCh38 row left from a run made befo
 the pass from asking Ensembl's animal species. Run `enrich --rederive` after stating `species:` on a module that was
 enriched before.
 
+**An animal substitution is placed without its reference base read (RM700).** The species placement pass reads a base
+from Ensembl's sequence endpoint only to anchor an insertion or a deletion. A single-base substitution is written with
+the reference taken from Ensembl's own allele string, never compared with the assembly, although RM683 was sized to
+check it and to write no row on a mismatch. That allele string is the assembly's reference by construction, so a wrong
+`ref` needs a mapping Ensembl itself got wrong, and none has been seen. Until 0.15 reads one base per substitution and
+withholds the row on a mismatch, check a placed animal SNV's `ref` against the assembly where it matters.
+
 **A ClinPGx check can pass a genotype the deletion cannot produce (RM703).** For a row citing a deletion annotation,
 `clinpgx check` takes the annotation's evidence level for any authored genotype spelling, where 0.13 reported a spelling
 ClinPGx never published as `unmatched`. It reaches only rows citing a deletion annotation (42 rsIDs). Check such a row's
