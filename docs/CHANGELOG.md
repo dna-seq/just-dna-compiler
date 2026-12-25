@@ -48,6 +48,43 @@ It used to read the same as a run where the author had supplied every position. 
 `EnrichmentResult.subjects` counts distinct variant keys on every run, including those already placed.
 The flag itself is unchanged.
 
+## 2026-12-25 — RM680: readers can replay a bound model's overrides with the compiler's own rule (a minor, for 0.15)
+
+`just_dna_format.catalog_scores.effective_terms(base_rows, override_rows)` returns the terms a bound
+identity model sums and their `effective_signature`. A reader can check that signature against the
+manifest before scoring. The compiler uses the same result for its signature, redundancy counts
+and analytic reference. The Catalog base and authored overrides still travel separately.
+
+## 2026-12-25 — RM699: animal modules ask again when a recorded answer belongs to another build (a minor, for 0.15)
+
+A GRCh38 position or `not_found` left in `resolution.csv` before the author declared a dog
+module's species used to prevent `enrich` from asking Ensembl's dog. The species pass now asks
+again without `--rederive` when no answer matches the module's build. Offline or after a decline,
+the old position stays on disk and the rsID stays unresolved. Strict mode refuses the gap.
+The human resolver's carry-forward is unchanged.
+
+## 2026-12-25 — RM708: a pair's name alone no longer makes its diplotype ambiguous (a minor, for 0.15)
+
+CPIC writes the pair's name into `conclusion` even when two pairs have the same phenotype. The
+compiler now compares `phenotype`, `direction` and `clin_sig` in each shared context, using the
+conclusion only where the phenotype is absent. This corrects the 0.14 finding for `phase`,
+`identical` and `open` groups. Recompile to refresh `compilation.diplotype_ambiguities` and the
+corresponding warnings. The diplotype rows and their authored conclusions stay intact.
+
+## 2026-12-25 — RM690: bulk downloads resume after a connection breaks (a minor, for 0.15)
+
+A host that drops a large download part-way through can now send just the remaining bytes on the next
+attempt. Every builder using `net.stream_to_file` gets the same check. The response must continue at the
+first missing byte of the same file, or the download starts over. The digest covers the whole file.
+If a GWAS Catalog download still fails, the error points to `--source <release folder>` for a local build.
+
+## 2026-12-25 — RM675: an override naming an excluded table says why the table is outside the overlay (a minor, for 0.15)
+
+An `overrides.csv` row naming `clin_sig_authority_calls.csv` now tells the author to record their
+answer on `clin_sig_concordance.csv` and explains why the archive's call must stand. Each excluded
+table has its own explanation in `just_dna_format.overrides.NON_OVERRIDABLE_TABLE_REASONS`.
+An unknown name still gets the list of allowed tables. The set of valid overrides is unchanged.
+
 ## 2026-12-24 — RM688: when a sample's structural call is a row's allele, and how exact a paper's extent was (a minor, for 0.15)
 
 Built on a branch off 0.14 and placed in 0.15 by D39. A new optional table, `sv_extents.csv`, keyed by variant and

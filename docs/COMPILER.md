@@ -189,7 +189,7 @@ detectable without any reference. This is where most real authoring bugs are cau
 | literature orphans | a citation no study and no citing table row makes — reported, and **left out of the artifact** (the row stays in `literature.csv`) | warning |
 | `sources.csv` orphans / undeclared sources | every source a fact table cites has terms recorded, and vice versa | warning |
 | star allele used but not defined | `allele_function`/`diplotypes` name it; `haplotypes` defines it — matched on `(gene, allele)`, a `haplotypes` row with no `gene` defining its name for every gene, genes compared case-blind, and an HLA gene that `haplotypes` defines nothing for exempt, since its alleles are typed (RM351) | warning |
-| **phase-ambiguous diplotypes** (0.5) | two *different* haplotype pairs of one gene whose unphased genotype is identical while their conclusions differ; each haplotype's defining variants are that gene's own (RM351) | warning |
+| **phase-ambiguous diplotypes** (0.5) | two *different* haplotype pairs of one gene with the same unphased genotype disagree in a shared context (RM708). Each haplotype's defining variants are that gene's own (RM351) | warning |
 
 The `faf95 ≤` AF and `obs_lof / exp_lof == oe_lof` rows compare through `fact_checks.relatively_close` (a
 relative tolerance that behaves at zero); the enricher's model-term frequency compare (RM542) uses the same
@@ -815,6 +815,11 @@ signature, counts of redundant overrides and alterations, and `catalog_identical
 of an altered score use its effective terms. Its published calibration rows are withheld from
 `score_references.parquet`. When any rows are withheld, `authored_score_references.parquet`
 preserves the complete authored sequence for reverse.
+
+Since 0.15 the compiler calls [`just_dna_format.catalog_scores.effective_terms`](SCHEMAS.md#replaying-a-bound-identity-score-015-rm680)
+for the terms it uses in the analytic reference, the effective signature, the redundant edit count
+and the count of shared sites. A reader can replay the two parquets with the same function and
+compare the result to `BoundScore.effective_signature` before scoring.
 
 An identity score with one stated ancestry other than `multi`, distinct loci, and a training
 frequency at every locus can carry `analytic_score_references.parquet`. Its row gives the mean
@@ -2670,6 +2675,16 @@ group and no open haplotype has no entry. The field is empty when nothing was fo
 without `diplotypes.csv`. Reverse writes none of it, and `reconstructed_projection` compares it
 across laps like the pair counts.
 
+**What counts as disagreement (RM708, 0.15).** For all three kinds the compiler compares
+`phenotype`, `direction` and `clin_sig` within each shared combination of `trait_efo_id`, `drug`
+and `clinical_context`. When neither row states a phenotype, it compares `conclusion` alongside
+the other two fields. A phenotype stated on only one side still distinguishes the rows.
+For example, CPIC names `*1/*2` and `*11/*2` in their respective CYP2C19 conclusions. Both
+state Intermediate Metabolizer, so those names alone give no reason to withhold a call.
+An `identical` subgroup must itself disagree, even when a third pair makes the whole
+`phase` group ambiguous. Recompile a 0.14 module to refresh the groups and warning counts.
+The authored conclusions survive the round trip unchanged.
+
 The third kind, `open`, is for RM669's open positions: bases a star allele's definition leaves
 open. A pair naming a haplotype with an open position leaves the `phase` and `identical` groups.
 Two pairs fit when, at every site, some choice of allowed bases gives both the same two alleles,
@@ -3236,8 +3251,8 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `score_reference_non_autosomal` | a referenced score with terms on X, Y or MT | Remove the score's reference rows, or its terms on X, Y or MT (no sex/dosage columns yet). | `catalog_scores.py:_check_scores`, `scoring.py:_check_scoring` |
 | `catalog_terms_missing` | a bound score with no catalog_score_terms.csv rows: run `enrich` | Run `just-dna-enricher enrich` (online) to fetch the score's Catalog terms. | `catalog_scores.py:_check_scores` |
 | `catalog_terms_wrong_build` | Catalog terms on another source_build than the module's | Re-fetch the Catalog terms on the module's `genome_build`. | `catalog_scores.py:_check_scores` |
-| `catalog_terms_repeated` | catalog_score_terms.csv states one term twice | Re-derive `catalog_score_terms.csv`: it states one term twice. | `pgs.py:scoring_digest`, `catalog_scores.py:_effective_terms`, `catalog_scores.py:_check_scores` (`Bound model …: …`) |
-| `score_override_unappliable` | an authored override of a Catalog score that cannot be applied | Correct the `model_terms.csv` override the message names. | `catalog_scores.py:_effective_terms`, `catalog_scores.py:_check_scores` (`Bound model …: …`) |
+| `catalog_terms_repeated` | catalog_score_terms.csv states one term twice | Re-derive `catalog_score_terms.csv`: it states one term twice. | `pgs.py:scoring_digest`, format `catalog_scores.py:_replay`, compiler `catalog_scores.py:_check_scores` (`Bound model …: …`) |
+| `score_override_unappliable` | an authored override of a Catalog score that cannot be applied | Correct the `model_terms.csv` override the message names. | format `catalog_scores.py:_replay`, compiler `catalog_scores.py:_check_scores` (`Bound model …: …`) |
 | `score_reference_mean_sd_unpaired` | a reference group with a mean and no sd, or the reverse | State both `mean` and `sd` for the reference group, or neither. | `tables.py:_reference_group_errors` |
 | `score_reference_quantiles_decreasing` | reference quantiles that decrease with the level | Correct the quantile values so they do not decrease as the level rises. | `tables.py:_reference_group_errors` |
 | `closure_spec_invalid` | `close` refused: the spec does not validate | Fix the errors listed after it, then run `close` again. | `pipeline.py:close_module` |

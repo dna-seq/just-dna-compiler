@@ -63,6 +63,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 
 | Name | Package | What it answers |
 | --- | --- | --- |
+| `catalog_scores.effective_terms(base_rows, override_rows)`, `EffectiveScore`, `EffectiveTerm` (RM680) | format | Which terms a bound identity model sums. Replay the Catalog rows and the model's overrides, then compare the returned `effective_signature` with `BoundScore.effective_signature`. |
 | `StudyRow.breed` (RM687) | format | The breeds a non-human study's animals came from, as free text. A cell splits on `;` or `\|` and never on a comma. It enters `content_signature` only when stated. |
 | `sv_extents.SvExtentRow` (RM688) | format | One `sv_extents.csv` row. The model refuses § 9's four cases: an allele that is not symbolic or carries no length, a half-stated or inverted range, a range that leaves out the row's own value, and a row that states nothing beyond its key. |
 | `sv_extents.sv_call_verdict(start, allele, call, extent=None, *, chrom=None)`, `SvCallVerdict`, `StructuralCall` (RM688) | format | Whether one sample call is the row's allele. `matches` is true, false or `None`, and `reason` is a member of `SV_CALL_REASONS`. |
@@ -73,6 +74,8 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `sv_extent_checks.check_sv_extents`, `described_variants`, `sv_extent_frame` (RM688) | compiler | The cross-table check that `validate` and `compile` both run, the variant rows an extent describes, and the parquet frame. |
 | `EnrichmentResult.subjects` (RM686) | enricher | How many distinct variant keys the run considered, including those already placed. After a species decline, `enrich` reports `no subjects` for zero. An omitted count defaults to `None` (unknown). |
 
+| `overrides.NON_OVERRIDABLE_TABLE_REASONS` (RM675) | format | Why `OverrideRow` refuses each derived table outside the overlay, keyed by its CSV name. Both licence filenames use the `sources.csv` key. |
+
 ### Behaviour changes
 
 | Call | Behaviour |
@@ -82,7 +85,11 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 
 ### Corrected derivations
 
-None yet.
+- **`diplotype_ambiguities` and its warning counts (RM708).** Two diplotype pairs now disagree only when they state a
+  different `phenotype`, `direction` or `clin_sig` for a context both carry (trait, drug, clinical context); `conclusion`
+  is compared only where a row states no phenotype. 0.14 compared the conclusion text, which CPIC drafts write with the
+  pair's own name, so every pair read as disagreeing (0.14's known issue). A module compiled by 0.14 may list ambiguity
+  groups that a 0.15 compile drops; its `content_signature` does not move, and a recompile corrects the manifest.
 
 ## 2. Per-consumer check / change lists
 

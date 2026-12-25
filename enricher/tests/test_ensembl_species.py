@@ -218,6 +218,91 @@ def test_a_second_run_merges_and_asks_nothing(tmp_path: Path, monkeypatch: pytes
     assert again.species_link is None and not again.unresolved
 
 
+_RECORDED_HEADER = "variant_key,rsid,chrom,start,genome_build,locus_index,source,status\n"
+_HUMAN_POSITION = "rs851828354,rs851828354,5,1000000,GRCh38,0,manual,resolved\n"
+
+
+@pytest.mark.parametrize(
+    "recorded",
+    [_HUMAN_POSITION, "rs851828354,rs851828354,,,GRCh38,0,ensembl-rest,not_found\n"],
+    ids=["position", "absence"],
+)
+def test_a_foreign_build_does_not_cover_a_dog_rsid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: str
+) -> None:
+    asked: list[str] = []
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}, asked=asked))
+    spec = _spec(tmp_path)
+    (spec / "resolution.csv").write_text(_RECORDED_HEADER + recorded)
+    result = enrich(spec)
+    assert f"/variation/{_DOG}/rs851828354" in asked
+    assert result.fully_resolved
+    [row] = _resolution(spec)
+    assert (row.genome_build, row.chrom, row.start) == (
+        _FGF5_MAPPING["assembly_name"],
+        _FGF5_MAPPING["seq_region_name"],
+        _FGF5_MAPPING["start"],
+    )
+    first = _files(spec)
+    asked.clear()
+    assert enrich(spec).fully_resolved
+    assert not asked and _files(spec) == first
+
+
+@pytest.mark.parametrize("rederive", [False, True])
+def test_a_foreign_position_is_kept_but_unresolved_offline(tmp_path: Path, rederive: bool) -> None:
+    spec = _spec(tmp_path)
+    (spec / "resolution.csv").write_text(_RECORDED_HEADER + _HUMAN_POSITION)
+    before = _files(spec)
+    result = enrich(spec, offline=True, rederive=rederive)
+    assert result.unresolved == ["rs851828354"] and not result.fully_resolved
+    assert result.unconsulted_rsids == result.unresolved
+    assert result.rows == _resolution(spec)
+    assert _files(spec) == before
+
+
+def test_an_unanswered_lookup_carries_a_foreign_position_without_using_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install(monkeypatch, _ensembl({}, variation_status=503))
+    spec = _spec(tmp_path)
+    (spec / "resolution.csv").write_text(_RECORDED_HEADER + _HUMAN_POSITION)
+    recorded = _resolution(spec)
+    result = enrich(spec)
+    assert result.unreachable_rsids == ["rs851828354"] == result.unresolved
+    assert result.rows == recorded == _resolution(spec)
+
+
+def test_a_dog_absence_covers_the_key_but_a_foreign_position_cannot_place_it(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    (spec / "resolution.csv").write_text(
+        _RECORDED_HEADER
+        + _HUMAN_POSITION
+        + "rs851828354,rs851828354,,,ROS_Cfam_1.0,1,ensembl-rest,not_found\n"
+    )
+    result = enrich(spec, offline=True)
+    assert result.species_link is None and result.declined is not None
+    assert result.unresolved == ["rs851828354"]
+
+
+@pytest.mark.parametrize("selection", [None, []], ids=["species", "decline"])
+def test_strict_refuses_a_foreign_position(tmp_path: Path, selection: list[str] | None) -> None:
+    spec = _spec(tmp_path)
+    (spec / "resolution.csv").write_text(_RECORDED_HEADER + _HUMAN_POSITION)
+    before = _files(spec)
+    with pytest.raises(EnrichmentError, match="unresolved for this species"):
+        enrich(spec, offline=True, rederive_subjects=selection, mode="strict")
+    assert _files(spec) == before
+
+
+def test_a_foreign_position_outside_the_selection_stays_unresolved(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, rows="rs851828354,T/T;rs999999999999,A/A")
+    (spec / "resolution.csv").write_text(_RECORDED_HEADER + _HUMAN_POSITION)
+    result = enrich(spec, offline=True, rederive_subjects=[])
+    assert result.species_link is None and not result.unconsulted_rsids
+    assert set(result.unresolved) == {"rs851828354", "rs999999999999"}
+
+
 def test_an_older_build_is_declined_by_name_and_nothing_is_asked(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
