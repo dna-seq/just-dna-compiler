@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM285: MITOMAP's starred VUS keeps its panel rating (a minor, for 0.15)
+
+`mitomap build` now records `uncertain_significance` for `[VUS*]` and keeps the star in both
+`status` and `status_bracket`. Earlier snapshots counted that bracket as withheld. Rebuild
+`mitomap`, then `mitomap_miss`, to draft a starred call when ClinVar lacks the event.
+`[VUS+]` and `[VUS-]` still withhold. Unrated misses remain counted and undrafted.
+
 ## 2026-12-25 — RM710: cache lookups leave the host's environment alone (a minor, for 0.15)
 
 The enricher still finds cache paths in the nearest `.env`, including one above a worktree.

@@ -16,8 +16,8 @@ import pytest
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_enricher.caches import CACHE_LANES
 from just_dna_enricher.cli import app
-from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG, normalize_clin_sig
-from just_dna_enricher.mitomap import MITOMAP_VCEP_CLASSES
+from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG
+from just_dna_enricher.mitomap import parse_status, vcep_clin_sig
 from just_dna_enricher.mitomap_draft import (
     MitomapDraftError,
     _event_join_sentence,
@@ -66,9 +66,13 @@ def test_only_the_rated_misses_are_drafted_and_every_other_row_is_accounted_for(
     frame = pl.read_parquet(mitomap_miss_snapshot / "data" / "mitomap_miss.parquet")
     rated = frame.filter(pl.col("bucket") == "rated_miss")
     assert len(drafted) == rated.height
-    written = {(row["chrom"], int(row["start"]), row["ref"], row["alts"]) for row in drafted}
-    expected = {("MT", r["start"], r["ref"], r["alt"]) for r in rated.iter_rows(named=True)}
+    assert rated.filter(pl.col("status_bracket") == "VUS*").height, "the fixture must exercise a starred miss"
+    written = {(row["chrom"], int(row["start"]), row["ref"], row["alts"], row["clin_sig"]) for row in drafted}
+    expected = {("MT", r["start"], r["ref"], r["alt"], r["clin_sig"]) for r in rated.iter_rows(named=True)}
     assert written == expected
+    unrated = frame.filter(pl.col("bucket") == "unrated_miss")
+    assert unrated.height and result.withheld["unrated_miss"] == unrated.height
+    assert "VUS*" not in result.withheld_brackets
 
 
 def test_a_photocopy_is_never_drafted(spec_dir: Path, mitomap_miss_snapshot: Path) -> None:
@@ -93,13 +97,12 @@ def test_every_drafted_clin_sig_is_the_normalizers_image_of_a_documented_bracket
 ) -> None:
     draft_panel_from_mitomap_miss(spec_dir, snapshot=mitomap_miss_snapshot)
     frame = pl.read_parquet(mitomap_miss_snapshot / "data" / "mitomap_miss.parquet")
-    bracket_by_key = {
-        (r["start"], r["ref"], r["alt"]): r["status_bracket"] for r in frame.iter_rows(named=True)
-    }
+    status_by_key = {(r["start"], r["ref"], r["alt"]): r["status"] for r in frame.iter_rows(named=True)}
     for row in _rows(spec_dir / "variants.csv"):
-        bracket = bracket_by_key[(int(row["start"]), row["ref"], row["alts"])]
-        assert bracket in MITOMAP_VCEP_CLASSES
-        assert row["clin_sig"] == normalize_clin_sig(bracket)
+        raw = status_by_key[(int(row["start"]), row["ref"], row["alts"])]
+        status = parse_status(raw)
+        assert status.rated
+        assert row["clin_sig"] == vcep_clin_sig(status)
 
 
 def test_the_genotype_and_conclusion_cells_are_stubbed_and_the_worklist_says_why(

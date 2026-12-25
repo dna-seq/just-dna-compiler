@@ -72,7 +72,7 @@ Feature: The three-valued house algebra
     Then the withhold happens BEFORE the normalizer runs
     # `mitomap.vcep_clin_sig`: only a bracket in `MITOMAP_VCEP_CLASSES` ever reaches
     # `normalize_clin_sig`, whose fall-through is `other` — a MEMBER of the vocabulary, so an
-    # undocumented `[VUS*]` passed to it would have been recorded as a confident classification rather
+    # undocumented `[VUS+]` passed to it would have been recorded as a confident classification rather
     # than as an unknown. A vocabulary read through `.get(x, default)` makes the map the first edit and
     # the guard an equality (`@lookup-with-a-default-hides-a-new-member`); this is that one step further
     # (`@a-withhold-cannot-be-delegated-to-a-default-that-is-a-definite-answer`).

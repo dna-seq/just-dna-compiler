@@ -403,6 +403,20 @@ Indel normalization, RM171's fourth remainder, is RM273 (1). The MITOMAP snapsho
 The build corrects the texts that call the star undefined (`mitomap.py`, `mitomap_draft.py`, `mitomap_miss_build.py`,
 AGENT_NOTES), and the `mitomap` and `mitomap_miss` lanes are rebuilt after it.
 
+**Built (2026-12-25, on the `0.15` branch).** The MITOMAP reader passes `VUS` to the shared
+normalizer for exactly `[VUS*]`. Both rebuilt lanes retain the star and carry `uncertain_significance`.
+The event join against ClinVar 2026-12-21 also matched `T3273del` after anchoring, so all starred
+rows on this pair of snapshots were already in ClinVar. The fixture exercises a starred miss and
+its draft. No identity-only rows were added. Unrated misses stay counted and undrafted, including
+any with `[VUS+]` or `[VUS-]`.
+
+The FAQ answer, the mtDNA drafting paragraph in `REFERENCE_EXAMPLES.md`, `CLAUDE.md`'s MITOMAP pointer, the
+shared `clin_sig.py` comment and the `tri_state.feature` example, all still calling `[VUS*]` withheld, were corrected
+by the lead in the same landing.
+
+**Residuals** RM720 (the `mitomap miss` indel warning's claim that neither side of the join is left-aligned, false
+since RM273, filed on `main`).
+
 ## RM311 — a `gene_validity.csv` correction the source has since adopted, or superseded, says nothing
 
 **Severity** low · **Status** open — **a minor, parked** (the pm, 2026-12-25: until a module corrects a `gene_validity.csv` row) · **Owner** schema (`gene_validity`, `overrides`) + compiler ·
