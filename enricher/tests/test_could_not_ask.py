@@ -24,7 +24,7 @@ from pathlib import Path
 import httpx
 import just_dna_enricher
 import pytest
-from just_dna_enricher import cpic_build, literature
+from just_dna_enricher import clinvar_build, cpic_build, literature
 from just_dna_enricher.acmg import AcmgListUnavailable, fetch_acmg_page
 from just_dna_enricher.civic_api import CivicApiClient
 from just_dna_enricher.civic_citations import check_evidence_status_currency, read_studies
@@ -353,10 +353,12 @@ FETCHERS: dict[str, tuple[Callable[[Path], object], type[Exception]]] = {
     "gwas_catalog_build._get_listing": (_gwas_catalog_listing, GwasCatalogBuildError),
 }
 
-#: The one module-level owner whose contract is a withheld value: the ClinPGx archive probe answers
+#: The module-level owners whose contract is a withheld value. The ClinPGx archive probe answers
 #: `None` for an archive it could not date, whatever the failure, because it gates nothing (RM283).
-#: A 410 there is one more could-not-date; pinned below as the value.
-FETCHERS_THAT_WITHHOLD = {"clinpgx_build.probe_archive_dates"}
+#: The ClinVar VCV listing's one caller, `_rebuild_vcv_source`, falls back to the monthly XML on any
+#: failure to read a listing, and its notice quotes the error (RM714). A 410 at either is one more
+#: could-not-ask; each is pinned below as its value.
+FETCHERS_THAT_WITHHOLD = {"clinpgx_build.probe_archive_dates", "clinvar_build._vcv_listing"}
 
 
 def test_every_function_owning_a_transport_is_walked() -> None:
@@ -437,6 +439,16 @@ def test_the_archive_probe_withholds_a_410_like_any_failed_head() -> None:
     client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(410, text=_GONE_BODY)))
     dates = probe_archive_dates(client)
     assert dates.dates and all(stamp is None for stamp in dates.dates.values())
+
+
+def test_a_retired_vcv_listing_falls_back_to_the_monthly_xml_and_names_the_410(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _serve(monkeypatch, lambda request: httpx.Response(410, text=_GONE_BODY))
+    url, notice = clinvar_build._rebuild_vcv_source()
+    assert url == clinvar_build.DEFAULT_VCV_XML_URL
+    assert notice.startswith("could not read ") and "410 Gone" in notice, notice
+    assert notice.endswith("falling back to the monthly VCV XML"), notice
 
 
 def test_every_bulk_download_names_its_lanes_retired_type() -> None:
