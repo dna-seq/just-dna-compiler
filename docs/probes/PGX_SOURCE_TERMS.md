@@ -4,10 +4,11 @@
 **Date:** 2026-12-25, by the pm. **Basis:** each terms page read whole at its source, not through a summary.
 **This is evidence, never contract**, and it is not a legal opinion; the points for a lawyer are in § 4.
 
-**The answer: yes, and we already read it.** CPIC publishes its content under CC0. This repository has recorded CPIC as
-CC BY-SA with a bar on sale since 2026-08-02, and that record is wrong.
+**The answer: yes, for part of what we already read.** CPIC states that its content is CC0. This repository has recorded
+CPIC as CC BY-SA with a bar on sale since 2026-08-02, a statement CPIC does not make. One part is not settled by CPIC's
+word alone: its allele definitions are maintained from PharmVar, which bars sale (§§ 1 and 4).
 
-## 1. CPIC is CC0
+## 1. CPIC states CC0
 
 ClinPGx's [data usage policy](https://www.clinpgx.org/page/dataUsagePolicy) ("Last modified: 11/06/2026", rendered in a
 browser 2026-12-25; the stripped text hashes to `bd29b8802391f469…`) is one page with **three licences**, listed at its top:
@@ -35,9 +36,15 @@ separately. The page needs JavaScript: a plain fetch returns an empty shell.
 **Not established:** whether the CPIC section was on that page on 2026-08-02. The archive's captures of 2026-07-17,
 2026-08-03 and 2026-10-24 render as "Resource Not Found". The repository's `LICENSE.md` said CC0 on that day.
 
-**What CC0 covers here** (live API counts, 2026-12-25): 2,159 recommendations, 635 gene-drug pairs, 29 guidelines, 324
-drugs, 112,880 diplotype results, 1,379 alleles and 1,355 allele definitions over 22 genes. That is every CPIC table this
-workspace drafts from. The full database is one file per release, linked from the repository's changelog.
+**CPIC's allele definitions come from PharmVar.** The change log in CPIC's own database dump (v1.25.0, 2023-04-13) says
+so repeatedly: "updated alleles based on PharmVar update", "based on the PharmVar API content for rs746071566 …". 90
+change-log entries and 49 file notes name PharmVar or PharmGKB. The `pharmvarid` column is empty in every row, in the dump
+and in the live API, so no row says which definitions these are. The `pair` table also carries PharmGKB's level of evidence
+(380 of 579 rows in the dump); this workspace does not read that column.
+
+**What CPIC serves** (live API counts, 2026-12-25): 2,159 recommendations, 635 gene-drug pairs, 29 guidelines, 324
+drugs, 112,880 diplotype results, 1,379 alleles and 1,355 allele definitions over 22 genes. These are the
+tables this workspace drafts from. The full database is one file per release, linked from the repository's changelog.
 
 ## 2. The other candidates
 
@@ -56,18 +63,23 @@ the statement is on the site's policy page, which covers it.
 ## 3. What this leaves
 
 - **Per-genotype annotations** (`pharm_variants.csv`) have no commercially usable source: they come from ClinPGx's own
-  annotations only.
-- **Everything CPIC feeds** (star alleles, diplotypes, phenotypes, recommendations) can be used commercially once the
-  record is corrected.
+  annotations only, among the sources read here (§ 5 lists what was not).
+- **CPIC's own curation** (allele function, phenotypes, recommendations, gene-drug pairs) can be recorded as CC0.
+- **CPIC's allele definitions** wait on § 4, point 1.
 
 ## 4. For a lawyer, not settled here
 
-1. CPIC's allele definitions follow PharmVar's naming, and PharmVar bars sale of its content. Whether CPIC's CC0 reaches
-   every definition it publishes is CPIC's statement, taken at its word here.
+1. Whether CPIC's CC0 reaches allele definitions it took from PharmVar, whose terms bar sale.
 2. "By accessing the data on the website, you are agreeing to the following" stands in the ClinPGx/PharmGKB section. It is
-   read here as not reaching the CPIC section, which states its own terms.
+   read here as not reaching the CPIC section, which states its own terms. But since 2026-03-09 the repository's
+   `LICENSE.md` links "these licensing and terms of use", its sentence on the database and API, to the whole policy page.
 
 ## 5. Not looked at
 
-Sources that need an account, a key or an accepted licence (DrugBank, the KNMP's own database), and PGxDB, whose data
-terms were not found on its front page.
+- Sources that need an account, a key or an accepted licence (DrugBank, the KNMP's own database).
+- PGxDB, whose data terms were not found on its front page.
+- NCBI's Medical Genetics Summaries: the page answered with a browser check.
+- DailyMed: its page was fetched, and its terms were not read.
+- The definition files bundled with PharmCAT.
+- Drug-response claims inside two lanes this workspace already has: CIViC's predictive evidence and the GWAS Catalog's
+  drug-response traits.

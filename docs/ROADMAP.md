@@ -1306,7 +1306,7 @@ axis. That half is RM282.
 
 **Parked, the pm (2026-11-05)**, out of `ROADMAP_0_9.md`, under the maintainer's rule that a minor takes the zones they name and nothing by default ("'Auto-next minor' was a policy when we didn't have a dedicated decision maker for this"). It reached 0.9 by the 2026-11-03 sweep that moved everything outside 0.8's scope to 0.9. **Unparks when** someone runs the survey its own gate below describes, which needs nothing built, when a scope the maintainer highlights touches it, or when the roadmap is empty.
 
-**Severity** low · **Status** open — **a minor, canceled: the survey ran, and the premise is false** (the pm, 2026-12-25), its
+**Severity** low · **Status** open — **a minor, canceled: the survey ran, and it is answered** (the pm, 2026-12-25), its
 fix filed as RM721 and the one new source as RM722 · **Owner** enricher (source adoption) · **Motivating case** RM166's *"it
 wants its own entry"* (also PROPOSAL_0_7_PT2 § the decision), unfiled until the 2026-09-27 postmortem
 sweep (P9) · *related* RM166, RM281, `@pgx-research-only`
@@ -1325,10 +1325,11 @@ on every module drafted from them. A commercial author has no PGx source at all.
 Anyone can do it today and it needs nothing built. If it finds a candidate, adopting it is a normal
 source adoption (a minor). If it finds none, this closes as measured, with the survey as the record.
 
-**The survey ran, the pm, 2026-12-25** ([PGX_SOURCE_TERMS](probes/PGX_SOURCE_TERMS.md)). The lane never had one licence
-class: CPIC's own terms are CC0, and `CPIC_TERMS` records ClinPGx's in their place. Correcting that is RM721, in 0.15.
+**The survey ran, the pm, 2026-12-25** ([PGX_SOURCE_TERMS](probes/PGX_SOURCE_TERMS.md)). CPIC states CC0 for
+its content, and `CPIC_TERMS` records ClinPGx's terms in its place. RM721, in 0.15, corrects that for CPIC's own curation;
+its allele definitions come from PharmVar and stay gated until someone who can says otherwise.
 One independent source with usable terms is not read yet, the FDA's table (RM722, parked). Per-genotype annotations
-keep a single, gated source, ClinPGx; the survey found no other.
+keep a single, gated source, ClinPGx; the survey found no other among the sources it read.
 
 **Residuals** RM721, RM722
 
@@ -3441,9 +3442,9 @@ reconcile, such as a different event decomposition, or a real absence).
 an absence from ClinVar or a spelling left-alignment does not reconcile; pin the new phrase in
 `enricher/tests/emitted_texts.py`. `ROADMAP_HISTORY.md`'s RM171 entry keeps its sentence: it was true when written.
 
-## RM721 — CPIC is recorded as CC BY-SA with no sale, and its own terms are CC0, so a commercial CPIC module is refused for nothing
+## RM721 — CPIC is recorded as CC BY-SA with no sale, while CPIC states CC0 for its content, so its recommendations are refused commercially
 
-**Severity** medium · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25: it loosens a licence gate, so it ships in the minor and not in a patch) · **Owner** enricher (`licensing.CPIC_TERMS`, `cpic.py`, the `cpic` cache lane) · **Motivating case** RM282's terms-first survey, [PGX_SOURCE_TERMS](probes/PGX_SOURCE_TERMS.md) · *related* RM282, RM166, RM286, `@pgx-research-only`, `@gate-is-data-driven`
+**Severity** medium · **Status** open — **a minor, placed in 0.15** (the pm, 2026-12-25; which tables open waits on the maintainer's desk answer, everything else builds now) · **Owner** enricher (`licensing.CPIC_TERMS`, `cpic.py`, the `cpic` cache lane) · **Motivating case** RM282's terms-first survey, [PGX_SOURCE_TERMS](probes/PGX_SOURCE_TERMS.md) · *related* RM282, RM166, RM286, `@pgx-research-only`, `@gate-is-data-driven`, `@a-hosts-terms-are-not-its-contents-terms`
 
 **What happens.** `CPIC_TERMS` says `CC-BY-SA-4.0`, `share_alike=True`, `commercial_use=False`, "may not be sold". So
 drafting from CPIC needs `--use non-commercial`, and a module holding a CPIC row refuses a commercial declaration at
@@ -3451,9 +3452,17 @@ compile. ClinPGx's policy page has a section of its own, "CPIC License": CC0, an
 bound by these licensing and terms of use". The database repository's `LICENSE.md` has said CC0 since 2020. We read the
 redirect from `cpicpgx.org/license/` as adopting ClinPGx's terms; the page it lands on states CPIC's separately.
 
-**Repair.** `CPIC_TERMS` becomes `CC0-1.0`, `share_alike=False`, `commercial_use=True`, `redistribution=True`, the
-attribution kept (requested, not required, as for ClinGen), the notice carrying CPIC's request to cite and its
-disclaimer. ClinPGx's and PharmVar's terms do not move.
+**Not one flip for the source.** CPIC's change log says its allele definitions are updated from PharmVar's API, and
+PharmVar bars sale of its content. So the terms go by table, under the default asked on the desk:
+
+- recommendations, phenotypes, allele function and gene-drug pairs, CPIC's own curation: `CC0-1.0`, `share_alike=False`,
+  `commercial_use=True`, `redistribution=True`, the attribution kept (requested, not required, as for ClinGen), the
+  notice carrying CPIC's request to cite and its disclaimer;
+- allele definitions (`haplotypes.csv`, `haplotype_open_positions.csv`): gated as today, the notice naming PharmVar as the
+  reason, until a lawyer or CPIC says its CC0 reaches them.
+
+ClinPGx's and PharmVar's own terms do not move. How two terms for one source are recorded (two `(source, layer)` rows, or
+a second source name) is the build's to propose; the gate must read the stricter one wherever definitions are present.
 
 **To check while building.**
 
@@ -3465,6 +3474,8 @@ disclaimer. ClinPGx's and PharmVar's terms do not move.
 - A module mixing CPIC with ClinPGx or PharmVar rows must stay refused for commercial use, by those rows.
 - The published `cpic` snapshot's own licence file and `release.json`: whether they restate the old terms, and so need a
   refresh (the pm's sign-off, D41).
+- The consumers: just-dna-registry's publish gate reads these rows, and just-module-creator's skills may state the no-sale
+  rule. The change gets a line in 0.15's INTEGRATION file.
 
 ## RM722 — the FDA's Table of Pharmacogenetic Associations is public domain and independent of ClinPGx, and nothing drafts from it
 
@@ -3991,7 +4002,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM237** — a recurrent-CNV region has nowhere to be written (parked 2026-11-05) | an author wants to write a recurrent-CNV region and cannot | **Sound on the looser reading**, as RM28's tail: an author saying *"I want to write this and cannot"*. |
 | **RM240** — the ClawBio nutrition panel in the corpus (parked 2026-11-05) | the corpus is asked for a nutrigenomics example, or RM188 unparks | **Sound.** The translation is already run. |
 | **RM281** — `clinicalVariants.zip` unread (parked 2026-11-05) | an author needs a row that archive carries and `summaryAnnotations.zip` does not | **Sound.** Both archives are public today. |
-| **RM282** — the PGx lane has one licence class (parked 2026-11-05) | met 2026-12-25: the survey ran, and the item is canceled | **Closed.** CPIC is CC0 (RM721); the FDA's table is RM722. |
+| **RM282** — the PGx lane has one licence class (parked 2026-11-05) | met 2026-12-25: the survey ran, and the item is canceled | **Closed.** CPIC states CC0 (RM721); the FDA's table is RM722. |
 | **RM722** — the FDA's pharmacogenetic table unread (parked 2026-12-25) | an author asks for the regulator's own statement as a source, or the maintainer names the zone | **Sound.** The table is public today. |
 | **RM284** — no run-level place for a skip in `verification.json` (parked 2026-11-05) | a reader needs to know, from `verification.json` alone, that a run could not reach a source | **Sound.** Skips happen today. |
 | **RM287** — ClinGen dosage has no snapshot lane (parked 2026-11-05) | an offline deployment reports a dosage pass that never ran | **Sound.** `skipped_offline` already says so in every offline run. |
