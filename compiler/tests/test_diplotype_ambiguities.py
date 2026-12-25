@@ -153,6 +153,33 @@ def test_only_the_phase_group_disagrees_when_its_identical_subset_agrees(
     assert _warned_groups(_phase_ambiguity_warnings(found)) == _data_groups(field, {"cyp2d6": "CYP2D6"})
 
 
+@pytest.mark.parametrize("axis", ["response", "recommendation_strength"])
+def test_drug_advice_alone_can_split_phase_and_identical_pairs(axis: str) -> None:
+    """RM717: even with no phenotype and the same fallback conclusion, advice can disagree."""
+    haplotypes, diplotypes = _cyp2d6()
+    common = {
+        "drug": "codeine",
+        "conclusion": "IM",
+        "response": "reduced response",
+        "recommendation_strength": "moderate",
+    }
+    rows = [row.model_copy(update=common) for row in diplotypes]
+    changed = {"response": "no response", "recommendation_strength": "strong"}
+    other = rows[0].model_copy(update={axis: changed[axis]})
+    separate = other.model_copy(update={"clinical_context": "pediatric"})
+    assert _cross_validate_phase_ambiguity(haplotypes, [*rows, separate]) == []
+
+    found = _diplotype_ambiguities(haplotypes, [other, *rows[1:]])
+    field = _diplotype_ambiguities_field(found)
+    assert field is not None
+    pairs = [(r.haplotype_a, r.haplotype_b) for r in rows]
+    assert {g.kind: set(g.pairs) for g in field["cyp2d6"].groups} == {
+        "identical": set(pairs[:2]),
+        "phase": set(pairs),
+    }
+    assert _warned_groups(_phase_ambiguity_warnings(found)) == _data_groups(field, {"cyp2d6": "CYP2D6"})
+
+
 def test_conclusion_fallback_is_local_to_a_shared_context() -> None:
     haplotypes, diplotypes = _cyp2d6()
     rows = [row.model_copy(update={"phenotype": "IM", "conclusion": "IM"}) for row in diplotypes]

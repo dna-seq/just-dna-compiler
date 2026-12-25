@@ -520,7 +520,13 @@ def _rows_disagree(rows: Sequence[DiplotypeRow]) -> bool:
         pair = row_key(row, DiplotypeRow.HAPLOTYPE_NAME_COLUMNS)
         # CPIC includes the pair's own name in the conclusion. Keep the phenotype slot even on
         # fallback so a free-text conclusion cannot pass for a stated phenotype (RM708).
-        fields: tuple[str, ...] = ("phenotype", "direction", "clin_sig")
+        fields: tuple[str, ...] = (
+            "phenotype",
+            "direction",
+            "clin_sig",
+            "response",
+            "recommendation_strength",
+        )
         if row.phenotype is None:
             fields = (*fields, "conclusion")
         claims[context][pair].add(row_key(row, fields))

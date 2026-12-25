@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM717: diplotype ambiguity groups include differences in drug advice (a minor, for 0.15)
+
+Two pairs that fit the same unphased genotype can share a phenotype yet differ in `response`
+or `recommendation_strength` for the same trait, drug and clinical context. Either difference
+now counts in the comparison described under RM708. Recompile to refresh
+`compilation.diplotype_ambiguities` and the corresponding warning counts.
+
 ## 2026-12-25 — RM711: `alphagenome check` records why the Atlas client could not open (a minor, for 0.15)
 
 A failed connection now records `unreachable` in `verification.json`. A missing or unloadable
