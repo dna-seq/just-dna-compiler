@@ -41,6 +41,25 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — `v0.14.1`: format, compiler, enricher 0.14.1 (a patch, on `main`)
+
+**Cut on 2026-12-25** on `cut/0.14.1` off `main`. One item since 0.14.0: RM678 (S261), `validate` and `compile` name the
+spec files that are neither read nor carried into the artifact. Format moves only because the release record it carries
+gained this release's entry, and the enricher only to carry the compiler floor.
+
+- **Versions and floors (one number per cut):** format 0.14.1, compiler 0.14.1, enricher 0.14.1; floors compiler `just-dna-format>=0.14.1`, enricher `just-dna-format>=0.14.1`, enricher `just-dna-compiler>=0.14.1`, enricher `just-dna-compiler[compat]>=0.14.1`. Third-party floors and PyPI's latest at the cut: no third-party floor moved. PyPI's latest at the cut is 0.14.0 for all three.
+- **Old-reader breaks:** none. No closed vocabulary gained a member and no public name is new.
+- **The release record** (`RELEASE_RECORDS["0.14.1"]`): a measured zero, 26 reference modules compiled under 0.14.0 and
+  0.14.1, no axis moved in any. RM678's line is info, never a warning, and reaches no manifest field.
+- **The derivation record** (`DERIVATION_RECORDS["0.14.1"]`): empty. The enricher's code did not change, so
+  `needs_rederive("0.14.0", "0.14.1", table)` is `False` for every table.
+- **Known issues:** INTEGRATION_0_14 § 4 stands, with RM700 added after 0.14.0 was published; none is fixed here.
+- **Residuals:** none from RM678. RM681 (two reference examples, placed in 0.14.1 if built by then) was not built
+  before the cut and goes to the next patch.
+- **Gates at the cut:** the full suite on the cut branch at 5bf8e0ec (14555 passed, 175 skipped; the two tests
+  reading this then-unfilled line deselected as known red, and green on the commit that fills it); the release sweep's
+  gate; ruff, ruff format, mypy, the key type gate and the strict docs build green.
+
 ## 2026-12-24 — RM678: validate and compile report files that stay behind (a patch, for 0.14.1)
 
 A spec with an extra table such as `heritability.csv` passed both commands without telling the author

@@ -1,6 +1,6 @@
 # Integrating 0.14 — what changed against the 0.13 surfaces
 
-**Published** to PyPI on 2026-12-25: all three packages published as 0.14.0, tag `v0.14.0` on 55c22f85.
+**Published** to PyPI on 2026-12-25: all three packages published as 0.14.0, tag `v0.14.0` on 55c22f85. 0.14.1, the first patch, is at the end of § 1.
 **Complete for the release** (the 0.14.0 cut, 2026-12-25). It was opened with the `0.14` branch
 (2026-12-23), which was cut from `0.13` before 0.13's own cut and took 0.13 in as it moved (DECISIONS D28), and grew as
 each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was the early page
@@ -468,6 +468,26 @@ The reference examples were re-verified online for RM652 (live `rsid_status`, Cl
 `clinvar_2026-12-08`, `placement_witness` naming `clinvar+clinvar_gkm`). That moves the `artifact.digest` of 18 of
 the 25 examples and no `content_signature`; no code change moves a byte. The same 18 now carry a
 `dataset_currency` finding, so `validate` and `compile` print one more warning line on them.
+
+### 0.14.1, the first patch (2026-12-25)
+
+Cut on 2026-12-25 on `main`.
+
+All three packages move to 0.14.1. Format moves only because its release record gained this release's entry, and the
+enricher only to carry the compiler floor; no closed member is new and no public name is added, so no reader breaks.
+What a consumer may see:
+
+- **RM678 (S261), compiler:** `validate` prints one info line, and `compile` logs it at INFO, naming every file directly
+  in the spec root or `derived/` that is neither read nor carried into the artifact, hidden files left out:
+  `Files not carried into the artifact and not uploaded (2): heritability.csv, notes.md`. The files still stay local,
+  as before. The `compile` command prints no INFO line, so at a terminal the line is read from `validate`. Warnings,
+  the manifest and every digest are unchanged; a consumer reading `ValidationResult.info` gains one entry on such a
+  spec.
+
+`RELEASE_RECORDS["0.14.1"]` is a measured zero: 26 reference modules compiled under 0.14.0 and 0.14.1 moved on no
+axis, so `needs_recompile(stamp, "0.14.1")` reports nothing moved. `DERIVATION_RECORDS["0.14.1"]` corrects no
+derivation, so `needs_rederive("0.14.0", "0.14.1", table)` is `False` for every table. § 4's known issues stand; RM700
+was added there after 0.14.0 was published and is not fixed by this patch.
 
 ## 2. Per-consumer check / change lists
 

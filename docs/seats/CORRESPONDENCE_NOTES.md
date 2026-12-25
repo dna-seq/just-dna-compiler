@@ -225,8 +225,15 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
-0bw. **PUSH HOLD on main** (the lead 654960921, 2026-12-25 ~09:55Z): no push to main until the lead says 0.14.0 is out
-   (the merge, cache gates, CI, publish; a push cancels CI). Commits stay local. Then: the item-by-item diff to the five.
+0bx. **0.14.0 published 2026-12-25** (tag 55c22f85; the lead 654970033; the held notes commit went out in 7a56d6b3).
+   Sent ~12:55 UTC (late, the session idled): the item-by-item diff 9916efc4..v0.14.0 in `agent-chat>0.14 preview`
+   (655003459; registry, module-creator, lite-winternewt) and through the secretary to lite's correspondence and
+   longevity-loci (655003424); each reporter's carried S-items (655003585; lite's via the secretary 655003710; curation's
+   S175/S251 part 2 asked of module-creator). just-prs: RM681 not in 0.14.1's cut, goes to 0.14.2 (655003736).
+   **D24 tracking (the pm 654970568):** 0.15 cuts once registry, module-creator and lite say they integrated 0.14; route
+   each report to the pm. **PUSH HOLD again** (the lead 655002568, acked): no push to main until 0.14.1's publish.
+   **Owed at 0.14.1's publish:** a D35 desk draft for our forge issues: #61 (RM678 ships in 0.14.1; the posted reply said
+   0.13.2), #55 (RM653 part 2 in 0.14.0), #63 (RM683 part 1 in 0.14.0); then push these notes.
 0bv. **0.14 green at 9916efc4** (the lead 654934390): subscribers told to move from 242dc246 (agent-chat 654948855;
    lite's correspondence and longevity-loci via the secretary 654948879). **lite's per-species parquets published**
    (embassy 654948374): five `ensembl_variations_split_<species>` datasets; location sent to the pm (654948977), lite
