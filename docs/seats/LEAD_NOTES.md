@@ -1,21 +1,21 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 19:40 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 18:35 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-25 ~19:40 UTC: unattended (the person away since ~05:00 UTC).** Scratchpad of this session:
+**State at 2026-12-25 ~18:35 UTC: unattended (the person away since ~05:00 UTC).** Scratchpad of this session:
 `/tmp/claude-1000/s/922640753850/scratchpad` (items/, launch.sh, out/rmN, msgNNN.txt, handoff.md; the flaky batch
 also in `.worktrees/015/data/interim/flaky-batch-015.txt`). **The handoff there says which wave-4 build is ready.**
 
 1. **0.14.1: published and closed.**
-2. **0.15** (origin/0.15 59735168): waves 1 to **4 whole** (wave 4 landed 2026-12-25 ~19:30 UTC: RM695, RM706, RM698,
+2. **0.15** (origin/0.15 59735168): waves 1 to **4 whole** (wave 4 landed 2026-12-25 ~18:25 UTC: RM695, RM706, RM698,
    RM700, RM704, RM705, RM710, each with guards + its tests green on 015), main merged in (59735168). The second
    acceptance (over 219bcaac) went red at format and, by hand after it, mypy, both in the lead's own fixes; fixed in
    ef83b477 (suite, lint, keytypes, docs green). **Wave 5** (scratchpad `/tmp/claude-1000/s/922640753850/scratchpad`,
    `chain5.sh`, log `chain5.log`): RM719 (holds the cut), RM718 (the pm's conditions appended to its item), RM285, RM714,
-   RM716 prepared and launched one after another from ~19:40 UTC; then RM711, RM713, RM715, RM717 (RM717 after RM716
+   RM716 prepared and launched one after another from ~18:38 UTC; then RM711, RM713, RM715, RM717 (RM717 after RM716
    lands: same ambiguity list). The `builds` watcher says when each ends. Then a flaky batch (D40) and a full suite before
    the cut, which waits on D24 (registry integrated 0.14; creator building; lite not heard).
    **ETAs given to the pm (655045421):** 0.15's last item 2026-12-27; 0.14.2 (RM681, RM712, RM643, RM644) 2026-12-27,
