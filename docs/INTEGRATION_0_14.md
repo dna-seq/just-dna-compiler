@@ -532,8 +532,8 @@ A module whose `genome_build` is a dog, cat, cattle, horse or mouse assembly but
 line is not refused. `gene-metrics`, `dosage`, `gene-validity`, `check-identifiers`, `strchive-validity`,
 `ld-pairs`, `gwas` and the other human-only passes still look its genes up by symbol in human sources
 and write human rows. Each pass now warns once, naming the build and its taxon, and says which line to
-add. State the species, as in `species: 9615`; the human passes then refuse the module. Whether a
-pass should refuse on the build alone is a 0.15 question.
+add. State the species, as in `species: 9615`; the human passes then refuse the module. 0.15 will
+refuse such a module until it states its species.
 
 
 **An unplaced carrier can pass strict compilation (RM673).** At a mirrored site a
