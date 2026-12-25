@@ -635,6 +635,10 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "test_ensembl_species.py",
     ),
     Text("enrich.species_placement", "could not be asked about", "test_ensembl_species.py"),
+    Carried(
+        "enrich.species_placement", "reference base disagrees with the assembly", "test_ensembl_species.py"
+    ),
+    Carried("enrich.species_placement", "reference base could not be read", "test_ensembl_species.py"),
     Text("enrich.subjects", "invalid row(s)", "test_study_proxy_subjects.py"),
     Carried(
         "ensembl",
@@ -971,11 +975,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("pass_species", "unknown top-level key", "test_pass_species.py"),
     Carried("pass_species", "Cannot read species from", "test_pass_species.py"),
     Carried("pass_species", "cannot use", "test_pass_species.py"),
-    Text(
-        "pass_species",
-        "is an assembly of NCBI taxon %s (%s), so the rows and checks this pass writes are human facts. Add 'species: %s'",
-        "test_pass_species.py",
-    ),
+    Carried("pass_species", "states no species, but its genome_build", "test_pass_species.py"),
     Carried("pgs", "invalid scoring file MD5", "test_catalog_materialization.py"),
     Text("pgs", "The PGS Catalog served ancestry category"),
     Carried("pgs", "scoring file MD5 mismatch", "test_catalog_materialization.py"),

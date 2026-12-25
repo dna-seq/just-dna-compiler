@@ -305,7 +305,11 @@ def _asked(
             if placement.unanchored:
                 unanchored.append(rsid)
             elif placement.non_nucleotide and not (
-                placement.other_assemblies or placement.off_contig or placement.other_strand
+                placement.other_assemblies
+                or placement.off_contig
+                or placement.other_strand
+                or placement.ref_mismatch
+                or placement.ref_unreadable
             ):
                 # Ensembl's own "no variation here" (RM271): permanent, so an answered absence.
                 non_nucleotide.append(rsid)
@@ -444,6 +448,12 @@ def _withheld_reason(placement: SpeciesPlacement) -> str:
         parts.append(f"{placement.off_contig} mapping(s) on a contig the assembly table does not name")
     if placement.other_strand:
         parts.append(f"{placement.other_strand} mapping(s) on the reverse strand")
+    if placement.ref_mismatch:
+        parts.append(
+            f"{placement.ref_mismatch} substitution(s) whose reference base disagrees with the assembly"
+        )
+    if placement.ref_unreadable:
+        parts.append(f"{placement.ref_unreadable} substitution(s) whose reference base could not be read")
     if placement.non_nucleotide:
         parts.append(f"{placement.non_nucleotide} mapping(s) with no nucleotide allele")
     return "; ".join(parts) or "no mapping"
