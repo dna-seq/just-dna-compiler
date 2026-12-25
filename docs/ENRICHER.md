@@ -2368,7 +2368,7 @@ service* below). Pre-provisioning is therefore a deployment step, not an optimiz
 | **CPIC** 🔒 | `cpic/` | `$JUST_DNA_CPIC_CACHE` | `ensure_cpic_snapshot` | `just-dna-seq/cpic` | alleles / diplotypes / recommendations (`pgx`, `draft`) |
 | **PharmVar** 🔒 | `pharmvar/` | `$JUST_DNA_PHARMVAR_CACHE` | **none, by design** | **never published** | star alleles (`pgx`) |
 | **PubMind** 🔒 | `pubmind/` | `$JUST_DNA_PUBMIND_CACHE` | **none, by design** | **never published** | literature-derived verdicts (RM134) |
-| **GWAS Catalog** ❓ | `gwas_catalog/` | `$JUST_DNA_GWAS_CATALOG_CACHE` | `ensure_gwas_catalog_snapshot` | `just-dna-seq/gwas_catalog` (EBI terms; unpublished until the pm signs off) | one dated release's associations, study ancestry and Ensembl gene contexts (`gwas --offline`, RM607; RM608's drafter) |
+| **GWAS Catalog** ❓ | `gwas_catalog/` | `$JUST_DNA_GWAS_CATALOG_CACHE` | `ensure_gwas_catalog_snapshot` | `just-dna-seq/gwas_catalog` (EBI terms) — published 2026-12-25 (release `gwas_catalog_2026-11-19`) | one dated release's associations, study ancestry and Ensembl gene contexts (`gwas --offline`, RM607; RM608's drafter) |
 | **CIViC** ✅ | `civic/` | `$JUST_DNA_CIVIC_CACHE` | `ensure_civic_snapshot` | `just-dna-seq/civic` — CC0 | curated cancer interpretations, **`direction` axis only** (RM152); `--submitted` widens the basis from the release's own VCF (RM169) |
 | **MANE** ❓ | `mane/` | `$JUST_DNA_MANE_CACHE` | **none, by design** | **never published** | the transcript numbering frame — summary, changed Select accessions, excluded genes (RM168) |
 | **ClinPGx drug labels** 🔒 | `drug_labels/` | `$JUST_DNA_DRUG_LABELS_CACHE` | `ensure_drug_labels_snapshot` | `just-dna-seq/clinpgx_drug_labels` | what five regulators say about a gene/drug pair (`clinpgx check-labels`) |
@@ -9277,7 +9277,7 @@ one variant's claim. Both order by `association_id`, then `linked_rsid` with nul
 and `ANCESTRAL_GROUPS_COLUMN` name the rest. `resolve_gwas_catalog_reference` and
 `default_gwas_catalog_cache_dir` locate the lane through `GWAS_CATALOG_CACHE_VAR` and
 `GWAS_CATALOG_SUBDIR`; `cache rebuild --only gwas_catalog --publish` targets
-`DEFAULT_GWAS_CATALOG_REPO_ID` (`just-dna-seq/gwas_catalog`, unpublished until the pm signs off); the
+`DEFAULT_GWAS_CATALOG_REPO_ID` (`just-dna-seq/gwas_catalog`, published since 2026-12-25); the
 terms are `GWAS_CATALOG_TERMS`.
 
 **Corrected derivation.** Both routes sort a multi-trait association's `trait_efo_id` and `trait` by

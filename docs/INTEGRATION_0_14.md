@@ -1,6 +1,7 @@
 # Integrating 0.14 — what changed against the 0.13 surfaces
 
-**Complete for the release** (the 0.14.0 cut, 2026-12-25), not yet published. It was opened with the `0.14` branch
+**Published** to PyPI on 2026-12-25: all three packages published as 0.14.0, tag `v0.14.0` on 55c22f85.
+**Complete for the release** (the 0.14.0 cut, 2026-12-25). It was opened with the `0.14` branch
 (2026-12-23), which was cut from `0.13` before 0.13's own cut and took 0.13 in as it moved (DECISIONS D28), and grew as
 each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was the early page
 [PREVIEW_0_14.md](PREVIEW_0_14.md) (D34), sent on 2026-12-24 while seven features were still unbuilt; § 5 names what
@@ -175,12 +176,12 @@ A program that branches on one of these meets a value it did not know. No manife
 | `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `local_cache` | new set |
 | `catalog_terms.SCORE_SOURCES` on `ScoreReport.source` (RM551) | `stored_table` | new set |
 | `CACHE_LANES`, `lane_status` (RM551) | `pgs` | No local score lane. An empty lane counts as unavailable in `cache prepare` because only a binding can populate it. |
-| `CACHE_LANES`, `lane_status` (RM607) | `gwas_catalog` | No GWAS Catalog lane. It is unpublished until the pm signs off, so `cache pull --only gwas_catalog` finds nothing until then. |
+| `CACHE_LANES`, `lane_status` (RM607) | `gwas_catalog` | No GWAS Catalog lane. The lane is published (`just-dna-seq/gwas_catalog`, release `gwas_catalog_2026-11-19`), so `cache pull --only gwas_catalog` fetches it. |
 
 | `gtex_eqtl.GTEX_EQTL_STATES` on `GtexEqtlAnswer.state` (RM555) | `significant` | new set |
 | `gtex_eqtl.GTEX_EQTL_STATES` on `GtexEqtlAnswer.state` (RM555) | `tested_null` | new set |
 | `gtex_eqtl.GTEX_EQTL_STATES` on `GtexEqtlAnswer.state` (RM555) | `untested` | new set |
-| `CACHE_LANES`, `lane_status` (RM555) | `gtex_eqtl` | No eQTL lane. Unpublished until the pm signs the artifact off, so `cache prepare` reports it unavailable until an operator builds it. |
+| `CACHE_LANES`, `lane_status` (RM555) | `gtex_eqtl` | No eQTL lane. The lane is published (`just-dna-seq/gtex_eqtl`, release `gtex_v8`), so `cache pull --only gtex_eqtl` fetches it. |
 | `download.VERIFY_CAUSES` | `another_release` | new set |
 | `download.VERIFY_CAUSES` | `hub_unavailable` | new set |
 | `download.VERIFY_CAUSES` | `local_unreadable` | new set |
