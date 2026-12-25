@@ -3222,6 +3222,18 @@ RM703 just narrowed the level fallback for.
 (`just_dna_format.alleles.split_genotype` and the `keys` normalizer), with ClinPGx's concatenated diploid form split
 only where it is unambiguous (two single bases); both sides' raw spellings tested (`@one-normalizer-two-spellings`).
 
+## RM713 — `gwas-summary-stats` prints every read and every unread study on its own, uncapped
+
+**Severity** low · **Status** open — **a patch, proposed** (RM691's residual, found by its Codex build, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`cli.pass_commands.gwas_summary_stats_`) · *residual of* RM691 · *related* RM409
+
+**What happens.** The command joins every read study into one line and prints one line per unread study, with no cap,
+while the pass's own report and the strict refusal already cap through `examples()`. A run over many studies floods the
+terminal with the one list the house elsewhere bounds.
+
+**What is wanted.** The command's read and unread lines go through `examples()` with their totals, and the unread line
+carries each study's `unread_reasons` member beside its sentence, grouped by reason (a per-row line needing collapsing
+is grouped by reason, never by row).
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
