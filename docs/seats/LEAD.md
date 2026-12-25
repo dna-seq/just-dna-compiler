@@ -107,6 +107,8 @@ each version published, yanked or gone, and on a publish it runs the branch swee
 `git branch -d`, unmerged ones left for the person's `/seats:branch-sweep`. Tracked: the watcher. Taken in on
 the maintainer's word, 2026-11-12, "treat builder as my word", from the kit's seat-builder (L136, L137; desk #271).
 
+**Reference snapshots on Hugging Face** (the person, 2026-12-24: "gogo", in this seat's session, of the gtex_eqtl upload; and "If any uploads are pending on me, you have my go", forwarded by the pm, zulip 654812829). This seat publishes, without asking, the reference-snapshot lanes pending on 2026-12-24 to the public datasets this grant names: `just-dna-seq/gtex_eqtl` and `just-dna-seq/gwas_catalog` ([desk #1011](https://desk.crewese.dev/q/1011)), each on the pm's written sign-off quoted in the lane's record, the token read by the code that uploads, never into the conversation. Not covered, so the person's: a lane or dataset not named here, deleting or rewriting a published dataset.
+
 Not covered, so the person's: publishing a tic minor or a major, or any other package; a force push, rewriting pushed history,
 force-deleting an unmerged branch, a push to another remote.
 
