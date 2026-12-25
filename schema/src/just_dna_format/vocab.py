@@ -1977,6 +1977,8 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         "contig_not_in_build",  # a contig the module's build lacks and another build names, authored or filled
         "coordinate_beyond_contig",  # a position past the end of its contig on the build
         "table_emptied_by_drop",  # dropping unusable symbolic alleles would leave a table with no rows
+        # ── structural-variant extents (sv_extents.csv, 0.15, RM688) ──
+        "sv_extent_start_outside_range",  # an rsID-named extent's start range holds no start of its variant row
         # ── resolution and VRS ──
         "rsid_withdrawn",  # dbSNP withdrew the rsID and nothing places it; fatal in both modes
         "unresolved_positions",  # strict only: rows left without a coordinate after resolution

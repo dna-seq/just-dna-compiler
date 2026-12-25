@@ -21,7 +21,7 @@ from collections.abc import Sequence
 
 import polars as pl
 from just_dna_format.alleles import split_genotype
-from just_dna_format.findings import CodedWarning
+from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.keys import key_allele, key_rsid
 from just_dna_format.spec import VariantRow
 from just_dna_format.spelling import fold_chrom
@@ -101,9 +101,14 @@ def check_sv_extents(
         for variant in described:
             earlier = first_by_allele.setdefault((id(variant), wanted), extent)
             if earlier is not extent:
+                # One variant row's allele named twice, once by rsID and once by position: a duplicate key
+                # the key itself cannot see, cleared as every duplicate key is, by keeping one row.
                 errors.append(
-                    f"{SV_EXTENTS_CSV} {_label(extent)}: describes the same variant row and allele as "
-                    f"{_label(earlier)}; state one extent per allele"
+                    CodedError(
+                        "duplicate_row_key",
+                        f"{SV_EXTENTS_CSV} {_label(extent)}: describes the same variant row and allele as "
+                        f"{_label(earlier)}; state one extent per allele",
+                    )
                 )
                 break
         if extent.start is None and extent.start_min is not None and extent.start_max is not None:
@@ -112,8 +117,11 @@ def check_sv_extents(
             starts = sorted({v.start for v in described if v.start is not None})
             if starts and not any(extent.start_min <= value <= extent.start_max for value in starts):
                 errors.append(
-                    f"{SV_EXTENTS_CSV} {_label(extent)}: the start range {extent.start_min}-{extent.start_max} "
-                    f"leaves out the variant row's own start ({', '.join(map(str, starts))})"
+                    CodedError(
+                        "sv_extent_start_outside_range",
+                        f"{SV_EXTENTS_CSV} {_label(extent)}: the start range {extent.start_min}-{extent.start_max} "
+                        f"leaves out the variant row's own start ({', '.join(map(str, starts))})",
+                    )
                 )
     warnings: list[str] = []
     if orphans:

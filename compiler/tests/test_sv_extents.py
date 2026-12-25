@@ -143,6 +143,27 @@ def test_validate_refuses_what_compile_refuses(tmp_path: Path, extents: str, phr
     assert not (tmp_path / "out" / SV_EXTENTS_PARQUET).exists()
 
 
+@pytest.mark.parametrize(
+    ("extents", "code"),
+    [
+        # The model's refusal of a row naming its own start: a row model refusal, as every one is.
+        (",2,47475521,<DEL:926>,1,2,,,\n", "row_rejected"),
+        # The cross-table refusals need the variant rows: their own code, and a duplicate key the key misses.
+        ("rs1667266283,,,<DEL:926>,1,2,,,\n", "sv_extent_start_outside_range"),
+        ("rs1667266283,,,<DEL:926>,,,,,true\n,2,47475521,<DEL:926>,,,,,false\n", "duplicate_row_key"),
+    ],
+)
+def test_each_refusal_is_counted_under_its_error_code(tmp_path: Path, extents: str, code: str) -> None:
+    """RM378: every refusal names a code, and `validate` and `compile` count the same one."""
+    spec = _spec(tmp_path / "spec", extents)
+    validation = validate_spec(spec)
+    compiled = compile_module(spec, tmp_path / "out")
+    assert set(validation.errors_summary) == set(compiled.errors_summary) == {code}, (
+        validation.errors_summary,
+        compiled.errors_summary,
+    )
+
+
 def _compiled_extent(tmp_path: Path, extents: str) -> tuple[int, str, SvExtentRow]:
     spec = _spec(tmp_path / "spec", extents)
     assert compile_module(spec, tmp_path / "out").success

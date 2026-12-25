@@ -48,6 +48,7 @@ from just_dna_compiler.compiler.manifest import (
 from just_dna_compiler.compiler.meta import meta_scale_errors
 from just_dna_compiler.compiler.resolution_step import unplaced_refusal
 from just_dna_compiler.compiler.scoring import _check_scoring
+from just_dna_compiler.compiler.sv_extent_checks import check_sv_extents
 from just_dna_compiler.compiler.table_checks import _cross_validate_open_positions, _validate_table_kind
 from just_dna_compiler.compiler.tables import _locate_sidecar, _reference_group_errors
 from just_dna_compiler.compiler.variant_checks import (
@@ -72,6 +73,7 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import StudyRow, VariantRow
+from just_dna_format.sv_extents import SvExtentRow
 from just_dna_format.vocab import RETIRED_ERROR_CODES, VALID_ERROR_CODES, VALID_WARNING_CODES
 from typer.testing import CliRunner
 
@@ -721,6 +723,15 @@ def _reach_defining_and_open(tmp: Path) -> set[str]:
     return _codes(_cross_validate_open_positions([defining], [opened])[0])
 
 
+def _reach_sv_extent_start(tmp: Path) -> set[str]:
+    """RM688: an extent named by rsID alone, its start range far from the variant row's start."""
+    variant = _variant(
+        rsid="rs1667266283", chrom="2", start="47475521", ref="G", alts="<DEL:926>", genotype="<DEL:926>/G"
+    )
+    extent = SvExtentRow(rsid="rs1667266283", allele="<DEL:926>", start_min=1, start_max=2)
+    return _codes(check_sv_extents([extent], [variant])[0])
+
+
 def _reach_wording(tmp: Path) -> set[str]:
     first = _variant(rsid="rs1", conclusion_lay="one wording")
     second = _variant(rsid="rs1", conclusion_lay="another wording")
@@ -927,6 +938,7 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
             [_CoordinateTable("variants.csv", "GRCh38", True, [_variant(chrom="1", start="999999999")])]
         )
     ),
+    "sv_extent_start_outside_range": _reach_sv_extent_start,
     "table_emptied_by_drop": lambda tmp: _codes(
         _emptied_table_errors({"variants.csv": [_variant(rsid="rs1")]}, {"variants.csv": {0}})
     ),
