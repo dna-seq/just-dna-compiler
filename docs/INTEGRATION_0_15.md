@@ -64,6 +64,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | Name | Package | What it answers |
 | --- | --- | --- |
 | `catalog_scores.effective_terms(base_rows, override_rows)`, `EffectiveScore`, `EffectiveTerm` (RM680) | format | Which terms a bound identity model sums. Replay the Catalog rows and the model's overrides, then compare the returned `effective_signature` with `BoundScore.effective_signature`. |
+| `pgs.scoring_digest_columns` (RM682) | format | The same `jdf1` pin as `scoring_digest`, from six term columns and the `pgs_id` and `source_build` columns that identify one score on one build. |
 | `StudyRow.breed` (RM687) | format | The breeds a non-human study's animals came from, as free text. A cell splits on `;` or `\|` and never on a comma. It enters `content_signature` only when stated. |
 | `sv_extents.SvExtentRow` (RM688) | format | One `sv_extents.csv` row. The model refuses § 9's four cases: an allele that is not symbolic or carries no length, a half-stated or inverted range, a range that leaves out the row's own value, and a row that states nothing beyond its key. |
 | `sv_extents.sv_call_verdict(start, allele, call, extent=None, *, chrom=None)`, `SvCallVerdict`, `StructuralCall` (RM688) | format | Whether one sample call is the row's allele. `matches` is true, false or `None`, and `reason` is a member of `SV_CALL_REASONS`. |

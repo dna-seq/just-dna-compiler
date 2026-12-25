@@ -2326,6 +2326,13 @@ billion rows are roughly 22 hours of one core, and scores can be hashed in paral
 - **Test:** equal to `scoring_digest` on RM676's vector, on real scores holding an indel, a multi-allelic site, an unplaced
   term, a zero and a negative zero, and on random dirty spellings of the same terms.
 
+**Built (2026-12-25, on the `0.15` branch).** `pgs.scoring_digest_columns` checks one score and
+build, validates the six term columns and computes the same `jdf1` pin without building row models.
+It shares the locus rule, canonical keys, sorting, duplicate refusal and byte encoding with the row path.
+The row API and published pins stay unchanged. No dependency or file format was added.
+
+**Residuals** none.
+
 ## RM683 — a non-human module's enricher passes have no source: each pass is refused for a non-human species where a per-species source exists
 
 **Severity** low · **Status** open — **a minor, decided: part 1 in 0.14, not holding the cut; part 2 in 0.16, only by wrapping sources others publish (D38)** (sized by the pm 2026-12-24, the person told and free to change it; S267, just-dna-lite's correspondence for its maintainer, 2026-12-24, on the 0.14 preview) · **Owner** enricher (per-pass source tables, new lanes) · *related* RM652, RM666, RM667, `@licensing-as-data`, `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`

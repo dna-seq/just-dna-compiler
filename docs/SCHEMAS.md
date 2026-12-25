@@ -2670,6 +2670,20 @@ enter it. The effective signature in `scoring.bound_models` uses `fact_signature
 six canonical fields plus the counted allele’s frequency, with native numeric types. An authored
 event with several non-counted alleles represents them in sorted, comma-separated order.
 
+#### Computing the same pin from columns (0.15, RM682)
+
+`just_dna_format.pgs.scoring_digest_columns` takes eight equal-length Python sequences by keyword.
+Pass the six term columns `rsid`, `chrom`, `start`, `effect_allele`, `other_allele` and `coefficient`,
+plus `pgs_id` and `source_build` for every term. The last two columns must identify one score on
+one build and stay outside the hash. A caller with those labels in a file header can repeat each
+label for the length of the file. Use `to_list()` on a Polars column or `to_pylist()` on an Arrow column.
+
+The inputs are the cells of `CatalogScoreTermRow`. Use `None` for a missing rsID or other allele.
+An unplaced term needs an rsID and `None` for both chromosome and start. Numeric cells can be numbers
+or their string spellings. The function validates cells and uses the same key rules, sort and JSON
+encoding as `scoring_digest`, without building a row model per term. An empty score, a partial
+placement, a term without a key, an invalid cell or a repeated canonical term refuses the whole call.
+
 #### Replaying a bound identity score (0.15, RM680)
 
 `just_dna_format.catalog_scores.effective_terms(base_rows, override_rows)` returns an immutable
