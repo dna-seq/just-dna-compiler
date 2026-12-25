@@ -5,7 +5,8 @@ PROPOSAL_0_14_PT2 § 2. `draft-gwas SPEC --gene APOE` or `--trait EFO_0003949` r
 hands those rsIDs to the `gwas` pass, which writes `gwas_effects.csv`. **The table keeps one writer**:
 this module writes no effect row, so a module drafted here and one enriched later hold the same rows.
 
-**A stub is identity and nothing else.** It carries `rsid` and `gene`; `genotype`, `state` and
+**A stub is identity and nothing else.** It carries `rsid` and, for an inside hit or a trait hit
+inside a single gene, `gene`. A flank stub leaves `gene` empty. The cells `genotype`, `state` and
 `conclusion` hold the template placeholder, which no mode compiles. An association says an allele goes
 with a trait, never what a genotype means for a person, so nothing here may fill those three, any more
 than the ClinVar drafter fills `conclusion` from a review status.
@@ -209,6 +210,8 @@ class GwasDraftResult:
     context_unknown: list[str] = field(default_factory=list)
     #: rsIDs the gene reading drew that have no single-variant association left after the filters.
     without_association: list[str] = field(default_factory=list)
+    #: Of those, the rsIDs drawn as flank hits (between genes, this one closest), not inside the gene.
+    without_association_flank: list[str] = field(default_factory=list)
     #: rsIDs another authored table already names, reported and not stubbed.
     named_elsewhere: list[str] = field(default_factory=list)
     #: rsIDs drawn by a trait that lie inside no single gene, whose stub leaves `gene` empty.
@@ -280,7 +283,7 @@ def _placed(contexts: Iterable[GenomicContext]) -> list[tuple[KeyRsid, str, bool
 def _draw_gene(
     lane: GwasCatalogLane, gene: str, *, include_flank: bool, result: GwasDraftResult
 ) -> tuple[dict[str, str], dict[str, str]]:
-    """rsID → reading, and rsID → the lane's spelling of the gene, for the gene reading(s) asked for."""
+    """Map rsIDs to readings, and only inside hits to the lane's spelling of the gene."""
     readings: dict[str, str] = {}
     spelling: dict[str, str] = {}
     unknown: set[str] = set()
@@ -294,8 +297,8 @@ def _draw_gene(
             if intergenic is None:
                 unknown.add(rsid)
         elif intergenic is True and closest is True:
+            # Proximity draws the stub but cannot supply its gene. An inside hit wins in either order.
             readings.setdefault(rsid, READING_FLANK)
-            spelling.setdefault(rsid, symbol)
         elif intergenic is None or closest is None:
             unknown.add(rsid)
     result.context_unknown = sorted(unknown - readings.keys(), key=_rsid_order)
@@ -391,6 +394,9 @@ def draft_from_gwas(
     if gene is not None:
         survivors &= readings.keys()
         result.without_association = sorted(readings.keys() - survivors, key=_rsid_order)
+        result.without_association_flank = sorted(
+            (r for r in result.without_association if readings[r] == READING_FLANK), key=_rsid_order
+        )
     else:
         readings = dict.fromkeys(survivors, READING_TRAIT)
         try:
@@ -524,8 +530,11 @@ def _notes(
             f"they lie inside it, so they drew nothing: {examples(result.context_unknown)}"
         )
     if result.without_association:
+        # A flank hit lies between genes with this one closest, never inside it (RM704's residual).
+        flank = len(result.without_association_flank)
+        where = f"lie in {gene}" if not flank else f"lie in {gene} or have it as their closest gene ({flank} of them)"
         notes.append(
-            f"{len(result.without_association)} rsID(s) lie in {gene} but have no single-variant "
+            f"{len(result.without_association)} rsID(s) {where} but have no single-variant "
             f"association left to draft from: {examples(result.without_association)}"
         )
     if result.named_elsewhere:

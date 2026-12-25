@@ -14,6 +14,7 @@ import io
 import tarfile
 import zlib
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
 import httpx
@@ -415,7 +416,10 @@ def test_build_status_publish_pull(
     assert release.license is TERMS_BY_SOURCE[lane.licence_sources[0]].license
     notice = out / SNAPSHOT_LICENSE_FILENAME
     assert release.license_sha256 == sha256_file(notice)
-    assert "most current" in notice.read_text() and "GTEx Portal on" in notice.read_text()
+    assert release.built_at is not None
+    date = datetime.fromisoformat(release.built_at).strftime("%m/%d/%y")
+    assert "most current" in notice.read_text() and f"GTEx Portal on {date}." in notice.read_text()
+    assert "MM/DD/YY" not in notice.read_text()
     monkeypatch.setenv(lane.env_var, str(out))
     status = runner.invoke(app, ["cache", "status"])
     assert any(

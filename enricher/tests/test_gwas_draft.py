@@ -4,9 +4,9 @@ The lane is RM607's, built here by RM607's own builder (`gwas_catalog_build.buil
 release folder written in the experimental export's schema (`test_gwas_catalog.ASSOCIATIONS_SCHEMA`
 and `CONTEXTS_SCHEMA`), so the reader the drafter calls is the one that checks every real lane:
 `release.json`'s per-file row counts, its `dataset`, the columns. The rows are made up to carry the
-cases the real slice has none of (a gene's flank, an unstated `is_intergenic`, an unstated p-value, a
-p-value below float64's range, a bare-position link beside an rsID one); the one-shape test at the
-end runs on the real slice.
+cases the real slice has none of (a gene with both inside and flank hits, an unstated `is_intergenic`,
+an unstated p-value, a p-value below float64's range, a bare-position link beside an rsID one).
+The flank command and the one-shape test at the end run on the real slice.
 
 Expected sets are derived from the fixture's own rows at runtime, never typed as counts.
 """
@@ -34,7 +34,7 @@ from just_dna_format.sources import SourceRow
 from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
 from typer.testing import CliRunner
 
-from enricher.tests.test_gwas_catalog import ASSOCIATIONS_SCHEMA, CONTEXTS_SCHEMA, PIN
+from enricher.tests.test_gwas_catalog import ASSOCIATIONS_SCHEMA, CONTEXTS_SCHEMA, PIN, _asset
 from enricher.tests.test_gwas_catalog import _build as _build_slice
 
 _RELEASE = PIN
@@ -521,6 +521,27 @@ def test_the_command_drafts_and_reports(spec: Path, lane: Path) -> None:
     assert f"gwas: {len(effects)} row(s)" in result.output
 
 
+def test_the_command_names_the_nearest_gene_only_in_the_flank_note(spec: Path, tmp_path: Path) -> None:
+    lane = _build_slice(tmp_path / "cache")
+    gene = "H4C3"
+    closest = {
+        row["rs_id"]
+        for row in _asset("genomic-contexts.json")
+        if row["source"] == "Ensembl"
+        and row["gene"]["gene_name"] == gene
+        and row["is_intergenic"] is True
+        and row["is_closest_gene"] is True
+    }
+    assert closest
+    run = CliRunner().invoke(
+        app, ["draft-gwas", str(spec), "--gene", gene, "--include-flank", "--lane", str(lane)]
+    )
+    assert run.exit_code == 0, run.output
+    assert f"between genes with {gene} the closest" in run.output
+    assert {row.variant_key for row in _effects(spec)} == closest
+    assert {row["rsid"]: row["gene"] for row in _variants(spec)} == dict.fromkeys(closest, "")
+
+
 def test_the_command_refuses_over_the_limit(spec: Path, lane: Path) -> None:
     result = CliRunner().invoke(
         app, ["draft-gwas", str(spec), "--trait", _LDL, "--lane", str(lane), "--max-variants", "1"]
@@ -534,7 +555,8 @@ def test_only_a_stub_written_now_is_reported_as_leaving_gene_empty(spec: Path, l
     draft_from_gwas(spec, gene="APOE", reference=lane, include_flank=True)
     result = draft_from_gwas(spec, trait=_LDL, reference=lane)
     carried = {row["rsid"]: row.get("gene", "") for row in _variants(spec)}
-    assert carried["rs405509"] == "APOE", "the flank draft's cell is kept"
+    assert carried["rs405509"] == "", "the flank draft's empty cell is kept"
+    assert carried["rs429358"] == "APOE", "an inside stub still names its gene"
     assert result.no_single_gene == ["rs4444"]
 
 
@@ -611,3 +633,17 @@ def test_a_draft_writes_the_rows_gwas_offline_writes_alone(tmp_path: Path) -> No
     assert rows(drafted_spec) == rows(alone)
     ids = {row["association_id"] for row in rows(alone)}
     assert {"35793892", "17836"} <= ids and "19317440" not in ids
+
+
+def test_a_flank_hit_left_without_an_association_is_not_said_to_lie_in_the_gene(spec: Path, lane: Path) -> None:
+    """RM704's residual: a flank rsID lies between genes with this one closest, so the note says so."""
+    result = draft_from_gwas(spec, gene="APOE", reference=lane, include_flank=True, max_p=1e-300, dry_run=True)
+    closest = {
+        r for r, g, intergenic, near in _CONTEXTS if g == "APOE" and intergenic is True and near is True
+    }
+    assert closest and set(result.without_association_flank) == closest & set(result.without_association)
+    [note] = [n for n in result.notes if "no single-variant association left" in n]
+    assert f"have it as their closest gene ({len(result.without_association_flank)} of them)" in note
+    plain = draft_from_gwas(spec, gene="APOE", reference=lane, max_p=1e-300, dry_run=True)
+    [note] = [n for n in plain.notes if "no single-variant association left" in n]
+    assert "rsID(s) lie in APOE but" in note and not plain.without_association_flank

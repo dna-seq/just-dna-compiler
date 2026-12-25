@@ -407,12 +407,16 @@ def test_positional_only_uses_the_primary_answer(tmp_path: Path) -> None:
 
 def test_an_allele_only_an_off_primary_locus_hosts_is_not_membership(tmp_path: Path) -> None:
     """RM707: membership reads the placements the fill reads. The A at rs2261201 is on HSCHR17_1_CTG5 only."""
-    case = Case("rsid only, allele on the alt locus only", "rs2261201,,,,,A/C,risk,c\n", _PRIMARY + _ALT, True, True)
+    case = Case(
+        "rsid only, allele on the alt locus only", "rs2261201,,,,,A/C,risk,c\n", _PRIMARY + _ALT, True, True
+    )
     spec = _spec(tmp_path, case)
     strict = validate_spec(spec, strict=True)
     assert not strict.valid
     assert any("A/C" in e for e in strict.errors), strict.errors
-    hosted = Case("rsid only, allele on the primary locus", "rs2261201,,,,,C/T,risk,c\n", _PRIMARY + _ALT, True, False)
+    hosted = Case(
+        "rsid only, allele on the primary locus", "rs2261201,,,,,C/T,risk,c\n", _PRIMARY + _ALT, True, False
+    )
     assert validate_spec(_spec(tmp_path / "hosted", hosted), strict=True).valid
 
 

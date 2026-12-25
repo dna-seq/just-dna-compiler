@@ -218,11 +218,21 @@ def _pairs(values: list[str], flag: str, *, must_exist: bool = False) -> dict[st
         if resolved is None:
             raise typer.BadParameter(f"{flag} names no known cache: {name!r}. Known: {_lane_names()}")
         name = resolved
-        if must_exist and not Path(value).expanduser().is_file():
-            raise typer.BadParameter(
-                f"{flag} {name}={value} is not a readable file. This is an input you supply, so "
-                f"nothing will fetch it — check the path before the run starts."
-            )
+        if must_exist:
+            path = Path(value).expanduser()
+            # A lane whose builder reads a release folder takes the folder, and still the one file its
+            # builder accepts in its place (RM705); every other lane takes one file.
+            if LANES_BY_NAME[name].source_is_folder:
+                if not (path.is_dir() or path.is_file()):
+                    raise typer.BadParameter(
+                        f"{flag} {name}={value} is not a readable folder or file. This is an input you "
+                        f"supply, so nothing will fetch it — check the path before the run starts."
+                    )
+            elif not path.is_file():
+                raise typer.BadParameter(
+                    f"{flag} {name}={value} is not a readable file. This is an input you supply, so "
+                    f"nothing will fetch it — check the path before the run starts."
+                )
         if flag == "--pin" and name not in _PINNABLE:
             # Refused before the run, not as one lane's failure after the others downloaded (RM416).
             raise typer.BadParameter(_unpinnable(name))
