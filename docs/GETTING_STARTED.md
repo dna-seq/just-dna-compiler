@@ -124,7 +124,7 @@ tells you what it could not establish and carries the text into `manifest.json`'
 `validate --strict` and `compile --strict` turn the ones about unresolved positions into a refusal
 instead.
 
-## 5. Say which organism
+## Say which organism
 
 Since 0.14 `module_spec.yaml` carries a `species:` line beside `genome_build`: the NCBI taxon id of the
 organism the module annotates. `apoe_epsilon` states `species: 9606` (human), and
