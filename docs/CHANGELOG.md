@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM682: readers can compute a Catalog score’s `jdf1` pin from columns (a minor, for 0.15)
+
+`just_dna_format.pgs.scoring_digest_columns` takes the six term columns as Python sequences, with
+`pgs_id` and `source_build` alongside them to check that the terms belong together. It gives the same
+pin as `scoring_digest` without constructing a `CatalogScoreTermRow` per term. It needs no table library.
+
 ## 2026-12-25 — RM689: `alphagenome check` distinguishes a missing key from an offline run (a minor, for 0.15)
 
 When threshold refinement needs an Atlas client and `ALPHAGENOME_API_KEY` is unset or blank,
