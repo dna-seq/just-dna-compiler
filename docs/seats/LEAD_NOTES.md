@@ -19,7 +19,7 @@ also in `.worktrees/015/data/interim/flaky-batch-015.txt`). **The handoff there 
 (RM710's at handoff): RM695, RM698, RM700, RM704, RM705, RM706, RM710 wait to land until the suite ends. **RM719**
 filed on main (99d2c247): RM710's interpolation regression, the pm's to place (0.15, as the lead reads it). **Wave 5** after the suite:
    merge main into 0.15 first (RM711, RM713 to RM718 and RM285 are filed on main only), then RM285, RM711, RM713, RM714,
-   RM715, RM716, RM717, RM718 and RM719 (if the pm places them). Residuals already filed, the pm's: RM711, RM712, RM713, RM715.
+   RM715, RM716, RM717, RM718 and RM719 (the pm placed RM718 and RM719 in 0.15, candidate 1, 12e9c211; **RM719 holds the cut**; RM718 must change no answer: compare both readers before and after on the real lanes, keep the hashed probe). Residuals already filed, the pm's: RM711, RM712, RM713, RM715.
    **ETAs given to the pm (655045421), in ROADMAP_0_15 "Who lands what" (6e8f5f83):** 0.15's last item 2026-12-27;
    0.14.2 (RM681, RM712, RM643, RM644) 2026-12-27. 0.15 is 33 items.
    Landing: read the report and diff against the entry, run its targeted tests + guards at nice 18 `-n 4`, then
@@ -27,14 +27,11 @@ filed on main (99d2c247): RM710's interpolation regression, the pm's to place (0
    build's Residuals line naming rows already on 0.15 is corrected before landing. Two prepares at once can collide on
    git's config lock (rm704, 2026-12-25): make the worktree by hand on the branch, never `-D` it.
    Its cut waits on D24 (registry integrated 0.14; creator building; lite not heard).
-3. **Lane rebuilds, D41**: **published 2026-12-25** on the pm's yes (655042987): civic_01-Dec-2026 (data unchanged,
-   only release.json moved), clinvar_gkm_2026-12-20, strchive_v2.31.0. **clinvar_2026-12-21 waits**: the pm's yes holds
-   if, after rebuilding the citations half from the weekly VCV XML of 2026-12-20, `vcv_xml_release_date` reads
-   2026-12-20 or later and `unanswered` is at most ~1,100 (it was 4,561 from the monthly 2026-11-29 XML). That rebuild
-   runs detached (pid 3393893, log /cache/just-dna-repro/lanes-1225/clinvar-citations.log, last line `exit N`). Post
-   the two figures to the pm (topic `hf lanes`), then `clinvar publish /cache/just-dna-repro/lanes-1225/clinvar`
-   (dry-run first, 27 files), then mitomap_miss to the pm the same way **only after RM285 lands** (the pm, 655055625: one upload, not two). **`setsid` forks: `$!` is not the run's pid;
-   write `$$` from inside `sh -c`.** A duplicate run once collided on `var_citations.txt.part`.
+3. **Lane rebuilds, D41**: **published 2026-12-25** on the pm's yes (655042987): civic_01-Dec-2026, clinvar_gkm_2026-12-20,
+   strchive_v2.31.0, and **clinvar_2026-12-21 at ~18:40 UTC** (citations rebuilt from the weekly VCV XML 2026-12-20,
+   unanswered 1,094; 27 files; hub release.json checked; figures to the pm, 655068081). **mitomap_miss** goes to the pm
+   the same way **only after RM285 lands** (the pm, 655055625: one upload, not two). **`setsid` forks: `$!` is not the
+   run's pid; write `$$` from inside `sh -c`.**
 4. **Kit pin v0.8.4** (moved 2026-12-25 ~17:30 UTC; vendored triage tools unchanged; the session's reload comes when idle).
 5. **Tooling to file:** `file-item.py` from a linked worktree writes the reservation into the main checkout's RM_TOC;
    duckdb uncapped by the test thread cap; `cut-release.py` should move the
