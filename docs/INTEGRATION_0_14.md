@@ -525,6 +525,15 @@ genotype against the annotation's own records.
 gene carries the nearest gene in `variants.csv`'s `gene` cell, the same cell an in-gene stub fills, and the run's notes
 are not kept. Review the `gene` cell of stubs drafted with `--include-flank`.
 
+**An animal module that states no species gets human facts from the gene-symbol passes (0.14 review S1).**
+A module whose `genome_build` is a dog, cat, cattle, horse or mouse assembly but which has no `species:`
+line is not refused. `gene-metrics`, `dosage`, `gene-validity`, `check-identifiers`, `strchive-validity`,
+`ld-pairs`, `gwas` and the other human-only passes still look its genes up by symbol in human sources
+and write human rows. Each pass now warns once, naming the build and its taxon, and says which line to
+add. State the species, as in `species: 9615`; the human passes then refuse the module. Whether a
+pass should refuse on the build alone is a 0.15 question.
+
+
 **An unplaced carrier can pass strict compilation (RM673).** At a mirrored site a
 carrier row stays placed only while `resolution.csv` records `same_event` on the
 deletion locus and the mirrored insertion locus lacks that verdict. An `enrich` run

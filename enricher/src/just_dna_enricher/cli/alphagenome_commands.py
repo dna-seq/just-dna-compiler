@@ -29,7 +29,7 @@ from just_dna_enricher.locations import (
     repro_out,
     resolve_alphagenome_avi_reference,
 )
-from just_dna_enricher.pass_species import SpeciesDeclarationError, require_species
+from just_dna_enricher.pass_species import SpeciesDeclarationError, _refuse_stated_species
 from just_dna_enricher.upload import DEFAULT_ALPHAGENOME_AVI_REPO_ID
 
 # ── the AlphaGenome Atlas (RM192) ───────────────────────────────────────────────────────────────
@@ -226,7 +226,8 @@ def alphagenome_check_(
         # RM667's gate, kept beside RM665's lazy client: the human-only Atlas question is refused for a
         # module that is not human before anything is asked.
         if threshold is not None and not offline:
-            require_species(spec, pass_name=check_variant_impact.__name__)
+            # The pass gates again and is the one that warns about an unstated species.
+            _refuse_stated_species(spec, pass_name=check_variant_impact.__name__)
         result = check_variant_impact(
             spec,
             reference=reference,
