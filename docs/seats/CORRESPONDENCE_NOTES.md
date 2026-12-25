@@ -20,6 +20,10 @@ word in this session the same night).
   RM689-RM693 S271-S275; RM687 S269; RM727/RM728 S279), D35 desk drafts for #64.
 - **Desk #925** (longevity-loci as subscriber) waits on the person; default applied, update posted 2026-12-25.
 - **Next weekly bump:** Friday 2027-01-01.
+- **Unattended wake after a /clear, 2026-12-25 23:46 UTC:** desk #996 was already taken (all five replies posted
+  2026-12-25 02:02 UTC, the person's "A: 1"); upstreams unmoved (polars 2.2.0, ga4gh.vrs 2.3.3, duckdb 2.0.1,
+  polars-bio 0.38.0, the lock equal); D24 unchanged: module-creator's main locks 0.14.1, lite's main 0.13.1, nothing to
+  relay. Daily line posted (655137685).
 
 ## Triage part
 
