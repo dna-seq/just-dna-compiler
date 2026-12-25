@@ -635,6 +635,10 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "test_ensembl_species.py",
     ),
     Text("enrich.species_placement", "could not be asked about", "test_ensembl_species.py"),
+    Carried(
+        "enrich.species_placement", "reference base disagrees with the assembly", "test_ensembl_species.py"
+    ),
+    Carried("enrich.species_placement", "reference base could not be read", "test_ensembl_species.py"),
     Text("enrich.subjects", "invalid row(s)", "test_study_proxy_subjects.py"),
     Carried(
         "ensembl",

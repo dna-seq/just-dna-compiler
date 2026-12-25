@@ -30,8 +30,8 @@ What the probe also showed, each with the arm it takes here:
 * the batch POST answers as the human one does (an absent rsID is left out), so `ensembl._batch_records`
   reads it, and an omission is asked again by GET for its verdict;
 * `/sequence/region/<species>/<region>?coord_system_version=CanFam3.1` answered from ROS_Cfam_1.0 without
-  an error. A base read for an indel's anchor is kept only when the reply's `id` names the module's
-  assembly.
+  an error. A base read for an indel's anchor or a substitution's reference is kept only when the
+  reply's `id` names the module's assembly.
 """
 
 import logging
@@ -42,6 +42,7 @@ from typing import NamedTuple
 
 import httpx
 from just_dna_format.spelling import ASSEMBLIES, fold_chrom
+from just_dna_format.vrs import is_substitution
 from pydantic.config import JsonDict
 from tenacity import retry
 
@@ -160,6 +161,9 @@ class SpeciesPlacement:
     other_strand: int = 0
     unanchored: int = 0
     non_nucleotide: int = 0
+    # Substitutions withheld (RM700): a reference base the assembly contradicts, and one it could not read.
+    ref_mismatch: int = 0
+    ref_unreadable: int = 0
 
 
 @dataclass
@@ -324,7 +328,7 @@ class EnsemblSpeciesClient:
         return None if record is None else self.placement(record)
 
     def placement(self, record: JsonDict) -> SpeciesPlacement:
-        """A record's mappings on the module's assembly, each one-sided indel anchored by a base read."""
+        """Mappings on the module's assembly, with one-sided indels anchored and substitutions checked."""
         try:
             return self._placement(record)
         except UnexpectedJsonShape as exc:
@@ -379,13 +383,31 @@ class EnsemblSpeciesClient:
                 continue
             ref, alts = kept
             placed.extend((chrom, start, ref, alt) for alt in alts)
+        # Check the position we would write. Trimming a shared flank can move a substitution,
+        # and several ALTs can share one reference base (RM700).
+        checked: list[ResolvedLocus] = []
+        mismatch = unreadable = 0
+        for locus in per_alt_loci(placed):
+            ref_base = locus.get("ref")
+            if any(is_substitution(ref_base, alt) for alt in (locus.get("alts") or "").split(",")):
+                chrom, pos = locus["chrom"], locus["start"]
+                base = self._base(chrom, pos) if chrom is not None and pos is not None else None
+                if base is None:
+                    unreadable += 1
+                    continue
+                if base != ref_base:
+                    mismatch += 1
+                    continue
+            checked.append(locus)
         return SpeciesPlacement(
-            loci=tuple(per_alt_loci(placed)),
+            loci=tuple(checked),
             other_assemblies=tuple(sorted(other)),
             off_contig=off_contig,
             other_strand=other_strand,
             unanchored=unanchored,
             non_nucleotide=non_nucleotide,
+            ref_mismatch=mismatch,
+            ref_unreadable=unreadable,
         )
 
     def _base(self, chrom: str, pos: int) -> str | None:
@@ -394,7 +416,8 @@ class EnsemblSpeciesClient:
         `None` also for a reply from another assembly: Ensembl answers a `coord_system_version` it does
         not serve from the one it does, with no error. Could-not-ask withholds the anchor rather than
         failing the record, as the human resolver's anchor does (RM268); the pass names every rsID left
-        unanchored in one warning.
+        unanchored in one warning. A substitution needs a positive match, so an unreadable base
+        withholds that placement too, separately from a known disagreement.
         """
         if pos < 1:
             return None

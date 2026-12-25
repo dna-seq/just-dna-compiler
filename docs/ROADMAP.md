@@ -3055,6 +3055,13 @@ Candidates (the reviewer ranks neither; the first is what RM683 was sized to do)
 
 **Decided (the pm, 2026-12-25):** candidate 1. RM683 was sized with this check, and a placement no one compared to the reference is the kind of error a reader cannot see.
 
+**Built (2026-12-25, on the `0.15` branch).** The species client now checks each single-base substitution
+against Ensembl's sequence for the module's assembly. It reads once per trimmed locus, even with several
+ALTs. A mismatch or an unreadable base withholds that locus without turning the rsID into an absence.
+The indel anchor read, the human resolver and the rules for carrying recorded rows forward are unchanged.
+
+**Residuals** none.
+
 ## RM701 — the species placement pass carries every recorded row forward, so a row for a subject no longer authored is never pruned
 
 **Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S4: the 0.14 review round, 2026-12-25, the species report's C4, read at `3553ff68`) · **Owner** enricher (`species_placement`) · *related* RM683, `@rederive-never-shortens`
