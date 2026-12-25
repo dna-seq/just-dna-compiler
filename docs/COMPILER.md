@@ -3097,7 +3097,7 @@ published artifact meets one.
   and patch loci, which a `resolution.csv` written by live REST before RM400 (0.8.1) still carries beside
   the primary locus, and 0.13.1 did not refuse them either: the expansion copies the variant onto the
   alt locus, as it did there. `enrich --rederive` leaves such loci out. The loader and the post-resolution check
-  ask one predicate, `variant_checks.another_build_names_contig`.
+  ask one predicate, `variant_checks._another_build_names_contig`.
 - **Plain strings are accepted and withheld on.** `CompilationResult(errors=["..."])` has been legal since
   0.6; it gives an empty `errors_summary`. A channel holding some coded and some plain errors raises,
   because no emission site here builds a plain one. A message reformatted after it was built goes

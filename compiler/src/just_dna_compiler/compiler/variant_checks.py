@@ -263,7 +263,7 @@ def restamp_for_build(
     ]
 
 
-def another_build_names_contig(chrom: str, genome_build: str) -> bool:
+def _another_build_names_contig(chrom: str, genome_build: str) -> bool:
     """Whether a contig `genome_build` refused is one some other build names, which is a wrong build
     (`contig_not_in_build`) rather than a name no build carries (RM378, the pm's read; 0.14 review C1).
 
@@ -308,7 +308,7 @@ def _check_variant_contigs(variants: list[VariantRow], genome_build: str) -> lis
         try:
             VariantRow.validate_chrom(chrom, genome_build=genome_build)
         except ValueError as exc:
-            if not another_build_names_contig(chrom, genome_build):
+            if not _another_build_names_contig(chrom, genome_build):
                 continue
             placed = sorted(
                 {

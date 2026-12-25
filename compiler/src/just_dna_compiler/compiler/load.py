@@ -19,7 +19,7 @@ from pydantic import BaseModel, ValidationError
 from just_dna_compiler.compiler.binning_checks import _BINNING_TABLE_KINDS, _CITING_TABLE_KINDS
 from just_dna_compiler.compiler.table_checks import _validate_table_kind
 from just_dna_compiler.compiler.tables import AUTHORED_NON_KIND_TABLES, TABLE_KINDS, _Tables
-from just_dna_compiler.compiler.variant_checks import another_build_names_contig, restamp_for_build
+from just_dna_compiler.compiler.variant_checks import _another_build_names_contig, restamp_for_build
 
 # ── File loading helpers ───────────────────────────────────────────────────────
 
@@ -241,14 +241,14 @@ def _names_another_builds_contig(
     module), which is a wrong build and not a malformed row (RM378, the pm's read).
 
     The row model refuses an unplaced scaffold whatever the build, so the refusal arrives here as a field
-    error. The predicate is `variant_checks.another_build_names_contig`, the one the post-resolution
+    error. The predicate is `variant_checks._another_build_names_contig`, the one the post-resolution
     check asks of a filled contig too, so a contig no build names, or one both builds carry, stays
     `row_rejected` here and is not refused as filled. A table carrying its own `genome_build`
     column (a sidecar) is loaded at the default build, so the module's build says nothing about its rows.
     """
     if loc != ("chrom",) or not isinstance(cell, str) or "genome_build" in row_model.model_fields:
         return False
-    return another_build_names_contig(cell, genome_build)
+    return _another_build_names_contig(cell, genome_build)
 
 
 #: The pre-0.5.1 spelling. Kept because it is imported across a package boundary and by consumers

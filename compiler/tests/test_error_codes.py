@@ -1164,7 +1164,7 @@ def test_a_filled_contig_no_build_names_compiles_and_round_trips(strict: bool, t
 def test_a_contig_codes_alike_authored_and_filled(
     chrom: str, authored: set[str], filled: set[str], tmp_path: Path
 ) -> None:
-    """The authored path and the filled path ask one predicate (`another_build_names_contig`): where the
+    """The authored path and the filled path ask one predicate (`_another_build_names_contig`): where the
     fill is refused it is under the authored code, and a name no build carries is a malformed authored
     row but no refusal as a fill. Before C1 the alt locus filled was `contig_not_in_build`."""
     written = _palb2(tmp_path / "authored")
