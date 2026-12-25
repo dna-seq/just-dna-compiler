@@ -40,6 +40,8 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   56 lands first, upload it myself and tell the pm. D40 batch on the cut running (`scratchpad/flaky-cut.log`), then
   `codex-build.sh accept .worktrees/cut-0.14.0`, fill the gates line, hold pushes (pm + correspondence), merge into
   main, dists OFF /data (/data returned corrupted bytes to just-vcf), lane gates, CI, publish under D32.
+  **Acceptance on cut/0.14.0 8db443fe running** (closes + guides + two stale-text fixes merged; started ~10:40 UTC).
+  Green → fill the gates line (two cut-release tests read it), send the pm the result for its audit word (D32).
   Pm confirmed the 41 (654945764) and asked: RM676/RM549/RM638 closed, main merged, 0.15 row, § 4 S1 sentence,
   COMPILER sweep sentence (`build/cut-closes`), and guides for 0.14's surfaces, never holding the cut (`build/cut-guides`).
   D40 batch on cut/0.14.0: 1034 passed. Then merge both into cut/0.14.0, acceptance, gates line, pm's audit word.
