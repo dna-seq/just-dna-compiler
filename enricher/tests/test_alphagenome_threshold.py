@@ -391,6 +391,48 @@ def test_factory_failure_propagates_unless_the_factory_handles_it(avi: Path, tmp
     assert result.unanswered == [(label, "no_client") for label in result.straddling]
 
 
+def test_cli_missing_key_and_offline_attest_distinct_skips(
+    avi: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RM689: the same straddling alleles need a key in one run and egress in the other."""
+    monkeypatch.setenv("ALPHAGENOME_API_KEY", "")
+    spec = _module(tmp_path, _rows_at(avi, straddling=True))
+    args = ["check", str(spec), "--reference", str(avi), "--threshold", str(STRADDLED_THRESHOLD)]
+    args.extend(["--use", "non-commercial"])
+    runner = CliRunner()
+    for flags, reason, skip, advice in (
+        (["--offline"], "offline", "offline", "--offline"),
+        ([], "no_client", "no_credential", "Pass an ALPHAGENOME_API_KEY"),
+    ):
+        run = runner.invoke(alphagenome_commands.alphagenome_app, [*args, *flags])
+        assert run.exit_code == 0, run.exception
+        assert reason in run.stdout and "straddles snapshot" in run.stdout
+        (record,) = (r for r in read_verification(spec / VERIFICATION_JSON).records if r.check == ac.CHECK)
+        assert record.detail and advice in record.detail and record.detail in run.stderr
+        assert record.skipped == skip
+
+
+@pytest.mark.parametrize(("key", "skip"), [("", "no_credential"), ("set-but-no-client", "offline")])
+def test_no_client_claims_a_credential_only_when_the_key_is_unusable(
+    avi: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key: str, skip: str
+) -> None:
+    """RM689 at the landing: the no-client branch is also reached with a key (the extra, the bindings,
+    a failed connect), where `no_credential` would be a false record. Only an unusable key claims it."""
+    monkeypatch.setenv("ALPHAGENOME_API_KEY", key)
+    spec = _module(tmp_path, _rows_at(avi, straddling=True))
+    result = ac.check_variant_impact(
+        spec,
+        reference=avi,
+        threshold=STRADDLED_THRESHOLD,
+        declared_use="non_commercial",
+        client_factory=lambda: None,
+    )
+    assert result.straddling
+    assert result.unanswered == [(label, "no_client") for label in result.straddling]
+    (record,) = (r for r in read_verification(spec / VERIFICATION_JSON).records if r.check == ac.CHECK)
+    assert record.skipped == skip
+
+
 @pytest.mark.parametrize("use", ["unstated", "commercial"])
 def test_cli_use_blocks_client(avi: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, use: str) -> None:
     spec = _module(tmp_path, _rows_at(avi, straddling=True))

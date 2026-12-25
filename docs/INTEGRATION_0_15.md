@@ -24,6 +24,11 @@ The table is checked against the closed vocabularies of 0.14.0 (the `v0.14.0` ta
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM687) | `breed_on_human_module` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM688) | `sv_extent_describes_nothing` |
+| `VALID_VERIFICATION_SKIPS` (field binding `verification_skip`, RM689) | `no_credential` |
+
+A 0.14 reader rejects `no_credential` in `VerificationRecord.skipped`, both in `verification.json` and
+in a manifest carrying that record. Upgrade format before reading those records. Earlier AlphaGenome
+checks used `offline` for a missing key as well as for a run without egress.
 
 `VALID_ERROR_CODES` gains `sv_extent_start_outside_range` and `sv_extent_start_contradicts_variant` (RM688) and stays out of this table, by the pm's ruling of
 2026-12-24: no manifest, spec or verification field binds it. Its members are in [COMPILER.md § Error
@@ -67,7 +72,9 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 
 | Name | Package | What it answers |
 | --- | --- | --- |
-| `catalog_scores.effective_terms(base_rows, override_rows)`, `EffectiveScore`, `EffectiveTerm` (RM680) | format | Which terms a bound identity model sums. Replay the Catalog rows and the model's overrides, then compare the returned `effective_signature` with `BoundScore.effective_signature`. |
+| `pgs.scoring_digest_columns` (RM682) | format | The same `jdf1` pin as `scoring_digest`, from six term columns and the `pgs_id` and `source_build` columns that identify one score on one build. |
+
+| `catalog_scores.effective_terms(base_rows, override_rows)`, `EffectiveScore`, `EffectiveTerm`, `term_locus` (RM680) | format | Which terms a bound identity model sums. Replay the Catalog rows and the model's overrides, then compare the returned `effective_signature` with `BoundScore.effective_signature`. |
 | `StudyRow.breed` (RM687) | format | The breeds a non-human study's animals came from, as free text. A cell splits on `;` or `\|` and never on a comma. It enters `content_signature` only when stated. |
 | `sv_extents.SvExtentRow` (RM688) | format | One `sv_extents.csv` row. The model refuses § 9's four cases: an allele that is not symbolic or carries no length, a half-stated or inverted range, a range that leaves out the row's own value, and a row that states nothing beyond its key. |
 | `sv_extents.sv_call_verdict(start, allele, call, extent=None, *, chrom=None)`, `SvCallVerdict`, `StructuralCall` (RM688) | format | Whether one sample call is the row's allele. `matches` is true, false or `None`, and `reason` is a member of `SV_CALL_REASONS`. |
@@ -88,6 +95,11 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | --- | --- |
 | `validate`, `compile` on a module stating `breed` (RM687) | A module that is human by its `species`, or by its `genome_build` when it states no species, warns `breed_on_human_module` in both modes. An unknown build with no species withholds the warning. |
 | `validate`, `compile` on a module with `sv_extents.csv` (RM688) | They refuse two extent rows describing one variant row's allele, one named by rsID and one by position (`duplicate_row_key`), and a row matched by rsID (not stating both `chrom` and `start`) whose start range holds no start of its variant row (`sv_extent_start_outside_range`), or whose lone `start` (stated without `chrom`) is no start of that variant (`sv_extent_start_contradicts_variant`). They warn `sv_extent_describes_nothing` for an extent no variant row carries. |
+| `validate`, `compile` on an `overrides.csv` row naming a table outside the overlay (RM675) | The refusal names why that table is excluded (`overrides.NON_OVERRIDABLE_TABLE_REASONS`), and for `clin_sig_authority_calls.csv` points to `clin_sig_concordance.csv`. The set of valid overrides does not move. |
+| `net.stream_to_file`, every bulk builder (RM690) | A body cut mid-stream resumes at the first missing byte (`Range` with `If-Range`) when the next 206 continues the same file; otherwise the attempt starts over, and the digest covers the whole file. A 206 answering a request for the whole file is a transport fault: retried, then the lane's `*Unavailable` (it was the lane's size mismatch, read off the manifest). A failed GWAS Catalog download names `--source <release folder>`. |
+| `enrich` on a non-human module whose `resolution.csv` holds answers from another build (RM699) | The species pass asks again, without `--rederive`, when no recorded answer matches the module's build. Offline or after a decline the old row stays and the rsID stays unresolved; `strict` refuses the gap. |
+| `enrich` after a species decline (RM686) | A module with no subjects reads `fully_resolved: True (nothing needed resolving: no subjects; …)`. |
+| `alphagenome check` with no usable `ALPHAGENOME_API_KEY` (RM689) | `verification.json` records `skipped="no_credential"`, not `offline` (§ 1's old-reader break). With a key set and no client (extra, bindings, a failed connect) it keeps `offline` until RM711. |
 
 ### Corrected derivations
 
