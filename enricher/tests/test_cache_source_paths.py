@@ -26,11 +26,15 @@ def test_a_folder_lane_takes_its_release_folder(tmp_path: Path, lane: str) -> No
 def test_the_gwas_catalog_lane_still_takes_its_ancestry_file(tmp_path: Path) -> None:
     ancestry = tmp_path / "gwas-catalog-ancestry.tsv"
     ancestry.write_text("x\n")
-    assert _pairs([f"gwas_catalog={ancestry}"], "--source", must_exist=True) == {"gwas_catalog": str(ancestry)}
+    assert _pairs([f"gwas_catalog={ancestry}"], "--source", must_exist=True) == {
+        "gwas_catalog": str(ancestry)
+    }
 
 
 def test_a_one_file_lane_refuses_a_folder_before_the_run(tmp_path: Path) -> None:
-    file_lane = next(lane.name for lane in CACHE_LANES if lane.rebuild is not None and not lane.source_is_folder)
+    file_lane = next(
+        lane.name for lane in CACHE_LANES if lane.rebuild is not None and not lane.source_is_folder
+    )
     with pytest.raises(typer.BadParameter, match="is not a readable file"):
         _pairs([f"{file_lane}={tmp_path}"], "--source", must_exist=True)
 

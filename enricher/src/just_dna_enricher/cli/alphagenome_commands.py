@@ -10,10 +10,10 @@ from just_dna_enricher.alphagenome_avi_build import KNOT_FILENAME, AlphaGenomeBu
 from just_dna_enricher.alphagenome_avi_build import build_snapshot as build_alphagenome_snapshot
 from just_dna_enricher.alphagenome_check import (
     DEFAULT_REFINEMENT_CAP,
+    ClientAbsence,
     ImpactClient,
     VariantImpactError,
     VariantImpactResult,
-    ClientAbsence,
     check_variant_impact,
 )
 from just_dna_enricher.atlas_protos import ATLAS_IMPORT_FAILURES, client_absence

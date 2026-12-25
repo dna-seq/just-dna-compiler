@@ -635,9 +635,13 @@ def test_a_draft_writes_the_rows_gwas_offline_writes_alone(tmp_path: Path) -> No
     assert {"35793892", "17836"} <= ids and "19317440" not in ids
 
 
-def test_a_flank_hit_left_without_an_association_is_not_said_to_lie_in_the_gene(spec: Path, lane: Path) -> None:
+def test_a_flank_hit_left_without_an_association_is_not_said_to_lie_in_the_gene(
+    spec: Path, lane: Path
+) -> None:
     """RM704's residual: a flank rsID lies between genes with this one closest, so the note says so."""
-    result = draft_from_gwas(spec, gene="APOE", reference=lane, include_flank=True, max_p=1e-300, dry_run=True)
+    result = draft_from_gwas(
+        spec, gene="APOE", reference=lane, include_flank=True, max_p=1e-300, dry_run=True
+    )
     closest = {
         r for r, g, intergenic, near in _CONTEXTS if g == "APOE" and intergenic is True and near is True
     }
