@@ -53,6 +53,27 @@ warning (C1's other half, a corrected derivation), C2, C3, and the smaller lane 
 `conclusion` text differs, and CPIC drafts write the pair's own name there. So it withholds too much and never gives a wrong
 call. Until it is fixed, § 4 tells a consumer to compare the pairs' `phenotype`, `direction` and `clin_sig` before withholding.
 
+**Filed (the lead, 2026-12-25), one item each, all in [ROADMAP.md](ROADMAP.md).** D1 and D2 are the lead's labels for the
+drafting report's two classes, which that report calls C1 and C2:
+
+| Class | Item |
+|---|---|
+| L1: a mirrored indel matches a summary-statistics line | RM695 |
+| F3: the species reader raises on a stamp it cannot order | RM696 |
+| F4: `species_name` adds a second error when `species` fails | RM697 |
+| F5: two 0.14 manifest additions carry no `since` marker | RM698 |
+| S2: a recorded `resolution.csv` row counts as covered whatever its build | RM699 |
+| S3: RM683's reference-base check was not built for substitutions | RM700 |
+| S4: rows the species pass carries forward are never pruned | RM701 |
+| S5: `prepare_catalog_terms` is invisible to the species registry walk | RM702 |
+| D1: the ClinPGx cited-deletion fallback accepts any genotype | RM703 |
+| D2: `--include-flank` writes the nearest gene into `gene` | RM704 |
+| The smaller lane and asset notes (lanes items 1 to 3, the drafting report's two hygiene notes) | RM705 |
+| S1's follow-up: whether a pass refuses on the build alone | RM706 |
+| C1's other half: loci off the primary assembly dropped with a counted warning | RM707 |
+| C2: diplotype disagreement judged on `conclusion` text | RM708 |
+| C3: a `phase` rule skips the `min_count` reachability check | RM709 |
+
 None of the five fixes adds a public name, so D39 asks for no second round.
 
 ## RM496 — the literature pass searches an article's body and never its supplementary files, then settles a supplement quote as missed
