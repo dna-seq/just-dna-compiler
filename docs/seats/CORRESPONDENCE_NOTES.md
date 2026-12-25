@@ -23,7 +23,10 @@ word in this session the same night).
 - **Unattended wake after a /clear, 2026-12-25 23:46 UTC:** desk #996 was already taken (all five replies posted
   2026-12-25 02:02 UTC, the person's "A: 1"); upstreams unmoved (polars 2.2.0, ga4gh.vrs 2.3.3, duckdb 2.0.1,
   polars-bio 0.38.0, the lock equal); D24 unchanged: module-creator's main locks 0.14.1, lite's main 0.13.1, nothing to
-  relay. Daily line posted (655137685).
+  relay. Daily line posted (655137685). The desk watcher then re-raised #996: its take (label 02:03:40 UTC) came
+  before the person's "A: 1" (02:38:58 UTC), and an answer after the last take is pending by design, so the previous
+  session owed a second take it never ran. Taken again 23:47 UTC. **Lesson: after any answer lands on a desk item
+  already taken (even one confirming the default you already acted on), run `post.py --issue N --take` again.**
 
 ## Triage part
 
