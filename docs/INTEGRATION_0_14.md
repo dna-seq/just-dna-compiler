@@ -498,10 +498,29 @@ a contig no build names, or a scaffold both builds carry, stays `row_rejected`.
 
 ## 4. Known issues
 
-**The `gtex_eqtl` lane is not published yet (RM555).** `cache pull --only gtex_eqtl` has nothing to fetch
-until the pm signs the artifact off and the lead uploads it. Until then an operator builds it with
-`just-dna-enricher gtex-eqtl build` (about 1.6 GB downloaded). Its `approx_mb` is inferred from one tissue,
-not measured on a whole build.
+**The `gtex_eqtl` lane's size is inferred (RM555).** The lane is published (`just-dna-seq/gtex_eqtl`, release
+`gtex_v8`, signed off by the pm on 2026-12-24), so `cache pull --only gtex_eqtl` fetches it. Its `approx_mb` (1,070)
+was inferred from one tissue; the published build is about 900 MB.
+
+**A mirrored indel can match one summary-statistics line both ways (RM695).** The `gwas-summary-stats` pass accepts a
+study line in either allele order, indels included, so a module holding a deletion and the mirrored insertion at one
+anchor gets the same line for both. No such common pair was found in GTEx v8's 762,535 indels, so a real module is
+unlikely to meet it. Until 0.15 swaps only alleles of equal length, read a `found` indel row against its
+`effect_allele` and `other_allele` before trusting the event.
+
+**A recorded `resolution.csv` row counts as placed whatever its build (RM699).** The species placement pass treats any
+recorded row for a variant as covered, so a GRCh38 row left from a run made before the module stated its species keeps
+the pass from asking Ensembl's animal species. Run `enrich --rederive` after stating `species:` on a module that was
+enriched before.
+
+**A ClinPGx check can pass a genotype the deletion cannot produce (RM703).** For a row citing a deletion annotation,
+`clinpgx check` takes the annotation's evidence level for any authored genotype spelling, where 0.13 reported a spelling
+ClinPGx never published as `unmatched`. It reaches only rows citing a deletion annotation (42 rsIDs). Check such a row's
+genotype against the annotation's own records.
+
+**`draft-gwas --include-flank` writes the nearest gene into `gene` (RM704).** A stub drafted for a variant outside every
+gene carries the nearest gene in `variants.csv`'s `gene` cell, the same cell an in-gene stub fills, and the run's notes
+are not kept. Review the `gene` cell of stubs drafted with `--include-flank`.
 
 **An unplaced carrier can pass strict compilation (RM673).** At a mirrored site a
 carrier row stays placed only while `resolution.csv` records `same_event` on the
