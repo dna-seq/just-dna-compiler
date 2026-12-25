@@ -3048,6 +3048,13 @@ travel with the module.
 
 **Decided (the pm, 2026-12-25):** candidate 1.
 
+**Built (2026-12-25, on the `0.15` branch).** The species pass carries unanswered rows only for
+current subjects. At the write, `_leftovers` reports deleted variants and obsolete keys, keeping
+only deleted variants' manual rows in the file and out of the result. This applies to ordinary,
+full and targeted runs. A decline or a run with no rsID to ask about still writes nothing.
+
+**Residuals** none.
+
 ## RM702 — `catalog_terms.prepare_catalog_terms` is a public human-only function taking a spec directory with no species gate, and the registry walk cannot see it
 
 **Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S5: the 0.14 review round, 2026-12-25, the species report's C5, read at `3553ff68`) · **Owner** enricher (`catalog_terms.prepare_catalog_terms`, `pass_species.PASS_SPECIES`) · *related* RM551, RM667, RM685, `@registry-completeness`
