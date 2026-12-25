@@ -26,9 +26,16 @@ import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import polars as pl
 import pytest
 from just_dna_compiler.cli import app
-from just_dna_compiler.compiler import BUILD_AGREEMENT_CHECK, close_module, compile_module, validate_spec
+from just_dna_compiler.compiler import (
+    BUILD_AGREEMENT_CHECK,
+    close_module,
+    compile_module,
+    reverse_module,
+    validate_spec,
+)
 from just_dna_compiler.compiler.allele_checks import _emptied_table_errors
 from just_dna_compiler.compiler.catalog_scores import _check_scores
 from just_dna_compiler.compiler.fact_checks import _check_frequency_arithmetic
@@ -1091,6 +1098,86 @@ def test_an_authored_scaffold_is_a_wrong_build_only_when_another_build_alone_nam
         tmp_path / "variants.csv", VariantRow, "variants.csv", genome_build=build
     )
     assert [error_code(e) for e in errors] == [code], errors
+
+
+#: rs118203998's primary locus is 16:23603471 in `hboc_palb2`'s resolution.csv. A second locus on a
+#: GRCh38 alt contig is the shape live REST wrote before RM400 (0.8.1): the dogfood
+#: `aggression_anger_snps` line is `rs2261201,rs2261201,HSCHR17_1_CTG5,509430,C,"G,A",GRCh38,1,…`.
+_FILLED_RSID = "rs118203998"
+
+
+def _fill_second_locus(spec: Path, chrom: str) -> None:
+    """Append a resolution.csv row placing `_FILLED_RSID` on `chrom` too, beside its primary locus."""
+    rows = _read_csv(spec / "resolution.csv")
+    primary = next(row for row in rows if row["rsid"] == _FILLED_RSID)
+    rows.append(
+        {
+            **dict.fromkeys(primary, ""),
+            "variant_key": _FILLED_RSID,
+            "rsid": _FILLED_RSID,
+            "chrom": chrom,
+            "start": "509430",
+            "ref": primary["ref"],
+            "alts": primary["alts"],
+            "genome_build": "GRCh38",
+            "locus_index": "1",
+            "source": "ensembl-rest",
+            "authority": "ensembl",
+            "status": "resolved",
+            "rsid_status": "live",
+        }
+    )
+    _write_csv(spec / "resolution.csv", rows)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_a_filled_contig_no_build_names_compiles_and_round_trips(strict: bool, tmp_path: Path) -> None:
+    """0.14 review C1: a GRCh38 alt-locus placement from a pre-RM400 resolution.csv is on the right
+    build, so it is not refused as a wrong one. 0.13.1 compiled the shape, the expansion copying the
+    variant onto the alt locus; 0.14 does the same in both modes, and the artifact round-trips."""
+    spec = _palb2(tmp_path)
+    _fill_second_locus(spec, "HSCHR17_1_CTG5")
+    validation = validate_spec(spec, strict=strict)
+    first = compile_module(spec, tmp_path / "out", strict=strict)
+    assert validation.valid, validation.errors
+    assert first.success, first.errors
+    assert first.manifest is not None
+    weights = set(pl.read_parquet(tmp_path / "out" / "weights.parquet", columns=["chrom"])["chrom"])
+    assert "HSCHR17_1_CTG5" in weights and "16" in weights
+
+    reverse_module(tmp_path / "out", tmp_path / "rev")
+    again = compile_module(tmp_path / "rev", tmp_path / "again", strict=strict)
+    assert again.success, again.errors
+    assert again.manifest is not None
+    assert again.manifest.content_signature == first.manifest.content_signature
+    assert again.manifest.artifact.digest == first.manifest.artifact.digest
+
+
+@pytest.mark.parametrize(
+    ("chrom", "authored", "filled"),
+    [
+        ("32", {"contig_not_in_build"}, {"contig_not_in_build"}),  # a dog contig the tables list
+        ("GL000209.1", {"contig_not_in_build"}, {"contig_not_in_build"}),  # a scaffold only GRCh37 names
+        ("HSCHR17_1_CTG5", {"row_rejected"}, set()),  # a GRCh38 alt locus no build's table names
+    ],
+)
+def test_a_contig_codes_alike_authored_and_filled(
+    chrom: str, authored: set[str], filled: set[str], tmp_path: Path
+) -> None:
+    """The authored path and the filled path ask one predicate (`another_build_names_contig`): where the
+    fill is refused it is under the authored code, and a name no build carries is a malformed authored
+    row but no refusal as a fill. Before C1 the alt locus filled was `contig_not_in_build`."""
+    written = _palb2(tmp_path / "authored")
+    _with_variant_on(written, chrom)
+    placed = _palb2(tmp_path / "filled")
+    _fill_second_locus(placed, chrom)
+    assert set(validate_spec(written).errors_summary) == authored
+    validation = validate_spec(placed)
+    compiled = compile_module(placed, tmp_path / "out")
+    assert set(validation.errors_summary) == filled, validation.errors
+    assert validation.errors == compiled.errors
+    if filled:
+        assert any(f"filled by resolution.csv (e.g. {_FILLED_RSID})" in e for e in validation.errors)
 
 
 def test_a_contig_only_another_build_names_is_counted_as_not_in_the_build() -> None:

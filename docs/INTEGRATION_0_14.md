@@ -313,7 +313,7 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Earlier text | Replacement |
 | --- | --- |
-| `variants.csv: chrom must be one of 1-22, X, Y, MT, got: '30'` | `variants.csv line 2 [chrom]: Value error, chrom must be one of 1-22, X, Y, MT, got: 'chr30'` followed by the prefix, primary assembly and applicable build diagnosis. Each row quotes its own spelling. A filled coordinate retains the `variants.csv:` prefix and gains the same diagnosis. |
+| `variants.csv: chrom must be one of 1-22, X, Y, MT, got: '30'` | `variants.csv line 2 [chrom]: Value error, chrom must be one of 1-22, X, Y, MT, got: 'chr30'` followed by the prefix, primary assembly and applicable build diagnosis. Each row quotes its own spelling. A filled coordinate retains the `variants.csv:` prefix and gains the same diagnosis, then ``The contig was filled by resolution.csv (e.g. rs…)``, naming up to five subjects placed there, and the remedy, re-deriving `resolution.csv` for the module's build. |
 | `variants.csv: chrom must be a contig of 'ARS-UCD2.0', got: '30'` | `variants.csv line 2 [chrom]: Value error, chrom must be a contig of 'ARS-UCD2.0', got: '30'` |
 | `chrom must be one of the known assembly contigs, got: '39'` | `chrom must be one of 1-22, X, Y, MT, got: '39'. A non-human module may also use the contigs of its genome_build.` The prefix and primary assembly advice follows. |
 | `module_spec.yaml: missing species. Add 'species: 9606' or the NCBI taxon id for your organism.` on GRCh37 | `module_spec.yaml: missing species. Add 'species: 9606' or the NCBI taxon id for your organism. If the module was closed, run 'close' again after the edit. A module published before 0.14 needs no edit because it already reads as human.` Known non-human builds use their own taxon id and end after `run 'close' again after the edit.` |
@@ -483,7 +483,10 @@ three published phrases keep working and carry `unresolved_positions`, `genome_b
 `catalog_terms_missing`. A host validating the keys reads `VALID_ERROR_CODES` from the format it pins,
 plus `VALID_WARNING_CODES` for a warning `strict` raised to an error. A contig some build names and the
 module's build lacks is `contig_not_in_build` whether the author wrote it or `resolution.csv` filled it;
-a contig no build names, or a scaffold both builds carry, stays `row_rejected`.
+an authored contig no build names, or a scaffold both builds carry, stays `row_rejected`. Filled, a
+contig no build names (a GRCh38 alt or patch locus in a `resolution.csv` written before 0.8.1) is not
+refused, as under 0.13.1; this check adds and drops no rows (the two dogfood modules affected compile
+to 0.13.1's `artifact.digest`).
 
 ## Per-consumer check / change lists
 
@@ -537,3 +540,11 @@ is reported for these rows — run `enrich` with the witness lanes before compil
 **The verdict covers the whole locus (RM674).** At rs746071566 both witnesses above
 hold the deletion and its mirror. Neither holds the second ALT at the insertion locus,
 so that locus is `unplaced` and the drafter accepts the deletion.
+
+**A `diplotype_ambiguities` group can list pairs that differ only in `conclusion` (0.14 review C2).**
+Two pairs count as disagreeing when their rows differ in `conclusion`, `phenotype`, `direction` or
+`clin_sig`, and a CPIC draft writes the pair's own name into `conclusion` (`CYP2C19 *1/*2: Intermediate
+Metabolizer`). So a group of any kind (`phase`, `identical`, `open`) can join pairs whose `phenotype`,
+`direction` and `clin_sig` agree. Until
+this is fixed in 0.15, a consumer compares `phenotype`, `direction` and `clin_sig` across a group's pairs
+before withholding a call on it. The fault only withholds too often: it never produces a wrong call.

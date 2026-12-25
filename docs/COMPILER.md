@@ -2316,7 +2316,9 @@ The message explains accepted prefixes and excluded sequences. A contig outside 
 assembly also prompts the author to check `genome_build`. A known animal assembly gives
 its name, for example `chrom must be a contig of 'ARS-UCD2.0', got: '30'`. Other tables
 use the same contig spellings and keep their existing acceptance rules. A coordinate supplied
-by resolution has no authored `chrom` cell, so its refusal names the stored contig.
+by resolution has no authored `chrom` cell, so its refusal names the stored contig, then
+`The contig was filled by resolution.csv (e.g. rs…)` with up to five of the subjects placed there
+and the remedy, re-deriving `resolution.csv` for the module's build.
 
 `compiler.load.surplus_cells(raw_row)` returns the nonblank cells past the CSV header
 in input order. When it finds any, the loader reports a shifted or extra column.
@@ -3090,7 +3092,12 @@ published artifact meets one.
   names that the module's build lacks is `contig_not_in_build`, authored or filled, so a consumer looking
   for a wrong build finds both; that includes a scaffold only another build names (`GL000209.1` in a
   GRCh38 module), which the row model refuses as a scaffold. A contig no build names, or a scaffold both
-  builds carry, stays `row_rejected`.
+  builds carry, stays `row_rejected` when authored. **Filled, such a contig is not refused at all** (the
+  0.14 review's C1): the fill runs on GRCh38 only, the names no build lists there are GRCh38's own alt
+  and patch loci, which a `resolution.csv` written by live REST before RM400 (0.8.1) still carries beside
+  the primary locus, and 0.13.1 did not refuse them either: the expansion copies the variant onto the
+  alt locus, as it did there. `enrich --rederive` leaves such loci out. The loader and the post-resolution check
+  ask one predicate, `variant_checks.another_build_names_contig`.
 - **Plain strings are accepted and withheld on.** `CompilationResult(errors=["..."])` has been legal since
   0.6; it gives an empty `errors_summary`. A channel holding some coded and some plain errors raises,
   because no emission site here builds a plain one. A message reformatted after it was built goes
@@ -3132,7 +3139,7 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `variant_position_inconsistent` | one variant key at two positions | Give the variant key one position across its rows. | `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
 | `variant_ref_inconsistent` | one variant key with two reference alleles | Give the position one reference allele across its rows. | `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
 | `conclusion_wording_conflict` | two wordings of one claim in one register | State one wording of the claim in that register. | `variant_checks.py:_cross_validate_variants`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
-| `contig_not_in_build` | a contig the module's build lacks and another build names, authored or filled by `resolution.csv` | Correct `chrom` or `genome_build`, or re-run `just-dna-enricher enrich` for the module's build when `resolution.csv` filled the contig. A scaffold in `variants.csv` is cleared by `chrom` only: the row model refuses every scaffold, so declaring the build that names it moves the refusal to `row_rejected`. | `load.py:load_csv_rows` (a scaffold only another build names), `validate.py:_authored_contig_errors`, `variant_checks.py:_check_variant_contigs`, `variant_checks.py:_check_build_coordinates`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
+| `contig_not_in_build` | a contig the module's build lacks and another build names, authored or filled by `resolution.csv` (a filled contig no build names, a GRCh38 alt or patch locus, is not refused) | Correct `chrom` or `genome_build`, or re-run `just-dna-enricher enrich` for the module's build when `resolution.csv` filled the contig. A scaffold in `variants.csv` is cleared by `chrom` only: the row model refuses every scaffold, so declaring the build that names it moves the refusal to `row_rejected`. | `load.py:load_csv_rows` (a scaffold only another build names), `validate.py:_authored_contig_errors`, `variant_checks.py:_check_variant_contigs`, `variant_checks.py:_check_build_coordinates`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
 | `coordinate_beyond_contig` | a position past the end of its contig on the build | Correct the position (often an un-lifted coordinate from another build), or declare the build the rows are on. | `variant_checks.py:_check_build_coordinates`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
 | `table_emptied_by_drop` | dropping unusable symbolic alleles would leave a table with no rows | Give the symbolic alleles their lengths, or remove the table. | `allele_checks.py:_emptied_table_errors` |
 | `rsid_withdrawn` | dbSNP withdrew the rsID and nothing places it; fatal in both modes | Remove the row, or re-key it onto a coordinate. | `resolution.py:withdrawn_key_refusals`, `validate.py:_validate_spec` (`resolution: …`), `resolution_step.py:resolve_variants` (`resolution: …`) |

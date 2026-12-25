@@ -9,7 +9,7 @@ from just_dna_format.base import ConclusionRegisters, derive_variant_key
 from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.keys import RowKey, row_key
 from just_dna_format.spec import VariantRow
-from just_dna_format.spelling import ASSEMBLIES
+from just_dna_format.spelling import ASSEMBLIES, ASSEMBLY_CONTIGS, fold_chrom
 from just_dna_format.vrs import (
     builds_containing_position,
     contig_length,
@@ -263,14 +263,67 @@ def restamp_for_build(
     ]
 
 
+def another_build_names_contig(chrom: str, genome_build: str) -> bool:
+    """Whether a contig `genome_build` refused is one some other build names, which is a wrong build
+    (`contig_not_in_build`) rather than a name no build carries (RM378, the pm's read; 0.14 review C1).
+
+    The one predicate the loader (`load._names_another_builds_contig`) and the post-resolution check
+    (`_check_variant_contigs`) share, so an authored contig and a filled one are judged alike. A
+    member of the assemblies' contig tables (a dog `32` in a GRCh38 module) is named by the build
+    listing it. Any other name counts only when `vrs.sole_build_naming_contig` places it on exactly
+    one other build (`GL000209.1`, GRCh37's); that function withholds on a patch or alt locus
+    (`HSCHR17_1_CTG5`), a scaffold both builds carry and an unversioned accession. Asked only of a
+    contig the build has already refused.
+    """
+    if fold_chrom(chrom) in ASSEMBLY_CONTIGS:
+        return True
+    elsewhere = sole_build_naming_contig(chrom)
+    return elsewhere is not None and elsewhere != genome_build
+
+
 def _check_variant_contigs(variants: list[VariantRow], genome_build: str) -> list[str]:
-    """Only variants.csv has a closed chromosome vocabulary. Unknown builds keep the human limit."""
+    """The contigs the module's build lacks and another build names, over rows whose `chrom` is final.
+
+    Only variants.csv has a closed chromosome vocabulary; unknown builds keep the human limit. Every
+    authored contig here already passed the row model, which refuses a name no build carries
+    (`row_rejected`), so what this adds is the filled half: a contig `resolution.csv` put on a row.
+
+    **A filled contig no build names is not refused here** (0.14 review C1, the pm's ruling). The fill
+    runs on GRCh38 only, and the names it can carry that no build lists are GRCh38's own alt and
+    patch loci, which a `resolution.csv` written by live REST before RM400 (0.8.1) still holds beside
+    the variant's primary locus. 0.13.1 compiled such a module, the one-to-many expansion copying the
+    variant onto the alt locus, and a refusal here would fail it and its own artifact's round trip
+    with a wrong-build code for a row on the right build. RM400's rule (leave such loci out) is the
+    enricher's, applied by `enrich --rederive`.
+
+    A refused contig a fill placed names `resolution.csv` and the subjects it placed there, since
+    `variants.csv` holds no cell to correct.
+    """
+    rows_on: dict[str, list[VariantRow]] = {}
+    for row in variants:
+        if row.chrom is not None:
+            rows_on.setdefault(row.chrom, []).append(row)
     errors: list[str] = []
-    for chrom in sorted({v.chrom for v in variants if v.chrom is not None}):
+    for chrom in sorted(rows_on):
         try:
             VariantRow.validate_chrom(chrom, genome_build=genome_build)
         except ValueError as exc:
-            errors.append(CodedError("contig_not_in_build", f"variants.csv: {exc}"))
+            if not another_build_names_contig(chrom, genome_build):
+                continue
+            placed = sorted(
+                {
+                    row.rsid or row.variant_key or ""
+                    for row in rows_on[chrom]
+                    if "chrom" not in (row.authored_ident or ())
+                }
+            )
+            by_fill = (
+                f". The contig was filled by resolution.csv ({_examples(placed, 5, separator=', ')}): "
+                f"re-derive it for {genome_build} (`just-dna-enricher enrich`)"
+                if placed
+                else ""
+            )
+            errors.append(CodedError("contig_not_in_build", f"variants.csv: {exc}{by_fill}"))
     return errors
 
 
