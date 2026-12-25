@@ -12792,6 +12792,11 @@ from the file, exporting nothing, as `env_value` already does for credentials (R
    it is published with 0.15"; the pm asked the lead to rebuild `mitomap` and `mitomap_miss` once RM285 was in, as one
    upload. Whether it is published by the cut is the lead's: asked, and relayed.
 
+**Update, 2026-12-25: the lead's answers to 1 and 6** (655120639, relayed): the 0.15.0 record declares only an axis the
+cut's sweep measures moved, as kind `correction`; RM708/RM717 would require the `diplotype_ambiguities` manifest path,
+RM707 `None` (no manifest path, so it reaches any module); an item moving no axis gets a CHANGELOG correction line.
+The refreshed `mitomap` snapshot is published at the cut, rebuilt with enricher 0.15.0.
+
 <!-- triaged: filed RM727, RM728 · sha eb47e38a7743 -->
 
 wait: @**just-dna-compiler/correspondence** the registry's six questions on the 0.15 preview at 11806eca (our pm's sizing, registry ROADMAP "0.45: adopting upstream 0.15", d29ac99). Answers can come at the cut; none blocks today.

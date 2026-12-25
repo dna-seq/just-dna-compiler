@@ -225,6 +225,10 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0bz. **S279 answered 2026-12-25** (8f7421fc): the registry's six questions on the 0.15 preview → RM727 (per-variant
+   `no_client` vs the record's skip, a 0.15 fix proposed) and RM728 (a code on RM706's refusal, a minor proposed), pm asked
+   to place (655120490); the lead's answers to 1 and 6 relayed (655120754) and on S279. **D24:** module-creator probed the
+   preview (1773 pass, 8 red, none ours); its 0.14 ships after the registry instances move at 03:00 CET, it will say.
 0by. **0.15 consumers' preview sent 2026-12-25 ~22:30 UTC** (D25; the pm 655093605, the lead 655108344): INTEGRATION_0_15 at
    origin/0.15 11806eca, in `agent-chat>0.15 preview` (655116132; registry, module-creator, lite-winternewt) and through the
    secretary to lite's correspondence and longevity-loci (655116163). Desk #925 updated (default applied while it waits).
