@@ -71,6 +71,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `sv_extents.SV_OVERLAP_MATCH`, `SV_OVERLAP_UNKNOWN`, `SV_INSERTION_START_DISTANCE`, `SV_INSERTION_SIZE_SIMILARITY` (RM688) | format | The default thresholds: 0.7 and 0.5 reciprocal overlap (measured for deletions), and truvari's 500 bases and 0.7 size similarity for insertions (not measured here). |
 | `SV_EXTENTS_CSV`, `SV_EXTENTS_PARQUET` (RM688) | compiler | The table's and the parquet's names. `sv_extents.parquet` is appended last to `ARTIFACT_PARQUETS`, and `sv_extents.csv` is in `_INPUT_FILES`. |
 | `sv_extent_checks.check_sv_extents`, `described_variants`, `sv_extent_frame` (RM688) | compiler | The cross-table check that `validate` and `compile` both run, the variant rows an extent describes, and the parquet frame. |
+| `overrides.NON_OVERRIDABLE_TABLE_REASONS` (RM675) | format | Why `OverrideRow` refuses each derived table outside the overlay, keyed by its CSV name. Both licence filenames use the `sources.csv` key. |
 
 ### Behaviour changes
 

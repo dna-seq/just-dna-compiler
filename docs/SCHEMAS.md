@@ -2266,8 +2266,11 @@ archive gave. Its parent record — `clin_sig_concordance.csv`, the row that *as
 `gwas_summary_stats.csv` records the study's published results. An update by study and variant could
 give opposite allele pairs the same signed effect.
 
-The registry is `overrides.OVERRIDABLE_TABLES`, and a test asserts it equals every derived sidecar
-minus those exclusions; `test_counted_prose.py` compares the table above to it as a set (RM392).
+Since 0.15, `overrides.NON_OVERRIDABLE_TABLE_REASONS` maps each excluded table's key to the reason
+`OverrideRow` gives when an author names it (RM675). Both licence filenames use the `sources.csv`
+key. An unknown name still gets the list of allowed tables. A test checks that each derived CSV
+appears in exactly one of this map and `overrides.OVERRIDABLE_TABLES`.
+`test_counted_prose.py` compares the table above to `OVERRIDABLE_TABLES` as a set (RM392).
 **Derive the set from that registry, never from this table**: the table read seven for a release
 after the eighth landed, and read nine over twelve until RM392.
 
