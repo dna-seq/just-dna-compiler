@@ -33,7 +33,9 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   text, S1 (a) warning (no new code), F2 in, repo `just-dna-seq/gwas_catalog`**; building in `build/014-s1warn`,
   `014-f2`, `014-f1repo`; the 0.15 items filing in `build/file-review` (off main, merge into main). Then merge all,
   flaky batch, full run 5 on the final code (run 4 proves the pre-fix tip), the GWAS upload under the new name, cut.
-  Waiting: the compiler report. RM688: the pm overruled reading (2) (one
+  Compiler report landed (654912982): C1 a B2 on real dogfood (a filled GRCh38 alt contig now refused; the narrow
+  repair is building speculatively in `build/014-c1contig`, the pm's ruling owed), C2/C3 0.15 (C2 asked: before the cut?).
+  Done and waiting for run 4 to end: `build/014-f1repo` 9f6de6a4, `build/014-f2` 1240d5eb. Formula step 07 fixed ae67693e. RM688: the pm overruled reading (2) (one
   stated range widens only its own part); an agent is changing it on build/014-rm688.
 - Residual to file: duckdb connections stay uncapped by the test thread cap (duckdb reads no variable).
 - **Full run 3 (b72dd555): 1 failed, 14,464 passed** — SCHEMAS' vocabulary roster lacked VALID_ERROR_CODES' count;
