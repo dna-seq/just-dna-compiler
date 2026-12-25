@@ -3527,6 +3527,21 @@ Live publication was not read (the build ran offline).
 with a card naming both terms by table. A refresh of a published lane is covered by D41 on the pm's written sign-off
 (lane, release label, a dry run's file count, the reason).
 
+## RM725 — the ClinPGx direct genotype check leaves a documented single multi-base allele unmatched, since RM712 refuses to split an unseparated call longer than two bases
+
+**Severity** low · **Status** open — **a patch, proposed** (RM712's residual, found by its Codex build and checked by the lead, 2026-12-25, on build/0142-rm712 off `main`) · **Owner** enricher (`clinpgx._normalize_genotype`, `enrich_clinpgx`) · *related* RM712, RM703, `@clinpgx-per-genotype`, `@anything-keyed-is-normalized`
+
+**What happens.** RM712 stopped comparing sorted characters: ClinPGx's unseparated genotype is split into two
+single bases only when it is at most two nucleotides long, and a longer unseparated call is left unread, since
+nothing in the pass can tell `CTT` (one allele) from `C`+`TT`. Three MT-RNR1 records in the provisioned ClinPGx
+snapshot (`rs1556422499` among them) spell `CCCCCCC` as one haploid allele, and their annotation text says so. Before
+RM712 they matched an authored `CCCCCCC` by sorted characters (by accident); since RM712 they are unmatched, so the
+direct check withholds where it once agreed.
+
+**What a fix would do.** Read a single unseparated allele as haploid where the contig is haploid (`MT`, or `Y`/`X`
+outside the PARs for a male call the row names), and keep refusing a split anywhere a diploid call is possible. The
+contig comes from the row's resolved locus, which the pass would need to carry.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
