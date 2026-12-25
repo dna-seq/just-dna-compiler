@@ -3442,6 +3442,14 @@ reconcile, such as a different event decomposition, or a real absence).
 an absence from ClinVar or a spelling left-alignment does not reconcile; pin the new phrase in
 `enricher/tests/emitted_texts.py`. `ROADMAP_HISTORY.md`'s RM171 entry keeps its sentence: it was true when written.
 
+**Built (2026-12-25, on the `main` branch).** The `mitomap miss` warning now says both sides
+are left-aligned against rCRS and leaves open an absence from the ClinVar snapshot or a spelling
+that left-alignment cannot reconcile. A CLI test pins the wording and checks both counts against
+the output parquet. The join, the draft command and RM171's historical account are unchanged.
+
+**Residuals** none: the lead qualified `mitomap_draft`'s note for a lane built by 0.7.3 or later in the landing (an
+event join rules out a spelling left-alignment reconciles, not every one), with a test that failed first.
+
 ## RM721 — CPIC is recorded as CC BY-SA with no sale, while CPIC states CC0 for its content, so its recommendations are refused commercially
 
 **Severity** medium · **Status** open — **a minor, placed in 0.15** (the pm, 2026-12-25; which tables open waits on the maintainer's desk answer, everything else builds now) · **Owner** enricher (`licensing.CPIC_TERMS`, `cpic.py`, the `cpic` cache lane) · **Motivating case** RM282's terms-first survey, [PGX_SOURCE_TERMS](probes/PGX_SOURCE_TERMS.md) · *related* RM282, RM166, RM286, `@pgx-research-only`, `@gate-is-data-driven`, `@a-hosts-terms-are-not-its-contents-terms`
