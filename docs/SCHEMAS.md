@@ -328,7 +328,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
   | `VALID_WARNING_CODES` | 115 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
-  | `VALID_ERROR_CODES` | 66 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
+  | `VALID_ERROR_CODES` | 67 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -2266,8 +2266,11 @@ archive gave. Its parent record — `clin_sig_concordance.csv`, the row that *as
 `gwas_summary_stats.csv` records the study's published results. An update by study and variant could
 give opposite allele pairs the same signed effect.
 
-The registry is `overrides.OVERRIDABLE_TABLES`, and a test asserts it equals every derived sidecar
-minus those exclusions; `test_counted_prose.py` compares the table above to it as a set (RM392).
+Since 0.15, `overrides.NON_OVERRIDABLE_TABLE_REASONS` maps each excluded table's key to the reason
+`OverrideRow` gives when an author names it (RM675). Both licence filenames use the `sources.csv`
+key. An unknown name still gets the list of allowed tables. A test checks that each derived CSV
+appears in exactly one of this map and `overrides.OVERRIDABLE_TABLES`.
+`test_counted_prose.py` compares the table above to `OVERRIDABLE_TABLES` as a set (RM392).
 **Derive the set from that registry, never from this table**: the table read seven for a release
 after the eighth landed, and read nine over twelve until RM392.
 

@@ -2223,6 +2223,14 @@ one is a fix (`@specific-rejection`). The class predates RM609.
 registry is disjoint from `OVERRIDABLE_TABLES` and that every derived table is in exactly one of the two, so the next
 derived table forces the decision. The comments beside `OVERRIDABLE_TABLES` move into the registry's reasons.
 
+**Built (2026-12-25, on the `0.15` branch).** `OverrideRow` now gives the reason from
+`overrides.NON_OVERRIDABLE_TABLE_REASONS` for every excluded derived table, including
+`catalog_score_terms.csv` and `sources.csv` (also spelled `licensing.csv`). The compiler tests check
+that every derived CSV has exactly one overlay decision and that both validation and compilation
+show the reason. No table gained an override, and unknown names keep the existing refusal.
+
+**Residuals** none (the `VALID_ERROR_CODES` count the build found stale was corrected on 0.15 in b1636590).
+
 ## RM680 — a consumer scoring a bound model must replay its overrides by hand: the effective terms are built only by the compiler's private `_effective_terms`
 
 **Severity** low · **Status** open — **a minor, decided: 0.15, candidate 1** (sized by the pm 2026-12-24: decided work with a new public name; just-prs has a replay of its own gated on the signature, so nothing waits and 0.14's cut is not held; S265, just-prs's lead, 2026-12-24, at v0.13.1) · **Owner** format (a public replay), compiler (`catalog_scores` calls it) · *related* `@dont-discard-computed`, `@fieldnames-from-model`, RM542
@@ -2691,6 +2699,13 @@ local stream part-way and holds four answers: a 206 at the right byte resumes wi
 another byte restarts, a 200 restarts, and a changed `ETag` restarts.
 
 **Meanwhile.** The registry fetched the inputs with a resuming client and built with `--source`.
+
+**Built (2026-12-25, on the `0.15` branch).** All bulk builders using `net.stream_to_file` can resume
+a cut transfer with `Range` and `If-Range`. A matching 206 extends the staged file and SHA-256. A full
+response or a rejected range starts the file and hash over. The GWAS Catalog error names
+`--source <release folder>`. No inputs are cached across failed builds and the attempt floor is unchanged.
+
+**Residuals** none.
 
 ## RM691 — the GWAS summary-statistics pass records why a study went unread as a sentence, against RM361, and nothing bounds a run in time
 
@@ -3204,6 +3219,14 @@ Candidates (either moves only derived warning counts and `diplotype_ambiguities`
 2. Mask the pair's own names out of the conclusion before comparing.
 
 **Decided (the pm, 2026-12-25):** candidate 1. A corrected derivation, and it ends 0.14's known issue.
+
+**Built (2026-12-25, on the `0.15` branch).** All three kinds compare `phenotype`, `direction`
+and `clin_sig` within shared contexts, falling back to `conclusion` where no phenotype is stated.
+An `identical` subgroup is checked independently of the wider `phase` group. Validate and compile
+use the same result for warnings, and compile publishes the corrected groups. No pair names are
+masked and no authored cells, parquet columns or public names changed.
+
+**Residuals** none.
 
 ## RM709 — a `phase` rule in `meta.csv` skips the `min_count` reachability check, so a phased rule that can never hold passes silently, `strict` included
 

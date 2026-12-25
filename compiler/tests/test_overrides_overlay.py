@@ -23,7 +23,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 from just_dna_compiler.compiler import (
-    _FACT_TABLES,
+    _DERIVED_FILES,
     ARTIFACT_PARQUETS,
     compile_module,
     content_signature,
@@ -31,7 +31,9 @@ from just_dna_compiler.compiler import (
     validate_spec,
 )
 from just_dna_compiler.compiler.tables import AUTHORED_NON_KIND_TABLES
+from just_dna_format import overrides
 from just_dna_format.integrity import artifact_digest
+from just_dna_format.layout import sidecar_spellings
 from just_dna_format.manifest import FileEntry
 from just_dna_format.overrides import OVERRIDABLE_TABLES
 
@@ -306,12 +308,16 @@ def test_an_inserted_row_lands_at_the_end_of_its_subjects_group(tmp_path: Path) 
 # ── the registries and the promise to already-published modules ─────────────────────────────────
 
 
-def test_the_covered_set_is_every_derived_sidecar_except_the_named_exclusions() -> None:
+# The derived files also carry the verification document, which is not a table.
+_DERIVED_TABLES = {name for name in _DERIVED_FILES if name.endswith(".csv")}
+
+
+def test_every_derived_table_has_exactly_one_overlay_decision() -> None:
     """An **equality over a walked set**, never a floor (`@registry-completeness`).
 
-    Derived from the compiler's own table tuples, so a new derived sidecar landing without an entry
-    in `OVERRIDABLE_TABLES` fails here rather than shipping as a table nobody can correct. Each
-    exclusion is stated as a name because each is a decision rather than an oversight:
+    Walk the compiler's own derived files so a new sidecar landing without either an overlay
+    target or a reason for exclusion fails here rather than shipping as a table nobody can
+    correct. Each exclusion is a decision rather than an oversight:
 
     * `sources.csv` / `licensing.csv` has its own merge path and is the one derived table a human is
       told to hand-write.
@@ -327,14 +333,35 @@ def test_the_covered_set_is_every_derived_sidecar_except_the_named_exclusions() 
     * `catalog_score_terms.csv` has exactly one override mechanism, the bound model's authored
       rows in `model_terms.csv`.
     """
-    derived = {"resolution.csv"} | {csv_name for csv_name, _, _ in _FACT_TABLES}
-    assert set(OVERRIDABLE_TABLES) == derived - {
-        "sources.csv",
-        "clin_sig_authority_calls.csv",
-        "catalog_score_terms.csv",  # model_terms.csv alone overrides the Catalog base
-        "ld_pairs.csv",
-        "gwas_summary_stats.csv",
-    }
+    excluded = overrides.NON_OVERRIDABLE_TABLE_REASONS
+    assert OVERRIDABLE_TABLES.keys().isdisjoint(excluded)
+    assert OVERRIDABLE_TABLES.keys() | excluded.keys() == _DERIVED_TABLES
+    assert all(reason.strip() for reason in excluded.values())
+
+
+@pytest.mark.parametrize(
+    ("table", "spelling"),
+    [
+        (table, spelling)
+        for table in sorted(_DERIVED_TABLES - OVERRIDABLE_TABLES.keys())
+        for spelling in sidecar_spellings(table)
+    ],
+)
+def test_excluded_table_refusal_explains_the_decision(tmp_path: Path, table: str, spelling: str) -> None:
+    spec = _example(tmp_path)
+    subject = _read(spec / "clin_sig_authority_calls.csv")[0]["variant_key"]
+    _write_overlay(spec, [[spelling, subject, "", "", "suppress", "", *_why("disputed record")]])
+    for errors in (validate_spec(spec).errors, compile_module(spec, tmp_path / "art").errors):
+        [message] = [error for error in errors if spelling in error]
+        assert "table must be one of" not in message
+        assert overrides.NON_OVERRIDABLE_TABLE_REASONS[table] in message
+
+
+def test_a_misspelled_table_still_gets_the_allowed_names(tmp_path: Path) -> None:
+    spec = _example(tmp_path)
+    subject = _read(spec / "clin_sig_authority_calls.csv")[0]["variant_key"]
+    _write_overlay(spec, [["clin_sig_authority_call.csv", subject, "", "", "suppress", "", *_why("typo")]])
+    assert any(f"table must be one of {sorted(OVERRIDABLE_TABLES)}" in e for e in validate_spec(spec).errors)
 
 
 def test_the_overlay_parquet_is_registered_last_and_it_is_absence_that_protects_the_digest() -> None:

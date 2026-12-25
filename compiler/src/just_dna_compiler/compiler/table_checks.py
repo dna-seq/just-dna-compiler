@@ -502,27 +502,38 @@ def _pairs_fit(
     return all((a & c and b & d) or (a & d and b & c) for (a, b), (c, d) in zip(first, second, strict=True))
 
 
+_DIPLOTYPE_CONTEXT = tuple(
+    name for name in DiplotypeRow._KEY_FIELDS if name not in ("gene", *DiplotypeRow.HAPLOTYPE_NAME_COLUMNS)
+)
+
+
 def _rows_disagree(rows: Sequence[DiplotypeRow]) -> bool:
-    """Two different pairs stating the same thing are harmless; only a disagreement is a finding."""
-    return len({(row.conclusion, row.phenotype, row.direction, row.clin_sig) for row in rows}) > 1
+    """Two different pairs stating the same thing are harmless; only a disagreement is a finding.
+
+    Compare pairs within the rest of the row key (trait, drug, clinical context). One pair's rows
+    for two drugs differ by design, and comparing them would list every pair a draft carries.
+    """
+    claims: dict[RowKey, dict[RowKey, set[RowKey]]] = defaultdict(lambda: defaultdict(set))
+    for row in rows:
+        context = row_key(row, _DIPLOTYPE_CONTEXT)
+        pair = row_key(row, DiplotypeRow.HAPLOTYPE_NAME_COLUMNS)
+        # CPIC includes the pair's own name in the conclusion. Keep the phenotype slot even on
+        # fallback so a free-text conclusion cannot pass for a stated phenotype (RM708).
+        fields: tuple[str, ...] = ("phenotype", "direction", "clin_sig")
+        if row.phenotype is None:
+            fields = (*fields, "conclusion")
+        claims[context][pair].add(row_key(row, fields))
+    for by_pair in claims.values():
+        values = iter(by_pair.values())
+        first = next(values)
+        if any(other != first for other in values):
+            return True
+    return False
 
 
 def _pairs_disagree(first: Sequence[DiplotypeRow], second: Sequence[DiplotypeRow]) -> bool:
-    """Whether two pairs state different claims for some context both carry (RM266's `open` kind).
-
-    Keyed by the rest of the row key (`trait_efo_id`, `drug`, `clinical_context`): one pair's rows for
-    two drugs differ by design, and comparing them would list every pair a draft carries.
-    """
-
-    def claims(rows: Sequence[DiplotypeRow]) -> dict[tuple[str | None, ...], set[tuple[str | None, ...]]]:
-        keyed: dict[tuple[str | None, ...], set[tuple[str | None, ...]]] = defaultdict(set)
-        for row in rows:
-            context = (row.trait_efo_id, row.drug, row.clinical_context)
-            keyed[context].add((row.conclusion, row.phenotype, row.direction, row.clin_sig))
-        return keyed
-
-    mine, theirs = claims(first), claims(second)
-    return any(mine[context] != theirs[context] for context in mine.keys() & theirs.keys())
+    """Whether two pairs state different claims for some context both carry (RM266's `open` kind)."""
+    return _rows_disagree([*first, *second])
 
 
 def _sorted_pair_groups(groups: list[list[tuple[str, str]]]) -> list[list[tuple[str, str]]]:
@@ -681,7 +692,10 @@ def _diplotype_ambiguities(
             by_definition.setdefault(key, []).append(pair)
 
         for identical in by_definition.values():
-            if len(identical) > 1:
+            # A third pair may disagree only by phase. The identical subset must disagree on its own.
+            if len(identical) > 1 and _rows_disagree(
+                [row for pair in identical for row in pair_rows[gene][pair]]
+            ):
                 if entry(gene).identical_rank is None:
                     entry(gene).identical_rank = sum(g.identical_rank is not None for g in found.values())
                 entry(gene).identical.append(identical)

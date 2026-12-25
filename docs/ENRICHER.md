@@ -2820,8 +2820,8 @@ published, build if not.
 **Every bulk download goes through one body, and a failed one is a failed lane (RM187).** Each
 builder streams its source's file through `net.stream_to_file`, which is atomic (`.part`, renamed only
 on success), retries a **transport** failure — a connection cut mid-body, the failure that produced
-this item — and translates everything else into the lane's own error type. A status error is not
-retried, because a 404 from a mistyped release tag is the same 404 four times over. A 410 is the lane's
+this item — and translates HTTP failures into the lane's own error type. A status error on a plain GET
+is final, because a 404 from a mistyped release tag is the same 404 four times over. A 410 is the lane's
 own `*Retired`, which every caller passes as `retired=` (required, so no lane can leave it out; RM361's
 audit round 2): the source moved the file, and the message says so and to upgrade, quoting the body.
 Every bulk download has a **timeout of 120 s** unless its caller names its own (RM421; not a setting). It
@@ -2834,8 +2834,18 @@ That last part is what a caller notices. Before RM187 four of the eleven downloa
 own exception, and each lane adapter catches its own builder's type — so a truncated download was a
 traceback rather than a `built=False`, and it escaped `rebuild_lane` too, aborting every lane after it.
 **If you catch `httpx.HTTPError` around one of these builders, catch the lane's error instead**; the
-`httpx` exception is kept as `__cause__`. A retry re-fetches from byte zero: there is no resume, so a
-190 MB download that dies at 180 MB costs the full 190 MB again.
+`httpx` exception is kept as `__cause__`.
+
+**A broken download can resume within the same call (RM690).** After writing N bytes, the next attempt
+asks for `Range: bytes=N-` with the first response's strong `ETag` in `If-Range`, falling back to
+`Last-Modified`. Without either validator, or if the server applied a content coding despite
+`Accept-Encoding: identity`, the retry starts at zero. Decoded bytes need not have the same offsets
+as the bytes on the server.
+
+Only a 206 whose `Content-Range` runs from N to the end and agrees with the known size and validators
+continues the same file and SHA-256. A 200 replaces the partial body and starts a fresh hash. An unusable
+2xx response to a range request or a 416 (range unsatisfiable) gets one plain GET in that attempt.
+Other HTTP errors still reach the caller immediately. Giving up removes the partial file, so a later build starts from scratch.
 
 **Two refusals a payload-less directory earns (2026-09-09).** `resolve()` answering `None` means the
 lane's directory holds no *payload*, not that it is absent. A directory that exists with none — a
@@ -9244,7 +9254,8 @@ other way refuses the build rather than falling back to an older release. `--rel
 `--source` takes a local `…/YYYY/MM/DD/` folder holding the three files at their published paths
 (`cache rebuild --source gwas_catalog=…`, which takes a file, names that folder's
 `gwas-catalog-ancestry.tsv`). Each
-download goes through `gwas_catalog_build.download_gwas_catalog_file` (`.part`, retried on transport).
+download goes through `gwas_catalog_build.download_gwas_catalog_file` and can resume within that call.
+If it fails, the error names `--source <release folder>` for a local copy of the release.
 `GwasCatalogBuildError` is every failure to find, fetch or read a release, its subclass
 `GwasCatalogRetired` a 410. `release.json` records `source_release`, `dataset`
 (`gwas_catalog_<date>`), each input's URL (downloads only) and digest, `row_counts` per payload file,
