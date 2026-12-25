@@ -64,6 +64,10 @@ The table is checked against the closed vocabularies of 0.13.0 (the `v0.13.0` ta
 | `chromosome` (VariantRow.chrom, RM666) | `E3` |
 | `chromosome` (VariantRow.chrom, RM666) | `F1` |
 | `chromosome` (VariantRow.chrom, RM666) | `F2` |
+| `VALID_QUOTE_SOURCE` (field binding `quote_source`, RM496) | `supplement` |
+| `VALID_DIPLOTYPE_AMBIGUITY_KINDS` (field binding `diplotype_ambiguity_kind`, RM266) | `phase` |
+| `VALID_DIPLOTYPE_AMBIGUITY_KINDS` (field binding `diplotype_ambiguity_kind`, RM266) | `identical` |
+| `VALID_DIPLOTYPE_AMBIGUITY_KINDS` (field binding `diplotype_ambiguity_kind`, RM266) | `open` |
 
 | RM652 and RM666 surface | What a 0.13 reader does |
 | --- | --- |
@@ -82,11 +86,6 @@ leaves the taxon unknown. Withhold a species-specific match in that case.
 | `Compilation.diplotype_ambiguities` (RM266) | Present on every compile with `diplotypes.csv`, empty when nothing was found. A strict reader forbidding extra fields rejects it. The 0.13 format's `Compilation` ignores it and loses the groups on rewrite. The phase warnings do not change until RM669's open positions are loaded. |
 | `Compilation.diplotype_pairs` (RM594) | A strict reader forbidding extra fields rejects it. The 0.13 format's `Compilation` ignores it and loses the counts on rewrite. Upgrade before relying on coverage. |
 | `VerificationRecord.missing_ref_count` (RM592) | The 0.13 record forbids extra fields and rejects the new key in verification documents and manifests. Upgrade format before enriching. |
-
-| `VALID_QUOTE_SOURCE` (field binding `quote_source`, RM496) | `supplement` |
-| `VALID_DIPLOTYPE_AMBIGUITY_KINDS` (field binding `diplotype_ambiguity_kind`, RM266) | `phase` |
-| `VALID_DIPLOTYPE_AMBIGUITY_KINDS` (field binding `diplotype_ambiguity_kind`, RM266) | `identical` |
-| `VALID_DIPLOTYPE_AMBIGUITY_KINDS` (field binding `diplotype_ambiguity_kind`, RM266) | `open` |
 
 `VALID_ERROR_CODES` (RM378) is a new closed set left out of this table, by the pm's ruling (2026-12-24): no
 manifest, spec or verification field binds it, since `errors_summary` is a compiler result field and a
