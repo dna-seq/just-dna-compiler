@@ -126,7 +126,7 @@ erase a dispute. Tests cover distinct verdicts for a missing and a literal `None
 a missing position beside zero, and withholding in either input order. The source cells, allele
 validation and table layouts are unchanged.
 
-**Residuals** none.
+**Residuals** none
 
 ## RM712 — the ClinPGx direct genotype match compares sorted characters, so two different multi-base calls match each other
 
@@ -185,8 +185,10 @@ are left-aligned against rCRS and leaves open an absence from the ClinVar snapsh
 that left-alignment cannot reconcile. A CLI test pins the wording and checks both counts against
 the output parquet. The join, the draft command and RM171's historical account are unchanged.
 
-**Residuals** none: the lead qualified `mitomap_draft`'s note for a lane built by 0.7.3 or later in the landing (an
-event join rules out a spelling left-alignment reconciles, not every one), with a test that failed first.
+In the landing the lead qualified `mitomap_draft`'s note for a lane built by 0.7.3 or later (an event join rules out a
+spelling left-alignment reconciles, not every one), with a test that failed first.
+
+**Residuals** none
 
 ## RM678 — a file in the spec directory that the format does not carry passes validate and compile with nothing said, and is missing from what the registry serves
 

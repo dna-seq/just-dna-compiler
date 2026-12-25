@@ -275,7 +275,7 @@ _RELEASES = tuple(
         (11, 0),
         (12, 3),
         (13, 1),
-        (14, 1),
+        (14, 2),
     )
     for patch in range(last_patch + 1)
 )
