@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM695: GWAS summary statistics distinguish insertions from mirrored deletions (a minor, for 0.15)
+
+`gwas-summary-stats` now matches an indel only when the study's other and effect alleles match
+REF and ALT respectively after trimming. A study reporting only the mirrored event gives
+`other_alleles` and contributes no row for that variant. Equal-length alleles still match in either
+order. A rerun keeps existing rows, so regenerate affected `gwas_summary_stats.csv` tables from
+the original studies and recompile to remove any mirrored matches made by 0.14.
+
 ## 2026-12-25 — RM707: stale GRCh38 placements no longer add weights on alt contigs (a minor, for 0.15)
 
 The compiler skips alt, patch and decoy loci in `resolution.csv` before filling positions or
