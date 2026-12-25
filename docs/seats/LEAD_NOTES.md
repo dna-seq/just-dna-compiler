@@ -8,6 +8,11 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 **State at 2026-12-25 ~10:45 UTC: 0.14.0 is PUBLISHED** (PyPI, all three packages, read back; tag v0.14.0 at the
 merge commit 55c22f85; GitHub release with the notes). The person's /batch for 0.14 is done. The push hold is lifted.
 
+**After-publish is poured** (release-runs store, root `jdcrel-mol-w1f`; bd 1.4.2, the builder migrated the store):
+01-04 closed; 06 (the GitHub release, already created) waits for 05's claim check, which the formula orders first and I
+did not (B51 finding for the builder); 05, 07-10 building on `build/after-014`; then 11 CI, 12 announce, 13.
+**Running:** `build/015-merge` (RM687 + RM688 into 0.15, INTEGRATION_0_15 started), `build/0141-rm678` (0.14.1).
+
 **Next, in order:**
 1. **After-publish** (RELEASE_CYCLE step 10): pour `.claude/molecules/after-publish.formula.toml` in the release-runs
    store (`bd -C ~/.local/state/just-dna-compiler/release-runs mol pour after-publish --var version=0.14.0 --var minor=0_14
@@ -89,7 +94,7 @@ PyPI's JSON; announce; merge main into the minor. 0.12.3 took about 1 h 40 from 
 ## Seats and tools
 
 - Seated 2026-11-03. The trust register (`docs/TRUST.md`) is the pm's to ask again after 1.0.
-- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.418 since 2026-12-25 ~11:15 UTC (carries rule 56 of 2026-12-25) (the pin in `.claude/settings.local.json`; vendored triage tools equal the kit's); after each move compare `.claude/`'s vendored triage tools with the
+- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.419 since 2026-12-25 ~11:45 UTC (the pin in `.claude/settings.local.json`; vendored triage tools equal the kit's); after each move compare `.claude/`'s vendored triage tools with the
   pinned kit's `classes/triage/` (`test_triage_tools.py` goes red on drift). Kit paths through `$BLUEPRINTS_KIT`, never a version.
 - A new script's mode: `git commit --only` drops a staged `--chmod=+x` (kit #1082), so commit it plainly after reading the staged list.
 - `.leak_words` is local only (git-excluded): refill it when the clone is re-made. claim.sh and land.sh refuse on it.
