@@ -110,7 +110,7 @@ from just_dna_enricher.enrich.releases import (
     witness_releases,
 )
 from just_dna_enricher.enrich.resolution_csv import _write_resolution_csv
-from just_dna_enricher.enrich.species_placement import place_species_rsids
+from just_dna_enricher.enrich.species_placement import _unresolved_species_keys, place_species_rsids
 from just_dna_enricher.enrich.subjects import (
     Subject,
     _authored_alt,
@@ -1069,15 +1069,9 @@ def _run_enrichment(
             if placed is not None:
                 return placed
         declined_subjects = _deduplicated(species_subjects)
-        unresolved_keys = [
-            subject.variant_key
-            for subject in declined_subjects
-            if (subject.chrom is None or subject.start is None)
-            and not any(
-                row.chrom is not None and row.start is not None
-                for row in existing.get(_subject_key(subject), ())
-            )
-        ]
+        unresolved_keys = _unresolved_species_keys(
+            declined_subjects, recorded_rows, genome_build=genome_build
+        )
         if mode == "strict" and unresolved_keys:
             raise EnrichmentError(
                 f"strict enrichment: {len(unresolved_keys)} variant(s) unresolved for this species. "

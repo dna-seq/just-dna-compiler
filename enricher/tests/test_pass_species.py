@@ -256,7 +256,10 @@ def test_enrich_cli_never_claims_a_write(tmp_path: Path, caplog: pytest.LogCaptu
 
 
 _AUTHORED = "chrom,start,ref,alts,genotype,state,conclusion,gene\n1,123,A,G,A/G,risk,x,IGF1\n"
-_RECORDED = "variant_key,rsid,chrom,start,ref,alts,source,status\nrs1,rs1,1,123,A,G,cache,resolved\n"
+_RECORDED = (
+    "variant_key,rsid,chrom,start,ref,alts,genome_build,source,status\n"
+    "rs1,rs1,1,123,A,G,CanFam3.1,cache,resolved\n"
+)
 
 
 @pytest.mark.parametrize("arm", ["declined-authored", "declined-empty", "declined-recorded", "human"])

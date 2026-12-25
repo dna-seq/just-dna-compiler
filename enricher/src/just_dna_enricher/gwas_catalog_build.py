@@ -190,6 +190,7 @@ def download_gwas_catalog_file(dest: Path, url: str) -> StreamedFile:
         error_cls=GwasCatalogBuildError,
         retired=GwasCatalogRetired,
         what=f"GWAS Catalog {PurePosixPath(url).name}",
+        remedy="Pass --source <release folder> with the local YYYY/MM/DD directory holding all three inputs.",
         timeout=300.0,
     )
 

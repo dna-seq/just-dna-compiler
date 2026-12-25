@@ -72,6 +72,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `sv_extents.SV_OVERLAP_MATCH`, `SV_OVERLAP_UNKNOWN`, `SV_INSERTION_START_DISTANCE`, `SV_INSERTION_SIZE_SIMILARITY` (RM688) | format | The default thresholds: 0.7 and 0.5 reciprocal overlap (measured for deletions), and truvari's 500 bases and 0.7 size similarity for insertions (not measured here). |
 | `SV_EXTENTS_CSV`, `SV_EXTENTS_PARQUET` (RM688) | compiler | The table's and the parquet's names. `sv_extents.parquet` is appended last to `ARTIFACT_PARQUETS`, and `sv_extents.csv` is in `_INPUT_FILES`. |
 | `sv_extent_checks.check_sv_extents`, `described_variants`, `sv_extent_frame` (RM688) | compiler | The cross-table check that `validate` and `compile` both run, the variant rows an extent describes, and the parquet frame. |
+| `overrides.NON_OVERRIDABLE_TABLE_REASONS` (RM675) | format | Why `OverrideRow` refuses each derived table outside the overlay, keyed by its CSV name. Both licence filenames use the `sources.csv` key. |
 
 ### Behaviour changes
 
@@ -82,7 +83,11 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 
 ### Corrected derivations
 
-None yet.
+- **`diplotype_ambiguities` and its warning counts (RM708).** Two diplotype pairs now disagree only when they state a
+  different `phenotype`, `direction` or `clin_sig` for a context both carry (trait, drug, clinical context); `conclusion`
+  is compared only where a row states no phenotype. 0.14 compared the conclusion text, which CPIC drafts write with the
+  pair's own name, so every pair read as disagreeing (0.14's known issue). A module compiled by 0.14 may list ambiguity
+  groups that a 0.15 compile drops; its `content_signature` does not move, and a recompile corrects the manifest.
 
 ## 2. Per-consumer check / change lists
 
