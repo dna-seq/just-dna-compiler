@@ -91,7 +91,7 @@ full map of `docs/` with a grep hint per file.
   what a second pass moves.
 - [`docs/INTEGRATION_0_14.md`](docs/INTEGRATION_0_14.md) — the surface delta a consumer upgrading from
   0.13 checks against, with the old-reader breaks, the species block and the known issues 0.14 ships
-  with; 0.14.0 was published on 2026-12-25. The earlier notes are archived: 0.12 → 0.13 is
+  with; 0.14.0 was published on 2026-12-25, and 0.14.1, its first patch, the same day. The earlier notes are archived: 0.12 → 0.13 is
   [`INTEGRATION_0_13.md`](docs/history/INTEGRATION_0_13.md), 0.11.0 → 0.12 is
   [`INTEGRATION_0_12.md`](docs/history/INTEGRATION_0_12.md), 0.10.0 → 0.11 is
   [`INTEGRATION_0_11.md`](docs/history/INTEGRATION_0_11.md), 0.9.0 → 0.10 is

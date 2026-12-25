@@ -43,7 +43,8 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-25 — `v0.14.1`: format, compiler, enricher 0.14.1 (a patch, on `main`)
 
-**Cut on 2026-12-25** on `cut/0.14.1` off `main`. One item since 0.14.0: RM678 (S261), `validate` and `compile` name the
+**Cut on 2026-12-25** on `cut/0.14.1` off `main`, merged at `e3c083e9`, **published** to PyPI on 2026-12-25 (the lead,
+under D3), tag `v0.14.1`; the six files' SHA-256 match PyPI's. One item since 0.14.0: RM678 (S261), `validate` and `compile` name the
 spec files that are neither read nor carried into the artifact. Format moves only because the release record it carries
 gained this release's entry, and the enricher only to carry the compiler floor.
 
