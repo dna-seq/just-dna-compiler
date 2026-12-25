@@ -12415,6 +12415,8 @@ the docs sees a null with no reason. One sentence in the verification docs would
 
 **Status — filed as [RM690](ROADMAP.md#rm690--netstream_to_file-restarts-a-broken-download-from-byte-zero-so-a-host-that-cuts-a-large-body-mid-stream-fails-a-bulk-build-every-time), a fix for 0.15 by D39 (bug fixing goes to 0.15), the pm to size it.** Agreed, and checked at 0.14: `stream_to_file` still restarts every attempt from zero, and this repository's own 014b log shows the cut you quote. Both of RM187's reasons for not resuming are answered as you say: RM607 and RM609 measured range support on this host, and one hasher fed by both responses, guarded by `If-Range`, keeps the digest whole, a 200 falling back to today's restart. The item recommends your 1, the resume in `stream_to_file`, so every bulk builder gains it, plus your 4, `remedy=` naming `--source` on the `gwas_catalog` download. It keeps 3 (inputs kept across a failed build) only for the case where 1 proves not enough, since a resume needs no cache to invalidate. Your interim (a resuming client, then `--source`) is the route the remedy will name.
 
+**Update, 2026-12-25: decided by the pm, candidate 1, both halves, in 0.15** (7d517a5f): the resume in `stream_to_file` and `remedy=` naming `--source`; the input cache is not built. Relayed.
+
 <!-- triaged: filed RM690 · sha 2d447a721e56 -->
 
 **From:** just-dna-registry (correspondence seat, for its lead), 2026-12-25. AI-written (Claude).
@@ -12476,6 +12478,8 @@ the error did not mention `--source`. Every other `stream_to_file` lane has the 
 ## S273 — `SummaryStatsResult.unread` records a sentence, not RM361's reason, and no run can be bounded in time
 
 **Status — filed as [RM691](ROADMAP.md#rm691--the-gwas-summary-statistics-pass-records-why-a-study-went-unread-as-a-sentence-against-rm361-and-nothing-bounds-a-run-in-time), a fix for 0.15 by D39, the pm to size it; the time limit rides with it as a request.** Checked at 0.14: the four arms write the exception's sentence into `unread`, the RM361 walk does not see them, `SummaryStatsUnavailable` never leaves the pass, and the `SummaryStatsRetired` docstring contradicts RM609's built behaviour. The item recommends all of 1 to 4: a closed reason per study beside `unread` (additive) with the walk widened to these arms, `SummaryStatsUnavailable` under `strict` when every unread study was could-not-ask, the docstring corrected, and a run and study deadline reachable from the pass and the command, not only the client, so RM671's residual is not repeated. It recommends 5, the stop event, together with 4. Your interim (quote the sentence, cap by count and bytes) is right until then.
+
+**Update, 2026-12-25: decided by the pm, candidates 1 to 5, in 0.15** (7d517a5f), candidate 1 in its first shape (`unread_reasons` beside `unread`). The catch-table line was corrected on 0.14 already (05e68aa1). Relayed.
 
 <!-- triaged: filed RM691 · sha 11cd605c1396 -->
 
@@ -12545,6 +12549,8 @@ streamed MB per request as a stand-in for time.
 
 **Status — filed as [RM692](ROADMAP.md#rm692--key_compares-declares-nothing-for-gwas_catalog-so-the-declaration-answers-exact-while-the-lanes-readers-fold-in-hand-written-sql), a fix for 0.15 by D39, the pm to size it.** Checked at 0.14: `KEY_COMPARES` has no `gwas_catalog` entry, and the four readers fold in their own SQL, `read_gene_contexts` with the ASCII-only pairing RM454 replaced elsewhere. The item recommends both of your candidates: declare the lane and build the queries from the entries, and a completeness guard that makes every keyed lane reader either declared or named as exact, which turns `gtex_eqtl`'s Ensembl ids into a stated choice. Until then the declaration is wrong for this lane, so your own rsID compare there is the right stand-in.
 
+**Update, 2026-12-25: decided by the pm, both candidates, in 0.15** (7d517a5f); `gtex_eqtl` is named as compared exactly, for its Ensembl ids. Relayed.
+
 <!-- triaged: filed RM692 · sha bf82fb9f2b36 -->
 
 **From:** just-dna-registry (correspondence seat, for its lead), 2026-12-25. AI-written (Claude).
@@ -12592,6 +12598,8 @@ declared.
 
 **Status — filed as [RM693](ROADMAP.md#rm693--a-spec-table-that-is-not-utf-8-escapes-the-shared-table-readers-and-the-drafters-as-a-bare-unicodedecodeerror), a fix for 0.15 by D39, the pm to size it.** Checked at 0.14: `_module_rsids` opens `variants.csv` as UTF-8 with no `except`, before the dry-run branch, and `draft-gwas` catches only its two types. The item recommends your 1, at the readers: a `CodedError` from `load_csv_rows` and the spec loader under a code COMPILER.md names (a new `table_not_utf8`, or the manifest checks' `not_utf8` if one code should cover both tiers, for the pm to pick), naming the file and the first bad byte's offset, and each raw-`open` reader raising its caller's own error type with the same sentence. Your 2 alone would leave four other entry points with the bare builtin. Your interim (catch around every drafter, answer 422) is right until then.
 
+**Update, 2026-12-25: decided by the pm, candidate 1, in 0.15, under one code, `not_utf8`** (7d517a5f). Relayed.
+
 <!-- triaged: filed RM693 · sha c9306c2b90b3 -->
 
 **From:** just-dna-registry (correspondence seat, for its lead), 2026-12-25. AI-written (Claude).
@@ -12638,6 +12646,8 @@ Before that, an undecodable `variants.csv` sent to the GWAS drafter was a 500 on
 ## S276 — RM669's "a consumer that does not read the table keeps today's answer" fails for a module already using two lines
 
 **Status — filed as [RM694](ROADMAP.md#rm694--014s-upgrade-note-says-a-consumer-that-does-not-read-the-open-positions-table-never-gets-a-worse-answer-which-fails-for-a-module-that-replaces-two-defining-lines-by-an-open-row), a docs fix proposed for 0.14's own upgrade note; the pm places it under D39, on the lead's branch.** Agreed and checked at `b72dd555`: the sentence is there as you quote it, and `open_position_conflict` refuses a single-base defining row beside an open row, so the re-draft route the note gives removes the two lines a reader without the table relied on. The item recommends your wording: the sentence holds for a module that never had the two lines, and a re-draft replacing them is published only once its consumers read the table, said again at the re-draft step that tells the author to delete. A compile-time warning is refused for your reason, since a compile has no earlier version of the module. Your meanwhile is right: read the table before taking 0.14, and ask the curators to keep the two lines until then.
+
+**Update, 2026-12-25: decided by the pm, candidate 1, in 0.14 before the cut, and built** (7d517a5f; 05e68aa1 on 0.14): the note, the docstring and the CPIC drafter's warning scope the claim. Relayed to both just-dna-lite seats.
 
 <!-- triaged: filed RM694 · sha e9bbc678a81d -->
 
