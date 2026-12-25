@@ -11,7 +11,7 @@ from just_dna_format.base import coordinate_key
 from just_dna_enricher.cli._shared import _DRAFT_PRECONDITION_ERRORS, SequenceURI, sequence_source
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.locations import repro_out
-from just_dna_enricher.pass_species import SpeciesDeclarationError, require_species
+from just_dna_enricher.pass_species import SpeciesDeclarationError, _refuse_stated_species
 from just_dna_enricher.sequences import SequenceProxy, _grch38_window, verify_reference_alleles
 from just_dna_enricher.upload import DEFAULT_CIVIC_REPO_ID, PublishRefused, plan_reference_snapshot
 
@@ -232,7 +232,7 @@ def civic_citations_(
     from just_dna_enricher.locations import resolve_civic_reference
 
     # The pass gates again and is the one that warns about an unstated species.
-    require_species(spec, pass_name=draft_civic_citations.__name__, warn_unstated=False)
+    _refuse_stated_species(spec, pass_name=draft_civic_citations.__name__)
     try:
         reference = snapshot if snapshot is not None else resolve_civic_reference()
     except LaneInspectionError as exc:

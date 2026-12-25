@@ -137,22 +137,25 @@ def _unknown_keys(raw: dict[object, object]) -> list[str]:
     return sorted(unknown)
 
 
-def require_species(spec_dir: Path | None, *, pass_name: str, warn_unstated: bool = True) -> None:
-    """Refuse a stated taxon outside the pass's coverage, including for a partially drafted spec.
+def _label(pass_name: str) -> str:
+    coverage = PASS_SPECIES[pass_name]
+    return coverage.command if coverage.command == pass_name else f"{coverage.command} ({pass_name})"
 
-    A module stating no species while its `genome_build` is a known assembly of another taxon is not
-    refused (D31: the stated species decides): the pass runs and warns once that what it writes is
-    human. `warn_unstated=False` is for a command that gates ahead of a pass which gates again, so
-    the run warns once.
+
+def _refuse_stated_species(spec_dir: Path | None, *, pass_name: str) -> dict[object, object] | None:
+    """Refuse a stated taxon outside the pass's coverage; return the spec's mapping when it states none.
+
+    A command that gates ahead of a pass which gates again calls this rather than `require_species`,
+    so the pass's own gate is the one that warns and a run warns once. `None` means there is nothing
+    to warn about: no spec file, a species-neutral pass, or a stated taxon the pass covers.
     """
     coverage = PASS_SPECIES[pass_name]
     if spec_dir is None or coverage.taxa is None:
-        return
+        return None
     # These passes also take unfinished drafts and bare tables. Check keys first so a typo cannot
     # look like an omitted species. Validate just the model field, without validating unrelated
-    # scaffold fields. The assembly never supplies a taxon to refuse on; it is read only to word the
-    # warning below. Importing enrich.build_declaration here would also cycle through the clients
-    # enrich itself calls.
+    # scaffold fields. The assembly never supplies a taxon to refuse on. Importing
+    # enrich.build_declaration here would also cycle through the clients enrich itself calls.
     path = Path(spec_dir) / "module_spec.yaml"
     try:
         raw: object = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -163,22 +166,38 @@ def require_species(spec_dir: Path | None, *, pass_name: str, warn_unstated: boo
             raise ValueError(f"{len(unknown)} unknown top-level key(s): {examples(unknown)}")
         species = _SPECIES.validate_python(raw.get("species"))
     except FileNotFoundError:
-        return
+        return None
     except (OSError, ValueError, yaml.YAMLError) as exc:
         raise SpeciesDeclarationError(f"Cannot read species from {path}: {exc}") from exc
-    label = coverage.command if coverage.command == pass_name else f"{coverage.command} ({pass_name})"
-    if species is not None:
-        if species not in coverage.taxa:
-            raise SpeciesMismatch(
-                f"{label} cannot use {coverage.source} for stated species {species!r}.",
-                declined=SpeciesDecline(pass_name=pass_name, source=coverage.source, species=species),
-            )
-        return
-    build = raw.get("genome_build")
+    if species is None:
+        return raw
+    if species not in coverage.taxa:
+        raise SpeciesMismatch(
+            f"{_label(pass_name)} cannot use {coverage.source} for stated species {species!r}.",
+            declined=SpeciesDecline(pass_name=pass_name, source=coverage.source, species=species),
+        )
+    return None
+
+
+def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
+    """Refuse a stated taxon outside the pass's coverage, including for a partially drafted spec.
+
+    A module stating no species while its `genome_build` is a known assembly of another taxon is not
+    refused (D31: the stated species decides): the pass runs and warns once that what it writes is
+    human. The assembly is read only to word that warning.
+    """
+    raw = _refuse_stated_species(spec_dir, pass_name=pass_name)
+    coverage = PASS_SPECIES[pass_name]
+    build = raw.get("genome_build") if raw is not None else None
     # A malformed build is the compiler's to report; here it only means there is nothing to warn about.
     assembly = ASSEMBLIES.get(build) if isinstance(build, str) else None
     # The words claim a human source, so they are said only for a pass whose coverage is human alone.
-    if warn_unstated and coverage.taxa == _HUMAN and assembly is not None and assembly.taxon not in _HUMAN:
+    if (
+        spec_dir is not None
+        and coverage.taxa == _HUMAN
+        and assembly is not None
+        and assembly.taxon not in _HUMAN
+    ):
         # The scientific name is read off Ensembl's production name, which covers every non-human
         # taxon ASSEMBLIES names (an equality test_ensembl_species holds); SPECIES_NAMES marks none.
         name = ENSEMBL_SPECIES[assembly.taxon].replace("_", " ").capitalize()
@@ -186,9 +205,9 @@ def require_species(spec_dir: Path | None, *, pass_name: str, warn_unstated: boo
             "%s uses %s, which covers humans only. %s states no species, but its genome_build %s is an "
             "assembly of NCBI taxon %s (%s), so the rows and checks this pass writes are human facts. "
             "Add 'species: %s' to module_spec.yaml; the pass then refuses instead.",
-            label,
+            _label(pass_name),
             coverage.source,
-            path,
+            Path(spec_dir) / "module_spec.yaml",
             build,
             assembly.taxon,
             name,

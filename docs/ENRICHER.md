@@ -418,7 +418,7 @@ still runs, and the pass logs one warning naming the build, its NCBI taxon and t
 checks the pass writes are human facts and asks for `species: <taxon>`, after which the pass refuses. No
 warning comes when the species is stated, when the build is a human one or when `ASSEMBLIES` does not know
 it. A command that gates ahead of a pass which gates again (`check-acmg`, `civic citations`,
-`alphagenome check`) passes `warn_unstated=False`, so a run warns once. `draft-gwas` is the one command
+`alphagenome check`) calls only the refusal half there, so a run warns once. `draft-gwas` is the one command
 that runs a second pass inside it: it hands its drafted rsIDs to the `gwas` pass, which writes
 `gwas_effects.csv`, so the run warns once for each of the two passes, under each one's label.
 Whether a pass should refuse on the build alone is open for 0.15, because D31 lets the stated

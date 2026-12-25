@@ -694,6 +694,12 @@ def _method_owner(expr: ast.expr, definition: ast.FunctionDef, scope: dict[str, 
     return infer(expr, {})
 
 
+#: The public gate, and the refusal half a command calls when the pass it then runs gates again.
+_GATES: frozenset[Callable[..., object]] = frozenset(
+    {pass_species.require_species, pass_species._refuse_stated_species}
+)
+
+
 def _reaches_gate(
     body: list[ast.stmt],
     scope: dict[str, object],
@@ -722,7 +728,7 @@ def _reaches_gate(
             if not callable(callee) or callee is partial or isinstance(callee, partial):
                 unresolved.append(call)
                 return True
-            if callee is pass_species.require_species or callee in _called_passes().values():
+            if callee in _GATES or callee in _called_passes().values():
                 reaches = True
                 continue
             if inspect.isfunction(callee) and callee.__module__.startswith(cli.__name__ + "."):
@@ -887,7 +893,7 @@ def test_commands_hand_the_spec_to_a_gate_or_pass_first() -> None:
 
     A snapshot or client opened without using the spec is left to the point tests.
     """
-    targets = {*_called_passes().values(), pass_species.require_species}
+    targets = {*_called_passes().values(), *_GATES}
     early: set[str] = set()
 
     def trace(
