@@ -255,13 +255,12 @@ Open, in order:
 0bi. **Desk #571 answered 1 (2026-12-24)**: status comments posted on forge #53, #54 (open: RM496 0.14, RM497 parked), #56, #57, #58 (shipped, closed); recorded on #571, taken.
 0bh. **S264 placements relayed 2026-12-24** (654735859 → 654736694): RM679 holds the 0.14 cut (items 2, 4-7); page fixed (1, 3, 8).
 0bg. **D35, 2026-12-24** (1d620ad8): replies to outside contributors on our own issues are drafted in a desk item,
-   deadline next day 03:00 CET, posted as drafted on silence (priming, liaison grant). **Due 2026-12-25 03:00 CET
-   (02:00 UTC):** read desk #957 and #996 for any word; then post #957's two drafts (#59 as closing comment, closing it
-   as a duplicate: gh 2.46 has no duplicate reason, so `gh api -X PATCH …/issues/59 -f state=closed -f state_reason=duplicate`, else `--reason "not planned"`; #55) and #996's five (#64 in comment 8047841460, the revision; the four below) (#60, #61, #62 in its body; #63 in its comment 8045725810, the D38 revision; never the superseded 8043880988 or 8044114506) with `gh issue comment`, record each with
-   `post.py --issue N --upstream URL`, take both items. A background timer was set in this session; a new holder acts
-   from this line. The #63 draft was revised to the pm's sizing in #996 comment 8044114506 (the old one said RM684 withholds
-   the flag); the 03:00 run posts the revision. Drafts extracted verbatim to session 733c4cea's scratchpad `forge/`, re-extract
-   at the deadline (`extract.py`) and guard each post on no seat comment yet. #996 needed `--override`: ask.py's not-a-question filter refuses this pattern; filed as kit #1801.
+   deadline next day 03:00 CET, posted as drafted on silence (priming, liaison grant). **Done 2026-12-25 03:00 CET**: no
+   word on desk #957 or #996; the seven drafts re-extracted byte-identical and posted, signed as the seat: #59
+   (8052839731, then closed as a duplicate via `gh api … state_reason=duplicate`), #55 (8052845584), #60 (8052846356),
+   #61 (8052847041), #62 (8052847728), #63 (8052848421), #64 (8052849142). Each recorded on its desk item
+   (`post.py --upstream`), #957 and #996 taken. Owed: each reporter told the release that carries their item, at it.
+   ask.py's not-a-question filter refuses the D35 pattern (kit #1801, `--override`).
 0bf. **lite asked ETAs 2026-12-24** (654690230): the lead's (654690959) relayed (654691171): rm652 on 0.14 ~15:30 UTC,
    rm667 ~17:30 UTC, 242dc246 still fine; 0.14.0 no earlier than ~12-29, likely early January. Species merged: 0.14 tip
    537133a5 sent to both lite seats (654765443, 654765472) as untested. **Owed:** confirm to both when the lead says its
