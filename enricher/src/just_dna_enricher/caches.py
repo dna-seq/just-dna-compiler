@@ -623,12 +623,18 @@ def _rebuild_clinvar(request: RebuildRequest) -> RebuildOutcome:
     except (clinvar_build.ClinVarBuildError, FileNotFoundError, ImportError, OSError) as exc:
         return RebuildOutcome("clinvar", False, str(exc))
     step = "the citations half did not download"
+    notice = ""
     try:
         citations_txt, citations_sha = clinvar_build.download_var_citations(
             request.out_dir / "var_citations.txt"
         )
         step = "citations downloaded, but the VCV XML did not download"
-        xml, xml_sha = clinvar_build.download_vcv_xml(request.out_dir / clinvar_build.VCV_XML_FILENAME)
+        xml_url, fallback = clinvar_build._rebuild_vcv_source()
+        if fallback:
+            notice = f" ({fallback})"
+        xml, xml_sha = clinvar_build.download_vcv_xml(
+            request.out_dir / clinvar_build.VCV_XML_FILENAME, url=xml_url
+        )
         step = "citations and VCV XML downloaded, but the citations table did not build"
         citations = clinvar_build.build_citations(
             citations_txt,
@@ -636,7 +642,7 @@ def _rebuild_clinvar(request: RebuildRequest) -> RebuildOutcome:
             source_url=clinvar_build.DEFAULT_CITATIONS_URL,
             source_sha256=citations_sha,
             vcv_xml=xml,
-            vcv_xml_url=clinvar_build.DEFAULT_VCV_XML_URL,
+            vcv_xml_url=xml_url,
             vcv_xml_sha256=xml_sha,
         )
     except (clinvar_build.ClinVarBuildError, FileNotFoundError, ImportError, OSError) as exc:
@@ -644,7 +650,7 @@ def _rebuild_clinvar(request: RebuildRequest) -> RebuildOutcome:
             "clinvar",
             False,
             f"the records built ({result.record_count} over {len(result.chromosomes)} chromosomes); "
-            f"{step}: {exc}. The snapshot in {request.out_dir} carries no citations table, so "
+            f"{step}{notice}: {exc}. The snapshot in {request.out_dir} carries no citations table, so "
             f"publishing it would describe one release over a repo whose citations are another — build "
             f"the lane again, or add the sidecar with "
             f"`clinvar citations --download --download-vcv-xml --out {request.out_dir}`.",
@@ -655,7 +661,7 @@ def _rebuild_clinvar(request: RebuildRequest) -> RebuildOutcome:
         True,
         f"{result.record_count} records over {len(result.chromosomes)} chromosomes, "
         f"clinvar_file_date {result.clinvar_file_date}, "
-        f"{citations.row_count} citation links",
+        f"{citations.row_count} citation links{notice}",
         result.out_dir,
     )
 

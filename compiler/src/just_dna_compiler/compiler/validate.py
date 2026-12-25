@@ -1086,6 +1086,7 @@ def _validate_spec(
                     haplotypes,
                     _model_rows(survivors.get("diplotypes.csv", []), DiplotypeRow),
                     open_sites=_open_sites_after_fill(survivors, refused),
+                    warnings=all_warnings,
                 )
             )
         )

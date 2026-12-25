@@ -1759,6 +1759,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "resolution_off_primary",  # GRCh38 loci outside the primary assembly in resolution.csv (RM707)
         "resolution_skipped_cross_build",  # resolution is GRCh38-bound and this module is not (RM15)
         "positional_identity_contradicted",  # a positional row's authored identity the table disagrees with
+        "haplotype_multiple_bases",  # one haplotype states alternative bases in defining rows
         "haplotype_site_without_ref",  # a definition omits a site whose reference base is missing
         "positional_rows_unjoinable",  # positional rows with no chrom+start, so they join by rsID only
         "rsid_currency_disagrees",  # live dbSNP places an id the history snapshot lists as unsupported

@@ -42,7 +42,7 @@ from just_dna_enricher.gwas_sumstats import (
 )
 from just_dna_enricher.net import PacingGate, could_not_ask_reason
 from just_dna_enricher.pass_species import SpeciesMismatch
-from just_dna_enricher.verification import DETAIL_LIMIT
+from just_dna_enricher.verification import DETAIL_LIMIT, examples
 from just_dna_format.gwas import GwasSummaryStatRow
 from just_dna_format.sources import SourceRow
 from typer.testing import CliRunner
@@ -747,6 +747,40 @@ def test_the_cli_names_what_it_wrote(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert f"studies read: {_SSF} (indexed)" in outcome.output and "gwas_summary_stats.csv" in outcome.output
 
 
+def test_cli_caps_read_studies_with_their_methods(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Serve the same indexed cut for several accessions, alongside the streamed legacy file.
+    studies = [f"GCST9{index:07}" for index in range(1, DETAIL_LIMIT + 2)]
+    host = _Host(
+        {**{s: _record(_SSF, accession_id=s) for s in studies}, _LEGACY: _record(_LEGACY)},
+        {_SSF: _ssf_files(), _LEGACY: _legacy_files()},
+    )
+    monkeypatch.setattr("just_dna_enricher.gwas_sumstats.SummaryStatsClient", lambda: _client(host))
+    args = [arg for study in reversed(host.records) for arg in ("--study", study)]
+    outcome = CliRunner().invoke(app, ["gwas-summary-stats", str(_spec(tmp_path)), *args])
+    assert outcome.exit_code == 0, outcome.output
+    shown = examples([f"{_LEGACY} (streamed)"] + [f"{s} (indexed)" for s in studies])
+    assert f"studies read: {shown} ({len(host.records)} total);" in outcome.stdout
+    assert "not read, so not asked" not in outcome.stderr
+
+
+def test_cli_caps_unread_studies_per_reason(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    missing = [f"GCST{index:06}" for index in range(1, DETAIL_LIMIT + 2)]
+    host = _Host({_SSF: _record(_LEGACY), **dict.fromkeys(missing, 404)}, {})
+    spec = _spec(tmp_path)
+    result = enrich_gwas_summary_stats(spec, host.records, client=_client(host), write=False)
+    monkeypatch.setattr("just_dna_enricher.gwas_sumstats.SummaryStatsClient", lambda: _client(host))
+    args = [arg for study in reversed(host.records) for arg in ("--study", study)]
+    outcome = CliRunner().invoke(app, ["gwas-summary-stats", str(spec), *args])
+    assert outcome.exit_code == 0, outcome.output
+    lines = [line.strip() for line in outcome.stderr.splitlines() if "not read, so not asked" in line]
+    assert "studies read: none (0 total)" in outcome.stdout
+    assert lines == [
+        f"not read, so not asked: {reason} ({len(group)} of {len(host.records)} unread): "
+        + examples([f"{s}: {result.unread[s]}" for s in group])
+        for reason, group in (("mismatch", [_SSF]), ("not_published", missing))
+    ]
+
+
 # ── live, one per layout ────────────────────────────────────────────────────────────────────────
 
 
@@ -1045,3 +1079,34 @@ def test_a_later_outage_does_not_hide_a_retired_file_in_strict_mode(tmp_path: Pa
     with pytest.raises(SummaryStatsUnavailable) as refused:
         enrich_gwas_summary_stats(spec, host.records, client=_client(host), mode="strict")
     assert could_not_ask_reason(refused.value) == "retired"
+
+
+def test_malformed_accessions_are_refused_capped_with_their_total(tmp_path: Path) -> None:
+    # RM713's residual: the refusal listed every malformed accession.
+    bad = [f"study-{index}" for index in range(DETAIL_LIMIT + 3)]
+    with pytest.raises(SummaryStatsError) as refused:
+        enrich_gwas_summary_stats(_spec(tmp_path), [_SSF, *bad], client=_client(_Host({}, {})), write=False)
+    assert str(refused.value) == f"not a GWAS Catalog study accession ({len(bad)} total): {examples(bad)}"
+
+
+def test_cli_variant_lists_state_their_totals(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # RM713's residual: each variant list showed capped examples without its total.
+    host = _Host(
+        {_SSF: _record(_SSF), _LEGACY: _record(_LEGACY)}, {_SSF: _ssf_files(), _LEGACY: _legacy_files()}
+    )
+    spec = _spec(tmp_path)
+    result = enrich_gwas_summary_stats(spec, host.records, client=_client(host), write=False)
+    monkeypatch.setattr("just_dna_enricher.gwas_sumstats.SummaryStatsClient", lambda: _client(host))
+    args = [arg for study in host.records for arg in ("--study", study)]
+    outcome = CliRunner().invoke(app, ["gwas-summary-stats", str(spec), *args])
+    assert outcome.exit_code == 0, outcome.output
+    lists = {
+        "not in the study (never 'no effect')": result.not_in_study,
+        "position present with other alleles only": result.other_alleles,
+        "not asked, resolved off GRCh38": result.off_build,
+        "not asked, no GRCh38 position and allele in resolution.csv": result.unplaced,
+    }
+    shown = {label: keys for label, keys in lists.items() if keys}
+    assert shown, "the fixture must leave at least one variant list non-empty"
+    for label, keys in shown.items():
+        assert f"  {label} ({len(keys)} total): {examples(keys)}" in outcome.stdout

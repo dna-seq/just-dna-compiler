@@ -374,3 +374,81 @@ def test_the_open_groups_survive_reverse_and_recompile(tmp_path: Path) -> None:
     assert one.compilation.diplotype_ambiguities == two.compilation.diplotype_ambiguities
     assert reconstructed_projection(one) == reconstructed_projection(two)
     assert one.artifact.digest == two.artifact.digest
+
+
+def _two_bases(tmp_path: Path, *, reverse: bool = False) -> Path:
+    """State *1's and *38's bases at rs3758581 as alternatives on *2 (RM716)."""
+    spec = _spec(tmp_path, open_rows=None)
+    path = spec / "haplotypes.csv"
+    with path.open() as source:
+        bases = [
+            {**row, "haplotype_name": "*2"}
+            for row in csv.DictReader(source)
+            if row["rsid"] == "rs3758581" and row["haplotype_name"] in {"*1", "*38"}
+        ]
+    with path.open("a", newline="") as target:
+        csv.DictWriter(target, fieldnames=list(bases[0])).writerows(reversed(bases) if reverse else bases)
+    return spec
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_two_defining_bases_give_the_same_open_group_in_either_order(tmp_path: Path, reverse: bool) -> None:
+    spec = _two_bases(tmp_path, reverse=reverse)
+    explicit = _spec(
+        tmp_path / "explicit", open_rows='haplotype_name,gene,rsid,allowed\n*2,CYP2C19,rs3758581,"A,G"\n'
+    )
+    # The example's two pairs agree. Give them distinct claims in one context to exercise RM708's gate.
+    for module in (spec, explicit):
+        (module / "diplotypes.csv").write_text(
+            "gene,haplotype_a,haplotype_b,conclusion\nCYP2C19,*1,*2,first\nCYP2C19,*2,*38,second\n"
+        )
+    expected = compile_module(explicit, tmp_path / "explicit-out")
+    assert expected.success and expected.manifest is not None, expected.errors
+    field = expected.manifest.compilation.diplotype_ambiguities
+    assert field is not None
+    assert [(g.kind, g.pairs) for g in field["cyp2c19"].groups] == [("open", [("*1", "*2"), ("*2", "*38")])]
+    assert "haplotype_multiple_bases" not in expected.manifest.compilation.warnings_summary
+
+    out = tmp_path / "out"
+    built = compile_module(spec, out)
+    assert built.success and built.manifest is not None, built.errors
+    assert built.manifest.compilation.diplotype_ambiguities == field
+    assert _open_sentences(built.warnings) == _open_sentences(expected.warnings)
+    restored = tmp_path / "restored"
+    reverse_module(out, restored)
+    assert not (restored / _OPEN).exists()
+    for module in (spec, restored):
+        with (module / "haplotypes.csv").open() as handle:
+            alleles = [
+                r["allele"]
+                for r in csv.DictReader(handle)
+                if r["haplotype_name"] == "*2" and r["rsid"] == "rs3758581"
+            ]
+        assert alleles == (["G", "A"] if reverse else ["A", "G"])
+    again = compile_module(restored, tmp_path / "again")
+    assert again.success and again.manifest is not None, again.errors
+    assert again.manifest.artifact.digest == built.manifest.artifact.digest
+    assert again.manifest.compilation.diplotype_ambiguities == field
+    assert again.manifest.compilation.warnings == built.manifest.compilation.warnings
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("with_pairs", [False, True])
+def test_two_defining_bases_warn_once_even_without_diplotypes(
+    tmp_path: Path, strict: bool, with_pairs: bool
+) -> None:
+    spec = _two_bases(tmp_path)
+    if not with_pairs:
+        (spec / "diplotypes.csv").unlink()
+    checked = validate_spec(spec, strict=strict)
+    built = compile_module(spec, tmp_path / "out", strict=strict)
+    assert checked.valid and built.success and built.manifest is not None, built.errors
+    compilation = built.manifest.compilation
+    assert compilation.warnings_summary.get("haplotype_multiple_bases") == 1
+    for warnings in (checked.warnings, built.warnings, compilation.warnings):
+        (message,) = [w for w in warnings if "multiple bases at one position" in w]
+        assert "CYP2C19 *2 at rs3758581 (A,G)" in message
+        assert "move them to haplotype_open_positions.csv once your consumers read that table" in message
+        assert message in compilation.warnings
+    if not with_pairs:
+        assert compilation.diplotype_ambiguities is None

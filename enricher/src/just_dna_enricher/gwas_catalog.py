@@ -37,6 +37,7 @@ from pathlib import Path
 import duckdb
 from just_dna_format.keys import KeyRsid, key_rsid
 from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME, SnapshotRelease
+from just_dna_format.vocab import RSID_PATTERN
 from pydantic.config import JsonDict
 
 from just_dna_enricher.key_compare import lane_compare
@@ -205,8 +206,8 @@ _ASSOCIATIONS_QUERY = (
     # DISTINCT ON the asked rsID and the association: an association linking the same rsID twice in
     # `_links.snp` (none in the probed row groups, nothing in the export forbids it) is one record,
     # or `strict`'s counts over unreadable effects would count it twice.
-    f"SELECT DISTINCT ON (asked, a.association_id) p.rsid AS asked, {', '.join(f'a.{c}' for c in ASSOCIATIONS_SCHEMA)} "
-    f"FROM read_parquet(?) a JOIN (SELECT unnest(?::VARCHAR[]) AS rsid) p ON a.{LINKED_RSID_COLUMN} = p.rsid "
+    f"SELECT DISTINCT ON (asked, a.association_id) a.{LINKED_RSID_COLUMN} AS asked, {', '.join(f'a.{c}' for c in ASSOCIATIONS_SCHEMA)} "
+    "FROM read_parquet(?) a WHERE {predicate} "
     "ORDER BY asked, a.association_id"
 )
 
@@ -219,13 +220,16 @@ def read_associations(lane: GwasCatalogLane, rsids: Sequence[str]) -> dict[KeyRs
     under every asked rsID it links. A read failure raises `GwasCatalogLaneError`, never an empty
     mapping.
     """
-    probe = sorted({key_rsid(rsid) for rsid in rsids})
+    compare = lane_compare(GWAS_CATALOG_LANE, lane.associations.stem, LINKED_RSID_COLUMN)
+    # This mapping has always required the rs prefix. The link reader also accepts bare numbers.
+    probe = compare.parameter([rsid for rsid in rsids if RSID_PATTERN.fullmatch(key_rsid(rsid))])
     found: dict[KeyRsid, list[JsonDict]] = {}
     if not probe:
         return found
     try:
         with duckdb.connect() as con:
-            cursor = con.execute(_ASSOCIATIONS_QUERY, [str(lane.associations), probe])
+            query = _ASSOCIATIONS_QUERY.format(predicate=compare.predicate(LINKED_RSID_COLUMN))
+            cursor = con.execute(query, [str(lane.associations), probe])
             names = [column[0] for column in cursor.description or ()]
             rows = cursor.fetchall()
     except duckdb.Error as exc:

@@ -3576,6 +3576,17 @@ is grouped by reason, never by row).
 
 **Decided (the pm, 2026-12-25):** as wanted, on the `0.15` branch.
 
+**Built (2026-12-25, on the `0.15` branch).** The command uses `examples()` for the read list and
+for each group of unread studies. It gives the read total and each reason's share of the unread
+total, keeping the method or explanation beside each accession shown. Only the command's display
+changed. The pass, its full result and the strict refusal are unchanged.
+
+Both of this build's residuals were built by the lead in the same landing, each with a test that failed first: the
+refusal of malformed accessions shows capped examples and their total, and each of the command's variant lists states
+its total beside its examples.
+
+**Residuals** none.
+
 ## RM714 — `cache rebuild clinvar` reads the monthly VCV XML, so a refresh can take back `assertion_method` answers the published copy already gives
 
 **Severity** medium · **Status** open — **a patch, decided: 0.15** (found and sized by the pm, 2026-12-25, checking the lane's rebuild before its D41 sign-off, enricher 0.14.1) · **Owner** enricher (`caches.py`'s ClinVar rebuild, `clinvar_build.download_vcv_xml`, the publish report) · *related* RM495, `@a-lane-with-two-halves-publishes-the-provenance-of-one`
@@ -3602,6 +3613,21 @@ excludes would be offered again as a citation, under a newer label.
 
 Rejected: only documenting `--vcv-xml-url`, which leaves the refresh dependent on someone remembering it.
 
+**Built (2026-12-25, on the `0.15` branch).** The rebuild chooses the newest dated VCV link in the
+monthly and weekly listings, reports a fallback to the monthly file and records the URL it used and
+the release date the XML states. The shared publisher and its rehearsal refuse a regression against
+the destination's citations block, naming both dates. An unknown date is reported and leaves the
+comparison undecided. The standalone citations download keeps its monthly default and explicit URL
+option. No published snapshot was changed.
+
+The lead probed both live listings (2026-12-25): the monthly directory names its file by month only
+(`ClinVarVCVRelease_2026-12.xml.gz`), so the build's day-only pattern found no monthly release and every real run
+fell back to the monthly file. Fixed in the same landing: a month-only name is dated the first of its month (its XML's
+`ReleaseDate` falls at the turn of the month), so a weekly file later in the month wins and one on the first ties, and
+monthly wins a tie; a test over the listings' real rows failed on the build's pattern first.
+
+**Residuals** none.
+
 ## RM715 — `model_frequencies.model_frequencies` is a public human-only function taking a spec directory with no species gate
 
 **Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, beside RM702) (RM702's residual, found by its Codex build, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`model_frequencies.model_frequencies`, `pass_species.PASS_SPECIES`) · *residual of* RM702 · *related* RM667, `@registry-completeness`
@@ -3619,6 +3645,17 @@ so a direct call on the dog example refuses with `SpeciesMismatch`. A new refusa
 Behaviour changes, so a minor.
 
 **Decided (the pm, 2026-12-25):** as wanted, on the `0.15` branch.
+
+**Built (2026-12-25, on the `0.15` branch).** `model_frequencies` calls `require_species` first.
+Its `PASS_SPECIES` entry puts it under `frequencies` with gnomAD's human-only coverage.
+The registry walk follows `enrich_frequencies` into its implementation, so the dog example
+now exercises the direct call. A dog module naming GRCh38 also refuses before an injected
+client sees its unplaced rsID. The signature and the earlier CLI check are unchanged.
+The upgrade note's Behaviour changes table was outside this build's edit scope.
+
+The upgrade note's Behaviour-changes row was written by the lead in the same landing.
+
+**Residuals** none.
 
 ## RM716 — two `haplotypes.csv` rows giving one haplotype two bases at one position are read as the last row, so the ambiguity list misses pairs, silently
 
@@ -3647,6 +3684,14 @@ field yet, so nobody is misled today.
 
 Rejected: refusing the two rows (published modules carry them, Principle 3); the warning alone, which leaves a wrong
 list in the manifest.
+
+**Built (2026-12-25, on the `0.15` branch).** The ambiguity check uses all distinct plain bases
+that defining rows give a haplotype at one site, in either order, through the same `open` comparison
+as an explicit open position. Both commands warn `haplotype_multiple_bases` in both modes, even
+without diplotypes. The compiler leaves the rows in place. Migration waits for consumers to read
+the open table (RM694). The disagreement rule is unchanged.
+
+**Residuals** none.
 
 ## RM717 — the ambiguity list does not compare `response` or `recommendation_strength`, so two indistinguishable pairs with different drug advice get no group
 
@@ -3682,6 +3727,18 @@ exists to prevent.
 
 **Decided (the pm, 2026-12-25):** candidate 1. The answers must not change: the build compares both readers' output before and
 after on the real lanes, and keeps the hashed probe (`@hash-the-probe`).
+
+**Built (2026-12-25, on the `0.15` branch).** Both readers take probes and predicates from
+`lane_compare`. The GWAS mapping still requires the rs prefix and hashes its batch. GTEx reads
+each table's declarations after placement, with the same orientation and window rules. The
+reader guard now exercises both calls. The old and new answers agreed for the sampled keys
+on four local GWAS Catalog copies and for all three states on two GTEx v8 copies. No remote
+route or new input spelling was added.
+
+The `gwas_draft._notes` type error this build found (`flank` reused for a list and an int, from the lead's RM704
+residual fix) was fixed on `0.15` by the lead in 9661aeb5.
+
+**Residuals** none.
 
 ## RM719 — `env_value` interpolates `${VAR}` inside a `.env` value from the file before the process, so since RM710 a cache path built from an exported variable reads the file's copy
 
