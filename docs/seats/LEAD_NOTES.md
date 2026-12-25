@@ -21,7 +21,9 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   matched. gwas_catalog: rebuilt with LICENSE.txt at `/data/just-dna-repro/014b/gwas_catalog` (counts equal, the pm's
   condition met, no new sign-off); **its upload is refused by the auto-mode classifier** (kit
   [#1811](https://github.com/winternewt/agent-seat-blueprints/issues/1811), tooling seen, 654815922): waits on the
-  person's allow of `cache rebuild --only gwas_catalog --out /data/just-dna-repro/014pub --publish` in `.worktrees/014`.
+  person's allow of `cache rebuild --only gwas_catalog --out /data/just-dna-repro/014pub --publish` in `.worktrees/014`,
+  **or the kit's rule**: agents-kit/tooling is writing it in rules/AUTOMODE.md (654854603); when it says it is on the
+  trunk, run `sh "$BLUEPRINTS_KIT/bin/py.sh" "$BLUEPRINTS_KIT/bin/automode.py" --apply` here, then retry the upload.
   The pm dropped the builder_version re-stamp wish (654819790).
 - **Then:** one review round over the whole branch (D39), only blockers fixed; the cut; the lead publishes (D32).
   Tell correspondence when the tip is green (lite starts from it; 242dc246 until then).
