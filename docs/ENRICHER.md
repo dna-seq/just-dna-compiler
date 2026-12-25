@@ -1829,6 +1829,10 @@ ids are VRS 2.1.1 and ours 2.0, so its VCF spelling is minted here rather than i
   `placement_verdict` ([SCHEMAS.md](SCHEMAS.md)). Both empty means nobody was asked. Every
   witness a written row names gets its `SourceRow` at the `resolution` layer (`@write-the-sourcerow`),
   and the compiler's orphan check counts those names as used.
+  After hosting, `placement.locus_key` finds the verdict by the link's chromosome, position, REF
+  and ALTs (RM643). It folds chromosome aliases and allele case for comparison only. A missing cell
+  stays `None`, distinct from the text `None` or VCF position zero. If two spellings share a key,
+  a disputed allele in either withholds both.
 - **It attests as `placement_agreement`**: `subjects` is the rsIDs compared, `findings` the rsIDs
   with a disputed placement, `undecided` the respellings nothing could settle, and `detail` the one-witness count over
   every placed rsID, the rsIDs only dbSNP compared, and the rsIDs dbSNP could not be asked about.
@@ -8212,6 +8216,16 @@ three of the reference example's correctly-authored levels as stale. The lookup 
 `annotation_id` → `(rsid, drug, genotype, category)` → the bare triple, and when the bare triple
 matches several annotations at *different* levels the row is reported as **unchecked** rather than
 compared against an arbitrary one.
+
+**Direct matches compare whole alleles (0.14.2, RM712).** At all three lookups the check ignores
+case, phase and the order of the two alleles. It preserves the bases in each allele, so `CTC/TTT`
+cannot match `CTT/CTT`. ClinPGx's `CT` matches authored `C/T` or `T|C`. An authored `CT` names
+one allele. A single base can match on its own. A longer pair needs an explicit separator in
+the snapshot. The check has no resolved alleles from which to infer a split, so it leaves a
+longer unseparated spelling out of the genotype lookup. The citation still exists. If no lookup
+or cited deletion fallback answers, the existing cited or uncited warning counts the miss.
+This also affects `CCCCCCC` at MT-RNR1 `rs1556422499`. The drafter accepts it as one allele,
+but the direct check cannot establish that from the genotype cell alone.
 
 Severity follows the **mode ladder**, unlike the allele-function check beside it. An evidence level
 is ClinPGx's own metadata about its own annotation, so a difference means the module is stale — not

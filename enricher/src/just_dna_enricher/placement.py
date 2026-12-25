@@ -67,6 +67,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from just_dna_compiler.compiler import load_overlay
+from just_dna_compiler.resolution import LocusSpelling
+from just_dna_format.keys import key_allele, key_compared, key_int
 from just_dna_format.overrides import overlay_key
 
 from just_dna_enricher import clinvar
@@ -147,13 +149,15 @@ UNDECIDED = "undecided"
 UNPLACED = "unplaced"
 
 
-def locus_key(locus: ResolvedLocus) -> tuple[str, int, str, str]:
-    """How a row's verdict is found again after the hosting filter: the locus as the link gave it."""
+def locus_key(locus: ResolvedLocus) -> LocusSpelling:
+    """Find the link's locus again after hosting, normalizing only the key and keeping missing cells."""
+    chrom, start = locus.get("chrom"), locus.get("start")
+    ref, alts = locus.get("ref"), locus.get("alts")
     return (
-        str(locus.get("chrom")),
-        int(locus.get("start") or 0),
-        str(locus.get("ref")),
-        str(locus.get("alts")),
+        key_compared("chrom", chrom) if chrom is not None else None,
+        key_int(start) if start is not None else None,
+        key_allele("ref", ref) if ref is not None else None,
+        key_allele("alts", alts) if alts is not None else None,
     )
 
 
@@ -203,7 +207,7 @@ class PlacementCheck:
     witnesses: tuple[str, ...] = ()
     subjects: int = 0
     disagreements: list[PlacementDisagreement] = field(default_factory=list)
-    withheld_loci: set[tuple[str, tuple[str, int, str, str]]] = field(default_factory=set)
+    withheld_loci: set[tuple[str, LocusSpelling]] = field(default_factory=set)
     undecided: list[str] = field(default_factory=list)
     single_witness: list[str] = field(default_factory=list)
     self_consistent: list[str] = field(default_factory=list)
@@ -212,9 +216,9 @@ class PlacementCheck:
     reported_by: set[str] = field(default_factory=set)
     placed_by: set[str] = field(default_factory=set)
     placed: int = 0
-    rows: dict[tuple[str, tuple[str, int, str, str]], tuple[str, str]] = field(default_factory=dict)
+    rows: dict[tuple[str, LocusSpelling], tuple[str, str]] = field(default_factory=dict)
     not_checked: str | None = None
-    _loci_of: dict[str, list[tuple[str, int, str, str]]] = field(default_factory=dict, repr=False)
+    _loci_of: dict[str, list[LocusSpelling]] = field(default_factory=dict, repr=False)
 
     @property
     def contested(self) -> list[str]:
@@ -338,9 +342,10 @@ def compare_placements(
             witness: {w for w in theirs[witness] if any(judged.get((a, w)) is True for a in ours_all)}
             for witness in asked
         }
-        per_locus: dict[tuple[str, int, str, str], list[bool | None | str]] = {}
+        per_locus: dict[LocusSpelling, list[bool | None | str]] = {}
         for locus in loci:
-            verdicts: list[bool | None | str] = []
+            # A second spelling of the same locus must never overwrite a disputed allele.
+            verdicts = per_locus.setdefault(locus_key(locus), [])
             for allele in alleles_of([locus]):
                 answers: list[bool | None] = []
                 for witness in asked:
@@ -365,7 +370,6 @@ def compare_placements(
                             )
                         )
                 verdicts.append(_allele_verdict(answers))
-            per_locus[locus_key(locus)] = verdicts
         if witnessed_by:
             check.subjects += 1
             if authority:

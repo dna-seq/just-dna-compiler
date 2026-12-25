@@ -2055,6 +2055,15 @@ three-valued: an absent cell should stay absent (`None`) in the key. It should n
 pass). The fix: key on `tuple[str | None, int | None, str | None, str | None]` built through `just_dna_format.keys`,
 with a test where a locus with an absent `ref` and one whose `ref` cell is `None` as text get different verdicts.
 
+**Built (2026-12-25, on the `main` branch).** `placement.locus_key` uses `just_dna_format.keys` for
+each stated cell and keeps every missing cell as `None` in the existing `LocusSpelling` tuple.
+The placement check collects verdicts across equivalent spellings so a later spelling cannot
+erase a dispute. Tests cover distinct verdicts for a missing and a literal `None` reference,
+a missing position beside zero, and withholding in either input order. The source cells, allele
+validation and table layouts are unchanged.
+
+**Residuals** none.
+
 ## RM644 — the AlphaGenome Atlas client types protoc's generated messages by hand-written protocols, where `protoc --pyi_out` would generate them
 
 **Severity** low · **Status** open — **a patch, decided** (sized by the pm 2026-12-23: a build and typing change no caller sees; any patch after 0.14's cut, never holding one) · proposed (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`atlas_client`, the build that generates `just_dna_enricher.generated.*`) · *related* RM544
@@ -3291,6 +3300,14 @@ only where it is unambiguous (two single bases); both sides' raw spellings teste
 row a level published for another genotype, silently. A ClinPGx spelling that cannot be split is left unmatched and
 counted by the existing warning, never guessed.
 
+**Built (2026-12-25, on the `main` branch).** The citation, category and bare triple lookups compare
+whole alleles through the same genotype key. Only the snapshot's two single bases split without a
+separator. An unreadable call keeps its accession but supplies no direct match. The existing warnings
+count unanswered rows. This leaves authored spellings intact and keeps the separate narrowing of the
+cited deletion fallback with RM703 on `0.15`.
+
+**Residuals** RM725 (a documented single multi-base haploid allele, `CCCCCCC` at MT-RNR1 `rs1556422499`, left unmatched by the direct check).
+
 ## RM713 — `gwas-summary-stats` prints every read and every unread study on its own, uncapped
 
 **Severity** low · **Status** open — **a patch, decided: 0.15** (placed by the pm, 2026-12-25: it groups by RM691's causes, which 0.15 adds) (RM691's residual, found by its Codex build, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`cli.pass_commands.gwas_summary_stats_`) · *residual of* RM691 · *related* RM409
@@ -3506,6 +3523,67 @@ a page whose layout may change.
 **Unparks when** a module author asks for the regulator's own statement as a source, or the maintainer names the zone. The
 pm re-reads this at each minor's scoping. Until then CPIC covers the commercial case, and the labels cross-check (RM166)
 already reads the FDA's labels through ClinPGx.
+
+## RM723 — four reference examples carry the pre-0.15 restricted `cpic` row and READMEs saying CPIC forbids sale, which RM721 made untrue for CPIC's curation
+
+**Severity** low · **Status** open — **a minor, proposed** (RM721's residual, the lead, 2026-12-25, read on build/015-rm721 off 0.15) · **Owner** reference examples (`cpic_gene_pairs`, `cyp2c19_star_alleles`, `cyp2c9_warfarin_grch37`, `cyp2d6_structural`) · *related* RM721, `@pgx-research-only`
+
+**What happens.** Each of the four examples was drafted from CPIC before 0.15, so its `licensing.csv` holds one
+`cpic` annotation row with the old terms (`CC-BY-SA-4.0`, `commercial_use=false`), and READMEs say CPIC's terms
+forbid sale (`cyp2c19_star_alleles/README.md`: a draft is "skipped when the use is unstated"). Since RM721 the
+drafter writes `cpic` as CC0 and puts the no-sale terms on a separate `cpic_definitions` row, only when a definition
+table contributes; it keeps an old row on a re-draft and says so. The examples therefore teach the old shape. Their
+manifests stay correct (no example is sellable, since each holds definitions), so nothing is wrong at compile.
+
+**What a fix would do.** Re-draft each example under 0.15 in a fresh spec (or rewrite its licence rows to the two-row
+shape) and correct the README sentences. Each re-draft moves the example's digests and release records, so it is a
+minor's work and the release records must be re-measured in the same commit.
+
+## RM724 — the published `cpic` snapshot's dataset card states the old CC BY-SA no-sale terms for all of CPIC
+
+**Severity** low · **Status** open — **a minor, proposed** (RM721's residual, the lead, 2026-12-25, read on build/015-rm721 off 0.15) · **Owner** enricher (`cpic publish`, the `cpic` cache lane's card) · *related* RM721, D41, `@release-json-provenance`
+
+**What happens.** RM721 records CPIC's curation as CC0 and its allele definitions as no-sale (`cpic_definitions`).
+The staged publication's README, the dataset card on Hugging Face, still states the old single CC BY-SA no-sale
+terms for every table; neither the local snapshot nor its `release.json` carries a licence file or terms. The card
+errs on the strict side, so no reader is misled into a use CPIC forbids, but it no longer matches the enricher.
+Live publication was not read (the build ran offline).
+
+**What a fix would do.** Read the live card, then rebuild and publish the lane once 0.15's enricher states 0.15.0,
+with a card naming both terms by table. A refresh of a published lane is covered by D41 on the pm's written sign-off
+(lane, release label, a dry run's file count, the reason).
+
+## RM725 — the ClinPGx direct genotype check leaves a documented single multi-base allele unmatched, since RM712 refuses to split an unseparated call longer than two bases
+
+**Severity** low · **Status** open — **a patch, proposed** (RM712's residual, found by its Codex build and checked by the lead, 2026-12-25, on build/0142-rm712 off `main`) · **Owner** enricher (`clinpgx._normalize_genotype`, `enrich_clinpgx`) · *related* RM712, RM703, `@clinpgx-per-genotype`, `@anything-keyed-is-normalized`
+
+**What happens.** RM712 stopped comparing sorted characters: ClinPGx's unseparated genotype is split into two
+single bases only when it is at most two nucleotides long, and a longer unseparated call is left unread, since
+nothing in the pass can tell `CTT` (one allele) from `C`+`TT`. Three MT-RNR1 records in the provisioned ClinPGx
+snapshot (`rs1556422499` among them) spell `CCCCCCC` as one haploid allele, and their annotation text says so. Before
+RM712 they matched an authored `CCCCCCC` by sorted characters (by accident); since RM712 they are unmatched, so the
+direct check withholds where it once agreed.
+
+**What a fix would do.** Read a single unseparated allele as haploid where the contig is haploid (`MT`, or `Y`/`X`
+outside the PARs for a male call the row names), and keep refusing a split anywhere a diploid call is possible. The
+contig comes from the row's resolved locus, which the pass would need to carry.
+
+## RM726 — the Atlas service stubs come from a local generator over protoc's descriptors, where `mypy-protobuf`'s `--mypy_grpc_out` would write them
+
+**Severity** low · **Status** open — **a patch, proposed** (a residual of RM644, filed by the lead 2026-12-25; the pm sizes it) · **Owner** enricher (`atlas_protos.generate`, `enricher/hatch_build.py`) · *related* RM644, RM544
+
+**What happens.** RM644 types the generated Atlas bindings. The messages come from protoc's own `--pyi_out`. The
+service stubs (`*_pb2_grpc.pyi`) are written by `atlas_protos._type_bindings`, about thirty lines that read the
+service descriptors from the same protoc run and bind each `grpc-stubs` callable to its request and response types.
+The same function also rewrites protoc's bare `_Mapping]` to `_Mapping[str, object]]` in the message stubs so strict
+mypy accepts them. Both are a small hand-written generator beside a published one: `mypy-protobuf` ships
+`protoc-gen-mypy_grpc`. The Codex build had no network and could not install it. The generator covers only what the
+pinned protos use (unary RPCs, top-level messages); a nested message type in an RPC would raise `KeyError` at build.
+
+**The fix.** Add `mypy-protobuf` where the bindings are generated (the dev group, and `[build-system] requires` if
+the wheel build keeps writing the stubs), call `--mypy_grpc_out` (and `--mypy_out` if its message stubs remove the
+`_Mapping` rewrite), delete `_type_bindings`. Keep `test_mypy_rejects_atlas_schema_drift` and
+`test_regeneration_types_the_messages_and_service` green; strict mypy over the generated files stays on.
 
 # Not format scope
 
