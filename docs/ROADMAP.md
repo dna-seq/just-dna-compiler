@@ -4981,10 +4981,12 @@ paragraph; and RM669's CHANGELOG entry. Each place also says that deleting a sin
 reader's answer and carries the same publishing condition, since the re-draft paragraph's own example
 (`cyp2c19_star_alleles`' `*2`, one `G` line per position) asks for that deletion.
 
-**Residuals** two texts in code carry the unscoped claim, left by this text-only build for the lead to place: the
-`HaplotypeOpenPositionRow` docstring (`schema/src/just_dna_format/pgx.py`, "A reader that never reads this table keeps
-today's answer"), and the CPIC drafter's withholding warning (`pgx_draft._withhold_defined_sites`, "delete that row to
-take CPIC's open position"), which names one row where two may stand and gives no publishing condition.
+The two texts in code that carried the unscoped claim say it scoped too: the `HaplotypeOpenPositionRow` docstring,
+and the CPIC drafter's withholding warning (`pgx_draft._withhold_defined_sites`), which now tells the author to delete
+every row defining the haplotype at the position, one per base where the module stated either, and to publish only once
+its consumers read `haplotype_open_positions`. Its pinned phrase, "open position(s) withheld", is unchanged.
+
+**Residuals** none.
 
 # Not format scope
 
