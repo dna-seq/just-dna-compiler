@@ -133,7 +133,11 @@ def check_sv_extents(
         # The same reading for a lone `chrom` (the pm's ruling, 655038927): a contig none of the described rows
         # sits on is a wrong cell, under its own code since its remedy is that cell. Compared folded, so `chr2`
         # agrees with `2`; any locus of a multi-locus rsID agrees; an unplaced variant row holds nothing.
-        chroms = {fold_chrom(v.chrom): v.chrom for v in described if v.chrom is not None}
+        chroms = {
+            key: v.chrom
+            for v in described
+            if v.chrom is not None and (key := fold_chrom(v.chrom)) is not None
+        }
         if by_rsid and extent.chrom is not None and chroms and fold_chrom(extent.chrom) not in chroms:
             named = ", ".join(chroms[key] for key in sorted(chroms))
             errors.append(
