@@ -3370,6 +3370,21 @@ exists to prevent.
 1. **Build both predicates and probes from `lane_compare`** (recommended), as RM692 did for the four readers, and let
    `test_every_keyed_parquet_reader_has_a_compare` reach these two call sites.
 
+## RM719 — `env_value` interpolates `${VAR}` inside a `.env` value from the file before the process, so since RM710 a cache path built from an exported variable reads the file's copy
+
+**Severity** low · **Status** open — **a minor, proposed** (RM710's residual, the lead, 2026-12-25, read on build/015-rm710 off 0.15 `219bcaac`) · **Owner** enricher (`locations.env_value`, `locations._cache_value`) · *related* RM710, RM301, `@credential-where-read`
+
+**What happens.** RM710 moved the cache resolvers from `load_env()` (`load_dotenv(override=False)`) to `env_value`,
+which exports nothing. The two differ in one place the build named and did not change: a `.env` value that
+interpolates another variable (`JUST_DNA_PIPELINES_CACHE_DIR=${ROOT}/cache`) when both the process and the file
+define `ROOT`. Under `override=False` the process's `ROOT` won inside the expansion, as it wins for a plain key;
+through `env_value` the file's `ROOT` is used. So on 0.15 a host exporting its own `ROOT` gets a different cache
+base than on 0.14, with no error. The same reading already applied to credentials read through `env_value`, where
+interpolation is rare. Not measured on a real deployment; read from python-dotenv's two code paths by the build.
+
+1. **Interpolate with the process first in `env_value`** (recommended): the precedence `load_env` had, for every
+   caller, with a test where both define the referenced variable. 0.15 then reads a cache path as 0.14 did.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
