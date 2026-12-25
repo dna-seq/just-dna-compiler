@@ -225,6 +225,11 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0bv. **0.14 green at 9916efc4** (the lead 654934390): subscribers told to move from 242dc246 (agent-chat 654948855;
+   lite's correspondence and longevity-loci via the secretary 654948879). **lite's per-species parquets published**
+   (embassy 654948374): five `ensembl_variations_split_<species>` datasets; location sent to the pm (654948977), lite
+   told the pm owns RM683 part 2 (654948949). RM710 placed (d62603e3, our candidate 1 = lite's 3; my first relay named
+   lite's 1, corrected). Owed at 0.14's publish: the item-by-item diff to the five subscribers.
 0bu. **S278 answered 2026-12-25** (58bb0688): lite's winternewt seat, the cache resolvers export the nearest `.env` →
    **RM710**, 0.15 by D39 (recommends `env_value` per lane). Replied, pm told. Owed: the pm's sizing back to lite.
 0bt. **S277 answered 2026-12-25** (2486b4e0): module-creator's liaison, `LaneVerification`'s docstring; fixed on main, no

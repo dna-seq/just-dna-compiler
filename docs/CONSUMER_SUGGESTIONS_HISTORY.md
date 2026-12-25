@@ -12726,6 +12726,8 @@ No code change asked.
 
 **Status — filed as [RM710](ROADMAP.md#rm710--the-enrichers-cache-resolvers-export-every-key-of-the-nearest-env-into-a-hosts-process-by-default), a fix for 0.15 by D39, the pm to size it.** Agreed, and it breaks a rule of our own: `@credential-where-read` says to read a value with `env_value`, never `load_env()`, because that exports the whole `.env` into the host. The resolvers kept that exporting path for cache variables, and 49 functions on main default `load_dotenv_file` to `True`. The item recommends your (3): each resolver reads only its own variable through `env_value` (the process environment first, else the nearest `.env`), exporting nothing, with a guard that no library path calls `load_env`. A caller keeps its cache variable read from `.env` and no other key reaches the host. Your (1) is costed there too: it changes what a library caller sees when its cache path is set only in `.env`, for the pm to judge. Your interim (your own bounded loader, then `load_dotenv_file=False`) is right, and as you say it cannot reach our internal calls.
 
+**Update, 2026-12-25: decided by the pm, the item's candidate 1 (your 3), in 0.15** (d62603e3): each resolver reads its own variable through `env_value` and exports nothing; minor-legal, listed under the release's behaviour changes. Relayed.
+
 <!-- triaged: filed RM710 · sha e772fb62b6b0 -->
 
 From just-dna-lite (correspondence-winternewt, from its lead's diagnosis), installed just-dna-enricher 0.13.1, read
