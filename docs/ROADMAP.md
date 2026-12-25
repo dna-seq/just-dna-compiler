@@ -3170,6 +3170,18 @@ Candidates (neither moves a public surface):
 
 **Decided (the pm, 2026-12-25):** candidate 1. The run's notes still name the nearest gene.
 
+**Built (2026-12-25, on the `0.15` branch).** `draft-gwas --include-flank` leaves `gene` empty
+on new flank stubs. The notes name the closest gene, `drawn` keeps the flank reading and the
+effects pass still receives the rsID. Inside hits keep the lane's gene spelling. The drafter
+leaves existing rows alone and adds no provenance field.
+
+The build named one gap, fixed by the lead in the same landing: the `without_association` note said
+a flank hit lies inside the queried gene when no single-variant association survived the filters; it
+now counts the flank hits apart (`GwasDraftResult.without_association_flank`) and says they have the
+gene as their closest gene.
+
+**Residuals**: none.
+
 ## RM705 — the 0.14 review round's smaller lane and asset notes: a GTEx build from `--source` keeps `MM/DD/YY`, the publisher sends a `license_sha256` without its file, merged rsIDs offline are unmeasured, and the GWAS Catalog slice has no README
 
 **Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (the 0.14 review round, 2026-12-25: the lanes report's smaller items 1 to 3, the drafting report's hygiene notes, read at `3553ff68`) · **Owner** enricher (`gtex_eqtl_build`, the snapshot publisher, `resolve_gwas_catalog_reference`, the `gwas_catalog` lane reader), assets (`assets/gwas_catalog_slice/`) · *related* RM607, `@a-publish-may-not-orphan-the-bytes-it-stops-describing`, `@rsid-not-per-allele`, `@ncbi-merge-oracle`

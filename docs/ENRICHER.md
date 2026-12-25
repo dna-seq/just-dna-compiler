@@ -9562,7 +9562,7 @@ later hold the same rows. The pass needs the explicit list: a stub holds the tem
 With `rsids` the pass reads no authored table, each rsID is its own `variant_key`, and an empty list
 asks for nothing.
 
-**A stub is identity only.** It carries `rsid` and `gene`; `genotype`, `state` and `conclusion` hold the
+**A stub is identity only.** It carries `rsid` and optional `gene`. `genotype`, `state` and `conclusion` hold the
 placeholder, so no mode compiles it. An association says an allele goes with a trait, never what a
 genotype means for a person. The provider is `DRAFT_PROVIDERS["gwas_catalog"]`, kind `judgement`,
 `match_on=("rsid",)`: the five-column identity would never match a filled row that added a coordinate,
@@ -9577,8 +9577,13 @@ the pass writes its own `(gwas_catalog, gwas_effect)`.
 | `--gene --include-flank` | also intergenic with this gene the closest (`is_closest_gene` true) | `READING_FLANK` |
 | `--trait` | an association naming that exact ontology id, in any CURIE or URI spelling (`key_curie`) | `READING_TRAIT` |
 
-`GwasDraftResult.drawn` maps each rsID to its reading. A context row that does not state `is_intergenic`
-draws nothing (`context_unknown`). The author-reported gene reading is not offered. A trait stub names
+`GwasDraftResult.drawn` maps each rsID to its reading. An inside stub names the gene as the lane
+spells it. Since 0.15, a flank stub leaves `gene` empty and the run's notes name the closest gene.
+If both readings match the same rsID for the queried gene, the inside reading wins. Drafting again
+leaves existing rows untouched, including any nearest genes written by earlier versions.
+
+A context row that does not state `is_intergenic` draws nothing (`context_unknown`).
+The author-reported gene reading is not offered. A trait stub names
 a gene only where the variant lies inside exactly one (`no_single_gene` lists the rest). No hierarchy
 is read, so a child term is not included, and the run says so.
 
