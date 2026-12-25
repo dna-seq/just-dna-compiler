@@ -816,6 +816,13 @@ of an altered score use its effective terms. Its published calibration rows are 
 `score_references.parquet`. When any rows are withheld, `authored_score_references.parquet`
 preserves the complete authored sequence for reverse.
 
+Two [worked examples](REFERENCE_EXAMPLES.md#15-a-published-prediction-model) let a reader test
+these paths offline. In `reference_examples/metaprs_cad_override/`, one replacement changes
+`effective_signature` while the Catalog `scoring_digest` still matches `metaprs_cad`.
+In `reference_examples/rs334_dosage/`, the local identity model carries a mean, a population
+SD and two quantiles in `score_references.parquet`. Vendor each spec directory from a release
+tag and compile it with the matching version of `just-dna-compiler` in the test fixture.
+
 An identity score with one stated ancestry other than `multi`, distinct loci, and a training
 frequency at every locus can carry `analytic_score_references.parquet`. Its row gives the mean
 Σ 2pw and SD √(Σ 2p(1−p)w²), assuming Hardy–Weinberg equilibrium and independent loci. Here

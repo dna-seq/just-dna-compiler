@@ -655,6 +655,15 @@ records which strand decisions the curator made and what the original sources le
 [Bring in a published score](ENRICHING.md#bring-in-a-published-score) reproduces the authoring commands.
 [Read a compiled prediction model](CONSUMING.md#read-a-compiled-prediction-model) follows the terms into the artifact.
 
+**Replacing one Catalog term.** [`metaprs_cad_override`](../reference_examples/metaprs_cad_override)
+uses one of those precision differences. Give the replacement in `model_terms.csv` the model handle
+bound in `pgs.csv`. At rs10757274 the reader then counts G at 0.1712, while the Catalog table
+still carries 0.171. The manifest reports `catalog_identical` as false.
+
+**Reading an observed distribution.** [`rs334_dosage`](../reference_examples/rs334_dosage) counts
+copies of one allele. Its `score_references.csv` gives the mean, population SD and two quantiles
+calculated from gnomAD v4.1 joint counts. The README shows how to recover each statistic.
+
 **Several classes, with intercepts.** [`reference_examples/hirisplex/`](../reference_examples/hirisplex) carries
 Walsh 2014's eye colour, hair colour and hair shade models, each with `link=multinomial_logit`. Every class except
 the reference one is an equation of its own, with its intercept in a `covariate=constant` row:

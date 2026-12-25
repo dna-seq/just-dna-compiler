@@ -2321,6 +2321,19 @@ Candidates:
 **Downstream, 2026-12-24:** just-prs tests its reader on v0.13.1's hirisplex and metaprs_cad and on a hand-edited copy
 with five overrides compiled by 0.13.1 (its 031e040); the two examples would replace that copy.
 
+**Built (2026-12-25, on the `main` branch).** Candidate 2 adds two self-contained specs with READMEs.
+`metaprs_cad_override` changes the rs10757274 coefficient while keeping the PGS002262 base intact.
+`rs334_dosage` carries an empirical distribution from gnomAD joint counts. Tests compare the bound
+models and recompute the reference statistics from the recorded counts. Consumers compile the specs
+from a tag with the matching compiler. The release step is unchanged and publishes no archive.
+
+The corpus test then found a defect: refusing `rs334_dosage`'s only `model_terms.csv` row also raised
+`meta_selector_matches_nothing` on the `meta.csv` row naming that model. The lead fixed it in the landing:
+the selector check's `link` arm now withholds when its table was partly read, as its other arm has since
+RM565.
+
+**Residuals** none
+
 ## RM682 — `scoring_digest` takes a row model per term, so a whole-catalog `jdf1` pass takes weeks: a frame-wise digest with the same bytes
 
 **Severity** low · **Status** open — **a minor, decided: 0.15, a column-wise path with no new dependency** (sized by the pm 2026-12-24; S266, just-prs's lead, 2026-12-24, at v0.13.1) · **Owner** format (`pgs.scoring_digest`) · *related* RM676, `@anything-keyed-is-normalized`, `@hash-the-probe`
