@@ -9,6 +9,7 @@ from just_dna_format.spec import ModuleInfo, ModuleSpecConfig
 from just_dna_format.spelling import ASSEMBLIES
 from pydantic import TypeAdapter, ValidationError
 
+from just_dna_enricher.ensembl_species import ENSEMBL_SPECIES
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -178,14 +179,18 @@ def require_species(spec_dir: Path | None, *, pass_name: str, warn_unstated: boo
     assembly = ASSEMBLIES.get(build) if isinstance(build, str) else None
     # The words claim a human source, so they are said only for a pass whose coverage is human alone.
     if warn_unstated and coverage.taxa == _HUMAN and assembly is not None and assembly.taxon not in _HUMAN:
+        # The scientific name is read off Ensembl's production name, which covers every non-human
+        # taxon ASSEMBLIES names (an equality test_ensembl_species holds); SPECIES_NAMES marks none.
+        name = ENSEMBL_SPECIES[assembly.taxon].replace("_", " ").capitalize()
         logger.warning(
             "%s uses %s, which covers humans only. %s states no species, but its genome_build %s is an "
-            "assembly of NCBI taxon %s, so the rows and checks this pass writes are human facts. "
+            "assembly of NCBI taxon %s (%s), so the rows and checks this pass writes are human facts. "
             "Add 'species: %s' to module_spec.yaml; the pass then refuses instead.",
             label,
             coverage.source,
             path,
             build,
             assembly.taxon,
+            name,
             assembly.taxon,
         )

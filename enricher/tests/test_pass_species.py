@@ -36,6 +36,7 @@ from just_dna_enricher.transaction import spec_lock
 from just_dna_enricher.verification import DETAIL_LIMIT, examples, record_verification
 from just_dna_format.layout import SOURCES_CSV, sidecar_spellings
 from just_dna_format.spec import ModuleSpecConfig
+from just_dna_format.spelling import ASSEMBLIES, SPECIES_NAMES
 from pydantic import ValidationError
 from typer import Typer
 from typer.testing import CliRunner
@@ -1284,7 +1285,7 @@ def test_alpha_check_refuses_before_opening_the_client(
 
 # 0.14 review S1: a module on an animal build that states no species is not refused (D31), but every
 # human-only pass says once that what it writes is human.
-_HUMAN_FACTS = "is an assembly of NCBI taxon 9615, so the rows and checks this pass writes are human facts."
+_HUMAN_FACTS = "is an assembly of NCBI taxon 9615 (Canis lupus familiaris), so the rows and checks this pass writes are human facts."
 _DOG_ADVICE = "Add 'species: 9615' to module_spec.yaml; the pass then refuses instead."
 
 
@@ -1328,7 +1329,8 @@ def test_unstated_species_on_an_animal_build_warns_once_and_still_writes(
     [warning] = _species_warnings(caplog)
     assert warning.startswith("gene-metrics (enrich_gene_metrics) uses gnomAD, which covers humans only.")
     assert (
-        "states no species, but its genome_build ROS_Cfam_1.0 is an assembly of NCBI taxon 9615, so the rows "
+        "states no species, but its genome_build ROS_Cfam_1.0 is an assembly of NCBI taxon 9615 (Canis lupus "
+        "familiaris), so the rows "
         "and checks this pass writes are human facts. Add 'species: 9615' to module_spec.yaml; the pass then "
         "refuses instead."
     ) in warning
@@ -1455,3 +1457,17 @@ def test_every_human_only_pass_reaches_the_unstated_species_warning(
     label = coverage.command if coverage.command == name else f"{coverage.command} ({name})"
     expected = [label] if coverage.taxa == frozenset({9606}) else []
     assert [w.partition(" uses ")[0] for w in _species_warnings(caplog)] == expected
+
+
+@pytest.mark.parametrize("build", sorted(b for b, a in ASSEMBLIES.items() if a.taxon != 9606))
+def test_every_animal_build_names_its_taxon_and_a_name_ncbi_gives_it(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, build: str
+) -> None:
+    (tmp_path / "module_spec.yaml").write_text(f"genome_build: {build}\n")
+    with caplog.at_level("WARNING"):
+        pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
+    [warning] = _species_warnings(caplog)
+    taxon = ASSEMBLIES[build].taxon
+    named = {name for name in SPECIES_NAMES[taxon] if f"NCBI taxon {taxon} ({name})," in warning}
+    assert len(named) == 1, warning
+    assert f"genome_build {build} is an assembly" in warning and f"Add 'species: {taxon}'" in warning

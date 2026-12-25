@@ -414,12 +414,15 @@ In a spec with only declared top-level keys, an omitted or null taxon and a stat
 Neither the assembly nor a build override supplies a taxon to refuse on. The usual assembly checks still apply.
 The assembly is read for one thing: a spec that states no species while its `genome_build` is a known
 assembly of another taxon (`just_dna_format.spelling.ASSEMBLIES`, such as `ROS_Cfam_1.0` for the dog)
-still runs, and the pass logs one warning naming the build and its NCBI taxon. It says that the rows and
+still runs, and the pass logs one warning naming the build, its NCBI taxon and that taxon's name. It says the rows and
 checks the pass writes are human facts and asks for `species: <taxon>`, after which the pass refuses. No
 warning comes when the species is stated, when the build is a human one or when `ASSEMBLIES` does not know
 it. A command that gates ahead of a pass which gates again (`check-acmg`, `civic citations`,
-`alphagenome check`) passes `warn_unstated=False`, so a run warns once. Whether a pass should refuse
-on the build alone is open for 0.15, because D31 lets the stated species decide.
+`alphagenome check`) passes `warn_unstated=False`, so a run warns once. `draft-gwas` is the one command
+that runs a second pass inside it: it hands its drafted rsIDs to the `gwas` pass, which writes
+`gwas_effects.csv`, so the run warns once for each of the two passes, under each one's label.
+Whether a pass should refuse on the build alone is open for 0.15, because D31 lets the stated
+species decide.
 
 `just_dna_enricher.pass_species.PASS_SPECIES` maps public pass names to the command,
 source and covered NCBI taxon ids (`taxa`). A set containing only `9606` means human.
