@@ -96,6 +96,18 @@ def test_an_exported_variable_still_wins_over_the_file(workspace: Path) -> None:
     assert seen["exported"] == ["NCBI_API_KEY"]
 
 
+@pytest.mark.parametrize("exported", ["from-process", "", None])
+def test_credential_interpolation_prefers_even_an_empty_export(workspace: Path, exported: str | None) -> None:
+    source = "A_HOST_SETTING_THE_ENRICHER_NEVER_READS"
+    (workspace / ".env").write_text(
+        f"{source}={_FILE[source]}\nNCBI_API_KEY=ncbi-${{{source}}}\n", encoding="utf-8"
+    )
+    overrides = {} if exported is None else {source: exported}
+    seen = _probe(workspace, **overrides)
+    assert seen["ncbi"] == f"ncbi-{overrides.get(source, _FILE[source])}"
+    assert set(seen["exported"]) == set(overrides)
+
+
 def test_an_exported_empty_value_stays_empty_and_the_two_empties_are_told_apart(
     workspace: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

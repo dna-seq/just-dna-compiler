@@ -8,7 +8,8 @@ reason rather than filtered out silently:
   VCEP's call to the wrong publisher, and it would give a ClinVar concordance check a copy of ClinVar
   to disagree with — a check that cannot fail (`@tautology-zero`).
 * an **unrated miss** is a real identity increment with no class this tier may map: no bracket at
-  all, a bare confirmation token, or `[VUS*]`. Counted, and no class is invented for it.
+  all, a bare confirmation token, or a predictor bracket such as `[VUS+]` or `[VUS-]`. Counted, and
+  no class is invented for it. A `[VUS*]` miss carries the panel's VUS and is drafted (RM285).
 * an **unmintable** row publishes no VCF-spellable allele. Counted, with the reason.
 
 **`genotype` is stubbed, and the reason is not the one the contig would give.** ClinVar's drafter

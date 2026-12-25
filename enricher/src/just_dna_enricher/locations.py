@@ -25,7 +25,8 @@ from pathlib import Path
 from typing import TypeGuard
 
 import polars as pl
-from dotenv import dotenv_values, find_dotenv, load_dotenv
+from dotenv import find_dotenv, load_dotenv
+from dotenv.main import DotEnv
 from just_dna_format.integrity import sha256_file
 from just_dna_format.snapshot import ACMG_SNAPSHOT_FILENAME as ACMG_SNAPSHOT_FILENAME
 from just_dna_format.snapshot import ALPHAGENOME_KNOTS_FILENAME as ALPHAGENOME_KNOTS_FILENAME
@@ -899,7 +900,9 @@ def env_value(var: str) -> str | None:
     path = find_dotenv(usecwd=True)
     if not path:
         return None
-    return dotenv_values(path).get(var)
+    # dotenv_values forces override=True, so an earlier line would beat an export inside
+    # ${VAR}. Use load_env's precedence for interpolation too, stopping before the export.
+    return DotEnv(path, encoding="utf-8", override=False).dict().get(var)
 
 
 def answer_store_path(explicit: Path | None = None) -> Path | None:
@@ -950,7 +953,7 @@ def missing_credential_reason(var: str) -> str:
 
 def _cache_value(var: str, *, load_dotenv_file: bool) -> str | None:
     """Read one cache setting, respecting both the caller's switch and python-dotenv's opt-out."""
-    # load_dotenv honours PYTHON_DOTENV_DISABLED but dotenv_values does not.
+    # load_dotenv honours PYTHON_DOTENV_DISABLED but reading DotEnv.dict() directly bypasses it.
     disabled = os.getenv("PYTHON_DOTENV_DISABLED", "").casefold()
     if not load_dotenv_file or disabled in {"1", "true", "t", "yes", "y"}:
         return os.getenv(var)
