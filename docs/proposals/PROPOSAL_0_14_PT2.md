@@ -372,7 +372,8 @@ Three choices of the build are accepted:
 
 **How change 2 reads in four cases** (the builder's questions, 66fa1076):
 
-- A cover reached only by widening, with `contained_counts` false, is **no**: both readings say so.
+- One exception to change 2: a cover reached only by widening, with `contained_counts` false, is **no**. As written the call
+  misses, and as widened it is a cover the author does not count, so both readings say no.
 - **With one stated range, each part follows its own rule.** The stated part may be met by the widened call. The other part is
   still under the default, so if only the widened call meets it the answer is unknown. Otherwise stating a start range
   would loosen the length.

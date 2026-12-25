@@ -119,8 +119,8 @@ stays the maintainer's, and so does the PyPI publish of an even minor or a major
 minors itself once the gates are green (DECISIONS D3).
 
 **A patch's steps**, in order: the items on `main` are the scope; the version, the floors, `uv lock` and the CHANGELOG entry in one
-commit; the full suite, D7's static checks and the cache-lane gates green on that commit; CI green; the tag; the lead publishes (D3);
-then step 10 of § Minors. A patch has no interview, no proposal and no review round.
+commit; the full suite, D7's static checks and the cache-lane gates green on that commit; CI green; the lead publishes (D3);
+then the tag and the rest of step 10 of § Minors. A patch has no interview, no proposal and no review round.
 
 **The item counts in the triage runbook's §4 are a "worth doing" lamp, not a start pistol.** They are
 reported, never asked about, and they never freeze scope.
