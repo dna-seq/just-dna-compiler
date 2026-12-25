@@ -1,35 +1,37 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-25 12:20 UTC: unattended (the person away since ~05:00 UTC); 0.14.1's cut in acceptance.**
+**State at 2026-12-25 14:00 UTC: unattended (the person away since ~05:00 UTC); 0.14.1 PUBLISHED.**
 
-1. **0.14.1 cut** (molecule jdcrel-mol-e1m in the release-runs store; `bd -C ~/.local/state/just-dna-compiler/release-runs
-   list --status open`): worktree `.worktrees/cut-0.14.1` (locked), branch `cut/0.14.1` pushed at 5bf8e0ec. Steps 01-07
-   closed: all three packages 0.14.1 (format moves because the release record lives in it: run prep with
-   `--packages` all three, as 0.13.1 did), sweep a measured zero (26 modules, every axis 0/26; script
-   `data/interim/sweep-0.14.1/sweep-run.sh` in the clone), DERIVATION_RECORDS empty, INTEGRATION_0_14 § 1 patch section
-   (coverage 44/44), RM678 moved to ROADMAP_HISTORY under a new "0.14.x patch line" (it had stayed in ROADMAP.md when it
-   landed). Step 08 acceptance started 12:10 UTC (`sh .claude/codex-build.sh accept-wait .worktrees/cut-0.14.1`), the two
-   gates-line tests deselected as known red. Then 09 gates line, 10 hold pm/correspondence, 11 merge, 12-17 dists, gates,
-   CI, notes, publish under D3, after-publish. RM681 not built: next patch.
-2. **Kit pin v0.8.1** (announcement 654991251, the batch watcher says move): after 0.14.1's acceptance, so the vendored
-   triage tools' drift test cannot turn red mid-cut. `bin/move-to-tag.py --root /sources/just-dna-compiler --take v0.8.1`,
-   then compare `.claude/`'s vendored triage tools with the kit's `classes/triage/`.
-3. **0.15** (origin/0.15 f5ff3e84): RM687 + RM688 merged, format 0.15.0, INTEGRATION_0_15 started. Next: the rest of
-   ROADMAP_0_15's items in parallel batches (D40); its cut waits on registry, creator and lite integrating 0.14 (D24).
-4. **Lane rebuilds owed** (79ff91c3): clinvar, strchive v2.31.0, clinvar_gkm, civic. Upload `blocked: desk #1316`
-   (filed 2026-12-25: RELEASE_CYCLE's 2026-11-07 rule vs the priming's two-dataset grant; default uploads nothing else).
+1. **0.14.1: published** to PyPI under D3 (13:36 UTC), tagged `v0.14.1` on e3c083e9, GitHub release out, announced
+   (655013588), after-publish docs c4345623. Release-runs molecule jdcrel-mol-z1d: only **step 11 (CI green on a commit
+   holding c4345623)** and **step 13** (the notes, done here; worktrees unlocked) remain open: `bd -C
+   ~/.local/state/just-dna-compiler/release-runs list --status open`, close 11 with the run id once `gh run list --branch
+   main --workflow ci.yml --status success` shows one whose head contains c4345623 (run on c4345623 was in progress at
+   14:00). Unlocked, safe to remove: `.worktrees/cut-0.14.1`, `.worktrees/after-0141`, `.worktrees/015-main0141`.
+2. **0.15** (origin/0.15 e4e97b58, main's 0.14.1 merged in): RM687 + RM688 merged, format 0.15.0, INTEGRATION_0_15
+   started. The pm (655002918) placed RM688's open case in 0.15 before its review: an extent row whose lone `start`
+   equals no start of its rsID's variant is refused with its own error code; check whether f5ff3e84 already did it. Next:
+   the rest of ROADMAP_0_15's items in parallel batches (D40). Its cut waits on D24: registry integrated 0.14 (0.44.0 on
+   PyPI, 655012083); creator building it now (655011836); lite not heard.
+3. **Lane rebuilds: decided, D41** (desk #1316 answered "1", 5199dd6c): clinvar, strchive v2.31.0, clinvar_gkm, civic
+   are mine to rebuild and upload on the pm's written sign-off per lane (lane, label, dry-run file count, reason).
+   `unattended`; check /data's room first (the sysadmin's scrub of /data was clean, 655014171).
+4. **Kit pin v0.8.1**, moved 14:00 UTC (vendored triage tools equal the kit's); takes effect at this seat's next start.
 5. **Tooling to file:** `file-item.py` from a linked worktree writes the reservation into the main checkout's RM_TOC;
    duckdb uncapped by the test thread cap; `.claude/section-merge.py`'s four defects; `cut-release.py` should move the
-   release-records `_UNCUT` at a minor cut (fixed by hand on 0.15 in cd2697ea); CI's docs-site job fetching the AlphaGenome
-   proto at install time (503 twice on 2026-12-25). B51 finding to agents-kit/builder: the GitHub release went out before
-   the claims check (0.14.0).
-6. **Disk:** the root disk hit 99 % at ~11:45 UTC (another repository's growth; just-vcf's lead freed 62 GB). Our
-   `.worktrees/` holds ~89 GB, 23 GB in `012-docs`; those of 0.11/0.12 are unlocked and the person's to remove.
+   release-records `_UNCUT` at a minor cut; CI's docs-site job fetching the AlphaGenome proto at install time (503 twice
+   on 2026-12-25); the patch-release molecule should say "prep --packages all three when the release record changes"
+   (format holds it) and "move each item still in ROADMAP.md to ROADMAP_HISTORY" (RM678 was left there). B51 finding to
+   agents-kit/builder: the GitHub release went out before the claims check (0.14.0).
+6. **Power cuts** (sysadmin 655012377): october shuts down Mon 2026-12-28 and Tue 2026-12-29, 07:50 to ~12:00 CET; no
+   long run across those windows.
+7. **Disk:** root hit 99 % at ~11:45 UTC, 77 GB free since. Our `.worktrees/` ~89 GB, 23 GB in `012-docs`; the
+   0.11/0.12 worktrees are unlocked and the person's to remove.
 
 **The person's corrections today:** test thread pools at physical cores / workers / 2 (root conftest, d2e852ab);
 a flaky batch before each full suite of a minor (D40). **Grants added today, as handed by the seat-builder:** the two
@@ -83,6 +85,8 @@ PyPI's JSON; announce; merge main into the minor. 0.12.3 took about 1 h 40 from 
 - Done 2026-12-16 (#831, #845, #705): `.claude/file-item.py` (files an `RMn` whole), `codex-build.sh accept` detached with `accept-wait` and `probe`,
   `.claude/compare-builds.py` (what a change moves in every example's manifest and parquets).
 - #489 and #629 withdrawn 2026-12-19 as habits (D327 hand run), below. #711 is theirs.
+- **Habit (2026-12-25):** before a merge commit in the shared checkout, compare `git diff --cached --name-only` with the
+  merged branch's file list: a merge commit takes the whole index (e3c083e9 carried correspondence's staged notes, 655004057).
 - **Habits:** never `pytest ... | tail && git push`: the pipe returns tail's exit, so a pytest that ran nothing (a
   wrong test path) still pushed RM626's merge on 2026-12-22 (tests then 74 passed after the fact); redirect to a file and test `$?`;
   a merge report leads with what now works, about eight lines, detail in the commit (#489); a wake that changes nothing gets one line naming what it waits on (#629); a push only behind `&&` after its test, and never while CI runs on a commit that must be judged (a newer push cancels it); a new
