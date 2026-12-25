@@ -68,6 +68,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
 | `sv_extents` | `SvExtentRow` (`sv_extents.csv`), `StructuralCall`, `SvCallVerdict`, `sv_call_verdict`, `sv_call_matches`, `sv_any_call_matches` and the named default thresholds — when a sample's structural call is a row's allele (0.15, RM688) | `alleles`, `base`, `keys`, `spelling` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
+| `catalog_scores` | `effective_terms` replays a bound model's overrides and returns its terms and signature (0.15, RM680) | `findings`, `integrity`, `keys`, `pgs`, `scoring` |
 | `signing` | Ed25519 private-key signing (over `artifact.digest`) | `integrity`, `manifest`, `cryptography` |
 | `verification` | `verification.json` — the attestation's binding, its proof-of-work and the table's fact hash (0.6, RM45) | `integrity`, `layout`, `manifest`, `signing` |
 | `draft_rows` | `DraftRow` — `draft_rows.csv`, the local record of which projected rows a drafter wrote; never compiled, never published (0.13, RM560) | `base` |
@@ -2668,6 +2669,45 @@ term refuses. Positions make the fingerprint build-specific. Frequency and prove
 enter it. The effective signature in `scoring.bound_models` uses `fact_signature` over the same
 six canonical fields plus the counted allele’s frequency, with native numeric types. An authored
 event with several non-counted alleles represents them in sorted, comma-separated order.
+
+#### Replaying a bound identity score (0.15, RM680)
+
+`just_dna_format.catalog_scores.effective_terms(base_rows, override_rows)` returns an immutable
+`EffectiveScore`. Its `terms` tuple holds one `EffectiveTerm` per counted allele, with the seven
+canonical fields above. Its `effective_signature` covers those terms, including any stated frequency.
+`redundant` counts edits that leave the scoring fields unchanged, including a deletion that found
+nothing. A change to frequency alone is redundant for scoring but changes the signature.
+`shared_sites` counts loci that still have several counted alleles after all edits.
+
+Select `CatalogScoreTermRow` rows for the binding's `pgs_id` and build, and `ModelTermRow` rows
+for its local model (compare handles with `keys.key_text`). Pass an empty sequence for no edits.
+When reading parquet, select each row model's `model_fields` and keep the resolved positions.
+If resolution filled `ref` alone (`alts` is null and `authored_ident` omits `ref`), clear that
+`ref` before validating the override. Only an authored pair supplies the event's alleles.
+
+```python
+from just_dna_format.catalog_scores import effective_terms
+from just_dna_format.pgs import scoring_digest
+
+bound = manifest.scoring.bound_models[model]
+if scoring_digest(base_rows) != bound.scoring_digest:
+    raise ValueError("Catalog base differs from the manifest")
+replay = effective_terms(base_rows, override_rows)
+if replay.effective_signature != bound.effective_signature:
+    raise ValueError("Effective terms differ from the manifest")
+```
+
+Every edit addresses the pristine base by chromosome and start, or by rsID if unplaced.
+At a single-term locus the counted allele may change. At a shared locus it selects the term
+to edit. A zero override deletes that term, while a zero in the base survives until edited.
+A new locus can add one term per counted allele. Loci keep first-seen order. Within each locus
+the untouched terms precede replacements in edit order. Input rows are left intact.
+
+An empty base, mixed scores or builds, or edits for several models raise `ValueError`.
+Replay refusals raise `findings.CodedRefusal`. Read `exc.error.code` for `catalog_terms_repeated`
+(a repeated base allele at a locus) or `score_override_unappliable` (a non-locus or phenotype
+term, missing counted allele, ambiguous rsID, unknown allele at a shared site, or two edits
+to one target). The compiler prefixes the same message with the bound model and score ID.
 
 ### Precedence, from the conditions
 

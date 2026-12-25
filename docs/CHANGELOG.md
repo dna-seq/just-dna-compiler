@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-25 — RM680: readers can replay a bound model's overrides with the compiler's own rule (a minor, for 0.15)
+
+`just_dna_format.catalog_scores.effective_terms(base_rows, override_rows)` returns the terms a bound
+identity model sums and their `effective_signature`. A reader can check that signature against the
+manifest before scoring. The compiler uses the same result for its signature, redundancy counts
+and analytic reference. The Catalog base and authored overrides still travel separately.
+
 ## 2026-12-25 — RM699: animal modules ask again when a recorded answer belongs to another build (a minor, for 0.15)
 
 A GRCh38 position or `not_found` left in `resolution.csv` before the author declared a dog

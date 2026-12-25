@@ -2260,6 +2260,13 @@ Candidates:
 gated on `effective_signature` and `scoring_digest`, and matched ours on v0.13.1's metaprs_cad and an edited copy with
 five overrides; it drops its replay once this ships.
 
+**Built (2026-12-25, on the `0.15` branch).** `just_dna_format.catalog_scores.effective_terms` replays one
+binding and returns the effective terms, their signature, the redundant edit count and the count of sites
+with several counted alleles. The compiler uses that result. Replay keeps the refusal codes and messages.
+No extra parquet, authored field or dependency was added.
+
+**Residuals** none.
+
 ## RM681 — no reference example carries a bound model with overrides or a `score_references` table, and no compiled module is published as test data
 
 **Severity** low · **Status** open — **a patch, decided: 0.14.2, candidate 2** (sized by the pm 2026-12-24: the two examples, no release asset; a consumer compiles them from the tag, as just-prs already does with two others, and an archive would put one more artifact to build and verify on every cut; S265, just-prs's lead, 2026-12-24, at v0.13.1) · **Owner** docs and reference examples, the release step · *related* RM542, `@probe-becomes-example`
