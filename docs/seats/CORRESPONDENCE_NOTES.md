@@ -225,6 +225,8 @@ Open, in order:
    readers tolerate the next odd minor; default nothing changes). Reporter told (654490294), pm/lead (654490377).
    **Closed 2026-12-24:** the person answered 2 (as now), D33; S258's reply carries it; no RM. module-creator's liaison
    already relayed it and the registry withdrew S47 (654558083); desk #972 taken.
+0bu. **S278 answered 2026-12-25** (58bb0688): lite's winternewt seat, the cache resolvers export the nearest `.env` →
+   **RM710**, 0.15 by D39 (recommends `env_value` per lane). Replied, pm told. Owed: the pm's sizing back to lite.
 0bt. **S277 answered 2026-12-25** (2486b4e0): module-creator's liaison, `LaneVerification`'s docstring; fixed on main, no
    RM (replied 654916347, corrected after a held commit). S276's facts corrected by lite (no published module uses the two-line form),
    Update line in the same commit. Lesson: `git commit --only` refuses during another seat's merge in this clone; wait for
