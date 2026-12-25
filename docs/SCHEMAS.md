@@ -3877,13 +3877,16 @@ study's own licence row. A host's terms alone cannot establish the terms for a s
 The key is **`(study_accession, variant_key, effect_allele, other_allele)`**. An rsID can name more
 than one allele pair. Both alleles follow the format's allele grammar. Keys and fact hashes use
 uppercase alleles, while the parquet and reverse preserve their spelling. The order tells a reader
-which allele the estimate and frequency describe.
+which allele the estimate and frequency describe. A pair naming one allele twice (`C`/`c` included)
+is refused, since it is a test of nothing.
 The compiler preserves the reported orientation even when the curated association uses the opposite
 allele. For HFE C282Y in GCST90476442, the harmonised file gives A and beta +0.4635 while the
 curated association reports a decrease for G.
 
 The file may supply `rsid`, `beta`, `odds_ratio`, `standard_error`, `effect_allele_frequency` and an
-integer `hm_code` recording how the Catalog harmonised the test. All may be absent. Keep the raw
+integer `hm_code` recording how the Catalog harmonised the test. All may be absent. The `rsid` is
+inside the fact hash, so it is stored in its one canonical spelling (`RS7412` loads as `rs7412`), and a
+value that is not `rs<digits>` in any case is refused (`vocab.validate_rsid`). Keep the raw
 `p_value` even when it underflows and leave `p_value_num` empty in that case. A stated number must
 be in (0, 1]. A consumer joining `gwas_effects.csv` must check orientation before interpreting either
 estimate. Compilation never copies a standard error across tables.

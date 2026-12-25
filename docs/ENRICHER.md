@@ -5890,8 +5890,13 @@ is a variant whose window holds a line of another width than the header: on both
 found nor absent, and the line is counted under `withheld` as `line width`. Every outcome reads the same
 window, one base before the variant to past its span. A variant on another
 build (`off_build`) or with no GRCh38 position and ALT (`unplaced`) is not asked. Lines the format
-cannot hold are withheld and counted by column in `withheld`, and so are two different lines one study
-gives for one allele pair (`contested`). A p-value of zero keeps its text and withholds `p_value_num`
+cannot hold are withheld and counted by column in `withheld` (an `rsid` that is not `rs<digits>` in any
+case among them; `RS7412` is held, as `rs7412`), and so are two different lines one study gives for one
+allele pair (`contested`). A line at a variant's own position naming one allele as both effect and
+other is counted once under `equal alleles` and never matched; its place still holds a line, so a
+variant seeing nothing else there stays `other_alleles`. Such a line a base away is another variant's,
+and one stating no allele is not an equal pair: neither is counted. Under `strict` every counted line
+refuses the run. A p-value of zero keeps its text and withholds `p_value_num`
 (`p_value_underflows`).
 
 **Species and assembly.** Human only (`PASS_SPECIES["enrich_gwas_summary_stats"]`, refused before any
