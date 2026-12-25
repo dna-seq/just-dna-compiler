@@ -4059,6 +4059,10 @@ Repeated keys warn under `fact_rows_contradict` only where both rows state diffe
 Only tables in `overrides.VALID_OVERRIDE_TABLES` accept corrections through `overrides.csv`.
 The study owns these results, so the overlay refuses this table.
 
+The six reasons in the enricher's `gwas_sumstats.SUMMARY_STATS_UNREAD_REASONS` (0.15, RM691) appear
+only in `SummaryStatsResult.unread_reasons`. An unread study supplies no new row, and its reason
+enters neither the CSV nor the manifest.
+
 ## The Open Targets tables (0.8, RM333 + RM236)
 
 Three derived-fact sidecars filled by `opentargets enrich` from one release of the Open Targets Platform
