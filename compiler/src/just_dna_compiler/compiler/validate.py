@@ -15,6 +15,7 @@ from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
 from just_dna_format.gwas import GwasEffectRow, GwasSummaryStatRow
 from just_dna_format.keys import KeyVariant, key_variant
+from just_dna_format.layout import DERIVED_SUBDIR, sidecar_candidates
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
 from just_dna_format.manifest import PanelProvenance
@@ -82,6 +83,9 @@ from just_dna_compiler.compiler.manifest import (
     _check_declared_license_agrees,
     _check_license_gate,
     _concordance_warnings,
+    _logo_source,
+    _provenance_source,
+    _readme_source,
     _source_checks,
     _verification_block,
     ancillary_errors,
@@ -114,6 +118,7 @@ from just_dna_compiler.compiler.subjects import (
     module_subjects,
 )
 from just_dna_compiler.compiler.table_checks import (
+    _KNOWN_SPEC_FILES,
     _check_misspelled_tables,
     _check_phenotype_classes,
     _check_population_without_ancestry,
@@ -129,7 +134,9 @@ from just_dna_compiler.compiler.table_checks import (
     _validate_table_kind,
 )
 from just_dna_compiler.compiler.tables import (
+    _DERIVED_FILES,
     _FACT_TABLES,
+    _PROVENANCE_FILE,
     AUTHORED_NON_KIND_TABLES,
     BA1_ALLELE_FREQUENCY_THRESHOLD,
     CATALOG_SCORE_TERMS_CSV,
@@ -295,6 +302,39 @@ def _check_study_effect_units(
             "in weights.parquet.",
         )
     ]
+
+
+_UNCARRIED_FILES_PREFIX = "Files not carried into the artifact and not uploaded"
+
+
+def _uncarried_files_info(spec_dir: Path, *, shipped: Iterable[Path | None]) -> str | None:
+    """Name every file directly in the spec root or `derived/` that is neither read nor carried (RM678).
+
+    A roster, not a finding: every name is listed, because a cap at a few sorted examples hides the one
+    file the author meant to publish behind notes that sort first. Hidden files (`.gitignore`,
+    `.DS_Store`) are a repository's or an editor's, never module content, and are left out so a
+    git-backed module does not print one every run. Logs under `logs/` have their own report.
+    """
+    root = spec_dir.resolve()
+    # Provenance, like the README and logo, can be displaced by an explicit source. Compare the
+    # selected paths, not their basenames: an external file can have the same name as a local one.
+    known = {root / name for name in _KNOWN_SPEC_FILES - {_PROVENANCE_FILE}}
+    known.update(path for csv in _DERIVED_FILES for path in sidecar_candidates(root, csv))
+    # Resolve directories so an explicit path and a spec reached through ".." agree. Keep each
+    # filename as given: shipping a symlink does not also ship its target under the target's name.
+    known.update(path.parent.resolve() / path.name for path in shipped if path is not None)
+    names = sorted(
+        path.relative_to(root).as_posix()
+        for directory in (root, root / DERIVED_SUBDIR)
+        if directory.is_dir()
+        for path in directory.iterdir()
+        if path not in known and path.is_file() and not path.name.startswith(".")
+    )
+    if not names:
+        return None
+    # Keep the notice on one line even when a filename contains a newline.
+    labels = [name if name.isprintable() else repr(name) for name in names]
+    return f"{_UNCARRIED_FILES_PREFIX} ({len(names)}): {', '.join(labels)}"
 
 
 def validate_spec(
@@ -470,7 +510,19 @@ def _validate_spec(
             spec_dir, provenance_file=provenance_file, logo_file=logo_file, readme_file=readme_file
         )
     )
-    all_warnings.extend(discover_logs(spec_dir, log_files)[1])
+    logs, log_warnings = discover_logs(spec_dir, log_files)
+    all_warnings.extend(log_warnings)
+    notice = _uncarried_files_info(
+        spec_dir,
+        shipped=[
+            _provenance_source(spec_dir, provenance_file),
+            _logo_source(spec_dir, logo_file),
+            _readme_source(spec_dir, readme_file),
+            *(source for _, source in logs),
+        ],
+    )
+    if notice is not None:
+        all_info.append(notice)
 
     config, yaml_errors, dropped_authority = _load_yaml(spec_dir / "module_spec.yaml", authority_keys)
     all_errors.extend(yaml_errors)
