@@ -56,7 +56,9 @@ gained this release's entry, and the enricher only to carry the compiler floor.
 - **Known issues:** INTEGRATION_0_14 § 4 stands, with RM700 added after 0.14.0 was published; none is fixed here.
 - **Residuals:** none from RM678. RM681 (two reference examples, placed in 0.14.1 if built by then) was not built
   before the cut and goes to the next patch.
-- **Gates at the cut:** <!-- cut-release: fill -->
+- **Gates at the cut:** the full suite on the cut branch at 5bf8e0ec (14555 passed, 175 skipped; the two tests
+  reading this then-unfilled line deselected as known red, and green on the commit that fills it); the release sweep's
+  gate; ruff, ruff format, mypy, the key type gate and the strict docs build green.
 
 ## 2026-12-24 — RM678: validate and compile report files that stay behind (a patch, for 0.14.1)
 
