@@ -367,7 +367,7 @@ The trackers further down are the other live part of this file: the reserved-nam
 
 ## RM285 — the MITOMAP lane's two open remainders: `VUS*` withheld, and the unrated-miss identity rows
 
-**Severity** low · **Status** open — **a patch** (either answer is drafter behaviour), two decisions first; the anchoring pass shipped as RM293 ·
+**Severity** low · **Status** open — **a patch, decided: 0.15** (sized by the pm, 2026-12-25; it moves the `mitomap` lane's `clin_sig`, so it waits for a minor's lane rebuild); the anchoring pass shipped as RM293 ·
 **Owner** enricher (`mitomap_miss_build`, `mitomap_draft`) · **Motivating case**
 RM171's *"Still open, and none of it blocking"* paragraph and PROPOSAL_0_7_PT3 § *What a first cut
 still owes*, never filed, found by the 2026-09-27 postmortem sweep (P12) · *related* RM171, RM273, RM293
@@ -390,9 +390,22 @@ RM171 listed what it left, and nothing carried the list. Checked on 2026-09-27 a
 Indel normalization, RM171's fourth remainder, is RM273 (1). The MITOMAP snapshot has been on HuggingFace since
 2026-09-03 (`just-dna-seq/mitomap`), so RM171's publish remainder is already closed.
 
+**Decided (the pm, 2026-12-25):**
+
+1. **`VUS*` maps to `uncertain_significance`.** Measured on the local `mitomap` snapshot against ClinVar 2026-12-21
+   ([MITOMAP_STATUS § 3.4](probes/MITOMAP_STATUS.md)): the star stands on every row that is both `Cfrm` and rated VUS (23 of
+   23) and on no other (all 138 plain `VUS` rows are `Reported`). ClinVar's expert-panel rating of the same variant is
+   uncertain significance on all 22 of them it carries. So the star marks MITOMAP's own "confirmed" beside a panel VUS;
+   the class is VUS. The status cell keeps the star. `VUS+` and `VUS-`, one row each, stay withheld.
+2. **The unrated misses stay counted and undrafted.** A row with no classification states nothing an author could check,
+   and 388 of them would be 388 blanks to fill.
+
+The build corrects the texts that call the star undefined (`mitomap.py`, `mitomap_draft.py`, `mitomap_miss_build.py`,
+AGENT_NOTES), and the `mitomap` and `mitomap_miss` lanes are rebuilt after it.
+
 ## RM311 — a `gene_validity.csv` correction the source has since adopted, or superseded, says nothing
 
-**Severity** low · **Status** open — **a patch** if both arms reuse existing codes (a new one would make it a minor), a decision first · **Owner** schema (`gene_validity`, `overrides`) + compiler ·
+**Severity** low · **Status** open — **a minor, parked** (the pm, 2026-12-25: until a module corrects a `gene_validity.csv` row) · **Owner** schema (`gene_validity`, `overrides`) + compiler ·
 **Motivating case** RM290's refuted premise, 2026-09-29 · *related* RM290, RM108, RM117
 
 When ClinGen adopts an author's corrected classification, it publishes a newer curation in the same
@@ -406,6 +419,14 @@ differs, the correction patches history while a newer curation says something el
 (`gene_validity_superseded` is the nearest existing code). A group whose currency is undecidable
 withholds, as `classify_currency` already does. **What to decide:** whether the second arm is the
 existing superseded finding or a new code, which sizes this item.
+
+**Decided (the pm, 2026-12-25):** the second arm needs a **new code**, so this is a minor. `gene_validity_superseded`
+tells the author nothing is wrong and nothing is theirs to do; a correction aimed at a superseded row asks them to look
+again, and a code stands for one remediation. The first arm reuses `overlay_answer_vindicated`, whose remedy is the same:
+retire the row.
+
+**Parked, the pm (2026-12-25).** No shipped example overrides `gene_validity.csv`, and the case that filed this was a
+refuted premise. **Unparks when** a module carries an `overrides.csv` row for that table.
 
 ## RM309 — a `risk`/`protective` state whose own conclusion negates it goes unflagged
 
@@ -3889,6 +3910,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM568** — an analytic mean and SD for a score weighting two alleles at one site (parked 2026-12-15) | a consumer shows a multi-allelic Catalog score against a reference distribution | **Sound.** Such scores already bind (RM553), so a consumer can meet it with the fix unbuilt. |
 | **RM637** — a hand-placed coordinate-only haplotype row reads as a copied one after reverse (parked 2026-12-23) | a module places such a site by hand | **Sound.** An author can do it today; no shipped example has. |
 | **RM650** — the gene symbol in `content_signature` is hashed as spelled (parked 2026-12-23) | an HGNC symbol table readable offline in the compile path, or a consumer reporting two modules that differ only by a gene's case | **Sound.** Either can happen first. |
+| **RM311** — a `gene_validity.csv` correction whose target the source has since replaced (parked 2026-12-25) | a module carries an `overrides.csv` row for `gene_validity.csv` | **Sound.** The table is overridable today; no shipped example does it. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
 a *consumer report that would have to describe the unbuilt thing* — the `Sn` inbox is a channel
