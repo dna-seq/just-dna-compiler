@@ -2820,8 +2820,8 @@ each trait record's ontology ID. A walk of keyed parquet readers checks the decl
 the exact AVI join. GTEx strips gene versions and folds case, so its column comparisons are declared
 too. The GTEx reader and the separate per-rsID GWAS mapping were outside the four readers changed.
 
-**Residuals** to file: use the declared linked rsID in `read_associations` so bare numbers also reach
-the per-rsID mapping. Build `lookup_eqtl`'s column comparisons from its GTEx declarations.
+**Residuals** RM718 (`read_associations` and `lookup_eqtl` still compare in hand-written SQL beside their
+entries, filed on `main`).
 
 ## RM693 — a spec table that is not UTF-8 escapes the shared table readers and the drafters as a bare `UnicodeDecodeError`
 
