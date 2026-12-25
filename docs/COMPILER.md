@@ -3412,6 +3412,9 @@ done
 uv run just-dna-compiler sweep "$BEFORE" "$AFTER" --spec-root reference_examples/ --release <new>
 ```
 
+**When a minor adds a key the published reader refuses, sweep both sides on the previous tag's specs**
+(as the 0.14.0 cut did: published 0.13.1 refused every current example's `species`).
+
 **A release that moves the toolchain too** (0.8: polars 1 → 2) builds step 1's BEFORE tree under the
 previous toolchain, by adding `--with polars==<previous polars>` to that `uv run`, and adds the
 fixed-compiler tree before step 2, built by **this** release's compiler (after the bump and `uv sync`)
