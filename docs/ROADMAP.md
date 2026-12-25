@@ -4927,11 +4927,14 @@ described variant row and warns `sv_extent_describes_nothing` (a new warning cod
 resolved rows in both commands. `sv_extents.parquet` carries the authored cells verbatim plus the described row's
 `variant_key`/`variant_chrom`/`variant_start`; reverse and the recompile reproduce both digests. The pm's § 9
 addendum (2026-12-25) is applied: a covering call the row counts is a match at any overlap, 0.5 to 0.7 included, and
-where no range is stated an answer only the call's `CIPOS`/`CIEND` reach is unknown (`widened_only`, a new reason).
-Two choices § 9 leaves open, made here: with one stated range on a `DEL`/`DUP`/`INV` row, the other
-part is held to the overlap thresholds by itself (the length as size similarity, the place as the overlap of two
-row-length intervals); against a stated range the call's `CIPOS`/`CIEND` widen its side by taking the placement inside
-them closest to the row, and never an insertion's length. The compiler also refuses two extent rows that describe one variant row's allele (one named by
+on a part no stated range replaces an answer only the call's `CIPOS`/`CIEND` reach is unknown (`widened_only`, a
+new reason). With one stated range on a `DEL`/`DUP`/`INV` row, the other part is held to the overlap thresholds by
+itself (the length as size similarity, the place as the overlap of two row-length intervals); against a stated range
+the call's `CIPOS`/`CIEND` widen its side by taking the placement inside them closest to the row, and never an
+insertion's length. One stated range widens only its own part (the pm's overrule of the builder's reading 2,
+2026-12-25): the other part, an insertion's start distance and step 5's cover are read as written first, and met only
+widened they answer unknown; a row stating both ranges keeps the widened reading for both parts. That the cover
+follows the default, with one range or two, is the builder's reading, which the ruling's two parts do not name. The compiler also refuses two extent rows that describe one variant row's allele (one named by
 rsID, one by position), which the key alone cannot see.
 Docs: SCHEMAS.md § *When a sample's structural call is the row's allele*, TABLES.md, COMPILER.md, CONSUMING.md.
 

@@ -429,7 +429,7 @@ is what makes it checkable. **When adding a field that answers a question, find 
 | `vocab.vcf_field_number` | `None` for a key the reserved tables do not carry, **and** for a bare colliding key whose two namespaces disagree |
 | `vocab.is_multi_valued_number` | `None` is not "multi-valued" — withhold, never negate |
 | `alleles.event_profile` | `None` = cannot say (no frame, a symbolic member, RM537, or a `.` missing call, RM538; a `*` is dropped first), which is not "the profile is empty"; a `None` on either side of a comparison is never "different" |
-| `sv_extents.sv_call_verdict` / `SvExtentRow.contained_counts` | `None` = cannot say: a call with no length, a type that cannot be compared (`CNV`, a breakend, `DUP` against `INS`), an overlap from 0.5 up to 0.7 (unless the call covers the row and the row counts that), a covering call the row does not rule on, or, where no range is stated, an answer only the call's `CIPOS`/`CIEND` reach. Never "absent"; several calls combine by Kleene's "or" (`sv_any_call_matches`) |
+| `sv_extents.sv_call_verdict` / `SvExtentRow.contained_counts` | `None` = cannot say: a call with no length, a type that cannot be compared (`CNV`, a breakend, `DUP` against `INS`), an overlap from 0.5 up to 0.7 (unless the call covers the row and the row counts that), a covering call the row does not rule on, or an answer only the call's `CIPOS`/`CIEND` reach on a part no stated range replaces. Never "absent"; several calls combine by Kleene's "or" (`sv_any_call_matches`) |
 | `binning.DEFAULT_MEASURE_TILING["activity_score"]` | `None` = neither dense nor gap-checked |
 | `AuthoredModel._KEY_INCLUDES_ALTS` | `None` = stamps nothing, distinguishable from `False` = stamps without `alts` |
 | `Compilation.expanded_keys` / `.expanded_rows` / `.positional_rows` / `.positional_rows_placed` | `None` = this compiler did not say; `0` = it said zero. **Do not coalesce** — it is how the eras are told apart |
@@ -624,7 +624,8 @@ length is `FORMAT/LEN` first (a sample's own extent, as RM314 reads it), else `a
 written. That answer stands when it is yes or unknown, and a no stands when the call widened inside its
 intervals (the placement closest to the row) misses too. When only the widened call matches, or only the
 widened call covers the row, the answer is **unknown** (`widened_only`). This holds for `INS` as for the
-spanning types, and for an extent row that states only `contained_counts`. A call on another contig, when
+spanning types, for an extent row that states only `contained_counts`, and for every part a row stating one
+range leaves to the default (below). A call on another contig, when
 both sides name one, is false. (PROPOSAL_0_14_PT2 § 9's addendum of 2026-12-25 made both of these changes to
 the rule as first designed.)
 
@@ -650,9 +651,13 @@ own default part. For `DEL`/`DUP`/`INV` both ranges together replace step 3. Wit
 must fall inside it and the other part is held to step 3's thresholds by itself: a stated start leaves the
 length to size similarity (shorter over longer), a stated length leaves the place to the overlap of two
 intervals of the row's length. Where the stated ranges say no, step 5 decides as it does below an overlap
-of 0.5. On a row stating a range the call's widened side is the whole rule, with no as-written first read:
-the paper's range and the call's interval meet or do not. An insertion's length is its own: `cipos`/`ciend`
-widen its start only.
+of 0.5. **One stated range widens only its own part**: the stated part is met by the widened call, since the
+paper's range and the call's interval meet or do not, while the other part (the length, or the place, or an
+insertion's start distance) and step 5's cover stay under the default and are read as written first. Met only
+by widening, they answer **unknown** (`widened_only`); otherwise stating a start range would loosen the
+length. A row stating both ranges has both parts met by the widened call; its cover is still read as
+written first. An insertion's length is its own:
+`cipos`/`ciend` widen its start only. (The pm ruled the one-range case on 2026-12-25, PROPOSAL_0_14_PT2 § 9.)
 `contained_counts` is the author's call for step 5. **Refused** (by the model, so `validate` and `compile`
 refuse alike): an allele that is not symbolic, names no type of the five, or carries no length; a half-stated
 range; min above max; a range that leaves out the row's own `start` or the token's length (for a row named by

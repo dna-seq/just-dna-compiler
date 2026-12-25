@@ -155,6 +155,51 @@ def test_against_a_stated_range_the_widened_call_is_the_rule() -> None:
     assert sv_call_verdict(_START, _ALLELE, widened, stated) == (True, "within_stated_extent")
 
 
+def test_with_a_stated_start_a_length_met_only_widened_is_unknown() -> None:
+    """The pm's ruling on reading 2 (§ 9, 2026-12-25): one stated range widens only its own part. The start is
+    in the stated range; the length, still under the default, is 400 of 926 as written and reaches the row's
+    length only through CIEND."""
+    starts = _extent(start_min=_START - 400, start_max=_START + 400)
+    call = _deletion(_START, 400, ciend=(0, 600))
+    assert _same_start_overlap(400) < SV_OVERLAP_UNKNOWN
+    assert sv_call_verdict(_START, _ALLELE, replace(call, ciend=(0, 0)), starts) == (False, "apart")
+    assert sv_call_verdict(_START, _ALLELE, call, starts) == (None, "widened_only")
+
+
+def test_with_a_stated_length_a_place_met_only_widened_is_unknown() -> None:
+    """The length is in the stated range; the place, still under the default, overlaps the row below 0.5 as
+    written and reaches it only through CIPOS."""
+    lengths = _extent(length_min=900, length_max=950)
+    shift = _LENGTH // 2 + 100
+    call = _deletion(_START + shift, _LENGTH, cipos=(-shift, 0))
+    assert sv_call_verdict(_START, _ALLELE, replace(call, cipos=(0, 0)), lengths) == (False, "apart")
+    assert sv_call_verdict(_START, _ALLELE, call, lengths) == (None, "widened_only")
+
+
+def test_with_a_stated_length_an_insertion_near_only_through_its_cipos_is_unknown() -> None:
+    allele = "<INS:300>"
+    lengths = SvExtentRow.model_validate(
+        {"chrom": "2", "start": _START, "allele": allele, "length_min": 250, "length_max": 350}
+    )
+    far = StructuralCall("INS", _START + SV_INSERTION_START_DISTANCE + 100, 300)
+    assert sv_call_verdict(_START, allele, far, lengths) == (False, "apart")
+    assert sv_call_verdict(_START, allele, replace(far, cipos=(-200, 0)), lengths) == (None, "widened_only")
+
+
+def test_with_stated_ranges_a_cover_reached_only_widened_is_unknown() -> None:
+    """Step 5 is not a stated range, so with one range or both stated a cover only CIPOS reaches is unknown
+    too, even where the row counts a cover (the builder's reading; the pm's ruling names the two parts only)."""
+    starts = _extent(start_min=_START - 400, start_max=_START + 400, contained_counts=True)
+    call = _deletion(_START + 100, 3000, cipos=(-200, 0))
+    assert sv_call_verdict(_START, _ALLELE, replace(call, cipos=(0, 0)), starts) == (False, "apart")
+    assert sv_call_verdict(_START, _ALLELE, call, starts) == (None, "widened_only")
+    # A second stated range does not loosen the cover: both parts are the paper's, the cover still is not.
+    both = _extent(
+        start_min=_START - 400, start_max=_START + 400, length_min=900, length_max=950, contained_counts=True
+    )
+    assert sv_call_verdict(_START, _ALLELE, call, both) == (None, "widened_only")
+
+
 # ── a larger call covering the row's whole extent follows contained_counts ───────────────────────
 
 

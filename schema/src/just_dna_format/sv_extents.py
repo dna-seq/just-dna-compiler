@@ -72,7 +72,7 @@ SV_CALL_REASONS: frozenset[str] = frozenset(
         "no_length",  # the call states no length
         "overlap_partial",  # reciprocal overlap from SV_OVERLAP_UNKNOWN up to SV_OVERLAP_MATCH
         "contained_unstated",  # a larger call covering the row's extent, and the row does not say
-        "widened_only",  # no stated range, and only the call widened by its CIPOS/CIEND matches or covers
+        "widened_only",  # only the call widened by its CIPOS/CIEND meets a part no stated range replaces
         # False
         "other_contig",  # the call is on another contig
         "type_differs",  # two different first-level types, none of them undecidable
@@ -274,8 +274,9 @@ class StructuralCall:
     the call's length in bases: `FORMAT/LEN` first (RM314: a sample's own extent), else `abs(INFO/SVLEN)`,
     else `END - POS`. `None` when the call states none, which makes the answer unknown, never "no".
     `cipos` and `ciend` are the record's own confidence intervals, `(low, high)` offsets around POS and
-    END. They widen the call's side against a range the extent row states; where no range is stated, an
-    answer only the widened call reaches is unknown (`widened_only`). `sv_type` is the record's
+    END. They widen the call's side against a range the extent row states; a part no stated range replaces
+    is read as written first, and an answer only the widened call reaches there is unknown (`widened_only`).
+    `sv_type` is the record's
     `INFO/SVTYPE` or its ALT token (`DEL`, `<DEL:ME>`, `BND`); only the first level is compared.
     """
 
@@ -365,11 +366,15 @@ def sv_call_verdict(
 
     The call's `cipos`/`ciend` widen its side: the placement inside them closest to the row is the one
     compared. Against a stated range that is the whole rule, the paper's range and the call's interval
-    meet or do not. Where no range is stated (no extent row, or one stating only `contained_counts`), the
-    call is first read as written: a yes stands, and so does an unknown; a no stands only if the widened
-    call misses too, and is otherwise unknown (`widened_only`), since "could be there" is not "is there"
-    (PROPOSAL_0_14_PT2 § 9, the 2026-12-25 addendum). A `ValueError` means the inputs are not a usable row
-    (an allele with no length, an extent row for another allele), never that the call does not match.
+    meet or do not, so a row stating both ranges has both parts met by the widened call. Every other part
+    (the place or the length no range replaces, an insertion's start distance, step 5's cover, whatever
+    the row states) is first read as written, the stated parts still widened: a yes stands, and so does an unknown; a no stands only
+    if the widened call misses too, and is otherwise unknown (`widened_only`), since "could be there" is
+    not "is there" (PROPOSAL_0_14_PT2 § 9, the 2026-12-25 addendum). One stated range therefore widens
+    only its own part, or stating a start range would loosen the length, and a second one does not loosen
+    the cover. A `ValueError` means the inputs
+    are not a usable row (an allele with no length, an extent row for another allele), never that the
+    call does not match.
     """
     row_type, row_length = _usable_allele(allele)
     if extent is not None and key_allele("allele", extent.allele) != key_allele("allele", allele):
@@ -383,46 +388,75 @@ def sv_call_verdict(
         return SvCallVerdict(False, "type_differs")
     if call.length is None or abs(call.length) == 0:
         return SvCallVerdict(None, "no_length")
-    widened = _placed_verdict(start, row_type, row_length, call, extent)
-    if extent is not None and (extent.start_min is not None or extent.length_min is not None):
-        return widened
-    as_written = _placed_verdict(
-        start, row_type, row_length, replace(call, cipos=(0, 0), ciend=(0, 0)), extent
-    )
+    widened = _placed_verdict(start, row_type, row_length, call, extent, widen_default=True)
+    as_written = _placed_verdict(start, row_type, row_length, call, extent, widen_default=False)
     if as_written.matches is not False or widened.matches is False:
         return as_written
     return SvCallVerdict(None, "widened_only")
 
 
-def _placed_verdict(
-    start: int, row_type: str, row_length: int, call: StructuralCall, extent: SvExtentRow | None
-) -> SvCallVerdict:
-    """Steps 3 to 5 for a call whose type agrees and whose length is known, its intervals taken as given."""
+class _Placement(NamedTuple):
+    """Where a call may lie, each as a `(lowest, highest)` pair: its POS, its length, and its first and
+    last affected base."""
+
+    starts: tuple[int, int]
+    lengths: tuple[int, int]
+    first: tuple[int, int]
+    last: tuple[int, int]
+
+
+def _placement(row_type: str, call: StructuralCall) -> _Placement:
     length = abs(call.length) if call.length is not None else 0
     (pos_low, pos_high), (end_low, end_high) = call.cipos, call.ciend
-    call_starts = (call.start + pos_low, call.start + pos_high)
     # A spanning call's length is END - POS, so its two intervals widen it; an insertion's is its SVLEN, which
     # neither CIPOS nor CIEND describes.
-    call_lengths = (
+    lengths = (
         (length, length)
         if row_type == "INS"
         else (max(1, length + end_low - pos_high), length + end_high - pos_low)
+    )
+    return _Placement(
+        starts=(call.start + pos_low, call.start + pos_high),
+        lengths=lengths,
+        first=(call.start + 1 + pos_low, call.start + 1 + pos_high),
+        last=(call.start + length + end_low, call.start + length + end_high),
+    )
+
+
+def _placed_verdict(
+    start: int,
+    row_type: str,
+    row_length: int,
+    call: StructuralCall,
+    extent: SvExtentRow | None,
+    *,
+    widen_default: bool,
+) -> SvCallVerdict:
+    """Steps 3 to 5 for a call whose type agrees and whose length is known.
+
+    A stated range always meets the call widened by its `cipos`/`ciend`. Every part no stated range replaces
+    (the default place or length, an insertion's start distance, the cover of step 5) reads the widened call
+    only when `widen_default`, and the call as written otherwise.
+    """
+    widened = _placement(row_type, call)
+    held_to_default = (
+        widened if widen_default else _placement(row_type, replace(call, cipos=(0, 0), ciend=(0, 0)))
     )
     start_range = (extent.start_min, extent.start_max) if extent is not None else (None, None)
     length_range = (extent.length_min, extent.length_max) if extent is not None else (None, None)
     start_part: bool | None = None
     length_part: bool | None = None
     if start_range[0] is not None and start_range[1] is not None:
-        start_part = _intersects(*call_starts, start_range[0], start_range[1])
+        start_part = _intersects(*widened.starts, start_range[0], start_range[1])
     if length_range[0] is not None and length_range[1] is not None:
-        length_part = _intersects(*call_lengths, length_range[0], length_range[1])
+        length_part = _intersects(*widened.lengths, length_range[0], length_range[1])
 
     if row_type == "INS":
         if start_part is None:
-            nearest = min(max(start, call_starts[0]), call_starts[1])
+            nearest = min(max(start, held_to_default.starts[0]), held_to_default.starts[1])
             start_part = abs(nearest - start) <= SV_INSERTION_START_DISTANCE
         if length_part is None:
-            closest = min(max(row_length, call_lengths[0]), call_lengths[1])
+            closest = min(max(row_length, held_to_default.lengths[0]), held_to_default.lengths[1])
             length_part = (
                 Fraction(min(closest, row_length), max(closest, row_length)) >= SV_INSERTION_SIZE_SIMILARITY
             )
@@ -434,8 +468,7 @@ def _placed_verdict(
 
     # Affected bases, both sides from POS + 1, the call's first and last base each free inside its interval.
     row_first, row_last = start + 1, start + row_length
-    first_low, first_high = call.start + 1 + pos_low, call.start + 1 + pos_high
-    last_low, last_high = call.start + length + end_low, call.start + length + end_high
+    (first_low, first_high), (last_low, last_high) = held_to_default.first, held_to_default.last
     first = min(max(row_first, first_low), first_high)
     last = max(first, min(max(row_last, last_low), last_high))
     shared = max(0, min(last, row_last) - max(first, row_first) + 1)
@@ -446,7 +479,7 @@ def _placed_verdict(
         span_reason = "within_stated_extent" if spanning else "apart"
     elif start_part is not None:
         # The start is the paper's: hold only the length to the overlap, as if the call began where the row does.
-        closest = min(max(row_length, call_lengths[0]), call_lengths[1])
+        closest = min(max(row_length, held_to_default.lengths[0]), held_to_default.lengths[1])
         held = _overlap_verdict(Fraction(min(closest, row_length), max(closest, row_length)))
         spanning = _kleene_and(start_part, held)
         span_reason = {True: "within_stated_extent", None: "overlap_partial", False: "apart"}[spanning]

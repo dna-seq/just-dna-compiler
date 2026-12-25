@@ -241,8 +241,8 @@ else `abs(INFO/SVLEN)`, else `END - POS`. When the module carries `sv_extents.pa
 `variant_start` say which `weights.parquet` row it describes. Several calls in one region go through
 `sv_any_call_matches`, which never turns an unknown into a no. An unknown (`None`) is withheld like every other
 unknown in the schema: no length, a `CNV` or breakend call, an overlap between 0.5 and 0.7 (a larger call
-the row counts is a match there), a larger call the row does not rule on, or, with no stated range, a call
-that matches only once its `CIPOS`/`CIEND` widen it. The deletion thresholds were measured; the insertion ones are truvari's and
+the row counts is a match there), a larger call the row does not rule on, or a call that meets a part no stated
+range replaces only once its `CIPOS`/`CIEND` widen it. The deletion thresholds were measured; the insertion ones are truvari's and
 were not ([SCHEMAS.md](SCHEMAS.md#when-a-samples-structural-call-is-the-rows-allele-015-rm688)).
 
 ## 4. Check what you are allowed to do with it
