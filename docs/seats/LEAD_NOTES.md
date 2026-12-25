@@ -1,32 +1,35 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-25 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State at 2026-12-25 11:18 UTC: 0.14.0 is PUBLISHED and its after-publish nearly done; 0.15 is open; 0.14.1 is in acceptance.**
+**State at 2026-12-25 12:20 UTC: unattended (the person away since ~05:00 UTC); 0.14.1's cut in acceptance.**
 
-1. **After-publish of 0.14.0: complete** (13/13 closed in the release-runs store; pm 654986108, announcement 654986131).
-   B51 finding for agents-kit/builder: the GitHub release went out before step 05's claim check (4 of 40 claims were
-   wrong; re-published). To file: CI's docs-site job fails when GitHub answers 503 for the AlphaGenome proto the
-   enricher's build fetches at install time (twice today, rerun green): a build that fetches from the network.
-2. **0.14.1: landed on main (ce836f01)**, acceptance green but the notes-stamp test main had fixed. Next: **cut it**:
-   `bd -C ~/.local/state/just-dna-compiler/release-runs mol pour patch-release --var version=0.14.1 --var minor=0_14
-   --var previous=v0.14.0` and work it from step 01 (the cut worktree off origin/main, prep, the sweep against published
-   0.14.0 per COMPILER.md's recipe, records, INTEGRATION_0_14's patch subsection so `coverage 0.14.1` passes, acceptance,
-   gates line, hold, merge, dists in /cache, lane gates, CI, `publish.sh` under D3, then after-publish). First pour of the
-   B51 pilot; the builder's plan line expects it. RM681 unbuilt (next patch); RM643/RM644 may ride.
-3. **0.15** (origin/0.15 f5ff3e84): RM687 + RM688 merged, format 0.15.0 with floors >=0.15.0, INTEGRATION_0_15 started,
-   a new error code `sv_extent_start_outside_range` (told the pm, 654983350). Next: build the rest of ROADMAP_0_15's 27
-   items in parallel (the /batch way: build, merge untested, full run, fix, repeat; D40 batch before each full suite);
-   its cut waits on registry, creator and lite integrating 0.14 (D24), its building does not.
-4. **Lane rebuilds owed** (79ff91c3): clinvar, strchive v2.31.0, clinvar_gkm, civic. My hub grant covers only
-   gtex_eqtl and gwas_catalog (8d9f9d13): a standing grant for every lane is a desk question for the person first.
+1. **0.14.1 cut** (molecule jdcrel-mol-e1m in the release-runs store; `bd -C ~/.local/state/just-dna-compiler/release-runs
+   list --status open`): worktree `.worktrees/cut-0.14.1` (locked), branch `cut/0.14.1` pushed at 5bf8e0ec. Steps 01-07
+   closed: all three packages 0.14.1 (format moves because the release record lives in it: run prep with
+   `--packages` all three, as 0.13.1 did), sweep a measured zero (26 modules, every axis 0/26; script
+   `data/interim/sweep-0.14.1/sweep-run.sh` in the clone), DERIVATION_RECORDS empty, INTEGRATION_0_14 § 1 patch section
+   (coverage 44/44), RM678 moved to ROADMAP_HISTORY under a new "0.14.x patch line" (it had stayed in ROADMAP.md when it
+   landed). Step 08 acceptance started 12:10 UTC (`sh .claude/codex-build.sh accept-wait .worktrees/cut-0.14.1`), the two
+   gates-line tests deselected as known red. Then 09 gates line, 10 hold pm/correspondence, 11 merge, 12-17 dists, gates,
+   CI, notes, publish under D3, after-publish. RM681 not built: next patch.
+2. **Kit pin v0.8.1** (announcement 654991251, the batch watcher says move): after 0.14.1's acceptance, so the vendored
+   triage tools' drift test cannot turn red mid-cut. `bin/move-to-tag.py --root /sources/just-dna-compiler --take v0.8.1`,
+   then compare `.claude/`'s vendored triage tools with the kit's `classes/triage/`.
+3. **0.15** (origin/0.15 f5ff3e84): RM687 + RM688 merged, format 0.15.0, INTEGRATION_0_15 started. Next: the rest of
+   ROADMAP_0_15's items in parallel batches (D40); its cut waits on registry, creator and lite integrating 0.14 (D24).
+4. **Lane rebuilds owed** (79ff91c3): clinvar, strchive v2.31.0, clinvar_gkm, civic. Upload `blocked: desk #1316`
+   (filed 2026-12-25: RELEASE_CYCLE's 2026-11-07 rule vs the priming's two-dataset grant; default uploads nothing else).
 5. **Tooling to file:** `file-item.py` from a linked worktree writes the reservation into the main checkout's RM_TOC;
-   duckdb uncapped by the test thread cap; `.claude/section-merge.py`'s four defects; the release-records `_UNCUT` was
-   not moved by the 0.14.0 cut (fixed on 0.15 in cd2697ea; `cut-release.py` should do it).
-6. Kit v0.8.0 is held for the daily Claude batch (2026-12-26 04:45 CET): move the pin when the batch watcher says.
+   duckdb uncapped by the test thread cap; `.claude/section-merge.py`'s four defects; `cut-release.py` should move the
+   release-records `_UNCUT` at a minor cut (fixed by hand on 0.15 in cd2697ea); CI's docs-site job fetching the AlphaGenome
+   proto at install time (503 twice on 2026-12-25). B51 finding to agents-kit/builder: the GitHub release went out before
+   the claims check (0.14.0).
+6. **Disk:** the root disk hit 99 % at ~11:45 UTC (another repository's growth; just-vcf's lead freed 62 GB). Our
+   `.worktrees/` holds ~89 GB, 23 GB in `012-docs`; those of 0.11/0.12 are unlocked and the person's to remove.
 
 **The person's corrections today:** test thread pools at physical cores / workers / 2 (root conftest, d2e852ab);
 a flaky batch before each full suite of a minor (D40). **Grants added today, as handed by the seat-builder:** the two
