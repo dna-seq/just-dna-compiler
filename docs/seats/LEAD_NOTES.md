@@ -18,6 +18,13 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   `scratchpad/flaky-batch.txt`). RM683's false 'enrich cannot place' remedy fixed (b72dd555). **Full run 3 over
   b72dd555 started ~02:30 UTC** (`.worktrees/014/data/interim/accept.out`). The machine's load was ~200 and /data
   saturated at the time; not a reason to wait (the person, 2026-12-23).
+- **0.14 tip after run 3:** roster fix 38d2d13b, build/014-text merged (RM694 in five docs + two code texts, RM691's line),
+  main merged (the test thread cap 3afcadc5, the person's 2026-12-25 correction). Flaky batch on it: 660 passed (6.5 min,
+  was 14). **Full run 4 started ~04:45 UTC** — the cut's proof. Green → correspondence + pm (D39 review round).
+- RM688 (0.15): the pm's § 9 addendum + rename `sv_any_call_matches` on build/014-rm688 66fa1076; four reading choices
+  for the pm in the builder's report (widened cover with contained_counts=False is False; a stated range takes the
+  widened reading; an as-written unknown keeps its reason; insertions follow widened_only).
+- Residual to file: duckdb connections stay uncapped by the test thread cap (duckdb reads no variable).
 - **Full run 3 (b72dd555): 1 failed, 14,464 passed** — SCHEMAS' vocabulary roster lacked VALID_ERROR_CODES' count;
   fixed in 38d2d13b (roster file green). On 38d2d13b: ruff, format, keytypes, mypy green; the strict docs build was
   running at 04:10 UTC. If it is green, 0.14 is green but for the doc-only text fixes on `build/014-text` (RM694 in four
