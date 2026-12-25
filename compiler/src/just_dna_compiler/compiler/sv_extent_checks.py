@@ -8,7 +8,8 @@ rows so the two report one sentence:
   extent row matched by rsid, i.e. not stating both `chrom` and `start` (a row placed by the two is refused
   by the model already, against its own start); a lone `start` beside the rsID that equals no start of the
   variant the rsID names, since it places nothing but contradicts the variant, and the remedy (correct or
-  delete `start`) is not the range's; and two
+  delete `start`) is not the range's; a lone `chrom` naming no chromosome of that variant, for the same reason
+  under its own code; and two
   extent rows describing one variant row's allele, one named by rsID and one by position, which the key
   `(rsid, chrom, start, allele)` cannot see and which could state opposite `contained_counts`.
 * **Warned:** an extent row whose allele no `variants.csv` row carries at that variant. It describes
@@ -127,6 +128,23 @@ def check_sv_extents(
                     "sv_extent_start_contradicts_variant",
                     f"{SV_EXTENTS_CSV} {_label(extent)}: its start {extent.start} is no start of the variant "
                     f"its rsid names ({', '.join(map(str, starts))}); correct start or leave it empty",
+                )
+            )
+        # The same reading for a lone `chrom` (the pm's ruling, 655038927): a contig none of the described rows
+        # sits on is a wrong cell, under its own code since its remedy is that cell. Compared folded, so `chr2`
+        # agrees with `2`; any locus of a multi-locus rsID agrees; an unplaced variant row holds nothing.
+        chroms = {
+            key: v.chrom
+            for v in described
+            if v.chrom is not None and (key := fold_chrom(v.chrom)) is not None
+        }
+        if by_rsid and extent.chrom is not None and chroms and fold_chrom(extent.chrom) not in chroms:
+            named = ", ".join(chroms[key] for key in sorted(chroms))
+            errors.append(
+                CodedError(
+                    "sv_extent_chrom_contradicts_variant",
+                    f"{SV_EXTENTS_CSV} {_label(extent)}: its chrom {extent.chrom} is no chromosome of the variant "
+                    f"its rsid names ({named}); correct chrom or leave it empty",
                 )
             )
         low, high = extent.start_min, extent.start_max

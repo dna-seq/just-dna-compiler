@@ -485,7 +485,7 @@ beyond its key is refused, since the default rule already applies to an allele w
 
 **A person decides every cell, and each one is optional but the key.** `start_min`/`start_max` is the
 range the paper gives for `start`, in the same VCF POS convention; `length_min`/`length_max` is its range
-for the length. Each pair is both or neither, and each must hold the row's own value. A row named by `rsid` may also state `start` alone; it places nothing, and it is refused when it is no start of the variant the rsID names. `contained_counts`
+for the length. Each pair is both or neither, and each must hold the row's own value. A row named by `rsid` may also state `start` alone, or `chrom` alone; either places nothing, and it is refused when it is no start, or no chromosome, of the variant the rsID names. `contained_counts`
 is the author's call about the evidence: whether a larger call covering this one (a whole-gene deletion
 around an exon deletion) counts as carrying it. Empty means the paper does not say, and a consumer then
 reports such a call as unknown.

@@ -48,6 +48,28 @@ reads the base at that position from Ensembl on the module's assembly. A disagre
 unreadable base withholds that placement. Other verified placements for the rsID still stand.
 An ordinary run reuses recorded answers. Use `--rederive` to check them again.
 
+## 2026-12-25 — RM698: the GWAS summary statistics block reports its first release (a minor, for 0.15)
+
+`base.field_first_seen` now reports `0.14.0` for `ModuleManifest.gwas_summary_stats` and for
+`signature`, `sources` and `row_count` on `GwasSummaryStats`. Only the model metadata changes.
+Compiled manifests stay the same.
+
+## 2026-12-25 — RM706: human-only passes refuse a known non-human build with no stated species (a minor, for 0.15)
+
+On a dog module with `genome_build: ROS_Cfam_1.0` and no `species`, `gene-metrics` used to warn
+and could still write human gnomAD scores. Human-only passes now stop and name the line to add,
+`species: 9615` in this case. An explicit null counts as missing. The refusal leaves the spec
+untouched and carries no `SpeciesDecline`. Even `enrich` stops before asking Ensembl. The compiler
+still accepts the same specs.
+
+## 2026-12-25 — RM695: GWAS summary statistics distinguish insertions from mirrored deletions (a minor, for 0.15)
+
+`gwas-summary-stats` now matches an indel only when the study's other and effect alleles match
+REF and ALT respectively after trimming. A study reporting only the mirrored event gives
+`other_alleles` and contributes no row for that variant. Equal-length alleles still match in either
+order. A rerun keeps existing rows, so regenerate affected `gwas_summary_stats.csv` tables from
+the original studies and recompile to remove any mirrored matches made by 0.14.
+
 ## 2026-12-25 — RM707: stale GRCh38 placements no longer add weights on alt contigs (a minor, for 0.15)
 
 The compiler skips alt, patch and decoy loci in `resolution.csv` before filling positions or
@@ -193,7 +215,9 @@ stated range, is an answer only the call's `CIPOS`/`CIEND` reach. The model refu
 range leaving out the row's own value, and a row stating nothing beyond its key, in `validate` as in `compile`. Against
 the variant rows, both commands refuse an extent named by rsID whose start range holds no start of its variant
 (`sv_extent_start_outside_range`) or whose lone `start`, stated without `chrom`, is no start of it
-(`sv_extent_start_contradicts_variant`, added 2026-12-25 on the pm's ruling; a lone `start` that agrees is valid). A new
+(`sv_extent_start_contradicts_variant`, added 2026-12-25 on the pm's ruling; a lone `start` that agrees is valid), or whose
+lone `chrom`, stated without `start`, is no chromosome of it (`sv_extent_chrom_contradicts_variant`, the pm's ruling of the
+same day). A new
 warning code, `sv_extent_describes_nothing`, flags an extent no `variants.csv` row carries. A module without the table
 keeps both digests.
 
