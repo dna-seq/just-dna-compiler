@@ -35,7 +35,13 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   flaky batch, full run 5 on the final code (run 4 proves the pre-fix tip), the GWAS upload under the new name, cut.
   Compiler report landed (654912982): C1 a B2 on real dogfood (a filled GRCh38 alt contig now refused; the narrow
   repair is building speculatively in `build/014-c1contig`, the pm's ruling owed), C2/C3 0.15 (C2 asked: before the cut?).
-  Done and waiting for run 4 to end: `build/014-f1repo` 9f6de6a4, `build/014-f2` 1240d5eb. Formula step 07 fixed ae67693e. RM688: the pm overruled reading (2) (one
+  **Full run 4 (3553ff68) GREEN.** The pm placed the whole round (876396d8): five fixes, no second round. Merged into
+  0.14 (9591362a, pushed): F1 text + repo rename, F2. Still out: S1 (`build/014-s1warn`; asked to drop its public
+  keyword `warn_unstated` for a private refusal helper, else D39's second round), C1 (`build/014-c1contig`, plus C2's § 4
+  line). The fifteen 0.15 items RM695-RM709 merged into main (47343b75). Still owed on 0.14: § 4 lines for the 0.15
+  classes a user can meet (RM695 L1, RM699 S2, RM703 D1, RM704 D2). Then main into 0.14, the batch, full run 5, the
+  sweep, CI, the upload (`just-dna-seq/gwas_catalog`), the cut. Tool defect to file: `file-item.py` from a linked
+  worktree writes the reservation into the main checkout's RM_TOC (its `[triage]` paths resolve there). RM688: the pm overruled reading (2) (one
   stated range widens only its own part); an agent is changing it on build/014-rm688.
 - Residual to file: duckdb connections stay uncapped by the test thread cap (duckdb reads no variable).
 - **Full run 3 (b72dd555): 1 failed, 14,464 passed** — SCHEMAS' vocabulary roster lacked VALID_ERROR_CODES' count;
