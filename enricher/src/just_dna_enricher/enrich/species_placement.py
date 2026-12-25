@@ -71,6 +71,22 @@ def _species_client(species: str, genome_build: str) -> EnsemblSpeciesClient:
     return EnsemblSpeciesClient(species=species, genome_build=genome_build)
 
 
+def _unresolved_species_keys(
+    subjects: Sequence[Subject], rows: Sequence[ResolutionRow], *, genome_build: str
+) -> list[str]:
+    """Both a species answer and a plain decline count positions only on the module's assembly."""
+    placed = {
+        merge_key(row)
+        for row in rows
+        if row.genome_build == genome_build and row.chrom is not None and row.start is not None
+    }
+    return [
+        s.variant_key
+        for s in subjects
+        if (s.chrom is None or s.start is None) and _subject_key(s) not in placed
+    ]
+
+
 @dataclass(frozen=True)
 class _Run:
     """What every outcome's result is built from: the subjects, the mode, the human decline, the species."""
@@ -92,12 +108,7 @@ class _Run:
         mismatches: Sequence[AlleleMismatch] = (),
     ) -> EnrichmentResult:
         """The run's result, refused under `strict` while a subject is left with no position."""
-        placed = {merge_key(r) for r in rows if r.chrom is not None and r.start is not None}
-        unresolved = [
-            s.variant_key
-            for s in self.subjects
-            if (s.chrom is None or s.start is None) and _subject_key(s) not in placed
-        ]
+        unresolved = _unresolved_species_keys(self.subjects, rows, genome_build=link.genome_build)
         if self.mode == "strict" and unresolved:
             raise EnrichmentError(
                 f"strict enrichment: {len(unresolved)} variant(s) unresolved for this species "
@@ -147,19 +158,22 @@ def place_species_rsids(
     constraints: dict[str, list[str | None]] = {}
     for s in authored:
         constraints.setdefault(s.variant_key, []).append(s.constraint)
+    # Keep every row for carry-forward. Only an answer on this assembly (including not_found)
+    # covers the subject, and a targeted re-derivation sets its own scope even for gaps.
     existing: dict[RowKey, list[ResolutionRow]] = {}
+    covered: set[RowKey] = set()
     for row in recorded_rows:
-        existing.setdefault(merge_key(row), []).append(row)
-    if not rederive:
-        covered = set(existing)
-    elif rederive_subjects is None:
-        covered = set()
-    else:
-        covered = {_subject_key(s) for s in subjects if s.variant_key not in rederive_subjects} & set(
-            existing
-        )
+        key = merge_key(row)
+        existing.setdefault(key, []).append(row)
+        if not rederive and row.genome_build == genome_build:
+            covered.add(key)
     asking = [
-        s for s in subjects if s.rsid is not None and s.chrom is None and _subject_key(s) not in covered
+        s
+        for s in subjects
+        if s.rsid is not None
+        and s.chrom is None
+        and _subject_key(s) not in covered
+        and (rederive_subjects is None or s.variant_key in rederive_subjects)
     ]
     rsids = list(dict.fromkeys(s.rsid for s in asking if s.rsid is not None))
     if not rsids:

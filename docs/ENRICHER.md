@@ -451,7 +451,10 @@ before any human-only source is asked: the PGS Catalog terms of a bound score ar
 after it, so a declined run sends the Catalog and its Hub mirror nothing and reads neither
 `pgs.csv` nor `catalog_score_terms.csv` (RM685). The one source it may ask is the module's own
 Ensembl species, below.
-The result keeps recorded rows and reports unresolved subjects. Even when every position
+The result keeps recorded rows and reports unresolved subjects. Since 0.15 (RM699), both the
+decline and the species pass below count a recorded position only when the row's `genome_build`
+matches the module's build and the row supplies both `chrom` and `start`. An authored position
+still suffices on its own. Even when every position
 is known, `EnrichmentResult.declined` carries the same `pass_species.SpeciesDecline` as
 `SpeciesMismatch.declined`. Its `pass_name`, `source` and `species` identify the skipped
 pass, the sources it would consult and the stated taxon. The field is `None` when the
@@ -487,6 +490,13 @@ Probed on 2026-12-24 (Ensembl 116):
 | `bos_taurus` | `ARS-UCD2.0` | `GCA_002263795.4` |
 | `equus_caballus` | `EquCab3.0` | `GCA_002863925.1` |
 | `mus_musculus` | `GRCm39` | `GCA_000001635.9` |
+
+On an ordinary run, only a `resolution.csv` row on the module's build saves a lookup (RM699).
+A matching `not_found` saves the lookup but leaves the subject unresolved. For example, a dog
+module on `ROS_Cfam_1.0` with a GRCh38 answer for an rsID asks Ensembl's dog on the next online
+run without `--rederive`. A fresh answer replaces the subject's rows. If the service cannot be
+asked, the old rows stay and the rsID remains unresolved. A targeted re-derivation asks only
+about selected subjects, even when an unselected subject has no row on this build.
 
 `EnrichmentResult.species_link` is a `SpeciesLink` (`species`, `genome_build`, `served`, `outcome`), and
 `outcome` is one of `ensembl_species.SPECIES_LINK_OUTCOMES`:

@@ -2940,6 +2940,13 @@ assembly's, and nothing says so.
 
 **Decided (the pm, 2026-12-25):** candidate 1, on the species path and the decline path. The human path keeps its carry-forward: off GRCh38 it asks nothing, so there is no re-ask to win.
 
+**Built (2026-12-25, on the `0.15` branch).** Only a recorded answer on the module's build covers an rsID
+on the species pass. Both that pass and a plain decline require a position on the same build to count
+a recorded row as a placement. An unanswered lookup preserves the old rows. Targeted re-derivation
+leaves unselected gaps unresolved. The human path and public surface are unchanged.
+
+**Residuals** none.
+
 ## RM700 — RM683's sized reference-base check was built for indels only, so a species placement of a substitution is written without its reference base read
 
 **Severity** low · **Status** open — **a minor, decided: 0.15** (placed by the pm, 2026-12-25, the 0.14 review round) (S3: the 0.14 review round, 2026-12-25, the species report's C3, read at `3553ff68`) · **Owner** enricher (`ensembl_species`), docs (RM683's record) · *related* RM683, `@ref-mismatch-causes`
