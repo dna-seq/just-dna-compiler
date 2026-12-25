@@ -3271,6 +3271,22 @@ excludes would be offered again as a citation, under a newer label.
 
 Rejected: only documenting `--vcv-xml-url`, which leaves the refresh dependent on someone remembering it.
 
+## RM715 — `model_frequencies.model_frequencies` is a public human-only function taking a spec directory with no species gate
+
+**Severity** low · **Status** open — **a minor, proposed** (RM702's residual, found by its Codex build, 2026-12-25, on the `0.15` branch) · **Owner** enricher (`model_frequencies.model_frequencies`, `pass_species.PASS_SPECIES`) · *residual of* RM702 · *related* RM667, `@registry-completeness`
+
+**What happens.** `model_frequencies(spec, resolution, client, error, …)` is public, takes a spec directory and a
+gnomAD client, and calls no `require_species`. Its only caller, `enrich_frequencies`, gates first, so the CLI is safe;
+a host calling it directly on a module whose `genome_build` is GRCh38 and whose `species` states another taxon asks
+gnomAD for the unplaced rsIDs (RM702's build ran it on such a fixture with an injected client, and the client was
+reached). The registry walk RM702 widened follows `enrich` and the CLI passes, and this function is reached only
+through `enrich_frequencies`, so the walk does not see it.
+
+**What is wanted.** As RM702 did for `prepare_catalog_terms`: `require_species` first, before any file is read or any
+host asked, an entry in `PASS_SPECIES` (under `frequencies`, gnomAD, human only), and the registry walk covering it,
+so a direct call on the dog example refuses with `SpeciesMismatch`. A new refusal on a public function, listed under
+Behaviour changes, so a minor.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
