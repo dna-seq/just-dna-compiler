@@ -39,6 +39,11 @@ The person is away (unattended since ~00:30 UTC); no question of the lead's wait
   the releases page reads `origin/0.14` and `build/014-fix2` (tell the pm if the staging branch name changes: it is
   `build/014-fix3*` now).
 - **RM678 (0.13.2)** waits on `build/0132-rm678` (9fd95a71): acceptance and landing on main after 0.14.
+- **Lane rebuilds owed after 0.14** (correspondence's weekly re-measure, 79ff91c3, none urgent): clinvar (source
+  clinvar_20261221, hub 2026-12-08), strchive v2.31.0 (hub v2.29.1), clinvar_gkm 2026-12-20 (hub 2026-11-29), civic
+  01-Dec-2026 (hub 01-Nov-2026; its release.json was rewritten 2026-12-20 with the November label: check whether that
+  rebuild fetched November). Each upload on the pm's sign-off. **RM694** (INTEGRATION_0_14's RM669 sentence false for
+  a module stating either-base as two haplotypes.csv lines): a docs fix, the pm places it; do it after run 3.
 - **Keep 20068926, 242dc246, 29e8eb90 reachable on origin until 0.14 is published** (D34).
 - Merge habit: `git -c merge.conflictStyle=diff3 merge --no-ff -F MSG`; keep-both for docs; tell agents to review THEIR
   worktree; `prepare` one at a time. Daily line posted 2026-12-25 ~01:00 UTC.
