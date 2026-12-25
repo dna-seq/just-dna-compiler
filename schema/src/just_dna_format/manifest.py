@@ -1009,9 +1009,15 @@ class ExpressionEffects(BaseModel):
 class GwasSummaryStats(BaseModel):
     """Harmonised GWAS tests carried by this module, including non-significant results."""
 
-    signature: str = Field(description="Fact hash of the harmonised summary statistics.")
-    sources: list[str] = Field(description="Sorted distinct licence sources named by these tests.")
-    row_count: int = Field(ge=0, description="Number of harmonised tests in the table.")
+    signature: str = Field(
+        description="Fact hash of the harmonised summary statistics.", json_schema_extra=since("0.14.0")
+    )
+    sources: list[str] = Field(
+        description="Sorted distinct licence sources named by these tests.", json_schema_extra=since("0.14.0")
+    )
+    row_count: int = Field(
+        ge=0, description="Number of harmonised tests in the table.", json_schema_extra=since("0.14.0")
+    )
 
 
 class GwasEffects(BaseModel):
@@ -2290,6 +2296,7 @@ class ModuleManifest(BaseModel):
     gwas_summary_stats: GwasSummaryStats | None = Field(
         default=None,
         description="Harmonised GWAS tests, null when the module carries none.",
+        json_schema_extra=since("0.14.0"),
     )
     gwas_effects: GwasEffects | None = Field(
         default=None,
