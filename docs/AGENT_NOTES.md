@@ -2977,13 +2977,16 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   answers `other` for a token it does not model, and `other` is a member of the vocabulary (RM171,
   0.7).** MITOMAP publishes the ClinGen mtDNA VCEP's five classes as bracketed abbreviations, so the
   five became keys in the one shared normalizer — the `@one-normalizer-two-spellings` repair, a third
-  spelling of one vocabulary. It also publishes `[VUS*]`, undocumented anywhere, plus `[VUS+]`/`[VUS-]`
-  leaking from a seven-tier in-silico predictor that shares three letters. Passing those to the
-  normalizer and expecting the fall-through to withhold is the trap: the fall-through is `other`, a
-  **definite** call, so an undocumented token would have been recorded as a confident classification
-  rather than as an unknown. The membership test therefore runs *before* the normalizer
-  (`mitomap.vcep_clin_sig`), and the withheld tokens are counted in the snapshot's own provenance
-  instead of folded into the class they resemble. Same shape as
+  spelling of one vocabulary. **RM285 (0.15)** resolved the starred spelling the legend left out.
+  Across both tables the star marks a panel VUS alongside MITOMAP's `Cfrm`. The ClinVar expert-panel
+  calls agree ([MITOMAP_STATUS §3.4](probes/MITOMAP_STATUS.md#34-what-is-still-undocumented)).
+  Keep `[VUS*]` in the status and pass `VUS` to the shared normalizer. Only that exact spelling has
+  this evidence. `[VUS+]` and `[VUS-]` leak from a seven-tier in-silico predictor that shares three
+  letters. Passing those to the normalizer and expecting the fall-through to withhold is the trap.
+  The fall-through is `other`, a **definite** call, so an undocumented token would have been
+  recorded as a confident classification rather than as an unknown. The membership test therefore
+  runs *before* the normalizer (`mitomap.vcep_clin_sig`), and the snapshot's own provenance counts
+  the withheld tokens instead of folding them into the class they resemble. Same shape as
   `@lookup-with-a-default-hides-a-new-member`, one step further: it is not only that the map is the
   first edit, it is that a total function cannot be the place a three-valued answer is decided.
 
