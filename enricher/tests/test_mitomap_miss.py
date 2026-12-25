@@ -88,7 +88,10 @@ def test_a_different_allele_at_the_same_position_is_a_miss_not_a_photocopy(paren
     result = build_miss_snapshot(mitomap_dir, clinvar_dir, tmp_path / "miss")
     frame = pl.read_parquet(result.parquet_file)
     row = frame.filter((pl.col("start") == 8993) & (pl.col("alt") == "G")).to_dicts()[0]
-    assert row["bucket"] != "photocopy"
+    assert row["status"] == "Cfrm [VUS*]"
+    assert row["bucket"] == "rated_miss"
+    assert row["clin_sig"] == "uncertain_significance"
+    assert "VUS*" not in result.withheld_in_miss
     assert row["clinvar_variation_id"] is None
     clinvar = pl.read_parquet(clinvar_dir / "data" / "clinvar-chrMT.parquet")
     assert 8993 in clinvar["start"].to_list(), "the position IS in the parent, which is the point"
@@ -149,15 +152,17 @@ def test_a_rated_miss_carries_the_normalizers_image_of_a_documented_bracket(pare
     rated = frame.filter(pl.col("bucket") == "rated_miss")
     assert rated.height, "the fixture has to produce one for this assertion to mean anything"
     for row in rated.iter_rows(named=True):
-        assert row["status_bracket"] in MITOMAP_VCEP_CLASSES
-        assert row["clin_sig"] == normalize_clin_sig(row["status_bracket"])
+        bracket = row["status_bracket"]
+        rating = "VUS" if bracket == "VUS*" else bracket
+        assert rating in MITOMAP_VCEP_CLASSES
+        assert row["clin_sig"] == normalize_clin_sig(rating)
         assert parse_status(row["status"]).bracket == row["status_bracket"]
 
 
 def test_an_undocumented_bracket_and_a_bare_confirmation_token_are_both_unrated(
     parents, tmp_path: Path
 ) -> None:
-    """`[VUS*]` never produces a `clin_sig`, and neither does `Cfrm` on its own.
+    """`[VUS-]` never produces a `clin_sig`, and neither does `Cfrm` on its own.
 
     The two halves are here together because they are the same refusal reaching the miss set by two
     routes, and the counting half is what keeps a rated-miss figure from silently including them.

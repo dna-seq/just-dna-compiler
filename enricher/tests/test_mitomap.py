@@ -103,9 +103,16 @@ def test_a_documented_class_is_the_normalizers_image_of_the_bracket(bracket) -> 
     assert withheld_bracket(parse_status(f"Cfrm [{bracket}]")) is None
 
 
-@pytest.mark.parametrize("bracket", ["VUS*", "VUS+", "VUS-", "VUS◊", "P?"])
+def test_the_star_marks_confirmation_without_changing_the_panel_class() -> None:
+    starred = parse_status("Cfrm [VUS*]")
+    assert vcep_clin_sig(starred) == vcep_clin_sig(parse_status("Reported [VUS]")) == "uncertain_significance"
+    assert starred.rated
+    assert withheld_bracket(starred) is None
+
+
+@pytest.mark.parametrize("bracket", ["VUS+", "VUS-", "VUS◊", "P?", "VUS**", "P*"])
 def test_an_undocumented_bracket_is_withheld_and_counted_never_mapped(bracket) -> None:
-    """`[VUS*]` is the motivating member; the others are the same refusal generalized.
+    """Only the measured star spelling is understood. Other marks still withhold.
 
     The second assertion is the load-bearing one and is easy to lose: the shared normalizer's own
     default is `other`, a *definite* member of `VALID_CLIN_SIG`, so leaving the withholding to it
@@ -294,6 +301,11 @@ def test_the_snapshot_records_the_withheld_brackets_and_the_unmintable_alleles(
     build_snapshot(mitomap_dump, tmp_path / "out")
     release = json.loads((tmp_path / "out" / "release.json").read_text())
     frames = [pl.read_parquet(tmp_path / "out" / "data" / name) for name in VARIANT_PARQUET.values()]
+    starred = pl.concat(frames).filter(pl.col("status") == "Cfrm [VUS*]")
+    assert set(starred.select("status_bracket", "clin_sig", "withheld_bracket").iter_rows()) == {
+        ("VUS*", "uncertain_significance", None)
+    }
+    assert "VUS*" not in release["withheld_brackets"]
     withheld = pl.concat(frames).filter(pl.col("withheld_bracket").is_not_null())
     assert release["withheld_brackets"] == dict(
         sorted(withheld["withheld_bracket"].value_counts().iter_rows())

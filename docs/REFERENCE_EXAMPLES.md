@@ -163,7 +163,8 @@ then `mitomap miss` (which needs a ClinVar snapshot too and pins both), then
 `draft-panel spec/ --source mitomap-miss` (`--gene` filters, never required). Every drafted row's
 `genotype` and `conclusion` are stubs a human writes — MITOMAP's record is a claim about a literature
 corpus, some of it heteroplasmic, so the compiler will not fill the allele the way it does for ClinVar
-on chrMT — and MITOMAP's `[VUS*]` bracket is withheld rather than mapped. A symbolic mtDNA allele is
+on chrMT — and MITOMAP's `[VUS*]` drafts as `uncertain_significance` (since 0.15, RM285) while APOGEE's `[VUS+]` and `[VUS-]`
+are withheld rather than mapped. A symbolic mtDNA allele is
 its own worked module: `reference_examples/mt_common_deletion/` carries `<DEL:4977>` (RM5).
 
 ---

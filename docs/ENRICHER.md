@@ -685,7 +685,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `clinvar_gkm` | **0.8** (RM305): ClinGen's ClinVar-GKM as an indel-placement **witness**: the manifest/index client, the release label, the three-arm `lane_currency`, and `ClinVarGkmWitness`, the lookup by VRS id, VCF spelling or rsID a check calls. Runs no check of its own. A superseded line is refused by name, with its status and successor, both when reading the weekly release and when diagnosing a manifest 404. **0.9** (RM431): the keyed functions `lookup_variants` and `lookup_rsids`, in duckdb | `httpx`, `tenacity`, `polars`, `duckdb` |
 | `clinvar_gkm_build` | RM305 builder: `allele.parquet` + `variation.parquet` downloaded whole from line `v1/1.3` (since RM499; `v1/1.2` before) and verified against the set's `manifest.json`, cut to the GRCh38 net insertions and deletions, joined to ClinVar variation and rsID. | `polars` (lazy), `httpx` |
 | `_rcrs` | RM273: the revised Cambridge Reference Sequence (NC_012920.1, GRCh38's chrM) as a vendored constant, so `mitomap_miss_build` left-aligns both sides' indels without a fetch | none |
-| `mitomap_draft` | RM171: the rated misses → `variants.csv` + `studies.csv`. Only the rated ones; the photocopies and `VUS*` are each refused for their own stated reason | `mitomap_miss`, compiler `draft` |
+| `mitomap_draft` | RM171: the rated misses → `variants.csv` + `studies.csv`. A `[VUS*]` miss is rated VUS (RM285). ClinVar matches and unrated misses stay out | `mitomap_miss`, compiler `draft` |
 | `clinvar_build` | `[dev]`: VCF → snapshot parquet; `var_citations.txt` → `citations/` (+ its own `release.json` block) | `polars`, `httpx` |
 | `lookup` | authoring lookups — rsID validity/loci, ref/alts + populations, which paper a PMID names. **Writes nothing** | every client above, compiler `hints` |
 | `remote` | **0.9** (RM430): the remote half of a lane's read order, `RemoteSnapshots`: the registry's proxy, then Hugging Face over duckdb `httpfs` at a pinned commit, one `lookup(lane, table, keys)` answering the proxy's contract on both routes, `RemoteAnswer`/`RemoteRoute` saying where each answer came from, `SnapshotRouteUnavailable` for could-not-ask, and `remote_url`, the one URL builder the test fence wraps. Off unless a caller holds one | `duckdb` (`httpfs`), `httpx`, `caches`, `licensing` |
@@ -2630,10 +2630,13 @@ Cache lookups also respect `PYTHON_DOTENV_DISABLED`.
 Before 0.15 even a library call to locate a cache exported every unset key in that file. This could
 restore a credential a test had just removed or leave the next call using a previous checkout's
 paths. Hosts that relied on those exports can call `locations.load_env(override=False)` explicitly.
-It still exports the whole file and keeps existing process values by default. For a path built
-with `${ROOT}`, if the file defines `ROOT` before the path and the shell defines it too,
-`env_value` expands the file's definition. The old loader expanded the shell's. Export the final
-cache path directly to avoid that ambiguity.
+It still exports the whole file and keeps existing process values by default.
+
+**The process also wins inside a file value (0.15, RM719).** With
+`JUST_DNA_PIPELINES_CACHE_DIR=${ROOT}/cache` in `.env`, `env_value` expands the exported `ROOT`,
+even if it is empty. Only when `ROOT` is unset does an earlier definition in the file supply it.
+This preserves 0.14's cache paths. In 0.14 an interpolated credential used the earlier file
+definition first. If you rely on that value, unset the referenced variable before starting the host.
 
 Credential readers have used `locations.env_value` since RM301 (S124). This includes the PharmVar
 guard, the AlphaGenome key, the HuggingFace token and the retry floor. RM102 closed on 2026-08-21
@@ -5681,6 +5684,9 @@ member of `GTEX_EQTL_STATES`:
 
 The scope is every (gene, tissue) pair unless `gene_id` (an Ensembl id, versioned or not; GTEx repeats
 symbols, so a symbol is refused) or `tissue` (one of `GTEX_EQTL_TISSUES`, case aside) narrows it.
+Since 0.15, `lookup_eqtl` takes each table's probes and SQL predicates from `lane_compare`.
+The reader still places and orients the allele, applies the 1 Mb window and returns GTEx's
+spelling of a requested tissue.
 Whatever the scope, the answer carries the significant rows and `tested_pairs`, the **count** of pairs
 tested, never a row per null. `effect_allele` and `other_allele` are GTEx's ALT and REF (`None` when
 the variant is not listed): every slope is on `effect_allele`. A substitution queried with REF and ALT
@@ -8002,13 +8008,20 @@ rating sets `pathogenic=True` or `benign=True` even for an allele absent from th
 Study rows come from MITOMAP's own `reference.nlmid` links and
 are **position-keyed**, like ClinVar's, because a study is evidence about a locus.
 
+**The star in `Cfrm [VUS*]` (0.15, RM285).** MITOMAP confirms the literature reports while the
+panel rates the variant VUS ([measurement](probes/MITOMAP_STATUS.md#34-what-is-still-undocumented)).
+Both snapshots keep the star in `status` and `status_bracket`. The builder passes `VUS` to the
+shared normalizer, so `clin_sig` is `uncertain_significance` and the bracket leaves the withheld
+counts. Rebuild `mitomap` first and then `mitomap_miss` to pick up the change. Only a miss can
+reach the draft, even when MITOMAP and ClinVar spell the same deletion differently.
+
 **What it refuses, and each for its own reason** — three sentences rather than one skipped count,
 because they send an author somewhere different:
 
 | bucket | why nothing is written |
 |---|---|
 | **photocopy** | the same event is in ClinVar under either spelling (indels left-aligned against a vendored rCRS on both sides since RM273), so that VCEP call already reaches this repository with ClinVar's own provenance. Drafting a second copy attributes it to the wrong publisher, and hands a ClinVar concordance check a copy of ClinVar to agree with (`@tautology-zero`) |
-| **unrated miss** | absent from ClinVar, and MITOMAP published no class this tier may map — no bracket, a bare confirmation token, or `[VUS*]`. A real identity increment, counted, with no significance invented for it |
+| **unrated miss** | absent from ClinVar, and MITOMAP published no class this tier may map — a bare confirmation token or an unmapped bracket such as APOGEE's `[VUS+]` or `[VUS-]`. The lane counts these identities and the drafter skips them |
 | **unmintable** | the published alleles do not spell a VCF pair: prose in an allele column, or no event. A `:` deletion is anchored on the vendored rCRS base at `position-1` since RM293 and joined like any other row, unless MITOMAP's deleted bases disagree with rCRS |
 
 **`genotype` is a placeholder, and the reason is not the contig's.** `clinvar_draft.sole_expressible_genotype`
@@ -9415,10 +9428,11 @@ one variant's claim. Both order by `association_id`, then `linked_rsid` with nul
 `GwasCatalogLaneError` on a failed read. `GWAS_CATALOG_LANE`, `ASSOCIATIONS_SCHEMA`, `LINKED_RSID_COLUMN`
 and `ANCESTRAL_GROUPS_COLUMN` name the rest.
 
-Since 0.15 the two context readers and the two link readers take their probes and SQL predicates
-from `lane_compare`. A gene keeps its source spelling in the result. The rsID context and link
+Since 0.15 `read_associations`, the two context readers and the two link readers take their probes
+and SQL predicates from `lane_compare`. A gene keeps its source spelling in the result. The rsID context and link
 readers accept `1800562` as well as `RS1800562` and `rs1800562`. For the separate per-rsID
-mapping from `read_associations`, include the `rs` prefix.
+mapping from `read_associations`, include the `rs` prefix. The batch lookup hashes the requested
+keys and returns each association once per matching rsID, in association ID order.
 
 `resolve_gwas_catalog_reference` and
 `default_gwas_catalog_cache_dir` locate the lane through `GWAS_CATALOG_CACHE_VAR` and
