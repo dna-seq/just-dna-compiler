@@ -552,7 +552,7 @@ pip install 'just-dna-enricher[atlas]' # + the AlphaGenome Atlas client (grpcio 
 pip install 'just-dna-enricher[dev]'   # + publisher surface (module/reference upload), snapshot builders (polars), tests
 ```
 
-**`[atlas]` is two packages, and it is checkout-only today (RM192, RM196).** The AlphaGenome Atlas
+**`[atlas]` is two runtime packages (RM192, RM196).** The AlphaGenome Atlas
 serves precomputed variant scores over gRPC; its score fields are plain `bytes` and its request
 filter is an AIP-160 string, so `grpcio` + `protobuf` reach every RPC and `struct.unpack` from the
 standard library decodes the payload — **19 MB and +2 packages**, measured in a clean venv on
@@ -562,10 +562,8 @@ carries a commit id and a sha256 per file, `atlas generate` fetches and verifies
 that does not match its pin is refused rather than used. `docs/vendor/alphagenome_protos/` is where
 the copy used to be and now holds only a README saying so (RM221 — this sentence still said
 "vendored in" five weeks after the sources left). Run `just-dna-enricher atlas generate` once per
-checkout (it needs `grpcio-tools`,
-which is in `[dev]`, not in `[atlas]` — the runtime imports the bindings without it). An installed
-wheel carries neither the sources nor the generated tree, so the client's import is guarded and says
-so; **RM196** is where that trade gets decided.
+checkout. Generation needs `grpcio-tools` and `mypy-protobuf` from the workspace dev group.
+The wheel carries the generated bindings and stubs, so calling the service needs neither build tool.
 
 `ga4gh.vrs` is a **core** dependency, not an extra. Minting a *substitution*'s VRS allele id is stdlib
 and lives in the format tier, but justifying an **indel** needs the reference sequence — and reading
@@ -625,7 +623,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `opentargets` | **0.8** (RM333/RM239/RM236): the Open Targets snapshot → `locus_to_gene.csv`, `colocalisations.csv`, `consequences.csv`, and the fine-mapping posterior on `gwas_effects.csv`. Reads only the snapshot; coordinates from `resolution.csv`. **0.9** (RM431): the keyed functions `lookup_variants` (chrom + position) and `lookup_consequences` (`variant_id`) | `duckdb`, `opentargets` lane, format |
 | `gene_spans` | RM194: gene symbol → GRCh38 span, out of the operator-built MANE snapshot. A module with a plain name rather than a private helper, so the second caller can find it. RM259 added the reverse, `genes_covering`: a GRCh38 position → every gene whose span plus the 512 kb attribution horizon covers it, a **query hint** for a row with no authored `gene`, never an attribution (50 candidates at HFE H63D, 34 at APOE) | `polars`, `mane` lane |
 | `atlas_client` | RM192: the AlphaGenome Atlas gRPC client — `ListDenseVariantScores` and the interval RPCs, on `[atlas]` (grpcio + protobuf, 19 MB measured) rather than the 550 MB upstream wheel | `grpcio`, `protobuf` (extra) |
-| `atlas_protos` | RM192/RM196: fetch the Apache-2.0 `.proto` sources at a pinned commit and generate the bindings. The repository carries the **pin** — a commit id and a sha256 per file — and neither the sources nor the generated code | `grpc_tools` (extra) |
+| `atlas_protos` | RM192/RM196: fetch the Apache-2.0 `.proto` sources at a pinned commit and generate the bindings. The repository carries the **pin** — a commit id and a sha256 per file — and neither the sources nor the generated code | `grpcio-tools`, `mypy-protobuf` (build only) |
 | `alphagenome_check` | RM193: the Atlas as a resolver, for the three questions the local AVI artifact provably cannot answer. Attests `variant_impact_agreement`; reports, never repairs | `atlas_client`, format |
 | `alphagenome_avi_build` | RM191/RM197/RM198 builder: the 88.5 GB AVI artifact the operator already holds → the `alphagenome_avi` lane. **`--input` is required and has no default** — acquisition is the operator's act | `polars` (lazy) |
 | `pgx_draft` | the first drafting provider: CPIC → `haplotypes`/`allele_function`/`diplotypes` rows | `cpic`, compiler `draft` |
@@ -10083,11 +10081,12 @@ build backend is **hatchling** rather than `uv_build` (RM196): the bindings are 
 and `uv_build` has no build hook. Backends are declared per package, so the other two tiers are
 untouched.
 
-Since 0.14.2, the same build writes the type stubs that strict mypy checks (RM644). Protoc's
-`--pyi_out` supplies the messages. The generator reads the service descriptors from that run to
-give each `grpc-stubs` callable its request and response types. If a checkout still has only the
-Python bindings, run `just-dna-enricher atlas generate` again before type checking. Wheel users
-need no new dependency.
+Since 0.14.2, the same build writes the type stubs that strict mypy checks (RM644). In 0.14.3
+protoc runs both `mypy-protobuf` plugins alongside the Python generators (RM726). `--mypy_out`
+types the messages and `--mypy_grpc_out` types the synchronous service calls, including an RPC
+whose request or response is a nested message. In an existing checkout, run `uv sync` and then
+`uv run just-dna-enricher atlas generate` before type checking. The isolated build installs the
+plugins too. Wheel users still need only `[atlas]` to call the service.
 
 **Three defects only real execution could find**, each one a case where every offline fixture agreed
 with the code that built it: the Atlas wants `chr22` on the wire where a module stores `22` (now fixed

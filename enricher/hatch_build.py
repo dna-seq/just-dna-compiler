@@ -31,7 +31,8 @@ class AtlasProtoHook(BuildHookInterface):
     def initialize(self, version, build_data):
         # Imported here because a build backend runs before the package is importable in the normal
         # way; `src` on the path is what makes the pins and the rewrite one definition rather than
-        # two. Everything this touches is pure standard library plus grpcio-tools.
+        # two. Everything this touches is pure standard library plus grpcio-tools and the
+        # mypy-protobuf plugins that protoc runs to generate the type stubs.
         src = Path(self.root) / "src"
         sys.path.insert(0, str(src))
         from just_dna_enricher import atlas_protos

@@ -125,7 +125,7 @@ supplements = [
 # bindings — stamping a `GRPC_GENERATED_VERSION` newer than the runtime `grpcio` floor, and the wheel
 # then raises at import on every command. An exact pin is what makes the stamp reproducible, which is
 # the same reason the `.proto` sources are reached by a commit id and a digest rather than a range.
-requires = ["hatchling", "grpcio-tools==1.83.1"]
+requires = ["hatchling", "grpcio-tools==1.83.1", "mypy-protobuf>=5.1.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
