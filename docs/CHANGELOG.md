@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-26 — 0.15 review round 1, B1-a: a missing context again flags an ambiguous diplotype (a minor, for 0.15)
+
+When one pair covers a trait, drug or clinical context that another pair omits, the second
+pair's claim there is unknown. `validate` and `compile` again warn for these `phase` and
+`identical` groups, even when the pairs agree everywhere else. The `open` comparison still
+uses only shared contexts. Recompile early 0.15 modules to restore the missing groups in
+`compilation.diplotype_ambiguities` and refresh the warning counts.
+
 ## 2026-12-26 — 0.15 review round 1, GWAS A: unread studies tell callers when to retry (a minor, for 0.15)
 
 `SummaryStatsResult.unread_reasons` and `gwas-summary-stats` now distinguish three kinds of 404.
