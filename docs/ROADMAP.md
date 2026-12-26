@@ -3601,7 +3601,7 @@ refused on every other table that reads `ancestry`, so the shared vocabulary doe
 
 ## RM733 — two small edges in 0.15's format surface: RM682's two digest routes refuse one bad allele cell with different types, and RM697's species error hides `species_name`'s own
 
-**Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** format (`scoring.scoring_digest_columns`, `scoring.scoring_digest`; the species validators behind RM697) · *related* RM682, RM697, `@specific-rejection`
+**Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** format (`pgs.scoring_digest_columns`, `pgs.scoring_digest`; the species validators behind RM697) · *related* RM682, RM697, `@specific-rejection`
 
 **What happens.** The format reviewer of 0.15's review round 1 (class C5, read at 0.15 `4cb0af04`) grouped two one-liners:
 
@@ -3614,7 +3614,7 @@ refused on every other table that reads `ancestry`, so the shared vocabulary doe
 
 **Evidence.** The review's scratch folder (`data/interim/review/format/` in the `015-review` worktree): `rm682_edge.py`
 ran 24 edge spellings through both digest routes. 22 give the same digest or both refuse; the other two are the case
-above. The RM697 case was run inline.
+above. The report quotes the RM697 case without naming a script for it.
 
 **What a fix would do.** The report proposes no repair for either and calls both as documented. What the patch does
 with each (align the two refusals' type, or record each as intended) is for whoever builds it to state.
