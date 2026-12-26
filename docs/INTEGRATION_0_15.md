@@ -157,12 +157,15 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
   compilation refuses it. Allele membership reads the same placements: a genotype or study effect
   allele that only an off-primary row carried is no longer hosted, so strict compilation refuses it.
 
-- **`diplotype_ambiguities` and its warning counts (RM708, RM717).** Two diplotype pairs now disagree only when they
-  state a different `phenotype`, `direction`, `clin_sig`, `response` or `recommendation_strength` for a context both
-  carry (trait, drug, clinical context); `conclusion` is compared only where a row states no phenotype. Two pairs with
+- **`diplotype_ambiguities` and its warning counts (RM708, RM717, review round 1 B1-a).** In each shared context
+  (trait, drug, clinical context), the compiler compares `phenotype`, `direction`, `clin_sig`, `response` and
+  `recommendation_strength`. It compares `conclusion` only where a row states no phenotype. For `phase` and
+  `identical`, a context missing from any pair also means the consumer must withhold the call. Early 0.15 builds
+  dropped those groups when all shared claims agreed. The `open` kind still compares only shared contexts. Two pairs with
   one phenotype but different drug advice are listed (RM717). 0.14 compared the conclusion text, which CPIC drafts write with the
   pair's own name, so every pair read as disagreeing (0.14's known issue). A module compiled by 0.14 may list ambiguity
-  groups that a 0.15 compile drops; its `content_signature` does not move, and a recompile corrects the manifest.
+  groups that a 0.15 compile drops. Recompile 0.14 and early 0.15 modules to refresh the groups and warning
+  counts. This correction leaves `content_signature` unchanged.
 
 - **`mitomap` lane `clin_sig` and `mitomap-miss` drafts (RM285).** MITOMAP's starred `[VUS*]` is the ClinGen panel's
   VUS beside MITOMAP's `Cfrm`, so it now maps to `uncertain_significance` (23 rows of the current lane, 10 in `mmutation`

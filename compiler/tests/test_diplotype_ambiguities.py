@@ -134,6 +134,33 @@ def test_pair_names_do_not_make_a_phase_or_identical_disagreement() -> None:
     assert _phase_ambiguity_warnings(found) == []
 
 
+@pytest.mark.parametrize(("kind", "index"), [("identical", 1), ("phase", 2)])
+def test_disjoint_drugs_withhold_even_with_the_same_claim(kind: str, index: int) -> None:
+    haplotypes, diplotypes = _cyp2d6()
+    rows = [
+        row.model_copy(update={"drug": drug, "conclusion": "IM"})
+        for row, drug in ((diplotypes[0], "codeine"), (diplotypes[index], "tamoxifen"))
+    ]
+    found = _diplotype_ambiguities(haplotypes, rows)
+    field = _diplotype_ambiguities_field(found)
+    assert field is not None
+    (group,) = field["cyp2d6"].groups
+    assert group.kind == kind
+    assert set(group.pairs) == {(row.haplotype_a, row.haplotype_b) for row in rows}
+    assert _warned_groups(_phase_ambiguity_warnings(found)) == _data_groups(field, {"cyp2d6": "CYP2D6"})
+
+
+def test_one_pair_with_two_drugs_is_unambiguous() -> None:
+    haplotypes, diplotypes = _cyp2d6()
+    rows = [
+        diplotypes[0].model_copy(update={"drug": drug, "conclusion": claim})
+        for drug, claim in (("codeine", "IM"), ("tamoxifen", "PM"))
+    ]
+    found = _diplotype_ambiguities(haplotypes, rows)
+    assert _diplotype_ambiguities_field(found) == {}
+    assert _phase_ambiguity_warnings(found) == []
+
+
 @pytest.mark.parametrize(
     ("axis", "value"),
     [("phenotype", "NM"), ("direction", "risk"), ("clin_sig", "drug_response"), ("phenotype", None)],
@@ -166,8 +193,10 @@ def test_drug_advice_alone_can_split_phase_and_identical_pairs(axis: str) -> Non
     rows = [row.model_copy(update=common) for row in diplotypes]
     changed = {"response": "no response", "recommendation_strength": "strong"}
     other = rows[0].model_copy(update={axis: changed[axis]})
-    separate = other.model_copy(update={"clinical_context": "pediatric"})
-    assert _cross_validate_phase_ambiguity(haplotypes, [*rows, separate]) == []
+    separate = [row.model_copy(update={axis: changed[axis], "clinical_context": "pediatric"}) for row in rows]
+    assert _cross_validate_phase_ambiguity(haplotypes, [*rows, *separate]) == []
+    warnings = _cross_validate_phase_ambiguity(haplotypes, [*rows, separate[0]])
+    assert {_kind(w) for w in warnings} == {"phase", "identical"}
 
     found = _diplotype_ambiguities(haplotypes, [other, *rows[1:]])
     field = _diplotype_ambiguities_field(found)
@@ -185,8 +214,9 @@ def test_conclusion_fallback_is_local_to_a_shared_context() -> None:
     rows = [row.model_copy(update={"phenotype": "IM", "conclusion": "IM"}) for row in diplotypes]
     # A recommendation without a phenotype is a separate claim, even beside a phenotype row.
     drug = [row.model_copy(update={"drug": "codeine", "conclusion": "avoid"}) for row in diplotypes]
-    for recommendations in (drug[:1], drug):
-        assert _cross_validate_phase_ambiguity(haplotypes, [*rows, *recommendations]) == []
+    warnings = _cross_validate_phase_ambiguity(haplotypes, [*rows, drug[0]])
+    assert {_kind(w) for w in warnings} == {"phase", "identical"}
+    assert _cross_validate_phase_ambiguity(haplotypes, [*rows, *drug]) == []
     drug[0] = drug[0].model_copy(update={"conclusion": "monitor"})
     warnings = _cross_validate_phase_ambiguity(haplotypes, [*rows, *drug])
     assert {_kind(w) for w in warnings} == {"phase", "identical"}
@@ -455,6 +485,10 @@ def test_open_pairs_disagree_per_context_never_across_their_own_rows() -> None:
     assert agreeing is not None and agreeing["g"].open == [] and agreeing["g"].open_complete is True
     differing = _diplotype_ambiguities(rows, pairs("NM"), open_sites=open_positions(opens))
     assert differing is not None and differing["g"].open == [[("*1", "*3"), ("*1", "*1")]]
+    first, _, _, last = pairs("NM")
+    disjoint = _diplotype_ambiguities(rows, [first, last], open_sites=open_positions(opens))
+    assert disjoint is not None and disjoint["g"].open == [] and disjoint["g"].open_complete is True
+    assert _phase_ambiguity_warnings(disjoint) == []
 
 
 def test_buckets_and_sites_read_one_allele_space() -> None:

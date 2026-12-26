@@ -197,7 +197,7 @@ detectable without any reference. This is where most real authoring bugs are cau
 | literature orphans | a citation no study and no citing table row makes — reported, and **left out of the artifact** (the row stays in `literature.csv`) | warning |
 | `sources.csv` orphans / undeclared sources | every source a fact table cites has terms recorded, and vice versa | warning |
 | star allele used but not defined | `allele_function`/`diplotypes` name it; `haplotypes` defines it — matched on `(gene, allele)`, a `haplotypes` row with no `gene` defining its name for every gene, genes compared case-blind, and an HLA gene that `haplotypes` defines nothing for exempt, since its alleles are typed (RM351) | warning |
-| **phase-ambiguous diplotypes** (0.5) | two *different* haplotype pairs of one gene with the same unphased genotype disagree in a shared context (RM708). Each haplotype's defining variants are that gene's own (RM351) | warning |
+| **phase-ambiguous diplotypes** (0.5) | two *different* haplotype pairs of one gene with the same unphased genotype cover different contexts or disagree in a shared context (RM708). Each haplotype's defining variants are that gene's own (RM351) | warning |
 
 The `faf95 ≤` AF and `obs_lof / exp_lof == oe_lof` rows compare through `fact_checks.relatively_close` (a
 relative tolerance that behaves at zero); the enricher's model-term frequency compare (RM542) uses the same
@@ -2710,6 +2710,11 @@ combination of `trait_efo_id`, `drug` and `clinical_context`. Even with the same
 pairs can differ in the response to a drug or in how strongly the source recommends an action.
 When neither row states a phenotype, the compiler also compares `conclusion`. A phenotype
 stated on only one side still distinguishes the rows.
+
+For `phase` and `identical`, a context that only some pairs cover also makes the group
+ambiguous. Even if all shared claims agree, the other pairs' claims in that context are
+unknown, so the consumer must withhold the call. For `open`, only shared contexts count.
+The compiler never compares one pair's claims for different drugs against each other.
 For example, CPIC names `*1/*2` and `*11/*2` in their respective CYP2C19 conclusions. Both
 state Intermediate Metabolizer, so those names alone give no reason to withhold a call.
 An `identical` subgroup must itself disagree, even when a third pair makes the whole
