@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-26 — RM729: validate and compile name the enricher's draft record separately (a patch, for 0.14.4)
+
+`validate` and `compile` now report `draft_rows.csv` on its own info line, whether it sits at the
+spec root or under `derived/`. The count on `Files not carried into the artifact and not uploaded`
+covers only the remaining files. The draft record stays local as before.
+
 ## 2026-12-26 — RM730: a symbolic deletion keeps its rsID through strict compilation (a patch, for 0.14.4)
 
 The enricher now records `same_event` in `resolution.csv` when an authored `<DEL:n>` and the

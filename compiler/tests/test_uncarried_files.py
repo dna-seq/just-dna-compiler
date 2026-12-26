@@ -1,4 +1,4 @@
-"""RM678 — one local notice per run, without changing what a spec means or ships."""
+"""RM678/RM729 — one notice per group of local files, without changing what a spec means or ships."""
 
 import logging
 import shutil
@@ -7,12 +7,20 @@ from pathlib import Path
 import pytest
 from just_dna_compiler.cli import app
 from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
-from just_dna_format.layout import DERIVED_SUBDIR, LICENSING_CSV, SOURCES_CSV, VERIFICATION_JSON
+from just_dna_format.layout import (
+    DERIVED_SUBDIR,
+    DRAFT_ROWS_CSV,
+    LICENSING_CSV,
+    SOURCES_CSV,
+    VERIFICATION_JSON,
+    sidecar_candidates,
+)
 from just_dna_format.manifest import LOGO_EXTENSIONS, README_CANDIDATES
 from typer.testing import CliRunner
 
 _APOE = Path(__file__).resolve().parents[2] / "reference_examples" / "apoe_epsilon"
 _NOTICE = "Files not carried into the artifact and not uploaded"
+_DRAFT = "Kept beside the spec, never carried (the enricher's draft record)"
 _LOGGER = "just_dna_compiler.compiler"
 
 
@@ -36,7 +44,7 @@ def _logged(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [
         message
         for name, level, message in caplog.record_tuples
-        if name == _LOGGER and level == logging.INFO and _NOTICE in message
+        if name == _LOGGER and level == logging.INFO and message.startswith((_NOTICE, _DRAFT))
     ]
 
 
@@ -57,33 +65,57 @@ def test_validate_prints_one_relative_roster(spec: Path, strict: bool) -> None:
     assert [line.strip() for line in run.stdout.splitlines() if _NOTICE in line] == [f"info: {_line(names)}"]
 
 
+@pytest.mark.parametrize("record", sidecar_candidates(Path(), DRAFT_ROWS_CSV))
+def test_validate_names_the_local_draft_record_separately(spec: Path, record: Path) -> None:
+    clean = validate_spec(spec)
+    (spec / record).write_bytes(b"\xff")  # The compiler names the record without parsing it.
+    notice = f"{_DRAFT}: {record.as_posix()}"
+    result = validate_spec(spec)
+    assert result.valid and result.warnings == clean.warnings
+    assert result.info == [*clean.info, notice]
+    notes = {"notes.md", "derived/notes.md"}
+    for name in notes:
+        (spec / name).touch()
+    run = CliRunner().invoke(app, ["validate", str(spec)])
+    assert run.exit_code == 0
+    assert [line.strip() for line in run.stdout.splitlines() if "info:" in line] == [
+        f"info: {message}" for message in [*clean.info, _line(notes), notice]
+    ]
+
+
 @pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("with_draft", [False, True])
 def test_compile_logs_once_and_preserves_identity(
-    spec: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture, strict: bool
+    spec: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture, strict: bool, with_draft: bool
 ) -> None:
     caplog.set_level(logging.INFO, logger=_LOGGER)
     clean = compile_module(spec, tmp_path / "clean", strict=strict)
     assert clean.success and clean.manifest is not None and not _logged(caplog)
     names = {"published.json", "derived/notes.md", "heritability.csv"}
+    notices = [_line(names)]
+    if with_draft:
+        records = sorted(path.as_posix() for path in sidecar_candidates(Path(), DRAFT_ROWS_CSV))
+        names.update(records)
+        notices.append(f"{_DRAFT}: {', '.join(records)}")
     for name in names:
         (spec / name).touch()
     out = tmp_path / "artifact"
     result = compile_module(spec, out, strict=strict)
     assert result.success and result.manifest is not None
-    assert _logged(caplog) == [_line(names)]
+    assert _logged(caplog) == notices
     assert result.warnings == clean.warnings
     assert result.manifest.artifact == clean.manifest.artifact
     assert result.manifest.content_signature == clean.manifest.content_signature
     assert result.manifest.inputs == clean.manifest.inputs
     assert result.manifest.derived == clean.manifest.derived
-    assert all(name not in result.manifest.model_dump_json() for name in names | {_NOTICE})
+    assert all(name not in result.manifest.model_dump_json() for name in names | {_NOTICE, _DRAFT})
     restored = tmp_path / "restored"
     reverse_module(out, restored)
     assert all(not (restored / name).exists() for name in names)
     again = compile_module(restored, tmp_path / "again", strict=strict)
     assert again.success and again.manifest is not None
     assert again.manifest.artifact.digest == result.manifest.artifact.digest
-    assert _logged(caplog) == [_line(names)]
+    assert _logged(caplog) == notices
 
 
 def test_only_selected_ancillaries_travel(

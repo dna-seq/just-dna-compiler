@@ -15,7 +15,7 @@ from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
 from just_dna_format.gwas import GwasEffectRow, GwasSummaryStatRow
 from just_dna_format.keys import KeyVariant, key_variant
-from just_dna_format.layout import DERIVED_SUBDIR, sidecar_candidates
+from just_dna_format.layout import DERIVED_SUBDIR, DRAFT_ROWS_CSV, sidecar_candidates
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
 from just_dna_format.manifest import PanelProvenance
@@ -304,6 +304,7 @@ def _check_study_effect_units(
     ]
 
 
+_DRAFT_RECORD_PREFIX = "Kept beside the spec, never carried (the enricher's draft record)"
 _UNCARRIED_FILES_PREFIX = "Files not carried into the artifact and not uploaded"
 
 
@@ -315,13 +316,14 @@ def _entry_identity(path: Path) -> tuple[int, int] | None:
     return stat.st_dev, stat.st_ino
 
 
-def _uncarried_files_info(spec_dir: Path, *, shipped: Iterable[Path | None]) -> str | None:
+def _uncarried_files_info(spec_dir: Path, *, shipped: Iterable[Path | None]) -> list[str]:
     """Name every file directly in the spec root or `derived/` that is neither read nor carried (RM678).
 
     A roster, not a finding: every name is listed, because a cap at a few sorted examples hides the one
     file the author meant to publish behind notes that sort first. Hidden files (`.gitignore`,
     `.DS_Store`) are a repository's or an editor's, never module content, and are left out so a
     git-backed module does not print one every run. Logs under `logs/` have their own report.
+    The enricher reads its own draft record, so name it separately from unknown files (RM729).
     """
     root = spec_dir.resolve()
     # Provenance, like the README and logo, can be displaced by an explicit source. Compare the
@@ -335,18 +337,29 @@ def _uncarried_files_info(spec_dir: Path, *, shipped: Iterable[Path | None]) -> 
     # `README.md` opens the `Readme.md` that `iterdir` returns, and that file is read and shipped.
     # `lstat` keeps a symlink's own entry, so its target is still named under the target's name.
     reached = {identity for path in known if (identity := _entry_identity(path)) is not None}
-    names = sorted(
-        path.relative_to(root).as_posix()
-        for directory in (root, root / DERIVED_SUBDIR)
-        if directory.is_dir()
-        for path in directory.iterdir()
-        if path.is_file() and not path.name.startswith(".") and _entry_identity(path) not in reached
-    )
-    if not names:
-        return None
-    # Keep the notice on one line even when a filename contains a newline.
-    labels = [name if name.isprintable() else repr(name) for name in names]
-    return f"{_UNCARRIED_FILES_PREFIX} ({len(names)}): {', '.join(labels)}"
+    draft_paths = set(sidecar_candidates(root, DRAFT_ROWS_CSV))
+    drafts: list[str] = []
+    names: list[str] = []
+    for directory in (root, root / DERIVED_SUBDIR):
+        if not directory.is_dir():
+            continue
+        for path in directory.iterdir():
+            if not path.is_file() or path.name.startswith(".") or _entry_identity(path) in reached:
+                continue
+            name = path.relative_to(root).as_posix()
+            if path in draft_paths:
+                drafts.append(name)
+            else:
+                names.append(name)
+
+    notices: list[str] = []
+    if names:
+        # Keep the notice on one line even when a filename contains a newline.
+        labels = [name if name.isprintable() else repr(name) for name in sorted(names)]
+        notices.append(f"{_UNCARRIED_FILES_PREFIX} ({len(names)}): {', '.join(labels)}")
+    if drafts:
+        notices.append(f"{_DRAFT_RECORD_PREFIX}: {', '.join(sorted(drafts))}")
+    return notices
 
 
 def validate_spec(
@@ -524,7 +537,7 @@ def _validate_spec(
     )
     logs, log_warnings = discover_logs(spec_dir, log_files)
     all_warnings.extend(log_warnings)
-    notice = _uncarried_files_info(
+    notices = _uncarried_files_info(
         spec_dir,
         shipped=[
             _provenance_source(spec_dir, provenance_file),
@@ -533,8 +546,7 @@ def _validate_spec(
             *(source for _, source in logs),
         ],
     )
-    if notice is not None:
-        all_info.append(notice)
+    all_info.extend(notices)
 
     config, yaml_errors, dropped_authority = _load_yaml(spec_dir / "module_spec.yaml", authority_keys)
     all_errors.extend(yaml_errors)
