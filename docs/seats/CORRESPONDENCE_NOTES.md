@@ -24,6 +24,9 @@ word in this session the same night).
 - **Push hold for 0.14.3** (the lead, 655159742, ~02:30 CET): `main` holds local commits of this seat (3c6d995f S281/RM729
   and these notes); push them once the lead says 0.14.3 is published. **S281 → RM729** (a patch proposed): pm/lead told
   (655160549), registry replied (655160531). Owed: the registry the release that carries RM729.
+- **S282 → RM730** (a patch proposed, medium; `<DEL:n>` + rsID reads undecided, strict refuses): local d7329ace,
+  pm/lead told (655163267), registry replied (655163254). Probe `s282/probe.py` in session 944e886a's scratchpad. Owed:
+  the registry the release that carries RM730.
 - **Desk #925** (longevity-loci as subscriber) waits on the person; default applied, update posted 2026-12-25.
 - **Next weekly bump:** Friday 2027-01-01.
 - **Unattended wake after a /clear, 2026-12-25 23:46 UTC:** desk #996 was already taken (all five replies posted
