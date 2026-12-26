@@ -3666,6 +3666,334 @@ pinned.
 **Tests.** An equality between `SummaryStatsResult`'s outcome fields and the command's labels, so a new outcome field
 without a line goes red. The ragged case asserts the variant is named and the denominator printed.
 
+## RM736 — two key declarations spell their compare twice, a Python `key()` and hand-written SQL, and nothing holds the two together
+
+**Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** enricher (`key_compare._GtexScope`, `key_compare._TraitIds`) · *related* RM692, RM718, `@anything-keyed-is-normalized`, `@registry-completeness`
+
+**What happens.** `_GtexScope` takes both a `normalize` and an SQL `expression`, and `_TraitIds` re-implements
+`key_curie` in SQL. Neither spelling is derived from the other, and no test compares them. `key_compare.py`'s header
+says the registry exists so "the two routes cannot compare apart". `_gene_sql` is the derived pattern this should
+follow: it is built from `gene_key` code point by code point. Sites: `key_compare.py:217-253` (`_TraitIds`), `:256-273`
+(`_GtexScope`), `:297-305` (the two expressions), as read at 0.15 `4cb0af04` (GWAS reviewer, class C). Introduced in
+0.15 (RM692, RM718).
+
+On the cells real lanes hold, the two spellings agree. GTEx's builder writes `tissue` from the fixed 49-name roster,
+where `key_text` equals `lower` on every name, and copies `gene_id` verbatim. All 11 `efo_id` cells in the fixture lane
+are single CURIEs. One small regression sits on a cell no lane is known to hold: 0.14.2 matched an `efo_id` cell
+`EFO_0004611,EFO_1` against the identical probe, and the tip does not. `_trait_id` (`gwas_draft.py:262`) accepts that
+probe, because `CURIE_PATTERN`'s `\S+` admits a comma.
+
+**Evidence.** In the review's scratch folder (`data/interim/review/gwas/` in the `015-review` worktree):
+`trait_sql_vs_python.py`, over invented cells, gives `trait: 2 disagreement(s) over 324 pairs` (cells joined by `,` or
+`;`), `gene_id: 4` (a leading space) and `tissue: 6` (a leading space, a doubled space, and `STRAẞE` failing to match
+itself: `casefold` gives `strasse`, SQL `lower` gives `straße`). `trait_old_vs_new.py` gives `0.14.2=True tip=False` on
+the comma-joined cell.
+
+**What a fix would do.** First the guard, then one of two repairs: derive `_GtexScope`'s SQL from `key_text` as
+`_gene_sql` derives from `gene_key` (and the trait SQL from `key_curie`), or narrow the declared normalizers to what
+the SQL does. No public surface moves, unless the `described` wording changes, which is wire text.
+
+**Tests.** In `test_key_compare.py`, over every entry of `KEY_COMPARES`: each declared compare's `predicate` selects
+exactly the cells whose `members()` meet `parameter()`, over a corpus of padded, Unicode and multi-token cells.
+
+## RM737 — eleven manifest fields carry no `since` marker; RM698 fixed two and nothing walks the manifest models
+
+**Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** format (`manifest.py`, `schema/tests/test_first_seen.py`) · *related* RM698, `@a-generic-refusal-cannot-name-its-own-cause`, `@registry-completeness`
+
+**What happens.** RM698 added `since("0.14.0")` to `ModuleManifest.gwas_summary_stats` and to `GwasSummaryStats.*`,
+and its test names exactly those fields (`test_first_seen.py:400-410`, read at 0.15 `4cb0af04`). Nothing walks the
+manifest models, which is the gap that item itself named (GWAS reviewer, class D). Eleven serialized fields have no
+marker, all first seen at v0.12.0: `ModuleManifest.scoring`, `Scoring.analytic_models`, `.bound_models`,
+`.catalog_terms_signature`, `BoundScore.alteration`, `.catalog_identical`, `.effective_signature`, `.pgs_id`,
+`.redundant`, `.scoring_digest`, `Compilation.resolution_misses`. They postdate the convention: manifest fields
+already carry markers for 0.10.0 (5) and 0.13.0 (1). Already in 0.14.2; markers are model metadata and can be added
+at any time. RM698's own markers are right against the tags.
+
+**Evidence.** `manifest_since.py` in the review's scratch folder (`data/interim/review/gwas/` in the `015-review`
+worktree) compares each manifest model's fields with tags v0.10.0 through v0.14.2. It also lists
+`SpeciesResult.species` and `.source`; the reviewer excluded them because no manifest serializes `SpeciesResult`.
+
+**What a fix would do.** Add the eleven markers. No public surface moves.
+
+**Tests.** Extend `test_first_seen` to walk every `BaseModel` that `ModuleManifest` reaches, with first appearance
+measured from the tags, as the authored walk does: an equality over the walked set, so a new manifest field without a
+marker goes red.
+
+## RM738 — `stream_to_file` takes a resumed 206 that omits the validators as a match, so a changed file can be joined from two versions
+
+**Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** enricher (`net.stream_to_file`, `net._suffix_size`) · *related* RM690, `@a-failed-fetch-is-not-a-no-op`, `@client-exception-contract`
+
+**What happens.** `_suffix_size` (`net.py:799`, read at 0.15 `4cb0af04`) reads `headers.get("ETag", etag)` and
+`headers.get("Last-Modified", last_modified)` (`:801-802`). A 206 with no `ETag` therefore defaults to agreeing with
+the first response's. If the host ignores `If-Range` and the file changes at the same length mid-download, the old
+prefix and the new suffix are joined into one file, with a self-consistent SHA-256. HTTP's range rules ask a 206 to
+repeat the `ETag` a 200 would carry (not necessarily `Last-Modified`); the comment at `:800` says any validator may be
+omitted (lanes reviewer, class L2). Introduced in 0.15. It takes three host faults together: `If-Range` ignored,
+validators dropped on the 206, and a same-length change mid-transfer. No lane's host was shown to do this, and the
+parquet footer, gzip CRC and manifest checks downstream catch most mixed files.
+
+**Evidence.** `rm690_resume_probe.py` in the review's scratch folder (`data/interim/review/lanes/` in the `015-review`
+worktree), over MockTransport. The 200 is `ETag "v1"`, cut at byte 500.
+
+```
+case A: requests=2 range_sent='bytes=500-' if_range='"v1"' -> file is MIXED (old prefix + new tail); sha256 matches file: True
+case C: requests=3 range_sent='bytes=500-' if_range='"v1"' -> file is NEW; sha256 matches file: True
+```
+
+A server that repeats the old validator cannot be told apart by any client, so it is not part of this item.
+
+**What a fix would do.** The pm's ruling: **only a matching strong ETag on the 206**. The reviewer's repair: when the
+first response carried a strong `ETag`, require the 206 to carry the same one, and treat a missing one as a mismatch,
+so the download restarts. The reviewer also keeps `Last-Modified` as it is, because `test_stream_resume.py:95` pins a
+date-validated resume whose 206s carry no date, a compliant shape. Whether the ruling leaves that date-validated
+resume (a first response with no strong `ETag`) standing is for the build to state against the ruling. Fix the comment
+at `:800`. No public surface moves.
+
+**Tests.** Add the omitted-validator case (case A) to `test_stream_resume.py`'s parametrization: it restarts with a
+truncated file and a fresh hasher, and the result is the new file whole.
+
+## RM739 — CPIC's CC0 table terms are granted by exclusion, so a new table in the lane would read as CC0 with no test going red
+
+**Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** enricher (`caches.CACHE_LANES`, the `cpic` lane's `table_terms`) · *related* RM721, `@licensing-as-data`, `@pgx-research-only`, `@registry-completeness`
+
+**What happens.** `CacheLane.table_terms` for `cpic` is every `KEY_COMPARES["cpic"]` table except
+`allele_definitions` (`caches.py:1441-1445`, read at 0.15 `4cb0af04`). The test derives the same exclusion
+(`test_cache_lanes.py:319-321`). A new PharmVar-derived keyed table added to the lane would therefore gate on CC0 under
+a commercial keyed read, with no test going red: it fails open on the licence axis (lanes reviewer, class L5).
+Introduced in 0.15. No such table exists today: of the five tables `cpic_build.py:95-140` writes, only
+`allele_definitions` holds definitions.
+
+**Evidence.** Read, not run: the lane's `table_terms`, its test, and the five tables in `cpic_build.py`.
+
+**What a fix would do.** The pm's ruling: **the four CPIC tables named (genes, alleles, diplotypes,
+recommendations), a table outside them refused**. Name the CC0 tables explicitly as those four, so a table neither
+named CC0 nor named restricted is refused rather than read. No public surface moves.
+
+**Tests.** An equality that `KEY_COMPARES["cpic"]` is the disjoint union of the four CC0 tables and the restricted
+ones, so a new table must be classified before it can be read; and a commercial keyed read of a table outside the four
+refused.
+
+## RM740 — four small lane defects from 0.15's review: `ClientAbsence` takes any string, a licence pin checked for presence only, a rebuild remedy naming the monthly XML, a stale comment
+
+**Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** enricher (`alphagenome_check.ClientAbsence`, `upload._snapshot_plan`, `caches._rebuild_clinvar`, `clinpgx.py`) · *related* RM711, RM705, RM714, RM712, `@vocab-separator-slip`, `@publisher-allowlist-derived`
+
+**What happens.** The lanes reviewer of 0.15's review round 1 (class L6, read at 0.15 `4cb0af04`) listed these, all
+introduced in 0.15:
+
+- **`ClientAbsence` takes any string** (`alphagenome_check.py:583`). A host factory returning `skip="bogus"` escapes
+  `check_variant_impact` as a pydantic `ValidationError` when the record is built, not as `VariantImpactError`.
+- **The publisher checks a licence pin for presence only** (`upload.py:1566`). A `LICENSE.txt` edited after the build
+  publishes under a `license_sha256` that no longer matches it.
+- **The rebuild's remedy names the road RM714 did not fix.** On a failed citations half, `_rebuild_clinvar`
+  (`caches.py:669`) advises `clinvar citations --download --download-vcv-xml`, which still takes the monthly XML
+  (`cli/clinvar_commands.py:255`). Late in a month the publish gate then refuses that result.
+- **A stale comment.** `clinpgx.py:555-556` says "The direct lookup's sorted characters lose …". Since RM712,
+  `_normalize_genotype` no longer sorts characters.
+
+The same section also noted, outside this surface and already in 0.14.2, that at a deletion site the drafter writes
+the reference homozygote in ClinPGx's unanchored spelling (`CTT/CTT`) but the heterozygote and `del/del` anchored, so a
+hand-anchored `ATCT/ATCT` is reported unmatched (a warning, not a silent pass). It is left to the drafting surface and
+is not part of this item.
+
+**Evidence.** `probe_small.py` in the review's scratch folder (`data/interim/review/lanes/` in the `015-review`
+worktree): `ClientAbsence(skip='bogus') -> pydantic_core._pydantic_core.ValidationError at record time, not at
+construction`. The other three were read.
+
+**What a fix would do.** `check_vocab` against `VALID_VERIFICATION_SKIPS` in `ClientAbsence.__post_init__`. Compare
+`sha256_file` with the pin in `_snapshot_plan`. Have the standalone `--download-vcv-xml` default to
+`_rebuild_vcv_source()`, or name `--vcv-xml-url` in the remedy. Correct the comment.
+
+**Tests.** `ClientAbsence(skip="bogus")` refused at construction. A plan whose `LICENSE.txt` differs from its pin
+refused. The remedy's text names a road the publish gate accepts.
+
+## RM741 — the compiler checks no derived table against the module's species, so human rows written before the species was stated publish under a strict compile
+
+**Severity** medium · **Status** open — **a minor, decided: 0.16** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** format (a coverage map keyed by the licence table's `source`, a new `VALID_WARNING_CODES` member) + compiler (the check) · *related* RM667, RM699, RM706, `@licensing-as-data`, `@warning-code-names-the-finding`, `@roster-is-as-wide-as-the-tables-it-reads`
+
+**What happens.** A human-only pass writes gene-keyed rows while the spec still reads as human. The author then states
+the animal's species and build. From then on every pass refuses before reading, so no tool re-derives or withdraws
+those rows, and the compiler checks no derived table against the module's species. RM667's rule ("no pass writes human
+facts into another species' module") is kept at write time and lost at publish time. RM699 closed this for
+`resolution.csv` only, because that table carries `genome_build` and `usable_loci` filters on it; gene-keyed sidecars
+carry no build (species reviewer, class 1, read at 0.15 `4cb0af04`). Already in 0.14.2. It is the ordinary path for a
+first animal author: the scaffold writes `species: 9606` (`scaffold.py:177-179`), and RM706's refusal tells authors to
+add `species: 9615`, which turns their earlier rows into a strict-valid dog artifact. No published module is non-human
+today.
+
+The class's small repair (the refusal names the pass's own file and its row count, and says to delete it) holds the
+0.15 cut and is built there, with a known issue covering the rest. This item is the whole-class repair the pm placed in
+0.16.
+
+**Instances.** Run: `gene_metrics.csv` from `gene-metrics`. Read, not run: `dosage` (`gene_metrics.csv`,
+`clingen.py:295`); `gene-validity` and `strchive-validity` (`gene_validity.csv`, `gene_validity.py:473`, `:522`);
+`gwas` and `opentargets enrich` (`gwas_effects.csv`, `gwas.py:948`, `opentargets.py:704`); the attestation passes'
+human checks in `verification.json` (`check-acmg`, `litvar coverage`, `alphagenome check`).
+
+**Evidence.** In the review's scratch folder (`data/interim/review/species/` in the `015-review` worktree), copies made
+by `mk_rsid.sh` and ending as `reference_examples/fgf5_dog_long_hair` plus one leftover file. Path A (scaffold state,
+`species: 9606`, `GRCh38`): `gene-metrics --offline` gives `rows: 1 genes covered: 1 sources: ['gnomad']`. The author
+states the dog; `gene-metrics` now refuses and does not mention the existing file. `compile dog_scaf dog_scaf_out
+--strict` gives a digest, no error, and no warning about species or gene metrics. The output holds `manifest species
+9615 ROS_Cfam_1.0` and `gene_metrics.parquet [('FGF5', 'ENSG00000138675', 'ENST00000312465', 'gnomad')]`. Path B (an
+unrecognised build spelling `ros_cfam_1.0`, no species) ships the same row once the author follows the compiler's
+advice.
+
+**What a fix would do.** Record each human-only `source` as data in format, a coverage map keyed by the licence
+table's `source` value. The compiler then warns on a derived table whose `sources.csv` row names a source that does not
+cover the module's taxon. The warning is a new closed member of `VALID_WARNING_CODES`, an old-reader break listed in
+0.16's upgrade note § 1, so the item is minor-sized.
+
+**Tests.** A registry walk over `PASS_SPECIES`: for each human-only pass that writes, write its sidecar under 9606,
+restate the species as 9615, and assert that the compile warns with the new code. An equality between the coverage
+map's human-only sources and the sources those passes write.
+
+## RM742 — eight species readers apply four rules to an unstated species, so an unrecognised build is read as human by the enricher and as unknown by the format
+
+**Severity** medium · **Status** open — **a minor, decided: 0.16** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** format (one `spelling.module_taxon` helper) + enricher (`pass_species.require_species`) + compiler (`table_checks`, `variant_checks`) · *related* RM687, RM696, RM706, `@absent-is-not-different`, `@two-vocabularies-that-do-not-meet-withhold`
+
+**What happens.** No shared "module taxon" helper exists. Each site resolves `species`/`genome_build` itself, and the
+sites disagree on what an unstated species means (species reviewer, class 2, read at 0.15 `4cb0af04`):
+
+| Site | Rule for an unstated species |
+| --- | --- |
+| `manifest.species_from_fields` (`manifest.py:2490-2511`), `_check_breed_on_human_module` (`table_checks.py:1373-1390`, RM687) | the stated taxon, else the build's, else unknown, withheld |
+| `_check_contig_ploidy` (`variant_checks.py:359-361`, `:382`) | the stated taxon, else the build's, else human advice |
+| `require_species` (`pass_species.py:166-189`) | refuses on a known non-human build, else runs as human, silently |
+| `_check_population_without_ancestry` (`table_checks.py:1351-1353`), the `non_grch38_variant_keys` advice (`variant_checks.py:252`) | human whatever the build (the stated taxon only) |
+| `validate.py:591`, `spec.py:1195`, `ensembl_species.py:101`, `species_placement.py:155` | their own `ASSEMBLIES.get` |
+
+The gate also never compares a stated species with the build (`pass_species.py:170`, `:178`), while the compiler
+refuses `species_disagrees_with_build` (`validate.py:626-633`). Running an unknown build as human is the decided rule
+(ENRICHER.md "A missing, unknown or human build does not trigger this refusal", pinned by
+`test_no_warning_off_a_known_animal_build`), because a 0.13 spec could name any free-text build such as `hg38`. The
+defect is the silence: the compiler says "The format cannot verify the species for this build" for the same module
+where the enricher writes human facts without a word. The population and restamp readers are already in 0.14.2; the
+breed reader, a fourth rule, is new in 0.15.
+
+This is a known issue in INTEGRATION_0_15 § 3: a misspelt build such as `canFam6` with no species still reads as human
+in the enricher, and only the compiler's "unknown genome_build" warning says so.
+
+**Evidence.** In the review's scratch folder (`data/interim/review/species/` in the `015-review` worktree).
+`sweep.sh dog_unk` (`genome_build: ros_cfam_1.0`, no species, valid): no command refuses; `gene-metrics` writes human
+FGF5 to `gene_metrics.csv`, `draft-repeats` writes 82 human STRchive loci as stubs, `check-acmg`, `litvar coverage`,
+`alphagenome check` and `literature` write `verification.json`, and `enrich` writes `resolution.csv`. The spellings
+`ros_cfam_1.0`, `canFam6` and `'ROS_Cfam_1.0 '` each write the human `FGF5,ENSG00000138675` row. `ptable.py` (one
+`validate` per row): on `unstated, ROS_Cfam_1.0`, `population_without_ancestry` and the "Publish GRCh38 coordinates …
+gnomAD" advice read human while ploidy gives the non-human advice, two species readings in one output; on `unstated,
+ros_cfam_1.0` ploidy flips to human advice.
+
+**What a fix would do.** One `spelling.module_taxon(species, genome_build) -> int | None` in format (stated, else
+`ASSEMBLIES`, else `None`), called by all eight sites. On `None` a human-only pass warns once in the compiler's words
+and keeps running; it refuses only when the stated taxon contradicts a known build. The two stated-only compiler checks
+read the helper and withhold on `None`. No public surface moves.
+
+**Tests.** An AST walk refusing a bare `ASSEMBLIES.get` outside the helper. The `ptable.py` rows as a parametrized
+`validate` test asserting one species reading per module. A human-only pass on an unrecognised build warns once and
+writes, and on a stated taxon contradicting a known build refuses.
+
+## RM743 — the species registry walk finds passes by parameter names and a by-name special case, so public human-only functions stay invisible
+
+**Severity** low · **Status** open — **a minor, decided: 0.16** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** enricher (`enricher/tests/test_pass_species.py::_called_passes`, `ipd_imgt_hla.check_module_names`, `ipd_imgt_hla.check_names`) · *related* RM702, RM715, RM706, `@registry-completeness`, `@roster-is-as-wide-as-the-tables-it-reads`
+
+**What happens.** `_called_passes` (`enricher/tests/test_pass_species.py:566-614`, read at 0.15 `4cb0af04`) counts a
+function as a pass only when a CLI command reaches it and it takes `spec` or `spec_dir`; or `_run_enrichment` calls it
+directly and it has a parameter named exactly `client`; or it is `enrich_frequencies`'s private helper, followed by name
+(`caller is enrich_frequencies`). RM702 and RM715 were two instances of this one class, found one at a time (species
+reviewer, class 3). The roster mechanism is already in 0.14.2; 0.15 widened it by two special cases. The remaining
+instance is real but nearly unreachable on a real module.
+
+`ipd_imgt_hla.check_module_names(directory, *, offline, download)` (`ipd_imgt_hla.py:190-203`, reached from
+`orchestration.py:3167`) and `check_names` (`:159-188`) have no gate. Their parameter is named `directory`, and they
+take no `client`. `check_names` calls `ensure_ipd_imgt_hla_snapshot` (a fetch) when `download and not offline`.
+
+**Evidence.** On `hla_dog` (`reference_examples/hla_alleles` restated as `species: 9615`, `ROS_Cfam_1.0`; scratch
+folder `data/interim/review/species/` in the `015-review` worktree): `require_species(..., pass_name='enrich')`
+refuses, while the direct `check_module_names(..., offline=True, download=False)` answers `3 assigned HLA allele
+name(s) in ipd_imgt_hla_3.66.0: A*02:01, B*57:01, DRB1*15:01` from the human lane. Read and judged not instances:
+`gene_validity.enrich_validity_assertions` (the caller injects the reader), `clinical.clin_sig_concordance` and
+`concordance.write_concordance_tables` (rows and reference injected).
+
+**What a fix would do.** Gate `check_module_names` and give it a `PASS_SPECIES` entry. Then derive the roster from
+behaviour, not from names. No public surface moves.
+
+**Tests.** An AST walk in which every public function that takes a module directory and reaches a human lane's
+`ensure_*` or `resolve_*_reference`, or a client constructor, either calls `require_species` or is listed as exempt
+with a reason. `check_module_names` on `hla_dog` refuses.
+
+## RM744 — RM707's off-primary rule is the compiler's alone; the enricher's readers of `resolution.csv` still ask sources about alt-contig loci
+
+**Severity** low · **Status** open — **a minor, decided: 0.16** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** enricher (`frequencies._alleles_from_resolution`, `assertions._alleles_from_resolution`, `gwas_sumstats._loci`, the `ld_pairs` back-fill) · *related* RM707, RM666, `@roster-is-as-wide-as-the-tables-it-reads`, `@resolution-reversible`
+
+**What happens.** `usable_loci` (`compiler/.../resolution.py:787-806`, read at 0.15 `4cb0af04`) now skips GRCh38 alt,
+patch and decoy rows. Several enricher passes read the same recorded rows with their own build-only filter, so they
+still ask a source about an alt-contig locus and write a row for it (species reviewer, class 4):
+`frequencies._alleles_from_resolution` (`frequencies.py:134-170`), `assertions._alleles_from_resolution`
+(`assertions.py:120-140`), `gwas_sumstats._loci` (`gwas_sumstats.py:763-790`) and the `ld_pairs` back-fill
+(`ld_pairs.py:545-560`). `litvar` (`litvar.py:709`) and `alphagenome_check` (`:288`) do go through `usable_loci`. It is
+not silent: the compile warns and the weights are correct. The readers are already in 0.14.2; RM707 made the gap
+visible by dropping the loci on the compiler side.
+
+**Evidence.** In the review's scratch folder (`data/interim/review/species/` in the `015-review` worktree), `mo_alt` /
+`mo_a`: `reference_examples/model_organisms` plus one `HSCHR3_4_CTG1` row for rs1801282, in the shape of RM707's real
+rows. `freq_alt.py` with a recording gnomAD double shows `gnomAD asked: [..., 'HSCHR3_4_CTG1-1234567-C-G']`, and the
+pass writes `HSCHR3_4_CTG1:1234567:C:G … not_found`. `assertions --offline` writes
+`HSCHR3_4_CTG1:1234567:C:G,rs1801282,HSCHR3_4_CTG1,…` into `clinical_assertions.csv`. `compile` warns
+`resolution.csv: ignored 1 locus row(s) off the GRCh38 primary assembly` and `frequencies.csv describes 1 coordinate(s)
+no variant in this module sits at`, and still publishes the orphan row in `frequencies.parquet`. `offprimary_diff.py`:
+the three predicates (compiler `resolution._off_primary`, enricher `outcome._off_primary`, the live parse at
+`ensembl.py:845-848`) agree on every alt, patch and decoy name tried, and differ on purpose on another species'
+chromosome names (`32`, `E1`, `F2`), which the compiler keeps so that RM666's wrong-build refusal fires.
+
+**What a fix would do.** Make `usable_loci` the one placement reader for the enricher's position passes. It is already
+public and already imported by `litvar` and `alphagenome_check`. No public surface moves.
+
+**Tests.** An AST walk refusing a direct `row.chrom` read from a `ResolutionRow` list outside `usable_loci` in a pass
+that asks a source. The `mo_alt` case: no source is asked about the alt-contig locus and no row is written for it.
+
+## RM745 — RM700's reference-base check covers single-base substitutions only
+
+**Severity** low · **Status** open — **a minor, decided: 0.16** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** enricher (`ensembl_species.py`, `species_placement._withheld_reason`) · *related* RM700, `@ref-mismatch-causes`, `@unreachable-not-absent`
+
+**What happens.** `ensembl_species.py:385-399` (read at 0.15 `4cb0af04`) reads a base only when `vrs.is_substitution`
+holds, and that is defined for one base only (`vrs.py:681-691`). An equal-length multi-base substitution is written
+with no read of the reference (species reviewer, class 5). Separately, a placement that keeps one locus and withholds
+another reports nothing about the withheld one, because `_withheld_reason` runs only when no locus survives
+(`species_placement.py:305-320`); that half is read, not run. Introduced in 0.15, as a scope edge of RM700. Ensembl's
+`allele_string` is the reference by construction (RM700's own note).
+
+**Evidence.** `probe/test_probe_rm700_mnv.py` in the review's scratch folder (`data/interim/review/species/` in the
+`015-review` worktree), on the test's own REST double: `GA/TC` gives `rows=[('32', 4533621, 'GA', 'TC', 'resolved')]
+sequence_reads=[]`; `G/T` gives `sequence_reads=['/sequence/region/canis_lupus_familiaris/32:4533621..4533621:1']`.
+
+**What a fix would do.** Read the span `pos..pos+len(ref)-1` for any equal-length REF and ALT. Count a partial
+withholding in the pass's warning. No surface moves.
+
+**Tests.** The `GA/TC` case reads the two-base span, and a mismatching base there withholds as the single-base case
+does. A placement keeping one locus and withholding another counts the withheld one.
+
+## RM746 — replaying RM680 from the artifact needs a hand-written cleanup step every consumer restates
+
+**Severity** low · **Status** open — **a minor, decided: 0.16** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** format (`catalog_scores`, a helper beside `effective_terms`), docs (SCHEMAS.md's RM680 recipe) · *related* RM680, `@derived-not-stored`, `@resolution-reversible`
+
+**What happens.** `effective_terms` takes `ModelTermRow`s. A `model_terms.parquet` row that resolution filled with
+`ref` alone fails `ModelTermRow` validation ("state ref and alts together"). SCHEMAS.md's RM680 recipe tells each
+consumer to clear that `ref` by reading `authored_ident`. That is a rule restated in every consumer, beside the
+compiler's own (format reviewer, class C4, read at 0.15 `4cb0af04`). Introduced in 0.15 (new surface). It fails
+loudly, never silently.
+
+**Evidence.** In the review's scratch folder (`data/interim/review/format/` in the `015-review` worktree).
+`rm680_e2e.py`, on `metaprs_cad_override`, whose rsID-only override is placed by resolution: without the step,
+`ValidationError ... state ref and alts together`; with the documented step, `BoundScore.effective_signature`
+(`sha256:a3498bee…`), the authored spec, the artifact parquets and the reversed spec all agree. `rm680_sig.py`, over
+300 random scores: the new `fact_signature` over `RootModel(EffectiveTerm)` matches 0.14.2's pydantic-model bytes in
+all 300, so published `effective_signature`s do not move.
+
+**What a fix would do.** A format helper, for example `catalog_scores.override_rows(frame_rows)`, that applies the
+`authored_ident` rule once. SCHEMAS.md's recipe then calls it. A new public function is additive.
+
+**Tests.** `rm680_e2e.py`'s replay through the helper: the artifact's rows give the same `effective_signature` as the
+authored spec and the manifest, with no hand step.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
