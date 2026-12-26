@@ -5,7 +5,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
-**Update 2026-12-26 04:05 UTC (unattended).** Kit pin v0.8.12 (moved 04:05 UTC; vendored triage tools equal the kit's). Still waiting on the pm; nothing else unblocked.
+**Update 2026-12-26 04:05 UTC (unattended).** Kit pin v0.8.13 (moved 04:35 UTC; vendored triage tools equal the kit's). Still waiting on the pm; nothing else unblocked.
 
 **Update 2026-12-26 03:30 UTC (unattended).** **0.14.3 closed out**: announced (655175481, pm and correspondence; main reopened for correspondence), main merged into 0.15 at 4f2995ab and pushed (clinpgx.py: 0.15's `bases_by_annotation` kept, main's dead `by_category`/`by_triple` locals dropped; guards and touched tests 1241 passed, mypy green). `.worktrees/cut-0143` unlocked. **Waiting on the pm** (stalled on a usage limit): round 1's placements (four reports + RM724's public surface, 655159727), RM729 and RM730 sizing. Nothing else is unblocked: RM723 stays last before the cut. When the pm places, build each blocker, then round 2 on the merged candidate.
 
