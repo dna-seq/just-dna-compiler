@@ -10,6 +10,7 @@ from just_dna_compiler.draft import DraftError
 from just_dna_format.vocab import VALID_DECLARED_USE
 
 from just_dna_enricher import cpic_build, pharmvar_build
+from just_dna_enricher.caches import LANES_BY_NAME
 from just_dna_enricher.cli._shared import _mode, _use, app
 from just_dna_enricher.clinpgx import ClinPgxEnrichmentError, enrich_clinpgx
 from just_dna_enricher.clinpgx_build import (
@@ -43,7 +44,11 @@ from just_dna_enricher.upload import (
     DEFAULT_CLINPGX_REPO_ID,
     DEFAULT_CPIC_REPO_ID,
     DEFAULT_DRUG_LABELS_REPO_ID,
+    PublishRefused,
+    publish_reference_snapshot,
+    rehearse_reference_snapshot,
 )
+from just_dna_enricher.verification import examples
 
 clinpgx_app = typer.Typer(
     add_completion=False,
@@ -218,22 +223,19 @@ def cpic_publish_(
 ) -> None:
     """Create-or-update the dataset repo and upload the built CPIC snapshot (publisher/dev).
 
-    CPIC curation is CC0. The definition rows retain share-alike and attribution, which
-    `licensing.csv` carries. Both permit redistribution. PharmVar has no equivalent command, and
-    that is the design rather than an omission.
+    The dataset card lists the terms by table. CPIC curation is CC0. Allele definitions
+    retain attribution, share-alike and PharmVar's bar on sale. Both permit redistribution.
+    PharmVar has no equivalent command by design.
     """
-    from just_dna_enricher.upload import (
-        PublishRefused,
-        publish_reference_snapshot,
-        rehearse_reference_snapshot,
-    )
-
+    card = LANES_BY_NAME["cpic"].dataset_card
     try:
         if dry_run:
-            plan = rehearse_reference_snapshot(snapshot_dir, repo)
-            typer.echo(f"would upload {len(plan.files)} file(s) to {plan.repo_id}: {plan.files}")
+            plan = rehearse_reference_snapshot(snapshot_dir, repo, report=typer.echo, dataset_card=card)
+            typer.echo(f"would upload {len(plan.files)} file(s) to {plan.repo_id}: {examples(plan.files)}")
             return
-        plan = publish_reference_snapshot(snapshot_dir, repo, commit_message=commit_message)
+        plan = publish_reference_snapshot(
+            snapshot_dir, repo, commit_message=commit_message, report=typer.echo, dataset_card=card
+        )
     except (PublishRefused, PermissionError, ImportError) as exc:
         typer.secho(f"PUBLISH FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc

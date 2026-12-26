@@ -3841,6 +3841,19 @@ with a card naming both terms by table. A refresh of a published lane is covered
 signs off on a dry run whose rows are compared with the published copy and whose card names CC0 for the curation tables
 and PharmVar's bar for the definition tables, by table name.
 
+**Built (2026-12-26, on the `0.15` branch).** Both CPIC publish routes (`cpic publish`, `cache rebuild --publish`)
+stage a README from the planned parquet files and the lane's terms for each table, written by
+`CacheLane.dataset_card` and passed as `dataset_card=` to the public publishers; the card had been staged
+by hand before, and no publisher wrote one. The rehearsal shows the card and counts it in the upload.
+Tests against an in-memory Hub check the card's rows against `terms_for_table` for every table, the
+unchanged snapshot bytes, and that withdrawing `table_terms` moves the card. Built under desk #1325's
+default (option 1). The lead, in the landing: the card is keyed on the lane's `table_terms` rather than
+its name, and the CLI goes through the public publishers rather than the private runner. The live card
+was neither read nor replaced: reading it, the 0.15.0 rebuild, the pm's D41 sign-off and the upload are
+this item's own steps at the cut (its **Sized** line), so it stays open until they are done.
+
+**Residuals** none.
+
 ## RM725 — the ClinPGx direct genotype check leaves a documented single multi-base allele unmatched, since RM712 refuses to split an unseparated call longer than two bases
 
 **Severity** low · **Status** open — **a patch, decided: the patch after 0.14.2** (placed by the pm, 2026-12-25) (RM712's residual, found by its Codex build and checked by the lead, 2026-12-25, on build/0142-rm712 off `main`) · **Owner** enricher (`clinpgx._normalize_genotype`, `enrich_clinpgx`) · *related* RM712, RM703, `@clinpgx-per-genotype`, `@anything-keyed-is-normalized`

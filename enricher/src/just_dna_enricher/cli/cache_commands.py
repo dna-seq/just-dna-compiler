@@ -46,7 +46,12 @@ from just_dna_enricher.download import (
 from just_dna_enricher.lane_io import LaneInspectionError, parquet_directory, readable_file
 from just_dna_enricher.licensing import LicenseRefusal, check_declared_use
 from just_dna_enricher.locations import CACHE_BASE_VAR, CACHES_DIRNAME, RELEASE_FILENAME, repro_out
-from just_dna_enricher.upload import DEFAULT_DBSNP_HISTORY_REPO_ID
+from just_dna_enricher.upload import (
+    DEFAULT_DBSNP_HISTORY_REPO_ID,
+    PublishRefused,
+    publish_reference_snapshot,
+    rehearse_reference_snapshot,
+)
 
 #: Why `cache rebuild --rehearse-download` is refused without `--dry-run` and `--publish` (RM412). Pinned
 #: by a test, because a refusal's reason is what the operator acts on (`@warning-text-is-api`). The
@@ -954,11 +959,13 @@ def _build_plan(request: RebuildRequest) -> str:
 
 def _rehearse_upload(lane: CacheLane, built: Path, *, built_by: str) -> None:
     """Rehearse the upload of the snapshot at `built` to the lane's repo: the plan and the orphan check, nothing sent."""
-    from just_dna_enricher.upload import PublishRefused, rehearse_reference_snapshot
-
     try:
         plan = rehearse_reference_snapshot(
-            built, lane.publish_repo, payload=lane.payload_filename, report=typer.echo
+            built,
+            lane.publish_repo,
+            payload=lane.payload_filename,
+            report=typer.echo,
+            dataset_card=lane.dataset_card,
         )
     except (PublishRefused, PermissionError, ImportError) as exc:
         typer.secho(f"      WOULD BE REFUSED: {exc}", fg=typer.colors.RED, err=True)
@@ -994,8 +1001,6 @@ def _publish_rebuilt(lane: CacheLane, outcome: RebuildOutcome) -> None:
     the registry's `unpublished` is the answer to why one is skipped. Refusing the whole run because
     PharmVar cannot be published would make the flag unusable on the set it was written for.
     """
-    from just_dna_enricher.upload import PublishRefused, publish_reference_snapshot
-
     if lane.publish_repo is None:
         typer.secho(f"    not published — {lane.unpublished}", fg=typer.colors.YELLOW, err=True)
         return
@@ -1009,7 +1014,11 @@ def _publish_rebuilt(lane: CacheLane, outcome: RebuildOutcome) -> None:
         return
     try:
         plan = publish_reference_snapshot(
-            snapshot_dir, lane.publish_repo, payload=lane.payload_filename, report=typer.echo
+            snapshot_dir,
+            lane.publish_repo,
+            payload=lane.payload_filename,
+            report=typer.echo,
+            dataset_card=lane.dataset_card,
         )
     except (PublishRefused, PermissionError, ImportError) as exc:
         typer.secho(f"    PUBLISH FAILED: {exc}", fg=typer.colors.RED, err=True)
