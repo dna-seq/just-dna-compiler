@@ -1,9 +1,11 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-26 02:25 UTC; previously 01:42 UTC; previously 01:37 UTC; previously 01:29 UTC; previously 01:20 UTC; previously 01:07 UTC; previously 2026-12-25 23:45 UTC; previously 21:30 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-26 03:05 UTC; previously 02:25 UTC; previously 01:42 UTC; previously 01:37 UTC; previously 01:29 UTC; previously 01:20 UTC; previously 01:07 UTC; previously 2026-12-25 23:45 UTC; previously 21:30 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
+
+**Update 2026-12-26 03:05 UTC (unattended).** **0.14.3 published** (PyPI, the lead under D3; tag `v0.14.3` on d7e6b036; [release](https://github.com/dna-seq/just-dna-compiler/releases/tag/v0.14.3), notes only, as 0.14.2; SHA-256 match; docs marked published). Next: announce, tell correspondence it may push, merge main into 0.15. **The release assets:** `gh release create` with the dists attached is refused by the forge gate (it scans their source for URL paths): attach none.
 
 **Update 2026-12-26 02:25 UTC (unattended).** **0.14.3 merged into main at d7e6b036 and pushed** (acceptance at 1ea89961: 14671 passed, the gates-line tests red as known; ruff, format, key gate, mypy, strict docs green by hand; gates line 9487f65a; cache-lane gates passed at d7e6b036; dists in `data/interim/dist-0.14.3` with SHA256SUMS and notes `v0.14.3-notes.md`, checked). Correspondence's held d7329ace/e78f238d went with the merge (told, 655167184). **CI run 51881911112** on d7e6b036: when green, advisor, then `publish.sh check`/`publish 0.14.3 data/interim/dist-0.14.3 d7e6b0363ca730ea8d5903a275fc311c13be25c9`, tag, `gh release create`, after-publish docs line, SHA-256 vs PyPI, announce, tell correspondence, merge main into 0.15. **cde4a1c9 pushed on 0.15** (strict docs green; pm told 655168029). New: RM730 (S282, `<DEL:n>` reads undecided; correspondence, for the pm to size).
 
@@ -70,7 +72,7 @@ pending HF lanes (8d9f9d13) and 0.14.0's publish under D32 (b7afeb37).
 
 The 0.12.1-0.13.1 procedure (0.13.1: about 2 h 15 from prep to publish, the suite 46 min, CI 40 min; ran the docs build and lint by hand after acceptance's red; check every record clause against the measurement, the advisor caught four): worktree `cut/0.12.X` off main; `cut-release.py prep`; the sweep (versions changed);
 record a measured zero unless a module moved; DERIVATION_RECORDS and `_RELEASES`; relabel entries; the INTEGRATION
-section; coverage; acceptance (it stops at its first red, so run lint/types/docs by hand after a red on them); fill
+section; coverage; acceptance (it stops at its first red, so run lint/types/docs by hand after a red on them; deselect **both** tests that read the unfilled gates line, `--known-red` on `test_no_tracked_file_carries_an_unfilled_skeleton` and `test_check_refuses_a_notes_file_that_is_not_there`, or the suite stops there, as 0.14.3's did); fill
 the gates line; merge into main; dists (`uv build --package X --out-dir data/interim/dist-0.12.X`, SHA256SUMS) and
 `publish.sh gates` at the merge; push, ask pm/correspondence to hold; CI; `publish.sh check`/`publish`; tag;
 `gh release create` (notes from `cut-release.py notes`, file paths written out); docs marked published; SHA-256 against
