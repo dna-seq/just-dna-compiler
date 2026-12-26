@@ -38,12 +38,46 @@ Dates are estimates, never commitments. The lead gave its own on 2026-12-25; the
 |---|---|---|---|
 | 0.14.2 on PyPI: RM681, RM712, RM720, RM643, RM644 | done 2026-12-25 | lead | |
 | 0.15's last planned item merged, and the consumers' preview sent (11806eca) | done 2026-12-25 | lead, correspondence | |
-| 0.15 published | after the row above, its full suite and its review | lead | just-module-creator closing its six open points on 0.14 (it released on 0.14.1), and just-dna-lite's 0.14 reaching its `main` (D24); just-dna-registry is through |
+| 0.15 published | after the row above, its full suite and its review | lead | the review's fixes (next section) and one short second round over them. D24 is met: just-dna-registry, just-dna-lite and just-module-creator have all integrated 0.14 (2026-12-26). The lead publishes it (D3) |
 | 0.16: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 | after 0.15 is published | lead builds, pm scopes | 0.15 |
-| RM727, RM728 (the pm's estimate), then RM723 and RM724's card text (the lead's date) | 2026-12-28 | lead | nothing; RM723 goes last, in case the maintainer opens other CPIC tables |
-| RM725 and RM726, with S280's fix (already on `main`), the patch after 0.14.2 | 2026-12-30 | lead | nothing |
+| RM724, RM727, RM728 | on `0.15`, done 2026-12-26 | lead | |
+| The review's fixes before the cut, then RM723 | 2026-12-28 (the pm's estimate) | lead | nothing; RM723 goes last, in case the maintainer opens other CPIC tables |
+| RM729 and RM730, a patch on `main`, merged into `0.15` | 2026-12-28 (the pm's estimate) | lead | nothing |
+| 0.14.3 on PyPI: RM725, RM726, S280's fix | done 2026-12-26 | lead | |
 | RM317 to RM319, RM433, RM56, RM65, RM66 | no date | pm | the PacBio samples, reported in hand by the maintainer |
 | the 1.0 items ([ROADMAP_1_0.md](ROADMAP_1_0.md)) | no date | pm | the maintainer calling a major |
+
+## The review round of 0.15 (round 1, on 4cb0af04), as the pm placed it
+
+All four reports, 2026-12-26. The reviewers' texts are the lead's. What holds the cut is RELEASE_CYCLE § Minors, step 5.
+
+**Before the cut:**
+
+| Class | Ruling |
+|---|---|
+| B1-a: two pairs that make claims in different contexts no longer count as disagreeing, so a phase group 0.14.2 published is lost | Blocks: a missing withhold signal, introduced by RM708. A context one pair states and the other does not is unknown, never agreement. Repair as proposed for the `phase` and `identical` kinds. The `open` kind keeps 0.14.2's shared contexts. RM708's counts on a CPIC draft must not move; if they do, it comes back to the pm |
+| B1-b: `just-dna-compiler signature` prints a hash for a spec whose `module_spec.yaml` cannot be read | Blocks: a wrong identity with exit 0, where 0.14.2 crashed. Raise with the loader's own error, for bytes that are not UTF-8 and for malformed YAML |
+| Species 1: human rows written before the author states the species survive, and a strict compile publishes them | The small repair blocks, because RM706's refusal now sends authors down this path: the refusal names the pass's own file and its row count when it holds rows, and says to delete it. A known issue covers the rest. The compile warning is a new code, 0.16 |
+| GWAS A: an unread study's reason comes from the exception type | Blocks: the members' meanings cannot be narrowed after the release. A 404 on the study record is a new member `no_study`, both readings named (mistyped, or withdrawn). A 404 on a file the listing named is `mismatch`. A 4xx other than 404, 410 and 429 is a new member `refused`: a re-run will not help. A file that changed while it was read is `unreachable`, since a re-run clears it; one that ends inside a gzip member stays `mismatch`. The exceptions' types do not move |
+| Lanes L1: a cache base or token set only in `.env` is no longer found by two internal readers | Blocks, as RM719 did: both sites, with the test that each internal reader agrees with `cache status`, and the walk. It makes L3.3's sentence true again |
+| Format C2: `sv_call_verdict` accepts an extent row placed at another variant | Before the cut: the function is new, and a public function's refusals should not grow after its release. The same `ValueError` when both starts, or both contigs, are stated and differ |
+| Format C3, the text half | CONSUMING.md's recipe selects by `variant_key` and `keys.key_allele`, before anyone copies it |
+
+RM724's `CacheLane.dataset_card` and the `dataset_card=` keyword stay public: without them a Python publisher would upload `cpic`
+with no terms on its card. L3.1, L3.2, L3.4 and L4 are done.
+
+**The patch after 0.15.0, one item per class:** format C5 and C6, GWAS B, C and D, lanes L2 (only a matching strong ETag on the
+206), L5 (the four CPIC tables named, a table outside them refused) and L6.
+
+**0.16, one item per class:** the compile warning for a derived table whose source does not cover the module's species, species
+C2 to C5, and format C4. Species C2 is a known issue in INTEGRATION_0_15 § 3: a misspelt build such as `canFam6` with no species still
+reads as human in the enricher, and only the compiler's "unknown genome_build" warning says so.
+
+**One short second round.** GWAS A adds two public members, so one reviewer reads the merged fixes only
+(`4cb0af04..` the candidate), beside the full suite. It is the last.
+
+**Unproven, the pm's trial:** whether a harmonised indel line always states REF as the other allele (RM695's premise), measured on
+real files before the cut.
 
 **The consumers' preview: 0.15 runs one** (the pm, 2026-12-25, D25: a fix minor runs a preview when it makes a consumer move
 something). It does in three places: a human-only pass refuses an animal module that states no species, where 0.14 warned

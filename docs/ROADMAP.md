@@ -3478,7 +3478,7 @@ member of `VALID_ERROR_CODES` is permanent and breaks an old reader, for a refus
 
 ## RM729 — RM678's roster lists `draft_rows.csv` with an author's notes, though the enricher writes and reads it
 
-**Severity** low · **Status** open — **a patch proposed**, for the pm to size (S281, just-dna-registry's correspondence for its lead, 2026-12-26, reproduced on `main` `e6780d98`) · **Owner** compiler (`validate._uncarried_files_info`) · *related* RM678, RM560, `@warning-text-is-api`, `@sidecar-name-and-place`
+**Severity** low · **Status** open — **a patch, decided: the next patch on `main`, merged into 0.15** (candidate 1, sized by the pm 2026-12-26) (S281, just-dna-registry's correspondence for its lead, 2026-12-26, reproduced on `main` `e6780d98`) · **Owner** compiler (`validate._uncarried_files_info`) · *related* RM678, RM560, `@warning-text-is-api`, `@sidecar-name-and-place`
 
 **What happens.** A spec carrying `draft_rows.csv` (`layout.DRAFT_ROWS_CSV`, the drafter's local record since RM560)
 prints `info: Files not carried into the artifact and not uploaded (1): draft_rows.csv` on every `validate` and
@@ -3505,7 +3505,7 @@ catalogue gets the line beside RM678's.
 
 ## RM730 — an authored `<DEL:n>` with its rsID reads `authored_event=undecided` against the table's full spelling, so strict refuses it
 
-**Severity** medium · **Status** open — **a patch proposed**, for the pm to size (S282, just-dna-registry's correspondence for its lead, 2026-12-26, seen on 0.15 `af3efd31`; the judge is the same on `main` `e6780d98`, so 0.14.x has it) · **Owner** enricher (`events.names_event`, `events.alleles_of`) · *related* RM375, RM267, RM364, `@symbolic-alleles`, `@a-recorded-judgement-is-a-fact`
+**Severity** medium · **Status** open — **a patch, decided: the next patch on `main`, merged into 0.15** (candidate 1, its first arm only, sized by the pm 2026-12-26) (S282, just-dna-registry's correspondence for its lead, 2026-12-26, seen on 0.15 `af3efd31`; the judge is the same on `main` `e6780d98`, so 0.14.x has it) · **Owner** enricher (`events.names_event`, `events.alleles_of`) · *related* RM375, RM267, RM364, `@symbolic-alleles`, `@a-recorded-judgement-is-a-fact`
 
 **What happens.** Our own fixture row (`compiler/tests/test_symbolic_alleles.py`, `test_sv_extents.py`)
 `rs1667266283,2,47475521,G,<DEL:926>` is enriched offline with the Ensembl lane and the GRCh38 FASTA bound. Ensembl
@@ -3534,8 +3534,13 @@ is in the token, `<DEL:926>`, and nothing reads it.
 3. **Tell authors to spell the deletion out**: refused as the answer. VCF 4.4 makes `<DEL:n>` the spelling for a long
    deletion, the format accepts it (`@symbolic-alleles`), and the fixture that shows it is our own.
 
+**Decision (the pm, 2026-12-26).** Candidate 1, but only its *same event* arm. A deletion of another length stays `undecided`:
+the length in a symbolic allele is often a caller's estimate (RM688's reason for stated ranges), so a differing one does not
+prove another event, and `strict` refuses either way. A corrected derivation: the release's derivation record names
+`resolution.csv`.
+
 **Tests.** The fixture row through `enrich` offline with a stand-in reference, then a strict compile that builds. The
-three arms each pinned (same length, a different length, a lengthless `<DEL>`), plus a deletion inside a repeat
+three cases each pinned (same length; a different length and a lengthless `<DEL>`, both `undecided`), plus a deletion inside a repeat
 authored at a non-leftmost anchor, with and without a read window.
 
 # Not format scope
