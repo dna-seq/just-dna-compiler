@@ -3543,6 +3543,16 @@ prove another event, and `strict` refuses either way. A corrected derivation: th
 three cases each pinned (same length; a different length and a lengthless `<DEL>`, both `undecided`), plus a deletion inside a repeat
 authored at a non-leftmost anchor, with and without a read window.
 
+**Built (2026-12-26, on the `main` branch).** `events.names_event` now recognises a pure deletion
+of the stated length at the authored position and one-base anchor, including a repeat spelling
+confirmed by the reference. The table's own spelling suffices without a read. The MSH2 fixture
+now compiles strictly with its rsID and round-trips with its token intact. A different or missing
+length at that anchor stays `undecided`. No compiler rule or stored field changed.
+
+**Residuals** to file: (1) Prevent a recorded `same_event` from surviving a change to the authored
+deletion length alone. `judged_coordinate` binds only the contig, start and REF.
+(2) Point the RM730 index link at the rendered heading, whose anchor omits `<DEL:n>`.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

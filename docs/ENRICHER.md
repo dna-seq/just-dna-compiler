@@ -1947,10 +1947,17 @@ substitution); `--rederive` called the respelling a source change whenever a row
   substitution's own and trimmed spelling, or every anchor `sequences.indel_spellings` walks inside the
   repeat). **Different** only where that is sharp: a substitution elsewhere, or an indel whose every
   spelling was read and none touches the authored position. A position inside the event's footprint
-  that is no VCF anchor, a padded `ref`, and anything with no reference read are undecided.
+  that is no VCF anchor, a padded `ref`, and a shift with no reference read are undecided.
   `placement.compare_placements`, `resolver.coordinate_verdict`, `outcome._same_events` and the row stamp
   all ask it; `enricher/tests/test_authored_event.py` runs each over one corpus and an AST walk asserts
   no other function calls it.
+- **A symbolic deletion** (0.14.4, RM730). An authored `<DEL:n>` names a spelled-out pure deletion
+  when the deletion removes exactly `n` bases and its spelling starts at the authored position with
+  the authored one-base `ref`. The table's own spelling needs no reference read. A different anchor
+  in a repeat needs a matching spelling from `indel_spellings`. A lengthless `<DEL>` or a different
+  length at the same anchor leaves the verdict `undecided`, since a caller may estimate the length.
+  Run `enrich --rederive` to refresh an earlier verdict or after editing the length alone.
+  The length is outside `judged_coordinate`, so the compiler can still apply the previous verdict.
 - **Recorded per row**, `resolution.csv` `authored_event`
   (`VALID_AUTHORED_EVENT_VERDICTS`: `same_event` / `different_event` / `undecided`), on every locus
   written for a subject that authored a coordinate whose `chrom`, `start` or authored `ref` differs from
