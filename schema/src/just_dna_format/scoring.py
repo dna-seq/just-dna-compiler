@@ -196,7 +196,11 @@ class ScoreReferenceRow(CitationPair, AuthoredModel):
     ancestry: str | None = Field(
         default=None,
         json_schema_extra={**vocabulary("superpopulation", VALID_SUPERPOPULATIONS), **since("0.12.0")},
-        description="One 1000 Genomes superpopulation. Name a sub-cohort in cohort.",
+        description=(
+            "One 1000 Genomes superpopulation. Name a sub-cohort in cohort. Empty means the reference population is "
+            "not stated as one superpopulation: a pooled cohort and an unstated one alike, which the row cannot tell "
+            "apart. cohort names the population; never read an empty cell as matching any sample's ancestry."
+        ),
     )
     cohort: str | None = Field(
         default=None, json_schema_extra=since("0.12.0"), description="Published reference cohort label."

@@ -219,6 +219,9 @@ base can be fingerprinted before the edits and recovered on reverse. A binding n
 statistics for its ancestry and cohort together so the consumer can place a complete score on the same
 scale. Keep a mean with its SD and check that quantiles rise or stay level as their probabilities increase.
 The table can accompany a local or bound identity model. A distribution alone cannot lead a module.
+An empty `ancestry` means the reference population is not stated as one superpopulation. That covers a
+pooled, multi-ancestry cohort and an unstated one alike, and nothing in the row tells them apart; `cohort` names
+the population. A reader must not read an empty cell as matching any sample's ancestry.
 For a model with a placed X, Y or mitochondrial term, 0.12 lacks the sex and dosage coding needed to
 interpret its published distribution.
 

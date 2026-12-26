@@ -2531,6 +2531,8 @@ declares this rule and checks nothing.
 training frequency. `ScoreReferenceRow` in `score_references.csv` names the model and a published
 `statistic` from `VALID_STATISTICS`. A quantile states its probability level, and a standard
 deviation must be positive. Ancestry, cohort and citation identify the reference population and source.
+An empty `ancestry` is not stated as one superpopulation (a pooled cohort or an unstated one, alike), never
+a match for every ancestry.
 `canonical_double` rejects non-finite numbers and folds signed zero. `validate_unit_double` also
 checks that proportions fall in [0, 1].
 

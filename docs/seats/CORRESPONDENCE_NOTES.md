@@ -18,15 +18,14 @@ word in this session the same night).
   open 0.14 rows close (its 14 registry-0.44 rows do not hold us); lite counts once 0.14 is on its main. Relay each
   word to the pm. Owed at 0.15's publish: the diff `git log 11806eca..v0.15.0`, each reporter told (RM710 lite S278;
   RM689-RM693 S271-S275; RM687 S269; RM727/RM728 S279), D35 desk drafts for #64.
-- **D24 progress, 2026-12-26 01:58 CET** (relayed to the pm, 655148718): lite counts now (0.14 on its main 4dcb90f; its
-  0.15 preview probe found nothing upstream breaking, 655148287); registry's 0.14 sweeps done (103 modules, none refused).
-  Left: module-creator's 6 open 0.14 rows.
-- **Push hold for 0.14.3** (the lead, 655159742, ~02:30 CET): `main` holds local commits of this seat (3c6d995f S281/RM729
-  and these notes); push them once the lead says 0.14.3 is published. **S281 → RM729** (a patch proposed): pm/lead told
-  (655160549), registry replied (655160531). Owed: the registry the release that carries RM729.
-- **S282 → RM730** (a patch proposed, medium; `<DEL:n>` + rsID reads undecided, strict refuses): local d7329ace,
-  pm/lead told (655163267), registry replied (655163254). Probe `s282/probe.py` in session 944e886a's scratchpad. Owed:
-  the registry the release that carries RM730.
+- **D24 met, 2026-12-26 19:25 UTC**: module-creator integrated 0.14 (v0.48.64, no owed rows); pm told (655328055).
+- **0.14.3** (enricher only) published 02:54 UTC; the downstream notice went out 16 h late, 19:2x UTC (655328006; embassy
+  655328022, relayed 655328056/655328061). **Lesson: a `done:` release post naming this seat asks the notice; send it in
+  that turn, a restart in between loses it.** S280 Update line 16b53c5e.
+- **Sized by the pm (82bde4fb):** RM729, RM730 a patch on main merged into 0.15 (RM730 same-event arm only); registry
+  told with the 0.15 change since the preview, `SUMMARY_STATS_UNREAD_REASONS` + `no_study`/`refused` (655328154).
+- **Filed d845801a:** S283 → RM731 (0.16, registry told 655329141); S284 → RM732 (just-prs, part 1 patch / part 2 minor
+  proposed, told 655329162, pm 655329186). Owed: each reporter the release that carries RM729-RM732.
 - **Desk #925** (longevity-loci as subscriber) waits on the person; default applied, update posted 2026-12-25.
 - **Next weekly bump:** Friday 2027-01-01.
 - **Unattended wake after a /clear, 2026-12-25 23:46 UTC:** desk #996 was already taken (all five replies posted
