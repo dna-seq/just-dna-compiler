@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-26 — RM727: `alphagenome check` gives each unrefined variant the recorded skip reason (a minor, for 0.15)
+
+When the Atlas client cannot open, `VariantImpactResult.unanswered` and the command's
+`no answer` counts now give the same reason as `verification.json`. An unusable key gives
+`no_credential`, a failed connection gives `unreachable` and a withdrawn method gives
+`retired`. A missing client still gives `no_client`. The snapshot intervals stand in every case.
+
 ## 2026-12-25 — RM721: CPIC recommendations can be drafted for commercial use (a minor, for 0.15)
 
 `draft` can now take CPIC's allele functions, phenotypes and prescribing recommendations under

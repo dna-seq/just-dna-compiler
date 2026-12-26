@@ -392,6 +392,22 @@ def test_factory_failure_propagates_unless_the_factory_handles_it(avi: Path, tmp
     assert result.unanswered == [(label, "no_client") for label in result.straddling]
 
 
+def _assert_unanswered_skip(spec: Path, avi: Path, skip: str, *, offline: bool = False) -> None:
+    """RM727: every straddling label gets the skip written by the same run."""
+    result = ac.check_variant_impact(
+        spec,
+        reference=avi,
+        threshold=STRADDLED_THRESHOLD,
+        declared_use="non_commercial",
+        client_factory=alphagenome_commands._atlas_client_or_none,
+        offline=offline,
+    )
+    (record,) = (r for r in read_verification(spec / VERIFICATION_JSON).records if r.check == ac.CHECK)
+    assert record.skipped == skip
+    assert result.straddling
+    assert result.unanswered == [(label, record.skipped) for label in result.straddling]
+
+
 def test_cli_missing_key_and_offline_attest_distinct_skips(
     avi: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -401,16 +417,17 @@ def test_cli_missing_key_and_offline_attest_distinct_skips(
     args = ["check", str(spec), "--reference", str(avi), "--threshold", str(STRADDLED_THRESHOLD)]
     args.extend(["--use", "non-commercial"])
     runner = CliRunner()
-    for flags, reason, skip, advice in (
-        (["--offline"], "offline", "offline", "--offline"),
-        ([], "no_client", "no_credential", "Pass an ALPHAGENOME_API_KEY"),
+    for flags, skip, advice in (
+        (["--offline"], "offline", "--offline"),
+        ([], "no_credential", "Pass an ALPHAGENOME_API_KEY"),
     ):
         run = runner.invoke(alphagenome_commands.alphagenome_app, [*args, *flags])
         assert run.exit_code == 0, run.exception
-        assert reason in run.stdout and "straddles snapshot" in run.stdout
         (record,) = (r for r in read_verification(spec / VERIFICATION_JSON).records if r.check == ac.CHECK)
         assert record.detail and advice in record.detail and record.detail in run.stderr
         assert record.skipped == skip
+        _assert_unanswered_skip(spec, avi, skip, offline="--offline" in flags)
+        assert skip in run.stdout and "straddles snapshot" in run.stdout
         if skip == "no_credential":
             assert "ALPHAGENOME_API_KEY unusable" in record.detail
             assert "unset ALPHAGENOME_API_KEY" in record.detail
@@ -432,9 +449,9 @@ def test_python_no_client_does_not_infer_a_cause_from_the_key(
         client_factory=(lambda: None) if factory else None,
     )
     assert result.straddling
-    assert result.unanswered == [(label, "no_client") for label in result.straddling]
     (record,) = (r for r in read_verification(spec / VERIFICATION_JSON).records if r.check == ac.CHECK)
     assert record.skipped == "no_client"
+    assert result.unanswered == [(label, record.skipped) for label in result.straddling]
     assert record.detail and record.detail in result.warnings and "ALPHAGENOME_API_KEY" not in record.detail
     if factory:
         assert "the client factory returned no Atlas client" in record.detail
@@ -482,9 +499,10 @@ def test_cli_client_absence_records_the_factory_diagnosis(
         ],
     )
     assert run.exit_code == 0, run.exception
-    assert "no_client" in run.stdout and "straddles snapshot" in run.stdout
     (record,) = (r for r in read_verification(spec / VERIFICATION_JSON).records if r.check == ac.CHECK)
     assert record.skipped == {"connect": "unreachable", "retired": "retired"}.get(failure, "no_client")
+    _assert_unanswered_skip(spec, avi, record.skipped)
+    assert record.skipped in run.stdout and "straddles snapshot" in run.stdout
     assert record.detail and record.detail in run.stderr and "ALPHAGENOME_API_KEY" not in record.detail
     if failure == "connect":
         assert "the Atlas could not be reached" in record.detail and "channel timed out" in record.detail

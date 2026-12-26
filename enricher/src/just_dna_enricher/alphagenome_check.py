@@ -825,7 +825,7 @@ def check_variant_impact(
                 f"could not be refined: {supplied.detail} The knot table's interval still applies."
             )
             for label in result.straddling:
-                result.unanswered.append((label, "no_client"))
+                result.unanswered.append((label, supplied.skip))
             result.warnings.append(note)
             return _attest(
                 result,
