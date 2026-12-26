@@ -29,6 +29,8 @@ The table is checked against the closed vocabularies of 0.14.0 (the `v0.14.0` ta
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM707) | `resolution_off_primary` |
 | `VALID_VERIFICATION_SKIPS` (field binding `verification_skip`, RM711) | `no_client` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM716) | `haplotype_multiple_bases` |
+| `SUMMARY_STATS_UNREAD_REASONS` (`SummaryStatsResult.unread_reasons`, enricher result only) | `no_study` for a 404 on the study record |
+| `SUMMARY_STATS_UNREAD_REASONS` (`SummaryStatsResult.unread_reasons`, enricher result only) | `refused` for a 4xx other than 404, 410 or 429 |
 
 A 0.14 reader rejects `haplotype_multiple_bases` in `compilation.warnings_summary` (RM716).
 Upgrade format before reading these manifests. Recompile modules that give one haplotype several
@@ -65,7 +67,7 @@ carries it.
 
 | Enricher result only (RM691) | Effect on a 0.14 reader |
 | --- | --- |
-| `SUMMARY_STATS_UNREAD_REASONS` on `SummaryStatsResult.unread_reasons` | The six members are `unreachable`, `retired`, `mismatch`, `too_large`, `not_published` and `time_limit`. No file carries them. A 0.14 caller can still read the sentences in `unread`. |
+| `SUMMARY_STATS_UNREAD_REASONS` on `SummaryStatsResult.unread_reasons` | The eight members are `unreachable`, `retired`, `no_study`, `refused`, `mismatch`, `too_large`, `not_published` and `time_limit`. No file carries them. A 0.14 caller can still read the sentences in `unread`. |
 
 | Enricher exception only (RM728) | Effect on a 0.14 caller |
 | --- | --- |
@@ -111,7 +113,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `sv_extents.SV_OVERLAP_MATCH`, `SV_OVERLAP_UNKNOWN`, `SV_INSERTION_START_DISTANCE`, `SV_INSERTION_SIZE_SIMILARITY` (RM688) | format | The default thresholds: 0.7 and 0.5 reciprocal overlap (measured for deletions), and truvari's 500 bases and 0.7 size similarity for insertions (not measured here). |
 | `SV_EXTENTS_CSV`, `SV_EXTENTS_PARQUET` (RM688) | compiler | The table's and the parquet's names. `sv_extents.parquet` is appended last to `ARTIFACT_PARQUETS`, and `sv_extents.csv` is in `_INPUT_FILES`. |
 | `sv_extent_checks.check_sv_extents`, `described_variants`, `sv_extent_frame` (RM688) | compiler | The cross-table check that `validate` and `compile` both run, the variant rows an extent describes, and the parquet frame. |
-| `gwas_sumstats.SummaryStatsResult.unread_reasons`, `SUMMARY_STATS_UNREAD_REASONS` (RM691) | enricher | One reason for each accession in `unread`. A strict refusal due solely to outages or retirement now raises `SummaryStatsUnavailable`, a subclass of `SummaryStatsError`. |
+| `gwas_sumstats.SummaryStatsResult.unread_reasons`, `SUMMARY_STATS_UNREAD_REASONS` (RM691) | enricher | One reason for each accession in `unread`. A strict refusal caused entirely by client `SummaryStatsUnavailable` errors (including permanent refusals and retirement) raises that subclass of `SummaryStatsError`. |
 | `enrich_gwas_summary_stats(..., run_seconds=..., study_seconds=..., stop=...)` (RM691) | enricher | `--run-seconds` and `--study-seconds` default to `DEFAULT_RUN_SECONDS` (3,600) and `DEFAULT_STUDY_SECONDS` (600). A Python caller can set a `threading.Event` to stop further reads. |
 | `EnrichmentResult.subjects` (RM686) | enricher | How many distinct variant keys the run considered, including those already placed. After a species decline, `enrich` reports `no subjects` for zero. An omitted count defaults to `None` (unknown). |
 | `pass_species.SpeciesMismatch.cause`, `pass_species.SPECIES_MISMATCH_CAUSES` (RM728) | enricher | Read `cause` on the exception to distinguish a missing species declaration from a stated taxon outside coverage. The two values are listed above. |

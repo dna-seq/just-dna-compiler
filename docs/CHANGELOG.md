@@ -49,6 +49,17 @@ pair's claim there is unknown. `validate` and `compile` again warn for these `ph
 uses only shared contexts. Recompile early 0.15 modules to restore the missing groups in
 `compilation.diplotype_ambiguities` and refresh the warning counts.
 
+## 2026-12-26 — 0.15 review round 1, GWAS A: unread studies tell callers when to retry (a minor, for 0.15)
+
+`SummaryStatsResult.unread_reasons` and `gwas-summary-stats` now distinguish three kinds of 404.
+A missing study record gives `no_study`. Check the accession for a typo or a withdrawn study.
+A missing `harmonised/` folder gives `not_published`, as do a record without a folder and a listing
+without a harmonised file. A listed index or data file that returns 404 gives `mismatch`.
+
+Other 4xx responses give `refused` unless the host retired the endpoint (410) or throttled the
+request (429). A file whose size or ETag changed during the read gives `unreachable` and is worth
+trying again. A file that ends inside a gzip member stays `mismatch`. Exception types are unchanged.
+
 ## 2026-12-26 — RM724: the CPIC dataset card gives the terms for each table (a minor, for 0.15)
 
 `cpic publish --dry-run` now shows the README that will accompany the snapshot. It lists CPIC's
