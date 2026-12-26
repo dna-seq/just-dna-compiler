@@ -10211,10 +10211,12 @@ and saves it in `verification.json` as `detail` alongside the `skipped` reason.
   `check_variant_impact` with neither a client nor a factory also records `no_client`, as does
   a factory returning `None`. The check never guesses a Python caller's credentials from the environment.
 - `unreachable` means the CLI tried to connect and the Atlas did not answer. Retry later.
+- `retired` means the Atlas no longer implements the requested method. Upgrade the client.
 
-In each case the snapshot interval stands and each straddling allele keeps `no_client` in
-`unanswered`. With `--offline` the factory never runs and both the record and the unanswered
-alleles say `offline`, even without a key.
+In each case the snapshot interval stands. For every straddling label, `VariantImpactResult.unanswered`
+uses the same reason as the record's `skipped` field (RM727). The command groups its `no answer`
+counts by that reason. With `--offline` the factory never runs and both the record and the
+unanswered alleles say `offline`, even without a key.
 
 `VariantImpactResult.unanswered` pairs each label with a reason. These cases call for different responses.
 

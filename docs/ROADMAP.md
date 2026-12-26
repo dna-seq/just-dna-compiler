@@ -3906,6 +3906,14 @@ the per-variant string now reads as that member.
 **Sized, the pm, 2026-12-25: candidate 1.** The word is new and unpublished, so nobody reads it yet. A test pins the
 per-variant reason to the record's skip for every `ClientAbsence` arm, not for the missing key alone.
 
+**Built (2026-12-26, on the `0.15` branch).** Each straddling label in `unanswered` now carries
+`supplied.skip`, the same reason the check writes to `verification.json`. The CLI groups its counts
+by that reason. Tests cover an unusable key, client load failures, an omitted client or a factory
+returning `None`, a failed connection and a retired method. The offline path, snapshot intervals
+and verification vocabulary are unchanged.
+
+**Residuals** none.
+
 ## RM728 — RM706's refusal reaches a caller only as `SpeciesMismatch` with `declined is None`, with no code or typed cause
 
 **Severity** low · **Status** open — **a minor, decided: 0.15, before its cut** (placed by the pm, 2026-12-25) (S279, just-dna-registry's correspondence, 2026-12-25, its question 3, read at origin/0.15 11806eca) · **Owner** enricher (`pass_species.SpeciesMismatch`, `enrich.orchestration`) · *related* RM706, RM378, RM667, `@warning-code-names-the-finding`, `@finding-loses-its-code-at-a-boundary`
