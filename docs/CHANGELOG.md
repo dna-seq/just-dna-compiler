@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-26 — 0.15 review round 1, species 1: a species refusal names sidecars left by earlier runs (a minor, for 0.15)
+
+When a human-only pass refuses an animal module, it names its existing sidecars with rows,
+counts the rows and tells the author to delete files from human runs before compiling.
+This also applies when the assembly is known to be non-human and the species is missing.
+For `verification.json` the count covers only that pass's checks. The refusal writes nothing.
+Even a strict compile can still publish human facts from a pass the author never reruns.
+
 ## 2026-12-26 — 0.15 review round 1, B1-b, C2, C3: signatures refuse unreadable specs and structural extents match the variant (a minor, for 0.15)
 
 `content_signature` now raises the loader's error when `module_spec.yaml` cannot be loaded.

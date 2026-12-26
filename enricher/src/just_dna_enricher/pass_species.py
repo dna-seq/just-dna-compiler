@@ -4,12 +4,17 @@ from pathlib import Path
 from typing import NamedTuple
 
 import yaml
+from just_dna_compiler.compiler.load import spec_csv_reader
+from just_dna_compiler.compiler.resolution_step import RESOLUTION_CSV
+from just_dna_format.layout import VERIFICATION_JSON, resolve_sidecar
 from just_dna_format.spec import ModuleInfo, ModuleSpecConfig
 from just_dna_format.spelling import ASSEMBLIES
+from just_dna_format.verification import read_verification
 from just_dna_format.vocab import check_vocab
 from pydantic import TypeAdapter, ValidationError
 
 from just_dna_enricher.ensembl_species import ENSEMBL_SPECIES
+from just_dna_enricher.producers import DERIVED_PRODUCERS
 from just_dna_enricher.verification import examples
 
 
@@ -158,6 +163,89 @@ def _label(pass_name: str) -> str:
     return coverage.command if coverage.command == pass_name else f"{coverage.command} ({pass_name})"
 
 
+# DERIVED_PRODUCERS owns the checks of table producers. These passes put checks
+# without producing a table. The test walks their actual record constructors.
+_OTHER_CHECKS: dict[str, tuple[str, ...]] = {
+    "enrich_pgx": ("allele_function",),
+    "enrich_clinpgx": ("pgx_evidence_level",),
+    "check_drug_labels": ("regulator_label_agreement",),
+    "check_identifiers": (
+        "gene_symbol_currency",
+        "trait_currency",
+        "gene_locus_agreement",
+        "pgs_accession_currency",
+        "pgs_metadata_agreement",
+    ),
+    "verify_acmg_sf": ("acmg_secondary_findings",),
+    "check_literature_coverage": ("literature_coverage",),
+    "check_repeat_bands": ("repeat_band_agreement",),
+    "check_variant_impact": ("variant_impact_agreement",),
+    "vrs_mint_": ("vrs_allele_id",),
+}
+
+
+def _pass_outputs(pass_name: str) -> tuple[set[str], set[str]]:
+    """The tables a human-only pass can write and the checks it can attest."""
+    coverage = PASS_SPECIES[pass_name]
+    # Two helpers share their caller's command. The frequency helper only reads,
+    # and Catalog preparation contributes only its own part of the enrich run.
+    if coverage.taxa != _HUMAN or pass_name == "model_frequencies":
+        return set(), set()
+    tables: set[str] = set()
+    checks = set(_OTHER_CHECKS.get(pass_name, ()))
+    for table, producers in DERIVED_PRODUCERS.items():
+        for producer in producers:
+            if producer.command != coverage.command:
+                continue
+            if pass_name == "prepare_catalog_terms" and producer.module != "catalog_terms":
+                continue
+            tables.add(table)
+            checks.update(producer.checks)
+    if pass_name == "vrs_mint_":
+        # Mint updates existing placements in place, without producing placements.
+        tables.add(RESOLUTION_CSV)
+    if checks:
+        tables.add(VERIFICATION_JSON)
+    return tables, checks
+
+
+def _sidecar_advice(spec_dir: Path, *, pass_name: str) -> str:
+    """Count outputs only on refusal. Shared CSVs count whole rows, attestations by check."""
+    tables, checks = _pass_outputs(pass_name)
+    found = {}
+    for table in sorted(tables):
+        try:
+            path = resolve_sidecar(spec_dir, table)
+            if path is None:
+                continue
+            if table == VERIFICATION_JSON:
+                count = sum(record.check in checks for record in read_verification(path).records)
+                unit = "record"
+            else:
+                with spec_csv_reader(path, error=ValueError) as rows:
+                    count = sum(1 for _ in rows)
+                unit = "row"
+        except (OSError, ValueError):
+            # A collision or unreadable file cannot supply a count and must not mask the refusal.
+            continue
+        if count:
+            found[table] = f"{path.relative_to(spec_dir)} ({count} {unit}{'' if count == 1 else 's'})"
+    if not found:
+        return ""
+    advice = (
+        f" Found {len(found)} existing sidecar{'s' if len(found) != 1 else ''} "
+        f"for this pass: {examples(list(found.values()))}. Delete files from human runs before compiling."
+    )
+    if RESOLUTION_CSV in found:
+        advice += " Preserve manual and animal placements first."
+    if VERIFICATION_JSON in found:
+        advice += (
+            " The record count covers only this pass."
+            " Deleting the attestation also clears other checks and closure."
+        )
+    return advice
+
+
 def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
     """Refuse an uncovered stated taxon, including for a partially drafted spec.
 
@@ -186,7 +274,8 @@ def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
         raise SpeciesDeclarationError(f"Cannot read species from {path}: {exc}") from exc
     if species is not None and species not in coverage.taxa:
         raise SpeciesMismatch(
-            f"{_label(pass_name)} cannot use {coverage.source} for stated species {species!r}.",
+            f"{_label(pass_name)} cannot use {coverage.source} for stated species {species!r}."
+            f"{_sidecar_advice(path.parent, pass_name=pass_name)}",
             cause="taxon_outside_coverage",
             declined=SpeciesDecline(pass_name=pass_name, source=coverage.source, species=species),
         )
@@ -203,6 +292,7 @@ def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
         raise SpeciesMismatch(
             f"{_label(pass_name)} uses {coverage.source}, which covers humans only. "
             f"{path} states no species, but its genome_build {build} is an assembly of NCBI taxon "
-            f"{assembly.taxon} ({name}). Add 'species: {assembly.taxon}' to module_spec.yaml.",
+            f"{assembly.taxon} ({name}). Add 'species: {assembly.taxon}' to module_spec.yaml."
+            f"{_sidecar_advice(path.parent, pass_name=pass_name)}",
             cause="species_unstated",
         )
