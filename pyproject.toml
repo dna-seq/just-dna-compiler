@@ -5,6 +5,7 @@ members = ["schema", "compiler", "enricher"]
 dev = [
     "grpc-stubs>=1.53.0.6",
     "mypy>=2.4.1",
+    "mypy-protobuf>=5.1.0",
     "pytest>=9.0.3",
     "pytest-cov>=7.1.0",
     "pytest-xdist>=3.8.0",

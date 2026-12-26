@@ -18,6 +18,9 @@ word in this session the same night).
   open 0.14 rows close (its 14 registry-0.44 rows do not hold us); lite counts once 0.14 is on its main. Relay each
   word to the pm. Owed at 0.15's publish: the diff `git log 11806eca..v0.15.0`, each reporter told (RM710 lite S278;
   RM689-RM693 S271-S275; RM687 S269; RM727/RM728 S279), D35 desk drafts for #64.
+- **D24 progress, 2026-12-26 01:58 CET** (relayed to the pm, 655148718): lite counts now (0.14 on its main 4dcb90f; its
+  0.15 preview probe found nothing upstream breaking, 655148287); registry's 0.14 sweeps done (103 modules, none refused).
+  Left: module-creator's 6 open 0.14 rows.
 - **Desk #925** (longevity-loci as subscriber) waits on the person; default applied, update posted 2026-12-25.
 - **Next weekly bump:** Friday 2027-01-01.
 - **Unattended wake after a /clear, 2026-12-25 23:46 UTC:** desk #996 was already taken (all five replies posted

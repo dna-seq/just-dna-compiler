@@ -49,6 +49,13 @@ MT-RNR1 `rs1556422499`, which 0.14.2 left unmatched. Elsewhere, including `X` an
 without a resolved locus, the check still reads `CT` as `C/T` and leaves longer calls unsplit
 and unmatched. Rerun the check to refresh the comparison. No authored table changes.
 
+## 2026-12-26 — RM726: Atlas stub generation handles nested RPC messages (a patch, for 0.14.3)
+
+`atlas generate` and the enricher wheel build use `mypy-protobuf` for both message and service
+stubs. A nested RPC response used to stop the local generator with a `KeyError`. Strict mypy
+now checks the generated types directly, without a rewrite of the message annotations. The
+`[atlas]` runtime dependencies and the requests on the wire are unchanged.
+
 ## 2026-12-26 — S280: the GWAS Catalog builder no longer warns under polars 1.x (a patch, for the next one)
 
 `gwas_catalog_build._ancestry` passes `empty_as_null=True` to its `explode`, as `_associations` already did, so a
