@@ -3466,6 +3466,16 @@ the wheel build keeps writing the stubs), call `--mypy_grpc_out` (and `--mypy_ou
 
 **Sized, the pm, 2026-12-25.** The published generator replaces ours, beside RM725. It holds nothing.
 
+**Built (2026-12-26, on the `main` branch).** The checkout and isolated build run `mypy-protobuf`
+for messages and synchronous RPCs. The descriptor reader and the `_Mapping` rewrite are gone.
+Each service stub retains its source filename so the two protos without services produce distinct
+wheel members. Strict mypy checks a nested response in a copy of the pinned service. The runtime
+bindings, `[atlas]` extra and release script are unchanged.
+
+**Residuals** none. The lead's landing (2026-12-26) took the build's two: `scripts/build-dists.sh` counts a `.pyi` stub as
+source beside `.py`, so the new stubs (3.15% of the enricher wheel) no longer trip the 3% non-`.py` alarm; and the
+only guidance naming `grpcio-tools` alone is `docs/probes/alphagenome_poc`, a probe record, which is not edited.
+
 ## RM727 — `alphagenome check` says `no_client` for every unrefined variant while its record names the real skip
 
 **Severity** low · **Status** open — **a minor, decided: 0.15, before its cut** (placed by the pm, 2026-12-25) (S279, just-dna-registry's correspondence, 2026-12-25, its question 5, read at origin/0.15 11806eca) · **Owner** enricher (`alphagenome_check.check_variant_impact`'s no-client branch) · *residual of* RM689, RM711 · *related* `@answered-is-not-absent`, `@two-vocabularies-that-do-not-meet-withhold`
