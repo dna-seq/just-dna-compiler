@@ -51,7 +51,7 @@ curation tables under CC0 and keeps PharmVar's bar on sale for `allele_definitio
 
 When the Atlas client cannot open, `VariantImpactResult.unanswered` and the command's
 `no answer` counts now give the same reason as `verification.json`. An unusable key gives
-`no_credential`, a failed connection gives `unreachable` and a withdrawn method gives
+`no_credential` and a failed connection gives `unreachable`; the defensive `retired` arm would give
 `retired`. A missing client still gives `no_client`. The snapshot intervals stand in every case.
 
 ## 2026-12-26 — RM728: Python callers can tell why a pass refused a species (a minor, for 0.15)
@@ -64,7 +64,8 @@ taxon lets `enrich` try species-specific placement.
 ## 2026-12-25 — RM721: CPIC recommendations can be drafted for commercial use (a minor, for 0.15)
 
 `draft` can now take CPIC's allele functions, phenotypes and prescribing recommendations under
-CC0 with commercial or unstated use. The CPIC function check also accepts either declaration.
+CC0 with commercial or unstated use. The CPIC function check also accepts either declaration;
+`pgx --use commercial` still refuses on its PharmVar leg unless `--no-pharmvar` is passed.
 CPIC updates its allele definitions from PharmVar, so only a non-commercial draft reads them.
 Either definition table adds a restricted `cpic_definitions` row to `licensing.csv`. The whole
 snapshot stays gated. Re-running a draft keeps and reports an older restricted `cpic` row.
@@ -79,8 +80,9 @@ now counts in the comparison described under RM708. Recompile to refresh
 
 ## 2026-12-25 — RM711: `alphagenome check` records why the Atlas client could not open (a minor, for 0.15)
 
-A failed connection now records `unreachable` in `verification.json`, or `retired` when the Atlas
-no longer implements the method asked (an upgrade clears it, a re-run does not). A missing or unloadable
+A failed connection now records `unreachable` in `verification.json`. A `retired` arm stands beside it
+for a connect step that reports a retired method; today's `connect` asks no method, so a method the
+Atlas retired shows per variant as `retired` in `unanswered` instead. A missing or unloadable
 Atlas client records `no_client`, with the remedy in `detail`. The same skip covers a Python
 caller that supplies no client and a factory that returns `None`. The CLI still records
 `no_credential` for an unusable key and `offline` for an offline run. A 0.14 reader needs a

@@ -10222,7 +10222,9 @@ and saves it in `verification.json` as `detail` alongside the `skipped` reason.
   `check_variant_impact` with neither a client nor a factory also records `no_client`, as does
   a factory returning `None`. The check never guesses a Python caller's credentials from the environment.
 - `unreachable` means the CLI tried to connect and the Atlas did not answer. Retry later.
-- `retired` means the Atlas no longer implements the requested method. Upgrade the client.
+- `retired` means the connect step reported a retired method. Upgrade the client. Today's `atlas_client.connect`
+  asks no method, so this arm is defensive: a method the Atlas retired shows per variant, as `retired` in
+  `unanswered`, under a `ran` record.
 
 In each case the snapshot interval stands. For every straddling label, `VariantImpactResult.unanswered`
 uses the same reason as the record's `skipped` field (RM727). The command groups its `no answer`

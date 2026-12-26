@@ -322,7 +322,9 @@ def _atlas_client_or_none() -> ImpactClient | ClientAbsence:
         return connect(key)
     except AtlasError as exc:
         # A method the Atlas no longer implements is its 410: `retired`, cleared by an upgrade, never
-        # recorded as an outage a re-run would clear (RM361).
+        # recorded as an outage a re-run would clear (RM361). Defensive today: `connect` asks no method,
+        # so a retired method surfaces per variant under a `ran` record, but RM361's walk requires every
+        # handler that writes `unreachable` to ask `could_not_ask_reason`, which names this arm.
         if (reason := could_not_ask_reason(exc)) == RETIRED:
             return ClientAbsence(skip=reason, detail=f"the Atlas retired the method asked ({exc}).")
         return ClientAbsence(skip=reason, detail=f"the Atlas could not be reached ({exc}).")
