@@ -3265,6 +3265,9 @@ a suggested taxon id. Omitting the build draws `missing_genome_build` and defaul
 `GRCh38` for a human or unstated species. For a stated non-human species the compiler
 refuses that default and asks for the assembly.
 
+The two causes in the enricher's `pass_species.SPECIES_MISMATCH_CAUSES` (0.15, RM728)
+appear only on `SpeciesMismatch.cause`. Neither enters the spec or manifest.
+
 `spelling.ASSEMBLIES` maps each exact build spelling to an `Assembly`. Its `taxon` is an
 integer, its `contigs` are the accepted names, and its `accession` identifies the NCBI
 Datasets v2 assembled-molecule report for each animal assembly (2026-12-24). The human

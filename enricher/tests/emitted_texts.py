@@ -986,6 +986,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("parquet_reads", ", then run", "test_corrupt_loci_snapshot.py"),
     Carried("parquet_reads", "did not name a file", "test_corrupt_loci_snapshot.py"),
     Carried("parquet_reads", "snapshot could not be read", "test_corrupt_loci_snapshot.py"),
+    Carried("pass_species", "SpeciesMismatch cause must be a string", "test_pass_species.py"),
     Carried("pass_species", "HGNC, PGS Catalog and OLS4/EFO", "test_pass_species.py"),
     Carried("pass_species", "supplement and Ensembl strand check", "test_pass_species.py"),
     Carried("pass_species", "(a module: field)", "test_pass_species.py"),

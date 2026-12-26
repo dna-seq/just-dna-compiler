@@ -6,6 +6,7 @@ from typing import NamedTuple
 import yaml
 from just_dna_format.spec import ModuleInfo, ModuleSpecConfig
 from just_dna_format.spelling import ASSEMBLIES
+from just_dna_format.vocab import check_vocab
 from pydantic import TypeAdapter, ValidationError
 
 from just_dna_enricher.ensembl_species import ENSEMBL_SPECIES
@@ -32,14 +33,30 @@ class SpeciesDecline(NamedTuple):
     species: int
 
 
+#: Reasons a pass can refuse a module at the species gate.
+SPECIES_MISMATCH_CAUSES: frozenset[str] = frozenset({"species_unstated", "taxon_outside_coverage"})
+
+
 class SpeciesMismatch(ValueError):
     """The stated taxon is outside coverage, or a non-human build needs a species declaration."""
+
+    cause: str
+    """The member of SPECIES_MISMATCH_CAUSES that explains the refusal."""
 
     declined: SpeciesDecline | None
     """The decision a caller can carry forward without rereading the declaration. None for an unstated taxon."""
 
-    def __init__(self, *args: object, declined: SpeciesDecline | None = None) -> None:
+    def __init__(
+        self,
+        *args: object,
+        declined: SpeciesDecline | None = None,
+        cause: str = "taxon_outside_coverage",
+    ) -> None:
         super().__init__(*args)
+        # check_vocab accepts None for optional fields. Every mismatch has a cause.
+        if not isinstance(cause, str):
+            raise ValueError("SpeciesMismatch cause must be a string")
+        self.cause = check_vocab(cause, SPECIES_MISMATCH_CAUSES, "cause")
         self.declined = declined
 
 
@@ -170,6 +187,7 @@ def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
     if species is not None and species not in coverage.taxa:
         raise SpeciesMismatch(
             f"{_label(pass_name)} cannot use {coverage.source} for stated species {species!r}.",
+            cause="taxon_outside_coverage",
             declined=SpeciesDecline(pass_name=pass_name, source=coverage.source, species=species),
         )
     # The words claim a human source, so they apply only to a pass whose coverage is human alone.
@@ -185,5 +203,6 @@ def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
         raise SpeciesMismatch(
             f"{_label(pass_name)} uses {coverage.source}, which covers humans only. "
             f"{path} states no species, but its genome_build {build} is an assembly of NCBI taxon "
-            f"{assembly.taxon} ({name}). Add 'species: {assembly.taxon}' to module_spec.yaml."
+            f"{assembly.taxon} ({name}). Add 'species: {assembly.taxon}' to module_spec.yaml.",
+            cause="species_unstated",
         )

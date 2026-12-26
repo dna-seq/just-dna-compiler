@@ -421,7 +421,16 @@ it asks for `species: 9615` (Canis lupus familiaris). The gate leaves the spec u
 A missing, unknown or human build does not trigger this refusal. A build override
 neither supplies a species nor replaces the spec's build for this check.
 
-With no stated taxon, `SpeciesMismatch.declined` is `None`. Both `enrich` and
+Since 0.15 (RM728), a Python caller can read `SpeciesMismatch.cause` to decide how to
+handle a refusal. The gate supplies one of the two members of
+`pass_species.SPECIES_MISMATCH_CAUSES`.
+
+| Cause | What the gate found | `SpeciesMismatch.declined` |
+| --- | --- | --- |
+| `species_unstated` | A known non-human assembly without a stated taxon. Ask the author to declare the species. | `None` |
+| `taxon_outside_coverage` | The pass cannot consult its source for the stated taxon. | A `SpeciesDecline` naming the pass, source and taxon. |
+
+With no stated taxon on a known non-human assembly, both `enrich` and
 `enrich-and-compile` stop with `REFUSED` and exit 1. They make no Ensembl query.
 Adding the suggested line lets the pass apply its usual coverage rule for that taxon.
 For example, `gene-metrics` still refuses a declared dog module, while `enrich` can
@@ -473,8 +482,10 @@ still suffices on its own. Even when every position
 is known, `EnrichmentResult.declined` carries the same `pass_species.SpeciesDecline` as
 `SpeciesMismatch.declined`. Its `pass_name`, `source` and `species` identify the skipped
 pass, the sources it would consult and the stated taxon. The field is `None` when the
-species gate allowed the run. A manually constructed `SpeciesMismatch` also defaults
-to `declined=None`. Strict mode still refuses unresolved subjects.
+species gate allowed the run. A manually constructed `SpeciesMismatch` defaults to
+`declined=None` and `cause="taxon_outside_coverage"`, the only refusal in 0.14.
+The `cause` keyword accepts a hyphen for an underscore and stores the declared member.
+Strict mode still refuses unresolved subjects.
 Both `enrich` and `enrich-and-compile` report a decline with `resolution unchanged` and
 the unresolved count. Since RM684, `enrich`'s `rows:` line says why the flag reads as it does
 after a decline, naming the species the sources were declined for. The flag's value does not

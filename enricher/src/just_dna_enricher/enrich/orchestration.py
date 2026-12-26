@@ -892,7 +892,7 @@ def _run_enrichment(
         require_species(spec_dir, pass_name=enrich.__name__)
     except SpeciesMismatch as exc:
         # Only a stated taxon can decline human links and enter species-specific placement.
-        if exc.declined is None:
+        if exc.cause != "taxon_outside_coverage" or exc.declined is None:
             raise
         mismatch = exc
     if genome_build is None:

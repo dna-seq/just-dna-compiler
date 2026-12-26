@@ -48,6 +48,13 @@ When the Atlas client cannot open, `VariantImpactResult.unanswered` and the comm
 `no_credential`, a failed connection gives `unreachable` and a withdrawn method gives
 `retired`. A missing client still gives `no_client`. The snapshot intervals stand in every case.
 
+## 2026-12-26 — RM728: Python callers can tell why a pass refused a species (a minor, for 0.15)
+
+`SpeciesMismatch.cause` is `species_unstated` when a human-only pass needs a species
+declaration on a known non-human assembly. It is `taxon_outside_coverage` when the pass
+cannot cover the stated taxon. The message and `declined` stay as before. Only a stated
+taxon lets `enrich` try species-specific placement.
+
 ## 2026-12-25 — RM721: CPIC recommendations can be drafted for commercial use (a minor, for 0.15)
 
 `draft` can now take CPIC's allele functions, phenotypes and prescribing recommendations under
