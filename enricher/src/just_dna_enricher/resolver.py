@@ -10,7 +10,6 @@ caller's responsibility (the marketplace pins one reference for the whole ecosys
 
 import json
 import logging
-import os
 import re
 import threading
 import warnings
@@ -67,6 +66,7 @@ from just_dna_enricher.locations import (
     DUCKDB_NAME,
     ENSEMBL_RSID_INDEX_CACHE_VAR,
     ENSEMBL_RSID_INDEX_SUBDIR,
+    _parquet_cache_place,
     default_ensembl_rsid_index_cache_dir,
     resolve_ensembl_reference,
     resolve_ensembl_rsid_index_reference,
@@ -676,9 +676,9 @@ def _rsid_index_beside(reference: Path, explicit: Path | None = None) -> Path | 
     """The rsID index's files (a glob) to read for `reference`'s rsIDs (RM431), or `None` to scan the core.
 
     The index is the `ensembl_rsid_index` lane's: at `explicit` when the caller passed one (and nowhere
-    else), else found as its resolver finds it from the process environment
-    (`$JUST_DNA_ENSEMBL_RSID_INDEX_CACHE`, else `<base>/ensembl_rsid_index`; the `.env` is not loaded
-    here, as `lookup_loci` never loaded it). It is read only when its `release.json` pins this
+    else), otherwise where `cache status` looks (`$JUST_DNA_ENSEMBL_RSID_INDEX_CACHE`, else
+    `<base>/ensembl_rsid_index`). Since RM710 the resolver can read the nearest `.env` without
+    making `lookup_loci` export it. It is read only when its `release.json` pins this
     core (`ensembl_rsid_index_build.core_pin`: the release and the files its manifest attests); an index
     of another core is refused with a warning naming both and the rebuild, and the core is scanned. With
     no index there, the core is scanned and the first such lookup of the process says so at `info`, with
@@ -689,14 +689,12 @@ def _rsid_index_beside(reference: Path, explicit: Path | None = None) -> Path | 
         current = core_pin(reference)
     if current is None:
         return None
-    index_dir = resolve_ensembl_rsid_index_reference(explicit, load_dotenv_file=False)
+    index_dir = resolve_ensembl_rsid_index_reference(explicit, load_dotenv_file=explicit is None)
     if index_dir is None:
-        looked_in = str(explicit) if explicit is not None else os.getenv(ENSEMBL_RSID_INDEX_CACHE_VAR)
-        _note_scan(
-            Path(looked_in) if looked_in else default_ensembl_rsid_index_cache_dir(load_dotenv_file=False),
-            reference,
-            explicit=explicit is not None,
+        looked_in = explicit or _parquet_cache_place(
+            None, ENSEMBL_RSID_INDEX_CACHE_VAR, default_ensembl_rsid_index_cache_dir()
         )
+        _note_scan(looked_in, reference, explicit=explicit is not None)
         return None
     payload = index_dir / SNAPSHOT_DATA_DIRNAME / INDEX_GLOB
     # The one verdict `cache status` and `cache prepare` read too, so they call stale what is refused here.

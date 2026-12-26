@@ -45,7 +45,7 @@ from just_dna_enricher.download import (
 )
 from just_dna_enricher.lane_io import LaneInspectionError, parquet_directory, readable_file
 from just_dna_enricher.licensing import LicenseRefusal, check_declared_use
-from just_dna_enricher.locations import CACHE_BASE_VAR, CACHES_DIRNAME, RELEASE_FILENAME, repro_out
+from just_dna_enricher.locations import CACHE_BASE_VAR, CACHES_DIRNAME, RELEASE_FILENAME, env_value, repro_out
 from just_dna_enricher.upload import (
     DEFAULT_DBSNP_HISTORY_REPO_ID,
     PublishRefused,
@@ -986,7 +986,8 @@ def _published_release(repo_id: str) -> str:
     remote = f"datasets/{repo_id}/{RELEASE_FILENAME}"
     with tempfile.TemporaryDirectory() as scratch:
         try:
-            huggingface_hub.HfFileSystem(token=None).get(remote, str(Path(scratch) / RELEASE_FILENAME))
+            token = env_value("HF_TOKEN") or huggingface_hub.get_token()
+            huggingface_hub.HfFileSystem(token=token).get(remote, str(Path(scratch) / RELEASE_FILENAME))
         except FileNotFoundError:
             return "nothing published"
         except Exception as exc:  # a reporting boundary: any other failure is could-not-ask

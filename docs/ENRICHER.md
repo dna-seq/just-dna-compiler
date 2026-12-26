@@ -2597,11 +2597,13 @@ group, and a lookup by rsID pruned nothing (every row group's `id` spans rs1 to 
   6.2 s scanned, twenty in 1.2 s against 11.8 s, the same answers.
 - **Local only**, by the registry's answer: both proxy boxes hold the Ensembl lane and build their own,
   so nothing is published, and the lane is not remote-eligible (Ensembl by rsID is never sent remotely).
-- **The reader.** `resolver.lookup_loci` (and `enrich`, through it) finds the index as the lane's
-  resolver does from the process environment (`$JUST_DNA_ENSEMBL_RSID_INDEX_CACHE`, else
-  `<base>/ensembl_rsid_index`; it loads no `.env`) and reads it only when its pin equals the core it was
-  handed. It then locates each asked rsID in the index and reads the core only at those positions, as
-  literals, with the `id` filter still deciding the rows, so the answer is the scan's (a test pins the
+- **The reader.** With no explicit index, `resolver.lookup_loci` (and `enrich`, through it) looks
+  where `cache status` does, at `$JUST_DNA_ENSEMBL_RSID_INDEX_CACHE` or, by default,
+  `<base>/ensembl_rsid_index`. For both the override and the base, the process environment wins
+  and the nearest `.env` supplies unset values without exporting them. The reader uses the index
+  only when its pin matches the core it was handed. It then locates each asked rsID in the index
+  and reads the core only at those positions, as literals, with the `id` filter still deciding
+  the rows, so the answer is the scan's (a test pins the
   equality over a multi-ALT site, a miss, an rsID at two loci and an rsID with no nucleotide allele).
   An index pinning another core is refused once per process with a warning naming both and
   `cache rebuild --only ensembl_rsid_index`, and the core is scanned; a core with no manifest is scanned
@@ -2623,7 +2625,7 @@ group, and a lookup by rsID pruned nothing (every row group's `id` spans rs1 to 
   step calls `enrich`, neither `lookup_loci`): `lookup_variant(..., ensembl_cache=…, rsid_index=…)` and
   `enrich(spec_dir, *, ensembl_cache=…, rsid_index=…)` pass it down to `lookup_loci`'s, with the same
   semantics. The CLI commands (`hint variant`, `enrich`) take no `--rsid-index` in 0.9: they read the index
-  from the environment.
+  through the same lookup as `cache status`.
 
 **MANE's ❓ is an unestablished permission, and the third column says so.** MANE's bytes carry a
 *policy* — NCBI places no restrictions on use or distribution and, in the same paragraph, declines to
@@ -2940,7 +2942,9 @@ skipped only the upload, so rehearsing `--only opentargets --publish` started a 
 it says what a run would build, from where (the download, a `--source` file, or a derived lane's parent
 caches) and into which directory; *not run*, *refused* or *skipped* in the real run's own words; the
 release this machine's cache holds; and with `--publish`, the release the lane's repo states, or *nothing
-published*, or *could not ask*. The upload's own checks need the built bytes, so a lane already built into
+published*, or *could not ask*. This check reads `HF_TOKEN` from the process or the nearest `.env`
+through `env_value`, then falls back to `huggingface_hub.get_token()` if the value is missing or empty.
+The upload's own checks need the built bytes, so a lane already built into
 `<out>/<lane>` by a run without `--publish` has its upload rehearsed against that snapshot. The source's own
 newest release is not asked: the liaison's `docs/UPSTREAM_DATA_SOURCES.md` keeps it by hand, and the per-lane
 probe that would ask it is parked in
