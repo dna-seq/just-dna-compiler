@@ -29,6 +29,8 @@ The table is checked against the closed vocabularies of 0.14.0 (the `v0.14.0` ta
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM707) | `resolution_off_primary` |
 | `VALID_VERIFICATION_SKIPS` (field binding `verification_skip`, RM711) | `no_client` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM716) | `haplotype_multiple_bases` |
+| `SUMMARY_STATS_UNREAD_REASONS` (`SummaryStatsResult.unread_reasons`, enricher result only) | `no_study` for a 404 on the study record |
+| `SUMMARY_STATS_UNREAD_REASONS` (`SummaryStatsResult.unread_reasons`, enricher result only) | `refused` for a 4xx other than 404, 410 or 429 |
 
 A 0.14 reader rejects `haplotype_multiple_bases` in `compilation.warnings_summary` (RM716).
 Upgrade format before reading these manifests. Recompile modules that give one haplotype several
@@ -65,7 +67,7 @@ carries it.
 
 | Enricher result only (RM691) | Effect on a 0.14 reader |
 | --- | --- |
-| `SUMMARY_STATS_UNREAD_REASONS` on `SummaryStatsResult.unread_reasons` | The six members are `unreachable`, `retired`, `mismatch`, `too_large`, `not_published` and `time_limit`. No file carries them. A 0.14 caller can still read the sentences in `unread`. |
+| `SUMMARY_STATS_UNREAD_REASONS` on `SummaryStatsResult.unread_reasons` | The eight members are `unreachable`, `retired`, `no_study`, `refused`, `mismatch`, `too_large`, `not_published` and `time_limit`. No file carries them. A 0.14 caller can still read the sentences in `unread`. |
 
 | Enricher exception only (RM728) | Effect on a 0.14 caller |
 | --- | --- |
@@ -82,7 +84,7 @@ digests (`compiler/tests/test_sv_extents.py`).
 
 | Table | Compiled file | Consumer action |
 | --- | --- | --- |
-| `sv_extents.csv` (`sv_extents.SvExtentRow`) | `sv_extents.parquet` | Include the file in storage and integrity checks when present. Join it to a variant by `variant_key` and the allele. When you match a sample's structural call to the row's allele, call `sv_call_verdict` instead of writing your own rule. |
+| `sv_extents.csv` (`sv_extents.SvExtentRow`) | `sv_extents.parquet` | Include the file in storage and integrity checks when present. Join it to a variant by non-null `variant_key` and `keys.key_allele("allele", …)` on both sides (C3). When you match a sample's structural call to the row's allele, call `sv_call_verdict` instead of writing your own rule. |
 
 The table is keyed `(rsid, chrom, start, allele)`. It states how exactly a paper placed a `variants.csv` row's symbolic
 allele: a `start_min`–`start_max` range, a `length_min`–`length_max` range, and `contained_counts`. The parquet keeps
@@ -111,7 +113,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `sv_extents.SV_OVERLAP_MATCH`, `SV_OVERLAP_UNKNOWN`, `SV_INSERTION_START_DISTANCE`, `SV_INSERTION_SIZE_SIMILARITY` (RM688) | format | The default thresholds: 0.7 and 0.5 reciprocal overlap (measured for deletions), and truvari's 500 bases and 0.7 size similarity for insertions (not measured here). |
 | `SV_EXTENTS_CSV`, `SV_EXTENTS_PARQUET` (RM688) | compiler | The table's and the parquet's names. `sv_extents.parquet` is appended last to `ARTIFACT_PARQUETS`, and `sv_extents.csv` is in `_INPUT_FILES`. |
 | `sv_extent_checks.check_sv_extents`, `described_variants`, `sv_extent_frame` (RM688) | compiler | The cross-table check that `validate` and `compile` both run, the variant rows an extent describes, and the parquet frame. |
-| `gwas_sumstats.SummaryStatsResult.unread_reasons`, `SUMMARY_STATS_UNREAD_REASONS` (RM691) | enricher | One reason for each accession in `unread`. A strict refusal due solely to outages or retirement now raises `SummaryStatsUnavailable`, a subclass of `SummaryStatsError`. |
+| `gwas_sumstats.SummaryStatsResult.unread_reasons`, `SUMMARY_STATS_UNREAD_REASONS` (RM691) | enricher | One reason for each accession in `unread`. A strict refusal caused entirely by client `SummaryStatsUnavailable` errors (including permanent refusals and retirement) raises that subclass of `SummaryStatsError`. |
 | `enrich_gwas_summary_stats(..., run_seconds=..., study_seconds=..., stop=...)` (RM691) | enricher | `--run-seconds` and `--study-seconds` default to `DEFAULT_RUN_SECONDS` (3,600) and `DEFAULT_STUDY_SECONDS` (600). A Python caller can set a `threading.Event` to stop further reads. |
 | `EnrichmentResult.subjects` (RM686) | enricher | How many distinct variant keys the run considered, including those already placed. After a species decline, `enrich` reports `no subjects` for zero. An omitted count defaults to `None` (unknown). |
 | `pass_species.SpeciesMismatch.cause`, `pass_species.SPECIES_MISMATCH_CAUSES` (RM728) | enricher | Read `cause` on the exception to distinguish a missing species declaration from a stated taxon outside coverage. The two values are listed above. |
@@ -123,6 +125,8 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 
 | Call | Behaviour |
 | --- | --- |
+| `content_signature(spec_dir)`, `just-dna-compiler signature` (RM693, B1-b) | If `load_spec` rejects `module_spec.yaml`, including non-UTF-8 or malformed YAML, the function raises its `SpecError` (a `ValueError`). On any `ValueError` the command prints the diagnosis to stderr and exits 1 without a digest. |
+| `sv_extents.sv_call_verdict` (RM688, C2) | A supplied extent for another allele, start or contig raises `ValueError` before the sample call is compared. Only stated coordinates can disagree. Contigs are compared under `fold_chrom`. |
 | `validate`, `compile` on a module stating `breed` (RM687) | A module that is human by its `species`, or by its `genome_build` when it states no species, warns `breed_on_human_module` in both modes. An unknown build with no species withholds the warning. |
 | `validate`, `compile` on a module with `sv_extents.csv` (RM688) | They refuse two extent rows describing one variant row's allele, one named by rsID and one by position (`duplicate_row_key`), and a row matched by rsID (not stating both `chrom` and `start`) whose start range holds no start of its variant row (`sv_extent_start_outside_range`), or whose lone `start` (stated without `chrom`) is no start of that variant (`sv_extent_start_contradicts_variant`), or whose lone `chrom` (stated without `start`) is no chromosome of it (`sv_extent_chrom_contradicts_variant`). They warn `sv_extent_describes_nothing` for an extent no variant row carries. |
 | `validate`, `compile` on an `overrides.csv` row naming a table outside the overlay (RM675) | The refusal names why that table is excluded (`overrides.NON_OVERRIDABLE_TABLE_REASONS`), and for `clin_sig_authority_calls.csv` points to `clin_sig_concordance.csv`. The set of valid overrides does not move. |
@@ -137,7 +141,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | Every cache resolver (`resolve_*_reference`, `default_*_cache_dir`, `lane_status`) with a `.env` beside the run (RM710) | The cache base and lane variables are read from the nearest `.env` as before, but no key of it is exported into `os.environ` any more. A host that relied on a resolver call to export its `.env` (a credential, its own setting) calls `locations.load_env()` itself. |
 | A credential or cache value in `.env` that interpolates `${VAR}` while `VAR` is exported (RM719) | The exported `VAR` is expanded, even when empty, as `load_dotenv(override=False)` does; an earlier definition in the file supplies it only when `VAR` is unset. Cache paths keep 0.14's directory; a credential read through `env_value` that relied on the file's own `VAR` winning unsets the exported one before the host starts. |
 | `draft` (CPIC), `pgx`, a keyed remote read of the `cpic` lane (RM721) | CPIC's own curation (allele function, phenotypes, recommendations) is recorded as `CC0-1.0`, `commercial_use=true`, so `draft` runs under a commercial or unstated declaration where it skipped or refused before, as does `pgx`'s CPIC leg. `pgx --use commercial` still refuses by default on its PharmVar leg, whose terms bar sale, and the refusal does not name the way round it: pass `--no-pharmvar` to run the CPIC leg alone. Offline, that leg needs a built `cpic` snapshot, and `cpic build` and `cache pull cpic` keep the definitions' no-sale gate, so a commercial user reaches CPIC's curation through the live API. `draft` reads the allele definitions (`haplotypes.csv`, `haplotype_open_positions.csv`) only under `--use non-commercial`, and then writes a second annotation row, `cpic_definitions`, with the no-sale terms; otherwise it withholds them and says so. A module whose licence table already records no-sale annotation terms (a pre-0.15 `cpic` row, `cpic_definitions`, PharmVar) is refused by `draft` and `pgx` under a commercial declaration, and its old row is kept on a re-draft. Whole-lane acquisition (`cache rebuild`, `cpic build`) keeps the no-sale gate. `cpic_definitions` is a new value of the open `source` column, not a closed member: an older reader's compile gate reads its `commercial_use=false` as before. |
-| Every human-only pass, and `enrich`, on a module stating no `species` whose `genome_build` is a known non-human assembly (RM706) | Raises `pass_species.SpeciesMismatch` (`declined` is `None`) before reading a table or asking a source, naming the line to add (`species: 9615` for `ROS_Cfam_1.0`). 0.14 warned and wrote human facts. `enrich` and `enrich-and-compile` stop `REFUSED`, exit 1, and ask Ensembl nothing; the species is never inferred from the build. |
+| Every human-only pass, and `enrich`, on a module stating no `species` whose `genome_build` is a known non-human assembly (RM706) | Raises `pass_species.SpeciesMismatch` (`declined` is `None`) before processing inputs or asking a source, naming the line to add (`species: 9615` for `ROS_Cfam_1.0`). 0.14 warned and wrote human facts. Both this refusal and a refusal for a stated non-human taxon now name the pass's populated sidecars, count their rows and advise deleting files from human runs (§ 3). `enrich` and `enrich-and-compile` stop `REFUSED`, exit 1, and ask Ensembl nothing when the species is missing. The build never supplies a species declaration. |
 | `model_frequencies.model_frequencies(spec, ...)` called directly on a module whose species is not human (RM715) | Raises `pass_species.SpeciesMismatch` before reading a model term or asking gnomAD, as `enrich-frequencies` already refused at the command. 0.14 answered with human gnomAD frequencies for the animal module's placed alleles. A caller that wants the human answer for a human module changes nothing. |
 | `key_compare.lane_compare` / the remote holder's declarations for `gwas_catalog` and `gtex_eqtl` (RM692) | Both lanes now declare their keyed columns instead of answering exact: `gwas_catalog`'s `linked_rsid` and `rs_id` as rsIDs, `gene` by the Unicode gene fold, `efo_traits` by `key_curie` per member; `gtex_eqtl`'s gene ids versionless, tissue names case-folded, site columns by the allele key. `read_gene_contexts` now meets a non-ASCII symbol it used to miss. |
 | `alphagenome check` with no usable `ALPHAGENOME_API_KEY` (RM689), or with a key and no Atlas client (RM711) | `verification.json` records `skipped="no_credential"` for an unusable key, `no_client` when the `[atlas]` extra, the generated bindings or a supplied client is missing, and `unreachable` for a failed connect (`retired` only if the connect step reports a retired method, which today's `connect` cannot, since it asks none; a method retired later shows per variant under a `ran` record), never `offline`, which is left to a run with no egress (§ 1's old-reader breaks: both members are new). `detail` names the cause. Each straddling label in `VariantImpactResult.unanswered` and the CLI's `no answer` counts use the recorded skip reason (RM727). |
@@ -157,12 +161,15 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
   compilation refuses it. Allele membership reads the same placements: a genotype or study effect
   allele that only an off-primary row carried is no longer hosted, so strict compilation refuses it.
 
-- **`diplotype_ambiguities` and its warning counts (RM708, RM717).** Two diplotype pairs now disagree only when they
-  state a different `phenotype`, `direction`, `clin_sig`, `response` or `recommendation_strength` for a context both
-  carry (trait, drug, clinical context); `conclusion` is compared only where a row states no phenotype. Two pairs with
+- **`diplotype_ambiguities` and its warning counts (RM708, RM717, review round 1 B1-a).** In each shared context
+  (trait, drug, clinical context), the compiler compares `phenotype`, `direction`, `clin_sig`, `response` and
+  `recommendation_strength`. It compares `conclusion` only where a row states no phenotype. For `phase` and
+  `identical`, a context missing from any pair also means the consumer must withhold the call. Early 0.15 builds
+  dropped those groups when all shared claims agreed. The `open` kind still compares only shared contexts. Two pairs with
   one phenotype but different drug advice are listed (RM717). 0.14 compared the conclusion text, which CPIC drafts write with the
   pair's own name, so every pair read as disagreeing (0.14's known issue). A module compiled by 0.14 may list ambiguity
-  groups that a 0.15 compile drops; its `content_signature` does not move, and a recompile corrects the manifest.
+  groups that a 0.15 compile drops. Recompile 0.14 and early 0.15 modules to refresh the groups and warning
+  counts. This correction leaves `content_signature` unchanged.
 
 - **`mitomap` lane `clin_sig` and `mitomap-miss` drafts (RM285).** MITOMAP's starred `[VUS*]` is the ClinGen panel's
   VUS beside MITOMAP's `Cfrm`, so it now maps to `uncertain_significance` (23 rows of the current lane, 10 in `mmutation`
@@ -204,6 +211,18 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
   when one exists, and withhold on `None`.
 
 ## 3. Known issues
+
+**Human facts can survive a change of species.** If 0.14 warned about an animal build,
+or you ran a pass while the module still looked human, check the spec root and
+`derived/` before compiling. Adding `species` leaves earlier rows in place. Even
+`compile --strict` can publish a human gnomAD row from `gene_metrics.csv` in a dog
+module. A refusal can only point out files the pass you reran writes.
+
+Delete derived files from human runs, including those from passes you never reran.
+Save manual and animal placements in `resolution.csv` first. A count for
+`verification.json` includes only the refusing pass's records. Deleting that shared
+file also removes other checks and any closure, so rerun applicable checks and
+close the module again if it was closed.
 
 The residuals the two merged items left, each in its ROADMAP entry: RM688 describes `variants.csv` only, and its
 duplication, inversion and insertion thresholds are unmeasured.

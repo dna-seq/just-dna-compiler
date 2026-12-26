@@ -102,6 +102,7 @@ from just_dna_enricher.net import (
     _log_retry,
     attempt_floor,
     could_not_ask_reason,
+    is_transient_status,
     raise_if_retired,
     retry_if_transient,
 )
@@ -125,7 +126,7 @@ DEFAULT_STUDY_SECONDS = 600.0
 _COULD_NOT_ASK = frozenset({UNREACHABLE, RETIRED})
 #: One reason per unread study. Only the result carries these, never a sidecar.
 SUMMARY_STATS_UNREAD_REASONS: frozenset[str] = _COULD_NOT_ASK | frozenset(
-    {"mismatch", "too_large", "not_published", "time_limit"}
+    {"mismatch", "too_large", "not_published", "time_limit", "no_study", "refused"}
 )
 #: The licence layer of each study's row. `gwas_effect` rather than a new member: the statistics are
 #: GWAS effect estimates from the same Catalog, a value the study publishes identically to everyone, and
@@ -173,7 +174,8 @@ class SummaryStatsError(RuntimeError):
 
 class SummaryStatsUnavailable(SummaryStatsError):
     """A Catalog or FTP request could not be answered: a transport failure, or a status after the
-    retries, or a body that broke off. Could-not-ask, so a re-run may succeed."""
+    retries, or a body that broke off. A re-run may succeed unless the host refused the request
+    permanently or retired the endpoint."""
 
 
 class SummaryStatsRetired(SummaryStatsUnavailable, EndpointRetired):
@@ -186,6 +188,10 @@ class SummaryStatsMismatch(SummaryStatsError):
     reply that is not the JSON a study record is, a truncated or misplaced range, a gzip or BGZF block
     that does not inflate, a tabix index that does not match its file, or a header neither layout
     names. The study is could-not-read."""
+
+    def __init__(self, *args: object, _changed_while_read: bool = False) -> None:
+        super().__init__(*args)
+        self._changed_while_read = _changed_while_read
 
 
 class SummaryStatsStreamRefused(SummaryStatsError):
@@ -852,7 +858,9 @@ class _Blocks:
             raise _RangeIgnored
         data, total, etag = reply
         if total != self.total or etag != self.etag:
-            raise SummaryStatsMismatch(f"{self.url} changed while it was read (size or ETag moved)")
+            raise SummaryStatsMismatch(
+                f"{self.url} changed while it was read (size or ETag moved)", _changed_while_read=True
+            )
         at = 0
         while at < len(data):
             member = _try_member(data, at)
@@ -1251,7 +1259,8 @@ def enrich_gwas_summary_stats(
     (`gwas_catalog:<accession>`, layer `gwas_effect`) inside the table's commit. `offline` is a no-op with
     a warning: there is no snapshot of 90 TB to fall back on. Under `strict`, a study that could not be
     read, or a matched line the format cannot hold, refuses the run before anything is written.
-    Only a refusal entirely due to outages or retirements raises `SummaryStatsUnavailable`.
+    Only a refusal entirely due to client `SummaryStatsUnavailable` errors (including refusals and
+    retirements) raises `SummaryStatsUnavailable`.
     The run and study limits include retries. Setting `stop` interrupts this and later reads.
     """
     require_species(spec_dir, pass_name=enrich_gwas_summary_stats.__name__)
@@ -1328,12 +1337,14 @@ def enrich_gwas_summary_stats(
         answered: dict[str, StudyRecord] = {}
         retired: str | None = None
         unavailable: SummaryStatsUnavailable | None = None
+        only_unavailable = True
         for accession in accessions:
             if retired is not None:
                 result._unread(accession, f"not asked: {retired}", reason=RETIRED)
                 continue
             now = monotonic()
             if (why := run.interruption(now)) is not None:
+                only_unavailable = False
                 result._unread(accession, f"not asked: {why}", reason="time_limit")
                 continue
             budget = _Budget(deadline=min(run.deadline, now + study_seconds), stop=stop)
@@ -1344,6 +1355,9 @@ def enrich_gwas_summary_stats(
                 budget.remaining()
             except SummaryStatsError as exc:
                 message = f"study record: {exc}" if record is None else str(exc)
+                # Strict mode follows the client's exception types. The remedy can differ even
+                # within one type, both for permanent refusals and for a file changing mid-read.
+                only_unavailable = only_unavailable and isinstance(exc, SummaryStatsUnavailable)
                 if isinstance(exc, SummaryStatsUnavailable):
                     reason = could_not_ask_reason(exc)
                     # As in net.aggregate_reason, an upgrade still matters after a later outage.
@@ -1359,10 +1373,20 @@ def enrich_gwas_summary_stats(
                 elif isinstance(exc, SummaryStatsStreamRefused):
                     reason = "too_large"
                 elif isinstance(exc, SummaryStatsMismatch):
-                    reason = "mismatch"
+                    reason = UNREACHABLE if exc._changed_while_read else "mismatch"
                 else:
-                    # A 404, a missing folder or no harmonised file.
+                    # No folder in the record, no harmonised/ folder (404) or no harmonised file.
                     reason = "not_published"
+                cause = exc.__cause__
+                if isinstance(cause, httpx.HTTPStatusError) and cause.response.is_client_error:
+                    if cause.response.status_code == 404:
+                        # harmonised_files already turns a missing listing into an absent folder.
+                        # After the record, a 404 here contradicts a file name in that listing.
+                        reason = "no_study" if record is None else "mismatch"
+                        if record is None:
+                            message += ". The accession may be mistyped or the study may have been withdrawn."
+                    elif cause.response.status_code != GONE and not is_transient_status(cause):
+                        reason = "refused"
                 result._unread(accession, message, reason=reason)
                 continue
             answered[accession] = record
@@ -1396,11 +1420,7 @@ def enrich_gwas_summary_stats(
             "table would not hold what the studies publish. Nothing was written; "
             "use mode='best_effort' to record what is holdable and read the warnings."
         )
-        if (
-            unavailable is not None
-            and not result.withheld
-            and set(result.unread_reasons.values()) <= _COULD_NOT_ASK
-        ):
+        if unavailable is not None and only_unavailable and not result.withheld:
             raise SummaryStatsUnavailable(message) from unavailable
         raise SummaryStatsError(message)
     _report(result)

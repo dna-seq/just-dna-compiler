@@ -608,6 +608,11 @@ unknown is never turned into a no. A row with `alts=<DEL:5>,<DUP:9>` is asked on
 length is `FORMAT/LEN` first (a sample's own extent, as RM314 reads it), else `abs(INFO/SVLEN)`, else
 `END - POS`.
 
+Before comparing the call, `sv_call_verdict` raises `ValueError` if the extent describes a different
+allele or position. The extent's `start`, when present, must equal the variant row's `start`. When both
+rows state `chrom`, their contigs must agree under `fold_chrom` (`chr2` and `2` agree). These checks
+compare the extent with the variant row. A sample call on another contig still gives `other_contig`.
+
 **The rule, for an allele with no `sv_extents.csv` row:**
 
 1. **Type.** The first-level types must agree; subtypes are not compared (`<DEL:ME>` is a `DEL`). `CNV`, a
@@ -4070,7 +4075,7 @@ Repeated keys warn under `fact_rows_contradict` only where both rows state diffe
 Only tables in `overrides.VALID_OVERRIDE_TABLES` accept corrections through `overrides.csv`.
 The study owns these results, so the overlay refuses this table.
 
-The six reasons in the enricher's `gwas_sumstats.SUMMARY_STATS_UNREAD_REASONS` (0.15, RM691) appear
+The eight reasons in the enricher's `gwas_sumstats.SUMMARY_STATS_UNREAD_REASONS` (0.15, RM691) appear
 only in `SummaryStatsResult.unread_reasons`. An unread study supplies no new row, and its reason
 enters neither the CSV nor the manifest.
 

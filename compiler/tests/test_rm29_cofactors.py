@@ -219,7 +219,7 @@ def test_the_context_round_trips_and_the_signature_is_a_fixed_point(tmp_path: Pa
     second = compile_module(tmp_path / "rev", tmp_path / "out2", resolve_with_ensembl=False)
     assert second.success, second.errors
 
-    assert content_signature(tmp_path / "out") == content_signature(tmp_path / "out2")
+    assert content_signature(spec) == content_signature(tmp_path / "rev")
     emitted = pl.read_parquet(tmp_path / "out2" / "diplotypes.parquet")
     assert set(emitted["clinical_context"]) == {"CVI ACS PCI", "CVI non-ACS non-PCI", "NVI"}
 
