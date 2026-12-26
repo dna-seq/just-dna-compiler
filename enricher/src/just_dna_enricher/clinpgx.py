@@ -27,22 +27,28 @@ are authored `TABLE_KINDS`; a network pass filling them would blur the authored/
 """
 
 import logging
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import duckdb
-from just_dna_compiler.compiler import load_csv_rows
+from just_dna_compiler.compiler import load_csv_rows, load_overlay
+from just_dna_compiler.compiler.resolution_step import read_resolution
+from just_dna_compiler.resolution import resolve_positional_rows
 from just_dna_format.alleles import NUCLEOTIDES, split_genotype
-from just_dna_format.keys import KeyAllele, key_allele
+from just_dna_format.keys import KeyAllele, KeyRsid, key_allele, key_rsid
 from just_dna_format.pgx import PharmVariantRow
 from just_dna_format.snapshot import SnapshotRelease, read_release
 from just_dna_format.sources import SourceRow
 from just_dna_format.spelling import drug_key
 from just_dna_format.vocab import MULTI_SEP, validate_phenotype_categories
+from just_dna_format.vrs import in_pseudoautosomal_region
 
 from just_dna_enricher.download import ensure_clinpgx_snapshot
 from just_dna_enricher.drafting import draft_check
+from just_dna_enricher.enrich.build_declaration import spec_genome_build
+from just_dna_enricher.enrich.outcome import EnrichmentError
 from just_dna_enricher.key_compare import lane_compare
 from just_dna_enricher.lane_io import LaneInspectionError, readable_file
 from just_dna_enricher.licensing import (
@@ -165,12 +171,22 @@ class ClinPgxResult:
     not_checked: str | None = None
 
 
-def _normalize_genotype(value: str | None, *, clinpgx: bool) -> KeyAllele | None:
+@dataclass
+class _Index:
+    """The snapshot's levels under the three keys the comparison tries in order (RM725: one per ploidy reading)."""
+
+    by_annotation: dict[tuple[str | None, str | None], str] = field(default_factory=dict)
+    by_category: dict[tuple[str, str, str | None, str | None], str] = field(default_factory=dict)
+    by_triple: dict[tuple[str, str, str | None], set[str]] = field(default_factory=dict)
+
+
+def _normalize_genotype(value: str | None, *, clinpgx: bool, haploid: bool = False) -> KeyAllele | None:
     """`C/T` (ours) and `CT` (ClinPGx's) name the same call — compare them on a common form.
 
     Only ClinPGx concatenates two single bases. Authored `CT` is one two-base allele.
-    This pass lacks resolved alleles to split a longer concatenation. Sorting characters
-    loses even explicit boundaries (`CTC/TTT` would meet `CTT/CTT`), so give the key
+    At a known haploid locus even ClinPGx's bare `CT` is one allele. Elsewhere there
+    is no safe split for a longer concatenation. Sorting characters loses even
+    explicit boundaries (`CTC/TTT` would meet `CTT/CTT`), so give the key
     normalizer a slash-separated pair. Phase stays on the row but plays no part in this check.
     """
     text = (value or "").strip()
@@ -182,10 +198,12 @@ def _normalize_genotype(value: str | None, *, clinpgx: bool) -> KeyAllele | None
             # split_genotype assumes a validated cell and drops empty members.
             if len(alleles) != 2 or len("/".join(alleles)) != len(text):
                 return None
-        elif len(text) <= 2 and NUCLEOTIDES.issuperset(text.upper()):
-            alleles = list(text)
-        else:
+        elif not NUCLEOTIDES.issuperset(text.upper()):
             return None
+        elif not haploid:
+            if len(text) > 2:
+                return None
+            alleles = list(text)
     return key_allele("genotype", "/".join(alleles))
 
 
@@ -512,6 +530,44 @@ def enrich_clinpgx(
         result.not_checked = "tautology"
         return _attest(result, spec_dir, write=write)
 
+    # RM725: use the compiler's positional fill on copies. It considers the stated allele
+    # when an rsID has several loci. Never lend one row's placement to another, or let a
+    # filled rsID bring a coordinate-only subject into this check.
+    try:
+        build = spec_genome_build(spec_dir)
+    except EnrichmentError:
+        # This pass also accepts unfinished specs. An unreadable build licenses no
+        # new reading of a bare allele, but ordinary genotype comparisons still run.
+        build = None
+    overrides, overlay_errors, _ = load_overlay(spec_dir)
+    placements = None
+    if build is not None and not overlay_errors:
+        injected = read_resolution(spec_dir, overrides, resolve=True, genome_build=build, strict=False)
+        if not injected.errors:
+            placements = injected.table
+
+    ordinary = _Index()
+    # Only index a second reading for the rsIDs that need it. Even a lookup by
+    # accession alone must not apply this locus's ploidy to another rsID.
+    haploid: defaultdict[KeyRsid, _Index] = defaultdict(_Index)
+    indices = [ordinary] * len(authored)
+    for position, row in enumerate(authored):
+        if not row.rsid or build is None or placements is None:
+            continue
+        placed = row
+        if placements:
+            placed = row.model_copy()
+            fill = resolve_positional_rows([placed], placements, build)
+            if fill.contradicted or fill.undecided:
+                continue
+        if placed.start is None:
+            continue
+        if placed.chrom == "MT" or (
+            placed.chrom == "Y"
+            and in_pseudoautosomal_region(placed.chrom, placed.start, build=build) is False
+        ):
+            indices[position] = haploid[key_rsid(row.rsid)]
+
     # Index the snapshot. Drugs are `;`-separated upstream, so the cell is exploded — a row about
     # "simvastatin;simvastatin acid" is about both.
     #
@@ -522,11 +578,8 @@ def enrich_clinpgx(
     # reported all three of this example's correctly-authored levels as stale. So the annotation id
     # is the primary key, the category is the secondary one, and the bare triple is a last resort
     # that reports ambiguity instead of guessing.
-    by_annotation: dict[tuple[str | None, str | None], str] = {}
     levels_by_annotation: dict[str, set[str]] = {}
     deletion_annotations: set[str] = set()
-    by_category: dict[tuple[str, str, str | None, str | None], str] = {}
-    by_triple: dict[tuple[str, str, str | None], set[str]] = {}
     for annotation in snapshot_rows:
         rsid, level = annotation["rsid"], annotation["evidence_level"]
         if not rsid or not level:
@@ -536,22 +589,25 @@ def enrich_clinpgx(
             if any(token.strip().lower() == "del" for token in (annotation["genotype"] or "").split("/")):
                 deletion_annotations.add(accession)
         # An unreadable call still witnesses the accession. Never index it under a missing genotype.
-        genotype = _normalize_genotype(annotation["genotype"], clinpgx=True)
-        if genotype is None:
-            continue
-        category = _normalize_category(annotation["phenotype_category"])
-        by_annotation.setdefault((annotation["annotation_id"], genotype), level)
-        for drug in MULTI_SEP.split(annotation["drugs"] or ""):
-            drug = drug_key(drug)
-            if not drug:
+        for is_haploid, index in ((False, ordinary), (True, haploid.get(key_rsid(rsid)))):
+            if index is None:
                 continue
-            by_category.setdefault((rsid, drug, genotype, category), level)
-            by_triple.setdefault((rsid, drug, genotype), set()).add(level)
+            genotype = _normalize_genotype(annotation["genotype"], clinpgx=True, haploid=is_haploid)
+            if genotype is None:
+                continue
+            category = _normalize_category(annotation["phenotype_category"])
+            index.by_annotation.setdefault((annotation["annotation_id"], genotype), level)
+            for drug in MULTI_SEP.split(annotation["drugs"] or ""):
+                drug = drug_key(drug)
+                if not drug:
+                    continue
+                index.by_category.setdefault((rsid, drug, genotype, category), level)
+                index.by_triple.setdefault((rsid, drug, genotype), set()).add(level)
 
     cited_misses: list[str] = []
     uncited_misses: list[str] = []
     drafted_copies = 0 if draft.known else None
-    for row, copied in zip(authored, draft.copies, strict=True):
+    for row, copied, index in zip(authored, draft.copies, indices, strict=True):
         if not row.rsid or not row.evidence_level:
             continue
         if copied is True and drafted_copies is not None:
@@ -562,6 +618,7 @@ def enrich_clinpgx(
         # *after* this increment on purpose — that row was looked up and the answer was "cannot tell",
         # which is a comparison that ran and settled nothing, not one that never happened.
         result.compared += 1
+        by_annotation, by_category, by_triple = index.by_annotation, index.by_category, index.by_triple
         drug, genotype = drug_key(row.drug), _normalize_genotype(row.genotype, clinpgx=False)
         category = _normalize_category(row.phenotype_category)
         reported: str | None = None

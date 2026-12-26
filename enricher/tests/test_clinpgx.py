@@ -54,6 +54,7 @@ from just_dna_enricher.licensing import CLINPGX_TERMS, LicenseRefusal, write_sou
 from just_dna_format import verification as verification_module
 from just_dna_format.layout import VERIFICATION_JSON
 from just_dna_format.verification import read_verification
+from just_dna_format.vrs import PAR_GRCh38
 
 _ROOT = Path(__file__).resolve().parents[2]
 _SLICE = _ROOT / "assets" / "clinpgx_annotations_slice"
@@ -387,6 +388,87 @@ def test_only_clinpgx_concatenates_two_bases(snapshot: Path, tmp_path: Path) -> 
     )
     assert [c.genotype for c in result.conflicts] == ["t|C"]
     assert result.unmatched == [f"{stale['rsid']} + {stale['drug']}"]
+
+
+def _single_allele(snapshot: Path) -> dict[str, str]:
+    """Give one real annotation the bare allele ClinPGx publishes at MT-RNR1 rs1556422499."""
+    row = _faithful_rows()[0]
+    path = snapshot / "data" / "annotations.parquet"
+    record = pl.read_parquet(path).filter(pl.col("annotation_id") == row["annotation_id"]).head(1)
+    assert not record.is_empty()
+    record.with_columns(genotype=pl.lit("CCCCCCC")).write_parquet(path)
+    return {**row, "genotype": "ccccccc", "evidence_level": _moved(row["evidence_level"])}
+
+
+@pytest.mark.parametrize(
+    ("chrom", "start", "build", "matches"),
+    [
+        ("chrM", 961, "GRCh38", True),
+        ("X", PAR_GRCh38["X"][0][1] + 1, "GRCh38", False),
+        ("12", 961, "GRCh38", False),
+        ("Y", None, "GRCh38", False),
+        ("Y", PAR_GRCh38["Y"][0][1] + 1, "GRCh37", False),
+        *[
+            ("Y", pos, "GRCh38", outside)
+            for low, high in PAR_GRCh38["Y"]
+            for pos, outside in ((low - 1, True), (low, False), (high, False), (high + 1, True))
+        ],
+    ],
+)
+def test_bare_allele_needs_a_haploid_locus(
+    snapshot: Path, tmp_path: Path, chrom: str, start: int | None, build: str, matches: bool
+) -> None:
+    row = _single_allele(snapshot)
+    spec = _spec(tmp_path, _csv([row]))
+    (spec / "module_spec.yaml").write_text(_YAML + f"genome_build: {build}\n")
+    (spec / "resolution.csv").write_text(
+        "variant_key,chrom,start,genome_build,status\n"
+        f"{row['rsid']},{chrom},{start if start is not None else ''},{build},resolved\n"
+    )
+    result = enrich_clinpgx(spec, snapshot=snapshot, declared_use="non_commercial", offline=True)
+    expected = {r["evidence_level"] for r in _faithful_rows() if r["annotation_id"] == row["annotation_id"]}
+    assert {c.reported for c in result.conflicts} == (expected if matches else set())
+    assert result.unmatched == ([] if matches else [f"{row['rsid']} + {row['drug']}"])
+    assert (spec / "pharm_variants.csv").read_text() == _csv([row])
+
+
+def test_haploid_lookup_uses_the_overlaid_locus_at_every_fallback(snapshot: Path, tmp_path: Path) -> None:
+    row = _single_allele(snapshot)
+    rows = [
+        {**row, "annotation_id": ""},
+        {**row, "annotation_id": "", "phenotype_category": ""},
+        {**row, "annotation_id": _absent_id([row])},
+    ]
+    spec = _spec(tmp_path, _csv(rows))
+    (spec / "resolution.csv").write_text(
+        f"variant_key,chrom,start,genome_build,locus_index\n{row['rsid']},12,961,GRCh38,0\n"
+    )
+    (spec / "overrides.csv").write_text(
+        "table,subject,member,field,operation,value,reason,decided_by,decided_at\n"
+        f"resolution.csv,{row['rsid']},0,chrom,update,MT,corrected placement,curator,2026-12-26\n"
+    )
+    result = enrich_clinpgx(
+        spec, snapshot=snapshot, declared_use="non_commercial", offline=True, mode="strict"
+    )
+    assert result.unmatched == []
+    level = _faithful_rows()[0]["evidence_level"]
+    assert [(w.annotation_id, w.held) for w in result.withheld] == [
+        (r["annotation_id"] or None, (level,)) for r in rows
+    ]
+
+
+def test_two_bases_are_one_allele_only_on_the_haploid_row(snapshot: Path, tmp_path: Path) -> None:
+    """Even rows naming the same rsID must not borrow each other's ploidy."""
+    placed, unresolved = _faithful_rows()[:2]
+    lines = [",".join((*_PHARM_COLUMNS, "chrom", "start"))]
+    for row, place, pair in ((placed, "MT,961", "C/T"), (unresolved, ",", "T|C")):
+        for call in ("CT", pair):
+            stale = {**row, "genotype": call, "evidence_level": _moved(row["evidence_level"])}
+            lines.append(",".join(stale[column] for column in _PHARM_COLUMNS) + "," + place)
+    spec = _spec(tmp_path, "\n".join(lines) + "\n")
+    result = enrich_clinpgx(spec, snapshot=snapshot, declared_use="non_commercial", offline=True)
+    assert [c.genotype for c in result.conflicts] == ["CT", "T|C"]
+    assert result.unmatched == [f"{r['rsid']} + {r['drug']}" for r in (placed, unresolved)]
 
 
 def test_the_pinned_licence_hash_reaches_the_source_row(snapshot: Path, tmp_path: Path) -> None:
