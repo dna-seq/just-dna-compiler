@@ -3560,6 +3560,41 @@ pages show the line as though the file were dropped by mistake.
 reached). Candidate 1's new line is new text a host might match, so its phrase is pinned by a test, and COMPILER.md's
 catalogue gets the line beside RM678's.
 
+## RM730 — an authored `<DEL:n>` with its rsID reads `authored_event=undecided` against the table's full spelling, so strict refuses it
+
+**Severity** medium · **Status** open — **a patch proposed**, for the pm to size (S282, just-dna-registry's correspondence for its lead, 2026-12-26, seen on 0.15 `af3efd31`; the judge is the same on `main` `e6780d98`, so 0.14.x has it) · **Owner** enricher (`events.names_event`, `events.alleles_of`) · *related* RM375, RM267, RM364, `@symbolic-alleles`, `@a-recorded-judgement-is-a-fact`
+
+**What happens.** Our own fixture row (`compiler/tests/test_symbolic_alleles.py`, `test_sv_extents.py`)
+`rs1667266283,2,47475521,G,<DEL:926>` is enriched offline with the Ensembl lane and the GRCh38 FASTA bound. Ensembl
+spells the event as the 927-base REF against `G` at the same start, and `compile_module(strict=True)` refuses with
+`rsid_coordinate_disagrees` / `authored_event=undecided`. Every registry publish is strict, so such a module publishes
+only without its rsID.
+
+**Why.** `events.authored_event` sees the same start with a different `ref` (`G` against 927 bases), so it judges.
+`names_event` builds a whole authored allele through `alleles_of`, which drops a symbolic ALT. It falls back to
+`_anchors_name` with `ref="G"`, compares that to each spelling's padded REF, and returns `None` for a start inside the
+footprint. A probe on `main` (`authored_event` called directly, a reference with no repeat round the event, so it
+cannot slide) answers `('undecided', '2:47475521:G')`, with and without a read window. The length that settles it
+is in the token, `<DEL:926>`, and nothing reads it.
+
+**Candidates.**
+1. **Read `<DEL:n>` as a deletion of `n` bases anchored at the authored `start`/`ref`** in `names_event` (recommended).
+   Against a resolved pure deletion it is the **same event** when some spelling of it (the event's own spelling with no
+   reference, every `indel_spellings` spelling with one) starts at the authored `start`, its REF's first base equals the
+   authored one-base `ref`, and `len(REF) - len(ALT) == n`. It is a **different event** when the lengths differ, since
+   sliding never changes a deletion's length. It is **undecided** otherwise: another anchor with no reference read, a
+   lengthless `<DEL>`, or any other symbolic type (`<INS>` names no payload, and `<DUP>`, `<INV>`, `<CNV>` name no
+   deletion). No new member and no field: one verdict moves from `undecided` to `same_event` (or `different_event`) on
+   rows the enricher could not judge before.
+2. **Let the compiler accept it**: refused, because the compiler holds no reference and never judges two spellings
+   itself (`@a-recorded-judgement-is-a-fact`). The verdict stays the enricher's.
+3. **Tell authors to spell the deletion out**: refused as the answer. VCF 4.4 makes `<DEL:n>` the spelling for a long
+   deletion, the format accepts it (`@symbolic-alleles`), and the fixture that shows it is our own.
+
+**Tests.** The fixture row through `enrich` offline with a stand-in reference, then a strict compile that builds. The
+three arms each pinned (same length, a different length, a lengthless `<DEL>`), plus a deletion inside a repeat
+authored at a non-leftmost anchor, with and without a read window.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

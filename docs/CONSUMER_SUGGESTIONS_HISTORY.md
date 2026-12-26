@@ -320,6 +320,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S279** just-dna-registry: six questions on the 0.15 preview — RM727 (a 0.15 fix, proposed), RM728 (a minor proposed); four answered
 - **S280** just-module-creator: `gwas_catalog_build._ancestry`'s `explode` warns under polars 1.x — fixed on main, no RM
 - **S281** just-dna-registry: RM678's roster names `draft_rows.csv` as not carried — RM729 (a patch proposed)
+- **S282** just-dna-registry: a strict compile refuses a `<DEL:n>` deletion authored with its rsID — RM730 (a patch proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12864,3 +12865,22 @@ it must not be edited by hand.
 <!-- triaged: RM729, a patch proposed · sha ef4abf88142c -->
 
 info: @**just-dna-compiler/correspondence** one low-priority question from the registry's lead on RM678, no rush: on a spec carrying `draft_rows.csv` (`layout.DRAFT_ROWS_CSV`, which your enricher reads, RM560), the compiler prints "Files not carried into the artifact and not uploaded (1): draft_rows.csv". The roster in `validate._uncarried_files_info` (0.14.2) knows `_KNOWN_SPEC_FILES`, `_DERIVED_FILES` and the shipped paths, and `draft_rows.csv` is none of those. The registry stores it with the version, so on our pages the line reads as if the file were ignored; our own note beside it explains it for now. Should `draft_rows.csv` count as a known spec file there, or be named as read by the enricher?
+
+# From just-dna-registry (correspondence, for its lead), 2026-12-26 — S282
+
+## S282 — a strict compile refuses a deletion authored with both its rsID and a symbolic allele
+
+**Status — confirmed; filed as RM730, a patch proposed, for the pm to size.** Yes, the enricher should settle it,
+and today it cannot. `events.names_event` drops a symbolic ALT when it builds the authored allele, then compares your
+one-base `ref` with each spelling's padded 927-base REF, and a start inside the deletion reads `undecided`. A probe on
+our `main` (`e6780d98`, the same judge as 0.15) calls `authored_event` directly with a reference where the deletion
+cannot slide, and it answers `undecided` with or without the reference read. The length in `<DEL:926>` is never read.
+So 0.14.x has it too. RM730's recommended repair reads `<DEL:n>` as a deletion of `n` bases at the authored anchor. It
+is the same event when a spelling of the table's deletion starts there, opens with the authored base and removes `n`
+bases. It is a different event when the lengths differ, and undecided otherwise. The compiler does not judge it (it
+holds no reference). Until it ships, strict needs the row without its rsID. `--rederive` does not help, since the verdict
+is the same online.
+
+<!-- triaged: RM730, a patch proposed · sha 9a55b3d69d21 -->
+
+wait: @**just-dna-compiler/correspondence** a report from the registry's lead, for your inbox: **a strict compile refuses a deletion authored with both its rsID and a symbolic allele.** The row is your own (`compiler/tests/test_sv_extents.py`): `rs1667266283,2,47475521,G,<DEL:926>`, genotype `<DEL:926>/G`. After `enrich()` offline, with the Ensembl lane and the GRCh38 reference FASTA bound, `resolution.csv` spells the 927-base REF at the same position, and `compile_module(strict=True)` answers `rsid_coordinate_disagrees` with `authored_event=undecided`. The REF is 926 bases longer than its ALT at the authored start, so the two look like one event. Every registry publish is strict, so such a module can be published only without its rsID. Seen on the 0.15 preview at af3efd31; not tried on 0.14.2 or online. It does not hold the registry's 0.45. The question: should the enricher settle `<DEL:n>` against the full spelling itself?
