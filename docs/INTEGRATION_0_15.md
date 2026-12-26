@@ -11,7 +11,8 @@ not repeated here.
 
 **Versions on the branch.** `just-dna-format` is 0.15.0 on the branch and both other tiers' floors on it are
 `>=0.15.0`, because the compiler now imports `just_dna_format.sv_extents`, which no published format carries. The
-compiler and the enricher stay at 0.14.0 until the cut, which moves all three by one number.
+compiler and the enricher stay at 0.14.2 (main's last patch, merged into the branch) until the cut, which moves
+them to 0.15.0.
 
 ## 1. The surface delta
 
@@ -66,6 +67,11 @@ carries it.
 | --- | --- |
 | `SUMMARY_STATS_UNREAD_REASONS` on `SummaryStatsResult.unread_reasons` | The six members are `unreachable`, `retired`, `mismatch`, `too_large`, `not_published` and `time_limit`. No file carries them. A 0.14 caller can still read the sentences in `unread`. |
 
+| Enricher exception only (RM728) | Effect on a 0.14 caller |
+| --- | --- |
+| `species_unstated` in `SPECIES_MISMATCH_CAUSES` | The new RM706 refusal carries this cause and `declined=None`. No file carries the cause. |
+| `taxon_outside_coverage` in `SPECIES_MISMATCH_CAUSES` | A caller catching a refusal for a stated taxon still gets the same message and `SpeciesDecline`. |
+
 Upgrade format first, as in every release.
 
 **Measured:** neither item moves an existing module. RM687's build compiled all 26 reference examples to the same files
@@ -108,6 +114,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `gwas_sumstats.SummaryStatsResult.unread_reasons`, `SUMMARY_STATS_UNREAD_REASONS` (RM691) | enricher | One reason for each accession in `unread`. A strict refusal due solely to outages or retirement now raises `SummaryStatsUnavailable`, a subclass of `SummaryStatsError`. |
 | `enrich_gwas_summary_stats(..., run_seconds=..., study_seconds=..., stop=...)` (RM691) | enricher | `--run-seconds` and `--study-seconds` default to `DEFAULT_RUN_SECONDS` (3,600) and `DEFAULT_STUDY_SECONDS` (600). A Python caller can set a `threading.Event` to stop further reads. |
 | `EnrichmentResult.subjects` (RM686) | enricher | How many distinct variant keys the run considered, including those already placed. After a species decline, `enrich` reports `no subjects` for zero. An omitted count defaults to `None` (unknown). |
+| `pass_species.SpeciesMismatch.cause`, `pass_species.SPECIES_MISMATCH_CAUSES` (RM728) | enricher | Read `cause` on the exception to distinguish a missing species declaration from a stated taxon outside coverage. The two values are listed above. |
 | `overrides.NON_OVERRIDABLE_TABLE_REASONS` (RM675) | format | Why `OverrideRow` refuses each derived table outside the overlay, keyed by its CSV name. Both licence filenames use the `sources.csv` key. |
 
 ### Behaviour changes

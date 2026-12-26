@@ -188,9 +188,61 @@ def test_unknown_keys_are_capped_before_taxon_validation(tmp_path: Path) -> None
 
 
 def test_mismatch_always_has_a_decline_attribute() -> None:
-    assert SpeciesMismatch("outside coverage").declined is None
+    refusal = SpeciesMismatch("outside coverage")
+    assert refusal.declined is None
+    assert refusal.cause == "taxon_outside_coverage"
     decline = pass_species.SpeciesDecline("enrich", PASS_SPECIES["enrich"].source, 9615)
-    assert SpeciesMismatch("outside coverage", declined=decline).declined is decline
+    refusal = SpeciesMismatch("outside coverage", declined=decline)
+    assert refusal.declined is decline
+    assert refusal.cause == "taxon_outside_coverage"
+
+
+def test_mismatch_validates_and_stores_the_declared_cause() -> None:
+    refusal = SpeciesMismatch("missing declaration", cause="species-unstated")
+    assert refusal.cause == "species_unstated"
+    assert refusal.args == ("missing declaration",)
+    assert refusal.declined is None
+
+
+def test_mismatch_rejects_an_unknown_cause() -> None:
+    with pytest.raises(ValueError, match="cause must be one of"):
+        SpeciesMismatch("outside coverage", cause="unknown")
+
+
+def test_mismatch_rejects_a_null_cause() -> None:
+    with pytest.raises(ValueError) as refused:
+        SpeciesMismatch("outside coverage", cause=None)
+    assert "SpeciesMismatch cause must be a string" in str(refused.value)
+
+
+def test_every_species_mismatch_names_a_cause_and_every_cause_is_raised() -> None:
+    causes: set[str] = set()
+    package = Path(pass_species.__file__).parent
+    for path in package.rglob("*.py"):
+        source = path.read_text(encoding="utf-8")
+        if "SpeciesMismatch" not in source:
+            continue
+        tree = ast.parse(source)
+        names = {"SpeciesMismatch"} | {
+            alias.asname
+            for alias in ast.walk(tree)
+            if isinstance(alias, ast.alias) and alias.name == "SpeciesMismatch" and alias.asname
+        }
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Raise):
+                continue
+            target = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
+            if not (
+                (isinstance(target, ast.Name) and target.id in names)
+                or (isinstance(target, ast.Attribute) and target.attr == "SpeciesMismatch")
+            ):
+                continue
+            site = f"{path.name}:{node.lineno}"
+            assert isinstance(node.exc, ast.Call), site
+            cause = next((kw.value for kw in node.exc.keywords if kw.arg == "cause"), None)
+            assert isinstance(cause, ast.Constant) and isinstance(cause.value, str), site
+            causes.add(cause.value)
+    assert causes == pass_species.SPECIES_MISMATCH_CAUSES
 
 
 def test_combined_command_reports_the_same_decline(tmp_path: Path) -> None:
@@ -1121,6 +1173,7 @@ def test_refusal_precedes_even_local_input_validation(tmp_path: Path, name: str)
     assert "cannot use" in str(refused.value)
     assert PASS_SPECIES[name].command in str(refused.value)
     assert PASS_SPECIES[name].source in str(refused.value)
+    assert refused.value.cause == "taxon_outside_coverage"
     assert refused.value.declined == pass_species.SpeciesDecline(
         pass_name=name, source=PASS_SPECIES[name].source, species=9615
     )
@@ -1422,6 +1475,7 @@ def test_unstated_species_refuses_enrich_without_a_decline(tmp_path: Path, overr
     before = _files(spec)
     with pytest.raises(SpeciesMismatch) as refused:
         enrich(spec, offline=True, genome_build=override)
+    assert refused.value.cause == "species_unstated"
     assert refused.value.declined is None
     assert _DOG_ADVICE in str(refused.value)
     assert _files(spec) == before
@@ -1535,6 +1589,7 @@ def test_every_human_only_pass_refuses_unstated_species_before_reading_tables(
     coverage = PASS_SPECIES[name]
     label = coverage.command if coverage.command == name else f"{coverage.command} ({name})"
     assert str(refused.value).startswith(f"{label} uses {coverage.source}, which covers humans only.")
+    assert refused.value.cause == "species_unstated"
     assert _DOG_ADVICE in str(refused.value)
     assert refused.value.declined is None
     assert _species_warnings(caplog) == []
