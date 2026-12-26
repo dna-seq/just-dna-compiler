@@ -516,6 +516,29 @@ closed member is new and no public name is added, so no reader breaks. What a co
 axis, so `needs_recompile(stamp, "0.14.2")` reports nothing moved. § 4's known issues stand; none is fixed by this
 patch.
 
+### 0.14.3, the third patch (2026-12-26)
+
+Cut on 2026-12-26 on `main`.
+
+The enricher alone moves to 0.14.3; format and compiler stay at 0.14.2, so no `RELEASE_RECORDS` entry is written and
+nothing compiles differently. No closed member is new and no public name is added, so no reader breaks. What a
+consumer may see:
+
+- **RM725, enricher:** `clinpgx check` reads an unseparated nucleotide call as one allele on `MT`, and on `Y` where the
+  module's build places the row outside both PARs, so the single `CCCCCCC` allele at MT-RNR1 `rs1556422499` that
+  0.14.2 left unmatched now matches. On `X`, on a diploid contig and on a row with no resolved locus the check reads as
+  in 0.14.2: `CT` is `C/T`, a longer call stays unsplit and unmatched. Re-run `clinpgx check` to refresh a recorded
+  comparison; the authored tables are unchanged.
+- **RM726, enricher:** `atlas generate` and the wheel build write the Atlas message and service stubs with
+  `mypy-protobuf`, so a nested RPC message no longer stops the build. A build from the sdist now needs `mypy-protobuf`
+  among its build requirements (fetched by the build frontend); a wheel user needs nothing. The `[atlas]` extra and the
+  requests on the wire are unchanged.
+- **S280, enricher:** the GWAS Catalog builder passes `empty_as_null=True` to polars' `explode`, so a build on polars
+  1.x no longer prints a DeprecationWarning. The built tables are unchanged.
+
+`DERIVATION_RECORDS["0.14.3"]` is examined and empty, so `needs_rederive("0.14.2", "0.14.3", table)` is `False` for
+every table. § 4's known issues stand.
+
 ## 2. Per-consumer check / change lists
 
 ### Module authors and compiler operators (including just-module-creator)
