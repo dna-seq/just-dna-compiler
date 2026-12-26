@@ -115,6 +115,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `enrich_gwas_summary_stats(..., run_seconds=..., study_seconds=..., stop=...)` (RM691) | enricher | `--run-seconds` and `--study-seconds` default to `DEFAULT_RUN_SECONDS` (3,600) and `DEFAULT_STUDY_SECONDS` (600). A Python caller can set a `threading.Event` to stop further reads. |
 | `EnrichmentResult.subjects` (RM686) | enricher | How many distinct variant keys the run considered, including those already placed. After a species decline, `enrich` reports `no subjects` for zero. An omitted count defaults to `None` (unknown). |
 | `pass_species.SpeciesMismatch.cause`, `pass_species.SPECIES_MISMATCH_CAUSES` (RM728) | enricher | Read `cause` on the exception to distinguish a missing species declaration from a stated taxon outside coverage. The two values are listed above. |
+| `gwas_draft.GwasDraftResult.without_association_flank` (RM704) | enricher | Of `without_association` (rsIDs the gene reading drew with no single-variant association left after the filters), the ones drawn as flank hits (between genes, this gene the closest) rather than inside the gene, sorted. Their stubs carry an empty `gene` cell (§ Behaviour changes). |
 | `overrides.NON_OVERRIDABLE_TABLE_REASONS` (RM675) | format | Why `OverrideRow` refuses each derived table outside the overlay, keyed by its CSV name. Both licence filenames use the `sources.csv` key. |
 
 ### Behaviour changes
