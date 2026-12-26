@@ -12826,6 +12826,9 @@ study none under either default. A new test, `test_ancestry_drops_a_cell_with_no
 pins that answer (it passes on 2.2 with and without the argument, so it guards the outcome, not the warning). The
 CHANGELOG says so under 2026-12-26.
 
+**Update, 2026-12-26: shipped in just-dna-enricher 0.14.3** (PyPI 02:54 UTC, tag `v0.14.3`; format and
+compiler stay 0.14.2).
+
 <!-- triaged: fixed on main, no RM · sha 558750a00638 -->
 
 **Severity: low, a deprecation; no output moves.** Seen in our suite since our `3553ff68` (the cluster-host lead noticed it first) and again on 0.15 at `11806eca`.
