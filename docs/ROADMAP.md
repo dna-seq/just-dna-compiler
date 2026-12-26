@@ -3543,6 +3543,60 @@ prove another event, and `strict` refuses either way. A corrected derivation: th
 three cases each pinned (same length; a different length and a lengthless `<DEL>`, both `undecided`), plus a deletion inside a repeat
 authored at a non-leftmost anchor, with and without a read window.
 
+## RM731 — a species placement that withholds an rsID says why only in its log sentence; `EnrichmentResult` carries the rsID in `unresolved` alone
+
+**Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm before filing, 2026-12-26, 655327530: an additive result field) (S283, just-dna-registry's correspondence for its lead, 2026-12-26, read at `origin/0.15` `4f2995ab`) · **Owner** enricher (`enrich.species_placement`, `EnrichmentResult`) · *related* RM700, RM683, `@unreachable-not-absent`, `@dont-discard-computed`, `@ref-mismatch-causes`
+
+**What happens.** `place_species_rsids` sorts every rsID it cannot place into `withheld`, keyed by
+`_withheld_reason(placement)`: mapped on another assembly only, off the assembly table's contigs, on the reverse
+strand, a substitution whose reference base disagrees (RM700's check), one whose base could not be read, no nucleotide
+allele. That dict is printed in one log sentence and then dropped. `EnrichmentResult` has `unanchored_rsids`,
+`non_nucleotide_rsids` and `unreachable_rsids`, but nothing for these, so a caller sees the rsID in `unresolved` and
+cannot tell an author which case they are in. The advice differs: a reference mismatch is permanent (fix the row or the
+build), an unreadable base wants a re-run, and another assembly wants a different build.
+
+**Candidates.**
+1. **A result field keyed by a closed reason** (recommended): `EnrichmentResult.withheld_rsids: dict[str, list[str]]`,
+   keyed by a closed `frozenset` of reason members (`other_assembly`, `off_contig`, `other_strand`, `ref_mismatch`,
+   `ref_unreadable`, `non_nucleotide`), sorted lists, the log sentence built from the same field. A placement with more
+   than one cause lists the rsID under each. Additive on the enricher's result; no manifest field, no digest.
+2. **One list of `(rsid, reason text)` pairs**: rejected. The prose reason is not a key a caller can switch on
+   (`@warning-code-names-the-finding`), and its counts change with the run.
+3. **Fold them into `unreachable_rsids`**: rejected. A reference mismatch is an answer, not an outage
+   (`@answered-is-not-absent`), and a re-run would not move it.
+
+**Tests.** A stand-in Ensembl answer for each reason arm, each rsID under its member. The field and the log sentence
+agree. A walk over `_withheld_reason`'s arms holds the vocabulary equal to them.
+
+## RM732 — `ScoreReferenceRow.ancestry` empty has no stated meaning, so a reader cannot tell a pooled cohort from an unstated one
+
+**Severity** low · **Status** open — **a patch proposed** for part 1 (a sentence); part 2 (a member) a minor proposed; for the pm to size (S284, just-prs's lead, 2026-12-26, read on `main` `16b53c5e`) · **Owner** format (`scoring.ScoreReferenceRow.ancestry`, `vocab.VALID_SUPERPOPULATIONS`), docs (TABLES.md `score_references.csv`, SCHEMAS.md) · *related* RM681, `@absence-is-weighted-by-the-base-rate`, `@two-vocabularies-that-do-not-meet-withhold`
+
+**What happens.** `ancestry` is optional and closed to the five 1000 Genomes superpopulations
+(`AFR`, `AMR`, `EAS`, `EUR`, `SAS`). Its description says "One 1000 Genomes superpopulation. Name a sub-cohort in
+cohort." Nothing says what an empty cell means. A published distribution from a pooled, multi-ancestry cohort (gnomAD
+all, UK Biobank all) can only be written with `ancestry` empty, and so can a row whose author did not record the
+ancestry. just-prs places a person only against references of their own ancestry, so to it a pooled row places nobody.
+Another reader could take empty as "applies to everyone". Both readings are live, and the format picks neither. (Which
+policy just-prs follows is the maintainer's call on their desk #1341, not this item's.)
+
+**Part 1, a sentence (a patch proposed).** In the field's description, TABLES.md and SCHEMAS.md: an empty `ancestry`
+means the reference population is **not stated as one superpopulation**. That covers a pooled cohort and an unstated
+one alike, and nothing in the row tells them apart. The `cohort` label names the population. A reader must not read an
+empty cell as matching any sample's ancestry. This is the three-valued rule (`None` is unknown, never a value)
+written where a reader of this field will look. No validation changes.
+
+**Part 2, telling pooled from unstated (a minor proposed).**
+1. **A closed member for a pooled cohort**, for example `multi` or `pooled`, in a vocabulary of its own beside
+   `VALID_SUPERPOPULATIONS`, so that `ancestry` on other tables keeps its five members. A new closed member is an
+   old-reader break, listed in the release's note § 1. Empty then means unstated only.
+2. **Leave it to `cohort`'s free text**: rejected as the answer, because a reader cannot key on prose.
+3. **Nothing beyond part 1**: possible if no published distribution a module needs is pooled. RM681's examples and
+   just-prs's report suggest one is.
+
+**Tests.** Part 1: the description phrase pinned. Part 2, if taken: the member accepted on `score_references.csv` and
+refused on every other table that reads `ancestry`, so the shared vocabulary does not widen.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

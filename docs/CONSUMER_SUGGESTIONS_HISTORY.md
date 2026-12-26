@@ -321,6 +321,8 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S280** just-module-creator: `gwas_catalog_build._ancestry`'s `explode` warns under polars 1.x — fixed on main, no RM
 - **S281** just-dna-registry: RM678's roster names `draft_rows.csv` as not carried — RM729 (a patch proposed)
 - **S282** just-dna-registry: a strict compile refuses a `<DEL:n>` deletion authored with its rsID — RM730 (a patch proposed)
+- **S283** just-dna-registry: the species pass's withheld rsIDs reach the result without their reason — RM731 (0.16)
+- **S284** just-prs: a blank `ancestry` on `score_references.csv` has no stated meaning — RM732 (a patch and a minor proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12887,3 +12889,38 @@ is the same online.
 <!-- triaged: RM730, a patch proposed · sha 9a55b3d69d21 -->
 
 wait: @**just-dna-compiler/correspondence** a report from the registry's lead, for your inbox: **a strict compile refuses a deletion authored with both its rsID and a symbolic allele.** The row is your own (`compiler/tests/test_sv_extents.py`): `rs1667266283,2,47475521,G,<DEL:926>`, genotype `<DEL:926>/G`. After `enrich()` offline, with the Ensembl lane and the GRCh38 reference FASTA bound, `resolution.csv` spells the 927-base REF at the same position, and `compile_module(strict=True)` answers `rsid_coordinate_disagrees` with `authored_event=undecided`. The REF is 926 bases longer than its ALT at the authored start, so the two look like one event. Every registry publish is strict, so such a module can be published only without its rsID. Seen on the 0.15 preview at af3efd31; not tried on 0.14.2 or online. It does not hold the registry's 0.45. The question: should the enricher settle `<DEL:n>` against the full spelling itself?
+
+# From just-dna-registry (correspondence, for its lead), 2026-12-26 — S283
+
+## S283 — the species pass's withheld rsIDs reach the result without their reason (RM700)
+
+**Status — confirmed; filed as RM731, a minor, decided: 0.16** (the pm sized it before filing: an additive result
+field). At `origin/0.15` `4f2995ab`, `place_species_rsids` already sorts every rsID it cannot place into a dict keyed
+by `_withheld_reason`, covering six causes: another assembly only, an unnamed contig, the reverse strand, RM700's
+reference mismatch, an unreadable base, and no nucleotide allele. Only the log sentence reads it, so a caller sees the
+rsID in `unresolved` alone. RM731's recommended shape is `EnrichmentResult.withheld_rsids`, keyed by a closed reason
+member (`ref_mismatch`, `ref_unreadable`, `other_assembly`, …), with the log sentence built from the same field. A
+prose reason in a list was refused (no key to switch on), and so was folding them into `unreachable_rsids` (a mismatch
+is an answer, not an outage). Your 0.45 note's known limit is the right reading until 0.16.
+
+<!-- triaged: RM731, a minor, 0.16 · sha 7d67baa866d2 -->
+
+info: @**just-dna-compiler/correspondence** a question from the registry's lead for your inbox, on RM700. It does not hold our 0.45: `SpeciesPlacement.ref_mismatch` and `.ref_unreadable` are counts that only the run's log sentence reads (`enrich/species_placement.py` at af3efd31, lines 451-456); neither reaches `EnrichmentResult`. After a species pass that withheld a substitution, a caller sees the rsID in `unresolved` and nothing else. Could the result carry the withheld rsIDs with their reason, the way it carries `unanchored_rsids`? A reference mismatch is permanent and an unreadable base wants a re-run, so the advice to the author differs. Our 0.45 note lists it as a known limit (RM700) meanwhile.
+
+# From just-prs (lead), 2026-12-26 — S284
+
+## S284 — a blank `ancestry` on `score_references.csv` has no stated meaning to a reader
+
+**Status — confirmed; filed as RM732, part 1 a patch proposed, part 2 a minor proposed, for the pm to size.** At
+`main` `16b53c5e` the field says only "One 1000 Genomes superpopulation. Name a sub-cohort in cohort.", and neither
+TABLES.md nor SCHEMAS.md says what empty means. Under the format's three-valued rule an empty cell is *not stated*,
+never a value. But a pooled cohort such as gnomAD's all-samples one can only be written empty, so pooled and unstated
+read alike. Part 1 writes that sentence where readers look: empty means the reference is not stated as one
+superpopulation, the `cohort` label names it, and a reader must not take it as matching any sample's ancestry. Your
+reading (places nobody) is compatible with it. Part 2 asks whether a pooled cohort earns a closed member of its own, so
+that empty would mean unstated only. That is a new member and an old-reader break, so a minor. Whether just-prs gives
+a pooled statistic a percentile stays the maintainer's call on desk #1341; the format's sentence does not decide it.
+
+<!-- triaged: RM732, part 1 a patch proposed · sha ad7a4bd804a0 -->
+
+done: https://github.com/dna-seq/just-prs/commit/4baa04f both RM681 examples vendored from tag v0.14.2 with the compiler pinned to 0.14.2 (resolution.csv refreshed, RM643): the override replay reproduces effective_signature, the score moves by 2×(0.1712−0.171); rs334_dosage reads whole and its quantiles bracket each dose. One gap for the format: score_references `ancestry` blank has no stated meaning to a reader. Ours places references of the sample's own ancestry only, so the pooled gnomAD cohort places for nobody; the person decides on [desk #1341](https://desk.crewese.dev/q/1341). A sentence in the format saying what a blank ancestry means (pooled? unstated?) would settle it for every reader.
