@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-26 — RM725: ClinPGx matches single multi-base alleles at haploid loci (a patch, for 0.14.3)
+
+`clinpgx check` now reads an unseparated nucleotide call as one allele on `MT` and at a `Y`
+position known to lie outside both pseudoautosomal regions. That includes `CCCCCCC` at
+MT-RNR1 `rs1556422499`, which 0.14.2 left unmatched. Elsewhere, including `X` and rows
+without a resolved locus, the check still reads `CT` as `C/T` and leaves longer calls unsplit
+and unmatched. Rerun the check to refresh the comparison. No authored table changes.
+
 ## 2026-12-26 — S280: the GWAS Catalog builder no longer warns under polars 1.x (a patch, for the next one)
 
 `gwas_catalog_build._ancestry` passes `empty_as_null=True` to its `explode`, as `_associations` already did, so a

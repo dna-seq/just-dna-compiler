@@ -3447,6 +3447,14 @@ rule is narrower than proposed: a single unseparated allele is read as haploid o
 never on `X`, since a ClinPGx genotype row does not say whose sex it describes. With no resolved locus the pass keeps
 withholding.
 
+**Built (2026-12-26, on the `main` branch).** The direct check uses the compiler's positional fill on
+copies of the authored rows. A bare nucleotide call is one allele on `MT` and on `Y` where the module's
+build places it outside both PARs. This applies at the citation, category and triple lookups. The check
+infers no sex and makes no new match on an unresolved locus. Drafting, authored cells and the cited
+deletion fallback are unchanged.
+
+**Residuals** none.
+
 ## RM726 — the Atlas service stubs come from a local generator over protoc's descriptors, where `mypy-protobuf`'s `--mypy_grpc_out` would write them
 
 **Severity** low · **Status** open — **a patch, decided: the patch after 0.14.2** (placed by the pm, 2026-12-25) (a residual of RM644, filed by the lead 2026-12-25) · **Owner** enricher (`atlas_protos.generate`, `enricher/hatch_build.py`) · *related* RM644, RM544

@@ -8219,13 +8219,20 @@ compared against an arbitrary one.
 
 **Direct matches compare whole alleles (0.14.2, RM712).** At all three lookups the check ignores
 case, phase and the order of the two alleles. It preserves the bases in each allele, so `CTC/TTT`
-cannot match `CTT/CTT`. ClinPGx's `CT` matches authored `C/T` or `T|C`. An authored `CT` names
-one allele. A single base can match on its own. A longer pair needs an explicit separator in
-the snapshot. The check has no resolved alleles from which to infer a split, so it leaves a
-longer unseparated spelling out of the genotype lookup. The citation still exists. If no lookup
-or cited deletion fallback answers, the existing cited or uncited warning counts the miss.
-This also affects `CCCCCCC` at MT-RNR1 `rs1556422499`. The drafter accepts it as one allele,
-but the direct check cannot establish that from the genotype cell alone.
+cannot match `CTT/CTT`. An authored `CT` names one allele. A single base can match on its own.
+A longer pair needs an explicit separator in the snapshot.
+
+**A bare nucleotide string at a haploid locus is one allele (0.14.3, RM725).** The check uses
+the row's chromosome and position, filling missing coordinates in memory as the compiler does
+from the module's `resolution.csv` and overrides. On `MT` this lets ClinPGx's `CCCCCCC` at
+MT-RNR1 `rs1556422499` match the authored allele. On `Y` the position must be known to lie
+outside both pseudoautosomal regions for the module's build. In either case even ClinPGx's
+`CT` matches a single `CT`.
+
+Everywhere else, including `X` (the annotation gives no sex), an unresolved locus or unknown
+PAR status, ClinPGx's `CT` still matches `C/T` or `T|C`. The check leaves longer unseparated
+calls out of the lookup because it cannot tell where to split them. The citation still exists.
+If no lookup or cited deletion fallback answers, the cited or uncited warning counts the miss.
 
 Severity follows the **mode ladder**, unlike the allele-function check beside it. An evidence level
 is ClinPGx's own metadata about its own annotation, so a difference means the module is stale — not
