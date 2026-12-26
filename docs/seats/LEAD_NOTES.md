@@ -1,9 +1,11 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-26 03:30 UTC; previously 03:05 UTC; previously 02:25 UTC; previously 01:42 UTC; previously 01:37 UTC; previously 01:29 UTC; previously 01:20 UTC; previously 01:07 UTC; previously 2026-12-25 23:45 UTC; previously 21:30 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-26 04:05 UTC; previously 03:30 UTC; previously 03:05 UTC; previously 02:25 UTC; previously 01:42 UTC; previously 01:37 UTC; previously 01:29 UTC; previously 01:20 UTC; previously 01:07 UTC; previously 2026-12-25 23:45 UTC; previously 21:30 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
+
+**Update 2026-12-26 04:05 UTC (unattended).** Kit pin v0.8.12 (moved 04:05 UTC; vendored triage tools equal the kit's). Still waiting on the pm; nothing else unblocked.
 
 **Update 2026-12-26 03:30 UTC (unattended).** **0.14.3 closed out**: announced (655175481, pm and correspondence; main reopened for correspondence), main merged into 0.15 at 4f2995ab and pushed (clinpgx.py: 0.15's `bases_by_annotation` kept, main's dead `by_category`/`by_triple` locals dropped; guards and touched tests 1241 passed, mypy green). `.worktrees/cut-0143` unlocked. **Waiting on the pm** (stalled on a usage limit): round 1's placements (four reports + RM724's public surface, 655159727), RM729 and RM730 sizing. Nothing else is unblocked: RM723 stays last before the cut. When the pm places, build each blocker, then round 2 on the merged candidate.
 
