@@ -3503,6 +3503,13 @@ pages show the line as though the file were dropped by mistake.
 reached). Candidate 1's new line is new text a host might match, so its phrase is pinned by a test, and COMPILER.md's
 catalogue gets the line beside RM678's.
 
+**Built (2026-12-26, on the `main` branch).** Candidate 1. `validate` and `compile` give the enricher's
+draft record its own info line, using `layout.DRAFT_ROWS_CSV` and `sidecar_candidates` to name each
+path present. RM678's line keeps its wording and counts only the other files. The compiler does not
+read the record. No change to the table-name check, warnings, manifest, digests or round trip.
+
+**Residuals** none.
+
 ## RM730 — an authored `<DEL:n>` with its rsID reads `authored_event=undecided` against the table's full spelling, so strict refuses it
 
 **Severity** medium · **Status** open — **a patch, decided: the next patch on `main`, merged into 0.15** (candidate 1, its first arm only, sized by the pm 2026-12-26) (S282, just-dna-registry's correspondence for its lead, 2026-12-26, seen on 0.15 `af3efd31`; the judge is the same on `main` `e6780d98`, so 0.14.x has it) · **Owner** enricher (`events.names_event`, `events.alleles_of`) · *related* RM375, RM267, RM364, `@symbolic-alleles`, `@a-recorded-judgement-is-a-fact`
