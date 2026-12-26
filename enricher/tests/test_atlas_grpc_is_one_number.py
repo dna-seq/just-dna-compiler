@@ -48,6 +48,13 @@ def test_the_build_tool_is_pinned_rather_than_floored() -> None:
     )
 
 
+def test_the_isolated_build_uses_the_workspace_stub_generator() -> None:
+    workspace = tomllib.loads((_ENRICHER.parent / "pyproject.toml").read_text(encoding="utf-8"))
+    assert _requirement(_PYPROJECT["build-system"]["requires"], "mypy-protobuf") == _requirement(
+        workspace["dependency-groups"]["dev"], "mypy-protobuf"
+    )
+
+
 def test_the_generator_pin_and_the_runtime_floor_are_the_same_number() -> None:
     """One number written twice. The runtime may be newer than the stamp, never older."""
     _op, built_with = _requirement(_PYPROJECT["build-system"]["requires"], "grpcio-tools")

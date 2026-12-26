@@ -90,8 +90,14 @@ prepare)
     case "$name" in */* | .* | '') die "NAME must be a plain folder name: $name" ;; esac
     wt="$CLONE/.worktrees/$name"
     [ ! -e "$wt" ] || die "$wt exists already"
-    git -C "$CLONE" worktree add -q -b "build/$name" "$wt" "$base"
-    git -C "$CLONE" worktree lock --reason "just-dna-compiler/lead: Codex build $name" "$wt"
+    # Two prepares at once raced on .git/config (2026-12-26: `worktree add -b` writes the branch's upstream there,
+    # and the second one's "could not lock config file" left a branch with no worktree). Serialized on the
+    # .worktrees directory itself, never a lockfile (`@flock-not-a-lockfile`); the sync below runs unlocked.
+    mkdir -p "$CLONE/.worktrees"
+    flock "$CLONE/.worktrees" sh -c '
+        git -C "$1" worktree add -q -b "build/$2" "$3" "$4" &&
+            git -C "$1" worktree lock --reason "just-dna-compiler/lead: Codex build $2" "$3"
+    ' prepare "$CLONE" "$name" "$wt" "$base"
     mkdir -p "$wt/data/interim"
     # The extras CI installs (`.github/workflows/ci.yml`: `--extra supplements`), so mypy and the suite see pypdf.
     (cd "$wt" && nice -n 18 uv sync -q --all-packages $(ci_extras "$wt") --group dev --group docs)

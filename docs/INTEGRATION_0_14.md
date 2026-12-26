@@ -1,6 +1,6 @@
 # Integrating 0.14 — what changed against the 0.13 surfaces
 
-**Published** to PyPI on 2026-12-25: all three packages published as 0.14.0, tag `v0.14.0` on 55c22f85. The first patch was published as 0.14.1 on 2026-12-25 (tag `v0.14.1` on e3c083e9) and is at the end of § 1, followed by 0.14.2, the second patch, published on 2026-12-25 (tag `v0.14.2` on 00ebe0a9).
+**Published** to PyPI on 2026-12-25: all three packages published as 0.14.0, tag `v0.14.0` on 55c22f85. The first patch was published as 0.14.1 on 2026-12-25 (tag `v0.14.1` on e3c083e9) and is at the end of § 1, followed by 0.14.2, the second patch, published on 2026-12-25 (tag `v0.14.2` on 00ebe0a9), and 0.14.3, the third patch (the enricher alone), published on 2026-12-26 (tag `v0.14.3` on d7e6b036).
 **Complete for the release** (the 0.14.0 cut, 2026-12-25). It was opened with the `0.14` branch
 (2026-12-23), which was cut from `0.13` before 0.13's own cut and took 0.13 in as it moved (DECISIONS D28), and grew as
 each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was the early page
@@ -515,6 +515,29 @@ closed member is new and no public name is added, so no reader breaks. What a co
 `RELEASE_RECORDS["0.14.2"]` is a measured zero: 28 reference modules compiled under 0.14.1 and 0.14.2 moved on no
 axis, so `needs_recompile(stamp, "0.14.2")` reports nothing moved. § 4's known issues stand; none is fixed by this
 patch.
+
+### 0.14.3, the third patch (2026-12-26)
+
+Cut on 2026-12-26 on `main`; published on 2026-12-26, tag `v0.14.3` on d7e6b036.
+
+The enricher alone moves to 0.14.3; format and compiler stay at 0.14.2, so no `RELEASE_RECORDS` entry is written and
+nothing compiles differently. No closed member is new and no public name is added, so no reader breaks. What a
+consumer may see:
+
+- **RM725, enricher:** `clinpgx check` reads an unseparated nucleotide call as one allele on `MT`, and on `Y` where the
+  module's build places the row outside both PARs, so the single `CCCCCCC` allele at MT-RNR1 `rs1556422499` that
+  0.14.2 left unmatched now matches. On `X`, on a diploid contig and on a row with no resolved locus the check reads as
+  in 0.14.2: `CT` is `C/T`, a longer call stays unsplit and unmatched. Re-run `clinpgx check` to refresh a recorded
+  comparison; the authored tables are unchanged.
+- **RM726, enricher:** `atlas generate` and the wheel build write the Atlas message and service stubs with
+  `mypy-protobuf`, so a nested RPC message no longer stops the build. A build from the sdist now needs `mypy-protobuf`
+  among its build requirements (fetched by the build frontend); a wheel user needs nothing. The `[atlas]` extra and the
+  requests on the wire are unchanged.
+- **S280, enricher:** the GWAS Catalog builder passes `empty_as_null=True` to polars' `explode`, so a build on polars
+  1.x no longer prints a DeprecationWarning. The built tables are unchanged.
+
+`DERIVATION_RECORDS["0.14.3"]` is examined and empty, so `needs_rederive("0.14.2", "0.14.3", table)` is `False` for
+every table. § 4's known issues stand.
 
 ## 2. Per-consumer check / change lists
 

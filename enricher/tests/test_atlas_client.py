@@ -10,14 +10,15 @@ switch, `JUST_DNA_NETWORK_TESTS=1` (`@network-tests-optin`), and they are the on
 Google's service.
 
 The bindings are a build product: `generated/` is git-ignored, so this module generates them on
-first run if they are absent, exactly as a developer would. That needs `grpcio-tools`, which is in
-the `[dev]` group.
+first run if they are absent, exactly as a developer would. That needs `grpcio-tools` and
+`mypy-protobuf`, both in the workspace development environment.
 """
 
 import ast
 import json
 import math
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -206,6 +207,34 @@ def test_regeneration_types_the_messages_and_service(tmp_path: Path) -> None:
     assert {path.stem for path in bindings.glob("*_pb2*.pyi")} == {
         path.stem for path in bindings.glob("*_pb2*.py")
     }
+    # The release check rejects duplicate wheel members, even for protos without services.
+    by_content = {path.read_bytes(): path.stem for path in bindings.glob("*_pb2_grpc.pyi")}
+    assert set(by_content.values()) == {path.stem for path in bindings.glob("*_pb2_grpc.py")}
+
+
+def test_regeneration_types_a_nested_rpc_response(tmp_path: Path) -> None:
+    """A re-pin can nest a response without changing the RPC or the fields it returns."""
+    sources = shutil.copytree(atlas_protos.PROTO_DIR, tmp_path / "sources")
+    service = sources / "atlas_service.proto"
+    response = "ListVariantScoresMetadataResponse"
+    text = service.read_text().replace(f"returns ({response})", f"returns (MetadataPage.{response})")
+    declaration = f"message {response} {{"
+    service.write_text(text.replace(declaration, f"message MetadataPage {{\n{declaration}") + "}\n")
+
+    out = atlas_protos.generate(tmp_path / "generated", include_root=tmp_path, proto_dir=sources)
+    probe = tmp_path / "nested_response.py"
+    probe.write_text(
+        "from typing import assert_type\n"
+        f"from generated.{atlas_protos.STAGE_PREFIX} import atlas_service_pb2 as pb\n"
+        f"from generated.{atlas_protos.STAGE_PREFIX} import atlas_service_pb2_grpc as rpc\n"
+        "def check(stub: rpc.AtlasServiceStub) -> None:\n"
+        "    page = stub.ListVariantScoresMetadata(pb.ListVariantScoresMetadataRequest())\n"
+        f"    assert_type(page, pb.MetadataPage.{response})\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-m", "mypy", str(out), str(probe)], capture_output=True, text=True
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_mypy_rejects_atlas_schema_drift(tmp_path: Path) -> None:

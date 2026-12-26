@@ -3854,44 +3854,15 @@ this item's own steps at the cut (its **Sized** line), so it stays open until th
 
 **Residuals** none.
 
-## RM725 — the ClinPGx direct genotype check leaves a documented single multi-base allele unmatched, since RM712 refuses to split an unseparated call longer than two bases
 
-**Severity** low · **Status** open — **a patch, decided: the patch after 0.14.2** (placed by the pm, 2026-12-25) (RM712's residual, found by its Codex build and checked by the lead, 2026-12-25, on build/0142-rm712 off `main`) · **Owner** enricher (`clinpgx._normalize_genotype`, `enrich_clinpgx`) · *related* RM712, RM703, `@clinpgx-per-genotype`, `@anything-keyed-is-normalized`
 
-**What happens.** RM712 stopped comparing sorted characters: ClinPGx's unseparated genotype is split into two
-single bases only when it is at most two nucleotides long, and a longer unseparated call is left unread, since
-nothing in the pass can tell `CTT` (one allele) from `C`+`TT`. Three MT-RNR1 records in the provisioned ClinPGx
-snapshot (`rs1556422499` among them) spell `CCCCCCC` as one haploid allele, and their annotation text says so. Before
-RM712 they matched an authored `CCCCCCC` by sorted characters (by accident); since RM712 they are unmatched, so the
-direct check withholds where it once agreed.
 
-**What a fix would do.** Read a single unseparated allele as haploid where the contig is haploid (`MT`, or `Y`/`X`
-outside the PARs for a male call the row names), and keep refusing a split anywhere a diploid call is possible. The
-contig comes from the row's resolved locus, which the pass would need to carry.
 
-**Sized, the pm, 2026-12-25.** It does not hold 0.14.2: the check withholds on three records and says nothing false. The
-rule is narrower than proposed: a single unseparated allele is read as haploid on `MT`, and on `Y` outside the PARs;
-never on `X`, since a ClinPGx genotype row does not say whose sex it describes. With no resolved locus the pass keeps
-withholding.
 
-## RM726 — the Atlas service stubs come from a local generator over protoc's descriptors, where `mypy-protobuf`'s `--mypy_grpc_out` would write them
 
-**Severity** low · **Status** open — **a patch, decided: the patch after 0.14.2** (placed by the pm, 2026-12-25) (a residual of RM644, filed by the lead 2026-12-25) · **Owner** enricher (`atlas_protos.generate`, `enricher/hatch_build.py`) · *related* RM644, RM544
 
-**What happens.** RM644 types the generated Atlas bindings. The messages come from protoc's own `--pyi_out`. The
-service stubs (`*_pb2_grpc.pyi`) are written by `atlas_protos._type_bindings`, about thirty lines that read the
-service descriptors from the same protoc run and bind each `grpc-stubs` callable to its request and response types.
-The same function also rewrites protoc's bare `_Mapping]` to `_Mapping[str, object]]` in the message stubs so strict
-mypy accepts them. Both are a small hand-written generator beside a published one: `mypy-protobuf` ships
-`protoc-gen-mypy_grpc`. The Codex build had no network and could not install it. The generator covers only what the
-pinned protos use (unary RPCs, top-level messages); a nested message type in an RPC would raise `KeyError` at build.
 
-**The fix.** Add `mypy-protobuf` where the bindings are generated (the dev group, and `[build-system] requires` if
-the wheel build keeps writing the stubs), call `--mypy_grpc_out` (and `--mypy_out` if its message stubs remove the
-`_Mapping` rewrite), delete `_type_bindings`. Keep `test_mypy_rejects_atlas_schema_drift` and
-`test_regeneration_types_the_messages_and_service` green; strict mypy over the generated files stays on.
 
-**Sized, the pm, 2026-12-25.** The published generator replaces ours, beside RM725. It holds nothing.
 
 ## RM727 — `alphagenome check` says `no_client` for every unrefined variant while its record names the real skip
 
@@ -3958,6 +3929,68 @@ unchanged. No error code or manifest field was added.
 
 **Residuals** none. The build's one, the compiler and enricher versions in `INTEGRATION_0_15.md`'s introduction
 (0.14.0 where the package files say 0.14.2), the lead corrected at the landing (2026-12-26).
+
+## RM729 — RM678's roster lists `draft_rows.csv` with an author's notes, though the enricher writes and reads it
+
+**Severity** low · **Status** open — **a patch proposed**, for the pm to size (S281, just-dna-registry's correspondence for its lead, 2026-12-26, reproduced on `main` `e6780d98`) · **Owner** compiler (`validate._uncarried_files_info`) · *related* RM678, RM560, `@warning-text-is-api`, `@sidecar-name-and-place`
+
+**What happens.** A spec carrying `draft_rows.csv` (`layout.DRAFT_ROWS_CSV`, the drafter's local record since RM560)
+prints `info: Files not carried into the artifact and not uploaded (1): draft_rows.csv` on every `validate` and
+`compile`. The line is true by contract (SCHEMAS.md "Local draft provenance": the compiler does not read it, publishing
+leaves it behind). But the roster's job is to name what *no tier of ours* has a meaning for, an author's notes, so the
+author can spot a file they meant to publish. `draft_rows.csv` is a file of ours: machine-written, read back by the
+drafter, never to be edited. Listed beside notes it reads as ignored. The registry stores it with a version, and its
+pages show the line as though the file were dropped by mistake.
+
+**Candidates.**
+1. **Name it on its own line** (recommended): the files `layout` names that stay local by contract (today
+   `DRAFT_ROWS_CSV` only, in either place `sidecar_candidates` gives) leave RM678's roster and are named in a second
+   info line, `Kept beside the spec, never carried (the enricher's draft record): draft_rows.csv`. RM678's line keeps its
+   prefix and its meaning, so a host matching it sees no change for any other file. The set is derived from one
+   `layout` constant listing the local-only sidecars, never a name restated in `validate`.
+2. **Add it to `_KNOWN_SPEC_FILES`**: rejected. Then nothing says the file stays behind. That is the silence RM678
+   ended, and the set also drives `_check_misspelled_tables`, which is about authored tables.
+3. **Leave the code, document the line**: the words are already literally right. Rejected as the whole answer: the
+   reporter already had to write a note of its own beside the line.
+
+**Charter.** An info line, not a warning and no code: no closed member, no manifest field, no digest moves (P3, P8 not
+reached). Candidate 1's new line is new text a host might match, so its phrase is pinned by a test, and COMPILER.md's
+catalogue gets the line beside RM678's.
+
+## RM730 — an authored `<DEL:n>` with its rsID reads `authored_event=undecided` against the table's full spelling, so strict refuses it
+
+**Severity** medium · **Status** open — **a patch proposed**, for the pm to size (S282, just-dna-registry's correspondence for its lead, 2026-12-26, seen on 0.15 `af3efd31`; the judge is the same on `main` `e6780d98`, so 0.14.x has it) · **Owner** enricher (`events.names_event`, `events.alleles_of`) · *related* RM375, RM267, RM364, `@symbolic-alleles`, `@a-recorded-judgement-is-a-fact`
+
+**What happens.** Our own fixture row (`compiler/tests/test_symbolic_alleles.py`, `test_sv_extents.py`)
+`rs1667266283,2,47475521,G,<DEL:926>` is enriched offline with the Ensembl lane and the GRCh38 FASTA bound. Ensembl
+spells the event as the 927-base REF against `G` at the same start, and `compile_module(strict=True)` refuses with
+`rsid_coordinate_disagrees` / `authored_event=undecided`. Every registry publish is strict, so such a module publishes
+only without its rsID.
+
+**Why.** `events.authored_event` sees the same start with a different `ref` (`G` against 927 bases), so it judges.
+`names_event` builds a whole authored allele through `alleles_of`, which drops a symbolic ALT. It falls back to
+`_anchors_name` with `ref="G"`, compares that to each spelling's padded REF, and returns `None` for a start inside the
+footprint. A probe on `main` (`authored_event` called directly, a reference with no repeat round the event, so it
+cannot slide) answers `('undecided', '2:47475521:G')`, with and without a read window. The length that settles it
+is in the token, `<DEL:926>`, and nothing reads it.
+
+**Candidates.**
+1. **Read `<DEL:n>` as a deletion of `n` bases anchored at the authored `start`/`ref`** in `names_event` (recommended).
+   Against a resolved pure deletion it is the **same event** when some spelling of it (the event's own spelling with no
+   reference, every `indel_spellings` spelling with one) starts at the authored `start`, its REF's first base equals the
+   authored one-base `ref`, and `len(REF) - len(ALT) == n`. It is a **different event** when the lengths differ, since
+   sliding never changes a deletion's length. It is **undecided** otherwise: another anchor with no reference read, a
+   lengthless `<DEL>`, or any other symbolic type (`<INS>` names no payload, and `<DUP>`, `<INV>`, `<CNV>` name no
+   deletion). No new member and no field: one verdict moves from `undecided` to `same_event` (or `different_event`) on
+   rows the enricher could not judge before.
+2. **Let the compiler accept it**: refused, because the compiler holds no reference and never judges two spellings
+   itself (`@a-recorded-judgement-is-a-fact`). The verdict stays the enricher's.
+3. **Tell authors to spell the deletion out**: refused as the answer. VCF 4.4 makes `<DEL:n>` the spelling for a long
+   deletion, the format accepts it (`@symbolic-alleles`), and the fixture that shows it is our own.
+
+**Tests.** The fixture row through `enrich` offline with a stand-in reference, then a strict compile that builds. The
+three arms each pinned (same length, a different length, a lengthless `<DEL>`), plus a deletion inside a repeat
+authored at a non-leftmost anchor, with and without a read window.
 
 # Not format scope
 

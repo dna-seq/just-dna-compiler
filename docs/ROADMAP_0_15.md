@@ -30,18 +30,18 @@ Indexed in [RM_TOC.md](RM_TOC.md), which is the complete list and the place to l
 An odd minor: fixes and decided work (RELEASE_CYCLE.md § Tic/tac). The table's **0.15** row lists the items placed in it,
 each with its entry in [ROADMAP.md](ROADMAP.md); the review round's fifteen are sized (the pm, 2026-12-25), and the pm starts the minor.
 
-## Who lands what, and when (the pm's roadmap-check, 2026-12-25)
+## Who lands what, and when (the pm's roadmap-check, 2026-12-26)
 
-Dates are estimates, never commitments. The lead gave its own on 2026-12-25; the pm brings this table up to date daily.
+Dates are estimates, never commitments. The lead gave its own on 2026-12-25; the pm brings this table up to date daily. Read on 2026-12-26: every open item has an owner, and a date or a named condition.
 
 | What | Lands by | Who | Waits on |
 |---|---|---|---|
-| 0.14.2 on PyPI: RM681, RM712, RM720, RM643, RM644 | 2026-12-27 | lead | nothing |
+| 0.14.2 on PyPI: RM681, RM712, RM720, RM643, RM644 | done 2026-12-25 | lead | |
 | 0.15's last planned item merged, and the consumers' preview sent (11806eca) | done 2026-12-25 | lead, correspondence | |
-| 0.15 published | after the row above, its full suite and its review | lead | just-module-creator and just-dna-lite moving to 0.14 (D24); just-dna-registry has |
+| 0.15 published | after the row above, its full suite and its review | lead | just-module-creator closing its six open points on 0.14 (it released on 0.14.1), and just-dna-lite's 0.14 reaching its `main` (D24); just-dna-registry is through |
 | 0.16: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 | after 0.15 is published | lead builds, pm scopes | 0.15 |
 | RM727, RM728 (the pm's estimate), then RM723 and RM724's card text (the lead's date) | 2026-12-28 | lead | nothing; RM723 goes last, in case the maintainer opens other CPIC tables |
-| RM725 and RM726, the patch after 0.14.2 | 2026-12-30 | lead | 0.14.2 |
+| RM725 and RM726, with S280's fix (already on `main`), the patch after 0.14.2 | 2026-12-30 | lead | nothing |
 | RM317 to RM319, RM433, RM56, RM65, RM66 | no date | pm | the PacBio samples, reported in hand by the maintainer |
 | the 1.0 items ([ROADMAP_1_0.md](ROADMAP_1_0.md)) | no date | pm | the maintainer calling a major |
 

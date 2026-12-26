@@ -1,15 +1,16 @@
-**Where it stands** (2026-12-21, early). **0.12.1 is on PyPI.** 0.13, the next fix release, holds sixteen items and
-cuts only after just-module-creator and just-dna-lite have integrated 0.12 (the registry has) and their minor-sized bugs
-are built in (D24). 0.14's interview is on the desk; one question waits on you (Next 3).
+**Where it stands** (2026-12-26, just after midnight). **0.14.2 is on PyPI**, five small fixes.
+0.15, the next fix release, has all 36 of its planned items built, and its preview is with the consumers. Four more
+items came in since and go in before it is released.
 
 **Results**
-- ✅ The GWAS Catalog's bulk files match the live API on every field, but only through their experimental parquet. It is
-  the one form that carries the association id, and it runs one release behind. Measured on 2,985 associations from
-  three modules at the same release (`docs/probes/GWAS_CATALOG_BULK.md`).
-- ⚠️ The live GWAS pass could not fetch the longevity module at all: one slow page outlasts its timeout. Filed as RM606, a patch.
+- ✅ 0.14.0 came out on 2026-12-25: a module can now be written for an animal species, not only for humans.
+- ✅ CPIC, the public drug-dosing guidelines, puts its own work in the public domain. We had recorded its parent site's
+  no-sale terms by mistake; 0.15 corrects it ([the terms as read](https://github.com/dna-seq/just-dna-compiler/blob/main/docs/probes/PGX_SOURCE_TERMS.md)).
+- ✅ Four of our published reference datasets were refreshed on 2026-12-25, ClinVar among them.
 
-**Next**
-1. Lead: 0.12.2: RM616 (the injected-client regression 0.12.1 shipped), then RM614.
-2. Lead: 0.13's sixteen items; its cut waits on just-module-creator and just-dna-lite integrating 0.12 (the registry has).
-3. You: desk [#910](https://github.com/fogbank-isles/desk/issues/910), the table shape for Hart 2013's colour tree (default: columns on meta.csv), under the 0.14 interview [#909](https://github.com/fogbank-isles/desk/issues/909).
-4. Pm: size what the consumers report from integrating 0.12. Sized into 0.13 tonight: RM615, RM616's minor half.
+**Next** (dates are estimates)
+1. Lead: 0.15's last four items, RM727, RM728, RM724 and RM723, by 2026-12-28.
+2. just-module-creator and just-dna-lite: finish moving to 0.14; 0.15 is not released before both have (D24). just-module-creator
+   released on 0.14.1 with six points of ours still to work through; just-dna-lite is merging. just-dna-registry is done.
+3. Lead, then pm: 0.15's full test run and its review, whose findings the pm sorts.
+4. You: desk [#1328](https://github.com/fogbank-isles/desk/issues/1328), a short letter to EBI (default: nothing is sent).

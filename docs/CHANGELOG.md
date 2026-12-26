@@ -354,7 +354,45 @@ warning `breed_on_human_module` in both modes; an unknown build with no species 
 manifest carrying that code, and a `studies.csv` stating `breed`.** Upgrade format first. Built on a branch off 0.14,
 placed in 0.15 by D39.
 
-## 2026-12-26 — S280: the GWAS Catalog builder no longer warns under polars 1.x (a patch, for the next one)
+## 2026-12-26 — `v0.14.3`: enricher 0.14.3 (a patch, on `main`)
+
+**Cut on 2026-12-26** on `cut/0.14.3` off `main`, merged at `d7e6b036`, **published** to PyPI on 2026-12-26 (the
+lead, under D3), tag `v0.14.3`; the two files' SHA-256 match PyPI's. The enricher alone, for three items since 0.14.2. RM725 lets
+`clinpgx check` match a single multi-base allele on `MT` and on `Y` outside the PARs; RM726 generates the Atlas type
+stubs with `mypy-protobuf`; S280 silences a polars warning in the GWAS Catalog builder.
+
+- **Versions and floors (one number per cut):** format 0.14.2, compiler 0.14.2, enricher 0.14.3; floors compiler `just-dna-format>=0.14.2`, enricher `just-dna-format>=0.14.2`, enricher `just-dna-compiler>=0.14.2`, enricher `just-dna-compiler[compat]>=0.14.2`. No runtime third-party floor moved; the enricher's build requirements gain `mypy-protobuf>=5.1.0` (RM726), which only a build from the sdist reads. PyPI's latest at the cut is 0.14.2 for all three.
+- **Old-reader breaks:** none. No closed vocabulary gained a member, and no public name was added or retyped.
+- **The release record** (`RELEASE_RECORDS["0.14.3"]`): none is written. The compiler did not move, so nothing
+  compiles differently, and format and compiler stay at 0.14.2.
+- **The derivation record** (`DERIVATION_RECORDS["0.14.3"]`): examined, and empty. `needs_rederive("0.14.2",
+  "0.14.3", table)` is `False` for every table: RM725 changes only what `clinpgx check` records in `verification.json`,
+  RM726 how the type stubs are built, and S280 a warning.
+- **Known issues:** INTEGRATION_0_14 § 4 stands; RM725 closes the allele 0.14.2 named as left unmatched.
+- **Residuals:** none. RM725's and RM726's entries each close with none.
+- **Gates at the cut:** the full suite on the cut branch at 1ea89961 (14671 passed, 175 skipped; the two tests
+  reading this then-unfilled line red: one deselected as known, the other failing in the run, both green on the
+  commit that fills it); ruff, ruff format, the key type gate, mypy (230 files) and the strict docs build green, run
+  by hand after the suite's red; the 32 cache-lane gates and CI (`ci.yml`) green at `d7e6b036`; the runtime
+  requirements equal 0.14.2's. The enricher wheel and sdist carry the same file list
+  as 0.14.2; the generated `_pb2.py` modules are byte-identical and only their `.pyi` stubs changed (RM726).
+
+## 2026-12-26 — RM725: ClinPGx matches single multi-base alleles at haploid loci (a patch, for 0.14.3)
+
+`clinpgx check` now reads an unseparated nucleotide call as one allele on `MT` and at a `Y`
+position known to lie outside both pseudoautosomal regions. That includes `CCCCCCC` at
+MT-RNR1 `rs1556422499`, which 0.14.2 left unmatched. Elsewhere, including `X` and rows
+without a resolved locus, the check still reads `CT` as `C/T` and leaves longer calls unsplit
+and unmatched. Rerun the check to refresh the comparison. No authored table changes.
+
+## 2026-12-26 — RM726: Atlas stub generation handles nested RPC messages (a patch, for 0.14.3)
+
+`atlas generate` and the enricher wheel build use `mypy-protobuf` for both message and service
+stubs. A nested RPC response used to stop the local generator with a `KeyError`. Strict mypy
+now checks the generated types directly, without a rewrite of the message annotations. The
+`[atlas]` runtime dependencies and the requests on the wire are unchanged.
+
+## 2026-12-26 — S280: the GWAS Catalog builder no longer warns under polars 1.x (a patch, for 0.14.3)
 
 `gwas_catalog_build._ancestry` passes `empty_as_null=True` to its `explode`, as `_associations` already did, so a
 build on polars 1.x no longer prints polars' `empty_as_null` DeprecationWarning (just-module-creator's report, S280).
