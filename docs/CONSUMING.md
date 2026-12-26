@@ -688,7 +688,9 @@ for gene, record in manifest["compilation"]["diplotype_ambiguities"].items():
         for other in others:
             theirs = calls(*other)
             shared = base.keys() & theirs.keys()
-            differs = any(base[c] != theirs[c] for c in shared)
+            # In a phase or identical group a context one pair states and the other omits is unknown, so withhold.
+            one_sided = group["kind"] != "open" and base.keys() != theirs.keys()
+            differs = one_sided or any(base[c] != theirs[c] for c in shared)
             print(gene, group["kind"], "/".join(first), "vs", "/".join(other), "withhold" if differs else "same call")
 ```
 
@@ -704,7 +706,9 @@ cyp2c19 open *2/*35 vs *2/*38 withhold
 `*1/*2`, `*11/*2` and `*2/*38` are all Intermediate Metabolizers and differ only in the pair named in
 `conclusion`; `*2/*35` is a Poor Metabolizer, and that is the real ambiguity. An `open` group compares each later
 pair with its first only, since the later pairs are not said to fit one another. In a `phase` or `identical` group
-every pair shares the genotype, so comparing each with the first covers the group. The HFE group above differs in
+every pair shares the genotype, so comparing each with the first covers the group; there a context one pair
+states and the other leaves out counts as a difference, since the silent pair's call there is unknown (as the
+compiler judges it since 0.15). The HFE group above differs in
 `phenotype` itself (compound heterozygous against cis), so it is withheld on any reading. Which pairs a sample's
 calls fit is the matcher's own work, under the [diplotype rules](#choosing-between-diplotypes) above. SCHEMAS.md
 describes the field (`Compilation.diplotype_ambiguities`) and COMPILER.md how it is computed.
