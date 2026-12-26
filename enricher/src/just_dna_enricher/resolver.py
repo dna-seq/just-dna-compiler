@@ -451,7 +451,8 @@ def lookup_loci(
     explicitly rather than through the environment (0.9, RM431; the registry's proxy, S154): beside
     `reference`, as `reference` is the Ensembl core's. Given, it is the only place looked in, never the
     environment; `None` keeps the lane's ladder (`$JUST_DNA_ENSEMBL_RSID_INDEX_CACHE`, else
-    `<base>/ensembl_rsid_index`, no `.env` loaded). Either way an index is read only when it pins
+    `<base>/ensembl_rsid_index`, read through the nearest `.env` without exporting it, RM710). Either
+    way an index is read only when it pins
     `reference`, and the answer is the scan's.
     """
     return lookup_loci_with_candidates(reference, rsids, positions, non_nucleotide, rsid_index=rsid_index)
