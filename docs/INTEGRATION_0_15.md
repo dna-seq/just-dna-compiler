@@ -82,7 +82,7 @@ digests (`compiler/tests/test_sv_extents.py`).
 
 | Table | Compiled file | Consumer action |
 | --- | --- | --- |
-| `sv_extents.csv` (`sv_extents.SvExtentRow`) | `sv_extents.parquet` | Include the file in storage and integrity checks when present. Join it to a variant by `variant_key` and the allele. When you match a sample's structural call to the row's allele, call `sv_call_verdict` instead of writing your own rule. |
+| `sv_extents.csv` (`sv_extents.SvExtentRow`) | `sv_extents.parquet` | Include the file in storage and integrity checks when present. Join it to a variant by non-null `variant_key` and `keys.key_allele("allele", …)` on both sides (C3). When you match a sample's structural call to the row's allele, call `sv_call_verdict` instead of writing your own rule. |
 
 The table is keyed `(rsid, chrom, start, allele)`. It states how exactly a paper placed a `variants.csv` row's symbolic
 allele: a `start_min`–`start_max` range, a `length_min`–`length_max` range, and `contained_counts`. The parquet keeps
@@ -123,6 +123,8 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 
 | Call | Behaviour |
 | --- | --- |
+| `content_signature(spec_dir)`, `just-dna-compiler signature` (RM693, B1-b) | If `load_spec` rejects `module_spec.yaml`, including non-UTF-8 or malformed YAML, the function raises its `SpecError` (a `ValueError`). On any `ValueError` the command prints the diagnosis to stderr and exits 1 without a digest. |
+| `sv_extents.sv_call_verdict` (RM688, C2) | A supplied extent for another allele, start or contig raises `ValueError` before the sample call is compared. Only stated coordinates can disagree. Contigs are compared under `fold_chrom`. |
 | `validate`, `compile` on a module stating `breed` (RM687) | A module that is human by its `species`, or by its `genome_build` when it states no species, warns `breed_on_human_module` in both modes. An unknown build with no species withholds the warning. |
 | `validate`, `compile` on a module with `sv_extents.csv` (RM688) | They refuse two extent rows describing one variant row's allele, one named by rsID and one by position (`duplicate_row_key`), and a row matched by rsID (not stating both `chrom` and `start`) whose start range holds no start of its variant row (`sv_extent_start_outside_range`), or whose lone `start` (stated without `chrom`) is no start of that variant (`sv_extent_start_contradicts_variant`), or whose lone `chrom` (stated without `start`) is no chromosome of it (`sv_extent_chrom_contradicts_variant`). They warn `sv_extent_describes_nothing` for an extent no variant row carries. |
 | `validate`, `compile` on an `overrides.csv` row naming a table outside the overlay (RM675) | The refusal names why that table is excluded (`overrides.NON_OVERRIDABLE_TABLE_REASONS`), and for `clin_sig_authority_calls.csv` points to `clin_sig_concordance.csv`. The set of valid overrides does not move. |

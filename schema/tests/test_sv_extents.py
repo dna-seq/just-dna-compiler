@@ -340,6 +340,29 @@ def test_an_unusable_row_allele_or_a_foreign_extent_row_is_an_error_not_a_no() -
         StructuralCall("DEL", _START, _LENGTH, cipos=(10, -10))
 
 
+@pytest.mark.parametrize(
+    "extent, field",
+    [
+        (_extent(start=_START + 1, contained_counts=True), "start"),
+        (_extent(chrom="7", contained_counts=True), "chrom"),
+        (_extent(rsid="rs1667266283", chrom=None, start=0, contained_counts=True), "start"),
+        (_extent(rsid="rs1667266283", chrom="7", start=None, contained_counts=True), "chrom"),
+    ],
+)
+def test_an_extent_at_another_position_is_an_error(extent: SvExtentRow, field: str) -> None:
+    with pytest.raises(ValueError, match=f"the extent row describes {field}"):
+        sv_call_verdict(_START, _ALLELE, _deletion(_START, _LENGTH), extent, chrom="2")
+
+
+@pytest.mark.parametrize("chrom, extent_chrom", [("chr2", "2"), (None, "2"), ("2", None), (None, None)])
+def test_folded_or_unstated_coordinates_do_not_disagree(chrom: str | None, extent_chrom: str | None) -> None:
+    extent = _extent(
+        rsid="rs1667266283", chrom=extent_chrom, start=None, allele=_ALLELE.lower(), contained_counts=True
+    )
+    covering = _deletion(_START, 3 * _LENGTH)
+    assert sv_call_verdict(_START, _ALLELE, covering, extent, chrom=chrom).matches is True
+
+
 # ── the row model's refusals ─────────────────────────────────────────────────────────────────────
 
 
