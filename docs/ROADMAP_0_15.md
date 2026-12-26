@@ -76,8 +76,12 @@ reads as human in the enricher, and only the compiler's "unknown genome_build" w
 **One short second round.** GWAS A adds two public members, so one reviewer reads the merged fixes only
 (`4cb0af04..` the candidate), beside the full suite. It is the last.
 
-**Unproven, the pm's trial:** whether a harmonised indel line always states REF as the other allele (RM695's premise), measured on
-real files before the cut.
+**RM695's premise, measured** (the pm, 2026-12-26): a harmonised indel line states REF as the other allele. Fourteen studies drawn at
+random from the GWAS Catalog's host, the first 1.5 MB of each file; eight carry indels (seven in the current layout, one
+legacy). Of 320 indels sampled from those eight, dbSNP's own REF settles 215, and all 215 agree; none has the effect allele as REF.
+The rest settle nothing: 64 sites where dbSNP holds changes in both directions, 39 with no usable record, 2 whose size dbSNP
+does not list. The other allele matched GRCh38 at all 320. Both harmonisation codes met (10 and 11) are in the sample. It covers
+the start of each file only, so one contig per study. RM695 ships as built; its candidate 2 (withhold) is not needed.
 
 **The consumers' preview: 0.15 runs one** (the pm, 2026-12-25, D25: a fix minor runs a preview when it makes a consumer move
 something). It does in three places: a human-only pass refuses an animal module that states no species, where 0.14 warned
