@@ -414,12 +414,23 @@ The usual assembly checks still apply.
 
 Since 0.15 (RM706), if `species` is omitted or null and the spec's `genome_build` names a
 known non-human assembly in `just_dna_format.spelling.ASSEMBLIES`, a human-only pass
-raises `pass_species.SpeciesMismatch` before it reads tables or consults a source.
+raises `pass_species.SpeciesMismatch` before it processes inputs or consults a source.
 In 0.14 it warned and could still write human facts. The refusal names the pass, source,
 file, assembly and taxon, and gives the line to add. For example, for `ROS_Cfam_1.0`
 it asks for `species: 9615` (Canis lupus familiaris). The gate leaves the spec untouched.
 A missing, unknown or human build does not trigger this refusal. A build override
 neither supplies a species nor replaces the spec's build for this check.
+
+On either species refusal, the gate looks for the refusing pass's earlier output at
+the spec root or under `derived/`. It names each populated file and counts its rows.
+For a shared CSV such as `gene_metrics.csv`, the count covers the whole file. For
+`verification.json`, it covers only records for checks the pass can write. An absent,
+empty, unreadable or ambiguously located file adds nothing to the refusal.
+
+Delete sidecars left by human runs before compiling an animal module. Save manual and
+animal placements first. Deleting `verification.json` also removes other passes' checks
+and any closure. The refusal changes no files. Check the outputs of passes you have
+not rerun too, as described in [the upgrade note](INTEGRATION_0_15.md#3-known-issues).
 
 Since 0.15 (RM728), a Python caller can read `SpeciesMismatch.cause` to decide how to
 handle a refusal. The gate supplies one of the two members of
