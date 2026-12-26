@@ -588,7 +588,8 @@ def content_signature(spec_dir: Path) -> str:
     `just_dna_format.integrity.content_signature`. The data is read **as authored** (no Ensembl
     resolution, no parquet build), so this is cheap and reference-independent — a client can compute
     it without recompiling and dedup against a registry, surviving both metadata-strip and a recompile
-    against a different reference. Raises `ValueError` if a present data CSV fails validation.
+    against a different reference. Raises `ValueError` if `module_spec.yaml` cannot be loaded or a
+    present data CSV fails validation.
 
     "As authored" means the *rows*, not the *spelling*: `module_spec.yaml`'s `defaults:` block is
     folded into each variant row first (`_resolve_spec_defaults`, RM37), because a value written once
@@ -606,6 +607,6 @@ def _signature_for_config(spec_dir: Path, *, config: ModuleSpecConfig | None) ->
     The defaults, the build and the stated species all come from that one config (RM664, RM652).
     """
     if config is None:
-        config, _, _ = _load_yaml(spec_dir / "module_spec.yaml")
+        config = load_spec(spec_dir / "module_spec.yaml")
     tables, build = _tables_for_config(spec_dir, config=config)
-    return _content_signature(tables, build, species=config.species if config is not None else None)
+    return _content_signature(tables, build, species=config.species)

@@ -236,9 +236,16 @@ print(sv_call_verdict(47475521, "<DEL:926>", call, chrom="2"))
 ```
 
 Pass the call's POS, not its first deleted base, and its length as `FORMAT/LEN` (the sample's own extent),
-else `abs(INFO/SVLEN)`, else `END - POS`. When the module carries `sv_extents.parquet`, read the row for that allele and pass it as
-`extent` (`SvExtentRow.model_validate` over its authored columns); its `variant_key`, `variant_chrom` and
-`variant_start` say which `weights.parquet` row it describes. Several calls in one region go through
+else `abs(INFO/SVLEN)`, else `END - POS`.
+
+When the module carries `sv_extents.parquet`, select the row with the same non-null `variant_key` as the
+`weights.parquet` row and the same allele. Compare `keys.key_allele("allele", row["allele"])` with
+`keys.key_allele("allele", allele)` for the single ALT you are asking about (`from just_dna_format import keys`).
+The parquet keeps the author's spelling, so `<del:926>` can describe `<DEL:926>`. The row's
+`variant_chrom` and `variant_start` give the described position when known. Pass the matching row's
+authored columns through `SvExtentRow.model_validate` and supply the result as `extent`.
+
+Several calls in one region go through
 `sv_any_call_matches`, which never turns an unknown into a no. An unknown (`None`) is withheld like every other
 unknown in the schema: no length, a `CNV` or breakend call, an overlap between 0.5 and 0.7 (a larger call
 the row counts is a match there), a larger call the row does not rule on, or a call that meets a part no stated

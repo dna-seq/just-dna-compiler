@@ -47,8 +47,10 @@ looks the name up, not the package.
   strict would refuse without building anything — note it cannot see the unresolved-position gate,
   which lives in `compile_module` and needs a resolution table.
 - **`content_signature(spec_dir) -> str`** — the stable, name-/Ensembl-independent content identity over
-  the raw authored data CSVs (no compile, no resolution); raises `ValueError` if a present data CSV is
-  invalid. The hash folds case on marked allele fields and drug names. Since 0.13 it also uses the
+  the raw authored data CSVs (no compile, no resolution). It raises `ValueError` if a present data CSV is
+  invalid or `load_spec` rejects `module_spec.yaml` (including missing, non-UTF-8 or malformed YAML).
+  Without that file the reader cannot know the defaults, build or species.
+  The hash folds case on marked allele fields and drug names. Since 0.13 it also uses the
   bare lower-case DOI and sorted, comma-joined `PREFIX:accession` tokens for ontology CURIEs (RM545).
   For example, `efo_0004340` and `EFO:0004340` hash alike. The rows returned by `spec_tables` keep
   those spellings. Gene case still matters. See [SCHEMAS.md § identity & integrity](SCHEMAS.md#identity--integrity).
@@ -1016,7 +1018,7 @@ and still publishes `manifest.sources`. Both of those are renames only a major m
     applying resolution and uses the build and variant defaults from step 2. A registry key such as
     `namespace` therefore leaves the signature unchanged across reverse and recompile. When using
     standalone `content_signature(spec_dir)`, supply the stripped spec. That reader takes no
-    authority keys and falls back to format defaults if the YAML fails validation.
+    authority keys and raises the loader's `SpecError` if the YAML fails validation.
 
 ### The VRS verify pass (0.5)
 
@@ -3321,7 +3323,7 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `validate <spec>` | `compiler.validate_spec` | `--strip-identity` / `--authority-key`, `--strict/--best-effort`, `--resolve/--no-resolve` and `--ba1-threshold` (RM367: pass the switches the compile will get). Read-only — it never stamps a closure. `test_check_paths.py` asserts the command forwards every `validate_spec` parameter |
 | `close <spec>` | `compiler.close_module` | `--by`, `--private-key`. Writes the RM73 closure into `verification.json`, bound to the authored bytes. Refuses an invalid spec; a warning does not refuse |
 | `compile <spec> <out>` | `compiler.compile_module` | `--strict/--no-strict`, `--resolve/--no-resolve`, `--compression`, `--compiled-by`, `--ensembl-reference`, `--ba1-threshold` (RM278), and the **deprecated** `--ensembl-cache` (routes to the enricher; removed at 1.0). Prints `digest`, `content_signature`, `resolution_mode`/`fully_resolved`/`resolution_signature`; `fully_resolved: True (over N variant row(s), every position authored, so nothing needed resolving)` when no resolution table and no `--ensembl-cache` filled a position (RM684), the bare `(over N variant row(s))` otherwise |
-| `signature <spec>` | `compiler.content_signature` | no compile, no reference |
+| `signature <spec>` | `compiler.content_signature` | No compile, no reference. On `ValueError` the command writes the diagnosis to stderr, leaves stdout empty and exits 1. |
 
 | `reverse <parquet_dir> <out>` | `compiler.reverse_module` | `--resolution/--no-resolution` (default on) + display overrides |
 | `verify <module_dir>` | **`format.integrity.verify_manifest`** | `--public-key`, `--check-inputs/-logs/-provenance/-logo/-readme/-derived` |

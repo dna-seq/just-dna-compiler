@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-26 — 0.15 review round 1, B1-b, C2, C3: signatures refuse unreadable specs and structural extents match the variant (a minor, for 0.15)
+
+`content_signature` now raises the loader's error when `module_spec.yaml` cannot be loaded.
+`just-dna-compiler signature` prints the diagnosis to stderr and exits 1 without a digest.
+
+`sv_call_verdict` refuses an extent whose stated start or contig disagrees with the variant row.
+`chr2` and `2` agree. The consumer guide now selects an extent by `variant_key` and the case-folded
+allele, so an authored `<del:926>` still matches `<DEL:926>`.
+
 ## 2026-12-26 — 0.15 review round 1, B1-a: a missing context again flags an ambiguous diplotype (a minor, for 0.15)
 
 When one pair covers a trait, drug or clinical context that another pair omits, the second

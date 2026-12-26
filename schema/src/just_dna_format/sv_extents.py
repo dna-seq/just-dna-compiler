@@ -372,13 +372,18 @@ def sv_call_verdict(
     if the widened call misses too, and is otherwise unknown (`widened_only`), since "could be there" is
     not "is there" (PROPOSAL_0_14_PT2 § 9, the 2026-12-25 addendum). One stated range therefore widens
     only its own part, or stating a start range would loosen the length, and a second one does not loosen
-    the cover. A `ValueError` means the inputs
-    are not a usable row (an allele with no length, an extent row for another allele), never that the
-    call does not match.
+    the cover. A `ValueError` means the inputs are not a usable row, never that the call does not match.
+    The allele must carry a length and the extent must describe that allele at the row's position.
+    Compare starts and contigs only when both sides state them, folding contigs with `fold_chrom`.
     """
     row_type, row_length = _usable_allele(allele)
-    if extent is not None and key_allele("allele", extent.allele) != key_allele("allele", allele):
-        raise ValueError(f"the extent row describes {extent.allele}, not {allele}")
+    if extent is not None:
+        if key_allele("allele", extent.allele) != key_allele("allele", allele):
+            raise ValueError(f"the extent row describes {extent.allele}, not {allele}")
+        if extent.start is not None and extent.start != start:
+            raise ValueError(f"the extent row describes start {extent.start}, not {start}")
+        if extent.chrom is not None and chrom is not None and fold_chrom(extent.chrom) != fold_chrom(chrom):
+            raise ValueError(f"the extent row describes chrom {extent.chrom}, not {chrom}")
     if chrom is not None and call.chrom is not None and fold_chrom(chrom) != fold_chrom(call.chrom):
         return SvCallVerdict(False, "other_contig")
     call_type = _call_type(call.sv_type)
