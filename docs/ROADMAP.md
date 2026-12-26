@@ -3543,6 +3543,16 @@ prove another event, and `strict` refuses either way. A corrected derivation: th
 three cases each pinned (same length; a different length and a lengthless `<DEL>`, both `undecided`), plus a deletion inside a repeat
 authored at a non-leftmost anchor, with and without a read window.
 
+**Built (2026-12-26, on the `main` branch).** `events.names_event` now recognises a pure deletion
+of the stated length at the authored position and one-base anchor, including a repeat spelling
+confirmed by the reference. The table's own spelling suffices without a read. The MSH2 fixture
+now compiles strictly with its rsID and round-trips with its token intact. A different or missing
+length at that anchor stays `undecided`. No compiler rule or stored field changed.
+
+**Residuals** to file: (1) Prevent a recorded `same_event` from surviving a change to the authored
+deletion length alone. `judged_coordinate` binds only the contig, start and REF.
+(2) Point the RM730 index link at the rendered heading, whose anchor omits `<DEL:n>`.
+
 ## RM731 — a species placement that withholds an rsID says why only in its log sentence; `EnrichmentResult` carries the rsID in `unresolved` alone
 
 **Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm before filing, 2026-12-26, 655327530: an additive result field) (S283, just-dna-registry's correspondence for its lead, 2026-12-26, read at `origin/0.15` `4f2995ab`) · **Owner** enricher (`enrich.species_placement`, `EnrichmentResult`) · *related* RM700, RM683, `@unreachable-not-absent`, `@dont-discard-computed`, `@ref-mismatch-causes`

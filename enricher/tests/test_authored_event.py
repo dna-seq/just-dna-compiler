@@ -38,7 +38,7 @@ from just_dna_enricher.events import (
 )
 from just_dna_enricher.placement import compare_placements
 from just_dna_enricher.resolver import check_rsid_coordinates, coordinate_verdict
-from just_dna_enricher.sequences import SequenceProxy, indel_spellings
+from just_dna_enricher.sequences import ResolvedLocus, SequenceProxy, indel_spellings
 from just_dna_enricher.vrs import VrsMinter
 from just_dna_format.layout import VERIFICATION_JSON
 from just_dna_format.resolution import ResolutionRow
@@ -352,6 +352,104 @@ def _enrich(spec: Path, root: Path, monkeypatch: pytest.MonkeyPatch, *, recorded
 
 def _resolution(spec: Path) -> list[dict[str, str]]:
     return list(csv.DictReader(io.StringIO((spec / "resolution.csv").read_text(encoding="utf-8"))))
+
+
+# RM730: the MSH2 row from compiler/tests/test_symbolic_alleles.py. Only its length and anchor
+# matter here. Stand in for the deleted bases with C and the flanks with T so it cannot slide.
+_MSH2 = ("rs1667266283", "2", 47475521, "G", "<DEL:926>")
+_MSH2_REF = _MSH2[3] + "C" * 926
+
+
+class _DeletionReference(SequenceProxy):
+    def subsequence(self, accession: str, start: int, end: int) -> str | None:
+        if accession != refget_accession(_MSH2[1]):
+            return None
+        anchor = _MSH2[2] - 1
+        return "".join(
+            _MSH2_REF[i] if 0 <= i < len(_MSH2_REF) else "T" for i in range(start - anchor, end - anchor)
+        )
+
+
+def test_symbolic_deletion_with_rsid_compiles_strictly_and_round_trips(tmp_path: Path) -> None:
+    rsid, chrom, start, ref, alt = _MSH2
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    (spec / "module_spec.yaml").write_text(_YAML + "genome_build: GRCh38\nspecies: 9606\n", encoding="utf-8")
+    (spec / "variants.csv").write_text(
+        "rsid,chrom,start,ref,alts,genotype,state,conclusion,gene,effect_allele\n"
+        f"{rsid},{chrom},{start},{ref},{alt},{alt}/{ref},risk,a 926 bp MSH2 deletion,MSH2,{alt}\n",
+        encoding="utf-8",
+    )
+    (spec / "studies.csv").write_text(f"rsid,pmid\n{rsid},16199547\n", encoding="utf-8")
+    snapshot = tmp_path / "ensembl"
+    (snapshot / "data").mkdir(parents=True)
+    pl.DataFrame([{"id": rsid, "chrom": chrom, "start": start, "ref": _MSH2_REF, "alt": ref}]).write_parquet(
+        snapshot / "data" / "variants.parquet"
+    )
+    enrich(spec, offline=True, ensembl_cache=snapshot, sequences=_DeletionReference(offline=True))
+    first = compile_module(spec, tmp_path / "a1", strict=True)
+    assert first.success, first.errors
+    (row,) = _resolution(spec)
+    assert (row["rsid"], row["ref"], row["alts"], row["authored_event"], row["judged_coordinate"]) == (
+        rsid,
+        _MSH2_REF,
+        ref,
+        "same_event",
+        f"{chrom}:{start}:{ref}",
+    )
+    restored = tmp_path / "rev"
+    reverse_module(tmp_path / "a1", restored)
+    with (restored / "variants.csv").open(encoding="utf-8") as stream:
+        (variant,) = csv.DictReader(stream)
+    assert (variant["rsid"], variant["ref"], variant["alts"], variant["genotype"]) == (
+        rsid,
+        ref,
+        alt,
+        f"{alt}/{ref}",
+    )
+    second = compile_module(restored, tmp_path / "a2", strict=True)
+    assert second.success, second.errors
+    assert first.manifest.content_signature == second.manifest.content_signature
+    assert first.manifest.artifact.digest == second.manifest.artifact.digest
+
+
+@pytest.mark.parametrize(
+    ("alts", "expected"),
+    [
+        (_MSH2[4], "same_event"),
+        (f"A,{_MSH2[4]}", "same_event"),
+        ("<DEL:ME:926>", "undecided"),
+        ("<DEL:925>", "undecided"),
+        ("<DEL>", "undecided"),
+        ("<DUP:926>", "undecided"),
+    ],
+)
+def test_symbolic_deletion_at_the_resolved_anchor_without_a_reference(alts: str, expected: str) -> None:
+    _, chrom, start, ref, _ = _MSH2
+    locus = ResolvedLocus(chrom=chrom, start=start, ref=_MSH2_REF, alts=ref)
+    assert authored_event((chrom, start, ref, alts), locus, mint=OFFLINE, read_window=None) == (
+        expected,
+        f"{chrom}:{start}:{ref}",
+    )
+
+
+@pytest.mark.parametrize(("anchor", "alt"), [("T", "G"), ("GC", "G"), ("G", "A")])
+def test_symbolic_deletion_needs_one_matching_base_and_a_pure_deletion(anchor: str, alt: str) -> None:
+    _, chrom, start, _, token = _MSH2
+    event = Allele(chrom, start, _MSH2_REF, alt)
+    assert names_event(chrom, start, anchor, token, event, mint=OFFLINE, read_window=None) is None
+
+
+@pytest.mark.parametrize(("reads", "expected"), [(True, "same_event"), (False, "undecided")])
+def test_symbolic_deletion_at_a_later_anchor_in_a_repeat(reads: bool, expected: str) -> None:
+    chrom, start, ref, _ = OLD
+    assert read(chrom, start, start + 2) == "GAA"
+    locus = ResolvedLocus(chrom=chrom, start=start, ref="GA", alts=ref)
+    authored = (chrom, start + 1, "A", "<DEL:1>")
+    assert authored_event(authored, locus, mint=OFFLINE, read_window=read if reads else None) == (
+        expected,
+        f"{chrom}:{start + 1}:A",
+    )
 
 
 def _pair_record(spec: Path) -> dict:
