@@ -39,10 +39,11 @@ Dates are estimates, never commitments. The lead gave its own on 2026-12-25; the
 | 0.14.2 on PyPI: RM681, RM712, RM720, RM643, RM644 | done 2026-12-25 | lead | |
 | 0.15's last planned item merged, and the consumers' preview sent (11806eca) | done 2026-12-25 | lead, correspondence | |
 | 0.15 published | after the row above, its full suite and its review | lead | the review's fixes (next section) and one short second round over them. D24 is met: just-dna-registry, just-dna-lite and just-module-creator have all integrated 0.14 (2026-12-26). The lead publishes it (D3) |
-| 0.16: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 | after 0.15 is published | lead builds, pm scopes | 0.15 |
+| 0.16: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2, RM731, RM732 part 2 | after 0.15 is published | lead builds, pm scopes | 0.15 |
 | RM724, RM727, RM728 | on `0.15`, done 2026-12-26 | lead | |
 | The review's fixes before the cut, then RM723 | 2026-12-28 (the pm's estimate) | lead | nothing; RM723 goes last, in case the maintainer opens other CPIC tables |
-| RM729 and RM730, a patch on `main`, merged into `0.15` | 2026-12-28 (the pm's estimate) | lead | nothing |
+| RM729 and RM730, a patch on `main` (0.14.4), merged into `0.15` | 2026-12-28 (the pm's estimate) | lead | nothing |
+| RM732 part 1, one sentence on what an empty `ancestry` means: 0.14.4 if it is not cut yet, else the patch after 0.15.0 | 2026-12-31 (the pm's estimate) | lead | nothing |
 | 0.14.3 on PyPI: RM725, RM726, S280's fix | done 2026-12-26 | lead | |
 | RM317 to RM319, RM433, RM56, RM65, RM66 | no date | pm | the PacBio samples, reported in hand by the maintainer |
 | the 1.0 items ([ROADMAP_1_0.md](ROADMAP_1_0.md)) | no date | pm | the maintainer calling a major |
