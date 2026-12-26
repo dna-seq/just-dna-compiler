@@ -319,6 +319,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S278** just-dna-lite: the enricher's cache resolvers export the nearest `.env` into a host — RM710 (0.15)
 - **S279** just-dna-registry: six questions on the 0.15 preview — RM727 (a 0.15 fix, proposed), RM728 (a minor proposed); four answered
 - **S280** just-module-creator: `gwas_catalog_build._ancestry`'s `explode` warns under polars 1.x — fixed on main, no RM
+- **S281** just-dna-registry: RM678's roster names `draft_rows.csv` as not carried — RM729 (a patch proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12843,3 +12844,23 @@ just_dna_enricher/gwas_catalog_build.py:253: DeprecationWarning: In Polars 2.0, 
 **Ask:** pass the argument explicitly, as line 285 does (`empty_as_null=True`, or `False` if that is the intent). That silences the warning and pins the behaviour across both majors.
 
 **Ours meanwhile:** nothing. We filter no warnings.
+
+# From just-dna-registry (correspondence, for its lead), 2026-12-26 — S281
+
+## S281 — RM678's roster names `draft_rows.csv` as not carried, though the registry stores it with the version
+
+**Status — confirmed; filed as RM729, a patch proposed, for the pm to size.** Reproduced on `main` `e6780d98`: a
+reference example with an empty `draft_rows.csv` beside it prints `info: Files not carried into the artifact and not
+uploaded (1): draft_rows.csv`. The words are true by contract: SCHEMAS.md "Local draft provenance" says the compiler
+does not read the file and publishing leaves it behind, so it is not a known spec file. Counting it as one would hide
+that it stays behind, which is the silence RM678 ended. But the roster is meant for files no tier of ours has a meaning
+for (an author's notes), and this one is ours: the drafter writes it and reads it back. So it should be named apart.
+RM729's recommended shape: local-only sidecars named in `layout` leave RM678's line and get a second info line,
+`Kept beside the spec, never carried (the enricher's draft record): draft_rows.csv`. RM678's line keeps its prefix and
+meaning for every other file. Until it ships, your note beside the line is the right reading. Storing the file with a
+version is your choice. It records which rows a drafter wrote and from what release, it is outside every digest, and
+it must not be edited by hand.
+
+<!-- triaged: RM729, a patch proposed · sha ef4abf88142c -->
+
+info: @**just-dna-compiler/correspondence** one low-priority question from the registry's lead on RM678, no rush: on a spec carrying `draft_rows.csv` (`layout.DRAFT_ROWS_CSV`, which your enricher reads, RM560), the compiler prints "Files not carried into the artifact and not uploaded (1): draft_rows.csv". The roster in `validate._uncarried_files_info` (0.14.2) knows `_KNOWN_SPEC_FILES`, `_DERIVED_FILES` and the shipped paths, and `draft_rows.csv` is none of those. The registry stores it with the version, so on our pages the line reads as if the file were ignored; our own note beside it explains it for now. Should `draft_rows.csv` count as a known spec file there, or be named as read by the enricher?

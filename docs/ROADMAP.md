@@ -3533,6 +3533,33 @@ a host that keys on codes for every other refusal has to special-case this one.
 walk over those places holds it equal to the vocabulary. The message stays as it is. Rejected: candidates 2 and 3, since a
 member of `VALID_ERROR_CODES` is permanent and breaks an old reader, for a refusal that never reaches a manifest.
 
+## RM729 — RM678's roster lists `draft_rows.csv` with an author's notes, though the enricher writes and reads it
+
+**Severity** low · **Status** open — **a patch proposed**, for the pm to size (S281, just-dna-registry's correspondence for its lead, 2026-12-26, reproduced on `main` `e6780d98`) · **Owner** compiler (`validate._uncarried_files_info`) · *related* RM678, RM560, `@warning-text-is-api`, `@sidecar-name-and-place`
+
+**What happens.** A spec carrying `draft_rows.csv` (`layout.DRAFT_ROWS_CSV`, the drafter's local record since RM560)
+prints `info: Files not carried into the artifact and not uploaded (1): draft_rows.csv` on every `validate` and
+`compile`. The line is true by contract (SCHEMAS.md "Local draft provenance": the compiler does not read it, publishing
+leaves it behind). But the roster's job is to name what *no tier of ours* has a meaning for, an author's notes, so the
+author can spot a file they meant to publish. `draft_rows.csv` is a file of ours: machine-written, read back by the
+drafter, never to be edited. Listed beside notes it reads as ignored. The registry stores it with a version, and its
+pages show the line as though the file were dropped by mistake.
+
+**Candidates.**
+1. **Name it on its own line** (recommended): the files `layout` names that stay local by contract (today
+   `DRAFT_ROWS_CSV` only, in either place `sidecar_candidates` gives) leave RM678's roster and are named in a second
+   info line, `Kept beside the spec, never carried (the enricher's draft record): draft_rows.csv`. RM678's line keeps its
+   prefix and its meaning, so a host matching it sees no change for any other file. The set is derived from one
+   `layout` constant listing the local-only sidecars, never a name restated in `validate`.
+2. **Add it to `_KNOWN_SPEC_FILES`**: rejected. Then nothing says the file stays behind. That is the silence RM678
+   ended, and the set also drives `_check_misspelled_tables`, which is about authored tables.
+3. **Leave the code, document the line**: the words are already literally right. Rejected as the whole answer: the
+   reporter already had to write a note of its own beside the line.
+
+**Charter.** An info line, not a warning and no code: no closed member, no manifest field, no digest moves (P3, P8 not
+reached). Candidate 1's new line is new text a host might match, so its phrase is pinned by a test, and COMPILER.md's
+catalogue gets the line beside RM678's.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
