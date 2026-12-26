@@ -777,7 +777,7 @@ def test_cli_caps_unread_studies_per_reason(tmp_path: Path, monkeypatch: pytest.
     assert lines == [
         f"not read, so not asked: {reason} ({len(group)} of {len(host.records)} unread): "
         + examples([f"{s}: {result.unread[s]}" for s in group])
-        for reason, group in (("mismatch", [_SSF]), ("not_published", missing))
+        for reason, group in (("mismatch", [_SSF]), ("no_study", missing))
     ]
 
 
@@ -824,17 +824,97 @@ def test_unread_reasons_are_closed_and_default_empty() -> None:
     assert SummaryStatsResult(unread_reasons={_SSF: "too-large"}).unread_reasons == {_SSF: "too_large"}
 
 
-@pytest.mark.parametrize("missing", ["record", "folder", "file", "multiple"])
+@pytest.mark.parametrize("missing", ["folder", "file", "multiple"])
 def test_unpublished_and_ambiguous_are_distinct(tmp_path: Path, missing: str) -> None:
     record = _record(_SSF, full_summary_stats=None) if missing == "folder" else _record(_SSF)
     files = {**_legacy_files(), **_ssf_files()} if missing == "multiple" else {}
-    host = _Host({_SSF: 404 if missing == "record" else record}, {_SSF: files})
+    host = _Host({_SSF: record}, {_SSF: files})
     result = enrich_gwas_summary_stats(_spec(tmp_path), [_SSF], client=_client(host))
     assert result.unread_reasons == {_SSF: "mismatch" if missing == "multiple" else "not_published"}
     assert set(result.unread) == set(result.unread_reasons) and not result.not_in_study
 
 
-@pytest.mark.parametrize("second", [410, 503, 404])
+@pytest.mark.parametrize(
+    "site,missing",
+    [
+        ("record", "no_study"),
+        ("listing", "not_published"),
+        ("index", "mismatch"),
+        ("range", "mismatch"),
+        ("stream", "mismatch"),
+    ],
+)
+@pytest.mark.parametrize(
+    "status,reason",
+    [
+        (400, "refused"),
+        (403, "refused"),
+        (404, None),
+        (410, "retired"),
+        (429, "unreachable"),
+        (503, "unreachable"),
+    ],
+)
+def test_unread_reason_by_request(
+    tmp_path: Path, site: str, missing: str, status: int, reason: str | None
+) -> None:
+    files = _ssf_files(indexed=site != "stream")
+    host = _Host({_SSF: _record(_SSF)}, {_SSF: files})
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith(f"/studies/{_SSF}"):
+            asked = "record"
+        elif path.endswith("/harmonised/"):
+            asked = "listing"
+        elif path.endswith(".tbi"):
+            asked = "index"
+        else:
+            asked = "range" if "Range" in request.headers else "stream"
+        return httpx.Response(status) if asked == site else host(request)
+
+    client = SummaryStatsClient(endpoint=_API, gate=PacingGate(0), transport=httpx.MockTransport(answer))
+    result = enrich_gwas_summary_stats(_spec(tmp_path), [_SSF], client=client)
+    assert result.unread_reasons == {_SSF: missing if status == 404 else reason}
+    assert set(result.unread) == set(result.unread_reasons) and not result.not_in_study
+    if site == "record" and status == 404:
+        assert "The accession may be mistyped or the study may have been withdrawn" in result.unread[_SSF]
+
+
+@pytest.mark.parametrize("change", ["size", "etag"])
+def test_file_changed_between_ranges_is_unreachable(tmp_path: Path, change: str) -> None:
+    files = _ssf_files()
+    host = _Host({_SSF: _record(_SSF), _LEGACY: 503}, {_SSF: files})
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        response = host(request)
+        if response.status_code == 206 and not request.headers["Range"].startswith("bytes=0-"):
+            if change == "etag":
+                response.headers["ETag"] = '"two"'
+            else:
+                interval, total = response.headers["Content-Range"].split("/")
+                response.headers["Content-Range"] = f"{interval}/{int(total) + 1}"
+        return response
+
+    client = SummaryStatsClient(endpoint=_API, gate=PacingGate(0), transport=httpx.MockTransport(answer))
+    spec = _spec(tmp_path)
+    result = enrich_gwas_summary_stats(spec, [_SSF], client=client)
+    assert "changed while it was read" in result.unread[_SSF]
+    assert result.unread_reasons == {_SSF: "unreachable"}
+    with pytest.raises(SummaryStatsError) as refused:
+        enrich_gwas_summary_stats(spec, host.records, mode="strict", client=client)
+    assert type(refused.value) is SummaryStatsError
+
+
+def test_a_stream_ending_inside_a_gzip_member_is_a_mismatch(tmp_path: Path) -> None:
+    files = {name: body[:-1] for name, body in _legacy_files().items()}
+    host = _Host({_LEGACY: _record(_LEGACY)}, {_LEGACY: files})
+    result = enrich_gwas_summary_stats(_spec(tmp_path), [_LEGACY], client=_client(host))
+    assert "ends inside a gzip member" in result.unread[_LEGACY]
+    assert result.unread_reasons == {_LEGACY: "mismatch"}
+
+
+@pytest.mark.parametrize("second", [410, 503, 404, 403])
 def test_strict_raises_unavailable_only_for_could_not_ask(tmp_path: Path, second: int) -> None:
     spec = _spec(tmp_path)
     host = _Host({_SSF: 503, _LEGACY: second}, {})

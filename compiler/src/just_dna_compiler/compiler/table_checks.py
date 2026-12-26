@@ -508,11 +508,13 @@ _DIPLOTYPE_CONTEXT = tuple(
 )
 
 
-def _rows_disagree(rows: Sequence[DiplotypeRow]) -> bool:
-    """Two different pairs stating the same thing are harmless; only a disagreement is a finding.
+def _rows_disagree(rows: Sequence[DiplotypeRow], *, shared_contexts_only: bool) -> bool:
+    """Whether the pairs disagree or a missing context requires withholding a call.
 
     Compare pairs within the rest of the row key (trait, drug, clinical context). One pair's rows
     for two drugs differ by design, and comparing them would list every pair a draft carries.
+    For phase and identical groups, every context must cover the same pairs: a silent pair's
+    claim is unknown there. Open groups compare only the contexts both pairs carry.
     """
     claims: dict[RowKey, dict[RowKey, set[RowKey]]] = defaultdict(lambda: defaultdict(set))
     for row in rows:
@@ -535,12 +537,16 @@ def _rows_disagree(rows: Sequence[DiplotypeRow]) -> bool:
         first = next(values)
         if any(other != first for other in values):
             return True
+    if not shared_contexts_only and claims:
+        contexts = iter(claims.values())
+        pairs = next(contexts).keys()
+        return any(by_pair.keys() != pairs for by_pair in contexts)
     return False
 
 
 def _pairs_disagree(first: Sequence[DiplotypeRow], second: Sequence[DiplotypeRow]) -> bool:
     """Whether two pairs state different claims for some context both carry (RM266's `open` kind)."""
-    return _rows_disagree([*first, *second])
+    return _rows_disagree([*first, *second], shared_contexts_only=True)
 
 
 def _sorted_pair_groups(groups: list[list[tuple[str, str]]]) -> list[list[tuple[str, str]]]:
@@ -743,9 +749,9 @@ def _diplotype_ambiguities(
         pairs = sorted({(row.haplotype_a, row.haplotype_b) for row in rows})
         if len(pairs) < 2:
             continue
-        # Two *different* pairs that state the same thing are harmless — a consumer reporting either
-        # is right. Only a disagreement is a finding.
-        if not _rows_disagree(rows):
+        # Two *different* pairs that state the same thing in all the same contexts are harmless —
+        # a consumer reporting either is right. A missing context rules out that assurance.
+        if not _rows_disagree(rows, shared_contexts_only=False):
             continue
 
         # **Phase does not always resolve it, and saying so was overclaiming.** Caught by compiling a
@@ -771,7 +777,7 @@ def _diplotype_ambiguities(
         for identical in by_definition.values():
             # A third pair may disagree only by phase. The identical subset must disagree on its own.
             if len(identical) > 1 and _rows_disagree(
-                [row for pair in identical for row in pair_rows[gene][pair]]
+                [row for pair in identical for row in pair_rows[gene][pair]], shared_contexts_only=False
             ):
                 if entry(gene).identical_rank is None:
                     entry(gene).identical_rank = sum(g.identical_rank is not None for g in found.values())

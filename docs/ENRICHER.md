@@ -6039,11 +6039,13 @@ of its file is fetched.
 
 | Reason | What happened |
 | --- | --- |
-| `unreachable` | The request failed, or a broken stream could not be resumed. A re-run may succeed. |
+| `unreachable` | A transport failure, a 5xx or a 429 persisted after retries, a broken stream could not be resumed, or the file's size or ETag changed between range reads. A re-run may succeed. |
 | `retired` | The host answered 410. Check for an upgrade. This includes studies skipped after the study endpoint retired. |
-| `mismatch` | The answer could not be read as requested, including a listing with several harmonised files. |
+| `no_study` | The study record returned 404. The accession may be mistyped or the study may have been withdrawn. Check the accession. |
+| `refused` | The host answered 4xx other than 404, 410 or 429. Repeating the same request will not help. |
+| `mismatch` | The reply could not be read as requested. This includes several harmonised files, a 404 on a listed index or data file, and a file that ends inside a gzip member. |
 | `too_large` | The file exceeded the streaming cap. |
-| `not_published` | A 404, no folder in the record, no harmonised folder or no harmonised file. |
+| `not_published` | The study record names no folder, the `harmonised/` listing returned 404, or the listing names no harmonised data file. |
 | `time_limit` | A deadline expired or the caller stopped the run. The sentence distinguishes a stop. |
 
 **Time limits (0.15, RM691).** `enrich_gwas_summary_stats` takes `run_seconds` (`--run-seconds`,
@@ -6062,9 +6064,13 @@ reads and committing their rows and licences can finish after the last read.
 
 **Severity.** `best_effort` records what it can and warns once per reason. `strict` refuses, writing
 nothing, when a study could not be read or a matched line was withheld. The refusal gives the totals
-and examples without also logging the warning. In 0.15 catch `SummaryStatsUnavailable` first for a
-refusal caused entirely by `unreachable` or `retired`, then `SummaryStatsError` for other cases,
-including mixed causes and withheld lines. If both an outage and a retirement contributed to
+and examples without also logging the warning. In 0.15 catch `SummaryStatsUnavailable` first for
+transport failures, interrupted streams that could not resume and HTTP errors other than 404
+(including `refused` and `retired`). Catch `SummaryStatsError` for any other cause, including
+a 404 or a withheld line, even in a mixed run. The exception type alone cannot
+tell you whether to retry. A change in size or ETag still raises `SummaryStatsMismatch` in the
+range reader and gives a plain `SummaryStatsError` in strict mode, even alongside an outage.
+If both an outage and a retirement contributed to
 `SummaryStatsUnavailable`, its chained cause preserves the retirement for `net.could_not_ask_reason`.
 In 0.14 the pass raised plain `SummaryStatsError` for
 every strict refusal. A 410 on the study-record endpoint is `SummaryStatsRetired`:
@@ -8615,7 +8621,7 @@ Neither command has a local source for an offline lookup.
 | `enrich_gene_validity` | `GeneValidityError` | `GeneValidityUnavailable` |
 | `verify_acmg_sf` | `AcmgSfError` | `AcmgListUnavailable` (carries `skip`) |
 | `enrich_gwas` | `GwasError` | — client and pass share the type; a 410 is `GwasRetired` |
-| `enrich_gwas_summary_stats` | `SummaryStatsError` | `SummaryStatsUnavailable` since 0.15, only under `strict` when all unread studies were unreachable or retired and no lines were withheld. In 0.14 only the client raised it. |
+| `enrich_gwas_summary_stats` | `SummaryStatsError` | `SummaryStatsUnavailable` since 0.15, only under `strict` when every failure was a client `SummaryStatsUnavailable` (including `refused` and `retired`) and no lines were withheld. In 0.14 only the client raised it. |
 | `enrich_pgx` | `PgxEnrichmentError` | — degrades per leg instead of raising |
 | `enrich()` | — | — degrades and withholds; see below |
 
