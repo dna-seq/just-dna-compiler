@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-26 — RM724: the CPIC dataset card gives the terms for each table (a minor, for 0.15)
+
+`cpic publish --dry-run` now shows the README that will accompany the snapshot. It lists CPIC's
+curation tables under CC0 and keeps PharmVar's bar on sale for `allele_definitions.parquet`.
+`cache rebuild --publish` uses the same card. The full download still needs `--use non-commercial`.
+
 ## 2026-12-26 — RM728: Python callers can tell why a pass refused a species (a minor, for 0.15)
 
 `SpeciesMismatch.cause` is `species_unstated` when a human-only pass needs a species

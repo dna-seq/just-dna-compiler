@@ -516,6 +516,71 @@ class CacheLane:
         """
         return dict(self.table_terms).get(table, self.terms)
 
+    def dataset_card(self, files: list[str]) -> str | None:
+        """The Hub README for a publish of `files`, naming each parquet's terms, or `None` (RM724).
+
+        Only a lane whose terms differ by table (`table_terms`, CPIC's today) writes its card: there one
+        licence line on the card misstates every table it does not fit, so the card is derived from the
+        same per-table gate the keyed reads use and moves with it. A lane with one set of terms leaves
+        the card on the Hub as it is, so a hand-written card is never replaced by a narrower one.
+        """
+        if not self.table_terms:
+            return None
+        lines = [
+            "---",
+            "tags: [pharmacogenomics, just-dna]",
+            f"pretty_name: {self.name.upper()} snapshot (just-dna)",
+            "---",
+            "",
+            f"# {self.name.upper()} snapshot",
+            "",
+            f"This snapshot stores {self.name.upper()} data in Parquet files. "
+            "[`just-dna-enricher`](https://pypi.org/project/just-dna-enricher/) maps CPIC's wording "
+            "to its vocabularies when it reads the tables. Each source's attribution follows the table.",
+            "",
+            "## Licence and use by table",
+            "",
+            "| File | Source | Licence | Commercial use |",
+            "| --- | --- | --- | --- |",
+        ]
+        # Walk the files actually being sent. The gate supplies the lane's terms for any
+        # table outside its exceptions, including a new parquet with no keyed reader yet.
+        sources: dict[str, SourceTerms] = {}
+        for name in sorted(files):
+            path = Path(name)
+            if path.parent != Path(SNAPSHOT_DATA_DIRNAME) or path.suffix != ".parquet":
+                continue
+            terms = self.terms_for_table(table=path.stem)
+            if terms is None:
+                lines.append(f"| `{name}` | — | Unknown | Unknown |")
+                continue
+            sources[terms.source] = terms
+            licence = terms.license or "Unknown"
+            if terms.license_url:
+                licence = f"[{licence}]({terms.license_url})"
+            use = {True: "Permitted", False: "No sale", None: "Unknown"}[terms.commercial_use]
+            lines.append(f"| `{name}` | `{terms.source}` | {licence} | {use} |")
+        for source, terms in sorted(sources.items()):
+            lines.extend(["", f"### `{source}`"])
+            if terms.attribution:
+                lines.extend(["", terms.attribution])
+            if terms.notice:
+                lines.extend(["", terms.notice])
+        if self.terms is not None and self.terms.commercial_use is False:
+            lines.extend(
+                [
+                    "",
+                    "## Download the full snapshot",
+                    "",
+                    "The full download includes restricted data. To fetch it for non-commercial use, run",
+                    "",
+                    "```bash",
+                    f"just-dna-enricher cache pull --only {self.name} --use non-commercial",
+                    "```",
+                ]
+            )
+        return "\n".join(lines) + "\n"
+
     def __post_init__(self) -> None:
         reason = self.no_licence_sources_reason
         if (reason is None) != bool(self.licence_sources) or (reason is not None and not reason.strip()):

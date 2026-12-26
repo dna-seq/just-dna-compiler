@@ -7450,6 +7450,17 @@ For keyed remote reads, `caches.CacheLane.terms_for_table(table=...)` returns th
 for that table. CPIC's `allele_definitions` and unrecognized tables retain the full lane gate.
 The other registered CPIC tables use CC0. Other lanes keep their usual gate.
 
+**Review the CPIC dataset card before publishing (0.15, RM724).** Run
+`just-dna-enricher cpic publish data/repro/cpic --dry-run` to see the staged `README.md` and
+the upload count, including the card. `CacheLane.dataset_card(files)` writes it: for each parquet
+it looks up the table's terms with `terms_for_table`, and it answers `None` for a lane with one set of
+terms (no `table_terms`), whose Hub card is left as it is. The card names the licence and source, then gives each source's attribution
+and notice. This keeps PharmVar's no-sale restriction on allele definitions visible alongside CPIC's
+CC0 curation. The CPIC lane of `cache rebuild --publish` stages the same card. Both routes send it
+with `release.json` after checking the uploaded files. A local README stays untouched. A Python
+caller passes `dataset_card=LANES_BY_NAME["cpic"].dataset_card` to `publish_reference_snapshot` or
+`rehearse_reference_snapshot`; without it no card is sent.
+
 `reference_examples/pgx_slco1b1_simvastatin/licensing.csv` shows a ClinPGx restriction with a licence hash pinned from the
 bytes it was read out of (`license_sha256`, `dataset=clinpgx_2025-07-05`).
 
@@ -9005,8 +9016,8 @@ directly to compose passes, inject clients, or run in-process.
 | `check-acmg` | `acmg.verify_acmg_sf` (+ `AcmgReport.by_gene` for the grouped view) |
 | `check-repeat-bands` | `strchive.check_repeat_bands` |
 | `alphagenome check` | `alphagenome_check.check_variant_impact` maps `--threshold` to `threshold` and `--use` to `declared_use`. |
-| `cache status` / `cache pull` / `prepare` / `rebuild` | `locations.resolve_*_reference` / `download.ensure_*_snapshot` / `caches.prepare_caches` / `caches.rebuild_lane` (+ `publish_reference_snapshot` under `--publish`) |
-| `cpic build` / `publish` | `cpic_build.build_snapshot` / `upload.publish_reference_snapshot` |
+| `cache status` / `cache pull` / `prepare` / `rebuild` | `locations.resolve_*_reference` / `download.ensure_*_snapshot` / `caches.prepare_caches` / `caches.rebuild_lane` (+ the lane's snapshot publisher under `--publish`) |
+| `cpic build` / `publish` | `cpic_build.build_snapshot` / `upload.publish_reference_snapshot` with `dataset_card=` the `cpic` lane's `CacheLane.dataset_card` |
 | `pharmvar build` | `pharmvar_build.build_snapshot` (no publish — see *The caches*) |
 | `pubmind build` / `publish` | `pubmind_build.download_pubmind_table` + `build_snapshot` / **refuses**, `cli.PUBMIND_PUBLISH_REFUSAL` |
 | `mane build` | `mane_build.discover_current_release` + `download_mane_file` + `build_snapshot` (no publish — see *The caches*) |
