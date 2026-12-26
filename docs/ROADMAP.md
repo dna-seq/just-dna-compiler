@@ -3929,6 +3929,15 @@ a host that keys on codes for every other refusal has to special-case this one.
 walk over those places holds it equal to the vocabulary. The message stays as it is. Rejected: candidates 2 and 3, since a
 member of `VALID_ERROR_CODES` is permanent and breaks an old reader, for a refusal that never reaches a manifest.
 
+**Built (2026-12-26, on the `0.15` branch).** Each species gate refusal names its cause.
+`SpeciesMismatch` validates it against `SPECIES_MISMATCH_CAUSES`, and a test compares the
+causes at every raise site in the enricher with that set. `enrich` continues only
+for `taxon_outside_coverage` with a `SpeciesDecline`. The message and `declined` are
+unchanged. No error code or manifest field was added.
+
+**Residuals** none. The build's one, the compiler and enricher versions in `INTEGRATION_0_15.md`'s introduction
+(0.14.0 where the package files say 0.14.2), the lead corrected at the landing (2026-12-26).
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
