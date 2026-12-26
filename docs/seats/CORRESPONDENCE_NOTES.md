@@ -21,6 +21,9 @@ word in this session the same night).
 - **D24 progress, 2026-12-26 01:58 CET** (relayed to the pm, 655148718): lite counts now (0.14 on its main 4dcb90f; its
   0.15 preview probe found nothing upstream breaking, 655148287); registry's 0.14 sweeps done (103 modules, none refused).
   Left: module-creator's 6 open 0.14 rows.
+- **Push hold for 0.14.3** (the lead, 655159742, ~02:30 CET): `main` holds local commits of this seat (3c6d995f S281/RM729
+  and these notes); push them once the lead says 0.14.3 is published. **S281 → RM729** (a patch proposed): pm/lead told
+  (655160549), registry replied (655160531). Owed: the registry the release that carries RM729.
 - **Desk #925** (longevity-loci as subscriber) waits on the person; default applied, update posted 2026-12-25.
 - **Next weekly bump:** Friday 2027-01-01.
 - **Unattended wake after a /clear, 2026-12-25 23:46 UTC:** desk #996 was already taken (all five replies posted
