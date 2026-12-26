@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-26 — 0.15 review round 1, lanes L1: rsID lookups and the published release check read the nearest `.env` (a minor, for 0.15)
+
+When only `.env` sets the cache base or the Ensembl rsID index directory, `lookup_loci` now looks
+where `cache status` does. A missing index gives a rebuild instruction for that same place.
+An explicit `rsid_index` still takes precedence. The published release check in
+`cache rebuild --dry-run --publish` also reads `HF_TOKEN` from `.env`. Neither lookup exports
+the file's settings.
+
 ## 2026-12-26 — 0.15 review round 1, species 1: a species refusal names sidecars left by earlier runs (a minor, for 0.15)
 
 When a human-only pass refuses an animal module, it names its existing sidecars with rows,
