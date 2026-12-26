@@ -56,7 +56,10 @@ stubs with `mypy-protobuf`; S280 silences a polars warning in the GWAS Catalog b
   RM726 how the type stubs are built, and S280 a warning.
 - **Known issues:** INTEGRATION_0_14 § 4 stands; RM725 closes the allele 0.14.2 named as left unmatched.
 - **Residuals:** none. RM725's and RM726's entries each close with none.
-- **Gates at the cut:** <!-- cut-release: fill -->
+- **Gates at the cut:** the full suite on the cut branch at 1ea89961 (14671 passed, 175 skipped; the two tests
+  reading this then-unfilled line red as known, and green on the commit that fills it); ruff, ruff format, the key
+  type gate, mypy (230 files) and the strict docs build green. The enricher wheel and sdist carry the same file list
+  as 0.14.2; the generated `_pb2.py` modules are byte-identical and only their `.pyi` stubs changed (RM726).
 
 ## 2026-12-26 — RM725: ClinPGx matches single multi-base alleles at haploid loci (a patch, for 0.14.3)
 
