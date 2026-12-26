@@ -3570,7 +3570,7 @@ agree. A walk over `_withheld_reason`'s arms holds the vocabulary equal to them.
 
 ## RM732 — `ScoreReferenceRow.ancestry` empty has no stated meaning, so a reader cannot tell a pooled cohort from an unstated one
 
-**Severity** low · **Status** open — **a patch proposed** for part 1 (a sentence); part 2 (a member) a minor proposed; for the pm to size (S284, just-prs's lead, 2026-12-26, read on `main` `16b53c5e`) · **Owner** format (`scoring.ScoreReferenceRow.ancestry`, `vocab.VALID_SUPERPOPULATIONS`), docs (TABLES.md `score_references.csv`, SCHEMAS.md) · *related* RM681, `@absence-is-weighted-by-the-base-rate`, `@two-vocabularies-that-do-not-meet-withhold`
+**Severity** low · **Status** open — **a patch, decided: part 1 in 0.14.4 if the lead has not cut it, else the patch after 0.15.0; part 2 in 0.16** (sized by the pm 2026-12-26) (S284, just-prs's lead, 2026-12-26, read on `main` `16b53c5e`) · **Owner** format (`scoring.ScoreReferenceRow.ancestry`, `vocab.VALID_SUPERPOPULATIONS`), docs (TABLES.md `score_references.csv`, SCHEMAS.md) · *related* RM681, `@absence-is-weighted-by-the-base-rate`, `@two-vocabularies-that-do-not-meet-withhold`
 
 **What happens.** `ancestry` is optional and closed to the five 1000 Genomes superpopulations
 (`AFR`, `AMR`, `EAS`, `EUR`, `SAS`). Its description says "One 1000 Genomes superpopulation. Name a sub-cohort in
@@ -3594,8 +3594,77 @@ written where a reader of this field will look. No validation changes.
 3. **Nothing beyond part 1**: possible if no published distribution a module needs is pooled. RM681's examples and
    just-prs's report suggest one is.
 
+**Sized, the pm, 2026-12-26 (655329090).** Part 1 is a patch, the wording as written: 0.14.4 if the lead has not cut it and it costs the cut nothing, else the patch after 0.15.0. Part 2 is 0.16, candidate 1 with the word the format already has: `score_references.csv` `ancestry` binds `pgs.VALID_TRAINING_ANCESTRY` (the five codes plus `multi`), not a new vocabulary with `pooled`. `StudyRow.ancestry` keeps its five. The case is real in our own corpus: `rs334_dosage`'s gnomAD v4.1 joint rows have `ancestry` empty, and they move to `multi` with part 2.
+
 **Tests.** Part 1: the description phrase pinned. Part 2, if taken: the member accepted on `score_references.csv` and
 refused on every other table that reads `ancestry`, so the shared vocabulary does not widen.
+
+## RM733 — two small edges in 0.15's format surface: RM682's two digest routes refuse one bad allele cell with different types, and RM697's species error hides `species_name`'s own
+
+**Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** format (`scoring.scoring_digest_columns`, `scoring.scoring_digest`; the species validators behind RM697) · *related* RM682, RM697, `@specific-rejection`
+
+**What happens.** The format reviewer of 0.15's review round 1 (class C5, read at 0.15 `4cb0af04`) grouped two one-liners:
+
+- **RM682.** For the same bad allele cell (`effective_allele=" a "`, `other_allele=""`), `scoring_digest_columns` raises
+  a plain `ValueError` where `scoring_digest` raises a pydantic `ValidationError`. Both are `ValueError`s, so the
+  documented contract holds, but a caller sees two different refusals for one input.
+- **RM697.** An invalid `species` now also hides a malformed `species_name`'s own grammar error, not only the misleading
+  "requires species" sentence: `{'species': 'dog', 'species_name': 'bad name'}` reports `species` alone. This is as
+  documented ("Only the species error is raised"); the author sees the second error on the next lap.
+
+**Evidence.** The review's scratch folder (`data/interim/review/format/` in the `015-review` worktree): `rm682_edge.py`
+ran 24 edge spellings through both digest routes. 22 give the same digest or both refuse; the other two are the case
+above. The RM697 case was run inline.
+
+**What a fix would do.** The report proposes no repair for either and calls both as documented. What the patch does
+with each (align the two refusals' type, or record each as intended) is for whoever builds it to state.
+
+**Tests.** If the RM682 refusal is aligned: the two edge spellings through both routes, asserting one exception type.
+If RM697's behaviour is kept: nothing new beyond the existing pin.
+
+## RM734 — a header-widening partial draft drops a ragged row's surplus cell without a word
+
+**Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** compiler (`draft.append_partial_rows`) · *related* RM693, `@draft-appends`, `@ragged-csv-row`
+
+**What happens.** `append_partial_rows` re-reads the existing rows with `DictReader` and keeps only the header's
+columns when it widens the header. A row carrying more cells than the header loses the extra cell on the rewrite, and
+nothing says so. Already in 0.14.2: the bytes are identical on both trees (format reviewer, class C6, read at 0.15
+`4cb0af04`). `validate` refuses such a file (`row_extra_cells`), so it is rarely drafted onto.
+
+**Evidence.** `draft_widen.py` in the review's scratch folder (`data/interim/review/format/` in the `015-review`
+worktree), run on 0.14.2 and on the 0.15 tip; the outputs `draft_old.txt` and `draft_new.txt` are identical. The
+existing row `rs3,16199549,2,long row,x,surplus` becomes `rs3,16199549,2,long row,x,`. `1.0`, `0.50`, `TRUE` and a
+quoted comma survive byte for byte.
+
+**What a fix would do.** Refuse, as `append_rows` does on a load error, when `surplus_cells` finds a ragged row. A
+draft then never rewrites a file it would shorten.
+
+**Tests.** The widening case from `draft_widen.py`: a ragged existing row makes `append_partial_rows` raise a
+`DraftError` naming the file and the row, and the file's bytes are unchanged.
+
+## RM735 — `gwas-summary-stats` never prints the unreadable variants, so its counts miss their denominator
+
+**Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** enricher (`cli/pass_commands.py`, the `gwas-summary-stats` summary) · *related* RM713, RM691, `@unreachable-not-absent`, `@warning-text-is-api`
+
+**What happens.** The command prints `found` as a bare count, and prints `not_in_study` and `other_alleles` with
+totals. It never prints `result.unreadable`, the variant whose window holds a ragged line and so is neither found nor
+absent. It also never prints the denominator (placed variants times studies read), so a reader cannot infer the
+missing variant. The result object is right; the unknown arm is lost at the display. Site: `cli/pass_commands.py:768-781`
+(GWAS reviewer, class B, read at 0.15 `4cb0af04`). Already in 0.14.2: its command has the same three lines, and RM713
+rewrote them without adding the fourth. A real run hits this only on a ragged harmonised line, and the logger's
+"withheld … line width 1" warning counts lines, not variants.
+
+**Evidence.** `arithmetic.py` in the review's scratch folder (`data/interim/review/gwas/` in the `015-review`
+worktree), its ragged case. The result partitions correctly (`unreadable == ['GCST90448601:rs7412']`). The command
+prints only `studies read: GCST90448601 (streamed) (1 total); 1 variant test(s) found, 1 row(s) in the table`, and
+`command mentions rs7412: False`.
+
+**What a fix would do.** Add `("unreadable, neither found nor absent", result.unreadable)` to the label loop, and print
+placed times read beside `found`. No public surface moves; the new line is text a host may match, so its phrase is
+pinned.
+
+**Tests.** An equality between `SummaryStatsResult`'s outcome fields and the command's labels, so a new outcome field
+without a line goes red. The ragged case asserts the variant is named and the denominator printed.
 
 # Not format scope
 

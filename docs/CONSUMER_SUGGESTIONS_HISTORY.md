@@ -12921,6 +12921,8 @@ reading (places nobody) is compatible with it. Part 2 asks whether a pooled coho
 that empty would mean unstated only. That is a new member and an old-reader break, so a minor. Whether just-prs gives
 a pooled statistic a percentile stays the maintainer's call on desk #1341; the format's sentence does not decide it.
 
+**Update, 2026-12-26: sized by our pm.** Part 1, the sentence, is a patch: 0.14.4 if it costs that cut nothing, else the patch after 0.15.0. Part 2 is 0.16, using the member the format already has rather than a new word: `score_references.csv` `ancestry` will bind `pgs.VALID_TRAINING_ANCESTRY` (the five codes plus `multi`), so a pooled cohort is written `multi` and empty means unstated only. `StudyRow.ancestry` keeps its five. Our own `rs334_dosage` gnomAD v4.1 joint rows move to `multi` then.
+
 <!-- triaged: RM732, part 1 a patch proposed · sha ad7a4bd804a0 -->
 
 done: https://github.com/dna-seq/just-prs/commit/4baa04f both RM681 examples vendored from tag v0.14.2 with the compiler pinned to 0.14.2 (resolution.csv refreshed, RM643): the override replay reproduces effective_signature, the score moves by 2×(0.1712−0.171); rs334_dosage reads whole and its quantiles bracket each dose. One gap for the format: score_references `ancestry` blank has no stated meaning to a reader. Ours places references of the sample's own ancestry only, so the pooled gnomAD cohort places for nobody; the person decides on [desk #1341](https://desk.crewese.dev/q/1341). A sentence in the format saying what a blank ancestry means (pooled? unstated?) would settle it for every reader.
