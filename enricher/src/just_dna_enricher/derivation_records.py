@@ -259,6 +259,10 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     # a drafted note in an authored table, and RM644 types the Atlas client; RM681's selector withholding is the
     # compile's (RELEASE_RECORDS).
     "0.14.2": (_correction("resolution.csv", "RM643"),),
+    # Examined, and empty. RM725 changes only what `clinpgx check` matches, a verification record beside the authored
+    # tables (RM712 was recorded the same way); RM726 changes how the Atlas type stubs are generated at build time; S280
+    # silences a polars warning in the GWAS Catalog builder, whose output a test pins unchanged.
+    "0.14.3": (),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
@@ -275,7 +279,7 @@ _RELEASES = tuple(
         (11, 0),
         (12, 3),
         (13, 1),
-        (14, 2),
+        (14, 3),
     )
     for patch in range(last_patch + 1)
 )

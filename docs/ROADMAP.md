@@ -3427,63 +3427,6 @@ with a card naming both terms by table. A refresh of a published lane is covered
 signs off on a dry run whose rows are compared with the published copy and whose card names CC0 for the curation tables
 and PharmVar's bar for the definition tables, by table name.
 
-## RM725 — the ClinPGx direct genotype check leaves a documented single multi-base allele unmatched, since RM712 refuses to split an unseparated call longer than two bases
-
-**Severity** low · **Status** open — **a patch, decided: the patch after 0.14.2** (placed by the pm, 2026-12-25) (RM712's residual, found by its Codex build and checked by the lead, 2026-12-25, on build/0142-rm712 off `main`) · **Owner** enricher (`clinpgx._normalize_genotype`, `enrich_clinpgx`) · *related* RM712, RM703, `@clinpgx-per-genotype`, `@anything-keyed-is-normalized`
-
-**What happens.** RM712 stopped comparing sorted characters: ClinPGx's unseparated genotype is split into two
-single bases only when it is at most two nucleotides long, and a longer unseparated call is left unread, since
-nothing in the pass can tell `CTT` (one allele) from `C`+`TT`. Three MT-RNR1 records in the provisioned ClinPGx
-snapshot (`rs1556422499` among them) spell `CCCCCCC` as one haploid allele, and their annotation text says so. Before
-RM712 they matched an authored `CCCCCCC` by sorted characters (by accident); since RM712 they are unmatched, so the
-direct check withholds where it once agreed.
-
-**What a fix would do.** Read a single unseparated allele as haploid where the contig is haploid (`MT`, or `Y`/`X`
-outside the PARs for a male call the row names), and keep refusing a split anywhere a diploid call is possible. The
-contig comes from the row's resolved locus, which the pass would need to carry.
-
-**Sized, the pm, 2026-12-25.** It does not hold 0.14.2: the check withholds on three records and says nothing false. The
-rule is narrower than proposed: a single unseparated allele is read as haploid on `MT`, and on `Y` outside the PARs;
-never on `X`, since a ClinPGx genotype row does not say whose sex it describes. With no resolved locus the pass keeps
-withholding.
-
-**Built (2026-12-26, on the `main` branch).** The direct check uses the compiler's positional fill on
-copies of the authored rows. A bare nucleotide call is one allele on `MT` and on `Y` where the module's
-build places it outside both PARs. This applies at the citation, category and triple lookups. The check
-infers no sex and makes no new match on an unresolved locus. Drafting, authored cells and the cited
-deletion fallback are unchanged.
-
-**Residuals** none.
-
-## RM726 — the Atlas service stubs come from a local generator over protoc's descriptors, where `mypy-protobuf`'s `--mypy_grpc_out` would write them
-
-**Severity** low · **Status** open — **a patch, decided: the patch after 0.14.2** (placed by the pm, 2026-12-25) (a residual of RM644, filed by the lead 2026-12-25) · **Owner** enricher (`atlas_protos.generate`, `enricher/hatch_build.py`) · *related* RM644, RM544
-
-**What happens.** RM644 types the generated Atlas bindings. The messages come from protoc's own `--pyi_out`. The
-service stubs (`*_pb2_grpc.pyi`) are written by `atlas_protos._type_bindings`, about thirty lines that read the
-service descriptors from the same protoc run and bind each `grpc-stubs` callable to its request and response types.
-The same function also rewrites protoc's bare `_Mapping]` to `_Mapping[str, object]]` in the message stubs so strict
-mypy accepts them. Both are a small hand-written generator beside a published one: `mypy-protobuf` ships
-`protoc-gen-mypy_grpc`. The Codex build had no network and could not install it. The generator covers only what the
-pinned protos use (unary RPCs, top-level messages); a nested message type in an RPC would raise `KeyError` at build.
-
-**The fix.** Add `mypy-protobuf` where the bindings are generated (the dev group, and `[build-system] requires` if
-the wheel build keeps writing the stubs), call `--mypy_grpc_out` (and `--mypy_out` if its message stubs remove the
-`_Mapping` rewrite), delete `_type_bindings`. Keep `test_mypy_rejects_atlas_schema_drift` and
-`test_regeneration_types_the_messages_and_service` green; strict mypy over the generated files stays on.
-
-**Sized, the pm, 2026-12-25.** The published generator replaces ours, beside RM725. It holds nothing.
-
-**Built (2026-12-26, on the `main` branch).** The checkout and isolated build run `mypy-protobuf`
-for messages and synchronous RPCs. The descriptor reader and the `_Mapping` rewrite are gone.
-Each service stub retains its source filename so the two protos without services produce distinct
-wheel members. Strict mypy checks a nested response in a copy of the pinned service. The runtime
-bindings, `[atlas]` extra and release script are unchanged.
-
-**Residuals** none. The lead's landing (2026-12-26) took the build's two: `scripts/build-dists.sh` counts a `.pyi` stub as
-source beside `.py`, so the new stubs (3.15% of the enricher wheel) no longer trip the 3% non-`.py` alarm; and the
-only guidance naming `grpcio-tools` alone is `docs/probes/alphagenome_poc`, a probe record, which is not edited.
-
 ## RM727 — `alphagenome check` says `no_client` for every unrefined variant while its record names the real skip
 
 **Severity** low · **Status** open — **a minor, decided: 0.15, before its cut** (placed by the pm, 2026-12-25) (S279, just-dna-registry's correspondence, 2026-12-25, its question 5, read at origin/0.15 11806eca) · **Owner** enricher (`alphagenome_check.check_variant_impact`'s no-client branch) · *residual of* RM689, RM711 · *related* `@answered-is-not-absent`, `@two-vocabularies-that-do-not-meet-withhold`

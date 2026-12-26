@@ -921,7 +921,7 @@ dev = [{ name = "pytest", specifier = ">=9.0.3" }]
 
 [[package]]
 name = "just-dna-enricher"
-version = "0.14.2"
+version = "0.14.3"
 source = { editable = "enricher" }
 dependencies = [
     { name = "duckdb" },

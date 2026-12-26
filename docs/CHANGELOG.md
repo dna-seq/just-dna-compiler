@@ -41,6 +41,23 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-26 — `v0.14.3`: enricher 0.14.3 (a patch, on `main`)
+
+**Cut on 2026-12-26** on `cut/0.14.3` off `main`: the enricher alone, for three items since 0.14.2. RM725 lets
+`clinpgx check` match a single multi-base allele on `MT` and on `Y` outside the PARs; RM726 generates the Atlas type
+stubs with `mypy-protobuf`; S280 silences a polars warning in the GWAS Catalog builder.
+
+- **Versions and floors (one number per cut):** format 0.14.2, compiler 0.14.2, enricher 0.14.3; floors compiler `just-dna-format>=0.14.2`, enricher `just-dna-format>=0.14.2`, enricher `just-dna-compiler>=0.14.2`, enricher `just-dna-compiler[compat]>=0.14.2`. No runtime third-party floor moved; the enricher's build requirements gain `mypy-protobuf>=5.1.0` (RM726), which only a build from the sdist reads. PyPI's latest at the cut is 0.14.2 for all three.
+- **Old-reader breaks:** none. No closed vocabulary gained a member, and no public name was added or retyped.
+- **The release record** (`RELEASE_RECORDS["0.14.3"]`): none is written. The compiler did not move, so nothing
+  compiles differently, and format and compiler stay at 0.14.2.
+- **The derivation record** (`DERIVATION_RECORDS["0.14.3"]`): examined, and empty. `needs_rederive("0.14.2",
+  "0.14.3", table)` is `False` for every table: RM725 changes only what `clinpgx check` records in `verification.json`,
+  RM726 how the type stubs are built, and S280 a warning.
+- **Known issues:** INTEGRATION_0_14 § 4 stands; RM725 closes the allele 0.14.2 named as left unmatched.
+- **Residuals:** none. RM725's and RM726's entries each close with none.
+- **Gates at the cut:** <!-- cut-release: fill -->
+
 ## 2026-12-26 — RM725: ClinPGx matches single multi-base alleles at haploid loci (a patch, for 0.14.3)
 
 `clinpgx check` now reads an unseparated nucleotide call as one allele on `MT` and at a `Y`
@@ -56,7 +73,7 @@ stubs. A nested RPC response used to stop the local generator with a `KeyError`.
 now checks the generated types directly, without a rewrite of the message annotations. The
 `[atlas]` runtime dependencies and the requests on the wire are unchanged.
 
-## 2026-12-26 — S280: the GWAS Catalog builder no longer warns under polars 1.x (a patch, for the next one)
+## 2026-12-26 — S280: the GWAS Catalog builder no longer warns under polars 1.x (a patch, for 0.14.3)
 
 `gwas_catalog_build._ancestry` passes `empty_as_null=True` to its `explode`, as `_associations` already did, so a
 build on polars 1.x no longer prints polars' `empty_as_null` DeprecationWarning (just-module-creator's report, S280).
