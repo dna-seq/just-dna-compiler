@@ -3549,9 +3549,9 @@ confirmed by the reference. The table's own spelling suffices without a read. Th
 now compiles strictly with its rsID and round-trips with its token intact. A different or missing
 length at that anchor stays `undecided`. No compiler rule or stored field changed.
 
-**Residuals** to file: (1) Prevent a recorded `same_event` from surviving a change to the authored
-deletion length alone. `judged_coordinate` binds only the contig, start and REF.
-(2) Point the RM730 index link at the rendered heading, whose anchor omits `<DEL:n>`.
+**Residuals** RM747 (a recorded `same_event` survives an edit to the authored deletion length alone, since
+`judged_coordinate` binds only the contig, start and REF). The RM730 index link's anchor, which the build read as
+omitting `<DEL:n>`, is checked against the strict docs build at the 0.14.4 cut.
 
 ## RM731 — a species placement that withholds an rsID says why only in its log sentence; `EnrichmentResult` carries the rsID in `unresolved` alone
 
@@ -4008,6 +4008,27 @@ all 300, so published `effective_signature`s do not move.
 
 **Tests.** `rm680_e2e.py`'s replay through the helper: the artifact's rows give the same `effective_signature` as the
 authored spec and the manifest, with no hand step.
+
+## RM747 — a recorded `authored_event` binds the authored contig, start and REF but not the ALT, so an ALT-only edit keeps a stale `same_event`
+
+**Severity** medium · **Status** open — **a patch proposed**, for the pm to size (RM730's residual, the lead, 2026-12-27, from the RM730 build on `main`) · **Owner** format (`resolution.authored_coordinate_key`), compiler (`resolution` where it applies a verdict), enricher (`events`, where it writes `judged_coordinate`) · *related* RM730, RM375, `@a-recorded-judgement-is-a-fact`, `@symbolic-alleles`
+
+**What happens.** RM375 binds a recorded `authored_event` verdict to the coordinate it judged:
+`judged_coordinate = authored_coordinate_key(chrom, start, ref)`, recomputed by the compiler from the row it would apply
+the verdict to. The ALT is not part of it. Since RM730 a symbolic `<DEL:n>` reads `same_event` when its length matches the
+table's spelled-out deletion, and its REF is only the one anchor base. An author who then edits only the length
+(`<DEL:926>` to `<DEL:500>`) keeps the old `same_event` until `enrich --rederive`, and `strict` passes the row on a verdict
+about another event. The RM730 build confirmed this by running it. The same gap reaches a spelled-out insertion, whose
+REF is also the anchor alone (`A>AT` edited to `A>ATT`): read, not run.
+
+**What a fix would do.** Bind the verdict to the ALT where the REF does not carry the event's extent (a symbolic allele's
+length, an insertion's inserted bases), on both sides through the one helper, so the two tiers cannot spell it two ways.
+Before RM730 every symbolic-deletion verdict was `undecided` and refused under `strict`, so re-keying those rows loses
+nothing; a spelled-out insertion's recorded verdict would need a rederive once. The helper's signature is public
+(`just_dna_format.resolution`), which sizes the change.
+
+**Tests.** The RM730 fixture with its length edited after `enrich`: `strict` refuses until rederived. The same for an
+insertion's ALT edit. A row whose ALT did not change keeps its verdict.
 
 # Not format scope
 
