@@ -257,7 +257,12 @@ def signature(
 
     Name- and reference-independent, so a client can compute it and dedup against a registry without
     recompiling (surviving metadata-strip and a recompile against a different reference)."""
-    typer.echo(content_signature(spec_dir))
+    try:
+        digest = content_signature(spec_dir)
+    except ValueError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(digest)
 
 
 def _read_manifest_or_exit(module_dir: Path) -> ModuleManifest:

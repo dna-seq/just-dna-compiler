@@ -49,6 +49,34 @@ This also applies when the assembly is known to be non-human and the species is 
 For `verification.json` the count covers only that pass's checks. The refusal writes nothing.
 Even a strict compile can still publish human facts from a pass the author never reruns.
 
+## 2026-12-26 — 0.15 review round 1, B1-b, C2, C3: signatures refuse unreadable specs and structural extents match the variant (a minor, for 0.15)
+
+`content_signature` now raises the loader's error when `module_spec.yaml` cannot be loaded.
+`just-dna-compiler signature` prints the diagnosis to stderr and exits 1 without a digest.
+
+`sv_call_verdict` refuses an extent whose stated start or contig disagrees with the variant row.
+`chr2` and `2` agree. The consumer guide now selects an extent by `variant_key` and the case-folded
+allele, so an authored `<del:926>` still matches `<DEL:926>`.
+
+## 2026-12-26 — 0.15 review round 1, B1-a: a missing context again flags an ambiguous diplotype (a minor, for 0.15)
+
+When one pair covers a trait, drug or clinical context that another pair omits, the second
+pair's claim there is unknown. `validate` and `compile` again warn for these `phase` and
+`identical` groups, even when the pairs agree everywhere else. The `open` comparison still
+uses only shared contexts. Recompile early 0.15 modules to restore the missing groups in
+`compilation.diplotype_ambiguities` and refresh the warning counts.
+
+## 2026-12-26 — 0.15 review round 1, GWAS A: unread studies tell callers when to retry (a minor, for 0.15)
+
+`SummaryStatsResult.unread_reasons` and `gwas-summary-stats` now distinguish three kinds of 404.
+A missing study record gives `no_study`. Check the accession for a typo or a withdrawn study.
+A missing `harmonised/` folder gives `not_published`, as do a record without a folder and a listing
+without a harmonised file. A listed index or data file that returns 404 gives `mismatch`.
+
+Other 4xx responses give `refused` unless the host retired the endpoint (410) or throttled the
+request (429). A file whose size or ETag changed during the read gives `unreachable` and is worth
+trying again. A file that ends inside a gzip member stays `mismatch`. Exception types are unchanged.
+
 ## 2026-12-26 — RM724: the CPIC dataset card gives the terms for each table (a minor, for 0.15)
 
 `cpic publish --dry-run` now shows the README that will accompany the snapshot. It lists CPIC's

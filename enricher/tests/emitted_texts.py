@@ -751,6 +751,11 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("gwas_sumstats", "GWAS summary statistics skipped: --offline", "test_gwas_sumstats.py"),
     Text("gwas_sumstats", "resolved on a build other than", "test_gwas_sumstats.py"),
     Text("gwas_sumstats", "GWAS summary statistics have nothing to ask", "test_gwas_sumstats.py"),
+    Carried(
+        "gwas_sumstats",
+        "The accession may be mistyped or the study may have been withdrawn",
+        "test_gwas_sumstats.py",
+    ),
     Text("gwas_sumstats", "GWAS summary statistics could not read", "test_gwas_sumstats.py"),
     Text("gwas_sumstats", "matched line(s) whose cells the format cannot hold", "test_gwas_sumstats.py"),
     Text("gwas_sumstats", "withheld p_value_num on", "test_gwas_sumstats.py"),
