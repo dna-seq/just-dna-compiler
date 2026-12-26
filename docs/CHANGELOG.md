@@ -43,7 +43,8 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-26 — `v0.14.3`: enricher 0.14.3 (a patch, on `main`)
 
-**Cut on 2026-12-26** on `cut/0.14.3` off `main`: the enricher alone, for three items since 0.14.2. RM725 lets
+**Cut on 2026-12-26** on `cut/0.14.3` off `main`, merged at `d7e6b036`, **published** to PyPI on 2026-12-26 (the
+lead, under D3), tag `v0.14.3`; the two files' SHA-256 match PyPI's. The enricher alone, for three items since 0.14.2. RM725 lets
 `clinpgx check` match a single multi-base allele on `MT` and on `Y` outside the PARs; RM726 generates the Atlas type
 stubs with `mypy-protobuf`; S280 silences a polars warning in the GWAS Catalog builder.
 
@@ -57,8 +58,10 @@ stubs with `mypy-protobuf`; S280 silences a polars warning in the GWAS Catalog b
 - **Known issues:** INTEGRATION_0_14 § 4 stands; RM725 closes the allele 0.14.2 named as left unmatched.
 - **Residuals:** none. RM725's and RM726's entries each close with none.
 - **Gates at the cut:** the full suite on the cut branch at 1ea89961 (14671 passed, 175 skipped; the two tests
-  reading this then-unfilled line red as known, and green on the commit that fills it); ruff, ruff format, the key
-  type gate, mypy (230 files) and the strict docs build green. The enricher wheel and sdist carry the same file list
+  reading this then-unfilled line red: one deselected as known, the other failing in the run, both green on the
+  commit that fills it); ruff, ruff format, the key type gate, mypy (230 files) and the strict docs build green, run
+  by hand after the suite's red; the 32 cache-lane gates and CI (`ci.yml`) green at `d7e6b036`; the runtime
+  requirements equal 0.14.2's. The enricher wheel and sdist carry the same file list
   as 0.14.2; the generated `_pb2.py` modules are byte-identical and only their `.pyi` stubs changed (RM726).
 
 ## 2026-12-26 — RM725: ClinPGx matches single multi-base alleles at haploid loci (a patch, for 0.14.3)
