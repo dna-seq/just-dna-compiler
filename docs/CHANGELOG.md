@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-26 — RM732, part 1: an empty `score_references.csv` `ancestry` has a stated meaning (a patch, for 0.14.4)
+
+An empty `ancestry` on a `score_references.csv` row now means, in the field's description, TABLES.md and SCHEMAS.md,
+that the reference population is not stated as one superpopulation. A pooled, multi-ancestry cohort and an unstated
+one read alike, and nothing in the row tells them apart; `cohort` names the population. A reader must not take an
+empty cell as matching any sample's ancestry. No validation changes. Telling a pooled cohort from an unstated one
+(`multi`, from `pgs.VALID_TRAINING_ANCESTRY`) is RM732's part 2, placed in 0.16.
+
 ## 2026-12-26 — `v0.14.3`: enricher 0.14.3 (a patch, on `main`)
 
 **Cut on 2026-12-26** on `cut/0.14.3` off `main`, merged at `d7e6b036`, **published** to PyPI on 2026-12-26 (the

@@ -3596,6 +3596,11 @@ written where a reader of this field will look. No validation changes.
 
 **Sized, the pm, 2026-12-26 (655329090).** Part 1 is a patch, the wording as written: 0.14.4 if the lead has not cut it and it costs the cut nothing, else the patch after 0.15.0. Part 2 is 0.16, candidate 1 with the word the format already has: `score_references.csv` `ancestry` binds `pgs.VALID_TRAINING_ANCESTRY` (the five codes plus `multi`), not a new vocabulary with `pooled`. `StudyRow.ancestry` keeps its five. The case is real in our own corpus: `rs334_dosage`'s gnomAD v4.1 joint rows have `ancestry` empty, and they move to `multi` with part 2.
 
+**Built, part 1 (2026-12-26, on `main`, the lead, for 0.14.4).** The sentence is in `ScoreReferenceRow.ancestry`'s
+description, TABLES.md's `score_references.csv` section and SCHEMAS.md, pinned by
+`test_scoring.py::test_empty_ancestry_states_no_superpopulation_and_matches_none` (failing first on the unchanged
+description). Part 2 stays open for 0.16.
+
 **Tests.** Part 1: the description phrase pinned. Part 2, if taken: the member accepted on `score_references.csv` and
 refused on every other table that reads `ancestry`, so the shared vocabulary does not widen.
 
