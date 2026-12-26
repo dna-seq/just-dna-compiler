@@ -535,7 +535,7 @@ class CacheLane:
             f"# {self.name.upper()} snapshot",
             "",
             f"This snapshot stores {self.name.upper()} data in Parquet files. "
-            "[`just-dna-enricher`](https://pypi.org/project/just-dna-enricher/) maps CPIC's wording "
+            "[`just-dna-enricher`](https://pypi.org/project/just-dna-enricher/) maps each source's wording "
             "to its vocabularies when it reads the tables. Each source's attribution follows the table.",
             "",
             "## Licence and use by table",
