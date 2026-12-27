@@ -3510,7 +3510,7 @@ read the record. No change to the table-name check, warnings, manifest, digests 
 
 **Residuals** none.
 
-## RM730 — an authored `<DEL:n>` with its rsID reads `authored_event=undecided` against the table's full spelling, so strict refuses it
+## RM730 — an authored symbolic deletion `DEL:n` with its rsID reads `authored_event=undecided` against the table's full spelling, so strict refuses it
 
 **Severity** medium · **Status** open — **a patch, decided: the next patch on `main`, merged into 0.15** (candidate 1, its first arm only, sized by the pm 2026-12-26) (S282, just-dna-registry's correspondence for its lead, 2026-12-26, seen on 0.15 `af3efd31`; the judge is the same on `main` `e6780d98`, so 0.14.x has it) · **Owner** enricher (`events.names_event`, `events.alleles_of`) · *related* RM375, RM267, RM364, `@symbolic-alleles`, `@a-recorded-judgement-is-a-fact`
 
