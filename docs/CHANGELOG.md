@@ -56,11 +56,13 @@ drafter cannot remove an earlier recommendation. No schema or vocabulary changes
 
 ## 2026-12-27 — `v0.15.0`: format, compiler, enricher 0.15.0 (a minor, the `0.15` branch)
 
-**Cut on 2026-12-27** from `cut/0.15.0` (the `0.15` branch at 2cdc9051 with `main` merged in). An odd minor (fixes and
+**Cut on 2026-12-27** from `cut/0.15.0` (the `0.15` branch at 2cdc9051 with `main` merged in), merged at `4336992c`,
+**published** to PyPI on 2026-12-27 (the lead, under D3), tag `v0.15.0` on `6474bf62` (the merge plus a seat's notes
+commit); the six files' SHA-256 match PyPI's. An odd minor (fixes and
 decided work): its row's 42 items, three of them canceled (RM282, RM309, RM709), after two review rounds (round 1's four
 reports on 4cb0af04, round 2 on the merged fixes), and the consumers' preview, INTEGRATION_0_15 at 11806eca, sent on
-2026-12-25; INTEGRATION_0_15 § 4 names what changed since. RM747's symbolic half and RM724's code shipped too; both stay
-open. Published by the lead under D3, a tac minor.
+2026-12-25; INTEGRATION_0_15 § 4 names what changed since. RM747's symbolic half and RM724's code shipped too; RM747 stays
+open, and RM724 closed once its card was uploaded after the publish. Published by the lead under D3, a tac minor.
 
 - **Versions and floors (one number per cut):** format 0.15.0, compiler 0.15.0, enricher 0.15.0; floors compiler `just-dna-format>=0.15.0`, enricher `just-dna-format>=0.15.0`, enricher `just-dna-compiler>=0.15.0`, enricher `just-dna-compiler[compat]>=0.15.0`. Third-party floors and PyPI's latest at the cut: no third-party floor moved. PyPI's latest at the cut is 0.14.4 for all three.
 - **Old-reader breaks: raise the format floor first.** New closed members (INTEGRATION_0_15 § 1): the warning codes
@@ -88,7 +90,9 @@ open. Published by the lead under D3, a tac minor.
   patch after 0.15.0 or in 0.16. Round 2, one reviewer on the merged fixes (4cb0af04..b719156f): R2-1 (a 416's and a
   408's reason), R2-2 (the species advice printed only by a refusal), RM747's symbolic half and two note slips, all
   built before the cut. The pm's audit passes with them (history/ROADMAP_0_15.md).
-- **Known issues** (INTEGRATION_0_15 § 3): human facts written before a species is stated survive, and a strict
+- **Known issues** (INTEGRATION_0_15 § 3): CPIC's phenytoin and fosphenytoin advice is read as CYP2C9's alone, so a
+  draft drops HLA-B*15:02's "do not use" (RM754, high), and CPIC's live API answers with a text the reader refuses
+  (RM753), both fixed in 0.15.1; human facts written before a species is stated survive, and a strict
   compile can publish them (the refusal names only the rerun pass's files); `spec_tables` still reads a spec
   `content_signature` refuses (RM748, 0.16); the `phase` and `identical` warnings say a silent pair disagrees (RM750,
   0.16).
@@ -97,7 +101,8 @@ open. Published by the lead under D3, a tac minor.
   its entry (ROADMAP_HISTORY § The 0.15 minor).
 - **Gates at the cut:** the full suite on the cut branch at cec153f3 (15399 passed, 176 skipped; the two tests
   reading this then-unfilled line deselected as known red, and green on the commit that fills it); ruff, ruff format,
-  the key type gate, mypy (234 files) and the strict docs build green in the same acceptance run.
+  the key type gate, mypy (234 files) and the strict docs build green in the same acceptance run; the 32 cache-lane
+  gates and CI (`ci.yml`, run by hand: the notes commit on top carried `[skip ci]`) green at `6474bf62`.
 
 ## 2026-12-27 — RM723: the four CPIC examples separate curation from allele definitions (a minor, for 0.15)
 

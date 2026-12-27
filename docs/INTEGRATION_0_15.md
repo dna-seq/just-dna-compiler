@@ -1,5 +1,6 @@
 # Integrating 0.15 — what changed against the 0.14 surfaces
 
+**Published** to PyPI on 2026-12-27: all three packages published as 0.15.0, tag `v0.15.0` on 6474bf62.
 **Complete for the release** (the 0.15.0 cut, 2026-12-27). It was opened with the `0.15` branch on 2026-12-25, the
 day 0.14.0 was published, when the first two 0.15 items merged (RM687, RM688), and grew as each item merged (DECISIONS
 D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was this note at 11806eca, sent on 2026-12-25; § 4 names
@@ -234,6 +235,18 @@ should call `load_spec` first and stop on its error.
 pair states a trait, drug or context the other leaves out. The warnings still say the rows conflict ("different
 conclusions", "the rows disagree"). For such a group nothing conflicts: one pair says nothing there. Read the group's
 pairs before treating it as a contradiction; withholding a call stays right either way.
+
+**A CPIC draft of phenytoin or fosphenytoin gives CYP2C9-only advice (RM754, fixed in 0.15.1).** CPIC keys these
+drugs on CYP2C9 **and** HLA-B, but every released enricher, 0.15.0 included, counts a recommendation's genes from its
+`phenotypes` map, which leaves HLA genes out. So `draft --gene CYP2C9 --drug phenytoin` writes CPIC's "no
+adjustments needed" for HLA-B*15:02 non-carriers as if it held for everyone, with strength strong, and drops "do not
+use phenytoin/fosphenytoin" for carriers. The published `cpic` snapshot carries the same reading. Until 0.15.1 and the
+rebuilt snapshot are out, do not draft or publish CPIC rows for these two drugs, and remove any already drafted. No
+module in the registry carries them (the consumers' checks of 2026-12-27).
+
+**CPIC's live API refuses most drug lookups (RM753, fixed in 0.15.1).** CPIC now returns `implications` as one text on
+some single-gene rows, and the enricher's reader (since 0.13) refuses the whole answer: `cpic build`, `cache rebuild
+--only cpic` and a live CPIC draft fail for 73 of CPIC's 109 drugs. Drafting from the published snapshot still works.
 
 The residuals the two merged items left, each in its ROADMAP entry: RM688 describes `variants.csv` only, and its
 duplication, inversion and insertion thresholds are unmeasured.

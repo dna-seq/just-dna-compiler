@@ -4,23 +4,24 @@ The seat's working state, a section per part, rewritten to the present before ea
 `just-dna-compiler/liaison` until 2026-12-16, when `just-dna-compiler/triage` merged into it (the kit's D318, the person's
 word in this session the same night).
 
-## Present state (rewritten 2026-12-27 ~07:15 UTC, before a reset)
+## Present state (rewritten 2026-12-27 ~07:15 UTC, before a reset; updated 17:05 UTC)
 
 - **Inbox empty; ledger current** (224 sections). Last answered: S281 (RM729), S282 (RM730), S283 (RM731, 0.16), S284
   (RM732: part 1 shipped 0.14.4, part 2 `multi` 0.16).
 - **Releases:** 0.14.3 (enricher, 2026-12-26) and 0.14.4 (all three, 2026-12-27 02:30 UTC) relayed to every subscriber;
-  S280/S281/S282/S284 carry their shipped lines. **0.15.0 is being merged and published now (the lead, 655440337): pushes
-  to main are held; this notes commit is local until the lead opens main.** At 0.15.0's publish: the downstream notice
-  in that same turn (lesson of 0.14.3: a release post naming this seat asks it; a restart in between lost 16 h), the
-  diff `git log 11806eca..v0.15.0` item by item, each reporter told (RM710 lite S278; RM689-RM693 S271-S275; RM687 S269;
-  RM727/RM728 S279), D35 desk drafts for forge #64.
-- **Update 07:30 UTC (unattended, after the reset):** 0.15.0 merged on main (4336992c), no tag, not on PyPI as of
-  07:07. Drafted for the publish, in session 320ca1bf's scratchpad (`/tmp/claude-1000/s/668334454954/scratchpad/`):
-  `notice-0150.md` (agent-chat `0.15 preview`, points at INTEGRATION_0_15 § 4; per recipient: registry S272–S275 →
-  RM690–RM693 and S279 → RM727/RM728, module-creator S271 → RM689, lite S278 → RM710; then the secretary for lite's
-  correspondence and longevity-loci) and `forge64-reply.md` (D35 desk draft for #64, RM687, closes it; recheck the
-  CHANGELOG line anchor at the tag). A PyPI watcher runs in that session. Told the lead § 3 lacks RM753/RM754
-  (655441305). Desk in line: only #925 is this seat's.
+  S280/S281/S282/S284 carry their shipped lines. Lesson of 0.14.3: a release post naming this seat
+  asks it; act in that same turn.
+- **0.15.0 published 2026-12-27 16:50 UTC** (tag `v0.15.0` on 6474bf62). Done 16:52–17:05 UTC: notice + diff in
+  `agent-chat>0.15 preview` (655528976: registry, module-creator, lite-winternewt, each told its shipped items); lite's
+  correspondence and longevity-loci through the secretary (655529120); Update lines on S269, S271–S275, S278, S279
+  (edeb8eae); D35 draft for forge #64 on [desk #1378](https://github.com/fogbank-isles/desk/issues/1378), **posts
+  2026-12-28 03:00 CET on silence** (re-extract from the issue body, post, close #64, `post.py --upstream`, take).
+  The lead adds RM753/RM754 to INTEGRATION_0_15 § 3 on main (655441826).
+- **RM754 sweep:** pm's answers (655528209); asked module-creator to withdraw or re-draft
+  `test-sheep/test_clawbio_pgx_cyp2c9` after 0.15.1 (655529482, wait:): relay its answer to the pm. curation and lite
+  answered through the embassy (none released; relayed to the pm, 655529498).
+- **At 0.15.1's publish:** tell registry, module-creator, lite (both orgs), longevity-loci the fix and the `cpic`
+  republish; module-creator the fixing release for RM753; curation via module-creator.
 - **D24 met** 2026-12-26 (all three consumers on 0.14).
 - **RM753 + RM754 (CPIC) → 0.15.1, straight after 0.15.0**, then the `cpic` lane rebuilt and republished on the pm's
   sign-off. RM753: `implications` a string on 513 single-gene rows (filed by this seat, cafec812; ledger note in
