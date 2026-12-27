@@ -2078,8 +2078,8 @@ on `(rsid, chrom, start, allele)` through `_TABLE_DUPE_KEYS` with every cell can
   rsID, one by position, which the key cannot see). It warns `sv_extent_describes_nothing` (both modes, one
   sentence with the count and five examples) for an extent no row carries. The pre-flight skips
   it on the deprecated `ensembl_cache` path, where only the compile sees the resolved rows.
-- **`sv_extent_checks.sv_extent_frame` writes `sv_extents.parquet`**: every authored cell verbatim, in
-  authored order, then `variant_key`, `variant_chrom` and `variant_start` of the one variant row the extent
+- **`sv_extent_checks.sv_extent_frame` writes `sv_extents.parquet`**: every authored cell as the row model stores it (a `chrom` spelled `chrM`
+  is `MT`, as on every table with a `ChromCell`), in authored order, then `variant_key`, `variant_chrom` and `variant_start` of the one variant row the extent
   describes (for an rsID-named extent, the place `resolution.csv` gave that row). None or several distinct
   rows leave the three empty rather than picking. `reverse` writes the authored columns back through the
   generic writer, so the three fall away and the recompile derives them again.

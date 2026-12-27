@@ -85,7 +85,7 @@ digests (`compiler/tests/test_sv_extents.py`).
 
 The table is keyed `(rsid, chrom, start, allele)`. It states how exactly a paper placed a `variants.csv` row's symbolic
 allele: a `start_min`–`start_max` range, a `length_min`–`length_max` range, and `contained_counts`. The parquet keeps
-the authored cells verbatim and adds `variant_key`, `variant_chrom` and `variant_start`. All three stay empty when the
+the authored cells as the row model stores them (`chrM` is `MT`, as on every table) and adds `variant_key`, `variant_chrom` and `variant_start`. All three stay empty when the
 extent describes several distinct rows, or none. The rule and its thresholds are in [SCHEMAS.md § When a sample's
 structural call is the row's allele](SCHEMAS.md#when-a-samples-structural-call-is-the-rows-allele-015-rm688). The
 consumer recipe is in [CONSUMING.md](CONSUMING.md).
@@ -148,7 +148,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `draft-gwas --include-flank` (RM704) | A variant drawn because the queried gene is only the nearest one gets an empty `gene` cell in `variants.csv`; the run's notes and `GwasDraftResult.drawn = flank` still say why it was drawn. Rows drafted by 0.14 keep their cell, since drafting never mutates: review gene cells an earlier flank draft filled. |
 | `gtex-eqtl build --source DIR`, the snapshot publisher and `cache rebuild --source` (RM705) | The local build dates the acknowledgement from the UTC build date before hashing `LICENSE.txt`. Planning, rehearsing or publishing a snapshot whose `release.json` sets `license_sha256` refuses when the licence file is missing. `cache rebuild --source gwas_catalog=DIR` and `gtex_eqtl=DIR` take the release folder their builders read, checked before the run. |
 | `enrich_gwas_summary_stats`, `gwas-summary-stats` on a 416 or a 408 (review round 2, R2-1) | A 416 answering a request from byte 0 reads `mismatch` (only an empty file refuses it); a 416 answering a later block or a resume, or a request with no readable range, reads `unreachable`; a 408 reads `unreachable`. Every other 4xx keeps its member (RM691), and no exception type or retry moves. |
-| The rsID index lookup with no explicit index, and `cache status`'s published-release check (review round 1, lanes L1) | The `ensembl_rsid_index` lane is found through the nearest `.env`, as `cache status` finds it; an explicit index path still wins and is the only place looked. The published-release check authenticates with `HF_TOKEN` from the environment or `.env`, else the hub's stored token. Nothing is exported into the process environment (RM710). |
+| The rsID index lookup with no explicit index, and the published-release check of `cache rebuild --dry-run --publish` (review round 1, lanes L1) | The `ensembl_rsid_index` lane is found through the nearest `.env`, as `cache status` finds it; an explicit index path still wins and is the only place looked. The published-release check authenticates with `HF_TOKEN` from the environment or `.env`, else the hub's stored token. Nothing is exported into the process environment (RM710). |
 
 ### Corrected derivations
 
@@ -254,7 +254,7 @@ item:
   recipe selects by `variant_key` and `keys.key_allele`; 0.15 review round 1, species 1: a
   species refusal names the sidecars a human run left behind (`SpeciesMismatch.advice`); 0.15 review round 1, GWAS A: an unread study's
   reason says what happened, with two new members, `no_study` and `refused` (§ 1, the RM691 table); lanes L1, the rsID
-  index lookup and `cache status`'s published-release check read `.env` as the other lane readers do (§ 1). The round's
+  index lookup and `cache rebuild --dry-run --publish`'s published-release check read `.env` as the other lane readers do (§ 1). The round's
   L3 corrections changed this note's and the changelog's text on `pgx`, the Atlas connect arm and `VUS*`.
 - **Review round 2** (on 4cb0af04..b719156f, the merged fixes only): R2-1, a 416 takes its unread reason from the request it answered and a
   408 reads `unreachable` (§ 1); R2-2, the species refusal's delete advice moved to `SpeciesMismatch.advice`, printed
