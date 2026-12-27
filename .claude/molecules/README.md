@@ -1,7 +1,10 @@
 # The release steps as a beads run (a pilot, kit item B51)
 
 `patch-release.formula.toml` is a patch from the cut worktree to the publish (the page's "Patches", with "Minors" step 9),
-in the order the lead ran 0.13.1; `after-publish.formula.toml` is step 10, what follows the publish. One row per step. The
+in the order the lead ran 0.13.1; `after-publish.formula.toml` is step 10, what follows the publish. A step is a row only
+where an outside check exists (acceptance, the merge, the gates and CI at the publish commit, the publish, the tag, the
+notes' claims, CI on the docs refresh, the announcement after it); the rest is a checklist in the run's root description,
+done in order and named in the last close reason (the B51 verdict, agents-kit/builder 655568565, 2026-12-27). The
 page is the authority. Without bd, read a file from top to bottom and do what it says.
 
 **The store** is a folder of its own in the home directory, `~/.local/state/just-dna-compiler/release-runs`, never inside
