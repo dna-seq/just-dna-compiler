@@ -26,9 +26,9 @@ word in this session the same night).
   told with the 0.15 change since the preview, `SUMMARY_STATS_UNREAD_REASONS` + `no_study`/`refused` (655328154).
 - **Filed d845801a:** S283 → RM731 (0.16, registry told 655329141); S284 → RM732 (just-prs, part 1 patch / part 2 minor
   proposed, told 655329162, pm 655329186). Owed: each reporter the release that carries RM729-RM732.
-- **Push hold for 0.14.4** (the lead, 655376056, 2026-12-27 ~04:00 UTC, ETA ~04:30 UTC; RM729, RM730, RM732 part 1, all
-  three packages): commit locally only. **Owed at its publish:** Update lines on S281, S282, S284; tell the registry
-  (S281/S282) and just-prs (S284); the downstream notice to every subscriber in the same turn.
+- **0.14.4 published 2026-12-27 02:30 UTC** (RM729, RM730, RM732 part 1): Update lines on S281/S282/S284 (e65ead79);
+  notice sent ~04:00 UTC to all subscribers incl. registry and just-prs (655413057; embassy 655413127). Owed still:
+  RM731 (S283) and RM732 part 2 (S284) at 0.16.
 - **Desk #925** (longevity-loci as subscriber) waits on the person; default applied, update posted 2026-12-25.
 - **Next weekly bump:** Friday 2027-01-01.
 - **Unattended wake after a /clear, 2026-12-25 23:46 UTC:** desk #996 was already taken (all five replies posted
