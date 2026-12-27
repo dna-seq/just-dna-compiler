@@ -4052,6 +4052,46 @@ terms allow. A threshold move changes verdicts, so minor-class; the pm sizes it.
 
 **Residuals** none yet.
 
+## RM753 — CPIC's API now returns `recommendation.implications` as a plain string on single-gene rows, and RM646's check refuses the whole answer, so `cpic build` and a live CPIC draft fail
+
+**Severity** high · **Status** open — **a patch proposed**, for the pm to size (reported by the lead 2026-12-27, 655431919; read live 2026-12-27 06:08 UTC; probed on `main` `e789f56d`, enricher 0.14.4) · **Owner** enricher (`cpic._check_row`, `CpicClient.recommendations`, `cpic_build`) · *related* RM646, RM29b, RM724, `@probe-the-real-file`, `@client-exception-contract`, `@verbatim-except-order`
+
+**What happens.** `GET /v1/recommendation?implications=not.is.null` answers 2159 rows. 1646 carry `implications` as a
+per-gene object, as before, and **513 carry a plain string**. RM646's validator (`_check_row`, since 0.13) expects an
+object, so every answer holding one such row is refused with `CPIC recommendation could not be read: Expected CPIC
+implications, received str`. That breaks `cpic build` / `cache rebuild --only cpic` and every live recommendation lookup
+for an affected drug: `CpicClient().recommendations("CYP2D6", "tamoxifen")` and `("CYP2D6", "atomoxetine")` both raise
+`CpicError` on 0.14.4. 73 of CPIC's 109 drugs with recommendations have a string row, across CFTR, CYP2B6, CYP2C19,
+CYP2C9, CYP2D6, CYP3A5, DPYD, G6PD, HLA-B, MT-RNR1 and UGT1A1. The published snapshot (`cpic_snapshot_b0ffd4c6f010`,
+built 2026-09-02 by builder 0.7.0) predates the change and is unaffected, so drafting from the snapshot still works.
+
+**The shape, measured.** Every string row names **one gene**: `lookupkey` has one key on all 513, and the 505 with a
+`phenotypes` map have that same one gene. The other 8 are HLA-B rows with an empty `phenotypes` map, which both readers
+already skip (they key on a phenotype). Every row that names two genes (1432) is still an object. So on today's data a
+string is that one gene's implication, with no ambiguity.
+
+**Candidates.**
+1. **Accept a string where the row names exactly one gene** (recommended): `_check_row` takes `implications` as an
+   object of texts *or* a text, and one helper both readers call, `recommendation_implication(row, gene)`, returns the
+   object's entry for the gene, or the string when the row's `phenotypes` map (else its `lookupkey`) names that gene
+   alone. A string on a row naming two or more genes is refused by name, `CPIC implications is one text for N genes`,
+   never split or copied to each gene (copying would claim each gene carries the whole sentence). The text is stored
+   verbatim, as an object's entry is.
+2. **Copy the string to every gene of the row**: rejected. No live row needs it, and on a multi-gene row it would put
+   one gene's implication under another's name.
+3. **Drop the implication when it is a string**: rejected. It loses a field CPIC still publishes on 513 rows,
+   `implication` would read empty for 73 drugs, and a rebuild would differ from the published snapshot for that reason
+   alone.
+
+**Tests.** A recorded fixture with one object row, one single-gene string row and one HLA-B string row with empty
+`phenotypes`. A synthetic two-gene string row is refused by name. Both readers (`CpicClient.recommendations`,
+`cpic_build`) go through the one helper, held by an AST walk. A live check under `@pytest.mark.network` that the
+answer still parses.
+
+**Residual question, not this item's:** the 8 HLA-B string rows, and any HLA-B object row, have no `phenotypes` entry,
+so neither reader emits them. Whether CPIC's HLA-B recommendations (abacavir's `*57:01`) reach a drafted module at all
+is worth a separate check.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
