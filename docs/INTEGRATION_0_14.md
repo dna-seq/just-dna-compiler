@@ -1,6 +1,6 @@
 # Integrating 0.14 — what changed against the 0.13 surfaces
 
-**Published** to PyPI on 2026-12-25: all three packages published as 0.14.0, tag `v0.14.0` on 55c22f85. The first patch was published as 0.14.1 on 2026-12-25 (tag `v0.14.1` on e3c083e9) and is at the end of § 1, followed by 0.14.2, the second patch, published on 2026-12-25 (tag `v0.14.2` on 00ebe0a9), and 0.14.3, the third patch (the enricher alone), published on 2026-12-26 (tag `v0.14.3` on d7e6b036).
+**Published** to PyPI on 2026-12-25: all three packages published as 0.14.0, tag `v0.14.0` on 55c22f85. The first patch was published as 0.14.1 on 2026-12-25 (tag `v0.14.1` on e3c083e9) and is at the end of § 1, followed by 0.14.2, the second patch, published on 2026-12-25 (tag `v0.14.2` on 00ebe0a9), and 0.14.3, the third patch (the enricher alone), published on 2026-12-26 (tag `v0.14.3` on d7e6b036), and 0.14.4, the fourth patch (all three packages), published on 2026-12-27 (tag `v0.14.4` on 7d41e73b).
 **Complete for the release** (the 0.14.0 cut, 2026-12-25). It was opened with the `0.14` branch
 (2026-12-23), which was cut from `0.13` before 0.13's own cut and took 0.13 in as it moved (DECISIONS D28), and grew as
 each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was the early page
@@ -541,7 +541,7 @@ every table. § 4's known issues stand.
 
 ### 0.14.4, the fourth patch (2026-12-27)
 
-Cut on 2026-12-27 on `main`.
+Cut on 2026-12-27 on `main`; published on 2026-12-27, tag `v0.14.4` on 7d41e73b.
 
 All three packages move to 0.14.4, one number per cut: format for RM732's field description, the compiler for RM729,
 the enricher for RM730. No closed member is new and no public name is added, so no reader breaks. What a consumer may

@@ -43,7 +43,8 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-27 — `v0.14.4`: format, compiler, enricher 0.14.4 (a patch, on `main`)
 
-**Cut on 2026-12-27** on `cut/0.14.4` off `main`: all three packages, for three items since 0.14.3. RM729 gives the
+**Cut on 2026-12-27** on `cut/0.14.4` off `main`, merged at `7d41e73b`, **published** to PyPI on 2026-12-27 (the
+lead, under D3), tag `v0.14.4`; the six files' SHA-256 match PyPI's. All three packages, for three items since 0.14.3. RM729 gives the
 enricher's `draft_rows.csv` its own info line in `validate` and `compile`; RM730 lets an authored `<DEL:n>` with its
 rsID read `same_event` against the rsID's spelled-out deletion, so `compile --strict` keeps it; RM732 part 1 states what
 an empty `score_references.csv` `ancestry` means.
@@ -62,7 +63,9 @@ an empty `score_references.csv` `ancestry` means.
 - **Gates at the cut:** the full suite on the cut branch at 21b41632 (14687 passed, 175 skipped; the two tests
   reading this then-unfilled line deselected as known red, and green on the commit that fills it; one red,
   `test_every_residual_is_homed`, read RM729's `**Residuals** none.` with its full stop as an unhomed residual, fixed
-  in the same commit and green); ruff, ruff format, the key type gate, mypy (230 files) and the strict docs build green.
+  in the same commit and green); ruff, ruff format, the key type gate, mypy (230 files) and the strict docs build green,
+  run by hand after the suite's red; the 32 cache-lane gates and CI (`ci.yml`) green at `7d41e73b`, the ruff job on a
+  rerun after the Atlas proto fetch at install time answered 503. The enricher wheel carries the same file list as 0.14.3.
 
 ## 2026-12-26 — RM729: validate and compile name the enricher's draft record separately (a patch, for 0.14.4)
 
