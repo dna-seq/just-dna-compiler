@@ -3823,6 +3823,16 @@ today and opens. `cyp2c9_warfarin_grch37` also carries a `clinpgx` row and stays
 cell an author added by hand is carried across the re-draft and compared. It is built last, before the cut: the
 maintainer's answer on which CPIC tables open could still move the shape.
 
+**Built (2026-12-27, on the `0.15` branch).** Re-drafted all four examples offline against
+`cpic_snapshot_b0ffd4c6f010` and compared the results with the curated tables. The CYP2D6
+activity bins use only CPIC's CC0 curation, so that manifest now allows commercial use.
+The other three carry the separate no-sale `cpic_definitions` row. The warfarin example
+keeps its ClinPGx row too. Only `sources.parquet` moved in each artifact. The original
+curation, resolution evidence and attestations stay in place. The lead measures the release
+records at the cut.
+
+**Residuals** none: the build's two doc residuals (REFERENCE_EXAMPLES § 9c's clopidogrel rows, `--use non-commercial` in the gene-pair draft line) were fixed by the lead at landing.
+
 ## RM724 — the published `cpic` snapshot's dataset card states the old CC BY-SA no-sale terms for all of CPIC
 
 **Severity** low · **Status** open — **a minor, decided: 0.15, at the cut** (placed by the pm, 2026-12-25) (RM721's residual, the lead, 2026-12-25, read on build/015-rm721 off 0.15) · **Owner** enricher (`cpic publish`, the `cpic` cache lane's card) · *related* RM721, D41, `@release-json-provenance`

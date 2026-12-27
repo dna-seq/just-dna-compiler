@@ -700,8 +700,17 @@ def test_a_permissive_definition_row_cannot_hide_a_restricted_append(tmp_path: P
 
 def test_legacy_cpic_terms_are_preserved_and_explained(tmp_path: Path) -> None:
     spec = _spec(tmp_path)
-    example = Path(__file__).resolve().parents[2] / "reference_examples" / "cyp2c19_star_alleles"
-    [old] = [r for r in read_sources_file(example) if r.source == "cpic"]
+    # Keep the pre-0.15 row from cyp2c19_star_alleles here. The example now teaches fresh drafts.
+    old = SourceTerms(
+        source="cpic",
+        license="CC-BY-SA-4.0",
+        license_url="https://www.clinpgx.org/page/dataUsagePolicy",
+        attribution="CPIC (https://cpicpgx.org), part of ClinPGx",
+        notice="ShareAlike; CPIC/ClinPGx data may not be sold for private or commercial use.",
+        share_alike=True,
+        commercial_use=False,
+        redistribution=True,
+    ).row("annotation", declared_use="non_commercial")
     write_sources_csv([old], spec / "licensing.csv")
     result = draft_gene(spec, "CYP2C19", client=_client())
     assert any("kept the earlier CPIC restrictions" in w for w in result.warnings)

@@ -41,6 +41,16 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-27 — RM723: the four CPIC examples separate curation from allele definitions (a minor, for 0.15)
+
+All four examples now record CPIC's curation under CC0-1.0. The activity bins in
+`cyp2d6_structural` come from diplotypes alone, so its manifest now reports
+`sources.commercial_use=true`. The other three examples carry `cpic_definitions` and remain
+non-commercial. `cyp2c9_warfarin_grch37` also keeps its ClinPGx restriction.
+
+Only `sources.parquet` changed in each artifact. The source signature and artifact digest moved
+in all four. The authored tables, content signatures and resolution signatures stayed the same.
+
 ## 2026-12-27 — RM747: editing a symbolic deletion's length invalidates its recorded verdict (a minor, for 0.15)
 
 Changing `<DEL:926>` to `<DEL:500>` no longer carries the old `same_event` into a strict compile.

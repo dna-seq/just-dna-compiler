@@ -10,7 +10,7 @@ has to do instead is decide what to *remove*, and notice what the source never h
 ```bash
 just-dna-compiler scaffold reference_examples/cyp2c19_star_alleles --name cyp2c19_star_alleles
 just-dna-enricher draft reference_examples/cyp2c19_star_alleles \
-    --gene CYP2C19 --drug clopidogrel --population "CVI ACS PCI" --use non-commercial
+    --gene CYP2C19 --drug clopidogrel --population "CVI ACS PCI" --use non-commercial --offline
 # ... curation, below ...
 just-dna-enricher enrich reference_examples/cyp2c19_star_alleles --offline
 just-dna-compiler compile reference_examples/cyp2c19_star_alleles out/
@@ -21,10 +21,15 @@ guide for a table a human will type, and a drafter refuses to key against one (i
 the line to delete). The three title fields the scaffold leaves as `<<REPLACE>>` can be filled before
 or after the draft — the drafter reads only `genome_build` from the yaml (S103).
 
-1,477 rows across three tables, no placeholders, valid immediately. `--use non-commercial` is required
-rather than polite: CPIC's terms forbid sale, so a draft is **skipped** when the use is unstated and
-**refused** when it is commercial — the terms are accepted by taking the data, so the check happens
-before anything is fetched.
+The original draft produced 1,477 rows across three tables, no placeholders, valid immediately.
+Since 0.15 a fresh draft with commercial or unstated use still writes CPIC's CC0 allele functions,
+phenotypes and recommendations. It withholds allele definitions. This example needs them, so the
+command declares non-commercial use. The separate `cpic_definitions` row keeps the module
+non-commercial. For the licence update we repeated the draft against `cpic_snapshot_b0ffd4c6f010`
+in a fresh spec with one `--allele` per allele in the curated function table. This reproduced
+the table whose digest the drafter records. The site selection below describes the original
+draft. Today's drafter also writes `haplotype_open_positions.csv` for ambiguous bases, including
+two sites this example records as `G` on `*2` (`rs12769205` and `rs3758581`).
 
 ## What the curator removed, and why a warning existed to prompt it
 
@@ -99,9 +104,9 @@ Three fixes, all in the provider rather than worked around here:
    of it, and it was emitted once per row — ~600 identical lines for this gene, and 2,184 for CYP2C9,
    burying every other finding. Now classified and aggregated, with the total stated.
 3. **Nothing recorded CPIC as a source.** The provider checked the licence before fetching and then
-   wrote no `SourceRow`, so a module built entirely out of CC BY-SA no-sale data carried no
-   `sources.csv` and the compile gate had nothing to refuse on. That is the `clingen.py` bug, in the
-   newest provider. `sources.csv` here is the fix; strip its `declared_use` and the compile fails.
+   wrote no `SourceRow`, so the compile gate could not see the restriction on definitions. That was
+   the `clingen.py` bug again. Today, clearing `declared_use` on `cpic_definitions` in `licensing.csv`
+   makes compilation fail even though `cpic` allows commercial use.
 
 ## Files
 
@@ -111,5 +116,5 @@ Three fixes, all in the provider rather than worked around here:
 | `haplotypes.csv` | `draft --gene CYP2C19` (CPIC allele definitions) |
 | `allele_function.csv` | `draft`, minus the alleles nothing defines |
 | `diplotypes.csv` | `draft` (phenotype rows + clopidogrel rows), minus pairs using undefined alleles |
-| `sources.csv` | `draft` (CPIC: CC BY-SA 4.0, no sale) |
+| `licensing.csv` | `draft` writes `cpic` (CC0-1.0) and `cpic_definitions` (CC-BY-SA-4.0, no sale). `enrich` records resolution sources. |
 | `resolution.csv` | `just-dna-enricher enrich --offline` |

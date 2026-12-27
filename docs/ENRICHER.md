@@ -7474,12 +7474,18 @@ present, so an earlier unstated use for curation cannot hide it. The snapshot la
 compile mode every restricted row needs its own `declared_use=non_commercial`. A CPIC CC0 row
 cannot clear a definition, ClinPGx or PharmVar restriction. The module verdict remains false.
 
-**Older modules keep their terms.** For example, `reference_examples/cyp2c19_star_alleles/licensing.csv`
-has one restricted `cpic` row. A re-draft reports that it kept the restriction and can add the separate
+**The CPIC reference examples (0.15, RM723).** In `reference_examples/`, compare
+`cyp2d6_structural/licensing.csv` with `cyp2c19_star_alleles/licensing.csv`. The first uses
+activity bins from CPIC's diplotypes and has only the CC0 `cpic` row. The second also uses
+allele definitions, so it carries `cpic_definitions`, as do `cpic_gene_pairs` and
+`cyp2c9_warfarin_grch37`. The warfarin example also retains its independent `clinpgx` restriction.
+
+**Older modules keep their terms.** A pre-0.15 module can have one restricted `cpic` row.
+A re-draft reports that it kept the restriction and can add the separate
 definition row. A commercial draft refuses an existing restriction. Recompiling alone changes nothing.
 For a commercial module, draft into a fresh spec and carry over only content whose provenance you
-have checked. To migrate in place, first account for both definition tables, keep any restrictions
-they need and review the old row against a fresh draft before updating it. Preserve other sources.
+have checked. Compare the tables before carrying over any curated cells. Use the freshly drafted
+licence rows and preserve the terms of other sources.
 
 **A whole CPIC download or build includes definitions.** It still needs `--use non-commercial`.
 For keyed remote reads, `caches.CacheLane.terms_for_table(table=...)` returns the acquisition terms

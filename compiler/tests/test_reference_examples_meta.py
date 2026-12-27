@@ -310,10 +310,27 @@ def test_cpic_every_phenotype_pair_states_each_thiopurine_once(cpic) -> None:
     assert "meta_selector_matches_nothing" not in _codes(result)
 
 
-def test_cpic_the_licence_row_is_cpics_own_terms() -> None:
-    (cpic,) = [r for r in _rows(_CPIC / "licensing.csv") if r["source"] == "cpic"]
-    assert (cpic["share_alike"], cpic["commercial_use"], cpic["declared_use"]) == (
-        "true",
-        "false",
-        "non_commercial",
-    )
+@pytest.mark.parametrize(
+    "spec",
+    [
+        _CPIC,
+        _EXAMPLES / "cyp2c19_star_alleles",
+        _EXAMPLES / "cyp2c9_warfarin_grch37",
+        _EXAMPLES / "cyp2d6_structural",
+    ],
+    ids=lambda path: path.name,
+)
+def test_cpic_annotation_terms_follow_the_contributing_tables(spec: Path, tmp_path: Path) -> None:
+    expected = {"cpic": ("CC0-1.0", "false", "true")}
+    restricted = ("CC-BY-SA-4.0", "true", "false")
+    if any((spec / name).is_file() for name in ("haplotypes.csv", "haplotype_open_positions.csv")):
+        expected["cpic_definitions"] = restricted
+    if (spec / "pharm_variants.csv").is_file():
+        expected["clinpgx"] = restricted
+
+    rows = [r for r in _rows(spec / "licensing.csv") if r["layer"] == "annotation"]
+    assert {r["source"]: (r["license"], r["share_alike"], r["commercial_use"]) for r in rows} == expected
+    assert all(r["declared_use"] == "non_commercial" for r in rows)
+    sources = _compiled(spec, tmp_path / "out").manifest.sources
+    assert sources.commercial_use is (restricted not in expected.values())
+    assert sources.noncommercial_layers == (["annotation"] if restricted in expected.values() else [])
