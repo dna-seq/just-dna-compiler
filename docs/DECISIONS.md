@@ -543,3 +543,34 @@ upload rights on PM's signoff (basically, two-agent consensus instead of human)"
 published copies (clinvar, strchive, clinvar_gkm, civic) stood behind their sources with no one able to refresh them; the
 two records disagreed. Deleting a published dataset or rewriting its history stays the person's, as do a new dataset and
 a module upload to the registry. Rejected: option 2, each refresh's upload waiting for the person's yes on the desk.
+
+## D42 — a module may carry a detector's reference panel; the detecting code never joins it (2026-12-27)
+
+The person, in the pm's session, answering desk [#1383](https://github.com/fogbank-isles/desk/issues/1383)'s
+item 1: "Yes, B. Plus in just-vcf we have a population detector. Also makes sense to have it inside modules
+maybe? Same duplication problem, haveing same panels logic in two places is excessive"
+
+**Decided:** 0.16's ancestry work is option B of the two the pm put to them — a module carries the
+**reference panel** an ancestry detector reads (per-population marker frequencies), so the panel gains a
+module's versioning, licence record, signature and registry entry, and just-vcf and just-dna-lite read ours
+instead of each keeping their own copy. Option A, carrying only finer gnomAD population frequencies as notes
+on findings, is rejected: the pm found no tracked code in just-dna-lite, just-dna-registry, just-prs or
+just-vcf reading `frequencies.parquet` or `FrequencyRow` today, so finer notes would have had no reader.
+
+**The second half is refused by the charter, and the pm says so rather than asking:** a module may carry the
+panel, the method's name and its parameters, which are data; it may not carry the detecting code. Principle 1
+is "declarative, never code" and the non-goal is "Not a runtime" — a consumer must be able to read a module
+without executing anything the module ships. The duplication the person names is real but is **panel
+storage**, not method: the three sibling code bases are not copies (just-dna-lite's fine model imports
+just-vcf's projection; its mixture and European models are methods just-vcf does not have). Whether
+just-dna-lite's models move into just-vcf is for those repositories, through correspondence, on the person's
+word.
+
+**Why:** "either we take it, and they then use ours" (the maintainer, ~22:00 CET the same day) is answered by
+owning the reference data, not by duplicating the detection. **Cost, accepted:** this repository becomes the
+owner of reference data its consumers now hold as local files, including its refreshes.
+
+**Not decided here:** nothing is filed as a plan item until the pm's trial reports — whether a module may hold
+a frequency table with no `variants.csv`, and whether `FrequencyRow`'s AC/AN can hold a panel that publishes
+frequencies alone. If the latter fails, the item is a table kind of its own rather than the earlier default's
+key widening. Desk #1383's items 2, 3 and 4 stay open.
