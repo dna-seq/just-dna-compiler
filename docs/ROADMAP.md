@@ -1027,10 +1027,14 @@ two answers to "which transcript" (RM236's recommendation, one question asked on
 Unlike the two derived tables 0.6 does build (RM24, RM25), this one is a **full-cost authored table**
 under the 2026-08-13 charter amendment, so the bar is higher rather than lower.
 
-**Licensing is solved, not blocking — do not re-raise it as the reason.** SpliceAI/Pangolin, dbNSFP,
-AlphaMissense, REVEL, CADD and PrimateAI are all non-commercial or academic-only, and `licensing.csv`
-plus the compile gate already confine that to the modules that use them, while phyloP/phastCons/GERP
-(UCSC, free, queryable per-range rather than a bulk download) keep a module sellable.
+**Licensing is solved, not blocking — do not re-raise it as the reason.** SpliceAI (Illumina-gated),
+dbNSFP, REVEL, CADD and PrimateAI are non-commercial or academic-only, and `licensing.csv` plus the compile
+gate already confine that to the modules that use them. Two are not, as this entry said until 2026-12-27
+(corrected on the pm's check at source, Zulip 655530461): **AlphaMissense's predictions are CC BY 4.0**
+(Zenodo 10813168; the CC BY-NC-SA once recorded here is the superseded 2023 deposit), and **Pangolin's
+precomputed hg38 scores are CC BY 4.0** (Zenodo 15649338, 12.1 GiB) with its model under GPL-3.0, so
+both keep a module sellable. phyloP/phastCons (UCSC, free, queryable per-range rather than a bulk download)
+do too; **UCSC has no GERP track under hg38**, only hg19, so GERP is not reachable there for our build.
 
 **What would unpark it:** the acquisition measurement done, and a decision on per-transcript grain.
 That is a research task, not a schema task, and it commits nothing.
