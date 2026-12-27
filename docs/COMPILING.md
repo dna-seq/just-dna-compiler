@@ -47,6 +47,8 @@ placeholder wherever a person has to decide, so the directory cannot compile unt
   error: variants.csv line 2 []: Value error, unreplaced template placeholder '<<REPLACE>>' in VariantRow row: conclusion, genotype, rsid, state. Replace the value, or delete the row if you do not need it.
   error: studies.csv line 2 []: Value error, unreplaced template placeholder '<<REPLACE>>' in StudyRow row: pmid. Replace the value, or delete the row if you do not need it.
   error codes: module_spec_rejected=1, row_rejected=2
+  warning: This module records no closure: nothing in it states that authoring is finished, so a consumer cannot tell a spec still being edited from one its author considers done. Run `just-dna-compiler close <spec-dir>` when the module is complete — closing is a deliberate act, it is never stamped by a passing check, and editing any authored file afterwards drops the closure again. Compiling without one is a warning today; requiring it is filed for 1.0 (RM73).
+INVALID: my_module
 ```
 
 `describe <kind>` emits the full machine description — columns, options, requirements — and
@@ -136,6 +138,25 @@ INVALID: fgf5_dog_long_hair
 Where the second and third blocks show `…`, the run also printed the stale-verification and no-closure
 warnings that any edit to a closed module draws. If you add `species:` to a module you had closed, run
 `just-dna-compiler close <spec-dir>` again afterwards.
+
+A fourth copy keeps the dog assembly and deletes only the `species:` and `species_name:` lines. The
+compiler does not refuse it: `validate` and `compile --strict` both pass, and the missing-species
+warning names the taxon of the stated assembly rather than the human one:
+
+```text
+  warning: module_spec.yaml: missing species. Add 'species: 9615' or the NCBI taxon id for your organism. If the module was closed, run 'close' again after the edit.
+```
+
+The enricher does refuse it, since 0.15: the assembly never stands in for a species declaration. On the
+same copy, `just-dna-enricher enrich ./fgf5_dog_long_hair --offline`
+exits 1 and leaves the spec untouched:
+
+```text
+REFUSED: enrich uses Ensembl, ClinVar, ClinVar-GKM, gnomAD, dbSNP, PGS Catalog, CIViC, PubMind, GRCh38 reference sequence and IPD-IMGT/HLA, which covers humans only. fgf5_dog_long_hair/module_spec.yaml states no species, but its genome_build ROS_Cfam_1.0 is an assembly of NCBI taxon 9615 (Canis lupus familiaris). Add 'species: 9615' to module_spec.yaml.
+```
+
+0.14 warned there and went on to write human facts into the module. What the enricher does for a module
+that states an animal species is in [Resolve, draft and enrich](ENRICHING.md).
 
 ## Validate first
 
@@ -383,6 +404,58 @@ contradicts the size's sign warns, here `increase` on a row whose odds ratio is 
 ```text
   warning: studies.csv: effect_direction disagrees with effect_size in 1 row(s): rs429358 (PMID 31413261): increase with OR 0.52
 ```
+
+## New authored surfaces in 0.15
+
+Two optional additions, and a module that states neither needs no edit. A 0.14 validator refuses a
+`studies.csv` with a `breed` column. What an older compiler does with an `sv_extents.csv` it does not know
+is in [INTEGRATION_0_15.md](INTEGRATION_0_15.md) § 1.
+
+- **`breed`** on `studies.csv`: the breeds a non-human study's animals came from, as the paper names
+  them. Separate several with `;` or `|`, never a comma, which many breed names contain.
+- **`sv_extents.csv`**: how exactly a paper placed one symbolic allele of a `variants.csv` row, as a
+  range of starts, a range of lengths, and whether a larger call covering the allele counts. It compiles
+  to `sv_extents.parquet`. `requirements sv_extents.csv` lists which columns go together.
+
+On a copy of `reference_examples/fgf5_dog_long_hair`, the first study row got `breed` = `corgi`, the
+abstract's word. It compiles under `--strict`, `studies.parquet` carries the cell as a list
+(`["corgi"]`), and `content_signature` moves, since a stated breed is a claim. The same cell on a copy of
+`reference_examples/longevity_studies`, a human module, draws a warning in both modes:
+
+```text
+  warning: 1 of 13 studies.csv rows state a breed on a human module (species 9606; e.g. rs10455872 (PMID 32678081)). breed is for a non-human study. If the module is about another species, state its species and genome_build; if it is human, clear breed and keep any cohort text in population.
+```
+
+`reference_examples/mt_common_deletion` places the 4,977 bp common deletion at m.8470 and notes that the
+literature also reports it at m.8482, because a direct repeat flanks it. On a copy, one extent row states
+that range:
+
+```text
+chrom,start,allele,start_min,start_max
+chrM,8470,<DEL:4977>,8470,8482
+```
+
+`validate --strict` and `compile --strict` both pass, and the output directory gains `sv_extents.parquet`.
+The parquet carries the row's cells, with `chrM` folded to `MT`, and adds the `variant_key` of the row the
+extent describes (`MT:8470:N:<DEL:4977>`), with `variant_chrom` and `variant_start`. `content_signature` moves. `reverse`
+writes the table back, with `chrom` as `MT`, and recompiling it reproduces the `digest`. Two more edits
+show the checks. An extent naming `<DEL:5000>`, an allele no variant row carries, warns:
+
+```text
+  warning: sv_extents.csv: 1 row(s) name an allele no variants.csv row carries at that variant, so they describe nothing the module matches: MT:8470 <DEL:5000>. Check the allele's spelling and length against the variant row's alts, and the rsid or chrom + start.
+```
+
+A range that leaves out the row's own start is refused:
+
+```text
+  error: sv_extents.csv line 2 []: Value error, the start range 8480-8482 leaves out the row's own start 8470
+  error codes: row_rejected=1
+```
+
+The cross-table refusals are in [COMPILER § The structural-variant extent table](COMPILER.md#the-structural-variant-extent-table-015-rm688--checked-against-the-variant-rows),
+the rule a consumer applies to a sample's call in
+[SCHEMAS § When a sample's structural call is the row's allele](SCHEMAS.md#when-a-samples-structural-call-is-the-rows-allele-015-rm688),
+and the consumer's side in [Use a compiled module](CONSUMING.md#matching-a-structural-call-015).
 
 ## Author a prediction model by hand
 

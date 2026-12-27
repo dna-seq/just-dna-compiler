@@ -8,13 +8,44 @@ chain, the check table, the rate limits, the caches and the open questions the c
 Everything here reports. Nothing here repairs your authored values.
 
 **Check the species before running a pass.** If `module_spec.yaml` states `species: 9615`
-(dog), `gene-metrics` exits 1 before using human gnomAD data, even with `--offline`.
+(dog), `gene-metrics` exits 1 before using human gnomAD data, even with `--offline`:
+
+```text
+REFUSED: gene-metrics (enrich_gene_metrics) cannot use gnomAD for stated species 9615.
+```
+
 Check the taxon id in the message. If it is correct, skip the named human source.
-`enrich` warns which human links it skipped. Online it places the module's rsIDs through Ensembl's own species and
+`enrich` says which human links it declined. Online it places the module's rsIDs through Ensembl's own species and
 writes those rows into `resolution.csv` (RM683); offline, or for a module whose positions are all authored, it leaves
-the file as it was.
-You can still run `literature` to check citations. A human module (`species: 9606`) or
-one without a species statement follows the usual steps below.
+the file as it was. On a copy of `reference_examples/fgf5_dog_long_hair`, offline:
+
+```text
+Resolver declined human links. enrich cannot use Ensembl, ClinVar, ClinVar-GKM, gnomAD, dbSNP, PGS Catalog, CIViC, PubMind, GRCh38 reference sequence and IPD-IMGT/HLA for stated species 9615.
+resolution unchanged. Unresolved subjects: 0
+rows: 0  fully_resolved: True (nothing needed resolving: no subject lacked an authored position; sources declined for species 9615)  sources: []
+```
+
+Since 0.15 a module that states no species while its `genome_build` is a known non-human assembly is refused by
+every human-only pass, `enrich` and `enrich-and-compile` included, before anything is read or asked (RM706). The
+build never stands in for the declaration; the message names the line to add. The same dog module with its
+`species` lines removed:
+
+```text
+REFUSED: enrich uses Ensembl, ClinVar, ClinVar-GKM, gnomAD, dbSNP, PGS Catalog, CIViC, PubMind, GRCh38 reference sequence and IPD-IMGT/HLA, which covers humans only. dog_nospecies/module_spec.yaml states no species, but its genome_build ROS_Cfam_1.0 is an assembly of NCBI taxon 9615 (Canis lupus familiaris). Add 'species: 9615' to module_spec.yaml.
+```
+
+When a species refusal finds output that pass wrote earlier, it adds the files and their row counts. Here the
+dog copy was given a one-row `gene_metrics.csv` by hand, standing in for a run made while the module still
+looked human:
+
+```text
+REFUSED: gene-metrics (enrich_gene_metrics) cannot use gnomAD for stated species 9615. Found 1 existing sidecar for this pass: gene_metrics.csv (1 row). Delete files from human runs before compiling.
+```
+
+The refusal changes no file, and it sees only what the refused pass writes: check the outputs of passes you
+have not re-run too ([known issues](INTEGRATION_0_15.md#3-known-issues)). You can still run `literature` to check
+citations. A human module (`species: 9606`), or one with no species statement on a human or unknown build,
+follows the usual steps below.
 
 ## 1. Resolve — where coordinates come from
 
@@ -293,9 +324,21 @@ definitions from PharmVar, which bars sale. The same restriction applies to a wh
 ClinPGx still requires `--use non-commercial`.
 
 An older draft may already record a restriction under `cpic`. Re-running preserves it and tells you.
+New drafts record the restriction for the definition tables separately under `cpic_definitions` in
+`licensing.csv`. A commercial draft into a module whose licence table already holds no-sale annotation terms
+(an older `cpic` row, `cpic_definitions` or PharmVar) is refused. On a copy of
+`reference_examples/cyp2c19_star_alleles`, which carries `cpic_definitions`:
+
+```bash
+just-dna-enricher draft ./cyp_draft --gene CYP2C19 --use commercial --offline
+```
+
+```text
+DRAFT FAILED (CYP2C19): A commercial draft conflicts with existing CPIC restrictions. Review licensing.csv and the origin of both definition tables, or draft the CC0 tables in a fresh spec.
+```
+
 For commercial use, start a fresh draft and check the origin of any rows you bring over, especially
-in `haplotypes.csv` and `haplotype_open_positions.csv`. New drafts record the restriction for these
-tables separately under `cpic_definitions` in `licensing.csv`.
+in `haplotypes.csv` and `haplotype_open_positions.csv`.
 
 With `--use non-commercial`, the CPIC draft for CYP2C9, into a freshly scaffolded `draft_mod`, reports per table:
 
@@ -477,9 +520,9 @@ would add 62 stub(s), 0 already in variants.csv, from 140 association(s) (gwas_c
 ```
 
 A run that would add more than `--max-variants` stubs (200 by default) refuses before writing anything.
-One known issue: `--include-flank` also draws intergenic variants whose closest gene is the one named,
-and writes that nearest gene into the same `gene` cell an in-gene stub fills, so review the `gene` cell
-of stubs drafted with it ([known issues](history/INTEGRATION_0_14.md#4-known-issues), RM704). The rest of the
+`--include-flank` also draws intergenic variants whose closest gene is the one named. Since 0.15 such a stub
+leaves `gene` empty, and the run's notes say why it was drawn (RM704). A flank stub drafted by 0.14 still carries
+the nearest gene in its `gene` cell, since drafting never changes a row: review those cells. The rest of the
 drafter's rules are in
 [ENRICHER § Starting a module from a gene or a trait](ENRICHER.md#starting-a-module-from-a-gene-or-a-trait-gwas_draftpy--draft-gwas-014-rm608).
 
@@ -595,6 +638,7 @@ just-dna-enricher enrich reference_examples/metaprs_cad --offline \
 
 ```text
 1 score(s) report a weight_type this pass does not recognize: PGS002262 (metaPRS). Using the Catalog effect_weight as the additive weight its scoring-file format defines.
+…
 Term counts for 1 Catalog score(s): PGS002262 unverifiable (unknown hm_match_pos=False, 0 without other_allele)
 ```
 
@@ -866,6 +910,28 @@ rows: 0  fully_resolved: False  sources: []
 [ENRICHER.md § Identifier currency](ENRICHER.md#identifier-currency-identifierspy-online) has the order
 in which a path is chosen.
 
+That variable, like every lane variable and the cache base `JUST_DNA_PIPELINES_CACHE_DIR`, is taken from the
+environment first and otherwise from the nearest `.env`. Since 0.15 reading the file exports nothing from it into
+the process (RM710): a host that relied on a cache lookup to export its `.env`, a credential included, calls
+`locations.load_env()` itself. Run from a directory whose `.env` names only the cache base, with the variable
+unset in the shell:
+
+```python
+import os
+
+from just_dna_enricher.locations import default_dbsnp_history_cache_dir
+
+print(default_dbsnp_history_cache_dir())
+print("exported:", "JUST_DNA_PIPELINES_CACHE_DIR" in os.environ)
+```
+
+```text
+<base>/dbsnp_history
+exported: False
+```
+
+(`<base>` is the directory the `.env` names.) Set in the shell, the variable wins over the file.
+
 ### List the Ensembl lane's records in a window
 
 Since 0.12 `resolver.variants_in_region` reads every nucleotide ALT the local Ensembl lane holds in an
@@ -905,7 +971,7 @@ more) in `groups/<name>/` beside the core, joined to it on `(chrom, row_idx)`, w
 release only. Since 0.9 the lane pulls them, attested by the same manifest and re-pulled with the core
 whenever its release moves: `just-dna-enricher cache pull --only ensembl --groups consequence,clinical --use
 non-commercial` names two (no docs pass has run that pull, which writes gigabytes into the cache; the two
-refusals below were run for 0.9 and again for 0.12).
+refusals below were run for 0.9, 0.12 and 0.15).
 
 Read a group's directory from `locations.ensembl_group_dir(cache, group)`, which refuses a group of
 another release than the core's, never by spelling the path. Each group is licensed by its own licensor:
@@ -929,7 +995,7 @@ never *an empty result*, and a parent that moved and a parent that is gone are d
 
 Snapshot builders (`clinvar`, `cpic`, `clinpgx`, `civic`, `mane`, `strchive`, `mitomap`, `gnomad`,
 `pubmind`, `pharmvar`, `acmg`, `alphagenome`, since 0.8 `clinvar-gkm` and `opentargets`, since 0.10
-`ipd-imgt-hla` and since 0.11 `dbsnp-history`) are the
+`ipd-imgt-hla`, since 0.11 `dbsnp-history` and since 0.14 `gwas-catalog-build` and `gtex-eqtl`) are the
 operator surface — you build them once and the deployment reads them, rather than every request
 reaching the source. Which of them may be *published* is a licence question answered per source, and
 the command's help says which.
@@ -1095,6 +1161,52 @@ unchecked: 0
 papers on a position node that no allele node claims: 4604
 allele-level questions answered position-level: rs10455872, rs2802292
 ```
+
+## Calling it from Python: what 0.15 added
+
+[Integrating 0.15](INTEGRATION_0_15.md#new-public-names-and-fields) lists every new name. Two a host meets
+first: the CPIC lane's terms now differ by table, and a species refusal says which of its two causes it is.
+Run offline, beside the two dog copies from the top of this page:
+
+```python
+from pathlib import Path
+
+from just_dna_enricher.caches import LANES_BY_NAME
+from just_dna_enricher.enrich import enrich
+from just_dna_enricher.gene_metrics import enrich_gene_metrics
+from just_dna_enricher.pass_species import SpeciesMismatch
+
+cpic = LANES_BY_NAME["cpic"]
+for table, _ in cpic.table_terms:
+    terms = cpic.terms_for_table(table=table)
+    print(table, terms.source, terms.license, terms.commercial_use)
+print("allele_definitions", cpic.terms_for_table(table="allele_definitions").source)
+
+try:
+    enrich(Path("dog_nospecies"), offline=True)
+except SpeciesMismatch as exc:
+    print(exc.cause, exc.declined, repr(exc.advice))
+try:
+    enrich_gene_metrics(Path("dog_stated"), offline=True)
+except SpeciesMismatch as exc:
+    print(exc.cause, exc.declined, repr(exc.advice))
+```
+
+```text
+alleles cpic CC0-1.0 True
+diplotypes cpic CC0-1.0 True
+genes cpic CC0-1.0 True
+recommendations cpic CC0-1.0 True
+allele_definitions cpic_definitions
+species_unstated None ''
+taxon_outside_coverage SpeciesDecline(pass_name='enrich_gene_metrics', source='gnomAD', species=9615) ''
+```
+
+A keyed read of one CPIC table is gated on `terms_for_table`; the allele definitions, and the whole lane, keep
+the no-sale terms (RM721). `SpeciesMismatch.cause` is `species_unstated` for the RM706 refusal above, with
+`declined` empty, and `taxon_outside_coverage` for a stated taxon the pass does not cover. `advice` is empty
+unless the refusal found earlier output, and `str(exc)` never includes it (RM728,
+[ENRICHER.md](ENRICHER.md#which-species-a-pass-covers-014)).
 
 ## Calling it from Python: what 0.14 added
 
