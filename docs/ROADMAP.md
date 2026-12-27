@@ -4019,6 +4019,39 @@ silent-context groups apart. Either moves a pinned phrase, so minor-class; the p
 
 **Residuals** none yet.
 
+## RM751 — `sv_extents.csv` describes `variants.csv` rows only: CYP2D6's `*5` deletion in `haplotypes.csv` and RM65's copy-number rows have no extent
+
+**Severity** low · **Status** open — **a minor, proposed** (the lead, 2026-12-27, RM688's residual (1), filed at the 0.15.0 cut) · **Owner** format (`sv_extents`), compiler (`sv_extent_checks`) · *related* RM688, RM65, RM5, `@symbolic-alleles`
+
+**What happens.** RM688 (0.15) lets an author state how exactly a symbolic allele's breakpoints are known, in
+`sv_extents.csv`, and `sv_call_verdict` matches a sample's structural call against it. The table describes
+`variants.csv` rows only (`sv_extent_checks.described_variants`). A symbolic allele in `haplotypes.csv`, such as
+CYP2D6's `*5` whole-gene deletion, and RM65's copy-number rows cannot carry an extent, so a consumer matching a called
+deletion against a star allele's definition has no tolerance to read. PROPOSAL_0_14_PT2 § 9 lets them join under the
+same key later.
+
+**What a fix would do.** Extend the rows an extent may describe to `haplotypes.csv` (and, if the measurement supports
+it, copy-number rows), with the same duplicate-key and start-range checks. An optional reach of an existing table:
+minor-legal, for the pm to size.
+
+**Residuals** none yet.
+
+## RM752 — `sv_extents`' duplication, inversion and insertion thresholds are unmeasured, and its tests use one ClinVar deletion rather than the seven § 9 measured
+
+**Severity** low · **Status** open — **a minor, proposed** (the lead, 2026-12-27, RM688's residuals (2) and (3), filed at the 0.15.0 cut) · **Owner** format (`sv_extents` defaults and their tests) · *related* RM688, `@probe-the-real-file`
+
+**What happens.** RM688's default thresholds were measured for deletions only (`SV_OVERLAP_MATCH` 0.7, `SV_OVERLAP_UNKNOWN`
+0.5). Duplications and inversions take the deletion thresholds unmeasured, and insertions take truvari's 500 bases and
+0.7 size similarity (`SV_INSERTION_START_DISTANCE`, `SV_INSERTION_SIZE_SIMILARITY`), also unmeasured here. The seven
+deletions PROPOSAL_0_14_PT2 § 9 measured on are not in the repository, so the tests use ClinVar's 926 bp MSH2 deletion
+(rs1667266283) as the row with calls placed around it, not those extents.
+
+**What a fix would do.** One measurement round per event kind on real calls (as § 9 did for deletions), the thresholds
+moved only where the measurement says so, and the measured extents brought into `assets/` as fixtures where their
+terms allow. A threshold move changes verdicts, so minor-class; the pm sizes it.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
