@@ -44,7 +44,8 @@ Dates are estimates, never commitments. The lead gave its own on 2026-12-25; the
 | Both rounds' fixes, RM747's symbolic half and RM723 | on `0.15`, done 2026-12-27 | lead | |
 | The `cpic` card (RM724) and the mitomap refresh, uploaded right after 0.15.0 is on PyPI | 2026-12-28 (the pm's estimate) | lead | 0.15 on PyPI; both signed off by the pm (D41) |
 | 0.14.4 on PyPI, merged into `0.15`: RM729, RM730, RM732 part 1 | done 2026-12-27 | lead | |
-| RM733 to RM740 and RM749, the patch after 0.15.0 (the review's small classes), with CPIC's `implications` now a plain string on 513 rows | 2026-12-31 (the pm's estimate) | lead | 0.15 on PyPI |
+| **0.15.1: RM753 and RM754**, CPIC's drug advice: the live API's new shape, and HLA-B left out of phenytoin's advice; then the `cpic` snapshot rebuilt and republished the same day (D41) | 2026-12-28 (the pm's estimate) | lead | 0.15 on PyPI |
+| RM733 to RM740 and RM749, the patch after 0.15.1 (the review's small classes) | 2026-12-31 (the pm's estimate) | lead | 0.15.1 |
 | 0.14.3 on PyPI: RM725, RM726, S280's fix | done 2026-12-26 | lead | |
 | RM317 to RM319, RM433, RM56, RM65, RM66 | no date | pm | the PacBio samples, reported in hand by the maintainer |
 | the 1.0 items ([ROADMAP_1_0.md](ROADMAP_1_0.md)) | no date | pm | the maintainer calling a major |
