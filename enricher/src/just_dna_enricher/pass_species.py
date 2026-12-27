@@ -51,11 +51,15 @@ class SpeciesMismatch(ValueError):
     declined: SpeciesDecline | None
     """The decision a caller can carry forward without rereading the declaration. None for an unstated taxon."""
 
+    advice: str
+    """Sidecar advice to show only when reporting a refusal. A pass may continue after a decline."""
+
     def __init__(
         self,
         *args: object,
         declined: SpeciesDecline | None = None,
         cause: str = "taxon_outside_coverage",
+        advice: str = "",
     ) -> None:
         super().__init__(*args)
         # check_vocab accepts None for optional fields. Every mismatch has a cause.
@@ -63,6 +67,7 @@ class SpeciesMismatch(ValueError):
             raise ValueError("SpeciesMismatch cause must be a string")
         self.cause = check_vocab(cause, SPECIES_MISMATCH_CAUSES, "cause")
         self.declined = declined
+        self.advice = advice
 
 
 class _Coverage(NamedTuple):
@@ -210,7 +215,7 @@ def _pass_outputs(pass_name: str) -> tuple[set[str], set[str]]:
 
 
 def _sidecar_advice(spec_dir: Path, *, pass_name: str) -> str:
-    """Count outputs only on refusal. Shared CSVs count whole rows, attestations by check."""
+    """Count outputs only on a mismatch. Shared CSVs count whole rows, attestations by check."""
     tables, checks = _pass_outputs(pass_name)
     found = {}
     for table in sorted(tables):
@@ -233,7 +238,7 @@ def _sidecar_advice(spec_dir: Path, *, pass_name: str) -> str:
     if not found:
         return ""
     advice = (
-        f" Found {len(found)} existing sidecar{'s' if len(found) != 1 else ''} "
+        f"Found {len(found)} existing sidecar{'s' if len(found) != 1 else ''} "
         f"for this pass: {examples(list(found.values()))}. Delete files from human runs before compiling."
     )
     if RESOLUTION_CSV in found:
@@ -274,10 +279,10 @@ def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
         raise SpeciesDeclarationError(f"Cannot read species from {path}: {exc}") from exc
     if species is not None and species not in coverage.taxa:
         raise SpeciesMismatch(
-            f"{_label(pass_name)} cannot use {coverage.source} for stated species {species!r}."
-            f"{_sidecar_advice(path.parent, pass_name=pass_name)}",
+            f"{_label(pass_name)} cannot use {coverage.source} for stated species {species!r}.",
             cause="taxon_outside_coverage",
             declined=SpeciesDecline(pass_name=pass_name, source=coverage.source, species=species),
+            advice=_sidecar_advice(path.parent, pass_name=pass_name),
         )
     # The words claim a human source, so they apply only to a pass whose coverage is human alone.
     if species is not None or coverage.taxa != _HUMAN:
@@ -292,7 +297,7 @@ def require_species(spec_dir: Path | None, *, pass_name: str) -> None:
         raise SpeciesMismatch(
             f"{_label(pass_name)} uses {coverage.source}, which covers humans only. "
             f"{path} states no species, but its genome_build {build} is an assembly of NCBI taxon "
-            f"{assembly.taxon} ({name}). Add 'species: {assembly.taxon}' to module_spec.yaml."
-            f"{_sidecar_advice(path.parent, pass_name=pass_name)}",
+            f"{assembly.taxon} ({name}). Add 'species: {assembly.taxon}' to module_spec.yaml.",
             cause="species_unstated",
+            advice=_sidecar_advice(path.parent, pass_name=pass_name),
         )

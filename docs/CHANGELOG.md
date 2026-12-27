@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-27 — 0.15 review round 2, R2-2: only a species refusal prints advice to delete files (a minor, for 0.15)
+
+When `enrich` skips human sources for a stated animal species, its warning and any strict
+error about unresolved variants no longer tell the author to delete files. The CLI still
+prints the advice when a pass refuses the module at the species gate. Python callers
+can read it separately on `SpeciesMismatch.advice`.
+
 ## 2026-12-27 — 0.15 review round 2, R2-1: GWAS unread reasons distinguish empty files from interrupted reads (a minor, for 0.15)
 
 When the host returns 416 for a range starting at byte zero, `SummaryStatsResult.unread_reasons`
