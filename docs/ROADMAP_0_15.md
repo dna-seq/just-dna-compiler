@@ -38,12 +38,13 @@ Dates are estimates, never commitments. The lead gave its own on 2026-12-25; the
 |---|---|---|---|
 | 0.14.2 on PyPI: RM681, RM712, RM720, RM643, RM644 | done 2026-12-25 | lead | |
 | 0.15's last planned item merged, and the consumers' preview sent (11806eca) | done 2026-12-25 | lead, correspondence | |
-| 0.15 published | 2026-12-28 (the lead's estimate) | lead | round 2's fixes, RM723 and a green full suite. D24 is met: just-dna-registry, just-dna-lite and just-module-creator have all integrated 0.14 (2026-12-26). The lead publishes it (D3) |
-| 0.16: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2, RM731, RM732 part 2, RM741 to RM746, RM747's insertion half, RM748, RM750 | after 0.15 is published | lead builds, pm scopes | 0.15 |
+| 0.15 published | 2026-12-28 (the lead's estimate) | lead | the docs pass and the cut; the full suite is green. D24 is met: just-dna-registry, just-dna-lite and just-module-creator have all integrated 0.14 (2026-12-26). The lead publishes it (D3) |
+| 0.16: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2, RM731, RM732 part 2, RM741 to RM746, RM747's insertion half, RM748, RM750, and RM723's residual (one flag declares the use and draws the definitions) | after 0.15 is published | lead builds, pm scopes | 0.15 |
 | RM724, RM727, RM728 | on `0.15`, done 2026-12-26 | lead | |
-| Round 1's fixes: done 2026-12-27. Round 2's (next sections) with RM747's symbolic half, then RM723 | 2026-12-28 (the pm's estimate) | lead | nothing; RM723 goes last, in case the maintainer opens other CPIC tables |
+| Both rounds' fixes, RM747's symbolic half and RM723 | on `0.15`, done 2026-12-27 | lead | |
+| The `cpic` card (RM724) and the mitomap refresh, uploaded right after 0.15.0 is on PyPI | 2026-12-28 (the pm's estimate) | lead | 0.15 on PyPI; both signed off by the pm (D41) |
 | 0.14.4 on PyPI, merged into `0.15`: RM729, RM730, RM732 part 1 | done 2026-12-27 | lead | |
-| RM733 to RM740 and RM749, the patch after 0.15.0 (the review's small classes) | 2026-12-31 (the pm's estimate) | lead | 0.15 on PyPI |
+| RM733 to RM740 and RM749, the patch after 0.15.0 (the review's small classes), with CPIC's `implications` now a plain string on 513 rows | 2026-12-31 (the pm's estimate) | lead | 0.15 on PyPI |
 | 0.14.3 on PyPI: RM725, RM726, S280's fix | done 2026-12-26 | lead | |
 | RM317 to RM319, RM433, RM56, RM65, RM66 | no date | pm | the PacBio samples, reported in hand by the maintainer |
 | the 1.0 items ([ROADMAP_1_0.md](ROADMAP_1_0.md)) | no date | pm | the maintainer calling a major |
