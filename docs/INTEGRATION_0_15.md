@@ -123,6 +123,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 
 | Call | Behaviour |
 | --- | --- |
+| `enrich`, `validate` and `compile` on a symbolic deletion (RM747) | Run `just-dna-enricher enrich --rederive` once before a strict compile of a module enriched with 0.14.4. Its `judged_coordinate` omitted the ALT, so its `same_event` cannot establish agreement. A symbolic ALT now binds the whole authored ALT list. A length edit needs a fresh verdict, and strict still refuses an unsettled spelling. Spelled-out insertions keep their keys. |
 | `content_signature(spec_dir)`, `just-dna-compiler signature` (RM693, B1-b) | If `load_spec` rejects `module_spec.yaml`, including non-UTF-8 or malformed YAML, the function raises its `SpecError` (a `ValueError`). On any `ValueError` the command prints the diagnosis to stderr and exits 1 without a digest. |
 | `sv_extents.sv_call_verdict` (RM688, C2) | A supplied extent for another allele, start or contig raises `ValueError` before the sample call is compared. Only stated coordinates can disagree. Contigs are compared under `fold_chrom`. |
 | `validate`, `compile` on a module stating `breed` (RM687) | A module that is human by its `species`, or by its `genome_build` when it states no species, warns `breed_on_human_module` in both modes. An unknown build with no species withholds the warning. |

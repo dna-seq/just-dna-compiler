@@ -2021,7 +2021,10 @@ substitution); `--rederive` called the respelling a source change whenever a row
   (`VALID_AUTHORED_EVENT_VERDICTS`: `same_event` / `different_event` / `undecided`), on every locus
   written for a subject that authored a coordinate whose `chrom`, `start` or authored `ref` differs from
   the locus's, beside `judged_coordinate`, the coordinate judged (`authored_coordinate_key`): the key is
-  the subject's, so the compiler applies the verdict only to a row still authoring that coordinate. Empty
+  the subject's, so the compiler applies the verdict only to a row still authoring that coordinate.
+  Since 0.15 (RM747), `events.authored_event` passes the authored `alts` to the key helper. If any
+  ALT is symbolic, the key includes the whole list because any member can establish agreement.
+  Run `enrich --rederive` after editing the length or to refresh a 0.14.4 symbolic verdict. Empty
   where the spellings agree (the compiler sees that on its own) and on a row written before 0.8. A row, not `verification.json`: the record is rewritten per run over the subjects that run
   asked, and merge-not-clobber keeps a row's verdict beside the row it judges. Not `placement_verdict`:
   that is who else places the rsID, this is whether the module's own cells name the answer (P5).

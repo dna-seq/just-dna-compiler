@@ -41,6 +41,17 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-27 — RM747: editing a symbolic deletion's length invalidates its recorded verdict (a minor, for 0.15)
+
+Changing `<DEL:926>` to `<DEL:500>` no longer carries the old `same_event` into a strict compile.
+When any authored ALT is symbolic, the enricher records the ALT list in `judged_coordinate` and
+the compiler checks it before applying the verdict. Spelled-out insertions keep their existing keys.
+
+For a module enriched with 0.14.4 that records a symbolic deletion, run
+`just-dna-enricher enrich --rederive` once before compiling strictly. The old key omitted the ALT.
+If the stated length still disagrees with the resolved deletion, the verdict remains `undecided`
+and strict compilation still refuses the row.
+
 ## 2026-12-26 — 0.15 review round 1, lanes L1: rsID lookups and the published release check read the nearest `.env` (a minor, for 0.15)
 
 When only `.env` sets the cache base or the Ensembl rsID index directory, `lookup_loci` now looks
