@@ -113,6 +113,8 @@ _RELEASES: frozenset[str] = frozenset(
         "0.14.2",
         # The third patch after 0.14.0, cut on `main` 2026-12-26; it moved the enricher alone.
         "0.14.3",
+        # The fourth patch after 0.14.0, cut on `main` 2026-12-27; it moved all three packages.
+        "0.14.4",
         _UNCUT,
     }
 )
