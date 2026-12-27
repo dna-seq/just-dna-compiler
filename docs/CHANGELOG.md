@@ -49,7 +49,10 @@ no longer drafted as CYP2C9's alone; RM753 reads CPIC's single-gene implication 
 work again.
 
 - **Versions and floors (one number per cut):** format 0.15.0, compiler 0.15.0, enricher 0.15.1; floors compiler `just-dna-format>=0.15.0`, enricher `just-dna-format>=0.15.0`, enricher `just-dna-compiler>=0.15.0`, enricher `just-dna-compiler[compat]>=0.15.0`. No third-party floor moved. PyPI's latest at the cut is 0.15.0 for all three.
-- **Old-reader breaks:** none. No closed vocabulary gained a member, and no public name was added or retyped.
+- **Old-reader breaks:** none. No closed vocabulary gained a member and nothing was retyped. One public method was
+  added: `recommendation_scope(gene, drug)` on `CpicClient` and `CpicSnapshotClient`, which RM754's `draft` had read
+  under a private name. Acceptance found it (`test_injected_client_reads`), with `0.15.1` missing from
+  `test_first_seen`'s release list; both fixed on the cut branch.
 - **The release record** (`RELEASE_RECORDS["0.15.1"]`): none is written. The compiler did not move, so nothing
   compiles differently, and format and compiler stay at 0.15.0.
 - **The derivation record** (`DERIVATION_RECORDS["0.15.1"]`): examined, and empty. `needs_rederive("0.15.0",
