@@ -30,15 +30,15 @@ Indexed in [RM_TOC.md](RM_TOC.md), which is the complete list and the place to l
 An odd minor: fixes and decided work (RELEASE_CYCLE.md § Tic/tac). The table's **0.15** row lists the items placed in it,
 each with its entry in [ROADMAP.md](ROADMAP.md); the review round's fifteen are sized (the pm, 2026-12-25), and the pm starts the minor.
 
-## Who lands what, and when (the pm's roadmap-check, 2026-12-26)
+## Who lands what, and when (the pm's roadmap-check, 2026-12-27)
 
-Dates are estimates, never commitments. The lead gave its own on 2026-12-25; the pm brings this table up to date daily. Read on 2026-12-26: every open item has an owner, and a date or a named condition.
+Dates are estimates, never commitments. The lead gave its own on 2026-12-25; the pm brings this table up to date daily. Read on 2026-12-27: every open item has an owner, and a date or a named condition.
 
 | What | Lands by | Who | Waits on |
 |---|---|---|---|
 | 0.14.2 on PyPI: RM681, RM712, RM720, RM643, RM644 | done 2026-12-25 | lead | |
 | 0.15's last planned item merged, and the consumers' preview sent (11806eca) | done 2026-12-25 | lead, correspondence | |
-| 0.15 published | after the row above, its full suite and its review | lead | the review's fixes (next section) and one short second round over them. D24 is met: just-dna-registry, just-dna-lite and just-module-creator have all integrated 0.14 (2026-12-26). The lead publishes it (D3) |
+| 0.15 published | 2026-12-28 (the lead's estimate) | lead | round 2's fixes, RM723 and a green full suite. D24 is met: just-dna-registry, just-dna-lite and just-module-creator have all integrated 0.14 (2026-12-26). The lead publishes it (D3) |
 | 0.16: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2, RM731, RM732 part 2, RM741 to RM746, RM747's insertion half, RM748, RM750 | after 0.15 is published | lead builds, pm scopes | 0.15 |
 | RM724, RM727, RM728 | on `0.15`, done 2026-12-26 | lead | |
 | Round 1's fixes: done 2026-12-27. Round 2's (next sections) with RM747's symbolic half, then RM723 | 2026-12-28 (the pm's estimate) | lead | nothing; RM723 goes last, in case the maintainer opens other CPIC tables |
