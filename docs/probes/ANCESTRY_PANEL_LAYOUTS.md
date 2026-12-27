@@ -64,12 +64,18 @@ that is a real gap rather than an oversight. **Proposed**, not filed: a table ki
 that publishes frequencies alone, which is also the only route that could later carry PCA loadings or a
 method's fitted constants. Its cost is a new authored table, full price under the charter's Principle 9.
 
-**Reported, not checked** — read off the method table in just-vcf's `PROPOSAL_ANCESTRY_SUPERSET.md`, and
-*not* found in lite's `european.py` or `mixture.py`, which carry no shrinkage or noise term under those
-names: the proposal describes lite's European classifier as shrinking small groups and its **ancient**
-mixture as taking each source's sampling noise off. If that holds, counts matter to the *methods* and not
-only to the fit, and a frequency-only panel loses methods rather than precision. Worth one read of lite's
-estimator code before anything rests on it.
+**Checked, and the strongest reason in this document to keep counts.** Read in lite's own code today, after
+just-vcf's pm named the two files (this seat had grepped the wrong two, and for the wrong words, and briefly
+retagged the point as merely reported): the European classifier shrinks a class's counts toward the mean
+frequency of all groups under a Beta prior worth `prior_alleles` alleles (`ancestry/european.py`,
+`prior_mean_of` and `log_tables`, where `a = alt_counts + prior_alleles * prior_mean`), and the ancient
+mixture subtracts each frequency's sampling variance, `v = f(1-f)/(n-1)`, as ADMIXTOOLS' f-statistics do
+(`ancestry/ancient.py`, `Panel.noise`, applied as `noise @ q**2`).
+
+Both read a **denominator**, not a frequency: `prior_alleles` is measured in alleles and `n` is the group's
+allele count. So a frequency-only panel does not merely fit worse — the shrinkage has nothing to shrink and
+the noise term has no `n`, and both methods are simply unavailable on it. That is the concrete cost of
+§ 2's gap, and it is why the `AC` rebuild is worth its size.
 
 ## 3 Counts are native on GRCh37 too
 
@@ -107,8 +113,13 @@ So a panel that travels needs a **label map** travelling with it: the source's o
 became, and the broad group it folds onto. Round-tripping exactly, or the panel's answers are relabelled
 silently. **Proposed, undecided which side writes it**: it is data, so it may live in a module; it is also
 the detector's own convention, so it may belong with the method. This seat would rather our side carried it,
-because a module is the half with a signature and a licence record — but it is not this seat's call alone,
-and it should be settled before either layout freezes.
+because a module is the half with a signature and a licence record.
+
+**Settled on just-vcf's side the same day** (their pm, 655602199): a panel carries, per group, the source
+spelling, the token and the broad group it folds onto, so no repository re-derives the fold (theirs is a
+keyword rule in `ancestry.consensus.continental_of` today), and **if a module carries those same three
+fields they need no map of their own anywhere**. So the open half is now only who writes the converter.
+**Proposed** for 0.16: carry the three fields.
 
 ## 6 What else has no carrier on our side yet
 
