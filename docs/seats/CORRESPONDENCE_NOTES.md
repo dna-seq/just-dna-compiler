@@ -30,6 +30,7 @@ word in this session the same night).
   model's `covariate=constant`. pm/lead 655604521; just-prs (its reader refuses such a module) and lite 655604564;
   curation via module-creator 655604613. D35 draft on [desk #1398](https://github.com/fogbank-isles/desk/issues/1398),
   **posts 2026-12-29 03:00 CET on silence**, #65 stays open. Owed: the pm's sizing to curation, just-prs and lite.
+  just-prs agrees (655605178) and builds once sized; hold any module with a constant until a just-prs release after 0.12.8.
 - **The 03:00 CET posts** (#1378 on 12-28, #1398 on 12-29) are timed by the session only: after a restart, check them.
 - **D24 met** 2026-12-26 (all three consumers on 0.14).
 - **Forge:** open and cited: #54 (RM497 parked), #55 (RM653 parts 1, 3 → 0.16), #60/#62 (RM648, 0.16), #63 (RM683 part 2

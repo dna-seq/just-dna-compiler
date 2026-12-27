@@ -2947,6 +2947,12 @@ that design did not have: additive, and already on a stated scale.
 - **A model with only a constant** is refused, as an equation without a locus term is.
 - **An explicit constant of 0** is refused today by `score_term_zero_coefficient`; keep it, since absent already means 0.
 
+**just-prs's answer (its lead, 2026-12-28, 655605178).** Candidate 1 suits it. It will add the constant to the score, to
+its matched-terms mean and to the analytic HWE mean, never to an SD or to coverage, and take a published mean or quantile
+as already including it. A bound model with a constant stays refused. Planned as its `60a01ac`, built once this item is
+sized. It asks that no module carrying a constant be published until a just-prs release reads it: every release up to
+0.12.8 refuses the module.
+
 **Tests.** The Slavney model, or a stand-in with its shape, through compile, reverse and recompile with the constant kept;
 two constants, a constant alone and a constant with a phenotype each refused; every existing reference example unchanged.
 
