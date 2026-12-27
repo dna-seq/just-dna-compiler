@@ -12,7 +12,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
    the Hub. My session had stopped after CI went green (~07:45 to 16:45 UTC): the pm asked; answered.
 2. **0.15.1 (RM753 + RM754, the pm's 655433345, high)**: landed on main at 8a31b550; cut in `.worktrees/cut-0.15.1`
    (locked, `cut/0.15.1` at 5e175d19, unpushed; enricher alone 0.15.1; no release record; derivation record empty;
-   INTEGRATION_0_15 § 1 section; RM753 to history). **Acceptance running** (started ~17:00 UTC). Then: gates line,
+   INTEGRATION_0_15 § 1 section; RM753 to history). First acceptance red on two tests (a private read
+   `cpic._recommendation_scope`, 0.15.1 missing from `test_first_seen`'s list): fixed dcf4b2b9 + 7d43b584 (the method
+   public on both clients, documented). **Acceptance rerun started ~18:25 UTC** (~1 h). Then: gates line,
    merge into main (ask correspondence to hold), dists (enricher only), `publish.sh gates`, push, CI (a `[skip ci]`
    commit on top starts none: dispatch `gh workflow run ci.yml --ref main`), publish (D3), annotated tag, release notes
    (`cut-release.py notes 0.15.1`, fill by hand), records on main, announce.
