@@ -32,7 +32,95 @@ up.
 
 # The 0.14.x patch line
 
-Patches on `main` after the 0.14.0 cut (2026-12-25), newest first; moved here at the 0.14.1 and 0.14.2 cuts (2026-12-25) and the 0.14.3 cut (2026-12-26).
+Patches on `main` after the 0.14.0 cut (2026-12-25), newest first; moved here at the 0.14.1 and 0.14.2 cuts (2026-12-25), the 0.14.3 cut (2026-12-26) and the 0.14.4 cut (2026-12-27).
+
+## RM730 — an authored symbolic deletion `DEL:n` with its rsID reads `authored_event=undecided` against the table's full spelling, so strict refuses it
+
+**SHIPPED, cut 2026-12-27 as `v0.14.4`.** Built on `main` — a patch.
+
+**Severity** medium · **Status** open — **a patch, decided: the next patch on `main`, merged into 0.15** (candidate 1, its first arm only, sized by the pm 2026-12-26) (S282, just-dna-registry's correspondence for its lead, 2026-12-26, seen on 0.15 `af3efd31`; the judge is the same on `main` `e6780d98`, so 0.14.x has it) · **Owner** enricher (`events.names_event`, `events.alleles_of`) · *related* RM375, RM267, RM364, `@symbolic-alleles`, `@a-recorded-judgement-is-a-fact`
+
+**What happens.** Our own fixture row (`compiler/tests/test_symbolic_alleles.py`, `test_sv_extents.py`)
+`rs1667266283,2,47475521,G,<DEL:926>` is enriched offline with the Ensembl lane and the GRCh38 FASTA bound. Ensembl
+spells the event as the 927-base REF against `G` at the same start, and `compile_module(strict=True)` refuses with
+`rsid_coordinate_disagrees` / `authored_event=undecided`. Every registry publish is strict, so such a module publishes
+only without its rsID.
+
+**Why.** `events.authored_event` sees the same start with a different `ref` (`G` against 927 bases), so it judges.
+`names_event` builds a whole authored allele through `alleles_of`, which drops a symbolic ALT. It falls back to
+`_anchors_name` with `ref="G"`, compares that to each spelling's padded REF, and returns `None` for a start inside the
+footprint. A probe on `main` (`authored_event` called directly, a reference with no repeat round the event, so it
+cannot slide) answers `('undecided', '2:47475521:G')`, with and without a read window. The length that settles it
+is in the token, `<DEL:926>`, and nothing reads it.
+
+**Candidates.**
+1. **Read `<DEL:n>` as a deletion of `n` bases anchored at the authored `start`/`ref`** in `names_event` (recommended).
+   Against a resolved pure deletion it is the **same event** when some spelling of it (the event's own spelling with no
+   reference, every `indel_spellings` spelling with one) starts at the authored `start`, its REF's first base equals the
+   authored one-base `ref`, and `len(REF) - len(ALT) == n`. It is a **different event** when the lengths differ, since
+   sliding never changes a deletion's length. It is **undecided** otherwise: another anchor with no reference read, a
+   lengthless `<DEL>`, or any other symbolic type (`<INS>` names no payload, and `<DUP>`, `<INV>`, `<CNV>` name no
+   deletion). No new member and no field: one verdict moves from `undecided` to `same_event` (or `different_event`) on
+   rows the enricher could not judge before.
+2. **Let the compiler accept it**: refused, because the compiler holds no reference and never judges two spellings
+   itself (`@a-recorded-judgement-is-a-fact`). The verdict stays the enricher's.
+3. **Tell authors to spell the deletion out**: refused as the answer. VCF 4.4 makes `<DEL:n>` the spelling for a long
+   deletion, the format accepts it (`@symbolic-alleles`), and the fixture that shows it is our own.
+
+**Decision (the pm, 2026-12-26).** Candidate 1, but only its *same event* arm. A deletion of another length stays `undecided`:
+the length in a symbolic allele is often a caller's estimate (RM688's reason for stated ranges), so a differing one does not
+prove another event, and `strict` refuses either way. A corrected derivation: the release's derivation record names
+`resolution.csv`.
+
+**Tests.** The fixture row through `enrich` offline with a stand-in reference, then a strict compile that builds. The
+three cases each pinned (same length; a different length and a lengthless `<DEL>`, both `undecided`), plus a deletion inside a repeat
+authored at a non-leftmost anchor, with and without a read window.
+
+**Built (2026-12-26, on the `main` branch).** `events.names_event` now recognises a pure deletion
+of the stated length at the authored position and one-base anchor, including a repeat spelling
+confirmed by the reference. The table's own spelling suffices without a read. The MSH2 fixture
+now compiles strictly with its rsID and round-trips with its token intact. A different or missing
+length at that anchor stays `undecided`. No compiler rule or stored field changed.
+
+**Residuals** RM747 (a recorded `same_event` survives an edit to the authored deletion length alone, since
+`judged_coordinate` binds only the contig, start and REF). The RM730 index link's anchor, which the build read as
+omitting `<DEL:n>`, is checked against the strict docs build at the 0.14.4 cut.
+
+## RM729 — RM678's roster lists `draft_rows.csv` with an author's notes, though the enricher writes and reads it
+
+**SHIPPED, cut 2026-12-27 as `v0.14.4`.** Built on `main` — a patch.
+
+**Severity** low · **Status** open — **a patch, decided: the next patch on `main`, merged into 0.15** (candidate 1, sized by the pm 2026-12-26) (S281, just-dna-registry's correspondence for its lead, 2026-12-26, reproduced on `main` `e6780d98`) · **Owner** compiler (`validate._uncarried_files_info`) · *related* RM678, RM560, `@warning-text-is-api`, `@sidecar-name-and-place`
+
+**What happens.** A spec carrying `draft_rows.csv` (`layout.DRAFT_ROWS_CSV`, the drafter's local record since RM560)
+prints `info: Files not carried into the artifact and not uploaded (1): draft_rows.csv` on every `validate` and
+`compile`. The line is true by contract (SCHEMAS.md "Local draft provenance": the compiler does not read it, publishing
+leaves it behind). But the roster's job is to name what *no tier of ours* has a meaning for, an author's notes, so the
+author can spot a file they meant to publish. `draft_rows.csv` is a file of ours: machine-written, read back by the
+drafter, never to be edited. Listed beside notes it reads as ignored. The registry stores it with a version, and its
+pages show the line as though the file were dropped by mistake.
+
+**Candidates.**
+1. **Name it on its own line** (recommended): the files `layout` names that stay local by contract (today
+   `DRAFT_ROWS_CSV` only, in either place `sidecar_candidates` gives) leave RM678's roster and are named in a second
+   info line, `Kept beside the spec, never carried (the enricher's draft record): draft_rows.csv`. RM678's line keeps its
+   prefix and its meaning, so a host matching it sees no change for any other file. The set is derived from one
+   `layout` constant listing the local-only sidecars, never a name restated in `validate`.
+2. **Add it to `_KNOWN_SPEC_FILES`**: rejected. Then nothing says the file stays behind. That is the silence RM678
+   ended, and the set also drives `_check_misspelled_tables`, which is about authored tables.
+3. **Leave the code, document the line**: the words are already literally right. Rejected as the whole answer: the
+   reporter already had to write a note of its own beside the line.
+
+**Charter.** An info line, not a warning and no code: no closed member, no manifest field, no digest moves (P3, P8 not
+reached). Candidate 1's new line is new text a host might match, so its phrase is pinned by a test, and COMPILER.md's
+catalogue gets the line beside RM678's.
+
+**Built (2026-12-26, on the `main` branch).** Candidate 1. `validate` and `compile` give the enricher's
+draft record its own info line, using `layout.DRAFT_ROWS_CSV` and `sidecar_candidates` to name each
+path present. RM678's line keeps its wording and counts only the other files. The compiler does not
+read the record. No change to the table-name check, warnings, manifest, digests or round trip.
+
+**Residuals** none
 
 ## RM725 — the ClinPGx direct genotype check leaves a documented single multi-base allele unmatched, since RM712 refuses to split an unseparated call longer than two bases
 

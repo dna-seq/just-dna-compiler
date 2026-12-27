@@ -373,3 +373,15 @@ def test_the_counted_allele_is_ref_or_one_of_alts() -> None:
 def test_a_constant_row_states_no_alts() -> None:
     with pytest.raises(ValidationError, match="cannot state alts"):
         ModelTermRow(model="irisplex", phenotype="blue", covariate="constant", coefficient=1.0, alts="G")
+
+
+def test_empty_ancestry_states_no_superpopulation_and_matches_none() -> None:
+    """RM732 part 1: an empty `ancestry` has a stated meaning, where a reader of the field looks (description, TABLES)."""
+    description = ScoreReferenceRow.model_fields["ancestry"].description or ""
+    assert "not stated as one superpopulation" in description
+    assert "never read an empty cell as matching any sample's ancestry" in description
+    tables = (Path(__file__).resolve().parents[2] / "docs" / "TABLES.md").read_text()
+    section = tables.split("## score_references.csv", 1)[1].split("\n## ", 1)[0]
+    assert (
+        "An empty `ancestry` means the reference population is not stated as one superpopulation" in section
+    )

@@ -858,10 +858,11 @@ pinned by a test that compiles the same spec with and without unknown files and 
 (The README and logo `manifest.readme` and `manifest.logo` name, the provenance document and the logs
 are not unknown: they travel.)
 
-**What stays behind is named, once, as information** (RM678, 0.14.1). `validate` prints one line from
-`ValidationResult.info`, and `compile` sends the same line to the `just_dna_compiler.compiler` logger
-at INFO: `Files not carried into the artifact and not uploaded (N): heritability.csv, notes.md`. Every
-such file directly in the spec root or `derived/` is listed, sorted, relative to the spec root; hidden
+**What stays behind is named, once, as information** (RM678, 0.14.1). `validate` prints the notices from
+`ValidationResult.info`, and `compile` sends the same file notices to the `just_dna_compiler.compiler` logger
+at INFO. Unknown files share one line,
+`Files not carried into the artifact and not uploaded (N): heritability.csv, notes.md`. Every such
+file directly in the spec root or `derived/` is listed, sorted, relative to the spec root; hidden
 files (`.gitignore`, `.DS_Store`) are left out, and a file in a subdirectory is not looked at. The
 names come from the same derived sets the compiler reads by, so a table kind it reads cannot be listed,
 and an explicit README, logo or provenance path leaves the default one behind and named. A name is matched by the
@@ -869,6 +870,13 @@ file it reaches, so on a case-insensitive filesystem the `Readme.md` that `READM
 symlink is its own file, so a shipped link leaves its target named. It is never a
 `Finding`, carries no warning code, never enters the manifest and never changes the verdict: a warning
 per file would fire on every module that keeps notes, and one that always fires stops being read.
+
+The enricher's local draft record gets its own line (RM729, 0.14.4),
+`Kept beside the spec, never carried (the enricher's draft record): draft_rows.csv`.
+A record under `derived/` appears as `derived/draft_rows.csv`. If both paths exist, the notice lists
+both in sorted order. Neither counts toward the unknown files above. A spec with only the draft
+record left behind gets just the draft notice. The compiler never reads the record, and neither
+publishing nor reversing carries it along.
 
 The one exception is a **near miss**: an unknown `.csv` within one small edit of a table name (`varaints.csv`) warns, because
 "ignored" is the wrong answer for a typo — every row in that file is being silently dropped from a green

@@ -11,7 +11,7 @@ not repeated here.
 
 **Versions on the branch.** `just-dna-format` is 0.15.0 on the branch and both other tiers' floors on it are
 `>=0.15.0`, because the compiler now imports `just_dna_format.sv_extents`, which no published format carries. The
-compiler and the enricher stay at 0.14.2 (main's last patch, merged into the branch) until the cut, which moves
+compiler and the enricher stay at 0.14.4 (main's last patch, merged into the branch) until the cut, which moves
 them to 0.15.0.
 
 ## 1. The surface delta
