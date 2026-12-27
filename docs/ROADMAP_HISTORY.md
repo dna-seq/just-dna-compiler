@@ -120,7 +120,7 @@ draft record its own info line, using `layout.DRAFT_ROWS_CSV` and `sidecar_candi
 path present. RM678's line keeps its wording and counts only the other files. The compiler does not
 read the record. No change to the table-name check, warnings, manifest, digests or round trip.
 
-**Residuals** none.
+**Residuals** none
 
 ## RM725 — the ClinPGx direct genotype check leaves a documented single multi-base allele unmatched, since RM712 refuses to split an unseparated call longer than two bases
 

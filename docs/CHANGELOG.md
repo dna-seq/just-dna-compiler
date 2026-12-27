@@ -59,7 +59,10 @@ an empty `score_references.csv` `ancestry` means.
 - **Known issues:** INTEGRATION_0_14 § 4 stands.
 - **Residuals:** RM747 (RM730's: a recorded `same_event` does not bind the ALT). RM729 closes with none. RM732's part
   2 (`multi` for a pooled cohort) stays open, placed in 0.16.
-- **Gates at the cut:** <!-- cut-release: fill -->
+- **Gates at the cut:** the full suite on the cut branch at 21b41632 (14687 passed, 175 skipped; the two tests
+  reading this then-unfilled line deselected as known red, and green on the commit that fills it; one red,
+  `test_every_residual_is_homed`, read RM729's `**Residuals** none.` with its full stop as an unhomed residual, fixed
+  in the same commit and green); ruff, ruff format, the key type gate, mypy (230 files) and the strict docs build green.
 
 ## 2026-12-26 — RM729: validate and compile name the enricher's draft record separately (a patch, for 0.14.4)
 
