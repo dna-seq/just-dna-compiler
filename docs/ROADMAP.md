@@ -2904,7 +2904,7 @@ such a key is at hand; without one, only `UNAUTHENTICATED` and `API_KEY_INVALID`
 
 ## RM757 — an `identity` model cannot state its published starting value: `covariate=constant` is refused, so a score with an intercept is off its paper's scale and the intercept travels as prose
 
-**Severity** low · **Status** open — **a minor proposed (candidate 1), for the pm to size** (S286, the forge's issue #65, raised by antonkulaga for just-dna-curation/lead, 2026-12-27, read on compiler 0.15.0) · **Owner** compiler (`scoring._local_term_errors`), format (the `score_identity_term_extra_field` gloss), just-prs and just-dna-lite (their readers) · *related* RM542, RM16, RM653, RM620, `@warning-code-names-the-finding`
+**Severity** low · **Status** open — **a minor, decided: candidate 1, 0.16** (sized by the pm, 2026-12-28; S286, the forge's issue #65, raised by antonkulaga for just-dna-curation/lead, 2026-12-27, read on compiler 0.15.0) · **Owner** compiler (`scoring._local_term_errors`), format (the `score_identity_term_extra_field` gloss), just-prs and just-dna-lite (their readers) · *related* RM542, RM16, RM653, RM620, `@warning-code-names-the-finding`
 
 **What happens.** A published additive score may start from a value. Slavney and others 2021
 (doi 10.1371/journal.pone.0250579, as the reporter gives it) sum five places from a start of 1.012, on a coat-colour
@@ -2926,6 +2926,14 @@ that design did not have: additive, and already on a stated scale.
 - **just-prs** (`73ee222`): `module_reader._identity_model` raises `ModuleError` ("has an intercept row; the reader scores
   additive terms only"), which refuses the module, not just the model. The report's "the consumer side would need no
   change" holds for lite alone. just-prs has to read the row before a module carrying one reaches it.
+
+**Sized (the pm, 2026-12-28).** Candidate 1, in **0.16**. An identity link with an intercept is an ordinary linear model,
+so the refusal was narrower than what the link means, and lifting it adds no column, member or code. It is a minor because an
+older reader meets a row it was promised would not exist. The release order is part of the item: just-prs's reader ships
+first, and the 0.16 upgrade note names the just-prs release that reads the row. No compile check can
+hold an author to that, so until that release is out correspondence asks curators to publish no module with a constant.
+SCHEMAS.md already leaves the constant out of weight coverage for both links; what it has to gain is the reference rule
+below. No ETA is set here: the lead dates 0.16's items when it accepts the minor's scope.
 
 **Candidates.**
 
