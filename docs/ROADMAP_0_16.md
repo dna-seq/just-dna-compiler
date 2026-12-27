@@ -26,6 +26,14 @@ Indexed in [RM_TOC.md](RM_TOC.md), which is the complete list and the place to l
 
 # 0.16's scope
 
+**The source survey is in, and the theme is open.** The maintainer asked on 2026-12-27 for a survey of genomics and
+ancestry sources worth adding by API; it is [probes/SOURCE_SURVEY_0_16.md](probes/SOURCE_SURVEY_0_16.md), and it
+ranks three candidates (gnomAD's local-ancestry and 1000 Genomes sub-population axes, already in the API we call;
+AlphaMissense under RM23, whose licence record the survey found wrong; EVA under RM683 part 2), names one
+precondition (`FrequencyRow`'s key has no `dataset`, so a second producer overwrites gnomAD) and refuses eleven
+sources with the reason each. **Nothing from it is filed: the maintainer picks**, and the items follow the pick.
+Until then 0.16 holds the residue below.
+
 An even minor: features and the maintainer's decisions (RELEASE_CYCLE.md § Tic/tac). The table's **0.16** row lists
 the items placed in it, each with its entry in [ROADMAP.md](ROADMAP.md); the pm scopes the minor and opens its branch.
 
