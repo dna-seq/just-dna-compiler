@@ -835,13 +835,15 @@ def test_unpublished_and_ambiguous_are_distinct(tmp_path: Path, missing: str) ->
 
 
 @pytest.mark.parametrize(
-    "site,missing",
+    "site,missing,unsatisfiable",
     [
-        ("record", "no_study"),
-        ("listing", "not_published"),
-        ("index", "mismatch"),
-        ("range", "mismatch"),
-        ("stream", "mismatch"),
+        ("record", "no_study", "unreachable"),
+        ("listing", "not_published", "unreachable"),
+        ("index", "mismatch", "unreachable"),
+        ("head", "mismatch", "mismatch"),
+        ("block", "mismatch", "unreachable"),
+        ("stream", "mismatch", "unreachable"),
+        ("resume", "mismatch", "unreachable"),
     ],
 )
 @pytest.mark.parametrize(
@@ -850,35 +852,69 @@ def test_unpublished_and_ambiguous_are_distinct(tmp_path: Path, missing: str) ->
         (400, "refused"),
         (403, "refused"),
         (404, None),
+        (408, "unreachable"),
         (410, "retired"),
+        (416, None),
         (429, "unreachable"),
         (503, "unreachable"),
     ],
 )
 def test_unread_reason_by_request(
-    tmp_path: Path, site: str, missing: str, status: int, reason: str | None
+    tmp_path: Path, site: str, missing: str, unsatisfiable: str, status: int, reason: str | None
 ) -> None:
-    files = _ssf_files(indexed=site != "stream")
-    host = _Host({_SSF: _record(_SSF)}, {_SSF: files})
+    files = _ssf_files(indexed=site not in {"stream", "resume"})
+    break_after = len(files[f"{_SSF}.h.tsv.gz"]) // 3 if site == "resume" else None
+    host = _Host({_SSF: _record(_SSF)}, {_SSF: files}, break_after=break_after)
+    attempts = 0
 
     def answer(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
         path = request.url.path
+        wanted = request.headers.get("Range")
         if path.endswith(f"/studies/{_SSF}"):
             asked = "record"
         elif path.endswith("/harmonised/"):
             asked = "listing"
         elif path.endswith(".tbi"):
             asked = "index"
+        elif wanted is None:
+            asked = "stream"
+        elif wanted.endswith("-"):
+            asked = "resume"
         else:
-            asked = "range" if "Range" in request.headers else "stream"
-        return httpx.Response(status) if asked == site else host(request)
+            asked = "head" if wanted.startswith("bytes=0-") else "block"
+        if asked != site:
+            return host(request)
+        attempts += 1
+        return httpx.Response(status)
+
+    client = SummaryStatsClient(endpoint=_API, gate=PacingGate(0), transport=httpx.MockTransport(answer))
+    spec = _spec(tmp_path)
+    result = enrich_gwas_summary_stats(spec, [_SSF], client=client)
+    expected = {404: missing, 416: unsatisfiable}.get(status, reason)
+    assert result.unread_reasons == {_SSF: expected}
+    assert set(result.unread) == set(result.unread_reasons) and not result.not_in_study
+    if status in {408, 416}:
+        assert attempts == 1
+        with pytest.raises(SummaryStatsUnavailable) as refused:
+            enrich_gwas_summary_stats(spec, [_SSF], mode="strict", client=client)
+        assert type(refused.value) is SummaryStatsUnavailable
+    if site == "record" and status == 404:
+        assert "The accession may be mistyped or the study may have been withdrawn" in result.unread[_SSF]
+
+
+def test_unreadable_range_does_not_establish_an_empty_file(tmp_path: Path) -> None:
+    host = _Host({_SSF: _record(_SSF)}, {_SSF: _ssf_files()})
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if "Range" in request.headers:
+            request.headers["Range"] = "bytes=0-invalid"
+            return httpx.Response(416)
+        return host(request)
 
     client = SummaryStatsClient(endpoint=_API, gate=PacingGate(0), transport=httpx.MockTransport(answer))
     result = enrich_gwas_summary_stats(_spec(tmp_path), [_SSF], client=client)
-    assert result.unread_reasons == {_SSF: missing if status == 404 else reason}
-    assert set(result.unread) == set(result.unread_reasons) and not result.not_in_study
-    if site == "record" and status == 404:
-        assert "The accession may be mistyped or the study may have been withdrawn" in result.unread[_SSF]
+    assert result.unread_reasons == {_SSF: "unreachable"}
 
 
 @pytest.mark.parametrize("change", ["size", "etag"])

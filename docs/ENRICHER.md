@@ -6054,11 +6054,11 @@ of its file is fetched.
 
 | Reason | What happened |
 | --- | --- |
-| `unreachable` | A transport failure, a 5xx or a 429 persisted after retries, a broken stream could not be resumed, or the file's size or ETag changed between range reads. A re-run may succeed. |
+| `unreachable` | A transport failure, a 5xx or a 429 persisted after retries, the request timed out (408), a broken stream could not be resumed, or the file's size or ETag changed between range reads. This includes a 416 for a later block or a resume, or when the request has no readable `Range` header. A re-run may succeed. |
 | `retired` | The host answered 410. Check for an upgrade. This includes studies skipped after the study endpoint retired. |
 | `no_study` | The study record returned 404. The accession may be mistyped or the study may have been withdrawn. Check the accession. |
-| `refused` | The host answered 4xx other than 404, 410 or 429. Repeating the same request will not help. |
-| `mismatch` | The reply could not be read as requested. This includes several harmonised files, a 404 on a listed index or data file, and a file that ends inside a gzip member. |
+| `refused` | The host returned a 4xx other than 404, 408, 410, 416 and 429. Repeating the same request will not help. |
+| `mismatch` | The reply could not be read as requested. This includes several harmonised files, a 404 on a listed index or data file, an empty file (including a 416 for a range starting at byte zero), and a file that ends inside a gzip member. |
 | `too_large` | The file exceeded the streaming cap. |
 | `not_published` | The study record names no folder, the `harmonised/` listing returned 404, or the listing names no harmonised data file. |
 | `time_limit` | A deadline expired or the caller stopped the run. The sentence distinguishes a stop. |
