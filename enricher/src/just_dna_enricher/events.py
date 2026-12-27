@@ -255,7 +255,7 @@ def authored_event(
         if events
         else None
     )
-    return AUTHORED_EVENT_VERDICT[answer], authored_coordinate_key(chrom, start, ref)
+    return AUTHORED_EVENT_VERDICT[answer], authored_coordinate_key(chrom, start, ref, alts=alts)
 
 
 def counterparts(allele: Allele, other: Sequence[Allele]) -> list[Allele]:

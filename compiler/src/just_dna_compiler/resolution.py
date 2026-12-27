@@ -408,7 +408,12 @@ UNDECIDED_EVENT = "undecided"
 
 
 def recorded_verdicts(
-    chrom: str | None, start: int | None, ref: str | None, loci: Sequence[ResolutionRow]
+    chrom: str | None,
+    start: int | None,
+    ref: str | None,
+    loci: Sequence[ResolutionRow],
+    *,
+    alts: str | None = None,
 ) -> set[str]:
     """The `authored_event` verdicts these loci record about THIS authored coordinate (RM375).
 
@@ -425,7 +430,7 @@ def recorded_verdicts(
     this row's (`authored_coordinate_key`, a string compare and no judgement) is no verdict here: the row
     reads as never judged, and today's contradiction stands.
     """
-    judged = authored_coordinate_key(chrom, start, ref)
+    judged = authored_coordinate_key(chrom, start, ref, alts=alts)
     return {
         locus.authored_event for locus in loci if locus.authored_event and locus.judged_coordinate == judged
     }
@@ -660,7 +665,11 @@ _SPELLING_FREE: frozenset[str] = frozenset({"rsid", "chrom"})
 def _verdicts_of(row: object, locus: ResolutionRow) -> set[str]:
     """`recorded_verdicts` for one positional row against one locus."""
     return recorded_verdicts(
-        getattr(row, "chrom", None), getattr(row, "start", None), getattr(row, "ref", None), [locus]
+        getattr(row, "chrom", None),
+        getattr(row, "start", None),
+        getattr(row, "ref", None),
+        [locus],
+        alts=getattr(row, "alts", None),
     )
 
 
@@ -1883,7 +1892,7 @@ def _verify(v: VariantRow, loci: list[ResolutionRow], ladders: list[LadderFindin
     coordkey = derive_variant_key(None, v.chrom, v.start, v.ref)
     keys = {derive_variant_key(None, lo.chrom, lo.start, lo.ref) for lo in loci}
     if keys and coordkey not in keys:
-        verdicts = recorded_verdicts(v.chrom, v.start, v.ref, loci)
+        verdicts = recorded_verdicts(v.chrom, v.start, v.ref, loci, alts=v.alts)
         if SAME_EVENT in verdicts:
             # The enricher read the reference and recorded the authored pair as another spelling of the
             # locus's event (RM375): agreement, and the table's spelling rides `resolution_loci` back.
@@ -1931,6 +1940,11 @@ def _verify(v: VariantRow, loci: list[ResolutionRow], ladders: list[LadderFindin
                 "the next compile reaches this same finding: strict builds only on an authored pair the "
                 "table agrees with. Fix one of the two, or compile without strict."
             )
+            if not verdicts and any(is_symbolic_allele(alt) for alt in (v.alts or "").split(",")):
+                refusal += (
+                    " No recorded verdict applies to this symbolic allele. Run "
+                    "`just-dna-enricher enrich --rederive` to judge the current ALT."
+                )
         ladders.append(LadderFinding(CodedWarning("rsid_coordinate_disagrees", message), refusal=refusal))
 
 

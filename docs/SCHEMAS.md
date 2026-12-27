@@ -3086,9 +3086,12 @@ are compiler-filled `pl.List(RESOLUTION_LOCUS_DTYPE)` in `locus_index` order. Ne
   run held could tell (no reference read, a padded `ref`, a position inside the event that is no
   anchor). Written only where the authored `chrom`, `start` or `ref` differs from the row's; empty where
   they agree, and on a row written before 0.8. **`judged_coordinate`** beside it (a pair: both or
-  neither) is the coordinate judged, `authored_coordinate_key` (`chrom:start[:ref]`, the contig empty for
-  a half coordinate): the compiler reads `same_event` as agreement, and judges nothing itself (P2), only
-  for a row still authoring that coordinate. Unlike the two verdicts above, **reverse carries it**: the parquets'
+  neither) is the coordinate judged. `authored_coordinate_key(chrom, start, ref, alts=None)` gives
+  `chrom:start[:ref]` (the contig empty for a half coordinate). Since 0.15 (RM747), if any ALT is symbolic,
+  the key is `chrom:start:ref:alts`, with each comma-separated ALT trimmed and uppercased, the list sorted (a reordered list is the same claim, as in `derive_variant_key`).
+  Any member can establish agreement. Omitting `alts` or passing only spelled alleles keeps the old key.
+  The compiler reads `same_event` as agreement only for a row still authoring that key and judges nothing
+  itself (P2). Unlike the two verdicts above, **reverse carries it**: the parquets'
   `resolution_loci` struct has both fields, so the second lap reads the verdict the first did.
 - **`source_release` names the release that answered the row (0.8, RM373).** Provenance beside the
   claim, so outside the fact set (`@provenance-beside-a-claim-is-outside-content-identity`): two releases

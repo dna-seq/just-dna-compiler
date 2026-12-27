@@ -258,3 +258,34 @@ def test_joinability_withholds_an_undecided_spelling() -> None:
     assert "1 row with spelling recorded as undecided" in detail
     assert "authored identity differs" not in detail
     assert f"{RSID}: authored start={AUTHORED_START}, placement {locus.chrom}:{locus.start}" in detail
+
+
+def test_positional_verdict_binds_symbolic_alts() -> None:
+    row = ModelTermRow(
+        model="local",
+        coefficient=0.5,
+        rsid="rs1667266283",
+        chrom="2",
+        start=47475521,
+        ref="G",
+        alts="<DEL:926>",
+        effect_allele="G",
+    )
+    locus = ResolutionRow(
+        variant_key=row.rsid,
+        rsid=row.rsid,
+        chrom=row.chrom,
+        start=row.start,
+        ref="G" + "C" * 926,
+        alts=row.ref,
+        genome_build="GRCh38",
+        locus_index=0,
+        source="cache",
+        status="resolved",
+        authored_event="same_event",
+        judged_coordinate="2:47475521:G:<DEL:926>",
+    )
+    table = {locus.variant_key: [locus]}
+    assert not resolve_positional_rows([row], table).contradicted
+    edited = row.model_copy(update={"alts": "<DEL:500>"})
+    assert resolve_positional_rows([edited], table).contradicted

@@ -395,7 +395,7 @@ def test_symbolic_deletion_with_rsid_compiles_strictly_and_round_trips(tmp_path:
         _MSH2_REF,
         ref,
         "same_event",
-        f"{chrom}:{start}:{ref}",
+        f"{chrom}:{start}:{ref}:{alt}",
     )
     restored = tmp_path / "rev"
     reverse_module(tmp_path / "a1", restored)
@@ -411,6 +411,35 @@ def test_symbolic_deletion_with_rsid_compiles_strictly_and_round_trips(tmp_path:
     assert second.success, second.errors
     assert first.manifest.content_signature == second.manifest.content_signature
     assert first.manifest.artifact.digest == second.manifest.artifact.digest
+
+    # A 0.14.4 verdict has no ALT. A fresh judgement restores agreement on this same snapshot.
+    path = spec / "resolution.csv"
+    row["judged_coordinate"] = f"{chrom}:{start}:{ref}"
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(row))
+        writer.writeheader()
+        writer.writerow(row)
+    old = compile_module(spec, tmp_path / "old", strict=True)
+    assert not old.success and any("enrich --rederive" in error for error in old.errors)
+    enrich(spec, offline=True, ensembl_cache=snapshot, rederive=True)
+    assert compile_module(spec, tmp_path / "renewed", strict=True).success
+
+    variants = spec / "variants.csv"
+    variants.write_text(variants.read_text().replace(alt, "<DEL:500>", 1))
+    stale = compile_module(spec, tmp_path / "stale", strict=True)
+    assert not stale.success and any("enrich --rederive" in error for error in stale.errors)
+    enrich(spec, offline=True, ensembl_cache=snapshot, rederive=True)
+    assert _resolution(spec)[0]["authored_event"] == "undecided"
+    assert not compile_module(spec, tmp_path / "unsettled", strict=True).success
+
+    # A fresh answer of the edited length can now establish agreement.
+    pl.DataFrame(
+        [{"id": rsid, "chrom": chrom, "start": start, "ref": ref + "C" * 500, "alt": ref}]
+    ).write_parquet(snapshot / "data" / "variants.parquet")
+    enrich(spec, offline=True, ensembl_cache=snapshot, rederive=True)
+    assert _resolution(spec)[0]["authored_event"] == "same_event"
+    fresh = compile_module(spec, tmp_path / "fresh", strict=True)
+    assert fresh.success, fresh.errors
 
 
 @pytest.mark.parametrize(
@@ -429,7 +458,8 @@ def test_symbolic_deletion_at_the_resolved_anchor_without_a_reference(alts: str,
     locus = ResolvedLocus(chrom=chrom, start=start, ref=_MSH2_REF, alts=ref)
     assert authored_event((chrom, start, ref, alts), locus, mint=OFFLINE, read_window=None) == (
         expected,
-        f"{chrom}:{start}:{ref}",
+        # The bound ALT list is sorted, as every key is (D5).
+        f"{chrom}:{start}:{ref}:{','.join(sorted(alts.split(',')))}",
     )
 
 
@@ -448,7 +478,7 @@ def test_symbolic_deletion_at_a_later_anchor_in_a_repeat(reads: bool, expected: 
     authored = (chrom, start + 1, "A", "<DEL:1>")
     assert authored_event(authored, locus, mint=OFFLINE, read_window=read if reads else None) == (
         expected,
-        f"{chrom}:{start + 1}:A",
+        f"{chrom}:{start + 1}:A:{authored[3]}",
     )
 
 

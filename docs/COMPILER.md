@@ -1430,7 +1430,11 @@ Four rules, and the last two are what separate it from the naive repair:
   anchored elsewhere in its repeat differs in both and is one event, which only a reference read can
   tell; the compiler has none, so it reads `resolution.csv` `authored_event` (`recorded_verdicts`, one
   predicate shared with `_verify`), and only where its `judged_coordinate` is the row's own coordinate
-  (a verdict about another coordinate, stale or another table's, reads as never judged). `same_event`: agreement, no warning, and the fill takes only the
+  (a verdict about another coordinate, stale or another table's, reads as never judged). Since 0.15
+  (RM747), pass the row's `alts=` to `recorded_verdicts`. If any ALT is symbolic, the whole authored
+  ALT list must match the one judged. A 0.14.4 key lacks that list, so run
+  `just-dna-enricher enrich --rederive` once before a strict compile. Spelled-out insertions keep
+  their old keys. `same_event`: agreement, no warning, and the fill takes only the
   cells no spelling changes (`rsid`, `chrom` — a CPIC half-coordinate is completed), never a `ref` or
   `alts` that would be worn at the author's anchor. `undecided`: left as authored, under the same code,
   in words that accuse neither side (a wrong `rsid` or contig is still accused). `different_event` or an
