@@ -34,10 +34,16 @@ on either side, because it decides who writes the adapter and who records what.
 
 ## 2 Counts: the correction
 
-**Checked** by reading `scripts/ancestry/gnomad_aims.py` in just-dna-lite today. Its workers read `AF_<group>`
-**and** `AN_<group>` from the gnomAD sites VCF (`extract`, the `group_af` / `group_an` arrays), and
-`select_markers`' keep-list at line 435 drops every `AN_` column before writing. So the published panel has
-frequencies only, which the trial measured: 250,292 markers, 10 groups, no `AN` column.
+**Checked** by reading `scripts/ancestry/gnomad_aims.py` in just-dna-lite today, the worker's INFO parsing
+included. It parses three keys and no others: the global `AF=`, then `AN_<group>=` and `AF_<group>=` per
+group (the `group_an` / `group_af` arrays). **`AC` is never parsed, at any grain** — the string `AC_` does not
+occur in the file. `select_markers`' keep-list at line 435 then drops the `AN_` columns before writing, so
+the published panel has frequencies only, which the trial measured: 250,292 markers, 10 groups, no `AN`.
+
+*(Corrected 2026-12-28, the same day, against this document's own first version and the message that
+carried it: that version said the workers hold both counts and the keep-list drops both, so the remedy was
+"one line". Both halves were wrong. `AN` is parsed and dropped — that half is one line. `AC` was never
+there.)*
 
 **The correction:** `AN` alone does not make it fit. `FrequencyRow` stores `allele_count` **and**
 `allele_number` and derives the frequency from them; with `AN` kept but `AC` dropped, a writer would have to
@@ -45,9 +51,12 @@ reconstitute `AC` as `round(AF × AN)` off a Float32 frequency. That is a recons
 and the house rule is that counts are never invented. Nothing in the row model or the compiler would catch
 it, which is exactly why it must not be done.
 
-What does work: lite's workers already hold both numbers per group, so the builder can keep `AC_<group>`
-beside `AN_<group>` in the same one-line change to the keep-list. Then the panel carries what our table
-stores and the adapter is arithmetic-free.
+What does work, **at its real size**: gnomAD's sites VCF publishes `AC_<group>` beside the `AN_` and `AF_`
+the worker already finds, so the ask of lite is (1) parse `AC_<group>` in the worker, beside the two keys it
+parses now, (2) keep `AC_` and `AN_` in `select_markers`' keep-list, (3) **rebuild the panel** — there is a
+`gnomad_aims.sbatch`, so this is a cluster run, not an edit — and (4) repin the new file's hash in lite's
+model registry, which pins the artefact by digest. Not a one-line change: a worker change, a rebuild and a
+repin. Then the panel carries what our table stores and the adapter is arithmetic-free.
 
 **Where a source publishes frequencies and no counts at all** — Privé's `ref_freqs.csv.gz` is the case, 21
 groups of frequencies with no denominator anywhere — there is no honest route into `FrequencyRow` today, and
@@ -55,9 +64,12 @@ that is a real gap rather than an oversight. **Proposed**, not filed: a table ki
 that publishes frequencies alone, which is also the only route that could later carry PCA loadings or a
 method's fitted constants. Its cost is a new authored table, full price under the charter's Principle 9.
 
-**Checked, and worth more than it looks:** the counts matter to the *methods*, not only to the fit. Lite's
-European classifier shrinks small groups and its mixture takes each source's sampling noise off; both need a
-denominator or a group size. A frequency-only panel loses those methods, not merely some precision.
+**Reported, not checked** — read off the method table in just-vcf's `PROPOSAL_ANCESTRY_SUPERSET.md`, and
+*not* found in lite's `european.py` or `mixture.py`, which carry no shrinkage or noise term under those
+names: the proposal describes lite's European classifier as shrinking small groups and its **ancient**
+mixture as taking each source's sampling noise off. If that holds, counts matter to the *methods* and not
+only to the fit, and a frequency-only panel loses methods rather than precision. Worth one read of lite's
+estimator code before anything rests on it.
 
 ## 3 Counts are native on GRCh37 too
 
@@ -72,8 +84,12 @@ Two labels went in as the tokens `africa_west` and `europe_south_east` and valid
 
 ## 4 Row order is preserved, and the bootstraps depend on it
 
-**Checked** against the trial's 10,000-marker run: the authored CSV's row order survives into
-`frequencies.parquet` unchanged, first 200 rows compared element by element. That is the charter's
+**Checked by a run that could have failed**, which the first version of this document was not: its evidence
+was 200 rows of a 10,000-marker table already in coordinate order, with the groups in the order the compiler
+may emit anyway, so it could not have told preservation from sorting. Re-run today on a three-row GRCh37
+table deliberately out of order — the later position first, and the groups reversed within the site — and the
+parquet comes back in exactly the authored order (99999/`africa_west`, 12345/`europe_south_east`,
+12345/`africa_west`), not sorted by either column. That is the charter's
 deterministic-ordering rule holding, and it matters here specifically: Privé's bootstrap draws contiguous
 **runs of rows** as its blocks, and `build_prive_reference` already keeps the frequency file's order for that
 reason. A module preserves it, so a panel handed over as a module and read back gives the same standard
@@ -117,7 +133,9 @@ and it should be settled before either layout freezes.
 
 Two ways through it today, both measured: a `variants.csv` row plus a `studies.csv` row, which compiles but
 warns `derived_row_orphan` over every marker the variant row does not name; or a single `pgs.csv` row, which
-compiles clean. The second works because `pgs_id` is format-checked and never existence-checked — a
+compiles with **no composition and no orphan warning** (four warnings remain, on the deprecated `sources.csv`
+spelling, an unused and an unrecorded source, and the missing closure — none of them about the fabricated
+row). The second works because `pgs_id` is format-checked and never existence-checked — a
 fabricated `PGS000000` passes. That is a hole rather than a route, and this seat is proposing it to the lead
 as one; it is named here so nobody reads it as the sanctioned way to ship a panel.
 
@@ -141,8 +159,9 @@ module on today's compile path, and saying so now is cheaper than finding it out
 
 Each is **proposed**, none is filed.
 
-1. Ask lite, through correspondence, to keep `AC_<group>` and `AN_<group>` in the AIM builder's keep-list.
-   One line, and it makes the panel fit the table we already have.
+1. Ask lite, through correspondence, to parse `AC_<group>` in the AIM builder's worker, keep it and `AN_`
+   in the keep-list, rebuild the panel and repin its hash. That is a worker change plus a cluster rebuild,
+   not an edit — but it is what makes the panel fit the table we already have, with no arithmetic in between.
 2. `dataset` into `FrequencyRow`'s key (0.16's candidate 1), without which one module holds one panel.
 3. The label map's home settled between the two repositories, before either layout freezes.
 4. A frequency-only panel table kind, weighed against § 2's route — only if a source that publishes no
