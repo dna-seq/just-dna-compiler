@@ -188,6 +188,31 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 <!-- no-integration: RM718: the two readers build the same SQL from the key registry; no answer moves (measured on the real lanes) -->
 <!-- no-integration: RM709: canceled; a test pins the reachable phased rule and nothing else changed -->
 
+### 0.15.1, the first patch (2026-12-27)
+
+Cut on 2026-12-27 on `main`.
+
+The enricher alone moves to 0.15.1; format and compiler stay at 0.15.0, so no `RELEASE_RECORDS` entry is written and
+nothing compiles differently. No closed member is new and no public name is added, so no reader breaks. What a
+consumer may see:
+
+- **RM754, enricher:** a CPIC recommendation's genes are counted from `lookupkey`, so a row keyed on CYP2C9 **and**
+  HLA-B (phenytoin, fosphenytoin) is no longer read as CYP2C9's alone: `draft --gene CYP2C9 --drug phenytoin` drafts no
+  drug row and names HLA-B as the partner gene. A drug keyed on allele status only (abacavir) says so. Drafting matches
+  a recommendation's activity score within one phenotype and population, and withholds a cell whose advice conflicts,
+  warning `conflicting CPIC advice` (and `no matching activity score` where a diplotype's score has no CPIC row), on a
+  snapshot built before the fix too. A module that already holds phenytoin or fosphenytoin rows from a CPIC draft keeps
+  them, since drafting appends: delete those rows and re-draft.
+- **RM753, enricher:** CPIC's live API returns some implications as one text; the reader takes it for the row's one
+  `lookupkey` gene and refuses it by recommendation id on a row naming several. `cpic build`, `cache rebuild --only
+  cpic` and live CPIC drafts work again.
+- **The `cpic` snapshot:** the builder now writes one row per `lookupkey` gene and counts them in `gene_count` (same
+  columns). The snapshot is rebuilt and republished after this patch, so a released enricher that pulls it stops
+  drafting phenytoin's CYP2C9-only rows too, with no upgrade.
+
+`DERIVATION_RECORDS["0.15.1"]` is examined and empty, so `needs_rederive("0.15.0", "0.15.1", table)` is `False` for
+every table.
+
 ## 2. Per-consumer check / change lists
 
 ### Module authors and compiler operators (including just-module-creator)

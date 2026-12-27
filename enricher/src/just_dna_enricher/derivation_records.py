@@ -287,6 +287,10 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
         _correction("resolution.csv", "RM699", "RM700", "RM701", "RM747"),
         _correction("gwas_summary_stats.csv", "RM695"),
     ),
+    # RM753 and RM754 change what the CPIC readers and the `cpic` snapshot builder answer, and what `draft` writes into
+    # authored tables (drafting appends, so a re-draft never rewrites an earlier row). No derived table a pass writes
+    # beside a module moves, so nothing is for `--rederive` to correct.
+    "0.15.1": (),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
@@ -304,7 +308,7 @@ _RELEASES = tuple(
         (12, 3),
         (13, 1),
         (14, 4),
-        (15, 0),
+        (15, 1),
     )
     for patch in range(last_patch + 1)
 )

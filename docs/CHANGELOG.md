@@ -41,6 +41,26 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-27 — `v0.15.1`: enricher 0.15.1 (a patch, on `main`)
+
+**Cut on 2026-12-27** on `cut/0.15.1` off `main`. The enricher alone, for two items since 0.15.0 (the pm, 655433345):
+RM754 counts a CPIC recommendation's genes from `lookupkey`, so phenytoin's and fosphenytoin's CYP2C9-and-HLA-B advice is
+no longer drafted as CYP2C9's alone; RM753 reads CPIC's single-gene implication text, so `cpic build` and live drafts
+work again.
+
+- **Versions and floors (one number per cut):** format 0.15.0, compiler 0.15.0, enricher 0.15.1; floors compiler `just-dna-format>=0.15.0`, enricher `just-dna-format>=0.15.0`, enricher `just-dna-compiler>=0.15.0`, enricher `just-dna-compiler[compat]>=0.15.0`. No third-party floor moved. PyPI's latest at the cut is 0.15.0 for all three.
+- **Old-reader breaks:** none. No closed vocabulary gained a member, and no public name was added or retyped.
+- **The release record** (`RELEASE_RECORDS["0.15.1"]`): none is written. The compiler did not move, so nothing
+  compiles differently, and format and compiler stay at 0.15.0.
+- **The derivation record** (`DERIVATION_RECORDS["0.15.1"]`): examined, and empty. `needs_rederive("0.15.0",
+  "0.15.1", table)` is `False` for every table: both items change what the CPIC readers, the `cpic` builder and `draft`
+  answer, and drafting appends, so no derived table moves.
+- **Known issues:** INTEGRATION_0_15 § 3 stands for the rest; RM753 and RM754 close the two CPIC issues 0.15.0 named.
+  The published `cpic` snapshot still reads phenytoin as CYP2C9's alone until it is rebuilt and republished, right after
+  this publish (RM754's own last step, on the pm's sign-off).
+- **Residuals:** none. RM753 closes with none; RM754 stays open until its snapshot is republished.
+- **Gates at the cut:** <!-- cut-release: fill -->
+
 ## 2026-12-27 — RM753, RM754: CPIC accepts single-gene text and withholds advice that depends on HLA status (a patch, for 0.15.1)
 
 `cpic build` and live drafts accept a single implication text when `lookupkey` names one gene.
