@@ -43,15 +43,45 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-27 — `v0.15.0`: format, compiler, enricher 0.15.0 (a minor, the `0.15` branch)
 
-**Cut on 2026-12-27.** <!-- cut-release: fill -->
+**Cut on 2026-12-27** from `cut/0.15.0` (the `0.15` branch at 2cdc9051 with `main` merged in). An odd minor (fixes and
+decided work): its row's 42 items, three of them canceled (RM282, RM309, RM709), after two review rounds (round 1's four
+reports on 4cb0af04, round 2 on the merged fixes), and the consumers' preview, INTEGRATION_0_15 at 11806eca, sent on
+2026-12-25; INTEGRATION_0_15 § 4 names what changed since. RM747's symbolic half and RM724's code shipped too; both stay
+open. Published by the lead under D3, a tac minor.
 
-- **Versions and floors (one number per cut):** format 0.15.0, compiler 0.15.0, enricher 0.15.0; floors compiler `just-dna-format>=0.15.0`, enricher `just-dna-format>=0.15.0`, enricher `just-dna-compiler>=0.15.0`, enricher `just-dna-compiler[compat]>=0.15.0`. Third-party floors and PyPI's latest at the cut: <!-- cut-release: fill -->
-- **Old-reader breaks:** <!-- cut-release: fill -->
-- **The release record** (`RELEASE_RECORDS["0.15.0"]`): <!-- cut-release: fill -->
-- **The derivation record** (`DERIVATION_RECORDS["0.15.0"]`): <!-- cut-release: fill -->
-- **Reviews:** <!-- cut-release: fill -->
-- **Known issues:** <!-- cut-release: fill -->
-- **Residuals:** <!-- cut-release: fill -->
+- **Versions and floors (one number per cut):** format 0.15.0, compiler 0.15.0, enricher 0.15.0; floors compiler `just-dna-format>=0.15.0`, enricher `just-dna-format>=0.15.0`, enricher `just-dna-compiler>=0.15.0`, enricher `just-dna-compiler[compat]>=0.15.0`. Third-party floors and PyPI's latest at the cut: no third-party floor moved. PyPI's latest at the cut is 0.14.4 for all three.
+- **Old-reader breaks: raise the format floor first.** New closed members (INTEGRATION_0_15 § 1): the warning codes
+  `breed_on_human_module` (RM687), `sv_extent_describes_nothing` (RM688), `resolution_off_primary` (RM707) and
+  `haplotype_multiple_bases` (RM716), and the verification skips `no_credential` (RM689) and `no_client` (RM711), which a
+  0.14 reader refuses in `verification.json` and in a manifest carrying the record. A 0.14 spec reader refuses a
+  `studies.csv` stating `breed`; a 0.14 compiler does not know `sv_extents.csv` and drops it, moving
+  `content_signature`, and a 0.14 publisher's allow-patterns have no `sv_extents.parquet`. The new error codes
+  (RM688's three, RM693's `not_utf8` and `csv_malformed`) are bound by no file.
+- **The release record** (`RELEASE_RECORDS["0.15.0"]`): a measured zero against published 0.14.4 over this tree's 28
+  reference modules (polars 2.2.0 on both sides): no axis moved on any. No measured module carries `sv_extents.csv`, a
+  `breed`, several bases per haplotype position or an off-primary answer, so 0.15's new surfaces and warning codes
+  reach none; RM723's cyp2d6_structural licence rows are a spec edit, the same on both sides.
+- **The derivation record** (`DERIVATION_RECORDS["0.15.0"]`): two corrections. `resolution.csv` (RM699: a recorded
+  row counts as placed only on the module's own assembly; RM700: a species placement of a substitution is written only
+  after its reference base is read; RM701: rows for variants no longer authored are pruned; RM747: a symbolic allele's
+  recorded `authored_event` binds its ALT list) and `gwas_summary_stats.csv` (RM695: an indel matched in the study's
+  other-then-effect order only; the table merges, so delete and re-run). RM721's CPIC terms are not recorded: a
+  re-draft keeps a pre-0.15 licence row and reports it, so no re-run corrects one. The record's comment names every
+  other item and why it corrects no derived row.
+- **Reviews:** two rounds (RELEASE_CYCLE § Minors, step 5). Round 1, four reports on 4cb0af04: seven classes fixed
+  before the cut (B1-a, a phase group lost to RM708's context rule; B1-b, `signature` printing a hash for an unreadable
+  spec; the species refusal naming the pass's own leftover rows; GWAS A's `no_study` and `refused`; lanes L1's `.env`
+  readers; format C2, `sv_call_verdict` refusing an extent of another variant; C3's recipe text); the rest placed in the
+  patch after 0.15.0 or in 0.16. Round 2, one reviewer on the merged fixes (4cb0af04..b719156f): R2-1 (a 416's and a
+  408's reason), R2-2 (the species advice printed only by a refusal), RM747's symbolic half and two note slips, all
+  built before the cut. The pm's audit passes with them (history/ROADMAP_0_15.md).
+- **Known issues** (INTEGRATION_0_15 § 3): human facts written before a species is stated survive, and a strict
+  compile can publish them (the refusal names only the rerun pass's files); `spec_tables` still reads a spec
+  `content_signature` refuses (RM748, 0.16); the `phase` and `identical` warnings say a silent pair disagrees (RM750,
+  0.16).
+- **Residuals:** RM751 and RM752 (RM688's: extents for `haplotypes.csv` and copy-number rows; the unmeasured
+  duplication, inversion and insertion thresholds), RM747's insertion half and RM724's card upload; the rest each in
+  its entry (ROADMAP_HISTORY § The 0.15 minor).
 - **Gates at the cut:** <!-- cut-release: fill -->
 
 ## 2026-12-27 — RM723: the four CPIC examples separate curation from allele definitions (a minor, for 0.15)
