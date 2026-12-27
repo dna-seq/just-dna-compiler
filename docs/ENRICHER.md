@@ -8365,7 +8365,9 @@ separate step.
   `recommendations.parquet` carries one row per lookup gene, the lookup size in `gene_count`,
   and an empty phenotype where CPIC gives none. Both readers return only single-gene recommendations
   with a phenotype. The draft names the partner for a joint recommendation and reports a drug
-  such as abacavir as keyed on allele status only. Neither yields a drug row in `diplotypes.csv`.
+  such as abacavir as keyed on allele status only, both read through `CpicClient.recommendation_scope`
+  and `CpicSnapshotClient.recommendation_scope` (`gene`, `drug`): the partner genes, sorted, and whether
+  every recommendation for the drug is keyed on allele status alone. Neither yields a drug row in `diplotypes.csv`.
   Older snapshots omitted the HLA rows, so they cannot identify the missing partner or establish
   that an absent drug has an allele-only guideline.
 - **The draft matches activity scores within each gene, phenotype, drug and population (RM754).**

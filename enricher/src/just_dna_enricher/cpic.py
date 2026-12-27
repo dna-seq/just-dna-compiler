@@ -671,10 +671,10 @@ class CpicClient:
         same thing. Empty means no multi-gene row names `gene` for this drug, which is also what an
         unknown drug returns — `knows_drug` is the one that tells those apart.
         """
-        partners, _ = self._recommendation_scope(gene, drug)
+        partners, _ = self.recommendation_scope(gene, drug)
         return partners
 
-    def _recommendation_scope(self, gene: str, drug: str) -> tuple[list[str], bool]:
+    def recommendation_scope(self, gene: str, drug: str) -> tuple[list[str], bool]:
         """Partners and whether the entire drug is keyed on allele status alone."""
         found = self._get("drug", {"select": "drugid,name", "name": f"eq.{drug_key(drug)}"})
         if not found:
@@ -906,7 +906,7 @@ class CpicSnapshotClient:
         """
         return None
 
-    def _recommendation_scope(self, gene: str, drug: str) -> tuple[list[str], bool]:
+    def recommendation_scope(self, gene: str, drug: str) -> tuple[list[str], bool]:
         """Older snapshots omit allele-only drugs altogether. Absence proves nothing."""
         rows = self._rows("recommendations.parquet", "drug = ?", [_DRUG.key(drug)], "phenotype")
         return self.partner_genes(gene, drug), bool(rows) and all(r["phenotype"] == "" for r in rows)
