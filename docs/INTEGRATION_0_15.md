@@ -29,8 +29,6 @@ The table is checked against the closed vocabularies of 0.14.0 (the `v0.14.0` ta
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM707) | `resolution_off_primary` |
 | `VALID_VERIFICATION_SKIPS` (field binding `verification_skip`, RM711) | `no_client` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM716) | `haplotype_multiple_bases` |
-| `SUMMARY_STATS_UNREAD_REASONS` (`SummaryStatsResult.unread_reasons`, enricher result only) | `no_study` for a 404 on the study record |
-| `SUMMARY_STATS_UNREAD_REASONS` (`SummaryStatsResult.unread_reasons`, enricher result only) | `refused` for a 4xx other than 404, 410 or 429 |
 
 A 0.14 reader rejects `haplotype_multiple_bases` in `compilation.warnings_summary` (RM716).
 Upgrade format before reading these manifests. Recompile modules that give one haplotype several
