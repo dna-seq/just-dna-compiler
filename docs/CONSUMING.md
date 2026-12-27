@@ -606,7 +606,10 @@ apoe_out GRCh38 species=9606 source='genome_build'
 
 A module compiled before 0.14 reads as human whatever its build (`pre_0_14_default`). A later module on an
 assembly the format does not know reads `unknown` with `species=None`: withhold a species-specific match then
-([SCHEMAS § Module species](SCHEMAS.md#module-species-014-rm652)).
+([SCHEMAS § Module species](SCHEMAS.md#module-species-014-rm652)). Since 0.15 a compiler stamp the format cannot
+read, such as `just-dna-compiler unknown`, no longer counts as pre-0.14: the species comes from the assembly, so
+a `ROS_Cfam_1.0` module with that stamp reads `species=9615 source='genome_build'` (RM696). A missing or blank
+stamp still reads as human.
 
 **Positions a star allele leaves open.** A PGx module can carry `haplotype_open_positions.parquet` beside
 `haplotypes.parquet`. Each row says that at one position the named haplotype accepts any base in `allowed`, or no
@@ -651,12 +654,13 @@ then every pair that fits it at every site, so phase may not settle it. The map 
 `hfe_compound_het` compiles to one `phase` group, `C282Y/H63D` beside `C282Y-H63D/wt`: the compound heterozygote
 and the two variants in cis. The `cyp_open` copy above has three `open` groups.
 
-Before you withhold a call on a group, check that its pairs really make different calls. The compiler counts two
-pairs as disagreeing when their rows differ in `conclusion`, `phenotype`, `direction` or `clin_sig`, and a CPIC draft
-writes the pair's own name into `conclusion` (`CYP2C19 *1/*2: Intermediate Metabolizer`), so a group can join pairs
-that differ only in that text. Until 0.15 fixes it, compare `phenotype`, `direction` and `clin_sig`, context by
-context, and withhold only where they differ ([known issues](INTEGRATION_0_14.md#4-known-issues)). The fault only
-makes you withhold too often; it never produces a wrong call:
+Since 0.15 a listed group is a call to withhold. Within each shared combination of `trait_efo_id`, `drug` and
+`clinical_context`, the compiler compares `phenotype`, `direction`, `clin_sig`, `response` and
+`recommendation_strength`, and reads `conclusion` only where neither row states a phenotype (RM708, RM717). A
+CPIC draft writes the pair's own name into `conclusion` (`CYP2C19 *1/*2: Intermediate Metabolizer`), and 0.14
+compared that text, so it listed pairs that make the same call. A module compiled by 0.14 can still carry those
+groups: recompile it under 0.15 before you act on them. Printing each pair's phenotype shows why the `cyp_open`
+groups stand:
 
 ```python
 import json
@@ -668,50 +672,54 @@ artifact = Path("cyp_open")
 manifest = json.loads((artifact / "manifest.json").read_text())
 rows = pl.read_parquet(artifact / "diplotypes.parquet")
 
-
-def calls(a: str, b: str) -> dict:
-    """The pair's call per context: phenotype, direction and clin_sig, never the conclusion text."""
-    pair = rows.filter(
-        ((pl.col("haplotype_a") == a) & (pl.col("haplotype_b") == b))
-        | ((pl.col("haplotype_a") == b) & (pl.col("haplotype_b") == a))
-    )
-    return {
-        (r["trait_efo_id"], r["drug"], r["clinical_context"]): (r["phenotype"], r["direction"], r["clin_sig"])
-        for r in pair.iter_rows(named=True)
-    }
-
-
 for gene, record in manifest["compilation"]["diplotype_ambiguities"].items():
     for group in record["groups"]:
-        first, *others = group["pairs"]
-        base = calls(*first)
-        for other in others:
-            theirs = calls(*other)
-            shared = base.keys() & theirs.keys()
-            # In a phase or identical group a context one pair states and the other omits is unknown, so withhold.
-            one_sided = group["kind"] != "open" and base.keys() != theirs.keys()
-            differs = one_sided or any(base[c] != theirs[c] for c in shared)
-            print(gene, group["kind"], "/".join(first), "vs", "/".join(other), "withhold" if differs else "same call")
+        phenotypes = []
+        for a, b in group["pairs"]:
+            pair = rows.filter(
+                ((pl.col("haplotype_a") == a) & (pl.col("haplotype_b") == b))
+                | ((pl.col("haplotype_a") == b) & (pl.col("haplotype_b") == a))
+            )
+            phenotypes.append(f"{a}/{b}: {', '.join(pair['phenotype'].unique(maintain_order=True))}")
+        print(gene, group["kind"], " | ".join(phenotypes))
 ```
 
 ```text
-cyp2c19 open *1/*2 vs *11/*2 same call
-cyp2c19 open *1/*2 vs *2/*35 withhold
-cyp2c19 open *1/*2 vs *2/*38 same call
-cyp2c19 open *11/*2 vs *2/*35 withhold
-cyp2c19 open *11/*2 vs *2/*38 same call
-cyp2c19 open *2/*35 vs *2/*38 withhold
+cyp2c19 open *1/*2: Intermediate Metabolizer | *2/*35: Poor Metabolizer
+cyp2c19 open *11/*2: Intermediate Metabolizer | *2/*35: Poor Metabolizer
+cyp2c19 open *2/*35: Poor Metabolizer | *2/*38: Intermediate Metabolizer
 ```
 
-`*1/*2`, `*11/*2` and `*2/*38` are all Intermediate Metabolizers and differ only in the pair named in
-`conclusion`; `*2/*35` is a Poor Metabolizer, and that is the real ambiguity. An `open` group compares each later
-pair with its first only, since the later pairs are not said to fit one another. In a `phase` or `identical` group
-every pair shares the genotype, so comparing each with the first covers the group; there a context one pair
-states and the other leaves out counts as a difference, since the silent pair's call there is unknown (as the
-compiler judges it since 0.15). The HFE group above differs in
-`phenotype` itself (compound heterozygous against cis), so it is withheld on any reading. Which pairs a sample's
-calls fit is the matcher's own work, under the [diplotype rules](#choosing-between-diplotypes) above. SCHEMAS.md
+`*1/*2`, `*11/*2` and `*2/*38` are all Intermediate Metabolizers, so 0.15 no longer groups them with each other;
+`*2/*35` is a Poor Metabolizer, and that is the real ambiguity. An `open` group names one pair first and then the
+pairs that fit it, and only the contexts both pairs state count. In a `phase` or `identical` group every pair
+shares the genotype, and a context one pair states and another leaves out also puts the group on the list, since
+the silent pair's call there is unknown. The warning for such a group still says the rows disagree when one pair
+is only silent ([known issues](INTEGRATION_0_15.md#3-known-issues), RM750); withholding is right either way. The
+HFE group above differs in `phenotype` itself (compound heterozygous against cis). Which pairs a sample's calls
+fit is the matcher's own work, under the [diplotype rules](#choosing-between-diplotypes) above. SCHEMAS.md
 describes the field (`Compilation.diplotype_ambiguities`) and COMPILER.md how it is computed.
+
+## 11. What 0.15 changes for a reader
+
+0.15 is a fixes release; [Integrating 0.15](INTEGRATION_0_15.md) lists every change by surface. Raise the format
+tier first: a 0.14 `just-dna-format` refuses a manifest whose `compilation.warnings_summary` names one of the new
+codes (`breed_on_human_module`, `sv_extent_describes_nothing`, `resolution_off_primary`,
+`haplotype_multiple_bases`), a verification record skipped as `no_credential` or `no_client` (in
+`verification.json` or in a manifest carrying the record), and a `studies.csv` stating `breed`. What a reader meets:
+
+- **`sv_extents.parquet`**, when an author said how exact a structural row's extent is. Match a sample's call
+  through `sv_call_verdict`, as in [Matching a structural call](#matching-a-structural-call-015).
+- **`breed` in `studies.parquet`**, the breeds a non-human study's animals came from, a list of free-text
+  names per row. The column is there only when a row states one.
+- **Corrected placements and ambiguity groups.** A recompile under 0.15 can change `weights.parquet` and
+  `diplotype_ambiguities` while `content_signature` stays; [the corrected derivations](INTEGRATION_0_15.md#corrected-derivations)
+  say which modules move.
+- **`diplotype_ambiguities` lists only real disagreements**, as the section above shows. Recompile a module
+  compiled by 0.14 to refresh it.
+- **CPIC's own curation is CC0**, while its allele definitions stay no-sale under the source `cpic_definitions`
+  ([licensing](#4-check-what-you-are-allowed-to-do-with-it)). Read every annotation row of the licence table:
+  a module can carry both.
 
 ## Read a compiled prediction model
 
@@ -770,7 +778,7 @@ the matched terms, labelled with its basis and coverage. See the
 They do not give the person’s disease risk. An altered Catalog score loses its published reference.
 `analytic_score_references.parquet`, when present, estimates a mean and SD from training frequencies under
 Hardy–Weinberg equilibrium and independent loci. The example has no analytic reference (`analytic_models` is
-zero). Through 0.14 there is no composite model or calibration procedure beyond that analytic reference. Two
+zero). Through 0.15 there is no composite model or calibration procedure beyond that analytic reference. Two
 counted alleles at one site have dependent dosages. The format has no covariance for them, so the compiler
 withholds the analytic reference for a score that retains both.
 
@@ -780,6 +788,8 @@ withholds the analytic reference for a score that retains both.
 - **[MODULE_LIFECYCLE.md](MODULE_LIFECYCLE.md)** — where a module comes from and what a second version
   moves.
 - **[FAQ.md](FAQ.md)** — settled questions, keyed by the question you would actually ask.
+- **[Upgrading to 0.15](INTEGRATION_0_15.md)** — the 0.14 → 0.15 surface delta, the old-reader breaks, the
+  corrected derivations and the known issues. A preview until the 0.15 cut.
 - **[Upgrading to 0.14](INTEGRATION_0_14.md)** — the 0.13 → 0.14 surface delta, the old-reader breaks, the species
   block and the known issues 0.14.0 ships with.
 - **[Upgrading to 0.13](history/INTEGRATION_0_13.md)** (archived) — the 0.12 → 0.13 surface delta, the old-reader breaks,
