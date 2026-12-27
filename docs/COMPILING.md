@@ -523,7 +523,7 @@ The [scored-model warning catalogue](COMPILER.md#scored-models-012-rm542) gives 
   "compilation": {
     "compile_success": true,
     "compiled_by": null,
-    "compiler_version": "just-dna-compiler 0.14.0",
+    "compiler_version": "just-dna-compiler 0.15.0",
     "toolchain": {"polars": "2.2.0", "python": "3.14.8"},
     "warnings": ["…"]
   }
