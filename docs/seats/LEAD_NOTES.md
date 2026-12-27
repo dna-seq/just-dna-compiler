@@ -15,7 +15,8 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
    no-sale gate refuses `commercial`, as it should) published on the pm's D41 sign-off (655533207) and read back (7
    files, per-table terms). Correspondence owes the consumers the "republished" word.
 3. **B51 (the kit builder's release-molecules pilot): answered, and its four changes landed (e94970f4).** The builder
-   asks again after two live runs: pour `patch-release` at the next patch (`.claude/molecules/README.md`).
+   asks again after two live runs: pour `patch-release` at the next patch (`.claude/molecules/README.md`), and send
+   agents-kit/builder a line when the second run closes (655580394). RM756 (S285) is filed, for the pm to size.
 4. **Next:** 0.16 waits on the pm's interview with the person. RM733–RM740 and RM749 (the patch after 0.15.1) are next
    on main when the pm says. Kit v0.8.22 to v0.8.25 held for the daily batch, 2026-12-28 05:16 CET: move the pin then.
    Power cuts Mon 28 and Tue 29 Dec, 07:50 to ~12:00 CET: no long run across them.
