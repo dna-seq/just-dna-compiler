@@ -267,6 +267,26 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     # `same_event` where 0.14.3 wrote `undecided`, so `--rederive` refreshes a verdict an earlier run left. RM729 changes
     # only `validate`'s and `compile`'s info lines, and RM732 part 1 a field description; neither moves a derived table.
     "0.14.4": (_correction("resolution.csv", "RM730"),),
+    # Four changes reach `resolution.csv`. RM699: the species pass counts a recorded row as covered only on the module's
+    # own assembly, so a GRCh38 row left from before a species was stated is asked again rather than kept. RM700: a
+    # species placement of a substitution is written only after its reference base is read, where 0.14 wrote it unread.
+    # RM701: the species pass prunes rows for variants the module no longer authors. RM747 (its symbolic half): a
+    # recorded `authored_event` for a symbolic allele binds the ALT list, so a 0.14.4 `same_event` over an edited length
+    # is refreshed by `--rederive`. RM695: the summary-statistics matcher reads an indel only in the study's
+    # other-then-effect order, so a 0.14 `gwas_summary_stats.csv` may hold a row for the mirrored indel (the table merges,
+    # so the fix is a delete and re-run, INTEGRATION_0_15). Not recorded: RM721 changes the terms `draft` and `pgx` write
+    # for CPIC, but a re-draft keeps a pre-0.15 licence row and reports it, so no re-run corrects one (RM723 re-recorded
+    # the examples' rows by hand); RM285 changes the `mitomap` lanes and what `draft-panel` writes into authored tables,
+    # and no derived table reads either lane; RM703 changes only `enrich_clinpgx`'s warnings, a cross-check beside the
+    # authored tables. RM714 guards the ClinVar publish and RM705 the GTEx and GWAS Catalog lanes' provenance, and no
+    # lane's release moved; RM692 and RM718 change how the readers declare their comparisons, and no answer moves.
+    # RM686, RM689, RM690, RM691, RM702, RM704, RM706, RM710, RM711, RM713, RM715, RM719, RM727 and RM728 change a result
+    # field, a verification record, a transport, a gate, a refusal or words. RM707 is the compile's (RELEASE_RECORDS),
+    # as are RM675, RM680, RM682, RM687, RM688, RM693, RM708, RM716 and RM717; RM697 and RM698 are the format's.
+    "0.15.0": (
+        _correction("resolution.csv", "RM699", "RM700", "RM701", "RM747"),
+        _correction("gwas_summary_stats.csv", "RM695"),
+    ),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
@@ -284,6 +304,7 @@ _RELEASES = tuple(
         (12, 3),
         (13, 1),
         (14, 4),
+        (15, 0),
     )
     for patch in range(last_patch + 1)
 )
