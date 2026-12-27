@@ -50,7 +50,16 @@ from just_dna_compiler.compiler.tables import same_row
 from just_dna_compiler.draft import DraftError, DraftReport, append_rows, natural_key
 from just_dna_compiler.resolution import resolve_positional_rows
 from just_dna_format.alleles import IUPAC_BASES, NUCLEOTIDES
-from just_dna_format.keys import RowKey, key_compared, key_int, key_of, key_rsid, key_text
+from just_dna_format.keys import (
+    KeyPart,
+    RowKey,
+    key_compared,
+    key_int,
+    key_number,
+    key_of,
+    key_rsid,
+    key_text,
+)
 from just_dna_format.pgx import (
     ALLOWED_SEP,
     AlleleFunctionRow,
@@ -644,6 +653,13 @@ _REFERENCE_NAMES: frozenset[str] = frozenset({"*1", REFERENCE_NAME})
 _ParsedPair = tuple[CpicDiplotype, tuple[str, str]]
 
 
+def _score_key(score: str | None) -> KeyPart:
+    """Compare numeric scores by value. A bound is a CPIC label, never a point estimate."""
+    if not score or key_text(score) in _NOT_SCORED:
+        return None
+    return key_number(float(score)) if _is_numeric(score) else key_text(score)
+
+
 def _recommendation_rows(
     diplotypes: Sequence[_ParsedPair],
     recommendations: Sequence[CpicRecommendation],
@@ -674,20 +690,65 @@ def _recommendation_rows(
             f"{recommendations[0].drug}: no CPIC recommendations for population {population!r}. "
             f"Available: {', '.join(populations) or '(none)'}."
         ]
-    wanted = [r for r in recommendations if population is None or r.population == population]
-    # `(phenotype, context)` — the pair a row is now keyed on. One phenotype legitimately carries
-    # several rows, one per setting, which is the whole point of the column.
-    by_key = {(r.phenotype, r.population): r for r in wanted}
+    # One phenotype legitimately carries several rows, one per setting (RM29b). Within
+    # a setting CPIC can still distinguish scores. Keep the whole cell until every claim
+    # has been compared: older snapshots lost HLA-B and called both answers single-gene.
+    cells: dict[RowKey, dict[KeyPart, list[CpicRecommendation]]] = {}
+    for rec in recommendations:
+        key = key_of(
+            key_compared("gene", rec.gene),
+            key_text(rec.phenotype),
+            key_compared("drug", rec.drug),
+            key_text(rec.population),
+        )
+        cells.setdefault(key, {}).setdefault(_score_key(rec.activity_score), []).append(rec)
+
+    by_subject: dict[RowKey, list[dict[KeyPart, CpicRecommendation | None]]] = {}
+    conflicts: list[str] = []
+    for key, scores in cells.items():
+        if population is not None and key[3] != key_text(population):
+            continue
+        context: dict[KeyPart, CpicRecommendation | None] = {}
+        for score, claims in scores.items():
+            advice = {(r.recommendation, r.implication, r.classification) for r in claims}
+            rec = min(claims, key=lambda r: (r.population, r.phenotype, r.activity_score or ""))
+            if len(advice) > 1:
+                conflicts.append(
+                    f"{rec.gene} {rec.phenotype}, score {rec.activity_score or 'unstated'}, "
+                    f"{rec.drug}, population {rec.population!r}"
+                )
+                context[score] = None
+            else:
+                context[score] = rec
+        by_subject.setdefault(key_of(key[0], key[1]), []).append(context)
+    if conflicts:
+        warnings.append(
+            f"{len(conflicts)} cell(s) withheld for conflicting CPIC advice: {examples(sorted(conflicts))}."
+        )
+
     rows: list[DiplotypeRow] = []
     unmatched: set[str] = set()
+    missing_scores: set[str] = set()
     for entry, pair in diplotypes:
         if entry.phenotype is None:
             continue
-        matched = [rec for (phenotype, _), rec in by_key.items() if phenotype == entry.phenotype]
-        if not matched:
+        subject = key_of(key_compared("gene", entry.gene), key_text(entry.phenotype))
+        if subject not in by_subject:
             unmatched.add(entry.phenotype)
             continue
-        for rec in matched:
+        score = _score_key(entry.activity_score)
+        matched: list[CpicRecommendation] = []
+        for context in by_subject[subject]:
+            # A phenotype-only guideline applies across scores. Once a score is named,
+            # an unknown or different score cannot choose among the alternatives.
+            target = None if context.keys() == {None} else score
+            if target not in context:
+                missing_scores.add(f"{entry.phenotype} ({entry.activity_score or 'unstated'})")
+                continue
+            rec_or_conflict = context[target]
+            if rec_or_conflict is not None:
+                matched.append(rec_or_conflict)
+        for rec in sorted(matched, key=lambda r: (r.population, r.drug)):
             rows.append(
                 DiplotypeRow(
                     gene=entry.gene,
@@ -703,6 +764,11 @@ def _recommendation_rows(
                     or f"{entry.gene} {entry.diplotype} and {rec.drug}: {entry.phenotype}",
                 )
             )
+    if missing_scores:
+        warnings.append(
+            f"{recommendations[0].drug}: no matching activity score in CPIC for "
+            f"{len(missing_scores)} phenotype/score pair(s): {examples(sorted(missing_scores))}."
+        )
     if unmatched:
         scope = f" in population {population!r}" if population else ""
         warnings.append(
@@ -846,6 +912,7 @@ def draft_gene(
         # catchable at all — before it, the escape was a raw `httpx.HTTPStatusError`.
         drug_known: dict[str, bool | None] = {}
         partners: dict[str, list[str]] = {}
+        allele_only: dict[str, bool] = {}
         unaskable: dict[str, str] = {}
         for drug, found in by_drug.items():
             if found:
@@ -855,8 +922,8 @@ def draft_gene(
                 # `recommendations` read, so "no row for it" was false and "no single-gene
                 # recommendation" was true but unexplained. A non-empty answer settles `knows_drug`
                 # too — the source evidently lists the drug — so that request is not paid.
-                partners[drug] = cpic.partner_genes(gene, drug)
-                drug_known[drug] = True if partners[drug] else cpic.knows_drug(drug)
+                partners[drug], allele_only[drug] = cpic._recommendation_scope(gene, drug)
+                drug_known[drug] = True if partners[drug] or allele_only[drug] else cpic.knows_drug(drug)
             except CpicError as exc:
                 drug_known[drug] = None
                 unaskable[drug] = str(exc)
@@ -1022,14 +1089,20 @@ def draft_gene(
             # author was told CPIC has nothing. Same distinction the rsID vocabulary makes between a
             # mistyped id and a real one the source records differently.
             known = drug_known.get(drug)
-            if partners.get(drug):
+            if allele_only.get(drug):
+                detail = (
+                    "CPIC recommendations for this drug are keyed on allele status only. "
+                    "There is no phenotype to join to diplotypes.csv"
+                )
+            elif partners.get(drug):
                 # The arm S102 found missing, and it was unreachable on the snapshot path: `known`
                 # is `None` there, so the "no row for it" sentence below was reached for a drug with
                 # 35 rows in that very table, all keyed on TPMT *and* NUDT15. Named here, before the
                 # other readings, because it is the one positive fact the source has for the drug.
                 detail = (
                     f"CPIC keys every recommendation for it that names {gene} on more than one gene "
-                    f"({gene} together with {', '.join(partners[drug])}). A row about the pair is not "
+                    f"({gene} together with {examples(partners[drug])}, {len(partners[drug])} partner gene(s)). "
+                    "A row about the pair is not "
                     f"a statement about {gene} alone, and no authored table is keyed on two genes yet, "
                     f"so nothing lands in diplotypes.csv; pairing across genes is the open RM28"
                 )
@@ -1054,10 +1127,10 @@ def draft_gene(
                 # flag that changes nothing is the same defect as the joinability warning telling a
                 # GRCh37 author to re-run enrich.
                 detail = (
-                    "the CPIC snapshot's recommendation table has no row for it. That table only "
-                    "names drugs that already have a phenotype-keyed recommendation, so this does "
-                    "not establish whether CPIC knows the drug at all. Only the live API can answer "
-                    "that, and it is consulted only when no snapshot is present"
+                    "the CPIC snapshot has no usable recommendation for this gene and drug. "
+                    "Drug coverage is incomplete, and older snapshots omit allele-only recommendations. "
+                    "Only the live API can confirm whether CPIC lists this drug. It is consulted "
+                    "only when no snapshot is present"
                 )
             else:
                 # Reached with `partners` empty, so this is a drug CPIC lists and publishes no

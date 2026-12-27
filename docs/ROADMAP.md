@@ -2893,6 +2893,13 @@ answer still parses.
 so neither reader emits them. Whether CPIC's HLA-B recommendations (abacavir's `*57:01`) reach a drafted module at all
 is worth a separate check.
 
+**Built (2026-12-27, on the `main` branch).** The live reader and builder use one implication
+reader and the same lookup genes. A single text belongs to the sole gene, even on an empty
+phenotype map. Otherwise the refusal names the count and row id. Recorded responses exercise both
+routes offline. The live API was not queried. RM754 covers the HLA rows.
+
+**Residuals** none.
+
 ## RM754 — CPIC's HLA genes are not counted, so phenytoin's "avoid" advice for HLA-B*15:02 carriers is dropped and "no adjustments needed" is drafted as CYP2C9's alone
 
 **Severity** high · **Status** open — **a patch, decided: 0.15.1, with RM753 and ahead of the review's small classes** (found and sized by the pm, 2026-12-27, from RM753's residual; run on `main` `1323e9a5` against the published snapshot, and read live about 07:14 CET) · **Owner** enricher (`cpic_build`, `CpicClient.recommendations`, `CpicSnapshot.recommendations`, `pgx_draft`) · *related* RM753, RM28, RM29b, RM350, `@probe-the-real-file`, `@filter-before-the-group-picks-a-winner`
@@ -2932,6 +2939,14 @@ phenytoin row is drafted and the warning names HLA-B. A snapshot with `gene_coun
 recorded row the gene set equals `lookupkey`'s.
 
 **Not this item's:** a table that can hold advice keyed on an HLA allele, alone or with a second gene, is RM28's question for a minor.
+
+**Built (2026-12-27, on the `main` branch).** The builder flattens all lookup genes and counts
+them in `gene_count`. Both readers withhold joint advice and the draft names the partner or explains
+an allele-only drug. The join matches activity scores and withholds conflicting cells even in the
+September snapshot. That snapshot cannot identify genes it omitted. Existing drafts are unchanged.
+Authoring allele-status advice remains RM28. No production snapshot was built or published here.
+
+**Residuals** to file: rebuild and republish the CPIC snapshot after the release (lead, D41).
 
 # Not format scope
 

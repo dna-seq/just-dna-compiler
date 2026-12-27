@@ -1,0 +1,126 @@
+{
+  "drug": [
+    {
+      "drugid": "RxNorm:8183",
+      "name": "phenytoin"
+    },
+    {
+      "drugid": "RxNorm:5640",
+      "name": "ibuprofen"
+    },
+    {
+      "drugid": "RxNorm:10324",
+      "name": "tamoxifen"
+    },
+    {
+      "drugid": "RxNorm:190521",
+      "name": "abacavir"
+    }
+  ],
+  "recommendation": [
+    {
+      "id": 1,
+      "drugid": "RxNorm:8183",
+      "lookupkey": {
+        "CYP2C9": "2.0",
+        "HLA-B": "*15:02 negative"
+      },
+      "phenotypes": {
+        "CYP2C9": "Normal Metabolizer"
+      },
+      "implications": {
+        "CYP2C9": "Normal phenytoin metabolism"
+      },
+      "drugrecommendation": "No adjustments needed from typical dosing strategies. Subsequent doses should be adjusted according to therapeutic drug monitoring, response, and side effects. An HLA-B*15:02 negative test does not eliminate the risk of phenytoin-induced SJS/TEN and patients should be carefully monitored according to a usual standard.",
+      "population": "PHT naive",
+      "classification": "Strong",
+      "activityscore": {
+        "CYP2C9": "2.0"
+      }
+    },
+    {
+      "id": 2,
+      "drugid": "RxNorm:8183",
+      "lookupkey": {
+        "CYP2C9": "2.0",
+        "HLA-B": "*15:02 positive"
+      },
+      "phenotypes": {
+        "CYP2C9": "Normal Metabolizer"
+      },
+      "implications": {
+        "CYP2C9": "Normal phenytoin metabolism"
+      },
+      "drugrecommendation": "If patient is phenytoin-naive, do not use phenytoin/fosphenytoin. Avoid carbamazepine and oxcarbazepine.",
+      "population": "PHT naive",
+      "classification": "Strong",
+      "activityscore": {
+        "CYP2C9": "2.0"
+      }
+    },
+    {
+      "id": 3,
+      "drugid": "RxNorm:5640",
+      "lookupkey": {
+        "CYP2C9": "1.5"
+      },
+      "phenotypes": {
+        "CYP2C9": "Intermediate Metabolizer"
+      },
+      "implications": {
+        "CYP2C9": "Mildly reduced metabolism"
+      },
+      "drugrecommendation": "Initiate therapy with recommended starting dose. In accordance with the prescribing information, use the lowest effective dosage for shortest duration consistent with individual patient treatment goals.",
+      "population": "general",
+      "classification": "Moderate",
+      "activityscore": {
+        "CYP2C9": "1.5"
+      }
+    },
+    {
+      "id": 4,
+      "drugid": "RxNorm:5640",
+      "lookupkey": {
+        "CYP2C9": "1.0"
+      },
+      "phenotypes": {
+        "CYP2C9": "Intermediate Metabolizer"
+      },
+      "implications": {
+        "CYP2C9": "Moderately reduced metabolism; higher plasma concentrations may increase probability of toxicities"
+      },
+      "drugrecommendation": "Initiate therapy with lowest recommended starting dose. Titrate dose upward to clinical effect or maximum recommended dose with caution. In accordance with the prescribing information, use the lowest effective dosage for shortest duration consistent with individual patient treatment goals. Carefully monitor adverse events such as blood pressure and kidney function during course of therapy.",
+      "population": "general",
+      "classification": "Moderate",
+      "activityscore": {
+        "CYP2C9": "1.0"
+      }
+    },
+    {
+      "id": 5,
+      "drugid": "RxNorm:10324",
+      "lookupkey": {
+        "CYP2D6": "2.25"
+      },
+      "phenotypes": {
+        "CYP2D6": "Normal Metabolizer"
+      },
+      "implications": "Therapeutic endoxifen concentrations",
+      "drugrecommendation": "Avoid moderate and strong CYP2D6 inhibitors. Initiate therapy with recommended standard of care dosing (tamoxifen 20 mg/day).",
+      "population": "general",
+      "classification": "Strong",
+      "activityscore": {
+        "CYP2D6": "2.25"
+      }
+    },
+    {
+      "id": 6,
+      "drugid": "RxNorm:190521",
+      "lookupkey": {
+        "HLA-B": "*57:01 positive"
+      },
+      "phenotypes": {},
+      "implications": "HLA-B*57:01 positive"
+    }
+  ]
+}

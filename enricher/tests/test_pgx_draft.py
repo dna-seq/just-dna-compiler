@@ -1340,6 +1340,7 @@ def test_a_pair_keyed_drug_is_explained_by_its_partner_gene_live(tmp_path: Path)
     """
     recommendation = {
         "drugid": "RxNorm:704",
+        "lookupkey": {"CYP2D6": "Poor Metabolizer", "CYP2C19": "Normal Metabolizer"},
         "phenotypes": {"CYP2D6": "Poor Metabolizer", "CYP2C19": "Normal Metabolizer"},
         "implications": {},
         "drugrecommendation": "Reduce dose",

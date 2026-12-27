@@ -34,7 +34,10 @@ def test_recommendation_score_matches_snapshot(tmp_path: Path, gene: str, case: 
         scores[gene] = f" {expected} "
 
     drug = "amitriptyline"
-    tables = {"drug": [{"drugid": row["drugid"], "name": drug}], "recommendation": rows}
+    tables = {
+        "drug": [{"drugid": row["drugid"], "name": drug}],
+        "recommendation": [{**row, "lookupkey": row["phenotypes"]}],
+    }
 
     def respond(request: httpx.Request) -> httpx.Response:
         records = tables.get(request.url.path.rsplit("/", 1)[-1], [])

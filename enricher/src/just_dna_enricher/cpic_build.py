@@ -20,7 +20,7 @@ are the same object by construction rather than by inspection. Storing a source'
 house rule; the one documented exception is an encoding that lies about its own order (ClinGen's dosage
 codes), and CPIC's prose does not.
 
-**`recommendation.phenotypes` is a JSON map, so it is flattened one row per gene named.** The live
+**Flatten one row per gene named in `recommendation.lookupkey`, including genes absent from `phenotypes`.** The live
 client keeps a recommendation only when it names exactly one gene — a row about CYP2C19 *and* CYP2D6 is
 not a statement about CYP2C19 alone — so `gene_count` travels with each flattened row and the reader
 applies the identical rule. Flattening without it would silently promote multi-gene rows.
@@ -41,10 +41,13 @@ from just_dna_format.normalize import now_utc_iso
 from just_dna_format.snapshot import SnapshotRelease, begin_snapshot_write
 
 from just_dna_enricher.cpic import (
+    _RECOMMENDATION_COLUMNS,
     DEFAULT_CPIC_ENDPOINT,
     CpicClient,
     CpicError,
     CpicRecord,
+    _recommendation_genes,
+    _recommendation_implication,
     normalize_chrom,
     recommendation_score,
 )
@@ -135,8 +138,8 @@ def _schemas() -> dict[str, dict[str, type[pl.DataType]]]:
             "recommendation": pl.Utf8,
             "implication": pl.Utf8,
             "activity_score": pl.Utf8,
-            #: How many genes the source row's `phenotypes` map named. The live client keeps only
-            #: `== 1`; carrying the count lets the reader apply the same rule instead of a looser one.
+            #: Count all genes in `lookupkey`, even those without a phenotype. The live client
+            #: keeps only `== 1`. Carrying the count lets the reader apply the same rule.
             "gene_count": pl.Int64,
         },
     }
@@ -202,11 +205,7 @@ def build_snapshot(
             "allele_location_value",
             "alleledefinitionid,variantallele,sequence_location(genesymbol,dbsnpid,position)",
         )
-        recommendations = _fetch_all(
-            cpic,
-            "recommendation",
-            "drugid,phenotypes,implications,drugrecommendation,classification,population,activityscore",
-        )
+        recommendations = _fetch_all(cpic, "recommendation", _RECOMMENDATION_COLUMNS)
         drugs = _fetch_all(cpic, "drug", "drugid,name")
     finally:
         if owned:
@@ -281,30 +280,35 @@ def build_snapshot(
     recommendation_records: list[dict[str, object]] = []
     for row in recommendations:
         phenotypes = row.get("phenotypes") or {}
-        implications = row.get("implications") or {}
+        lookup_genes = _recommendation_genes(row)
         drug = drug_by_id.get(row.get("drugid"))
         if not drug:
             continue
-        for gene, phenotype in phenotypes.items():
-            if not phenotype:
-                continue
+        for symbol in sorted(lookup_genes):
+            # A blank text keeps the gene visible to partner_genes and readable by older
+            # clients that require a string. No allele status is a metabolizer phenotype.
+            phenotype = phenotypes.get(symbol) or ""
             recommendation_records.append(
                 {
-                    "gene": gene,
+                    "gene": symbol,
                     "phenotype": phenotype,
                     "drug": drug,
                     "population": (row.get("population") or "").strip(),
                     "classification": row.get("classification") or None,
                     "recommendation": (row.get("drugrecommendation") or "").strip() or None,
-                    "implication": (implications.get(gene) or "").strip() or None,
+                    "implication": _recommendation_implication(row, symbol),
                     # CPIC writes inequalities in per-gene activity scores, so never a float.
-                    "activity_score": recommendation_score(row, gene),
-                    "gene_count": len(phenotypes),
+                    "activity_score": recommendation_score(row, symbol),
+                    "gene_count": len(lookup_genes),
                 }
             )
-    recommendation_records = _sorted(recommendation_records, ["gene", "drug", "population", "phenotype"])
-
     schemas = _schemas()
+    # Several scores or HLA statuses can share the former sort key. Break ties with every
+    # remaining column so a different response order cannot move the snapshot digest.
+    primary = ["gene", "drug", "population", "phenotype"]
+    remaining = [name for name in schemas[RECOMMENDATIONS_PARQUET] if name not in primary]
+    recommendation_records = _sorted(recommendation_records, primary + remaining)
+
     by_file = {
         GENES_PARQUET: gene_records,
         ALLELES_PARQUET: allele_records,

@@ -8356,7 +8356,27 @@ separate step.
   blank entry gives `None`. The literal `n/a` stays text.
 - **Coordinates are 1-based** in both (verified against Ensembl for rs4244285 → chr10:94781859, which
   PharmVar, CPIC and our own resolution all agree on). Do not convert.
-- **CPIC recommendations are keyed by (gene phenotype, drug, clinical context) and the contexts
+- **CPIC names the genes in `lookupkey` (0.15.1, RM753 and RM754).** A gene looked up by allele
+  status can be absent from `phenotypes`. For instance, phenytoin and fosphenytoin name CYP2C9
+  and HLA-B but give a phenotype only for CYP2C9. The live reader and `cpic build` use all the
+  lookup genes. A per-gene `implications` object supplies each gene's own text. A single text is
+  preserved verbatim under the sole lookup gene in `CpicRecord.implications`. With zero or several
+  genes the client raises `CpicError` with the gene count and recommendation id.
+  `recommendations.parquet` carries one row per lookup gene, the lookup size in `gene_count`,
+  and an empty phenotype where CPIC gives none. Both readers return only single-gene recommendations
+  with a phenotype. The draft names the partner for a joint recommendation and reports a drug
+  such as abacavir as keyed on allele status only. Neither yields a drug row in `diplotypes.csv`.
+  Older snapshots omitted the HLA rows, so they cannot identify the missing partner or establish
+  that an absent drug has an allele-only guideline.
+- **The draft matches activity scores within each gene, phenotype, drug and population (RM754).**
+  For example, CYP2C9 intermediate metabolizers with scores 1 and 1.5 have different ibuprofen
+  recommendations. Numeric spellings such as `1` and `1.0` compare equally. Bounds match as text.
+  A guideline without scores applies across the phenotype. Where CPIC distinguishes scores,
+  a diplotype with no matching score gets no advice for that setting. If the recommendation,
+  implication or strength disagrees within one cell, the draft names the conflict and withholds
+  that cell even on a snapshot that miscounted its genes. Refresh the snapshot and review earlier
+  drafts separately. Re-running `draft` leaves existing authored rows in place.
+- **CPIC recommendations distinguish clinical contexts and the contexts
   disagree** — and since 0.5 (RM29b) that is no longer a refusal. `draft --drug` used to stop and
   list the choices when CPIC scoped a pair to several settings, because `DiplotypeRow` had nowhere to
   put the distinction: writing all of them collided on the duplicate-row key, and writing one asserted
