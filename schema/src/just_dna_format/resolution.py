@@ -386,7 +386,8 @@ class ResolutionRow(PairedFields):
         default=None,
         description=(
             "The authored coordinate `authored_event` judged, as `authored_coordinate_key` spells it "
-            "(`chrom:start[:ref]`, the contig empty for a half coordinate). The compiler trusts the "
+            "(`chrom:start[:ref]`, the contig empty for a half coordinate; since 0.15, when an authored "
+            "ALT is symbolic, `chrom:start:ref:alts` with the sorted ALT list, RM747). The compiler trusts the "
             "verdict only for a row whose authored coordinate is still this one: an edit made after the "
             "enricher judged, or another table's row under the same key, reads as never judged (RM375)."
         ),
