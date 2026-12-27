@@ -62,7 +62,11 @@ work again.
   The published `cpic` snapshot still reads phenytoin as CYP2C9's alone until it is rebuilt and republished, right after
   this publish (RM754's own last step, on the pm's sign-off).
 - **Residuals:** none. RM753 closes with none; RM754 stays open until its snapshot is republished.
-- **Gates at the cut:** <!-- cut-release: fill -->
+- **Gates at the cut:** the full suite on the cut branch at 7d43b584 (15424 passed, 176 skipped; the two tests
+  reading this then-unfilled line deselected as known red, and green on the commit that fills it; the first run, at
+  5e175d19, was red on two, `test_injected_client_reads` and `test_first_seen`'s release list, fixed in dcf4b2b9 and
+  7d43b584); ruff, ruff format, the key type gate, mypy (234 files) and the strict docs build green in the same
+  acceptance run; the cache-lane gates and CI at the merge are recorded with the publish.
 
 ## 2026-12-27 — RM753, RM754: CPIC accepts single-gene text and withholds advice that depends on HLA status (a patch, for 0.15.1)
 
