@@ -9,6 +9,23 @@ the two haplotypes rather than of any single variant.
 Every bin here is CPIC's own — `diplotypes.parquet` from the published snapshot, probed rather than
 recalled: Poor Metabolizer at 0, Intermediate 0.25–1.0, Normal 1.25–2.25, Ultrarapid from 2.5.
 
+## Where the licence row comes from (0.15)
+
+The offline check ran in a fresh copy of the hand-written tables and YAML (`./fresh` below).
+
+```bash
+just-dna-enricher draft ./fresh --gene CYP2D6 --offline
+```
+
+This reads `cpic_snapshot_b0ffd4c6f010` without requesting definitions. The example keeps the
+hand-written bins checked against the snapshot's diplotypes. Since neither of the drafter's
+tables ships here, the enricher's `record_source_terms` recorded the snapshot and the original
+non-commercial declaration without a digest for an absent allele-function table. The only
+source is `cpic` (CC0-1.0). The manifest reports `sources.commercial_use=true`.
+
+The enrichment failure and round-trip digests below describe the original probe. The 0.15
+offline check succeeded. Its new resolution and concordance tables stay outside this example.
+
 ## What it broke
 
 ### 1 — the lengthless-symbolic-allele message names `<DEL>` whatever was authored

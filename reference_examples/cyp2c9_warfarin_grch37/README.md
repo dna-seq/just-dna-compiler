@@ -12,6 +12,21 @@ warfarin pharmacogenes ClinPGx grades at 1A/1B — VKORC1 `rs9923231`, CYP4F2 `r
 `rs12777823`, the African-ancestry dosing locus. Drafted with the shipped CLIs; nothing here was
 typed from memory.
 
+## Rechecking the licences in 0.15
+
+These commands ran against a fresh spec directory (`./fresh` below) holding a copy of the original YAML and manual
+resolution table, with `./clinpgx` the built ClinPGx snapshot.
+
+```bash
+just-dna-enricher draft ./fresh --gene CYP2C9 --use non-commercial --offline
+just-dna-enricher draft-clinpgx ./fresh \
+    --snapshot ./clinpgx --drug warfarin --min-evidence-level 1B --use non-commercial
+```
+
+A second fresh CPIC draft with `--allele '*1' --allele '*2' --allele '*3'` reproduced the curated
+function table and supplied its licence rows. CPIC still supplies GRCh38 positions. The example
+keeps the GRCh37 positions below. The round-trip measurements further down are historical.
+
 ## Where the coordinates came from
 
 `hint variant` answers on GRCh38 only, and that is a decision rather than a gap — `hint recover`
@@ -233,8 +248,11 @@ star alleles and ClinPGx's variant annotations rather than a CPIC recommendation
 ## What was probed and held
 
 - **The `licensing.csv` spelling.** Both drafting providers wrote the preferred name into a fresh
-  directory (RM51). The compile gate refuses with `declared_use` blanked, naming both sources:
-  *"['clinpgx', 'cpic'] contribute annotation-layer content under terms that forbid sale"* (RM27).
+  directory (RM51). In 0.15 `cpic` covers the function and phenotype calls under CC0-1.0.
+  The CYP2C9 definitions (`cpic_definitions`) and the warfarin annotations (`clinpgx`) each
+  independently bar sale. Both need `declared_use=non_commercial` at compile time (RM27).
+  The offline re-draft kept the GRCh37 positions, callability cells and original
+  `clinpgx_2025-07-05` attribution with the rows they describe.
 - **RM5's two unusable-allele kinds stayed apart** after the grammar widened. CPIC's `*36=S` is
   reported as an IUPAC ambiguity — permanent — and `*6=DELA` as a grammar gap, with the message
   saying in-line that RM5's `<DEL:1500>` *"is a different spelling from CPIC's `DELTCT`"*. Nothing
