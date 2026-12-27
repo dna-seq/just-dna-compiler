@@ -18,7 +18,7 @@ word in this session the same night).
   2026-12-28 03:00 CET on silence** (re-extract from the issue body, post, close #64, `post.py --upstream`, take).
   The lead adds RM753/RM754 to INTEGRATION_0_15 § 3 on main (655441826).
 - **RM754 sweep:** pm's answers (655528209); asked module-creator to withdraw or re-draft
-  `test-sheep/test_clawbio_pgx_cyp2c9` after 0.15.1 (655529482, wait:): relay its answer to the pm. curation and lite
+  `test-sheep/test_clawbio_pgx_cyp2c9` after 0.15.1 (655529482): module-creator's tester put it to their person (F333, b2db91c2; 655530903), nothing before 0.15.1; relay the choice to the pm when it comes. curation and lite
   answered through the embassy (none released; relayed to the pm, 655529498).
 - **At 0.15.1's publish:** tell registry, module-creator, lite (both orgs), longevity-loci the fix and the `cpic`
   republish; module-creator the fixing release for RM753; curation via module-creator.
