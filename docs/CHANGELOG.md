@@ -41,6 +41,19 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-27 — RM753, RM754: CPIC accepts single-gene text and withholds advice that depends on HLA status (a patch, for 0.15.1)
+
+`cpic build` and live drafts accept a single implication text when `lookupkey` names one gene.
+On a joint row the refusal names the recommendation id. The builder now counts and retains every
+lookup gene, including HLA genes without a phenotype. A fresh draft with the corrected snapshot
+or live data names HLA-B and withholds phenytoin and fosphenytoin advice for CYP2C9 alone.
+An allele-only drug such as abacavir gets its own explanation.
+
+Drafting matches activity scores within each phenotype and population. Conflicting advice for
+the same score is withheld and reported even on older snapshots. Refresh the CPIC snapshot when
+the rebuilt file is available and review existing drug rows against a fresh draft. The append-only
+drafter cannot remove an earlier recommendation. No schema or vocabulary changes.
+
 ## 2026-12-27 — `v0.15.0`: format, compiler, enricher 0.15.0 (a minor, the `0.15` branch)
 
 **Cut on 2026-12-27** from `cut/0.15.0` (the `0.15` branch at 2cdc9051 with `main` merged in), merged at `4336992c`,

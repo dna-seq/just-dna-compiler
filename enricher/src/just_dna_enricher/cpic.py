@@ -41,6 +41,7 @@ location row already names that gene.
 """
 
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict
@@ -49,7 +50,7 @@ import duckdb
 import httpx
 from just_dna_format.alleles import non_nucleotide_reason, symbolic_allele_defect
 from just_dna_format.snapshot import SnapshotRelease, read_release
-from just_dna_format.spelling import drug_key
+from just_dna_format.spelling import drug_key, gene_key
 from tenacity import retry
 
 from just_dna_enricher.key_compare import lane_compare
@@ -334,6 +335,35 @@ class CpicRecord(TypedDict, total=False):
     sequence_location: CpicLocation
 
 
+_RECOMMENDATION_COLUMNS = (
+    "id,drugid,lookupkey,phenotypes,implications,drugrecommendation,classification,population,activityscore"
+)
+
+
+def _recommendation_genes(row: Mapping[str, object]) -> frozenset[str]:
+    """The lookup owns the gene set. A flattened row can prove only a singleton on its own."""
+    if "lookupkey" in row:
+        return frozenset(_json_object(row["lookupkey"], expected="CPIC lookupkey"))
+    if row.get("gene_count") == 1:
+        return frozenset({_required_text(row["gene"])})
+    return frozenset()
+
+
+def _recommendation_implication(row: Mapping[str, object], gene: str) -> str | None:
+    """A single text belongs only to the sole lookup gene, even with no phenotype."""
+    genes = _recommendation_genes(row)
+    value = row.get("implications")
+    if gene not in genes:
+        return None
+    if isinstance(value, str):
+        text: str | None = value if len(genes) == 1 else None
+    else:
+        entries = _json_object(value, expected="CPIC implications", null_as_empty=True)
+        text = _json_text(entries.get(gene), expected="CPIC implications text")
+    # Stripped and blank-as-absent, as both readers and the builder did before RM753.
+    return (text or "").strip() or None
+
+
 def recommendation_score(row: CpicRecord, gene: str) -> str | None:
     """Read one gene's score as text, preserving CPIC's inequalities and literal `n/a`."""
     scores = row.get("activityscore") or {}
@@ -345,6 +375,7 @@ _INDEXED_COLUMNS: dict[str, tuple[str, ...]] = {
     "allele": ("genesymbol", "name"),
     "diplotype": ("genesymbol", "diplotype"),
     "drug": ("drugid",),
+    "recommendation": ("lookupkey",),
     "allele_definition": ("id", "name"),
     "allele_location_value": ("alleledefinitionid",),
 }
@@ -380,6 +411,18 @@ def _check_row(value: object, required: tuple[str, ...]) -> None:
     for key, cell in row.items():
         if key in _TEXT_COLUMNS:
             _json_text(cell, expected=f"CPIC {key}")
+        elif key == "lookupkey":
+            _json_object(cell, expected="CPIC lookupkey")
+        elif key == "implications" and isinstance(cell, str):
+            # Validate before either reader filters by gene. Keep the public CpicRecord projection
+            # a map, including for fetch_table callers that index it directly.
+            genes = _recommendation_genes(row)
+            if len(genes) != 1:
+                raise UnexpectedJsonShape(
+                    f"CPIC implications is one text for {len(genes)} genes (recommendation id {row.get('id')})"
+                )
+            (gene,) = genes
+            row[key] = {gene: _recommendation_implication(row, gene)}
         elif key in ("phenotypes", "implications", "activityscore"):
             for entry in _json_object(cell, expected=f"CPIC {key}", null_as_empty=True).values():
                 if key == "activityscore" and not isinstance(entry, str):
@@ -557,9 +600,9 @@ class CpicClient:
         """CPIC's prescribing recommendations for one gene/drug pair, across every population.
 
         Two hops, because CPIC keys recommendations by RxNorm id: `drug` resolves the name, then
-        `recommendation` is filtered on it. `phenotypes` is a `{gene: phenotype}` map, so a
-        multi-gene recommendation is kept only when it names the gene asked for — a row about
-        CYP2C19 *and* CYP2D6 is not a statement about CYP2C19 alone.
+        `recommendation` is filtered on it. Only a singleton `lookupkey` with a phenotype
+        qualifies. A row about CYP2C19 *and* CYP2D6 is not a statement about CYP2C19 alone,
+        and a second gene keyed on allele status (HLA-B) has no entry in `phenotypes`.
 
         Deterministically ordered (population, phenotype) so a re-draft emits the same rows in the
         same order (Principle 7).
@@ -570,30 +613,29 @@ class CpicClient:
         rows = self._get(
             "recommendation",
             {
-                "select": (
-                    "drugid,phenotypes,implications,drugrecommendation,classification,"
-                    "population,activityscore"
-                ),
+                "select": _RECOMMENDATION_COLUMNS,
                 "drugid": f"eq.{found[0]['drugid']}",
             },
         )
         out: list[CpicRecommendation] = []
         for row in rows:
-            phenotypes = row.get("phenotypes") or {}
-            phenotype = phenotypes.get(gene)
-            if not phenotype or len(phenotypes) != 1:
+            genes = _recommendation_genes(row)
+            if len(genes) != 1:
                 continue
-            implications = row.get("implications") or {}
+            (owner,) = genes
+            phenotype = (row.get("phenotypes") or {}).get(owner)
+            if gene_key(owner) != gene_key(gene) or not phenotype:
+                continue
             out.append(
                 CpicRecommendation(
-                    gene=gene,
+                    gene=owner,
                     phenotype=phenotype,
                     drug=drug_key(drug),
                     population=(row.get("population") or "").strip(),
                     classification=map_classification(row.get("classification")),
                     recommendation=(row.get("drugrecommendation") or "").strip() or None,
-                    implication=(implications.get(gene) or "").strip() or None,
-                    activity_score=recommendation_score(row, gene),
+                    implication=_recommendation_implication(row, owner),
+                    activity_score=recommendation_score(row, owner),
                 )
             )
         return sorted(out, key=lambda r: (r.population, r.phenotype))
@@ -617,7 +659,7 @@ class CpicClient:
     def partner_genes(self, gene: str, drug: str) -> list[str]:
         """The genes CPIC keys this drug's recommendations on *together with* `gene` (S102).
 
-        `recommendations` keeps a row only when its `phenotypes` map names exactly one gene, so a
+        `recommendations` keeps a row only when its `lookupkey` names exactly one gene, so a
         drug whose every guideline row is keyed on a gene pair — thiopurines on TPMT **and** NUDT15,
         the tricyclics on CYP2D6 **and** CYP2C19 — comes back empty, and the drafter had only
         `knows_drug` to explain it: *CPIC lists the drug but records no single-gene recommendation*.
@@ -629,16 +671,26 @@ class CpicClient:
         same thing. Empty means no multi-gene row names `gene` for this drug, which is also what an
         unknown drug returns — `knows_drug` is the one that tells those apart.
         """
+        partners, _ = self._recommendation_scope(gene, drug)
+        return partners
+
+    def _recommendation_scope(self, gene: str, drug: str) -> tuple[list[str], bool]:
+        """Partners and whether the entire drug is keyed on allele status alone."""
         found = self._get("drug", {"select": "drugid,name", "name": f"eq.{drug_key(drug)}"})
         if not found:
-            return []
-        rows = self._get("recommendation", {"select": "phenotypes", "drugid": f"eq.{found[0]['drugid']}"})
+            return [], False
+        rows = self._get(
+            "recommendation", {"select": "lookupkey,phenotypes", "drugid": f"eq.{found[0]['drugid']}"}
+        )
         partners: set[str] = set()
+        allele_only = bool(rows)
         for row in rows:
-            phenotypes = row.get("phenotypes") or {}
-            if gene in phenotypes and len(phenotypes) > 1:
-                partners.update(g for g in phenotypes if g != gene)
-        return sorted(partners)
+            genes = _recommendation_genes(row)
+            if not genes or row.get("phenotypes") != {}:
+                allele_only = False
+            if any(gene_key(g) == gene_key(gene) for g in genes):
+                partners.update(g for g in genes if gene_key(g) != gene_key(gene))
+        return sorted(partners), allele_only
 
     def defining_variants(self, gene: str) -> tuple[list[CpicDefiningVariant], list[str]]:
         """Star-allele defining variants for one gene, plus warnings for what could not be used.
@@ -810,16 +862,17 @@ class CpicSnapshotClient:
     def recommendations(self, gene: str, drug: str) -> list[CpicRecommendation]:
         """One gene/drug pair's recommendations across every population.
 
-        `gene_count = 1` reproduces the live client's `len(phenotypes) != 1` filter exactly: the builder
-        flattens a recommendation's `phenotypes` map to one row per gene and carries how many there
-        were, because a row about CYP2C19 *and* CYP2D6 is not a statement about CYP2C19 alone.
+        The builder flattens `lookupkey` to one row per gene and carries how many there were,
+        because a row about CYP2C19 *and* CYP2D6 is not a statement about CYP2C19 alone.
+        A singleton without a phenotype is also ineligible (allele status only).
         """
         compare = lane_compare("cpic", "recommendations", "gene")
         rows = self._rows(
             "recommendations.parquet",
-            f"{compare.predicate('gene')} AND drug = ? AND gene_count = 1",
+            f"{compare.predicate('gene')} AND drug = ?",
             [compare.parameter([gene]), _DRUG.key(drug)],
-            "gene, phenotype, drug, population, classification, recommendation, implication, activity_score",
+            "gene, phenotype, drug, population, classification, recommendation, implication, "
+            "activity_score, gene_count",
         )
         out = [
             CpicRecommendation(
@@ -833,6 +886,7 @@ class CpicSnapshotClient:
                 activity_score=_text_cell(r["activity_score"]) or None,
             )
             for r in rows
+            if _recommendation_genes(r) and r["phenotype"]
         ]
         # Same deterministic order the live client emits (Principle 7).
         return sorted(out, key=lambda r: (r.population, r.phenotype))
@@ -852,10 +906,15 @@ class CpicSnapshotClient:
         """
         return None
 
+    def _recommendation_scope(self, gene: str, drug: str) -> tuple[list[str], bool]:
+        """Older snapshots omit allele-only drugs altogether. Absence proves nothing."""
+        rows = self._rows("recommendations.parquet", "drug = ?", [_DRUG.key(drug)], "phenotype")
+        return self.partner_genes(gene, drug), bool(rows) and all(r["phenotype"] == "" for r in rows)
+
     def partner_genes(self, gene: str, drug: str) -> list[str]:
         """The same question as the live client's, off the flattened table (S102).
 
-        The builder flattens one recommendation's `phenotypes` map to one row per gene and keeps
+        The builder flattens one recommendation's `lookupkey` map to one row per gene and keeps
         no recommendation id, so the rows of one guideline cannot be grouped back together here.
         The answer is therefore *every* gene the drug's multi-gene rows are keyed on other than
         `gene`, which is exact while no drug is keyed on more than one pair — and that is CPIC
