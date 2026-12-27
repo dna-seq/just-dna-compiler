@@ -2968,7 +2968,7 @@ two constants, a constant alone and a constant with a phenotype each refused; ev
 
 ## RM758 — a module whose tables name no variant at all carries fact rows about variants in silence, because the orphan checks return early on an empty subject set
 
-**Severity** low · **Status** open — **a patch, proposed** (the pm's D42 trial, Zulip 655600973; narrowed and reproduced by the lead 2026-12-28 on `main` `55c6ffce`) · **Owner** compiler (`compiler/fact_checks.py`) · *related* RM163, RM362, `@absent-is-not-different`
+**Severity** low · **Status** open — **a patch, decided: the next patch that takes the compiler, ETA 2026-12-31 with RM756's** (sized by the pm, 2026-12-28; the pm's D42 trial, Zulip 655600973; narrowed and reproduced by the lead 2026-12-28 on `main` `55c6ffce`) · **Owner** compiler (`compiler/fact_checks.py`) · *related* RM163, RM362, `@absent-is-not-different`
 
 **What happens.** A spec holding `module_spec.yaml`, `reference_examples/hboc_palb2`'s `frequencies.csv` and a `pgs.csv`
 of one row (`PGS000000`, `EUR`) validates and compiles, its only warning the missing closure. No table of the module names
@@ -2984,6 +2984,12 @@ no positions either, and there the place really is unknown: the frequency arm mu
 no identities **and** no positions, with nothing unread. The gene arms need their own reading (a variant row may state no
 gene), and each arm is decided on its own.
 
+**Sized (the pm, 2026-12-28).** A patch: every `derived_row_orphan` arm is a warning in both modes, so an existing module
+that starts to draw it still validates and compiles to the same bytes, and no code is new. The narrowing stands as written.
+**One thing it must not foreclose:** [D42](DECISIONS.md) lets a module carry a detector's reference panel, which names no
+variant of its own by design. No such shape is legal today, so the warning is right today; the 0.16 design of the panel
+says whether its rows are exempt, and if they are, the exemption lands with it.
+
 **Not this item's.** Whether `PGS000000` exists: the enricher asks the PGS Catalog that already (RM163), and the compiler
 cannot (Principle 2). Nor should an unverified accession fail composition: a table kind is recognized by its presence, and
 a refusal that depends on whether a pass was run would make an offline author's valid module illegal.
@@ -2992,7 +2998,7 @@ a refusal that depends on whether a pass was run would make an offline author's 
 
 ## RM759 — `faf95` is one value per allele by its own description, and nothing says so when several groups of one allele carry one, though BA1 prefers it over every raw frequency
 
-**Severity** low · **Status** open — **a minor, proposed** (the pm's D42 trial, Zulip 655600973; reproduced by the lead 2026-12-28 on `main` `55c6ffce`) · **Owner** compiler (`compiler/fact_checks.py`), format (the warning code) · *related* RM362, RM275, `@warning-code-names-the-finding`
+**Severity** low · **Status** open — **a patch, decided: the field's description only, no new warning; the next patch that takes the format package, ETA 2026-12-31** (sized by the pm, 2026-12-28; the pm's D42 trial, Zulip 655600973; reproduced by the lead 2026-12-28 on `main` `55c6ffce`) · **Owner** compiler (`compiler/fact_checks.py`), format (the warning code) · *related* RM362, RM275, `@warning-code-names-the-finding`
 
 **What happens.** `FrequencyRow.faf95` says the source reports one value with a named owning group, set on that group's row
 and null elsewhere, and the gnomAD client writes it so. Setting it to 0.4 on all eleven groups of one allele in
@@ -3000,7 +3006,18 @@ and null elsewhere, and the gnomAD client writes it so. Setting it to 0.4 on all
 then reads one of them and reports that a likely pathogenic variant contradicts its frequency. `faf95_exceeds_frequency`
 cannot help: it compares a row with its own counts, and a row with none has nothing to compare.
 
-**What it would be.** A warning, in both modes, when one allele carries `faf95` on more than one group within one
+**Sized (the pm, 2026-12-28): the premise does not hold, so the warning is refused.** gnomAD's API reports one `faf95` with
+its owning group, but gnomAD's v4.1 VCF publishes one **per group** (`faf95_afr`, `faf95_amr`, `faf95_eas`, `faf95_nfe`,
+`faf95_sas`, each "Filtering allele frequency … for samples in the … genetic ancestry group", beside
+`fafmax_faf95_max`; read off the genomes header 2026-12-28). A table copied from the VCF therefore carries several correct
+values on one allele, and the warning below would fire on it. **BA1 stays as it is**, which settles the question at the
+end: the largest of the per-group values is what gnomAD itself publishes as `fafmax`. What is wrong is our own text:
+`FrequencyRow.faf95` says "The source reports ONE faf95" and "null everywhere else", true of the API the enricher asks
+and not of the source. The patch corrects that description and whatever repeats it. A raw frequency written in the wrong
+column stays undetectable on a row without counts, and is caught by `faf95_exceeds_frequency` on a row with them only when
+it is above the group's own.
+
+**What it would be (refused above).** A warning, in both modes, when one allele carries `faf95` on more than one group within one
 `dataset`: a raw frequency has probably been written in the wrong column. It needs a new warning code, since the remedy
 (keep the owning group's value) is no existing code's, so it is a minor and an old-reader break.
 
