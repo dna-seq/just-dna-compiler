@@ -4037,6 +4037,60 @@ nothing; a spelled-out insertion's recorded verdict would need a rederive once. 
 **Tests.** The RM730 fixture with its length edited after `enrich`: `strict` refuses until rederived. The same for an
 insertion's ALT edit. A row whose ALT did not change keeps its verdict.
 
+## RM748 — `spec_tables` still hashes an unreadable `module_spec.yaml` under GRCh38 while `content_signature` now refuses it
+
+**Severity** low · **Status** open — **a minor, proposed** (the lead, 2026-12-27, a residual of 0.15's review-round-1 build B1-b) · **Owner** compiler (`load.spec_tables`, `load._tables_for_config`) · *related* RM693, RM664, RM652
+
+**What happens.** B1-b (0.15, 8bb94569) made `content_signature(spec_dir)` load `module_spec.yaml` through
+`load_spec`, so a missing, non-UTF-8, malformed or invalid spec raises `SpecError`. `spec_tables(spec_dir)`, the
+public function documented as returning "the parsed, defaults-folded authored rows `content_signature` hashes, and the
+declared build", still calls `_tables_for_config(..., config=None)`, which loads the yaml with `_load_yaml`, drops its
+errors, and falls back to `DEFAULT_GENOME_BUILD` (the comment there says so: "A spec whose yaml will not load falls
+back to the format default"). On one broken spec the two public readers now disagree: one raises, the other returns
+rows stamped for GRCh38 and no defaults fold, so a per-row diff tool built on `spec_tables` (S53) compares rows the
+signature would never hash.
+
+**Proposed.** `spec_tables` loads through `load_spec` as `content_signature` does and raises the same `SpecError`;
+the fallback comment goes. A public function that returned now raises on that input, so this is minor-class. The
+build's report (`015-r1b`) reproduced it separately and left it out of the authorized repair.
+
+**Residuals** none yet.
+
+## RM749 — a lane override starting with `~/` is expanded by `cache status` but read literally by every resolver
+
+**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-27, a residual of 0.15's review-round-1 build L1) · **Owner** enricher (`locations._parquet_cache_place`, `locations._resolve_parquet_cache`, `caches._ladder_dir`) · *related* RM710, RM443
+
+**What happens.** `caches._ladder_dir`, which `cache status` reads, returns `Path(override).expanduser()` for a
+lane variable (`JUST_DNA_ENSEMBL_RSID_INDEX_CACHE=~/caches/idx`, say). The resolvers' ladder,
+`locations._parquet_cache_place` and `_resolve_parquet_cache`, returns `Path(candidate)` with no expansion, so the
+same value names `./~/caches/idx` relative to the working directory. `cache status` then reports a lane present that
+`enrich` and `lookup_loci` do not find, and they scan or refuse instead: two readers of one variable giving two
+answers (the shape RM710 closed for `.env`). The base variable goes through `_cache_dir`; whether it expands is to be
+checked in the same fix.
+
+**Proposed.** One expansion rule for every reader of a cache variable, at the one place the value is read
+(`_cache_value` or the ladder helper), with a test that sets a `~/` override and asserts `cache status`, the
+resolver and the rebuild notice name one directory. No public name moves.
+
+**Residuals** none yet.
+
+## RM750 — the `phase` and `identical` ambiguity warnings say "different conclusions" and "the rows disagree" for a group joined only by a context one pair omits
+
+**Severity** low · **Status** open — **a minor, proposed** (the lead, 2026-12-27, a residual of 0.15's review-round-1 build B1-a) · **Owner** compiler (`table_checks`, the two warnings at `table_checks.py:897` and `:910` on 0.15) · *related* RM708, RM266, `@warning-text-is-api`, `@the-signal-may-already-be-firing-with-the-wrong-words`
+
+**What happens.** Since B1-a (0.15, 2bc64270) a `phase` or `identical` group also forms when one pair states a
+trait, drug or clinical context the other leaves out: the silent pair's call there is unknown, so the group is listed.
+The warnings' words still describe only the old case: the `phase` one says "same unphased genotype, different
+conclusions" and the `identical` one "the rows disagree, so at most one can" be right. For a group whose pairs agree
+everywhere they both speak, neither is true: nothing conflicts, one pair is silent. The build kept the established
+wording on purpose; warning text is pinned API, so changing it is a decision.
+
+**Proposed.** Words that cover both readings (the rows differ, or one pair says nothing where the other does), pinned
+in `emitted_texts`, with the COMPILER warning catalogue updated; or a second count in the same warning naming the
+silent-context groups apart. Either moves a pinned phrase, so minor-class; the pm places it, 0.15 or later.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
