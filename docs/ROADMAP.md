@@ -2853,7 +2853,7 @@ table contributes, as it does today. A new CLI option is minor-legal; no authore
 
 ## RM756 — an Atlas key the service rejects is typed as a per-variant refusal, so `check_variant_impact` records a check that ran, with one `refused` finding per straddling row, where a missing key records `skipped: no_credential`
 
-**Severity** low · **Status** open — **a patch proposed (candidate 1), for the pm to size** (S285, just-module-creator's liaison, 2026-12-27, on enricher 0.15.0) · **Owner** enricher (`atlas_client._translate`, `alphagenome_check._refine` and its request loop), format (`VALID_VERIFICATION_SKIPS`' `no_credential` gloss) · *related* RM689, RM711, RM242, `@answered-is-not-absent`, `@warning-code-names-the-finding`, `@client-exception-contract`
+**Severity** low · **Status** open — **a patch, decided: candidate 1, in the next enricher patch after 0.15.1, ETA 2026-12-31** (sized by the pm 2026-12-27; S285, just-module-creator's liaison, 2026-12-27, on enricher 0.15.0) · **Owner** enricher (`atlas_client._translate`, `alphagenome_check._refine` and its request loop), format (`VALID_VERIFICATION_SKIPS`' `no_credential` gloss) · *related* RM689, RM711, RM242, `@answered-is-not-absent`, `@warning-code-names-the-finding`, `@client-exception-contract`
 
 **What happens.** `check_variant_impact` with a threshold asks the Atlas about each straddling allele, one request
 each. A key the service rejects comes back on every request as gRPC `INVALID_ARGUMENT`, details "API key not valid.
@@ -2893,6 +2893,12 @@ not-asked arm of the refinement writes a `skipped` record for the whole check. T
 no_credential`, no finding, `unanswered` covering every straddler. One that refuses a single variant's argument keeps
 today's `refused` finding. `_translate` on a fake `RpcError` carrying the `ErrorInfo` trailer. A live
 `@pytest.mark.network` case with a made-up key.
+
+**Sized (the pm, 2026-12-27).** Candidate 1, as a patch: no new closed member and no old-reader break, and the
+record it changes is one that states a check ran when it refined nothing. The behaviour is the enricher's alone, so
+it needs no format release: `no_credential`'s gloss is a comment in `vocab.py`, edited in the same commit and carried
+by whichever format release comes next. The probe of a disabled and of a restricted key is part of the build where
+such a key is at hand; without one, only `UNAUTHENTICATED` and `API_KEY_INVALID` are typed, and the rest is a residual.
 
 **Residuals** none yet.
 
