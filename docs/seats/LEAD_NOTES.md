@@ -14,7 +14,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
    (locked, `cut/0.15.1` at 5e175d19, unpushed; enricher alone 0.15.1; no release record; derivation record empty;
    INTEGRATION_0_15 § 1 section; RM753 to history). First acceptance red on two tests (a private read
    `cpic._recommendation_scope`, 0.15.1 missing from `test_first_seen`'s list): fixed dcf4b2b9 + 7d43b584 (the method
-   public on both clients, documented). **Acceptance rerun started ~18:25 UTC** (~1 h). Then: gates line,
+   public on both clients, documented). Acceptance green at 911cdaed; **merged into main at e57f6097 (pushed; correspondence holds main, 655556945)**;
+   dists in `data/interim/dist-0.15.1`; `publish.sh gates` and CI run 52157759284 running. Then `publish.sh check 0.15.1
+   data/interim/dist-0.15.1 e57f6097`, publish, tag, notes, records, announce, release the hold. Then: gates line,
    merge into main (ask correspondence to hold), dists (enricher only), `publish.sh gates`, push, CI (a `[skip ci]`
    commit on top starts none: dispatch `gh workflow run ci.yml --ref main`), publish (D3), annotated tag, release notes
    (`cut-release.py notes 0.15.1`, fill by hand), records on main, announce.
