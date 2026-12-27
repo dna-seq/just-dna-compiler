@@ -2947,7 +2947,8 @@ an allele-only drug. The join matches activity scores and withholds conflicting 
 September snapshot. That snapshot cannot identify genes it omitted. Existing drafts are unchanged.
 Authoring allele-status advice remains RM28. No production snapshot was built or published here.
 
-**Residuals** to file: rebuild and republish the CPIC snapshot after the release (lead, D41).
+**Residuals** none. Repair 4, the `cpic` snapshot rebuilt and republished, is this item's own step right after 0.15.1
+is on PyPI (the lead, D41, on the pm's sign-off), so the item stays open until it is done, as RM724 did for its card.
 
 ## RM755 — `draft --use non-commercial` both declares the module's use and draws CPIC's no-sale definition tables, so an author cannot declare the use without taking the definitions
 
