@@ -3,11 +3,11 @@
 **Complete for the release** (the 0.15.0 cut, 2026-12-27). It was opened with the `0.15` branch on 2026-12-25, the
 day 0.14.0 was published, when the first two 0.15 items merged (RM687, RM688), and grew as each item merged (DECISIONS
 D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was this note at 11806eca, sent on 2026-12-25; § 4 names
-what changed since. It is written in the shape of [INTEGRATION_0_14.md](INTEGRATION_0_14.md), for the consumers named
+what changed since. It is written in the shape of [INTEGRATION_0_14.md](history/INTEGRATION_0_14.md), for the consumers named
 there.
 
 **What 0.15 is.** An odd minor (fixes and decided work, RELEASE_CYCLE.md § Tic/tac), scoped in
-[ROADMAP_0_15.md](ROADMAP_0_15.md). Everything 0.14 changed is in [INTEGRATION_0_14.md](INTEGRATION_0_14.md) and is
+[ROADMAP_0_15.md](ROADMAP_0_15.md). Everything 0.14 changed is in [INTEGRATION_0_14.md](history/INTEGRATION_0_14.md) and is
 not repeated here.
 
 **Versions.** All three packages are 0.15.0, and both other tiers' floors are `>=0.15.0`: the compiler imports
@@ -266,5 +266,5 @@ item:
   from CPIC's diplotypes alone, now compiles to `sources.commercial_use=true`; the other three carry `cpic_definitions`
   and stay non-commercial, and the warfarin example keeps its `clinpgx` row. Only `sources.parquet` moves in each, so
   `artifact.digest` moves and `content_signature` does not.
-- **From `main`:** 0.14.2, 0.14.3 and 0.14.4's patches, listed in [INTEGRATION_0_14](INTEGRATION_0_14.md) § 1
+- **From `main`:** 0.14.2, 0.14.3 and 0.14.4's patches, listed in [INTEGRATION_0_14](history/INTEGRATION_0_14.md) § 1
   (RM643, RM644, RM681, RM712, RM725, RM726, S280's GWAS Catalog builder, RM729, RM730, RM732 part 1).

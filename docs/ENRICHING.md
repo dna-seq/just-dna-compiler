@@ -479,7 +479,7 @@ would add 62 stub(s), 0 already in variants.csv, from 140 association(s) (gwas_c
 A run that would add more than `--max-variants` stubs (200 by default) refuses before writing anything.
 One known issue: `--include-flank` also draws intergenic variants whose closest gene is the one named,
 and writes that nearest gene into the same `gene` cell an in-gene stub fills, so review the `gene` cell
-of stubs drafted with it ([known issues](INTEGRATION_0_14.md#4-known-issues), RM704). The rest of the
+of stubs drafted with it ([known issues](history/INTEGRATION_0_14.md#4-known-issues), RM704). The rest of the
 drafter's rules are in
 [ENRICHER § Starting a module from a gene or a trait](ENRICHER.md#starting-a-module-from-a-gene-or-a-trait-gwas_draftpy--draft-gwas-014-rm608).
 

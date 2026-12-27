@@ -578,7 +578,7 @@ coordinate-only haplotype sites.
 
 ## 10. What 0.14 adds, and what to re-derive
 
-[Integrating 0.14](INTEGRATION_0_14.md) lists every change by surface and the old-reader breaks. Raise the format
+[Integrating 0.14](history/INTEGRATION_0_14.md) lists every change by surface and the old-reader breaks. Raise the format
 tier first: a 0.13 `just-dna-format` refuses a manifest whose `compilation.warnings_summary` names one of the new
 species codes, and drops the new fields on rewrite. Three things a consumer reads differently.
 
@@ -612,7 +612,7 @@ assembly the format does not know reads `unknown` with `species=None`: withhold 
 `haplotypes.parquet`. Each row says that at one position the named haplotype accepts any base in `allowed`, or no
 call; a base outside `allowed` still rules it out. CPIC writes these positions as IUPAC codes, and before 0.14 the
 drafter dropped them, so a matcher read each as the reference base. No reference module carries the table yet, so
-this is a scratch copy of `cyp2c19_star_alleles` edited the way [the CPIC re-draft note](INTEGRATION_0_14.md#cpic-re-drafts-rm625)
+this is a scratch copy of `cyp2c19_star_alleles` edited the way [the CPIC re-draft note](history/INTEGRATION_0_14.md#cpic-re-drafts-rm625)
 describes: `*2`'s two concrete rows deleted and CPIC's three open positions (its `R`, A or G) written in their
 place, then compiled to `cyp_open`:
 
@@ -655,7 +655,7 @@ Before you withhold a call on a group, check that its pairs really make differen
 pairs as disagreeing when their rows differ in `conclusion`, `phenotype`, `direction` or `clin_sig`, and a CPIC draft
 writes the pair's own name into `conclusion` (`CYP2C19 *1/*2: Intermediate Metabolizer`), so a group can join pairs
 that differ only in that text. Until 0.15 fixes it, compare `phenotype`, `direction` and `clin_sig`, context by
-context, and withhold only where they differ ([known issues](INTEGRATION_0_14.md#4-known-issues)). The fault only
+context, and withhold only where they differ ([known issues](history/INTEGRATION_0_14.md#4-known-issues)). The fault only
 makes you withhold too often; it never produces a wrong call:
 
 ```python
@@ -780,7 +780,7 @@ withholds the analytic reference for a score that retains both.
 - **[MODULE_LIFECYCLE.md](MODULE_LIFECYCLE.md)** — where a module comes from and what a second version
   moves.
 - **[FAQ.md](FAQ.md)** — settled questions, keyed by the question you would actually ask.
-- **[Upgrading to 0.14](INTEGRATION_0_14.md)** — the 0.13 → 0.14 surface delta, the old-reader breaks, the species
+- **[Upgrading to 0.14](history/INTEGRATION_0_14.md)** — the 0.13 → 0.14 surface delta, the old-reader breaks, the species
   block and the known issues 0.14.0 ships with.
 - **[Upgrading to 0.13](history/INTEGRATION_0_13.md)** (archived) — the 0.12 → 0.13 surface delta, the old-reader breaks,
   the upgrade order and the known issues 0.13.0 shipped with.

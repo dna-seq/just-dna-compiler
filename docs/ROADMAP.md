@@ -49,7 +49,7 @@ to [CHANGELOG.md](CHANGELOG.md) / [COMPILER.md](COMPILER.md).
 
 **Status:** **0.14.1 is the latest release**: all three packages at `0.14.1`, published and tagged on 2026-12-25, hours
 after 0.14.0. `0.15`, a fix minor, is open on its own branch ([ROADMAP_0_15.md](ROADMAP_0_15.md)). What a consumer
-checks and changes is [INTEGRATION_0_14.md](INTEGRATION_0_14.md); every cut since the ones below has its entry in
+checks and changes is [INTEGRATION_0_15.md](INTEGRATION_0_15.md); every cut since the ones below has its entry in
 [CHANGELOG.md](CHANGELOG.md).
 
 **0.8.0 was cut, tagged and published** — all three packages at `0.8.0`, on 2026-11-05. The

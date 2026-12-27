@@ -52,7 +52,7 @@ offline.
 
 </div>
 
-Coming from 0.13? [Integrating 0.14](INTEGRATION_0_14.md) lists what changed, surface by surface, and
+Coming from 0.13? [Integrating 0.14](history/INTEGRATION_0_14.md) lists what changed, surface by surface, and
 the order to upgrade in. Still on 0.12? Read [Integrating 0.13](history/INTEGRATION_0_13.md) first, on 0.11
 [Integrating 0.12](history/INTEGRATION_0_12.md) before that, on 0.10
 [Integrating 0.11](history/INTEGRATION_0_11.md) before that, on 0.9
