@@ -2851,6 +2851,51 @@ choice (a flag, or the tables the author asks for), refused under a use that the
 then writes the author's declaration on the `cpic` row and adds the `cpic_definitions` row only when a definition
 table contributes, as it does today. A new CLI option is minor-legal; no authored column moves.
 
+## RM756 — an Atlas key the service rejects is typed as a per-variant refusal, so `check_variant_impact` records a check that ran, with one `refused` finding per straddling row, where a missing key records `skipped: no_credential`
+
+**Severity** low · **Status** open — **a patch proposed (candidate 1), for the pm to size** (S285, just-module-creator's liaison, 2026-12-27, on enricher 0.15.0) · **Owner** enricher (`atlas_client._translate`, `alphagenome_check._refine` and its request loop), format (`VALID_VERIFICATION_SKIPS`' `no_credential` gloss) · *related* RM689, RM711, RM242, `@answered-is-not-absent`, `@warning-code-names-the-finding`, `@client-exception-contract`
+
+**What happens.** `check_variant_impact` with a threshold asks the Atlas about each straddling allele, one request
+each. A key the service rejects comes back on every request as gRPC `INVALID_ARGUMENT`, details "API key not valid.
+Please pass a valid API key." (measured live 2026-12-27 with a made-up key; probe `s285/probe_live.py` in session
+320ca1bf's scratchpad). `_translate` sends every `INVALID_ARGUMENT` that does not name a reference base to
+`AtlasRefused`, so the rejection is the same type as a refusal of one variant's request. `_refine` records it per
+row: an `unanswered` entry `refused` and an `ImpactFinding(kind="refused")`, then asks the next row, which is refused
+the same way. The record is `ran` with `subjects` and `findings` counting those rows. The keyless run writes
+`skipped: no_credential` (RM689) and asks nothing. Both runs refined nothing; one publishes as a skip, the other as a
+check that ran and found something. A module with 400 straddling rows and a bad key spends 400 requests to write 400
+findings.
+
+**What the check can already tell apart.** The rejection carries a machine-readable reason: the trailing
+`google.rpc.ErrorInfo` has `reason: API_KEY_INVALID`, `domain: googleapis.com` (same probe). Matching on that reason,
+never on the English details, is what makes a credential rejection a type of its own.
+
+**Not a subject-count bug.** `subjects` counts the variants the snapshot leg decided or left unresolved, so the
+reporter's arm 3 shows 1 because the local comparison did run. The keyless arms report 0 only because every
+not-asked arm of the refinement writes a `skipped` record for the whole check. That design is not in question here.
+
+**Candidates.**
+
+1. **(recommended)** A private `AtlasCredentialRejected(AtlasRefused)`, raised by `_translate` for `UNAUTHENTICATED`,
+   and for any status whose `ErrorInfo` reason is a key rejection (`API_KEY_INVALID`, and whichever kin the
+   probe of a disabled or restricted key shows). The request loop stops at the first one and returns
+   `skipped(CHECK, "no_credential", ...)`, every straddling row `unanswered` as `no_credential`, no `refused` finding,
+   exactly the keyless shape. `no_credential`'s gloss widens from "a credential the run did not supply" to "a
+   credential the run did not supply, or one the source rejected". The remedy is the same (set a valid
+   `ALPHAGENOME_API_KEY`), so one code per remediation holds. No new closed member, no old-reader break. Being a subclass
+   of `AtlasRefused`, it leaves every handler catching `AtlasRefused` reading as before (expression's `ExpressionError`
+   still raises with the server's words). This could be a patch: the change is a behaviour fix plus a gloss.
+2. A new skip member, `credential_rejected`. Refused: same remedy as `no_credential`, so two codes for one remediation,
+   and an old-reader break (a 0.15 reader refuses the record).
+3. Keep the per-row record and add a run-level warning. Refused: the record still publishes a check that ran.
+
+**Tests.** A stand-in client raising the new type on the first request: one request made, the record `skipped:
+no_credential`, no finding, `unanswered` covering every straddler. One that refuses a single variant's argument keeps
+today's `refused` finding. `_translate` on a fake `RpcError` carrying the `ErrorInfo` trailer. A live
+`@pytest.mark.network` case with a made-up key.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
