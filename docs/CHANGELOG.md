@@ -43,7 +43,8 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-27 — `v0.15.1`: enricher 0.15.1 (a patch, on `main`)
 
-**Cut on 2026-12-27** on `cut/0.15.1` off `main`. The enricher alone, for two items since 0.15.0 (the pm, 655433345):
+**Cut on 2026-12-27** on `cut/0.15.1` off `main`, merged at `e57f6097`, **published** to PyPI on 2026-12-27 (the
+lead, under D3) from `38568134`, tag `v0.15.1`; the two files' SHA-256 match PyPI's. The enricher alone, for two items since 0.15.0 (the pm, 655433345):
 RM754 counts a CPIC recommendation's genes from `lookupkey`, so phenytoin's and fosphenytoin's CYP2C9-and-HLA-B advice is
 no longer drafted as CYP2C9's alone; RM753 reads CPIC's single-gene implication text, so `cpic build` and live drafts
 work again.
@@ -59,14 +60,17 @@ work again.
   "0.15.1", table)` is `False` for every table: both items change what the CPIC readers, the `cpic` builder and `draft`
   answer, and drafting appends, so no derived table moves.
 - **Known issues:** INTEGRATION_0_15 § 3 stands for the rest; RM753 and RM754 close the two CPIC issues 0.15.0 named.
-  The published `cpic` snapshot still reads phenytoin as CYP2C9's alone until it is rebuilt and republished, right after
-  this publish (RM754's own last step, on the pm's sign-off).
-- **Residuals:** none. RM753 closes with none; RM754 stays open until its snapshot is republished.
+  The `cpic` snapshot was rebuilt with 0.15.1 and republished right after the publish (`cpic_snapshot_1e49c41a9993`,
+  on the pm's D41 sign-off, 655533207), so released enrichers that pull it stop drafting phenytoin as CYP2C9's alone.
+- **Residuals:** none. RM753 and RM754 close with none.
 - **Gates at the cut:** the full suite on the cut branch at 7d43b584 (15424 passed, 176 skipped; the two tests
   reading this then-unfilled line deselected as known red, and green on the commit that fills it; the first run, at
   5e175d19, was red on two, `test_injected_client_reads` and `test_first_seen`'s release list, fixed in dcf4b2b9 and
   7d43b584); ruff, ruff format, the key type gate, mypy (234 files) and the strict docs build green in the same
-  acceptance run; the cache-lane gates and CI at the merge are recorded with the publish.
+  acceptance run. CI at the merge `e57f6097` was red on `test_triage_tools` (two status lines of an earlier docs commit
+  on main, 9310fe52, lacking the release-class token), fixed in `38568134`; the dists were rebuilt there
+  (byte-identical), the 32 cache-lane gates passed there, and CI (`ci.yml`) went green there after a rerun of the
+  pytest jobs, whose first attempt failed fetching the Atlas protos (GitHub 503).
 
 ## 2026-12-27 — RM753, RM754: CPIC accepts single-gene text and withholds advice that depends on HLA status (a patch, for 0.15.1)
 

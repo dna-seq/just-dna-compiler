@@ -1,6 +1,7 @@
 # Integrating 0.15 — what changed against the 0.14 surfaces
 
-**Published** to PyPI on 2026-12-27: all three packages published as 0.15.0, tag `v0.15.0` on 6474bf62.
+**Published** to PyPI on 2026-12-27: all three packages published as 0.15.0, tag `v0.15.0` on 6474bf62. The first
+patch was published as 0.15.1 (the enricher alone) on 2026-12-27, tag `v0.15.1` on 38568134.
 **Complete for the release** (the 0.15.0 cut, 2026-12-27). It was opened with the `0.15` branch on 2026-12-25, the
 day 0.14.0 was published, when the first two 0.15 items merged (RM687, RM688), and grew as each item merged (DECISIONS
 D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was this note at 11806eca, sent on 2026-12-25; § 4 names
@@ -190,7 +191,8 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 
 ### 0.15.1, the first patch (2026-12-27)
 
-Cut on 2026-12-27 on `main`.
+Cut on 2026-12-27 on `main`; published on 2026-12-27, tag `v0.15.1` on 38568134. The rebuilt `cpic` snapshot
+(`cpic_snapshot_1e49c41a9993`) is on the Hub since the same evening.
 
 The enricher alone moves to 0.15.1; format and compiler stay at 0.15.0, so no `RELEASE_RECORDS` entry is written and
 nothing compiles differently. No closed member is new, so no reader breaks. One public method is added, on both
@@ -267,13 +269,14 @@ pairs before treating it as a contradiction; withholding a call stays right eith
 drugs on CYP2C9 **and** HLA-B, but every released enricher, 0.15.0 included, counts a recommendation's genes from its
 `phenotypes` map, which leaves HLA genes out. So `draft --gene CYP2C9 --drug phenytoin` writes CPIC's "no
 adjustments needed" for HLA-B*15:02 non-carriers as if it held for everyone, with strength strong, and drops "do not
-use phenytoin/fosphenytoin" for carriers. The published `cpic` snapshot carries the same reading. Until 0.15.1 and the
-rebuilt snapshot are out, do not draft or publish CPIC rows for these two drugs, and remove any already drafted. No
-module in the registry carries them (the consumers' checks of 2026-12-27).
+use phenytoin/fosphenytoin" for carriers. The `cpic` snapshot published before 2026-12-27 evening carried the same
+reading. **Fixed:** 0.15.1 and the rebuilt snapshot (`cpic_snapshot_1e49c41a9993`) are out; a module drafted before
+them keeps its rows, since drafting appends: delete them and re-draft. No module in the registry carries them (the
+consumers' checks of 2026-12-27).
 
 **CPIC's live API refuses most drug lookups (RM753, fixed in 0.15.1).** CPIC now returns `implications` as one text on
 some single-gene rows, and the enricher's reader (since 0.13) refuses the whole answer: `cpic build`, `cache rebuild
---only cpic` and a live CPIC draft fail for 73 of CPIC's 109 drugs. Drafting from the published snapshot still works.
+--only cpic` and a live CPIC draft fail for 73 of CPIC's 109 drugs. **Fixed in 0.15.1**, published 2026-12-27.
 
 The residuals the two merged items left, each in its ROADMAP entry: RM688 describes `variants.csv` only, and its
 duplication, inversion and insertion thresholds are unmeasured.
