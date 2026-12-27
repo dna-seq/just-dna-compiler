@@ -2636,7 +2636,7 @@ pm's ruling (655038927):** a lone `chrom` naming no chromosome of that variant i
 `sv_extent_chrom_contradicts_variant`, with the same limits (any locus of a multi-locus rsID agrees, compared folded).
 Docs: SCHEMAS.md § *When a sample's structural call is the row's allele*, TABLES.md, COMPILER.md, CONSUMING.md.
 
-**Residuals.** (1) `haplotypes.csv` (CYP2D6 `*5`) and RM65's copy-number rows are not described yet; § 9 lets them
+**Left at the build.** (1) `haplotypes.csv` (CYP2D6 `*5`) and RM65's copy-number rows are not described yet; § 9 lets them
 join under the same key later, unfiled. (2) Duplications and inversions take the deletion thresholds unmeasured, and
 the insertion thresholds are truvari's unmeasured; a measurement round for each is unfiled. (3) The seven deletions
 § 9 measured on are not in the repository, so the tests use ClinVar's 926 bp MSH2 deletion (rs1667266283) as the row
@@ -2644,6 +2644,8 @@ and calls placed around it, not those extents. (4) 0.15 has no upgrade note yet:
 and the new closed member `sv_extent_describes_nothing` go into INTEGRATION_0_15 when it opens, and the field marks
 say `0.15.0`, which this branch's `test_first_seen` (uncut 0.14.0) and `test_old_reader_breaks` (INTEGRATION_0_14)
 do not yet know.
+
+**Residuals** RM751 · RM752
 
 ## RM689 — a check skipped for a missing credential is recorded as `offline`, whose gloss says the run had no egress
 
