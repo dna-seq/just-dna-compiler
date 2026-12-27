@@ -48,6 +48,13 @@ error about unresolved variants no longer tell the author to delete files. The C
 prints the advice when a pass refuses the module at the species gate. Python callers
 can read it separately on `SpeciesMismatch.advice`.
 
+## 2026-12-27 — 0.15 review round 2, R2-1: GWAS unread reasons distinguish empty files from interrupted reads (a minor, for 0.15)
+
+When the host returns 416 for a range starting at byte zero, `SummaryStatsResult.unread_reasons`
+now reports `mismatch`, just as it does for an empty streamed file. A 416 for a later block or a
+resume, a 416 with no readable request range and a request timeout (408) now give `unreachable`.
+A fresh run may succeed. The client's retries and the exceptions raised in strict mode are unchanged.
+
 ## 2026-12-26 — 0.15 review round 1, lanes L1: rsID lookups and the published release check read the nearest `.env` (a minor, for 0.15)
 
 When only `.env` sets the cache base or the Ensembl rsID index directory, `lookup_loci` now looks

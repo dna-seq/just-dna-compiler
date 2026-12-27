@@ -223,5 +223,15 @@ Save manual and animal placements in `resolution.csv` first. A count for
 file also removes other checks and any closure, so rerun applicable checks and
 close the module again if it was closed.
 
+**`spec_tables` and `content_signature` disagree on a broken spec (RM748, 0.16).** Since 0.15, `content_signature`
+raises `SpecError` when `module_spec.yaml` is missing, unreadable or invalid. `spec_tables`, which returns the rows the
+signature hashes, still reads such a spec under GRCh38 with no defaults folded. A per-row diff built on `spec_tables`
+should call `load_spec` first and stop on its error.
+
+**The `phase` and `identical` warnings overstate a silent pair (RM750, 0.16).** Since 0.15 a group also forms when one
+pair states a trait, drug or context the other leaves out. The warnings still say the rows conflict ("different
+conclusions", "the rows disagree"). For such a group nothing conflicts: one pair says nothing there. Read the group's
+pairs before treating it as a contradiction; withholding a call stays right either way.
+
 The residuals the two merged items left, each in its ROADMAP entry: RM688 describes `variants.csv` only, and its
 duplication, inversion and insertion thresholds are unmeasured.
