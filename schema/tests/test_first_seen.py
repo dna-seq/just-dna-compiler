@@ -32,7 +32,13 @@ from pathlib import Path
 import just_dna_format
 import pytest
 from just_dna_format.base import AuthoredModel, field_first_seen, since
-from just_dna_format.manifest import ModuleManifest, ProvenanceDoc, SpeciesResult, VerificationDoc
+from just_dna_format.manifest import (
+    GwasSummaryStats,
+    ModuleManifest,
+    ProvenanceDoc,
+    SpeciesResult,
+    VerificationDoc,
+)
 from just_dna_format.reference import _ALL_MODELS
 from just_dna_format.release_records import ReleaseRecord
 from just_dna_format.snapshot import SnapshotRelease
@@ -44,7 +50,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 _SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 
 #: The open minor accepts authored fields before the cut bumps the package versions.
-_UNCUT = "0.14.0"
+_UNCUT = "0.15.0"
 
 #: Releases that exist, plus the uncut one this work lands in. A field may not claim a version that
 #: was never published — the commonest way a hand-edited marker goes wrong is a typo'd number, and
@@ -105,7 +111,7 @@ _RELEASES: frozenset[str] = frozenset(
         "0.13.0",
         # The first patch after 0.13.0, cut on `main` 2026-12-24; it moved all three packages.
         "0.13.1",
-        # Cut 2026-12-25 and published the same day (a tic minor, the lead under D32).
+        # Cut and published 2026-12-25 (a tic minor).
         "0.14.0",
         # The first patch after 0.14.0, cut on `main` 2026-12-25; it moved all three packages.
         "0.14.1",
@@ -393,6 +399,14 @@ def test_the_marker_is_a_plain_dict_a_consumer_can_read_offline() -> None:
     """The point of the ask: any tool rendering our findings answers *when did this column appear*
     without importing our validators or parsing `model_fields` itself."""
     assert since("0.6.5") == {"first_seen": "0.6.5"}
+
+
+def test_manifest_dates_the_gwas_summary_stats_block() -> None:
+    assert field_first_seen(ModuleManifest)["gwas_summary_stats"] == "0.14.0"
+
+
+def test_gwas_summary_stats_dates_every_field() -> None:
+    assert field_first_seen(GwasSummaryStats) == dict.fromkeys(GwasSummaryStats.model_fields, "0.14.0")
 
 
 def test_panel_provenance_authored_contract() -> None:

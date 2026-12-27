@@ -1132,6 +1132,8 @@ VALID_VERIFICATION_CHECKS: frozenset[str] = frozenset(
 # `licensing.check_declared_use`'s outcome and is deliberately its own member: a check skipped because
 # a source's terms bar the fetch is cleared by a *declaration*, not by egress or by a flag, so folding
 # it into `offline` would send a reader looking for a network problem that does not exist.
+# The same rule gives `no_credential` its own member (RM689). Supplying the missing credential
+# clears that skip even when the run already had egress and permission to ask.
 #
 # The set is the union of how the passes already spell their own skips (`skipped_offline`,
 # `no_snapshot`, `unusable_snapshot`, `unchecked`, ClinPGx's licensing `skipped`), mapped onto one axis
@@ -1140,6 +1142,8 @@ VALID_VERIFICATION_SKIPS: frozenset[str] = frozenset(
     {
         "not_requested",  # the caller switched this check off
         "offline",  # the check needs egress and the run had none
+        "no_credential",  # the check needs a credential the run did not supply
+        "no_client",  # the check needs a client the run could not load or was not given
         "no_reference",  # no snapshot / sequence / list was provisioned to compare against
         "unreachable",  # the source was asked and never answered (a failed request, not a no)
         "retired",  # the source answered HTTP 410: it retired the endpoint asked, cleared by an upgrade
@@ -1752,8 +1756,10 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         # ── resolution ──
         "resolution_disabled",  # `--no-resolve` switched off an injected table that exists
         "resolution_not_injected",  # nothing was injected, so unpositioned rows stay unresolved
+        "resolution_off_primary",  # GRCh38 loci outside the primary assembly in resolution.csv (RM707)
         "resolution_skipped_cross_build",  # resolution is GRCh38-bound and this module is not (RM15)
         "positional_identity_contradicted",  # a positional row's authored identity the table disagrees with
+        "haplotype_multiple_bases",  # one haplotype states alternative bases in defining rows
         "haplotype_site_without_ref",  # a definition omits a site whose reference base is missing
         "positional_rows_unjoinable",  # positional rows with no chrom+start, so they join by rsID only
         "rsid_currency_disagrees",  # live dbSNP places an id the history snapshot lists as unsupported
@@ -1814,6 +1820,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "study_effect_allele_not_at_locus",  # a study's `effect_allele` is not among the resolved alleles
         "phenotype_class_unrecognized",  # a study's `phenotype_class` outside the recommended set (RM326)
         "population_without_ancestry",  # a study states population text without an ancestry code (RM557)
+        "breed_on_human_module",  # a study states a breed on a module that is human (RM687)
         "paired_field_half_stated",  # a stated column whose advisory companion is empty
         "citation_not_in_pubmed",  # a `pmid` PubMed has no record of
         "citation_not_open_access",  # Europe PMC serves an abstract and marks the paper non-OA
@@ -1853,6 +1860,8 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "meta_selector_matches_nothing",  # a meta member that matches no row of its table — a typo
         "meta_member_allele_ambiguous",  # a bare-locus member on a direction row whose rows disagree on effect_allele
         "meta_member_drug_disagrees",  # a drug-scoped meta row whose member reaches rows about another drug
+        # ── structural-variant extents (sv_extents.csv, 0.15, RM688) ──
+        "sv_extent_describes_nothing",  # an extent row whose allele no variants.csv row carries at that variant
         # ── keys (RM543, D9) ──
         "duplicate_row_by_spelling",  # two rows of a pre-0.8 table that are one key spelled two ways; refused at 1.0
         # ── verification and closure ──
@@ -1946,6 +1955,7 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
     {
         # ── spec directory and module_spec.yaml ──
         "spec_dir_missing",  # the path given is not a directory
+        "not_utf8",  # module_spec.yaml or a spec table cannot be decoded as UTF-8
         "module_spec_missing",  # no module_spec.yaml in the spec directory
         "module_spec_malformed",  # module_spec.yaml does not parse into a mapping (bad YAML, empty, a scalar)
         "module_spec_rejected",  # a module_spec.yaml field the model refuses; the sentence names the key
@@ -1957,6 +1967,7 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         "sidecar_two_copies",  # a sidecar present under two legal spellings; neither is preferred
         # ── reading a CSV ──
         "table_file_missing",  # a table the caller named is not at the path
+        "csv_malformed",  # the CSV parser refused the header or a record
         "table_header_missing",  # a CSV with no header row
         "row_extra_cells",  # a row with more values than the header has columns
         "row_rejected",  # a row the row model refused, whatever the column
@@ -1974,6 +1985,10 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         "contig_not_in_build",  # a contig the module's build lacks and another build names, authored or filled
         "coordinate_beyond_contig",  # a position past the end of its contig on the build
         "table_emptied_by_drop",  # dropping unusable symbolic alleles would leave a table with no rows
+        # ── structural-variant extents (sv_extents.csv, 0.15, RM688) ──
+        "sv_extent_start_outside_range",  # an rsID-named extent's start range holds no start of its variant row
+        "sv_extent_start_contradicts_variant",  # an rsID-named extent's lone start is no start of its variant row
+        "sv_extent_chrom_contradicts_variant",  # an rsID-named extent's lone chrom is no chromosome of its variant row
         # ── resolution and VRS ──
         "rsid_withdrawn",  # dbSNP withdrew the rsID and nothing places it; fatal in both modes
         "unresolved_positions",  # strict only: rows left without a coordinate after resolution

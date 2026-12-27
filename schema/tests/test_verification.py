@@ -542,12 +542,20 @@ def test_a_pass_that_only_records_a_source_gets_no_member() -> None:
 
 
 def test_each_skip_names_a_different_remedy() -> None:
-    """Three that must never be merged, because each is cleared by a different action.
+    """These skips must never be merged, because each is cleared by a different action.
 
     `not_requested` by a flag, `offline` by egress, `not_permitted` by a declaration — and a reader who
     saw a licensing skip spelled `offline` would go looking for a network problem that does not exist.
+    The same holds for `no_credential`, cleared by supplying a credential (RM689), and `no_client`,
+    cleared by loading or supplying the client (RM711).
     """
-    assert {"not_requested", "offline", "not_permitted"} <= VALID_VERIFICATION_SKIPS
+    assert {
+        "not_requested",
+        "offline",
+        "not_permitted",
+        "no_credential",
+        "no_client",
+    } <= VALID_VERIFICATION_SKIPS
 
 
 # ── RM292: a check names its witness ─────────────────────────────────────────────────────────────

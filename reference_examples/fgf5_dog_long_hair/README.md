@@ -43,7 +43,7 @@ against a copy, it declines (below) and writes nothing.
 - **The species travels as stated.** `manifest.json` carries `species: 9615` and `species_name` at its
   top level beside `genome_build`, reverse writes both back into `module_spec.yaml`, and
   `module_species(manifest)` answers `species=9615, source="stated"`. A consumer asks that function
-  rather than reading the keys ([INTEGRATION_0_14](../../docs/INTEGRATION_0_14.md)).
+  rather than reading the keys ([INTEGRATION_0_14](../../docs/history/INTEGRATION_0_14.md)).
 - **A chromosome above 22 is a place on this assembly.** `32` is in `ROS_Cfam_1.0`'s contig set and in
   no human assembly's, and it survives compile and reverse unchanged.
 - **The human-only passes refuse.** Every pass whose declared coverage (`PASS_SPECIES`) is human refuses

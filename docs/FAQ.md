@@ -401,11 +401,13 @@ Because the derived sidecars carry a `fetched_at` per row, so binding to them wo
 attestation on a re-enrichment that changed nothing anyone claimed. Read source currency off each
 record's own `release`, never off the binding. → SCHEMAS § the verification attestation.
 
-**MITOMAP marks a variant `[VUS*]` — why is that withheld instead of drafted as `uncertain_significance`?**
-Because the withhold has to happen *before* the normalizer: `normalize_clin_sig`'s own default is
-`other`, a definite member, so an unmapped token falling through would have become a confident call.
-The bracket's five VCEP abbreviations are mapped; `VUS*` is MITOMAP's own asterisk and the row is
-counted, never drafted ([RM171](ROADMAP_HISTORY.md#rm171--mitomaps-curated-mtdna-tables-adopted-as-the-increment-they-carry-over-clinvar)).
+**MITOMAP marks a variant `[VUS+]` — why is that withheld instead of drafted as `uncertain_significance`?**
+Because it is not the ClinGen panel's class: APOGEE's seven-tier in-silico predictor writes `[VUS+]` and
+`[VUS-]`, and the withhold has to happen *before* the normalizer, whose own default is `other`, a
+definite member, so an unmapped token falling through would have become a confident call. The bracket's
+five VCEP abbreviations are mapped, and since 0.15 so is `[VUS*]`: it appears only beside MITOMAP's
+`Cfrm` and every exact expert-panel match in ClinVar is uncertain significance, so it is the panel's VUS
+(RM285; the withhold it replaced was [RM171](ROADMAP_HISTORY.md#rm171--mitomaps-curated-mtdna-tables-adopted-as-the-increment-they-carry-over-clinvar)'s).
 
 **`mitomap miss` says `built=None` naming ClinVar — why not `False`, and why not an empty result?**
 A derived lane's absent parent is could-not-run, not failed and not "no misses": `False` would file

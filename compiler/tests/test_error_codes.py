@@ -39,7 +39,13 @@ from just_dna_compiler.compiler import (
 from just_dna_compiler.compiler.allele_checks import _emptied_table_errors
 from just_dna_compiler.compiler.catalog_scores import _check_scores
 from just_dna_compiler.compiler.fact_checks import _check_frequency_arithmetic
-from just_dna_compiler.compiler.load import _load_yaml, load_authored_table, load_csv_rows
+from just_dna_compiler.compiler.load import (
+    SpecError,
+    _load_yaml,
+    load_authored_table,
+    load_csv_rows,
+    load_spec,
+)
 from just_dna_compiler.compiler.manifest import (
     _check_license_gate,
     ancillary_errors,
@@ -48,6 +54,7 @@ from just_dna_compiler.compiler.manifest import (
 from just_dna_compiler.compiler.meta import meta_scale_errors
 from just_dna_compiler.compiler.resolution_step import unplaced_refusal
 from just_dna_compiler.compiler.scoring import _check_scoring
+from just_dna_compiler.compiler.sv_extent_checks import check_sv_extents
 from just_dna_compiler.compiler.table_checks import _cross_validate_open_positions, _validate_table_kind
 from just_dna_compiler.compiler.tables import _locate_sidecar, _reference_group_errors
 from just_dna_compiler.compiler.variant_checks import (
@@ -57,6 +64,7 @@ from just_dna_compiler.compiler.variant_checks import (
     _cross_validate_variants,
 )
 from just_dna_compiler.compiler.vrs_checks import _verify_vrs_ids
+from just_dna_compiler.draft import DraftError, append_partial_rows, append_rows
 from just_dna_compiler.ladder import LadderFinding, route
 from just_dna_compiler.models import ClosureResult, CompilationResult, ValidationResult
 from just_dna_compiler.resolution import withdrawn_key_refusals
@@ -72,6 +80,7 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import StudyRow, VariantRow
+from just_dna_format.sv_extents import SvExtentRow
 from just_dna_format.vocab import RETIRED_ERROR_CODES, VALID_ERROR_CODES, VALID_WARNING_CODES
 from typer.testing import CliRunner
 
@@ -700,6 +709,58 @@ def _reach_row_rejected(tmp: Path) -> set[str]:
     return _codes(load_csv_rows(tmp / "variants.csv", VariantRow, "variants.csv")[1])
 
 
+def _reach_unreadable_table(tmp: Path, tail: bytes) -> set[str]:
+    path = _palb2(tmp) / "variants.csv"
+    path.write_bytes(path.read_bytes() + tail)
+    rows, errors, warnings = load_csv_rows(path, VariantRow, path.name)
+    assert not rows and not warnings
+    return _codes(errors)
+
+
+@pytest.mark.parametrize("name", ["module_spec.yaml", "variants.csv", "studies.csv"])
+def test_not_utf8_names_the_absolute_byte_and_refuses_the_whole_file(tmp_path: Path, name: str) -> None:
+    spec = _palb2(tmp_path)
+    path = spec / name
+    # Cross multiple decoder buffers, with multibyte text, CRLF and a truncated final character.
+    prefix = path.read_bytes() + ("# " + "ε" * 9000 + "\r\n").encode()
+    path.write_bytes(prefix + b"\xe2\x82")
+    message = f"{name} is not UTF-8 (the first byte that does not decode is at offset {len(prefix)})"
+    if name == "module_spec.yaml":
+        with pytest.raises(SpecError) as raised:
+            load_spec(path)
+        assert str(raised.value) == message
+    for result in (validate_spec(spec), compile_module(spec, tmp_path / "out")):
+        assert result.errors_summary.get("not_utf8") == 1
+        assert message in result.errors
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("header", [True, False])
+@pytest.mark.parametrize("encoding", [True, False])
+def test_drafts_refuse_unreadable_existing_cells(tmp_path: Path, header: bool, encoding: bool) -> None:
+    spec = _palb2(tmp_path)
+    path = spec / "variants.csv"
+    prefix = b"" if header else path.read_bytes()
+    data = prefix + (b"\xff" if encoding else b"x" * (csv.field_size_limit() + 1))
+    path.write_bytes(data)
+    with pytest.raises(DraftError) as partial:
+        append_partial_rows(spec, path.name, [])
+    with pytest.raises(DraftError) as complete:
+        append_rows(spec, path.name, [])
+    assert path.read_bytes() == data
+    rows, errors, _ = load_csv_rows(path, VariantRow, path.name)
+    assert not rows and _codes(errors) == ({"not_utf8"} if encoding else {"csv_malformed"})
+    assert path.name in errors[0]
+    if encoding:
+        assert f"offset {len(prefix)})" in errors[0]
+    else:
+        assert "field larger than field limit" in errors[0]
+    assert str(partial.value) == str(complete.value) == errors[0]
+    for result in (validate_spec(spec), compile_module(spec, tmp_path / "out")):
+        assert errors[0] in result.errors
+        assert result.errors_summary.get("not_utf8" if encoding else "csv_malformed") == 1
+
+
 def _reach_header_missing(tmp: Path) -> set[str]:
     tmp.mkdir()
     (tmp / "studies.csv").write_text("", encoding="utf-8")
@@ -719,6 +780,33 @@ def _reach_defining_and_open(tmp: Path) -> set[str]:
     defining = HaplotypeRow(haplotype_name="*2", gene="CYP2C19", rsid="rs3758581", allele="G")
     opened = HaplotypeOpenPositionRow(haplotype_name="*2", gene="CYP2C19", rsid="rs3758581", allowed="A,G")
     return _codes(_cross_validate_open_positions([defining], [opened])[0])
+
+
+def _reach_sv_extent_start(tmp: Path) -> set[str]:
+    """RM688: an extent named by rsID alone, its start range far from the variant row's start."""
+    variant = _variant(
+        rsid="rs1667266283", chrom="2", start="47475521", ref="G", alts="<DEL:926>", genotype="<DEL:926>/G"
+    )
+    extent = SvExtentRow(rsid="rs1667266283", allele="<DEL:926>", start_min=1, start_max=2)
+    return _codes(check_sv_extents([extent], [variant])[0])
+
+
+def _reach_sv_extent_lone_chrom(tmp: Path) -> set[str]:
+    """RM688: an extent named by rsID, its lone `chrom` no chromosome of the variant row."""
+    variant = _variant(
+        rsid="rs1667266283", chrom="2", start="47475521", ref="G", alts="<DEL:926>", genotype="<DEL:926>/G"
+    )
+    extent = SvExtentRow(rsid="rs1667266283", chrom="7", allele="<DEL:926>", contained_counts=True)
+    return _codes(check_sv_extents([extent], [variant])[0])
+
+
+def _reach_sv_extent_lone_start(tmp: Path) -> set[str]:
+    """RM688: an extent named by rsID, its lone `start` no start of the variant row."""
+    variant = _variant(
+        rsid="rs1667266283", chrom="2", start="47475521", ref="G", alts="<DEL:926>", genotype="<DEL:926>/G"
+    )
+    extent = SvExtentRow(rsid="rs1667266283", start=995, allele="<DEL:926>", contained_counts=True)
+    return _codes(check_sv_extents([extent], [variant])[0])
 
 
 def _reach_wording(tmp: Path) -> set[str]:
@@ -876,6 +964,8 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
     "sidecar_two_copies": _reach_two_copies,
     "table_file_missing": lambda tmp: _codes(load_csv_rows(tmp / "absent.csv", StudyRow, "absent.csv")[1]),
     "table_header_missing": _reach_header_missing,
+    "not_utf8": lambda tmp: _reach_unreadable_table(tmp, b"\xff"),
+    "csv_malformed": lambda tmp: _reach_unreadable_table(tmp, b"x" * (csv.field_size_limit() + 1)),
     "row_extra_cells": _reach_extra_cells,
     "row_rejected": _reach_row_rejected,
     "duplicate_row_key": lambda tmp: _codes(
@@ -927,6 +1017,9 @@ _REACHES: dict[str, Callable[[Path], set[str]]] = {
             [_CoordinateTable("variants.csv", "GRCh38", True, [_variant(chrom="1", start="999999999")])]
         )
     ),
+    "sv_extent_start_outside_range": _reach_sv_extent_start,
+    "sv_extent_chrom_contradicts_variant": _reach_sv_extent_lone_chrom,
+    "sv_extent_start_contradicts_variant": _reach_sv_extent_lone_start,
     "table_emptied_by_drop": lambda tmp: _codes(
         _emptied_table_errors({"variants.csv": [_variant(rsid="rs1")]}, {"variants.csv": {0}})
     ),
@@ -1134,16 +1227,27 @@ def _fill_second_locus(spec: Path, chrom: str) -> None:
 def test_a_filled_contig_no_build_names_compiles_and_round_trips(strict: bool, tmp_path: Path) -> None:
     """0.14 review C1: a GRCh38 alt-locus placement from a pre-RM400 resolution.csv is on the right
     build, so it is not refused as a wrong one. 0.13.1 compiled the shape, the expansion copying the
-    variant onto the alt locus; 0.14 does the same in both modes, and the artifact round-trips."""
+    variant onto the alt locus. 0.14 did the same in both modes. From 0.15 the recorded fact still
+    round-trips, but only the primary locus places the row (RM707)."""
     spec = _palb2(tmp_path)
+    expected = {
+        (row["chrom"], int(row["start"]))
+        for row in _read_csv(spec / "resolution.csv")
+        if row["rsid"] == _FILLED_RSID
+    }
     _fill_second_locus(spec, "HSCHR17_1_CTG5")
     validation = validate_spec(spec, strict=strict)
     first = compile_module(spec, tmp_path / "out", strict=strict)
     assert validation.valid, validation.errors
     assert first.success, first.errors
     assert first.manifest is not None
-    weights = set(pl.read_parquet(tmp_path / "out" / "weights.parquet", columns=["chrom"])["chrom"])
-    assert "HSCHR17_1_CTG5" in weights and "16" in weights
+    weights = pl.read_parquet(tmp_path / "out" / "weights.parquet").filter(pl.col("rsid") == _FILLED_RSID)
+    assert set(weights.select("chrom", "start").rows()) == expected
+    assert set(weights["variant_key"]) == {_FILLED_RSID}
+    for report in (validation, first, first.manifest.compilation):
+        assert report.warnings_summary["resolution_off_primary"] == 1
+        [warning] = [w for w in report.warnings if "off the GRCh38 primary assembly" in w]
+        assert "resolution.csv" in warning and "enrich --rederive" in warning
 
     reverse_module(tmp_path / "out", tmp_path / "rev")
     again = compile_module(tmp_path / "rev", tmp_path / "again", strict=strict)
@@ -1151,6 +1255,8 @@ def test_a_filled_contig_no_build_names_compiles_and_round_trips(strict: bool, t
     assert again.manifest is not None
     assert again.manifest.content_signature == first.manifest.content_signature
     assert again.manifest.artifact.digest == first.manifest.artifact.digest
+    assert again.manifest.compilation.resolution_signature == first.manifest.compilation.resolution_signature
+    assert again.warnings_summary["resolution_off_primary"] == 1
 
 
 @pytest.mark.parametrize(

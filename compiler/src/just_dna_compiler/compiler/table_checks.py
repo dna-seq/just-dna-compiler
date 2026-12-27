@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from just_dna_format.alleles import NUCLEOTIDES
 from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import MeasureBinRow, format_group_key, validate_bins
 from just_dna_format.findings import CodedError, CodedRefusal, CodedWarning, restate
@@ -37,7 +38,7 @@ from just_dna_format.pgx import (
 )
 from just_dna_format.resolution import authored_coordinate_key
 from just_dna_format.spec import StudyRow, VariantRow, citation_key, cited_as
-from just_dna_format.spelling import gene_key
+from just_dna_format.spelling import ASSEMBLIES, gene_key
 from just_dna_format.vocab import EFFECT_MEASURE_NULLS, RECOMMENDED_PHENOTYPE_CLASSES
 from pydantic import BaseModel
 
@@ -502,31 +503,114 @@ def _pairs_fit(
     return all((a & c and b & d) or (a & d and b & c) for (a, b), (c, d) in zip(first, second, strict=True))
 
 
-def _rows_disagree(rows: Sequence[DiplotypeRow]) -> bool:
-    """Two different pairs stating the same thing are harmless; only a disagreement is a finding."""
-    return len({(row.conclusion, row.phenotype, row.direction, row.clin_sig) for row in rows}) > 1
+_DIPLOTYPE_CONTEXT = tuple(
+    name for name in DiplotypeRow._KEY_FIELDS if name not in ("gene", *DiplotypeRow.HAPLOTYPE_NAME_COLUMNS)
+)
+
+
+def _rows_disagree(rows: Sequence[DiplotypeRow], *, shared_contexts_only: bool) -> bool:
+    """Whether the pairs disagree or a missing context requires withholding a call.
+
+    Compare pairs within the rest of the row key (trait, drug, clinical context). One pair's rows
+    for two drugs differ by design, and comparing them would list every pair a draft carries.
+    For phase and identical groups, every context must cover the same pairs: a silent pair's
+    claim is unknown there. Open groups compare only the contexts both pairs carry.
+    """
+    claims: dict[RowKey, dict[RowKey, set[RowKey]]] = defaultdict(lambda: defaultdict(set))
+    for row in rows:
+        context = row_key(row, _DIPLOTYPE_CONTEXT)
+        pair = row_key(row, DiplotypeRow.HAPLOTYPE_NAME_COLUMNS)
+        # CPIC includes the pair's own name in the conclusion. Keep the phenotype slot even on
+        # fallback so a free-text conclusion cannot pass for a stated phenotype (RM708).
+        fields: tuple[str, ...] = (
+            "phenotype",
+            "direction",
+            "clin_sig",
+            "response",
+            "recommendation_strength",
+        )
+        if row.phenotype is None:
+            fields = (*fields, "conclusion")
+        claims[context][pair].add(row_key(row, fields))
+    for by_pair in claims.values():
+        values = iter(by_pair.values())
+        first = next(values)
+        if any(other != first for other in values):
+            return True
+    if not shared_contexts_only and claims:
+        contexts = iter(claims.values())
+        pairs = next(contexts).keys()
+        return any(by_pair.keys() != pairs for by_pair in contexts)
+    return False
 
 
 def _pairs_disagree(first: Sequence[DiplotypeRow], second: Sequence[DiplotypeRow]) -> bool:
-    """Whether two pairs state different claims for some context both carry (RM266's `open` kind).
-
-    Keyed by the rest of the row key (`trait_efo_id`, `drug`, `clinical_context`): one pair's rows for
-    two drugs differ by design, and comparing them would list every pair a draft carries.
-    """
-
-    def claims(rows: Sequence[DiplotypeRow]) -> dict[tuple[str | None, ...], set[tuple[str | None, ...]]]:
-        keyed: dict[tuple[str | None, ...], set[tuple[str | None, ...]]] = defaultdict(set)
-        for row in rows:
-            context = (row.trait_efo_id, row.drug, row.clinical_context)
-            keyed[context].add((row.conclusion, row.phenotype, row.direction, row.clin_sig))
-        return keyed
-
-    mine, theirs = claims(first), claims(second)
-    return any(mine[context] != theirs[context] for context in mine.keys() & theirs.keys())
+    """Whether two pairs state different claims for some context both carry (RM266's `open` kind)."""
+    return _rows_disagree([*first, *second], shared_contexts_only=True)
 
 
 def _sorted_pair_groups(groups: list[list[tuple[str, str]]]) -> list[list[tuple[str, str]]]:
     return sorted(groups, key=lambda pairs: tuple(pairs))
+
+
+def _multiple_base_sites(
+    rows: Sequence[HaplotypeRow], *, warnings: list[str] | None
+) -> tuple[dict[RowKey, str], dict[HaplotypeKey, dict[str, OpenSite]]]:
+    """Read alternative defining bases like open positions, without rewriting either table (RM716).
+
+    Join both spellings of a site before grouping, so a row carrying both keys can come last.
+    Only the affected sites need aliases in the phase computation. An indel anchored at the
+    same coordinate is a different event, and an ambiguity letter never supplies a base.
+    """
+    aliases: dict[RowKey, RowKey] = {}
+    candidates: list[tuple[HaplotypeRow, tuple[RowKey, ...]]] = []
+    for row in rows:
+        if not _one_base_event(row) or key_allele("allele", row.allele) not in NUCLEOTIDES:
+            continue
+        keys = site_keys(row)
+        if len(keys) == 2:
+            rsid, coordinate = keys
+            aliases[coordinate] = min(rsid, aliases.get(coordinate, rsid), key=str)
+        candidates.append((row, keys))
+
+    grouped: dict[tuple[KeyText, RowKey], dict[KeyCompared | None, set[KeyAllele]]] = {}
+    spelling: dict[HaplotypeKey, str] = {}
+    for row, keys in candidates:
+        place = aliases.get(keys[-1], keys[0])
+        gene, name = _haplotype_key(row)
+        label = f"{row.gene} {row.haplotype_name}" if row.gene else row.haplotype_name
+        spelling.setdefault((gene, name), label)
+        bases = grouped.setdefault((name, place), {}).setdefault(gene, set())
+        bases.add(key_allele("allele", row.allele))
+
+    places: dict[RowKey, str] = {}
+    opened: dict[HaplotypeKey, dict[str, OpenSite]] = {}
+    examples: list[str] = []
+    for (name, place), by_gene in grouped.items():
+        # A gene-less row applies to each gene, but cannot join two different stated genes.
+        unstated = by_gene.get(None, set())
+        for gene, own in by_gene.items():
+            allowed = frozenset(own | unstated)
+            if len(allowed) < 2 or (gene is not None and allowed == unstated):
+                continue
+            position = ":".join(map(str, place))
+            places[place] = position
+            opened.setdefault((gene, name), {})[position] = OpenSite((place,), allowed)
+            examples.append(f"{spelling[gene, name]} at {position} ({ALLOWED_SEP.join(sorted(allowed))})")
+    for coordinate, rsid in aliases.items():
+        if rsid in places:
+            places[coordinate] = places[rsid]
+    if examples and warnings is not None:
+        warning = CodedWarning(
+            "haplotype_multiple_bases",
+            "haplotypes.csv: multiple bases at one position for the same haplotype. "
+            f"Found {len(examples)} haplotype position(s), {_examples(sorted(examples))}. "
+            "The ambiguity check allows all these bases. Please "
+            "move them to haplotype_open_positions.csv once your consumers read that table.",
+        )
+        if warning not in warnings:
+            warnings.append(warning)
+    return places, opened
 
 
 def _diplotype_ambiguities(
@@ -535,6 +619,7 @@ def _diplotype_ambiguities(
     *,
     open_sites: Mapping[HaplotypeKey, Sequence[OpenSite]] | None = None,
     open_limit: int = OPEN_PAIR_LIMIT,
+    warnings: list[str] | None = None,
 ) -> dict[str, _GeneAmbiguities] | None:
     """Per gene key, the diplotype pairs an unphased genotype cannot tell apart (RM266).
 
@@ -543,7 +628,9 @@ def _diplotype_ambiguities(
     `None` without diplotypes. A gene appears when it has a group or an open haplotype. `open_sites` is
     RM669's `open_positions` (both callers build it with `_open_sites_after_fill`); an open site is placed
     on a haplotype row's site when the two share any `site_keys` key, the rule `OpenSite.names` states.
+    Report repeated bases through `warnings` even without a diplotype table.
     """
+    places, implicit = _multiple_base_sites(haplotypes, warnings=warnings)
     if not diplotypes:
         return None
     if not haplotypes:
@@ -557,31 +644,38 @@ def _diplotype_ambiguities(
     seen_variants: set[str] = set()
     site_ref: dict[str, str] = {}
     # Every site key a haplotype row answers to, onto the site the phase check keys it under.
-    by_site_key: dict[RowKey, str] = {}
+    by_site_key = places.copy()
     for row in haplotypes:
         # Position-level, and *without* `alts`: a haplotype names one allele at a locus, so the key
         # must be the place. Passing `alts` would mint a per-allele VRS id and put each haplotype's
         # own allele in a different bucket, which is the mixing-up `derive_variant_key` warns about.
         variant = derive_variant_key(row.rsid, row.chrom, row.start, row.ref)
-        if variant is None:
-            continue
+        keys = site_keys(row)
+        if _one_base_event(row):
+            variant = next((places[k] for k in keys if k in places), variant)
         if variant not in seen_variants:
             seen_variants.add(variant)
             variants.append(variant)
         if row.ref is not None:
             site_ref.setdefault(variant, row.ref.upper())
-        for site_key in site_keys(row):
+        for site_key in keys:
             by_site_key.setdefault(site_key, variant)
-        allele = _IMPLIED_REFERENCE if row.ref is not None and row.allele == row.ref else row.allele
-        gene = None if row.gene is None else gene_key(row.gene)
-        by_haplotype.setdefault((gene, row.haplotype_name), {})[variant] = allele
+        hap_key = _haplotype_key(row)
+        fixed = by_haplotype.setdefault(hap_key, {})
+        # Keep the definition even if its only site is open. None of the alternatives is fixed.
+        if _one_base_event(row) and variant in implicit.get(hap_key, {}):
+            continue
+        fixed[variant] = _IMPLIED_REFERENCE if row.ref is not None and row.allele == row.ref else row.allele
 
     # RM669's open positions, on the haplotype rows' own sites: an open site sharing any site key with a
     # haplotype row is that row's site. One no haplotype row names is a site of its own, where every
     # other haplotype carries the reference, and its keys are registered so a later open row sharing
     # any of them lands on the same site.
     by_open: dict[HaplotypeKey, dict[str, frozenset[str]]] = {}
-    for haplotype, sites in (open_sites or {}).items():
+    combined = {key: list(sites.values()) for key, sites in implicit.items()}
+    for hap_key, explicit in (open_sites or {}).items():
+        combined.setdefault(hap_key, []).extend(explicit)
+    for haplotype, sites in combined.items():
         for site in sites:
             if not site.keys:
                 continue
@@ -628,7 +722,7 @@ def _diplotype_ambiguities(
         spelled.setdefault(gene, diplotype.gene)
         for name in pair:
             if (gene, name) not in definitions:
-                definitions[(gene, name)] = _defined_for(by_haplotype, gene, name)
+                definitions[(gene, name)] = _defined_for(by_haplotype, gene, key_text(name))
                 opened[(gene, name)] = bool(open_for(gene, name))
         resolved = {
             name: definition for name in pair if (definition := definitions[(gene, name)]) is not None
@@ -655,9 +749,9 @@ def _diplotype_ambiguities(
         pairs = sorted({(row.haplotype_a, row.haplotype_b) for row in rows})
         if len(pairs) < 2:
             continue
-        # Two *different* pairs that state the same thing are harmless — a consumer reporting either
-        # is right. Only a disagreement is a finding.
-        if not _rows_disagree(rows):
+        # Two *different* pairs that state the same thing in all the same contexts are harmless —
+        # a consumer reporting either is right. A missing context rules out that assurance.
+        if not _rows_disagree(rows, shared_contexts_only=False):
             continue
 
         # **Phase does not always resolve it, and saying so was overclaiming.** Caught by compiling a
@@ -681,7 +775,10 @@ def _diplotype_ambiguities(
             by_definition.setdefault(key, []).append(pair)
 
         for identical in by_definition.values():
-            if len(identical) > 1:
+            # A third pair may disagree only by phase. The identical subset must disagree on its own.
+            if len(identical) > 1 and _rows_disagree(
+                [row for pair in identical for row in pair_rows[gene][pair]], shared_contexts_only=False
+            ):
                 if entry(gene).identical_rank is None:
                     entry(gene).identical_rank = sum(g.identical_rank is not None for g in found.values())
                 entry(gene).identical.append(identical)
@@ -903,7 +1000,9 @@ def _cross_validate_phase_ambiguity(
     base is known, whether authored or filled from `resolution.csv` (RM596). A site whose `ref` stays
     null can still hide a collision. RM593 names those sites.
     """
-    return _phase_ambiguity_warnings(_diplotype_ambiguities(haplotypes, diplotypes, open_sites=open_sites))
+    warnings: list[str] = []
+    found = _diplotype_ambiguities(haplotypes, diplotypes, open_sites=open_sites, warnings=warnings)
+    return [*warnings, *_phase_ambiguity_warnings(found)]
 
 
 @dataclass
@@ -1273,6 +1372,40 @@ def _check_population_without_ancestry(studies: list[StudyRow], *, species: int 
             f"({_examples(missing)}). Fill ancestry with the 1000 Genomes superpopulation codes the "
             "paper states. Several codes are allowed, and population keeps the text a code cannot say. "
             "A cohort no superpopulation covers stays uncoded by design and needs no edit.",
+        )
+    ]
+
+
+def _check_breed_on_human_module(
+    studies: list[StudyRow], *, species: int | None, genome_build: str
+) -> list[str]:
+    """Study rows stating a `breed` on a module that is human, stated or read off the build (RM687).
+
+    Human only when the module says so: a stated `species`, else the taxon of a known `genome_build`. An
+    unstated species on an unknown build withholds, and an animal study with no breed draws nothing,
+    since absent means unstated. A warning in both modes and never a refusal: the author fixes one of
+    two cells, and which one is theirs to say. Counted in authored order so the message is stable.
+    """
+    if species is not None:
+        taxon: int | None = species
+    else:
+        assembly = ASSEMBLIES.get(genome_build)
+        taxon = assembly.taxon if assembly is not None else None
+    if taxon != 9606:
+        return []
+    stated = [
+        f"{row.variant_key or 'module'} (PMID {cited_as(row.pmid, row.doi)})" for row in studies if row.breed
+    ]
+    if not stated:
+        return []
+    basis = f"species {species}" if species is not None else f"genome_build {genome_build!r}"
+    return [
+        CodedWarning(
+            "breed_on_human_module",
+            f"{len(stated)} of {len(studies)} studies.csv rows state a breed on a human module ({basis}; "
+            f"{_examples(stated)}). breed is for a non-human study. If the module is about another "
+            "species, state its species and genome_build; if it is human, clear breed and keep any "
+            "cohort text in population.",
         )
     ]
 

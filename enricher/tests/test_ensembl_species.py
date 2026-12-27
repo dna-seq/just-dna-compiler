@@ -60,6 +60,13 @@ def _fgf5(*mappings: dict[str, object]) -> dict[str, object]:
 
 
 _FGF5 = _fgf5()
+_FGF5_POS = int(str(_FGF5_MAPPING["start"]))
+_FGF5_CHROM = _FGF5_MAPPING["seq_region_name"]
+_FGF5_REGION = f"{_FGF5_CHROM}:{_FGF5_POS}..{_FGF5_POS}:1"
+_FGF5_BASE = {
+    "id": f"primary_assembly:{_FGF5_MAPPING['assembly_name']}:{_FGF5_CHROM}:{_FGF5_POS}:{_FGF5_POS}:1",
+    "seq": str(_FGF5_MAPPING["allele_string"]).split("/")[0],
+}
 
 #: A mouse insertion, REST's one-sided spelling at an interbase start (`start = end + 1`).
 _INSERTION: dict[str, object] = {
@@ -127,7 +134,10 @@ def _ensembl(
         if path == "/info/data":
             return httpx.Response(200, json={"releases": [116]})
         if path.startswith(f"/sequence/region/{species}/"):
+            assert request.url.params["coord_system_version"] == _SERVED[species]["assembly_name"]
             region = path.rsplit("/", 1)[1]
+            if bases is None and species == _DOG and region == _FGF5_REGION:
+                return httpx.Response(200, json=_FGF5_BASE)
             return httpx.Response(200, json=(bases or {})[region])
         if variation_status is not None and path.startswith("/variation/"):
             return httpx.Response(variation_status, json={"error": "upstream is unwell"})
@@ -206,6 +216,104 @@ def test_a_dog_rsid_is_placed_on_the_served_assembly(tmp_path: Path, monkeypatch
     assert {(r.source, r.layer, r.dataset) for r in licence} == {("ensembl", "resolution", "ensembl_116")}
 
 
+def test_a_batch_checks_the_substitution_once_for_all_alts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str] = []
+    alleles = f"{_FGF5_MAPPING['allele_string']}/A"
+    record = _fgf5({**_FGF5_MAPPING, "allele_string": alleles})
+    _install(monkeypatch, _ensembl({"rs851828354": record}, asked=asked))
+    spec = _spec(tmp_path, rows="rs851828354,T/T;rs999999999999,A/A")
+    enrich(spec)
+    assert [p for p in asked if p.startswith("/sequence/")] == [f"/sequence/region/{_DOG}/{_FGF5_REGION}"]
+    ref, *alts = alleles.split("/")
+    [row] = [r for r in _resolution(spec) if r.rsid == _FGF5["name"]]
+    assert row.ref == ref and row.alts == ",".join(sorted(alts))
+
+
+@pytest.mark.parametrize(
+    "alleles,base",
+    [
+        ("A/T", _FGF5_BASE),
+        (_FGF5_MAPPING["allele_string"], {**_FGF5_BASE, "seq": "N"}),
+        (
+            _FGF5_MAPPING["allele_string"],
+            {**_FGF5_BASE, "id": _FGF5_BASE["id"].replace("ROS_Cfam_1.0", "CanFam3.1")},
+        ),
+    ],
+    ids=["mismatch", "unreadable", "foreign-build"],
+)
+def test_a_substitution_needs_a_matching_reference_base(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    alleles: str,
+    base: dict[str, str],
+) -> None:
+    record = _fgf5({**_FGF5_MAPPING, "allele_string": alleles})
+    _install(monkeypatch, _ensembl({"rs851828354": record}, bases={_FGF5_REGION: base}))
+    spec = _spec(tmp_path)
+    result = enrich(spec)
+    assert _resolution(spec) == result.rows == []
+    assert result.unresolved == [_FGF5["name"]]
+    assert not result.allele_mismatches and not result.unanchored_rsids and not result.non_nucleotide_rsids
+    if base == _FGF5_BASE:
+        assert "reference base disagrees with the assembly" in caplog.text
+    else:
+        assert "reference base could not be read" in caplog.text
+
+
+def test_a_padded_substitution_reads_the_trimmed_position(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str] = []
+    padded = {**_FGF5_MAPPING, "start": _FGF5_POS - 1, "allele_string": "CG/CT"}
+    _install(monkeypatch, _ensembl({"rs851828354": _fgf5(padded)}, asked=asked))
+    spec = _spec(tmp_path)
+    enrich(spec)
+    assert [p for p in asked if p.startswith("/sequence/")] == [f"/sequence/region/{_DOG}/{_FGF5_REGION}"]
+    [row] = _resolution(spec)
+    assert row.start == _FGF5_POS and f"{row.ref}/{row.alts}" == _FGF5_MAPPING["allele_string"]
+
+
+def test_rederive_keeps_the_recorded_substitution_on_a_sequence_outage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}))
+    spec = _spec(tmp_path)
+    enrich(spec)
+    recorded = _resolution(spec)
+    changed = _ensembl({"rs851828354": _fgf5({**_FGF5_MAPPING, "allele_string": "G/T/A"})})
+
+    def down(request: httpx.Request) -> httpx.Response:
+        if request.url.path.startswith("/sequence/"):
+            return httpx.Response(503)
+        return changed(request)
+
+    _install(monkeypatch, down)
+    result = enrich(spec, rederive=True)
+    assert result.rows == _resolution(spec) == recorded
+    assert not result.unresolved
+
+
+def test_a_bad_ref_costs_only_its_placement(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    record = _fgf5({**_FGF5_MAPPING, "allele_string": "A/T"}, _FGF5_MAPPING)
+    _install(monkeypatch, _ensembl({"rs851828354": record}))
+    spec = _spec(tmp_path)
+    enrich(spec)
+    assert {f"{r.ref}/{r.alts}" for r in _resolution(spec)} == {_FGF5_MAPPING["allele_string"]}
+
+
+def test_a_rejected_substitution_beside_a_non_nucleotide_mapping_is_not_an_absence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record = _fgf5(*({**_FGF5_MAPPING, "allele_string": a} for a in ("A/T", "G/dbSNP_novariation")))
+    _install(monkeypatch, _ensembl({"rs851828354": record}))
+    spec = _spec(tmp_path)
+    result = enrich(spec)
+    assert _resolution(spec) == [] and not result.non_nucleotide_rsids
+
+
 def test_a_second_run_merges_and_asks_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     asked: list[str] = []
     _install(monkeypatch, _ensembl({"rs851828354": _FGF5}, asked=asked))
@@ -216,6 +324,161 @@ def test_a_second_run_merges_and_asks_nothing(tmp_path: Path, monkeypatch: pytes
     again = enrich(spec)
     assert asked == [] and _files(spec) == first
     assert again.species_link is None and not again.unresolved
+
+
+_RECORDED_HEADER = "variant_key,rsid,chrom,start,genome_build,locus_index,source,status\n"
+_HUMAN_POSITION = "rs851828354,rs851828354,5,1000000,GRCh38,0,manual,resolved\n"
+
+
+@pytest.mark.parametrize("rederive", [False, True])
+def test_species_write_prunes_a_deleted_placement_but_keeps_the_hand_row_on_disk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, rederive: bool
+) -> None:
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}))
+    spec = _spec(tmp_path)
+    enrich(spec)
+    [placed] = _resolution(spec)
+    # A second, manual row for the same deleted variant must survive independently of the first.
+    path = spec / "resolution.csv"
+    path.write_text(
+        _RECORDED_HEADER
+        + "".join(
+            f"{placed.variant_key},{placed.rsid},{placed.chrom},{placed.start},{placed.genome_build},"
+            f"{index},{source},{placed.status}\n"
+            for index, source in enumerate((placed.source, "manual"))
+        )
+    )
+    _, hand = _resolution(spec)
+    _spec(tmp_path, rows="rs999999999999,A/A")
+    before = _files(spec)
+    caplog.clear()
+    preview = enrich(spec, write=False, rederive=rederive)
+    assert _files(spec) == before
+    assert "Left out of resolution.csv:" not in caplog.text and "Kept in resolution.csv:" not in caplog.text
+    result = enrich(spec, rederive=rederive)
+    assert [r.variant_key for r in result.rows] == result.unresolved == ["rs999999999999"]
+    assert preview.rows == result.rows
+    assert result.sources == [species_placement.SPECIES_LINK]
+    assert _resolution(spec) == [hand, *result.rows]
+    for prefix in ("Left out of resolution.csv:", "Kept in resolution.csv:"):
+        assert any(line.startswith(prefix) and placed.variant_key in line for line in caplog.messages)
+    after = path.read_bytes()
+    caplog.clear()
+    enrich(spec, rederive=True)
+    assert path.read_bytes() == after
+    assert "Left out of resolution.csv:" not in caplog.text and "Kept in resolution.csv:" in caplog.text
+
+
+def test_species_write_removes_the_old_key_even_for_a_hand_placement(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}))
+    spec = _spec(tmp_path)
+    enrich(spec)
+    [placed] = _resolution(spec)
+    old = f"{placed.chrom}:{placed.start}:{placed.ref}"
+    (spec / "resolution.csv").write_text(
+        _RECORDED_HEADER
+        + f"{old},{placed.rsid},{placed.chrom},{placed.start},{placed.genome_build},0,manual,resolved\n"
+    )
+    result = enrich(spec)
+    assert _resolution(spec) == result.rows == [placed]
+    assert f"now keyed {placed.variant_key}" in caplog.text and old in caplog.text
+
+
+def test_species_targeted_rederive_keeps_only_the_still_authored_unanswered_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}))
+    spec = _spec(tmp_path, rows="rs851828354,T/T;rs999999999999,A/A")
+    enrich(spec)
+    placed, _ = _resolution(spec)
+    _spec(tmp_path)
+    _install(monkeypatch, _ensembl({}, variation_status=503))
+    result = enrich(spec, rederive_subjects=[placed.variant_key])
+    assert result.unreachable_rsids == [placed.rsid] and not result.unresolved
+    assert _resolution(spec) == result.rows == [placed]
+
+
+@pytest.mark.parametrize(
+    "recorded",
+    [_HUMAN_POSITION, "rs851828354,rs851828354,,,GRCh38,0,ensembl-rest,not_found\n"],
+    ids=["position", "absence"],
+)
+def test_a_foreign_build_does_not_cover_a_dog_rsid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: str
+) -> None:
+    asked: list[str] = []
+    _install(monkeypatch, _ensembl({"rs851828354": _FGF5}, asked=asked))
+    spec = _spec(tmp_path)
+    (spec / "resolution.csv").write_text(_RECORDED_HEADER + recorded)
+    result = enrich(spec)
+    assert f"/variation/{_DOG}/rs851828354" in asked
+    assert result.fully_resolved
+    [row] = _resolution(spec)
+    assert (row.genome_build, row.chrom, row.start) == (
+        _FGF5_MAPPING["assembly_name"],
+        _FGF5_MAPPING["seq_region_name"],
+        _FGF5_MAPPING["start"],
+    )
+    first = _files(spec)
+    asked.clear()
+    assert enrich(spec).fully_resolved
+    assert not asked and _files(spec) == first
+
+
+@pytest.mark.parametrize("rederive", [False, True])
+def test_a_foreign_position_is_kept_but_unresolved_offline(tmp_path: Path, rederive: bool) -> None:
+    spec = _spec(tmp_path)
+    (spec / "resolution.csv").write_text(_RECORDED_HEADER + _HUMAN_POSITION)
+    before = _files(spec)
+    result = enrich(spec, offline=True, rederive=rederive)
+    assert result.unresolved == ["rs851828354"] and not result.fully_resolved
+    assert result.unconsulted_rsids == result.unresolved
+    assert result.rows == _resolution(spec)
+    assert _files(spec) == before
+
+
+def test_an_unanswered_lookup_carries_a_foreign_position_without_using_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install(monkeypatch, _ensembl({}, variation_status=503))
+    spec = _spec(tmp_path)
+    (spec / "resolution.csv").write_text(_RECORDED_HEADER + _HUMAN_POSITION)
+    recorded = _resolution(spec)
+    result = enrich(spec)
+    assert result.unreachable_rsids == ["rs851828354"] == result.unresolved
+    assert result.rows == recorded == _resolution(spec)
+
+
+def test_a_dog_absence_covers_the_key_but_a_foreign_position_cannot_place_it(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    (spec / "resolution.csv").write_text(
+        _RECORDED_HEADER
+        + _HUMAN_POSITION
+        + "rs851828354,rs851828354,,,ROS_Cfam_1.0,1,ensembl-rest,not_found\n"
+    )
+    result = enrich(spec, offline=True)
+    assert result.species_link is None and result.declined is not None
+    assert result.unresolved == ["rs851828354"]
+
+
+@pytest.mark.parametrize("selection", [None, []], ids=["species", "decline"])
+def test_strict_refuses_a_foreign_position(tmp_path: Path, selection: list[str] | None) -> None:
+    spec = _spec(tmp_path)
+    (spec / "resolution.csv").write_text(_RECORDED_HEADER + _HUMAN_POSITION)
+    before = _files(spec)
+    with pytest.raises(EnrichmentError, match="unresolved for this species"):
+        enrich(spec, offline=True, rederive_subjects=selection, mode="strict")
+    assert _files(spec) == before
+
+
+def test_a_foreign_position_outside_the_selection_stays_unresolved(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, rows="rs851828354,T/T;rs999999999999,A/A")
+    (spec / "resolution.csv").write_text(_RECORDED_HEADER + _HUMAN_POSITION)
+    result = enrich(spec, offline=True, rederive_subjects=[])
+    assert result.species_link is None and not result.unconsulted_rsids
+    assert set(result.unresolved) == {"rs851828354", "rs999999999999"}
 
 
 def test_an_older_build_is_declined_by_name_and_nothing_is_asked(

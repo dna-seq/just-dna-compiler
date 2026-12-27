@@ -8,7 +8,7 @@ import polars as pl
 import pytest
 from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
 from just_dna_format.keys import cell_key
-from just_dna_format.meta import MetaRow, evaluate_rule, evaluate_rules, split_members
+from just_dna_format.meta import MetaRow, evaluate_rule, evaluate_rules, in_trans, split_members
 from just_dna_format.vrs import par_partner
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
@@ -149,6 +149,36 @@ def test_unreachable(tmp_path: Path) -> None:
     assert {m["member"] for m in matches} == {0, 1}
     assert {m["key"][0] for m in matches} == {key}
     assert pl.read_parquet(out / "weights.parquet").filter(pl.col("rsid") == key).height > 1
+
+
+@pytest.mark.parametrize("phase", ["", "trans"])
+def test_hart_one_site_can_hit_both_copies(tmp_path: Path, phase: str) -> None:
+    spec = shutil.copytree(_EXAMPLES / "hart_2013", tmp_path / "spec")
+    rows = list(csv.DictReader((spec / "meta.csv").read_text().splitlines()))
+    site = "rs12913832"
+    members = " & ".join(f"variants[variant_key={site}, genotype={gt}]" for gt in ("A/G", "G/G"))
+    rows.append({"members": members, "phase": phase, "min_count": "2", "conclusion": "Both copies"})
+    _write(spec, rows)
+    checked = validate_spec(spec)
+    out = tmp_path / "best_effort"
+    built = compile_module(spec, out)
+    assert checked.valid and built.success and built.manifest, (checked.errors, built.errors)
+    rule = pl.read_parquet(out / "meta_rules.parquet").row(-1, named=True)
+    assert {m["member"] for m in rule["matches"]} == {0, 1}
+    assert {m["key"][0] for m in rule["matches"]} == {site}
+    code = "meta_count_unreachable"
+    if phase == "trans":
+        (target,) = set(rule["counted_alleles"])
+        assert in_trans([(target, [("G", None), ("G", None)])]) is True
+        assert in_trans([(target, [("A", None), ("G", None)])]) is False
+        for result in (checked, built, built.manifest.compilation):
+            assert code not in result.warnings_summary
+        assert validate_spec(spec, strict=True).valid
+        _round_trip(spec)
+    else:
+        for result in (checked, built, built.manifest.compilation):
+            assert result.warnings_summary[code] == 1
+        _refused(spec, "min_count=2 exceeds the 1 distinct matched variant", strict=True)
 
 
 @pytest.mark.parametrize(

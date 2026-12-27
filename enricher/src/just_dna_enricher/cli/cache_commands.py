@@ -45,8 +45,13 @@ from just_dna_enricher.download import (
 )
 from just_dna_enricher.lane_io import LaneInspectionError, parquet_directory, readable_file
 from just_dna_enricher.licensing import LicenseRefusal, check_declared_use
-from just_dna_enricher.locations import CACHE_BASE_VAR, CACHES_DIRNAME, RELEASE_FILENAME, repro_out
-from just_dna_enricher.upload import DEFAULT_DBSNP_HISTORY_REPO_ID
+from just_dna_enricher.locations import CACHE_BASE_VAR, CACHES_DIRNAME, RELEASE_FILENAME, env_value, repro_out
+from just_dna_enricher.upload import (
+    DEFAULT_DBSNP_HISTORY_REPO_ID,
+    PublishRefused,
+    publish_reference_snapshot,
+    rehearse_reference_snapshot,
+)
 
 #: Why `cache rebuild --rehearse-download` is refused without `--dry-run` and `--publish` (RM412). Pinned
 #: by a test, because a refusal's reason is what the operator acts on (`@warning-text-is-api`). The
@@ -218,11 +223,21 @@ def _pairs(values: list[str], flag: str, *, must_exist: bool = False) -> dict[st
         if resolved is None:
             raise typer.BadParameter(f"{flag} names no known cache: {name!r}. Known: {_lane_names()}")
         name = resolved
-        if must_exist and not Path(value).expanduser().is_file():
-            raise typer.BadParameter(
-                f"{flag} {name}={value} is not a readable file. This is an input you supply, so "
-                f"nothing will fetch it — check the path before the run starts."
-            )
+        if must_exist:
+            path = Path(value).expanduser()
+            # A lane whose builder reads a release folder takes the folder, and still the one file its
+            # builder accepts in its place (RM705); every other lane takes one file.
+            if LANES_BY_NAME[name].source_is_folder:
+                if not (path.is_dir() or path.is_file()):
+                    raise typer.BadParameter(
+                        f"{flag} {name}={value} is not a readable folder or file. This is an input you "
+                        f"supply, so nothing will fetch it — check the path before the run starts."
+                    )
+            elif not path.is_file():
+                raise typer.BadParameter(
+                    f"{flag} {name}={value} is not a readable file. This is an input you supply, so "
+                    f"nothing will fetch it — check the path before the run starts."
+                )
         if flag == "--pin" and name not in _PINNABLE:
             # Refused before the run, not as one lane's failure after the others downloaded (RM416).
             raise typer.BadParameter(_unpinnable(name))
@@ -944,10 +959,14 @@ def _build_plan(request: RebuildRequest) -> str:
 
 def _rehearse_upload(lane: CacheLane, built: Path, *, built_by: str) -> None:
     """Rehearse the upload of the snapshot at `built` to the lane's repo: the plan and the orphan check, nothing sent."""
-    from just_dna_enricher.upload import PublishRefused, rehearse_reference_snapshot
-
     try:
-        plan = rehearse_reference_snapshot(built, lane.publish_repo, payload=lane.payload_filename)
+        plan = rehearse_reference_snapshot(
+            built,
+            lane.publish_repo,
+            payload=lane.payload_filename,
+            report=typer.echo,
+            dataset_card=lane.dataset_card,
+        )
     except (PublishRefused, PermissionError, ImportError) as exc:
         typer.secho(f"      WOULD BE REFUSED: {exc}", fg=typer.colors.RED, err=True)
         return
@@ -967,7 +986,8 @@ def _published_release(repo_id: str) -> str:
     remote = f"datasets/{repo_id}/{RELEASE_FILENAME}"
     with tempfile.TemporaryDirectory() as scratch:
         try:
-            huggingface_hub.HfFileSystem(token=None).get(remote, str(Path(scratch) / RELEASE_FILENAME))
+            token = env_value("HF_TOKEN") or huggingface_hub.get_token()
+            huggingface_hub.HfFileSystem(token=token).get(remote, str(Path(scratch) / RELEASE_FILENAME))
         except FileNotFoundError:
             return "nothing published"
         except Exception as exc:  # a reporting boundary: any other failure is could-not-ask
@@ -982,8 +1002,6 @@ def _publish_rebuilt(lane: CacheLane, outcome: RebuildOutcome) -> None:
     the registry's `unpublished` is the answer to why one is skipped. Refusing the whole run because
     PharmVar cannot be published would make the flag unusable on the set it was written for.
     """
-    from just_dna_enricher.upload import PublishRefused, publish_reference_snapshot
-
     if lane.publish_repo is None:
         typer.secho(f"    not published — {lane.unpublished}", fg=typer.colors.YELLOW, err=True)
         return
@@ -996,7 +1014,13 @@ def _publish_rebuilt(lane: CacheLane, outcome: RebuildOutcome) -> None:
         )
         return
     try:
-        plan = publish_reference_snapshot(snapshot_dir, lane.publish_repo, payload=lane.payload_filename)
+        plan = publish_reference_snapshot(
+            snapshot_dir,
+            lane.publish_repo,
+            payload=lane.payload_filename,
+            report=typer.echo,
+            dataset_card=lane.dataset_card,
+        )
     except (PublishRefused, PermissionError, ImportError) as exc:
         typer.secho(f"    PUBLISH FAILED: {exc}", fg=typer.colors.RED, err=True)
         return

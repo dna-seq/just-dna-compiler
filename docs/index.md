@@ -52,8 +52,9 @@ offline.
 
 </div>
 
-Coming from 0.13? [Integrating 0.14](INTEGRATION_0_14.md) lists what changed, surface by surface, and
-the order to upgrade in. Still on 0.12? Read [Integrating 0.13](history/INTEGRATION_0_13.md) first, on 0.11
+Coming from 0.14? [Integrating 0.15](INTEGRATION_0_15.md) lists what changed, surface by surface, and
+the order to upgrade in. Still on 0.13? Read [Integrating 0.14](history/INTEGRATION_0_14.md) first, on 0.12
+[Integrating 0.13](history/INTEGRATION_0_13.md) before that, on 0.11
 [Integrating 0.12](history/INTEGRATION_0_12.md) before that, on 0.10
 [Integrating 0.11](history/INTEGRATION_0_11.md) before that, on 0.9
 [Integrating 0.10](history/INTEGRATION_0_10.md) before that, on 0.8
@@ -77,7 +78,7 @@ uv run just-dna-compiler compile reference_examples/apoe_epsilon /tmp/apoe
 uv run just-dna-compiler verify /tmp/apoe --no-require-marketplace
 ```
 
-That reads a five-file spec — a YAML header plus `haplotypes.csv`, `diplotypes.csv`, `licensing.csv`
-and an injected `resolution.csv` — and writes three parquet files (one per table, `sources.parquet` for
-the licence table) and a `manifest.json` carrying the digests. The
+That reads a YAML header plus `haplotypes.csv`, `diplotypes.csv` and `licensing.csv`, the injected
+`resolution.csv` and the enricher's `verification.json`, and writes three parquet files (one per table,
+`sources.parquet` for the licence table) and a `manifest.json` carrying the digests. The
 [walkthrough](GETTING_STARTED.md) explains each line.

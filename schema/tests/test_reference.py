@@ -319,6 +319,8 @@ def test_required_any_of_agrees_with_each_models_own_validator() -> None:
         # The meta-table's groups are its statement columns rather than identity ones (0.8): a row
         # must state at least one finding or fact.
         "MetaRow": {"members": "variants[variant_key=rs1]"},
+        # An extent row must state something beyond its key (0.15, RM688).
+        "SvExtentRow": {"allele": "<DEL:926>"},
     }
     identity_values = {
         "covariate": "constant",
@@ -334,6 +336,12 @@ def test_required_any_of_agrees_with_each_models_own_validator() -> None:
         "age_of_action": "LATE",
         "age_of_action_confidence": "DIRECT",
         "flags": "tag",
+        # sv_extents.csv's statement half of each group (0.15, RM688); the ranges hold start 100 and <DEL:926>.
+        "contained_counts": True,
+        "start_min": 50,
+        "start_max": 150,
+        "length_min": 900,
+        "length_max": 1000,
     }
     checked = 0
     for name, model in _ALL_MODELS.items():

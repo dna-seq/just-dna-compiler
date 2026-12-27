@@ -419,6 +419,9 @@ class EnrichmentResult:
     unplaced_mirrored: CodedWarning | None = None
     """The compiler's finding for unplaced mirrored genotypes on the proposed resolution table, if any."""
 
+    subjects: int | None = None
+    """Distinct variant keys considered, including those already placed. None means the count was not supplied."""
+
     @property
     def fully_resolved(self) -> bool:
         return not self.unresolved

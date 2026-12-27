@@ -80,6 +80,28 @@ def test_both_models_refuse_malformed_statements(
             type(model).model_validate({**model.model_dump(), **fields})
 
 
+@pytest.mark.parametrize("model_kind", ["spec", "manifest"])
+@pytest.mark.parametrize("species,error_type", [("9615", "int_type"), (0, "greater_than")])
+def test_invalid_species_is_not_reported_as_missing(
+    compiled_example: ModuleManifest, model_kind: str, species: object, error_type: str
+) -> None:
+    spec = load_spec(_EXAMPLES / "fgf5_dog_long_hair" / "module_spec.yaml")
+    model = spec if model_kind == "spec" else compiled_example
+    fields = {**model.model_dump(), "species": species, "species_name": "Canis familiaris"}
+    with pytest.raises(ValidationError) as caught:
+        type(model).model_validate(fields, strict=True)
+    assert {(e["loc"], e["type"]) for e in caught.value.errors()} == {(("species",), error_type)}
+
+
+def test_label_still_requires_an_id_when_species_is_omitted(compiled_example: ModuleManifest) -> None:
+    spec = load_spec(_EXAMPLES / "fgf5_dog_long_hair" / "module_spec.yaml")
+    for model in (spec, compiled_example):
+        fields = model.model_dump(exclude={"species"})
+        with pytest.raises(ValidationError, match="species_name requires species") as caught:
+            type(model).model_validate({**fields, "species_name": spec.species_name})
+        assert {e["loc"] for e in caught.value.errors()} == {("species_name",)}
+
+
 @pytest.mark.parametrize("name", ["Canis lupus familiaris", "Canis familiaris", "Canis latrans"])
 def test_matching_or_unknown_label_round_trips(tmp_path: Path, name: str) -> None:
     spec = _spec(tmp_path / "spec", genome_build="CanFam3.1", species=9615, species_name=name)
@@ -324,6 +346,9 @@ def test_only_species_uses_the_release_of_a_prerelease(compiled_example: ModuleM
 @pytest.mark.parametrize(
     "stamp",
     [
+        "just-dna-compiler unknown",
+        "just-dna-compiler 0.14.0.post1",
+        "just-dna-compiler 0.14.0+g1234",
         "just-dna-pipelines 2.1",
         "just-dna-compiler",
         "just-dna-compiler 0.6.6 (marketplace-server)",
@@ -331,12 +356,23 @@ def test_only_species_uses_the_release_of_a_prerelease(compiled_example: ModuleM
         "0.14.0rc1junk",
     ],
 )
-def test_unreadable_stamp_quotes_whole_input(compiled_example: ModuleManifest, stamp: str) -> None:
-    module = compiled_example.model_copy(deep=True, update={"species": None})
-    module.compilation.compiler_version = stamp
+@pytest.mark.parametrize("build", ["GRCh38", "CanFam3.1", "unlisted"])
+def test_unorderable_stamp_leaves_species_to_the_build(
+    compiled_example: ModuleManifest, stamp: str, build: str
+) -> None:
     with pytest.raises(ValueError, match="a compiler version stamp must end in MAJOR.MINOR.PATCH") as caught:
-        manifest.module_species(module)
+        release_version(stamp)
     assert repr(stamp) in str(caught.value)
+
+    module = compiled_example.model_copy(deep=True, update={"species": None, "genome_build": build})
+    module.compilation.compiler_version = stamp
+    expected = (
+        manifest.SpeciesResult(species=spelling.ASSEMBLIES[build].taxon, source="genome_build")
+        if build in spelling.ASSEMBLIES
+        else manifest.SpeciesResult(species=None, source="unknown")
+    )
+    assert manifest.module_species(module) == expected
+    assert manifest.species_from_fields(species=None, genome_build=build, compiler_version=stamp) == expected
 
 
 def test_hfe_published_signature(tmp_path: Path) -> None:

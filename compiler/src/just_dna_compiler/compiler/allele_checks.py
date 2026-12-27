@@ -28,7 +28,14 @@ from just_dna_format.vocab import ALLELE_PATTERN
 from just_dna_compiler.compiler.table_checks import _examples
 from just_dna_compiler.compiler.tables import _split_genotype, _Tables
 from just_dna_compiler.ladder import LadderFinding, route
-from just_dna_compiler.resolution import hosting_verdict, names_locus, row_release, site_verdicts, usable_loci
+from just_dna_compiler.resolution import (
+    _off_primary,
+    hosting_verdict,
+    names_locus,
+    row_release,
+    site_verdicts,
+    usable_loci,
+)
 
 
 def _membership_evidence(row: ResolutionRow) -> bool:
@@ -37,7 +44,12 @@ def _membership_evidence(row: ResolutionRow) -> bool:
     Reverse replaces the link name but retains the authority. Without one, this site-only
     key could still be carrying the module's own alleles. An ALT-keyed variant or an rsID
     has a different key and keeps its existing membership check.
+
+    A stale GRCh38 alt, patch or decoy placement is no evidence either (RM707): the fill skips
+    it, so an allele only it carries would let a genotype pass that no placed locus hosts.
     """
+    if _off_primary(row):
+        return False
     if row.source != "authored" and not (row.source == "reversed" and row.authority is None):
         return True
     return row.rsid is not None or key_variant(row.variant_key) != key_variant(

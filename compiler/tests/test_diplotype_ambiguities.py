@@ -118,6 +118,110 @@ def test_no_disagreement_lists_nothing_and_the_field_is_empty_not_absent() -> No
     assert _diplotype_ambiguities_field(_diplotype_ambiguities([], diplotypes)) == {}
 
 
+def test_pair_names_do_not_make_a_phase_or_identical_disagreement() -> None:
+    haplotypes, diplotypes = _cyp2d6()
+    rows = [
+        row.model_copy(
+            update={
+                "phenotype": "IM",
+                "conclusion": f"{row.gene} {row.haplotype_a}/{row.haplotype_b}: IM",
+            }
+        )
+        for row in diplotypes
+    ]
+    found = _diplotype_ambiguities(haplotypes, rows)
+    assert _diplotype_ambiguities_field(found) == {}
+    assert _phase_ambiguity_warnings(found) == []
+
+
+@pytest.mark.parametrize(("kind", "index"), [("identical", 1), ("phase", 2)])
+def test_disjoint_drugs_withhold_even_with_the_same_claim(kind: str, index: int) -> None:
+    haplotypes, diplotypes = _cyp2d6()
+    rows = [
+        row.model_copy(update={"drug": drug, "conclusion": "IM"})
+        for row, drug in ((diplotypes[0], "codeine"), (diplotypes[index], "tamoxifen"))
+    ]
+    found = _diplotype_ambiguities(haplotypes, rows)
+    field = _diplotype_ambiguities_field(found)
+    assert field is not None
+    (group,) = field["cyp2d6"].groups
+    assert group.kind == kind
+    assert set(group.pairs) == {(row.haplotype_a, row.haplotype_b) for row in rows}
+    assert _warned_groups(_phase_ambiguity_warnings(found)) == _data_groups(field, {"cyp2d6": "CYP2D6"})
+
+
+def test_one_pair_with_two_drugs_is_unambiguous() -> None:
+    haplotypes, diplotypes = _cyp2d6()
+    rows = [
+        diplotypes[0].model_copy(update={"drug": drug, "conclusion": claim})
+        for drug, claim in (("codeine", "IM"), ("tamoxifen", "PM"))
+    ]
+    found = _diplotype_ambiguities(haplotypes, rows)
+    assert _diplotype_ambiguities_field(found) == {}
+    assert _phase_ambiguity_warnings(found) == []
+
+
+@pytest.mark.parametrize(
+    ("axis", "value"),
+    [("phenotype", "NM"), ("direction", "risk"), ("clin_sig", "drug_response"), ("phenotype", None)],
+)
+def test_only_the_phase_group_disagrees_when_its_identical_subset_agrees(
+    axis: str, value: str | None
+) -> None:
+    haplotypes, diplotypes = _cyp2d6()
+    rows = [row.model_copy(update={"phenotype": "IM", "conclusion": "IM"}) for row in diplotypes]
+    rows[-1] = rows[-1].model_copy(update={axis: value})
+    found = _diplotype_ambiguities(haplotypes, rows)
+    field = _diplotype_ambiguities_field(found)
+    assert field is not None
+    (group,) = field["cyp2d6"].groups
+    assert group.kind == "phase"
+    assert set(group.pairs) == {(row.haplotype_a, row.haplotype_b) for row in rows}
+    assert _warned_groups(_phase_ambiguity_warnings(found)) == _data_groups(field, {"cyp2d6": "CYP2D6"})
+
+
+@pytest.mark.parametrize("axis", ["response", "recommendation_strength"])
+def test_drug_advice_alone_can_split_phase_and_identical_pairs(axis: str) -> None:
+    """RM717: even with no phenotype and the same fallback conclusion, advice can disagree."""
+    haplotypes, diplotypes = _cyp2d6()
+    common = {
+        "drug": "codeine",
+        "conclusion": "IM",
+        "response": "reduced response",
+        "recommendation_strength": "moderate",
+    }
+    rows = [row.model_copy(update=common) for row in diplotypes]
+    changed = {"response": "no response", "recommendation_strength": "strong"}
+    other = rows[0].model_copy(update={axis: changed[axis]})
+    separate = [row.model_copy(update={axis: changed[axis], "clinical_context": "pediatric"}) for row in rows]
+    assert _cross_validate_phase_ambiguity(haplotypes, [*rows, *separate]) == []
+    warnings = _cross_validate_phase_ambiguity(haplotypes, [*rows, separate[0]])
+    assert {_kind(w) for w in warnings} == {"phase", "identical"}
+
+    found = _diplotype_ambiguities(haplotypes, [other, *rows[1:]])
+    field = _diplotype_ambiguities_field(found)
+    assert field is not None
+    pairs = [(r.haplotype_a, r.haplotype_b) for r in rows]
+    assert {g.kind: set(g.pairs) for g in field["cyp2d6"].groups} == {
+        "identical": set(pairs[:2]),
+        "phase": set(pairs),
+    }
+    assert _warned_groups(_phase_ambiguity_warnings(found)) == _data_groups(field, {"cyp2d6": "CYP2D6"})
+
+
+def test_conclusion_fallback_is_local_to_a_shared_context() -> None:
+    haplotypes, diplotypes = _cyp2d6()
+    rows = [row.model_copy(update={"phenotype": "IM", "conclusion": "IM"}) for row in diplotypes]
+    # A recommendation without a phenotype is a separate claim, even beside a phenotype row.
+    drug = [row.model_copy(update={"drug": "codeine", "conclusion": "avoid"}) for row in diplotypes]
+    warnings = _cross_validate_phase_ambiguity(haplotypes, [*rows, drug[0]])
+    assert {_kind(w) for w in warnings} == {"phase", "identical"}
+    assert _cross_validate_phase_ambiguity(haplotypes, [*rows, *drug]) == []
+    drug[0] = drug[0].model_copy(update={"conclusion": "monitor"})
+    warnings = _cross_validate_phase_ambiguity(haplotypes, [*rows, *drug])
+    assert {_kind(w) for w in warnings} == {"phase", "identical"}
+
+
 def test_warning_order_is_first_occurrence_per_kind() -> None:
     """Genes ordered as before RM266: the identical warnings by their first identical group, the phase
     warnings by their first phase group, never by the gene's first group of either kind."""
@@ -381,6 +485,10 @@ def test_open_pairs_disagree_per_context_never_across_their_own_rows() -> None:
     assert agreeing is not None and agreeing["g"].open == [] and agreeing["g"].open_complete is True
     differing = _diplotype_ambiguities(rows, pairs("NM"), open_sites=open_positions(opens))
     assert differing is not None and differing["g"].open == [[("*1", "*3"), ("*1", "*1")]]
+    first, _, _, last = pairs("NM")
+    disjoint = _diplotype_ambiguities(rows, [first, last], open_sites=open_positions(opens))
+    assert disjoint is not None and disjoint["g"].open == [] and disjoint["g"].open_complete is True
+    assert _phase_ambiguity_warnings(disjoint) == []
 
 
 def test_buckets_and_sites_read_one_allele_space() -> None:
@@ -495,3 +603,40 @@ def test_validate_and_compile_publish_the_same_phase_warnings(tmp_path: Path) ->
     phase = [w for w in checked.warnings if _kind(w) is not None]
     assert phase and phase == [w for w in built.manifest.compilation.warnings if w in phase]
     assert len([w for w in built.manifest.compilation.warnings if w in phase]) == len(phase)
+
+
+def test_repeated_bases_follow_the_same_site_and_reference_rules_as_open_rows() -> None:
+    """One gene-less definition, three bases, only one site. A known reference outside them rules it out."""
+    rows = [
+        HaplotypeRow(haplotype_name="*2", chrom=chrom, start=94842866, allele=base)
+        for chrom, base in [("10", "G"), ("chr10", "C"), ("10", "t")]
+    ]
+    other = _row("*3", "rs4244285", "G", "G")
+    pairs = [
+        DiplotypeRow(gene="G", haplotype_a=name, haplotype_b=name, conclusion=name) for name in ("*2", "*3")
+    ]
+    unknown = _diplotype_ambiguities([other, *rows], pairs)
+    assert unknown is not None and unknown["g"].open == [[("*2", "*2"), ("*3", "*3")]]
+    rows[0] = rows[0].model_copy(update={"ref": "A", "rsid": "rs3758581"})
+    known = _diplotype_ambiguities([other, *rows], pairs)
+    assert known is not None and known["g"].open == [] and known["g"].open_complete is True
+    (warning,) = _cross_validate_phase_ambiguity([other, *rows], pairs)
+    assert "*2 at rs3758581 (C,G,T)" in warning
+
+
+def test_only_distinct_bases_of_one_haplotype_open_a_site() -> None:
+    row = _row("*2", "rs3758581", "G", "A")
+    for change in ({"gene": "H", "allele": "A"}, {"allele": "g"}, {"allele": "GA"}, {"allele": "R"}):
+        assert not _cross_validate_phase_ambiguity([row, row.model_copy(update=change)], [])
+    rows = [row, row.model_copy(update={"allele": "a", "gene": "g"})]
+    (warning,) = _cross_validate_phase_ambiguity(rows, [])
+    assert "*2 at rs3758581 (A,G)" in warning
+
+
+def test_multiple_base_warning_counts_sites_and_bounds_sorted_examples() -> None:
+    sites = ("rs3758581", "rs12769205", "rs58973490", "rs4244285")
+    rows = [_row("*2", site, base) for site in sites for base in ("A", "G")]
+    (warning,) = _cross_validate_phase_ambiguity(rows, [])
+    assert f"{len(sites)} haplotype position(s)" in warning
+    assert "(+1 more)" in warning
+    assert _cross_validate_phase_ambiguity(rows[::-1], []) == [warning]

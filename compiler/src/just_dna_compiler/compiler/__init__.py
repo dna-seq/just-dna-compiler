@@ -377,6 +377,8 @@ from just_dna_compiler.compiler.tables import MODEL_ORGANISMS_PARQUET as MODEL_O
 from just_dna_compiler.compiler.tables import OVERRIDES_CSV as OVERRIDES_CSV
 from just_dna_compiler.compiler.tables import OVERRIDES_PARQUET as OVERRIDES_PARQUET
 from just_dna_compiler.compiler.tables import SNP_CORE_PARQUETS as SNP_CORE_PARQUETS
+from just_dna_compiler.compiler.tables import SV_EXTENTS_CSV as SV_EXTENTS_CSV
+from just_dna_compiler.compiler.tables import SV_EXTENTS_PARQUET as SV_EXTENTS_PARQUET
 from just_dna_compiler.compiler.tables import TABLE_KINDS as TABLE_KINDS
 from just_dna_compiler.compiler.tables import NonKindTable as NonKindTable
 from just_dna_compiler.compiler.tables import _build_table as _build_table

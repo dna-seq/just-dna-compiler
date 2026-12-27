@@ -44,11 +44,17 @@ from just_dna_enricher.gwas_catalog import (
     read_associations,
     read_gene_contexts,
 )
+from just_dna_enricher.key_compare import EXACT, KEY_COMPARES, lane_compare
 from just_dna_enricher.licensing import SourceTerms, sources_path
 from just_dna_enricher.net import PacingGate
-from just_dna_enricher.upload import plan_reference_snapshot
+from just_dna_enricher.upload import (
+    SnapshotNotPublishable,
+    plan_reference_snapshot,
+    publish_reference_snapshot,
+)
 from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.integrity import gwas_effect_signature, sha256_file
+from just_dna_format.keys import key_curie, key_rsid
 from just_dna_format.snapshot import SNAPSHOT_LICENSE_FILENAME, read_release
 from typer.testing import CliRunner
 
@@ -196,6 +202,15 @@ def _api_client(calls: list[str] | None = None) -> GwasCatalogClient:
 # ── the build ───────────────────────────────────────────────────────────────────────────────────
 
 
+def test_slice_documents_its_release_inputs_and_terms() -> None:
+    readme = (_ASSET / "README.md").read_text(encoding="utf-8")
+    terms_url = gwas.GWAS_CATALOG_TERMS.license_url
+    assert PIN in readme and terms_url and terms_url in readme
+    for path in _ASSET.iterdir():
+        if path.suffix in {".json", ".tsv"}:
+            assert f"`{path.name}`" in readme
+
+
 def test_the_build_keeps_every_association_and_reads_float32_as_published(tmp_path: Path) -> None:
     out = _build(tmp_path)
     source = tmp_path.joinpath(*PIN.split("-"))
@@ -272,6 +287,88 @@ def test_the_contexts_are_reduced_to_ensembls_reading(tmp_path: Path) -> None:
     assert [(c.rs_id, c.is_intergenic, c.is_closest_gene) for c in flank] == [("rs7772063", True, True)]
     # NCBI says rs7772063 lies near ZBTB12; the lane carries Ensembl's reading only.
     assert read_gene_contexts(lane, ["ZBTB12"]) == []
+
+
+def test_gene_contexts_fold_the_stored_symbol_and_keep_its_spelling(tmp_path: Path) -> None:
+    lane = open_gwas_catalog(_build(tmp_path))
+    assert lane is not None
+    frame = pl.read_parquet(lane.contexts)
+    symbol = frame["gene"][0]
+    padded = f"\t{symbol}\u00a0"
+    frame.with_columns(pl.col("gene").replace(symbol, padded)).write_parquet(lane.contexts)
+    expected = {(padded, row["rs_id"]) for row in frame.to_dicts() if row["gene"] == symbol}
+    assert {(c.gene, c.rs_id) for c in read_gene_contexts(lane, [symbol.lower()])} == expected
+
+
+@pytest.mark.parametrize("links", [False, True])
+def test_contexts_and_links_read_bare_rsids_once(tmp_path: Path, links: bool) -> None:
+    lane = open_gwas_catalog(_build(tmp_path))
+    assert lane is not None
+    rsid = next(r["rs_id"] for r in _asset("genomic-contexts.json") if r["gene"]["gene_name"] == "HFE")
+    read = gwas_catalog.read_association_links if links else gwas_catalog.read_rsid_contexts
+    expected = read(lane, [rsid])
+    assert expected
+    assert read(lane, [rsid[2:]]) == read(lane, [rsid.upper(), rsid[2:]]) == expected
+
+
+def test_trait_compare_reads_each_id_and_preserves_accession_case(tmp_path: Path) -> None:
+    lane = open_gwas_catalog(_build(tmp_path))
+    assert lane is not None
+    compare = lane_compare("gwas_catalog", "associations", "efo_traits")
+    rows = pl.read_parquet(lane.associations).to_dicts()
+    traits = next(row["efo_traits"] for row in rows if len(row["efo_traits"]) > 1)
+    assert compare.members(traits) == tuple(key_curie(t["efo_id"]) for t in traits)
+    assert not compare.cell_exact
+    raw = traits[-1]["efo_id"].lower().replace("_", ":")
+    expected = {
+        (r["association_id"], r["linked_rsid"])
+        for r in rows
+        if any(key_curie(t["efo_id"]) == key_curie(raw) for t in r["efo_traits"])
+    }
+    assert {
+        (r["association_id"], r["linked_rsid"]) for r in gwas_catalog.read_trait_association_links(lane, raw)
+    } == expected
+    # An alphabetic suffix belongs to the accession. Only the prefix folds.
+    cells = [traits, [{"efo_id": raw + "a"}], [{"efo_id": raw + "A"}], [], None]
+    with duckdb.connect() as con:
+        for negated, indices in [(False, [2]), (True, [1, 3, 4])]:
+            sql = (
+                "SELECT i FROM unnest(?::STRUCT(efo_id VARCHAR)[][]) WITH ORDINALITY t(cell, i) "
+                f"WHERE {compare.predicate('cell', negated=negated)} ORDER BY i"
+            )
+            assert [
+                i for (i,) in con.execute(sql, [cells, compare.parameter([raw + "a"])]).fetchall()
+            ] == indices
+
+
+@pytest.mark.parametrize(
+    ("table", "column"),
+    [
+        ("genomic-contexts", "gene"),
+        ("genomic-contexts", "rs_id"),
+        ("associations", "linked_rsid"),
+        ("associations", "efo_traits"),
+    ],
+)
+def test_gwas_query_uses_its_own_declaration(
+    tmp_path: Path, table: str, column: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lane = open_gwas_catalog(_build(tmp_path))
+    assert lane is not None
+    rsid = next(r["rs_id"] for r in _asset("genomic-contexts.json") if r["gene"]["gene_name"] == "HFE")
+    trait = next(r["efo_traits"][0]["efo_id"] for r in _asset("parquet_associations.json") if r["efo_traits"])
+    compare = lane_compare("gwas_catalog", table, column)
+    assert not compare.exact
+    monkeypatch.setitem(KEY_COMPARES["gwas_catalog"][table], column, EXACT)
+    if column == "gene":
+        assert not read_gene_contexts(lane, ["hfe"])
+    elif column == "rs_id":
+        assert not gwas_catalog.read_rsid_contexts(lane, [rsid.upper()])
+    elif column == "linked_rsid":
+        assert not gwas_catalog.read_association_links(lane, [rsid.upper()])
+        assert not read_associations(lane, [rsid.upper()])
+    else:
+        assert not gwas_catalog.read_trait_association_links(lane, trait)
 
 
 def test_a_failed_build_leaves_the_previous_snapshot_whole(tmp_path: Path) -> None:
@@ -604,6 +701,25 @@ def test_an_association_linking_one_rsid_twice_is_one_record(
     assert [row.association_id for row in rows].count(str(_FLOAT32)) == 1
 
 
+def test_associations_agree_with_the_original_join(tmp_path: Path) -> None:
+    lane = open_gwas_catalog(_build(tmp_path))
+    assert lane is not None
+    columns = gwas_catalog.ASSOCIATIONS_SCHEMA
+    old = (
+        f"SELECT DISTINCT ON (asked, a.association_id) p.rsid AS asked, {', '.join(f'a.{c}' for c in columns)} "
+        "FROM read_parquet(?) a JOIN (SELECT unnest(?::VARCHAR[]) AS rsid) p ON a.linked_rsid = p.rsid "
+        "ORDER BY asked, a.association_id"
+    )
+    with duckdb.connect() as con:
+        for rsids in (["1800562"], [" RS10066908 ", "rs10066908", "1800562", *_RSIDS[1:]], list(_RSIDS)):
+            probe = sorted({key_rsid(rsid) for rsid in rsids})
+            rows = con.execute(old, [str(lane.associations), probe]).fetchall()
+            expected: dict[str, list[dict[str, object]]] = {}
+            for asked, *values in rows:
+                expected.setdefault(asked, []).append(dict(zip(columns, values, strict=True)))
+            assert read_associations(lane, rsids) == expected
+
+
 def test_the_lane_reader_hashes_its_probe(tmp_path: Path) -> None:
     lane = open_gwas_catalog(_build(tmp_path))
     assert lane is not None
@@ -613,10 +729,32 @@ def test_the_lane_reader_hashes_its_probe(tmp_path: Path) -> None:
         "rs4702795": [_HAPLOTYPE],
     }
     with duckdb.connect() as con:
-        plan = con.execute(
-            "EXPLAIN " + gwas_catalog._ASSOCIATIONS_QUERY, [str(lane.associations), ["rs1"]]
-        ).fetchall()
+        column = gwas_catalog.LINKED_RSID_COLUMN
+        compare = lane_compare(gwas_catalog.GWAS_CATALOG_LANE, lane.associations.stem, column)
+        query = gwas_catalog._ASSOCIATIONS_QUERY.format(predicate=compare.predicate(column))
+        plan = con.execute("EXPLAIN " + query, [str(lane.associations), compare.parameter(_RSIDS)]).fetchall()
     assert "HASH_JOIN" in re.sub(r"\s+", "_", str(plan).upper())
+
+
+def test_publish_refuses_a_missing_pinned_licence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    out = _build(tmp_path)
+    lane = LANES_BY_NAME["gwas_catalog"]
+    notice = out / SNAPSHOT_LICENSE_FILENAME
+    release = read_release(out)
+    assert release and release.license_sha256 == sha256_file(notice)
+    notice.unlink()
+    with pytest.raises(SnapshotNotPublishable) as refused:
+        plan_reference_snapshot(out, lane.publish_repo)
+    assert "license_sha256 pins" in str(refused.value)
+    assert SNAPSHOT_LICENSE_FILENAME in str(refused.value)
+    monkeypatch.setattr("huggingface_hub.HfApi", _Api)
+    with pytest.raises(SnapshotNotPublishable) as publish:
+        publish_reference_snapshot(out, lane.publish_repo)
+    assert str(publish.value) == str(refused.value)
+    run = CliRunner().invoke(
+        app, ["cache", "rebuild", "--only", lane.name, "--out", str(tmp_path), "--publish", "--dry-run"]
+    )
+    assert run.exit_code == 0 and f"WOULD BE REFUSED: {refused.value}" in run.output, run.output
 
 
 def test_the_lane_is_built_pulled_published_and_reported(
@@ -703,6 +841,26 @@ def test_the_fixture_schema_is_the_live_releases(tmp_path: Path) -> None:
     )
     assert _remote_schema(f"{folder}/associations.parquet", tmp_path) == ASSOCIATIONS_SCHEMA
     assert _remote_schema(f"{folder}/genomic-contexts.parquet", tmp_path) == CONTEXTS_SCHEMA
+
+
+@pytest.mark.network
+def test_a_merged_rsid_query_matches_the_literal_link_rule() -> None:
+    """RM705: challenge the offline rule with the dbSNP merge recorded under @ncbi-merge-oracle."""
+    old, current = "rs77121243", "rs334"
+    client = GwasCatalogClient(timeout=120)
+    try:
+        control = [row for page in client.association_pages(current) for row in page]
+        queried = [row for page in client.association_pages(old) for row in page]
+    finally:
+        client.close()
+    # A miss proves nothing unless there are rows a current-id lookup would add.
+    current_only = {
+        row["association_id"] for row in control if _links_rsid(row, current) and not _links_rsid(row, old)
+    }
+    assert current_only, "No current-only associations to distinguish the two lookup rules"
+    returned = {row["association_id"] for row in queried}
+    assert not returned.intersection(current_only), "REST follows the merge to rs334"
+    assert returned == {row["association_id"] for row in queried if _links_rsid(row, old)}
 
 
 @pytest.mark.network

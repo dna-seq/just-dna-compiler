@@ -13,6 +13,7 @@ from pathlib import Path
 import httpx
 import pytest
 from just_dna_enricher.licensing import (
+    CPIC_DEFINITION_TERMS,
     CPIC_TERMS,
     PHARMVAR_TERMS,
     LicenseRefusal,
@@ -94,21 +95,35 @@ def test_pgx_runs_the_cpic_leg_on_the_recorded_declaration(tmp_path: Path, no_am
     assert "no use was declared" in pharmvar
 
 
-def test_pgx_still_refuses_a_commercial_flag_over_a_recorded_non_commercial_row(
-    tmp_path: Path, no_ambient_caches
-) -> None:
+def test_pgx_accepts_a_commercial_flag_for_cpic_function(tmp_path: Path, no_ambient_caches) -> None:
     spec = _spec(tmp_path, _cpic_row("non_commercial"))
-    with pytest.raises(LicenseRefusal):
+    result = enrich_pgx(spec, offline=True, declared_use="commercial", use_pharmvar=False)
+    assert result.skipped_offline and not result.skipped
+
+
+@pytest.mark.parametrize("restricted", ["cpic_definitions", "legacy_cpic"])
+def test_pgx_refuses_a_commercial_flag_over_a_recorded_no_sale_row(
+    tmp_path: Path, no_ambient_caches, restricted: str
+) -> None:
+    """A module whose licence table records no-sale annotation terms cannot be checked under a commercial
+    declaration: the flag contradicts what the module already carries (RM721 kept this refusal, which the
+    CC0 `cpic` row no longer raises by itself). Both a definitions row and a pre-0.15 restricted `cpic`
+    row must refuse."""
+    if restricted == "cpic_definitions":
+        row = CPIC_DEFINITION_TERMS.row("annotation", declared_use="non_commercial")
+    else:
+        row = CPIC_TERMS.row("annotation", declared_use="non_commercial").model_copy(
+            update={"license": "CC-BY-SA-4.0", "share_alike": True, "commercial_use": False}
+        )
+    spec = _spec(tmp_path, row)
+    with pytest.raises(LicenseRefusal, match="no-sale"):
         enrich_pgx(spec, offline=True, declared_use="commercial", use_pharmvar=False)
 
 
-def test_pgx_with_an_unstated_row_says_no_use_was_declared_as_before(
-    tmp_path: Path, no_ambient_caches
-) -> None:
+def test_pgx_needs_no_declaration_for_cpic_function(tmp_path: Path, no_ambient_caches) -> None:
     spec = _spec(tmp_path, _cpic_row("unstated"))
     result = enrich_pgx(spec, offline=True, use_pharmvar=False)
-    [reason] = result.skipped
-    assert "cpic" in reason and "no use was declared" in reason
+    assert result.skipped_offline and not result.skipped
     assert result.recorded_use == {}
 
 

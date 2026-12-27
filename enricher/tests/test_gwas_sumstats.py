@@ -14,6 +14,7 @@ import json
 import logging
 import shutil
 import struct
+import threading
 import time
 import zlib
 from collections.abc import Iterator
@@ -23,11 +24,14 @@ from pathlib import Path
 import httpx
 import pytest
 from just_dna_compiler.compiler import compile_module, load_csv_rows
+from just_dna_enricher import gwas_sumstats
 from just_dna_enricher.cli import app
 from just_dna_enricher.gwas_sumstats import (
     SummaryStatsClient,
     SummaryStatsError,
     SummaryStatsMismatch,
+    SummaryStatsResult,
+    SummaryStatsUnavailable,
     TabixIndex,
     _build_row,
     _gunzip_lines,
@@ -36,8 +40,9 @@ from just_dna_enricher.gwas_sumstats import (
     enrich_gwas_summary_stats,
     study_terms,
 )
-from just_dna_enricher.net import PacingGate
+from just_dna_enricher.net import PacingGate, could_not_ask_reason
 from just_dna_enricher.pass_species import SpeciesMismatch
+from just_dna_enricher.verification import DETAIL_LIMIT, examples
 from just_dna_format.gwas import GwasSummaryStatRow
 from just_dna_format.sources import SourceRow
 from typer.testing import CliRunner
@@ -320,6 +325,7 @@ def test_a_bad_range_is_could_not_read_and_strict_writes_nothing(
     with caplog.at_level(logging.WARNING):
         result = enrich_gwas_summary_stats(spec, [_SSF], client=_client(host))
     assert result.rows == [] and set(result.unread) == {_SSF}
+    assert result.unread_reasons == {_SSF: "mismatch"}
     assert ("truncated" if fault == "truncate" else "to a request for") in result.unread[_SSF]
     assert "GWAS summary statistics could not read" in caplog.text
     assert not (spec / "gwas_summary_stats.csv").exists()
@@ -397,6 +403,7 @@ def test_a_streamed_file_over_the_limit_is_refused_before_its_body(tmp_path: Pat
         transport=httpx.MockTransport(serve),
     )
     result = enrich_gwas_summary_stats(_spec(tmp_path), [_SSF], client=client, max_stream_mb=1)
+    assert result.unread_reasons == {_SSF: "too_large"}
     assert "over --max-stream-mb" in result.unread[_SSF] and "nothing of it was read" in result.unread[_SSF]
     assert read == []
 
@@ -404,7 +411,7 @@ def test_a_streamed_file_over_the_limit_is_refused_before_its_body(tmp_path: Pat
 # ── matching outcomes ───────────────────────────────────────────────────────────────────────────
 
 
-def _set_alt(spec: Path, key: str, alt: str, position: str | None = None) -> None:
+def _set_alt(spec: Path, key: str, alt: str, position: str | None = None, *, ref: str | None = None) -> None:
     path = spec / "resolution.csv"
     with path.open() as stream:
         reader = csv.DictReader(stream)
@@ -412,6 +419,8 @@ def _set_alt(spec: Path, key: str, alt: str, position: str | None = None) -> Non
     for row in rows:
         if row["variant_key"] == key:
             row["alts"], row["vrs_id"] = alt, ""
+            if ref is not None:
+                row["ref"] = ref
             if position:
                 row["start"] = position
     with path.open("w", newline="") as stream:
@@ -430,6 +439,30 @@ def test_other_alleles_and_absence_are_reported_apart(tmp_path: Path) -> None:
     assert result.other_alleles == [f"{_SSF}:rs7412"]
     assert result.not_in_study == [f"{_SSF}:rs429358"]
     assert not (spec / "gwas_summary_stats.csv").exists()
+
+
+@pytest.mark.parametrize(("other", "effect"), [("C", "CG"), ("CG", "C")])
+def test_one_study_line_matches_only_its_own_indel(tmp_path: Path, other: str, effect: str) -> None:
+    # Put both events at the fixture's rs7412 position and give the study just one of them.
+    spec = _spec(tmp_path)
+    place = ("19", "44908822")
+    line = _expected("GCST90448601_cut.tsv", place)[place]
+    line.update(other_allele=other, effect_allele=effect, variant_id="_".join((*place, other, effect)))
+    text = f"{'\t'.join(line)}\n{'\t'.join(line.values())}\n".encode()
+    host = _Host({_SSF: _record(_SSF)}, {_SSF: {f"{_SSF}.h.tsv.gz": gzip.compress(text)}})
+    _set_alt(spec, "rs429358", effect, position=line["base_pair_location"], ref=other)
+    _set_alt(spec, "rs7412", other, ref=effect)
+
+    result = enrich_gwas_summary_stats(spec, [_SSF], client=_client(host))
+    assert result.found == [f"{_SSF}:rs429358"]
+    assert result.other_alleles == [f"{_SSF}:rs7412"]
+    assert {(r.variant_key, r.other_allele, r.effect_allele, r.beta) for r in _table(spec)} == {
+        ("rs429358", other, effect, float(line["beta"]))
+    }
+
+
+def test_equal_length_substitutions_still_match_in_either_order() -> None:
+    assert gwas_sumstats._spellings(1000, "AC", "GT") == {(1000, "AC", "GT"), (1000, "GT", "AC")}
 
 
 def test_a_resolution_row_no_table_names_is_not_asked_about(tmp_path: Path) -> None:
@@ -559,6 +592,7 @@ def test_an_unreadable_study_record_withholds_the_study_and_fetches_no_file(tmp_
     host = _Host({_SSF: 503}, {_SSF: _ssf_files()})
     result = enrich_gwas_summary_stats(spec, [_SSF], client=_client(host))
     assert set(result.unread) == {_SSF} and "503" in result.unread[_SSF]
+    assert result.unread_reasons == {_SSF: "unreachable"}
     assert all(url.startswith(_API) for url in host.asked)
     assert not (spec / "gwas_summary_stats.csv").exists()
 
@@ -569,6 +603,7 @@ def test_a_retired_study_endpoint_stops_asking_and_keeps_what_was_read(tmp_path:
     result = enrich_gwas_summary_stats(spec, [_SSF, "GCST000002", "GCST000003"], client=_client(host))
     assert result.read == {_SSF: "indexed"} and len(_table(spec)) == 2
     assert "retired" in result.unread["GCST000002"] and "410" in result.unread["GCST000002"]
+    assert result.unread_reasons == {"GCST000002": "retired", "GCST000003": "retired"}
     assert result.unread["GCST000003"].startswith("not asked:")
     assert not any(url.endswith("GCST000003") for url in host.asked)
     with pytest.raises(SummaryStatsError, match="GCST000002"):
@@ -580,6 +615,7 @@ def test_a_retired_study_endpoint_stops_asking_and_keeps_what_was_read(tmp_path:
 def test_a_retired_file_is_that_study_unread(tmp_path: Path) -> None:
     host = _Host({_SSF: _record(_SSF)}, {_SSF: _ssf_files()}, gone=True)
     result = enrich_gwas_summary_stats(_spec(tmp_path), [_SSF], client=_client(host))
+    assert result.unread_reasons == {_SSF: "retired"}
     assert result.rows == [] and "410" in result.unread[_SSF]
 
 
@@ -711,6 +747,40 @@ def test_the_cli_names_what_it_wrote(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert f"studies read: {_SSF} (indexed)" in outcome.output and "gwas_summary_stats.csv" in outcome.output
 
 
+def test_cli_caps_read_studies_with_their_methods(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Serve the same indexed cut for several accessions, alongside the streamed legacy file.
+    studies = [f"GCST9{index:07}" for index in range(1, DETAIL_LIMIT + 2)]
+    host = _Host(
+        {**{s: _record(_SSF, accession_id=s) for s in studies}, _LEGACY: _record(_LEGACY)},
+        {_SSF: _ssf_files(), _LEGACY: _legacy_files()},
+    )
+    monkeypatch.setattr("just_dna_enricher.gwas_sumstats.SummaryStatsClient", lambda: _client(host))
+    args = [arg for study in reversed(host.records) for arg in ("--study", study)]
+    outcome = CliRunner().invoke(app, ["gwas-summary-stats", str(_spec(tmp_path)), *args])
+    assert outcome.exit_code == 0, outcome.output
+    shown = examples([f"{_LEGACY} (streamed)"] + [f"{s} (indexed)" for s in studies])
+    assert f"studies read: {shown} ({len(host.records)} total);" in outcome.stdout
+    assert "not read, so not asked" not in outcome.stderr
+
+
+def test_cli_caps_unread_studies_per_reason(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    missing = [f"GCST{index:06}" for index in range(1, DETAIL_LIMIT + 2)]
+    host = _Host({_SSF: _record(_LEGACY), **dict.fromkeys(missing, 404)}, {})
+    spec = _spec(tmp_path)
+    result = enrich_gwas_summary_stats(spec, host.records, client=_client(host), write=False)
+    monkeypatch.setattr("just_dna_enricher.gwas_sumstats.SummaryStatsClient", lambda: _client(host))
+    args = [arg for study in reversed(host.records) for arg in ("--study", study)]
+    outcome = CliRunner().invoke(app, ["gwas-summary-stats", str(spec), *args])
+    assert outcome.exit_code == 0, outcome.output
+    lines = [line.strip() for line in outcome.stderr.splitlines() if "not read, so not asked" in line]
+    assert "studies read: none (0 total)" in outcome.stdout
+    assert lines == [
+        f"not read, so not asked: {reason} ({len(group)} of {len(host.records)} unread): "
+        + examples([f"{s}: {result.unread[s]}" for s in group])
+        for reason, group in (("mismatch", [_SSF]), ("no_study", missing))
+    ]
+
+
 # ── live, one per layout ────────────────────────────────────────────────────────────────────────
 
 
@@ -745,3 +815,414 @@ def test_a_flipped_legacy_line_is_read_in_its_harmonised_orientation() -> None:
     assert (row.effect_allele, row.other_allele) == (named["hm_effect_allele"], named["hm_other_allele"])
     assert row.beta == float(named["hm_beta"]) == -float(named["beta"])
     assert row.effect_allele_frequency == float(named["hm_effect_allele_frequency"]) and not underflowed
+
+
+def test_unread_reasons_are_closed_and_default_empty() -> None:
+    assert SummaryStatsResult().unread_reasons == {}
+    with pytest.raises(ValueError, match="unread_reasons"):
+        SummaryStatsResult(unread_reasons={_SSF: "absent"})
+    assert SummaryStatsResult(unread_reasons={_SSF: "too-large"}).unread_reasons == {_SSF: "too_large"}
+
+
+@pytest.mark.parametrize("missing", ["folder", "file", "multiple"])
+def test_unpublished_and_ambiguous_are_distinct(tmp_path: Path, missing: str) -> None:
+    record = _record(_SSF, full_summary_stats=None) if missing == "folder" else _record(_SSF)
+    files = {**_legacy_files(), **_ssf_files()} if missing == "multiple" else {}
+    host = _Host({_SSF: record}, {_SSF: files})
+    result = enrich_gwas_summary_stats(_spec(tmp_path), [_SSF], client=_client(host))
+    assert result.unread_reasons == {_SSF: "mismatch" if missing == "multiple" else "not_published"}
+    assert set(result.unread) == set(result.unread_reasons) and not result.not_in_study
+
+
+@pytest.mark.parametrize(
+    "site,missing,unsatisfiable",
+    [
+        ("record", "no_study", "unreachable"),
+        ("listing", "not_published", "unreachable"),
+        ("index", "mismatch", "unreachable"),
+        ("head", "mismatch", "mismatch"),
+        ("block", "mismatch", "unreachable"),
+        ("stream", "mismatch", "unreachable"),
+        ("resume", "mismatch", "unreachable"),
+    ],
+)
+@pytest.mark.parametrize(
+    "status,reason",
+    [
+        (400, "refused"),
+        (403, "refused"),
+        (404, None),
+        (408, "unreachable"),
+        (410, "retired"),
+        (416, None),
+        (429, "unreachable"),
+        (503, "unreachable"),
+    ],
+)
+def test_unread_reason_by_request(
+    tmp_path: Path, site: str, missing: str, unsatisfiable: str, status: int, reason: str | None
+) -> None:
+    files = _ssf_files(indexed=site not in {"stream", "resume"})
+    break_after = len(files[f"{_SSF}.h.tsv.gz"]) // 3 if site == "resume" else None
+    host = _Host({_SSF: _record(_SSF)}, {_SSF: files}, break_after=break_after)
+    attempts = 0
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        path = request.url.path
+        wanted = request.headers.get("Range")
+        if path.endswith(f"/studies/{_SSF}"):
+            asked = "record"
+        elif path.endswith("/harmonised/"):
+            asked = "listing"
+        elif path.endswith(".tbi"):
+            asked = "index"
+        elif wanted is None:
+            asked = "stream"
+        elif wanted.endswith("-"):
+            asked = "resume"
+        else:
+            asked = "head" if wanted.startswith("bytes=0-") else "block"
+        if asked != site:
+            return host(request)
+        attempts += 1
+        return httpx.Response(status)
+
+    client = SummaryStatsClient(endpoint=_API, gate=PacingGate(0), transport=httpx.MockTransport(answer))
+    spec = _spec(tmp_path)
+    result = enrich_gwas_summary_stats(spec, [_SSF], client=client)
+    expected = {404: missing, 416: unsatisfiable}.get(status, reason)
+    assert result.unread_reasons == {_SSF: expected}
+    assert set(result.unread) == set(result.unread_reasons) and not result.not_in_study
+    if status in {408, 416}:
+        assert attempts == 1
+        with pytest.raises(SummaryStatsUnavailable) as refused:
+            enrich_gwas_summary_stats(spec, [_SSF], mode="strict", client=client)
+        assert type(refused.value) is SummaryStatsUnavailable
+    if site == "record" and status == 404:
+        assert "The accession may be mistyped or the study may have been withdrawn" in result.unread[_SSF]
+
+
+def test_unreadable_range_does_not_establish_an_empty_file(tmp_path: Path) -> None:
+    host = _Host({_SSF: _record(_SSF)}, {_SSF: _ssf_files()})
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if "Range" in request.headers:
+            request.headers["Range"] = "bytes=0-invalid"
+            return httpx.Response(416)
+        return host(request)
+
+    client = SummaryStatsClient(endpoint=_API, gate=PacingGate(0), transport=httpx.MockTransport(answer))
+    result = enrich_gwas_summary_stats(_spec(tmp_path), [_SSF], client=client)
+    assert result.unread_reasons == {_SSF: "unreachable"}
+
+
+@pytest.mark.parametrize("change", ["size", "etag"])
+def test_file_changed_between_ranges_is_unreachable(tmp_path: Path, change: str) -> None:
+    files = _ssf_files()
+    host = _Host({_SSF: _record(_SSF), _LEGACY: 503}, {_SSF: files})
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        response = host(request)
+        if response.status_code == 206 and not request.headers["Range"].startswith("bytes=0-"):
+            if change == "etag":
+                response.headers["ETag"] = '"two"'
+            else:
+                interval, total = response.headers["Content-Range"].split("/")
+                response.headers["Content-Range"] = f"{interval}/{int(total) + 1}"
+        return response
+
+    client = SummaryStatsClient(endpoint=_API, gate=PacingGate(0), transport=httpx.MockTransport(answer))
+    spec = _spec(tmp_path)
+    result = enrich_gwas_summary_stats(spec, [_SSF], client=client)
+    assert "changed while it was read" in result.unread[_SSF]
+    assert result.unread_reasons == {_SSF: "unreachable"}
+    with pytest.raises(SummaryStatsError) as refused:
+        enrich_gwas_summary_stats(spec, host.records, mode="strict", client=client)
+    assert type(refused.value) is SummaryStatsError
+
+
+def test_a_stream_ending_inside_a_gzip_member_is_a_mismatch(tmp_path: Path) -> None:
+    files = {name: body[:-1] for name, body in _legacy_files().items()}
+    host = _Host({_LEGACY: _record(_LEGACY)}, {_LEGACY: files})
+    result = enrich_gwas_summary_stats(_spec(tmp_path), [_LEGACY], client=_client(host))
+    assert "ends inside a gzip member" in result.unread[_LEGACY]
+    assert result.unread_reasons == {_LEGACY: "mismatch"}
+
+
+@pytest.mark.parametrize("second", [410, 503, 404, 403])
+def test_strict_raises_unavailable_only_for_could_not_ask(tmp_path: Path, second: int) -> None:
+    spec = _spec(tmp_path)
+    host = _Host({_SSF: 503, _LEGACY: second}, {})
+    with pytest.raises(SummaryStatsError) as refused:
+        enrich_gwas_summary_stats(spec, host.records, mode="strict", client=_client(host))
+    expected = SummaryStatsError if second == 404 else SummaryStatsUnavailable
+    assert type(refused.value) is expected
+    if expected is SummaryStatsUnavailable:
+        assert isinstance(refused.value.__cause__, SummaryStatsUnavailable)
+    assert not (spec / "gwas_summary_stats.csv").exists()
+
+
+@pytest.mark.parametrize("option", ["--run-seconds", "--study-seconds"])
+def test_cli_deadline_stops_retries(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, option: str) -> None:
+    now = [0.0]
+    monkeypatch.setattr(gwas_sumstats, "monotonic", lambda: now[0], raising=False)
+    host = _Host({_SSF: 503}, {})
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        assert request.extensions["timeout"]["read"] <= 1
+        now[0] += 1
+        return host(request)
+
+    client = SummaryStatsClient(endpoint=_API, gate=PacingGate(0), transport=httpx.MockTransport(slow))
+    monkeypatch.setattr(gwas_sumstats, "SummaryStatsClient", lambda: client)
+    result = CliRunner().invoke(
+        app, ["gwas-summary-stats", str(_spec(tmp_path)), "--study", _SSF, option, "1"]
+    )
+    assert result.exit_code == 0, result.output
+    assert "time limit" in result.output and host.asked == [f"{_API}/studies/{_SSF}"]
+
+
+@pytest.mark.parametrize("value", [0, -1, float("inf"), float("nan")])
+@pytest.mark.parametrize("option", ["study_seconds", "run_seconds"])
+def test_deadline_must_be_finite_and_positive(tmp_path: Path, option: str, value: float) -> None:
+    host = _Host({}, {})
+    with pytest.raises(SummaryStatsError, match="finite and positive"):
+        enrich_gwas_summary_stats(_spec(tmp_path), [_SSF], client=_client(host), **{option: value})
+    assert not host.asked
+
+
+@pytest.mark.parametrize("indexed", [False, True])
+@pytest.mark.parametrize("interrupt", ["study", "run", "stop"])
+def test_interrupted_body_drops_only_unfinished_work(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, interrupt: str, indexed: bool
+) -> None:
+    now = [0.0]
+    monkeypatch.setattr(gwas_sumstats, "monotonic", lambda: now[0], raising=False)
+    stop = threading.Event()
+    files = _ssf_files(indexed=indexed)
+    host = _Host({_SSF: _record(_SSF), _LEGACY: _record(_LEGACY)}, {_SSF: files, _LEGACY: _legacy_files()})
+    closed = []
+
+    class _Slow(httpx.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            yield body[:1]
+            if interrupt == "stop":
+                stop.set()
+            else:
+                now[0] += 2
+            yield body[1:]
+            pytest.fail("read past the interrupted chunk")
+
+        def close(self) -> None:
+            closed.append(True)
+
+    target = f"{_SSF}.h.tsv.gz" + (".tbi" if indexed else "")
+    body = files[target]
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(target):
+            return httpx.Response(200, stream=_Slow())
+        return host(request)
+
+    spec = _spec(tmp_path)
+    client = SummaryStatsClient(endpoint=_API, gate=PacingGate(0), transport=httpx.MockTransport(slow))
+    result = enrich_gwas_summary_stats(
+        spec,
+        [_SSF, _LEGACY],
+        client=client,
+        stop=stop,
+        run_seconds=2 if interrupt == "run" else 10,
+        study_seconds=2 if interrupt == "study" else 10,
+    )
+    expected = {_SSF} if interrupt == "study" else {_SSF, _LEGACY}
+    assert result.unread_reasons == dict.fromkeys(expected, "time_limit")
+    assert set(result.unread) == expected and closed == [True]
+    assert ("stopped" if interrupt == "stop" else "time limit") in result.unread[_SSF]
+    if _LEGACY in expected:
+        assert result.unread[_LEGACY].startswith("not asked:")
+    assert set(result.read) == set(host.records) - expected
+    assert (f"{_API}/studies/{_LEGACY}" in host.asked) == (interrupt == "study")
+    assert not result.found and not any(key.startswith(_SSF) for key in result.not_in_study)
+    assert not (spec / "gwas_summary_stats.csv").exists()
+
+
+def test_run_deadline_keeps_finished_study_and_licence_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = [0.0]
+    monkeypatch.setattr(gwas_sumstats, "monotonic", lambda: now[0], raising=False)
+    host = _Host({_SSF: _record(_SSF), _LEGACY: _record(_LEGACY)}, {_SSF: _ssf_files()})
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(_LEGACY):
+            now[0] += 1
+        return host(request)
+
+    spec = _spec(tmp_path)
+    client = SummaryStatsClient(endpoint=_API, gate=PacingGate(0), transport=httpx.MockTransport(slow))
+    result = enrich_gwas_summary_stats(spec, host.records, client=client, run_seconds=1)
+    assert result.unread_reasons == {_LEGACY: "time_limit"}
+    assert {row.study_accession for row in _table(spec)} == set(result.read) == {_SSF}
+    assert f"gwas_catalog:{_SSF}" in _sources(spec) and f"gwas_catalog:{_LEGACY}" not in _sources(spec)
+
+
+def test_stop_before_first_request_and_reuse_client(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    stop = threading.Event()
+    stop.set()
+    host = _Host({_SSF: _record(_SSF)}, {_SSF: _ssf_files()})
+    client = _client(host)
+    with pytest.raises(SummaryStatsError, match="stopped") as refused:
+        enrich_gwas_summary_stats(spec, [_SSF], client=client, stop=stop, mode="strict")
+    assert type(refused.value) is SummaryStatsError and not host.asked
+    assert enrich_gwas_summary_stats(spec, [_SSF], client=client).read == {_SSF: "indexed"}
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_stop_before_redirect_never_follows_it(tmp_path: Path, stream: bool) -> None:
+    stop = threading.Event()
+    host = _Host({_SSF: _record(_SSF)}, {_SSF: _ssf_files(indexed=False)})
+
+    def redirect(request: httpx.Request) -> httpx.Response:
+        assert not stop.is_set(), "the redirect started another request after stop"
+        if stream and not request.url.path.endswith(".h.tsv.gz"):
+            return host(request)
+        stop.set()
+        return httpx.Response(302, headers={"Location": "/moved"})
+
+    client = SummaryStatsClient(endpoint=_API, gate=PacingGate(0), transport=httpx.MockTransport(redirect))
+    result = enrich_gwas_summary_stats(_spec(tmp_path), [_SSF], client=client, stop=stop)
+    assert result.unread_reasons == {_SSF: "time_limit"}
+
+
+def test_a_retry_wait_is_interruptible(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gwas_sumstats, "monotonic", lambda: 0.0)
+
+    class _StopDuringWait(threading.Event):
+        def wait(self, timeout: float | None = None) -> bool:
+            assert timeout is not None and 0 < timeout <= 0.25
+            self.set()
+            return True
+
+    host = _Host({_SSF: 503}, {})
+    result = enrich_gwas_summary_stats(
+        _spec(tmp_path), [_SSF], client=_client(host), study_seconds=0.25, stop=_StopDuringWait()
+    )
+    assert result.unread_reasons == {_SSF: "time_limit"}
+    assert host.asked == [f"{_API}/studies/{_SSF}"]
+
+
+def test_injected_client_with_014_signatures_still_reads_and_stops(tmp_path: Path) -> None:
+    stop = threading.Event()
+
+    class _ExistingClient(SummaryStatsClient):
+        def study(self, accession: str) -> gwas_sumstats.StudyRecord:
+            return super().study(accession)
+
+        def harmonised_files(self, folder: str) -> list[str] | None:
+            return super().harmonised_files(folder)
+
+        def iter_bytes(self, url: str, limit: int) -> Iterator[bytes]:
+            for piece in super().iter_bytes(url, limit):
+                yield piece
+                stop.set()
+                yield piece
+                pytest.fail("continued reading after the caller stopped")
+
+    host = _Host({_SSF: _record(_SSF)}, {_SSF: _ssf_files(indexed=False)})
+    client = _ExistingClient(endpoint=_API, gate=PacingGate(0), transport=httpx.MockTransport(host))
+    result = enrich_gwas_summary_stats(_spec(tmp_path), [_SSF], client=client, stop=stop)
+    assert result.unread_reasons == {_SSF: "time_limit"} and not result.rows
+
+
+def test_a_refused_line_beside_an_outage_is_a_mixed_refusal(tmp_path: Path) -> None:
+    text = _cut("GCST90448601_cut.tsv").replace(b"\trs7412\t", b"\trs7412x\t")
+    host = _Host({_SSF: _record(_SSF), _LEGACY: 503}, {_SSF: {f"{_SSF}.h.tsv.gz": gzip.compress(text)}})
+    spec = _spec(tmp_path)
+    before = _sources(spec)
+    with pytest.raises(SummaryStatsError, match="rsid 1") as refused:
+        enrich_gwas_summary_stats(spec, host.records, mode="strict", client=_client(host))
+    assert type(refused.value) is SummaryStatsError
+    assert _sources(spec) == before and not (spec / "gwas_summary_stats.csv").exists()
+
+
+def test_unread_messages_have_a_total_and_examples_but_the_maps_are_whole(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    studies = [f"GCST{index:06}" for index in range(1, DETAIL_LIMIT + 2)]
+    host = _Host({studies[0]: 410}, {})
+    spec = _spec(tmp_path)
+    result = enrich_gwas_summary_stats(spec, studies, client=_client(host))
+    assert set(result.unread) == set(result.unread_reasons) == set(studies)
+    with pytest.raises(SummaryStatsUnavailable) as refused:
+        enrich_gwas_summary_stats(spec, studies, client=_client(host), mode="strict")
+    for text in (str(refused.value), caplog.text):
+        assert f"{len(studies)} study(ies)" in text and studies[0] in text
+        assert studies[-1] not in text and "and 1 more" in text
+
+
+def test_break_after_deadline_cannot_reopen_the_stream(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = [0.0]
+    monkeypatch.setattr(gwas_sumstats, "monotonic", lambda: now[0])
+    files = _ssf_files(indexed=False)
+    host = _Host({_SSF: _record(_SSF)}, {_SSF: files})
+
+    class _BreakLate(httpx.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            yield files[f"{_SSF}.h.tsv.gz"][:1]
+            now[0] += 1
+            raise httpx.RemoteProtocolError("peer closed connection")
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(".h.tsv.gz"):
+            assert "Range" not in request.headers
+            return httpx.Response(200, stream=_BreakLate())
+        return host(request)
+
+    client = SummaryStatsClient(endpoint=_API, gate=PacingGate(0), transport=httpx.MockTransport(serve))
+    result = enrich_gwas_summary_stats(_spec(tmp_path), [_SSF], client=client, study_seconds=1)
+    assert result.unread_reasons == {_SSF: "time_limit"}
+
+
+def test_a_later_outage_does_not_hide_a_retired_file_in_strict_mode(tmp_path: Path) -> None:
+    host = _Host({_SSF: _record(_SSF), _LEGACY: 503}, {}, gone=True)
+    spec = _spec(tmp_path)
+    result = enrich_gwas_summary_stats(spec, host.records, client=_client(host))
+    assert result.unread_reasons == {_SSF: "retired", _LEGACY: "unreachable"}
+    with pytest.raises(SummaryStatsUnavailable) as refused:
+        enrich_gwas_summary_stats(spec, host.records, client=_client(host), mode="strict")
+    assert could_not_ask_reason(refused.value) == "retired"
+
+
+def test_malformed_accessions_are_refused_capped_with_their_total(tmp_path: Path) -> None:
+    # RM713's residual: the refusal listed every malformed accession.
+    bad = [f"study-{index}" for index in range(DETAIL_LIMIT + 3)]
+    with pytest.raises(SummaryStatsError) as refused:
+        enrich_gwas_summary_stats(_spec(tmp_path), [_SSF, *bad], client=_client(_Host({}, {})), write=False)
+    assert str(refused.value) == f"not a GWAS Catalog study accession ({len(bad)} total): {examples(bad)}"
+
+
+def test_cli_variant_lists_state_their_totals(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # RM713's residual: each variant list showed capped examples without its total.
+    host = _Host(
+        {_SSF: _record(_SSF), _LEGACY: _record(_LEGACY)}, {_SSF: _ssf_files(), _LEGACY: _legacy_files()}
+    )
+    spec = _spec(tmp_path)
+    result = enrich_gwas_summary_stats(spec, host.records, client=_client(host), write=False)
+    monkeypatch.setattr("just_dna_enricher.gwas_sumstats.SummaryStatsClient", lambda: _client(host))
+    args = [arg for study in host.records for arg in ("--study", study)]
+    outcome = CliRunner().invoke(app, ["gwas-summary-stats", str(spec), *args])
+    assert outcome.exit_code == 0, outcome.output
+    lists = {
+        "not in the study (never 'no effect')": result.not_in_study,
+        "position present with other alleles only": result.other_alleles,
+        "not asked, resolved off GRCh38": result.off_build,
+        "not asked, no GRCh38 position and allele in resolution.csv": result.unplaced,
+    }
+    shown = {label: keys for label, keys in lists.items() if keys}
+    assert shown, "the fixture must leave at least one variant list non-empty"
+    for label, keys in shown.items():
+        assert f"  {label} ({len(keys)} total): {examples(keys)}" in outcome.stdout

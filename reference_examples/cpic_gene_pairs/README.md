@@ -17,8 +17,8 @@ just-dna-enricher draft reference_examples/cpic_gene_pairs --gene TPMT --allele 
 just-dna-enricher draft reference_examples/cpic_gene_pairs --gene NUDT15 --allele '*3' \
     --use non-commercial --offline
 # meta.csv: 27 rows, nine pairs × three drugs, from CPIC's API (below)
-# haplotypes.csv: one row removed (below)
-just-dna-enricher enrich reference_examples/cpic_gene_pairs --strict
+# haplotypes.csv: keep the corrected NUDT15 deletion anchor and allele (below)
+just-dna-enricher enrich reference_examples/cpic_gene_pairs --strict --offline
 just-dna-compiler close reference_examples/cpic_gene_pairs
 just-dna-compiler compile reference_examples/cpic_gene_pairs out/ --strict
 ```
@@ -27,8 +27,11 @@ just-dna-compiler compile reference_examples/cpic_gene_pairs out/ --strict
 check has nothing to ask, and a pass that answered nothing writes no table (RM370). `--offline` drafts from the snapshot (`cpic_snapshot_b0ffd4c6f010`) and nothing else. `--allele` keeps
 the table small: TPMT `*1`, `*2`, `*3A` and NUDT15 `*1`, `*3` give six and three diplotypes covering the
 Normal, Intermediate and Poor Metabolizer phenotypes of each gene. The drafter wrote `haplotypes.csv`,
-`allele_function.csv`, `diplotypes.csv` and the CPIC row of `licensing.csv`: CC-BY-SA-4.0, share-alike,
-no sale, `declared_use=non_commercial` (`@pgx-research-only`). `enrich` added the Ensembl row, and the
+`allele_function.csv` and `diplotypes.csv`. In 0.15 it writes two annotation rows in `licensing.csv`.
+`cpic` covers CPIC's curation under CC0-1.0, including the pair recommendations transcribed by hand.
+`cpic_definitions` covers the allele definitions under CC-BY-SA-4.0 with PharmVar's no-sale terms.
+Those definitions require `--use non-commercial` and keep the module non-commercial.
+The offline re-draft retained the original resolution evidence. The original `enrich` added the Ensembl row, and the
 ClinVar row for the one NUDT15 deletion whose placement ClinVar witnessed (below).
 
 ## What it exercises

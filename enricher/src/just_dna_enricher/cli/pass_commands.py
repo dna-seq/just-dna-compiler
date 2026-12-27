@@ -26,6 +26,8 @@ from just_dna_enricher.grch37 import summarize_build_diagnoses
 from just_dna_enricher.gwas import GwasError, enrich_gwas
 from just_dna_enricher.gwas_sumstats import (
     DEFAULT_MAX_STREAM_MB,
+    DEFAULT_RUN_SECONDS,
+    DEFAULT_STUDY_SECONDS,
     SUMMARY_STATS_TABLE,
     SummaryStatsError,
     enrich_gwas_summary_stats,
@@ -59,8 +61,8 @@ def _fully_resolved_reason(result: EnrichmentResult) -> str:
     rather than the spec. A run the species gate allowed prints the flag bare, as before.
 
     A declined run keeps only the rows already recorded, so with none every position present came from
-    the author. The result carries no subject count, so the words make no claim that a position exists:
-    "no subject lacked one" is as true of a module with no subjects as of one whose author stated all.
+    the author. A recorded row may outlive its subject, so check for zero subjects first (RM686).
+    Without a count, keep "no subject lacked one" because it makes no claim that a position exists.
     """
     if result.declined is None or _species_asked(result):
         # Asked in place of the human links (RM683): the species line above says so, and whatever the flag
@@ -69,6 +71,8 @@ def _fully_resolved_reason(result: EnrichmentResult) -> str:
     species = result.declined.species
     if not result.fully_resolved:
         return f" (left unresolved: sources declined for species {species})"
+    if result.subjects == 0:
+        return f" (nothing needed resolving: no subjects; sources declined for species {species})"
     if result.rows:
         return (
             " (nothing needed resolving: no subject lacked an authored or recorded position; "
@@ -725,6 +729,14 @@ def gwas_summary_stats_(
         help="Largest file read whole when a study has no index (MB of 1,000,000 bytes). A larger one is "
         "refused before its first byte.",
     ),
+    run_seconds: float = typer.Option(
+        DEFAULT_RUN_SECONDS, "--run-seconds", help="Seconds for all study reads together, including retries."
+    ),
+    study_seconds: float = typer.Option(
+        DEFAULT_STUDY_SECONDS,
+        "--study-seconds",
+        help="Seconds for each study, including its record and file.",
+    ),
 ) -> None:
     """Fill gwas_summary_stats.csv with each named study's harmonised tests of this module's variants.
 
@@ -741,6 +753,8 @@ def gwas_summary_stats_(
             offline=offline,
             declared_use=_use(use),
             max_stream_mb=max_stream_mb,
+            run_seconds=run_seconds,
+            study_seconds=study_seconds,
         )
     except SummaryStatsError as exc:
         typer.secho(f"GWAS SUMMARY STATISTICS FAILED: {exc}", fg=typer.colors.RED, err=True)
@@ -750,9 +764,10 @@ def gwas_summary_stats_(
             "skipped: --offline (summary statistics have no offline snapshot)", fg=typer.colors.YELLOW
         )
         return
-    read = ", ".join(f"{s} ({how})" for s, how in sorted(result.read.items())) or "none"
+    read = [f"{s} ({how})" for s, how in sorted(result.read.items())]
     typer.secho(
-        f"gwas-summary-stats: studies read: {read}; {len(result.found)} variant test(s) found, "
+        f"gwas-summary-stats: studies read: {examples(read) or 'none'} ({len(read)} total); "
+        f"{len(result.found)} variant test(s) found, "
         f"{len(result.rows)} row(s) in the table, {result.bytes_read / 1_000_000:.1f} MB read",
         fg=typer.colors.GREEN,
     )
@@ -763,9 +778,18 @@ def gwas_summary_stats_(
         ("not asked, no GRCh38 position and allele in resolution.csv", result.unplaced),
     ):
         if keys:
-            typer.secho(f"  {label}: {examples(keys)}", fg=typer.colors.YELLOW)
+            typer.secho(f"  {label} ({len(keys)} total): {examples(keys)}", fg=typer.colors.YELLOW)
+    by_reason: dict[str, list[str]] = {}
     for accession, why in sorted(result.unread.items()):
-        typer.secho(f"  not read, so not asked: {accession}: {why}", fg=typer.colors.YELLOW, err=True)
+        reason = result.unread_reasons[accession]
+        by_reason.setdefault(reason, []).append(f"{accession}: {why}")
+    for reason, studies in sorted(by_reason.items()):
+        typer.secho(
+            f"  not read, so not asked: {reason} ({len(studies)} of {len(result.unread)} unread): "
+            f"{examples(studies)}",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
     if result.read:
         typer.secho(
             f"gwas summary statistics: {sidecar_path(spec_dir, SUMMARY_STATS_TABLE, error=SummaryStatsError)}",

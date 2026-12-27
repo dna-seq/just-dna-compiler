@@ -2486,4 +2486,28 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "reference module carries a draft record."
         ),
     ),
+    # Measured at the 0.15.0 cut (2026-12-27). `previous` is 0.14.4, the newest published compiler (PyPI, format,
+    # compiler and enricher all at 0.14.4), and BEFORE was compiled by it from this tree's `reference_examples/`,
+    # pinned to the lock's polars (2.2.0), so the compiler is the only variable. The script is
+    # `data/interim/sweep-0.15.0/sweep-run.sh` in the clone.
+    "0.15.0": ReleaseRecord(
+        version="0.15.0",
+        previous="0.14.4",
+        # A measured zero. 0.15's compiler surfaces are new and optional: RM688's `sv_extents.csv` and its parquet,
+        # RM687's `breed`, and four warning codes that fire only on a spec carrying what they diagnose. No reference
+        # module carries any of them; RM723's cyp2d6_structural licence rows are a spec edit, the same on both sides.
+        axes=dict.fromkeys(VALID_RELEASE_OUTPUT_AXES, False),
+        manifest_fields=[],
+        declared=[],
+        evidence=(
+            "28 reference module(s) compiled under 0.14.4 and 0.15.0 from one spec root, so the compiler is the "
+            "only variable; modules moved per axis: content_signature 0/28, manifest_fields 0/28, parquet_bytes "
+            "0/28, parquet_schema 0/28, warnings 0/28. No measured module carries `sv_extents.csv` or states a "
+            "`breed` (fgf5_dog_long_hair names breeds in prose only), none gives one haplotype several bases at a "
+            "position, and none has an off-primary resolution answer, so RM688's `sv_extents.parquet` and "
+            "`sv_extent_describes_nothing`, RM687's `breed_on_human_module`, RM716's `haplotype_multiple_bases` and "
+            "RM707's `resolution_off_primary` reach none. RM693's `not_utf8` and `csv_malformed` are error codes, "
+            "not in the manifest. The rest of 0.15 is the enricher's (DERIVATION_RECORDS)."
+        ),
+    ),
 }

@@ -12,10 +12,10 @@ what a draft appends is the increment rather than an inventory somebody wrote do
   matched bracketed row carried `reviewed_by_expert_panel`, so these are the same ClinGen VCEP call
   arriving by two routes; drafting them would attribute an adopted source's judgement to the wrong
   publisher, and feeding them to a ClinVar concordance check would be a tautology.
-* **rated miss** — absent from ClinVar, and the bracket is one of the five documented VCEP classes.
-  This is what `draft-panel --source mitomap-miss` writes.
+* **rated miss** — absent from ClinVar, and the bracket carries one of the five documented VCEP
+  classes, including VUS spelled `[VUS*]`. This is what `draft-panel --source mitomap-miss` writes.
 * **unrated miss** — absent, and MITOMAP published no class this tier may map: no bracket at all, or
-  `[VUS*]`, or a confirmation token on its own. Counted, never given a class.
+  `[VUS+]` or `[VUS-]`, or a confirmation token on its own. Counted, never given a class.
 
 A fourth bucket sits beside those three because the question cannot be *asked* of it. **unmintable**
 is a row whose published alleles do not spell a VCF `(ref, alt)`: prose in an allele column, or no

@@ -29,6 +29,7 @@ import stat
 import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from datetime import date
 from fnmatch import fnmatch, fnmatchcase
 from glob import escape as glob_escape
 from pathlib import Path, PurePosixPath
@@ -50,14 +51,16 @@ from just_dna_format.manifest import (
     recorded_toolchain,
     toolchains_differ,
 )
-from just_dna_format.snapshot import is_whole_build, release_from_object
+from just_dna_format.snapshot import is_whole_build, parse_release, release_block, release_from_object
 from pydantic import BaseModel, Field
 from pydantic.config import JsonDict
 
 from just_dna_enricher.lane_io import file_mode, parquet_files, readable_file
 from just_dna_enricher.locations import (
+    CITATIONS_DIRNAME,
     RELEASE_FILENAME,
     SNAPSHOT_DATA_DIRNAME,
+    SNAPSHOT_LICENSE_FILENAME,
     SNAPSHOT_REPO_IDS,
     SNAPSHOT_ROOT_FILENAMES,
     SNAPSHOT_SIDECAR_DIRNAMES,
@@ -1450,8 +1453,10 @@ class SnapshotPlan(BaseModel):
     )
 
 
-def _checked_description(snapshot_dir: Path, warn_unlabelled: Callable[[], None] | None) -> bytes | None:
-    """Read the description once. The gate checks the bytes that will be hashed and sent."""
+def _checked_description(
+    snapshot_dir: Path, warn_unlabelled: Callable[[], None] | None
+) -> tuple[bytes | None, str | None]:
+    """Read the description and its licence pin once. The gate checks the bytes that will be hashed and sent."""
     path = snapshot_dir / RELEASE_FILENAME
     description: bytes | None = None
     record = None
@@ -1466,6 +1471,7 @@ def _checked_description(snapshot_dir: Path, warn_unlabelled: Callable[[], None]
     except (OSError, ValueError) as exc:
         problem = str(exc)
 
+    release = None
     if warn_unlabelled is not None:
         release = release_from_object(record, source=str(path), problem=problem)
         if release is None or not (release.dataset or "").strip():
@@ -1485,7 +1491,7 @@ def _checked_description(snapshot_dir: Path, warn_unlabelled: Callable[[], None]
         ) from exc
     if warn_unlabelled is None and record is not None:
         # Library callers also get the model's warnings about unrelated mistyped fields.
-        release_from_object(record, source=str(path))
+        release = release_from_object(record, source=str(path))
     if whole is False:
         short = [f"{name} {read} of {total} parts" for name, (read, total) in short_reads.items()]
         raise SnapshotNotPublishable(
@@ -1493,7 +1499,7 @@ def _checked_description(snapshot_dir: Path, warn_unlabelled: Callable[[], None]
             f"whoever pulls it would take a row missing from a part nobody read for an answer. Publish a "
             f"whole build (for Open Targets, one `opentargets build` made without --parts)."
         )
-    return description
+    return description, release.license_sha256 if release is not None else None
 
 
 def plan_reference_snapshot(
@@ -1523,7 +1529,7 @@ def _snapshot_plan(
     payload: str | None,
     warn_unlabelled: Callable[[], None] | None = None,
 ) -> tuple[SnapshotPlan, bytes | None]:
-    description = _checked_description(snapshot_dir, warn_unlabelled)
+    description, license_sha256 = _checked_description(snapshot_dir, warn_unlabelled)
     if payload is not None:
         if not readable_file(snapshot_dir / payload, SnapshotNotPublishable):
             raise SnapshotNotPublishable(
@@ -1550,13 +1556,18 @@ def _snapshot_plan(
     # Walked from `locations.SNAPSHOT_ROOT_FILENAMES`, never listed here. A file this function does
     # not name is a file the publish silently drops, and the snapshot still looks complete on the
     # other side — which is how a share-alike snapshot went out without its terms
-    # (`@publisher-allowlist-derived`). Absence stays normal: only ClinPGx carries a licence and only
-    # the AVI lane carries a knot table.
+    # (`@publisher-allowlist-derived`). Absence can be normal: only the AVI lane carries a knot table,
+    # and a licence travels with ClinPGx and other snapshots that ship terms. A pin promises the file.
     files.extend(
         name
         for name in SNAPSHOT_ROOT_FILENAMES
         if name != RELEASE_FILENAME and readable_file(snapshot_dir / name, SnapshotNotPublishable)
     )
+    if license_sha256 is not None and SNAPSHOT_LICENSE_FILENAME not in files:
+        raise SnapshotNotPublishable(
+            f"{snapshot_dir / RELEASE_FILENAME}: license_sha256 pins {SNAPSHOT_LICENSE_FILENAME}, "
+            f"but the file is missing. Restore it or rebuild the snapshot before publishing."
+        )
     if description is not None:
         files.append(RELEASE_FILENAME)
     return SnapshotPlan(repo_id=repo_id or DEFAULT_CLINVAR_REPO_ID, files=files), description
@@ -1618,12 +1629,70 @@ def check_publish_orphans_no_sidecar(
         )
 
 
+def _vcv_date(description: bytes | None) -> date | None:
+    if description is None:
+        return None
+    block = release_block(parse_release(description), CITATIONS_DIRNAME)
+    raw = block.get("vcv_xml_release_date") if isinstance(block, dict) else None
+    if not isinstance(raw, str):
+        return None
+    try:
+        released = date.fromisoformat(raw)
+    except ValueError:
+        return None
+    return released if raw == released.isoformat() else None
+
+
+def _check_vcv_date(
+    plan: SnapshotPlan,
+    *,
+    description: bytes | None,
+    api: huggingface_hub.HfApi,
+    revision: str | None,
+    report: Callable[[str], None] | None,
+) -> None:
+    """Check the citations being sent, including a ClinVar publish to a custom repo (RM714)."""
+    if not any(path.startswith(f"{CITATIONS_DIRNAME}/") for path in plan.files):
+        return
+    local = _vcv_date(description)
+    try:
+        # An unpinned rehearsal must not mistake the Hub client's offline cache for the head.
+        path = huggingface_hub.hf_hub_download(
+            repo_id=plan.repo_id,
+            filename=RELEASE_FILENAME,
+            repo_type="dataset",
+            revision=revision,
+            token=api.token,
+            force_download=revision is None,
+        )
+        remote = Path(path).read_bytes()
+    except Exception:
+        # First publish, inaccessible repo or failed transfer: none establishes a date.
+        remote = None
+    published = _vcv_date(remote)
+    if local is not None and published is not None and local < published:
+        raise SnapshotNotPublishable(
+            f"Local VCV XML {local} is older than the published VCV XML {published} at {plan.repo_id}. "
+            "Rebuild ClinVar with a current XML before publishing."
+        )
+    dates = f"local VCV XML date {local or 'unknown'}, published VCV XML date {published or 'unknown'}"
+    if local is None or published is None:
+        if report is None:
+            logger.warning("could not compare ClinVar releases at %s (%s)", plan.repo_id, dates)
+            return
+        dates = f"could not compare ClinVar releases at {plan.repo_id} ({dates})"
+    if report is not None:
+        report(dates)
+
+
 def rehearse_reference_snapshot(
     snapshot_dir: Path,
     repo_id: str | None = None,
     *,
     payload: str | None = None,
     token: str | None = None,
+    report: Callable[[str], None] | None = None,
+    dataset_card: Callable[[list[str]], str | None] | None = None,
 ) -> SnapshotPlan:
     """What `publish_reference_snapshot` would do, short of writing: the plan and the orphan check.
 
@@ -1632,7 +1701,15 @@ def rehearse_reference_snapshot(
     and the rest did not, so their `--dry-run` promised a publish the real run could refuse. Reads the
     published repo's file list; uploads nothing.
     """
-    return _run_snapshot_publish(snapshot_dir, repo_id, payload=payload, token=token, dry_run=True)
+    return _run_snapshot_publish(
+        snapshot_dir,
+        repo_id,
+        payload=payload,
+        token=token,
+        dry_run=True,
+        report=report,
+        dataset_card=dataset_card,
+    )
 
 
 class PruneCandidate(BaseModel):
@@ -1836,6 +1913,8 @@ def publish_reference_snapshot(
     commit_message: str | None = None,
     *,
     payload: str | None = None,
+    report: Callable[[str], None] | None = None,
+    dataset_card: Callable[[list[str]], str | None] | None = None,
 ) -> SnapshotPlan:
     """Create-or-update a dataset repo and upload a built reference snapshot to its root.
 
@@ -1853,7 +1932,13 @@ def publish_reference_snapshot(
     Raises PermissionError if no token is available.
     """
     return _run_snapshot_publish(
-        snapshot_dir, repo_id, payload=payload, token=token, commit_message=commit_message
+        snapshot_dir,
+        repo_id,
+        payload=payload,
+        token=token,
+        commit_message=commit_message,
+        report=report,
+        dataset_card=dataset_card,
     )
 
 
@@ -1866,14 +1951,28 @@ def _run_snapshot_publish(
     commit_message: str | None = None,
     dry_run: bool = False,
     warn_unlabelled: Callable[[], None] | None = None,
+    report: Callable[[str], None] | None = None,
+    dataset_card: Callable[[list[str]], str | None] | None = None,
 ) -> SnapshotPlan:
     plan, description = _snapshot_plan(snapshot_dir, repo_id, payload, warn_unlabelled)
-    if dry_run:
-        check_publish_orphans_no_sidecar(plan, token=token)
-        return plan
-    api = ensure_repo(plan.repo_id, token)
-    revision = _head(api, plan.repo_id)
+    # Stage the card in memory beside the release record. It belongs to the Hub, so a
+    # README left in the build directory can neither supply it nor be overwritten by it.
+    descriptions: dict[str, bytes] = {}
+    if description is not None:
+        descriptions[RELEASE_FILENAME] = description
+    if dataset_card is not None:
+        card = dataset_card(plan.files)
+        if card is not None:
+            descriptions["README.md"] = card.encode("utf-8")
+            plan.files.append("README.md")
+            if dry_run and report is not None:
+                report(f"Staged README.md\n{card}")
+    api = _read_only_api(token) if dry_run else ensure_repo(plan.repo_id, token)
+    revision = None if dry_run else _head(api, plan.repo_id)
     check_publish_orphans_no_sidecar(plan, api, revision=revision)
+    _check_vcv_date(plan, description=description, api=api, revision=revision, report=report)
+    if dry_run:
+        return plan
     # A declared retirement rides in the same commit as the upload that replaces it (RM186). Listed
     # again at the same revision: both answers are about one pinned state, so they cannot disagree.
     try:
@@ -1912,7 +2011,7 @@ def _run_snapshot_publish(
     # lands the description and then fails leaves a snapshot that *reads as* provisioned and is not.
     # That is `@a-publish-may-not-orphan-the-bytes-it-stops-describing` from the other direction, and
     # it costs one extra commit on a path that is already several.
-    payload_files = [f for f in plan.files if f != RELEASE_FILENAME]
+    payload_files = [f for f in plan.files if f not in descriptions]
     # **The one local read** (RM386). Every planned file is hashed here; the description's bytes are
     # kept and are what is sent, and the payload is held to these hashes on the hub before anything
     # describes it. A file that cannot be read now is a refusal, as at the module send.
@@ -1922,8 +2021,8 @@ def _run_snapshot_publish(
             planned[name] = _read_once(snapshot_dir / name)
         except OSError as exc:
             raise PlanChangedError(f"{name} in {snapshot_dir} could not be read to send it ({exc})") from exc
-    if description is not None:
-        planned[RELEASE_FILENAME] = _ReadOnce.of_bytes(description)
+    for name, data in descriptions.items():
+        planned[name] = _ReadOnce.of_bytes(data)
     plan = plan.model_copy(
         update={"sha256": {name: read.sha256 for name, read in planned.items()}, "revision": revision}
     )
@@ -1950,13 +2049,16 @@ def _run_snapshot_publish(
         delete_patterns=_literal_patterns(shift.retires for shift in due) or None,
     )
     _check_on_the_hub(api, plan.repo_id, sent, {name: planned[name] for name in payload_files})
-    if description is not None:
+    if descriptions:
         _commit(
             api,
             plan.repo_id,
             sent,
-            f"Describe the snapshot ({RELEASE_FILENAME})",
-            operations=[CommitOperationAdd(path_in_repo=RELEASE_FILENAME, path_or_fileobj=description)],
+            f"Describe the snapshot ({', '.join(descriptions)})",
+            operations=[
+                CommitOperationAdd(path_in_repo=name, path_or_fileobj=data)
+                for name, data in descriptions.items()
+            ],
             landed=f"the payload at {sent[:12]}, which the previous {RELEASE_FILENAME} still describes",
         )
     return plan

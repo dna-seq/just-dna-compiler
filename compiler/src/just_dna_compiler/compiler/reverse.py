@@ -1559,6 +1559,8 @@ STUDIES_CSV_FIELDS: tuple[str, ...] = (
     "proxy_rsid",
     "effect_unit",
     "effect_direction",
+    # RM687: a list cell, written `|`-joined, which the breed rule splits back (never a comma).
+    "breed",
 )
 
 
@@ -1610,5 +1612,6 @@ def _write_studies_csv(studies_df: pl.DataFrame, output_path: Path) -> None:
                     "proxy_rsid": _scalar_cell(row.get("proxy_rsid")),
                     "effect_unit": _scalar_cell(row.get("effect_unit")),
                     "effect_direction": _scalar_cell(row.get("effect_direction")),
+                    "breed": _list_cell(row.get("breed")),
                 }
             )

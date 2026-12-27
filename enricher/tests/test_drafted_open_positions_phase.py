@@ -6,6 +6,7 @@ pre-flight and the compile publish the same phase sentences, and `compile → re
 the digests and the manifest-only field.
 """
 
+import csv
 from pathlib import Path
 
 import pytest
@@ -42,7 +43,8 @@ def _phase_sentences(warnings: list[str]) -> list[str]:
     ("snapshot", "gene", "alleles"),
     [
         # `*4` carries CYP2D6's twenty open positions; `*1` and `*2` have some of their own.
-        pytest.param(_SLICE, "CYP2D6", ("*1", "*2", "*4", "*10", "*41"), id="slice-CYP2D6"),
+        # *10/*4 and *2/*4 agree. Include *100 so *1/*10 and *1/*100 genuinely disagree (RM708).
+        pytest.param(_SLICE, "CYP2D6", ("*1", "*2", "*4", "*10", "*41", "*100"), id="slice-CYP2D6"),
         pytest.param(_SNAPSHOT, "CYP2C19", (), marks=_needs_snapshot, id="snapshot-CYP2C19"),
     ],
 )
@@ -72,6 +74,11 @@ def test_a_drafted_gene_publishes_its_open_groups_and_round_trips(
     entry = field[gene.casefold()]
     open_groups = [group for group in entry.groups if group.kind == "open"]
     assert open_groups and entry.open_complete is True
+    # A gene draft states a phenotype for each pair and names the pair in its conclusion.
+    with (spec / "diplotypes.csv").open(encoding="utf-8") as handle:
+        phenotypes = {(r["haplotype_a"], r["haplotype_b"]): r["phenotype"] for r in csv.DictReader(handle)}
+    links = {(g.pairs[0], other) for g in open_groups for other in g.pairs[1:]}
+    assert {(a, b) for a, b in links if phenotypes[a] == phenotypes[b]} == set()
     sentences = _phase_sentences(first.warnings)
     assert _phase_sentences(checked.warnings) == sentences
     (open_sentence,) = [w for w in sentences if OPEN_POSITIONS_PHRASE in w]

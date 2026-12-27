@@ -299,6 +299,16 @@ Feature: The licence gate, the closure, and the PGx cross-checks
     # gene none is listed and open_complete is false, never a shortened list.
 
   # source: compiler/src/just_dna_compiler/compiler/table_checks.py
+  # anchor: _multiple_base_sites
+  @code:haplotype_multiple_bases @actionable @both_modes
+  Scenario: defining rows give one haplotype a choice of bases
+    Given haplotypes.csv gives CYP2C19 *2 both A and G at rs3758581
+    When the module is validated or compiled
+    Then a warning says "multiple bases at one position" and names the haplotype, position and bases
+    And it says to "move them to haplotype_open_positions.csv once your consumers read that table"
+    And the ambiguity check allows both bases in either row order and keeps the authored rows
+
+  # source: compiler/src/just_dna_compiler/compiler/table_checks.py
   # anchor: _phase_ambiguity_warnings
   @code:diplotype_definitions_identical @actionable @both_modes
   Scenario: two diplotype rows whose haplotypes this module defines identically

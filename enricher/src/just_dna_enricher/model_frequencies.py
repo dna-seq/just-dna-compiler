@@ -18,6 +18,7 @@ from just_dna_format.vrs import normalize_chrom
 from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.gnomad import FREQUENCY_GENOME_BUILD, GnomadClient, covers_locus
 from just_dna_enricher.licensing import sidecar_path
+from just_dna_enricher.pass_species import require_species
 
 type Allele = tuple[str, int, str, str]
 
@@ -97,7 +98,8 @@ def model_frequencies(
     existing: list[FrequencyRow] | None = None,
     original: set[Allele] | None = None,
 ) -> ModelFrequencies:
-    """Collect the authored and Catalog model terms' placed alleles and frequency claims (GRCh38 only)."""
+    """Collect the authored and Catalog model terms' placed alleles and frequency claims (human GRCh38 only)."""
+    require_species(spec, pass_name=model_frequencies.__name__)
     result = ModelFrequencies()
     authored = spec / "model_terms.csv"
     catalog = sidecar_path(spec, CATALOG_SCORE_TERMS_CSV, error=error)

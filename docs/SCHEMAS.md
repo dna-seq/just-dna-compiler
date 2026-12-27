@@ -66,7 +66,9 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `keys` | The keying layer (RM543, D5, D6): the normalized key types (`KeyText`, `KeyCompared`, `KeyVocab`, `KeyRsid`, `KeyVariant`, `KeyAllele`, `KeyNumber`, `KeyInt`, `KeyBool`, `RowKey`), their normalizers (`key_text`, `key_compared`, `key_rsid`, `key_variant`, `key_allele`, `key_number`, `key_int`, `key_bool`), `cell_key` (a column's rule, read off the model; free text case- and whitespace-folded, an ontology CURIE through `key_curie`), `key_of`, `row_key`, `merge_key` (a derived table's merge identity, every cell canonical, moved here from `base`), `key_fields_of` (a model's declared `_KEY_FIELDS`, the one reader of them; a model declaring none raises `AttributeError`), `render`, and `identity_spelling` with `IDENTITY_SPELLINGS` (how `content_signature` hashes a drug in lower case, a DOI through `spelling.doi_key` and every column in `CURIE_COLUMNS` through `key_curie`). A raw value reaching `key_of` is a static type error that CI's key type gate refuses | `base`, `spelling`, `vocab` |
 | `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `keys`, `pgs`, `pgx`, `scoring`, `spec`, `vocab` |
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
+| `sv_extents` | `SvExtentRow` (`sv_extents.csv`), `StructuralCall`, `SvCallVerdict`, `sv_call_verdict`, `sv_call_matches`, `sv_any_call_matches` and the named default thresholds — when a sample's structural call is a row's allele (0.15, RM688) | `alleles`, `base`, `keys`, `spelling` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
+| `catalog_scores` | `effective_terms` replays a bound model's overrides and returns its terms and signature; `term_locus` is the key an override addresses a term by (0.15, RM680) | `findings`, `integrity`, `keys`, `pgs`, `scoring` |
 | `signing` | Ed25519 private-key signing (over `artifact.digest`) | `integrity`, `manifest`, `cryptography` |
 | `verification` | `verification.json` — the attestation's binding, its proof-of-work and the table's fact hash (0.6, RM45) | `integrity`, `layout`, `manifest`, `signing` |
 | `draft_rows` | `DraftRow` — `draft_rows.csv`, the local record of which projected rows a drafter wrote; never compiled, never published (0.13, RM560) | `base` |
@@ -169,6 +171,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
 | `model_terms.csv` | `scoring.ModelTermRow` | per-allele coefficients and class constants for a scored outcome |
 | `score_references.csv` | `scoring.ScoreReferenceRow` | published reference statistics for an identity score |
 | `model_organisms.csv` | `model_organisms.ModelOrganismRow` | model-organism lifespan evidence about a human gene (0.8, RM335) — annotation only, never a lead table |
+| `sv_extents.csv` | `sv_extents.SvExtentRow` | how exactly a paper placed one structural allele of a `variants.csv` row, and whether a larger call covering it counts (0.15, RM688) — never a lead table |
 
 ## Conventions (the idioms every model obeys)
 
@@ -279,9 +282,9 @@ reason its `source` column is inside its fact set while everywhere else `source`
   they are `authoring_reference()` and the constants themselves (`@fieldnames-from-model`); what a
   hand-kept table can carry without rotting is the count, the openness and what the set is *for*.
   Walked by `test_schemas_vocabulary_roster.py`, so a new vocabulary joins by existing.
-  For the members added since v0.13.0 and the records an older reader rejects, see the
-  [0.14 upgrade note](INTEGRATION_0_14.md); for 0.13's, 0.12's, 0.11's and 0.10's, the archived
-  [0.13 upgrade note](history/INTEGRATION_0_13.md), [0.12 upgrade note](history/INTEGRATION_0_12.md), [0.11 upgrade note](history/INTEGRATION_0_11.md) and [0.10 upgrade note](history/INTEGRATION_0_10.md).
+  For the members added since v0.14.0 and the records an older reader rejects, see the
+  [0.15 upgrade note](INTEGRATION_0_15.md); for 0.14's, 0.13's, 0.12's, 0.11's and 0.10's, the archived
+  [0.14 upgrade note](history/INTEGRATION_0_14.md), [0.13 upgrade note](history/INTEGRATION_0_13.md), [0.12 upgrade note](history/INTEGRATION_0_12.md), [0.11 upgrade note](history/INTEGRATION_0_11.md) and [0.10 upgrade note](history/INTEGRATION_0_10.md).
 
   | constant | members | what it constrains |
   |---|---|---|
@@ -323,10 +326,10 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_SUPERPOPULATIONS` | 5 (closed) | the 1000 Genomes superpopulation codes: what `StudyRow.ancestry` binds, and — plus `multi` — `pgs.VALID_TRAINING_ANCESTRY`, derived from it so the codes are one list (RM328) |
   | `VALID_SOURCE_LAYERS` | 14 (closed) | |
   | `VALID_VERIFICATION_CHECKS` | 29 (closed) |  |
-  | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
+  | `VALID_VERIFICATION_SKIPS` | 11 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 113 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
-  | `VALID_ERROR_CODES` | 65 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
+  | `VALID_WARNING_CODES` | 117 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_ERROR_CODES` | 70 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -429,6 +432,7 @@ is what makes it checkable. **When adding a field that answers a question, find 
 | `vocab.vcf_field_number` | `None` for a key the reserved tables do not carry, **and** for a bare colliding key whose two namespaces disagree |
 | `vocab.is_multi_valued_number` | `None` is not "multi-valued" — withhold, never negate |
 | `alleles.event_profile` | `None` = cannot say (no frame, a symbolic member, RM537, or a `.` missing call, RM538; a `*` is dropped first), which is not "the profile is empty"; a `None` on either side of a comparison is never "different" |
+| `sv_extents.sv_call_verdict` / `SvExtentRow.contained_counts` | `None` = cannot say: a call with no length, a type that cannot be compared (`CNV`, a breakend, `DUP` against `INS`), an overlap from 0.5 up to 0.7 (unless the call covers the row and the row counts that), a covering call the row does not rule on, or an answer only the call's `CIPOS`/`CIEND` reach on a part no stated range replaces. Never "absent"; several calls combine by Kleene's "or" (`sv_any_call_matches`) |
 | `binning.DEFAULT_MEASURE_TILING["activity_score"]` | `None` = neither dense nor gap-checked |
 | `AuthoredModel._KEY_INCLUDES_ALTS` | `None` = stamps nothing, distinguishable from `False` = stamps without `alts` |
 | `Compilation.expanded_keys` / `.expanded_rows` / `.positional_rows` / `.positional_rows_placed` | `None` = this compiler did not say; `0` = it said zero. **Do not coalesce** — it is how the eras are told apart |
@@ -589,6 +593,89 @@ slipped past the guard in `hosting_verdict` and reached character arithmetic ove
 no sequence. Nothing legal in an allele column begins with `<`, so the looser test costs nothing and
 buys a diagnosis where there would otherwise be a generic rejection.
 
+## When a sample's structural call is the row's allele (0.15, RM688)
+
+A small variant matches a sample by position and alleles. A structural one rarely does: a deletion in a
+person's file seldom has the start and length a paper states, so the format states one rule, and
+`just_dna_format.sv_extents` implements it once so no consumer writes its own. It is a pure function:
+`sv_call_verdict(start, allele, call, extent=None, *, chrom=None) -> SvCallVerdict` takes the row's `start`
+(VCF POS) and the symbolic ALT asked about, the allele's `sv_extents.csv` row if the module has one, and one
+`StructuralCall` (`sv_type`, `start` as VCF POS, `length`, the call's own `cipos`/`ciend`, an optional
+`chrom`). It returns `(matches, reason)`: `matches` is `True`, `False` or `None`, and `reason` is one member of
+`SV_CALL_REASONS` (`SV_CALL_REASON_ANSWERS` says which answer each carries). `sv_call_matches` returns the
+answer alone, and `sv_any_call_matches` combines several calls by Kleene's "or": one match is enough, and an
+unknown is never turned into a no. A row with `alts=<DEL:5>,<DUP:9>` is asked once per allele. The call's
+length is `FORMAT/LEN` first (a sample's own extent, as RM314 reads it), else `abs(INFO/SVLEN)`, else
+`END - POS`.
+
+Before comparing the call, `sv_call_verdict` raises `ValueError` if the extent describes a different
+allele or position. The extent's `start`, when present, must equal the variant row's `start`. When both
+rows state `chrom`, their contigs must agree under `fold_chrom` (`chr2` and `2` agree). These checks
+compare the extent with the variant row. A sample call on another contig still gives `other_contig`.
+
+**The rule, for an allele with no `sv_extents.csv` row:**
+
+1. **Type.** The first-level types must agree; subtypes are not compared (`<DEL:ME>` is a `DEL`). `CNV`, a
+   breakend or any other type outside the five, or `DUP` against `INS`, is **unknown**; any other difference
+   is false.
+2. **Length.** A call with no length is **unknown**, never absent.
+3. **`DEL`, `DUP` and `INV`.** Reciprocal overlap of the affected bases at least `SV_OVERLAP_MATCH` (0.7) is a
+   match; from `SV_OVERLAP_UNKNOWN` (0.5) up to 0.7 is **unknown**. The affected bases start one after `start`
+   on both sides, since `start` is the padding base.
+4. **`INS`.** It has no span on the reference, so: starts within `SV_INSERTION_START_DISTANCE` (500) bases and
+   size similarity (shorter over longer) at least `SV_INSERTION_SIZE_SIMILARITY` (0.7).
+5. **A call covering the row's whole extent** is a match at any overlap when `contained_counts` is true.
+   Below 0.5 such a call follows `contained_counts`: false, or **unknown** when the cell is empty or there is
+   no extent row. Any other call is false. From 0.5 up to 0.7 a covering call the row does not count, or does
+   not rule on, stays **unknown**: it may be the row's own event, measured loosely.
+
+**The call's own `cipos` and `ciend` never turn "could be there" into yes.** The call is first read as
+written. That answer stands when it is yes or unknown, and a no stands when the call widened inside its
+intervals (the placement closest to the row) misses too. When only the widened call matches, or only the
+widened call covers the row, the answer is **unknown** (`widened_only`). This holds for `INS` as for the
+spanning types, for an extent row that states only `contained_counts`, and for every part a row stating one
+range leaves to the default (below). A call on another contig, when
+both sides name one, is false. (PROPOSAL_0_14_PT2 § 9's addendum of 2026-12-25 made both of these changes to
+the rule as first designed.)
+
+**Which numbers were measured, and which were not.** The deletion thresholds were *measured* on 2026-12-24
+(PROPOSAL_0_14_PT2 § 9): gnomAD v4.1's called extents of seven common deletions (at LCE3B/C, GSTM1, UGT2B17,
+APOBEC3B, IRGM, NEGR1 and HBA) against the 1,802 distinct dbVar extents overlapping them by at least half.
+Truvari's defaults accepted 126 (7 %), reciprocal overlap at 0.7 accepted 1,163 (65 %); on chr22 the same 0.7
+matched 4 of 193 common deletions under 1 kb and 17 of 85 over it to a *different* one. The shares are
+relative, not a recall. **Duplications and inversions take the deletion numbers unmeasured. The insertion
+numbers are truvari's (`refdist` 500, `pctsize` 0.7), taken over and not measured here. The same 0.7/0.5 applied
+to one part alone, where an extent row states a single range (below), was not measured either.** At CYP2D6 no
+published extent reached 0.7, so a whole-gene deletion beside a near-copy of the gene stays hard under any
+rule. The numbers are named constants, not a module-level setting: a per-module tolerance would give one row
+two meanings in two modules.
+
+**`sv_extents.csv` replaces a part of the rule with the paper's own precision.** `SvExtentRow` names the
+variant as `variants.csv` does (`rsid`, or `chrom` + `start`) and the allele by its token (`allele`, e.g.
+`<DEL:1500>`, written as the variant row states it); variant and allele are the key, and the key folds the
+allele's case. `start_min`/`start_max` is the range
+the paper gives for `start` and `length_min`/`length_max` the range for the length, each both-or-neither; the
+call must fall inside a stated range after its own `cipos`/`ciend` widen it. For `INS` each range replaces its
+own default part. For `DEL`/`DUP`/`INV` both ranges together replace step 3. With one range alone, the call
+must fall inside it and the other part is held to step 3's thresholds by itself: a stated start leaves the
+length to size similarity (shorter over longer), a stated length leaves the place to the overlap of two
+intervals of the row's length. Where the stated ranges say no, step 5 decides as it does below an overlap
+of 0.5. **One stated range widens only its own part**: the stated part is met by the widened call, since the
+paper's range and the call's interval meet or do not, while the other part (the length, or the place, or an
+insertion's start distance) and step 5's cover stay under the default and are read as written first. Met only
+by widening, they answer **unknown** (`widened_only`); otherwise stating a start range would loosen the
+length. A row stating both ranges has both parts met by the widened call; its cover is still read as
+written first. An insertion's length is its own:
+`cipos`/`ciend` widen its start only. (The pm ruled the one-range case on 2026-12-25, PROPOSAL_0_14_PT2 § 9.)
+`contained_counts` is the author's call for step 5. **Refused** (by the model, so `validate` and `compile`
+refuse alike): an allele that is not symbolic, names no type of the five, or carries no length; a half-stated
+range; min above max; a range that leaves out the row's own `start` or the token's length (for a row matched by
+`rsid`, one not stating both `chrom` and `start`, it is the described variant row's `start`, checked by the compiler); for a row matched by `rsid`, a lone `start` that is no start of the variant its rsID names (the compiler, `sv_extent_start_contradicts_variant`: a lone `start` places nothing, and one that agrees is valid), and a lone `chrom` naming no chromosome of it (`sv_extent_chrom_contradicts_variant`, the same reading); a row stating nothing
+beyond its key (`REQUIRED_ANY_OF` spells that as six groups: the variant, and one of `contained_counts`, the
+start range or the length range). **Warned** (`sv_extent_describes_nothing`, both modes): an extent whose allele no
+`variants.csv` row carries at that variant. Only `variants.csv` rows are described for now; `haplotypes.csv`
+(CYP2D6 `*5`) and RM65's copy-number rows can join under the same key later.
+
 ## Row models — key fields
 
 Only the load-bearing fields are listed; read the model for the full set and validators. `?` = optional.
@@ -704,6 +791,18 @@ is the same `increase`/`decrease` used by `GwasEffectRow`. A direction with no a
 `study_effect_direction_disagrees_with_size` warns when the estimate points the other way.
 The null is zero for `beta`, `log(OR)` and `log(HR)`, and one for `OR`, `HR` and `RR`.
 An estimate at the null, `NR` or another measure with no known scale yields no verdict.
+
+**`breed?` (0.15, RM687, S269).** The breed(s) a non-human study's animals were drawn from: free text,
+multi-valued, no closed vocabulary (registries disagree, a landrace is in none and a mixed animal belongs
+to none). The cell splits on `;` or `|` and **never on a comma**, so it does not use the shared
+`MULTI_SEP`: 15,336 of the 19,977 names in the Vertebrate Breed Ontology hold one ("Broholmeren, Denmark
+(Dog)"). Authored order is kept, blanks drop, an exact repeat is stated once, and a cell with nothing
+left is unstated. `studies.parquet` carries it as a list column only when some row states one, and
+reverse writes it `|`-joined. It enters `content_signature` only when stated. It is context and never a
+filter: an animal's breed is what its owner says. Absent means unstated, never "any breed", and a strain
+or inbred line is not a breed. A breed on a module that is human, by its stated `species` or else by its
+`genome_build`'s taxon, draws `breed_on_human_module` in both modes; an unknown build with no species
+withholds it.
 
 **The pmid/doi pair (0.8, RM336) — one rule on every table that cites.** `pmid` never holds a DOI: a
 cell whose only identifier is a DOI is refused, naming the DOI, the way RM50 refuses a PMC id, because
@@ -2173,8 +2272,11 @@ archive gave. Its parent record — `clin_sig_concordance.csv`, the row that *as
 `gwas_summary_stats.csv` records the study's published results. An update by study and variant could
 give opposite allele pairs the same signed effect.
 
-The registry is `overrides.OVERRIDABLE_TABLES`, and a test asserts it equals every derived sidecar
-minus those exclusions; `test_counted_prose.py` compares the table above to it as a set (RM392).
+Since 0.15, `overrides.NON_OVERRIDABLE_TABLE_REASONS` maps each excluded table's key to the reason
+`OverrideRow` gives when an author names it (RM675). Both licence filenames use the `sources.csv`
+key. An unknown name still gets the list of allowed tables. A test checks that each derived CSV
+appears in exactly one of this map and `overrides.OVERRIDABLE_TABLES`.
+`test_counted_prose.py` compares the table above to `OVERRIDABLE_TABLES` as a set (RM392).
 **Derive the set from that registry, never from this table**: the table read seven for a release
 after the eighth landed, and read nine over twelve until RM392.
 
@@ -2575,6 +2677,59 @@ enter it. The effective signature in `scoring.bound_models` uses `fact_signature
 six canonical fields plus the counted allele’s frequency, with native numeric types. An authored
 event with several non-counted alleles represents them in sorted, comma-separated order.
 
+#### Computing the same pin from columns (0.15, RM682)
+
+`just_dna_format.pgs.scoring_digest_columns` takes eight equal-length Python sequences by keyword.
+Pass the six term columns `rsid`, `chrom`, `start`, `effect_allele`, `other_allele` and `coefficient`,
+plus `pgs_id` and `source_build` for every term. The last two columns must identify one score on
+one build and stay outside the hash. A caller with those labels in a file header can repeat each
+label for the length of the file. Use `to_list()` on a Polars column or `to_pylist()` on an Arrow column.
+
+The inputs are the cells of `CatalogScoreTermRow`. Use `None` for a missing rsID or other allele.
+An unplaced term needs an rsID and `None` for both chromosome and start. Numeric cells can be numbers
+or their string spellings. The function validates cells and uses the same key rules, sort and JSON
+encoding as `scoring_digest`, without building a row model per term. An empty score, a partial
+placement, a term without a key, an invalid cell or a repeated canonical term refuses the whole call.
+
+#### Replaying a bound identity score (0.15, RM680)
+
+`just_dna_format.catalog_scores.effective_terms(base_rows, override_rows)` returns an immutable
+`EffectiveScore`. Its `terms` tuple holds one `EffectiveTerm` per counted allele, with the seven
+canonical fields above. Its `effective_signature` covers those terms, including any stated frequency.
+`redundant` counts edits that leave the scoring fields unchanged, including a deletion that found
+nothing. A change to frequency alone is redundant for scoring but changes the signature.
+`shared_sites` counts loci that still have several counted alleles after all edits.
+
+Select `CatalogScoreTermRow` rows for the binding's `pgs_id` and build, and `ModelTermRow` rows
+for its local model (compare handles with `keys.key_text`). Pass an empty sequence for no edits.
+When reading parquet, select each row model's `model_fields` and keep the resolved positions.
+If resolution filled `ref` alone (`alts` is null and `authored_ident` omits `ref`), clear that
+`ref` before validating the override. Only an authored pair supplies the event's alleles.
+
+```python
+from just_dna_format.catalog_scores import effective_terms
+from just_dna_format.pgs import scoring_digest
+
+bound = manifest.scoring.bound_models[model]
+if scoring_digest(base_rows) != bound.scoring_digest:
+    raise ValueError("Catalog base differs from the manifest")
+replay = effective_terms(base_rows, override_rows)
+if replay.effective_signature != bound.effective_signature:
+    raise ValueError("Effective terms differ from the manifest")
+```
+
+Every edit addresses the pristine base by chromosome and start, or by rsID if unplaced.
+At a single-term locus the counted allele may change. At a shared locus it selects the term
+to edit. A zero override deletes that term, while a zero in the base survives until edited.
+A new locus can add one term per counted allele. Loci keep first-seen order. Within each locus
+the untouched terms precede replacements in edit order. Input rows are left intact.
+
+An empty base, mixed scores or builds, or edits for several models raise `ValueError`.
+Replay refusals raise `findings.CodedRefusal`. Read `exc.error.code` for `catalog_terms_repeated`
+(a repeated base allele at a locus) or `score_override_unappliable` (a non-locus or phenotype
+term, missing counted allele, ambiguous rsID, unknown allele at a shared site, or two edits
+to one target). The compiler prefixes the same message with the bound model and score ID.
+
 ### Precedence, from the conditions
 
 `member_rank(member, target)` is `(3, 0)` for a concrete row key, `(2, 0)` for a locus, `(1, n)` for a
@@ -2645,6 +2800,12 @@ everything" and "never compared"). The layer that outlives the run had inherited
 `check`/`subjects`/`findings`/`skipped`/`source`/`release`/`checked_source`/`witness_source`/`undecided`/
 `drafted_copies`/`missing_ref_count`. Prose, the timestamp and the derived `independence` are out. The compiler
 confirms it and stamps `manifest.verification`.
+
+- **`VerificationRecord.skipped` (RM689, RM711, 0.15)** gains `no_credential` for a check that
+  needs a credential the run did not supply and `no_client` for one that needs a client the run
+  could not load or was not given. A failed Atlas connection records `unreachable`. `offline`
+  means the check needed egress and the run had none. Earlier AlphaGenome records that used
+  `offline` for all these cases still read unchanged.
 
 - **`VerificationRecord.missing_ref_count` (RM592, 0.14)** counts located rows outside
   `reference_allele`'s `subjects` because they lack a reference base. An all-missing input
@@ -2925,9 +3086,12 @@ are compiler-filled `pl.List(RESOLUTION_LOCUS_DTYPE)` in `locus_index` order. Ne
   run held could tell (no reference read, a padded `ref`, a position inside the event that is no
   anchor). Written only where the authored `chrom`, `start` or `ref` differs from the row's; empty where
   they agree, and on a row written before 0.8. **`judged_coordinate`** beside it (a pair: both or
-  neither) is the coordinate judged, `authored_coordinate_key` (`chrom:start[:ref]`, the contig empty for
-  a half coordinate): the compiler reads `same_event` as agreement, and judges nothing itself (P2), only
-  for a row still authoring that coordinate. Unlike the two verdicts above, **reverse carries it**: the parquets'
+  neither) is the coordinate judged. `authored_coordinate_key(chrom, start, ref, alts=None)` gives
+  `chrom:start[:ref]` (the contig empty for a half coordinate). Since 0.15 (RM747), if any ALT is symbolic,
+  the key is `chrom:start:ref:alts`, with each comma-separated ALT trimmed and uppercased, the list sorted (a reordered list is the same claim, as in `derive_variant_key`).
+  Any member can establish agreement. Omitting `alts` or passing only spelled alleles keeps the old key.
+  The compiler reads `same_event` as agreement only for a row still authoring that key and judges nothing
+  itself (P2). Unlike the two verdicts above, **reverse carries it**: the parquets'
   `resolution_loci` struct has both fields, so the second lap reads the verdict the first did.
 - **`source_release` names the release that answered the row (0.8, RM373).** Provenance beside the
   claim, so outside the fact set (`@provenance-beside-a-claim-is-outside-content-identity`): two releases
@@ -3093,6 +3257,10 @@ scientific name and those of its synonyms that fit the label's form (read 2026-1
 `Canis lupus familiaris`, `Canis familiaris` and four older synonyms name 9615. A well-formed
 name outside the table passes. Neither model infers an id from a label.
 
+With a label present, both models report `species_name requires species` if the id is omitted
+or null. If the id fails validation, both report the error on `species` and skip the label
+check (0.15, RM697).
+
 A stated id other than `9606` contributes to
 `content_signature` even when the assembly implies the same id. The literal human id and
 an absent id hash alike, independently of the assembly table. The label never contributes.
@@ -3106,6 +3274,9 @@ An unstated species draws `missing_species` in either mode. Only a known assembl
 a suggested taxon id. Omitting the build draws `missing_genome_build` and defaults to
 `GRCh38` for a human or unstated species. For a stated non-human species the compiler
 refuses that default and asks for the assembly.
+
+The two causes in the enricher's `pass_species.SPECIES_MISMATCH_CAUSES` (0.15, RM728)
+appear only on `SpeciesMismatch.cause`. Neither enters the spec or manifest.
 
 `spelling.ASSEMBLIES` maps each exact build spelling to an `Assembly`. Its `taxon` is an
 integer, its `contigs` are the accepted names, and its `accession` identifies the NCBI
@@ -3153,6 +3324,11 @@ build and the compiler stamp or `None`. Both entry points use the same precedenc
 `manifest.compiler_release(stamp, *, allow_prerelease)` reads a bare or package-prefixed
 compiler stamp and returns a `Version`. Only `species_from_fields` passes `allow_prerelease=True`.
 It counts `0.14.0rc1` and `0.14.0.dev2` as 0.14.0 when choosing the species rule.
+If the parser raises `ValueError` for a nonblank stamp, the species reader skips the
+legacy default. It uses the assembly's taxon or returns `None` with source `unknown`.
+This covers the compiler's fallback `just-dna-compiler unknown` when package metadata
+is missing, as well as versions such as `0.14.0.post1` and `0.14.0+g1234`.
+
 `release_records.release_version` passes `False` because a pre-release can lack corrections
 that shipped in the final release. Both it and `needs_recompile` refuse a pre-release with
 `ValueError`, quoting the whole stamp as they do for any unreadable nonblank stamp.
@@ -3895,12 +4071,18 @@ estimate. Compilation never copies a standard error across tables.
 
 `ModuleManifest.gwas_summary_stats` holds a `GwasSummaryStats` block with `row_count`, sorted distinct
 `sources` and `signature` for the injected rows. The block is `null` when there are no tests.
+`base.field_first_seen` reports `0.14.0` for the block on `ModuleManifest` and for each of its fields
+on `GwasSummaryStats`.
 `integrity.gwas_summary_stat_signature` hashes the fields in `gwas.GWAS_SUMMARY_STAT_FACT_FIELDS`
 using normalized key spellings. Only the licence link `source` lies outside the fact set.
 Repeated keys warn under `fact_rows_contradict` only where both rows state different facts.
 
 Only tables in `overrides.VALID_OVERRIDE_TABLES` accept corrections through `overrides.csv`.
 The study owns these results, so the overlay refuses this table.
+
+The eight reasons in the enricher's `gwas_sumstats.SUMMARY_STATS_UNREAD_REASONS` (0.15, RM691) appear
+only in `SummaryStatsResult.unread_reasons`. An unread study supplies no new row, and its reason
+enters neither the CSV nor the manifest.
 
 ## The Open Targets tables (0.8, RM333 + RM236)
 

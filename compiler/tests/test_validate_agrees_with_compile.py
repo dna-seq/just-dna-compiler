@@ -48,7 +48,8 @@ module:
 genome_build: GRCh38
 """
 
-# CPIC's real terms: CC BY-SA 4.0 plus a contractual no-sale clause, so `commercial_use` is false.
+# CPIC's terms as recorded before 0.15 (RM721): CC BY-SA 4.0 plus a no-sale clause, so `commercial_use` is false.
+# The fixture stands for any no-sale annotation row; the source's current terms are not what it tests.
 _SOURCES = (
     "source,layer,license,license_url,attribution,share_alike,commercial_use,redistribution,"
     "declared_use,dataset\n"

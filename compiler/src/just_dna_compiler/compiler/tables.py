@@ -53,6 +53,7 @@ from just_dna_format.pgx import (
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spelling import comparison_key
+from just_dna_format.sv_extents import SvExtentRow
 from pydantic import BaseModel
 
 # Genotype allele separators: `/` (unphased), `|` (phased). See ROADMAP 0.3 item 5b. The split
@@ -189,6 +190,22 @@ AUTHORED_REFERENCES_PARQUET = "authored_score_references.parquet"
 ANALYTIC_REFERENCES_PARQUET = "analytic_score_references.parquet"
 
 
+#: The structural-variant extent table (0.15, RM688). Authored, so it is input (raw-byte hashed into
+#: `manifest.inputs`, inside `content_signature`), and keyed on variant and allele (`_TABLE_DUPE_KEYS`).
+#:
+#: **Not a `TABLE_KINDS` entry, on the meta-table's argument.** An extent row describes how exactly a
+#: `variants.csv` row's structural allele was placed; it states nothing a genome is matched against by
+#: itself, so a directory carrying only this file is not a module and its parquet is not a lead table.
+#:
+#: One parquet, appended last in `ARTIFACT_PARQUETS`, where a module carrying no such file keeps its
+#: digest. It carries every authored cell verbatim for `reverse_module`, plus the `variant_key` and the
+#: placement of the `variants.csv` row it describes (`sv_extent_checks.sv_extent_frame`).
+SV_EXTENTS_CSV: str = "sv_extents.csv"
+
+
+SV_EXTENTS_PARQUET: str = "sv_extents.parquet"
+
+
 def _reference_group_errors(rows: Sequence[ScoreReferenceRow]) -> list[str]:
     groups: dict[RowKey, list[ScoreReferenceRow]] = defaultdict(list)
     for row in rows:
@@ -282,6 +299,8 @@ AUTHORED_NON_KIND_TABLES = (
         ScoreReferenceRow,
         row_checks=_reference_group_errors,
     ),
+    # Describes a `variants.csv` row's structural allele; the cross-table check is `sv_extent_checks`.
+    NonKindTable(SV_EXTENTS_CSV, (SV_EXTENTS_PARQUET,), SvExtentRow),
 )
 
 

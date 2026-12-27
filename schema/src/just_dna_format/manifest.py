@@ -1009,9 +1009,15 @@ class ExpressionEffects(BaseModel):
 class GwasSummaryStats(BaseModel):
     """Harmonised GWAS tests carried by this module, including non-significant results."""
 
-    signature: str = Field(description="Fact hash of the harmonised summary statistics.")
-    sources: list[str] = Field(description="Sorted distinct licence sources named by these tests.")
-    row_count: int = Field(ge=0, description="Number of harmonised tests in the table.")
+    signature: str = Field(
+        description="Fact hash of the harmonised summary statistics.", json_schema_extra=since("0.14.0")
+    )
+    sources: list[str] = Field(
+        description="Sorted distinct licence sources named by these tests.", json_schema_extra=since("0.14.0")
+    )
+    row_count: int = Field(
+        ge=0, description="Number of harmonised tests in the table.", json_schema_extra=since("0.14.0")
+    )
 
 
 class GwasEffects(BaseModel):
@@ -2128,7 +2134,10 @@ VALID_SPECIES_SOURCES: frozenset[str] = frozenset({"stated", "pre_0_14_default",
 
 def _species_name(value: str, info: ValidationInfo[object]) -> str:
     # Both models declare species first so a label can only qualify an author's statement.
-    species = info.data.get("species")
+    # An omitted id gets the default None. A missing key means the id already failed validation.
+    if "species" not in info.data:
+        return value
+    species = info.data["species"]
     if species is None:
         raise ValueError("species_name requires species (the NCBI taxon id)")
     if not re.fullmatch(r"[A-Z][a-z]+ [a-z]+(?: [a-z]+)?", value):
@@ -2287,6 +2296,7 @@ class ModuleManifest(BaseModel):
     gwas_summary_stats: GwasSummaryStats | None = Field(
         default=None,
         description="Harmonised GWAS tests, null when the module carries none.",
+        json_schema_extra=since("0.14.0"),
     )
     gwas_effects: GwasEffects | None = Field(
         default=None,
@@ -2483,8 +2493,17 @@ def species_from_fields(
     """Prefer a statement, then the legacy human default, then the assembly, else withhold."""
     if species is not None:
         return SpeciesResult(species=species, source="stated")
-    stamp = compiler_version
-    if not stamp or not stamp.strip() or compiler_release(stamp, allow_prerelease=True).as_tuple < (0, 14, 0):
+    if compiler_version is None or not compiler_version.strip():
+        use_default = True
+    else:
+        try:
+            release = compiler_release(compiler_version, allow_prerelease=True)
+        except ValueError:
+            # A present stamp such as "just-dna-compiler unknown" cannot establish a legacy release.
+            use_default = False
+        else:
+            use_default = release.as_tuple < (0, 14, 0)
+    if use_default:
         return SpeciesResult(species=9606, source="pre_0_14_default")
     assembly = ASSEMBLIES.get(genome_build)
     taxon = assembly.taxon if assembly is not None else None

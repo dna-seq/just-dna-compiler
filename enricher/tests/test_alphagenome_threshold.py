@@ -1,13 +1,14 @@
 """RM658: threshold answers belong to scored alleles, while counts still belong to authored labels."""
 
 import gzip
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from just_dna_enricher import alphagenome_avi_build as ab
 from just_dna_enricher import alphagenome_check as ac
-from just_dna_enricher import expression, licensing
+from just_dna_enricher import atlas_client, atlas_protos, expression, licensing
 from just_dna_enricher.atlas_client import (
     AtlasError,
     AtlasNotScored,
@@ -389,6 +390,131 @@ def test_factory_failure_propagates_unless_the_factory_handles_it(avi: Path, tmp
     )
     assert result.straddling
     assert result.unanswered == [(label, "no_client") for label in result.straddling]
+
+
+def _assert_unanswered_skip(spec: Path, avi: Path, skip: str, *, offline: bool = False) -> None:
+    """RM727: every straddling label gets the skip written by the same run."""
+    result = ac.check_variant_impact(
+        spec,
+        reference=avi,
+        threshold=STRADDLED_THRESHOLD,
+        declared_use="non_commercial",
+        client_factory=alphagenome_commands._atlas_client_or_none,
+        offline=offline,
+    )
+    (record,) = (r for r in read_verification(spec / VERIFICATION_JSON).records if r.check == ac.CHECK)
+    assert record.skipped == skip
+    assert result.straddling
+    assert result.unanswered == [(label, record.skipped) for label in result.straddling]
+
+
+def test_cli_missing_key_and_offline_attest_distinct_skips(
+    avi: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RM689: the same straddling alleles need a key in one run and egress in the other."""
+    monkeypatch.setenv("ALPHAGENOME_API_KEY", "")
+    spec = _module(tmp_path, _rows_at(avi, straddling=True))
+    args = ["check", str(spec), "--reference", str(avi), "--threshold", str(STRADDLED_THRESHOLD)]
+    args.extend(["--use", "non-commercial"])
+    runner = CliRunner()
+    for flags, skip, advice in (
+        (["--offline"], "offline", "--offline"),
+        ([], "no_credential", "Pass an ALPHAGENOME_API_KEY"),
+    ):
+        run = runner.invoke(alphagenome_commands.alphagenome_app, [*args, *flags])
+        assert run.exit_code == 0, run.exception
+        (record,) = (r for r in read_verification(spec / VERIFICATION_JSON).records if r.check == ac.CHECK)
+        assert record.detail and advice in record.detail and record.detail in run.stderr
+        assert record.skipped == skip
+        _assert_unanswered_skip(spec, avi, skip, offline="--offline" in flags)
+        assert skip in run.stdout and "straddles snapshot" in run.stdout
+        if skip == "no_credential":
+            assert "ALPHAGENOME_API_KEY unusable" in record.detail
+            assert "unset ALPHAGENOME_API_KEY" in record.detail
+
+
+@pytest.mark.parametrize("key", ["", "set-but-no-client"])
+@pytest.mark.parametrize("factory", [False, True])
+def test_python_no_client_does_not_infer_a_cause_from_the_key(
+    avi: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key: str, factory: bool
+) -> None:
+    """RM711: neither an omitted factory nor a bare None says anything about credentials."""
+    monkeypatch.setenv("ALPHAGENOME_API_KEY", key)
+    spec = _module(tmp_path, _rows_at(avi, straddling=True))
+    result = ac.check_variant_impact(
+        spec,
+        reference=avi,
+        threshold=STRADDLED_THRESHOLD,
+        declared_use="non_commercial",
+        client_factory=(lambda: None) if factory else None,
+    )
+    assert result.straddling
+    (record,) = (r for r in read_verification(spec / VERIFICATION_JSON).records if r.check == ac.CHECK)
+    assert record.skipped == "no_client"
+    assert result.unanswered == [(label, record.skipped) for label in result.straddling]
+    assert record.detail and record.detail in result.warnings and "ALPHAGENOME_API_KEY" not in record.detail
+    if factory:
+        assert "the client factory returned no Atlas client" in record.detail
+    else:
+        assert "no Atlas client or factory was supplied" in record.detail
+
+
+@pytest.mark.parametrize("failure", ["extra", "bindings", "protobuf", "import", "connect", "retired"])
+def test_cli_client_absence_records_the_factory_diagnosis(
+    avi: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    """Exercise the real lazy factory and its import discriminator without opening a channel."""
+    monkeypatch.setenv("ALPHAGENOME_API_KEY", "set-but-no-client")
+    spec = _module(tmp_path, _rows_at(avi, straddling=True))
+
+    def unavailable(key: str) -> ac.ImpactClient:
+        assert key == "set-but-no-client"
+        if failure == "retired":
+            raise AtlasRetired("metadata: the Atlas does not implement the method asked (UNIMPLEMENTED)")
+        raise AtlasUnavailable("channel timed out")
+
+    if failure in ("connect", "retired"):
+        monkeypatch.setattr(atlas_client, "connect", unavailable)
+    else:
+        monkeypatch.setattr(ac, "ATLAS_CLIENT_AVAILABLE", False)
+        monkeypatch.setitem(sys.modules, atlas_client.__name__, None)
+        if failure == "extra":
+            monkeypatch.setitem(sys.modules, "grpc", None)
+        elif failure == "bindings":
+            monkeypatch.setattr(atlas_protos, "OUT_DIR", tmp_path)
+        elif failure == "protobuf":
+            monkeypatch.setattr(atlas_protos, "protobuf_runtime_version", lambda: (0, 0, 0))
+
+    run = CliRunner().invoke(
+        alphagenome_commands.alphagenome_app,
+        [
+            "check",
+            str(spec),
+            "--reference",
+            str(avi),
+            "--threshold",
+            str(STRADDLED_THRESHOLD),
+            "--use",
+            "non-commercial",
+        ],
+    )
+    assert run.exit_code == 0, run.exception
+    (record,) = (r for r in read_verification(spec / VERIFICATION_JSON).records if r.check == ac.CHECK)
+    assert record.skipped == {"connect": "unreachable", "retired": "retired"}.get(failure, "no_client")
+    _assert_unanswered_skip(spec, avi, record.skipped)
+    assert record.skipped in run.stdout and "straddles snapshot" in run.stdout
+    assert record.detail and record.detail in run.stderr and "ALPHAGENOME_API_KEY" not in record.detail
+    if failure == "connect":
+        assert "the Atlas could not be reached" in record.detail and "channel timed out" in record.detail
+    elif failure == "retired":
+        assert "the Atlas retired the method asked" in record.detail and "UNIMPLEMENTED" in record.detail
+        assert "could not be reached" not in record.detail
+    elif failure == "import":
+        assert "could not load the Atlas client" in record.detail
+    else:
+        assert "no Atlas client" in record.detail
+        reason = atlas_protos.client_absence()
+        assert reason is not None and reason in record.detail
 
 
 @pytest.mark.parametrize("use", ["unstated", "commercial"])

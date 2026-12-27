@@ -31,6 +31,7 @@ from pydantic.dataclasses import dataclass as validated_dataclass
 from just_dna_enricher.lane_io import LaneInspectionError, inspecting, is_directory, readable_file
 from just_dna_enricher.licensing import PGS_TERMS, sidecar_path
 from just_dna_enricher.locations import SNAPSHOT_DATA_DIRNAME, pgs_directory, resolve_pgs_reference
+from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.pgs import (
     PgsCatalogClient,
     PgsCatalogError,
@@ -536,6 +537,7 @@ def prepare_catalog_terms(
     remains available unless `offline=True` restricts reads to local inputs. The lane can retain a fetched
     score here, but only `commit_catalog_terms` writes the module.
     """
+    require_species(spec, pass_name=prepare_catalog_terms.__name__)
     path = sidecar_path(spec, CATALOG_SCORE_TERMS_CSV, error=error)
     plan = CatalogTerms(path)
     bindings: list[PgsRow] = []

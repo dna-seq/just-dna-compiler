@@ -16,15 +16,14 @@ McCormick 2020, over exactly the classes `VALID_CLIN_SIG` already carries. That 
 normalization, and it goes through the one shared normalizer rather than a second map here
 (`@one-normalizer-two-spellings`).
 
-**`[VUS*]` is withheld, and the withhold is the considered position rather than a gap.** A tenth of
-the bracketed `mmutation` rows write the star, and 13 more in `rtmutation` do. It is not the legend's
-footnote marker (that is a diamond, printed inside the bracket), it is not one of the five documented
-classes, and it is not APOGEE's `[VUS+]`/`[VUS-]`, which leak into `rtmutation` on one row each from a
-seven-tier in-silico predictor that happens to share three letters. Nobody wrote down what it means.
-So `vcep_clin_sig` answers `None` for it and every other unlisted bracket, and the count of what was
-withheld is carried rather than folded into `VUS`. Collapsing the star would invent a meaning; and it
-cannot be left to the normalizer's own default, because that default is `other`, a *definite* member
-of the vocabulary rather than an unknown (`@lookup-with-a-default-hides-a-new-member`).
+**`[VUS*]` carries the panel's VUS beside MITOMAP's own confirmation (RM285).** Both curated
+tables use a literal star, distinct from the legend's diamond footnote. Across both tables only
+`Cfrm` rows carry the star and every VUS on a `Cfrm` row has it. Every exact ClinVar expert-panel
+match was uncertain significance (MITOMAP_STATUS §3.4). Keep the mark in the source cells and
+pass the underlying class to the shared normalizer. APOGEE's `[VUS+]` and `[VUS-]` come from a
+different, seven-tier predictor and leak into `rtmutation` on one row each. They and other unknown
+brackets still withhold and are counted. Leaving them to the normalizer would produce `other`,
+a *definite* member of the vocabulary (`@lookup-with-a-default-hides-a-new-member`).
 
 **The `:` deletions mint no identity in this snapshot.** MITOMAP spells a deletion with an empty
 alt, `refna="TA"` against `regna=":"`, which needs the rCRS base at `position - 1` to become a VCF
@@ -79,8 +78,8 @@ DUMP_TABLES: tuple[str, ...] = (
 EDIT_DATE_NAMES: dict[str, str] = {"mmutation": "mMut", "rtmutation": "rtMut"}
 
 #: The ClinGen mtDNA VCEP classes MITOMAP's bracket may carry, as MITOMAP abbreviates them. The five
-#: the legend documents, and nothing else — the membership test is what keeps `[VUS*]`, `[VUS+]` and
-#: `[VUS-]` out of `clin_sig`.
+#: the legend documents. Resolve MITOMAP's starred spelling before testing membership so the
+#: predictor's `[VUS+]` and `[VUS-]` still stay out of `clin_sig`.
 MITOMAP_VCEP_CLASSES: frozenset[str] = frozenset({"P", "LP", "VUS", "LB", "B"})
 
 #: MITOMAP's own confirmation tokens, longest first so `Conflicting reports` is not read as a prefix
@@ -242,9 +241,15 @@ class MitomapStatus:
     qualifier: str | None
 
     @property
+    def _vcep_class(self) -> str | None:
+        """Resolve only the observed spelling, leaving the source bracket intact."""
+        rating = "VUS" if self.bracket == "VUS*" else self.bracket
+        return rating if rating in MITOMAP_VCEP_CLASSES else None
+
+    @property
     def rated(self) -> bool:
-        """Whether the bracket is one of the five documented VCEP classes."""
-        return self.bracket in MITOMAP_VCEP_CLASSES
+        """Whether the bracket represents one of the five documented VCEP classes."""
+        return self._vcep_class is not None
 
 
 def parse_status(raw: str | None) -> MitomapStatus:
@@ -276,21 +281,20 @@ def vcep_clin_sig(status: MitomapStatus) -> str | None:
     """The row's `clin_sig`, or `None` where MITOMAP published no class this tier may map.
 
     Three-valued by construction and the middle case is the one that matters: a row with no bracket
-    said nothing, a row with `[VUS*]` said something nobody has defined, and both withhold. Only a
-    bracket in `MITOMAP_VCEP_CLASSES` reaches `normalize_clin_sig`, so the normalizer's `other`
+    said nothing, a row with `[VUS+]` reports a different instrument, and both withhold. Only a
+    class in `MITOMAP_VCEP_CLASSES` reaches `normalize_clin_sig`, so the normalizer's `other`
     default can never turn an undocumented token into a definite call.
 
     The confirmation token is never consulted here, and that is the point rather than an omission.
     """
-    if not status.rated:
-        return None
-    return normalize_clin_sig(status.bracket)
+    rating = status._vcep_class
+    return normalize_clin_sig(rating) if rating is not None else None
 
 
 def withheld_bracket(status: MitomapStatus) -> str | None:
     """The bracket this row carries that is *not* a documented class, for counting.
 
-    `[VUS*]` on both tables, `[VUS+]`/`[VUS-]` on one `rtmutation` row each. Returned rather than
+    `[VUS+]` and `[VUS-]` occur on one `rtmutation` row each. Returned rather than
     tallied internally, so the count lands in the snapshot's own provenance instead of a log line
     nobody reads (`@dont-discard-computed`).
     """

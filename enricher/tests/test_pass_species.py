@@ -17,7 +17,7 @@ import just_dna_enricher.cli as cli
 import pytest
 import yaml
 from just_dna_compiler.cli import app as compiler_app
-from just_dna_compiler.compiler import SpecError, compile_module, reverse_module
+from just_dna_compiler.compiler import SpecError, compile_module, load_spec_variants, reverse_module
 from just_dna_enricher import catalog_terms, locations, pass_species
 from just_dna_enricher.caches import CACHE_LANES, CacheLane
 from just_dna_enricher.civic_citations import read_module
@@ -27,6 +27,7 @@ from just_dna_enricher.clingen import enrich_dosage_sensitivity, parse_curation_
 from just_dna_enricher.constraint_build import build_snapshot
 from just_dna_enricher.enrich import EnrichmentError, EnrichmentResult, enrich, spec_genome_build
 from just_dna_enricher.enrich.orchestration import _run_enrichment
+from just_dna_enricher.frequencies import enrich_frequencies
 from just_dna_enricher.gene_metrics import enrich_gene_metrics
 from just_dna_enricher.licensing import sidecar_path, sources_path
 from just_dna_enricher.literature import enrich_literature
@@ -187,9 +188,62 @@ def test_unknown_keys_are_capped_before_taxon_validation(tmp_path: Path) -> None
 
 
 def test_mismatch_always_has_a_decline_attribute() -> None:
-    assert SpeciesMismatch("outside coverage").declined is None
+    refusal = SpeciesMismatch("outside coverage")
+    assert refusal.advice == ""
+    assert refusal.declined is None
+    assert refusal.cause == "taxon_outside_coverage"
     decline = pass_species.SpeciesDecline("enrich", PASS_SPECIES["enrich"].source, 9615)
-    assert SpeciesMismatch("outside coverage", declined=decline).declined is decline
+    refusal = SpeciesMismatch("outside coverage", declined=decline)
+    assert refusal.declined is decline
+    assert refusal.cause == "taxon_outside_coverage"
+
+
+def test_mismatch_validates_and_stores_the_declared_cause() -> None:
+    refusal = SpeciesMismatch("missing declaration", cause="species-unstated")
+    assert refusal.cause == "species_unstated"
+    assert refusal.args == ("missing declaration",)
+    assert refusal.declined is None
+
+
+def test_mismatch_rejects_an_unknown_cause() -> None:
+    with pytest.raises(ValueError, match="cause must be one of"):
+        SpeciesMismatch("outside coverage", cause="unknown")
+
+
+def test_mismatch_rejects_a_null_cause() -> None:
+    with pytest.raises(ValueError) as refused:
+        SpeciesMismatch("outside coverage", cause=None)
+    assert "SpeciesMismatch cause must be a string" in str(refused.value)
+
+
+def test_every_species_mismatch_names_a_cause_and_every_cause_is_raised() -> None:
+    causes: set[str] = set()
+    package = Path(pass_species.__file__).parent
+    for path in package.rglob("*.py"):
+        source = path.read_text(encoding="utf-8")
+        if "SpeciesMismatch" not in source:
+            continue
+        tree = ast.parse(source)
+        names = {"SpeciesMismatch"} | {
+            alias.asname
+            for alias in ast.walk(tree)
+            if isinstance(alias, ast.alias) and alias.name == "SpeciesMismatch" and alias.asname
+        }
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Raise):
+                continue
+            target = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
+            if not (
+                (isinstance(target, ast.Name) and target.id in names)
+                or (isinstance(target, ast.Attribute) and target.attr == "SpeciesMismatch")
+            ):
+                continue
+            site = f"{path.name}:{node.lineno}"
+            assert isinstance(node.exc, ast.Call), site
+            cause = next((kw.value for kw in node.exc.keywords if kw.arg == "cause"), None)
+            assert isinstance(cause, ast.Constant) and isinstance(cause.value, str), site
+            causes.add(cause.value)
+    assert causes == pass_species.SPECIES_MISMATCH_CAUSES
 
 
 def test_combined_command_reports_the_same_decline(tmp_path: Path) -> None:
@@ -211,6 +265,8 @@ def test_stated_human_or_absent_keeps_snapshot_answers(
     tmp_path: Path, snapshot: Path, species: int | None, gene: str
 ) -> None:
     spec = _spec(tmp_path, species, gene)
+    if species is None:
+        (spec / "module_spec.yaml").write_text(_YAML)
     metrics = enrich_gene_metrics(spec, offline=True, constraint_cache=snapshot)
     recorded = {line.split("\t")[0] for line in _SLICE.read_text().splitlines()[1:]}
     assert {row.gene for row in metrics.rows if row.status == "resolved"} == {gene} & recorded
@@ -220,8 +276,9 @@ def test_stated_human_or_absent_keeps_snapshot_answers(
     assert set(dosage.covered) == {gene} & ratings.keys()
 
 
-def test_literature_runs_on_dog(tmp_path: Path) -> None:
-    spec = _spec(tmp_path)
+@pytest.mark.parametrize("species", [9615, None])
+def test_literature_runs_on_dog(tmp_path: Path, species: int | None) -> None:
+    spec = _spec(tmp_path, species)
     (spec / "studies.csv").write_text("rsid,pmid\nrs1,16199547\n")
     result = enrich_literature(spec, offline=True)
     assert not result.missing
@@ -256,10 +313,15 @@ def test_enrich_cli_never_claims_a_write(tmp_path: Path, caplog: pytest.LogCaptu
 
 
 _AUTHORED = "chrom,start,ref,alts,genotype,state,conclusion,gene\n1,123,A,G,A/G,risk,x,IGF1\n"
-_RECORDED = "variant_key,rsid,chrom,start,ref,alts,source,status\nrs1,rs1,1,123,A,G,cache,resolved\n"
+_RECORDED = (
+    "variant_key,rsid,chrom,start,ref,alts,genome_build,source,status\n"
+    "rs1,rs1,1,123,A,G,CanFam3.1,cache,resolved\n"
+)
 
 
-@pytest.mark.parametrize("arm", ["declined-authored", "declined-empty", "declined-recorded", "human"])
+@pytest.mark.parametrize(
+    "arm", ["declined-authored", "declined-empty", "empty-with-record", "declined-recorded", "human"]
+)
 def test_the_flag_line_says_why_it_is_true(tmp_path: Path, arm: str) -> None:
     """RM684: `True` beside a decline read as "the sources answered"; the line names the reason instead.
 
@@ -269,17 +331,23 @@ def test_the_flag_line_says_why_it_is_true(tmp_path: Path, arm: str) -> None:
     spec = _spec(tmp_path)
     if arm == "human":
         (spec / "module_spec.yaml").write_text(_YAML + "species: 9606\n")
-    if arm == "declined-recorded":
+    if arm in ("declined-recorded", "empty-with-record"):
         (spec / "resolution.csv").write_text(_RECORDED)
-    elif arm == "declined-empty":
-        # No subject at all: the words must not claim an authored position exists.
+    if arm in ("declined-empty", "empty-with-record"):
+        # No subject at all: the words must not claim an authored position exists, even with a stale row.
         (spec / "variants.csv").unlink()
-    else:
+    elif arm != "declined-recorded":
         (spec / "variants.csv").write_text(_AUTHORED)
     result = CliRunner().invoke(app, ["enrich", str(spec), "--offline"])
     assert result.exit_code == 0, result.output
     out = result.output.splitlines()
-    if arm in ("declined-authored", "declined-empty"):
+    if arm in ("declined-empty", "empty-with-record"):
+        assert any(
+            "fully_resolved: True (nothing needed resolving: no subjects; sources declined for species 9615)"
+            in line
+            for line in out
+        )
+    elif arm == "declined-authored":
         assert (
             "rows: 0  fully_resolved: True (nothing needed resolving: no subject lacked an authored position; "
             "sources declined for species 9615)  sources: []"
@@ -293,6 +361,30 @@ def test_the_flag_line_says_why_it_is_true(tmp_path: Path, arm: str) -> None:
         # A run the species gate allowed prints the flag bare, as before RM684.
         assert any(line.startswith("rows: ") and "fully_resolved: True  sources: [" in line for line in out)
         assert "sources declined for species" not in result.output
+
+
+@pytest.mark.parametrize("route", ["human", "declined", "species-link"])
+def test_subject_count_includes_each_variant_key_once(tmp_path: Path, route: str) -> None:
+    """RM686: HFE has several genotypes at one key and mixes authored positions with rsID-only rows."""
+    spec = _spec(tmp_path)
+    if route == "human":
+        (spec / "module_spec.yaml").write_text(_YAML)
+    shutil.copyfile(_EXAMPLES / "hfe_hemochromatosis" / "variants.csv", spec / "variants.csv")
+    variants, errors, _ = load_spec_variants(spec)
+    assert not errors
+    keys = {row.variant_key for row in variants}
+    assert len(keys) < len(variants)
+    result = enrich(spec, offline=True, write=False, genome_build="GRCh38" if route == "declined" else None)
+    assert (result.declined is None) == (route == "human")
+    assert (result.species_link is not None) == (route == "species-link")
+    assert result.subjects == len(keys)
+
+
+def test_unspecified_subject_count_does_not_mean_empty() -> None:
+    decline = pass_species.SpeciesDecline("enrich", PASS_SPECIES["enrich"].source, 9615)
+    result = EnrichmentResult(rows=[], declined=decline)
+    assert result.subjects is None
+    assert "no subject lacked an authored position" in pass_commands._fully_resolved_reason(result)
 
 
 def test_decline_caps_unresolved_subjects_in_the_report(tmp_path: Path) -> None:
@@ -310,8 +402,8 @@ def test_decline_caps_unresolved_subjects_in_the_report(tmp_path: Path) -> None:
 @pytest.mark.parametrize("species", [9615, 9606, None])
 def test_host_can_distinguish_a_decline_even_with_all_positions(tmp_path: Path, species: int | None) -> None:
     spec = _spec(tmp_path, species)
-    if species == 9606:
-        (spec / "module_spec.yaml").write_text(_YAML + "species: 9606\n")
+    if species != 9615:
+        (spec / "module_spec.yaml").write_text(_YAML if species is None else _YAML + "species: 9606\n")
     (spec / "variants.csv").write_text(
         "chrom,start,ref,alts,genotype,state,conclusion,gene\n1,123,A,G,A/G,risk,x,IGF1\n"
     )
@@ -527,9 +619,10 @@ def _commands(group: Typer) -> Iterator[Callable[..., object]]:
 def _called_passes() -> dict[str, Callable[..., object]]:
     """Follow CLI helpers and simple local name or attribute aliases to public passes.
 
-    Only the callee's signature identifies a spec. The walk stops outside the CLI and cannot
-    enumerate dynamic dispatch, partials or ambiguous aliases. The handler guard treats an
-    unresolved call as reaching a gate.
+    Only the callee's signature identifies a spec. Beyond the CLI also inspect the passes
+    taking a client in the locked enrichment run and the frequency pass. The walk cannot enumerate
+    dynamic dispatch, partials or ambiguous aliases. The handler guard treats an unresolved call as
+    reaching a gate.
     """
     found: dict[str, Callable[..., object]] = {}
     local: set[Callable[..., object]] = set()
@@ -542,15 +635,26 @@ def _called_passes() -> dict[str, Callable[..., object]]:
             if caller in seen:
                 continue
             seen.add(caller)
+            nested = not caller.__module__.startswith(cli.__name__ + ".")
             for target in _cli_calls(caller):
                 if target.__module__.startswith(cli.__name__ + "."):
                     todo.append(target)
+                elif caller is enrich_frequencies and target.__name__.startswith("_"):
+                    # Follow the wrapper into its implementation, where model terms are placed.
+                    todo.append(target)
                 elif (
                     not target.__name__.startswith("_")
+                    # Inside either run, an injected client distinguishes a nested source pass
+                    # from local table helpers and the species-specific placement path.
+                    and (not nested or "client" in inspect.signature(target).parameters)
                     and target is not pass_species.require_species
                     and {"spec", "spec_dir"} & inspect.signature(target).parameters.keys()
                 ):
                     calls.add(target)
+                    if target is enrich:
+                        todo.append(_run_enrichment)
+                    elif target is enrich_frequencies:
+                        todo.append(target)
         local.update(calls & _LOCAL_IO)
         passes = calls - _LOCAL_IO
         # A command doing its own spec IO (vrs mint) has no pass behind it.
@@ -694,12 +798,6 @@ def _method_owner(expr: ast.expr, definition: ast.FunctionDef, scope: dict[str, 
     return infer(expr, {})
 
 
-#: The public gate, and the refusal half a command calls when the pass it then runs gates again.
-_GATES: frozenset[Callable[..., object]] = frozenset(
-    {pass_species.require_species, pass_species._refuse_stated_species}
-)
-
-
 def _reaches_gate(
     body: list[ast.stmt],
     scope: dict[str, object],
@@ -728,7 +826,7 @@ def _reaches_gate(
             if not callable(callee) or callee is partial or isinstance(callee, partial):
                 unresolved.append(call)
                 return True
-            if callee in _GATES or callee in _called_passes().values():
+            if callee is pass_species.require_species or callee in _called_passes().values():
                 reaches = True
                 continue
             if inspect.isfunction(callee) and callee.__module__.startswith(cli.__name__ + "."):
@@ -893,7 +991,7 @@ def test_commands_hand_the_spec_to_a_gate_or_pass_first() -> None:
 
     A snapshot or client opened without using the spec is left to the point tests.
     """
-    targets = {*_called_passes().values(), *_GATES}
+    targets = {*_called_passes().values(), pass_species.require_species}
     early: set[str] = set()
 
     def trace(
@@ -1023,6 +1121,39 @@ def test_civic_citations_checks_species_before_resolving_the_snapshot(
     assert "REFUSED: civic citations" in result.stderr
 
 
+def _pass_arguments(spec: Path, name: str, *, gene: str) -> dict[str, object]:
+    """Supply each pass's required arguments and its own spelling of the spec keyword, offline."""
+    parameters = inspect.signature(_called_passes()[name]).parameters
+    values: dict[str, object] = {
+        "spec": spec,
+        "spec_dir": spec,
+        "client": None,
+        "error": EnrichmentError,
+        "offline": True,
+        "rederive": False,
+        "strict": False,
+        "gene": gene,
+        "genes": [gene],
+        "snapshot": spec,
+        "reference": None,
+        "variants": [],
+        "resolution": [],
+        "resolution_rows": [],
+        "file": spec / "variants.csv",
+        "model": gene,
+        "source": "paper",
+        "declared_use": "unstated",
+        "studies": ["GCST90448601"],
+    }
+    if "build" in parameters:
+        values["build"] = spec_genome_build(spec)
+    return {
+        k: values[k]
+        for k, p in parameters.items()
+        if p.default is inspect.Parameter.empty or k in {"spec", "spec_dir", "offline"}
+    }
+
+
 @pytest.mark.parametrize(
     "name",
     [
@@ -1036,33 +1167,14 @@ def test_refusal_precedes_even_local_input_validation(tmp_path: Path, name: str)
     (spec / "variants.csv").write_text("broken\ninvalid\n")
     before = _files(spec)
     function = _called_passes()[name]
-    parameters = inspect.signature(function).parameters
-    values: dict[str, object] = {
-        "gene": "IGF1",
-        "genes": ["IGF1"],
-        "snapshot": spec,
-        "reference": None,
-        "variants": [],
-        "resolution_rows": [],
-        "file": spec / "variants.csv",
-        "model": "IGF1",
-        "source": "paper",
-        "declared_use": "unstated",
-        "studies": ["GCST90448601"],
-    }
-    kwargs = {
-        k: values[k]
-        for k, p in parameters.items()
-        if p.default is inspect.Parameter.empty and k != "spec_dir"
-    }
-    if "offline" in parameters:
-        kwargs["offline"] = True
+    kwargs = _pass_arguments(spec, name, gene="IGF1")
     with pytest.raises(SpeciesMismatch) as refused:
-        function(spec_dir=spec, **kwargs)
+        function(**kwargs)
     assert "species 9615" in str(refused.value)
     assert "cannot use" in str(refused.value)
     assert PASS_SPECIES[name].command in str(refused.value)
     assert PASS_SPECIES[name].source in str(refused.value)
+    assert refused.value.cause == "taxon_outside_coverage"
     assert refused.value.declined == pass_species.SpeciesDecline(
         pass_name=name, source=PASS_SPECIES[name].source, species=9615
     )
@@ -1159,6 +1271,29 @@ class _ScoredDog:
         assert self.catalog.requests == [] and self.mirrored == []
         # Ensembl's species-free release probe, or a path naming the dog; never a human endpoint.
         assert all(path == "/info/data" or f"/{_DOG}" in path for path in self.ensembl), self.ensembl
+
+
+def test_direct_catalog_pass_refuses_before_asking_either_host(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dog = _ScoredDog(tmp_path, monkeypatch, authored=True)
+    before = _files(dog.spec)
+    with pytest.raises(SpeciesMismatch) as refused:
+        catalog_terms.prepare_catalog_terms(
+            dog.spec,
+            spec_genome_build(dog.spec),
+            offline=False,
+            rederive=True,
+            strict=False,
+            client=dog.catalog.client,
+            mirror=dog.mirror(),
+            error=EnrichmentError,
+        )
+    dog.assert_no_human_source()
+    assert refused.value.declined == pass_species.SpeciesDecline(
+        pass_name=catalog_terms.prepare_catalog_terms.__name__, source="PGS Catalog", species=9615
+    )
+    assert _files(dog.spec) == before
 
 
 @pytest.mark.parametrize("write", [True, False])
@@ -1289,10 +1424,9 @@ def test_alpha_check_refuses_before_opening_the_client(
     assert "species 9615" in result.output and "AlphaGenome" in result.output
 
 
-# 0.14 review S1: a module on an animal build that states no species is not refused (D31), but every
-# human-only pass says once that what it writes is human.
-_HUMAN_FACTS = "is an assembly of NCBI taxon 9615 (Canis lupus familiaris), so the rows and checks this pass writes are human facts."
-_DOG_ADVICE = "Add 'species: 9615' to module_spec.yaml; the pass then refuses instead."
+# 0.14 warned once but still wrote human facts on an animal build. RM706 refuses without
+# turning the assembly's taxon into a stated species that would trigger Ensembl placement.
+_DOG_ADVICE = "Add 'species: 9615' to module_spec.yaml."
 
 
 def _unstated_dog(tmp_path: Path) -> Path:
@@ -1326,32 +1460,26 @@ def fgf5_snapshot(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return root / "snapshot"
 
 
-def test_unstated_species_on_an_animal_build_warns_once_and_still_writes(
-    tmp_path: Path, fgf5_snapshot: Path, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_unstated_species_refuses_dosage_before_writing(tmp_path: Path) -> None:
     spec = _unstated_dog(tmp_path)
-    with caplog.at_level("WARNING"):
-        metrics = enrich_gene_metrics(spec, offline=True, constraint_cache=fgf5_snapshot)
-    [warning] = _species_warnings(caplog)
-    assert warning.startswith("gene-metrics (enrich_gene_metrics) uses gnomAD, which covers humans only.")
-    assert (
-        "states no species, but its genome_build ROS_Cfam_1.0 is an assembly of NCBI taxon 9615 (Canis lupus "
-        "familiaris), so the rows "
-        "and checks this pass writes are human facts. Add 'species: 9615' to module_spec.yaml; the pass then "
-        "refuses instead."
-    ) in warning
-    assert {(row.gene, row.status) for row in metrics.rows} == {("FGF5", "resolved")}
-    assert "FGF5" in sidecar_path(spec, "gene_metrics.csv", error=EnrichmentError).read_text()
+    before = _files(spec)
+    with pytest.raises(SpeciesMismatch) as refused:
+        enrich_dosage_sensitivity(spec, curation_text=_CURATION_TSV.replace("BRCA1\t672", "FGF5\t2250"))
+    assert "dosage (enrich_dosage_sensitivity) uses ClinGen, which covers humans only." in str(refused.value)
+    assert _DOG_ADVICE in str(refused.value)
+    assert _files(spec) == before
 
-    caplog.clear()
-    with caplog.at_level("WARNING"):
-        dosage = enrich_dosage_sensitivity(
-            spec, curation_text=_CURATION_TSV.replace("BRCA1\t672", "FGF5\t2250")
-        )
-    [warning] = _species_warnings(caplog)
-    assert warning.startswith("dosage (enrich_dosage_sensitivity) uses ClinGen, which covers humans only.")
-    assert _HUMAN_FACTS in warning and _DOG_ADVICE in warning
-    assert dosage.covered == ["FGF5"]
+
+@pytest.mark.parametrize("override", [None, "GRCh38"])
+def test_unstated_species_refuses_enrich_without_a_decline(tmp_path: Path, override: str | None) -> None:
+    spec = _unstated_dog(tmp_path)
+    before = _files(spec)
+    with pytest.raises(SpeciesMismatch) as refused:
+        enrich(spec, offline=True, genome_build=override)
+    assert refused.value.cause == "species_unstated"
+    assert refused.value.declined is None
+    assert _DOG_ADVICE in str(refused.value)
+    assert _files(spec) == before
 
 
 @pytest.mark.parametrize(
@@ -1362,38 +1490,64 @@ def test_unstated_species_on_an_animal_build_warns_once_and_still_writes(
         (["alphagenome", "check", "--threshold", "1"], "alphagenome check (check_variant_impact)"),
     ],
 )
-def test_unstated_species_warns_once_through_a_command_that_gates_twice(
+def test_unstated_species_refuses_at_the_first_command_gate(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     args: list[str],
     label: str,
 ) -> None:
-    """These commands gate ahead of a pass that gates again; the run still warns once."""
+    """These commands gate ahead of a pass that gates again. Even the early gate must refuse."""
     spec = _unstated_dog(tmp_path)
-    monkeypatch.setattr(locations, "resolve_civic_reference", lambda: tmp_path / "no_civic_snapshot")
-    monkeypatch.setattr(alphagenome_commands, "_atlas_client_or_none", lambda: None)
+    (spec / "variants.csv").unlink()
+    before = _files(spec)
+
+    def unexpected_lookup() -> None:
+        pytest.fail("looked up the snapshot or client before checking the build")
+
+    monkeypatch.setattr(locations, "resolve_civic_reference", unexpected_lookup)
+    monkeypatch.setattr(alphagenome_commands, "_atlas_client_or_none", unexpected_lookup)
     offline = [] if args[0] == "alphagenome" else ["--offline"]
-    with caplog.at_level("WARNING"):
-        CliRunner().invoke(app, [*args, str(spec), *offline])
-    [warning] = _species_warnings(caplog)
-    assert warning.startswith(f"{label} uses ")
-    assert _HUMAN_FACTS in warning
+    result = CliRunner().invoke(app, [*args, str(spec), *offline])
+    assert result.exit_code == 1, result.output
+    assert f"REFUSED: {label} uses " in result.stderr
+    assert _DOG_ADVICE in result.stderr
+    assert _species_warnings(caplog) == []
+    assert _files(spec) == before
 
 
-def test_unstated_species_command_warns_and_writes(
+def test_unstated_species_command_refuses_without_writing(
     tmp_path: Path, fgf5_snapshot: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     spec = _unstated_dog(tmp_path)
-    with caplog.at_level("WARNING"):
-        result = CliRunner().invoke(
-            app, ["gene-metrics", str(spec), "--offline", "--constraint-cache", str(fgf5_snapshot)]
-        )
-    assert result.exit_code == 0, result.output
-    [warning] = _species_warnings(caplog)
-    assert _HUMAN_FACTS in warning and _DOG_ADVICE in warning
-    assert "REFUSED" not in result.output
-    assert "genes covered: 1" in result.output
+    before = _files(spec)
+    result = CliRunner().invoke(
+        app, ["gene-metrics", str(spec), "--offline", "--constraint-cache", str(fgf5_snapshot)]
+    )
+    assert result.exit_code == 1, result.output
+    assert (
+        "REFUSED: gene-metrics (enrich_gene_metrics) uses gnomAD, which covers humans only." in result.stderr
+    )
+    assert str(spec / "module_spec.yaml") in result.stderr
+    assert (
+        "states no species, but its genome_build ROS_Cfam_1.0 is an assembly of NCBI taxon 9615"
+        in result.stderr
+    )
+    assert "(Canis lupus familiaris)." in result.stderr and _DOG_ADVICE in result.stderr
+    assert _species_warnings(caplog) == []
+    assert _files(spec) == before
+
+
+@pytest.mark.parametrize("command", ["enrich", "enrich-and-compile"])
+def test_unstated_species_stops_enrich_commands(tmp_path: Path, command: str) -> None:
+    spec = _unstated_dog(tmp_path)
+    before = _files(spec)
+    output = [str(tmp_path / "out")] if command == "enrich-and-compile" else []
+    result = CliRunner().invoke(app, [command, str(spec), *output, "--offline"])
+    assert result.exit_code == 1, result.output
+    assert "REFUSED: enrich uses " in result.stderr and _DOG_ADVICE in result.stderr
+    assert not (tmp_path / "out").exists()
+    assert _files(spec) == before
 
 
 def test_stated_species_still_refuses_without_the_warning(
@@ -1422,58 +1576,37 @@ def test_no_warning_off_a_known_animal_build(
     assert {row.gene for row in metrics.rows} == {"BRCA1"}
 
 
-@pytest.mark.parametrize("name", sorted(PASS_SPECIES))
-def test_every_human_only_pass_reaches_the_unstated_species_warning(
+@pytest.mark.parametrize("name", sorted(name for name, c in PASS_SPECIES.items() if c.taxa == {9606}))
+def test_every_human_only_pass_refuses_unstated_species_before_reading_tables(
     tmp_path: Path, caplog: pytest.LogCaptureFixture, name: str
 ) -> None:
-    """Each public pass, run on a species-less dog spec whose tables are broken, warns once before it fails."""
     spec = _spec(tmp_path, species=None)
     (spec / "variants.csv").write_text("broken\ninvalid\n")
+    before = _files(spec)
     function = _called_passes()[name]
-    parameters = inspect.signature(function).parameters
-    values: dict[str, object] = {
-        "gene": "IGF1",
-        "genes": ["IGF1"],
-        "snapshot": spec,
-        "reference": None,
-        "variants": [],
-        "resolution_rows": [],
-        "file": spec / "variants.csv",
-        "model": "IGF1",
-        "source": "paper",
-        "declared_use": "unstated",
-        "studies": ["GCST90448601"],
-    }
-    kwargs = {
-        k: values[k]
-        for k, p in parameters.items()
-        if p.default is inspect.Parameter.empty and k != "spec_dir"
-    }
-    if "offline" in parameters:
-        kwargs["offline"] = True
-    with caplog.at_level("WARNING"):
-        try:
-            function(spec_dir=spec, **kwargs)
-        except SpeciesMismatch:
-            raise
-        except Exception:
-            # The broken tables fail the pass after the gate. Only the warning is asked about.
-            pass
+    kwargs = _pass_arguments(spec, name, gene="IGF1")
+    with pytest.raises(SpeciesMismatch) as refused:
+        function(**kwargs)
     coverage = PASS_SPECIES[name]
     label = coverage.command if coverage.command == name else f"{coverage.command} ({name})"
-    expected = [label] if coverage.taxa == frozenset({9606}) else []
-    assert [w.partition(" uses ")[0] for w in _species_warnings(caplog)] == expected
+    assert str(refused.value).startswith(f"{label} uses {coverage.source}, which covers humans only.")
+    assert refused.value.cause == "species_unstated"
+    assert _DOG_ADVICE in str(refused.value)
+    assert refused.value.declined is None
+    assert _species_warnings(caplog) == []
+    assert _files(spec) == before
 
 
 @pytest.mark.parametrize("build", sorted(b for b, a in ASSEMBLIES.items() if a.taxon != 9606))
+@pytest.mark.parametrize("declaration", ["", "species: null\n"], ids=["absent", "null"])
 def test_every_animal_build_names_its_taxon_and_a_name_ncbi_gives_it(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture, build: str
+    tmp_path: Path, build: str, declaration: str
 ) -> None:
-    (tmp_path / "module_spec.yaml").write_text(f"genome_build: {build}\n")
-    with caplog.at_level("WARNING"):
+    (tmp_path / "module_spec.yaml").write_text(f"genome_build: {build}\n{declaration}")
+    with pytest.raises(SpeciesMismatch) as refused:
         pass_species.require_species(tmp_path, pass_name=enrich_gene_metrics.__name__)
-    [warning] = _species_warnings(caplog)
+    assert refused.value.declined is None
+    message = str(refused.value)
     taxon = ASSEMBLIES[build].taxon
-    named = {name for name in SPECIES_NAMES[taxon] if f"NCBI taxon {taxon} ({name})," in warning}
-    assert len(named) == 1, warning
-    assert f"genome_build {build} is an assembly" in warning and f"Add 'species: {taxon}'" in warning
+    assert any(f"NCBI taxon {taxon} ({name})." in message for name in SPECIES_NAMES[taxon])
+    assert f"genome_build {build} is an assembly" in message and f"Add 'species: {taxon}'" in message

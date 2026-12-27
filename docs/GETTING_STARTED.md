@@ -104,8 +104,8 @@ straight into a download script.
 
 ## 4. Check a spec before compiling
 
-`validate` runs every check `compile` runs, short of the ones that need resolved coordinates, and
-writes nothing.
+`validate` runs every check `compile` runs, including the resolution step over the injected
+`resolution.csv`, and writes nothing.
 
 ```bash
 uv run just-dna-compiler validate reference_examples/apoe_epsilon
@@ -150,7 +150,8 @@ for a human module changes neither hash: compiled without it, this copy prints t
 `content_signature` as in step 2, because an absent species and `9606` hash alike. Any other taxon id
 is part of `content_signature`. A module for another organism states its own id and an assembly of
 that organism; [Compile a module](COMPILING.md#say-which-organism-since-014) walks through a dog
-module.
+module. Since 0.15 the enricher refuses to run on a module that leaves `species:` out while its
+`genome_build` names another organism's assembly; that page shows the refusal too.
 
 ## Round-tripping
 

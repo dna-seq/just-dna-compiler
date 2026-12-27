@@ -59,6 +59,7 @@ from just_dna_format.pgx import (
     HaplotypeRow,
     hla_allele_refusal,
 )
+from just_dna_format.sources import taints_commercial_use
 from just_dna_format.vrs import UnsupportedBuildError, refget_accession
 
 from just_dna_enricher.cpic import (
@@ -89,7 +90,14 @@ from just_dna_enricher.drafting import (
 )
 from just_dna_enricher.enrich import EnrichmentError, source_build_mismatch
 from just_dna_enricher.lane_io import LaneInspectionError
-from just_dna_enricher.licensing import CPIC_TERMS, LicenseRefusal, check_declared_use, effective_declared_use
+from just_dna_enricher.licensing import (
+    CPIC_DEFINITION_TERMS,
+    CPIC_TERMS,
+    LicenseRefusal,
+    check_declared_use,
+    effective_declared_use,
+    require_sources_file,
+)
 from just_dna_enricher.locations import resolve_cpic_reference
 from just_dna_enricher.pass_species import require_species
 from just_dna_enricher.sequences import SequenceProxy, held_by_one_run
@@ -106,7 +114,7 @@ _PROVIDER = DRAFT_PROVIDERS["cpic"]
 #: caller. A test drives the surface and asserts everything it raises is a member.
 #: `CpicError` from the client; `DraftError` from appending rows; `EnrichmentError` from
 #: `source_build_mismatch` on an unreadable `module_spec.yaml`; `LicenseRefusal` when the declared use
-#: is one CPIC's terms forbid (it escaped `draft --use commercial` as a traceback before); `OSError`
+#: conflicts with recorded restrictions (it escaped `draft --use commercial` as a traceback before); `OSError`
 #: writing the tables.
 ERRORS: tuple[type[Exception], ...] = (CpicError, DraftError, EnrichmentError, LicenseRefusal, OSError)
 
@@ -722,7 +730,8 @@ def draft_gene(
     `diplotypes.csv` rows.
 
     Re-runnable and additive: call it once per gene, in any order, as a module grows. Rows already in
-    the files are left exactly as they are.
+    the files are left exactly as they are. Only a non-commercial declaration admits definitions
+    (including reference selection). Otherwise draft the CC0 curation without asking for definitions.
 
     `alleles` restricts the draft to a set of allele names (RM34, RM625) and is applied to **all four** tables:
     the defining variants of those alleles and their open positions (RM669), their function rows, and only
@@ -740,11 +749,36 @@ def draft_gene(
     `offline` only a local FASTA can supply those bases. Unreadable notation rows are withheld with the reason.
     """
     require_species(spec_dir, pass_name=draft_gene.__name__)
-    declared_use, declared_from = effective_declared_use(spec_dir, CPIC_TERMS, declared_use)  # S105
+    # A re-draft cannot establish which definitions a legacy row covered. Never replace a
+    # curator's row, and never let the merge keep permissive terms over a restricted append.
+    recorded = {
+        row.source: row
+        for row in require_sources_file(spec_dir, error=CpicError)
+        if row.layer == "annotation"
+    }
+    earlier = recorded.get(CPIC_TERMS.source)
+    legacy = earlier is not None and taints_commercial_use(earlier)
+    restriction = recorded.get(CPIC_DEFINITION_TERMS.source)
+    # The first draft may have recorded an unstated use for the curation. A later declaration
+    # for definitions then lives only on the second row because the first is never overwritten.
+    declaration = CPIC_TERMS if restriction is None else CPIC_DEFINITION_TERMS
+    declared_use, declared_from = effective_declared_use(spec_dir, declaration, declared_use)  # S105
     skip_reason = check_declared_use(CPIC_TERMS, declared_use)
     if skip_reason:
         # Acquisition-time refusal: nothing is fetched, because the terms are accepted by taking it.
         return PgxDraftResult(warnings=[skip_reason], skipped=True)
+
+    if declared_use == "commercial" and (legacy or restriction is not None):
+        raise LicenseRefusal(
+            "A commercial draft conflicts with existing CPIC restrictions. Review licensing.csv "
+            "and the origin of both definition tables, or draft the CC0 tables in a fresh spec."
+        )
+    include_definitions = declared_use == "non_commercial"
+    if include_definitions and restriction is not None and not taints_commercial_use(restriction):
+        raise LicenseRefusal(
+            "The cpic_definitions annotation row must record commercial_use=false before drafting "
+            "PharmVar-derived definitions. Review the licence table."
+        )
 
     # **Asked before the client, not beside the rows it warns about** (R2-2). `source_build_mismatch`
     # raises `EnrichmentError` on a present-but-unreadable `module_spec.yaml`, which is right — a
@@ -785,7 +819,15 @@ def draft_gene(
         cpic_dataset = getattr(cpic, "dataset", None)
         published = cpic.alleles_for_gene(gene)
         diplotypes = cpic.diplotypes_for_gene(gene)
-        defining, defining_warnings = cpic.defining_variants(gene)
+        defining: list[CpicDefiningVariant] = []
+        defining_warnings: list[str] = []
+        if include_definitions:
+            defining, defining_warnings = cpic.defining_variants(gene)
+        else:
+            warnings.append(
+                f"{gene}: allele definitions withheld because PharmVar bars sale. Only --use "
+                "non-commercial includes them and selects a reference allele."
+            )
         by_drug = {drug: cpic.recommendations(gene, drug) for drug in drugs}
         # Asked here, inside the `try`, because the client is closed in the `finally` below — and
         # asked only for the drugs that came back empty, since that is the only case whose message
@@ -823,6 +865,11 @@ def draft_gene(
             cpic.close()
 
     warnings = [*warnings, *defining_warnings]
+    if legacy:
+        warnings.append(
+            f"{gene}: kept the earlier CPIC restrictions. Review licensing.csv and the origin of "
+            "both definition tables before replacing the old row. A fresh draft separates CC0 curation."
+        )
     if declared_from is not None:
         warnings.append(
             f"{gene}: CPIC use {declared_use!r} read from {declared_from}, recorded by an earlier run; "
@@ -831,7 +878,7 @@ def draft_gene(
     # CPIC's `sequence_location` is GRCh38 and `haplotypes.csv` gets a `chrom`/`start` from it, so a
     # module declaring another build is about to record a position from the wrong assembly. Computed
     # at the top of the function; reported here.
-    if build_warning:
+    if build_warning and include_definitions:
         warnings.append(f"{gene}: {build_warning}")
     # Both delins spelling (RM253) and reference coverage (RM595) need the unfiltered definitions.
     values_at = _site_values(defining)
@@ -869,8 +916,14 @@ def draft_gene(
             if reference_name is not None
             else "no unique CPIC reference, kept only requested alleles"
         )
+        if include_definitions:
+            # The existing filter report lists the whole set including the inferred reference.
+            shown_alleles = ", ".join(sorted(selected))
+        else:
+            reason = "reference not checked, kept only requested alleles"
+            shown_alleles = examples(sorted(selected))
         warnings.append(
-            f"{gene}: --allele kept {len(selected)} allele(s) {', '.join(sorted(selected))} "
+            f"{gene}: --allele kept {len(selected)} allele(s) {shown_alleles} "
             f"({reason}) — {len(kept)} of {parsable} "
             f"diplotype(s) drafted; the rest name an allele outside the set."
         )
@@ -1021,30 +1074,37 @@ def draft_gene(
         warnings.extend(drug_warnings)
         diplotype_rows.extend(drug_rows)
 
-    # The licence row lands inside each table's own commit (RM232). Built before the first append,
-    # because the closure has to exist to be handed to it; `record_draft_provenance` below calls the
+    # The licence row lands inside each table's own commit (RM232). Build the matching closure
+    # before each append so it can be handed to it. `record_draft_provenance` below calls the
     # same body for the run that covered something and appended nothing.
     before = _before_draft(spec_dir, _PROVIDER, error=CpicError)
-    commit_licence = licence_commit(
-        sources=[CPIC_TERMS.source],
-        spec_dir=spec_dir,
-        dataset=cpic_dataset,
-        declared_use=declared_use,
-        error=CpicError,
-    )
-    reports = [
-        append_rows(spec_dir, csv_name, list(rows), dry_run=dry_run, before_commit=commit_licence)
-        for csv_name, rows in (
-            ("haplotypes.csv", haplotypes),
-            ("haplotype_open_positions.csv", open_rows),
-            ("allele_function.csv", function_rows),
-            ("diplotypes.csv", diplotype_rows),
+    # Keep cpic first for the dataset and function projection. The second row records the
+    # restriction on the same snapshot, only when a definition table actually contributes.
+    sources = [CPIC_TERMS.source]
+    with_definitions = [*sources, CPIC_DEFINITION_TERMS.source]
+    reports: list[DraftReport] = []
+    for csv_name, rows, table_sources in (
+        ("haplotypes.csv", haplotypes, with_definitions),
+        ("haplotype_open_positions.csv", open_rows, with_definitions),
+        ("allele_function.csv", function_rows, sources),
+        ("diplotypes.csv", diplotype_rows, sources),
+    ):
+        if not rows:
+            continue
+        commit_licence = licence_commit(
+            sources=table_sources,
+            spec_dir=spec_dir,
+            dataset=cpic_dataset,
+            declared_use=declared_use,
+            error=CpicError,
         )
-        if rows
-    ]
-    if not dry_run and reports:
+        report = append_rows(spec_dir, csv_name, list(rows), dry_run=dry_run, before_commit=commit_licence)
+        reports.append(report)
+        if table_sources == with_definitions and any(outcome.covered for outcome in report.outcomes):
+            sources = with_definitions
+    if not dry_run and any(outcome.covered for report in reports for outcome in report.outcomes):
         # A pass that consults a source must WRITE its `SourceRow`. This one did not, and of the three
-        # providers it is the one where that matters most: CPIC is CC BY-SA **with a no-sale clause**,
+        # providers it is the one where that matters most: CPIC definitions retain a no-sale clause,
         # so a module drafted from it and carrying no `sources.csv` leaves the compile gate nothing to
         # refuse on — the restriction simply disappears. Building the row and not writing it is the
         # exact `clingen.py` bug, and it was sitting in the newest provider.
@@ -1064,7 +1124,7 @@ def draft_gene(
             record_draft_provenance(
                 provider=_PROVIDER,
                 before=before,
-                sources=[CPIC_TERMS.source],
+                sources=sources,
                 spec_dir=spec_dir,
                 dataset=cpic_dataset,
                 covered=True,

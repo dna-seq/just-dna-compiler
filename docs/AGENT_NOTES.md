@@ -2051,13 +2051,16 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
     `literature`-layer `sources.csv` row any more, so that layer is **unconditionally** exempt from the
     orphan check (S23's conditional could no longer distinguish anything). `frequency` still warns.
 
-- `@pgx-research-only` — **PharmGKB is now ClinPGx, and every PGx upstream is research-only.** `api.pharmgkb.org` was
+- `@pgx-research-only` — **PharmGKB is now ClinPGx. Read CPIC terms by table (RM721).** `api.pharmgkb.org` was
   **retired 2026-07-20** and no longer resolves; the successor is `api.clinpgx.org` with paths and
-  formats unchanged. ClinPGx is the umbrella that merged PharmGKB + CPIC + PharmCAT, so **CPIC is not
-  an unrestricted alternative** — `cpicpgx.org/license/` 302-redirects to the ClinPGx data usage
-  policy. All three sources (ClinPGx, CPIC, PharmVar) are **CC BY-SA 4.0 plus a contractual no-sale
-  clause**, so none is sellable: don't read a bare "CC BY-SA" line as permission to sell, read the
-  surrounding terms (`docs/vendor/pharmvar_lic.txt` §3 is the PharmVar one). Ensembl/dbSNP already cover
+  formats unchanged. ClinPGx is the umbrella that merged PharmGKB + CPIC + PharmCAT, and `cpicpgx.org/license/`
+  redirects to ClinPGx's usage policy. The redirect hid a distinction. That page gives CPIC's curation
+  its own CC0 terms, including the database and API. ClinPGx and PharmVar still bar sale under their
+  terms alongside CC BY-SA 4.0 (PharmVar §3 in `docs/vendor/pharmvar_lic.txt`). CPIC updates its allele
+  definitions from PharmVar and does not mark which ones. Keep both definition tables and the whole
+  snapshot gated until CC0 coverage is clear. Record `cpic_definitions` beside `cpic` at `annotation`
+  because a different layer would hide the restriction from the compiler. See
+  [the terms probe](probes/PGX_SOURCE_TERMS.md). Ensembl/dbSNP already cover
   rsID→coordinate, so never wire ClinPGx/CPIC as a resolution link — that keeps the coordinate layer
   unrestricted. PharmVar needs an **`Api-Key:` header** (not `X-API-KEY`) at **2 rps**, and its ToS §2
   makes the key personal — never bake one into a module, fixture, or snapshot. API schema:
@@ -2187,8 +2190,9 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   2026-08 on a lost hour and named "any boundary at all" as the trigger to reopen, and a host's own
   configuration record was that boundary. `locations.env_value(var)` reads one key with `load_env`'s
   precedence (an exported value wins and an exported empty stays empty) and writes nothing. An AST walk
-  in `test_env_value_exports_nothing.py` keeps `load_env()` inside `locations`, where the cache
-  resolvers still export on purpose and `load_dotenv_file=False` declines it. The two readings RM102
+  in `test_env_value_exports_nothing.py` keeps `load_env()` inside `locations`; since 0.15 (RM710) the
+  cache resolvers read through `env_value` too and export nothing, `load_dotenv_file=False` still skips
+  the file, and `load_env()` is only ever called by a host that wants the export. The two readings RM102
   rejected are still rejected: this neither flips a default nor filters someone else's file.
 - `@absent-is-not-different` — **A new optional column that splits a dedup key suppresses only when
   BOTH rows state it and the two values differ — and it is the CHECK that learns the column, never the
@@ -2976,13 +2980,16 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   answers `other` for a token it does not model, and `other` is a member of the vocabulary (RM171,
   0.7).** MITOMAP publishes the ClinGen mtDNA VCEP's five classes as bracketed abbreviations, so the
   five became keys in the one shared normalizer — the `@one-normalizer-two-spellings` repair, a third
-  spelling of one vocabulary. It also publishes `[VUS*]`, undocumented anywhere, plus `[VUS+]`/`[VUS-]`
-  leaking from a seven-tier in-silico predictor that shares three letters. Passing those to the
-  normalizer and expecting the fall-through to withhold is the trap: the fall-through is `other`, a
-  **definite** call, so an undocumented token would have been recorded as a confident classification
-  rather than as an unknown. The membership test therefore runs *before* the normalizer
-  (`mitomap.vcep_clin_sig`), and the withheld tokens are counted in the snapshot's own provenance
-  instead of folded into the class they resemble. Same shape as
+  spelling of one vocabulary. **RM285 (0.15)** resolved the starred spelling the legend left out.
+  Across both tables the star marks a panel VUS alongside MITOMAP's `Cfrm`. The ClinVar expert-panel
+  calls agree ([MITOMAP_STATUS §3.4](probes/MITOMAP_STATUS.md#34-what-is-still-undocumented)).
+  Keep `[VUS*]` in the status and pass `VUS` to the shared normalizer. Only that exact spelling has
+  this evidence. `[VUS+]` and `[VUS-]` leak from a seven-tier in-silico predictor that shares three
+  letters. Passing those to the normalizer and expecting the fall-through to withhold is the trap.
+  The fall-through is `other`, a **definite** call, so an undocumented token would have been
+  recorded as a confident classification rather than as an unknown. The membership test therefore
+  runs *before* the normalizer (`mitomap.vcep_clin_sig`), and the snapshot's own provenance counts
+  the withheld tokens instead of folding them into the class they resemble. Same shape as
   `@lookup-with-a-default-hides-a-new-member`, one step further: it is not only that the map is the
   first edit, it is that a total function cannot be the place a three-valued answer is decided.
 
@@ -4060,9 +4067,10 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
     assertions about degrading-without-a-key failed — **only for a developer who had legitimately
     configured a key**. Green on CI, broken on the machine that owns the credential, which is exactly
     the wrong way round.
-  - **`.env` reaches `os.environ` from an unrelated test and stays there.** `locations.load_env()`
-    runs inside each `resolve_*_reference`, so *any* test that resolves a cache path loads the repo's
-    `.env` into the process environment and every later test inherits it. Run that file alone and it
+  - **`.env` reaches `os.environ` from an unrelated test and stays there.** Until 0.15 (RM710)
+    `locations.load_env()` ran inside each `resolve_*_reference`, so *any* test that resolved a cache
+    path loaded the repo's `.env` into the process environment and every later test inherited it; any
+    remaining explicit `load_env()` call still does. Run that file alone and it
     passes; run the suite and it fails. **Suspect ordering whenever a test passes in isolation and
     fails in the suite** — the pollution is a global `os.environ` mutation, not a fixture.
 

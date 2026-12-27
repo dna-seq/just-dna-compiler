@@ -57,6 +57,8 @@ _FILL_BY_KIND = {
     "haplotype_open_positions.csv": {"allowed": "A,G"},
     # A member is grammar, not a free string: one locus member is the smallest legal cell.
     "meta.csv": {"members": "variants[variant_key=rs1]"},
+    # A structural allele with its length; the stub's other cell, `contained_counts`, takes "1" (true).
+    "sv_extents.csv": {"allele": "<DEL:926>"},
 }
 
 
@@ -318,25 +320,26 @@ def _licence_table(spec_dir: Path) -> Path:
 
 
 def test_the_cpic_source_is_recorded_so_the_licence_gate_can_see_it() -> None:
-    """CPIC is CC BY-SA with a no-sale clause. A module built from it that records no source leaves
+    """A CPIC-drafted module must record its source: its definitions carry a no-sale clause (since 0.15 on
+    their own `cpic_definitions` row, the curation being CC0). A module that records no source leaves
     the compile gate nothing to key on — which is what the provider used to produce."""
     sources = list(csv.DictReader(io.StringIO(_licence_table(_CYP2C19).read_text())))
-    cpic = [s for s in sources if s["source"] == "cpic"]
-    assert cpic, "the module is entirely CPIC-derived and must say so"
-    assert cpic[0]["layer"] == "annotation"
-    assert cpic[0]["commercial_use"] == "false"
-    assert cpic[0]["declared_use"] == "non_commercial"
+    annotation = {s["source"]: s for s in sources if s["layer"] == "annotation"}
+    assert {name: row["commercial_use"] for name, row in annotation.items()} == {
+        "cpic": "true",
+        "cpic_definitions": "false",
+    }
+    assert annotation["cpic_definitions"]["declared_use"] == "non_commercial"
 
 
 def test_stripping_the_declaration_makes_the_compile_refuse(tmp_path: Path) -> None:
     """Proves the recorded row is load-bearing rather than decorative."""
-    import shutil
-
     spec = tmp_path / "spec"
     shutil.copytree(_CYP2C19, spec)
     rows = list(csv.DictReader(io.StringIO(_licence_table(spec).read_text())))
     for row in rows:
-        row["declared_use"] = ""
+        if row["source"] == "cpic_definitions":
+            row["declared_use"] = ""
     buf = io.StringIO()
     writer = csv.DictWriter(buf, fieldnames=list(rows[0]))
     writer.writeheader()
@@ -345,7 +348,7 @@ def test_stripping_the_declaration_makes_the_compile_refuse(tmp_path: Path) -> N
 
     result = compile_module(spec, tmp_path / "out")
     assert not result.success
-    assert any("forbid sale" in e for e in result.errors)
+    assert any("cpic_definitions" in e and "forbid sale" in e for e in result.errors)
 
 
 def test_the_drug_rows_sit_beside_the_phenotype_rows_not_instead_of_them() -> None:

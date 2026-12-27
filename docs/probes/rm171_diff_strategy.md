@@ -34,6 +34,13 @@ A tenth of the 136 bracketed `mmutation` rows write `[VUS*]` instead of `[VUS]` 
 
 **What this proposal does with it.** Withhold. `normalize_clin_sig` is not given a `VUS*` → `uncertain_significance` mapping. A miss row whose only rating is `VUS*` is counted and left without a `clin_sig` fill, the same way an unbracketed row is. Collapsing the star into `VUS` would be inventing a meaning the source did not publish. A later legend, if one turns up, is one function edit.
 
+**Addendum (2026-12-26, superseding this section's withhold since 0.15).** RM285 measured the star instead of waiting
+for a legend: over both tables it is on exactly the 23 rows that are `Cfrm` and rated VUS, and 22 of them join ClinVar
+at a 3-star *Uncertain significance* ([MITOMAP_STATUS § 3.4](MITOMAP_STATUS.md)). Since 0.15 the exact `[VUS*]`
+resolves to `VUS` before the membership test, the source cell keeping its star; APOGEE's `[VUS+]` and `[VUS-]` still
+withhold. The withholds in §1's table, §4, §5, §7 item 3 and §8 below are the rule as this note proposed it, kept as
+written.
+
 The three competing readings stay on the table and none of them is taken:
 
 1. The wiki's diamond rendered as `*` in the dump (fails: unmarked `VUS` rows sit beside marked ones on the same page).
@@ -152,6 +159,8 @@ The one measured disagreement (MT-ND1 `m.3761C>A`: MITOMAP `[VUS]`, ClinVar `lik
 ---
 
 ## 7. Does this solve RM171?
+
+*Addendum (2026-12-26): item 3's withhold is superseded since 0.15 by RM285's measurement; see the addendum to §0.*
 
 **It answers the adoption question. It does not close the item.**
 

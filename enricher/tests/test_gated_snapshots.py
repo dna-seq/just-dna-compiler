@@ -355,8 +355,8 @@ def test_the_pgx_pass_runs_fully_offline_off_snapshots_and_records_the_route(tmp
     by_source = {r.source: r for r in result.rows}
     assert by_source["cpic"].dataset == "cpic_snapshot_deadbeef1234"
     assert by_source["pharmvar"].dataset == "pharmvar_snapshot_cafe12345678"
-    # Terms still recorded, and still non-sellable — the cache changes the route, not the licence.
-    assert all(r.commercial_use is False for r in result.rows)
+    # Only PharmVar restricts the function check — the cache changes the route, not the licence.
+    assert {r.source: r.commercial_use for r in result.rows} == {"cpic": True, "pharmvar": False}
 
 
 def test_a_pharmvar_snapshot_stands_in_for_the_personal_key(tmp_path: Path) -> None:
@@ -632,6 +632,9 @@ def test_every_live_client_reads_the_floor_rather_than_a_frozen_constant(
         # (`_listing`) answers a 404 as no folder and translates the rest into `GwasCatalogBuildError`,
         # a 410 into `GwasCatalogRetired`.
         "gwas_catalog_build._get_listing",
+        # RM714. The ClinVar builder's two VCV XML index pages (monthly, then weekly): retried on transport,
+        # 5xx and 429; `_rebuild_vcv_source` falls back to the monthly file, saying so, on any other failure.
+        "clinvar_build._vcv_listing",
         # RM609. The summary-statistics fetches: the retried inners read one bounded body or open a
         # stream, and the outer (`_translated`) turns every `httpx` failure into the lane's types.
         "gwas_sumstats.SummaryStatsClient._fetch",

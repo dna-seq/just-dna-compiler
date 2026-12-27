@@ -163,7 +163,8 @@ then `mitomap miss` (which needs a ClinVar snapshot too and pins both), then
 `draft-panel spec/ --source mitomap-miss` (`--gene` filters, never required). Every drafted row's
 `genotype` and `conclusion` are stubs a human writes — MITOMAP's record is a claim about a literature
 corpus, some of it heteroplasmic, so the compiler will not fill the allele the way it does for ClinVar
-on chrMT — and MITOMAP's `[VUS*]` bracket is withheld rather than mapped. A symbolic mtDNA allele is
+on chrMT — and MITOMAP's `[VUS*]` drafts as `uncertain_significance` (since 0.15, RM285) while APOGEE's `[VUS+]` and `[VUS-]`
+are withheld rather than mapped. A symbolic mtDNA allele is
 its own worked module: `reference_examples/mt_common_deletion/` carries `<DEL:4977>` (RM5).
 
 ---
@@ -517,10 +518,12 @@ variant each of `*2`/`*4`/`*35` (the alleles survive — they have other definin
 activity scores, which mean *not scored* rather than a bound; and no chromosome anywhere, so a
 defining variant is identified by rsID or not at all.
 
-What is deliberately absent: **drugs**. `DiplotypeRow.drug`, `evidence_level` and
-`recommendation_strength` are all empty. The module answers genotype → metabolizer phenotype and
-stops, because CPIC's prescribing recommendations live in a resource the provider does not read and
-inventing them would be worse than silence.
+The draft also ran with `--drug clopidogrel --population "CVI ACS PCI"`, which wrote CPIC's clopidogrel
+recommendations as rows beside the phenotype rows, one per diplotype, with `drug` and CPIC's
+`recommendation_strength` (`strong`, or `no_recommendation`). `evidence_level` stays empty: it is
+PharmGKB's axis, not CPIC's. Since 0.15 the example records CPIC's curation as CC0 (`cpic`) and its
+allele definitions apart (`cpic_definitions`, no sale), so the module stays non-commercial because of the
+definitions it carries.
 
 ## 10. General annotation axes on `VariantRow` (optional, sparse)
 
@@ -772,8 +775,8 @@ row for a locus whose allele is not determined.
 ## The meta-table (0.8): CPIC's TPMT × NUDT15 phenotype pairs
 
 Built for real as [`reference_examples/cpic_gene_pairs/`](../reference_examples/cpic_gene_pairs). The two
-genes are drafted from the CPIC snapshot (`draft --gene TPMT --allele '*2' --allele '*3A' --offline`, then
-NUDT15 with `*3`), and each of CPIC's thiopurine recommendations is one row over two existential phenotype
+genes are drafted from the CPIC snapshot (`draft --gene TPMT --allele '*2' --allele '*3A' --use non-commercial
+--offline`, then NUDT15 with `*3`; since 0.15 the allele definitions are written only under `--use non-commercial`), and each of CPIC's thiopurine recommendations is one row over two existential phenotype
 selectors, scoped to its drug:
 
 ```csv

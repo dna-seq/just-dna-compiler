@@ -326,9 +326,9 @@ def test_every_pass_taking_an_injected_client_is_covered() -> None:
         # no foreign type for a caller to fall through, and nothing to translate.
         "gwas.enrich_gwas",
         # RM609. Degrades per study: a study the client could not read is reported in `unread` with its
-        # reason and the pass goes on; `strict` then refuses with `SummaryStatsError` naming them. Client
-        # and pass share one module's family, so nothing foreign crosses, and a 410 propagates as
-        # `SummaryStatsRetired`.
+        # reason (`unread_reasons`, RM691) and the pass goes on, a 410 included (`retired`). `strict` then
+        # refuses with `SummaryStatsError` naming them, or `SummaryStatsUnavailable` when every cause was
+        # could-not-ask (RM691). Client and pass share one module's family, so nothing foreign crosses.
         "gwas_sumstats.enrich_gwas_summary_stats",
         # Deliberately degrades instead of raising: it catches `GnomadError` under the comment "a
         # last-resort link must not sink the whole enrichment" and logs a warning, and the Ensembl

@@ -65,6 +65,12 @@ The UGT1A genes share exons 2–5, so UGT1A1's `*2` and UGT1A6's `*2` can be def
 and allele; with both genes stated they are two rows, and with either left empty the compiler refuses
 the second as a duplicate, because an empty gene says nothing about which gene the row is not.
 
+**Several bases at one position (0.15).** Older modules sometimes give one haplotype two rows
+at the same site, for example CYP2C19 `*2` with A and G at rs3758581. The diplotype ambiguity
+check allows either base and warns `haplotype_multiple_bases`. Both rows survive compilation
+and reverse. Once every consumer reads `haplotype_open_positions.csv`, replace the two rows
+with one open position listing `"A,G"`. Keeping both forms at once is an error.
+
 **A haplotype carries the reference allele at every site of its gene that it does not list.** This
 is the PharmVar/CPIC reading, and the compiler's phase-ambiguity check already computes with it: an
 unlisted site and a row whose `allele` equals its own `ref` mean the same thing. So a sparse table is
@@ -343,6 +349,13 @@ superpopulation codes and nothing else, listing each one a trans-ethnic study po
 name (an Ashkenazi study is `EUR` there) goes in `population`. An unstated `ancestry` is unknown, which
 is why a locus whose evidence is partly unstated is never reported as European-only.
 
+**`breed` is for an animal study, and it describes, never filters.** Write each breed the paper names,
+separated by `;` or `|`: never by a comma, because a breed name often holds one ("Broholmeren, Denmark
+(Dog)"), and a comma-separated cell is read as one breed. An animal's breed is what its owner says, so a
+report may say which breeds a finding was mapped in and must not hide a row on it; an empty cell says
+nothing, not "any breed". A strain or inbred line is not a breed. The symptom of writing one on a human
+module is `breed_on_human_module`: either the module's `species`/`genome_build` or the cell is wrong.
+
 **An age-stratified estimate is one row per band.** `age_min`/`age_max` bound the band in years, an
 empty bound leaves it open (Timmers 2019's top parental band is 80 and over), and `age_of` says whose
 age it is: a parental-lifespan study bands by the parent's age at death, not the participant's.
@@ -470,6 +483,33 @@ tier or a meta-table member, and the table is not a lead table: a module carryin
 refused as having no recognized table, and the genes it names are not counted among the genes the module
 is about. A model-organism finding that should move a person's result belongs in a finding table with a
 human study behind it, never here.
+
+## sv_extents.csv
+
+**One row is one structural allele of a `variants.csv` row, and how exactly its paper placed it.** The row
+names its variant as `variants.csv` does (`rsid`, or `chrom` with `start`) and the allele by its token with
+its length, `<DEL:1500>`. Variant and allele are the key: a row with `alts=<DEL:5>,<DUP:9>` has two
+extents, and two deletions of different lengths at one position are two rows. A row that states nothing
+beyond its key is refused, since the default rule already applies to an allele with no row.
+
+**A person decides every cell, and each one is optional but the key.** `start_min`/`start_max` is the
+range the paper gives for `start`, in the same VCF POS convention; `length_min`/`length_max` is its range
+for the length. Each pair is both or neither, and each must hold the row's own value. A row named by `rsid` may also state `start` alone, or `chrom` alone; either places nothing, and it is refused when it is no start, or no chromosome, of the variant the rsID names. `contained_counts`
+is the author's call about the evidence: whether a larger call covering this one (a whole-gene deletion
+around an exon deletion) counts as carrying it. Empty means the paper does not say, and a consumer then
+reports such a call as unknown.
+
+**Why it is its own table.** A tolerance is per allele, so a column on the variant row could describe one
+ALT of a multi-allelic row and not the other, which is SCHEMAS.md's argument against an `SVLEN` column.
+And a module-level tolerance would let one row mean two things in two modules, so the format states one
+default rule (SCHEMAS.md, *When a sample's structural call is the row's allele*) and this table is where a
+paper's own precision overrides it.
+
+**The symptom when it is wrong.** An extent row whose allele no `variants.csv` row carries at that variant
+describes nothing the module matches, and draws `sv_extent_describes_nothing`: usually the length in the
+token differs from the variant row's `alts` (`<DEL:1500>` against `<DEL:1550>`), or the row names the
+padding base one off. The parquet beside it carries the described row's `variant_key` and place, empty when
+none or several rows match, so an empty `variant_key` there is the same finding read off the artifact.
 
 ## licensing.csv
 

@@ -4,13 +4,13 @@
 **Complete for the release** (the 0.14.0 cut, 2026-12-25). It was opened with the `0.14` branch
 (2026-12-23), which was cut from `0.13` before 0.13's own cut and took 0.13 in as it moved (DECISIONS D28), and grew as
 each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was the early page
-[PREVIEW_0_14.md](PREVIEW_0_14.md) (D34), sent on 2026-12-24 while seven features were still unbuilt; § 5 names what
-changed since. It is written in the shape of [INTEGRATION_0_13.md](history/INTEGRATION_0_13.md), for the consumers named there.
+[PREVIEW_0_14.md](../PREVIEW_0_14.md) (D34), sent on 2026-12-24 while seven features were still unbuilt; § 5 names what
+changed since. It is written in the shape of [INTEGRATION_0_13.md](INTEGRATION_0_13.md), for the consumers named there.
 
 **What 0.14 is.** An even minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac), scoped in
-[ROADMAP_0_14.md](history/ROADMAP_0_14.md), closed at the cut, with the build plan in
-[PROPOSAL_0_14.md](proposals/PROPOSAL_0_14.md) § 10. Everything 0.13 changed is in
-[INTEGRATION_0_13.md](history/INTEGRATION_0_13.md) and is not repeated here.
+[ROADMAP_0_14.md](ROADMAP_0_14.md), closed at the cut, with the build plan in
+[PROPOSAL_0_14.md](../proposals/PROPOSAL_0_14.md) § 10. Everything 0.13 changed is in
+[INTEGRATION_0_13.md](INTEGRATION_0_13.md) and is not repeated here.
 
 ## 1. The surface delta
 
@@ -91,7 +91,7 @@ leaves the taxon unknown. Withhold a species-specific match in that case.
 `VALID_ERROR_CODES` (RM378) is a new closed set left out of this table, by the pm's ruling (2026-12-24): no
 manifest, spec or verification field binds it, since `errors_summary` is a compiler result field and a
 refused compile writes no manifest; its members are in [COMPILER.md § Error
-codes](COMPILER.md#error-codes-014-rm378), and a host that validates `errors_summary` keys reads the set
+codes](../COMPILER.md#error-codes-014-rm378), and a host that validates `errors_summary` keys reads the set
 from the format it pins.
 
 Upgrade format before reading new specs or warnings. Older `MetaRow` readers forbid
@@ -110,7 +110,7 @@ Existing combination readers see no rule rows in either ordinary file. just-dna-
 combinations and must read the new file separately. Every consumer evaluating rules calls
 `just_dna_format.meta.evaluate_rule` on member evidence, or `in_trans` on parsed allele calls
 for phase, then `evaluate_rules` once per set. Keep conflicting outcomes and withhold unknown
-answers. The [schema reference](SCHEMAS.md#ordered-and-counted-rules-014) gives the inputs.
+answers. The [schema reference](../SCHEMAS.md#ordered-and-counted-rules-014) gives the inputs.
 
 ### New derived tables
 
@@ -223,7 +223,7 @@ A program that branches on one of these meets a value it did not know. No manife
 | `table_checks.open_positions(rows)`, `table_checks.OpenSite` (`keys`, `allowed`, `ref`, `names(row)`), `table_checks.site_keys(row)`, `table_checks.open_position_conflict(opened, defining)`, `table_checks.HaplotypeKey` (RM669) | compiler | The one accessor for loaded open positions: `(gene, name)` → one `OpenSite` per position, its `keys` (`site_keys`: the rsID and the folded contig with `start`, each when stated) and its `allowed` bases as `keys.KeyAllele`. `OpenSite.names(row)` says whether a defining row names that position, by either half. The name is case-folded (`keys.key_text`). A row stating no gene sits under `None` and applies to that name in every gene; laying it over a gene's list is the caller's step. `open_position_conflict` is the compiler's refusal rule, which the CPIC drafter asks too. |
 | `cpic.recommendation_score(row, gene)` (RM642) | enricher | The requested gene's activity score as trimmed text, or `None` for a missing or blank entry. |
 | `ValidationResult.errors_summary`, `CompilationResult.errors_summary`, `ClosureResult.errors_summary` (RM378) | compiler | `errors` counted by code, summing to `len(errors)`, or empty for plain strings. Keys come from `VALID_ERROR_CODES`, or from `VALID_WARNING_CODES` for a warning `strict` raised to an error. Not in the manifest. |
-| `findings.CodedError`, `findings.CodedRefusal`, `findings.restate_error`, `findings.error_code`, `findings.classify_errors`, `vocab.VALID_ERROR_CODES`, `vocab.RETIRED_ERROR_CODES` (RM378) | format | A coded error sentence (a `str`), a `ValueError` carrying one, the restating route, the code of either kind of coded sentence, and the summary derivation. The table is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378). `pgs.scoring_digest` and `binning.validate_bins` now raise `CodedRefusal`, still a `ValueError`. |
+| `findings.CodedError`, `findings.CodedRefusal`, `findings.restate_error`, `findings.error_code`, `findings.classify_errors`, `vocab.VALID_ERROR_CODES`, `vocab.RETIRED_ERROR_CODES` (RM378) | format | A coded error sentence (a `str`), a `ValueError` carrying one, the restating route, the code of either kind of coded sentence, and the summary derivation. The table is [COMPILER.md § Error codes](../COMPILER.md#error-codes-014-rm378). `pgs.scoring_digest` and `binning.validate_bins` now raise `CodedRefusal`, still a `ValueError`. |
 | `ExpressionError.result` (RM665) | enricher | When a plan or query lacks an Atlas client, read the interval, cost estimates and warnings from this `ExpressionResult`. `planned` stays false. Other errors leave `result` at `None`. |
 | `alphagenome_check.ThresholdSide` (RM658) | enricher | Frozen record of the positional `variant`, `side`, `tier`, snapshot `phred_lo` and `phred_hi`, and `phred` only for an Atlas answer. |
 | `VariantImpactResult.sides` | enricher | One entry per scored ALT in module and placement order, empty without a threshold. The command prints the same answers after the counts. |
@@ -646,7 +646,7 @@ can leave the row unplaced. The authored row remains. `compile --strict` still p
 and now reports `unplaced_mirrored_genotype` in the manifest alongside “have no chrom+start”.
 Check this code before matching RM533 rows by rsID and genotype. A non-carrier can match
 a homozygous deletion. Run `enrich --strict --rederive` with the witness lanes. If the row
-still lacks a placement, [identify the event or remove the row](ENRICHER.md).
+still lacks a placement, [identify the event or remove the row](../ENRICHER.md).
 Without a prior `enrich` run there is no `resolution.csv` to judge, so only “have no chrom+start”
 is reported for these rows — run `enrich` with the witness lanes before compiling.
 
@@ -664,7 +664,7 @@ before withholding a call on it. The fault only withholds too often: it never pr
 
 ## 5. What changed since the preview
 
-The preview was [PREVIEW_0_14.md](PREVIEW_0_14.md), sent on 2026-12-24 at 99eb40de with the install commits 20068926
+The preview was [PREVIEW_0_14.md](../PREVIEW_0_14.md), sent on 2026-12-24 at 99eb40de with the install commits 20068926
 (`0.14`), 242dc246 (`build/014-rm652`) and 29e8eb90 (`build/014-rm667`). The release differs from it, item by item:
 
 - **The version.** All three packages are 0.14.0, so the preview's § 2.5 no longer holds: a module compiled by 0.14
@@ -690,7 +690,7 @@ The preview was [PREVIEW_0_14.md](PREVIEW_0_14.md), sent on 2026-12-24 at 99eb40
   contig table in § 1's RM666 behaviour change; S1, a human-only pass warns once on an animal build with no species
   (§ 4); F2, `GwasSummaryStatRow` lower-cases its rsID, refuses a value that is no rsID and refuses two equal alleles. The
   round's other classes are 0.15 items (RM695 to RM709); the ones a user can meet are in § 4.
-- **From `main`:** 0.13.1's patches (listed in [INTEGRATION_0_13](history/INTEGRATION_0_13.md) § 1) and RM676's
+- **From `main`:** 0.13.1's patches (listed in [INTEGRATION_0_13](INTEGRATION_0_13.md) § 1) and RM676's
   SCHEMAS paragraph on how a `jdf1` coefficient is spelled.
 
 <!-- no-integration: RM663: tests only, the phase rule's 17 probe cases in the format suite; no surface moves -->

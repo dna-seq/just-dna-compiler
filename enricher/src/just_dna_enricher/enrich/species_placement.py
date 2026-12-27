@@ -31,6 +31,7 @@ from just_dna_format.keys import RowKey, merge_key
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spelling import ASSEMBLIES
 
+from just_dna_enricher.enrich.leftovers import _leftovers
 from just_dna_enricher.enrich.outcome import EnrichmentError, EnrichmentResult, _subject_key
 from just_dna_enricher.enrich.releases import table_releases
 from just_dna_enricher.enrich.resolution_csv import _write_resolution_csv
@@ -71,6 +72,22 @@ def _species_client(species: str, genome_build: str) -> EnsemblSpeciesClient:
     return EnsemblSpeciesClient(species=species, genome_build=genome_build)
 
 
+def _unresolved_species_keys(
+    subjects: Sequence[Subject], rows: Sequence[ResolutionRow], *, genome_build: str
+) -> list[str]:
+    """Both a species answer and a plain decline count positions only on the module's assembly."""
+    placed = {
+        merge_key(row)
+        for row in rows
+        if row.genome_build == genome_build and row.chrom is not None and row.start is not None
+    }
+    return [
+        s.variant_key
+        for s in subjects
+        if (s.chrom is None or s.start is None) and _subject_key(s) not in placed
+    ]
+
+
 @dataclass(frozen=True)
 class _Run:
     """What every outcome's result is built from: the subjects, the mode, the human decline, the species."""
@@ -92,12 +109,7 @@ class _Run:
         mismatches: Sequence[AlleleMismatch] = (),
     ) -> EnrichmentResult:
         """The run's result, refused under `strict` while a subject is left with no position."""
-        placed = {merge_key(r) for r in rows if r.chrom is not None and r.start is not None}
-        unresolved = [
-            s.variant_key
-            for s in self.subjects
-            if (s.chrom is None or s.start is None) and _subject_key(s) not in placed
-        ]
+        unresolved = _unresolved_species_keys(self.subjects, rows, genome_build=link.genome_build)
         if self.mode == "strict" and unresolved:
             raise EnrichmentError(
                 f"strict enrichment: {len(unresolved)} variant(s) unresolved for this species "
@@ -105,6 +117,7 @@ class _Run:
             )
         return EnrichmentResult(
             rows=rows,
+            subjects=len(self.subjects),
             unresolved=unresolved,
             sources=sorted({r.source for r in rows if r.source}),
             mode=self.mode,
@@ -147,19 +160,22 @@ def place_species_rsids(
     constraints: dict[str, list[str | None]] = {}
     for s in authored:
         constraints.setdefault(s.variant_key, []).append(s.constraint)
+    # Keep every row for carry-forward. Only an answer on this assembly (including not_found)
+    # covers the subject, and a targeted re-derivation sets its own scope even for gaps.
     existing: dict[RowKey, list[ResolutionRow]] = {}
+    covered: set[RowKey] = set()
     for row in recorded_rows:
-        existing.setdefault(merge_key(row), []).append(row)
-    if not rederive:
-        covered = set(existing)
-    elif rederive_subjects is None:
-        covered = set()
-    else:
-        covered = {_subject_key(s) for s in subjects if s.variant_key not in rederive_subjects} & set(
-            existing
-        )
+        key = merge_key(row)
+        existing.setdefault(key, []).append(row)
+        if not rederive and row.genome_build == genome_build:
+            covered.add(key)
     asking = [
-        s for s in subjects if s.rsid is not None and s.chrom is None and _subject_key(s) not in covered
+        s
+        for s in subjects
+        if s.rsid is not None
+        and s.chrom is None
+        and _subject_key(s) not in covered
+        and (rederive_subjects is None or s.variant_key in rederive_subjects)
     ]
     rsids = list(dict.fromkeys(s.rsid for s in asking if s.rsid is not None))
     if not rsids:
@@ -289,7 +305,11 @@ def _asked(
             if placement.unanchored:
                 unanchored.append(rsid)
             elif placement.non_nucleotide and not (
-                placement.other_assemblies or placement.off_contig or placement.other_strand
+                placement.other_assemblies
+                or placement.off_contig
+                or placement.other_strand
+                or placement.ref_mismatch
+                or placement.ref_unreadable
             ):
                 # Ensembl's own "no variation here" (RM271): permanent, so an answered absence.
                 non_nucleotide.append(rsid)
@@ -349,8 +369,10 @@ def _asked(
             examples(sorted(unreachable)),
         )
 
-    # Answered replaces its subject's rows; anything not answered keeps what it had (`@rederive-never-shortens`).
-    carried = [row for key, rows in existing.items() if key not in answered for row in rows]
+    # Answered replaces its subject's rows. An unanswered subject keeps what it had
+    # (`@rederive-never-shortens`), including one outside a targeted run, but only while still authored.
+    unanswered = {_subject_key(s) for s in run.subjects} - answered
+    carried = [row for key, rows in existing.items() if key in unanswered for row in rows]
     rows = sorted([*carried, *fresh], key=lambda r: (r.variant_key, r.locus_index))
     outcome = run.result(
         SpeciesLink(species, genome_build, served.name, "asked"),
@@ -361,9 +383,15 @@ def _asked(
         mismatches=mismatches,
     )
     if write:
+        # As on the human path, a deleted variant's hand placement belongs only in the file,
+        # never in the result, the strict gate or the releases credited to this run (RM701).
+        leftovers = _leftovers(recorded_rows, run.subjects)
+        leftovers.report()
         carried_ids = {id(row) for row in carried}
         _write_resolution_csv(
-            rows,
+            sorted([*rows, *leftovers.kept], key=lambda r: (r.variant_key, r.locus_index))
+            if leftovers.kept
+            else rows,
             sidecar_path(spec_dir, "resolution.csv", error=EnrichmentError),
             before_commit=_on_commit(
                 lambda: record_table_sources(
@@ -420,6 +448,12 @@ def _withheld_reason(placement: SpeciesPlacement) -> str:
         parts.append(f"{placement.off_contig} mapping(s) on a contig the assembly table does not name")
     if placement.other_strand:
         parts.append(f"{placement.other_strand} mapping(s) on the reverse strand")
+    if placement.ref_mismatch:
+        parts.append(
+            f"{placement.ref_mismatch} substitution(s) whose reference base disagrees with the assembly"
+        )
+    if placement.ref_unreadable:
+        parts.append(f"{placement.ref_unreadable} substitution(s) whose reference base could not be read")
     if placement.non_nucleotide:
         parts.append(f"{placement.non_nucleotide} mapping(s) with no nucleotide allele")
     return "; ".join(parts) or "no mapping"

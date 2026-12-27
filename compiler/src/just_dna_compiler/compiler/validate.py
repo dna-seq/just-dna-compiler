@@ -35,6 +35,7 @@ from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import RESERVED_FLAGS, StudyRow, VariantRow
 from just_dna_format.spelling import ASSEMBLIES, ASSEMBLY_CONTIGS, distinct_spellings, fold_chrom, gene_key
+from just_dna_format.sv_extents import SvExtentRow
 from pydantic import BaseModel
 
 from just_dna_compiler.compiler.allele_checks import (
@@ -76,6 +77,7 @@ from just_dna_compiler.compiler.load import (
     _load_csv_rows,
     _load_yaml,
     _stated_build_and_species,
+    _unreadable_csv,
     load_authored_table,
     surplus_cells,
 )
@@ -117,8 +119,10 @@ from just_dna_compiler.compiler.subjects import (
     _StudyIndex,
     module_subjects,
 )
+from just_dna_compiler.compiler.sv_extent_checks import check_sv_extents
 from just_dna_compiler.compiler.table_checks import (
     _KNOWN_SPEC_FILES,
+    _check_breed_on_human_module,
     _check_misspelled_tables,
     _check_phenotype_classes,
     _check_population_without_ancestry,
@@ -144,6 +148,7 @@ from just_dna_compiler.compiler.tables import (
     MODEL_ORGANISMS_CSV,
     OVERRIDES_CSV,
     SCORE_REFERENCES_CSV,
+    SV_EXTENTS_CSV,
     TABLE_KINDS,
     _fact_rows,
     _locate_sidecar,
@@ -654,7 +659,9 @@ def _validate_spec(
             variants_path, VariantRow, "variants.csv", genome_build=declared_build
         )
         all_errors.extend(var_errors)
-        if var_errors or _check_variant_contigs(variants, declared_build):
+        if not _unreadable_csv(var_errors) and (
+            var_errors or _check_variant_contigs(variants, declared_build)
+        ):
             all_errors.extend(_authored_contig_errors(variants_path, genome_build=declared_build))
         all_warnings.extend(var_warnings)
         if var_errors or not variants:
@@ -1091,6 +1098,7 @@ def _validate_spec(
                     haplotypes,
                     _model_rows(survivors.get("diplotypes.csv", []), DiplotypeRow),
                     open_sites=_open_sites_after_fill(survivors, refused),
+                    warnings=all_warnings,
                 )
             )
         )
@@ -1249,6 +1257,12 @@ def _validate_spec(
     _model_organism_rows, model_organism_errors, model_organism_warnings = non_kind[MODEL_ORGANISMS_CSV]
     all_errors.extend(model_organism_errors)
     all_warnings.extend(model_organism_warnings)
+    # The structural-variant extent table (0.15, RM688): the model's refusals here; the check against the
+    # variant rows waits for the resolved rows below, as the compile's does.
+    loaded_extent_rows, extent_errors, extent_warnings = non_kind[SV_EXTENTS_CSV]
+    extent_rows = _model_rows(loaded_extent_rows, SvExtentRow)
+    all_errors.extend(extent_errors)
+    all_warnings.extend(extent_warnings)
     # The citing view: the table kinds plus every authored non-kind table that cites, read off the
     # registry (RM357), refused or not (`load_authored_table` keeps a refused table's rows for this).
     not_fully_read |= {
@@ -1387,6 +1401,12 @@ def _validate_spec(
     # asks them against, since an rsID-only variant has a position only now (RM367). Warning-only in both
     # modes; they were compile-only under the resolved-rows exemption this pass no longer needs.
     if not legacy_resolves:
+        # The extent rows against the variant rows they describe (RM688), over the rows the compile asks.
+        # A refused extent table is its own finding; its surviving rows are not judged twice.
+        if extent_rows and not extent_errors:
+            sv_errors, sv_warnings = check_sv_extents(extent_rows, resolved_variants)
+            all_errors.extend(sv_errors)
+            all_warnings.extend(w for w in sv_warnings if w not in all_warnings)
         # The module's subjects over the resolved rows (RM362's one answer, RM367's view): the same call
         # `compile_module` makes over its resolved variants and kept table kinds.
         resolved_subjects = module_subjects(
@@ -1477,6 +1497,9 @@ def _validate_spec(
     all_warnings.extend(_check_phenotype_classes(studies))
     # RM557, beside it and outside `if variants:` for the same reason.
     all_warnings.extend(_check_population_without_ancestry(studies, species=species))
+    # RM687, beside it for the same reason; it reads the build too, because a module stating no
+    # species is human only when its assembly is.
+    all_warnings.extend(_check_breed_on_human_module(studies, species=species, genome_build=declared_build))
     # The two gene-keyed orphan checks, over `kept` (above): the compile's view, so one sentence each.
     # Called by name, one branch each, so RM367's path roster (`check_paths`) sees both on this path.
     for table, rows in gene_keyed_rows:
