@@ -193,7 +193,9 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 Cut on 2026-12-27 on `main`.
 
 The enricher alone moves to 0.15.1; format and compiler stay at 0.15.0, so no `RELEASE_RECORDS` entry is written and
-nothing compiles differently. No closed member is new and no public name is added, so no reader breaks. What a
+nothing compiles differently. No closed member is new, so no reader breaks. One public method is added, on both
+CPIC clients: `CpicClient.recommendation_scope` and `CpicSnapshotClient.recommendation_scope` (`gene`, `drug`), the
+partner genes and whether the drug is keyed on allele status alone (RM754's `draft` read it as a private name). What a
 consumer may see:
 
 - **RM754, enricher:** a CPIC recommendation's genes are counted from `lookupkey`, so a row keyed on CYP2C9 **and**

@@ -922,7 +922,7 @@ def draft_gene(
                 # `recommendations` read, so "no row for it" was false and "no single-gene
                 # recommendation" was true but unexplained. A non-empty answer settles `knows_drug`
                 # too — the source evidently lists the drug — so that request is not paid.
-                partners[drug], allele_only[drug] = cpic._recommendation_scope(gene, drug)
+                partners[drug], allele_only[drug] = cpic.recommendation_scope(gene, drug)
                 drug_known[drug] = True if partners[drug] or allele_only[drug] else cpic.knows_drug(drug)
             except CpicError as exc:
                 drug_known[drug] = None
