@@ -28,3 +28,4 @@
 - 2026-12-25: 0.14.0, 0.14.1 and 0.14.2 published by the lead (D32, D3); every planned 0.15 item merged, INTEGRATION_0_15 complete, acceptance green on 4cb0af04 and review round 1 sent to the pm; RM727 and RM724 landed after it; civic, clinvar_gkm, strchive and clinvar snapshots rebuilt and published on the pm's yes (D41); kit pin v0.8.7 to v0.8.10.
 - 2026-12-26: 0.14.3 published (D3); round 1 placed by the pm; seven Codex builds paused for the person's film, then landed (GWAS A, B1-a on 0.15; RM729, RM730, RM732 part 1 on main); RM733–RM747 filed.
 - 2026-12-27: round 1's last three fixes landed on 0.15 (one pushed red, fixed forward); RM748–RM750 filed; 0.14.4 cut (measured zero) into acceptance; round 2 reviewed, placed, three builds started.
+- 2026-12-27 (later): 0.15 acceptance green; RM723 landed; the 0.15.0 cut prepared (versions, upgrade note complete, 0.14 note archived), its sweep and docs pass running.
