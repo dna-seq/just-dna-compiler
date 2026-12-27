@@ -82,7 +82,9 @@ open. Published by the lead under D3, a tac minor.
 - **Residuals:** RM751 and RM752 (RM688's: extents for `haplotypes.csv` and copy-number rows; the unmeasured
   duplication, inversion and insertion thresholds), RM747's insertion half and RM724's card upload; the rest each in
   its entry (ROADMAP_HISTORY § The 0.15 minor).
-- **Gates at the cut:** <!-- cut-release: fill -->
+- **Gates at the cut:** the full suite on the cut branch at cec153f3 (15399 passed, 176 skipped; the two tests
+  reading this then-unfilled line deselected as known red, and green on the commit that fills it); ruff, ruff format,
+  the key type gate, mypy (234 files) and the strict docs build green in the same acceptance run.
 
 ## 2026-12-27 — RM723: the four CPIC examples separate curation from allele definitions (a minor, for 0.15)
 
