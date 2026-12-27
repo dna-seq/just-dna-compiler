@@ -323,6 +323,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S282** just-dna-registry: a strict compile refuses a `<DEL:n>` deletion authored with its rsID — RM730 (a patch proposed)
 - **S283** just-dna-registry: the species pass's withheld rsIDs reach the result without their reason — RM731 (0.16)
 - **S284** just-prs: a blank `ancestry` on `score_references.csv` has no stated meaning — RM732 (a patch and a minor proposed)
+- **S285** just-module-creator: an Atlas key the service rejects records a check that ran, one `refused` finding per row — RM756 (a patch proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -12953,3 +12954,63 @@ SCHEMAS.md now say what an empty `ancestry` means. Part 2 (`multi`) is 0.16.
 <!-- triaged: RM732, part 1 a patch proposed · sha ad7a4bd804a0 -->
 
 done: https://github.com/dna-seq/just-prs/commit/4baa04f both RM681 examples vendored from tag v0.14.2 with the compiler pinned to 0.14.2 (resolution.csv refreshed, RM643): the override replay reproduces effective_signature, the score moves by 2×(0.1712−0.171); rs334_dosage reads whole and its quantiles bracket each dose. One gap for the format: score_references `ancestry` blank has no stated meaning to a reader. Ours places references of the sample's own ancestry only, so the pooled gnomAD cohort places for nobody; the person decides on [desk #1341](https://desk.crewese.dev/q/1341). A sentence in the format saying what a blank ancestry means (pooled? unstated?) would settle it for every reader.
+
+# Field notes from just-module-creator's liaison, 2026-12-27
+
+## S285 — a key the Atlas rejects writes `skipped: null` and one finding, so a check that compared nothing publishes as a check that ran
+
+**From:** just-module-creator (liaison seat), 2026-12-27, on our tester's measurement (`ecb8a56f`, widened in
+`9b998aeb`; asset `assets/avi_refused_key` in our repo). Read against enricher 0.15.0 and format 0.15.0 as installed
+(`alphagenome_check.py`, the `except AtlasRefused` arm; `vocab.VALID_VERIFICATION_SKIPS`). Low; nothing of ours is
+blocked. A question with a measurement, not a claim: RM689/RM711 are close, and we checked your history and
+roadmap without finding this case.
+
+**What was run.** The S271 module (`rs2151621660`, chr16:53767092 A>G, threshold 2.8016, `use="non_commercial"`)
+through our `check_variant_impact`, four arms, each on its own copy:
+
+| `ALPHAGENOME_API_KEY` | `offline` | record's `skipped` | `subjects` / `findings` | `unanswered` |
+|---|---|---|---|---|
+| empty | true | `offline` | 0 / 0 | `offline` |
+| empty | — | `no_credential` (RM689, right) | 0 / 0 | `no_credential` |
+| **a key the Atlas rejects** | — | **`null`** | **1 / 1** | `refused` |
+| empty, `use="commercial"` | — | refused before any handshake (right) | | |
+
+The third arm's only finding: `{"kind": "refused", "detail": "the Atlas declined: chr16:53767092 A>G: API key not
+valid. Please pass a valid API key."}`. The record's `detail` is `"1 refused: rs2151621660"`.
+
+**Why it reads wrong.** The second and third runs compared exactly as much (nothing), yet the second publishes as a
+skip and the third as a check that ran over one subject and found something. The row-level finding is honest; the
+record-level reading is not, because a rejected credential is run-wide (every request gets the same no), not a
+property of this variant. By the same arm, a module with 400 rows and a bad key writes 400 `refused` findings over 400 subjects.
+
+**No member fits, by the glosses:** `no_credential` is *"a credential the run did not supply"*, and one was
+supplied; `unreachable` is *"asked and never answered (a failed request, not a no)"*, and it answered with a no;
+`not_permitted` is the declared use's terms. Same shape as S271: the vocabulary's own rule (members split by what
+clears them) puts "cleared by a valid credential" in a member of its own, or in `no_credential` with its gloss
+widened to "did not supply a usable one".
+
+**Whose classification it is.** Ours cannot be: our client factory decides `no_credential` / `unreachable` /
+`no_client` before any request (variable unset, client build raised, client `None`). A present-but-invalid key passes
+all three, so the rejection first exists inside your per-request path as `AtlasRefused`.
+
+**Asked:** (a) does `AtlasRefused` tell a credential rejection apart from a per-variant refusal today (if not, that
+is the first half); (b) should a run whose every request was refused for the credential write a skip (which member,
+or `no_credential` widened) with `subjects: 0`, as the keyless arm does. Our side meanwhile: we pass the record
+through verbatim, and our own `next_step` sentence that misnamed this finding is F334, fixed here.
+
+**Status — confirmed; filed as RM756, a patch proposed, for the pm to size.** (a) No: at enricher 0.15.0 a rejected
+key is the same type as a refusal of one variant's request. Measured live on 2026-12-27 with a made-up key, the Atlas
+answers gRPC `INVALID_ARGUMENT`, "API key not valid. Please pass a valid API key.", and `atlas_client._translate` sends
+every `INVALID_ARGUMENT` that does not name a reference base to `AtlasRefused`. The rejection does carry a
+machine-readable reason in its trailers (`google.rpc.ErrorInfo`, `reason: API_KEY_INVALID`), so the first half can key
+on that and never on the English text. (b) Yes, and with `no_credential` widened rather than a new member: the remedy
+is the same (set a valid `ALPHAGENOME_API_KEY`), and the vocabulary splits members by what clears them, so a second
+member for one remedy is refused, and it would also break a 0.15 reader. The proposal: a credential rejection gets a
+private subclass of `AtlasRefused`, the request loop stops at the first one, and the record is the keyless arm's
+`skipped: no_credential` with every straddling row `unanswered` as `no_credential` and no `refused` finding. A handler
+catching `AtlasRefused` reads as before. One correction to the framing: arm 3's `subjects: 1` is not "compared
+nothing". The snapshot leg did compare the variant locally, which is what `subjects` counts. The keyless arms show 0
+only because every not-asked arm of the refinement writes a `skipped` record for the whole check, and RM756 does not
+change that.
+
+<!-- triaged: RM756, a patch proposed · sha a4f9dfc3f99c -->
