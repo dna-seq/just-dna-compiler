@@ -173,7 +173,7 @@ def reject_authority_keys(data: object) -> object:
                 f"registry-stamped identity key(s), not authored fields: {reasons}. Omit them from "
                 f"module_spec.yaml, or have the publishing consumer strip them before validation "
                 f"(just_dna_format.normalize.strip_authority_keys / IDENTITY_AUTHORITY_KEYS, "
-                f"threaded as validate_spec(..., authority_keys=...) or the compiler CLI's "
+                f"threaded as validate_spec(..., authority_keys=...) or `validate`/`compile`'s "
                 f"--strip-identity). Note `module.version` is NOT one of these: it is a genuine "
                 f"advisory authored field, coerced to SemVer."
             )
