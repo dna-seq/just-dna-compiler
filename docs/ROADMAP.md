@@ -2958,6 +2958,51 @@ two constants, a constant alone and a constant with a phenotype each refused; ev
 
 **Residuals** none yet.
 
+## RM758 — a module whose tables name no variant at all carries fact rows about variants in silence, because the orphan checks return early on an empty subject set
+
+**Severity** low · **Status** open — **a patch, proposed** (the pm's D42 trial, Zulip 655600973; narrowed and reproduced by the lead 2026-12-28 on `main` `55c6ffce`) · **Owner** compiler (`compiler/fact_checks.py`) · *related* RM163, RM362, `@absent-is-not-different`
+
+**What happens.** A spec holding `module_spec.yaml`, `reference_examples/hboc_palb2`'s `frequencies.csv` and a `pgs.csv`
+of one row (`PGS000000`, `EUR`) validates and compiles, its only warning the missing closure. No table of the module names
+a variant, so every frequency row describes nothing in it, and `derived_row_orphan` does not fire. Without the `pgs.csv`
+the same spec is refused (`no_recognized_table`).
+
+**Why.** `_cross_check_frequencies` returns on `subjects.loci_unknown or not subjects.positions`. The first arm is the
+unknown one and rightly withholds. The second also covers a module read whole that names no variant, which is a definite
+answer. `fact_checks.py` has the same early return on `positions`, `identities` or `genes` in its other orphan arms.
+
+**What the fix must not do.** `loci_unknown` covers only rows that did not load. A module of rsIDs with no resolution has
+no positions either, and there the place really is unknown: the frequency arm must go on withholding. The definite case is
+no identities **and** no positions, with nothing unread. The gene arms need their own reading (a variant row may state no
+gene), and each arm is decided on its own.
+
+**Not this item's.** Whether `PGS000000` exists: the enricher asks the PGS Catalog that already (RM163), and the compiler
+cannot (Principle 2). Nor should an unverified accession fail composition: a table kind is recognized by its presence, and
+a refusal that depends on whether a pass was run would make an offline author's valid module illegal.
+
+**Residuals** none yet.
+
+## RM759 — `faf95` is one value per allele by its own description, and nothing says so when several groups of one allele carry one, though BA1 prefers it over every raw frequency
+
+**Severity** low · **Status** open — **a minor, proposed** (the pm's D42 trial, Zulip 655600973; reproduced by the lead 2026-12-28 on `main` `55c6ffce`) · **Owner** compiler (`compiler/fact_checks.py`), format (the warning code) · *related* RM362, RM275, `@warning-code-names-the-finding`
+
+**What happens.** `FrequencyRow.faf95` says the source reports one value with a named owning group, set on that group's row
+and null elsewhere, and the gnomAD client writes it so. Setting it to 0.4 on all eleven groups of one allele in
+`reference_examples/hboc_palb2` (counts emptied) still validates, with nothing said about the eleven values. The BA1 lint
+then reads one of them and reports that a likely pathogenic variant contradicts its frequency. `faf95_exceeds_frequency`
+cannot help: it compares a row with its own counts, and a row with none has nothing to compare.
+
+**What it would be.** A warning, in both modes, when one allele carries `faf95` on more than one group within one
+`dataset`: a raw frequency has probably been written in the wrong column. It needs a new warning code, since the remedy
+(keep the owning group's value) is no existing code's, so it is a minor and an old-reader break.
+
+**Not this item's.** A single wrong value on one row is not detectable offline. And a low `faf95` beside a higher raw
+frequency in another group is no defect by itself: gnomAD leaves its founder groups out of the filtering frequency.
+
+**To decide:** whether BA1 should also withhold on an allele that carries several, or read the largest as today.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
