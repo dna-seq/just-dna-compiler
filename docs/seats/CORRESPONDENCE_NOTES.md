@@ -29,6 +29,13 @@ word in this session the same night).
 - **0.14.4 published 2026-12-27 02:30 UTC** (RM729, RM730, RM732 part 1): Update lines on S281/S282/S284 (e65ead79);
   notice sent ~04:00 UTC to all subscribers incl. registry and just-prs (655413057; embassy 655413127). Owed still:
   RM731 (S283) and RM732 part 2 (S284) at 0.16.
+- **RM753 filed 2026-12-27** (cafec812; CPIC `implications` a string on 513 single-gene rows, 0.14.4 refuses; the lead's
+  report 655431919): lead (655432475), pm (655432491), module-creator (655432509) told. Probe `cpic/probe.py` in session
+  944e886a's scratchpad. Owed: module-creator the fixing release; the residual HLA-B question if the pm wants it filed.
+- **RM754 warning sent 2026-12-27 ~06:25 UTC** (the pm's ask, 655433345): registry, module-creator, lite (655433523; embassy
+  655433536), asked which modules carry CPIC-drafted phenytoin/fosphenytoin rows; hold until 0.15.1 (RM753+RM754). Ours:
+  none in reference_examples/assets. **Owed:** each answer relayed to the pm; at 0.15.1 tell them the fix and the `cpic`
+  republish.
 - **Desk #925** (longevity-loci as subscriber) waits on the person; default applied, update posted 2026-12-25.
 - **Next weekly bump:** Friday 2027-01-01.
 - **Unattended wake after a /clear, 2026-12-25 23:46 UTC:** desk #996 was already taken (all five replies posted

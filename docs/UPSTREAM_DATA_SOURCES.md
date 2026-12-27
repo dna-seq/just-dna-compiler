@@ -219,6 +219,15 @@ to its alias by position, and an ambiguous `null` looks like an absent one. `var
 gives two ids; an absent rsID gives `[]`). The live API is not a cache lane, so it has no row in the table above; this note
 is where its shape changes are kept. Our side: RM631 (`resolve_rsids` raised on it and lost the batch).
 
+## Source note: CPIC's `implications` became a string on single-gene rows (2026-12-27, RM753)
+
+Read live on 2026-12-27 06:08 UTC (`/v1/recommendation?select=id,implications,phenotypes,lookupkey,drugid,classification&implications=not.is.null&limit=5000`). Of 2159 rows, 1646 keep the per-gene object and 513 carry a plain
+string. Every string row names one gene (`lookupkey` one key on all 513, the `phenotypes` gene equal on the 505 that
+have one, 8 HLA-B rows with `phenotypes` empty), and every two-gene row (1432) is still an object. 73 of 109 drugs are
+affected. The published `cpic_snapshot_b0ffd4c6f010` (2026-09-02) predates it. Our side: RM753 (enricher 0.14.4 refuses
+the answer, so a rebuild and live drafting for those drugs fail). Reported by the lead (655431919). The `cpic` row in the
+table above stays `unchecked`: the lane's label is a hash, and no rebuild can run until RM753 ships.
+
 ## Verdicts
 
 - **`constraint`**: filed by the lead as **RM410** (2026-11-07) from the adoption note above, shipped in 0.8.2;

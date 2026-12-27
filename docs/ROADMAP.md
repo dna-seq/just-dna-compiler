@@ -2851,6 +2851,88 @@ terms allow. A threshold move changes verdicts, so minor-class; the pm sizes it.
 
 **Residuals** none yet.
 
+## RM753 — CPIC's API now returns `recommendation.implications` as a plain string on single-gene rows, and RM646's check refuses the whole answer, so `cpic build` and a live CPIC draft fail
+
+**Severity** high · **Status** open — **a patch, decided: 0.15.1, with RM754 and ahead of the review's small classes** (sized by the pm 2026-12-27) (reported by the lead 2026-12-27, 655431919; read live 2026-12-27 06:08 UTC; probed on `main` `e789f56d`, enricher 0.14.4) · **Owner** enricher (`cpic._check_row`, `CpicClient.recommendations`, `cpic_build`) · *related* RM646, RM29b, RM724, `@probe-the-real-file`, `@client-exception-contract`, `@verbatim-except-order`
+
+**What happens.** `GET /v1/recommendation?implications=not.is.null` answers 2159 rows. 1646 carry `implications` as a
+per-gene object, as before, and **513 carry a plain string**. RM646's validator (`_check_row`, since 0.13) expects an
+object, so every answer holding one such row is refused with `CPIC recommendation could not be read: Expected CPIC
+implications, received str`. That breaks `cpic build` / `cache rebuild --only cpic` and every live recommendation lookup
+for an affected drug: `CpicClient().recommendations("CYP2D6", "tamoxifen")` and `("CYP2D6", "atomoxetine")` both raise
+`CpicError` on 0.14.4. 73 of CPIC's 109 drugs with recommendations have a string row, across CFTR, CYP2B6, CYP2C19,
+CYP2C9, CYP2D6, CYP3A5, DPYD, G6PD, HLA-B, MT-RNR1 and UGT1A1. The published snapshot (`cpic_snapshot_b0ffd4c6f010`,
+built 2026-09-02 by builder 0.7.0) predates the change and is unaffected, so drafting from the snapshot still works.
+
+**The shape, measured.** Every string row names **one gene**: `lookupkey` has one key on all 513, and the 505 with a
+`phenotypes` map have that same one gene. The other 8 are HLA-B rows with an empty `phenotypes` map, which both readers
+already skip (they key on a phenotype). Every row that names two genes (1432) is still an object. So on today's data a
+string is that one gene's implication, with no ambiguity.
+
+**Candidates.**
+1. **Accept a string where the row names exactly one gene** (recommended): `_check_row` takes `implications` as an
+   object of texts *or* a text, and one helper both readers call, `recommendation_implication(row, gene)`, returns the
+   object's entry for the gene, or the string when the row's `phenotypes` map (else its `lookupkey`) names that gene
+   alone. A string on a row naming two or more genes is refused by name, `CPIC implications is one text for N genes`,
+   never split or copied to each gene (copying would claim each gene carries the whole sentence). The text is stored
+   verbatim, as an object's entry is.
+2. **Copy the string to every gene of the row**: rejected. No live row needs it, and on a multi-gene row it would put
+   one gene's implication under another's name.
+3. **Drop the implication when it is a string**: rejected. It loses a field CPIC still publishes on 513 rows,
+   `implication` would read empty for 73 drugs, and a rebuild would differ from the published snapshot for that reason
+   alone.
+
+**Tests.** A recorded fixture with one object row, one single-gene string row and one HLA-B string row with empty
+`phenotypes`. A synthetic two-gene string row is refused by name. Both readers (`CpicClient.recommendations`,
+`cpic_build`) go through the one helper, held by an AST walk. A live check under `@pytest.mark.network` that the
+answer still parses.
+
+**Sized, the pm, 2026-12-27 (655432385).** A patch, the patch after 0.15.0, severity medium: it fails in every release since 0.13 and does not hold 0.15. Candidate 1, keyed on **`lookupkey`**, not on `phenotypes`, which is empty on 8 of the 513 (the pm re-ran the query at 07:15 CET: 2159 rows, 513 strings, every one with exactly one `lookupkey` gene). A string on a row naming more than one gene is still refused, the message naming the row's id.
+
+**Residual question, not this item's:** the 8 HLA-B string rows, and any HLA-B object row, have no `phenotypes` entry,
+so neither reader emits them. Whether CPIC's HLA-B recommendations (abacavir's `*57:01`) reach a drafted module at all
+is worth a separate check.
+
+## RM754 — CPIC's HLA genes are not counted, so phenytoin's "avoid" advice for HLA-B*15:02 carriers is dropped and "no adjustments needed" is drafted as CYP2C9's alone
+
+**Severity** high · **Status** open — **a patch, decided: 0.15.1, with RM753 and ahead of the review's small classes** (found and sized by the pm, 2026-12-27, from RM753's residual; run on `main` `1323e9a5` against the published snapshot, and read live about 07:14 CET) · **Owner** enricher (`cpic_build`, `CpicClient.recommendations`, `CpicSnapshot.recommendations`, `pgx_draft`) · *related* RM753, RM28, RM29b, RM350, `@probe-the-real-file`, `@filter-before-the-group-picks-a-winner`
+
+**What happens.** A CPIC recommendation names its genes in `lookupkey`. Its `phenotypes` map leaves out a gene looked up by
+allele status, which is every HLA gene. Both readers count genes from `phenotypes`: the live client keeps a row where
+`len(phenotypes) == 1`, and the builder stores that length as `gene_count`. So a row about CYP2C9 **and** HLA-B passes as one
+about CYP2C9 alone. On the live API as of 2026-12-27 the two fields disagree on 112 of 2159 rows:
+
+| Drug | `lookupkey` | `phenotypes` | Rows | Effect |
+|---|---|---|---|---|
+| phenytoin, fosphenytoin | CYP2C9, HLA-B | CYP2C9 | 80 | read as single-gene: **wrong advice** |
+| carbamazepine | HLA-A, HLA-B | empty | 24 | never emitted |
+| oxcarbazepine | HLA-B | empty | 4 | never emitted |
+| abacavir, allopurinol | HLA-B | empty | 4 | never emitted |
+
+**The wrong advice, run.** `draft --gene CYP2C9 --drug phenytoin --offline` writes 5,700 drug rows. For a CYP2C9 normal metabolizer who
+has never taken phenytoin, CPIC publishes two answers, by HLA-B status: "No adjustments needed" and "do not use phenytoin/fosphenytoin.
+Avoid carbamazepine and oxcarbazepine." The draft keeps the first, `recommendation_strength` strong, in every phenotype and
+context, and says nothing of the second or of the gene it depends on. The snapshot holds both rows with `gene_count` 1.
+
+**Repair.**
+1. Count and name a row's genes from `lookupkey`, in one helper that both readers and RM753's repair call. Phenytoin and fosphenytoin
+   then take the existing two-gene path: withheld, and reported with the partner gene named (S102).
+2. Two rows with one (gene, phenotype, activity score, drug, population) and different advice are never resolved by order: the
+   cell is withheld and named. This also protects a new enricher reading a snapshot built before the repair. Fourteen gene and drug
+   pairs differ in the published snapshot when the activity score is left out of that key; the build checks each with it in.
+3. A drug whose rows are keyed on allele status only says so: today's "the snapshot has no row for it" is false of CPIC for abacavir.
+4. Rebuild and republish the `cpic` snapshot at once (D41; the pm signs off). A released enricher filters on `gene_count = 1`, so
+   the corrected file stops the wrong draft in every version that pulls it, with no upgrade.
+
+Rejected: drafting the HLA-negative and HLA-positive advice as two rows told apart by `clinical_context`. That column is the
+patient group CPIC names, and a second gene there is a condition no consumer would evaluate.
+
+**Tests.** Recorded rows for phenytoin (both HLA-B answers), abacavir and one plain single-gene drug, through both readers: no
+phenytoin row is drafted and the warning names HLA-B. A snapshot with `gene_count` 1 on conflicting rows withholds the cell. For every
+recorded row the gene set equals `lookupkey`'s.
+
+**Not this item's:** a table that can hold advice keyed on an HLA allele, alone or with a second gene, is RM28's question for a minor.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
