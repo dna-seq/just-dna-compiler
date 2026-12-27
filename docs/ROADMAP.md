@@ -4096,7 +4096,7 @@ is worth a separate check.
 
 ## RM754 — CPIC's HLA genes are not counted, so phenytoin's "avoid" advice for HLA-B*15:02 carriers is dropped and "no adjustments needed" is drafted as CYP2C9's alone
 
-**Severity** high · **Status** open — **a patch, decided: 0.15.1, with RM753 and ahead of the review's small classes** (found and sized by the pm, 2026-12-27, from RM753's residual; run on `main` `1323e9a5` against the published snapshot, and read live at 07:40 CET) · **Owner** enricher (`cpic_build`, `CpicClient.recommendations`, `CpicSnapshot.recommendations`, `pgx_draft`) · *related* RM753, RM28, RM29b, RM350, `@probe-the-real-file`, `@filter-before-the-group-picks-a-winner`
+**Severity** high · **Status** open — **a patch, decided: 0.15.1, with RM753 and ahead of the review's small classes** (found and sized by the pm, 2026-12-27, from RM753's residual; run on `main` `1323e9a5` against the published snapshot, and read live about 07:14 CET) · **Owner** enricher (`cpic_build`, `CpicClient.recommendations`, `CpicSnapshot.recommendations`, `pgx_draft`) · *related* RM753, RM28, RM29b, RM350, `@probe-the-real-file`, `@filter-before-the-group-picks-a-winner`
 
 **What happens.** A CPIC recommendation names its genes in `lookupkey`. Its `phenotypes` map leaves out a gene looked up by
 allele status, which is every HLA gene. Both readers count genes from `phenotypes`: the live client keeps a row where
