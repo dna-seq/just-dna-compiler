@@ -4054,7 +4054,7 @@ terms allow. A threshold move changes verdicts, so minor-class; the pm sizes it.
 
 ## RM753 — CPIC's API now returns `recommendation.implications` as a plain string on single-gene rows, and RM646's check refuses the whole answer, so `cpic build` and a live CPIC draft fail
 
-**Severity** high · **Status** open — **a patch proposed**, for the pm to size (reported by the lead 2026-12-27, 655431919; read live 2026-12-27 06:08 UTC; probed on `main` `e789f56d`, enricher 0.14.4) · **Owner** enricher (`cpic._check_row`, `CpicClient.recommendations`, `cpic_build`) · *related* RM646, RM29b, RM724, `@probe-the-real-file`, `@client-exception-contract`, `@verbatim-except-order`
+**Severity** medium · **Status** open — **a patch, decided: the patch after 0.15.0** (sized by the pm 2026-12-27) (reported by the lead 2026-12-27, 655431919; read live 2026-12-27 06:08 UTC; probed on `main` `e789f56d`, enricher 0.14.4) · **Owner** enricher (`cpic._check_row`, `CpicClient.recommendations`, `cpic_build`) · *related* RM646, RM29b, RM724, `@probe-the-real-file`, `@client-exception-contract`, `@verbatim-except-order`
 
 **What happens.** `GET /v1/recommendation?implications=not.is.null` answers 2159 rows. 1646 carry `implications` as a
 per-gene object, as before, and **513 carry a plain string**. RM646's validator (`_check_row`, since 0.13) expects an
@@ -4087,6 +4087,8 @@ string is that one gene's implication, with no ambiguity.
 `phenotypes`. A synthetic two-gene string row is refused by name. Both readers (`CpicClient.recommendations`,
 `cpic_build`) go through the one helper, held by an AST walk. A live check under `@pytest.mark.network` that the
 answer still parses.
+
+**Sized, the pm, 2026-12-27 (655432385).** A patch, the patch after 0.15.0, severity medium: it fails in every release since 0.13 and does not hold 0.15. Candidate 1, keyed on **`lookupkey`**, not on `phenotypes`, which is empty on 8 of the 513 (the pm re-ran the query at 07:15 CET: 2159 rows, 513 strings, every one with exactly one `lookupkey` gene). A string on a row naming more than one gene is still refused, the message naming the row's id.
 
 **Residual question, not this item's:** the 8 HLA-B string rows, and any HLA-B object row, have no `phenotypes` entry,
 so neither reader emits them. Whether CPIC's HLA-B recommendations (abacavir's `*57:01`) reach a drafted module at all
