@@ -1385,6 +1385,14 @@ def enrich_gwas_summary_stats(
                         reason = "no_study" if record is None else "mismatch"
                         if record is None:
                             message += ". The accession may be mistyped or the study may have been withdrawn."
+                    elif cause.response.status_code == 408:
+                        reason = UNREACHABLE
+                    elif cause.response.status_code == 416:
+                        # Only an unsatisfied range from byte zero establishes an empty file.
+                        # A later block or resume may succeed on a fresh read, as may an unknown range.
+                        wanted = cause.request.headers.get("Range", "").strip()
+                        from_zero = re.fullmatch(r"bytes=0+-[0-9]*", wanted, re.IGNORECASE)
+                        reason = "mismatch" if from_zero else UNREACHABLE
                     elif cause.response.status_code != GONE and not is_transient_status(cause):
                         reason = "refused"
                 result._unread(accession, message, reason=reason)
