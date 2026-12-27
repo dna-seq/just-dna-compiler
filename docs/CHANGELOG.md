@@ -41,6 +41,26 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-27 — `v0.14.4`: format, compiler, enricher 0.14.4 (a patch, on `main`)
+
+**Cut on 2026-12-27** on `cut/0.14.4` off `main`: all three packages, for three items since 0.14.3. RM729 gives the
+enricher's `draft_rows.csv` its own info line in `validate` and `compile`; RM730 lets an authored `<DEL:n>` with its
+rsID read `same_event` against the rsID's spelled-out deletion, so `compile --strict` keeps it; RM732 part 1 states what
+an empty `score_references.csv` `ancestry` means.
+
+- **Versions and floors (one number per cut):** format 0.14.4, compiler 0.14.4, enricher 0.14.4; floors compiler `just-dna-format>=0.14.4`, enricher `just-dna-format>=0.14.4`, enricher `just-dna-compiler>=0.14.4`, enricher `just-dna-compiler[compat]>=0.14.4`. No third-party floor moved. PyPI's latest at the cut: format 0.14.2, compiler 0.14.2, enricher 0.14.3.
+- **Old-reader breaks:** none. No closed vocabulary gained a member, and no public name was added or retyped.
+- **The release record** (`RELEASE_RECORDS["0.14.4"]`): a measured zero against 0.14.2, the newest published
+  compiler. 28 reference modules compiled under both from one spec root moved on no axis (content_signature,
+  manifest_fields, parquet_bytes, parquet_schema, warnings: 0/28 each); RM729's info line is read by none of them.
+- **The derivation record** (`DERIVATION_RECORDS["0.14.4"]`): corrects `resolution.csv` for RM730, so
+  `needs_rederive("0.14.3", "0.14.4", "resolution.csv")` is `True`: `enrich --rederive` refreshes an `undecided`
+  verdict 0.14.3 wrote for an authored `<DEL:n>`. RM729 and RM732 part 1 move no derived table.
+- **Known issues:** INTEGRATION_0_14 § 4 stands.
+- **Residuals:** RM747 (RM730's: a recorded `same_event` does not bind the ALT). RM729 closes with none. RM732's part
+  2 (`multi` for a pooled cohort) stays open, placed in 0.16.
+- **Gates at the cut:** <!-- cut-release: fill -->
+
 ## 2026-12-26 — RM729: validate and compile name the enricher's draft record separately (a patch, for 0.14.4)
 
 `validate` and `compile` now report `draft_rows.csv` on its own info line, whether it sits at the

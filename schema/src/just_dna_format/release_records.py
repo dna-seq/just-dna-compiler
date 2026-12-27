@@ -2467,4 +2467,23 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "row, which `compile` refuses before any output, so no axis can see it."
         ),
     ),
+    # Measured at the 0.14.4 cut (2026-12-27). `previous` is 0.14.2, the newest published compiler (PyPI, format and
+    # compiler both at 0.14.2; 0.14.3 moved the enricher alone), and BEFORE was compiled by it from this tree's
+    # `reference_examples/`. The script is `data/interim/sweep-0.14.4/sweep-run.sh` in the clone.
+    "0.14.4": ReleaseRecord(
+        version="0.14.4",
+        previous="0.14.2",
+        # A measured zero. RM729 moves `draft_rows.csv` from the uncarried-files count to an info line of its own, and
+        # an info line is neither a warning nor a manifest field; RM732 part 1 changes a field description only. RM730
+        # is the enricher's (DERIVATION_RECORDS).
+        axes=dict.fromkeys(VALID_RELEASE_OUTPUT_AXES, False),
+        manifest_fields=[],
+        declared=[],
+        evidence=(
+            "28 reference module(s) compiled under 0.14.2 and 0.14.4 from one spec root, so the compiler is the "
+            "only variable; modules moved per axis: content_signature 0/28, manifest_fields 0/28, parquet_bytes "
+            "0/28, parquet_schema 0/28, warnings 0/28. RM729 changes an info line that no axis reads, and no "
+            "reference module carries a draft record."
+        ),
+    ),
 }

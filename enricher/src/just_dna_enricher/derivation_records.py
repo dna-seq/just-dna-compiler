@@ -263,6 +263,10 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     # tables (RM712 was recorded the same way); RM726 changes how the Atlas type stubs are generated at build time; S280
     # silences a polars warning in the GWAS Catalog builder, whose output a test pins unchanged.
     "0.14.3": (),
+    # RM730 rewrites what `resolution.csv` records for an authored `<DEL:n>` beside its rsID: `authored_event` reads
+    # `same_event` where 0.14.3 wrote `undecided`, so `--rederive` refreshes a verdict an earlier run left. RM729 changes
+    # only `validate`'s and `compile`'s info lines, and RM732 part 1 a field description; neither moves a derived table.
+    "0.14.4": (_correction("resolution.csv", "RM730"),),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
@@ -279,7 +283,7 @@ _RELEASES = tuple(
         (11, 0),
         (12, 3),
         (13, 1),
-        (14, 3),
+        (14, 4),
     )
     for patch in range(last_patch + 1)
 )
