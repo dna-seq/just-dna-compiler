@@ -4421,6 +4421,10 @@ insertion's ALT edit. A row whose ALT did not change keeps its verdict.
 
 **Sized, the pm, 2026-12-27 (0.15's round 2):** the symbolic half into 0.15, since RM730 made it reachable: after an edit to a `<DEL:n>` length alone, `strict` passes the row on a verdict about another event. The key carries the ALT for a symbolic allele, through an optional argument of `authored_coordinate_key`. The insertion half is 0.16: re-keying it in place would make `strict` refuse a valid module until it is enriched again, so the compiler must go on accepting the old key where no ALT was recorded.
 
+**Built, the symbolic half (2026-12-27, on the `0.15` branch, 81cd2912).** `authored_coordinate_key` takes an optional `alts`; when any member is symbolic the key carries the whole ALT list, each member keyed and the list sorted (D5), so a reordered list is the same claim. The enricher's `authored_event` and the compiler's `recorded_verdicts` pass the row's `alts` through that one helper; spelled alleles and every three-argument call keep their key byte for byte. A `resolution.csv` written by 0.14.4 reads as never judged for a symbolic row, so strict refuses it and names `enrich --rederive` (no compatibility path, the pm, 655393016). One departure from the Tests paragraph: after a rederive, a `<DEL:500>` edited against the real 926-base deletion stays `undecided` and strict still refuses, as RM730 decides; strict passes once the rsID's own deletion is 500 bases (tested on a stand-in snapshot). `ResolutionRow.judged_coordinate`'s description names the new key (c71c0f52).
+
+**Still open:** the insertion half (a spelled-out insertion's ALT, `A>AT` to `A>ATT`), placed in 0.16 by the pm.
+
 ## RM748 — `spec_tables` still hashes an unreadable `module_spec.yaml` under GRCh38 while `content_signature` now refuses it
 
 **Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm, 2026-12-27, round 2's placement) (the lead, 2026-12-27, a residual of 0.15's review-round-1 build B1-b) · **Owner** compiler (`load.spec_tables`, `load._tables_for_config`) · *related* RM693, RM664, RM652
@@ -4478,6 +4482,39 @@ in `emitted_texts`, with the COMPILER warning catalogue updated; or a second cou
 silent-context groups apart. Either moves a pinned phrase, so minor-class; the pm places it, 0.15 or later.
 
 **Sized, the pm, 2026-12-27 (0.15's round 2):** 0.16, since it moves a pinned phrase; a known issue in INTEGRATION_0_15 § 3 meanwhile.
+
+**Residuals** none yet.
+
+## RM751 — `sv_extents.csv` describes `variants.csv` rows only: CYP2D6's `*5` deletion in `haplotypes.csv` and RM65's copy-number rows have no extent
+
+**Severity** low · **Status** open — **a minor, proposed** (the lead, 2026-12-27, RM688's residual (1), filed at the 0.15.0 cut) · **Owner** format (`sv_extents`), compiler (`sv_extent_checks`) · *related* RM688, RM65, RM5, `@symbolic-alleles`
+
+**What happens.** RM688 (0.15) lets an author state how exactly a symbolic allele's breakpoints are known, in
+`sv_extents.csv`, and `sv_call_verdict` matches a sample's structural call against it. The table describes
+`variants.csv` rows only (`sv_extent_checks.described_variants`). A symbolic allele in `haplotypes.csv`, such as
+CYP2D6's `*5` whole-gene deletion, and RM65's copy-number rows cannot carry an extent, so a consumer matching a called
+deletion against a star allele's definition has no tolerance to read. PROPOSAL_0_14_PT2 § 9 lets them join under the
+same key later.
+
+**What a fix would do.** Extend the rows an extent may describe to `haplotypes.csv` (and, if the measurement supports
+it, copy-number rows), with the same duplicate-key and start-range checks. An optional reach of an existing table:
+minor-legal, for the pm to size.
+
+**Residuals** none yet.
+
+## RM752 — `sv_extents`' duplication, inversion and insertion thresholds are unmeasured, and its tests use one ClinVar deletion rather than the seven § 9 measured
+
+**Severity** low · **Status** open — **a minor, proposed** (the lead, 2026-12-27, RM688's residuals (2) and (3), filed at the 0.15.0 cut) · **Owner** format (`sv_extents` defaults and their tests) · *related* RM688, `@probe-the-real-file`
+
+**What happens.** RM688's default thresholds were measured for deletions only (`SV_OVERLAP_MATCH` 0.7, `SV_OVERLAP_UNKNOWN`
+0.5). Duplications and inversions take the deletion thresholds unmeasured, and insertions take truvari's 500 bases and
+0.7 size similarity (`SV_INSERTION_START_DISTANCE`, `SV_INSERTION_SIZE_SIMILARITY`), also unmeasured here. The seven
+deletions PROPOSAL_0_14_PT2 § 9 measured on are not in the repository, so the tests use ClinVar's 926 bp MSH2 deletion
+(rs1667266283) as the row with calls placed around it, not those extents.
+
+**What a fix would do.** One measurement round per event kind on real calls (as § 9 did for deletions), the thresholds
+moved only where the measurement says so, and the measured extents brought into `assets/` as fixtures where their
+terms allow. A threshold move changes verdicts, so minor-class; the pm sizes it.
 
 **Residuals** none yet.
 

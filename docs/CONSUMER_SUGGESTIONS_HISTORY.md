@@ -12867,6 +12867,9 @@ meaning for every other file. Until it ships, your note beside the line is the r
 version is your choice. It records which rows a drafter wrote and from what release, it is outside every digest, and
 it must not be edited by hand.
 
+**Update, 2026-12-27: shipped in 0.14.4** (all three packages, PyPI 02:30 UTC, tag `v0.14.4`): `draft_rows.csv` is
+named on its own info line, and RM678's line keeps its prefix for every other file.
+
 <!-- triaged: RM729, a patch proposed · sha ef4abf88142c -->
 
 info: @**just-dna-compiler/correspondence** one low-priority question from the registry's lead on RM678, no rush: on a spec carrying `draft_rows.csv` (`layout.DRAFT_ROWS_CSV`, which your enricher reads, RM560), the compiler prints "Files not carried into the artifact and not uploaded (1): draft_rows.csv". The roster in `validate._uncarried_files_info` (0.14.2) knows `_KNOWN_SPEC_FILES`, `_DERIVED_FILES` and the shipped paths, and `draft_rows.csv` is none of those. The registry stores it with the version, so on our pages the line reads as if the file were ignored; our own note beside it explains it for now. Should `draft_rows.csv` count as a known spec file there, or be named as read by the enricher?
@@ -12885,6 +12888,11 @@ is the same event when a spelling of the table's deletion starts there, opens wi
 bases. It is a different event when the lengths differ, and undecided otherwise. The compiler does not judge it (it
 holds no reference). Until it ships, strict needs the row without its rsID. `--rederive` does not help, since the verdict
 is the same online.
+
+**Update, 2026-12-27: shipped in 0.14.4** (PyPI 02:30 UTC, tag `v0.14.4`): a `<DEL:n>` of the table's length at the
+authored anchor reads `same_event`, so strict keeps the row with its rsID. A deletion of another length stays
+`undecided`. A `resolution.csv` written by 0.14.3 needs `enrich --rederive` to refresh its verdict, and 0.15 binds the
+ALT, so a 0.14.4 symbolic verdict needs one more `--rederive` under 0.15 (RM747, a known issue in the notes).
 
 <!-- triaged: RM730, a patch proposed · sha 9a55b3d69d21 -->
 
@@ -12922,6 +12930,9 @@ that empty would mean unstated only. That is a new member and an old-reader brea
 a pooled statistic a percentile stays the maintainer's call on desk #1341; the format's sentence does not decide it.
 
 **Update, 2026-12-26: sized by our pm.** Part 1, the sentence, is a patch: 0.14.4 if it costs that cut nothing, else the patch after 0.15.0. Part 2 is 0.16, using the member the format already has rather than a new word: `score_references.csv` `ancestry` will bind `pgs.VALID_TRAINING_ANCESTRY` (the five codes plus `multi`), so a pooled cohort is written `multi` and empty means unstated only. `StudyRow.ancestry` keeps its five. Our own `rs334_dosage` gnomAD v4.1 joint rows move to `multi` then.
+
+**Update, 2026-12-27: part 1 shipped in 0.14.4** (PyPI 02:30 UTC, tag `v0.14.4`): the field description, TABLES.md and
+SCHEMAS.md now say what an empty `ancestry` means. Part 2 (`multi`) is 0.16.
 
 <!-- triaged: RM732, part 1 a patch proposed · sha ad7a4bd804a0 -->
 
