@@ -139,5 +139,5 @@ half (a spelled-out insertion's ALT edited alone) is placed in 0.16 by the pm, a
 
 Its code, `CacheLane.dataset_card` and the `dataset_card=` argument of the snapshot publisher, shipped in 0.15.0. The card
 itself is uploaded to the published `cpic` snapshot after the 0.15.0 publish, on the pm's sign-off (D41), and the item stays
-open in [ROADMAP.md](../ROADMAP.md#rm724--the-published-cpic-snapshots-dataset-card-states-the-old-cc-by-sa-no-sale-terms-for-all-of-cpic)
+open in [ROADMAP.md](../ROADMAP_HISTORY.md#rm724--the-published-cpic-snapshots-dataset-card-states-the-old-cc-by-sa-no-sale-terms-for-all-of-cpic)
 until then.

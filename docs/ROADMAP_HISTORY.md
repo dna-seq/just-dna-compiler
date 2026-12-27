@@ -1847,6 +1847,47 @@ unchanged. No error code or manifest field was added.
 **What the build recorded as left.** none. The build's one, the compiler and enricher versions in `INTEGRATION_0_15.md`'s introduction
 (0.14.0 where the package files say 0.14.2), the lead corrected at the landing (2026-12-26).
 
+## RM724 — the published `cpic` snapshot's dataset card states the old CC BY-SA no-sale terms for all of CPIC
+
+**SHIPPED, cut 2026-12-27 as `v0.15.0`.** Built on the `0.15` branch; the card was uploaded after the publish.
+
+**Severity** low · **Status** open — **a minor, decided: 0.15, at the cut** (placed by the pm, 2026-12-25) (RM721's residual, the lead, 2026-12-25, read on build/015-rm721 off 0.15) · **Owner** enricher (`cpic publish`, the `cpic` cache lane's card) · *related* RM721, D41, `@release-json-provenance`
+
+**What happens.** RM721 records CPIC's curation as CC0 and its allele definitions as no-sale (`cpic_definitions`).
+The published dataset on Hugging Face states no terms at all: read at the cut (2026-12-27), `just-dna-seq/cpic` has no
+README, and neither the snapshot nor its `release.json` carries a licence file or terms. (Corrected at the cut, on the
+pm's reading of 2026-12-27: this paragraph first said the card stated the old single CC BY-SA no-sale terms, which was
+written before the live repository was read.) The dataset therefore tells a reader nothing of either term the
+enricher now records.
+
+**What a fix would do.** Read the live card, then rebuild and publish the lane once 0.15's enricher states 0.15.0,
+with a card naming both terms by table. A refresh of a published lane is covered by D41 on the pm's written sign-off
+(lane, release label, a dry run's file count, the reason).
+
+**Sized, the pm, 2026-12-25.** The card's text is built and tested in 0.15 before the cut; the upload follows it. The pm
+signs off on a dry run whose rows are compared with the published copy and whose card names CC0 for the curation tables
+and PharmVar's bar for the definition tables, by table name.
+
+**Built (2026-12-26, on the `0.15` branch).** Both CPIC publish routes (`cpic publish`, `cache rebuild --publish`)
+stage a README from the planned parquet files and the lane's terms for each table, written by
+`CacheLane.dataset_card` and passed as `dataset_card=` to the public publishers; the card had been staged
+by hand before, and no publisher wrote one. The rehearsal shows the card and counts it in the upload.
+Tests against an in-memory Hub check the card's rows against `terms_for_table` for every table, the
+unchanged snapshot bytes, and that withdrawing `table_terms` moves the card. Built under desk #1325's
+default (option 1). The lead, in the landing: the card is keyed on the lane's `table_terms` rather than
+its name, and the CLI goes through the public publishers rather than the private runner. The live card
+was neither read nor replaced: reading it, the 0.15.0 rebuild, the pm's D41 sign-off and the upload are
+this item's own steps at the cut (its **Sized** line), so it stays open until they are done.
+
+**Uploaded (2026-12-27, after 0.15.0 was on PyPI).** The live repository's five parquets and `release.json` were
+checked equal to the re-staged published bytes (revision 2087774c), and the card staged from them under the pm's D41
+sign-off (655432376: 7 files, CC0 for the four curation tables, CC BY-SA no sale for `allele_definitions`). `cpic
+publish` committed `README.md` alone (hub commit a13f87d6); the data commit was skipped as unchanged. The live card's
+rows were read back and match.
+
+**Residuals** RM753 (a rebuild of the snapshot from today's CPIC waits on its fix; the republish after it carries
+the card forward)
+
 # The 0.14.x patch line
 
 Patches on `main` after the 0.14.0 cut (2026-12-25), newest first; moved here at the 0.14.1 and 0.14.2 cuts (2026-12-25), the 0.14.3 cut (2026-12-26) and the 0.14.4 cut (2026-12-27).
