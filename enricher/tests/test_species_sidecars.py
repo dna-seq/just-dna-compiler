@@ -10,7 +10,7 @@ import pytest
 from just_dna_compiler.compiler.resolution_step import RESOLUTION_CSV
 from just_dna_enricher import pass_species
 from just_dna_enricher.cli import app
-from just_dna_enricher.enrich import EnrichmentError, enrich
+from just_dna_enricher.enrich import EnrichmentError, enrich, spec_genome_build
 from just_dna_enricher.gene_metrics import enrich_gene_metrics
 from just_dna_enricher.pass_species import PASS_SPECIES, SpeciesMismatch, require_species
 from just_dna_enricher.producers import DERIVED_PRODUCERS
@@ -88,7 +88,9 @@ def test_refusal_names_only_this_pass_outputs(
         else:
             function(**_pass_arguments(spec, name, gene="IGF1"))
     assert _files(spec) == before
-    message = str(refused.value)
+    assert "existing sidecar" not in str(refused.value)
+    assert "Delete files" not in str(refused.value)
+    advice = refused.value.advice
     # The two nested calls share a CLI command with their caller, but only the Catalog
     # helper prepares a table. Mint updates placements in place without producing them.
     producers = [
@@ -115,20 +117,68 @@ def test_refusal_names_only_this_pass_outputs(
         unit = "record" if table == VERIFICATION_JSON else "row"
         relative = (directory / table).relative_to(spec)
         details.append(f"{relative} ({count} {unit}{'' if count == 1 else 's'})")
-    assert {table for table in outputs if table in message} == {
+    assert {table for table in outputs if table in advice} == {
         table for table in expected if table in examples(details)
     }
     if expected:
-        assert examples(details) in message
-        assert f"{len(expected)} existing sidecar" in message
-        assert "Delete files from human runs before compiling." in message
+        assert examples(details) in advice
+        assert f"{len(expected)} existing sidecar" in advice
+        assert "Delete files from human runs before compiling." in advice
+    else:
+        assert advice == ""
     if RESOLUTION_CSV in tables:
-        assert "Preserve manual and animal placements first." in message
+        assert "Preserve manual and animal placements first." in advice
     if records:
-        assert "The record count covers only this pass." in message
-        assert "Deleting the attestation also clears other checks and closure." in message
+        assert "The record count covers only this pass." in advice
+        assert "Deleting the attestation also clears other checks and closure." in advice
+    if function is enrich and species is None:
+        # Here enrich really stops at the gate. The author gets both parts, once.
+        result = CliRunner().invoke(app, [PASS_SPECIES[name].command, str(spec), "--offline"])
+        assert result.exit_code == 1
+        assert result.stderr.splitlines() == [f"REFUSED: {refused.value} {advice}"]
+        assert _files(spec) == before
     # Matching counts alone could hide a check attributed to the wrong pass.
     assert pass_species._pass_outputs(name)[1] == checks
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_declining_human_links_never_advises_deleting_dog_placements(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, strict: bool
+) -> None:
+    spec = shutil.copytree(_EXAMPLES / "fgf5_dog_long_hair", tmp_path / "dog")
+    variants = spec / "variants.csv"
+    with variants.open(newline="") as stream:
+        (variant,) = csv.DictReader(stream)
+    rsid = variant["rsid"]
+    build = spec_genome_build(spec)
+    if strict:
+        # A recorded miss keeps the rsID out of the Ensembl worklist. Without authored
+        # coordinates the plain decline must then report the unresolved subject.
+        with variants.open("w", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(variant))
+            writer.writeheader()
+            writer.writerow(dict(variant, chrom="", start="", ref="", alts=""))
+        row = f"{rsid},{rsid},,,,,{build},0,manual,not_found"
+    else:
+        row = (
+            f"{rsid},{rsid},{variant['chrom']},{variant['start']},{variant['ref']},"
+            f"{variant['alts']},{build},0,manual,resolved"
+        )
+    (spec / RESOLUTION_CSV).write_text(
+        f"variant_key,rsid,chrom,start,ref,alts,genome_build,locus_index,source,status\n{row}\n"
+    )
+    before = _files(spec)
+    if strict:
+        with pytest.raises(EnrichmentError, match="unresolved for this species") as refused:
+            enrich(spec, offline=True, write=False, mode="strict")
+        assert rsid in str(refused.value) and "stated species 9615" in str(refused.value)
+        assert "Delete files" not in str(refused.value)
+    else:
+        result = enrich(spec, offline=True, write=False)
+        assert {(r.rsid, r.source) for r in result.rows} == {(rsid, "manual")}
+    assert "Resolver declined human links." in caplog.text
+    assert "Delete files" not in caplog.text
+    assert _files(spec) == before
 
 
 @pytest.mark.parametrize("content", [b"", b"gene,source\r\n", b"gene,source\n\xff"])
@@ -143,17 +193,19 @@ def test_no_count_leaves_the_refusal_unchanged(tmp_path: Path, content: bytes) -
         str(absent.value) == "gene-metrics (enrich_gene_metrics) cannot use gnomAD for stated species 9615."
     )
     assert str(present.value) == str(absent.value)
+    assert present.value.advice == absent.value.advice == ""
 
 
+@pytest.mark.parametrize("species", [9615, None])
 def test_cli_names_the_constraint_written_before_the_author_stated_dog(
-    tmp_path: Path, fgf5_snapshot: Path
+    tmp_path: Path, fgf5_snapshot: Path, species: int | None
 ) -> None:
     spec = _spec(tmp_path, species=9606, gene="FGF5")
     config = spec / "module_spec.yaml"
     config.write_text(config.read_text().replace("CanFam3.1", "GRCh38"))
     result = enrich_gene_metrics(spec, offline=True, constraint_cache=fgf5_snapshot)
     assert {row.gene for row in result.rows} == {"FGF5"}
-    _spec(spec, species=9615, gene="FGF5")
+    _spec(spec, species=species, gene="FGF5")
     before = _files(spec)
     refused = CliRunner().invoke(app, ["gene-metrics", str(spec), "--offline"])
     assert refused.exit_code == 1 and "REFUSED: gene-metrics" in refused.stderr
@@ -170,6 +222,7 @@ def test_another_pass_attestation_does_not_change_the_refusal(tmp_path: Path) ->
     with pytest.raises(SpeciesMismatch) as unrelated:
         require_species(spec, pass_name="verify_acmg_sf")
     assert str(unrelated.value) == str(absent.value)
+    assert unrelated.value.advice == absent.value.advice == ""
 
 
 def test_colliding_copies_cannot_mask_the_species_refusal(tmp_path: Path, outputs: dict[str, Path]) -> None:
@@ -181,3 +234,4 @@ def test_colliding_copies_cannot_mask_the_species_refusal(tmp_path: Path, output
         enrich_gene_metrics(spec, offline=True)
     assert "stated species 9615" in str(collision.value)
     assert "gene_metrics.csv" not in str(collision.value)
+    assert collision.value.advice == ""

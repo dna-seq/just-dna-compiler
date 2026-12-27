@@ -421,11 +421,18 @@ it asks for `species: 9615` (Canis lupus familiaris). The gate leaves the spec u
 A missing, unknown or human build does not trigger this refusal. A build override
 neither supplies a species nor replaces the spec's build for this check.
 
-On either species refusal, the gate looks for the refusing pass's earlier output at
-the spec root or under `derived/`. It names each populated file and counts its rows.
+For either cause, the gate looks for the pass's earlier output at the spec root or
+under `derived/`. It puts the file counts and cleanup advice in `SpeciesMismatch.advice`
+(a string, empty by default). The advice gives the total number of populated sidecars
+and shows examples with row counts.
 For a shared CSV such as `gene_metrics.csv`, the count covers the whole file. For
 `verification.json`, it covers only records for checks the pass can write. An absent,
 empty, unreadable or ambiguously located file adds nothing to the refusal.
+
+The CLI prints the advice only when it reports a species refusal. Python callers
+reporting a refusal can append `exc.advice` when it is nonempty. `str(exc)` gives
+the reason alone, so when `enrich` continues with a stated animal species, neither
+its warning nor a strict error about unresolved variants includes the advice.
 
 Delete sidecars left by human runs before compiling an animal module. Save manual and
 animal placements first. Deleting `verification.json` also removes other passes' checks
