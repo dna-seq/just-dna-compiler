@@ -2239,10 +2239,11 @@ already reads the FDA's labels through ClinPGx.
 **Severity** low · **Status** open — **a minor, decided: 0.15, at the cut** (placed by the pm, 2026-12-25) (RM721's residual, the lead, 2026-12-25, read on build/015-rm721 off 0.15) · **Owner** enricher (`cpic publish`, the `cpic` cache lane's card) · *related* RM721, D41, `@release-json-provenance`
 
 **What happens.** RM721 records CPIC's curation as CC0 and its allele definitions as no-sale (`cpic_definitions`).
-The staged publication's README, the dataset card on Hugging Face, still states the old single CC BY-SA no-sale
-terms for every table; neither the local snapshot nor its `release.json` carries a licence file or terms. The card
-errs on the strict side, so no reader is misled into a use CPIC forbids, but it no longer matches the enricher.
-Live publication was not read (the build ran offline).
+The published dataset on Hugging Face states no terms at all: read at the cut (2026-12-27), `just-dna-seq/cpic` has no
+README, and neither the snapshot nor its `release.json` carries a licence file or terms. (Corrected at the cut, on the
+pm's reading of 2026-12-27: this paragraph first said the card stated the old single CC BY-SA no-sale terms, which was
+written before the live repository was read.) The dataset therefore tells a reader nothing of either term the
+enricher now records.
 
 **What a fix would do.** Read the live card, then rebuild and publish the lane once 0.15's enricher states 0.15.0,
 with a card naming both terms by table. A refresh of a published lane is covered by D41 on the pm's written sign-off
@@ -2947,6 +2948,24 @@ September snapshot. That snapshot cannot identify genes it omitted. Existing dra
 Authoring allele-status advice remains RM28. No production snapshot was built or published here.
 
 **Residuals** to file: rebuild and republish the CPIC snapshot after the release (lead, D41).
+
+## RM755 — `draft --use non-commercial` both declares the module's use and draws CPIC's no-sale definition tables, so an author cannot declare the use without taking the definitions
+
+**Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm, 2026-12-27; RM723's residual, the lead, 2026-12-27) · **Owner** enricher (`pgx_draft`, the CPIC drafting route behind `draft`) · *related* RM723, RM721, `@declared-use-third-axis`, `@pgx-research-only`
+
+**What happens.** Since RM721 the CPIC drafter asks for allele definitions only under a non-commercial
+declaration (`pgx_draft.py`, `include_definitions = declared_use == "non_commercial"`). One flag therefore carries
+two decisions: what the author declares the module's use to be, and whether the draft takes CPIC's definition tables,
+which carry PharmVar's no-sale bar (`cpic_definitions`). An author whose module is non-commercial but who wants only
+CPIC's CC0 curation has no way to say so: `--use non-commercial` draws the definitions, and leaving the use unstated
+writes `declared_use=unstated`. RM723 met it on `cyp2d6_structural`, whose activity bins use only the curation: its
+`cpic` row had to be written by `record_source_terms` with the author's declaration, outside the drafter, and that
+departure is recorded in RM723's Built paragraph.
+
+**What a fix would do.** Separate the two: the use stays `--use`, and drawing the definitions becomes its own
+choice (a flag, or the tables the author asks for), refused under a use that the definitions' terms bar. The draft
+then writes the author's declaration on the `cpic` row and adds the `cpic_definitions` row only when a definition
+table contributes, as it does today. A new CLI option is minor-legal; no authored column moves.
 
 # Not format scope
 

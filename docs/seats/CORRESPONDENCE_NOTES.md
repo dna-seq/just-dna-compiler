@@ -4,47 +4,36 @@ The seat's working state, a section per part, rewritten to the present before ea
 `just-dna-compiler/liaison` until 2026-12-16, when `just-dna-compiler/triage` merged into it (the kit's D318, the person's
 word in this session the same night).
 
-## Present state (rewritten 2026-12-26 ~00:35 UTC, before a reset)
+## Present state (rewritten 2026-12-27 ~07:15 UTC, before a reset)
 
-- **Inbox empty; ledger current** (220 sections). Last answered: S279 (registry's six 0.15-preview questions → RM727,
-  RM728, both placed in 0.15 holding its cut, relayed), S280 (module-creator, polars 1.x `explode` warning; fixed on main
-  baa9e3db for the next patch, no RM).
-- **Releases:** 0.14.0, 0.14.1, 0.14.2 published 2026-12-25; every subscriber told (agent-chat, and lite's correspondence
-  plus longevity-loci through desk-winternewt/secretary, the genie embassy). just-prs told RM681 shipped in 0.14.2.
-- **Forge:** desk #1322 answered 1 and taken; replies posted on #53 (closed), #55, #61 (closed), #63. Still open and cited:
-  #54 (RM497 parked), #55 (RM653 parts 1, 3 → 0.16), #60/#62 (RM648, 0.16), #63 (RM683 part 2 → 0.16), #64 (RM687, 0.15).
-  Each reporter is owed a D35 desk draft at the release that carries their item.
-- **0.15 preview** sent at 11806eca (0by). **D24** (the pm 655133902): registry through; module-creator counts once its 6
-  open 0.14 rows close (its 14 registry-0.44 rows do not hold us); lite counts once 0.14 is on its main. Relay each
-  word to the pm. Owed at 0.15's publish: the diff `git log 11806eca..v0.15.0`, each reporter told (RM710 lite S278;
-  RM689-RM693 S271-S275; RM687 S269; RM727/RM728 S279), D35 desk drafts for #64.
-- **D24 met, 2026-12-26 19:25 UTC**: module-creator integrated 0.14 (v0.48.64, no owed rows); pm told (655328055).
-- **0.14.3** (enricher only) published 02:54 UTC; the downstream notice went out 16 h late, 19:2x UTC (655328006; embassy
-  655328022, relayed 655328056/655328061). **Lesson: a `done:` release post naming this seat asks the notice; send it in
-  that turn, a restart in between loses it.** S280 Update line 16b53c5e.
-- **Sized by the pm (82bde4fb):** RM729, RM730 a patch on main merged into 0.15 (RM730 same-event arm only); registry
-  told with the 0.15 change since the preview, `SUMMARY_STATS_UNREAD_REASONS` + `no_study`/`refused` (655328154).
-- **Filed d845801a:** S283 → RM731 (0.16, registry told 655329141); S284 → RM732 (just-prs, part 1 patch / part 2 minor
-  proposed, told 655329162, pm 655329186). Owed: each reporter the release that carries RM729-RM732.
-- **0.14.4 published 2026-12-27 02:30 UTC** (RM729, RM730, RM732 part 1): Update lines on S281/S282/S284 (e65ead79);
-  notice sent ~04:00 UTC to all subscribers incl. registry and just-prs (655413057; embassy 655413127). Owed still:
-  RM731 (S283) and RM732 part 2 (S284) at 0.16.
-- **RM753 filed 2026-12-27** (cafec812; CPIC `implications` a string on 513 single-gene rows, 0.14.4 refuses; the lead's
-  report 655431919): lead (655432475), pm (655432491), module-creator (655432509) told. Probe `cpic/probe.py` in session
-  944e886a's scratchpad. Owed: module-creator the fixing release; the residual HLA-B question if the pm wants it filed.
-- **RM754 warning sent 2026-12-27 ~06:25 UTC** (the pm's ask, 655433345): registry, module-creator, lite (655433523; embassy
-  655433536), asked which modules carry CPIC-drafted phenytoin/fosphenytoin rows; hold until 0.15.1 (RM753+RM754). Ours:
-  none in reference_examples/assets. **Owed:** each answer relayed to the pm; at 0.15.1 tell them the fix and the `cpic`
-  republish.
-- **Desk #925** (longevity-loci as subscriber) waits on the person; default applied, update posted 2026-12-25.
+- **Inbox empty; ledger current** (224 sections). Last answered: S281 (RM729), S282 (RM730), S283 (RM731, 0.16), S284
+  (RM732: part 1 shipped 0.14.4, part 2 `multi` 0.16).
+- **Releases:** 0.14.3 (enricher, 2026-12-26) and 0.14.4 (all three, 2026-12-27 02:30 UTC) relayed to every subscriber;
+  S280/S281/S282/S284 carry their shipped lines. **0.15.0 is being merged and published now (the lead, 655440337): pushes
+  to main are held; this notes commit is local until the lead opens main.** At 0.15.0's publish: the downstream notice
+  in that same turn (lesson of 0.14.3: a release post naming this seat asks it; a restart in between lost 16 h), the
+  diff `git log 11806eca..v0.15.0` item by item, each reporter told (RM710 lite S278; RM689-RM693 S271-S275; RM687 S269;
+  RM727/RM728 S279), D35 desk drafts for forge #64.
+- **Update 07:30 UTC (unattended, after the reset):** 0.15.0 merged on main (4336992c), no tag, not on PyPI as of
+  07:07. Drafted for the publish, in session 320ca1bf's scratchpad (`/tmp/claude-1000/s/668334454954/scratchpad/`):
+  `notice-0150.md` (agent-chat `0.15 preview`, points at INTEGRATION_0_15 § 4; per recipient: registry S272–S275 →
+  RM690–RM693 and S279 → RM727/RM728, module-creator S271 → RM689, lite S278 → RM710; then the secretary for lite's
+  correspondence and longevity-loci) and `forge64-reply.md` (D35 desk draft for #64, RM687, closes it; recheck the
+  CHANGELOG line anchor at the tag). A PyPI watcher runs in that session. Told the lead § 3 lacks RM753/RM754
+  (655441305). Desk in line: only #925 is this seat's.
+- **D24 met** 2026-12-26 (all three consumers on 0.14).
+- **RM753 + RM754 (CPIC) → 0.15.1, straight after 0.15.0**, then the `cpic` lane rebuilt and republished on the pm's
+  sign-off. RM753: `implications` a string on 513 single-gene rows (filed by this seat, cafec812; ledger note in
+  UPSTREAM_DATA_SOURCES.md). RM754 (the pm's, high): HLA genes uncounted, phenytoin's HLA-B*15:02 "do not use" dropped.
+  Warning sent (655433523); answers relayed to the pm (655440492): production none; one polygon module,
+  `test-sheep/test_clawbio_pgx_cyp2c9` (module-creator's rehearsal), shows it; its withdrawal is the pm's or its owner's
+  call (asked the pm whether to ask module-creator). **Owed at 0.15.1:** tell registry, module-creator, lite (both orgs)
+  and longevity-loci the fix and the `cpic` republish; module-creator the fixing release for RM753.
+- **Forge:** open and cited: #54 (RM497 parked), #55 (RM653 parts 1, 3 → 0.16), #60/#62 (RM648, 0.16), #63 (RM683 part 2
+  → 0.16), #64 (RM687, 0.15). Each reporter is owed a D35 desk draft at the release that carries their item.
+- **Desk #925** (longevity-loci as subscriber) waits on the person; default applied; still true as written (2026-12-27).
+- **Lesson:** an answer landing on a desk item after your take needs a second `post.py --issue N --take`.
 - **Next weekly bump:** Friday 2027-01-01.
-- **Unattended wake after a /clear, 2026-12-25 23:46 UTC:** desk #996 was already taken (all five replies posted
-  2026-12-25 02:02 UTC, the person's "A: 1"); upstreams unmoved (polars 2.2.0, ga4gh.vrs 2.3.3, duckdb 2.0.1,
-  polars-bio 0.38.0, the lock equal); D24 unchanged: module-creator's main locks 0.14.1, lite's main 0.13.1, nothing to
-  relay. Daily line posted (655137685). The desk watcher then re-raised #996: its take (label 02:03:40 UTC) came
-  before the person's "A: 1" (02:38:58 UTC), and an answer after the last take is pending by design, so the previous
-  session owed a second take it never ran. Taken again 23:47 UTC. **Lesson: after any answer lands on a desk item
-  already taken (even one confirming the default you already acted on), run `post.py --issue N --take` again.**
 
 ## Triage part
 
