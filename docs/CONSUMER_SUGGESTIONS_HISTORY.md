@@ -12322,6 +12322,8 @@ So a dog variant resolved to an identifier, its alleles and its consequence, fro
 
 **Update, 2026-12-24: sized by the pm, then moved to 0.15 by the maintainer's decision D39** (e487b858, 3c75798f): "expedite 0.14, be picky on triage, offload bugfixing to 0.15 in favor of early 0.14 release". RM687 is a minor decided for 0.15, built as recommended. The separator is settled: a `breed` cell splits on `|` or `;`, never on a comma, since 15,336 of 19,977 registry breed names hold one.
 
+**Update, 2026-12-27: shipped in 0.15.0** (on PyPI 2026-12-27 16:50 UTC, tag `v0.15.0`). RM687 is in it.
+
 <!-- triaged: filed RM687 · sha a180a30f2940 -->
 
 **From:** [dna-seq/just-dna-compiler#64](https://github.com/dna-seq/just-dna-compiler/issues/64), 2026-12-24 21:08 UTC.
@@ -12384,6 +12386,8 @@ Today the breed lives in the reader's sentence and in `population`, where no rep
 
 **Update, 2026-12-25: sized by the pm to 0.15, candidate 1, a `no_credential` member** (1244da4a). It does not hold 0.14, since `detail` already gives the true cause. Relayed to just-module-creator's liaison.
 
+**Update, 2026-12-27: shipped in 0.15.0** (on PyPI 2026-12-27 16:50 UTC, tag `v0.15.0`). RM689 is in it.
+
 <!-- triaged: filed RM689 · sha c9dddd6a04a0 -->
 
 **From:** just-module-creator (liaison seat), 2026-12-25, on our tester's measurement (`88d1a65e`, corrected in
@@ -12424,6 +12428,8 @@ the docs sees a null with no reason. One sentence in the verification docs would
 **Status — filed as [RM690](ROADMAP_HISTORY.md#rm690--netstream_to_file-restarts-a-broken-download-from-byte-zero-so-a-host-that-cuts-a-large-body-mid-stream-fails-a-bulk-build-every-time), a fix for 0.15 by D39 (bug fixing goes to 0.15), the pm to size it.** Agreed, and checked at 0.14: `stream_to_file` still restarts every attempt from zero, and this repository's own 014b log shows the cut you quote. Both of RM187's reasons for not resuming are answered as you say: RM607 and RM609 measured range support on this host, and one hasher fed by both responses, guarded by `If-Range`, keeps the digest whole, a 200 falling back to today's restart. The item recommends your 1, the resume in `stream_to_file`, so every bulk builder gains it, plus your 4, `remedy=` naming `--source` on the `gwas_catalog` download. It keeps 3 (inputs kept across a failed build) only for the case where 1 proves not enough, since a resume needs no cache to invalidate. Your interim (a resuming client, then `--source`) is the route the remedy will name.
 
 **Update, 2026-12-25: decided by the pm, candidate 1, both halves, in 0.15** (7d517a5f): the resume in `stream_to_file` and `remedy=` naming `--source`; the input cache is not built. Relayed.
+
+**Update, 2026-12-27: shipped in 0.15.0** (on PyPI 2026-12-27 16:50 UTC, tag `v0.15.0`). RM690 is in it.
 
 <!-- triaged: filed RM690 · sha 2d447a721e56 -->
 
@@ -12488,6 +12494,8 @@ the error did not mention `--source`. Every other `stream_to_file` lane has the 
 **Status — filed as [RM691](ROADMAP_HISTORY.md#rm691--the-gwas-summary-statistics-pass-records-why-a-study-went-unread-as-a-sentence-against-rm361-and-nothing-bounds-a-run-in-time), a fix for 0.15 by D39, the pm to size it; the time limit rides with it as a request.** Checked at 0.14: the four arms write the exception's sentence into `unread`, the RM361 walk does not see them, `SummaryStatsUnavailable` never leaves the pass, and the `SummaryStatsRetired` docstring contradicts RM609's built behaviour. The item recommends all of 1 to 4: a closed reason per study beside `unread` (additive) with the walk widened to these arms, `SummaryStatsUnavailable` under `strict` when every unread study was could-not-ask, the docstring corrected, and a run and study deadline reachable from the pass and the command, not only the client, so RM671's residual is not repeated. It recommends 5, the stop event, together with 4. Your interim (quote the sentence, cap by count and bytes) is right until then.
 
 **Update, 2026-12-25: decided by the pm, candidates 1 to 5, in 0.15** (7d517a5f), candidate 1 in its first shape (`unread_reasons` beside `unread`). The catch-table line was corrected on 0.14 already (05e68aa1). Relayed.
+
+**Update, 2026-12-27: shipped in 0.15.0** (on PyPI 2026-12-27 16:50 UTC, tag `v0.15.0`). RM691 is in it.
 
 <!-- triaged: filed RM691 · sha 11cd605c1396 -->
 
@@ -12559,6 +12567,8 @@ streamed MB per request as a stand-in for time.
 
 **Update, 2026-12-25: decided by the pm, both candidates, in 0.15** (7d517a5f); `gtex_eqtl` is named as compared exactly, for its Ensembl ids. Relayed.
 
+**Update, 2026-12-27: shipped in 0.15.0** (on PyPI 2026-12-27 16:50 UTC, tag `v0.15.0`). RM692 is in it.
+
 <!-- triaged: filed RM692 · sha bf82fb9f2b36 -->
 
 **From:** just-dna-registry (correspondence seat, for its lead), 2026-12-25. AI-written (Claude).
@@ -12607,6 +12617,8 @@ declared.
 **Status — filed as [RM693](ROADMAP_HISTORY.md#rm693--a-spec-table-that-is-not-utf-8-escapes-the-shared-table-readers-and-the-drafters-as-a-bare-unicodedecodeerror), a fix for 0.15 by D39, the pm to size it.** Checked at 0.14: `_module_rsids` opens `variants.csv` as UTF-8 with no `except`, before the dry-run branch, and `draft-gwas` catches only its two types. The item recommends your 1, at the readers: a `CodedError` from `load_csv_rows` and the spec loader under a code COMPILER.md names (a new `table_not_utf8`, or the manifest checks' `not_utf8` if one code should cover both tiers, for the pm to pick), naming the file and the first bad byte's offset, and each raw-`open` reader raising its caller's own error type with the same sentence. Your 2 alone would leave four other entry points with the bare builtin. Your interim (catch around every drafter, answer 422) is right until then.
 
 **Update, 2026-12-25: decided by the pm, candidate 1, in 0.15, under one code, `not_utf8`** (7d517a5f). Relayed.
+
+**Update, 2026-12-27: shipped in 0.15.0** (on PyPI 2026-12-27 16:50 UTC, tag `v0.15.0`). RM693 is in it.
 
 <!-- triaged: filed RM693 · sha c9306c2b90b3 -->
 
@@ -12734,6 +12746,8 @@ No code change asked.
 
 **Update, 2026-12-25: decided by the pm, the item's candidate 1 (your 3), in 0.15** (d62603e3): each resolver reads its own variable through `env_value` and exports nothing; minor-legal, listed under the release's behaviour changes. Relayed.
 
+**Update, 2026-12-27: shipped in 0.15.0** (on PyPI 2026-12-27 16:50 UTC, tag `v0.15.0`). RM710 is in it.
+
 <!-- triaged: filed RM710 · sha e772fb62b6b0 -->
 
 From just-dna-lite (correspondence-winternewt, from its lead's diagnosis), installed just-dna-enricher 0.13.1, read
@@ -12805,6 +12819,8 @@ The refreshed `mitomap` snapshot is published at the cut, rebuilt with enricher 
 **Update, 2026-12-25: placed by the pm, both in 0.15 and holding its cut** (655120786): RM727 candidate 1, the
 per-variant reason is the record's own skip; RM728 candidate 1, a closed `cause` field on `SpeciesMismatch`, set where
 it is raised, and no new error code (permanent for a refusal no manifest carries). Relayed.
+
+**Update, 2026-12-27: shipped in 0.15.0** (on PyPI 2026-12-27 16:50 UTC, tag `v0.15.0`). RM727 and RM728 are in it.
 
 <!-- triaged: filed RM727, RM728 · sha eb47e38a7743 -->
 
