@@ -2783,7 +2783,7 @@ silent-context groups apart. Either moves a pinned phrase, so minor-class; the p
 
 ## RM751 — `sv_extents.csv` describes `variants.csv` rows only: CYP2D6's `*5` deletion in `haplotypes.csv` and RM65's copy-number rows have no extent
 
-**Severity** low · **Status** open — **the haplotype half decided: 0.16; the copy-number half parked with RM65** (sized by the pm 2026-12-27) (the lead, 2026-12-27, RM688's residual (1), filed at the 0.15.0 cut) · **Owner** format (`sv_extents`), compiler (`sv_extent_checks`) · *related* RM688, RM65, RM5, `@symbolic-alleles`
+**Severity** low · **Status** open — **a minor, the haplotype half decided: 0.16; the copy-number half parked with RM65** (sized by the pm 2026-12-27) (the lead, 2026-12-27, RM688's residual (1), filed at the 0.15.0 cut) · **Owner** format (`sv_extents`), compiler (`sv_extent_checks`) · *related* RM688, RM65, RM5, `@symbolic-alleles`
 
 **What happens.** RM688 (0.15) lets an author state how exactly a symbolic allele's breakpoints are known, in
 `sv_extents.csv`, and `sv_call_verdict` matches a sample's structural call against it. The table describes
@@ -2809,7 +2809,7 @@ and the pm re-checks it at each minor's scoping (the parking-condition gate audi
 
 ## RM752 — `sv_extents`' duplication, inversion and insertion thresholds are unmeasured, and its tests use one ClinVar deletion rather than the seven § 9 measured
 
-**Severity** low · **Status** open — **decided: the pm's measurement trial first, by 2026-12-31; the fixtures and tests then a patch, any threshold move 0.16** (sized by the pm 2026-12-27) (the lead, 2026-12-27, RM688's residuals (2) and (3), filed at the 0.15.0 cut) · **Owner** format (`sv_extents` defaults and their tests), pm (the measurement) · *related* RM688, `@probe-the-real-file`, `@a-disagreement-with-a-document-may-be-in-the-instrument`
+**Severity** low · **Status** open — **a patch, decided: the pm's measurement trial first, by 2026-12-31; the fixtures and tests then a patch, any threshold move 0.16** (sized by the pm 2026-12-27) (the lead, 2026-12-27, RM688's residuals (2) and (3), filed at the 0.15.0 cut) · **Owner** format (`sv_extents` defaults and their tests), pm (the measurement) · *related* RM688, `@probe-the-real-file`, `@a-disagreement-with-a-document-may-be-in-the-instrument`
 
 **What happens.** RM688's default thresholds were measured for deletions only (`SV_OVERLAP_MATCH` 0.7, `SV_OVERLAP_UNKNOWN`
 0.5). Duplications and inversions take the deletion thresholds unmeasured, and insertions take truvari's 500 bases and
