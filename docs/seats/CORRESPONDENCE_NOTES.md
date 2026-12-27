@@ -6,8 +6,8 @@ word in this session the same night).
 
 ## Present state (rewritten 2026-12-27 ~07:15 UTC, before a reset; updated 17:05 UTC)
 
-- **Inbox empty; ledger current** (224 sections). Last answered: S281 (RM729), S282 (RM730), S283 (RM731, 0.16), S284
-  (RM732: part 1 shipped 0.14.4, part 2 `multi` 0.16).
+- **Inbox empty; ledger current** (224 sections). Last answered: S284 (RM732: part 1 shipped 0.14.4, part 2 `multi` 0.16),
+  S285 (RM756).
 - **Releases:** 0.14.3 (enricher, 2026-12-26) and 0.14.4 (all three, 2026-12-27 02:30 UTC) relayed to every subscriber;
   S280/S281/S282/S284 carry their shipped lines. Lesson of 0.14.3: a release post naming this seat
   asks it; act in that same turn.
@@ -20,8 +20,11 @@ word in this session the same night).
 - **RM754 sweep:** pm's answers (655528209); asked module-creator to withdraw or re-draft
   `test-sheep/test_clawbio_pgx_cyp2c9` after 0.15.1 (655529482): the tester's answer: re-drafted once 0.15.1 is in their lock, not withdrawn (655536063), relayed to the pm (655536298). lite adopts 0.15 the day the stores serve it (655531179). curation and lite
   answered through the embassy (none released; relayed to the pm, 655529498).
-- **At 0.15.1's publish:** tell registry, module-creator, lite (both orgs), longevity-loci the fix and the `cpic`
-  republish; module-creator the fixing release for RM753; curation via module-creator.
+- **0.15.1 (enricher alone) published 2026-12-27 ~21:00 UTC**, `cpic` republished: relayed 655579926 (agent-chat
+  `cpic`: registry, module-creator with RM753 and curation, lite-winternewt) and via the secretary 655579937.
+  module-creator's test-sheep module is yanked (all seven versions), re-drafted under 0.15.1 (655558916).
+- **S285 → RM756** (49b36a01), a patch proposed, low (rejected Atlas key reads as a check that ran); reporter told
+  655580111, pm/lead 655580156. Owed: tell module-creator the release that carries it once the pm sizes it.
 - **D24 met** 2026-12-26 (all three consumers on 0.14).
 - **RM753 + RM754 (CPIC) → 0.15.1, straight after 0.15.0**, then the `cpic` lane rebuilt and republished on the pm's
   sign-off. RM753: `implications` a string on 513 single-gene rows (filed by this seat, cafec812; ledger note in
