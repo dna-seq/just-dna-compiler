@@ -39,12 +39,12 @@ Dates are estimates, never commitments. The lead gave its own on 2026-12-25; the
 | 0.14.2 on PyPI: RM681, RM712, RM720, RM643, RM644 | done 2026-12-25 | lead | |
 | 0.15's last planned item merged, and the consumers' preview sent (11806eca) | done 2026-12-25 | lead, correspondence | |
 | 0.15 published | after the row above, its full suite and its review | lead | the review's fixes (next section) and one short second round over them. D24 is met: just-dna-registry, just-dna-lite and just-module-creator have all integrated 0.14 (2026-12-26). The lead publishes it (D3) |
-| 0.16: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2, RM731, RM732 part 2, RM741 to RM746 | after 0.15 is published | lead builds, pm scopes | 0.15 |
+| 0.16: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2, RM731, RM732 part 2, RM741 to RM746, RM747's insertion half, RM748, RM750 | after 0.15 is published | lead builds, pm scopes | 0.15 |
 | RM724, RM727, RM728 | on `0.15`, done 2026-12-26 | lead | |
-| The review's fixes before the cut, then RM723 | 2026-12-28 (the pm's estimate) | lead | nothing; RM723 goes last, in case the maintainer opens other CPIC tables |
+| Round 1's fixes: done 2026-12-27. Round 2's (next sections) with RM747's symbolic half, then RM723 | 2026-12-28 (the pm's estimate) | lead | nothing; RM723 goes last, in case the maintainer opens other CPIC tables |
 | RM729 and RM730, a patch on `main` (0.14.4), merged into `0.15` | 2026-12-28 (the pm's estimate) | lead | nothing |
 | RM732 part 1, one sentence on what an empty `ancestry` means, in 0.14.4 | 2026-12-28 (the pm's estimate) | lead | nothing |
-| RM733 to RM740, the patch after 0.15.0 (the review's eight small classes) | 2026-12-31 (the pm's estimate) | lead | 0.15 on PyPI |
+| RM733 to RM740 and RM749, the patch after 0.15.0 (the review's small classes) | 2026-12-31 (the pm's estimate) | lead | 0.15 on PyPI |
 | 0.14.3 on PyPI: RM725, RM726, S280's fix | done 2026-12-26 | lead | |
 | RM317 to RM319, RM433, RM56, RM65, RM66 | no date | pm | the PacBio samples, reported in hand by the maintainer |
 | the 1.0 items ([ROADMAP_1_0.md](ROADMAP_1_0.md)) | no date | pm | the maintainer calling a major |
@@ -84,6 +84,33 @@ legacy). Of 320 indels sampled from those eight, dbSNP's own REF settles 215, an
 The rest settle nothing: 64 sites where dbSNP holds changes in both directions, 39 with no usable record, 2 whose size dbSNP
 does not list. The other allele matched GRCh38 at all 320. Both harmonisation codes met (10 and 11) are in the sample. It covers
 the start of each file only, so one contig per study. RM695 ships as built; its candidate 2 (withhold) is not needed.
+
+## The review round of 0.15 (round 2, the last, on 4cb0af04..b719156f), as the pm placed it
+
+One reviewer, 2026-12-27. Everything not named here checked clean, RM708's counts on CPIC drafts among it.
+
+**Before the cut:**
+
+| Class | Ruling |
+|---|---|
+| R2-1: a 416 reads `refused`, whatever request it answered | Blocks, for round 1's reason: the members cannot be narrowed after the release. A third repair, which closes all three cases and moves no exception type: the pass's handler already sets the member apart from the type, so it reads the range of the request the 416 answered (`exc.__cause__.request`). A range from byte 0 is `mismatch`, because only an empty file refuses it. A later start is `unreachable`: the file shrank, or the host would not resume. Rejected: (a) alone, which leaves the empty file in the wrong member, and (b), which moves the type |
+| R2-1's note: a 408 | `unreachable`, in the same condition: a timed-out request may succeed when repeated, so `refused` ("a re-run will not help") is false of it. What `net` retries does not move |
+| R2-2: `enrich` on an animal module logs "Delete files from human runs" about the module's own sidecar | Into 0.15, which introduced it: followed, the advice could delete an author's placements. The advice becomes a separate attribute that only a refusal prints; neither `enrich`'s log nor its strict message carries it |
+| RM747, the symbolic half | Into 0.15. RM730 made it reachable: after an edit to a `<DEL:n>` length alone, `strict` passes the row on a verdict about another event. The key carries the ALT for a symbolic allele, through an optional argument of the public helper |
+| INTEGRATION_0_15's two slips, and `signature`'s refusal naming a flag it lacks | The lead's, as proposed; the refusal drops the pointer |
+
+RM747's insertion half is 0.16. Re-keying it in place would make `strict` refuse a valid module until it is enriched again, so the
+compiler must go on accepting the old key where no ALT was recorded. RM748 is 0.16 (a public function that begins to raise, after the
+consumers' preview) and RM750 is 0.16 (a pinned phrase); both are known issues in INTEGRATION_0_15 § 3. RM749 goes in the patch after
+0.15.0, with the `mypy-protobuf` pin. `opentargets`' `no_study` gets its sentence in ENRICHER.md in 0.16. `SpeciesMismatch.cause` keeps
+its default: a call written for 0.14 meant exactly that case.
+
+0.14.4 does not wait for RM747: the case needs a length edited after `enrich` and no second run.
+
+**The audit passes** once the rows above are merged with their tests, the lead has read them, and the full suite is green. There is no third
+round, and the lead needs no further word from the pm to publish (D3).
+
+## The consumers' preview and the parked items
 
 **The consumers' preview: 0.15 runs one** (the pm, 2026-12-25, D25: a fix minor runs a preview when it makes a consumer move
 something). It does in three places: a human-only pass refuses an animal module that states no species, where 0.14 warned
