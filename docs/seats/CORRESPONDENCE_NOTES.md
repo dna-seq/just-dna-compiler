@@ -14,6 +14,13 @@ word in this session the same night).
   in that same turn (lesson of 0.14.3: a release post naming this seat asks it; a restart in between lost 16 h), the
   diff `git log 11806eca..v0.15.0` item by item, each reporter told (RM710 lite S278; RM689-RM693 S271-S275; RM687 S269;
   RM727/RM728 S279), D35 desk drafts for forge #64.
+- **Update 07:30 UTC (unattended, after the reset):** 0.15.0 merged on main (4336992c), no tag, not on PyPI as of
+  07:07. Drafted for the publish, in session 320ca1bf's scratchpad (`/tmp/claude-1000/s/668334454954/scratchpad/`):
+  `notice-0150.md` (agent-chat `0.15 preview`, points at INTEGRATION_0_15 § 4; per recipient: registry S272–S275 →
+  RM690–RM693 and S279 → RM727/RM728, module-creator S271 → RM689, lite S278 → RM710; then the secretary for lite's
+  correspondence and longevity-loci) and `forge64-reply.md` (D35 desk draft for #64, RM687, closes it; recheck the
+  CHANGELOG line anchor at the tag). A PyPI watcher runs in that session. Told the lead § 3 lacks RM753/RM754
+  (655441305). Desk in line: only #925 is this seat's.
 - **D24 met** 2026-12-26 (all three consumers on 0.14).
 - **RM753 + RM754 (CPIC) → 0.15.1, straight after 0.15.0**, then the `cpic` lane rebuilt and republished on the pm's
   sign-off. RM753: `implications` a string on 513 single-gene rows (filed by this seat, cafec812; ledger note in
