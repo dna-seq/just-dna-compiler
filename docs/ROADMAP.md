@@ -3831,7 +3831,9 @@ keeps its ClinPGx row too. Only `sources.parquet` moved in each artifact. The or
 curation, resolution evidence and attestations stay in place. The lead measures the release
 records at the cut.
 
-**Residuals** none: the build's two doc residuals (REFERENCE_EXAMPLES § 9c's clopidogrel rows, `--use non-commercial` in the gene-pair draft line) were fixed by the lead at landing.
+One departure from "re-draft, never by hand", in `cyp2d6_structural`: its README's command (`draft --gene CYP2D6 --offline`) writes `declared_use=unstated` and a `draft_digest` over an `allele_function.csv` the example does not ship, and `--use non-commercial` would also draw the definitions. So its one `cpic` row was written by the enricher's `record_source_terms` with the author's `non_commercial` declaration and no digest, as its README says. In the other three, the filtered allele-function tables matched the curated ones byte for byte. The build's two doc residuals (REFERENCE_EXAMPLES § 9c's clopidogrel rows, `--use non-commercial` in the gene-pair draft line) were fixed by the lead at landing.
+
+**Residuals** none
 
 ## RM724 — the published `cpic` snapshot's dataset card states the old CC BY-SA no-sale terms for all of CPIC
 
