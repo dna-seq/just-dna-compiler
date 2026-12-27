@@ -472,6 +472,8 @@ of sentence.
 A negation with no sense of what is negated cannot tell a contradiction from a qualified sentence, and a model that
 could is not something the compiler runs. RM279's genotype rule keeps the one real error here.
 
+**Residuals** none.
+
 ## RM388 — placement readers bypass `usable_loci`
 
 **Parked, the pm (2026-11-05)**, under the maintainer's rule for audit findings: "for once per known universe scenario defer to 'when roadmap is empty/someone steps on this defect'". **Unparks when** a real `resolution.csv` that reaches compile carries a row off the module's build or a `not_found` row with coordinates (the enricher writes neither; only a hand-written or multi-build table does), or when the roadmap is empty, or when a scope the maintainer highlights touches it.
