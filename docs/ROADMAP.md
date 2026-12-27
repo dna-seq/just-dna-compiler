@@ -4018,7 +4018,7 @@ authored spec and the manifest, with no hand step.
 
 ## RM747 — a recorded `authored_event` binds the authored contig, start and REF but not the ALT, so an ALT-only edit keeps a stale `same_event`
 
-**Severity** medium · **Status** open — **a patch proposed**, for the pm to size (RM730's residual, the lead, 2026-12-27, from the RM730 build on `main`) · **Owner** format (`resolution.authored_coordinate_key`), compiler (`resolution` where it applies a verdict), enricher (`events`, where it writes `judged_coordinate`) · *related* RM730, RM375, `@a-recorded-judgement-is-a-fact`, `@symbolic-alleles`
+**Severity** medium · **Status** open — **a minor, decided: 0.15, the symbolic half; the insertion half 0.16** (sized by the pm, 2026-12-27, round 2's placement) (RM730's residual, the lead, 2026-12-27, from the RM730 build on `main`) · **Owner** format (`resolution.authored_coordinate_key`), compiler (`resolution` where it applies a verdict), enricher (`events`, where it writes `judged_coordinate`) · *related* RM730, RM375, `@a-recorded-judgement-is-a-fact`, `@symbolic-alleles`
 
 **What happens.** RM375 binds a recorded `authored_event` verdict to the coordinate it judged:
 `judged_coordinate = authored_coordinate_key(chrom, start, ref)`, recomputed by the compiler from the row it would apply
@@ -4037,9 +4037,11 @@ nothing; a spelled-out insertion's recorded verdict would need a rederive once. 
 **Tests.** The RM730 fixture with its length edited after `enrich`: `strict` refuses until rederived. The same for an
 insertion's ALT edit. A row whose ALT did not change keeps its verdict.
 
+**Sized, the pm, 2026-12-27 (0.15's round 2):** the symbolic half into 0.15, since RM730 made it reachable: after an edit to a `<DEL:n>` length alone, `strict` passes the row on a verdict about another event. The key carries the ALT for a symbolic allele, through an optional argument of `authored_coordinate_key`. The insertion half is 0.16: re-keying it in place would make `strict` refuse a valid module until it is enriched again, so the compiler must go on accepting the old key where no ALT was recorded.
+
 ## RM748 — `spec_tables` still hashes an unreadable `module_spec.yaml` under GRCh38 while `content_signature` now refuses it
 
-**Severity** low · **Status** open — **a minor, proposed** (the lead, 2026-12-27, a residual of 0.15's review-round-1 build B1-b) · **Owner** compiler (`load.spec_tables`, `load._tables_for_config`) · *related* RM693, RM664, RM652
+**Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm, 2026-12-27, round 2's placement) (the lead, 2026-12-27, a residual of 0.15's review-round-1 build B1-b) · **Owner** compiler (`load.spec_tables`, `load._tables_for_config`) · *related* RM693, RM664, RM652
 
 **What happens.** B1-b (0.15, 8bb94569) made `content_signature(spec_dir)` load `module_spec.yaml` through
 `load_spec`, so a missing, non-UTF-8, malformed or invalid spec raises `SpecError`. `spec_tables(spec_dir)`, the
@@ -4054,11 +4056,13 @@ signature would never hash.
 the fallback comment goes. A public function that returned now raises on that input, so this is minor-class. The
 build's report (`015-r1b`) reproduced it separately and left it out of the authorized repair.
 
+**Sized, the pm, 2026-12-27 (0.15's round 2):** 0.16, since a public function that begins to raise should land after the consumers' preview; a known issue in INTEGRATION_0_15 § 3 meanwhile.
+
 **Residuals** none yet.
 
 ## RM749 — a lane override starting with `~/` is expanded by `cache status` but read literally by every resolver
 
-**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-27, a residual of 0.15's review-round-1 build L1) · **Owner** enricher (`locations._parquet_cache_place`, `locations._resolve_parquet_cache`, `caches._ladder_dir`) · *related* RM710, RM443
+**Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (sized by the pm, 2026-12-27, round 2's placement) (the lead, 2026-12-27, a residual of 0.15's review-round-1 build L1) · **Owner** enricher (`locations._parquet_cache_place`, `locations._resolve_parquet_cache`, `caches._ladder_dir`) · *related* RM710, RM443
 
 **What happens.** `caches._ladder_dir`, which `cache status` reads, returns `Path(override).expanduser()` for a
 lane variable (`JUST_DNA_ENSEMBL_RSID_INDEX_CACHE=~/caches/idx`, say). The resolvers' ladder,
@@ -4072,11 +4076,13 @@ checked in the same fix.
 (`_cache_value` or the ladder helper), with a test that sets a `~/` override and asserts `cache status`, the
 resolver and the rebuild notice name one directory. No public name moves.
 
+**Sized, the pm, 2026-12-27 (0.15's round 2):** the patch after 0.15.0, with the `mypy-protobuf` build-requirement pin beside `grpcio-tools`.
+
 **Residuals** none yet.
 
 ## RM750 — the `phase` and `identical` ambiguity warnings say "different conclusions" and "the rows disagree" for a group joined only by a context one pair omits
 
-**Severity** low · **Status** open — **a minor, proposed** (the lead, 2026-12-27, a residual of 0.15's review-round-1 build B1-a) · **Owner** compiler (`table_checks`, the two warnings at `table_checks.py:897` and `:910` on 0.15) · *related* RM708, RM266, `@warning-text-is-api`, `@the-signal-may-already-be-firing-with-the-wrong-words`
+**Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm, 2026-12-27, round 2's placement) (the lead, 2026-12-27, a residual of 0.15's review-round-1 build B1-a) · **Owner** compiler (`table_checks`, the two warnings at `table_checks.py:897` and `:910` on 0.15) · *related* RM708, RM266, `@warning-text-is-api`, `@the-signal-may-already-be-firing-with-the-wrong-words`
 
 **What happens.** Since B1-a (0.15, 2bc64270) a `phase` or `identical` group also forms when one pair states a
 trait, drug or clinical context the other leaves out: the silent pair's call there is unknown, so the group is listed.
@@ -4088,6 +4094,8 @@ wording on purpose; warning text is pinned API, so changing it is a decision.
 **Proposed.** Words that cover both readings (the rows differ, or one pair says nothing where the other does), pinned
 in `emitted_texts`, with the COMPILER warning catalogue updated; or a second count in the same warning naming the
 silent-context groups apart. Either moves a pinned phrase, so minor-class; the pm places it, 0.15 or later.
+
+**Sized, the pm, 2026-12-27 (0.15's round 2):** 0.16, since it moves a pinned phrase; a known issue in INTEGRATION_0_15 § 3 meanwhile.
 
 **Residuals** none yet.
 
