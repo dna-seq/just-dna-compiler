@@ -3,7 +3,7 @@
 **Closed on 2026-12-25, when 0.14.0 was cut.** Its row's 41 items shipped (RM28 with RM587; RM683 part 1 and RM653 part 2
 shipped too and stay open for their later parts), after one review round (D39, on 3553ff68): five fixes built into the
 release, its other classes filed as RM695 to RM709 for 0.15. The file's other minors moved to
-[ROADMAP_0_15.md](../ROADMAP_0_15.md).
+[ROADMAP_0_15.md](ROADMAP_0_15.md).
 
 **What this file is.** The open minors' scope: what 0.14 builds (an even minor, features) and the methylation minor,
 undated. Each item states why it is here. The file is named for the release that will decide its contents, as
