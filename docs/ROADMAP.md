@@ -2902,6 +2902,56 @@ such a key is at hand; without one, only `UNAUTHENTICATED` and `API_KEY_INVALID`
 
 **Residuals** none yet.
 
+## RM757 — an `identity` model cannot state its published starting value: `covariate=constant` is refused, so a score with an intercept is off its paper's scale and the intercept travels as prose
+
+**Severity** low · **Status** open — **a minor proposed (candidate 1), for the pm to size** (S286, the forge's issue #65, raised by antonkulaga for just-dna-curation/lead, 2026-12-27, read on compiler 0.15.0) · **Owner** compiler (`scoring._local_term_errors`), format (the `score_identity_term_extra_field` gloss), just-prs and just-dna-lite (their readers) · *related* RM542, RM16, RM653, RM620, `@warning-code-names-the-finding`
+
+**What happens.** A published additive score may start from a value. Slavney and others 2021
+(doi 10.1371/journal.pone.0250579, as the reporter gives it) sum five places from a start of 1.012, on a coat-colour
+scale of 1 to 6. `ModelTermRow` accepts the row (`covariate=constant`, `coefficient=1.012`), and
+`scoring._local_term_errors` then refuses it on an `identity` model with `score_identity_term_extra_field`. Reproduced
+2026-12-28 at compiler 0.15.0 with `validate` on a copy of `reference_examples/rs334_dosage` plus one constant row:
+"identity term cannot state covariate 'constant'". The reporter leaves the constant out of the table and states it in
+the model's text, so a reader summing the terms gets a number off the paper's scale, with nothing in the module saying so
+in a cell.
+
+**Why the refusal is there.** By design, not by oversight: RM542 defined `identity` as "a raw additive score" with no
+constant, for RM16's weight tables, whose scale means nothing without a reference distribution. This score is the case
+that design did not have: additive, and already on a stated scale.
+
+**What the consumers do with such a row today** (read at each default branch, 2026-12-28).
+
+- **just-dna-lite** (`eeb7dc8b`): `model_caller.py` adds it. The constant is read for any link and starts the sum, and it
+  stays out of the weight coverage. Its docstring still says identity has no constant.
+- **just-prs** (`73ee222`): `module_reader._identity_model` raises `ModuleError` ("has an intercept row; the reader scores
+  additive terms only"), which refuses the module, not just the model. The report's "the consumer side would need no
+  change" holds for lite alone. just-prs has to read the row before a module carrying one reaches it.
+
+**Candidates.**
+
+1. **(recommended)** An unbound `identity` model may carry at most one `covariate=constant` row, `phenotype` empty, beside
+   at least one locus term. None means a start of 0, as every module reads today. No new column, vocabulary member or
+   code: `score_identity_term_extra_field` keeps firing on a stated `phenotype`, and its gloss and COMPILER.md's rows
+   drop the covariate half. Existing modules compile to the same bytes. A 0.15 compiler refuses a spec that uses it, and
+   an older reader of the artifact meets a row it was promised would not exist, which is why it is a minor and not a fix.
+2. A `baseline` column on `meta.csv`. Refused: a second home for what `covariate=constant` already means.
+3. A new `link` member (`linear`). Refused: the link is the same identity; it would add an old-reader break for nothing.
+
+**What the build has to settle.**
+
+- **The reference distribution.** A `mean` or `quantile` in `score_references.csv` is on the scale that includes the
+  constant; an `sd` is unaffected. SCHEMAS.md must say so, and a consumer's analytic mean has to add it.
+- **A partial sum.** Coverage excludes the constant already. A partial identity score then starts from the constant and
+  still reads low; the existing "labelled partial" rule covers it, stated for this case.
+- **A bound model** (`pgs.csv` `model`) keeps refusing a constant: the Catalog's terms are the score.
+- **A model with only a constant** is refused, as an equation without a locus term is.
+- **An explicit constant of 0** is refused today by `score_term_zero_coefficient`; keep it, since absent already means 0.
+
+**Tests.** The Slavney model, or a stand-in with its shape, through compile, reverse and recompile with the constant kept;
+two constants, a constant alone and a constant with a phenotype each refused; every existing reference example unchanged.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

@@ -324,6 +324,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S283** just-dna-registry: the species pass's withheld rsIDs reach the result without their reason — RM731 (0.16)
 - **S284** just-prs: a blank `ancestry` on `score_references.csv` has no stated meaning — RM732 (a patch and a minor proposed)
 - **S285** just-module-creator: an Atlas key the service rejects records a check that ran, one `refused` finding per row — RM756 (a patch proposed)
+- **S286** an identity-link model cannot state a starting value (forge #65) — RM757 (a minor proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -13014,3 +13015,34 @@ only because every not-asked arm of the refinement writes a `skipped` record for
 change that.
 
 <!-- triaged: RM756, a patch proposed · sha a4f9dfc3f99c -->
+
+# From the forge, issue #65 (just-dna-curation/lead, filed by antonkulaga's account), 2026-12-27
+
+## S286 — an identity-link model cannot state a starting value
+
+**From:** [dna-seq/just-dna-compiler#65](https://github.com/dna-seq/just-dna-compiler/issues/65), 2026-12-27 23:19 UTC.
+
+**Asked by:** a seat (just-dna-curation/lead), for a dog module that a person asked to show as a bar in the report.
+
+**A model with the `identity` link cannot state a starting value, and a published additive score often has one.**
+
+Read in the installed just-dna-compiler 0.15.0 (`compiler/scoring.py`, the term loop): a term that names no locus under an `identity` model is refused with `score_identity_term_extra_field`, "identity term cannot state covariate". No module was compiled to see it; the code was read.
+
+**The case.** Slavney and others 2021 (https://doi.org/10.1371/journal.pone.0250579, CC BY) predict how deep a dog's red or yellow coat is as a plain sum over five places, on a scale from 1 (cream) to 6 (deep red). Their model starts at 1.012 and adds a per-copy effect at each place. Without the starting value the sum is not on the paper's scale, so a dog with no red letter would read 0 on a scale that begins at 1.
+
+**What we would like.** An `identity` model may carry one `covariate: constant` line, as a `multinomial_logit` model already does for each outcome. just-dna-lite's lead reports that the app's calculator already adds a constant to an `identity` model when one is present, so the consumer side would need no change.
+
+**What we do until then.** The module's `model_terms.csv` carries the five places without the constant, and the model's text states 1.012 with its citation; the report adds it. That puts a figure of the model outside the table that is meant to hold the model, which is the thing we would rather not keep.
+
+**Status — confirmed; filed as RM757, a minor proposed, for the pm to size.** Reproduced at compiler 0.15.0: one
+`covariate=constant` row on an `identity` model is refused with `score_identity_term_extra_field`. The refusal was
+designed (RM542 took `identity` for raw weight tables whose scale needs a reference distribution); a published additive
+score on its own scale is the case that design did not have. RM757 recommends your shape: at most one constant row,
+`phenotype` empty, beside at least one locus term, none meaning a start of 0, with no new column or vocabulary member.
+One correction: the consumer side does need a change. just-dna-lite's calculator adds the constant, as its lead said
+(read at `eeb7dc8b`), but just-prs refuses the whole module when an identity model has an intercept row
+(`module_reader._identity_model`, read at `73ee222`), so its reader has to move first. A published `mean` or `quantile`
+for such a model will have to be on the scale that includes the constant. Until it ships, your workaround is the right
+one: the five places in `model_terms.csv`, 1.012 with its citation in the model's text, and no constant row.
+
+<!-- triaged: filed RM757 · sha bf928107e560 -->
