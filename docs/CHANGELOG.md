@@ -52,6 +52,20 @@ For a module enriched with 0.14.4 that records a symbolic deletion, run
 If the stated length still disagrees with the resolved deletion, the verdict remains `undecided`
 and strict compilation still refuses the row.
 
+## 2026-12-27 — 0.15 review round 2, R2-2: only a species refusal prints advice to delete files (a minor, for 0.15)
+
+When `enrich` skips human sources for a stated animal species, its warning and any strict
+error about unresolved variants no longer tell the author to delete files. The CLI still
+prints the advice when a pass refuses the module at the species gate. Python callers
+can read it separately on `SpeciesMismatch.advice`.
+
+## 2026-12-27 — 0.15 review round 2, R2-1: GWAS unread reasons distinguish empty files from interrupted reads (a minor, for 0.15)
+
+When the host returns 416 for a range starting at byte zero, `SummaryStatsResult.unread_reasons`
+now reports `mismatch`, just as it does for an empty streamed file. A 416 for a later block or a
+resume, a 416 with no readable request range and a request timeout (408) now give `unreachable`.
+A fresh run may succeed. The client's retries and the exceptions raised in strict mode are unchanged.
+
 ## 2026-12-26 — 0.15 review round 1, lanes L1: rsID lookups and the published release check read the nearest `.env` (a minor, for 0.15)
 
 When only `.env` sets the cache base or the Ensembl rsID index directory, `lookup_loci` now looks
@@ -408,6 +422,54 @@ before. A breed on a module that is human, by its stated `species` or else by it
 warning `breed_on_human_module` in both modes; an unknown build with no species withholds it. **A 0.14 reader refuses a
 manifest carrying that code, and a `studies.csv` stating `breed`.** Upgrade format first. Built on a branch off 0.14,
 placed in 0.15 by D39.
+
+## 2026-12-27 — `v0.14.4`: format, compiler, enricher 0.14.4 (a patch, on `main`)
+
+**Cut on 2026-12-27** on `cut/0.14.4` off `main`, merged at `7d41e73b`, **published** to PyPI on 2026-12-27 (the
+lead, under D3), tag `v0.14.4`; the six files' SHA-256 match PyPI's. All three packages, for three items since 0.14.3. RM729 gives the
+enricher's `draft_rows.csv` its own info line in `validate` and `compile`; RM730 lets an authored `<DEL:n>` with its
+rsID read `same_event` against the rsID's spelled-out deletion, so `compile --strict` keeps it; RM732 part 1 states what
+an empty `score_references.csv` `ancestry` means.
+
+- **Versions and floors (one number per cut):** format 0.14.4, compiler 0.14.4, enricher 0.14.4; floors compiler `just-dna-format>=0.14.4`, enricher `just-dna-format>=0.14.4`, enricher `just-dna-compiler>=0.14.4`, enricher `just-dna-compiler[compat]>=0.14.4`. No third-party floor moved. PyPI's latest at the cut: format 0.14.2, compiler 0.14.2, enricher 0.14.3.
+- **Old-reader breaks:** none. No closed vocabulary gained a member, and no public name was added or retyped.
+- **The release record** (`RELEASE_RECORDS["0.14.4"]`): a measured zero against 0.14.2, the newest published
+  compiler. 28 reference modules compiled under both from one spec root moved on no axis (content_signature,
+  manifest_fields, parquet_bytes, parquet_schema, warnings: 0/28 each); RM729's info line is read by none of them.
+- **The derivation record** (`DERIVATION_RECORDS["0.14.4"]`): corrects `resolution.csv` for RM730, so
+  `needs_rederive("0.14.3", "0.14.4", "resolution.csv")` is `True`: `enrich --rederive` refreshes an `undecided`
+  verdict 0.14.3 wrote for an authored `<DEL:n>`. RM729 and RM732 part 1 move no derived table.
+- **Known issues:** INTEGRATION_0_14 § 4 stands.
+- **Residuals:** RM747 (RM730's: a recorded `same_event` does not bind the ALT). RM729 closes with none. RM732's part
+  2 (`multi` for a pooled cohort) stays open, placed in 0.16.
+- **Gates at the cut:** the full suite on the cut branch at 21b41632 (14687 passed, 175 skipped; the two tests
+  reading this then-unfilled line deselected as known red, and green on the commit that fills it; one red,
+  `test_every_residual_is_homed`, read RM729's `**Residuals** none.` with its full stop as an unhomed residual, fixed
+  in the same commit and green); ruff, ruff format, the key type gate, mypy (230 files) and the strict docs build green,
+  run by hand after the suite's red; the 32 cache-lane gates and CI (`ci.yml`) green at `7d41e73b`, the ruff job on a
+  rerun after the Atlas proto fetch at install time answered 503. The enricher wheel carries the same file list as 0.14.3.
+
+## 2026-12-26 — RM729: validate and compile name the enricher's draft record separately (a patch, for 0.14.4)
+
+`validate` and `compile` now report `draft_rows.csv` on its own info line, whether it sits at the
+spec root or under `derived/`. The count on `Files not carried into the artifact and not uploaded`
+covers only the remaining files. The draft record stays local as before.
+
+## 2026-12-26 — RM730: a symbolic deletion keeps its rsID through strict compilation (a patch, for 0.14.4)
+
+The enricher now records `same_event` in `resolution.csv` when an authored `<DEL:n>` and the
+rsID's spelled-out deletion agree on length, position and anchor base. A reference read can also
+confirm another anchor in a repeat. A missing or different length at the same anchor still reads
+`undecided`. Run `enrich --rederive` to refresh an earlier verdict. The authored token survives
+the round trip.
+
+## 2026-12-26 — RM732, part 1: an empty `score_references.csv` `ancestry` has a stated meaning (a patch, for 0.14.4)
+
+An empty `ancestry` on a `score_references.csv` row now means, in the field's description, TABLES.md and SCHEMAS.md,
+that the reference population is not stated as one superpopulation. A pooled, multi-ancestry cohort and an unstated
+one read alike, and nothing in the row tells them apart; `cohort` names the population. A reader must not take an
+empty cell as matching any sample's ancestry. No validation changes. Telling a pooled cohort from an unstated one
+(`multi`, from `pgs.VALID_TRAINING_ANCESTRY`) is RM732's part 2, placed in 0.16.
 
 ## 2026-12-26 — `v0.14.3`: enricher 0.14.3 (a patch, on `main`)
 

@@ -32,7 +32,8 @@ class _EnricherGroup(TyperGroup):
             typer.secho(f"UNREADABLE: {exc}", fg=typer.colors.RED, err=True)
             raise typer.Exit(code=1) from exc
         except SpeciesMismatch as exc:
-            typer.secho(f"REFUSED: {exc}", fg=typer.colors.RED, err=True)
+            advice = f" {exc.advice}" if exc.advice else ""
+            typer.secho(f"REFUSED: {exc}{advice}", fg=typer.colors.RED, err=True)
             raise typer.Exit(code=1) from exc
 
 

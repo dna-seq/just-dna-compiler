@@ -421,11 +421,18 @@ it asks for `species: 9615` (Canis lupus familiaris). The gate leaves the spec u
 A missing, unknown or human build does not trigger this refusal. A build override
 neither supplies a species nor replaces the spec's build for this check.
 
-On either species refusal, the gate looks for the refusing pass's earlier output at
-the spec root or under `derived/`. It names each populated file and counts its rows.
+For either cause, the gate looks for the pass's earlier output at the spec root or
+under `derived/`. It puts the file counts and cleanup advice in `SpeciesMismatch.advice`
+(a string, empty by default). The advice gives the total number of populated sidecars
+and shows examples with row counts.
 For a shared CSV such as `gene_metrics.csv`, the count covers the whole file. For
 `verification.json`, it covers only records for checks the pass can write. An absent,
 empty, unreadable or ambiguously located file adds nothing to the refusal.
+
+The CLI prints the advice only when it reports a species refusal. Python callers
+reporting a refusal can append `exc.advice` when it is nonempty. `str(exc)` gives
+the reason alone, so when `enrich` continues with a stated animal species, neither
+its warning nor a strict error about unresolved variants includes the advice.
 
 Delete sidecars left by human runs before compiling an animal module. Save manual and
 animal placements first. Deleting `verification.json` also removes other passes' checks
@@ -2013,10 +2020,17 @@ substitution); `--rederive` called the respelling a source change whenever a row
   substitution's own and trimmed spelling, or every anchor `sequences.indel_spellings` walks inside the
   repeat). **Different** only where that is sharp: a substitution elsewhere, or an indel whose every
   spelling was read and none touches the authored position. A position inside the event's footprint
-  that is no VCF anchor, a padded `ref`, and anything with no reference read are undecided.
+  that is no VCF anchor, a padded `ref`, and a shift with no reference read are undecided.
   `placement.compare_placements`, `resolver.coordinate_verdict`, `outcome._same_events` and the row stamp
   all ask it; `enricher/tests/test_authored_event.py` runs each over one corpus and an AST walk asserts
   no other function calls it.
+- **A symbolic deletion** (0.14.4, RM730). An authored `<DEL:n>` names a spelled-out pure deletion
+  when the deletion removes exactly `n` bases and its spelling starts at the authored position with
+  the authored one-base `ref`. The table's own spelling needs no reference read. A different anchor
+  in a repeat needs a matching spelling from `indel_spellings`. A lengthless `<DEL>` or a different
+  length at the same anchor leaves the verdict `undecided`, since a caller may estimate the length.
+  Run `enrich --rederive` to refresh an earlier verdict or after editing the length alone.
+  The length is outside `judged_coordinate`, so the compiler can still apply the previous verdict.
 - **Recorded per row**, `resolution.csv` `authored_event`
   (`VALID_AUTHORED_EVENT_VERDICTS`: `same_event` / `different_event` / `undecided`), on every locus
   written for a subject that authored a coordinate whose `chrom`, `start` or authored `ref` differs from
@@ -6057,11 +6071,11 @@ of its file is fetched.
 
 | Reason | What happened |
 | --- | --- |
-| `unreachable` | A transport failure, a 5xx or a 429 persisted after retries, a broken stream could not be resumed, or the file's size or ETag changed between range reads. A re-run may succeed. |
+| `unreachable` | A transport failure, a 5xx or a 429 persisted after retries, the request timed out (408), a broken stream could not be resumed, or the file's size or ETag changed between range reads. This includes a 416 for a later block or a resume, or when the request has no readable `Range` header. A re-run may succeed. |
 | `retired` | The host answered 410. Check for an upgrade. This includes studies skipped after the study endpoint retired. |
 | `no_study` | The study record returned 404. The accession may be mistyped or the study may have been withdrawn. Check the accession. |
-| `refused` | The host answered 4xx other than 404, 410 or 429. Repeating the same request will not help. |
-| `mismatch` | The reply could not be read as requested. This includes several harmonised files, a 404 on a listed index or data file, and a file that ends inside a gzip member. |
+| `refused` | The host returned a 4xx other than 404, 408, 410, 416 and 429. Repeating the same request will not help. |
+| `mismatch` | The reply could not be read as requested. This includes several harmonised files, a 404 on a listed index or data file, an empty file (including a 416 for a range starting at byte zero), and a file that ends inside a gzip member. |
 | `too_large` | The file exceeded the streaming cap. |
 | `not_published` | The study record names no folder, the `harmonised/` listing returned 404, or the listing names no harmonised data file. |
 | `time_limit` | A deadline expired or the caller stopped the run. The sentence distinguishes a stop. |

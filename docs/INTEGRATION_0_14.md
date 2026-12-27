@@ -1,6 +1,6 @@
 # Integrating 0.14 — what changed against the 0.13 surfaces
 
-**Published** to PyPI on 2026-12-25: all three packages published as 0.14.0, tag `v0.14.0` on 55c22f85. The first patch was published as 0.14.1 on 2026-12-25 (tag `v0.14.1` on e3c083e9) and is at the end of § 1, followed by 0.14.2, the second patch, published on 2026-12-25 (tag `v0.14.2` on 00ebe0a9), and 0.14.3, the third patch (the enricher alone), published on 2026-12-26 (tag `v0.14.3` on d7e6b036).
+**Published** to PyPI on 2026-12-25: all three packages published as 0.14.0, tag `v0.14.0` on 55c22f85. The first patch was published as 0.14.1 on 2026-12-25 (tag `v0.14.1` on e3c083e9) and is at the end of § 1, followed by 0.14.2, the second patch, published on 2026-12-25 (tag `v0.14.2` on 00ebe0a9), and 0.14.3, the third patch (the enricher alone), published on 2026-12-26 (tag `v0.14.3` on d7e6b036), and 0.14.4, the fourth patch (all three packages), published on 2026-12-27 (tag `v0.14.4` on 7d41e73b).
 **Complete for the release** (the 0.14.0 cut, 2026-12-25). It was opened with the `0.14` branch
 (2026-12-23), which was cut from `0.13` before 0.13's own cut and took 0.13 in as it moved (DECISIONS D28), and grew as
 each item merged (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was the early page
@@ -538,6 +538,30 @@ consumer may see:
 
 `DERIVATION_RECORDS["0.14.3"]` is examined and empty, so `needs_rederive("0.14.2", "0.14.3", table)` is `False` for
 every table. § 4's known issues stand.
+
+### 0.14.4, the fourth patch (2026-12-27)
+
+Cut on 2026-12-27 on `main`; published on 2026-12-27, tag `v0.14.4` on 7d41e73b.
+
+All three packages move to 0.14.4, one number per cut: format for RM732's field description, the compiler for RM729,
+the enricher for RM730. No closed member is new and no public name is added, so no reader breaks. What a consumer may
+see:
+
+- **RM729, compiler:** `validate` and `compile` report the enricher's `draft_rows.csv`, at the spec root or under
+  `derived/`, on an info line of its own that opens "Kept beside the spec, never carried (the enricher's draft record)".
+  The count on "Files not carried into the artifact and not uploaded" no longer includes it. A host that grepped that
+  count sees one fewer file on a drafted module; nothing is carried or uploaded that was not before.
+- **RM730, enricher:** an authored `<DEL:n>` with its rsID now reads `authored_event=same_event` in `resolution.csv`
+  when the rsID's spelled-out deletion has that length at the authored anchor (a reference read may confirm another
+  anchor inside a repeat), so `compile --strict` no longer refuses it. A missing or different length still reads
+  `undecided`. Run `enrich --rederive` to refresh a verdict 0.14.3 wrote; the authored token survives the round trip.
+- **RM732 part 1, format:** an empty `ancestry` on a `score_references.csv` row is described as "the reference
+  population is not stated as one superpopulation": a pooled cohort and an unstated one read alike, and neither matches
+  a sample's ancestry. No validation changes; telling the two apart is RM732's part 2, placed in 0.16.
+
+`DERIVATION_RECORDS["0.14.4"]` corrects `resolution.csv` for RM730, so `needs_rederive("0.14.3", "0.14.4",
+"resolution.csv")` is `True` and every other table `False`. `RELEASE_RECORDS["0.14.4"]` is a measured zero
+against 0.14.2: 28 reference modules compile byte for byte the same. § 4's known issues stand.
 
 ## 2. Per-consumer check / change lists
 

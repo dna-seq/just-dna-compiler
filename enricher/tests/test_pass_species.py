@@ -189,6 +189,7 @@ def test_unknown_keys_are_capped_before_taxon_validation(tmp_path: Path) -> None
 
 def test_mismatch_always_has_a_decline_attribute() -> None:
     refusal = SpeciesMismatch("outside coverage")
+    assert refusal.advice == ""
     assert refusal.declined is None
     assert refusal.cause == "taxon_outside_coverage"
     decline = pass_species.SpeciesDecline("enrich", PASS_SPECIES["enrich"].source, 9615)

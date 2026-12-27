@@ -36,7 +36,7 @@ enricher recorded (`ResolutionRow.authored_event`) and never judges two spelling
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from just_dna_format.alleles import parsimony_reduce
+from just_dna_format.alleles import parse_symbolic_allele, parsimony_reduce
 from just_dna_format.resolution import authored_coordinate_key
 from just_dna_format.vocab import ALLELE_PATTERN
 from just_dna_format.vrs import normalize_chrom
@@ -196,6 +196,22 @@ def names_event(
     """
     if chrom is not None and normalize_chrom(chrom) != normalize_chrom(event.chrom):
         return False
+    # A symbolic DEL supplies a length, not a sequence for alleles_of. Sliding preserves that
+    # length. Agreement at a matching anchor suffices, but a caller's estimate cannot rule an
+    # event out. Other ALTs and the ordinary partial-coordinate judgement still get their say.
+    if ref and len(ref) == 1 and alts and "<" in alts:
+        kind, length, _ = _kind(event)
+        if kind == "deletion" and any(
+            deletion is not None and deletion.kind == "DEL" and deletion.length == length
+            for deletion in map(parse_symbolic_allele, alts.split(","))
+        ):
+            anchor = (start, ref.upper())
+            if anchor == (event.start, event.ref[0]):
+                return True
+            if read_window is not None:
+                spellings = indel_spellings(*event.spelling, read_window)
+                if spellings and any(anchor == (pos, bases[0]) for _, pos, bases, _ in spellings):
+                    return True
     whole = (
         alleles_of([{"chrom": event.chrom, "start": start, "ref": ref, "alts": alts}]) if ref and alts else []
     )
