@@ -1,33 +1,24 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-27 17:10 UTC; previously 2026-12-27 06:45 UTC; previously 2026-12-27 05:35 UTC; previously 2026-12-27 04:21 UTC; previously 2026-12-27 03:18 UTC; previously 2026-12-27 01:57 UTC; previously 2026-12-27 01:27 UTC; previously 2026-12-27 00:33 UTC; previously 2026-12-26 23:35 UTC; previously 19:25 UTC; previously 04:05 UTC; previously 03:30 UTC; previously 03:05 UTC; previously 02:25 UTC; previously 01:42 UTC; previously 01:37 UTC; previously 01:29 UTC; previously 01:20 UTC; previously 01:07 UTC; previously 2026-12-25 23:45 UTC; previously 21:30 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-27 21:02 UTC; previously 2026-12-27 17:10 UTC; previously 2026-12-27 06:45 UTC; previously 2026-12-27 05:35 UTC; previously 2026-12-27 04:21 UTC; previously 2026-12-27 03:18 UTC; previously 2026-12-27 01:57 UTC; previously 2026-12-27 01:27 UTC; previously 2026-12-27 00:33 UTC; previously 2026-12-26 23:35 UTC; previously 19:25 UTC; previously 04:05 UTC; previously 03:30 UTC; previously 03:05 UTC; previously 02:25 UTC; previously 01:42 UTC; previously 01:37 UTC; previously 01:29 UTC; previously 01:20 UTC; previously 01:07 UTC; previously 2026-12-25 23:45 UTC; previously 21:30 UTC; previously 20:18 UTC; previously 18:08 UTC; previously 16:21 UTC; previously 15:55 UTC; previously 15:13 UTC; previously 14:57 UTC; previously 14:40 UTC; previously 14:00 UTC; previously 12:20 UTC; previously 11:18 UTC; previously 15:13 UTC; previously 14:35 UTC; previously 10:15 UTC; previously 07:53 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-**State 2026-12-27 17:10 UTC (unattended; before a reset; the handoff of this time carries the steps whole).**
+**State 2026-12-27 21:02 UTC.** Nothing of mine is running.
 
-1. **0.15.0: done.** Published 16:50 UTC under D3 (PyPI, tag `v0.15.0` on 6474bf62, GitHub release, SHA-256 match),
-   records on main (5a289cec), announced (655530621). The `cpic` card (RM724, closed) and the mitomap refresh are live on
-   the Hub. My session had stopped after CI went green (~07:45 to 16:45 UTC): the pm asked; answered.
-2. **0.15.1 (RM753 + RM754, the pm's 655433345, high)**: landed on main at 8a31b550; cut in `.worktrees/cut-0.15.1`
-   (locked, `cut/0.15.1` at 5e175d19, unpushed; enricher alone 0.15.1; no release record; derivation record empty;
-   INTEGRATION_0_15 § 1 section; RM753 to history). First acceptance red on two tests (a private read
-   `cpic._recommendation_scope`, 0.15.1 missing from `test_first_seen`'s list): fixed dcf4b2b9 + 7d43b584 (the method
-   public on both clients, documented). Acceptance green at 911cdaed; **merged into main at e57f6097 (pushed; correspondence holds main, 655556945)**;
-   dists in `data/interim/dist-0.15.1`; `publish.sh gates` and CI run 52157759284 running. Then `publish.sh check 0.15.1
-   data/interim/dist-0.15.1 e57f6097`, publish, tag, notes, records, announce, release the hold. Then: gates line,
-   merge into main (ask correspondence to hold), dists (enricher only), `publish.sh gates`, push, CI (a `[skip ci]`
-   commit on top starts none: dispatch `gh workflow run ci.yml --ref main`), publish (D3), annotated tag, release notes
-   (`cut-release.py notes 0.15.1`, fill by hand), records on main, announce.
-3. **The `cpic` rebuild** (RM754 repair 4): **built** 17:11 UTC with `--use non-commercial` (the `commercial` run was
-   refused by the definitions' no-sale gate, as it should be) into `.worktrees/cut-0.15.1/data/repro/cpic-0.15.1`,
-   label `cpic_snapshot_1e49c41a9993`; phenytoin/fosphenytoin rows gene_count 2 with HLA-B; dry run 7 files, card
-   names each table's terms. **D41 signed off by the pm** (655533207: label, 7 files, per-table terms; stop if any differs). After the 0.15.1 publish:
-   publish, read back, RM754 to history, tell correspondence.
-4. RM23's licence lines: done (b657b5f2).
-5. Kit v0.8.22/v0.8.23 held for the daily batch, 2026-12-28 05:16 CET. Power cuts Mon 28 and Tue 29 Dec, 07:50 to
-   ~12:00 CET: no long run across them. 0.16's interview is the pm's (opened 17:00 UTC).
+1. **0.15.1: done.** Enricher 0.15.1 published under D3 from 38568134 (the merge e57f6097 plus 38568134, the
+   release-class tokens the pm's 9310fe52 left out of RM751/RM752, which turned CI red at the merge), tag `v0.15.1`,
+   SHA-256 match, GitHub release, records 55ab0075, announced 655579618, main's hold lifted (655579632). The cut
+   worktree is unlocked (merged); RM753 and RM754 are closed.
+2. **The `cpic` snapshot: done.** `cpic_snapshot_1e49c41a9993` (built with `--use non-commercial`: the definitions'
+   no-sale gate refuses `commercial`, as it should) published on the pm's D41 sign-off (655533207) and read back (7
+   files, per-table terms). Correspondence owes the consumers the "republished" word.
+3. **B51 (the kit builder's release-molecules pilot): answered, and its four changes landed (e94970f4).** The builder
+   asks again after two live runs: pour `patch-release` at the next patch (`.claude/molecules/README.md`).
+4. **Next:** 0.16 waits on the pm's interview with the person. RM733–RM740 and RM749 (the patch after 0.15.1) are next
+   on main when the pm says. Kit v0.8.22 to v0.8.25 held for the daily batch, 2026-12-28 05:16 CET: move the pin then.
+   Power cuts Mon 28 and Tue 29 Dec, 07:50 to ~12:00 CET: no long run across them.
 
 ## How a patch is cut
 
