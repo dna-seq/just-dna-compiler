@@ -1,18 +1,17 @@
 # Integrating 0.15 — what changed against the 0.14 surfaces
 
-**A preview, in progress.** Opened with the `0.15` branch on 2026-12-25, the day 0.14.0 was published, when the first
-two 0.15 items merged (RM687, RM688). It grows as each item merges (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6)
-and is complete only at the 0.15 cut; until then a section here can still change. It is written in the shape of
-[INTEGRATION_0_14.md](INTEGRATION_0_14.md), for the consumers named there.
+**Complete for the release** (the 0.15.0 cut, 2026-12-27). It was opened with the `0.15` branch on 2026-12-25, the
+day 0.14.0 was published, when the first two 0.15 items merged (RM687, RM688), and grew as each item merged (DECISIONS
+D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was this note at 11806eca, sent on 2026-12-25; § 4 names
+what changed since. It is written in the shape of [INTEGRATION_0_14.md](INTEGRATION_0_14.md), for the consumers named
+there.
 
 **What 0.15 is.** An odd minor (fixes and decided work, RELEASE_CYCLE.md § Tic/tac), scoped in
 [ROADMAP_0_15.md](ROADMAP_0_15.md). Everything 0.14 changed is in [INTEGRATION_0_14.md](INTEGRATION_0_14.md) and is
 not repeated here.
 
-**Versions on the branch.** `just-dna-format` is 0.15.0 on the branch and both other tiers' floors on it are
-`>=0.15.0`, because the compiler now imports `just_dna_format.sv_extents`, which no published format carries. The
-compiler and the enricher stay at 0.14.4 (main's last patch, merged into the branch) until the cut, which moves
-them to 0.15.0.
+**Versions.** All three packages are 0.15.0, and both other tiers' floors are `>=0.15.0`: the compiler imports
+`just_dna_format.sv_extents`, which no 0.14 format carries.
 
 ## 1. The surface delta
 
@@ -238,3 +237,34 @@ pairs before treating it as a contradiction; withholding a call stays right eith
 
 The residuals the two merged items left, each in its ROADMAP entry: RM688 describes `variants.csv` only, and its
 duplication, inversion and insertion thresholds are unmeasured.
+
+## 4. What changed since the preview
+
+The preview was this note at 11806eca on the `0.15` branch, sent on 2026-12-25. The release differs from it, item by
+item:
+
+- **The version.** All three packages are 0.15.0. The preview's paragraph on the branch's versions (format 0.15.0,
+  the compiler and the enricher at main's last patch) no longer holds.
+- **Built after the preview:** RM711's connect arm (`retired` for a method the Atlas retired) and RM714's VCV listing
+  fetch, walked as an owner that withholds; RM728, `SpeciesMismatch.cause`; RM727, each unrefined AlphaGenome variant
+  takes the recorded skip reason; RM724, the `cpic` dataset card that names each table's terms. Each is in § 1.
+- **Review round 1** (on 4cb0af04), seven fixes: B1-a, a pair silent on a context no longer counts as agreeing, so
+  `phase` and `identical` groups come back (§ 1, Corrected derivations); B1-b, `signature` refuses an unreadable spec;
+  C2, `sv_call_verdict` refuses an extent placed at another variant (§ 1, Behaviour changes); C3's text half, CONSUMING.md's
+  recipe selects by `variant_key` and `keys.key_allele`; 0.15 review round 1, species 1: a
+  species refusal names the sidecars a human run left behind (`SpeciesMismatch.advice`); 0.15 review round 1, GWAS A: an unread study's
+  reason says what happened, with two new members, `no_study` and `refused` (§ 1, the RM691 table); lanes L1, the rsID
+  index lookup and `cache status`'s published-release check read `.env` as the other lane readers do (§ 1). The round's
+  L3 corrections changed this note's and the changelog's text on `pgx`, the Atlas connect arm and `VUS*`.
+- **Review round 2** (on 4cb0af04..b719156f, the merged fixes only): R2-1, a 416 takes its unread reason from the request it answered and a
+  408 reads `unreachable` (§ 1); R2-2, the species refusal's delete advice moved to `SpeciesMismatch.advice`, printed
+  only by a refusal; RM747's symbolic half, a recorded `same_event` for a symbolic allele binds its ALT list, so a
+  0.14.4 `resolution.csv` asks for one `enrich --rederive` before a strict compile (§ 1); the registry-stamped key
+  refusal names `--strip-identity` on `validate` and `compile` only. RM748 and RM750 are known issues (§ 3).
+- **RM723:** the four CPIC reference examples re-drafted under 0.15's terms (CPIC's curation CC0, its definitions
+  `cpic_definitions`). `cyp2d6_structural`, whose bins come
+  from CPIC's diplotypes alone, now compiles to `sources.commercial_use=true`; the other three carry `cpic_definitions`
+  and stay non-commercial, and the warfarin example keeps its `clinpgx` row. Only `sources.parquet` moves in each, so
+  `artifact.digest` moves and `content_signature` does not.
+- **From `main`:** 0.14.2, 0.14.3 and 0.14.4's patches, listed in [INTEGRATION_0_14](INTEGRATION_0_14.md) § 1
+  (RM643, RM644, RM681, RM712, RM725, RM726, S280's GWAS Catalog builder, RM729, RM730, RM732 part 1).
