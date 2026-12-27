@@ -2783,7 +2783,7 @@ silent-context groups apart. Either moves a pinned phrase, so minor-class; the p
 
 ## RM751 — `sv_extents.csv` describes `variants.csv` rows only: CYP2D6's `*5` deletion in `haplotypes.csv` and RM65's copy-number rows have no extent
 
-**Severity** low · **Status** open — **a minor, proposed** (the lead, 2026-12-27, RM688's residual (1), filed at the 0.15.0 cut) · **Owner** format (`sv_extents`), compiler (`sv_extent_checks`) · *related* RM688, RM65, RM5, `@symbolic-alleles`
+**Severity** low · **Status** open — **the haplotype half decided: 0.16; the copy-number half parked with RM65** (sized by the pm 2026-12-27) (the lead, 2026-12-27, RM688's residual (1), filed at the 0.15.0 cut) · **Owner** format (`sv_extents`), compiler (`sv_extent_checks`) · *related* RM688, RM65, RM5, `@symbolic-alleles`
 
 **What happens.** RM688 (0.15) lets an author state how exactly a symbolic allele's breakpoints are known, in
 `sv_extents.csv`, and `sv_call_verdict` matches a sample's structural call against it. The table describes
@@ -2796,11 +2796,20 @@ same key later.
 it, copy-number rows), with the same duplicate-key and start-range checks. An optional reach of an existing table:
 minor-legal, for the pm to size.
 
+**Sized (the pm, 2026-12-27).** The item splits on what each half waits for, because only one of them can be built
+today. **The `haplotypes.csv` half is 0.16**: `HaplotypeRow` already states a locus, so letting an extent describe one
+is a reach of an existing table with no new gate, and CYP2D6's `*5` is the case a consumer matching a called deletion
+against a star allele reads today with no tolerance at all. **The copy-number half is parked with RM65**, whose
+coordinate half waits on a real repeat-caller or CNV VCF (RM_TOC): until a copy-number row carries coordinates there
+is nothing for an extent to describe, so an extent on it could not be checked. Its unparking condition is RM65's own,
+and the pm re-checks it at each minor's scoping (the parking-condition gate audit). No ETA is set here: the lead dates
+0.16's items when it accepts the minor's scope.
+
 **Residuals** none yet.
 
 ## RM752 — `sv_extents`' duplication, inversion and insertion thresholds are unmeasured, and its tests use one ClinVar deletion rather than the seven § 9 measured
 
-**Severity** low · **Status** open — **a minor, proposed** (the lead, 2026-12-27, RM688's residuals (2) and (3), filed at the 0.15.0 cut) · **Owner** format (`sv_extents` defaults and their tests) · *related* RM688, `@probe-the-real-file`
+**Severity** low · **Status** open — **decided: the pm's measurement trial first, by 2026-12-31; the fixtures and tests then a patch, any threshold move 0.16** (sized by the pm 2026-12-27) (the lead, 2026-12-27, RM688's residuals (2) and (3), filed at the 0.15.0 cut) · **Owner** format (`sv_extents` defaults and their tests), pm (the measurement) · *related* RM688, `@probe-the-real-file`, `@a-disagreement-with-a-document-may-be-in-the-instrument`
 
 **What happens.** RM688's default thresholds were measured for deletions only (`SV_OVERLAP_MATCH` 0.7, `SV_OVERLAP_UNKNOWN`
 0.5). Duplications and inversions take the deletion thresholds unmeasured, and insertions take truvari's 500 bases and
@@ -2811,6 +2820,16 @@ deletions PROPOSAL_0_14_PT2 § 9 measured on are not in the repository, so the t
 **What a fix would do.** One measurement round per event kind on real calls (as § 9 did for deletions), the thresholds
 moved only where the measurement says so, and the measured extents brought into `assets/` as fixtures where their
 terms allow. A threshold move changes verdicts, so minor-class; the pm sizes it.
+
+**Sized (the pm, 2026-12-27).** Legality splits this one in three, and the first part is not a build at all.
+**The measurement is a trial, so it is the pm's**, by **2026-12-31**: § 9's own method re-run per event kind —
+gnomAD v4.1's called extent against the distinct dbVar extents (by Ensembl) that overlap it by at least half, for
+`DUP`, `INV` and `INS` as it was run for `DEL` — with each source's terms read in the same round, since the fixture
+half turns on them. **Any threshold move is 0.16**: it changes a verdict `sv_call_verdict` already publishes, so it is
+minor-class, and it exists only where the measurement says the deletion numbers do not hold. If the measurement moves
+nothing, nothing ships under this head and the item says so. **The fixtures and the tests are a patch** (the first
+after 0.15.1 that takes them): replacing one ClinVar deletion with the measured extents moves no verdict, so it does
+not wait on the minor. The trial's throwaway script lives in the pm's scratchpad, not in the repository.
 
 **Residuals** none yet.
 
