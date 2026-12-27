@@ -16,12 +16,12 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
    merge into main (ask correspondence to hold), dists (enricher only), `publish.sh gates`, push, CI (a `[skip ci]`
    commit on top starts none: dispatch `gh workflow run ci.yml --ref main`), publish (D3), annotated tag, release notes
    (`cut-release.py notes 0.15.1`, fill by hand), records on main, announce.
-3. **The `cpic` rebuild** (RM754 repair 4): building detached from the cut worktree into
-   `.worktrees/cut-0.15.1/data/repro/cpic-0.15.1` (log in the scratchpad `cpic-build-0151.log`). After the 0.15.1
-   publish: dry run, the pm's D41 sign-off (lane, label, file count, reason), publish, then RM754 to history.
-4. **Owed on main after 0.15.1 merges:** RM23's three licence lines corrected, citing the pm's 655530461
-   (AlphaMissense CC BY 4.0, Zenodo 10813168; Pangolin's scores CC BY 4.0 and model GPL-3.0, Zenodo 15649338; no hg38
-   GERP track at UCSC).
+3. **The `cpic` rebuild** (RM754 repair 4): **built** 17:11 UTC with `--use non-commercial` (the `commercial` run was
+   refused by the definitions' no-sale gate, as it should be) into `.worktrees/cut-0.15.1/data/repro/cpic-0.15.1`,
+   label `cpic_snapshot_1e49c41a9993`; phenytoin/fosphenytoin rows gene_count 2 with HLA-B; dry run 7 files, card
+   names each table's terms. **D41 asked of the pm** (655532802, wait:). After the 0.15.1 publish and its yes:
+   publish, read back, RM754 to history, tell correspondence.
+4. RM23's licence lines: done (b657b5f2).
 5. Kit v0.8.22/v0.8.23 held for the daily batch, 2026-12-28 05:16 CET. Power cuts Mon 28 and Tue 29 Dec, 07:50 to
    ~12:00 CET: no long run across them. 0.16's interview is the pm's (opened 17:00 UTC).
 
