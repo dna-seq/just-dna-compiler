@@ -909,12 +909,12 @@ def answer_store_path(explicit: Path | None = None) -> Path | None:
     """An explicit file or existing directory, then the setting (empty disables), then the cache base."""
     if explicit is not None:
         return explicit
-    value = env_value(ANSWER_STORE_VAR)
+    value = _cache_value(ANSWER_STORE_VAR, load_dotenv_file=True)
     if value == "":
         return None
     if value is not None:
         return Path(value)
-    base = env_value(CACHE_BASE_VAR) or user_cache_dir(appname=APPNAME)
+    base = _cache_value(CACHE_BASE_VAR, load_dotenv_file=True) or user_cache_dir(appname=APPNAME)
     return Path(base) / ANSWER_STORE_FILENAME
 
 
@@ -952,12 +952,20 @@ def missing_credential_reason(var: str) -> str:
 
 
 def _cache_value(var: str, *, load_dotenv_file: bool) -> str | None:
-    """Read one cache setting, respecting both the caller's switch and python-dotenv's opt-out."""
+    """Read one cache setting, respecting both the caller's switch and python-dotenv's opt-out.
+
+    Every variable read here names a path, so a leading `~` is expanded here, once, for every reader
+    (RM749). `cache status` used to expand a lane's variable itself while the resolvers read it
+    literally, so one value named two directories. An empty string stays empty, and a `~` with no home
+    to expand to stays as written.
+    """
     # load_dotenv honours PYTHON_DOTENV_DISABLED but reading DotEnv.dict() directly bypasses it.
     disabled = os.getenv("PYTHON_DOTENV_DISABLED", "").casefold()
     if not load_dotenv_file or disabled in {"1", "true", "t", "yes", "y"}:
-        return os.getenv(var)
-    return env_value(var)
+        value = os.getenv(var)
+    else:
+        value = env_value(var)
+    return os.path.expanduser(value) if value is not None else None
 
 
 def default_ensembl_cache_dir(*, load_dotenv_file: bool = True) -> Path:

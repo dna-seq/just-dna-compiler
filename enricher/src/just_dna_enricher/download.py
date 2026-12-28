@@ -62,6 +62,7 @@ from just_dna_enricher.locations import (
     SnapshotManifest,
     SnapshotManifestFile,
     SnapshotManifestGroup,
+    _cache_value,
     _unnamed_group_files,
     default_alphagenome_avi_cache_dir,
     default_civic_cache_dir,
@@ -2189,7 +2190,9 @@ def ensure_ipd_imgt_hla_snapshot(
     if held is not None:
         return held
     directory = Path(
-        ipd_imgt_hla_cache or env_value(IPD_IMGT_HLA_CACHE_VAR) or default_ipd_imgt_hla_cache_dir()
+        ipd_imgt_hla_cache
+        or _cache_value(IPD_IMGT_HLA_CACHE_VAR, load_dotenv_file=True)
+        or default_ipd_imgt_hla_cache_dir()
     )
     ipd_imgt_hla_build.build_snapshot(
         directory,
@@ -2304,7 +2307,9 @@ def ensure_gwas_catalog_snapshot(
     lane is weeks behind it (PROPOSAL_0_14_PT2 § 1, § 8).
     """
     directory = Path(
-        gwas_catalog_cache or env_value(GWAS_CATALOG_CACHE_VAR) or default_gwas_catalog_cache_dir()
+        gwas_catalog_cache
+        or _cache_value(GWAS_CATALOG_CACHE_VAR, load_dotenv_file=True)
+        or default_gwas_catalog_cache_dir()
     )
     return _provision_snapshot(
         directory,

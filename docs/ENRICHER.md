@@ -2674,7 +2674,8 @@ the process environment wins, even when the value is empty. An empty lane variab
 to the base. An empty base selects platformdirs. Only an absent variable allows a value from the
 nearest `.env`, found by walking up from the working directory. Lookups stop at the first file,
 even if it omits the setting. Pass `load_dotenv_file=False` to skip that search for both settings.
-Cache lookups also respect `PYTHON_DOTENV_DISABLED`.
+Cache lookups also respect `PYTHON_DOTENV_DISABLED`. Since 0.15.3 (RM749) a leading `~` is expanded in either
+setting and in `JUST_DNA_ANSWER_STORE`, so `cache status` and the resolvers name one directory.
 
 Before 0.15 even a library call to locate a cache exported every unset key in that file. This could
 restore a credential a test had just removed or leave the next call using a previous checkout's

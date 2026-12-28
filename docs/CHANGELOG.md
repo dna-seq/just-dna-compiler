@@ -79,6 +79,15 @@ The `cpic` lane now names the four tables read under CC0: alleles, diplotypes, g
 "every table except the allele definitions", so a table added later would have been open to a commercial read
 without anyone checking its terms. No table's terms change today.
 
+## 2026-12-28 — RM749: `~/` in a cache variable names one directory everywhere (a patch, for 0.15.3)
+
+A cache variable starting with `~/` is now expanded where it is read, so `cache status`, every resolver, the
+downloads and the answer store agree on the directory. Before, `cache status` expanded a lane's variable and the
+resolvers did not, so a lane could read as present while `enrich` did not find it. This covers each lane's own
+variable, `JUST_DNA_PIPELINES_CACHE_DIR` and the answer store's. The answer store and the two direct downloads now also
+respect `PYTHON_DOTENV_DISABLED`, as the resolvers do. Separately, building the enricher from source now pins
+`mypy-protobuf` to 5.1.0, as it already pinned `grpcio-tools`.
+
 ## 2026-12-28 — `v0.15.2`: format, compiler, enricher 0.15.2 (a patch, on `main`)
 
 **Cut on 2026-12-28** on `cut/0.15.2` off `main`, merged at `7aefe84e`, **published** to PyPI on 2026-12-28 (the lead, under

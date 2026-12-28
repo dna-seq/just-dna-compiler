@@ -1407,6 +1407,31 @@ def test_a_lane_named_in_locations_reports_its_snapshot_and_the_rest_keep_the_en
     }
 
 
+@pytest.mark.parametrize("from_file", [False, True], ids=["exported", "in .env"])
+@pytest.mark.parametrize("lane", CACHE_LANES, ids=lambda lane: lane.name)
+def test_a_tilde_names_one_directory_to_the_status_and_the_resolver(
+    lane: CacheLane, from_file: bool, tmp_path: Path, monkeypatch, no_ambient_caches: Path
+) -> None:
+    """RM749: `cache status` expanded a lane variable's `~/` and every resolver read it literally."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.chdir(tmp_path)
+    looked: list[Path] = []
+    for variable, value, expected in (
+        (lane.env_var, "~/lane", tmp_path / "home" / "lane"),
+        (locations.CACHE_BASE_VAR, "~/base", tmp_path / "home" / "base" / lane.subdir),
+    ):
+        monkeypatch.delenv(lane.env_var, raising=False)
+        monkeypatch.delenv(locations.CACHE_BASE_VAR, raising=False)
+        (tmp_path / ".env").write_text(f"{variable}={value}\n" if from_file else "", encoding="utf-8")
+        if not from_file:
+            monkeypatch.setenv(variable, value)
+        (status,) = lane_status([lane])
+        place = locations._parquet_cache_place(None, lane.env_var, lane.default_dir())
+        assert status.looked_in == place == expected
+        looked.append(place)
+    assert len(set(looked)) == 2
+
+
 def test_a_lane_named_with_none_climbs_its_default_ladder(
     tmp_path: Path, monkeypatch, no_ambient_caches: Path
 ) -> None:
