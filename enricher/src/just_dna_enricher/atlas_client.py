@@ -62,6 +62,7 @@ from dataclasses import dataclass
 from typing import TypedDict, cast
 
 import grpc
+from google.protobuf import any_pb2, empty_pb2, message, unknown_fields
 from tenacity import retry, retry_if_exception, wait_random_exponential
 
 from just_dna_enricher.atlas_protos import OUT_DIR, SERVICE_CONFIG_NAME
@@ -253,6 +254,10 @@ class AtlasRefused(AtlasError):
     """The service understood the request and declined it. Not retryable."""
 
 
+class _AtlasCredentialRejected(AtlasRefused):
+    """The Atlas rejected the credential for the run, regardless of the variant asked about."""
+
+
 class AtlasRefMismatch(AtlasRefused):
     """`REF` does not match the assembly at that position.
 
@@ -414,6 +419,38 @@ def interval_filter(*, scorers: tuple[str, ...] = (), gene_names: tuple[str, ...
     return " AND ".join(f"({c})" for c in clauses)
 
 
+def _bytes_fields(payload: bytes, number: int) -> Iterator[bytes]:
+    # The Atlas extra ships protobuf but no google.rpc bindings. Parsing as Empty leaves
+    # the fields to protobuf's unknown-field reader, including repeated Status.details.
+    fields = unknown_fields.UnknownFieldSet(empty_pb2.Empty.FromString(payload))
+    for index in range(len(fields)):
+        field = fields[index]
+        if field.field_number == number and isinstance(field.data, bytes):
+            yield field.data
+
+
+def _invalid_api_key(error: grpc.RpcError) -> bool:
+    """Read google.rpc.Status.details (3), then google.rpc.ErrorInfo.reason (1)."""
+    try:
+        # grpc-stubs describes each metadata pair by its named attributes. gRPC returns
+        # tuple pairs, and a plain RpcError need not implement Call.trailing_metadata.
+        trailers = cast(tuple[tuple[str, bytes], ...], error.trailing_metadata())
+        for key, value in trailers:
+            if key != "grpc-status-details-bin" or not isinstance(value, bytes):
+                continue
+            for payload in _bytes_fields(value, 3):
+                detail = any_pb2.Any.FromString(payload)
+                # As in Any.Is, a bare type name is not a type URL.
+                if "/" not in detail.type_url or detail.TypeName() != "google.rpc.ErrorInfo":
+                    continue
+                if b"API_KEY_INVALID" in _bytes_fields(detail.value, 1):
+                    return True
+    except (AttributeError, NotImplementedError, TypeError, ValueError, message.DecodeError):
+        # An absent or unreadable trailer offers no evidence beyond the status.
+        return False
+    return False
+
+
 def _translate(error: grpc.RpcError, *, variant: str, indel: bool = False) -> AtlasError:
     """One place where a transport exception becomes this module's contract.
 
@@ -427,6 +464,10 @@ def _translate(error: grpc.RpcError, *, variant: str, indel: bool = False) -> At
     """
     code = error.code()
     details = error.details() or ""
+    if code is grpc.StatusCode.UNAUTHENTICATED or _invalid_api_key(error):
+        # Keep the same text for callers that catch the parent refusal (RM756).
+        reason = details if code is grpc.StatusCode.INVALID_ARGUMENT else f"{code.name}: {details}"
+        return _AtlasCredentialRejected(f"{variant}: {reason}")
     if code is grpc.StatusCode.UNIMPLEMENTED:
         if indel:
             return AtlasNotScored(
