@@ -97,6 +97,14 @@ a `ClientAbsence` with an unknown skip. A spelling such as `no-credential` is st
 to pass the publication check. The standalone download still defaults to the monthly file.
 The ClinPGx comment now explains why deletion checks need the sibling calls.
 
+## 2026-12-28 — RM736: joined GWAS trait IDs match themselves again (a patch, for 0.15.3)
+
+The GWAS Catalog reader again finds `EFO_0004611,EFO_1` when asked for that same `efo_id`.
+It compares all the tokens in one ID together, in `key_curie` order. GTEx lookups now trim
+stored gene IDs and tissue names and apply the same whitespace and Unicode case rules to
+tissues on both sides. For columns compared byte for byte with a normalized probe, `members`
+now keeps the stored spelling, as the SQL does. No snapshot needs rebuilding.
+
 ## 2026-12-28 — `v0.15.2`: format, compiler, enricher 0.15.2 (a patch, on `main`)
 
 **Cut on 2026-12-28** on `cut/0.15.2` off `main`, merged at `7aefe84e`, **published** to PyPI on 2026-12-28 (the lead, under

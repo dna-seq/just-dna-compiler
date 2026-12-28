@@ -11,6 +11,7 @@ import pytest
 from just_dna_enricher import clinvar_build, key_compare
 from just_dna_enricher.ensembl_rsid_index_build import build_rsid_index
 from just_dna_enricher.resolver import lookup_loci
+from just_dna_enricher.verification import examples
 from just_dna_format.keys import key_curie
 from just_dna_format.spelling import gene_key
 
@@ -114,6 +115,113 @@ def test_gtex_scope_compares_the_versionless_gene_and_folded_tissue(column: str,
         compare = key_compare.lane_compare("gtex_eqtl", table, column)
         assert not compare.cell_exact
         assert compare.members(stored) == (compare.key(stored.partition(".")[0].lower()),)
+
+
+def _compare_corpus(
+    compare: key_compare.KeyCompare, column: str, keys: dict[str, str]
+) -> tuple[str, list[object], list[str]]:
+    if isinstance(compare, key_compare._RsidNumber):
+        number = int(keys["rsid"][2:])
+        return "BIGINT", [number, 0, None], [f" RS0{number} ", "rs0", "rs1.2", "9" * 30]
+    if compare.exact and column in {"start", "position", "pos", "variation_id"}:
+        numbers = [int(keys["start"]), int(keys["variation_id"])]
+        return "BIGINT", [*numbers, None], [*(str(n) for n in numbers), f" {numbers[0]} "]
+
+    gene = keys["gene"]
+    text = [
+        gene,
+        f"\t{gene.lower()}\u00a0",
+        _ANKRD65,
+        f" {_ANKRD65.lower()} ",
+        _KIDNEY,
+        "whole blood",
+        " Whole  Blood ",
+        "Whole\u2003\tBlood",
+        "STRAẞE",
+        "strasse",
+        "ß",
+        "ss",
+        "İ",
+        "I\u0307",
+        f"{gene};KLC1",
+        "KLC1",
+        " .1",
+        "",
+        "  ",
+        keys["rsid"],
+        keys["rsid"].upper(),
+        "chr1",
+        "chr",
+        "1",
+    ]
+    cells: list[object]
+    if isinstance(compare, key_compare._TraitIds):
+        rows = json.loads((_ASSETS / "gwas_catalog_slice" / "parquet_associations.json").read_text())
+        traits = next(row["efo_traits"] for row in rows if len(row["efo_traits"]) > 1)
+        first, second = (item["efo_id"] for item in traits[:2])
+        text.extend(
+            [
+                first,
+                second,
+                f"{first},{second}",
+                f" {second.lower()} ; {first} ",
+                f"|{first}||{second}|",
+                f"{first}|{first}",
+                "EFO_0004611,EFO_1",
+                "efo:Ab",
+                "EFO_ab",
+                "efo:A\u00a0B",
+                "efo:a\u00a0b",
+                ";|,",
+            ]
+        )
+        cells = [[{"efo_id": value}] for value in text]
+        cells.extend([[{"efo_id": first}, {"efo_id": second}], [{"efo_id": None}], [], None])
+        return "STRUCT(efo_id VARCHAR)[]", cells, text
+    return "VARCHAR", [*text, None], text
+
+
+@pytest.mark.parametrize(
+    ("lane", "table", "column"),
+    [
+        (lane, table, column)
+        for lane, tables in key_compare.KEY_COMPARES.items()
+        for table, columns in tables.items()
+        for column in columns
+    ],
+)
+def test_predicate_agrees_with_members(
+    lane: str, table: str, column: str, fixture_keys: dict[str, str]
+) -> None:
+    compare = key_compare.KEY_COMPARES[lane][table][column]
+    dtype, cells, probes = _compare_corpus(compare, column, fixture_keys)
+    differences: list[str] = []
+    with duckdb.connect(config={"threads": 2}) as con:
+        for negated in (False, True):
+            sql = (
+                f"SELECT i FROM unnest(?::{dtype}[]) WITH ORDINALITY t(cell, i) "
+                f"WHERE {compare.predicate('cell', negated=negated)}"
+            )
+            for probe in probes:
+                bound = compare.parameter([probe])
+                expected = {
+                    i
+                    for i, cell in enumerate(cells, 1)
+                    if cell is not None and set(bound).isdisjoint(compare.members(cell)) == negated
+                }
+                actual = {i for (i,) in con.execute(sql, [cells, bound]).fetchall()}
+                for i in sorted(actual ^ expected):
+                    differences.append(f"{negated=}, {probe=!r}, cell={cells[i - 1]!r}")
+    if differences:
+        pytest.fail(f"{len(differences)} disagreements: {examples(differences)}")
+
+
+def test_joined_trait_matches_itself() -> None:
+    compare = key_compare.lane_compare("gwas_catalog", "associations", "efo_traits")
+    value = "EFO_0004611,EFO_1"
+    sql = f"SELECT 1 FROM (SELECT ? AS cell) WHERE {compare.predicate('cell')}"
+    with duckdb.connect() as con:
+        assert con.execute(sql, [[{"efo_id": value}], compare.parameter([value])]).fetchall() == [(1,)]
 
 
 def test_folded_sql_uses_the_formats_unicode_key() -> None:

@@ -3461,10 +3461,14 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     `genomic-contexts.rs_id` and `associations.linked_rsid` as rsIDs. For `associations.efo_traits`,
     pass the list of records to `members`. Each distinct `efo_id` contributes one `key_curie` key,
     in list order. The prefix folds and either separator works. The accession keeps its case.
-    The predicate matches any member and ignores the labels.
+    Since 0.15.3, a single `efo_id` containing several tokens separated by commas, semicolons or
+    pipes matches the same tokens in any order as one key. Separate records still contribute
+    separate keys. The predicate matches any member and ignores the labels.
     The `gtex_eqtl` declarations describe individual columns. On `tested_genes` and `significant`,
     `gene_id` compares by upper-case Ensembl ID up to the first dot, and `tissue` by `key_text`
-    against the GTEx v8 names. Contigs fold, positions compare exactly and alleles compare in
+    against the GTEx v8 names. Since 0.15.3, both comparisons trim surrounding whitespace on
+    stored cells too. Tissue names also fold Unicode case and collapse internal whitespace runs
+    to one space. Contigs fold, positions compare exactly and alleles compare in
     upper case. Use `lookup_eqtl` for placement, allele orientation and the tested window.
     Neither lane gains a remote route.
   - **Direct lookups.** `gene_metrics.lookup_snapshot` accepts alternate gene spellings and returns
@@ -3473,7 +3477,9 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     use the requested rsID or position tuple. Ensembl applies the same rule before scanning or consulting
     the rsID index.
   - **Using a declaration.** `KeyCompare.key(value)` reads one key and `members(cell)` reads the
-    members of a stored cell. `KeyCompare.spellings(values)` groups the requested spellings by key in input order.
+    members of a stored cell. Since 0.15.3, `members` keeps the stored spelling for a `cell_exact`
+    comparison, where only the probe is normalized. `KeyCompare.spellings(values)` groups the
+    requested spellings by key in input order.
     `predicate(column, negated=False)` and `parameter(values)` supply a DuckDB predicate and its single
     bound `VARCHAR[]`. A missing cell is withheld in both the positive and negated queries.
     Genes in the constraint, ClinVar, MANE, PharmVar, CIViC and CPIC snapshots are compared whole.
