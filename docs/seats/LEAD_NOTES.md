@@ -5,16 +5,19 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
-**State 2026-12-28 03:16 UTC.** The next patch, **0.15.2** (the pm: ETA 2026-12-31), four worktrees off main, all locked:
+**State 2026-12-28 04:26 UTC.** **0.15.2 is cut** on `.worktrees/cut-0.15.2` (`cut/0.15.2` at 52acc5e4, unpushed, locked): RM756 +
+RM760, RM758, RM759, RM752 part 1 (stays open for 0.16); all three packages; sweep a measured zero; derivation empty.
+**Acceptance running** since 04:26 UTC: `sh .claude/codex-build.sh accept-wait cut-0.15.2`.
 
-- **RM756** `.worktrees/0152-rm756` (900337b2, read, live key test passed): acceptance running, `accept-wait 0152-rm756`.
-- **RM759** `.worktrees/0152-rm759`: built by hand, its tests green, no acceptance of its own.
-- **RM758** and **RM752 part 1** `.worktrees/0152-rm758`, `-rm752`: Codex building (scratchpad
-  `/tmp/claude-1000/s/251739323468/scratchpad/codex-rm758`, `-rm752`); read each diff against its entry. RM752 stays open: part 2 is 0.16's.
-- Then land the four on main (`.claude/land-build.sh`), one acceptance over the sum, and cut with the `patch-release` molecule.
-  RM758 moves the compiler and RM759 the format, so all three packages move. RM760 (a disabled or restricted key) is filed, unsized.
-- The pm's status lines have twice lacked the class token (`a minor` / `a patch` first in the bold): run `test_triage_tools.py` after pulling.
-
+- Then: the gates line; correspondence and the pm hold main; merge `--no-ff`; dists of **all three** packages; `publish.sh gates`; push;
+  CI; check; publish (D3); tag; notes; records (CHANGELOG "merged at, published, tag", INTEGRATION_0_15's head and section); announce.
+- The run is a molecule, `jdcrel-mol-8ub` (`bd -C ~/.local/state/just-dna-compiler/release-runs`), the first live run for B51: close
+  each row on its outside check.
+- The item branches (`build/0152`, `-rm752`, `-rm756`, `-rm758`, `-rm759`) are all inside the cut: unlock their worktrees after the merge.
+- The kit pin: v0.8.26 is due (`bin/move-to-tag.py --root /sources/just-dna-compiler --take v0.8.26`). Held until acceptance ends:
+  `test_triage_tools.py` compares the vendored tools with the pinned kit, so a move mid-run could turn it red.
+- The pm's status lines twice lacked the class token: run `test_triage_tools.py` after pulling.
+- RM761 (ancestry panel tables, 0.16) waits for just-vcf to name the reader's release; RM762 waits on the person (2026-12-30).
 
 1. **0.15.1: done.** Enricher 0.15.1 published under D3 from 38568134 (the merge e57f6097 plus 38568134, the
    release-class tokens the pm's 9310fe52 left out of RM751/RM752, which turned CI red at the merge), tag `v0.15.1`,
