@@ -41,6 +41,23 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-28 — `v0.15.3`: format, compiler, enricher 0.15.3 (a patch, on `main`)
+
+**Cut on 2026-12-28** on `cut/0.15.3` off `main`. All three packages, for ten items: the nine small classes 0.15's reviews left
+(RM733 to RM740 and RM749) and RM765, which halves the CPU a `jdf1` pin costs from columns. Most are a value that was lost or
+passed without a word: a surplus cell, an unreadable variant, an edited licence, a resumed download with no `ETag`, a `~/` path.
+
+- **Versions and floors (one number per cut):** format 0.15.3, compiler 0.15.3, enricher 0.15.3; floors compiler `just-dna-format>=0.15.3`, enricher `just-dna-format>=0.15.3`, enricher `just-dna-compiler>=0.15.3`, enricher `just-dna-compiler[compat]>=0.15.3`. No runtime third-party floor moved; building the enricher from source now pins `mypy-protobuf==5.1.0` (RM749). PyPI's latest at the cut is 0.15.2 for all three.
+- **Old-reader breaks:** none. No closed vocabulary gained a member, nothing was retyped and no public name was added.
+- **The release record** (`RELEASE_RECORDS["0.15.3"]`): a measured zero. 28 reference modules under published 0.15.2 and this
+  tree, from one spec root, moved on no axis. RM737's markers are in the JSON Schema alone.
+- **The derivation record** (`DERIVATION_RECORDS["0.15.3"]`): examined, and empty. The enricher's items change a refusal, a
+  printed line, a path or a lookup's key, and no value a pass writes.
+- **Known issues:** INTEGRATION_0_15 § 3 stands. A `LICENSE.txt` edited while a snapshot publish runs can still go out under
+  the old pin (RM766).
+- **Residuals:** RM766, from RM740. None from the other nine.
+- **Gates at the cut:** <!-- cut-release: fill -->
+
 ## 2026-12-28 — RM765: computing a `jdf1` pin from columns takes less CPU time (a patch, for 0.15.3)
 
 `scoring_digest_columns` now validates `start`, `coefficient` and `rsid` one column at a time and writes

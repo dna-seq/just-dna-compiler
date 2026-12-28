@@ -240,6 +240,35 @@ no reader breaks. What a consumer may see:
 `DERIVATION_RECORDS["0.15.2"]` is examined and empty, so `needs_rederive("0.15.1", "0.15.2", table)` is `False` for
 every table.
 
+### 0.15.3, the third patch (2026-12-28)
+
+Cut on 2026-12-28 on `main`. All three packages move to 0.15.3. No closed member is new and no public name is added, so
+no reader breaks. What a consumer may see:
+
+- **RM733 and RM765, format:** `pgs.scoring_digest_columns` raises pydantic's `ValidationError` for every invalid cell, as building
+  the row does; some were a plain `ValueError`. `ValidationError` is a `ValueError`, so a handler for that still catches it.
+  It costs about half the CPU, and a refused `start`, `coefficient` or `rsid` names its index. No pin changes.
+- **RM737, format:** `base.field_first_seen` and the manifest's JSON Schema give 0.12.0 for the eleven scoring and
+  resolution-miss fields that named no release. A compiled manifest does not change.
+- **RM734, compiler:** `draft.append_partial_rows` raises `DraftError` when an existing row has more cells than the header,
+  as `append_rows` does. It used to drop the extra cell.
+- **RM735, enricher:** `gwas-summary-stats` prints `N of M variant test(s) found`, where it printed `N variant test(s) found`, and names
+  the variants it could not read. A script matching the old line needs the `of M`.
+- **RM736, enricher:** an `efo_id` cell holding several IDs matches a request spelled the same way again, as in 0.14. For a column
+  compared exactly with a normalized key, `KeyCompare.members` now returns the cell as stored. `KeyCompare.described`, the wire
+  text a registry compares, does not change.
+- **RM738, enricher:** a download resumed on a strong `ETag` starts over when the reply does not repeat it.
+- **RM739, enricher:** CPIC's CC0 tables are named, so a table added later is refused to a commercial read until classified. No
+  table's terms change today.
+- **RM740, enricher:** a snapshot publish refuses a `LICENSE.txt` that differs from `license_sha256`, and `ClientAbsence` refuses an
+  unknown `skip` with `ValueError` when it is built. A host with its own `client_factory` should check the word it passes.
+- **RM749, enricher:** `~/` at the start of a cache variable or `JUST_DNA_ANSWER_STORE` is the home directory everywhere. A
+  deployment that relied on a folder literally named `~` must give its path in full. The answer store and the IPD-IMGT/HLA and
+  GWAS Catalog downloads now respect `PYTHON_DOTENV_DISABLED`.
+
+`DERIVATION_RECORDS["0.15.3"]` is examined and empty, so `needs_rederive("0.15.2", "0.15.3", table)` is `False` for
+every table.
+
 ## 2. Per-consumer check / change lists
 
 ### Module authors and compiler operators (including just-module-creator)

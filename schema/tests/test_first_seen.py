@@ -125,6 +125,8 @@ _RELEASES: frozenset[str] = frozenset(
         "0.15.1",
         # The second patch after 0.15.0, cut on `main` 2026-12-28; it moved all three packages.
         "0.15.2",
+        # The third patch after 0.15.0, cut on `main` 2026-12-28; it moved all three packages.
+        "0.15.3",
         _UNCUT,
     }
 )

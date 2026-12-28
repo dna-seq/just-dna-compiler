@@ -2528,4 +2528,20 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "variant is outside the corpus: every reference module with variant facts names variants."
         ),
     ),
+    # Measured at the 0.15.3 cut (2026-12-28), BEFORE compiled by published 0.15.2 (PyPI, format and compiler) from this
+    # tree's `reference_examples/`. The script is `data/interim/sweep-0.15.3/sweep-run.sh` in the clone.
+    "0.15.3": ReleaseRecord(
+        version="0.15.3",
+        previous="0.15.2",
+        # A measured zero. RM733 and RM765 keep every digest, RM737 adds JSON Schema metadata and RM734 is a draft's
+        # refusal. The other six are the enricher's.
+        axes=dict.fromkeys(VALID_RELEASE_OUTPUT_AXES, False),
+        manifest_fields=[],
+        declared=[],
+        evidence=(
+            "28 reference module(s) compiled under 0.15.2 and 0.15.3 from one spec root, so the compiler is the "
+            "only variable; modules moved per axis: content_signature 0/28, manifest_fields 0/28, parquet_bytes "
+            "0/28, parquet_schema 0/28, warnings 0/28."
+        ),
+    ),
 }
