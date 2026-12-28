@@ -5,21 +5,21 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
-**State 2026-12-28 19:35 UTC. 0.15.3 in checks; no release step is half done.**
+**State 2026-12-28, late evening. 0.15.3 is cut and in acceptance; nothing of it is on `main`.**
 
-1. **0.15.2: published.** Owed: a green CI run on `main` containing 7b1ec6d6, then close `jdcrel-mol-yyl`, `-y1i`, `-0pd`. Five runs were
-   cancelled by later pushes; 52331178360's own red was GitHub's 503 on the Atlas `.proto` fetch. Read `conclusion`, never a watcher's exit.
-2. **0.15.3** (ETA 2026-12-29 evening). RM733 to RM740 and RM749 are merged in `.worktrees/0153` (`build/0153`): each new test seen red on the
-   old code, lint, mypy, key gate and guard tests green. RM766 filed there (RM740's residual). RM765 is with Codex in `0153-rm765`, on top of
-   RM733; it is not in that worktree's ROADMAP, so its Built paragraph is in the report. Next: read its diff, merge it and origin/main, pour
-   `patch-release` (its second live run: one line to agents-kit/builder when it closes, B51), cut, one acceptance.
+1. **0.15.2: closed.** CI green at 80863d65 (run 52366350799), its three rows closed in the release store.
+2. **0.15.3** (ETA 2026-12-29 evening): ten items (RM733 to RM740, RM749, RM765), `cut/0.15.3` at 0dfa08e5, pushed. Sweep: a measured zero.
+   The run is `jdcrel-mol-z19` (its second live run: one line to agents-kit/builder when it closes, B51). Acceptance runs detached in
+   `.worktrees/cut-0.15.3`: read `data/interim/accept.out`; the two gates-line tests are its known reds. Then: fill the gates line
+   (CHANGELOG), ask the pm and correspondence to hold pushes, merge into `main`, dists, gates, CI, publish (D3), after-publish. The
+   power cut is Tue 29 Dec 07:50 to ~12:00 CET: do not start CI-dependent or long steps across it.
 3. **0.16, branched from `main` at the 0.15.3 merge** (the pm: yes, 655816052; opening the branch is mine; ETA of the last planned merge
    2027-01-03). As cd2697ea opened 0.15: `_UNCUT`, `test_old_reader_breaks.py`, INTEGRATION_0_16.md in the nav, floors when a tier needs them.
    Build: RM648, RM653 (parts 1 and 3), RM660, RM674, RM731, RM732 part 2, RM741 to RM746, RM747 (insertion half), RM748, RM750, RM751
-   (haplotype half), RM752 part 2, RM755, RM757, RM761. **Not yet:** RM762 and RM683 part 2 (the person, defaults 2026-12-30), RM670 (the pm
-   measures first). A faster `jdf1` path may join. RM761: PROPOSAL_0_16 wins over the entry. RM757: `_analytic` skips the constant in the
+   (haplotype half), RM752 part 2, RM755, RM757, RM761. **Not yet:** RM762 and RM683 part 2 (the person, defaults 2026-12-30). A faster `jdf1` path may join. RM761: PROPOSAL_0_16 wins over the entry. RM757: `_analytic` skips the constant in the
    frequency check and adds it to the mean (655796510); not called shipped until a just-prs release reads it. **The pm, 655864396:** RM648 and RM763 may be built, together
-   (PROPOSAL_0_16 § 8 wins over both entries); RM757's hold has ended (`just-prs>=0.12.9` reads the constant); RM764 joins. Where an entry leaves a
+   (PROPOSAL_0_16 § 8 wins over both entries); RM757's hold has ended (`just-prs>=0.12.9` reads the constant); RM764 joins. RM767 and RM670 (a `.docx` reader only) join, best built
+   together (655876856). Where an entry leaves a
    choice open: its recommended candidate, else ask the pm.
 4. The kit pin is v0.8.27, the vendored triage tools equal to it. Worktrees `0152*` and `cut-0.15.2` are unlocked, all in main.
 5. Power cut Tue 29 Dec, 07:50 to ~12:00 CET: no long run across it.
