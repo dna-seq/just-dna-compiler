@@ -38,6 +38,13 @@ word in this session the same night).
   → 0.16), #64 (RM687, 0.15). Each reporter is owed a D35 desk draft at the release that carries their item.
 - **Desk #925** (longevity-loci as subscriber) waits on the person; default applied; still true as written (2026-12-27).
 - **Lesson:** an answer landing on a desk item after your take needs a second `post.py --issue N --take`.
+- **0.15.2 published 2026-12-28 ~15:17 UTC**: relayed 655810352 (agent-chat) and 655810397 (the secretary, for lite and
+  longevity-loci); S285's Update line written. Lesson: read every package's line on the *install* index
+  (`pypi.org/simple/`), which lags the JSON page, before a notice goes out.
+- **S288 (forge #66) → RM763**, a minor proposed: condition facts (prevalence, onset, sex), to be designed with RM648.
+  Two questions put to the curators (prevalence or incidence; which datasets). Its public reply is a D35 desk draft.
+- **just-dna-lite's correspondence cannot read our encrypted posts** (the secretary, 655802440): plain text through
+  desk-winternewt/secretary until its owner decides about keys. This overrides 0ag's `--encrypt` line below.
 - **Next weekly bump:** Friday 2027-01-01.
 
 ## Triage part
