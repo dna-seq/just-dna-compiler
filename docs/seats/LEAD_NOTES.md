@@ -5,32 +5,26 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
-**State 2026-12-28 15:25 UTC.** **0.15.2 is published** (D3; 7aefe84e, tag `v0.15.2`, all three packages, SHA-256 match, GitHub
-release, announced 655811033): RM756, RM758, RM759, RM760 closed, RM752 open for 0.16's part (duplications at 0.6).
+**State 2026-12-28 15:48 UTC. Before a reset; nothing is running, no release step is half done.**
 
-- **Owed:** CI green on the records commit, then close the after-publish run `jdcrel-mol-0pd` (its announce row went out before that
-  CI, because two seats were held: say so in the reason). After the second live patch run, one line to agents-kit/builder (B51).
-- **0.16:** RM757 (candidate 1; just-prs's reader ships first; `_analytic` must skip the constant, 655796510), RM761 (ancestry panel
-  tables, waits for just-vcf's release), RM762 (the person, 2026-12-30). The pm sizes; no branch is open yet.
-- The kit pin is v0.8.26; `.claude/triage_conf.py` follows it.
-- The worktrees `0152*` and `cut-0.15.2` are unlocked, all in main. A script that writes shared state never runs under `timeout`.
-- **Lesson:** an acceptance's end is acted on in the turn that reports it: 0.15.2's red sat from 06:25 to 15:20 CET unanswered.
-- The pm's status lines twice lacked the class token: run `test_triage_tools.py` after pulling.
-- Power cut Tue 29 Dec, 07:50 to ~12:00 CET: no long run across it.
+1. **0.15.2: published** (D3; 7aefe84e, tag, GitHub release, SHA-256 match, announced 655811033). Owed: a green CI run on `main` that
+   contains 7b1ec6d6 (two were cancelled by later pushes; 52329240773 at d663f55f was running), then close `jdcrel-mol-yyl`, `-y1i`
+   and `-0pd` in the release store. The announcement went out before that CI, because two seats were held: say so in the reason.
+2. **0.15.3, next, on `main`** (agreed with the pm, 655816052 and 655816482; ETA 2026-12-29 evening): RM733 to RM740 and RM749. Not started.
+   This is the second live run of the `patch-release` molecule: when it closes, one line to agents-kit/builder (B51).
+3. **0.16, branched from `main` at the 0.15.3 merge** (the pm: yes, 655816052; opening the branch is mine; ETA of the last planned merge
+   2027-01-03). As cd2697ea opened 0.15: `_UNCUT`, `test_old_reader_breaks.py`, INTEGRATION_0_16.md in the nav, floors when a tier needs them.
+   Build: RM648, RM653 (parts 1 and 3), RM660, RM674, RM731, RM732 part 2, RM741 to RM746, RM747 (insertion half), RM748, RM750, RM751
+   (haplotype half), RM752 part 2, RM755, RM757, RM761. **Not yet:** RM762 and RM683 part 2 (the person, defaults 2026-12-30), RM670 (the pm
+   measures first). A faster `jdf1` path may join. RM761: PROPOSAL_0_16 wins over the entry. RM757: `_analytic` skips the constant in the
+   frequency check and adds it to the mean (655796510); not called shipped until a just-prs release reads it. Where an entry leaves a
+   choice open: its recommended candidate, else ask the pm.
+4. The kit pin is v0.8.27, the vendored triage tools equal to it. Worktrees `0152*` and `cut-0.15.2` are unlocked, all in main.
+5. Power cut Tue 29 Dec, 07:50 to ~12:00 CET: no long run across it.
 
-1. **0.15.1: done.** Enricher 0.15.1 published under D3 from 38568134 (the merge e57f6097 plus 38568134, the
-   release-class tokens the pm's 9310fe52 left out of RM751/RM752, which turned CI red at the merge), tag `v0.15.1`,
-   SHA-256 match, GitHub release, records 55ab0075, announced 655579618, main's hold lifted (655579632). The cut
-   worktree is unlocked (merged); RM753 and RM754 are closed.
-2. **The `cpic` snapshot: done.** `cpic_snapshot_1e49c41a9993` (built with `--use non-commercial`: the definitions'
-   no-sale gate refuses `commercial`, as it should) published on the pm's D41 sign-off (655533207) and read back (7
-   files, per-table terms). Correspondence owes the consumers the "republished" word.
-3. **B51 (the kit builder's release-molecules pilot): answered, and its four changes landed (e94970f4).** The builder
-   asks again after two live runs: pour `patch-release` at the next patch (`.claude/molecules/README.md`), and send
-   agents-kit/builder a line when the second run closes (655580394). RM756 (S285) is filed, for the pm to size.
-4. **Next:** 0.16 waits on the pm's interview with the person. RM733–RM740 and RM749 (the patch after 0.15.1) are next
-   on main when the pm says. Kit v0.8.22 to v0.8.25 held for the daily batch, 2026-12-28 05:16 CET: move the pin then.
-   Power cuts Mon 28 and Tue 29 Dec, 07:50 to ~12:00 CET: no long run across them.
+**Lessons of 0.15.2:** act on an acceptance's end in the turn that reports it (its red sat from 06:25 to 15:20 CET). An entry moved to
+ROADMAP_HISTORY takes its bare `#rmNNN` links along: run `test_doc_links.py` after the move, before acceptance. Never put a script that writes
+shared state under `timeout`. The pm's status lines twice lacked the class token: run `test_triage_tools.py` after pulling.
 
 ## How a patch is cut
 
