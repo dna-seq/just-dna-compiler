@@ -2366,6 +2366,12 @@ pinned.
 **Tests.** An equality between `SummaryStatsResult`'s outcome fields and the command's labels, so a new outcome field
 without a line goes red. The ragged case asserts the variant is named and the denominator printed.
 
+**Built (2026-12-28, on the `main` branch).** The command prints a line for `unreadable` and a denominator beside `found`. The denominator is
+the four outcomes' sum, which is every placed variant times every study read: `_match` puts each in exactly one. The test
+walks the outcomes `_match` ranks, so a fifth without a line goes red.
+
+**Residuals** none.
+
 ## RM736 — two key declarations spell their compare twice, a Python `key()` and hand-written SQL, and nothing holds the two together
 
 **Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** enricher (`key_compare._GtexScope`, `key_compare._TraitIds`) · *related* RM692, RM718, `@anything-keyed-is-normalized`, `@registry-completeness`

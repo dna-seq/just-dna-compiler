@@ -9,6 +9,7 @@ straddles a block edge. The client is the real one on an `httpx.MockTransport` t
 """
 
 import csv
+import dataclasses
 import gzip
 import json
 import logging
@@ -25,7 +26,7 @@ import httpx
 import pytest
 from just_dna_compiler.compiler import compile_module, load_csv_rows
 from just_dna_enricher import gwas_sumstats
-from just_dna_enricher.cli import app
+from just_dna_enricher.cli import app, pass_commands
 from just_dna_enricher.gwas_sumstats import (
     SummaryStatsClient,
     SummaryStatsError,
@@ -632,6 +633,38 @@ def test_a_ragged_line_in_a_window_is_unreadable_on_both_paths(tmp_path: Path) -
         assert result.read == {_SSF: name}
         assert result.unreadable == [f"{_SSF}:rs7412"] and result.withheld == {"line width": 1}
         assert [r.variant_key for r in result.rows] == ["rs429358"] and result.not_in_study == []
+
+
+def test_the_cli_prints_every_outcome_of_a_variant_asked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RM735: `unreadable` was in the result and never printed, and the found count had no denominator.
+
+    The outcome lists are the ones `_match` sorts into, so a new outcome without a line here goes red."""
+    outcomes = tuple(gwas_sumstats._OUTCOME_RANK)
+    assert set(outcomes) <= {f.name for f in dataclasses.fields(SummaryStatsResult)}
+    keys = {name: [f"{_SSF}:{name}{i}" for i in range(n)] for n, name in enumerate(outcomes, start=1)}
+    planted = SummaryStatsResult(read={_SSF: "indexed"}, **keys)
+    monkeypatch.setattr(pass_commands, "enrich_gwas_summary_stats", lambda *a, **k: planted)
+    spec = _spec(tmp_path)
+    outcome = CliRunner().invoke(app, ["gwas-summary-stats", str(spec), "--study", _SSF])
+    assert outcome.exit_code == 0, outcome.output
+    asked = sum(map(len, keys.values()))
+    assert f"{len(keys['found'])} of {asked} variant test(s) found" in outcome.stdout
+    for name in set(outcomes) - {"found"}:
+        assert f"({len(keys[name])} total): {examples(keys[name])}" in outcome.stdout
+
+
+def test_the_cli_names_a_variant_behind_a_ragged_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = _cut("GCST90448601_cut.tsv").replace(b"\trs7412\tlo\t10\r\n", b"\trs7412\tlo\t10\textra\r\n")
+    host = _Host({_SSF: _record(_SSF)}, {_SSF: {f"{_SSF}.h.tsv.gz": gzip.compress(text)}})
+    monkeypatch.setattr("just_dna_enricher.gwas_sumstats.SummaryStatsClient", lambda: _client(host))
+    outcome = CliRunner().invoke(app, ["gwas-summary-stats", str(_spec(tmp_path)), "--study", _SSF])
+    assert outcome.exit_code == 0, outcome.output
+    assert "1 of 2 variant test(s) found" in outcome.stdout
+    assert f"unreadable, neither found nor absent (1 total): {_SSF}:rs7412" in outcome.stdout
 
 
 def test_a_neighbouring_line_with_other_alleles_is_not_an_absence(tmp_path: Path) -> None:

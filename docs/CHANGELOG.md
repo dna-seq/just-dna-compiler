@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-28 — RM735: `gwas-summary-stats` prints the unreadable variants and what its counts are out of (a patch, for 0.15.3)
+
+The command now names each variant whose window holds a ragged line, under `unreadable, neither found nor absent`,
+and prints the found count out of every variant test asked (`1 of 2 variant test(s) found`). Before, such a variant
+was only in the Python result. A script matching `N variant test(s) found` must allow for the `of M`.
+
 ## 2026-12-28 — `v0.15.2`: format, compiler, enricher 0.15.2 (a patch, on `main`)
 
 **Cut on 2026-12-28** on `cut/0.15.2` off `main`, merged at `7aefe84e`, **published** to PyPI on 2026-12-28 (the lead, under

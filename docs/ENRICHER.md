@@ -5996,6 +5996,9 @@ accessions with their read methods. On standard error it groups unread studies b
 and a few accessions with their individual explanations. The command sorts reasons and accessions
 alphabetically and applies `verification.examples` separately to the read list and each unread group.
 The Python result keeps every study.
+Since 0.15.3 (RM735) the found count is printed out of every variant test asked of the studies read
+(`1 of 2 variant test(s) found`), and variants whose window holds a ragged line get a line of their own,
+`unreadable, neither found nor absent`.
 
 **Finding the file.** The pass reads the study's live record with `SummaryStatsClient.study`, which
 returns a `StudyRecord` (its `terms_of_license` and its folder). It then lists `harmonised/` with

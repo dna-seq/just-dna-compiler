@@ -765,15 +765,20 @@ def gwas_summary_stats_(
         )
         return
     read = [f"{s} ({how})" for s, how in sorted(result.read.items())]
+    # Every variant asked of a study read ends in exactly one of these four, so their sum is the denominator.
+    asked = sum(
+        len(keys) for keys in (result.found, result.unreadable, result.other_alleles, result.not_in_study)
+    )
     typer.secho(
         f"gwas-summary-stats: studies read: {examples(read) or 'none'} ({len(read)} total); "
-        f"{len(result.found)} variant test(s) found, "
+        f"{len(result.found)} of {asked} variant test(s) found, "
         f"{len(result.rows)} row(s) in the table, {result.bytes_read / 1_000_000:.1f} MB read",
         fg=typer.colors.GREEN,
     )
     for label, keys in (
         ("not in the study (never 'no effect')", result.not_in_study),
         ("position present with other alleles only", result.other_alleles),
+        ("unreadable, neither found nor absent", result.unreadable),
         ("not asked, resolved off GRCh38", result.off_build),
         ("not asked, no GRCh38 position and allele in resolution.csv", result.unplaced),
     ):
