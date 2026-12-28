@@ -71,6 +71,14 @@ and inversion extents give unknown. The shorter insertion gives no. The referenc
 truvari's 7 % on Ensembl's dbVar regions of every type from 23 % on calls of the same type.
 No verdict changes in this patch. The duplication match threshold moves from 0.7 to 0.6 in 0.16.
 
+## 2026-12-28 — RM758: variant facts warn when the module names no variant (a patch, for 0.15.2)
+
+Removing the last variant used to silence the warning about frequency rows left behind. Now
+`validate` and `compile` each report `derived_row_orphan` once per affected table in both modes.
+The same fix covers clinical assertions, both clinical concordance tables, GWAS effects and summary
+statistics, and Open Targets. Unplaced rsIDs still leave coordinates unknown, and an omitted gene
+still gives the gene checks nothing to compare. The parquet bytes and signatures stay the same.
+
 ## 2026-12-27 — `v0.15.1`: enricher 0.15.1 (a patch, on `main`)
 
 **Cut on 2026-12-27** on `cut/0.15.1` off `main`, merged at `e57f6097`, **published** to PyPI on 2026-12-27 (the
