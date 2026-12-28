@@ -2452,6 +2452,14 @@ at `:800`. No public surface moves.
 **Tests.** Add the omitted-validator case (case A) to `test_stream_resume.py`'s parametrization: it restarts with a
 truncated file and a fresh hasher, and the result is the new file whole.
 
+**Built (2026-12-28, on the `main` branch).** A 206 answering a resume conditioned on a strong `ETag` must carry that `ETag`; a missing one restarts
+the file and its hash. **The date-validated resume stands**, read against the ruling: the ruling governs what a 206 must
+carry when the first response had a strong `ETag`, and with none there is nothing to match. HTTP tells a server answering
+`If-Range` to repeat the `ETag` and not to repeat `Last-Modified`, so a 206 without the date is what a correct
+server sends, and refusing it would end resumes for every host that publishes a date alone.
+
+**Residuals** none. A host with no `ETag` that also ignores `If-Range` cannot be told apart from a correct one by any client.
+
 ## RM739 — CPIC's CC0 table terms are granted by exclusion, so a new table in the lane would read as CC0 with no test going red
 
 **Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** enricher (`caches.CACHE_LANES`, the `cpic` lane's `table_terms`) · *related* RM721, `@licensing-as-data`, `@pgx-research-only`, `@registry-completeness`

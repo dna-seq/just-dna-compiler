@@ -2923,7 +2923,10 @@ asks for `Range: bytes=N-` with the first response's strong `ETag` in `If-Range`
 as the bytes on the server.
 
 Only a 206 whose `Content-Range` runs from N to the end and agrees with the known size and validators
-continues the same file and SHA-256. A 200 replaces the partial body and starts a fresh hash. An unusable
+continues the same file and SHA-256. Since 0.15.3 (RM738) a 206 must repeat the strong `ETag` the resume was
+conditioned on: without it the download starts over, since a host that ignored `If-Range` over a changed file
+answers the same way. A resume conditioned on `Last-Modified` still accepts a 206 that omits the date, which HTTP
+permits, but never one that states another. A 200 replaces the partial body and starts a fresh hash. An unusable
 2xx response to a range request or a 416 (range unsatisfiable) gets one plain GET in that attempt.
 A 206 answering a request for the whole file is a transport fault (`unsolicited partial response`): it is
 retried like a broken connection and then raised as the lane's outage type, never written as a short file.
