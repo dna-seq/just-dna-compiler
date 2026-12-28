@@ -5,13 +5,15 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
-**State 2026-12-28 15:48 UTC. Before a reset; nothing is running, no release step is half done.**
+**State 2026-12-28 16:20 UTC. Stopped at the usage limit; no release step is half done.**
 
-1. **0.15.2: published** (D3; 7aefe84e, tag, GitHub release, SHA-256 match, announced 655811033). Owed: a green CI run on `main` that
-   contains 7b1ec6d6 (two were cancelled by later pushes; 52329240773 at d663f55f was running), then close `jdcrel-mol-yyl`, `-y1i`
-   and `-0pd` in the release store. The announcement went out before that CI, because two seats were held: say so in the reason.
-2. **0.15.3, next, on `main`** (agreed with the pm, 655816052 and 655816482; ETA 2026-12-29 evening): RM733 to RM740 and RM749. Not started.
-   This is the second live run of the `patch-release` molecule: when it closes, one line to agents-kit/builder (B51).
+1. **0.15.2: published.** Owed: a green CI run on `main` containing 7b1ec6d6, then close `jdcrel-mol-yyl`, `-y1i`, `-0pd`. They were closed
+   once in error on a **cancelled** run (52329240773) and reopened; 52331178360 at 068ba8bb was running. Read `conclusion`, never a watcher's exit.
+2. **0.15.3, building** (ETA 2026-12-29 evening). Worktrees `.worktrees/0153-rmNNN`, branches `build/0153-rmNNN`, off da0211e7.
+   By hand, committed, targeted tests green, unmerged: RM733, RM734, RM735, RM738, RM739. RM749 committed with its tests still running: read
+   its `data/interim/t.log`. New tests were not shown failing on the old code. Codex, detached: RM736, RM737, RM740 (`data/interim/codex-out`
+   names each log); read each diff. RM765 (the pm's `jdf1` speed-up) joins if it fits, and touches `pgs.py` beside RM733. Then one worktree
+   `0153`, one acceptance, the `patch-release` molecule (not poured yet; its second live run: one line to agents-kit/builder when it closes, B51).
 3. **0.16, branched from `main` at the 0.15.3 merge** (the pm: yes, 655816052; opening the branch is mine; ETA of the last planned merge
    2027-01-03). As cd2697ea opened 0.15: `_UNCUT`, `test_old_reader_breaks.py`, INTEGRATION_0_16.md in the nav, floors when a tier needs them.
    Build: RM648, RM653 (parts 1 and 3), RM660, RM674, RM731, RM732 part 2, RM741 to RM746, RM747 (insertion half), RM748, RM750, RM751
