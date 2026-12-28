@@ -30,7 +30,8 @@ Indexed in [RM_TOC.md](RM_TOC.md), which is the complete list and the place to l
 detector's reference panel in a module ([D42](DECISIONS.md)), and the trial showed `frequencies.csv` cannot hold one. So
 it is two tables of its own, RM761, and the survey's precondition, `dataset` in `FrequencyRow`'s key, is **not** in 0.16:
 [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) § 1. The other candidates (AlphaMissense, EVA, haplogroups) were not
-answered on [desk #1383](https://github.com/fogbank-isles/desk/issues/1383) and stay unfiled. The paragraph below is the
+answered on [desk #1383](https://github.com/fogbank-isles/desk/issues/1383) and stay unfiled. That question's stated default is no to all three on 2026-12-30. EVA is RM683 part 2's only candidate
+source, so on that date RM683 part 2 leaves 0.16 unless the person has said yes. The paragraph below is the
 state before that answer.
 
 **The source survey is in, and the theme is open.** The maintainer asked on 2026-12-27 for a survey of genomics and

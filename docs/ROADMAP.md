@@ -3063,7 +3063,7 @@ added to the match. No key of either kind is at hand, and making one needs an ac
 `API_KEY_IP_ADDRESS_BLOCKED`, `API_KEY_ANDROID_APP_BLOCKED`, `API_KEY_IOS_APP_BLOCKED`. The patch adds those five beside
 `API_KEY_INVALID`, for the domain `googleapis.com`, and the skip names the reason it read. None of them can be about a variant.
 
-**What stays unknown, and is said in the code:** that the Atlas sends these was not observed, and the list gives no reason for a
+**What stays unknown, and is said in the code:** that the Atlas sends these **was not observed**, only that Google documents them, and the list gives no reason for a
 *disabled* key by name. A reason outside the six stays a refusal, as today. `SERVICE_DISABLED`, `BILLING_DISABLED` and
 `CONSUMER_SUSPENDED` are about the key's project and are left out: `no_credential` would tell the operator the wrong thing.
 
@@ -3083,8 +3083,8 @@ instead of a copy in each.
 
 - `ancestry_markers.csv`, a table kind: a row per site, with the groups' counts (or, where a source has none, their
   frequencies) as lists in one cell.
-- `ancestry_groups.csv`: a row per group, with its position in those lists, its token, the source's own spelling and the
-  broad group it folds onto, if any. The position is a column, because `content_signature` ignores row order.
+- `ancestry_groups.csv`: a row per group: `population_index` (its position in those lists), `population`, the source's
+  own spelling, and the `ancestry` it folds onto, if any. The position is a column, because `content_signature` ignores row order.
 - The sites are not subjects of the module: `MODULE_LOCUS_TABLES` would take the new kind in by itself, and the enricher
   would then ask its sources about every site.
 

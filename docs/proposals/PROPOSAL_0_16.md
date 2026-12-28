@@ -43,7 +43,10 @@ and a population would reach several rows. It comes back when a named reader wan
   never both, and a table uses one shape throughout. Counts are never computed back from a frequency.
 - **An empty member is unknown**, and is kept, as `vrs_id` keeps its own. So is an `allele_numbers` member of 0.
 - **The list length equals the number of groups**, else the module is refused.
-- **Key:** the site and its `alt`. Row order is preserved, as everywhere; a block bootstrap depends on it.
+- **Key:** the site and its `alt`.
+- **Row order means nothing.** The compiler preserves it, but `content_signature` sorts rows, so two files that differ only
+  in order are one panel by signature. A reader that needs an order, as a block bootstrap does, sorts by chromosome, start,
+  `ref` and `alt` itself.
 
 **Why one row per site and not one per site and group**, which `frequencies.csv` would suggest. *Measured* on the real
 gnomAD panel through the compile path, with stand-in tables in a scratch copy, one thread. The
@@ -64,15 +67,15 @@ that order explicit. This is an authored table at full price (Principle 9), but 
 
 | Column | Required | Meaning |
 |---|---|---|
-| `group_index` | yes | 1 to N with no gap: the position in every list cell |
-| `group` | yes, unique | the token (`africa_west`), under the rule `population` already has |
+| `population_index` | yes | 1 to N with no gap: the position in every list cell |
+| `population` | yes, unique | the token (`africa_west`), the same column as in `frequencies.csv` |
 | `source_label` | yes | the source's own spelling (`Africa (West)`), verbatim |
-| `broad_group` | no | one of the five in `VALID_SUPERPOPULATIONS`; empty where none fits |
+| `ancestry` | no | one of the five in `VALID_SUPERPOPULATIONS`; empty where none fits |
 
-- **`group_index` is a column, not the row order, and that is a correctness point.** `content_signature` sorts rows before
+- **`population_index` is a column, not the row order, and that is a correctness point.** `content_signature` sorts rows before
   it hashes. If order carried the meaning, swapping two groups' lines would relabel every frequency and leave the
   signature unchanged.
-- **Empty `broad_group` means no fold.** A Middle Eastern group folds onto none of the five. A reader does not guess one.
+- **Empty `ancestry` means no fold.** A Middle Eastern group folds onto none of the five. A reader does not guess one.
 - The three label fields are those just-vcf settled on its side (zulip 655602199), one row per group rather than
   repeated on every site.
 - This table alone is not a module, and `ancestry_markers.csv` without it is refused.
@@ -86,8 +89,12 @@ that order explicit. This is an authored table at full price (Principle 9), but 
   panel has none.
 - **One panel per module.** Two panels are two modules, each with its own version and licence. A column naming the panel
   could be added later; it could not be taken back.
-- **The names.** `panel` is taken here: a gene panel (`panel:`, `panel_provenance`, `draft-panel`). Hence `ancestry_…`.
-  Neither name occurs in this repository, just-dna-registry or just-vcf today.
+- **The names** (Principle 5). `panel` is taken here: a gene panel (`panel:`, `panel_provenance`, `draft-panel`). Hence
+  `ancestry_…`. `population` and `ancestry` are reused because they already mean these two things (`FrequencyRow`,
+  `ScoreReferenceRow`); `group` is not used, since `pgs.csv` has one with another meaning. No new name is reserved.
+  Neither table name occurs in this repository, just-dna-registry or just-vcf today.
+- **Every list built from `TABLE_KINDS` gains the kind**: drafting (`DRAFTABLE`), the lead parquets, a section in `TABLES.md`,
+  the scenario corpus in `features/`, the site's table pages. The list helpers hold text only today and learn numbers.
 - **Consumers.** A table kind is a lead table, so just-dna-lite's discovery and the registry's lists will meet a module
   with nothing to report about a person's variants. The 0.16 upgrade note says so, and the preview asks both to try one.
 
@@ -117,12 +124,15 @@ groups, or 50,000 by 40 axes. Nothing larger was run, so nothing larger is promi
 1. **A named reader comes first.** just-vcf's loader (its RM393) reads files today, and says nothing of a module. The item
    is built once just-vcf's pm names the release that reads these two tables. Asked 2026-12-28.
 2. **The example is gnomAD** (CC0): a few hundred of the panel's sites, with counts asked from gnomAD by the pass we
-   already have. just-dna-lite's full panel follows when its builder keeps the counts, a rebuild on its side.
-3. **Open, with just-vcf:** the method's name and its single-number parameters (a temperature, a prior). D42 allows them.
+   already have. Its sites are picked by a rule of our own, stated in the example's README, not copied from just-dna-lite's
+   list, whose derived file has no reviewed licence. just-dna-lite's full panel follows when its builder keeps the counts, a rebuild on its side.
+3. **Who writes a panel module: not this repository.** It builds no databases (D38). just-vcf's panel builders write the
+   tables, or whoever publishes the panel does; asked with point 1.
+4. **Open, with just-vcf:** the method's name and its single-number parameters (a temperature, a prior). D42 allows them.
    They get no table until just-vcf's layout says which ones a panel, rather than a method, owns.
 
 **Tests.** Compile, reverse and recompile with the lists, their empty members and row order kept; both shapes; a wrong
-list length, both shapes at once, a gap in `group_index` and a missing groups table each refused; two groups swapped
+list length, both shapes at once, a gap in `population_index` and a missing groups table each refused; two groups swapped
 moves the signature; the enricher's subject list of a panel module is empty; every existing example compiles to the same
 bytes.
 

@@ -190,4 +190,5 @@ differs from the sections above, it wins:
 - **§ 6, `dataset` in `FrequencyRow`'s key.** Dropped from 0.16. A panel no longer needs it.
 - **§ 6, a panel's version.** The new table is inside `content_signature`, so a consumer pins that, not
   `manifest.frequency.signature`.
+- **§ 4, row order.** Preserved, but not part of that signature. A bootstrap sorts the sites itself.
 - **§ 8, the size.** Measured again for the new shape, at full size, in the proposal's §§ 2 and 5.
