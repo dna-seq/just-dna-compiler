@@ -42,7 +42,9 @@ word in this session the same night).
   longevity-loci); S285's Update line written. Lesson: read every package's line on the *install* index
   (`pypi.org/simple/`), which lags the JSON page, before a notice goes out.
 - **S288 (forge #66) → RM763**, a minor proposed: condition facts (prevalence, onset, sex), to be designed with RM648.
-  Two questions put to the curators (prevalence or incidence; which datasets). Its public reply is a D35 desk draft.
+  Two questions put to the curators (prevalence or incidence; which datasets). Its public reply is on
+  [desk #1436](https://github.com/fogbank-isles/desk/issues/1436), **posts 2026-12-29 03:00 CET on silence**, #66 stays open.
+- **S287 (just-dna-registry, their S50) → RM764**, a minor proposed: the logo's leading bytes, warn first, refuse at 1.0.
 - **just-dna-lite's correspondence cannot read our encrypted posts** (the secretary, 655802440): plain text through
   desk-winternewt/secretary until its owner decides about keys. This overrides 0ag's `--encrypt` line below.
 - **Next weekly bump:** Friday 2027-01-01.
