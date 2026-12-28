@@ -66,8 +66,9 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried(
         "alphagenome_check", "the client factory returned no Atlas client", "test_alphagenome_threshold.py"
     ),
-    Forwarded("alphagenome_check", "note"),
+    Carried("alphagenome_check", "Atlas rejected", "test_alphagenome_threshold.py"),
     Text("alphagenome_check", "atlas refinement failed for"),
+    Forwarded("alphagenome_check", "note"),
     Text("answer_store", "Continuing live", "test_answer_store.py"),
     Carried("answer_store", "Live lookups (answer store off)", "test_ensembl_rest_batch.py"),
     Text("answer_store", "stated no usable release. Bypassing the answer store for this run"),

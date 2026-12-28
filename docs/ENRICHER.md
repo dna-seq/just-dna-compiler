@@ -4207,7 +4207,8 @@ Three things the raw payload does that the pass undoes, all visible in the commi
 Server order is not preserved (it is not promised, and the table must be byte-stable): rows are sorted
 by `(variant_key, alt, population_order)`. **Per-population `af` is not exposed** by the API at all —
 frequency is AC/AN and we compute it, which is why the CSV stores integers and `allele_frequency` is
-derived. `faf95` is a single value with a named owning group, so it lands on that group's row only.
+derived. The API gives `faf95` as a single value with a named owning group, so it lands on that group's row only.
+gnomAD's VCF publishes one per group, so a table copied from there may carry several for one allele (RM759).
 
 This is the **first online-only link in the whole chain**, and it will stay that way: the v4.1 sites
 VCFs are 58 GB (exomes) and 742 GB (genomes), so there is no slice to ship. `--offline` makes the pass
@@ -8782,13 +8783,23 @@ apart because its third arm is not a failure at all:
 | `REF` disagrees with GRCh38 | `AtlasRefMismatch` | fix the caller's data — **the server names the real base**, which `@va-omits-ref` says only this tier can discover |
 | an indel | `AtlasNotScored` | none: the answer does not exist |
 | a quantile saturated at `1.0` | `AtlasNotScored` | read `PHRED` from the downloaded artifact instead |
+| the Atlas rejected the key | `AtlasRefused` (private subclass `_AtlasCredentialRejected`) | set a valid `ALPHAGENOME_API_KEY` and rerun |
 
 `AtlasNotScored` deliberately does **not** derive from `AtlasRefused`, so an `except AtlasRefused`
 cannot swallow it — a caller that recorded "no score" for a variant the service never claimed to
 have scored would be `@unreachable-not-absent` in one line. `AtlasRefMismatch` **is** a subclass of
-`AtlasRefused`, so the same handler-order rule below applies to it, and
-`test_handler_order_is_not_load_bearing_by_accident` enumerates the ladder rather than leaving it to
-a reviewer.
+`AtlasRefused`, as is the private credential rejection (RM756). The same handler-order rule below
+applies to both. `test_handler_order_is_not_load_bearing_by_accident` enumerates the ladder.
+
+The client recognizes gRPC `UNAUTHENTICATED` or any status carrying a `google.rpc.ErrorInfo` with
+one of Google's six published key reasons (domain `googleapis.com`) in the `grpc-status-details-bin` trailer:
+`API_KEY_INVALID`, or a key restricted to other callers, `API_KEY_SERVICE_BLOCKED`, `API_KEY_HTTP_REFERRER_BLOCKED`,
+`API_KEY_IP_ADDRESS_BLOCKED`, `API_KEY_ANDROID_APP_BLOCKED` and `API_KEY_IOS_APP_BLOCKED` (RM760). Only the first has been
+seen from the Atlas; the others are read as Google documents them. A reason about the key's project
+(`SERVICE_DISABLED`, `BILLING_DISABLED`, `CONSUMER_SUSPENDED`) stays a refusal, because a new key would not cure it. Without that evidence, even
+`INVALID_ARGUMENT` with a message about a key follows the usual argument handling. A missing or
+malformed trailer leaves the status in charge. Callers catching `AtlasRefused` still receive the
+server's words.
 
 **Every `*Unavailable` is a subclass of the type beside it**, so `except <Pass>Error` keeps catching
 everything it did (P3, additive within a major) and the narrower catch is new capability rather than a
@@ -8837,7 +8848,7 @@ joins this table by existing (`@registry-completeness`).
 
 **Read the third column as a ladder, not a set.** A subclass makes a caller's `except` **order**
 load-bearing (`@client-exception-contract`), so catching the base type first silently swallows every
-narrowing beside it. Two levels deep: `AtlasRefMismatch` under `AtlasRefused`, and since RM354 every
+narrowing beside it. Two levels deep: `AtlasRefMismatch` and the private credential rejection under `AtlasRefused`, and since RM354 every
 `*Retired` that sits under its client's `*Unavailable`.
 
 **The `*Unavailable` convention is the tri-state, spelled as a type**: it means *the source could not
@@ -8893,7 +8904,7 @@ caller and `except` order never matters. RM310 was the list shape failing: `cach
 
 | module | base type | narrowed by |
 |---|---|---|
-| `atlas_client` | `AtlasError` | `AtlasNotScored`, `AtlasRefused`, `AtlasRefMismatch` (under the one before it), `AtlasUnavailable`, `AtlasRetired` (under the one before it; UNIMPLEMENTED on anything but an indel, never retried, RM361) |
+| `atlas_client` | `AtlasError` | `AtlasNotScored`, `AtlasRefused`, `AtlasRefMismatch` (like the private credential rejection, under `AtlasRefused`), `AtlasUnavailable`, `AtlasRetired` (under the one before it; UNIMPLEMENTED on anything but an indel, never retried, RM361) |
 | `net` | `EndpointRetired` | — (a marker every `*Retired` mixes in, read by `net.could_not_ask_reason`, RM361) |
 | `net` | `UnexpectedJsonShape` | — (the client chains this cause or withholds the answer, RM646) |
 | `civic_api` | `CivicApiError` | `CivicApiUnavailable`, `CivicApiRetired` (under the one before it) |
@@ -10283,11 +10294,13 @@ any request or attestation. In that case `VariantImpactError.result` holds the s
 and the command prints its sides before exiting with an error. Other `VariantImpactError` instances
 leave `result` at `None`.
 
-**When no Atlas client opens (0.15, RM689, RM711).** Once refinement is permitted and within
+**When no Atlas client opens or the Atlas rejects the key (RM689, RM711, RM756).** Once refinement is permitted and within
 the cap, the CLI factory reports why it could not open a client. The check prints the explanation
 and saves it in `verification.json` as `detail` alongside the `skipped` reason.
 
-- `no_credential` means the CLI found no usable `ALPHAGENOME_API_KEY`. Set the key and rerun.
+- `no_credential` means the CLI found no usable `ALPHAGENOME_API_KEY` or the Atlas rejected it
+  on the first refinement request, in which case the detail names the reason. Set a valid key, or lift the
+  restriction it names, and rerun.
 - `no_client` means the CLI could not load the client. The detail distinguishes a missing
   `[atlas]` extra, missing generated bindings and an older protobuf runtime. A Python call to
   `check_variant_impact` with neither a client nor a factory also records `no_client`, as does
@@ -10302,6 +10315,12 @@ uses the same reason as the record's `skipped` field (RM727). The command groups
 counts by that reason. With `--offline` the factory never runs and both the record and the
 unanswered alleles say `offline`, even without a key.
 
+The check stops at the first credential rejection. If earlier requests completed, the record
+stays `ran` with the usual distinct subject count and only the findings actually made. Earlier
+scores, findings and unanswered reasons stand. The rejected allele and all remaining requests
+keep their snapshot intervals and get `no_credential`. One warning counts those alleles. A refusal
+specific to one variant still produces a `refused` finding and the check asks about the next variant.
+
 `VariantImpactResult.unanswered` pairs each label with a reason. These cases call for different responses.
 
 | Reason | What happened | What to check |
@@ -10310,6 +10329,7 @@ unanswered alleles say `offline`, even without a key.
 | `absent_from_snapshot` | The check looked up an allele and found no local score. | Check the snapshot's coverage of that allele. |
 | `not_permitted` (0.14) | The Atlas was never asked. The allele stays `straddles` at tier `snapshot`. | Pass `--use non-commercial` if it describes your use. |
 | `offline` | The threshold needed refinement and the run made no request. | Run online if the interval is insufficient. |
+| `no_credential` | The key was missing or the Atlas rejected it. | Set a valid `ALPHAGENOME_API_KEY` and rerun. |
 | `unreachable` | The Atlas did not answer. | Retry later. |
 | `not_scored` | The Atlas supplied no usable score. | Leave the score unknown. A zero is a measured score. |
 

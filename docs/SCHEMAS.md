@@ -638,17 +638,25 @@ range leaves to the default (below). A call on another contig, when
 both sides name one, is false. (PROPOSAL_0_14_PT2 § 9's addendum of 2026-12-25 made both of these changes to
 the rule as first designed.)
 
-**Which numbers were measured, and which were not.** The deletion thresholds were *measured* on 2026-12-24
-(PROPOSAL_0_14_PT2 § 9): gnomAD v4.1's called extents of seven common deletions (at LCE3B/C, GSTM1, UGT2B17,
-APOBEC3B, IRGM, NEGR1 and HBA) against the 1,802 distinct dbVar extents overlapping them by at least half.
-Truvari's defaults accepted 126 (7 %), reciprocal overlap at 0.7 accepted 1,163 (65 %); on chr22 the same 0.7
-matched 4 of 193 common deletions under 1 kb and 17 of 85 over it to a *different* one. The shares are
-relative, not a recall. **Duplications and inversions take the deletion numbers unmeasured. The insertion
-numbers are truvari's (`refdist` 500, `pctsize` 0.7), taken over and not measured here. The same 0.7/0.5 applied
-to one part alone, where an extent row states a single range (below), was not measured either.** At CYP2D6 no
-published extent reached 0.7, so a whole-gene deletion beside a near-copy of the gene stays hard under any
-rule. The numbers are named constants, not a module-level setting: a per-module tolerance would give one row
-two meanings in two modules.
+**Which numbers were measured, and which were not.** PROPOSAL_0_14_PT2 § 9 (2026-12-24) compared seven
+common gnomAD v4.1 deletions (at LCE3B/C, GSTM1, UGT2B17, APOBEC3B, IRGM, NEGR1 and HBA) with the 1,802
+distinct dbVar regions overlapping them by at least half. Ensembl returned **regions of every type**.
+Truvari's defaults accepted 126 (7 %) and reciprocal overlap at 0.7 accepted 1,163 (65 %). On **calls of
+the same type** at the same loci the shares were **23 % and 73 %** respectively. These shares compare
+rules on extents already selected by overlap, so they cannot measure recall. On chr22, 0.7 matched 4 of
+193 common deletions under 1 kb and 17 of 85 at least 1 kb long to a *different* one. At CYP2D6 no published
+extent reached 0.7, so a whole-gene deletion beside a near-copy of the gene stays hard under any rule.
+
+The [RM752 probe](probes/SV_EXTENT_THRESHOLDS.md) (2026-12-28) also tested the other three types.
+The evidence for 0.7 on **inversions** holds but is thin (43 events). For **insertions** the probe
+supports truvari's pair (`refdist` 500 bases and `pctsize` 0.7) on 393 events. For **duplications**,
+0.7 missed too many published extents. On ten held-out chromosomes it accepted 51.9 % against 70.7 %
+for deletions. At 0.6 it accepted 73.0 %, but the share of duplications matching a different event rose
+from 9.3 % to 12.6 %. **Duplications still match at 0.7 in 0.15. The threshold moves to 0.6 in 0.16.**
+
+**The single-range readings remain unmeasured.** When a deletion, duplication or inversion row states
+one range (below), the other part alone takes the 0.7/0.5 thresholds. The numbers are named constants
+because a per-module tolerance would give one row two meanings in two modules.
 
 **`sv_extents.csv` replaces a part of the rule with the paper's own precision.** `SvExtentRow` names the
 variant as `variants.csv` does (`rsid`, or `chrom` + `start`) and the allele by its token (`allele`, e.g.
@@ -1844,6 +1852,8 @@ outside the fact set.
   about the world, not two spellings of one, so a table that swapped releases must hash differently.
 - `faf95` is the one stored float; it is written with `str()`, which since Python 3.1 is the shortest
   representation that reloads to the identical double — exact *and* deterministic, unlike a fixed `%g`.
+  It belongs to its row's own group. gnomAD's API reports only the largest one, with its owning group, while its VCF
+  publishes one per group, so several on one allele are legitimate; the BA1 lint reads the largest (RM759).
 
 **`GeneMetricsRow` — one row per gene.** `gene` (matching `variants.csv`'s column), `gene_id?` (`ENSG…`,
 the stable identity behind the mutable symbol), `transcript?`, `mane_select?`, `pli?`, `loeuf?`, `oe_lof?`,

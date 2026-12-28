@@ -41,6 +41,67 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-28 — `v0.15.2`: format, compiler, enricher 0.15.2 (a patch, on `main`)
+
+**Cut on 2026-12-28** on `cut/0.15.2` off `main`. All three packages, for five items since 0.15.1. RM758 warns about variant facts
+in a module that names no variant; RM756 and RM760 stop at an Atlas key that is rejected or restricted and record it as a
+missing credential; RM759 corrects `faf95`'s description; RM752's first part puts the measured structural-variant extents
+into the tests and the texts.
+
+- **Versions and floors (one number per cut):** format 0.15.2, compiler 0.15.2, enricher 0.15.2; floors compiler `just-dna-format>=0.15.2`, enricher `just-dna-format>=0.15.2`, enricher `just-dna-compiler>=0.15.2`, enricher `just-dna-compiler[compat]>=0.15.2`. No third-party floor moved. PyPI's latest at the cut: format 0.15.0, compiler 0.15.0, enricher 0.15.1.
+- **Old-reader breaks:** none. No closed vocabulary gained a member, nothing was retyped and no public name was added.
+- **The release record** (`RELEASE_RECORDS["0.15.2"]`): a measured zero. 28 reference modules under published 0.15.0 and
+  this tree, from one spec root, moved on no axis. RM758's warning lands only in a module that names no variant, and no
+  reference module is one.
+- **The derivation record** (`DERIVATION_RECORDS["0.15.2"]`): examined, and empty. RM756 and RM760 move only the
+  verification record of `check_variant_impact`; no derived table moves.
+- **Known issues:** INTEGRATION_0_15 § 3 stands. An overlap of 0.7 is too strict for duplications (RM752): more answers read
+  unknown than should, never a wrong no, until 0.16 moves it to 0.6.
+- **Residuals:** none from RM756, RM758, RM759 and RM760. RM752 stays open for its second part, in 0.16.
+- **Gates at the cut:** the full suite on the cut branch at 52acc5e4 (15455 passed, 177 skipped, one red; the two tests
+  reading this then-unfilled line deselected as known red, and green on the commit that fills it). The red was a link
+  RM758's entry carried into ROADMAP_HISTORY (`test_doc_links`), fixed in the same commit as this line and green there. Ruff,
+  ruff format, the key type gate, mypy (234 files) and the strict docs build green, run by hand after the red; the
+  cache-lane gates and CI at the merge are recorded with the publish.
+
+## 2026-12-28 — RM756: a rejected Atlas key stops refinement (a patch, for 0.15.2)
+
+`check_variant_impact` now stops as soon as the Atlas rejects the key. A rejection on the first
+request records `skipped: no_credential`, just like a missing key. Every straddling allele keeps
+its snapshot interval and there are no spurious `refused` findings. If the key fails later,
+the record keeps the earlier results and only the remaining alleles go unanswered for lack of
+a credential. A refusal about one variant still applies to that variant alone.
+
+## 2026-12-28 — RM760: a restricted Atlas key is read as a credential problem too (a patch, for 0.15.2)
+
+A key restricted to other services, addresses, referrers or apps now ends `check_variant_impact`'s refinement as
+`skipped: no_credential`, as an invalid one does (RM756), and the detail names the reason. The five reasons come from
+Google's published list, not from a restricted key tried on the Atlas. A disabled key has no reason of its own in that
+list and still reads as a refusal unless the Atlas answers `UNAUTHENTICATED` or one of the six.
+
+## 2026-12-28 — RM759: `faf95`'s description no longer says a source reports only one (a patch, for 0.15.2)
+
+`FrequencyRow.faf95` said the source reports one value, null on every other group. That is true of gnomAD's API,
+which the enricher asks, and not of gnomAD's VCF, which publishes one per group. The description, SCHEMAS and
+ENRICHER now say both. No value, check or artifact changes: several `faf95` on one allele were always accepted,
+and the BA1 lint already reads the largest.
+
+## 2026-12-28 — RM752: structural call tests cover the measured extents (a patch, for 0.15.2)
+
+The `sv_call_verdict` tests now cover the seven gnomAD deletions and the published duplication,
+inversion and insertion extents from the [probe](probes/SV_EXTENT_THRESHOLDS.md). The second duplication
+and inversion extents give unknown. The shorter insertion gives no. The reference now distinguishes
+truvari's 7 % on Ensembl's dbVar regions of every type from 23 % on calls of the same type.
+No verdict changes in this patch. The duplication match threshold moves from 0.7 to 0.6 in 0.16.
+
+## 2026-12-28 — RM758: variant facts warn when the module names no variant (a patch, for 0.15.2)
+
+Removing the last variant used to silence the warning about frequency rows left behind. Now
+`validate` and `compile` each report `derived_row_orphan` once per affected table in both modes.
+The same fix covers clinical assertions, both clinical concordance tables, GWAS effects and summary
+statistics, and Open Targets. Unplaced rsIDs still leave coordinates unknown, and an omitted gene
+still gives the gene checks nothing to compare. The parquet bytes and signatures stay the same.
+
 ## 2026-12-27 — `v0.15.1`: enricher 0.15.1 (a patch, on `main`)
 
 **Cut on 2026-12-27** on `cut/0.15.1` off `main`, merged at `e57f6097`, **published** to PyPI on 2026-12-27 (the

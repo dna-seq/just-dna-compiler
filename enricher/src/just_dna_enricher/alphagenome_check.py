@@ -93,6 +93,7 @@ try:
         AtlasRefused,
         AtlasUnavailable,
         VariantScore,
+        _AtlasCredentialRejected,
     )
 
     ATLAS_CLIENT_AVAILABLE = True
@@ -108,6 +109,7 @@ except ATLAS_IMPORT_FAILURES:  # pragma: no cover - exercised where the [atlas] 
         """Stands in for an Atlas error type when no client can exist to raise one."""
 
     if not TYPE_CHECKING:
+        _AtlasCredentialRejected = _NeverRaised
         AtlasError = AtlasNotScored = AtlasRefMismatch = AtlasRefused = AtlasUnavailable = _NeverRaised
     ATLAS_CLIENT_AVAILABLE = False
 
@@ -560,6 +562,9 @@ def _refine(client: ImpactClient, site: _Site, label: str, result: VariantImpact
     except AtlasUnavailable as exc:
         result.unanswered.append((label, could_not_ask_reason(exc)))
         return None
+    except _AtlasCredentialRejected:
+        # The remedy applies to the whole queue. Let the loop stop before the next RPC.
+        raise
     except AtlasRefused as exc:
         result.unanswered.append((label, "refused"))
         result.findings.append(
@@ -802,7 +807,8 @@ def check_variant_impact(
             record=skipped(CHECK, "offline", detail=note, source=SOURCE_NAME),
         )
 
-    if client is None:
+    supplied: ImpactClient | ClientAbsence | None = client
+    if supplied is None:
         supplied = client_factory() if client_factory is not None else None
         if supplied is None:
             # A Python caller can supply neither, or a factory can decline without saying why.
@@ -819,36 +825,53 @@ def check_variant_impact(
         # raise where it should attest that nobody asked. RM689 distinguished a missing key
         # from missing egress. Only the factory knows whether a key, a working installation
         # or a connection was missing (RM711). Keep that diagnosis beside the skip.
-        if isinstance(supplied, ClientAbsence):
-            note = (
-                f"{len(result.straddling)} variant(s) sit inside a knot spanning PHRED {threshold} and "
-                f"could not be refined: {supplied.detail} The knot table's interval still applies."
-            )
-            for label in result.straddling:
-                result.unanswered.append((label, supplied.skip))
-            result.warnings.append(note)
+
+    completed = 0
+    if not isinstance(supplied, ClientAbsence):
+        client = supplied
+        for offset, (label, position) in enumerate(requests):
+            try:
+                phred = _refine(client, refinements[label, position], label, result)
+                if phred is not None:
+                    index = side_index[position]
+                    result.sides[index] = replace(
+                        result.sides[index],
+                        side="above" if phred >= threshold else "below",
+                        tier="atlas",
+                        phred=phred,
+                    )
+            except _AtlasCredentialRejected as exc:
+                completed = offset
+                supplied = ClientAbsence(
+                    skip="no_credential",
+                    detail=(
+                        f"The Atlas rejected the credential ({exc.reason}). Set an ALPHAGENOME_API_KEY "
+                        "that is valid and allowed to call the Atlas from here, and rerun."
+                    ),
+                )
+                break
+            except AtlasError as exc:  # pragma: no cover - `_refine` translates every arm it knows
+                result.unanswered.append((label, could_not_ask_reason(exc)))
+                logger.warning("atlas refinement failed for %s: %s", label, exc)
+
+    if isinstance(supplied, ClientAbsence):
+        # Slice by request, not label: two ALTs of one subject can straddle independently.
+        # Earlier answers and findings still count, so only a wholly skipped run can
+        # publish a skip (whose subjects and findings must both be zero).
+        remaining = result.straddling[completed:]
+        note = (
+            f"{len(remaining)} variant(s) sit inside a knot spanning PHRED {threshold} and "
+            f"could not be refined: {supplied.detail} The knot table's interval still applies."
+        )
+        result.unanswered.extend((label, supplied.skip) for label in remaining)
+        result.warnings.append(note)
+        if completed == 0:
             return _attest(
                 result,
                 spec_dir,
                 write=write,
                 record=skipped(CHECK, supplied.skip, detail=note, source=SOURCE_NAME),
             )
-        client = supplied
-
-    for label, position in requests:
-        try:
-            phred = _refine(client, refinements[label, position], label, result)
-            if phred is not None:
-                index = side_index[position]
-                result.sides[index] = replace(
-                    result.sides[index],
-                    side="above" if phred >= threshold else "below",
-                    tier="atlas",
-                    phred=phred,
-                )
-        except AtlasError as exc:  # pragma: no cover - `_refine` translates every arm it knows
-            result.unanswered.append((label, could_not_ask_reason(exc)))
-            logger.warning("atlas refinement failed for %s: %s", label, exc)
 
     return _attest(
         result,

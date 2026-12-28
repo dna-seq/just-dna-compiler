@@ -62,6 +62,7 @@ from dataclasses import dataclass
 from typing import TypedDict, cast
 
 import grpc
+from google.protobuf import any_pb2, empty_pb2, message, unknown_fields
 from tenacity import retry, retry_if_exception, wait_random_exponential
 
 from just_dna_enricher.atlas_protos import OUT_DIR, SERVICE_CONFIG_NAME
@@ -253,6 +254,17 @@ class AtlasRefused(AtlasError):
     """The service understood the request and declined it. Not retryable."""
 
 
+class _AtlasCredentialRejected(AtlasRefused):
+    """The Atlas rejected the credential for the run, regardless of the variant asked about.
+
+    `reason` is the `ErrorInfo` reason read, or the status name where the status alone said it.
+    """
+
+    def __init__(self, message: str, *, reason: str) -> None:
+        super().__init__(message)
+        self.reason = reason
+
+
 class AtlasRefMismatch(AtlasRefused):
     """`REF` does not match the assembly at that position.
 
@@ -414,6 +426,64 @@ def interval_filter(*, scorers: tuple[str, ...] = (), gene_names: tuple[str, ...
     return " AND ".join(f"({c})" for c in clauses)
 
 
+#: The reasons Google publishes for a request denied because of its API key (`google/api/error_reason.proto`,
+#: read 2026-12-28): an invalid key, and a key restricted to other services or callers (RM760). Only the first was
+#: observed from the Atlas. The list names no reason for a *disabled* key, and an unlisted reason stays a refusal.
+#: `SERVICE_DISABLED`, `BILLING_DISABLED` and `CONSUMER_SUSPENDED` are left out on purpose: they are about the
+#: key's project, so "set a valid key" would be the wrong remedy.
+_KEY_REJECTIONS: frozenset[str] = frozenset(
+    {
+        "API_KEY_INVALID",
+        "API_KEY_SERVICE_BLOCKED",
+        "API_KEY_HTTP_REFERRER_BLOCKED",
+        "API_KEY_IP_ADDRESS_BLOCKED",
+        "API_KEY_ANDROID_APP_BLOCKED",
+        "API_KEY_IOS_APP_BLOCKED",
+    }
+)
+
+#: A reason is unique only within its domain (`google.rpc.ErrorInfo`), and Google's own list is this one's.
+_KEY_REJECTION_DOMAIN: bytes = b"googleapis.com"
+
+
+def _bytes_fields(payload: bytes, number: int) -> Iterator[bytes]:
+    # The Atlas extra ships protobuf but no google.rpc bindings. Parsing as Empty leaves
+    # the fields to protobuf's unknown-field reader, including repeated Status.details.
+    fields = unknown_fields.UnknownFieldSet(empty_pb2.Empty.FromString(payload))
+    for index in range(len(fields)):
+        field = fields[index]
+        if field.field_number == number and isinstance(field.data, bytes):
+            yield field.data
+
+
+def _key_rejection(error: grpc.RpcError) -> str | None:
+    """The published reason the key was rejected, or `None`.
+
+    Reads google.rpc.Status.details (3), then google.rpc.ErrorInfo.reason (1) and domain (2).
+    """
+    try:
+        # grpc-stubs describes each metadata pair by its named attributes. gRPC returns
+        # tuple pairs, and a plain RpcError need not implement Call.trailing_metadata.
+        trailers = cast(tuple[tuple[str, bytes], ...], error.trailing_metadata())
+        for key, value in trailers:
+            if key != "grpc-status-details-bin" or not isinstance(value, bytes):
+                continue
+            for payload in _bytes_fields(value, 3):
+                detail = any_pb2.Any.FromString(payload)
+                # As in Any.Is, a bare type name is not a type URL.
+                if "/" not in detail.type_url or detail.TypeName() != "google.rpc.ErrorInfo":
+                    continue
+                if _KEY_REJECTION_DOMAIN not in _bytes_fields(detail.value, 2):
+                    continue
+                for reason in _bytes_fields(detail.value, 1):
+                    if reason.decode() in _KEY_REJECTIONS:
+                        return reason.decode()
+    except (AttributeError, NotImplementedError, TypeError, ValueError, message.DecodeError):
+        # An absent or unreadable trailer offers no evidence beyond the status.
+        return None
+    return None
+
+
 def _translate(error: grpc.RpcError, *, variant: str, indel: bool = False) -> AtlasError:
     """One place where a transport exception becomes this module's contract.
 
@@ -427,6 +497,11 @@ def _translate(error: grpc.RpcError, *, variant: str, indel: bool = False) -> At
     """
     code = error.code()
     details = error.details() or ""
+    rejection = _key_rejection(error)
+    if code is grpc.StatusCode.UNAUTHENTICATED or rejection is not None:
+        # Keep the same text for callers that catch the parent refusal (RM756).
+        text = details if code is grpc.StatusCode.INVALID_ARGUMENT else f"{code.name}: {details}"
+        return _AtlasCredentialRejected(f"{variant}: {text}", reason=rejection or code.name)
     if code is grpc.StatusCode.UNIMPLEMENTED:
         if indel:
             return AtlasNotScored(

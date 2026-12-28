@@ -3074,6 +3074,14 @@ For harmonised tests, `{n}` counts distinct unmatched variant keys. Only the fir
 Check the injected table against the module's keys before expansion. A matching rsID alone cannot
 repair the join. Restore a missing variant or regenerate the table without tests for removed variants.
 
+When the compiler reads all the relevant tables and finds no variant, `validate` and `compile` each
+report `derived_row_orphan` once per affected fact table in either mode (RM758). For example, a module
+with only a score in `pgs.csv` has no variant for a row in `frequencies.csv` to describe. If the module
+names rsIDs but has no placements, frequencies and clinical assertions still withhold because the
+coordinates are unknown. The GWAS and Open Targets checks can compare identities without placements.
+Both clinical concordance tables compare against the authored identities in `variants.csv` alone.
+Gene metrics and gene validity still need a stated gene to compare against.
+
 Every `derived_row_orphan` arm, and `study_variant_orphan`, withholds while a table it reads the module's
 subjects from has a row that did not load (RM564): that row's variant is still the module's, so its sidecar
 rows are not orphans. The resolution arm reads `studies.csv` too, for its LD proxies. The finding comes back

@@ -233,6 +233,13 @@ def _check_gene_metrics_arithmetic(rows: list[GeneMetricsRow]) -> list[str]:
     return warnings_out
 
 
+def _positions_unknown(subjects: ModuleSubjects) -> bool:
+    """Withhold on unread loci or identities with no placements. With neither identities nor
+    positions after a complete read, no coordinate can belong to this module (RM758).
+    """
+    return subjects.loci_unknown or (not subjects.positions and bool(subjects.identities))
+
+
 def _cross_check_frequencies(rows: list[FrequencyRow], subjects: ModuleSubjects) -> list[str]:
     """Warn when a frequency row describes a coordinate no row of the module sits at.
 
@@ -245,7 +252,7 @@ def _cross_check_frequencies(rows: list[FrequencyRow], subjects: ModuleSubjects)
     table kind, the rows the frequency pass asks gnomAD about. Reading `variants.csv` alone named an
     ε-defining `haplotypes.csv` locus an orphan, and checked a module without `variants.csv` not at all.
     """
-    if subjects.loci_unknown or not subjects.positions:
+    if _positions_unknown(subjects):
         return []
     orphans = sorted(
         {
@@ -816,7 +823,7 @@ def _cross_check_clinical_assertions(rows: list[ClinicalAssertionRow], subjects:
 
     The module's loci are `subjects.module_subjects`' (RM362), the rows the assertion pass asks about.
     """
-    if subjects.loci_unknown or not subjects.positions:
+    if _positions_unknown(subjects):
         return []
     orphans = sorted(
         {
@@ -855,12 +862,12 @@ def _cross_check_clin_sig_concordance(
     row go stale together and for the same reason, and two functions saying so differently is how the
     two spellings of one finding get reported as two findings.
     """
-    if not variants or not rows:
+    # The caller withholds on an incomplete variants.csv. Removing the last variant leaves
+    # every subject in both halves of the comparison unmatched, just as removing one does.
+    if not rows:
         return []
     known = {v.variant_key for v in variants if v.variant_key}
     known |= {v.rsid for v in variants if v.rsid}
-    if not known:
-        return []
     orphans = sorted({r.variant_key for r in rows if r.variant_key not in known})
     if not orphans:
         return []
@@ -876,7 +883,7 @@ def _cross_check_clin_sig_concordance(
 
 def _cross_check_gwas_summary_stats(rows: list[GwasSummaryStatRow], subjects: ModuleSubjects) -> list[str]:
     """Check the module key before expansion. A file's optional rsID cannot repair a wrong join key."""
-    if subjects.loci_unknown or not subjects.identities or not rows:
+    if subjects.loci_unknown or not rows:
         return []
     known = {key_variant(identity) for identity in subjects.identities}
     orphans = {key_variant(row.variant_key) for row in rows} - known
@@ -908,7 +915,7 @@ def _cross_check_gwas_effects(rows: list[GwasEffectRow], subjects: ModuleSubject
     The module's identities are `subjects.module_subjects`' (RM362): every locus table, the rsIDs the
     GWAS pass asks the Catalog about (`collect_subjects` without study proxies).
     """
-    if subjects.loci_unknown or not subjects.identities or not rows:
+    if subjects.loci_unknown or not rows:
         return []
     orphans = sorted({r.variant_key for r in rows if not subjects.carries(r.variant_key, r.rsid)})
     if not orphans:
@@ -939,7 +946,7 @@ def _cross_check_opentargets(
     **Warning-only, in both modes**, like every other arm. Serves the three tables, which go stale together,
     so one function says it.
     """
-    if subjects.loci_unknown or not subjects.identities:
+    if subjects.loci_unknown:
         return []
     stale = [r for r in rows if not subjects.carries(r.variant_key, getattr(r, "rsid", None))]
     if not stale:

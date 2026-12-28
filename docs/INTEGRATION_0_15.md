@@ -109,7 +109,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `sv_extents.sv_call_verdict(start, allele, call, extent=None, *, chrom=None)`, `SvCallVerdict`, `StructuralCall` (RM688) | format | Whether one sample call is the row's allele. `matches` is true, false or `None`, and `reason` is a member of `SV_CALL_REASONS`. |
 | `sv_extents.sv_call_matches`, `sv_extents.sv_any_call_matches` (RM688) | format | The answer alone, and Kleene's "or" over several calls. |
 | `sv_extents.SV_CALL_REASONS`, `SV_CALL_REASON_ANSWERS` (RM688) | format | Why the verdict answered as it did, one member per arm, and the answer each reason carries. |
-| `sv_extents.SV_OVERLAP_MATCH`, `SV_OVERLAP_UNKNOWN`, `SV_INSERTION_START_DISTANCE`, `SV_INSERTION_SIZE_SIMILARITY` (RM688) | format | The default thresholds: 0.7 and 0.5 reciprocal overlap (measured for deletions), and truvari's 500 bases and 0.7 size similarity for insertions (not measured here). |
+| `sv_extents.SV_OVERLAP_MATCH`, `SV_OVERLAP_UNKNOWN`, `SV_INSERTION_START_DISTANCE`, `SV_INSERTION_SIZE_SIMILARITY` (RM688) | format | The default thresholds: 0.7 and 0.5 reciprocal overlap, and truvari's 500 bases and 0.7 size similarity for insertions. Measured for deletions in 0.15.0 and for the other three types since (RM752): duplications move to 0.6 in 0.16. |
 | `SV_EXTENTS_CSV`, `SV_EXTENTS_PARQUET` (RM688) | compiler | The table's and the parquet's names. `sv_extents.parquet` is appended last to `ARTIFACT_PARQUETS`, and `sv_extents.csv` is in `_INPUT_FILES`. |
 | `sv_extent_checks.check_sv_extents`, `described_variants`, `sv_extent_frame` (RM688) | compiler | The cross-table check that `validate` and `compile` both run, the variant rows an extent describes, and the parquet frame. |
 | `gwas_sumstats.SummaryStatsResult.unread_reasons`, `SUMMARY_STATS_UNREAD_REASONS` (RM691) | enricher | One reason for each accession in `unread`. A strict refusal caused entirely by client `SummaryStatsUnavailable` errors (including permanent refusals and retirement) raises that subclass of `SummaryStatsError`. |
@@ -217,6 +217,28 @@ consumer may see:
 `DERIVATION_RECORDS["0.15.1"]` is examined and empty, so `needs_rederive("0.15.0", "0.15.1", table)` is `False` for
 every table.
 
+### 0.15.2, the second patch (2026-12-28)
+
+Cut on 2026-12-28 on `main`. All three packages move to 0.15.2. No closed member is new and no public name is added, so
+no reader breaks. What a consumer may see:
+
+- **RM758, compiler:** a module read whole whose tables name no variant (a `pgs.csv` alone, say) now draws the existing
+  `derived_row_orphan` warning, once per table, for `frequencies.csv`, `clinical_assertions.csv`, `clin_sig_concordance.csv`,
+  `clin_sig_authority_calls.csv`, `gwas_effects.csv`, `gwas_summary_stats.csv` and the three Open Targets tables. It is a warning
+  under `strict` too. Such a module's `manifest.json` gains the warning; its parquet bytes, `artifact.digest` and signatures do not move.
+- **RM756 and RM760, enricher:** when the Atlas rejects the API key, `check_variant_impact` stops at the first request and
+  records `skipped: no_credential`, naming the reason, where it recorded a check that ran with one `refused` finding per
+  straddling allele. A key restricted to other services or callers reads the same, by Google's published reasons (not observed
+  from the Atlas). A key that fails part-way keeps the answers already given. A `verification.json` written with a rejected key
+  before 0.15.2 says the check ran: re-run it with a valid key.
+- **RM759, format:** `FrequencyRow.faf95`'s description says gnomAD's API reports one value and its VCF one per group, so several
+  on one allele are legitimate. Nothing else changes.
+- **RM752 part 1, format:** the structural-variant thresholds are now measured for every type, and the texts say so. No
+  verdict moves. In 0.16 duplications match from an overlap of 0.6 instead of 0.7.
+
+`DERIVATION_RECORDS["0.15.2"]` is examined and empty, so `needs_rederive("0.15.1", "0.15.2", table)` is `False` for
+every table.
+
 ## 2. Per-consumer check / change lists
 
 ### Module authors and compiler operators (including just-module-creator)
@@ -278,8 +300,9 @@ consumers' checks of 2026-12-27).
 some single-gene rows, and the enricher's reader (since 0.13) refuses the whole answer: `cpic build`, `cache rebuild
 --only cpic` and a live CPIC draft fail for 73 of CPIC's 109 drugs. **Fixed in 0.15.1**, published 2026-12-27.
 
-The residuals the two merged items left, each in its ROADMAP entry: RM688 describes `variants.csv` only, and its
-duplication, inversion and insertion thresholds are unmeasured.
+The residuals the two merged items left, each in its ROADMAP entry: RM688 describes `variants.csv` only. Its
+duplication, inversion and insertion thresholds were unmeasured at 0.15.0; RM752 has measured them since, and
+duplications will match at 0.6 instead of 0.7 in 0.16.
 
 ## 4. What changed since the preview
 

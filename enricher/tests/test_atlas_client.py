@@ -37,6 +37,7 @@ CLIENT_SOURCE = Path(just_dna_enricher.__file__).resolve().parent / "atlas_clien
 
 pytest.importorskip("grpc", reason="the [atlas] extra is what makes the Atlas reachable")
 import grpc  # noqa: E402
+from google.protobuf import any_pb2  # noqa: E402
 
 if not (atlas_protos.OUT_DIR / atlas_protos.STAGE_PREFIX).exists():  # pragma: no cover - first run
     pytest.importorskip(
@@ -72,7 +73,7 @@ BULK_AVI = {
 
 
 def test_imports_stay_within_the_declared_floor():
-    """The client imports nothing beyond the standard library, `grpc`, core `tenacity` and this package.
+    """The client imports nothing beyond the standard library, `grpc`, `protobuf`, core `tenacity` and this package.
 
     An AST walk rather than a runtime check on `sys.modules`, because by the time the module is
     imported a heavier package pulled in by some other test would already be resident and the
@@ -80,16 +81,26 @@ def test_imports_stay_within_the_declared_floor():
     property of the code instead of a claim in prose.
     """
     tree = ast.parse(CLIENT_SOURCE.read_text())
+
+    # Count google.protobuf specifically: allowing the whole google namespace would
+    # silently permit google.rpc bindings, which the extra does not install.
+    def root(name: str) -> str:
+        return (
+            "google.protobuf"
+            if name == "google.protobuf" or name.startswith("google.protobuf.")
+            else name.split(".")[0]
+        )
+
     roots = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            roots.update(alias.name.split(".")[0] for alias in node.names)
+            roots.update(root(alias.name) for alias in node.names)
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            roots.add(node.module.split(".")[0])
+            roots.add(root(node.module))
     third_party = roots - set(sys.stdlib_module_names)
     # `tenacity` since RM280: the house retry layer. It is a core dependency of this tier, already
     # installed by every `just-dna-enricher`, so the `[atlas]` extra is still grpcio + protobuf.
-    assert third_party == {"grpc", "just_dna_enricher", "tenacity"}, (
+    assert third_party == {"google.protobuf", "grpc", "just_dna_enricher", "tenacity"}, (
         f"the Atlas client's dependency floor moved: {sorted(third_party)}. "
         "`just_dna_enricher` is this package (the generated protos and the generator) and "
         "`tenacity` is core to it; anything else is a new runtime dependency and moves the "
@@ -383,6 +394,117 @@ class _RpcError(grpc.RpcError):
         return self._details
 
 
+class _WithTrailer(_RpcError):
+    def __init__(self, code: grpc.StatusCode, trailer: bytes) -> None:
+        super().__init__(code, "server explanation")
+        self._trailer = trailer
+
+    def trailing_metadata(self) -> tuple[tuple[str, bytes], ...]:
+        return (("grpc-status-details-bin", self._trailer),)
+
+
+def _detail(payload: bytes, type_url: str = "type.googleapis.com/google.rpc.ErrorInfo") -> bytes:
+    # One short google.rpc.Status.details entry (field 3). The Atlas extra includes
+    # protobuf's Any but no generated classes for the two google.rpc messages.
+    detail = any_pb2.Any(type_url=type_url, value=payload).SerializeToString()
+    assert len(detail) < 128
+    return b"\x1a" + bytes([len(detail)]) + detail
+
+
+# S285's observed ErrorInfo.reason (field 1) and domain (field 2).
+_INVALID_KEY = b"\x0a\x0fAPI_KEY_INVALID\x12\x0egoogleapis.com"
+
+
+@pytest.mark.parametrize("code", [grpc.StatusCode.INVALID_ARGUMENT, grpc.StatusCode.UNAVAILABLE])
+def test_credential_reason_overrides_status(code: grpc.StatusCode) -> None:
+    trailer = _detail(b"", "type.googleapis.com/google.rpc.Help") + _detail(_INVALID_KEY)
+    error = _WithTrailer(code, trailer)
+    translated = ac._translate(error, variant="SNV")
+    assert isinstance(translated, ac._AtlasCredentialRejected)
+    assert isinstance(translated, ac.AtlasRefused)
+    assert "server explanation" in str(translated)
+    assert not ac._retryable(error)
+
+
+def _error_info(reason: str, domain: str = "googleapis.com") -> bytes:
+    """An `ErrorInfo` in the shape S285 recorded: reason (field 1), then domain (field 2)."""
+    return b"".join(bytes([tag, len(text)]) + text.encode() for tag, text in ((0x0A, reason), (0x12, domain)))
+
+
+#: Google's published reasons for a denied API key, written out here so the test is not the code's own set.
+_PUBLISHED_KEY_REASONS = {
+    "API_KEY_INVALID",
+    *(
+        f"API_KEY_{limit}_BLOCKED"
+        for limit in ("SERVICE", "HTTP_REFERRER", "IP_ADDRESS", "ANDROID_APP", "IOS_APP")
+    ),
+}
+
+
+def test_the_key_reasons_are_the_published_ones() -> None:
+    assert ac._KEY_REJECTIONS == _PUBLISHED_KEY_REASONS
+    assert _error_info("API_KEY_INVALID") == _INVALID_KEY
+
+
+@pytest.mark.parametrize("reason", sorted(_PUBLISHED_KEY_REASONS))
+def test_each_key_reason_is_read_and_carried(reason: str) -> None:
+    error = _WithTrailer(grpc.StatusCode.PERMISSION_DENIED, _detail(_error_info(reason)))
+    translated = ac._translate(error, variant="SNV")
+    assert isinstance(translated, ac._AtlasCredentialRejected)
+    assert translated.reason == reason
+
+
+@pytest.mark.parametrize(
+    "info",
+    [
+        *(
+            _error_info(r)
+            for r in ("SERVICE_DISABLED", "BILLING_DISABLED", "CONSUMER_SUSPENDED", "SOMETHING_NEW")
+        ),
+        _error_info("API_KEY_SERVICE_BLOCKED", domain="example.org"),
+    ],
+)
+def test_a_reason_not_about_the_key_stays_a_refusal(info: bytes) -> None:
+    error = _WithTrailer(grpc.StatusCode.PERMISSION_DENIED, _detail(info))
+    assert type(ac._translate(error, variant="SNV")) is ac.AtlasRefused
+
+
+def test_unauthenticated_rejects_the_credential_without_a_trailer() -> None:
+    error = _RpcError(grpc.StatusCode.UNAUTHENTICATED, "")
+    translated = ac._translate(error, variant="SNV")
+    assert isinstance(translated, ac._AtlasCredentialRejected)
+    assert translated.reason == "UNAUTHENTICATED"
+    assert not ac._retryable(error)
+
+
+@pytest.mark.parametrize(
+    "trailer",
+    [
+        b"\xff",
+        _detail(b"\x0a\xff"),
+        _detail(_INVALID_KEY, "google.rpc.ErrorInfo"),  # No URL prefix or slash.
+        _detail(_INVALID_KEY, "type.googleapis.com/other.ErrorInfo"),
+        _detail(b"\x12\x0fAPI_KEY_INVALID"),
+    ],
+)
+def test_bad_or_unrelated_credential_trailer_keeps_the_status(trailer: bytes) -> None:
+    refused = _WithTrailer(grpc.StatusCode.INVALID_ARGUMENT, trailer)
+    assert type(ac._translate(refused, variant="SNV")) is ac.AtlasRefused
+    assert ac._retryable(_WithTrailer(grpc.StatusCode.UNAVAILABLE, trailer))
+
+
+def test_credential_words_alone_do_not_identify_a_bad_key() -> None:
+    error = _RpcError(grpc.StatusCode.INVALID_ARGUMENT, "API key not valid. Please pass a valid API key.")
+    assert type(ac._translate(error, variant="SNV")) is ac.AtlasRefused
+
+
+@pytest.mark.network
+def test_live_atlas_rejects_a_made_up_credential() -> None:
+    client = ac.connect("rm756-not-a-real-api-key")
+    with pytest.raises(ac._AtlasCredentialRejected):
+        client.score_variant(*next(iter(BULK_AVI)), scorers=("AVI_SCORE",))
+
+
 class _RaisingStub:
     def __init__(self, error):
         self._error = error
@@ -463,7 +585,13 @@ def test_handler_order_is_not_load_bearing_by_accident():
     *order* load-bearing (`@client-exception-contract`), and this is the one place the shape is
     documented.
     """
-    ladder = (ac.AtlasRefMismatch, ac.AtlasRefused, ac.AtlasNotScored, ac.AtlasUnavailable)
+    ladder = (
+        ac.AtlasRefMismatch,
+        ac._AtlasCredentialRejected,
+        ac.AtlasRefused,
+        ac.AtlasNotScored,
+        ac.AtlasUnavailable,
+    )
     for i, earlier in enumerate(ladder):
         for later in ladder[i + 1 :]:
             # A later arm that is a *subclass* of an earlier one can never be reached: the earlier
