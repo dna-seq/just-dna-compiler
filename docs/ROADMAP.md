@@ -2809,7 +2809,7 @@ and the pm re-checks it at each minor's scoping (the parking-condition gate audi
 
 ## RM752 — `sv_extents`' duplication, inversion and insertion thresholds are unmeasured, and its tests use one ClinVar deletion rather than the seven § 9 measured
 
-**Severity** low · **Status** open — **a patch, decided: the pm's measurement trial first, by 2026-12-31; the fixtures and tests then a patch, any threshold move 0.16** (sized by the pm 2026-12-27) (the lead, 2026-12-27, RM688's residuals (2) and (3), filed at the 0.15.0 cut) · **Owner** format (`sv_extents` defaults and their tests), pm (the measurement) · *related* RM688, `@probe-the-real-file`, `@a-disagreement-with-a-document-may-be-in-the-instrument`
+**Severity** low · **Status** open — **measured 2026-12-28; two parts, both decided: the fixtures, tests and texts a patch, ETA 2026-12-31; duplications match at 0.6, 0.16** (sized by the pm 2026-12-27, the trial's result 2026-12-28) (the lead, 2026-12-27, RM688's residuals (2) and (3), filed at the 0.15.0 cut) · **Owner** format (`sv_extents` defaults and their tests) · *related* RM688, `@probe-the-real-file`, `@a-disagreement-with-a-document-may-be-in-the-instrument`
 
 **What happens.** RM688's default thresholds were measured for deletions only (`SV_OVERLAP_MATCH` 0.7, `SV_OVERLAP_UNKNOWN`
 0.5). Duplications and inversions take the deletion thresholds unmeasured, and insertions take truvari's 500 bases and
@@ -2830,6 +2830,22 @@ minor-class, and it exists only where the measurement says the deletion numbers 
 nothing, nothing ships under this head and the item says so. **The fixtures and the tests are a patch** (the first
 after 0.15.1 that takes them): replacing one ClinVar deletion with the measured extents moves no verdict, so it does
 not wait on the minor. The trial's throwaway script lives in the pm's scratchpad, not in the repository.
+
+**Measured (the pm, 2026-12-28): [probes/SV_EXTENT_THRESHOLDS.md](probes/SV_EXTENT_THRESHOLDS.md).** Inversions hold at 0.7
+(thinly: 43 events) and insertions hold at truvari's pair. Duplications do not hold at 0.7. On ten chromosomes the hypothesis
+had not seen, 0.7 accepts 51.9 % of the published duplication extents against 70.7 % for deletions, and 0.6 accepts 73.0 % while
+matching 12.6 % of the events to a different one, against the deletions' 8.6 %. Both parts are decided:
+
+1. **The patch.** The probe's fixtures (the seven deletions and one row each for `DUP`, `INV` and `INS`) into the tests, against
+   the rule as it stands. The constants' comments, `sv_extents.py`'s docstring and SCHEMAS.md stop saying *unmeasured* where
+   the probe measured, and say what truvari's 7 % is: Ensembl's regions of every type, 23 % on calls of the same type. No verdict moves.
+2. **0.16.** A match threshold of its own for `DUP`, 0.6, with unknown still from 0.5. It turns some published *unknown* answers into
+   yes and no answer into no, so the upgrade note names it. One number for every size: a step at 1 kb was weighed and
+   refused, since it would save 2.8 points of confusion below 1 kb and give one event two rules either side of a length that is itself
+   measured loosely. The build decides whether the single-range readings follow the type's number; they were not measured.
+
+**Not this item's.** `DUP` against `INS` stays unknown. The probe found that 310 of 827 common duplications are published only as
+an insertion of similar size, so the case is common, and no threshold reaches it.
 
 **Residuals** none yet.
 
