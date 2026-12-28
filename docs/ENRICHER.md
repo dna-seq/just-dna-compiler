@@ -7497,7 +7497,8 @@ licence rows and preserve the terms of other sources.
 **A whole CPIC download or build includes definitions.** It still needs `--use non-commercial`.
 For keyed remote reads, `caches.CacheLane.terms_for_table(table=...)` returns the acquisition terms
 for that table. CPIC's `allele_definitions` and unrecognized tables retain the full lane gate.
-The other registered CPIC tables use CC0. Other lanes keep their usual gate.
+CC0 is granted by name, to `alleles`, `diplotypes`, `genes` and `recommendations`: since 0.15.3 (RM739) a
+table added to the lane is refused to a commercial read until it is named too. Other lanes keep their usual gate.
 
 **Review the CPIC dataset card before publishing (0.15, RM724).** Run
 `just-dna-enricher cpic publish data/repro/cpic --dry-run` to see the staged `README.md` and
