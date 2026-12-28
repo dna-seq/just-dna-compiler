@@ -53,6 +53,8 @@ def test_the_isolated_build_uses_the_workspace_stub_generator() -> None:
     assert _requirement(_PYPROJECT["build-system"]["requires"], "mypy-protobuf") == _requirement(
         workspace["dependency-groups"]["dev"], "mypy-protobuf"
     )
+    # Pinned like grpcio-tools, for the same isolated environment (RM749): a floor there means the newest.
+    assert _requirement(_PYPROJECT["build-system"]["requires"], "mypy-protobuf")[0] == "=="
 
 
 def test_the_generator_pin_and_the_runtime_floor_are_the_same_number() -> None:

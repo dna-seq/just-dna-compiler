@@ -2760,7 +2760,12 @@ resolver and the rebuild notice name one directory. No public name moves.
 
 **Sized, the pm, 2026-12-27 (0.15's round 2):** the patch after 0.15.0, with the `mypy-protobuf` build-requirement pin beside `grpcio-tools`.
 
-**Residuals** none yet.
+**Built (2026-12-28, on the `main` branch).** `locations._cache_value`, the one read of a cache setting, expands a leading `~`. The base
+variable did not expand either and does now. Three readers went round it and now go through it: `answer_store_path`, and
+the IPD-IMGT/HLA and GWAS Catalog downloads. An explicit path argument is still taken as given. The `mypy-protobuf` pin
+the sizing names is built here too: `[build-system] requires` takes 5.1.0 exactly, held by a test.
+
+**Residuals** none.
 
 ## RM750 — the `phase` and `identical` ambiguity warnings say "different conclusions" and "the rows disagree" for a group joined only by a context one pair omits
 

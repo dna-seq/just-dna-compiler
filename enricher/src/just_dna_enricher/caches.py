@@ -2348,7 +2348,7 @@ def _ladder_dir(lane: CacheLane, *, named: bool) -> Path:
     """
     override = _cache_value(lane.env_var, load_dotenv_file=not named)
     if override:
-        return Path(override).expanduser()
+        return Path(override)
     return lane.default_dir(load_dotenv_file=False) if named else lane.default_dir()
 
 
