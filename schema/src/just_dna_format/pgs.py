@@ -30,9 +30,18 @@ import re
 from collections.abc import Iterable, Iterator, Sequence
 from functools import lru_cache
 from itertools import pairwise
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    TypeAdapter,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from just_dna_format.base import (
     CASE_INSENSITIVE_ALLELE,
@@ -365,21 +374,18 @@ def _jdf1(canonical: Iterable[tuple[str, ...]]) -> str:
 
 def _jdf1_column(name: str, values: Sequence[object]) -> Iterator[str]:
     # Rebuild once per column, including the field's constraints and ChromCell's input fold.
-    # The two decorator validators live on the row class, outside the annotation.
+    # The two decorator validators live on the row class, outside the annotation, so they join it here:
+    # run after the adapter, their refusal was a plain ValueError where a row's is a ValidationError (RM733).
     annotation = CatalogScoreTermRow.model_fields[name].rebuild_annotation()
-    if name == "coefficient":
-        number: TypeAdapter[float] = TypeAdapter(annotation)
-        validated = (CatalogScoreTermRow._weight(number.validate_python(v)) for v in values)
-        return (render(cell_key(CatalogScoreTermRow, name, v)) for v in validated)
-
-    field: TypeAdapter[str | int | None] = TypeAdapter(annotation)
     allele = name in case_insensitive_allele_fields(CatalogScoreTermRow)
+    if name == "coefficient":
+        annotation = Annotated[annotation, AfterValidator(CatalogScoreTermRow._weight)]
+    elif allele:
+        annotation = Annotated[annotation, AfterValidator(CatalogScoreTermRow._allele)]
+    field: TypeAdapter[str | int | float | None] = TypeAdapter(annotation)
 
     def canonical(raw: object) -> str:
-        value = field.validate_python(raw)
-        if allele and isinstance(value, str):
-            value = CatalogScoreTermRow._allele(value)
-        return render(cell_key(CatalogScoreTermRow, name, value))
+        return render(cell_key(CatalogScoreTermRow, name, field.validate_python(raw)))
 
     # A score repeats a handful of contigs and alleles millions of times. Keep only a bounded
     # dictionary per such column, local to this call. Positions and rsIDs are mostly distinct.
@@ -417,7 +423,14 @@ def scoring_digest_columns(
     score, build = _require_one_score(zip(pgs_id, source_build, strict=True))
     for name, value in (("pgs_id", score), ("source_build", build)):
         TypeAdapter(CatalogScoreTermRow.model_fields[name].rebuild_annotation()).validate_python(value)
-    for contig, position, identifier in zip(chrom, start, rsid, strict=True):
-        _require_locus(contig, position, identifier)
+    try:
+        for contig, position, identifier in zip(chrom, start, rsid, strict=True):
+            _require_locus(contig, position, identifier)
+    except ValueError as exc:
+        # The row model's own check, so refused with the row's type (RM733).
+        raise ValidationError.from_exception_data(
+            CatalogScoreTermRow.__name__,
+            [{"type": "value_error", "loc": (), "input": None, "ctx": {"error": exc}}],
+        ) from exc
     canonical = (_jdf1_column(name, columns[name]) for name in _JDF1_FIELDS)
     return _jdf1(zip(*canonical, strict=True))

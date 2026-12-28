@@ -2322,6 +2322,15 @@ with each (align the two refusals' type, or record each as intended) is for whoe
 **Tests.** If the RM682 refusal is aligned: the two edge spellings through both routes, asserting one exception type.
 If RM697's behaviour is kept: nothing new beyond the existing pin.
 
+**Built (2026-12-28, on the `main` branch).** RM682's refusals are aligned: the row model's allele and coefficient validators join the column
+adapters, and the placement check raises the row's type, so every invalid cell the test lists gives
+`ValidationError` on both routes. The refusals of the call rather than of a cell (unequal lengths, more than one score, a
+repeated term) were already one type on both routes and stay plain. **RM697's behaviour is kept as intended**: with an
+invalid `species` nothing says what a label is checked against, so `species_name` waits for the next lap, as SCHEMAS says.
+Its existing pin stands.
+
+**Residuals** none.
+
 ## RM734 — a header-widening partial draft drops a ragged row's surplus cell without a word
 
 **Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** compiler (`draft.append_partial_rows`) · *related* RM693, `@draft-appends`, `@ragged-csv-row`

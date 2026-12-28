@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-28 — RM733: the two score digests refuse one bad cell with one exception type (a patch, for 0.15.3)
+
+`scoring_digest_columns` now raises pydantic's `ValidationError` for a bad allele, a non-finite coefficient or
+a half-stated placement, as `scoring_digest`'s rows do. It raised a plain `ValueError` there. A `ValidationError`
+is a `ValueError`, so existing handlers still catch it. No digest changes.
+
 ## 2026-12-28 — `v0.15.2`: format, compiler, enricher 0.15.2 (a patch, on `main`)
 
 **Cut on 2026-12-28** on `cut/0.15.2` off `main`, merged at `7aefe84e`, **published** to PyPI on 2026-12-28 (the lead, under
