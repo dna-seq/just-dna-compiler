@@ -3047,7 +3047,7 @@ frequency in another group is no defect by itself: gnomAD leaves its founder gro
 
 ## RM760 — what the Atlas answers to a disabled or a restricted API key is unprobed, so only a missing, malformed or unauthenticated key is read as `no_credential`
 
-**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-28, RM756's residual) · **Owner** enricher (`atlas_client._invalid_api_key`) · *related* RM756, RM689, `@probe-the-real-file`
+**Severity** low · **Status** open — **a patch, decided: read the reasons Google publishes, with RM756 if it is still open, else the next enricher patch** (sized by the pm, 2026-12-28; the lead, 2026-12-28, RM756's residual) · **Owner** enricher (`atlas_client._invalid_api_key`) · *related* RM756, RM689, `@probe-the-real-file`
 
 **What is known.** RM756 reads a key rejection off the status `UNAUTHENTICATED` or off a `google.rpc.ErrorInfo` reason of
 `API_KEY_INVALID`, which a made-up key draws (measured live 2026-12-27). A key that exists and is disabled, or one restricted
@@ -3056,6 +3056,19 @@ to other services or addresses, probably draws another reason. Until it is seen,
 
 **What it would take.** One disabled and one restricted Google Cloud key, one request each, the trailer's reason read and
 added to the match. No key of either kind is at hand, and making one needs an account holder.
+
+**Sized (the pm, 2026-12-28): no key is needed.** Google publishes the reasons as a list,
+[`google/api/error_reason.proto`](https://github.com/googleapis/googleapis/blob/master/google/api/error_reason.proto) (read
+2026-12-28). A restricted key has five of its own: `API_KEY_SERVICE_BLOCKED`, `API_KEY_HTTP_REFERRER_BLOCKED`,
+`API_KEY_IP_ADDRESS_BLOCKED`, `API_KEY_ANDROID_APP_BLOCKED`, `API_KEY_IOS_APP_BLOCKED`. The patch adds those five beside
+`API_KEY_INVALID`, for the domain `googleapis.com`, and the skip names the reason it read. None of them can be about a variant.
+
+**What stays unknown, and is said in the code:** that the Atlas sends these was not observed, and the list gives no reason for a
+*disabled* key by name. A reason outside the six stays a refusal, as today. `SERVICE_DISABLED`, `BILLING_DISABLED` and
+`CONSUMER_SUSPENDED` are about the key's project and are left out: `no_credential` would tell the operator the wrong thing.
+
+**Tests.** One recorded-shape trailer per reason gives the skip; a reason outside the six, and one of the six under another
+domain, still give the refusal.
 
 **Residuals** none yet.
 
