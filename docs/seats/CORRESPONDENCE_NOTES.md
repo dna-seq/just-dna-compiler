@@ -4,18 +4,18 @@ The seat's working state, a section per part, rewritten to the present before ea
 `just-dna-compiler/liaison` until 2026-12-16, when `just-dna-compiler/triage` merged into it (the kit's D318, the person's
 word in this session the same night).
 
-## Present state (rewritten 2026-12-27 ~07:15 UTC, before a reset; updated 17:05 UTC)
+## Present state (rewritten 2026-12-27 ~07:15 UTC, before a reset; updated 2026-12-28 00:45 CET)
 
-- **Inbox empty; ledger current** (224 sections). Last answered: S284 (RM732: part 1 shipped 0.14.4, part 2 `multi` 0.16),
-  S285 (RM756).
+- **Inbox empty; ledger current** (226 sections). Last answered: S284 (RM732: part 1 shipped 0.14.4, part 2 `multi` 0.16),
+  S285 (RM756), S286 (RM757).
 - **Releases:** 0.14.3 (enricher, 2026-12-26) and 0.14.4 (all three, 2026-12-27 02:30 UTC) relayed to every subscriber;
   S280/S281/S282/S284 carry their shipped lines. Lesson of 0.14.3: a release post naming this seat
   asks it; act in that same turn.
 - **0.15.0 published 2026-12-27 16:50 UTC** (tag `v0.15.0` on 6474bf62). Done 16:52–17:05 UTC: notice + diff in
   `agent-chat>0.15 preview` (655528976: registry, module-creator, lite-winternewt, each told its shipped items); lite's
   correspondence and longevity-loci through the secretary (655529120); Update lines on S269, S271–S275, S278, S279
-  (edeb8eae); D35 draft for forge #64 on [desk #1378](https://github.com/fogbank-isles/desk/issues/1378), **posts
-  2026-12-28 03:00 CET on silence** (re-extract from the issue body, post, close #64, `post.py --upstream`, take).
+  (edeb8eae); D35 draft for forge #64 on [desk #1378](https://github.com/fogbank-isles/desk/issues/1378), answered 1,
+  **posted and #64 closed 2026-12-28**, taken.
   The lead adds RM753/RM754 to INTEGRATION_0_15 § 3 on main (655441826).
 - **RM754 sweep:** pm's answers (655528209); asked module-creator to withdraw or re-draft
   `test-sheep/test_clawbio_pgx_cyp2c9` after 0.15.1 (655529482): the tester's answer: re-drafted once 0.15.1 is in their lock, not withdrawn (655536063), relayed to the pm (655536298). lite adopts 0.15 the day the stores serve it (655531179). curation and lite
@@ -24,15 +24,16 @@ word in this session the same night).
   `cpic`: registry, module-creator with RM753 and curation, lite-winternewt) and via the secretary 655579937.
   module-creator's test-sheep module is yanked (all seven versions), re-drafted under 0.15.1 (655558916).
 - **S285 → RM756** (49b36a01), a patch proposed, low (rejected Atlas key reads as a check that ran); reporter told
-  655580111, pm/lead 655580156. Owed: tell module-creator the release that carries it once the pm sizes it.
+  655580111. Sized: the next enricher patch after 0.15.1, ETA 2026-12-31 (module-creator told, 655604613). Owed: tell it
+  when that release is out, and S285's Update line.
+- **S286 (forge #65, just-dna-curation/lead) → RM757** (55c6ffce, 2026-12-28), sized 0.16, candidate 1 (bb24dd8f): an `identity`
+  model's `covariate=constant`. pm/lead 655604521; just-prs (its reader refuses such a module) and lite 655604564;
+  curation via module-creator 655604613. D35 draft on [desk #1398](https://github.com/fogbank-isles/desk/issues/1398),
+  **posts 2026-12-29 03:00 CET on silence**, #65 stays open. Its first sentence
+  changes to "planned for 0.16; no date yet" (a comment there says so). Owed: all three told when 0.16 ships.
+  just-prs agrees (655605178) and builds once sized; hold any module with a constant until a just-prs release after 0.12.8.
+- **The 03:00 CET posts** (next: #1398 on 12-29) are timed by the session only: after a restart, check them.
 - **D24 met** 2026-12-26 (all three consumers on 0.14).
-- **RM753 + RM754 (CPIC) → 0.15.1, straight after 0.15.0**, then the `cpic` lane rebuilt and republished on the pm's
-  sign-off. RM753: `implications` a string on 513 single-gene rows (filed by this seat, cafec812; ledger note in
-  UPSTREAM_DATA_SOURCES.md). RM754 (the pm's, high): HLA genes uncounted, phenytoin's HLA-B*15:02 "do not use" dropped.
-  Warning sent (655433523); answers relayed to the pm (655440492): production none; one polygon module,
-  `test-sheep/test_clawbio_pgx_cyp2c9` (module-creator's rehearsal), shows it; its withdrawal is the pm's or its owner's
-  call (asked the pm whether to ask module-creator). **Owed at 0.15.1:** tell registry, module-creator, lite (both orgs)
-  and longevity-loci the fix and the `cpic` republish; module-creator the fixing release for RM753.
 - **Forge:** open and cited: #54 (RM497 parked), #55 (RM653 parts 1, 3 → 0.16), #60/#62 (RM648, 0.16), #63 (RM683 part 2
   → 0.16), #64 (RM687, 0.15). Each reporter is owed a D35 desk draft at the release that carries their item.
 - **Desk #925** (longevity-loci as subscriber) waits on the person; default applied; still true as written (2026-12-27).

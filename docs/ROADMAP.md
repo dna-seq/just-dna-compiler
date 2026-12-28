@@ -2809,7 +2809,7 @@ and the pm re-checks it at each minor's scoping (the parking-condition gate audi
 
 ## RM752 — `sv_extents`' duplication, inversion and insertion thresholds are unmeasured, and its tests use one ClinVar deletion rather than the seven § 9 measured
 
-**Severity** low · **Status** open — **a patch, decided: the pm's measurement trial first, by 2026-12-31; the fixtures and tests then a patch, any threshold move 0.16** (sized by the pm 2026-12-27) (the lead, 2026-12-27, RM688's residuals (2) and (3), filed at the 0.15.0 cut) · **Owner** format (`sv_extents` defaults and their tests), pm (the measurement) · *related* RM688, `@probe-the-real-file`, `@a-disagreement-with-a-document-may-be-in-the-instrument`
+**Severity** low · **Status** open — **a patch, then a minor; measured 2026-12-28; two parts, both decided: the fixtures, tests and texts a patch, ETA 2026-12-31; duplications match at 0.6, 0.16** (sized by the pm 2026-12-27, the trial's result 2026-12-28) (the lead, 2026-12-27, RM688's residuals (2) and (3), filed at the 0.15.0 cut) · **Owner** format (`sv_extents` defaults and their tests) · *related* RM688, `@probe-the-real-file`, `@a-disagreement-with-a-document-may-be-in-the-instrument`
 
 **What happens.** RM688's default thresholds were measured for deletions only (`SV_OVERLAP_MATCH` 0.7, `SV_OVERLAP_UNKNOWN`
 0.5). Duplications and inversions take the deletion thresholds unmeasured, and insertions take truvari's 500 bases and
@@ -2830,6 +2830,22 @@ minor-class, and it exists only where the measurement says the deletion numbers 
 nothing, nothing ships under this head and the item says so. **The fixtures and the tests are a patch** (the first
 after 0.15.1 that takes them): replacing one ClinVar deletion with the measured extents moves no verdict, so it does
 not wait on the minor. The trial's throwaway script lives in the pm's scratchpad, not in the repository.
+
+**Measured (the pm, 2026-12-28): [probes/SV_EXTENT_THRESHOLDS.md](probes/SV_EXTENT_THRESHOLDS.md).** Inversions hold at 0.7
+(thinly: 43 events) and insertions hold at truvari's pair. Duplications do not hold at 0.7. On ten chromosomes the hypothesis
+had not seen, 0.7 accepts 51.9 % of the published duplication extents against 70.7 % for deletions, and 0.6 accepts 73.0 % while
+matching 12.6 % of the events to a different one, against the deletions' 8.6 %. Both parts are decided:
+
+1. **The patch.** The probe's fixtures (the seven deletions and one row each for `DUP`, `INV` and `INS`) into the tests, against
+   the rule as it stands. The constants' comments, `sv_extents.py`'s docstring and SCHEMAS.md stop saying *unmeasured* where
+   the probe measured, and say what truvari's 7 % is: Ensembl's regions of every type, 23 % on calls of the same type. No verdict moves.
+2. **0.16.** A match threshold of its own for `DUP`, 0.6, with unknown still from 0.5. It turns some published *unknown* answers into
+   yes and no answer into no, so the upgrade note names it. One number for every size: a step at 1 kb was weighed and
+   refused, since it would save 2.8 points of confusion below 1 kb and give one event two rules either side of a length that is itself
+   measured loosely. The build decides whether the single-range readings follow the type's number; they were not measured.
+
+**Not this item's.** `DUP` against `INS` stays unknown. The probe found that 310 of 827 common duplications are published only as
+an insertion of similar size, so the case is common, and no threshold reaches it.
 
 **Residuals** none yet.
 
@@ -2911,7 +2927,7 @@ test passed on 2026-12-28. No disabled or restricted key was available to establ
 
 ## RM757 — an `identity` model cannot state its published starting value: `covariate=constant` is refused, so a score with an intercept is off its paper's scale and the intercept travels as prose
 
-**Severity** low · **Status** open — **a minor proposed (candidate 1), for the pm to size** (S286, the forge's issue #65, raised by antonkulaga for just-dna-curation/lead, 2026-12-27, read on compiler 0.15.0) · **Owner** compiler (`scoring._local_term_errors`), format (the `score_identity_term_extra_field` gloss), just-prs and just-dna-lite (their readers) · *related* RM542, RM16, RM653, RM620, `@warning-code-names-the-finding`
+**Severity** low · **Status** open — **a minor, decided: candidate 1, 0.16** (sized by the pm, 2026-12-28; S286, the forge's issue #65, raised by antonkulaga for just-dna-curation/lead, 2026-12-27, read on compiler 0.15.0) · **Owner** compiler (`scoring._local_term_errors`), format (the `score_identity_term_extra_field` gloss), just-prs and just-dna-lite (their readers) · *related* RM542, RM16, RM653, RM620, `@warning-code-names-the-finding`
 
 **What happens.** A published additive score may start from a value. Slavney and others 2021
 (doi 10.1371/journal.pone.0250579, as the reporter gives it) sum five places from a start of 1.012, on a coat-colour
@@ -2934,6 +2950,14 @@ that design did not have: additive, and already on a stated scale.
   additive terms only"), which refuses the module, not just the model. The report's "the consumer side would need no
   change" holds for lite alone. just-prs has to read the row before a module carrying one reaches it.
 
+**Sized (the pm, 2026-12-28).** Candidate 1, in **0.16**. An identity link with an intercept is an ordinary linear model,
+so the refusal was narrower than what the link means, and lifting it adds no column, member or code. It is a minor because an
+older reader meets a row it was promised would not exist. The release order is part of the item: just-prs's reader ships
+first, and the 0.16 upgrade note names the just-prs release that reads the row. No compile check can
+hold an author to that, so until that release is out correspondence asks curators to publish no module with a constant.
+SCHEMAS.md already leaves the constant out of weight coverage for both links; what it has to gain is the reference rule
+below. No ETA is set here: the lead dates 0.16's items when it accepts the minor's scope.
+
 **Candidates.**
 
 1. **(recommended)** An unbound `identity` model may carry at most one `covariate=constant` row, `phenotype` empty, beside
@@ -2954,8 +2978,90 @@ that design did not have: additive, and already on a stated scale.
 - **A model with only a constant** is refused, as an equation without a locus term is.
 - **An explicit constant of 0** is refused today by `score_term_zero_coefficient`; keep it, since absent already means 0.
 
+**just-prs's answer (its lead, 2026-12-28, 655605178).** Candidate 1 suits it. It will add the constant to the score, to
+its matched-terms mean and to the analytic HWE mean, never to an SD or to coverage, and take a published mean or quantile
+as already including it. A bound model with a constant stays refused. Planned as its `60a01ac`, built once this item is
+sized. It asks that no module carrying a constant be published until a just-prs release reads it: every release up to
+0.12.8 refuses the module.
+
 **Tests.** The Slavney model, or a stand-in with its shape, through compile, reverse and recompile with the constant kept;
 two constants, a constant alone and a constant with a phenotype each refused; every existing reference example unchanged.
+
+**Residuals** none yet.
+
+## RM758 — a module whose tables name no variant at all carries fact rows about variants in silence, because the orphan checks return early on an empty subject set
+
+**Severity** low · **Status** open — **a patch, decided: the next patch that takes the compiler, ETA 2026-12-31 with RM756's** (sized by the pm, 2026-12-28; the pm's D42 trial, Zulip 655600973; narrowed and reproduced by the lead 2026-12-28 on `main` `55c6ffce`) · **Owner** compiler (`compiler/fact_checks.py`) · *related* RM163, RM362, `@absent-is-not-different`
+
+**What happens.** A spec holding `module_spec.yaml`, `reference_examples/hboc_palb2`'s `frequencies.csv` and a `pgs.csv`
+of one row (`PGS000000`, `EUR`) validates and compiles, its only warning the missing closure. No table of the module names
+a variant, so every frequency row describes nothing in it, and `derived_row_orphan` does not fire. Without the `pgs.csv`
+the same spec is refused (`no_recognized_table`).
+
+**Why.** `_cross_check_frequencies` returns on `subjects.loci_unknown or not subjects.positions`. The first arm is the
+unknown one and rightly withholds. The second also covers a module read whole that names no variant, which is a definite
+answer. `fact_checks.py` has the same early return on `positions`, `identities` or `genes` in its other orphan arms.
+
+**What the fix must not do.** `loci_unknown` covers only rows that did not load. A module of rsIDs with no resolution has
+no positions either, and there the place really is unknown: the frequency arm must go on withholding. The definite case is
+no identities **and** no positions, with nothing unread. The gene arms need their own reading (a variant row may state no
+gene), and each arm is decided on its own.
+
+**Sized (the pm, 2026-12-28).** A patch: every `derived_row_orphan` arm is a warning in both modes, so an existing module
+that starts to draw it still validates and compiles to the same bytes, and no code is new. The narrowing stands as written.
+**One thing it must not foreclose:** [D42](DECISIONS.md) lets a module carry a detector's reference panel, which names no
+variant of its own by design. No such shape is legal today, so the warning is right today; the 0.16 design of the panel
+says whether its rows are exempt, and if they are, the exemption lands with it.
+
+**Not this item's.** Whether `PGS000000` exists: the enricher asks the PGS Catalog that already (RM163), and the compiler
+cannot (Principle 2). Nor should an unverified accession fail composition: a table kind is recognized by its presence, and
+a refusal that depends on whether a pass was run would make an offline author's valid module illegal.
+
+**Residuals** none yet.
+
+## RM759 — `faf95` is one value per allele by its own description, and nothing says so when several groups of one allele carry one, though BA1 prefers it over every raw frequency
+
+**Severity** low · **Status** open — **a patch, decided: the field's description only, no new warning; the next patch that takes the format package, ETA 2026-12-31** (sized by the pm, 2026-12-28; the pm's D42 trial, Zulip 655600973; reproduced by the lead 2026-12-28 on `main` `55c6ffce`) · **Owner** compiler (`compiler/fact_checks.py`), format (the warning code) · *related* RM362, RM275, `@warning-code-names-the-finding`
+
+**What happens.** `FrequencyRow.faf95` says the source reports one value with a named owning group, set on that group's row
+and null elsewhere, and the gnomAD client writes it so. Setting it to 0.4 on all eleven groups of one allele in
+`reference_examples/hboc_palb2` (counts emptied) still validates, with nothing said about the eleven values. The BA1 lint
+then reads one of them and reports that a likely pathogenic variant contradicts its frequency. `faf95_exceeds_frequency`
+cannot help: it compares a row with its own counts, and a row with none has nothing to compare.
+
+**Sized (the pm, 2026-12-28): the premise does not hold, so the warning is refused.** gnomAD's API reports one `faf95` with
+its owning group, but gnomAD's v4.1 VCF publishes one **per group** (`faf95_afr`, `faf95_amr`, `faf95_eas`, `faf95_nfe`,
+`faf95_sas`, each "Filtering allele frequency … for samples in the … genetic ancestry group", beside
+`fafmax_faf95_max`; read off the genomes header 2026-12-28). A table copied from the VCF therefore carries several correct
+values on one allele, and the warning below would fire on it. **BA1 stays as it is**, which settles the question at the
+end: the largest of the per-group values is what gnomAD itself publishes as `fafmax`. What is wrong is our own text:
+`FrequencyRow.faf95` says "The source reports ONE faf95" and "null everywhere else", true of the API the enricher asks
+and not of the source. The patch corrects that description and whatever repeats it. A raw frequency written in the wrong
+column stays undetectable on a row without counts, and is caught by `faf95_exceeds_frequency` on a row with them only when
+it is above the group's own.
+
+**What it would be (refused above).** A warning, in both modes, when one allele carries `faf95` on more than one group within one
+`dataset`: a raw frequency has probably been written in the wrong column. It needs a new warning code, since the remedy
+(keep the owning group's value) is no existing code's, so it is a minor and an old-reader break.
+
+**Not this item's.** A single wrong value on one row is not detectable offline. And a low `faf95` beside a higher raw
+frequency in another group is no defect by itself: gnomAD leaves its founder groups out of the filtering frequency.
+
+**To decide:** whether BA1 should also withhold on an allele that carries several, or read the largest as today.
+
+**Residuals** none yet.
+
+## RM760 — what the Atlas answers to a disabled or a restricted API key is unprobed, so only a missing, malformed or unauthenticated key is read as `no_credential`
+
+**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-28, RM756's residual) · **Owner** enricher (`atlas_client._invalid_api_key`) · *related* RM756, RM689, `@probe-the-real-file`
+
+**What is known.** RM756 reads a key rejection off the status `UNAUTHENTICATED` or off a `google.rpc.ErrorInfo` reason of
+`API_KEY_INVALID`, which a made-up key draws (measured live 2026-12-27). A key that exists and is disabled, or one restricted
+to other services or addresses, probably draws another reason. Until it is seen, such a key is still recorded as one
+`refused` finding per straddling row.
+
+**What it would take.** One disabled and one restricted Google Cloud key, one request each, the trailer's reason read and
+added to the match. No key of either kind is at hand, and making one needs an account holder.
 
 **Residuals** none yet.
 

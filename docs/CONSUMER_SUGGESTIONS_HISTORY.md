@@ -324,7 +324,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S283** just-dna-registry: the species pass's withheld rsIDs reach the result without their reason — RM731 (0.16)
 - **S284** just-prs: a blank `ancestry` on `score_references.csv` has no stated meaning — RM732 (a patch and a minor proposed)
 - **S285** just-module-creator: an Atlas key the service rejects records a check that ran, one `refused` finding per row — RM756 (a patch proposed)
-- **S286** an identity-link model cannot state a starting value (forge #65) — RM757 (a minor proposed)
+- **S286** an identity-link model cannot state a starting value (forge #65) — RM757 (0.16)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -13044,5 +13044,8 @@ One correction: the consumer side does need a change. just-dna-lite's calculator
 (`module_reader._identity_model`, read at `73ee222`), so its reader has to move first. A published `mean` or `quantile`
 for such a model will have to be on the scale that includes the constant. Until it ships, your workaround is the right
 one: the five places in `model_terms.csv`, 1.012 with its citation in the model's text, and no constant row.
+
+**Update, 2026-12-28: sized by the pm** (bb24dd8f): RM757's candidate 1, in 0.16, no date yet. just-prs ships its reader
+before any module carries a constant, and the 0.16 upgrade note names that release.
 
 <!-- triaged: filed RM757 · sha bf928107e560 -->
