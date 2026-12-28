@@ -13,6 +13,7 @@ from just_dna_format import pgs
 from just_dna_format.base import field_vocabularies
 from just_dna_format.findings import CodedRefusal
 from just_dna_format.keys import merge_key
+from pydantic import ValidationError
 
 BASE = {
     "pgs_id": "PGS000135",
@@ -256,6 +257,8 @@ def test_columns_reject_canonical_duplicate() -> None:
         {"start": 1.5},
         {"effect_allele": None},
         {"other_allele": "A/G"},
+        {"effect_allele": " a ", "other_allele": ""},
+        {"effect_allele": "A", "other_allele": " g "},
         {"coefficient": "inf"},
         {"coefficient": float("nan")},
         {"pgs_id": "invalid", "source": "pgs_catalog:invalid"},
@@ -264,10 +267,12 @@ def test_columns_reject_canonical_duplicate() -> None:
 )
 def test_columns_refuse_invalid_cells(change: dict[str, object]) -> None:
     rows = [{**BASE, **change}]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as row_error:
         _row_digest(rows)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as column_error:
         pgs.scoring_digest_columns(**_columns(rows))
+    # One bad cell is one refusal, whichever route a caller took (RM733).
+    assert type(column_error.value) is type(row_error.value) is ValidationError
 
 
 @pytest.mark.parametrize(

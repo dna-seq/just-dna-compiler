@@ -2700,6 +2700,8 @@ An unplaced term needs an rsID and `None` for both chromosome and start. Numeric
 or their string spellings. The function validates cells and uses the same key rules, sort and JSON
 encoding as `scoring_digest`, without building a row model per term. An empty score, a partial
 placement, a term without a key, an invalid cell or a repeated canonical term refuses the whole call.
+Since 0.15.3 (RM733) an invalid cell or placement raises pydantic's `ValidationError` here too, as building
+the row does. Before, an allele, a non-finite coefficient or a half placement raised a plain `ValueError`.
 
 #### Replaying a bound identity score (0.15, RM680)
 
