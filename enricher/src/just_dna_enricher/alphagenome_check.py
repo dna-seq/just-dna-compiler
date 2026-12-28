@@ -840,11 +840,14 @@ def check_variant_impact(
                         tier="atlas",
                         phred=phred,
                     )
-            except _AtlasCredentialRejected:
+            except _AtlasCredentialRejected as exc:
                 completed = offset
                 supplied = ClientAbsence(
                     skip="no_credential",
-                    detail="The Atlas rejected the credential. Set a valid ALPHAGENOME_API_KEY and rerun.",
+                    detail=(
+                        f"The Atlas rejected the credential ({exc.reason}). Set an ALPHAGENOME_API_KEY "
+                        "that is valid and allowed to call the Atlas from here, and rerun."
+                    ),
                 )
                 break
             except AtlasError as exc:  # pragma: no cover - `_refine` translates every arm it knows

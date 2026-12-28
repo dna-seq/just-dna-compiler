@@ -426,9 +426,54 @@ def test_credential_reason_overrides_status(code: grpc.StatusCode) -> None:
     assert not ac._retryable(error)
 
 
+def _error_info(reason: str, domain: str = "googleapis.com") -> bytes:
+    """An `ErrorInfo` in the shape S285 recorded: reason (field 1), then domain (field 2)."""
+    return b"".join(bytes([tag, len(text)]) + text.encode() for tag, text in ((0x0A, reason), (0x12, domain)))
+
+
+#: Google's published reasons for a denied API key, written out here so the test is not the code's own set.
+_PUBLISHED_KEY_REASONS = {
+    "API_KEY_INVALID",
+    *(
+        f"API_KEY_{limit}_BLOCKED"
+        for limit in ("SERVICE", "HTTP_REFERRER", "IP_ADDRESS", "ANDROID_APP", "IOS_APP")
+    ),
+}
+
+
+def test_the_key_reasons_are_the_published_ones() -> None:
+    assert ac._KEY_REJECTIONS == _PUBLISHED_KEY_REASONS
+    assert _error_info("API_KEY_INVALID") == _INVALID_KEY
+
+
+@pytest.mark.parametrize("reason", sorted(_PUBLISHED_KEY_REASONS))
+def test_each_key_reason_is_read_and_carried(reason: str) -> None:
+    error = _WithTrailer(grpc.StatusCode.PERMISSION_DENIED, _detail(_error_info(reason)))
+    translated = ac._translate(error, variant="SNV")
+    assert isinstance(translated, ac._AtlasCredentialRejected)
+    assert translated.reason == reason
+
+
+@pytest.mark.parametrize(
+    "info",
+    [
+        *(
+            _error_info(r)
+            for r in ("SERVICE_DISABLED", "BILLING_DISABLED", "CONSUMER_SUSPENDED", "SOMETHING_NEW")
+        ),
+        _error_info("API_KEY_SERVICE_BLOCKED", domain="example.org"),
+    ],
+)
+def test_a_reason_not_about_the_key_stays_a_refusal(info: bytes) -> None:
+    error = _WithTrailer(grpc.StatusCode.PERMISSION_DENIED, _detail(info))
+    assert type(ac._translate(error, variant="SNV")) is ac.AtlasRefused
+
+
 def test_unauthenticated_rejects_the_credential_without_a_trailer() -> None:
     error = _RpcError(grpc.StatusCode.UNAUTHENTICATED, "")
-    assert isinstance(ac._translate(error, variant="SNV"), ac._AtlasCredentialRejected)
+    translated = ac._translate(error, variant="SNV")
+    assert isinstance(translated, ac._AtlasCredentialRejected)
+    assert translated.reason == "UNAUTHENTICATED"
     assert not ac._retryable(error)
 
 

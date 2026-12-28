@@ -8792,7 +8792,11 @@ have scored would be `@unreachable-not-absent` in one line. `AtlasRefMismatch` *
 applies to both. `test_handler_order_is_not_load_bearing_by_accident` enumerates the ladder.
 
 The client recognizes gRPC `UNAUTHENTICATED` or any status carrying a `google.rpc.ErrorInfo` with
-reason `API_KEY_INVALID` in the `grpc-status-details-bin` trailer. Without that evidence, even
+one of Google's six published key reasons (domain `googleapis.com`) in the `grpc-status-details-bin` trailer:
+`API_KEY_INVALID`, or a key restricted to other callers, `API_KEY_SERVICE_BLOCKED`, `API_KEY_HTTP_REFERRER_BLOCKED`,
+`API_KEY_IP_ADDRESS_BLOCKED`, `API_KEY_ANDROID_APP_BLOCKED` and `API_KEY_IOS_APP_BLOCKED` (RM760). Only the first has been
+seen from the Atlas; the others are read as Google documents them. A reason about the key's project
+(`SERVICE_DISABLED`, `BILLING_DISABLED`, `CONSUMER_SUSPENDED`) stays a refusal, because a new key would not cure it. Without that evidence, even
 `INVALID_ARGUMENT` with a message about a key follows the usual argument handling. A missing or
 malformed trailer leaves the status in charge. Callers catching `AtlasRefused` still receive the
 server's words.
@@ -10295,7 +10299,8 @@ the cap, the CLI factory reports why it could not open a client. The check print
 and saves it in `verification.json` as `detail` alongside the `skipped` reason.
 
 - `no_credential` means the CLI found no usable `ALPHAGENOME_API_KEY` or the Atlas rejected it
-  on the first refinement request. Set a valid key and rerun.
+  on the first refinement request, in which case the detail names the reason. Set a valid key, or lift the
+  restriction it names, and rerun.
 - `no_client` means the CLI could not load the client. The detail distinguishes a missing
   `[atlas]` extra, missing generated bindings and an older protobuf runtime. A Python call to
   `check_variant_impact` with neither a client nor a factory also records `no_client`, as does

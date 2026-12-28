@@ -49,6 +49,13 @@ its snapshot interval and there are no spurious `refused` findings. If the key f
 the record keeps the earlier results and only the remaining alleles go unanswered for lack of
 a credential. A refusal about one variant still applies to that variant alone.
 
+## 2026-12-28 — RM760: a restricted Atlas key is read as a credential problem too (a patch, for 0.15.2)
+
+A key restricted to other services, addresses, referrers or apps now ends `check_variant_impact`'s refinement as
+`skipped: no_credential`, as an invalid one does (RM756), and the detail names the reason. The five reasons come from
+Google's published list, not from a restricted key tried on the Atlas. A disabled key has no reason of its own in that
+list and still reads as a refusal unless the Atlas answers `UNAUTHENTICATED` or one of the six.
+
 ## 2026-12-28 — RM759: `faf95`'s description no longer says a source reports only one (a patch, for 0.15.2)
 
 `FrequencyRow.faf95` said the source reports one value, null on every other group. That is true of gnomAD's API,

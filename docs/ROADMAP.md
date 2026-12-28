@@ -3086,7 +3086,10 @@ added to the match. No key of either kind is at hand, and making one needs an ac
 **Tests.** One recorded-shape trailer per reason gives the skip; a reason outside the six, and one of the six under another
 domain, still give the refusal.
 
-**Residuals** none yet.
+**Built (2026-12-28, on the `main` branch, with RM756).** The six reasons, read only under the domain `googleapis.com`,
+each carried into the skip's detail. What was not observed is said in the code's comment and in ENRICHER.md.
+
+**Residuals** none
 
 ## RM761 — a module cannot carry an ancestry detector's reference panel: a frequency table alone is refused, its rows are outside `content_signature`, and a panel without counts has no column
 

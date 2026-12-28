@@ -191,7 +191,7 @@ def test_rejected_credential_matches_keyless_after_one_request(
         client_factory=alphagenome_commands._atlas_client_or_none,
     )
     (missing,) = read_verification(spec / VERIFICATION_JSON).records
-    stub = _Stub(atlas_client._AtlasCredentialRejected("rejected"))
+    stub = _Stub(atlas_client._AtlasCredentialRejected("rejected", reason="API_KEY_IP_ADDRESS_BLOCKED"))
     result = ac.check_variant_impact(
         spec, reference=avi, threshold=STRADDLED_THRESHOLD, declared_use="non_commercial", client=stub
     )
@@ -205,6 +205,7 @@ def test_rejected_credential_matches_keyless_after_one_request(
     assert record.skipped == missing.skipped == "no_credential"
     assert record.subjects == record.findings == 0
     assert record.detail is not None and "Atlas rejected" in record.detail
+    assert "API_KEY_IP_ADDRESS_BLOCKED" in record.detail
     assert "ALPHAGENOME_API_KEY" in record.detail
     assert result.warnings == [record.detail]
 
@@ -232,7 +233,7 @@ def test_credential_rejected_part_way_keeps_answers_and_findings(avi: Path, tmp_
     stub = _Stub(
         [_Block(scores[first].phred_hi)],
         AtlasRefused("bad variant"),
-        atlas_client._AtlasCredentialRejected("rejected"),
+        atlas_client._AtlasCredentialRejected("rejected", reason="API_KEY_IP_ADDRESS_BLOCKED"),
     )
     result = ac.check_variant_impact(
         spec, reference=avi, threshold=STRADDLED_THRESHOLD, declared_use="non_commercial", client=stub
