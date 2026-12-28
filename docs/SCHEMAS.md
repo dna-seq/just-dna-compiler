@@ -1844,6 +1844,8 @@ outside the fact set.
   about the world, not two spellings of one, so a table that swapped releases must hash differently.
 - `faf95` is the one stored float; it is written with `str()`, which since Python 3.1 is the shortest
   representation that reloads to the identical double — exact *and* deterministic, unlike a fixed `%g`.
+  It belongs to its row's own group. gnomAD's API reports only the largest one, with its owning group, while its VCF
+  publishes one per group, so several on one allele are legitimate; the BA1 lint reads the largest (RM759).
 
 **`GeneMetricsRow` — one row per gene.** `gene` (matching `variants.csv`'s column), `gene_id?` (`ENSG…`,
 the stable identity behind the mutable symbol), `transcript?`, `mane_select?`, `pli?`, `loeuf?`, `oe_lof?`,

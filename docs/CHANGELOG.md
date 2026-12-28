@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-28 — RM759: `faf95`'s description no longer says a source reports only one (a patch, for 0.15.2)
+
+`FrequencyRow.faf95` said the source reports one value, null on every other group. That is true of gnomAD's API,
+which the enricher asks, and not of gnomAD's VCF, which publishes one per group. The description, SCHEMAS and
+ENRICHER now say both. No value, check or artifact changes: several `faf95` on one allele were always accepted,
+and the BA1 lint already reads the largest.
+
 ## 2026-12-27 — `v0.15.1`: enricher 0.15.1 (a patch, on `main`)
 
 **Cut on 2026-12-27** on `cut/0.15.1` off `main`, merged at `e57f6097`, **published** to PyPI on 2026-12-27 (the

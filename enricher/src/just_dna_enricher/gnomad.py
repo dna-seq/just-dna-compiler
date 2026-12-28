@@ -380,7 +380,8 @@ def _populations_from_joint(joint: Mapping[str, object]) -> list[PopulationCount
                 integer=True,
             ),
         }
-    # faf95 is ONE value with a named owning group, so it lands on that group's row and stays null
+    # The API reports ONE faf95 with a named owning group (gnomAD's VCF has one per group, which this
+    # client does not read: RM759), so it lands on that group's row and stays null
     # everywhere else — no extra column, no field meaning different things on different rows.
     faf95 = joint.get("faf95")
     if faf95 is None:

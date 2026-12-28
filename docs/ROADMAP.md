@@ -3042,7 +3042,10 @@ frequency in another group is no defect by itself: gnomAD leaves its founder gro
 
 **To decide:** whether BA1 should also withhold on an allele that carries several, or read the largest as today.
 
-**Residuals** none yet.
+**Built (2026-12-28, on the `main` branch).** The field's description, the client's comment, SCHEMAS and ENRICHER say that
+the API reports one value and the VCF one per group. No check, value or code changed.
+
+**Residuals** none
 
 ## RM760 — what the Atlas answers to a disabled or a restricted API key is unprobed, so only a missing, malformed or unauthenticated key is read as `no_credential`
 

@@ -167,8 +167,9 @@ class FrequencyRow(BaseModel):
         le=1.0,
         description=(
             "Filtering allele frequency, 95% CI lower bound — the number an ACMG BA1/BS1 filter "
-            "actually uses. The source reports ONE faf95 with a named owning group, so it is set only "
-            "on that group's row and null everywhere else (no extra column, no overloaded field)."
+            "actually uses, for this row's own group. How many groups carry one depends on where the row "
+            "was read: gnomAD's API reports only the largest, with the group it belongs to, and "
+            "gnomAD's VCF publishes one per group. Null means none was reported for this group."
         ),
     )
     dataset: str = Field(
