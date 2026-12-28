@@ -2086,7 +2086,7 @@ with one model drafted from both shapes, asserting the two drafts equal.
 
 ## RM670 — the supplement search reads text, CSV, TSV, XLSX and text-layer PDFs only, so a quote in a scanned page, a Word file or a nested archive stays unsettled
 
-**Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm 2026-12-24: the measurement first, a reader only for a class it shows blocking settled misses; a residual of RM496 half 2's build, filed by the lead 2026-12-24) · **Owner** enricher (`literature`, the supplements extra) · *related* RM496, `@quote-attestation`, `@unreachable-not-absent`
+**Severity** low · **Status** open — **a minor, decided: 0.16, a reader for Word files (`.docx`) and no other** (measured by the pm 2026-12-28; sized 2026-12-24: the measurement first, a reader only for a class it shows blocking settled misses; a residual of RM496 half 2's build, filed by the lead 2026-12-24) · **Owner** enricher (`literature`, the supplements extra) · *related* RM496, `@quote-attestation`, `@unreachable-not-absent`
 
 **What is missing, read on 0.14 at RM496 half 2's review round 1.** The supplement search reads UTF-8 text, CSV, TSV,
 XLSX and PDFs with a text layer. Every other file is reported unread with its reason, so the article stays `fulltext`
@@ -2096,6 +2096,26 @@ spreadsheets, images, and archives nested inside an archive.
 
 **Each needs its own runtime dependency and its own licence read**, and each widens the optional extra. Measure how often
 each class blocks a settled miss on a real module's citations before picking any.
+
+**Measured 2026-12-28**, on the 51 open-access articles with supplements that the reference examples cite, read from PMC's
+open store, since Europe PMC failed to deliver 21 of them (filed as its own item, RM767):
+
+| What stays unread | articles | of these, the only gap |
+|---|---|---|
+| `.docx`, without a reader | 14 | 10 |
+| PDF pages with no text | 12 | 10 |
+| `.xls` | 3 | 2 |
+| `.doc` | 3 | 2 |
+| a PDF the parser gives up on | 4 | 3 |
+| an archive inside the archive | 2 | 2 |
+| `.html` | 2 | 1 |
+
+**Decided: `.docx` only.** It is a ZIP of XML, so the standard library reads it with no new dependency; a trial reader read
+all 33 files. It must count the inflated size against the article's allowance, as `.xlsx` does, and read the tables,
+footnotes and text boxes, or say what it left out. **OCR is refused**: a heavy dependency for pages that come
+one or a few to a file, most often among pages that do have text. Old Word and Excel files, `.html` and nested archives
+stay unread with their reason, two articles each at most. These are counts of incomplete searches, not of quotes
+missed: the examples hold too few quotes to count those.
 
 **Residuals** none yet.
 
@@ -3198,6 +3218,53 @@ real publish is known to have done it.
 RM386 already makes, and refuse with `PlanChangedError`. No public surface moves.
 
 **Tests.** On the fake hub, a licence changed after the plan and before the read is refused with nothing committed.
+
+**Residuals** none yet.
+
+## RM767 — supplements come from Europe PMC alone, which hung, failed or sent empty files for 21 of 51 cited articles, while PMC's own open store has the files
+
+**Severity** medium · **Status** open — **a minor, decided: 0.16, PMC's open store first, Europe PMC second** (measured and sized by the pm, 2026-12-28, in RM670's measurement) · **Owner** enricher (`literature`, `download_supplement` and `_SupplementReport`) · *related* RM670, RM496, RM671, `@unreachable-not-absent`, `@client-exception-contract`
+
+**What happens.** A quote missing from an article's text is looked for in its supplements, and only a complete search can
+settle it. The files come from one address, Europe PMC's `supplementaryFiles` archive. Measured 2026-12-28 with the
+published 0.15.2 on the 51 open-access articles with supplements that the reference examples cite:
+
+- **13 hit our 300-second limit** and gave nothing. Two asked again one at a time answered 500 after 65 seconds, so it was
+  not our parallel requests.
+- **8 more held a PDF our reader could not open.** Six of those were asked again, and their PDFs were empty in the archive
+  (zero bytes), reported as "unreadable file".
+
+**PMC's open store lists the supplements of all 51** (`pmc-oa-opendata`, public, no key), the empty ones at their real size.
+The listing took under half a second an article. Read from there with the same reader:
+
+| Articles whose supplements are read whole | of 51 |
+|---|---|
+| today, from Europe PMC | 9 |
+| from PMC's store | 17 |
+| from PMC's store, with RM670's Word reader | 27 |
+
+**The change.** List `PMC<id>.` in the store and read each file; ask Europe PMC when the store has no such article or does
+not answer. No new dependency and no key. Preprints without a PMC id keep their own route.
+
+**What the build has to settle.**
+
+- **Versions.** An article can have several prefixes (`PMC<id>.1`, `.2`), and PMC says a higher number is not a better one: one may be
+  the author's manuscript. Read them all, and name the version in the report. One of the 51 had two.
+- **Which files are supplements.** The prefix also holds the article itself, its metadata and its figures. Leave out the
+  first two by name, and the figures as the archive request does today (`includeInlineImage=false`).
+- **The failure contract** of every client: a type of its own, a retry on transport only, an outage never read as "no
+  supplements".
+- **An empty file gets its own reason**, "empty at the source", not "unreadable file".
+- **Reading has no time limit, only the download has.** Some PDFs took many minutes to read at low priority on a busy
+  host (one article 29 minutes in all). A limit needs a process that can be stopped (`@regex-timeout-process`).
+
+**Not measured.** How many real quote misses this settles: the examples hold few quotes, and 42 of the 51 articles are cited
+by one module. The figures say how often a search can be complete, no more.
+
+**Tests.** A recorded listing with two versions; an article the store lacks; the store down and Europe PMC answering, and the
+reverse; both down; an empty file. A live test under the network marker.
+
+**Evidence** outside the repository: `/data/just-dna-repro/rm670/`.
 
 **Residuals** none yet.
 
