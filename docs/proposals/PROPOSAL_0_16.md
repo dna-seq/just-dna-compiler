@@ -50,12 +50,14 @@ and a population would reach several rows. It comes back when a named reader wan
 
 **Why one row per site and not one per site and group**, which `frequencies.csv` would suggest. *Measured* on the real
 gnomAD panel through the compile path, with stand-in tables in a scratch copy, one thread. The
-stand-ins check that every number is finite and store the list as text; the real tables will check more:
+per-site stand-in stores real number lists and checks that each is finite; the real table will check more:
 
 | Shape | 4,000 sites, 10 groups | At full size |
 |---|---|---|
 | a row per site and group | 9.2 s of CPU, 128 MB above the start | not run; the 2026-12-27 trial of `frequencies.csv` extrapolates to about 5 minutes of CPU and 10 GB |
-| a row per site | 1.1 s of CPU, 9 MB above the start | 250,292 sites: 66 s of CPU, 1.3 GB at the peak, CSV 52 MB, parquet 20 MB |
+| a row per site | 0.7 s of CPU, 3 MB above the start | 250,292 sites: 46 s of CPU, 1.3 GB at the peak, CSV 52 MB, parquet 10 MB |
+
+The full panel also went through reverse and recompile with the same rows and the same signature (*measured*).
 
 It is also the shape just-vcf's own files have, so its reader needs no pivot, and the "who writes the converter"
 question of the layout probe shrinks to splitting a list into columns.
@@ -107,7 +109,7 @@ PCA panels place a genome on axes using one number per site and axis (the loadin
 people's positions. The loadings fit § 2's shape: `ancestry_loadings.csv`, a row per site with `effect_allele`, `mean`,
 `std` and the list of loadings, beside `ancestry_axes.csv`, a row per axis with its singular value and any correction.
 That gives the array-valued parameters a home. *Measured* with the real 1000 Genomes panel, 53,526 sites and 40 axes:
-19 s of CPU, 0.6 GB at the peak, CSV 50 MB, parquet 22 MB.
+19 s of CPU, 0.6 GB at the peak, CSV 50 MB, parquet 22 MB (this one with the lists stored as text).
 
 - **If the person says yes** to a table of reference people, loadings, axes and people are one item, for 0.16.
 - **If no, or by default**, this seat recommends that the loadings wait too. No panel of a size this path takes can be
