@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-28 — RM752: structural call tests cover the measured extents (a patch, for 0.15.2)
+
+The `sv_call_verdict` tests now cover the seven gnomAD deletions and the published duplication,
+inversion and insertion extents from the [probe](probes/SV_EXTENT_THRESHOLDS.md). The second duplication
+and inversion extents give unknown. The shorter insertion gives no. The reference now distinguishes
+truvari's 7 % on Ensembl's dbVar regions of every type from 23 % on calls of the same type.
+No verdict changes in this patch. The duplication match threshold moves from 0.7 to 0.6 in 0.16.
+
 ## 2026-12-27 — `v0.15.1`: enricher 0.15.1 (a patch, on `main`)
 
 **Cut on 2026-12-27** on `cut/0.15.1` off `main`, merged at `e57f6097`, **published** to PyPI on 2026-12-27 (the
