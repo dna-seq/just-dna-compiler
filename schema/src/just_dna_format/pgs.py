@@ -30,6 +30,7 @@ import re
 from collections.abc import Iterable, Iterator, Sequence
 from functools import lru_cache
 from itertools import pairwise
+from types import GenericAlias
 from typing import Annotated, ClassVar
 
 from pydantic import (
@@ -52,7 +53,7 @@ from just_dna_format.base import (
     vocabulary,
 )
 from just_dna_format.findings import CodedRefusal
-from just_dna_format.keys import cell_key, render, row_key
+from just_dna_format.keys import _render_int, _render_number, _render_rsid, cell_key, render, row_key
 from just_dna_format.scoring import validate_unit_double
 from just_dna_format.spelling import ChromCell
 from just_dna_format.vocab import (
@@ -382,6 +383,20 @@ def _jdf1_column(name: str, values: Sequence[object]) -> Iterator[str]:
         annotation = Annotated[annotation, AfterValidator(CatalogScoreTermRow._weight)]
     elif allele:
         annotation = Annotated[annotation, AfterValidator(CatalogScoreTermRow._allele)]
+
+    # Render inside the list adapter so only the final strings occupy a list. Stop at the first
+    # bad cell as before, even when a whole column is malformed.
+    writer = {
+        "start": AfterValidator(_render_int),
+        "coefficient": AfterValidator(_render_number),
+        "rsid": AfterValidator(_render_rsid),
+    }.get(name)
+    if writer is not None:
+        annotation = Annotated[annotation, writer]
+        annotation = Annotated[GenericAlias(list, annotation), Field(fail_fast=True)]
+        batch: TypeAdapter[list[str]] = TypeAdapter(annotation)
+        return iter(batch.validate_python(values if isinstance(values, list) else iter(values)))
+
     field: TypeAdapter[str | int | float | None] = TypeAdapter(annotation)
 
     def canonical(raw: object) -> str:

@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-28 — RM765: computing a `jdf1` pin from columns takes less CPU time (a patch, for 0.15.3)
+
+`scoring_digest_columns` now validates `start`, `coefficient` and `rsid` one column at a time and writes
+their canonical strings directly. The same scores give the same pins. A bad cell in one of those
+columns still raises pydantic's `ValidationError`, now with its zero-based index in the column.
+
 ## 2026-12-28 — RM733: the two score digests refuse one bad cell with one exception type (a patch, for 0.15.3)
 
 `scoring_digest_columns` now raises pydantic's `ValidationError` for a bad allele, a non-finite coefficient or

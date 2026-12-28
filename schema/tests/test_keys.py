@@ -4,8 +4,10 @@ import ast
 from pathlib import Path
 
 import pytest
+from just_dna_format import keys
 from just_dna_format.base import case_insensitive_allele_fields
 from just_dna_format.keys import CURIE_COLUMNS, KEY_TYPES, cell_key, key_of, render, row_key
+from just_dna_format.pgs import CatalogScoreTermRow
 from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow
 from just_dna_format.spec import VariantRow
 
@@ -58,6 +60,22 @@ def test_a_normalized_type_is_constructed_only_inside_keys_py() -> None:
 def test_an_authored_spelling_and_the_stored_cell_are_one_key(model, column, one, other) -> None:
     assert cell_key(model, column, one) == cell_key(model, column, other)
     assert render(cell_key(model, column, one)) == render(cell_key(model, column, other))
+
+
+def test_direct_position_writer_matches_the_cell_key() -> None:
+    for position in (None, 0, 28120472, 2**63):
+        assert keys._render_int(position) == render(cell_key(CatalogScoreTermRow, "start", position))
+
+
+def test_direct_weight_writer_matches_the_cell_key() -> None:
+    for weight in (-0.0, 0.5, 1e-7, 1e16, 1e22, 5e-324, -1.7976931348623157e308):
+        assert keys._render_number(weight) == render(cell_key(CatalogScoreTermRow, "coefficient", weight))
+
+
+def test_direct_rsid_writer_matches_the_cell_key() -> None:
+    # A padded identifier has a key even though the Catalog field refuses it before keying.
+    for identifier in (None, "rs7412", " RS7412 ", "Rs0012", "Other"):
+        assert keys._render_rsid(identifier) == render(cell_key(CatalogScoreTermRow, "rsid", identifier))
 
 
 def test_a_phased_genotype_keeps_its_order() -> None:

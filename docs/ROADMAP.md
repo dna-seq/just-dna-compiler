@@ -3201,7 +3201,12 @@ columns. No timing assertion.
 
 **Evidence** outside the repository: `/data/just-dna-repro/rm-jdf1-speed/`.
 
-**Residuals** none yet.
+**Built (2026-12-28, on the `main` branch).** `start`, `coefficient` and `rsid` are validated a column at a time and rendered
+inside the list adapter, so no second list is held. The direct writers sit in `keys.py`, each held to `render(cell_key(...))`.
+On a synthetic score of 200,000 terms CPU went from 3.28 s to 1.54 s at the same peak memory, with one digest, and 600,000
+random cells rendered alike. A refused cell in those columns now names its index.
+
+**Residuals** none.
 
 ## RM766 — a `LICENSE.txt` edited while a snapshot publish runs goes out under a `license_sha256` that no longer matches it
 
