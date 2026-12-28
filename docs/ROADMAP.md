@@ -2984,6 +2984,54 @@ panels small enough to compile cannot be used without the people, and a publishe
 
 **Residuals** none yet.
 
+## RM763 — a module can say how much a variant changes the odds of a condition and nothing about the condition itself: how common it is, at what age, in whom
+
+**Severity** low · **Status** open — **a minor, proposed** (S288, the forge's issue #66, filed by antonkulaga's account, 2026-12-28, for the pm to size) · **Owner** format (a new table kind and its row model), compiler (its parquet and the round trip) · *related* RM648, RM732, RM330, `@weight-has-no-unit`, `@optional-column-legal`
+
+**What is missing.** A report prints "1.3 times the odds" and cannot say 1.3 times what, or by which age. No model in
+format 0.15.2 holds a condition's prevalence, incidence, lifetime risk or age at onset (read 2026-12-28). The curators
+hold these figures for 44 conditions in a file beside their modules that no artifact carries. just-dna-lite's cohort
+report and a figure for the paper want them. It is RM648's kind of gap: a cited fact about a trait, not about a variant.
+
+**Recommended.** An optional authored table of its own, one row per figure, as the issue proposes: a missing figure is a
+missing row, and a new kind needs no new column. Minor-legal (Principles 3 and 8), at the full authored cost
+(Principle 9), paid only by a module that uses it. **Designed in one round with RM648**, so that what the two share (the
+section or trait key, the citation, `bound`, `status`, the note) is spelled once. Not RM648's table: a share of variance
+and a frequency are two concerns, and most columns here (sex, age band, unit) mean nothing there.
+
+**What the design has to settle** (the issue's columns, read against what the format already has).
+
+1. **`value_low` / `value_high` would mean two things**: the middle half of people for an age, the uncertainty of the
+   estimate for a frequency. Principle 5 refuses one field for both; the interval's kind has to be stated.
+2. **The `kind` members overlap, and one may be missing.** A lifetime risk is a cumulative incidence carried to the end of
+   life, and "the share ever diagnosed" is a third thing, a lifetime prevalence. "Per 100,000 in an age band" can be a
+   prevalence or a yearly incidence rate, and no member or unit says which. The members are permanent within the major.
+3. **`suppressed` as a boolean** has no unknown arm. RM648's closed `status` holds "withheld by the source" as a member.
+4. **`sex`** is already closed to `male` and `female` (`VALID_SEXES`). `any` would be a new member; an empty cell must
+   have a stated meaning, both sexes together against not stated, or RM732 repeats here.
+5. **`percent` and `per_100000`** are one quantity on two scales: the cell stays as authored, the key is canonical.
+6. **`source`**: the citing tables use `pmid` with `doi`. A figure computed from a dataset also needs that dataset's
+   licence row, since the compile gate reads nothing else.
+7. **`population`** free text, with the closed `ancestry` beside it, as on `studies.csv`.
+
+**The two single-valued facts asked beside it.**
+
+- **`applies_to`.** `meta.csv` has `sex` since 0.8, which scopes one composite statement, not a condition or a section, so
+  the prostate-cancer case has no cell. Sex and anatomy are two axes: a closed `sex` can be matched against a karyotype,
+  an anatomical statement cannot.
+- **`inheritance`.** `VALID_INHERITANCE_MODE` exists, nine members, on `gene_validity.csv` (`moi`), without `complex`. A
+  second vocabulary of four is refused. The mode belongs to a gene and a condition together, not to the condition: one
+  condition can be dominant through one gene and recessive through another, so a cell per condition would be false for
+  such a module.
+
+**Not asked, and not proposed:** computing an absolute risk in the format or the compiler.
+
+**Tests.** The curators offer their 44 conditions as data. A subset whose sources permit it, through compile, reverse and
+recompile; one row per kind; a withheld band that never reads as zero; a module without the table compiling to the same
+bytes.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

@@ -325,6 +325,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S284** just-prs: a blank `ancestry` on `score_references.csv` has no stated meaning — RM732 (a patch and a minor proposed)
 - **S285** just-module-creator: an Atlas key the service rejects records a check that ran, one `refused` finding per row — RM756 (0.15.2)
 - **S286** an identity-link model cannot state a starting value (forge #65) — RM757 (0.16)
+- **S288** a module cannot say how common its condition is, at what age, or whom it applies to (forge #66) — RM763 (a minor proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -13052,3 +13053,61 @@ one: the five places in `model_terms.csv`, 1.012 with its citation in the model'
 before any module carries a constant, and the 0.16 upgrade note names that release.
 
 <!-- triaged: filed RM757 · sha bf928107e560 -->
+
+# From the forge, issue #66 (filed by antonkulaga's account), 2026-12-28
+
+## S288 — a module cannot say how common its condition is, at what age, or whom it applies to
+
+**From:** [dna-seq/just-dna-compiler#66](https://github.com/dna-seq/just-dna-compiler/issues/66), 2026-12-28 14:57 UTC.
+
+**What is missing.** A module can say how much a variant changes the odds of a condition, and nothing about the condition itself: how common it is, at what age it usually starts, whom it applies to, how it is inherited. A report therefore prints "1.3× odds" with no way to say 1.3 times what, or by which age. The cohort report in just-dna-lite and a figure for the paper both need an absolute risk over a lifetime, drawn per person, and today those figures travel beside the module in a file of ours that no artifact carries.
+
+This is the same kind of gap as the heritability table (#60): a fact about a trait, not about a variant, that has no place to stand.
+
+**What we hold today, as evidence of the shape.** For 44 conditions across our modules we have, per condition:
+
+- how common it is, per 100,000 people, overall and for women and men separately;
+- the same per 100,000 in nine age bands (0-9 … 80+);
+- the age at first record: the median, the middle half, and the two sexes separately;
+- for a second population, the share of people ever diagnosed and the share diagnosed by ages 40, 50, 60, 70 and 80, by sex;
+- for each figure, its source (a dataset and its release, or a PMID) and the population it was measured in.
+
+Some conditions have only part of this (five of the 44 lack either the age or the frequency), and a figure may be "too few to print" in a band.
+
+**Proposal: an optional per-module table of condition facts**, keyed as the heritability table is (by the trait or report section the module already declares), one line per figure rather than one wide line per condition, so a missing figure is a missing line and a new kind of figure needs no new column:
+
+| field | meaning |
+|---|---|
+| `trait` / section key | which of the module's conditions the figure describes |
+| `kind` | closed vocabulary: `prevalence`, `lifetime_risk`, `cumulative_incidence`, `age_at_onset` |
+| `value`, `value_low`, `value_high` | the figure and, where given, its range (for an age: median and the middle half) |
+| `unit` | closed: `per_100000`, `percent`, `years` |
+| `sex` | `any`, `female`, `male` |
+| `age_min`, `age_max` | the band a frequency holds for, or the age a cumulative figure is reached by |
+| `population` | whom it was measured in (free text, as on a study line) |
+| `source` | a PMID, DOI, or a dataset with its release |
+| `suppressed` | true where the source withholds a small count, so "not printed" is not read as zero |
+
+**Two single-valued facts per condition belong beside it**, and both came up in our reviews this week:
+
+- `applies_to` (`any`, `female`, `male`, or an anatomical statement): a prostate-cancer result was drawn with a red bar in a woman's column because the module could say whom it applies to only in prose;
+- `inheritance` (`dominant`, `recessive`, `x_linked`, `complex`): one copy of a recessive change is not a risk for the reader, and without the field neither a check nor a report can tell.
+
+**What we do not ask.** No computation of absolute risk in the format or the compiler: the table carries published figures with their source, and what a report does with them is the report's. No requirement: a module without the table is valid as today.
+
+We can supply the 44 conditions as test data in whatever shape you settle on.
+
+**Status — a real gap; filed as RM763, a minor proposed, for the pm to size.** No model in format 0.15.2 holds a
+condition's frequency, lifetime risk or age at onset. Your shape is the one recommended: an optional table, one row per
+figure, designed in one round with the heritability table (RM648) so that the columns they share are spelled once. Four
+things in it change or need settling. (1) `value_low`/`value_high` would mean the middle half of people for an age and the
+uncertainty for a frequency, so the interval's kind has to be stated. (2) `lifetime_risk` and `cumulative_incidence`
+overlap, and a yearly incidence rate has no member. (3) `suppressed` becomes a member of a closed `status`, as in RM648.
+(4) `inheritance` reuses the nine modes `gene_validity.csv` already has, and it belongs to a gene and a condition together,
+since one condition can be dominant through one gene and recessive through another. `applies_to` has no cell today:
+`meta.csv`'s `sex` scopes one composite statement, not a condition; sex and anatomy will be two fields, not one.
+**Asked of you:** are the figures per 100,000 in nine age bands people living with the condition (prevalence) or new cases
+in a year (incidence)? And which datasets do the figures come from, so their licences can be read? Until it ships, keep the
+figures in your own file.
+
+<!-- triaged: filed RM763 · sha 957f68f78a5b -->
