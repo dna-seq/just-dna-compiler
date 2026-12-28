@@ -2510,4 +2510,22 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "not in the manifest. The rest of 0.15 is the enricher's (DERIVATION_RECORDS)."
         ),
     ),
+    # Measured at the 0.15.2 cut (2026-12-28). `previous` is 0.15.0, the newest published compiler (PyPI, format and
+    # compiler both at 0.15.0; 0.15.1 moved the enricher alone), and BEFORE was compiled by it from this tree's
+    # `reference_examples/`. The script is `data/interim/sweep-0.15.2/sweep-run.sh` in the clone.
+    "0.15.2": ReleaseRecord(
+        version="0.15.2",
+        previous="0.15.0",
+        # A measured zero. RM758 adds a warning only in a module that names no variant and carries facts about some, and
+        # no reference module is one; RM759 and RM752 change texts. RM756 and RM760 are the enricher's.
+        axes=dict.fromkeys(VALID_RELEASE_OUTPUT_AXES, False),
+        manifest_fields=[],
+        declared=[],
+        evidence=(
+            "28 reference module(s) compiled under 0.15.0 and 0.15.2 from one spec root, so the compiler is the "
+            "only variable; modules moved per axis: content_signature 0/28, manifest_fields 0/28, parquet_bytes "
+            "0/28, parquet_schema 0/28, warnings 0/28. RM758's `derived_row_orphan` in a module that names no "
+            "variant is outside the corpus: every reference module with variant facts names variants."
+        ),
+    ),
 }

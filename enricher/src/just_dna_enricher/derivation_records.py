@@ -291,6 +291,10 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     # authored tables (drafting appends, so a re-draft never rewrites an earlier row). No derived table a pass writes
     # beside a module moves, so nothing is for `--rederive` to correct.
     "0.15.1": (),
+    # RM756 and RM760 move only the verification record of `check_variant_impact` (a key the Atlas rejects reads as
+    # `skipped: no_credential`), as RM725 did. RM759 is a description, RM758 the compiler's warning, RM752 tests and
+    # texts. No derived table moves.
+    "0.15.2": (),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
@@ -308,7 +312,7 @@ _RELEASES = tuple(
         (12, 3),
         (13, 1),
         (14, 4),
-        (15, 1),
+        (15, 2),
     )
     for patch in range(last_patch + 1)
 )

@@ -41,6 +41,25 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-28 — `v0.15.2`: format, compiler, enricher 0.15.2 (a patch, on `main`)
+
+**Cut on 2026-12-28** on `cut/0.15.2` off `main`. All three packages, for five items since 0.15.1. RM758 warns about variant facts
+in a module that names no variant; RM756 and RM760 stop at an Atlas key that is rejected or restricted and record it as a
+missing credential; RM759 corrects `faf95`'s description; RM752's first part puts the measured structural-variant extents
+into the tests and the texts.
+
+- **Versions and floors (one number per cut):** format 0.15.2, compiler 0.15.2, enricher 0.15.2; floors compiler `just-dna-format>=0.15.2`, enricher `just-dna-format>=0.15.2`, enricher `just-dna-compiler>=0.15.2`, enricher `just-dna-compiler[compat]>=0.15.2`. No third-party floor moved. PyPI's latest at the cut: format 0.15.0, compiler 0.15.0, enricher 0.15.1.
+- **Old-reader breaks:** none. No closed vocabulary gained a member, nothing was retyped and no public name was added.
+- **The release record** (`RELEASE_RECORDS["0.15.2"]`): a measured zero. 28 reference modules under published 0.15.0 and
+  this tree, from one spec root, moved on no axis. RM758's warning lands only in a module that names no variant, and no
+  reference module is one.
+- **The derivation record** (`DERIVATION_RECORDS["0.15.2"]`): examined, and empty. RM756 and RM760 move only the
+  verification record of `check_variant_impact`; no derived table moves.
+- **Known issues:** INTEGRATION_0_15 § 3 stands. An overlap of 0.7 is too strict for duplications (RM752): more answers read
+  unknown than should, never a wrong no, until 0.16 moves it to 0.6.
+- **Residuals:** none from RM756, RM758, RM759 and RM760. RM752 stays open for its second part, in 0.16.
+- **Gates at the cut:** <!-- cut-release: fill -->
+
 ## 2026-12-28 — RM756: a rejected Atlas key stops refinement (a patch, for 0.15.2)
 
 `check_variant_impact` now stops as soon as the Atlas rejects the key. A rejection on the first

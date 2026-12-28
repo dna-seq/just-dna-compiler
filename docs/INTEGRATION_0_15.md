@@ -217,6 +217,28 @@ consumer may see:
 `DERIVATION_RECORDS["0.15.1"]` is examined and empty, so `needs_rederive("0.15.0", "0.15.1", table)` is `False` for
 every table.
 
+### 0.15.2, the second patch (2026-12-28)
+
+Cut on 2026-12-28 on `main`. All three packages move to 0.15.2. No closed member is new and no public name is added, so
+no reader breaks. What a consumer may see:
+
+- **RM758, compiler:** a module read whole whose tables name no variant (a `pgs.csv` alone, say) now draws the existing
+  `derived_row_orphan` warning, once per table, for `frequencies.csv`, `clinical_assertions.csv`, `clin_sig_concordance.csv`,
+  `clin_sig_authority_calls.csv`, `gwas_effects.csv`, `gwas_summary_stats.csv` and the three Open Targets tables. It is a warning
+  under `strict` too. Such a module's `manifest.json` gains the warning; its parquet bytes, `artifact.digest` and signatures do not move.
+- **RM756 and RM760, enricher:** when the Atlas rejects the API key, `check_variant_impact` stops at the first request and
+  records `skipped: no_credential`, naming the reason, where it recorded a check that ran with one `refused` finding per
+  straddling allele. A key restricted to other services or callers reads the same, by Google's published reasons (not observed
+  from the Atlas). A key that fails part-way keeps the answers already given. A `verification.json` written with a rejected key
+  before 0.15.2 says the check ran: re-run it with a valid key.
+- **RM759, format:** `FrequencyRow.faf95`'s description says gnomAD's API reports one value and its VCF one per group, so several
+  on one allele are legitimate. Nothing else changes.
+- **RM752 part 1, format:** the structural-variant thresholds are now measured for every type, and the texts say so. No
+  verdict moves. In 0.16 duplications match from an overlap of 0.6 instead of 0.7.
+
+`DERIVATION_RECORDS["0.15.2"]` is examined and empty, so `needs_rederive("0.15.1", "0.15.2", table)` is `False` for
+every table.
+
 ## 2. Per-consumer check / change lists
 
 ### Module authors and compiler operators (including just-module-creator)
