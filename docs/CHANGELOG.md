@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-28 — RM756: a rejected Atlas key stops refinement (a patch, for 0.15.2)
+
+`check_variant_impact` now stops as soon as the Atlas rejects the key. A rejection on the first
+request records `skipped: no_credential`, just like a missing key. Every straddling allele keeps
+its snapshot interval and there are no spurious `refused` findings. If the key fails later,
+the record keeps the earlier results and only the remaining alleles go unanswered for lack of
+a credential. A refusal about one variant still applies to that variant alone.
+
 ## 2026-12-27 — `v0.15.1`: enricher 0.15.1 (a patch, on `main`)
 
 **Cut on 2026-12-27** on `cut/0.15.1` off `main`, merged at `e57f6097`, **published** to PyPI on 2026-12-27 (the

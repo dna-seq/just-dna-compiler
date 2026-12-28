@@ -2916,7 +2916,14 @@ it needs no format release: `no_credential`'s gloss is a comment in `vocab.py`, 
 by whichever format release comes next. The probe of a disabled and of a restricted key is part of the build where
 such a key is at hand; without one, only `UNAUTHENTICATED` and `API_KEY_INVALID` are typed, and the rest is a residual.
 
-**Residuals** none yet.
+**Built (2026-12-28, on the `main` branch).** The client recognizes `UNAUTHENTICATED` and the
+structured `API_KEY_INVALID` reason under any status. The first rejected request stops refinement.
+On the first call the check takes the keyless path and records `skipped: no_credential`. After
+earlier requests it keeps a `ran` record, including prior scores in the result and counting only
+real findings. Only the rejected and pending alleles get `no_credential`. The live made-up-key
+test passed on 2026-12-28. No disabled or restricted key was available to establish other reasons.
+
+**Residuals** RM760
 
 ## RM757 — an `identity` model cannot state its published starting value: `covariate=constant` is refused, so a score with an intercept is off its paper's scale and the intercept travels as prose
 

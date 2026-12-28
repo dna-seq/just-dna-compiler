@@ -177,6 +177,82 @@ def test_unresolved_interval(avi: Path, tmp_path: Path, reason: str, reply: obje
     _consistent(result)
 
 
+def test_rejected_credential_matches_keyless_after_one_request(
+    avi: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = _rows_at(avi, straddling=True)
+    spec = _module(tmp_path, [*rows, *_rows_at(avi, straddling=False)])
+    monkeypatch.setenv("ALPHAGENOME_API_KEY", "")
+    keyless = ac.check_variant_impact(
+        spec,
+        reference=avi,
+        threshold=STRADDLED_THRESHOLD,
+        declared_use="non_commercial",
+        client_factory=alphagenome_commands._atlas_client_or_none,
+    )
+    (missing,) = read_verification(spec / VERIFICATION_JSON).records
+    stub = _Stub(atlas_client._AtlasCredentialRejected("rejected"))
+    result = ac.check_variant_impact(
+        spec, reference=avi, threshold=STRADDLED_THRESHOLD, declared_use="non_commercial", client=stub
+    )
+    (record,) = read_verification(spec / VERIFICATION_JSON).records
+    assert len(stub.calls) == 1 < len(rows)
+    assert result.sides == keyless.sides
+    assert (
+        result.unanswered == keyless.unanswered == [(label, "no_credential") for label in keyless.straddling]
+    )
+    assert not result.refined and not result.findings
+    assert record.skipped == missing.skipped == "no_credential"
+    assert record.subjects == record.findings == 0
+    assert record.detail is not None and "Atlas rejected" in record.detail
+    assert "ALPHAGENOME_API_KEY" in record.detail
+    assert result.warnings == [record.detail]
+
+
+def test_variant_refusal_keeps_its_finding_and_the_next_request(avi: Path, tmp_path: Path) -> None:
+    spec = _module(tmp_path, _rows_at(avi, straddling=True)[:2])
+    scores = ac.read_local_scores(avi, ac.load_module_variants(spec))
+    first, second = sorted(scores)
+    stub = _Stub(AtlasRefused("bad variant"), [_Block(scores[second].phred_lo)])
+    result = ac.check_variant_impact(
+        spec, reference=avi, threshold=STRADDLED_THRESHOLD, declared_use="non_commercial", client=stub
+    )
+    assert [(f.variant, f.kind) for f in result.findings] == [(first, "refused")]
+    assert result.unanswered == [(first, "refused")]
+    assert result.refined == [second]
+    (record,) = read_verification(spec / VERIFICATION_JSON).records
+    assert record.skipped is None and record.subjects == len(scores)
+    assert record.findings == len(result.findings)
+
+
+def test_credential_rejected_part_way_keeps_answers_and_findings(avi: Path, tmp_path: Path) -> None:
+    spec = _module(tmp_path, _rows_at(avi, straddling=True))
+    scores = ac.read_local_scores(avi, ac.load_module_variants(spec))
+    first, second, *rest = sorted(scores)
+    stub = _Stub(
+        [_Block(scores[first].phred_hi)],
+        AtlasRefused("bad variant"),
+        atlas_client._AtlasCredentialRejected("rejected"),
+    )
+    result = ac.check_variant_impact(
+        spec, reference=avi, threshold=STRADDLED_THRESHOLD, declared_use="non_commercial", client=stub
+    )
+    assert len(stub.calls) == 3 < len(scores)
+    assert result.refined == [first]
+    assert [(s.variant, s.phred) for s in result.sides if s.tier == "atlas"] == [
+        (first, scores[first].phred_hi)
+    ]
+    assert [(f.variant, f.kind) for f in result.findings] == [(second, "refused")]
+    assert result.unanswered == [(second, "refused")] + [(label, "no_credential") for label in rest]
+    (record,) = read_verification(spec / VERIFICATION_JSON).records
+    assert record.skipped is None and record.subjects == len(scores)
+    assert record.findings == len(result.findings)
+    assert record.detail is not None and second in record.detail
+    (warning,) = result.warnings
+    assert f"{len(rest)} variant(s)" in warning and "Atlas rejected" in warning
+    _consistent(result)
+
+
 def test_cap_refuses_before_requests_with_snapshot_sides(avi: Path, tmp_path: Path) -> None:
     spec = _module(tmp_path, _rows_at(avi, straddling=True)[:2])
     scores = ac.read_local_scores(avi, ac.load_module_variants(spec))
