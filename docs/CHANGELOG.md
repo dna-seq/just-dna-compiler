@@ -53,6 +53,12 @@ is a `ValueError`, so existing handlers still catch it. No digest changes.
 the line and the surplus, in `append_rows`' own words. It used to rewrite the file without the extra cell and say
 nothing. The file is left as it was, and a dry run refuses it too. A trailing comma still passes.
 
+## 2026-12-28 — RM735: `gwas-summary-stats` prints the unreadable variants and what its counts are out of (a patch, for 0.15.3)
+
+The command now names each variant whose window holds a ragged line, under `unreadable, neither found nor absent`,
+and prints the found count out of every variant test asked (`1 of 2 variant test(s) found`). Before, such a variant
+was only in the Python result. A script matching `N variant test(s) found` must allow for the `of M`.
+
 ## 2026-12-28 — `v0.15.2`: format, compiler, enricher 0.15.2 (a patch, on `main`)
 
 **Cut on 2026-12-28** on `cut/0.15.2` off `main`, merged at `7aefe84e`, **published** to PyPI on 2026-12-28 (the lead, under
