@@ -2396,6 +2396,14 @@ the SQL does. No public surface moves, unless the `described` wording changes, w
 **Tests.** In `test_key_compare.py`, over every entry of `KEY_COMPARES`: each declared compare's `predicate` selects
 exactly the cells whose `members()` meet `parameter()`, over a corpus of padded, Unicode and multi-token cells.
 
+**Built (2026-12-28, on the `main` branch).** The GTEx scope and GWAS trait predicates derive their character
+maps and separators from the declared normalizers. One `efo_id` compares as one sorted key even when it contains
+several CURIEs. The guard walks every declaration in both directions, including NULLs, numeric cells and lists of
+records. It also caught `members()` normalizing the stored side of a `cell_exact` comparison. That side now keeps
+the cell as stored. No normalizer was narrowed, and the wire descriptions and snapshot layouts are unchanged.
+
+**Residuals** none.
+
 ## RM737 — eleven manifest fields carry no `since` marker; RM698 fixed two and nothing walks the manifest models
 
 **Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** format (`manifest.py`, `schema/tests/test_first_seen.py`) · *related* RM698, `@a-generic-refusal-cannot-name-its-own-cause`, `@registry-completeness`
