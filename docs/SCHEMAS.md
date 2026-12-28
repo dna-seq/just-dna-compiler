@@ -2702,6 +2702,8 @@ encoding as `scoring_digest`, without building a row model per term. An empty sc
 placement, a term without a key, an invalid cell or a repeated canonical term refuses the whole call.
 Since 0.15.3 (RM733) an invalid cell or placement raises pydantic's `ValidationError` here too, as building
 the row does. Before, an allele, a non-finite coefficient or a half placement raised a plain `ValueError`.
+For `start`, `coefficient` and `rsid`, the function validates a whole column at once and the error
+location gives the zero-based index of the first invalid cell in that column (0.15.3, RM765).
 
 #### Replaying a bound identity score (0.15, RM680)
 

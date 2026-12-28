@@ -131,6 +131,10 @@ def key_rsid(raw: str) -> KeyRsid:
     return KeyRsid(text.lower() if _RSID_ANY_CASE.match(text) else text)
 
 
+def _render_rsid(value: str | None) -> str:
+    return "" if value is None else key_rsid(value)
+
+
 def key_variant(raw: str) -> KeyVariant:
     """An rsID lower-cased, a coordinate's contig folded (`chr12:5:A` is `12:5:A`). `ref` and `alts` stay
     as written: neither is grammar-checked, so there is no case-insensitivity to inherit
@@ -157,9 +161,18 @@ def key_number(value: float) -> KeyNumber:
     return KeyNumber(0.0 if value == 0.0 else float(value))
 
 
+def _render_number(value: float) -> str:
+    # For a validated finite double, repr writes exactly the number json.dumps would.
+    return repr(key_number(value))
+
+
 def key_int(value: int) -> KeyInt:
     """An int by value."""
     return KeyInt(int(value))
+
+
+def _render_int(value: int | None) -> str:
+    return "" if value is None else str(key_int(value))
 
 
 def key_bool(value: bool) -> KeyBool:
