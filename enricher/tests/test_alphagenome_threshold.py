@@ -442,6 +442,16 @@ def test_skip_advice_declares_use_for_this_run(avi: Path, tmp_path: Path) -> Non
     assert resolve_sidecar(spec, SOURCES_CSV) is None
 
 
+def test_client_absence_refuses_unknown_skip_at_construction() -> None:
+    with pytest.raises(ValueError, match="skip must be one of .*bogus"):
+        ac.ClientAbsence(skip="bogus", detail="No key supplied")
+
+
+def test_client_absence_stores_the_declared_skip() -> None:
+    absence = ac.ClientAbsence(skip="no-credential", detail="No key supplied")
+    assert absence.skip == "no_credential"
+
+
 def test_factory_failure_propagates_unless_the_factory_handles_it(avi: Path, tmp_path: Path) -> None:
     spec = _module(tmp_path, _rows_at(avi, straddling=True))
     failure = AtlasUnavailable("connection failed")

@@ -4567,6 +4567,13 @@ date is missing or unreadable, publication can proceed and the report identifies
 The optional `report` callback takes one string with the comparison. Without it, an inconclusive
 comparison logs a warning. The offline `plan_reference_snapshot` reads only the local directory.
 
+If `cache rebuild` builds the ClinVar records but fails on citations, retry the rebuild or run
+`just-dna-enricher clinvar citations --download --download-vcv-xml --vcv-xml-url URL --out DIR`
+on the same snapshot directory. Replace `URL` with a ClinVar VCV XML address whose release date
+matches or exceeds the published date. The standalone download defaults to the monthly file,
+which can lag a published weekly release. The builder records the date stated inside the XML.
+Check the comparison with `just-dna-enricher clinvar publish DIR --dry-run`.
+
 `upload_module` uploads `manifest.json` and **every file it declares** — the parquets
 `artifact.files` attests, the logo, the readme, `provenance.json` and every log `manifest.logs` names
 (RM347, RM353) — to `datasets/<repo>/data/<name>/` (default repo `just-dna-seq/annotators`), matching
@@ -4595,9 +4602,12 @@ Each needs a write token (`hf auth login` or `HF_TOKEN`) — a missing one raise
 
 **A pinned licence travels with the snapshot** (0.15, RM705). When `release.json` sets
 `license_sha256`, `plan_reference_snapshot` raises `SnapshotNotPublishable` if the plan cannot
-include a readable `LICENSE.txt`. Rehearsal and publication use the same check before contacting
-the repo. The check requires the file without rehashing it. A snapshot with no pin can still
-publish without a licence file.
+include a readable `LICENSE.txt`. Since 0.15.3 (RM740) it also hashes the file's exact bytes
+and refuses a mismatch, reporting both digests. Restore the file from that build or rebuild
+the snapshot. Rehearsal and publication run the same check before contacting the repo.
+Keep the directory unchanged during publication. The publisher reads the licence again when
+hashing the payload, and an edit between the two reads can escape the pin check. A snapshot
+with no pin can still publish without a licence file.
 
 **A partial build refuses** (0.9, RM412). `plan_reference_snapshot` refuses, as `SnapshotNotPublishable`, a
 snapshot whose `release.json` records a dataset with `parts_read` below `parts_total`: an `opentargets build

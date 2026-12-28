@@ -2506,6 +2506,18 @@ construction`. The other three were read.
 **Tests.** `ClientAbsence(skip="bogus")` refused at construction. A plan whose `LICENSE.txt` differs from its pin
 refused. The remedy's text names a road the publish gate accepts.
 
+**Built (2026-12-28, on the `main` branch).** `ClientAbsence` validates and stores the declared skip at
+construction. The snapshot planner checks pinned licence bytes and refuses a mismatch or read
+failure. The ClinVar citations remedy supplies `--vcv-xml-url` and states which release to choose,
+leaving the standalone monthly default intact. The ClinPGx comment explains how whole-allele
+sorting differs from checking a deletion against its siblings. Drafting and deletion spelling
+are unchanged.
+
+**Residuals** to file: bind the licence digest checked during planning to the bytes the publisher
+sends, so a concurrent edit cannot pass under the old pin. Correct the hash descriptions in
+`SnapshotPlan.sha256`, `publish_reference_snapshot` and the RM386 reference to account for the
+licence check on rehearsal and publication.
+
 ## RM741 — the compiler checks no derived table against the module's species, so human rows written before the species was stated publish under a strict compile
 
 **Severity** medium · **Status** open — **a minor, decided: 0.16** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** format (a coverage map keyed by the licence table's `source`, a new `VALID_WARNING_CODES` member) + compiler (the check) · *related* RM667, RM699, RM706, `@licensing-as-data`, `@warning-code-names-the-finding`, `@roster-is-as-wide-as-the-tables-it-reads`

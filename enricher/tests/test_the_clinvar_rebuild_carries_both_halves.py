@@ -12,7 +12,9 @@ for real, because the assertion that matters is what it merges into `release.jso
 """
 
 import csv
+import gzip
 import json
+import shlex
 from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
@@ -24,7 +26,7 @@ import polars as pl
 import pytest
 from just_dna_enricher import caches
 from just_dna_enricher.caches import CACHE_LANES, RebuildOutcome, RebuildRequest
-from just_dna_enricher.cli import app
+from just_dna_enricher.cli import app, clinvar_commands
 from just_dna_enricher.clinvar_build import DEFAULT_CITATIONS_URL, DEFAULT_VCV_XML_URL, ClinVarBuildError
 from just_dna_enricher.locations import CITATIONS_DIRNAME, RELEASE_FILENAME
 from just_dna_enricher.upload import rehearse_reference_snapshot
@@ -329,6 +331,44 @@ def test_same_or_newer_xml_is_published(built: Path, fake_hub: Callable[..., Fak
     assert f"published VCV XML date {published}" in result.output
     assert _XML_DATE.isoformat() in result.output
     assert hub.tree()[RELEASE_FILENAME] == (built / RELEASE_FILENAME).read_bytes()
+
+
+def test_citations_remedy_passes_the_publish_gate(
+    tmp_path: Path,
+    offline_citations: Callable[..., None],
+    fake_hub: Callable[..., FakeHub],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A TSV failure comes before the rebuild has even looked up the newest XML.
+    offline_citations(fail=ClinVarBuildError("ClinVar is unreachable"))
+    outcome = _rebuild(tmp_path)
+    assert outcome.built is False
+    command = shlex.split(outcome.detail.split("`")[-2])
+    weekly = _WEEKLY + _entry(_XML_DATE)
+    published = _XML_DATE
+    assert _LANE.publish_repo is not None
+    fake_hub(_LANE.publish_repo, {RELEASE_FILENAME: _published(published)})
+
+    def tsv(dest: Path, *, url: str) -> tuple[Path, str]:
+        return copyfile(_TSV, dest), "tsv-fixture"
+
+    def xml(dest: Path, *, url: str) -> tuple[Path, str]:
+        if url == DEFAULT_VCV_XML_URL:
+            older = published - timedelta(days=7)
+            body = gzip.decompress(_XML.read_bytes())
+            dest.write_bytes(gzip.compress(body.replace(str(published).encode(), str(older).encode(), 1)))
+        else:
+            assert url == weekly
+            copyfile(_XML, dest)
+        return dest, "xml-fixture"
+
+    monkeypatch.setattr(clinvar_commands, "download_var_citations", tsv)
+    monkeypatch.setattr(clinvar_commands, "download_vcv_xml", xml)
+    result = CliRunner().invoke(app, [weekly if arg == "URL" else arg for arg in command])
+    assert result.exit_code == 0, result.output
+    rehearse_reference_snapshot(tmp_path)
+    assert "--vcv-xml-url URL" in outcome.detail
+    assert json.loads((tmp_path / RELEASE_FILENAME).read_bytes())["citations"]["vcv_xml_url"] == weekly
 
 
 def test_unknown_local_date_withholds_the_comparison(built: Path, fake_hub: Callable[..., FakeHub]) -> None:

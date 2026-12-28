@@ -19,7 +19,8 @@ import yaml
 from huggingface_hub.utils import filter_repo_objects
 from just_dna_compiler.compiler import ARTIFACT_PARQUETS, compile_module
 from just_dna_enricher.cli import app
-from just_dna_enricher.locations import RELEASE_FILENAME
+from just_dna_enricher.ipd_imgt_hla_snapshot import IPD_ALLELE_FILES
+from just_dna_enricher.locations import RELEASE_FILENAME, SNAPSHOT_DATA_DIRNAME, SNAPSHOT_LICENSE_FILENAME
 from just_dna_enricher.upload import (
     _ALLOW_PATTERNS,
     DEFAULT_CLINVAR_REPO_ID,
@@ -55,7 +56,10 @@ from just_dna_format.manifest import (
     read_manifest,
     write_manifest,
 )
+from just_dna_format.snapshot import read_release
 from typer.testing import CliRunner
+
+from enricher.tests.test_a_build_withdraws_its_description_first import _RUNS
 
 _SNP_CORE = ("weights.parquet", "annotations.parquet", "studies.parquet")
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
@@ -648,6 +652,58 @@ def test_a_snapshots_licence_travels_with_its_bytes(tmp_path: Path) -> None:
     # `release.json` last: the plan's order IS the publish order since RM199, so the description
     # cannot be sent before the bytes it describes.
     assert plan.files == ["data/clinvar-chr1.parquet", "LICENSE.txt", "release.json"]
+
+
+def _pinning_builders() -> list[str]:
+    # Builders supply the pin either as a keyword or in a release dictionary.
+    return sorted(
+        path.stem
+        for path in Path(upload.__file__).parent.glob("*_build.py")
+        if any(
+            (isinstance(node, ast.keyword) and node.arg == "license_sha256")
+            or (isinstance(node, ast.Constant) and node.value == "license_sha256")
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        )
+    )
+
+
+@pytest.mark.parametrize("builder", _pinning_builders())
+def test_snapshot_licence_pin_binds_the_bytes(
+    builder: str, tmp_path: Path, request: pytest.FixtureRequest
+) -> None:
+    snapshot = tmp_path / "snapshot"
+    _RUNS[builder](tmp_path, snapshot, request)
+    # IPD is host-only and has text lists. Exercise the offline planner with one named payload.
+    payload = f"{SNAPSHOT_DATA_DIRNAME}/{IPD_ALLELE_FILES[0]}" if builder == "ipd_imgt_hla_build" else None
+    licence = snapshot / SNAPSHOT_LICENSE_FILENAME
+    original = licence.read_bytes()
+    release = read_release(snapshot)
+    assert release is not None and release.license_sha256 == sha256_bytes(original)
+    licence.write_bytes(original + b"\n")
+    with pytest.raises(upload.SnapshotNotPublishable) as refused:
+        plan_reference_snapshot(snapshot, payload=payload)
+    message = str(refused.value)
+    assert "does not match license_sha256" in message and SNAPSHOT_LICENSE_FILENAME in message
+    assert release.license_sha256 in message and sha256_file(licence) in message
+    assert "restore" in message and "rebuild" in message
+    licence.write_bytes(original)
+    assert SNAPSHOT_LICENSE_FILENAME in plan_reference_snapshot(snapshot, payload=payload).files
+
+
+def test_snapshot_licence_pin_read_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    snapshot = _snapshot(tmp_path)
+    licence = snapshot / SNAPSHOT_LICENSE_FILENAME
+    licence.write_bytes((_EXAMPLES.parent / "assets/clinpgx_annotations_slice/LICENSE.txt").read_bytes())
+    (snapshot / RELEASE_FILENAME).write_text(json.dumps({"license_sha256": sha256_file(licence)}))
+
+    def fail_read(path: Path) -> str:
+        assert path == licence
+        raise OSError("read failed after open")
+
+    monkeypatch.setattr(upload, "sha256_file", fail_read)
+    with pytest.raises(upload.SnapshotNotPublishable) as refused:
+        plan_reference_snapshot(snapshot)
+    assert SNAPSHOT_LICENSE_FILENAME in str(refused.value) and "read failed after open" in str(refused.value)
 
 
 def test_publish_reference_snapshot_requires_token(tmp_path: Path) -> None:
