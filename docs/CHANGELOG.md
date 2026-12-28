@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-28 — RM758: variant facts warn when the module names no variant (a patch, for 0.15.2)
+
+Removing the last variant used to silence the warning about frequency rows left behind. Now
+`validate` and `compile` each report `derived_row_orphan` once per affected table in both modes.
+The same fix covers clinical assertions, both clinical concordance tables, GWAS effects and summary
+statistics, and Open Targets. Unplaced rsIDs still leave coordinates unknown, and an omitted gene
+still gives the gene checks nothing to compare. The parquet bytes and signatures stay the same.
+
 ## 2026-12-27 — `v0.15.1`: enricher 0.15.1 (a patch, on `main`)
 
 **Cut on 2026-12-27** on `cut/0.15.1` off `main`, merged at `e57f6097`, **published** to PyPI on 2026-12-27 (the

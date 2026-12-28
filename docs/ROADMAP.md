@@ -3010,7 +3010,13 @@ says whether its rows are exempt, and if they are, the exemption lands with it.
 cannot (Principle 2). Nor should an unverified accession fail composition: a table kind is recognized by its presence, and
 a refusal that depends on whether a pass was run would make an offline author's valid module illegal.
 
-**Residuals** none yet.
+**Built (2026-12-28, on the `main` branch).** A complete read that finds no variant now leaves the
+frequency, clinical assertion, clinical concordance, GWAS and Open Targets orphan checks active.
+Both commands warn once per affected table in either mode. Unread subjects still withhold, as do
+unplaced identities for coordinate checks and absent genes for gene checks. Resolution already
+checked the empty set. No reference panel exemption or accession lookup was added.
+
+**Residuals** none
 
 ## RM759 — `faf95` is one value per allele by its own description, and nothing says so when several groups of one allele carry one, though BA1 prefers it over every raw frequency
 

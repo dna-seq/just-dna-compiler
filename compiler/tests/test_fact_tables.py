@@ -14,7 +14,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
-from just_dna_compiler.compiler import compile_module, reverse_module
+from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.integrity import frequency_signature, source_signature
 from just_dna_format.layout import preferred_spelling
@@ -460,6 +460,106 @@ def test_orphan_sidecar_rows_warn_but_do_not_fail(tmp_path: Path) -> None:
     assert result.success
     assert any("9:99:A" in w for w in result.warnings)
     assert any("NOTINMODULE" in w for w in result.warnings)
+
+
+def _score_with_variant_facts(spec: Path) -> Path:
+    """RM758: a score reference is a recognized table but names no variant of its own."""
+    examples = Path(__file__).resolve().parents[2] / "reference_examples"
+    spec.mkdir()
+    (spec / "module_spec.yaml").write_text(_YAML)
+    (spec / "pgs.csv").write_text("pgs_id,training_ancestry\nPGS002262,EAS\n")
+    for table in ("frequencies", "clinical_assertions", "gene_metrics", "gene_validity", "resolution"):
+        path = examples / "hboc_palb2" / f"{table}.csv"
+        (spec / path.name).write_bytes(path.read_bytes())
+    for table in ("gwas_effects", "clin_sig_concordance", "clin_sig_authority_calls"):
+        path = examples / "hfe_hemochromatosis" / f"{table}.csv"
+        (spec / path.name).write_bytes(path.read_bytes())
+    # The harmonised C282Y test from test_gwas_summary_stats and one locus from assets/opentargets_slice.
+    (spec / "gwas_summary_stats.csv").write_text(
+        "study_accession,variant_key,effect_allele,other_allele,beta,source\n"
+        "GCST90476442,rs1800562,A,G,0.4635,gwas_catalog:GCST90476442\n"
+    )
+    locus = "000b8a706a45ce52de5cbb9bd8db60c7"
+    (spec / "locus_to_gene.csv").write_text(
+        "study_locus_id,gene_id,variant_key,l2g_score,dataset\n"
+        f"{locus},ENSG00000130203,rs2075650,0.9616200923919678,opentargets_26.09\n"
+    )
+    (spec / "colocalisations.csv").write_text(
+        "study_locus_id,right_study_locus_id,variant_key,method,h4,clpp,dataset\n"
+        f"{locus},1ea45244855223e3e02afa0522d4108d,rs2075650,COLOC_PIP_ECAVIAR,"
+        "0.9948153072891702,0.14651938071702747,opentargets_26.09\n"
+    )
+    (spec / "consequences.csv").write_text(
+        "variant_key,transcript,impact,dataset\nrs2075650,ENST00000164227,MODIFIER,opentargets_26.09\n"
+    )
+    return spec
+
+
+def _variant_orphans(warnings: list[str]) -> list[str]:
+    return sorted(
+        w for w in warnings if "no variant in this module" in w or "no table in this module names" in w
+    )
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_removing_the_last_variant_keeps_each_orphan_warning_once(tmp_path: Path, strict: bool) -> None:
+    spec = _score_with_variant_facts(tmp_path / "spec")
+    # An unrelated, placed variant makes every variant fact an orphan even before removal.
+    # It states no gene, so neither gene table has a comparison to make on either side.
+    variants = spec / "variants.csv"
+    variants.write_text(
+        "rsid,chrom,start,ref,alts,genotype,state,conclusion\nrs334,11,5227002,T,A,A/T,risk,Carrier\n"
+    )
+    (spec / "studies.csv").write_text(_STUDIES)
+    before = validate_spec(spec, strict=strict)
+    assert before.valid, before.errors
+    expected = _variant_orphans(before.warnings)
+    variants.unlink()
+    (spec / "studies.csv").unlink()
+    tables = {p.name for p in spec.glob("*.csv")} - {"pgs.csv", "gene_metrics.csv", "gene_validity.csv"}
+    assert sorted(w.split()[0] for w in expected) == sorted(tables)
+    assert before.warnings_summary["derived_row_orphan"] == len(tables)
+
+    checked = validate_spec(spec, strict=strict)
+    first = compile_module(spec, tmp_path / "out", strict=strict)
+    assert checked.valid and first.success, (checked.errors, first.errors)
+    for result in (checked, first):
+        assert _variant_orphans(result.warnings) == expected
+        assert result.warnings_summary["derived_row_orphan"] == len(tables)
+
+    reverse_module(tmp_path / "out", tmp_path / "rev")
+    second = compile_module(tmp_path / "rev", tmp_path / "again", strict=strict)
+    assert second.success, second.errors
+    # Reverse rebuilds resolution from carried loci, so these unused placements have no
+    # parquet row to ride on. Every other variant fact, and its warning, survives.
+    assert _variant_orphans(second.warnings) == [w for w in expected if not w.startswith("resolution.csv ")]
+    assert first.manifest.artifact.digest == second.manifest.artifact.digest
+    assert first.manifest.content_signature == second.manifest.content_signature
+
+
+def test_unknown_placement_is_not_an_empty_module(tmp_path: Path) -> None:
+    spec = _score_with_variant_facts(tmp_path / "spec")
+    (spec / "resolution.csv").unlink()
+    variants = spec / "variants.csv"
+    variants.write_text("rsid,genotype,state,conclusion\nrs334,A/T,risk,Carrier\n")
+    (spec / "studies.csv").write_text(_STUDIES)
+    unplaced = validate_spec(spec)
+    assert unplaced.valid, unplaced.errors
+    orphans = _variant_orphans(unplaced.warnings)
+    assert {w.split()[0] for w in orphans} == {p.name for p in spec.glob("*.csv")} - {
+        "pgs.csv",
+        "variants.csv",
+        "studies.csv",
+        "gene_metrics.csv",
+        "gene_validity.csv",
+        "frequencies.csv",
+        "clinical_assertions.csv",
+    }
+    assert unplaced.warnings_summary["derived_row_orphan"] == len(orphans)
+    variants.write_text("rsid,genotype,state,conclusion\nrs334,A/T,risk,Carrier,extra\n")
+    unread = validate_spec(spec)
+    assert not unread.valid and any(e.startswith("variants.csv") for e in unread.errors)
+    assert "derived_row_orphan" not in unread.warnings_summary
 
 
 def test_invalid_sidecar_row_is_a_compile_error(tmp_path: Path) -> None:
