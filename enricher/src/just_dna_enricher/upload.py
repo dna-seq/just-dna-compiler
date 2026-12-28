@@ -1444,7 +1444,7 @@ class SnapshotPlan(BaseModel):
     sha256: dict[str, str] = Field(
         default_factory=dict,
         description="Each sent file's `sha256:`, from the one local read the publish checks the hub "
-        "against (RM386); empty on a rehearsal, which hashes no files",
+        "against (RM386); empty on a rehearsal, which hashes only a pinned licence, for its own check",
     )
     revision: str | None = Field(
         default=None,
@@ -1934,7 +1934,8 @@ def publish_reference_snapshot(
 
     **Tied to the bytes it read and the revision it read (RM386).** The repo is read at one revision
     and both commits are pinned on it (`_commit`), so a concurrent writer refuses the publish
-    (`RemoteMovedError`) rather than being overwritten. Every planned file is hashed once; the payload
+    (`RemoteMovedError`) rather than being overwritten. Every planned file is hashed once for the send (a
+    pinned `LICENSE.txt` once more before it, against its pin, RM740); the payload
     goes up through the hub's own uploader, and what the hub then holds is checked against those
     hashes before the description is sent (`PlanChangedError` if not); the description is sent as the
     bytes read with the rest, never read again. The returned plan states the revision and the hashes.

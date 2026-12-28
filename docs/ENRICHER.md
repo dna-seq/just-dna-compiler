@@ -4797,7 +4797,8 @@ because the table carrying them was dropped at upload.
     kinds and names what this publish already landed (the flat path of a module, a snapshot's payload).
     A hub error takes the same walk, not the status code. A dry run reads the head and commits nothing,
     so it pins nothing.
-  - **A snapshot is hashed once and held to those hashes.** The publish reads every planned file once
+  - **A snapshot is hashed once for the send and held to those hashes** (a pinned `LICENSE.txt` also once at
+    the plan, against its pin: RM740, RM766)**.** The publish reads every planned file once
     (`SnapshotPlan.sha256`, the `sha256:` of each, plus the git blob id the hub states for a non-LFS
     file). The payload goes up through `upload_folder`, which reads the directory after the plan did
     (kept for RM199's reason: it is the hub's resumable, multi-commit uploader); then the tree at the

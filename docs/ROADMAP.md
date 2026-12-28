@@ -2563,10 +2563,10 @@ leaving the standalone monthly default intact. The ClinPGx comment explains how 
 sorting differs from checking a deletion against its siblings. Drafting and deletion spelling
 are unchanged.
 
-**Residuals** to file: bind the licence digest checked during planning to the bytes the publisher
-sends, so a concurrent edit cannot pass under the old pin. Correct the hash descriptions in
-`SnapshotPlan.sha256`, `publish_reference_snapshot` and the RM386 reference to account for the
-licence check on rehearsal and publication.
+The lead, in the merge: the hash descriptions of `SnapshotPlan.sha256`, `publish_reference_snapshot` and the RM386
+reference now say the licence is read once more.
+
+**Residuals** RM766 (a licence edited between the plan and the send).
 
 ## RM741 — the compiler checks no derived table against the module's species, so human rows written before the species was stated publish under a strict compile
 
@@ -3173,6 +3173,24 @@ adapter says which row.
 columns. No timing assertion.
 
 **Evidence** outside the repository: `/data/just-dna-repro/rm-jdf1-speed/`.
+
+**Residuals** none yet.
+
+## RM766 — a `LICENSE.txt` edited while a snapshot publish runs goes out under a `license_sha256` that no longer matches it
+
+**Severity** low · **Status** open — **a patch, proposed** (a residual of RM740, the lead, 2026-12-28) · **Owner** enricher (`upload._run_snapshot_publish`, `upload._snapshot_plan`) · *related* RM740, RM705, RM386, `@a-publish-may-not-orphan-the-bytes-it-stops-describing`
+
+**What happens.** Since RM740 the plan compares `LICENSE.txt` with the pin in `release.json`. `_run_snapshot_publish` then
+reads every planned file again to hash and send it, and checks what the hub holds against that second read alone. An edit
+between the two reads passes both checks, and the snapshot is published with a licence its own record does not describe.
+
+**Evidence.** RM740's build reproduced it on the test suite's fake hub by changing the file between planning and upload. No
+real publish is known to have done it.
+
+**What a fix would do.** Compare the send's own hash of `LICENSE.txt` with the pin before anything is committed, in the read
+RM386 already makes, and refuse with `PlanChangedError`. No public surface moves.
+
+**Tests.** On the fake hub, a licence changed after the plan and before the read is refused with nothing committed.
 
 **Residuals** none yet.
 

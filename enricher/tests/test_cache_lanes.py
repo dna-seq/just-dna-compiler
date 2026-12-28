@@ -27,6 +27,7 @@ from just_dna_enricher.caches import (
     CACHE_LANES,
     LANE_STATES,
     LANES_BY_NAME,
+    CacheLane,
     LaneStatus,
     RebuildOutcome,
     RebuildRequest,
