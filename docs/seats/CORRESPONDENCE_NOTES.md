@@ -31,7 +31,7 @@ word in this session the same night).
   curation via module-creator 655604613. D35 draft on [desk #1398](https://github.com/fogbank-isles/desk/issues/1398),
   **posts 2026-12-29 03:00 CET on silence**, #65 stays open. Its first sentence
   changes to "planned for 0.16; no date yet" (a comment there says so). Owed: all three told when 0.16 ships.
-  just-prs agrees (655605178) and builds once sized; hold any module with a constant until a just-prs release after 0.12.8.
+  just-prs agrees (655605178) and builds once sized; the reader is out, just-prs 0.12.9 (checked in its wheel); 0.16's note names it.
 - **The 03:00 CET posts** (next: #1398 on 12-29) are timed by the session only: after a restart, check them.
 - **D24 met** 2026-12-26 (all three consumers on 0.14).
 - **Forge:** open and cited: #54 (RM497 parked), #55 (RM653 parts 1, 3 → 0.16), #60/#62 (RM648, 0.16), #63 (RM683 part 2
@@ -43,9 +43,9 @@ word in this session the same night).
   (`pypi.org/simple/`), which lags the JSON page, before a notice goes out.
 - **S288 (forge #66) → RM763**, 0.16: condition facts (prevalence, onset, sex), to be designed with RM648.
   Two questions put to the curators (prevalence or incidence; which datasets). Its public reply is on
-  [desk #1436](https://github.com/fogbank-isles/desk/issues/1436), **posts 2026-12-29 03:00 CET on silence**, #66 stays open. Its second
-  sentence changes to "planned for 0.16; no date yet" (a comment there says so). The pm designs RM763 with RM648 by
-  2026-12-30: pass the curators' two answers on at once.
+  [desk #1436](https://github.com/fogbank-isles/desk/issues/1436), **posts 2026-12-29 03:00 CET on silence**, #66 stays open. Both
+  replies were rewritten 2026-12-28 ~20:40 CET: **post the last quoted text on each desk item** (#1398, #1436), not the
+  body's. RM763 and RM648 are designed (PROPOSAL_0_16 § 8); pass the curators' two answers to the pm at once.
 - **S287 (just-dna-registry, their S50) → RM764**, 0.16: the logo's leading bytes, warn first, refuse at 1.0.
 - **just-dna-lite's correspondence cannot read our encrypted posts** (the secretary, 655802440): plain text through
   desk-winternewt/secretary until its owner decides about keys. This overrides 0ag's `--encrypt` line below.

@@ -2941,6 +2941,10 @@ as already including it. A bound model with a constant stays refused. Planned as
 sized. It asks that no module carrying a constant be published until a just-prs release reads it: every release up to
 0.12.8 refuses the module.
 
+**The reader is out: just-prs 0.12.9** (its lead, 655861136; read in the published wheel, 2026-12-28). It adds the constant to
+the score and its means, never to an SD, refuses two constants, and rebuilds the analytic mean from the terms' own
+frequencies, so it never counts the constant twice. The 0.16 upgrade note names `just-prs>=0.12.9`.
+
 **Tests.** The Slavney model, or a stand-in with its shape, through compile, reverse and recompile with the constant kept;
 two constants, a constant alone and a constant with a phenotype each refused; every existing reference example unchanged.
 
