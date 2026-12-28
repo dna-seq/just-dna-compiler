@@ -8,7 +8,7 @@ and opens the next one with what is left. Opened at the 0.15.0 cut (2026-12-27) 
 
 | Minor | Theme | Items |
 |---|---|---|
-| **0.16** (the even minor after 0.15) | features | Placed in 0.16 as RM_TOC records each: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 (only by wrapping sources others publish, D38), RM731, RM732 part 2; 0.15's review rounds' placements, RM741 to RM746, RM747's insertion half, RM748, RM750, and RM755, RM723's residual (the pm, 2026-12-26 and 2026-12-27; the rounds are in [history/ROADMAP_0_15.md](history/ROADMAP_0_15.md)). RM751's `haplotypes.csv` half and RM752's part 2, a match threshold of 0.6 for duplications (both RM688's residuals, sized by the pm 2026-12-27; RM751's copy-number half is parked with RM65, RM752's trial is in, [probes/SV_EXTENT_THRESHOLDS.md](probes/SV_EXTENT_THRESHOLDS.md), and its fixtures are a patch). RM757, a constant on an additive score model (sized by the pm 2026-12-28; just-prs's reader ships before any module uses it). **The ancestry half (D42): RM761**, an ancestry panel as a module, once just-vcf names the release that reads it, and **RM762**, its PCA half, undecided until desk #1402 (default 2026-12-30); design in [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) |
+| **0.16** (the even minor after 0.15) | features | Placed in 0.16 as RM_TOC records each: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 (only by wrapping sources others publish, D38), RM731, RM732 part 2; 0.15's review rounds' placements, RM741 to RM746, RM747's insertion half, RM748, RM750, and RM755, RM723's residual (the pm, 2026-12-26 and 2026-12-27; the rounds are in [history/ROADMAP_0_15.md](history/ROADMAP_0_15.md)). RM751's `haplotypes.csv` half and RM752's part 2, a match threshold of 0.6 for duplications (both RM688's residuals, sized by the pm 2026-12-27; RM751's copy-number half is parked with RM65, RM752's trial is in, [probes/SV_EXTENT_THRESHOLDS.md](probes/SV_EXTENT_THRESHOLDS.md), and its fixtures are a patch). RM757, a constant on an additive score model (sized by the pm 2026-12-28; just-prs's reader ships before any module uses it). **The ancestry half (D42): RM761**, an ancestry panel as a module, read by just-vcf 0.4.0 (out at the cut if that scope has not taken it), and **RM762**, its PCA half, undecided until desk #1402 (default 2026-12-30); design in [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
 Everything here is **additive under Principles 3/4/8**; an item waiting on a version belongs in
@@ -43,7 +43,16 @@ sources with the reason each. **Nothing from it is filed: the maintainer picks**
 Until then 0.16 holds the residue below.
 
 An even minor: features and the maintainer's decisions (RELEASE_CYCLE.md § Tic/tac). The table's **0.16** row lists
-the items placed in it, each with its entry in [ROADMAP.md](ROADMAP.md); the pm scopes the minor and opens its branch.
+the items placed in it, each with its entry in [ROADMAP.md](ROADMAP.md); the pm scopes the minor and the lead opens its
+branch.
+
+**The build may start (the pm, 2026-12-28).** Every item in the row is decided except these, which are not built yet:
+
+- RM762 and RM683 part 2 wait for the person, with defaults on 2026-12-30.
+- RM670 starts with a measurement, which is the pm's.
+
+The nine patches placed after 0.15.0 and in neither 0.15.1 nor 0.15.2 (RM733 to RM740, RM749) are suggested to the lead as
+0.15.3 on `main`, before 0.16 merges much. Where an entry leaves a choice open, its recommended candidate is taken.
 
 # After 0.10: the methylation minor, undated
 

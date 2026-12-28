@@ -3034,6 +3034,41 @@ bytes.
 
 **Residuals** none yet.
 
+## RM765 — the `jdf1` digest validates and renders one cell at a time, so a 1.7-million-term score costs 30 s of CPU where 12 s give the same digest
+
+**Severity** low · **Status** open — **a patch, decided: batch the per-column work, the digests unchanged** (measured and sized by the pm, 2026-12-28; just-prs's pm reported it slow, 655589345, 2026-12-27) · **Owner** format (`pgs._jdf1_column`) · *related* RM682, RM680, `@anything-keyed-is-normalized`
+
+**What happens.** just-prs publishes our `jdf1` digest beside each score file and measured PGS000018 at 234 s, about 7,400
+terms/s against the 55,000 RM682 sized. **That figure is elapsed time on a busy host at nice 18, not cost.** The same score
+here, 1,745,143 terms, on `main` at 628315e8, 2026-12-28:
+
+| | CPU | elapsed at nice 18 | terms per CPU second | peak memory |
+|---|---|---|---|---|
+| `scoring_digest_columns` today | 29.8 s | 254 s | 58,500 | 1.35 GB |
+| a stand-in that validates a column in one call | 12.2 s | 95 s | 142,600 | 1.34 GB |
+
+Both gave `jdf1:57d2e123…`, and 23 edge spellings of the three batched columns gave the same text or the same error type. So RM682's size was right, and the function can still cost about 40 % of what it does. The
+catalog is thousands of such files, and just-prs fills its cache under a time budget.
+
+**Where the time goes** (cProfile, 50,000 terms): `json.dumps` on each number inside `keys.render`, `keys.cell_key`'s chain of
+type and column tests for each cell, one `TypeAdapter.validate_python` a cell, and the sort, which stays.
+
+**The change.** For `start`, `coefficient` and `rsid`, validate the whole column through one list adapter, then write each value
+directly: `str` for an int, `repr` for a finite float (what `json.dumps` writes), the rsID rule for an rsID. `chrom` and the
+alleles keep their small cache. The rule must not be restated: the direct writers sit in `keys.py` beside `key_int`,
+`key_number` and `key_rsid`, and a test holds each to `render(cell_key(...))` over the column's edge spellings.
+
+**What must not move.** Any digest. Nor which values are refused; the position a refusal names may improve, since a list
+adapter says which row.
+
+**Tests.** The pinned digests; `scoring_digest` and `scoring_digest_columns` equal on every example score; the edge spellings
+(`-0.0`, `"0.50"`, `1e-7`, `1e16`, `1e22`, a padded or upper-cased rsID, a position given as text); a refused cell in each of the three
+columns. No timing assertion.
+
+**Evidence** outside the repository: `/data/just-dna-repro/rm-jdf1-speed/`.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
