@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from just_dna_compiler.compiler import _load_csv_rows, validate_spec
 from just_dna_compiler.draft import (
+    DraftError,
     PartialRow,
     append_partial_rows,
     append_rows,
@@ -158,6 +159,37 @@ def test_a_partial_append_into_a_header_that_predates_a_column(tmp_path: Path) -
     rows = _rows(path)
     assert [row["rsid"] for row in rows] == ["rs1801131", "rs1801133"]
     assert rows[0]["genotype"] == "AA", "the existing row keeps its cells"
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+@pytest.mark.parametrize("extra", [{}, {"gene": "MTHFR"}], ids=["same header", "widened header"])
+def test_a_partial_append_refuses_a_row_longer_than_the_header(
+    tmp_path: Path, extra: dict[str, str], dry_run: bool
+) -> None:
+    """RM734: the rewrite keeps the header's columns alone, so the surplus cell vanished without a word.
+
+    `append_rows` refuses the same file through the loader, and both name the line."""
+    path = tmp_path / "variants.csv"
+    path.write_text(
+        "rsid,state,conclusion,genotype\nrs1801131,risk,c,A/A\nrs1801132,risk,c,A/A,surplus\n",
+        encoding="utf-8",
+    )
+    before = path.read_bytes()
+    with pytest.raises(DraftError, match=r"variants\.csv line 3: more values than header columns") as partial:
+        append_partial_rows(tmp_path, "variants.csv", [_partial("rs1801133", **extra)], dry_run=dry_run)
+    row = VariantRow(rsid="rs1801133", state="risk", conclusion="c", genotype="A/A")
+    with pytest.raises(DraftError) as full:
+        append_rows(tmp_path, "variants.csv", [row], dry_run=dry_run)
+    assert str(partial.value) == str(full.value)
+    assert path.read_bytes() == before
+
+
+def test_a_partial_append_accepts_blank_cells_past_the_header(tmp_path: Path) -> None:
+    """A trailing comma holds nothing to lose, and the loader accepts it too."""
+    path = tmp_path / "variants.csv"
+    path.write_text("rsid,state,conclusion,genotype\nrs1801131,risk,c,A/A,\n", encoding="utf-8")
+    assert append_partial_rows(tmp_path, "variants.csv", [_partial("rs1801133")]).written
+    assert [row["rsid"] for row in _rows(path)] == ["rs1801131", "rs1801133"]
 
 
 def test_a_partial_append_grows_the_header_for_a_column_it_fills(tmp_path: Path) -> None:

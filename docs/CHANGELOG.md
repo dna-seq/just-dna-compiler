@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-28 — RM734: a partial draft refuses a row longer than its header (a patch, for 0.15.3)
+
+`append_partial_rows` now raises `DraftError` when an existing row has more cells than the header, naming the file,
+the line and the surplus, in `append_rows`' own words. It used to rewrite the file without the extra cell and say
+nothing. The file is left as it was, and a dry run refuses it too. A trailing comma still passes.
+
 ## 2026-12-28 — `v0.15.2`: format, compiler, enricher 0.15.2 (a patch, on `main`)
 
 **Cut on 2026-12-28** on `cut/0.15.2` off `main`, merged at `7aefe84e`, **published** to PyPI on 2026-12-28 (the lead, under
