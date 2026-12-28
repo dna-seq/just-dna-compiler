@@ -3004,7 +3004,8 @@ gene), and each arm is decided on its own.
 that starts to draw it still validates and compiles to the same bytes, and no code is new. The narrowing stands as written.
 **One thing it must not foreclose:** [D42](DECISIONS.md) lets a module carry a detector's reference panel, which names no
 variant of its own by design. No such shape is legal today, so the warning is right today; the 0.16 design of the panel
-says whether its rows are exempt, and if they are, the exemption lands with it.
+says whether its rows are exempt, and if they are, the exemption lands with it. **Answered the same day:** no exemption is
+needed. The panel is a table of its own ([RM761](#rm761--a-module-cannot-carry-an-ancestry-detectors-reference-panel-a-frequency-table-alone-is-refused-its-rows-are-outside-content_signature-and-a-panel-without-counts-has-no-column)), so it puts no row in `frequencies.csv`.
 
 **Not this item's.** Whether `PGS000000` exists: the enricher asks the PGS Catalog that already (RM163), and the compiler
 cannot (Principle 2). Nor should an unverified accession fail composition: a table kind is recognized by its presence, and
@@ -3055,6 +3056,48 @@ to other services or addresses, probably draws another reason. Until it is seen,
 
 **What it would take.** One disabled and one restricted Google Cloud key, one request each, the trailer's reason read and
 added to the match. No key of either kind is at hand, and making one needs an account holder.
+
+**Residuals** none yet.
+
+## RM761 — a module cannot carry an ancestry detector's reference panel: a frequency table alone is refused, its rows are outside `content_signature`, and a panel without counts has no column
+
+**Severity** medium · **Status** open — **a minor, decided: 0.16, built once just-vcf names the release that reads it** ([D42](DECISIONS.md), the person, 2026-12-27; designed by the pm, 2026-12-28) · **Owner** format (two row models), compiler (the table kind, its checks, the locus roster) · *related* RM758, RM751, `@roster-is-as-wide-as-the-tables-it-reads`
+
+**What a user gets.** One ancestry panel, versioned, signed and licensed as a module, read by just-vcf and just-dna-lite
+instead of a copy in each.
+
+**The design is [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) §§ 1 to 4 and 7**, and it wins over this entry. In short:
+
+- `ancestry_markers.csv`, a table kind: a row per site, with the groups' counts (or, where a source has none, their
+  frequencies) as lists in one cell.
+- `ancestry_groups.csv`: a row per group, with its position in those lists, its token, the source's own spelling and the
+  broad group it folds onto, if any. The position is a column, because `content_signature` ignores row order.
+- The sites are not subjects of the module: `MODULE_LOCUS_TABLES` would take the new kind in by itself, and the enricher
+  would then ask its sources about every site.
+
+**Why not `frequencies.csv`.** Measured on just-dna-lite's gnomAD panel: refused alone (`no_recognized_table`), and two
+different panels get one `content_signature`, which the registry refuses as `duplicate_content`. `dataset` in
+`FrequencyRow`'s key was this seat's earlier default and is dropped from 0.16; the proposal's § 1 says what it would break.
+
+**What it waits on.** just-vcf's pm naming the release whose loader reads the two tables (asked 2026-12-28). If the answer
+is that it will read files only, the item goes back to the person, because a table without a reader is what D42 rejected.
+
+**Tests.** The proposal's list.
+
+**Residuals** none yet.
+
+## RM762 — a PCA ancestry panel has no carrier: per-axis loadings, the axes' own numbers, and the reference people a genome is compared with
+
+**Severity** low · **Status** open — **a minor, undecided: blocked by [desk #1402](https://github.com/fogbank-isles/desk/issues/1402), default 2026-12-30** ([D42](DECISIONS.md)'s second half; designed by the pm, 2026-12-28) · **Owner** format, compiler · *related* RM761
+
+**What it is.** A PCA panel places a genome on 16 to 40 axes and compares it with reference people's positions there. It
+needs one number per site and axis, a few numbers per axis, and a row per reference person.
+[PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) § 5 has the shape: `ancestry_loadings.csv`, `ancestry_axes.csv`, and the
+people's table only on the person's word.
+
+**What decides it.** Whether a module may carry rows about published reference people is the person's question, #1402. On a
+yes, the three tables are one item for 0.16. On a no, or by default, the pm recommends that the loadings wait too: the
+panels small enough to compile cannot be used without the people, and a published table cannot be withdrawn.
 
 **Residuals** none yet.
 

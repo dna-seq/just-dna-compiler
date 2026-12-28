@@ -8,7 +8,7 @@ and opens the next one with what is left. Opened at the 0.15.0 cut (2026-12-27) 
 
 | Minor | Theme | Items |
 |---|---|---|
-| **0.16** (the even minor after 0.15) | features | Placed in 0.16 as RM_TOC records each: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 (only by wrapping sources others publish, D38), RM731, RM732 part 2; 0.15's review rounds' placements, RM741 to RM746, RM747's insertion half, RM748, RM750, and RM755, RM723's residual (the pm, 2026-12-26 and 2026-12-27; the rounds are in [history/ROADMAP_0_15.md](history/ROADMAP_0_15.md)). RM751's `haplotypes.csv` half and RM752's part 2, a match threshold of 0.6 for duplications (both RM688's residuals, sized by the pm 2026-12-27; RM751's copy-number half is parked with RM65, RM752's trial is in, [probes/SV_EXTENT_THRESHOLDS.md](probes/SV_EXTENT_THRESHOLDS.md), and its fixtures are a patch). RM757, a constant on an additive score model (sized by the pm 2026-12-28; just-prs's reader ships before any module uses it) |
+| **0.16** (the even minor after 0.15) | features | Placed in 0.16 as RM_TOC records each: RM648, RM653 parts 1 and 3, RM660, RM670, RM674, RM683 part 2 (only by wrapping sources others publish, D38), RM731, RM732 part 2; 0.15's review rounds' placements, RM741 to RM746, RM747's insertion half, RM748, RM750, and RM755, RM723's residual (the pm, 2026-12-26 and 2026-12-27; the rounds are in [history/ROADMAP_0_15.md](history/ROADMAP_0_15.md)). RM751's `haplotypes.csv` half and RM752's part 2, a match threshold of 0.6 for duplications (both RM688's residuals, sized by the pm 2026-12-27; RM751's copy-number half is parked with RM65, RM752's trial is in, [probes/SV_EXTENT_THRESHOLDS.md](probes/SV_EXTENT_THRESHOLDS.md), and its fixtures are a patch). RM757, a constant on an additive score model (sized by the pm 2026-12-28; just-prs's reader ships before any module uses it). **The ancestry half (D42): RM761**, an ancestry panel as a module, once just-vcf names the release that reads it, and **RM762**, its PCA half, undecided until desk #1402 (default 2026-12-30); design in [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
 Everything here is **additive under Principles 3/4/8**; an item waiting on a version belongs in
@@ -25,6 +25,13 @@ Indexed in [RM_TOC.md](RM_TOC.md), which is the complete list and the place to l
 ---
 
 # 0.16's scope
+
+**The survey's first candidate is decided, and its shape changed (2026-12-28).** The person chose to carry an ancestry
+detector's reference panel in a module ([D42](DECISIONS.md)), and the trial showed `frequencies.csv` cannot hold one. So
+it is two tables of its own, RM761, and the survey's precondition, `dataset` in `FrequencyRow`'s key, is **not** in 0.16:
+[PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) § 1. The other candidates (AlphaMissense, EVA, haplogroups) were not
+answered on [desk #1383](https://github.com/fogbank-isles/desk/issues/1383) and stay unfiled. The paragraph below is the
+state before that answer.
 
 **The source survey is in, and the theme is open.** The maintainer asked on 2026-12-27 for a survey of genomics and
 ancestry sources worth adding by API; it is [probes/SOURCE_SURVEY_0_16.md](probes/SOURCE_SURVEY_0_16.md), and it

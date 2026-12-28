@@ -178,3 +178,16 @@ Each is **proposed**, none is filed.
 4. A frequency-only panel table kind, weighed against § 2's route — only if a source that publishes no
    counts is actually wanted.
 5. The person's answer on reference people, which decides whether the PCA half can come at all.
+
+## Addendum, 2026-12-28: what the design changed
+
+[PROPOSAL_0_16](../proposals/PROPOSAL_0_16.md) is the design that followed (RM761, and RM762 for the PCA half). Where it
+differs from the sections above, it wins:
+
+- **§ 1, the grain.** The panel is not `frequencies.csv` but a table of its own, a row per site with the groups' counts as
+  a list in one cell. That is just-vcf's grain, so no pivot is needed.
+- **§ 2, frequencies without counts.** They have a column in that table. Counts are still wanted wherever a source has them.
+- **§ 6, `dataset` in `FrequencyRow`'s key.** Dropped from 0.16. A panel no longer needs it.
+- **§ 6, a panel's version.** The new table is inside `content_signature`, so a consumer pins that, not
+  `manifest.frequency.signature`.
+- **§ 8, the size.** Measured again for the new shape, at full size, in the proposal's §§ 2 and 5.
