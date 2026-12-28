@@ -109,7 +109,7 @@ consumer recipe is in [CONSUMING.md](CONSUMING.md).
 | `sv_extents.sv_call_verdict(start, allele, call, extent=None, *, chrom=None)`, `SvCallVerdict`, `StructuralCall` (RM688) | format | Whether one sample call is the row's allele. `matches` is true, false or `None`, and `reason` is a member of `SV_CALL_REASONS`. |
 | `sv_extents.sv_call_matches`, `sv_extents.sv_any_call_matches` (RM688) | format | The answer alone, and Kleene's "or" over several calls. |
 | `sv_extents.SV_CALL_REASONS`, `SV_CALL_REASON_ANSWERS` (RM688) | format | Why the verdict answered as it did, one member per arm, and the answer each reason carries. |
-| `sv_extents.SV_OVERLAP_MATCH`, `SV_OVERLAP_UNKNOWN`, `SV_INSERTION_START_DISTANCE`, `SV_INSERTION_SIZE_SIMILARITY` (RM688) | format | The default thresholds: 0.7 and 0.5 reciprocal overlap (measured for deletions), and truvari's 500 bases and 0.7 size similarity for insertions (not measured here). |
+| `sv_extents.SV_OVERLAP_MATCH`, `SV_OVERLAP_UNKNOWN`, `SV_INSERTION_START_DISTANCE`, `SV_INSERTION_SIZE_SIMILARITY` (RM688) | format | The default thresholds: 0.7 and 0.5 reciprocal overlap, and truvari's 500 bases and 0.7 size similarity for insertions. Measured for deletions in 0.15.0 and for the other three types since (RM752): duplications move to 0.6 in 0.16. |
 | `SV_EXTENTS_CSV`, `SV_EXTENTS_PARQUET` (RM688) | compiler | The table's and the parquet's names. `sv_extents.parquet` is appended last to `ARTIFACT_PARQUETS`, and `sv_extents.csv` is in `_INPUT_FILES`. |
 | `sv_extent_checks.check_sv_extents`, `described_variants`, `sv_extent_frame` (RM688) | compiler | The cross-table check that `validate` and `compile` both run, the variant rows an extent describes, and the parquet frame. |
 | `gwas_sumstats.SummaryStatsResult.unread_reasons`, `SUMMARY_STATS_UNREAD_REASONS` (RM691) | enricher | One reason for each accession in `unread`. A strict refusal caused entirely by client `SummaryStatsUnavailable` errors (including permanent refusals and retirement) raises that subclass of `SummaryStatsError`. |
@@ -278,8 +278,9 @@ consumers' checks of 2026-12-27).
 some single-gene rows, and the enricher's reader (since 0.13) refuses the whole answer: `cpic build`, `cache rebuild
 --only cpic` and a live CPIC draft fail for 73 of CPIC's 109 drugs. **Fixed in 0.15.1**, published 2026-12-27.
 
-The residuals the two merged items left, each in its ROADMAP entry: RM688 describes `variants.csv` only, and its
-duplication, inversion and insertion thresholds are unmeasured.
+The residuals the two merged items left, each in its ROADMAP entry: RM688 describes `variants.csv` only. Its
+duplication, inversion and insertion thresholds were unmeasured at 0.15.0; RM752 has measured them since, and
+duplications will match at 0.6 instead of 0.7 in 0.16.
 
 ## 4. What changed since the preview
 

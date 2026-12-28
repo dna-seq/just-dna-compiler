@@ -1,9 +1,12 @@
 """`sv_extents.csv`'s row model and the rule for when a sample's structural call is a row's allele (RM688).
 
-The row is a real ClinVar GRCh38 deletion, the 926 bp MSH2 deletion `compiler/tests/test_symbolic_alleles.py`
+The boundary tests use a real ClinVar GRCh38 deletion, the 926 bp MSH2 deletion `compiler/tests/test_symbolic_alleles.py`
 already uses (rs1667266283, POS 2:47475521, `<DEL:926>`), so its affected bases are 47475522-47476447. The
 calls are a sample's, built around it: each is placed so its reciprocal overlap or distance sits on one
 side of a threshold, and the expected answer is computed from the thresholds rather than typed.
+
+The measured examples come from docs/probes/SV_EXTENT_THRESHOLDS.md (RM752). The gnomAD v4.1
+event is the call and each published dbVar extent supplies the row, all on GRCh38.
 """
 
 from dataclasses import replace
@@ -48,6 +51,82 @@ def _extent(**cells: object) -> SvExtentRow:
 
 def test_every_reason_carries_exactly_one_answer() -> None:
     assert set(SV_CALL_REASON_ANSWERS) == SV_CALL_REASONS
+
+
+# ── the measured events, under the 0.15 rule ─────────────────────────────────────────────────────
+
+
+def test_each_gnomad_deletion_matches_only_its_own_extent() -> None:
+    # The seven gnomAD v4.1 deletions from § 9, identified in the probe by locus, contig, POS and END.
+    # POS is the padding base, so the deleted length is END - POS.
+    deletions = {
+        "LCE3B/C": ("chr1", 152583066, 152615264),
+        "GSTM1": ("chr1", 109687618, 109711972),
+        "UGT2B17": ("chr4", 68508085, 68625398),
+        "APOBEC3B": ("chr22", 38962359, 38992384),
+        "IRGM": ("chr5", 150823449, 150843701),
+        "NEGR1": ("chr1", 72300641, 72346156),
+        "HBA": ("chr16", 172000, 177475),
+    }
+    for locus, (chrom, pos, end) in deletions.items():
+        call = StructuralCall("DEL", pos, end - pos, chrom=chrom)
+        for other, (contig, start, stop) in deletions.items():
+            verdict = sv_call_verdict(start, f"<DEL:{stop - start}>", call, chrom=contig)
+            if locus == other:
+                assert verdict == (True, "overlap")
+            else:
+                # All other loci are disjoint, including the three on chr1. Each is a definite no.
+                assert verdict == (False, "apart" if chrom == contig else "other_contig")
+
+
+@pytest.mark.parametrize(
+    ("kind", "chrom", "pos", "end", "matching", "partial"),
+    [
+        pytest.param(
+            "DUP",
+            "chr22",
+            20354742,
+            20362067,
+            (20354648, 20361718),  # nstd256
+            (20355100, 20359708),  # nstd256
+            id="gnomAD-SV_v3_DUP_chr22_4f00171d",
+        ),
+        pytest.param(
+            "INV",
+            "chr14",
+            65375819,
+            65376644,
+            (65375816, 65376655),  # nstd256
+            (65375858, 65376416),  # nstd162
+            id="gnomAD-SV_v3_INV_chr14_7d152e48",
+        ),
+    ],
+)
+def test_gnomad_span_against_two_dbvar_extents(
+    kind: str, chrom: str, pos: int, end: int, matching: tuple[int, int], partial: tuple[int, int]
+) -> None:
+    """The second extent is unknown for both types in 0.15, even though the duplication clears
+    the 0.6 threshold planned for 0.16."""
+    call = StructuralCall(kind, pos, end - pos, chrom=chrom)
+    for (start, stop), expected in [(matching, (True, "overlap")), (partial, (None, "overlap_partial"))]:
+        overlap = Fraction(min(end, stop) - max(pos, start), max(end - pos, stop - start))
+        assert SV_OVERLAP_UNKNOWN <= overlap
+        assert (overlap >= SV_OVERLAP_MATCH) is (expected[0] is True)
+        assert sv_call_verdict(start, f"<{kind}:{stop - start}>", call, chrom=chrom) == expected
+
+
+def test_gnomad_insertion_against_two_dbvar_extents() -> None:
+    # gnomAD-SV_v3_INS_chr22_815307c7. Insertions give POS and inserted length directly.
+    pos, length = 37529107, 598
+    call = StructuralCall("INS", pos, length, chrom="chr22")
+    for start, size, expected in [
+        (37529116, 596, (True, "insertion_near")),  # nssv14395746
+        (37529139, 298, (False, "apart")),  # nssv14655611 is near but too short, a definite no
+    ]:
+        assert abs(start - pos) <= SV_INSERTION_START_DISTANCE
+        similarity = Fraction(min(size, length), max(size, length))
+        assert (similarity >= SV_INSERTION_SIZE_SIMILARITY) is expected[0]
+        assert sv_call_verdict(start, f"<INS:{size}>", call, chrom="chr22") == expected
 
 
 # ── the default rule for a deletion, with and without an extent row ──────────────────────────────

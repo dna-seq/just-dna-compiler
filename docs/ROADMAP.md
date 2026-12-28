@@ -2847,6 +2847,12 @@ matching 12.6 % of the events to a different one, against the deletions' 8.6 %. 
 **Not this item's.** `DUP` against `INS` stays unknown. The probe found that 310 of 827 common duplications are published only as
 an insertion of similar size, so the case is common, and no threshold reaches it.
 
+**Built (2026-12-28, part 1, on the `main` branch).** The tests now check the seven gnomAD deletions
+and both dbVar extents for each of the probe's duplication, inversion and insertion calls. The module
+and SCHEMAS.md distinguish regions from calls in the truvari comparison, report the measurements by
+type and mark the single-range readings as unmeasured. No threshold or verdict changed. Part 2, the
+duplication match at 0.6, stays open for 0.16. CONSUMING.md and INTEGRATION_0_15.md follow.
+
 **Residuals** none yet.
 
 ## RM755 — `draft --use non-commercial` both declares the module's use and draws CPIC's no-sale definition tables, so an author cannot declare the use without taking the definitions

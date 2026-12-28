@@ -14,12 +14,15 @@ every consumer invents one and one module gives different answers in two apps. T
   row if the module has one, and one call. It answers true, false or unknown, with the reason. It reads
   no file and knows nothing about where the call came from.
 
-**Which defaults were measured.** The deletion numbers were measured on 2026-12-24 (PROPOSAL_0_14_PT2
-§ 9): gnomAD v4.1's called extents of seven common deletions against the dbVar extents overlapping them.
-Truvari's defaults accepted 126 of 1,802 published extents (7 %), reciprocal overlap at 0.7 accepted
-1,163 (65 %). `DUP` and `INV` use the deletion rule, unmeasured, and so does the single-range reading
-(size similarity alone, or the place alone). The insertion numbers are truvari's
-(`refdist` 500, `pctsize` 0.7), taken over and not measured here.
+**Which defaults were measured.** PROPOSAL_0_14_PT2 § 9 compared seven common gnomAD v4.1 deletions
+with overlapping dbVar regions of every type returned by Ensembl (2026-12-24). Truvari's defaults
+accepted 126 of 1,802 regions (7 %) and reciprocal overlap at 0.7 accepted 1,163 (65 %). On dbVar
+calls of the same type at those loci the shares were 23 % and 73 % respectively (RM752, 2026-12-28).
+
+The same probe (docs/probes/SV_EXTENT_THRESHOLDS.md) supports 0.7 for inversions on thin evidence
+(43 events) and truvari's pair for insertions (`refdist` 500, `pctsize` 0.7). For duplications 0.7
+misses too many published extents. The match threshold stays at 0.7 in 0.15 and moves to 0.6 in 0.16.
+The single-range readings of 0.7 and 0.5 (size similarity alone or place alone) remain unmeasured.
 
 Format tier: pydantic and the standard library only.
 """
@@ -41,8 +44,10 @@ from just_dna_format.keys import key_allele
 from just_dna_format.spelling import ChromCell, fold_chrom
 
 #: A deletion, duplication or inversion matches when the reciprocal overlap of its affected bases is at
-#: least this. *Measured* for deletions only (65 % of 1,802 published extents accepted, against truvari's
-#: 7 %); duplications and inversions take the same number unmeasured.
+#: least this. For deletions, 0.7 accepted 65 % of Ensembl's dbVar regions of every type against
+#: truvari's 7 %, and 73 % of same-type calls against 23 %. It held for inversions (43 events) but
+#: missed too many duplications, whose threshold moves to 0.6 in 0.16. With one stated range the
+#: thresholds on the remaining part alone are unmeasured.
 SV_OVERLAP_MATCH: Fraction = Fraction(7, 10)
 
 #: From this reciprocal overlap up to `SV_OVERLAP_MATCH` the answer is unknown, never "no", unless the call
@@ -51,11 +56,11 @@ SV_OVERLAP_MATCH: Fraction = Fraction(7, 10)
 SV_OVERLAP_UNKNOWN: Fraction = Fraction(1, 2)
 
 #: An insertion has no span on the reference, so its two starts must lie within this many bases.
-#: Truvari's `refdist`, **not measured here**.
+#: RM752 supports truvari's `refdist` together with its `pctsize` on 393 common insertions.
 SV_INSERTION_START_DISTANCE: int = 500
 
-#: An insertion's two lengths must be at least this similar (shorter over longer). Truvari's `pctsize`,
-#: **not measured here**.
+#: An insertion's two lengths must be at least this similar (shorter over longer). RM752 tested
+#: truvari's `pctsize` together with the 500-base start distance.
 SV_INSERTION_SIZE_SIMILARITY: Fraction = Fraction(7, 10)
 
 #: Why `sv_call_verdict` answered as it did. One member per arm, pairwise distinct, so a consumer can tell
