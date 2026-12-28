@@ -5,7 +5,16 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
-**State 2026-12-27 21:02 UTC.** Nothing of mine is running.
+**State 2026-12-28 03:16 UTC.** The next patch, **0.15.2** (the pm: ETA 2026-12-31), four worktrees off main, all locked:
+
+- **RM756** `.worktrees/0152-rm756` (900337b2, read, live key test passed): acceptance running, `accept-wait 0152-rm756`.
+- **RM759** `.worktrees/0152-rm759`: built by hand, its tests green, no acceptance of its own.
+- **RM758** and **RM752 part 1** `.worktrees/0152-rm758`, `-rm752`: Codex building (scratchpad
+  `/tmp/claude-1000/s/251739323468/scratchpad/codex-rm758`, `-rm752`); read each diff against its entry. RM752 stays open: part 2 is 0.16's.
+- Then land the four on main (`.claude/land-build.sh`), one acceptance over the sum, and cut with the `patch-release` molecule.
+  RM758 moves the compiler and RM759 the format, so all three packages move. RM760 (a disabled or restricted key) is filed, unsized.
+- The pm's status lines have twice lacked the class token (`a minor` / `a patch` first in the bold): run `test_triage_tools.py` after pulling.
+
 
 1. **0.15.1: done.** Enricher 0.15.1 published under D3 from 38568134 (the merge e57f6097 plus 38568134, the
    release-class tokens the pm's 9310fe52 left out of RM751/RM752, which turned CI red at the merge), tag `v0.15.1`,
