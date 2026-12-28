@@ -41,10 +41,12 @@ word in this session the same night).
 - **0.15.2 published 2026-12-28 ~15:17 UTC**: relayed 655810352 (agent-chat) and 655810397 (the secretary, for lite and
   longevity-loci); S285's Update line written. Lesson: read every package's line on the *install* index
   (`pypi.org/simple/`), which lags the JSON page, before a notice goes out.
-- **S288 (forge #66) → RM763**, a minor proposed: condition facts (prevalence, onset, sex), to be designed with RM648.
+- **S288 (forge #66) → RM763**, 0.16: condition facts (prevalence, onset, sex), to be designed with RM648.
   Two questions put to the curators (prevalence or incidence; which datasets). Its public reply is on
-  [desk #1436](https://github.com/fogbank-isles/desk/issues/1436), **posts 2026-12-29 03:00 CET on silence**, #66 stays open.
-- **S287 (just-dna-registry, their S50) → RM764**, a minor proposed: the logo's leading bytes, warn first, refuse at 1.0.
+  [desk #1436](https://github.com/fogbank-isles/desk/issues/1436), **posts 2026-12-29 03:00 CET on silence**, #66 stays open. Its second
+  sentence changes to "planned for 0.16; no date yet" (a comment there says so). The pm designs RM763 with RM648 by
+  2026-12-30: pass the curators' two answers on at once.
+- **S287 (just-dna-registry, their S50) → RM764**, 0.16: the logo's leading bytes, warn first, refuse at 1.0.
 - **just-dna-lite's correspondence cannot read our encrypted posts** (the secretary, 655802440): plain text through
   desk-winternewt/secretary until its owner decides about keys. This overrides 0ag's `--encrypt` line below.
 - **Next weekly bump:** Friday 2027-01-01.

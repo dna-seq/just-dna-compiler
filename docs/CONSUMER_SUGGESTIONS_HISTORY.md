@@ -325,8 +325,8 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S284** just-prs: a blank `ancestry` on `score_references.csv` has no stated meaning — RM732 (a patch and a minor proposed)
 - **S285** just-module-creator: an Atlas key the service rejects records a check that ran, one `refused` finding per row — RM756 (0.15.2)
 - **S286** an identity-link model cannot state a starting value (forge #65) — RM757 (0.16)
-- **S287** just-dna-registry: a logo is checked by its extension only, so text named `logo.png` ships — RM764 (a minor proposed)
-- **S288** a module cannot say how common its condition is, at what age, or whom it applies to (forge #66) — RM763 (a minor proposed)
+- **S287** just-dna-registry: a logo is checked by its extension only, so text named `logo.png` ships — RM764 (0.16)
+- **S288** a module cannot say how common its condition is, at what age, or whom it applies to (forge #66) — RM763 (0.16)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -13111,6 +13111,8 @@ since one condition can be dominant through one gene and recessive through anoth
 in a year (incidence)? And which datasets do the figures come from, so their licences can be read? Until it ships, keep the
 figures in your own file.
 
+**Update, 2026-12-28: sized by the pm** (510a6f2b): 0.16, designed in one round with RM648; no date yet.
+
 <!-- triaged: filed RM763 · sha 957f68f78a5b -->
 
 # Field notes from just-dna-registry's correspondence, 2026-12-28
@@ -13151,5 +13153,7 @@ since a refusal now would stop a spec that compiles today (Principle 3), and a n
 holds the leading bytes for `png`, `jpg` and `jpeg`; the compiler uses it for images under `logs/`. The item proposes moving it
 beside `LOGO_EXTENSIONS` in the format, the old name kept. Until then your refusal at upload is the right gate for your route,
 and the same check on a spec's `logo.*` before you compile it closes the other one.
+
+**Update, 2026-12-28: sized by the pm** (510a6f2b): RM764's candidate 1, the warning, in 0.16; no date yet.
 
 <!-- triaged: filed RM764 · sha b38c7d7075f4 -->
