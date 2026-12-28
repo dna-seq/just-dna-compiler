@@ -2988,7 +2988,7 @@ panels small enough to compile cannot be used without the people, and a publishe
 
 ## RM763 — a module can say how much a variant changes the odds of a condition and nothing about the condition itself: how common it is, at what age, in whom
 
-**Severity** low · **Status** open — **a minor, proposed** (S288, the forge's issue #66, filed by antonkulaga's account, 2026-12-28, for the pm to size) · **Owner** format (a new table kind and its row model), compiler (its parquet and the round trip) · *related* RM648, RM732, RM330, `@weight-has-no-unit`, `@optional-column-legal`
+**Severity** low · **Status** open — **a minor, decided: 0.16, designed in one round with RM648** (sized by the pm, 2026-12-28; S288, the forge's issue #66, filed by antonkulaga's account, 2026-12-28) · **Owner** format (a new table kind and its row model), compiler (its parquet and the round trip) · *related* RM648, RM732, RM330, `@weight-has-no-unit`, `@optional-column-legal`
 
 **What is missing.** A report prints "1.3 times the odds" and cannot say 1.3 times what, or by which age. No model in
 format 0.15.2 holds a condition's prevalence, incidence, lifetime risk or age at onset (read 2026-12-28). The curators
@@ -3028,6 +3028,12 @@ and a frequency are two concerns, and most columns here (sex, age band, unit) me
 
 **Not asked, and not proposed:** computing an absolute risk in the format or the compiler.
 
+**Sized (the pm, 2026-12-28): 0.16, with RM648.** Both are cited facts about a trait, and a published column cannot be
+renamed, so what they share is spelled once before either is built. The pm writes both tables into
+[PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) by 2026-12-30, with the curators' two answers (prevalence or incidence; which
+datasets) or, without them, only the `kind` members the 44 conditions' own file already needs. **RM648 is not built before that.** `inheritance` stays out, for the
+reason above. If the design does not settle in time, RM648 goes on alone with the shared columns fixed.
+
 **Tests.** The curators offer their 44 conditions as data. A subset whose sources permit it, through compile, reverse and
 recompile; one row per kind; a withheld band that never reads as zero; a module without the table compiling to the same
 bytes.
@@ -3036,7 +3042,7 @@ bytes.
 
 ## RM764 — a logo is checked by its extension alone, so any bytes named `logo.png` compile under `strict` and ship as the module's picture
 
-**Severity** low · **Status** open — **a minor, proposed** (S287, just-dna-registry's correspondence, relaying just-module-creator's F337, 2026-12-28, for the pm to size) · **Owner** compiler (`compiler/manifest.py`, `ancillary_errors`), format (one new warning code) · *related* RM338, RM367, `@warning-code-names-the-finding`
+**Severity** low · **Status** open — **a minor, decided: candidate 1, a warning in 0.16** (sized by the pm, 2026-12-28; S287, just-dna-registry's correspondence, relaying just-module-creator's F337, 2026-12-28) · **Owner** compiler (`compiler/manifest.py`, `ancillary_errors`), format (one new warning code) · *related* RM338, RM367, `@warning-code-names-the-finding`
 
 **What happens.** `ancillary_errors` parses `provenance.json` and passes the logo to `_extension_error`, which reads the
 suffix. Reproduced 2026-12-28 on `v0.15.2`: `reference_examples/rs334_dosage` with 39 bytes of plain text as `logo.png` is
@@ -3058,6 +3064,8 @@ RM338 saw this when it built the `logs/` check and left the logo as it was.
 **Where the table lives.** The reporter asks for it beside `LOGO_EXTENSIONS` in `just_dna_format.manifest`. Moving it there,
 under a name that does not say logs, with `LOG_IMAGE_MAGIC` kept as an alias, serves a reader without the compiler; a test
 holds its keys equal to `LOGO_EXTENSIONS`.
+
+**Sized (the pm, 2026-12-28): candidate 1, in 0.16.** The refusal at 1.0 joins ROADMAP_1_0 when the warning ships.
 
 **Not claimed:** the leading bytes tell text from an image. They do not say that the rest of the file decodes.
 
