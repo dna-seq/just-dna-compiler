@@ -4207,7 +4207,8 @@ Three things the raw payload does that the pass undoes, all visible in the commi
 Server order is not preserved (it is not promised, and the table must be byte-stable): rows are sorted
 by `(variant_key, alt, population_order)`. **Per-population `af` is not exposed** by the API at all —
 frequency is AC/AN and we compute it, which is why the CSV stores integers and `allele_frequency` is
-derived. `faf95` is a single value with a named owning group, so it lands on that group's row only.
+derived. The API gives `faf95` as a single value with a named owning group, so it lands on that group's row only.
+gnomAD's VCF publishes one per group, so a table copied from there may carry several for one allele (RM759).
 
 This is the **first online-only link in the whole chain**, and it will stay that way: the v4.1 sites
 VCFs are 58 GB (exomes) and 742 GB (genomes), so there is no slice to ship. `--offline` makes the pass
