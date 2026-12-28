@@ -58,7 +58,11 @@ into the tests and the texts.
 - **Known issues:** INTEGRATION_0_15 § 3 stands. An overlap of 0.7 is too strict for duplications (RM752): more answers read
   unknown than should, never a wrong no, until 0.16 moves it to 0.6.
 - **Residuals:** none from RM756, RM758, RM759 and RM760. RM752 stays open for its second part, in 0.16.
-- **Gates at the cut:** <!-- cut-release: fill -->
+- **Gates at the cut:** the full suite on the cut branch at 52acc5e4 (15455 passed, 177 skipped, one red; the two tests
+  reading this then-unfilled line deselected as known red, and green on the commit that fills it). The red was a link
+  RM758's entry carried into ROADMAP_HISTORY (`test_doc_links`), fixed in the same commit as this line and green there. Ruff,
+  ruff format, the key type gate, mypy (234 files) and the strict docs build green, run by hand after the red; the
+  cache-lane gates and CI at the merge are recorded with the publish.
 
 ## 2026-12-28 — RM756: a rejected Atlas key stops refinement (a patch, for 0.15.2)
 

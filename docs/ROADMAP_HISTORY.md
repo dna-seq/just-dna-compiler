@@ -128,7 +128,7 @@ that starts to draw it still validates and compiles to the same bytes, and no co
 **One thing it must not foreclose:** [D42](DECISIONS.md) lets a module carry a detector's reference panel, which names no
 variant of its own by design. No such shape is legal today, so the warning is right today; the 0.16 design of the panel
 says whether its rows are exempt, and if they are, the exemption lands with it. **Answered the same day:** no exemption is
-needed. The panel is a table of its own ([RM761](#rm761--a-module-cannot-carry-an-ancestry-detectors-reference-panel-a-frequency-table-alone-is-refused-its-rows-are-outside-content_signature-and-a-panel-without-counts-has-no-column)), so it puts no row in `frequencies.csv`.
+needed. The panel is a table of its own ([RM761](ROADMAP.md#rm761--a-module-cannot-carry-an-ancestry-detectors-reference-panel-a-frequency-table-alone-is-refused-its-rows-are-outside-content_signature-and-a-panel-without-counts-has-no-column)), so it puts no row in `frequencies.csv`.
 
 **Not this item's.** Whether `PGS000000` exists: the enricher asks the PGS Catalog that already (RM163), and the compiler
 cannot (Principle 2). Nor should an unverified accession fail composition: a table kind is recognized by its presence, and
