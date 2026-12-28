@@ -2809,7 +2809,7 @@ and the pm re-checks it at each minor's scoping (the parking-condition gate audi
 
 ## RM752 — `sv_extents`' duplication, inversion and insertion thresholds are unmeasured, and its tests use one ClinVar deletion rather than the seven § 9 measured
 
-**Severity** low · **Status** open — **measured 2026-12-28; two parts, both decided: the fixtures, tests and texts a patch, ETA 2026-12-31; duplications match at 0.6, 0.16** (sized by the pm 2026-12-27, the trial's result 2026-12-28) (the lead, 2026-12-27, RM688's residuals (2) and (3), filed at the 0.15.0 cut) · **Owner** format (`sv_extents` defaults and their tests) · *related* RM688, `@probe-the-real-file`, `@a-disagreement-with-a-document-may-be-in-the-instrument`
+**Severity** low · **Status** open — **a patch, then a minor; measured 2026-12-28; two parts, both decided: the fixtures, tests and texts a patch, ETA 2026-12-31; duplications match at 0.6, 0.16** (sized by the pm 2026-12-27, the trial's result 2026-12-28) (the lead, 2026-12-27, RM688's residuals (2) and (3), filed at the 0.15.0 cut) · **Owner** format (`sv_extents` defaults and their tests) · *related* RM688, `@probe-the-real-file`, `@a-disagreement-with-a-document-may-be-in-the-instrument`
 
 **What happens.** RM688's default thresholds were measured for deletions only (`SV_OVERLAP_MATCH` 0.7, `SV_OVERLAP_UNKNOWN`
 0.5). Duplications and inversions take the deletion thresholds unmeasured, and insertions take truvari's 500 bases and
@@ -3041,6 +3041,20 @@ it is above the group's own.
 frequency in another group is no defect by itself: gnomAD leaves its founder groups out of the filtering frequency.
 
 **To decide:** whether BA1 should also withhold on an allele that carries several, or read the largest as today.
+
+**Residuals** none yet.
+
+## RM760 — what the Atlas answers to a disabled or a restricted API key is unprobed, so only a missing, malformed or unauthenticated key is read as `no_credential`
+
+**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-28, RM756's residual) · **Owner** enricher (`atlas_client._invalid_api_key`) · *related* RM756, RM689, `@probe-the-real-file`
+
+**What is known.** RM756 reads a key rejection off the status `UNAUTHENTICATED` or off a `google.rpc.ErrorInfo` reason of
+`API_KEY_INVALID`, which a made-up key draws (measured live 2026-12-27). A key that exists and is disabled, or one restricted
+to other services or addresses, probably draws another reason. Until it is seen, such a key is still recorded as one
+`refused` finding per straddling row.
+
+**What it would take.** One disabled and one restricted Google Cloud key, one request each, the trailer's reason read and
+added to the match. No key of either kind is at hand, and making one needs an account holder.
 
 **Residuals** none yet.
 
