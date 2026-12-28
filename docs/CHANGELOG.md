@@ -66,6 +66,13 @@ and `BoundScore`, and `Compilation.resolution_misses`. The release-tag check now
 inside `ModuleManifest` and requires a marker for every field introduced from 0.10.0 onward.
 The markers change only JSON Schema metadata. Compiled manifests stay the same.
 
+## 2026-12-28 — RM738: a resumed download needs the same `ETag` back (a patch, for 0.15.3)
+
+When a download breaks off and resumes on a strong `ETag`, the partial reply must now repeat that `ETag`. One that
+leaves it out starts the download over. Before, a missing `ETag` counted as a match, so a server that ignored the
+condition while the file changed at the same length could leave a file joined from two versions. No server was seen
+doing this. A resume conditioned on `Last-Modified` works as before.
+
 ## 2026-12-28 — `v0.15.2`: format, compiler, enricher 0.15.2 (a patch, on `main`)
 
 **Cut on 2026-12-28** on `cut/0.15.2` off `main`, merged at `7aefe84e`, **published** to PyPI on 2026-12-28 (the lead, under

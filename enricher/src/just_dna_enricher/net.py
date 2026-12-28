@@ -797,8 +797,12 @@ def stream_to_file(
     size: int | None = None
 
     def _suffix_size(headers: httpx.Headers, *, offset: int) -> int | None:
-        # A 206 may omit the validators already sent with the 200, but must not contradict them.
-        if (etag is not None and headers.get("ETag", etag) != etag) or (
+        # RFC 9110 § 15.3.7 has a 206 repeat the ETag its 200 would carry, so one missing after a strong
+        # ETag is no agreement: a host that ignored `If-Range` over a changed file looks just like it
+        # (RM738). The other validators may be omitted (a reply to `If-Range` should not repeat
+        # Last-Modified), but none may be contradicted.
+        repeated = headers.get("ETag") if validator == etag else headers.get("ETag", etag)
+        if (etag is not None and repeated != etag) or (
             last_modified is not None and headers.get("Last-Modified", last_modified) != last_modified
         ):
             return None
