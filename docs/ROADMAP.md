@@ -2925,6 +2925,11 @@ below. No ETA is set here: the lead dates 0.16's items when it accepts the minor
 - **A bound model** (`pgs.csv` `model`) keeps refusing a constant: the Catalog's terms are the score.
 - **A model with only a constant** is refused, as an equation without a locus term is.
 - **An explicit constant of 0** is refused today by `score_term_zero_coefficient`; keep it, since absent already means 0.
+- **The analytic reference** (raised by just-prs, 655615579; agreed by the pm, 655812290, 2026-12-28).
+  `catalog_scores._analytic` withholds the row when a term has no `effect_allele_frequency`, and a constant never has
+  one, so a model with a constant would lose its `analytic_score_references` row in silence. Skip the constant in the
+  frequency check, add it to the mean, leave the SD alone, and say in SCHEMAS.md that the analytic mean includes it. The
+  exact `Fraction` fallback sums the terms a second time and drops any without a frequency, so it needs the constant too.
 
 **just-prs's answer (its lead, 2026-12-28, 655605178).** Candidate 1 suits it. It will add the constant to the score, to
 its matched-terms mean and to the analytic HWE mean, never to an SD or to coverage, and take a published mean or quantile
