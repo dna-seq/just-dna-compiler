@@ -2939,7 +2939,7 @@ two constants, a constant alone and a constant with a phenotype each refused; ev
 
 ## RM761 — a module cannot carry an ancestry detector's reference panel: a frequency table alone is refused, its rows are outside `content_signature`, and a panel without counts has no column
 
-**Severity** medium · **Status** open — **a minor, decided: 0.16, built once just-vcf names the release that reads it** ([D42](DECISIONS.md), the person, 2026-12-27; designed by the pm, 2026-12-28) · **Owner** format (two row models), compiler (the table kind, its checks, the locus roster) · *related* RM758, RM751, `@roster-is-as-wide-as-the-tables-it-reads`
+**Severity** medium · **Status** open — **a minor, decided: 0.16, read by just-vcf 0.4.0; out of 0.16 at the cut if that scope has not taken it** ([D42](DECISIONS.md), the person, 2026-12-27; designed by the pm, 2026-12-28) · **Owner** format (three row models), compiler (the table kind, its checks, the locus roster) · *related* RM758, RM751, `@roster-is-as-wide-as-the-tables-it-reads`
 
 **What a user gets.** One ancestry panel, versioned, signed and licensed as a module, read by just-vcf and just-dna-lite
 instead of a copy in each.
@@ -2949,7 +2949,8 @@ instead of a copy in each.
 - `ancestry_markers.csv`, a table kind: a row per site, with the groups' counts (or, where a source has none, their
   frequencies) as lists in one cell.
 - `ancestry_groups.csv`: a row per group: `population_index` (its position in those lists), `population`, the source's
-  own spelling, and the `ancestry` it folds onto, if any. The position is a column, because `content_signature` ignores row order.
+  own spelling, the `ancestry` it folds onto, if any, and `n_people`, if stated. The position is a column, because `content_signature` ignores row order.
+- `ancestry_parameters.csv`, optional: the numbers fitted for one method on this panel, keyed by `method` and `parameter`.
 - The sites are not subjects of the module: `MODULE_LOCUS_TABLES` would take the new kind in by itself, and the enricher
   would then ask its sources about every site.
 
@@ -2957,8 +2958,9 @@ instead of a copy in each.
 different panels get one `content_signature`, which the registry refuses as `duplicate_content`. `dataset` in
 `FrequencyRow`'s key was this seat's earlier default and is dropped from 0.16; the proposal's § 1 says what it would break.
 
-**What it waits on.** just-vcf's pm naming the release whose loader reads the two tables (asked 2026-12-28). If the answer
-is that it will read files only, the item goes back to the person, because a table without a reader is what D42 rejected.
+**Its reader.** just-vcf 0.4.0 (its pm, 2026-12-28), a scope proposed and not opened, with no date; just-vcf's panel builders
+write the tables. Nothing blocks the build. At 0.16's cut, if 0.4.0's scope has not taken the reader, the item leaves 0.16:
+a table without a reader is what D42 rejected.
 
 **Tests.** The proposal's list.
 

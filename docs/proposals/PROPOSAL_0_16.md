@@ -43,7 +43,11 @@ and a population would reach several rows. It comes back when a named reader wan
   never both, and a table uses one shape throughout. Counts are never computed back from a frequency.
 - **An empty member is unknown**, and is kept, as `vrs_id` keeps its own. So is an `allele_numbers` member of 0.
 - **The list length equals the number of groups**, else the module is refused.
-- **Key:** the site and its `alt`.
+- **Unknown counts** are an empty member in both lists. One list empty where the other is not is refused, and so is a count
+  above its number, or a count other than 0 where the number is 0.
+- **Key:** `chrom` and `start`, so one `alt` per position. A second `alt` at a position is refused: a reader takes a site
+  absent from a genome as reference there, and would count that one absence twice. Refusing now can be relaxed later;
+  allowing now could not be taken back. (Agreed with just-vcf's layout, 2026-12-28.)
 - **Row order means nothing.** The compiler preserves it, but `content_signature` sorts rows, so two files that differ only
   in order are one panel by signature. A reader that needs an order, as a block bootstrap does, sorts by chromosome, start,
   `ref` and `alt` itself.
@@ -73,6 +77,7 @@ that order explicit. This is an authored table at full price (Principle 9), but 
 | `population` | yes, unique | the token (`africa_west`), the same column as in `frequencies.csv` |
 | `source_label` | yes | the source's own spelling (`Africa (West)`), verbatim |
 | `ancestry` | no | one of the five in `VALID_SUPERPOPULATIONS`; empty where none fits |
+| `n_people` | no | people the group's numbers were counted on; empty where the source does not say |
 
 - **`population_index` is a column, not the row order, and that is a correctness point.** `content_signature` sorts rows before
   it hashes. If order carried the meaning, swapping two groups' lines would relabel every frequency and leave the
@@ -80,7 +85,25 @@ that order explicit. This is an authored table at full price (Principle 9), but 
 - **Empty `ancestry` means no fold.** A Middle Eastern group folds onto none of the five. A reader does not guess one.
 - The three label fields are those just-vcf settled on its side (zulip 655602199), one row per group rather than
   repeated on every site.
+- **`n_people` bounds the counts**: an `allele_numbers` member above twice the group's `n_people` is refused. just-vcf's
+  loader makes the same check.
 - This table alone is not a module, and `ancestry_markers.csv` without it is refused.
+
+### `ancestry_parameters.csv`: numbers fitted for one method on this panel (optional)
+
+| Column | Required | Meaning |
+|---|---|---|
+| `method` | yes | the method's name as its library spells it; an open token, never checked against a list |
+| `parameter` | yes | the number's name in that method (`temperature`, `prior_alleles`) |
+| `value` | yes | one finite number |
+| `basis` | yes | what it was measured on, or that it was chosen |
+
+Key: `method` and `parameter`. [D42](../DECISIONS.md) allows a method's name and its parameters as data. just-vcf's answer (its pm, 2026-12-28)
+is that a fitted number belongs to a panel and a method together: a classifier's prior and temperature, a vote's
+temperature and "not close" distance, a mixture's fit cut, a floor on sites read. Left out of the module, each reader would
+keep its own copy, which is the duplication D42 answers. A refit is a new version of the panel. What belongs to the method
+alone (neighbours counted, block length, bootstrap draws) stays in the library. The table is refused without
+`ancestry_markers.csv`.
 
 ## 4. What the rest of the compiler must not do with it
 
@@ -100,14 +123,15 @@ that order explicit. This is an authored table at full price (Principle 9), but 
 - **Consumers.** A table kind is a lead table, so just-dna-lite's discovery and the registry's lists will meet a module
   with nothing to report about a person's variants. The 0.16 upgrade note says so, and the preview asks both to try one.
 
-**Charter.** Two optional tables, minor-legal (Principles 3 and 8). Data only: no method runs from a module (Principle 1).
+**Charter.** Three optional tables, minor-legal (Principles 3 and 8). Data only: no method runs from a module (Principle 1).
 Nothing here fetches (Principle 2). Group frequencies are reference facts, no person's data.
 
 ## 5. The PCA half, waiting on desk #1402
 
 PCA panels place a genome on axes using one number per site and axis (the loadings), then compare it with reference
-people's positions. The loadings fit § 2's shape: `ancestry_loadings.csv`, a row per site with `effect_allele`, `mean`,
-`std` and the list of loadings, beside `ancestry_axes.csv`, a row per axis with its singular value and any correction.
+people's positions. The loadings fit § 2's shape: `ancestry_loadings.csv`, a row per site with `ref`, `alt`, `mean`,
+`std` and the list of loadings (all describing `alt`, as just-vcf's layout does), beside `ancestry_axes.csv`, a row per axis
+with `axis_index`, `singular_value` and `correction`, its names too.
 That gives the array-valued parameters a home. *Measured* with the real 1000 Genomes panel, 53,526 sites and 40 axes:
 19 s of CPU, 0.6 GB at the peak, CSV 50 MB, parquet 22 MB (this one with the lists stored as text).
 
@@ -123,18 +147,26 @@ groups, or 50,000 by 40 axes. Nothing larger was run, so nothing larger is promi
 
 ## 7. Order, and what is not settled
 
-1. **A named reader comes first.** just-vcf's loader (its RM393) reads files today, and says nothing of a module. The item
-   is built once just-vcf's pm names the release that reads these two tables. Asked 2026-12-28.
+1. **The reader is just-vcf 0.4.0** (its pm, 2026-12-28), the minor after 0.3.0. That is its pm's proposal for a scope not
+   yet opened, with no date. So the item is built in 0.16, and just-vcf tries the preview. **The cut is the gate:** if 0.4.0's
+   scope has not taken the module reader by then, these tables leave 0.16, since a table without a reader is what D42 rejected.
 2. **The example is gnomAD** (CC0): a few hundred of the panel's sites, with counts asked from gnomAD by the pass we
    already have. Its sites are picked by a rule of our own, stated in the example's README, not copied from just-dna-lite's
    list, whose derived file has no reviewed licence. just-dna-lite's full panel follows when its builder keeps the counts, a rebuild on its side.
 3. **Who writes a panel module: not this repository.** It builds no databases (D38). just-vcf's panel builders write the
-   tables, or whoever publishes the panel does; asked with point 1.
-4. **Open, with just-vcf:** the method's name and its single-number parameters (a temperature, a prior). D42 allows them.
-   They get no table until just-vcf's layout says which ones a panel, rather than a method, owns.
+   tables in the same run as their local file (its pm, 2026-12-28). Publishing is separate: a panel's source has its terms
+   read first.
+4. **Settled with just-vcf's layout, version 0** (its RM393, 2026-12-28): the parameters table and `n_people` (§ 3), and one
+   `alt` per position (§ 2). **Its `ref_collection` stays on its side**: it says somebody compared every `ref` with the
+   assembly, and nothing here could check that claim. **What follows, stated:** alleles swapped before a module is written
+   show nowhere in it, and § 4 keeps the enricher from asking about these sites. The writer checks `ref` against the
+   assembly, and a reader that holds the sequence checks again, as just-vcf's `load_panel(reference=...)` does.
+5. **A reader may take less than the table holds.** just-vcf reads single-base alleles on chromosomes 1 to 22 and refuses the
+   rest. The table does not repeat that limit.
 
 **Tests.** Compile, reverse and recompile with the lists, their empty members and row order kept; both shapes; a wrong
-list length, both shapes at once, a gap in `population_index` and a missing groups table each refused; two groups swapped
+list length, both shapes at once, a half-known count, a count above its number, a number above twice `n_people`, a second `alt` at a
+position, a parameter stated twice, a gap in `population_index` and a missing groups table each refused; two groups swapped
 moves the signature; the enricher's subject list of a panel module is empty; every existing example compiles to the same
 bytes.
 
