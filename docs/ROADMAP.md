@@ -2473,6 +2473,12 @@ named CC0 nor named restricted is refused rather than read. No public surface mo
 ones, so a new table must be classified before it can be read; and a commercial keyed read of a table outside the four
 refused.
 
+**Built (2026-12-28, on the `main` branch).** The four tables are named in the lane by the builder's own file names, and any other table takes the
+lane's stricter terms, so a commercial keyed read of it is refused. The test states both halves and requires them to be
+exactly the lane's keyed tables, so a new one goes red until it is classified.
+
+**Residuals** none.
+
 ## RM740 — four small lane defects from 0.15's review: `ClientAbsence` takes any string, a licence pin checked for presence only, a rebuild remedy naming the monthly XML, a stale comment
 
 **Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** enricher (`alphagenome_check.ClientAbsence`, `upload._snapshot_plan`, `caches._rebuild_clinvar`, `clinpgx.py`) · *related* RM711, RM705, RM714, RM712, `@vocab-separator-slip`, `@publisher-allowlist-derived`

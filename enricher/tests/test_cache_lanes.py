@@ -46,6 +46,8 @@ from just_dna_enricher.licensing import (
     MANE_TERMS,
     MITOMAP_TERMS,
     TERMS_BY_SOURCE,
+    LicenseRefusal,
+    check_declared_use,
 )
 from just_dna_enricher.producers import DERIVED_PRODUCERS
 from just_dna_format.snapshot import release_label as snapshot_release_label
@@ -314,14 +316,22 @@ def test_only_the_cpic_definitions_table_keeps_the_no_sale_gate_on_a_keyed_read(
     stricter, which whole-lane acquisition always uses), and no other lane declares table terms."""
     cpic = LANES_BY_NAME["cpic"]
     assert cpic.terms is CPIC_DEFINITION_TERMS
-    definitions = Path(DEFINING_PARQUET).stem
-    assert definitions in KEY_COMPARES["cpic"]
-    gates = {table: cpic.terms_for_table(table=table) for table in KEY_COMPARES["cpic"]}
-    assert {table for table, terms in gates.items() if terms is CPIC_TERMS} == set(KEY_COMPARES["cpic"]) - {
-        definitions
-    }
-    assert gates[definitions] is CPIC_DEFINITION_TERMS
+    # Both halves are stated here, never one as the rest of the other (RM739): a table added to the lane
+    # is in neither, so this goes red until somebody reads whose terms it carries.
+    curation = {"alleles", "diplotypes", "genes", "recommendations"}
+    restricted = {Path(DEFINING_PARQUET).stem}
+    assert dict(cpic.table_terms) == dict.fromkeys(curation, CPIC_TERMS)
+    assert not curation & restricted
+    assert set(KEY_COMPARES["cpic"]) == curation | restricted
+    assert {cpic.terms_for_table(table=table) for table in restricted} == {CPIC_DEFINITION_TERMS}
     assert [lane.name for lane in CACHE_LANES if lane.table_terms] == ["cpic"]
+
+
+def test_an_unclassified_cpic_table_is_refused_to_a_commercial_read() -> None:
+    terms = LANES_BY_NAME["cpic"].terms_for_table(table="a_table_nobody_classified")
+    assert terms is CPIC_DEFINITION_TERMS
+    with pytest.raises(LicenseRefusal):
+        check_declared_use(terms, "commercial")
 
 
 def test_the_licence_gated_lanes_are_the_ones_carrying_terms() -> None:

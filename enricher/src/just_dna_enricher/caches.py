@@ -104,7 +104,6 @@ from just_dna_enricher.download import (
     verify_lane,
 )
 from just_dna_enricher.ipd_imgt_hla_snapshot import payload_problem
-from just_dna_enricher.key_compare import KEY_COMPARES
 from just_dna_enricher.lane_io import (
     LaneInspectionError,
     entries,
@@ -1503,10 +1502,16 @@ CACHE_LANES: list[CacheLane] = [
         publish_repo=DEFAULT_CPIC_REPO_ID,
         terms=CPIC_DEFINITION_TERMS,
         licence_sources=(CPIC_TERMS.source, CPIC_DEFINITION_TERMS.source),
+        # Named, never derived by exclusion (RM739): a table added to the lane is gated on `terms`, the
+        # stricter, until somebody classifies it as CPIC's own curation here.
         table_terms=tuple(
-            (table, CPIC_TERMS)
-            for table in sorted(KEY_COMPARES["cpic"])
-            if table != Path(cpic_build.DEFINING_PARQUET).stem
+            (Path(name).stem, CPIC_TERMS)
+            for name in (
+                cpic_build.ALLELES_PARQUET,
+                cpic_build.DIPLOTYPES_PARQUET,
+                cpic_build.GENES_PARQUET,
+                cpic_build.RECOMMENDATIONS_PARQUET,
+            )
         ),
     ),
     CacheLane(
