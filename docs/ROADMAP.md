@@ -2439,6 +2439,14 @@ worktree) compares each manifest model's fields with tags v0.10.0 through v0.14.
 measured from the tags, as the authored walk does: an equality over the walked set, so a new manifest field without a
 marker goes red.
 
+**Built (2026-12-28, on the `main` branch).** Added the eleven `0.12.0` markers. The test walks
+from `ModuleManifest` through its field annotations and checks each declaration against the same
+tag history as the authored fields. It requires markers from 0.10.0 onward, when the panel block
+and all its fields declared their release together. It leaves earlier unmarked fields and the
+read-time `SpeciesResult` alone. The serialized manifest is unchanged.
+
+**Residuals** none.
+
 ## RM738 — `stream_to_file` takes a resumed 206 that omits the validators as a match, so a changed file can be joined from two versions
 
 **Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** enricher (`net.stream_to_file`, `net._suffix_size`) · *related* RM690, `@a-failed-fetch-is-not-a-no-op`, `@client-exception-contract`

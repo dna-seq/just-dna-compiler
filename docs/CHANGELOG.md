@@ -59,6 +59,13 @@ The command now names each variant whose window holds a ragged line, under `unre
 and prints the found count out of every variant test asked (`1 of 2 variant test(s) found`). Before, such a variant
 was only in the Python result. A script matching `N variant test(s) found` must allow for the `of M`.
 
+## 2026-12-28 — RM737: scoring and resolution misses report their first release (a patch, for 0.15.3)
+
+`base.field_first_seen` now reports `0.12.0` for `ModuleManifest.scoring`, every field of `Scoring`
+and `BoundScore`, and `Compilation.resolution_misses`. The release-tag check now follows the models
+inside `ModuleManifest` and requires a marker for every field introduced from 0.10.0 onward.
+The markers change only JSON Schema metadata. Compiled manifests stay the same.
+
 ## 2026-12-28 — `v0.15.2`: format, compiler, enricher 0.15.2 (a patch, on `main`)
 
 **Cut on 2026-12-28** on `cut/0.15.2` off `main`, merged at `7aefe84e`, **published** to PyPI on 2026-12-28 (the lead, under

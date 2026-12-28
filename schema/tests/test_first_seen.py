@@ -295,8 +295,23 @@ def test_the_release_list_is_the_tags_and_the_uncut_one(release_tags: list[str])
     assert _RELEASES == {tag[1:] for tag in tags} | _WORKSPACE_VERSIONS | {_UNCUT}
 
 
-def test_every_field_declares_the_first_release_whose_model_carries_it(
+@pytest.fixture(scope="module")
+def first_releases(
     release_tags: list[str], git_output: Callable[..., str | None]
+) -> dict[tuple[str, str], str]:
+    """Read each tag once for both walks. Class names survive moves between format modules."""
+    if not release_tags:
+        pytest.skip("no full history with release tags here (shallow clone or no git); nothing to measure")
+    first: dict[tuple[str, str], str] = {}
+    for tag in release_tags:
+        for name, fields in _fields_by_class_at(tag, git_output).items():
+            for field in fields:
+                first.setdefault((name, field), tag[1:])
+    return first
+
+
+def test_every_field_declares_the_first_release_whose_model_carries_it(
+    first_releases: dict[tuple[str, str], str],
 ) -> None:
     """**The measurement the module docstring says the backfill was, as a test (RM365).** Each
     `since()` must equal the first release tag whose model has that field, and a field no tag has
@@ -310,15 +325,8 @@ def test_every_field_declares_the_first_release_whose_model_carries_it(
     major-only. A model removed or renamed outright is outside this walk — the tags hold no registry to
     say which of their classes were authored ones.
     """
-    tags = release_tags
-    if not tags:
-        pytest.skip("no full history with release tags here (shallow clone or no git); nothing to measure")
-    first: dict[tuple[str, str], str] = {}
-    for tag in tags:
-        at_tag = _fields_by_class_at(tag, git_output)
-        for model in _ALL_MODELS.values():
-            for field in at_tag.get(model.__name__, set()):
-                first.setdefault((model.__name__, field), tag[1:])
+    authored = {model.__name__ for model in _ALL_MODELS.values()}
+    first = {key: release for key, release in first_releases.items() if key[0] in authored}
 
     wrong = sorted(
         f"{model.__name__}.{field}: declares {declared!r}, measured {first.get((model.__name__, field), _UNCUT)!r}"
@@ -335,6 +343,27 @@ def test_every_field_declares_the_first_release_whose_model_carries_it(
         if (model, field) not in current
     )
     assert removed == [], f"fields a release published that the model no longer has: {removed}"
+
+
+def test_manifest_fields_declare_their_first_release(
+    first_releases: dict[tuple[str, str], str],
+) -> None:
+    """RM737: 0.8 marked some manifest fields but left others from the same release unmarked.
+    From the 0.10.0 panel block onward the convention covers the block and its nested fields.
+    Check earlier declarations too, but allow those older fields to omit the marker.
+    """
+    declared: dict[tuple[str, str], str] = {}
+    expected: dict[tuple[str, str], str] = {}
+    for model in _reachable((ModuleManifest,)):
+        markers = field_first_seen(model)
+        for field in model.model_fields:
+            key = (model.__name__, field)
+            release = first_releases.get(key, _UNCUT)
+            if field in markers:
+                declared[key] = markers[field]
+            if field in markers or tuple(map(int, release.split("."))) >= (0, 10, 0):
+                expected[key] = release
+    assert declared == expected
 
 
 @pytest.mark.parametrize("label", sorted(_ALL_MODELS))
