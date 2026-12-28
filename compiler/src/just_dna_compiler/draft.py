@@ -76,7 +76,7 @@ from just_dna_compiler.compiler import (
     _load_csv_rows,
     _scalar_cell,
 )
-from just_dna_compiler.compiler.load import _unreadable_csv, spec_csv_reader
+from just_dna_compiler.compiler.load import _unreadable_csv, spec_csv_reader, surplus_cells
 from just_dna_compiler.compiler.table_checks import _distinct_study_rows
 from just_dna_compiler.compiler.tables import _RowKey, same_row
 
@@ -754,7 +754,17 @@ def append_partial_rows(
         with spec_csv_reader(path, error=DraftError) as reader:
             existing_header = list(reader.fieldnames or [])
             if existing_header:
-                previous = [{name: row.get(name, "") for name in existing_header} for row in reader]
+                for line_num, row in enumerate(reader, start=2):
+                    # The rewrite below keeps the header's columns alone, so a cell past them would be
+                    # lost without a word (RM734). Refused as `append_rows` refuses it, on a dry run too.
+                    surplus = surplus_cells(row)
+                    if surplus:
+                        raise DraftError(
+                            f"existing {csv_name} does not validate, so a draft cannot be keyed against "
+                            f"it: {csv_name} line {line_num}: more values than header columns "
+                            f"(surplus: {surplus}) — check for a shifted or extra column"
+                        )
+                    previous.append({name: row.get(name, "") for name in existing_header})
 
     # The header grows to fit what this batch fills, the same way `append_rows` does — and, as there,
     # what the batch fills is decided over the rows that will actually be WRITTEN, after the loop

@@ -2351,6 +2351,11 @@ draft then never rewrites a file it would shorten.
 **Tests.** The widening case from `draft_widen.py`: a ragged existing row makes `append_partial_rows` raise a
 `DraftError` naming the file and the row, and the file's bytes are unchanged.
 
+**Built (2026-12-28, on the `main` branch).** `append_partial_rows` refuses the file as it reads it, before any row is keyed, with the
+sentence `append_rows` gives. It refuses whether or not the header widens: the rewrite dropped the cell in both cases.
+
+**Residuals** none.
+
 ## RM735 — `gwas-summary-stats` never prints the unreadable variants, so its counts miss their denominator
 
 **Severity** low · **Status** open — **a patch, decided: the patch after 0.15.0** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** enricher (`cli/pass_commands.py`, the `gwas-summary-stats` summary) · *related* RM713, RM691, `@unreachable-not-absent`, `@warning-text-is-api`
