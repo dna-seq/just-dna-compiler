@@ -18,7 +18,8 @@ watcher reads, is the shared checkout's, never a linked worktree's committed cop
 writes the inbox and the history, and a seat that wrote its reply in a linked worktree archives there, so it resolves
 them against the working directory's own worktree (`here=True`); run from a linked worktree, it had moved the shared
 checkout's section, unanswered, beside other seats' edits (#262). The allocator also uses its own worktree for
-the default index, so a reservation lands beside the entry (#1142). A `.blueprints.toml` that cannot be read is refused,
+the index and the scan folder, the default's or a relative one the table names, so a reservation lands beside the
+entry (#1142, #1940); the table itself is still read from the main worktree. A `.blueprints.toml` that cannot be read is refused,
 never taken for an empty table.
 """
 from __future__ import annotations
@@ -100,13 +101,12 @@ def text(var: str, default: str) -> str:
 
 
 def path(var: str, default: str | None, here: bool = False) -> pathlib.Path | None:
-    """A path setting, resolved: the environment's as given, the table's against the clone's root, else DEFAULT
-    (under the current worktree with HERE, otherwise the main worktree). None for a caller-derived default."""
+    """A path setting, resolved: the environment's as given, else the table's relative value or DEFAULT under the
+    current worktree with HERE, otherwise under the main worktree; an absolute table value as given. None for a
+    caller-derived default."""
     if os.environ.get(var):
         return pathlib.Path(os.environ[var]).resolve()
-    settings = table()
-    root = worktree_root() if here and not settings.get(KEYS[var]) else clone_root()
-    return table_path(root, settings, var, default)
+    return table_path(worktree_root() if here else clone_root(), table(), var, default)
 
 
 def table_path(root, settings, var, default):

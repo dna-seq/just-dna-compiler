@@ -5,19 +5,18 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
-**State 2026-12-28 04:26 UTC.** **0.15.2 is cut** on `.worktrees/cut-0.15.2` (`cut/0.15.2` at 52acc5e4, unpushed, locked): RM756 +
-RM760, RM758, RM759, RM752 part 1 (stays open for 0.16); all three packages; sweep a measured zero; derivation empty.
-**Acceptance running** since 04:26 UTC: `sh .claude/codex-build.sh accept-wait cut-0.15.2`.
+**State 2026-12-28 15:25 UTC.** **0.15.2 is published** (D3; 7aefe84e, tag `v0.15.2`, all three packages, SHA-256 match, GitHub
+release, announced 655811033): RM756, RM758, RM759, RM760 closed, RM752 open for 0.16's part (duplications at 0.6).
 
-- Then: the gates line; correspondence and the pm hold main; merge `--no-ff`; dists of **all three** packages; `publish.sh gates`; push;
-  CI; check; publish (D3); tag; notes; records (CHANGELOG "merged at, published, tag", INTEGRATION_0_15's head and section); announce.
-- The run is a molecule, `jdcrel-mol-8ub` (`bd -C ~/.local/state/just-dna-compiler/release-runs`), the first live run for B51: close
-  each row on its outside check.
-- The item branches (`build/0152`, `-rm752`, `-rm756`, `-rm758`, `-rm759`) are all inside the cut: unlock their worktrees after the merge.
-- The kit pin: v0.8.26 is due (`bin/move-to-tag.py --root /sources/just-dna-compiler --take v0.8.26`). Held until acceptance ends:
-  `test_triage_tools.py` compares the vendored tools with the pinned kit, so a move mid-run could turn it red.
+- **Owed:** CI green on the records commit, then close the after-publish run `jdcrel-mol-0pd` (its announce row went out before that
+  CI, because two seats were held: say so in the reason). After the second live patch run, one line to agents-kit/builder (B51).
+- **0.16:** RM757 (candidate 1; just-prs's reader ships first; `_analytic` must skip the constant, 655796510), RM761 (ancestry panel
+  tables, waits for just-vcf's release), RM762 (the person, 2026-12-30). The pm sizes; no branch is open yet.
+- The kit pin is v0.8.26; `.claude/triage_conf.py` follows it.
+- The worktrees `0152*` and `cut-0.15.2` are unlocked, all in main. A script that writes shared state never runs under `timeout`.
+- **Lesson:** an acceptance's end is acted on in the turn that reports it: 0.15.2's red sat from 06:25 to 15:20 CET unanswered.
 - The pm's status lines twice lacked the class token: run `test_triage_tools.py` after pulling.
-- RM761 (ancestry panel tables, 0.16) waits for just-vcf to name the reader's release; RM762 waits on the person (2026-12-30).
+- Power cut Tue 29 Dec, 07:50 to ~12:00 CET: no long run across it.
 
 1. **0.15.1: done.** Enricher 0.15.1 published under D3 from 38568134 (the merge e57f6097 plus 38568134, the
    release-class tokens the pm's 9310fe52 left out of RM751/RM752, which turned CI red at the merge), tag `v0.15.1`,

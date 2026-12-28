@@ -1,7 +1,8 @@
 # Integrating 0.15 — what changed against the 0.14 surfaces
 
 **Published** to PyPI on 2026-12-27: all three packages published as 0.15.0, tag `v0.15.0` on 6474bf62. The first
-patch was published as 0.15.1 (the enricher alone) on 2026-12-27, tag `v0.15.1` on 38568134.
+patch was published as 0.15.1 (the enricher alone) on 2026-12-27, tag `v0.15.1` on 38568134, and the second as
+0.15.2 (all three packages) on 2026-12-28, tag `v0.15.2` on 7aefe84e.
 **Complete for the release** (the 0.15.0 cut, 2026-12-27). It was opened with the `0.15` branch on 2026-12-25, the
 day 0.14.0 was published, when the first two 0.15 items merged (RM687, RM688), and grew as each item merged (DECISIONS
 D25, RELEASE_CYCLE.md § Minors, step 6). The consumers' preview was this note at 11806eca, sent on 2026-12-25; § 4 names
@@ -219,7 +220,7 @@ every table.
 
 ### 0.15.2, the second patch (2026-12-28)
 
-Cut on 2026-12-28 on `main`. All three packages move to 0.15.2. No closed member is new and no public name is added, so
+Cut on 2026-12-28 on `main`; published on 2026-12-28, tag `v0.15.2` on 7aefe84e. All three packages move to 0.15.2. No closed member is new and no public name is added, so
 no reader breaks. What a consumer may see:
 
 - **RM758, compiler:** a module read whole whose tables name no variant (a `pgs.csv` alone, say) now draws the existing

@@ -43,7 +43,8 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-28 — `v0.15.2`: format, compiler, enricher 0.15.2 (a patch, on `main`)
 
-**Cut on 2026-12-28** on `cut/0.15.2` off `main`. All three packages, for five items since 0.15.1. RM758 warns about variant facts
+**Cut on 2026-12-28** on `cut/0.15.2` off `main`, merged at `7aefe84e`, **published** to PyPI on 2026-12-28 (the lead, under
+D3), tag `v0.15.2`; the six files' SHA-256 match PyPI's. All three packages, for five items since 0.15.1. RM758 warns about variant facts
 in a module that names no variant; RM756 and RM760 stop at an Atlas key that is rejected or restricted and record it as a
 missing credential; RM759 corrects `faf95`'s description; RM752's first part puts the measured structural-variant extents
 into the tests and the texts.
@@ -61,8 +62,8 @@ into the tests and the texts.
 - **Gates at the cut:** the full suite on the cut branch at 52acc5e4 (15455 passed, 177 skipped, one red; the two tests
   reading this then-unfilled line deselected as known red, and green on the commit that fills it). The red was a link
   RM758's entry carried into ROADMAP_HISTORY (`test_doc_links`), fixed in the same commit as this line and green there. Ruff,
-  ruff format, the key type gate, mypy (234 files) and the strict docs build green, run by hand after the red; the
-  cache-lane gates and CI at the merge are recorded with the publish.
+  ruff format, the key type gate, mypy (234 files) and the strict docs build green, run by hand after the red; the 32
+  cache-lane gates and CI (`ci.yml`) green at `7aefe84e`.
 
 ## 2026-12-28 — RM756: a rejected Atlas key stops refinement (a patch, for 0.15.2)
 
