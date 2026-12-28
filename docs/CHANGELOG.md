@@ -88,6 +88,15 @@ variable, `JUST_DNA_PIPELINES_CACHE_DIR` and the answer store's. The answer stor
 respect `PYTHON_DOTENV_DISABLED`, as the resolvers do. Separately, building the enricher from source now pins
 `mypy-protobuf` to 5.1.0, as it already pinned `grpcio-tools`.
 
+## 2026-12-28 — RM740: snapshot plans verify pinned licence bytes (a patch, for 0.15.3)
+
+The enricher refuses a snapshot whose `LICENSE.txt` has changed since the build and reports the
+recorded and actual digests. An Atlas client factory now gets a `ValueError` when it constructs
+a `ClientAbsence` with an unknown skip. A spelling such as `no-credential` is stored as
+`no_credential`. The ClinVar rebuild's recovery command now asks for a VCV XML URL recent enough
+to pass the publication check. The standalone download still defaults to the monthly file.
+The ClinPGx comment now explains why deletion checks need the sibling calls.
+
 ## 2026-12-28 — `v0.15.2`: format, compiler, enricher 0.15.2 (a patch, on `main`)
 
 **Cut on 2026-12-28** on `cut/0.15.2` off `main`, merged at `7aefe84e`, **published** to PyPI on 2026-12-28 (the lead, under

@@ -55,7 +55,7 @@ from just_dna_format.snapshot import is_whole_build, parse_release, release_bloc
 from pydantic import BaseModel, Field
 from pydantic.config import JsonDict
 
-from just_dna_enricher.lane_io import file_mode, parquet_files, readable_file
+from just_dna_enricher.lane_io import file_mode, inspecting, parquet_files, readable_file
 from just_dna_enricher.locations import (
     CITATIONS_DIRNAME,
     RELEASE_FILENAME,
@@ -1563,11 +1563,21 @@ def _snapshot_plan(
         for name in SNAPSHOT_ROOT_FILENAMES
         if name != RELEASE_FILENAME and readable_file(snapshot_dir / name, SnapshotNotPublishable)
     )
-    if license_sha256 is not None and SNAPSHOT_LICENSE_FILENAME not in files:
-        raise SnapshotNotPublishable(
-            f"{snapshot_dir / RELEASE_FILENAME}: license_sha256 pins {SNAPSHOT_LICENSE_FILENAME}, "
-            f"but the file is missing. Restore it or rebuild the snapshot before publishing."
-        )
+    if license_sha256 is not None:
+        if SNAPSHOT_LICENSE_FILENAME not in files:
+            raise SnapshotNotPublishable(
+                f"{snapshot_dir / RELEASE_FILENAME}: license_sha256 pins {SNAPSHOT_LICENSE_FILENAME}, "
+                f"but the file is missing. Restore it or rebuild the snapshot before publishing."
+            )
+        licence = snapshot_dir / SNAPSHOT_LICENSE_FILENAME
+        with inspecting(licence, SnapshotNotPublishable):
+            actual = sha256_file(licence)
+        if actual != license_sha256:
+            raise SnapshotNotPublishable(
+                f"{licence} has digest {actual}, which does not match license_sha256 "
+                f"{license_sha256} in {RELEASE_FILENAME}. Please restore the original file "
+                f"or rebuild the snapshot before publishing."
+            )
     if description is not None:
         files.append(RELEASE_FILENAME)
     return SnapshotPlan(repo_id=repo_id or DEFAULT_CLINVAR_REPO_ID, files=files), description

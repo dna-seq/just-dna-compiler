@@ -42,6 +42,7 @@ import inspect
 import logging
 import pathlib
 import re
+import shlex
 import shutil
 import stat
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -730,7 +731,9 @@ def _rebuild_clinvar(request: RebuildRequest) -> RebuildOutcome:
             f"{step}{notice}: {exc}. The snapshot in {request.out_dir} carries no citations table, so "
             f"publishing it would describe one release over a repo whose citations are another — build "
             f"the lane again, or add the sidecar with "
-            f"`clinvar citations --download --download-vcv-xml --out {request.out_dir}`.",
+            f"`clinvar citations --download --download-vcv-xml --vcv-xml-url URL "
+            f"--out {shlex.quote(str(request.out_dir))}`. Replace URL with the address of a ClinVar VCV "
+            f"XML whose release date is at least as recent as the published one.",
             None,
         )
     return RebuildOutcome(
