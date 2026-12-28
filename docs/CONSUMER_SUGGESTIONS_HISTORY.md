@@ -323,7 +323,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S282** just-dna-registry: a strict compile refuses a `<DEL:n>` deletion authored with its rsID — RM730 (a patch proposed)
 - **S283** just-dna-registry: the species pass's withheld rsIDs reach the result without their reason — RM731 (0.16)
 - **S284** just-prs: a blank `ancestry` on `score_references.csv` has no stated meaning — RM732 (a patch and a minor proposed)
-- **S285** just-module-creator: an Atlas key the service rejects records a check that ran, one `refused` finding per row — RM756 (a patch proposed)
+- **S285** just-module-creator: an Atlas key the service rejects records a check that ran, one `refused` finding per row — RM756 (0.15.2)
 - **S286** an identity-link model cannot state a starting value (forge #65) — RM757 (0.16)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
@@ -13013,6 +13013,9 @@ catching `AtlasRefused` reads as before. One correction to the framing: arm 3's 
 nothing". The snapshot leg did compare the variant locally, which is what `subjects` counts. The keyless arms show 0
 only because every not-asked arm of the refinement writes a `skipped` record for the whole check, and RM756 does not
 change that.
+
+**Update, 2026-12-28: shipped in 0.15.2** (RM756, with RM760 for a key restricted to other services). A rejection on
+the first request records `skipped: no_credential`; one later in the run keeps the results already obtained.
 
 <!-- triaged: RM756, a patch proposed · sha a4f9dfc3f99c -->
 
