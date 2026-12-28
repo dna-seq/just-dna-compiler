@@ -1,11 +1,11 @@
-# 0.16: a module that carries an ancestry detector's reference panel
+# 0.16: ancestry panels, and facts about a trait
 
 **Status: open, 2026-12-28, by the pm.** The design behind [D42](../DECISIONS.md) ("a module may carry a detector's
-reference panel; the detecting code never joins it"). It covers the ancestry half of 0.16 only; the minor's other items
-have their own entries. § 5 waits on the person ([desk #1402](https://github.com/fogbank-isles/desk/issues/1402), its
+reference panel; the detecting code never joins it"). §§ 1 to 7 cover the ancestry half of 0.16, § 8 the two tables of facts about a trait
+(RM648, RM763); the minor's other items have their own entries. § 5 waits on the person ([desk #1402](https://github.com/fogbank-isles/desk/issues/1402), its
 default 2026-12-30). Facts marked *measured* were run on 2026-12-27 or 2026-12-28.
 
-**What a user gets.** An ancestry panel is a list of places in the genome with how common each allele is in each
+**What a user gets from §§ 1 to 7.** An ancestry panel is a list of places in the genome with how common each allele is in each
 population. just-vcf and just-dna-lite each keep such panels as local files. As a module, a panel gains a version, a
 licence record, a signature and a registry entry, and both read the same one.
 
@@ -172,3 +172,101 @@ bytes.
 
 **Refused:** letting `frequencies.csv` alone make a module (§ 1); a row per site and group (§ 2); a column per group, since
 a model's columns are closed; counts invented from frequencies; a frequency written into `faf95`.
+
+## 8. Facts about a trait: `heritability.csv` (RM648) and `condition_facts.csv` (RM763)
+
+**What a user gets.** A report can print, beside "1.3 times the odds", how common the condition is and from what age, and
+how much of a trait is inherited at all. Both are cited facts about a trait, not about a variant, so they are designed
+together and what they share is spelled once.
+
+**Read against the curators' own data** (just-dna-curation at 8e0771f, 2026-12-28): 188 heritability rows in 21 modules, and one
+wide file of 44 conditions. It settled five points the two requests leave open, marked *(data)* below.
+
+### The columns both tables have
+
+| Column | Required | Meaning |
+|---|---|---|
+| `category` | yes | the report section, spelled as in the `category` column the variant and diplotype tables already have |
+| `trait` | no | what was measured, in the source's words; empty means the section itself |
+| `population` | no | whom it was measured in, free text, as in `studies.csv` |
+| `status` | yes | closed: `estimated`; `not_estimated` (nobody has published one); `not_applicable`; `withheld` (the source hides a small count); `unknown` (looked for, and which absence it is cannot be said) |
+| `bound` | no | closed: `at_most`, `at_least`; only beside a single figure |
+| `pmid`, `doi` | see below | the house pair (`CitationPair`) |
+| `caption` | no | a few words for the reader, beside the bar |
+| `note` | no | the curator's own |
+
+- **The section key is `category`, no new name** *(data)*: 131 of the 142 sections in the curators' heritability files are
+  spelled exactly as a `category` in their module's tables. The other 11 are unfinished modules or a renamed section, so a `category` that no
+  table uses is a warning, with one new code for both tables, and not a refusal.
+- **`trait` is in the key** *(data)*: one section of `lipidmetabolism` holds three twin figures, for LDL, HDL and
+  triglycerides, two of them from one paper. Without `trait` two are duplicates.
+- **A row with a figure has `status` `estimated`, and no other status may have one.** A missing row says nothing. A missing
+  figure is never a zero.
+
+### `heritability.csv`
+
+Adds `kind` and the figure. Key: `category`, `trait`, `population`, `kind`, `pmid`, `doi`.
+
+| Column | Required | Meaning |
+|---|---|---|
+| `kind` | with a figure | closed: `twin_or_family`, `common_variants`, `share_of_heritable`, `one_region` |
+| `low`, `high` | with a figure | shares, 0 to 1, `low <= high`; one reported figure is `low == high` |
+
+- **Four kinds, not three** *(data)*: the first two are 147 of the 148 figures. `share_of_heritable` has another denominator
+  (of what is inherited, not of the differences between people) and `one_region` is one stretch of the genome, so neither
+  may share an axis with the others. The tokens are the curators' own, already in use.
+- `withheld` is refused here: no source hides a heritability for being small.
+- A figure needs `pmid`, or `pmid=NONE` with a `doi`.
+
+### `condition_facts.csv`
+
+One row per figure. Key: `category`, `trait`, `population`, `kind`, `statistic`, `sex`, `age_min`, `age_max`, `source`, `pmid`, `doi`.
+
+| Column | Required | Meaning |
+|---|---|---|
+| `trait_match` | with `trait` | closed: `same`, `close`, `broader`, `narrower`: how the source's condition compares with the section's |
+| `kind` | yes | closed: `prevalence` (have it now), `ever_had` (have ever had it), `cumulative_incidence` (get it between two ages), `age_at_diagnosis` |
+| `statistic` | with `age_at_diagnosis` only | closed: `median`, `mean` |
+| `sex` | no | `male` or `female`; empty means the figure is not split by sex |
+| `age_min`, `age_max` | no | as in `studies.csv`. For `cumulative_incidence`, the ages between which people get it |
+| `value`, `unit` | with a figure | `unit` closed: `percent`, `per_100000`, `years`; `years` for an age and never otherwise |
+| `value_low`, `value_high`, `interval` | together or not at all | `interval` closed: `middle_half` (half the people lie inside), `confidence_95` |
+| `source` | see below | a dataset, by its name in `sources.csv` |
+
+- **`lifetime_risk` is not a kind.** It is `cumulative_incidence` with `age_max` empty. "By age 60" is `age_max` 60, and "from
+  age 50 to the end of life" is `age_min` 50: the curators' file has all three *(data)*.
+- **`trait_match` is there because the file needs it** *(data)*: of 26 English figures 9 are not for the same condition
+  ("any dementia" beside Alzheimer's, "heart attack" beside coronary disease). Drawn without it, they mislead.
+- **`statistic` is there because two sources differ**: the English ages are medians, and the Finnish ones look like means, which the curators
+  should confirm. One column for both would put two quantities on one axis.
+- **`interval` says what the range means**: the spread between people and the doubt about an estimate are two things.
+- **"Whom it applies to" needs no column.** Prostate cancer in women is one row: `sex` `female`, `status`
+  `not_applicable`. A statement about anatomy rather than sex has no example in the file, and is left out.
+- **Inheritance stays out**: it belongs to a gene and a condition together, and `gene_validity.csv` has it.
+- **Both spellings of a share are allowed** and stay as authored. `unit` is not in the key, so 1.2 percent and 1,200 per
+  100,000 for one group are a duplicate, and the author keeps one.
+- **Where a figure comes from.** It needs a citation or a `source`. A `source` must have its row in `sources.csv`, because
+  the licence gate reads nothing else. Of the curators' two datasets, by their own search record, Kuan 2019 is CC BY 4.0
+  (cited by its PMID) and the FinnGen registry site states no licence, so its figures carry unknown terms and warn.
+
+### For both
+
+- **Neither table makes a module by itself.** They stand beside tables that report something, as `studies.csv` does.
+- **No calculation.** Nothing turns odds and a prevalence into an absolute risk here (Principle 1); that is the report's.
+- **Charter.** Two optional tables, minor-legal (Principles 3 and 8), authored at full price (Principle 9) and only by a module
+  that uses them. Both are inside `content_signature`, each with a parquet, and both survive reverse and recompile (Principle 7).
+- **Names** (Principle 5): `category`, `population`, `sex`, `age_min`, `age_max`, `pmid`, `doi`, `source`, `trait` and `note` keep the
+  meaning they have. `status` has its own closed members on every table that has one.
+- **The readers**: just-dna-lite's report for heritability and its cohort report for the condition figures; the curators write both.
+
+**Open, asked of the curators through correspondence, neither holding the build:** whether England's "on record" is
+`prevalence` or `ever_had` in their reading, and whether the Finnish ages are means.
+
+**Tests.** A subset of the curators' rows whose sources permit it, through compile, reverse and recompile. For heritability: a
+point, a range and a limit; a range with a `bound` refused; each absence without a figure; three traits in one section kept
+apart. For the condition facts: one row per kind; a withheld band that never reads as zero; a range without `interval`, an age in percent, an
+`age_at_diagnosis` without `statistic` and a `source` without its licence row each refused; the not-applicable sex. For
+both: an unused `category` warns once in `validate` and once in `compile`, and every existing example compiles to the same bytes.
+
+**Refused:** one table for both, since most columns of the second mean nothing in the first; a wide row per condition, where
+a new kind of figure needs a new column; a boolean `suppressed`, which has no unknown.

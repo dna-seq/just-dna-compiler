@@ -2005,6 +2005,9 @@ the curators' own check refused). The shape they ask, and already write on their
 figure; a row stating a range may not state a bound. It is property 1 of this entry carried one step further, a point,
 an interval and a limit as three claims, and RM648's validator owes all three arms with a distinct refusal each.
 
+**Designed 2026-12-28 with RM763: [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) § 8 wins over this entry.** What it changes here: the
+section key is the existing `category`, a `trait` joins the key, the kinds are four, and the absences are four.
+
 ## RM650 — `content_signature` hashes a gene symbol as spelled, so two modules differing only by a gene's case differ in identity
 
 **Severity** low · **Status** open — **a minor, parked** (RM545's parked residual, filed as its own item at the 0.13.0 cut, 2026-12-23, on the pm's word) · **Owner** format, compiler · *related* RM545, RM543, D5, `@anything-keyed-is-normalized`
@@ -2903,6 +2906,7 @@ so the refusal was narrower than what the link means, and lifting it adds no col
 older reader meets a row it was promised would not exist. The release order is part of the item: just-prs's reader ships
 first, and the 0.16 upgrade note names the just-prs release that reads the row. No compile check can
 hold an author to that, so until that release is out correspondence asks curators to publish no module with a constant.
+**That release is just-prs 0.12.9**, on PyPI since 2026-12-28 (its lead, 655861136), so the hold ends with 0.16 itself.
 SCHEMAS.md already leaves the constant out of weight coverage for both links; what it has to gain is the reference rule
 below. No ETA is set here: the lead dates 0.16's items when it accepts the minor's scope.
 
@@ -3029,10 +3033,9 @@ and a frequency are two concerns, and most columns here (sex, age band, unit) me
 **Not asked, and not proposed:** computing an absolute risk in the format or the compiler.
 
 **Sized (the pm, 2026-12-28): 0.16, with RM648.** Both are cited facts about a trait, and a published column cannot be
-renamed, so what they share is spelled once before either is built. The pm writes both tables into
-[PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) by 2026-12-30, with the curators' two answers (prevalence or incidence; which
-datasets) or, without them, only the `kind` members the 44 conditions' own file already needs. **RM648 is not built before that.** `inheritance` stays out, for the
-reason above. If the design does not settle in time, RM648 goes on alone with the shared columns fixed.
+renamed, so what they share is spelled once before either is built. **Designed the same day in [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) § 8**, against the curators' own files, and
+it wins over this entry. Their files answered both questions asked of them: the figures count people with the condition,
+not new cases in a year, and come from Kuan 2019 (PMID 31650125, CC BY 4.0) and FinnGen's registry site (no licence stated).
 
 **Tests.** The curators offer their 44 conditions as data. A subset whose sources permit it, through compile, reverse and
 recompile; one row per kind; a withheld band that never reads as zero; a module without the table compiling to the same
