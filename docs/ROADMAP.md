@@ -3034,6 +3034,38 @@ bytes.
 
 **Residuals** none yet.
 
+## RM764 — a logo is checked by its extension alone, so any bytes named `logo.png` compile under `strict` and ship as the module's picture
+
+**Severity** low · **Status** open — **a minor, proposed** (S287, just-dna-registry's correspondence, relaying just-module-creator's F337, 2026-12-28, for the pm to size) · **Owner** compiler (`compiler/manifest.py`, `ancillary_errors`), format (one new warning code) · *related* RM338, RM367, `@warning-code-names-the-finding`
+
+**What happens.** `ancillary_errors` parses `provenance.json` and passes the logo to `_extension_error`, which reads the
+suffix. Reproduced 2026-12-28 on `v0.15.2`: `reference_examples/rs334_dosage` with 39 bytes of plain text as `logo.png` is
+`valid` under `validate --strict`, compiles under `compile --strict` with no warning, and `manifest.logo` attests the file.
+RM338 saw this when it built the `logs/` check and left the logo as it was.
+
+**What is already there.** `LOG_IMAGE_MAGIC` (public, `just_dna_compiler.compiler`) holds the leading bytes for `png`,
+`jpg` and `jpeg`, and refuses such a file under `logs/`. The logo needs the same table, not a second one.
+
+**Candidates.**
+
+1. **(recommended) Warn in 0.16, refuse at 1.0.** A new warning code in both modes, from `validate` and `compile` alike: the
+   logo's first bytes are not the image its extension names. A refusal now would stop a spec that compiles today, which
+   Principle 3 keeps for a major. A new closed code is an old-reader break, so a minor and not a patch.
+2. **Refuse now**, as the reporter first asks. Rejected for the reason above; the reporter argues the same way.
+3. **Ship the module without the logo**, as `logs/` leaves a failing file behind. Rejected: the author named this one file
+   as the picture, and dropping it changes what the manifest attests for a spec that compiles today.
+
+**Where the table lives.** The reporter asks for it beside `LOGO_EXTENSIONS` in `just_dna_format.manifest`. Moving it there,
+under a name that does not say logs, with `LOG_IMAGE_MAGIC` kept as an alias, serves a reader without the compiler; a test
+holds its keys equal to `LOGO_EXTENSIONS`.
+
+**Not claimed:** the leading bytes tell text from an image. They do not say that the rest of the file decodes.
+
+**Tests.** Text, an empty file and a JPEG each named `logo.png` warn in both modes; a real image of each extension does not;
+the warning reaches `validate` and `compile` once; digests unchanged.
+
+**Residuals** none yet.
+
 ## RM765 — the `jdf1` digest validates and renders one cell at a time, so a 1.7-million-term score costs 30 s of CPU where 12 s give the same digest
 
 **Severity** low · **Status** open — **a patch, decided: batch the per-column work, the digests unchanged** (measured and sized by the pm, 2026-12-28; just-prs's pm reported it slow, 655589345, 2026-12-27) · **Owner** format (`pgs._jdf1_column`) · *related* RM682, RM680, `@anything-keyed-is-normalized`
