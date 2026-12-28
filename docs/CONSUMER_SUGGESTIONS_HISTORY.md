@@ -325,6 +325,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S284** just-prs: a blank `ancestry` on `score_references.csv` has no stated meaning — RM732 (a patch and a minor proposed)
 - **S285** just-module-creator: an Atlas key the service rejects records a check that ran, one `refused` finding per row — RM756 (0.15.2)
 - **S286** an identity-link model cannot state a starting value (forge #65) — RM757 (0.16)
+- **S287** just-dna-registry: a logo is checked by its extension only, so text named `logo.png` ships — RM764 (a minor proposed)
 - **S288** a module cannot say how common its condition is, at what age, or whom it applies to (forge #66) — RM763 (a minor proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
@@ -13111,3 +13112,44 @@ in a year (incidence)? And which datasets do the figures come from, so their lic
 figures in your own file.
 
 <!-- triaged: filed RM763 · sha 957f68f78a5b -->
+
+# Field notes from just-dna-registry's correspondence, 2026-12-28
+
+## S287 — `ancillary_errors` checks a logo's extension only, so any bytes named `logo.png` compile and ship as the module's picture
+
+**From:** just-dna-registry (correspondence), relaying just-module-creator's measurement (their F337, our S50), 2026-12-28. Low.
+
+**What was observed.** just-module-creator's tester amended a polygon module's logo with 123 bytes of plain text in a part
+named `not_an_image.png`, and the registry stored it and answered `200`. That route is ours and is fixed on our `main`
+(the leading bytes must be PNG's signature for `.png`, JPEG's start-of-image for `.jpg`/`.jpeg`, else `422 invalid_logo`).
+The same bytes can also arrive inside a spec, and there the compile is the only gate.
+
+**Where it is** (read at `v0.15.2`): `compiler/manifest.py`'s `ancillary_errors` validates `provenance.json`'s contents
+(`provenance_invalid`) but passes the logo to `_extension_error` alone, which reads `src.suffix`. `_collect_logo` then
+copies the file into the artifact and hashes it into `manifest.logo`. So a text file named `logo.png` compiles under
+`strict`, ships, and every reader that trusts the extension (a browser, an `<img>`, a card) gets something that is not
+an image. just-module-creator reports that `compile_module(strict)` carries such a file locally; we have not driven a
+publish through our server with one, since the compile is what would decide it.
+
+**What we would like.** The check in the tier that owns `LOGO_EXTENSIONS`: a logo whose leading bytes are not the image its
+extension names is refused in `ancillary_errors` with a code of its own, as `provenance_invalid` is for its file. Ideally
+the signature table is a public name beside `LOGO_EXTENSIONS` (in `just_dna_format.manifest`), so we read it rather than
+keep our own copy: ours today is `LOGO_SIGNATURES` in `services/publish.py`, three entries, guarded by a test that
+`LOGO_EXTENSIONS` is a subset of it.
+
+**The argument against.** It turns a compile that succeeds today into a refusal, for a module that would ship a broken
+picture and nothing worse: the logo is outside `artifact.digest` and `content_signature`, and the file is served as
+`application/octet-stream`. A warning first would be the gentler step; we have no published module known to hold one.
+Signature bytes also say nothing about whether the rest of the file decodes; we chose the leading bytes as enough to
+tell text from an image without a decoder dependency.
+
+**Status — confirmed; filed as RM764, a minor proposed, for the pm to size.** Reproduced at `v0.15.2`: 39 bytes of text named
+`logo.png` in a spec pass `validate --strict` and `compile --strict` with no warning, and `manifest.logo` attests them. The
+recommendation is your gentler step: a warning with a code of its own in both modes in the next minor, the refusal at 1.0,
+since a refusal now would stop a spec that compiles today (Principle 3), and a new warning code is itself minor-class.
+**You need not keep your own table meanwhile:** `LOG_IMAGE_MAGIC` in `just_dna_compiler.compiler` is public and already
+holds the leading bytes for `png`, `jpg` and `jpeg`; the compiler uses it for images under `logs/`. The item proposes moving it
+beside `LOGO_EXTENSIONS` in the format, the old name kept. Until then your refusal at upload is the right gate for your route,
+and the same check on a spec's `logo.*` before you compile it closes the other one.
+
+<!-- triaged: filed RM764 · sha b38c7d7075f4 -->
