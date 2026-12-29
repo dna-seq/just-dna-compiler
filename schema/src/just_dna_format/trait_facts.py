@@ -134,6 +134,10 @@ class HeritabilityRow(_TraitFact):
         return self
 
 
+#: What a full share is on each scale. `years` has no ceiling.
+_FULL_SHARE: dict[str, float] = {"percent": 100, "per_1000": 1000, "per_10000": 10000, "per_100000": 100000}
+
+
 class ConditionFactRow(_TraitFact):
     """One population figure or stated absence in condition_facts.csv."""
 
@@ -155,7 +159,7 @@ class ConditionFactRow(_TraitFact):
     _PAIRED_FIELDS: ClassVar[tuple[Companion, ...]] = (
         Companion("trait", ("trait_match",), "say how the source condition compares with the section"),
         Companion("dataset", ("source",), "name the source that issued this release"),
-        *both_or_neither("value", "unit", "a condition figure needs both magnitude and scale"),
+        Companion("value", ("unit",), "a condition figure needs both magnitude and scale"),
     )
 
     trait_efo_id: str | None = Field(
@@ -204,7 +208,7 @@ class ConditionFactRow(_TraitFact):
         ge=0,
         allow_inf_nan=False,
         json_schema_extra=since("0.16.0"),
-        description="The reported figure, or the limit when bound is stated.",
+        description="The reported figure, or the limit when bound is stated. Empty beside a reported_range alone.",
     )
     unit: str | None = Field(
         None,
@@ -275,7 +279,12 @@ class ConditionFactRow(_TraitFact):
 
     @model_validator(mode="after")
     def _figure(self) -> Self:
-        self._check_figure(self.value is not None, "value")
+        # A source can print two ends and no middle value. Such a range is a figure (RM771).
+        ranged = self.interval == "reported_range" and self.value_low is not None
+        present = self.value is not None or ranged
+        self._check_figure(present, "value, or both ends of a reported_range")
+        if self.unit is not None and not present:
+            raise ValueError("a unit needs a value or a reported_range to scale")
         age = self.kind in {"age_at_first_record", "age_at_onset"}
         if age != (self.statistic is not None):
             raise ValueError("statistic is required for an age kind and forbidden for other kinds")
@@ -286,19 +295,27 @@ class ConditionFactRow(_TraitFact):
                 raise ValueError("a bound limits one value and cannot have an interval")
             if self.interval is None or self.value_low is None or self.value_high is None:
                 raise ValueError("value_low, value_high and interval must be stated together")
-            if self.value is None:
-                raise ValueError("an interval needs an estimated value")
-            if not self.value_low <= self.value <= self.value_high:
+            if self.value is None and not ranged:
+                raise ValueError(
+                    f"interval {self.interval} needs its central value. Two ends the source gives without one are "
+                    "a reported_range"
+                )
+            if self.value_low > self.value_high:
+                raise ValueError("value_low must not exceed value_high")
+            if self.value is not None and not self.value_low <= self.value <= self.value_high:
                 raise ValueError("an interval must satisfy value_low <= value <= value_high")
-        if self.value is not None:
+        if present:
             if self.source is None and self.pmid is None:
                 raise ValueError(
                     "a condition figure needs a source or a citation (pmid or pmid NONE with doi)"
                 )
+            if self.unit is None:
+                raise ValueError("a reported_range needs the unit of its ends")
             if age != (self.unit == "years"):
                 raise ValueError("years is required for an age figure and forbidden for other kinds")
-            ceiling = {"percent": 100, "per_100000": 100000}.get(self.unit or "")
-            upper = self.value_high if self.value_high is not None else self.value
-            if ceiling is not None and upper > ceiling:
+            ceiling = _FULL_SHARE.get(self.unit)
+            if ceiling is not None and any(
+                end is not None and end > ceiling for end in (self.value, self.value_high)
+            ):
                 raise ValueError(f"the value and interval in {self.unit} cannot exceed {ceiling}")
         return self

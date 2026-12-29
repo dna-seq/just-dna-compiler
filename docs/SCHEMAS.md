@@ -197,9 +197,10 @@ counts a broader condition. An empty sex means no split by sex. The optional age
 years and may be open at either end. Lifetime incidence uses `cumulative_incidence` with an open end.
 
 A figure needs a citation or a named source. Give a statistic exactly for ages at first record
-or onset, and report those figures in years. Shares retain their scale, up to 100 percent or
-100,000 per 100,000. A limit takes just `value`. An interval needs both ends and its meaning,
-with `value_low <= value <= value_high`. The middle half of a population describes spread,
+or onset, and report those figures in years. Shares keep the scale the source prints
+(`percent`, `per_1000`, `per_10000`, `per_100000`), each up to a full share. A limit takes just `value`. An interval needs
+both ends and its meaning, with `value_low <= value <= value_high`. Only a `reported_range`, two ends the source gives
+with no more said, may leave `value` empty; its ends still need a unit and a citation or source. The middle half of a population describes spread,
 whereas a confidence interval describes uncertainty in an estimate.
 
 ## Conventions (the idioms every model obeys)
@@ -357,10 +358,10 @@ whereas a confidence interval describes uncertainty in an estimate.
   | `VALID_VERIFICATION_CHECKS` | 29 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 11 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_CONDITION_INTERVALS` | 2 (closed) | meaning of the two interval ends |
+  | `VALID_CONDITION_INTERVALS` | 3 (closed) | meaning of the two interval ends |
   | `VALID_CONDITION_KINDS` | 5 (closed) | which condition measure the source reports |
   | `VALID_CONDITION_STATISTICS` | 2 (closed) | summary of an age distribution |
-  | `VALID_CONDITION_UNITS` | 3 (closed) | reported scale of a condition figure |
+  | `VALID_CONDITION_UNITS` | 5 (closed) | reported scale of a condition figure |
   | `VALID_HERITABILITY_KINDS` | 4 (closed) | what the share measures |
   | `VALID_TRAIT_BOUNDS` | 2 (closed) | which way a single figure limits the estimate |
   | `VALID_TRAIT_MATCHES` | 4 (closed) | relation of the measured trait to the section |

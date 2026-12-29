@@ -637,8 +637,9 @@ VALID_CONDITION_KINDS: frozenset[str] = frozenset(
     {"prevalence", "ever_had", "cumulative_incidence", "age_at_first_record", "age_at_onset"}
 )
 VALID_CONDITION_STATISTICS: frozenset[str] = frozenset({"median", "mean"})
-VALID_CONDITION_UNITS: frozenset[str] = frozenset({"percent", "per_100000", "years"})
-VALID_CONDITION_INTERVALS: frozenset[str] = frozenset({"middle_half", "confidence_95"})
+VALID_CONDITION_UNITS: frozenset[str] = frozenset({"percent", "per_1000", "per_10000", "per_100000", "years"})
+#: `reported_range` is two ends the source gives with no more said, the one member that may stand without a value.
+VALID_CONDITION_INTERVALS: frozenset[str] = frozenset({"middle_half", "confidence_95", "reported_range"})
 
 
 # ── Data-source licensing (0.5; the `sources.csv` fact table) ───────────────────────────────────

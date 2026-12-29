@@ -338,7 +338,7 @@ def load_authored_table(spec_dir: Path, csv_name: str) -> tuple[list[AuthoredMod
     if table.model is ConditionFactRow:
         key_errors = [
             restate_error(
-                e, f"{e}. Unit does not split a group. Keep one figure, whether percent or per_100000."
+                e, f"{e}. Unit does not split a group. Keep one figure, on the scale the source prints."
             )
             if error_code(e) == "duplicate_row_key"
             else e

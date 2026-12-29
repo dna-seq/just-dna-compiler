@@ -3065,7 +3065,7 @@ real supplement is known to carry either.
 
 ## RM771 — `condition_facts.csv` cannot hold about a dozen of the curators' published figures: a rate per 1,000 or 10,000, a range with no middle value, a strict limit, the age of the people studied, a ratio between the sexes
 
-**Severity** low · **Status** open — **a minor, proposed** (residuals of RM763, the lead, 2026-12-29) · **Owner** format (`trait_facts.ConditionFactRow`) · *related* RM763, RM648
+**Severity** low · **Status** open — **a minor, parked** (the pm, 2026-12-29), until a reader wants to draw one of the figures left or the curators ask; the units and the reported range are built in 0.16 (residuals of RM763) · **Owner** format (`trait_facts.ConditionFactRow`) · *related* RM763, RM648
 
 **What happens.** RM763's build converted the curators' index of 44 conditions (just-dna-curation at 69e3ee21b): 989 rows went in and came back unchanged.
 These did not fit, by line of `index/condition_facts.csv`, header counted:
@@ -3083,7 +3083,14 @@ beside a stated interval. The others are the pm's to weigh: each is one to seven
 
 **Tests.** The rows named above, through compile, reverse and recompile.
 
-**Residuals** none yet.
+**Sized (the pm, 2026-12-29; PROPOSAL_0_16 § 8).** In 0.16: the two units, and a new `interval` member, `reported_range`, beside which alone `value` may be empty. Merely
+optional, a row's two ends would have to be called a middle half or a confidence interval, and they are neither. Two listed rows already fit: "over 5 in 100"
+is `at_least` 5 with the word in `note`, and back pain's "4 to 20 in 100" is two rows with ages in its source (PMID 26487293). The rest is parked.
+
+**Built, the 0.16 part (2026-12-29, on the `0.16` branch).** `per_1000`, `per_10000` and `reported_range`, each unit with its ceiling, tested on the shapes above
+through compile, reverse and recompile. **Still parked:** approximate age limits, the average age of the people affected, a peak age, a ratio between the sexes.
+
+**Residuals** none
 
 # Not format scope
 
@@ -3629,6 +3636,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM311** — a `gene_validity.csv` correction whose target the source has since replaced (parked 2026-12-25) | a module carries an `overrides.csv` row for `gene_validity.csv` | **Sound.** The table is overridable today; no shipped example does it. |
 | **RM766** — a licence edited while a publish runs (parked 2026-12-29) | a real publish goes out with a licence its record does not describe, or the publish function is changed for another reason | **Sound.** Both can happen with the fix unbuilt. |
 | **RM769** — human-only checks kept in `verification.json` after a change of species (parked 2026-12-29) | a module that states another species carries a verification record made while it read as human | **Sound.** An author can do this today, with the fix unbuilt. |
+| **RM771** — condition figures with no cell yet, such as a peak age or a ratio between the sexes (parked 2026-12-29) | a reader wants to draw one, or the curators ask for it | **Sound.** Both can happen with the rest unbuilt: a `note` carries the figure meanwhile. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
 a *consumer report that would have to describe the unbuilt thing* — the `Sn` inbox is a channel

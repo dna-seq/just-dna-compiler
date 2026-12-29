@@ -26,6 +26,7 @@ The table is checked against the closed vocabularies of 0.15.0 (the `v0.15.0` ta
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM763) | `condition_source_terms_unknown` |
 | `VALID_CONDITION_INTERVALS` (field binding `condition_interval`) | `confidence_95` |
 | `VALID_CONDITION_INTERVALS` (field binding `condition_interval`) | `middle_half` |
+| `VALID_CONDITION_INTERVALS` (field binding `condition_interval`) | `reported_range` |
 | `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `age_at_first_record` |
 | `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `age_at_onset` |
 | `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `cumulative_incidence` |
@@ -33,6 +34,8 @@ The table is checked against the closed vocabularies of 0.15.0 (the `v0.15.0` ta
 | `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `prevalence` |
 | `VALID_CONDITION_STATISTICS` (field binding `condition_statistic`) | `mean` |
 | `VALID_CONDITION_STATISTICS` (field binding `condition_statistic`) | `median` |
+| `VALID_CONDITION_UNITS` (field binding `condition_unit`) | `per_1000` |
+| `VALID_CONDITION_UNITS` (field binding `condition_unit`) | `per_10000` |
 | `VALID_CONDITION_UNITS` (field binding `condition_unit`) | `per_100000` |
 | `VALID_CONDITION_UNITS` (field binding `condition_unit`) | `percent` |
 | `VALID_CONDITION_UNITS` (field binding `condition_unit`) | `years` |
@@ -119,7 +122,8 @@ None yet.
 ## 2. Per-consumer check / change lists
 
 - Report readers can display `heritability.parquet` and `condition_facts.parquet` by section.
-  Respect the source unit and show numbers only for `estimated`, including zero.
+  Respect the source unit and show numbers only for `estimated`, including zero. A `condition_facts` row whose `interval` is
+  `reported_range` can have no `value`: draw its two ends, never a midpoint.
 
 - Manifest readers should upgrade format before reading the new warning code (RM741).
   Publishers should check the species and remove stale human rows before distributing an animal module.

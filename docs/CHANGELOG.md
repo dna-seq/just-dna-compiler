@@ -69,6 +69,7 @@ stated there: 12.6 % of those duplications also match a different event, up from
 `condition_facts.csv` carries prevalence, past diagnoses, cumulative incidence and ages at first
 record or onset. Each figure keeps its source unit, population, endpoint and release. A suppressed
 count stays empty through compile and reverse. A named source needs its annotation licence row.
+Shares may be printed per 100, 1,000, 10,000 or 100,000, and a range the source gives without a middle value is kept as one (RM771).
 
 ## 2026-12-29 — RM648: a report can carry a cited heritability estimate (a minor, for 0.16)
 

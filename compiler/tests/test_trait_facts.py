@@ -40,6 +40,20 @@ _FAKE = {
 }
 
 
+#: Melanoma in women in the curators' index: "4 to 5 in 100", with no middle value and no word on what the ends are.
+_RANGE = {
+    "category": "Melanoma",
+    "status": "estimated",
+    "kind": "prevalence",
+    "unit": "percent",
+    "value_low": "4",
+    "value_high": "5",
+    "interval": "reported_range",
+    "sex": "female",
+    "pmid": "31650125",
+}
+
+
 def _spec(path: Path) -> Path:
     path.mkdir()
     (path / "module_spec.yaml").write_text(
@@ -202,6 +216,21 @@ def test_facts_keep_their_values_order_and_citations(tmp_path: Path) -> None:
         ),
         (_C, _RATE, {"value_high": "13000", "value_low": "12800", "interval": "confidence_95"}, "value_low"),
         (_C, _RATE, {"value_high": "1300", "value_low": "100", "interval": "confidence_95"}, "value_high"),
+        (_C, _RATE, {"unit": "per_1000", "value": "1001"}, "1000"),
+        (_C, _RATE, {"unit": "per_10000", "value": "10001"}, "10000"),
+        # RM771: two ends without a middle value are a reported_range and nothing else.
+        (_C, _RANGE, {"interval": "middle_half"}, "reported_range"),
+        (_C, _RANGE, {"interval": "confidence_95"}, "reported_range"),
+        (_C, _RANGE, {"interval": ""}, "reported_range"),
+        (_C, _RANGE, {"value_high": ""}, "together"),
+        (_C, _RANGE, {"unit": ""}, "unit"),
+        (_C, _RANGE, {"pmid": ""}, "source"),
+        (_C, _RANGE, {"value_low": "6"}, "value_low must not exceed value_high"),
+        (_C, _RANGE, {"value_high": "101"}, "100"),
+        (_C, _RANGE, {"status": "withheld"}, "estimated"),
+        (_C, _RANGE, {"bound": "at_most"}, "bound"),
+        (_C, _RANGE, {"value": "7"}, "value_low"),
+        (_C, _RATE, {"status": "withheld", "value": ""}, "unit"),
         (_C, _RATE, {"age_min": "30", "age_max": "20"}, "age_min"),
         (_C, _RATE, {"kind": "lifetime_risk"}, "kind"),
         *[(name, base, {"pmid": "NONE"}, "doi") for name, base in ((_H, _POINT), (_C, _RATE))],
@@ -218,10 +247,29 @@ def test_refusals(
     assert not (tmp_path / "out").exists()
 
 
+def test_every_scale_and_a_range_without_a_middle_value_survive_the_round_trip(tmp_path: Path) -> None:
+    """RM771: the cell holds the source's own scale, and a range gets no invented midpoint."""
+    spec = _spec(tmp_path / "spec")
+    scales = {"percent": 100, "per_1000": 1000, "per_10000": 10000, "per_100000": 100000}
+    rows = [dict(_RATE, category=unit, unit=unit, value=str(full)) for unit, full in scales.items()]
+    _write(spec / _C, [*rows, _RANGE, dict(_RANGE, sex="male", value="4.4")])
+    first = compile_module(spec, tmp_path / "out")
+    assert first.success, first.errors
+    stored = pl.read_parquet(tmp_path / "out" / "condition_facts.parquet").to_dicts()
+    assert {r["unit"]: r["value"] for r in stored[: len(scales)]} == scales
+    ends = [(r["value_low"], r["value"], r["value_high"], r["interval"]) for r in stored[len(scales) :]]
+    assert ends == [(4.0, None, 5.0, "reported_range"), (4.0, 4.4, 5.0, "reported_range")]
+    back = reverse_module(tmp_path / "out", tmp_path / "back")
+    second = compile_module(back, tmp_path / "second")
+    assert second.success, second.errors
+    assert first.manifest.artifact.digest == second.manifest.artifact.digest
+    assert content_signature(back) == content_signature(spec)
+
+
 def test_units_do_not_split_a_group(tmp_path: Path) -> None:
     spec = _spec(tmp_path / "spec")
     _write(spec / _C, [_RATE, dict(_RATE, category="OSTEOARTHRITIS", unit="percent", value="12.72")])
-    assert any("duplicate" in e and "percent" in e and "per_100000" in e for e in validate_spec(spec).errors)
+    assert any("duplicate" in e and "Unit does not split a group" in e for e in validate_spec(spec).errors)
 
 
 @pytest.mark.parametrize("name", [_H, _C])
