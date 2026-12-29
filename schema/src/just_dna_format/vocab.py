@@ -624,6 +624,23 @@ def validate_phenotype_categories(value: str | None, field_name: str = "phenotyp
     return ";".join(normalized) if normalized else None
 
 
+# Cited facts about report sections (0.16, RM648 and RM763).
+VALID_TRAIT_STATUSES: frozenset[str] = frozenset(
+    {"estimated", "not_estimated", "not_applicable", "withheld", "unknown"}
+)
+VALID_TRAIT_BOUNDS: frozenset[str] = frozenset({"at_most", "at_least"})
+VALID_HERITABILITY_KINDS: frozenset[str] = frozenset(
+    {"twin_or_family", "common_variants", "share_of_heritable", "one_region"}
+)
+VALID_TRAIT_MATCHES: frozenset[str] = frozenset({"same", "close", "broader", "narrower"})
+VALID_CONDITION_KINDS: frozenset[str] = frozenset(
+    {"prevalence", "ever_had", "cumulative_incidence", "age_at_first_record", "age_at_onset"}
+)
+VALID_CONDITION_STATISTICS: frozenset[str] = frozenset({"median", "mean"})
+VALID_CONDITION_UNITS: frozenset[str] = frozenset({"percent", "per_100000", "years"})
+VALID_CONDITION_INTERVALS: frozenset[str] = frozenset({"middle_half", "confidence_95"})
+
+
 # ── Data-source licensing (0.5; the `sources.csv` fact table) ───────────────────────────────────
 # Which layer of a module a source contributed to. Closed vocabulary (Principle 6).
 #
@@ -1862,6 +1879,9 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "meta_selector_matches_nothing",  # a meta member that matches no row of its table — a typo
         "meta_member_allele_ambiguous",  # a bare-locus member on a direction row whose rows disagree on effect_allele
         "meta_member_drug_disagrees",  # a drug-scoped meta row whose member reaches rows about another drug
+        # ── cited section facts (0.16, RM648 and RM763) ──
+        "trait_category_unused",  # no annotation row uses the report section
+        "condition_source_terms_unknown",  # no commercial verdict for a named condition source
         # ── structural-variant extents (sv_extents.csv, 0.15, RM688) ──
         "sv_extent_describes_nothing",  # an extent row whose allele no variants.csv row carries at that variant
         # ── keys (RM543, D9) ──
@@ -1999,6 +2019,7 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         "enricher_not_installed",  # the deprecated `ensembl_cache` path needs just-dna-enricher
         # ── injected facts, licensing and verification ──
         "frequency_counts_impossible",  # allele/homozygote counts that cannot hold together
+        "condition_source_missing",  # no annotation licence row for a condition source
         "no_sale_terms_undeclared",  # no-sale source terms with no non-commercial declaration
         "genome_build_disagreement",  # strict only: verification.json records rows on another assembly
         # ── the files shipped beside the parquets ──

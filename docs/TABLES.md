@@ -511,6 +511,23 @@ token differs from the variant row's `alts` (`<DEL:1500>` against `<DEL:1550>`),
 padding base one off. The parquet beside it carries the described row's `variant_key` and place, empty when
 none or several rows match, so an empty `variant_key` there is the same finding read off the artifact.
 
+## heritability.csv
+
+Write one row for each trait and estimate in a report section. Two traits can share both
+the paper and the section. Name them separately so a reader can tell which bar describes
+which trait. For a paper giving only an upper limit, repeat that figure at both ends
+and mark the limit. Filling in a lower end of zero would invent a range.
+
+## condition_facts.csv
+
+Write one row per population figure. Keep the endpoint and release with it. A first entry in
+a register may come years after onset, so record the age the source actually measured.
+Keep a suppressed band as a row without a number. A reader can then distinguish suppression
+from a measured zero and from a band the source never reported.
+
+When a dataset supplies a figure, record its terms on the annotation layer in
+[the licence table](#licensingcsv). Cite a paper directly on the row.
+
 ## licensing.csv
 
 **One row is one data source, at one layer of the module, with the terms it was used under** — keyed

@@ -22,14 +22,48 @@ The table is checked against the closed vocabularies of 0.15.0 (the `v0.15.0` ta
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM764) | `logo_magic_mismatch` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM741) | `derived_rows_of_another_species` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM648 and RM763) | `trait_category_unused` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM763) | `condition_source_terms_unknown` |
+| `VALID_CONDITION_INTERVALS` (field binding `condition_interval`) | `confidence_95` |
+| `VALID_CONDITION_INTERVALS` (field binding `condition_interval`) | `middle_half` |
+| `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `age_at_first_record` |
+| `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `age_at_onset` |
+| `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `cumulative_incidence` |
+| `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `ever_had` |
+| `VALID_CONDITION_KINDS` (field binding `condition_kind`) | `prevalence` |
+| `VALID_CONDITION_STATISTICS` (field binding `condition_statistic`) | `mean` |
+| `VALID_CONDITION_STATISTICS` (field binding `condition_statistic`) | `median` |
+| `VALID_CONDITION_UNITS` (field binding `condition_unit`) | `per_100000` |
+| `VALID_CONDITION_UNITS` (field binding `condition_unit`) | `percent` |
+| `VALID_CONDITION_UNITS` (field binding `condition_unit`) | `years` |
+| `VALID_HERITABILITY_KINDS` (field binding `heritability_kind`) | `common_variants` |
+| `VALID_HERITABILITY_KINDS` (field binding `heritability_kind`) | `one_region` |
+| `VALID_HERITABILITY_KINDS` (field binding `heritability_kind`) | `share_of_heritable` |
+| `VALID_HERITABILITY_KINDS` (field binding `heritability_kind`) | `twin_or_family` |
+| `VALID_TRAIT_BOUNDS` (field binding `trait_bound`) | `at_least` |
+| `VALID_TRAIT_BOUNDS` (field binding `trait_bound`) | `at_most` |
+| `VALID_TRAIT_MATCHES` (field binding `trait_match`) | `broader` |
+| `VALID_TRAIT_MATCHES` (field binding `trait_match`) | `close` |
+| `VALID_TRAIT_MATCHES` (field binding `trait_match`) | `narrower` |
+| `VALID_TRAIT_MATCHES` (field binding `trait_match`) | `same` |
+| `VALID_TRAIT_STATUSES` (field binding `trait_status`) | `estimated` |
+| `VALID_TRAIT_STATUSES` (field binding `trait_status`) | `not_applicable` |
+| `VALID_TRAIT_STATUSES` (field binding `trait_status`) | `not_estimated` |
+| `VALID_TRAIT_STATUSES` (field binding `trait_status`) | `unknown` |
+| `VALID_TRAIT_STATUSES` (field binding `trait_status`) | `withheld` |
 
 Readers that validate `compilation.warnings_summary` against the closed codes need the 0.16
-vocabulary before reading a manifest that carries either code.
+vocabulary before reading a manifest that carries any of these codes.
 
 `VALID_ERROR_CODES` stays out of this table, by the pm's ruling of 2026-12-24: no manifest, spec or verification field binds
 it. Its members are in [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378).
 
 ### New public names and fields
+
+`just_dna_format.trait_facts.HeritabilityRow` and `ConditionFactRow` model the optional authored
+`heritability.csv` and `condition_facts.csv` (RM648 and RM763). Their new `vocab` sets appear
+above. Neither CSV can form a module alone. Each adds its own parquet and contributes to
+authored identity. The compiler refuses `condition_source_missing` for an undeclared dataset source.
 
 `just_dna_format.manifest.IMAGE_MAGIC` maps logo extensions to their leading bytes (RM764).
 `just_dna_compiler.compiler.LOG_IMAGE_MAGIC` still names the same dictionary.
@@ -83,6 +117,9 @@ image decodes. A mismatch becomes a refusal at 1.0.
 None yet.
 
 ## 2. Per-consumer check / change lists
+
+- Report readers can display `heritability.parquet` and `condition_facts.parquet` by section.
+  Respect the source unit and show numbers only for `estimated`, including zero.
 
 - Manifest readers should upgrade format before reading the new warning code (RM741).
   Publishers should check the species and remove stale human rows before distributing an animal module.

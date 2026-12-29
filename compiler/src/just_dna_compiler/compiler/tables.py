@@ -54,6 +54,7 @@ from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spelling import comparison_key
 from just_dna_format.sv_extents import SvExtentRow
+from just_dna_format.trait_facts import ConditionFactRow, HeritabilityRow
 from pydantic import BaseModel
 
 # Genotype allele separators: `/` (unphased), `|` (phased). See ROADMAP 0.3 item 5b. The split
@@ -301,6 +302,8 @@ AUTHORED_NON_KIND_TABLES = (
     ),
     # Describes a `variants.csv` row's structural allele; the cross-table check is `sv_extent_checks`.
     NonKindTable(SV_EXTENTS_CSV, (SV_EXTENTS_PARQUET,), SvExtentRow),
+    NonKindTable("heritability.csv", ("heritability.parquet",), HeritabilityRow),
+    NonKindTable("condition_facts.csv", ("condition_facts.parquet",), ConditionFactRow),
 )
 
 

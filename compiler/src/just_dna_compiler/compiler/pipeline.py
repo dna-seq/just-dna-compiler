@@ -192,6 +192,7 @@ from just_dna_compiler.compiler.tables import (
     _Tables,
     _variant_key,
 )
+from just_dna_compiler.compiler.trait_fact_checks import _TRAIT_TABLES
 from just_dna_compiler.compiler.validate import (
     _DRAFT_RECORD_PREFIX,
     _UNCARRIED_FILES_PREFIX,
@@ -416,6 +417,11 @@ def compile_module(
     all_warnings.extend(w for w in extent_warnings if w not in all_warnings)
     if extent_errors:
         return CompilationResult(success=False, errors=extent_errors, warnings=all_warnings)
+    for trait_table in _TRAIT_TABLES:
+        _, trait_errors, trait_warnings = non_kind[trait_table.csv]
+        if trait_errors:
+            return CompilationResult(success=False, errors=trait_errors, warnings=all_warnings)
+        all_warnings.extend(w for w in trait_warnings if w not in all_warnings)
 
     # The source-independent resolution table (0.5), if authored/produced beside the spec. When
     # present it is the *preferred* resolution path: the compiler consumes already-resolved facts and
@@ -1153,6 +1159,14 @@ def compile_module(
         extent_df = sv_extent_frame(extent_rows, variants, module_name)
         extent_df.write_parquet(output_dir / SV_EXTENTS_PARQUET, compression=compression)
         table_rows[SV_EXTENTS_PARQUET] = extent_df.height
+    for trait_table in _TRAIT_TABLES:
+        trait_rows = non_kind[trait_table.csv][0]
+        if trait_rows:
+            parquet = trait_table.parquets[0]
+            _build_table(trait_rows, trait_table.model, module_name).write_parquet(
+                output_dir / parquet, compression=compression
+            )
+            table_rows[parquet] = len(trait_rows)
 
     if scores.analytic:
         analytic_df = _build_table(scores.analytic, _AnalyticReference, module_name)

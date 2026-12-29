@@ -721,6 +721,17 @@ codes (`breed_on_human_module`, `sv_extent_describes_nothing`, `resolution_off_p
   ([licensing](#4-check-what-you-are-allowed-to-do-with-it)). Read every annotation row of the licence table:
   a module can carry both.
 
+## 12. Read section facts (0.16)
+
+Look up `heritability.parquet` and `condition_facts.parquet` by section and keep separate
+rows for each trait and population. A condition ID may occur in several sections and a
+section may have several IDs. Read `trait_match` before labelling a figure with the section
+name. Keep endpoints, releases and age bands distinct.
+
+Display a number only for `estimated`. Preserve zero, show a stated limit in its direction,
+and keep missing and withheld figures blank. Heritability uses shares from zero to one.
+Condition figures use the supplied unit. Neither table estimates an individual's risk.
+
 ## Read a compiled prediction model
 
 Choose the model by name. The [CAD metaPRS example](REFERENCE_EXAMPLES.md#15-a-published-prediction-model)

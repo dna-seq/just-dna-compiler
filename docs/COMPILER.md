@@ -2058,6 +2058,21 @@ The compiler's part is small and deliberately so:
   reason is at `tables.MODEL_ORGANISMS_CSV`: a mouse lifespan finding is nothing a genome is matched
   against.
 
+## Section facts (0.16, RM648 and RM763)
+
+`heritability.csv` and `condition_facts.csv` are authored companions in `AUTHORED_NON_KIND_TABLES`.
+Both cite literature. Neither satisfies the requirement for a lead table. Each present CSV adds
+its own input hash and one parquet with the same stem, in authored order, with the module name
+and every authored column. Reverse writes both CSVs at the spec root. Nulls survive as empty
+cells. The caption and note can qualify the claim and both contribute to `content_signature`.
+
+The preflight checks categories against surviving annotation rows whose models declare
+`category`. Case and spacing differences compare equal. A repeated condition key is a duplicate
+even across units. Keep the figure in one source unit. A source name joins to the annotation
+layer of `licensing.csv` (also read as `sources.csv`), including under `derived/`. This is the
+layer the licence gate checks for authored content. State each release on the figure when
+one source supplies several releases. The licence row can leave its release empty.
+
 ## The structural-variant extent table (0.15, RM688) — checked against the variant rows
 
 `sv_extents.csv` says how exactly a paper placed a `variants.csv` row's structural allele (the model and the
@@ -2292,6 +2307,7 @@ meta  meta_resolved  meta_rules                                   ← the meta-t
 model_organisms                                                   ← the model-organism table (0.8, RM335); not a lead table
 score_references  authored_score_references                       ← usable distributions and the authored copy when withholding
 sv_extents                                                        ← the structural-variant extent table (0.15, RM688); not a lead table
+heritability  condition_facts                                    ← cited section facts (0.16, RM648 and RM763)
 ```
 
 **It is not digest order, and this section said it was.** `artifact_digest` sorts the listing by name
@@ -2302,7 +2318,7 @@ late it sits in the tuple. What the position does govern is the order a consumer
 listing, not the hash; what keeps an already-published digest still is that the module has no such
 file at all.
 
-Thirty-nine names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
+Forty-one names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
 per table kind — which is the publisher's *is this a module* rule and what discovery probes.
 
 **The per-parquet column lists are deliberately not reproduced here.** They are derivable from the
@@ -2323,7 +2339,8 @@ including which columns the compiler stamps rather than reads, is in
   `model_terms.parquet` since 0.12 and `haplotype_open_positions.parquet` since 0.14 (RM669). Discovery and the publisher use this roster to identify a module.
 - **`_INPUT_FILES`** (feed `manifest.inputs`, raw-bytes hashed): `module_spec.yaml` + `variants.csv` +
   `studies.csv` + the 11 table-kind CSVs + `overrides.csv` (0.7 — every row of it is written by a
-  human, which is what puts it here) + `meta.csv` and `model_organisms.csv` (0.8) + `score_references.csv` (0.12) + `sv_extents.csv` (0.15) — the authored
+  human, which is what puts it here) + `meta.csv` and `model_organisms.csv` (0.8) + `score_references.csv` (0.12) + `sv_extents.csv` (0.15) +
+  `heritability.csv` and `condition_facts.csv` (0.16) — the authored
   surface, and the reason only the *other* files gained a second legal name and location in 0.6. **`resolution.csv` is deliberately NOT here** (nor in
   `ARTIFACT_PARQUETS`) — it is a multi-producer artifact hashed only by the normalized `resolution_signature`
   (a raw-bytes hash would be unstable across enricher/human/reverse producers). Every derived-fact
@@ -2582,6 +2599,9 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
     `disagrees on call_floor` for two different numbers on one model, or a number on some of its
     outcome rows and a blank on others.
 
+- **section facts** (0.16) — `trait_category_unused` identifies an `unused category` once per affected table.
+  `condition_source_terms_unknown` says `commercial terms are unknown` once for the affected sources.
+  Both commands report these in either mode and keep the rows.
 - **structural-variant extents** (0.15) — `sv_extent_describes_nothing`: `describe nothing the module matches`,
   in both modes
 - **keys** (0.12) — `duplicate_row_by_spelling`
@@ -3312,6 +3332,7 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `contig_not_in_build` | a contig the module's build lacks and another build names, authored or filled by `resolution.csv` (a filled contig no build names, a GRCh38 alt or patch locus, is not refused) | Correct `chrom` or `genome_build`, or re-run `just-dna-enricher enrich` for the module's build when `resolution.csv` filled the contig. A scaffold in `variants.csv` is cleared by `chrom` only: the row model refuses every scaffold, so declaring the build that names it moves the refusal to `row_rejected`. | `load.py:load_csv_rows` (a scaffold only another build names), `validate.py:_authored_contig_errors`, `variant_checks.py:_check_variant_contigs`, `variant_checks.py:_check_build_coordinates`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
 | `coordinate_beyond_contig` | a position past the end of its contig on the build | Correct the position (often an un-lifted coordinate from another build), or declare the build the rows are on. | `variant_checks.py:_check_build_coordinates`, `resolution_step.py:identity_after_resolution` (`post-resolution: …`) |
 | `table_emptied_by_drop` | dropping unusable symbolic alleles would leave a table with no rows | Give the symbolic alleles their lengths, or remove the table. | `allele_checks.py:_emptied_table_errors` |
+| `condition_source_missing` | a condition source lacks an annotation licence row | Add its annotation row to `licensing.csv`, leaving unknown permissions empty. | `trait_fact_checks.py:_check_trait_facts` |
 | `sv_extent_start_outside_range` | an `sv_extents.csv` row matched by rsID (it does not state both `chrom` and `start`) whose `start_min`–`start_max` holds no start its `variants.csv` row has (from `resolution.csv` when the variant row is rsID-only). A row stating its own `start` outside its range is the row model's refusal, `row_rejected` (0.15, RM688) | Correct `start_min`/`start_max` so the range holds the variant row's start, or the extent row's `rsid`. | `sv_extent_checks.py:check_sv_extents` |
 | `sv_extent_start_contradicts_variant` | an `sv_extents.csv` row matched by rsID that states `start` without `chrom`, and that `start` is no start its `variants.csv` row has (from `resolution.csv` when the variant row is rsID-only). A lone `start` places nothing, so the row is still matched by rsID, but the cell contradicts the variant. A `start` that agrees stays valid; with no described start nothing is held (0.15, RM688) | Correct `start` to the variant row's start, or leave it empty: the rsID already names the variant. | `sv_extent_checks.py:check_sv_extents` |
 | `sv_extent_chrom_contradicts_variant` | an `sv_extents.csv` row matched by rsID that states `chrom` without `start`, and that `chrom` is no chromosome its `variants.csv` row sits on (from `resolution.csv` when the variant row is rsID-only), compared folded (`chr2` is `2`). A lone `chrom` places nothing, so the row is still matched by rsID, but the cell contradicts the variant. Any locus of an rsID resolved to several agrees; with no described chromosome nothing is held (0.15, RM688) | Correct `chrom` to the variant row's chromosome, or leave it empty: the rsID already names the variant. | `sv_extent_checks.py:check_sv_extents` |
