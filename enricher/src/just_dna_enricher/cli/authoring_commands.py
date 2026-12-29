@@ -43,7 +43,7 @@ def draft_(
         help=(
             "Draft only these alleles, in all four tables, open positions included (repeatable). The "
             "gene's one CPIC reference allele, the one stating every site, is kept too when "
-            "definitions are permitted (`*38` for CYP2C19, `*1` for CYP2C9). "
+            "definitions are included (`*38` for CYP2C19, `*1` for CYP2C9). "
             "A star allele, or an HGVS-named one as CPIC spells it or as it is "
             "written (`c.1003G>T(*11)`). "
             "A caller emits a bounded allele set, and n alleles is n(n+1)/2 pairs — CYP2D6 is 16,290 "
@@ -59,8 +59,16 @@ def draft_(
         "unstated",
         "--use",
         help=(
-            "Declared use: unstated | non-commercial | commercial. Only non-commercial use includes "
-            "PharmVar-derived definitions. CPIC functions, phenotypes and recommendations are CC0."
+            "Declared use: unstated | non-commercial | commercial. "
+            "CPIC functions, phenotypes and recommendations are CC0."
+        ),
+    ),
+    definitions: bool | None = typer.Option(
+        None,
+        "--definitions/--no-definitions",
+        help=(
+            "Include or omit CPIC allele definitions. By default, include them only for "
+            "non-commercial use. An explicit request requires that declaration."
         ),
     ),
     offline: bool = typer.Option(
@@ -108,6 +116,7 @@ def draft_(
                 alleles=allele,
                 population=population,
                 declared_use=declared,
+                definitions=definitions,
                 dry_run=dry_run,
                 offline=offline,
                 cpic_cache=cpic_cache,

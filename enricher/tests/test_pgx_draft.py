@@ -1516,3 +1516,84 @@ def test_the_grammar_names_the_separator_and_empty_name_refusals() -> None:
     assert all("reserved separator" in refused[name] for name in ("A/B", "A;B", "A|B", "A&B"))
     assert "not a pair" in str(_pair_or_reason("A", names=_gene_names("G6PD", ["A"])))
     assert "more than one / separator" in str(_pair_or_reason("A/A/A", names=_gene_names("G6PD", ["A"])))
+
+
+@pytest.mark.parametrize("use", ["unstated", "commercial", "non_commercial"])
+def test_no_definitions_preserves_use_and_never_reads_definition_tables(tmp_path: Path, use: str) -> None:
+    spec = _spec(tmp_path)
+    fetched: set[str] = set()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        fetched.add(request.url.path.split("/")[-1])
+        return _dispatch(request)
+
+    result = draft_gene(
+        spec,
+        "CYP2C19",
+        declared_use=use,
+        definitions=False,
+        client=CpicClient(client=httpx.Client(transport=httpx.MockTransport(handler))),
+    )
+    assert fetched == {"allele", "diplotype"}
+    assert not any("PharmVar bars sale" in w for w in result.warnings)
+    assert {r.csv_name for r in result.reports} == {"allele_function.csv", "diplotypes.csv"}
+    assert {(r.source, r.declared_use) for r in read_sources_file(spec)} == {("cpic", use)}
+
+
+@pytest.mark.parametrize(
+    ("use", "reason"),
+    [
+        ("unstated", "forbids sale and no use was declared"),
+        ("commercial", "terms forbid offering the data for sale"),
+    ],
+)
+def test_explicit_definitions_refuse_before_acquisition(tmp_path: Path, use: str, reason: str) -> None:
+    spec = _spec(tmp_path)
+    with pytest.raises(LicenseRefusal, match=reason):
+        draft_gene(spec, "CYP2C19", declared_use=use, definitions=True, offline=True)
+    result = CliRunner().invoke(
+        app, ["draft", str(spec), "--gene", "CYP2C19", "--offline", "--use", use, "--definitions"]
+    )
+    assert result.exit_code == 1 and reason in result.output
+    assert not list(spec.glob("*.csv"))
+
+
+@pytest.mark.parametrize("flags", [[], ["--definitions"], ["--no-definitions"]])
+def test_cli_definition_choice_and_default_round_trip(tmp_path: Path, flags: list[str]) -> None:
+    spec = _spec(tmp_path)
+    snapshot = _cpic_snapshot(tmp_path / "cache")
+    result = CliRunner().invoke(
+        app,
+        [
+            "draft",
+            str(spec),
+            "--gene",
+            "CYP2C19",
+            "--offline",
+            "--cpic-cache",
+            str(snapshot),
+            "--use",
+            "non-commercial",
+            *flags,
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    expected = {"cpic"} if "--no-definitions" in flags else {"cpic", "cpic_definitions"}
+    rows = read_sources_file(spec)
+    assert {(r.source, r.declared_use) for r in rows} == {(name, "non_commercial") for name in expected}
+    assert (spec / "haplotypes.csv").exists() == ("cpic_definitions" in expected)
+    first = compile_module(spec, tmp_path / "out")
+    assert first.success, first.errors
+    reverse_module(tmp_path / "out", tmp_path / "reverse")
+    assert read_sources_file(tmp_path / "reverse") == rows
+    second = compile_module(tmp_path / "reverse", tmp_path / "again")
+    assert second.success and first.manifest.artifact.digest == second.manifest.artifact.digest
+
+
+def test_no_definitions_keeps_prior_restrictions_and_the_remembered_use(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    draft_gene(spec, "CYP2C19", client=_client(), declared_use="non_commercial")
+    before = {p.name: p.read_bytes() for p in spec.glob("*.csv")}
+    result = draft_gene(spec, "CYP2C19", client=_client(), definitions=False)
+    assert {r.csv_name for r in result.reports} == {"allele_function.csv", "diplotypes.csv"}
+    assert {p.name: p.read_bytes() for p in spec.glob("*.csv")} == before

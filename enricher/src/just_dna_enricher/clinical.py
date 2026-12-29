@@ -33,6 +33,7 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import VariantRow
 
+from just_dna_enricher._source_loci import _source_loci
 from just_dna_enricher.clin_sig import CLIN_SIG_SEVERITY
 from just_dna_enricher.clinvar import ClinicalCall, clinvar_dataset_label, lookup_clin_sig
 from just_dna_enricher.concordance import (
@@ -398,9 +399,11 @@ def _plan(
     chosen targets are respelled. A row whose any target has no decidable spelling is not asked at all:
     asking about some ALTs of a locus-wide comparison could report a conflict the whole locus would not.
     """
-    resolved: dict[str, list[ResolutionRow]] = {}
-    for row in resolution_rows:
-        resolved.setdefault(row.variant_key, []).append(row)
+    # Preserve one coverage slot per recorded locus, even beside a usable sibling.
+    placed = {id(r): r for r in _source_loci(resolution_rows, "GRCh38", pass_name="Clinical comparisons")}
+    resolved: dict[str, list[ResolutionRow | None]] = {}
+    for recorded in resolution_rows:
+        resolved.setdefault(recorded.variant_key, []).append(placed.get(id(recorded)))
 
     wanted: list[tuple[str, int, str, str]] = []
     seen: set[tuple[str, int, str, str]] = set()
@@ -422,7 +425,7 @@ def _plan(
             miss(variant, _MISS_UNRESOLVED)
             continue
         for row in resolved[key]:
-            if row.chrom is None or row.start is None or not row.ref:
+            if row is None or row.chrom is None or row.start is None or not row.ref:
                 miss(variant, _MISS_UNRESOLVED)
                 continue
             alts = [a.strip() for a in (row.alts or "").split(",") if a.strip()]

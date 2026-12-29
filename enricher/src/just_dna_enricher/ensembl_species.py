@@ -42,7 +42,6 @@ from typing import NamedTuple
 
 import httpx
 from just_dna_format.spelling import ASSEMBLIES, fold_chrom, module_taxon
-from just_dna_format.vrs import is_substitution
 from pydantic.config import JsonDict
 from tenacity import retry
 
@@ -184,6 +183,11 @@ class EnsemblSpeciesClient:
     batch_timeout: float = _REST_BATCH_TIMEOUT
     client: httpx.Client | None = None
     gate: PacingGate | None = None
+    # One client per species run. Cache unknowns too, so conflicting claims on
+    # one span are judged against the same answer, even across rsIDs.
+    _spans: dict[tuple[str, int, int], str | None] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
     _absent: re.Pattern[str] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -388,14 +392,18 @@ class EnsemblSpeciesClient:
         checked: list[ResolvedLocus] = []
         mismatch = unreadable = 0
         for locus in per_alt_loci(placed):
-            ref_base = locus.get("ref")
-            if any(is_substitution(ref_base, alt) for alt in (locus.get("alts") or "").split(",")):
+            ref_span = locus.get("ref")
+            if ref_span and any(len(alt) == len(ref_span) for alt in (locus.get("alts") or "").split(",")):
                 chrom, pos = locus["chrom"], locus["start"]
-                base = self._base(chrom, pos) if chrom is not None and pos is not None else None
-                if base is None:
+                actual = (
+                    self._span(chrom, pos, length=len(ref_span))
+                    if chrom is not None and pos is not None
+                    else None
+                )
+                if actual is None:
                     unreadable += 1
                     continue
-                if base != ref_base:
+                if actual != ref_span.upper():
                     mismatch += 1
                     continue
             checked.append(locus)
@@ -411,7 +419,16 @@ class EnsemblSpeciesClient:
         )
 
     def _base(self, chrom: str, pos: int) -> str | None:
-        """One base of the module's assembly at a 1-based position, or `None` when it cannot be read.
+        return self._span(chrom, pos, length=1)
+
+    def _span(self, chrom: str, pos: int, *, length: int) -> str | None:
+        key = (chrom, pos, length)
+        if key not in self._spans:
+            self._spans[key] = self._read_span(chrom, pos, length=length)
+        return self._spans[key]
+
+    def _read_span(self, chrom: str, pos: int, *, length: int) -> str | None:
+        """One span of the module's assembly at a 1-based position, or `None` when it cannot be read.
 
         `None` also for a reply from another assembly: Ensembl answers a `coord_system_version` it does
         not serve from the one it does, with no error. Could-not-ask withholds the anchor rather than
@@ -421,7 +438,7 @@ class EnsemblSpeciesClient:
         """
         if pos < 1:
             return None
-        path = f"sequence/region/{self.species}/{chrom}:{pos}..{pos}:1"
+        path = f"sequence/region/{self.species}/{chrom}:{pos}..{pos + length - 1}:1"
         try:
             response = self._http_sequence(path)
         except EnsemblSpeciesError:
@@ -434,7 +451,11 @@ class EnsemblSpeciesClient:
             region = _json_text(payload.get("id"), expected="sequence id", nullable=False)
         except (UnexpectedJsonShape, ValueError):
             return None
-        if f":{self.genome_build}:" not in region or len(seq) != 1 or seq.upper() not in "ACGT":
+        if (
+            f":{self.genome_build}:" not in region
+            or len(seq) != length
+            or not set(seq.upper()) <= set("ACGT")
+        ):
             return None
         return seq.upper()
 

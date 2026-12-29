@@ -597,7 +597,8 @@ def test_a_mapping_on_another_assembly_is_withheld_never_absent(
     result = enrich(spec)
     assert _resolution(spec) == []
     assert result.unresolved == ["rs851828354"] and not result.unreachable_rsids
-    assert "mapped on ROS_Cfam_2.0 only" in caplog.text and "with no placement on" in caplog.text
+    assert "mapped on ROS_Cfam_2.0 only" in caplog.text
+    assert "with no placement on this assembly gets no new row" in caplog.text
 
 
 def test_a_malformed_foreign_mapping_does_not_cost_the_modules_own_locus(
@@ -768,3 +769,77 @@ def test_live_the_fgf5_allele_and_an_absent_rsid(caplog: pytest.LogCaptureFixtur
     assert placed is not None
     assert [dict(lo) for lo in placed.loci] == [{"chrom": "32", "start": 4533621, "ref": "G", "alts": "T"}]
     assert absent is None and release is not None
+
+
+@pytest.mark.parametrize("seq", ["ga", "GT", "G", "GN", ""])
+@pytest.mark.parametrize("alleles", ["GA/TC", "GA/TC/CCC"])
+def test_equal_length_member_checks_the_shared_span(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    seq: str,
+    alleles: str,
+) -> None:
+    ref, *alts = alleles.split("/")
+    end = _FGF5_POS + len(ref) - 1
+    region = f"{_FGF5_CHROM}:{_FGF5_POS}..{end}:1"
+    reply = {
+        "id": f"primary_assembly:{_SERVED[_DOG]['assembly_name']}:{_FGF5_CHROM}:{_FGF5_POS}:{end}:1",
+        "seq": seq,
+    }
+    record = _fgf5({**_FGF5_MAPPING, "end": end, "allele_string": alleles})
+    asked: list[str] = []
+    _install(monkeypatch, _ensembl({"rs851828354": record}, bases={region: reply}, asked=asked))
+    spec = _spec(tmp_path, rows=f"rs851828354,{alts[0]}/{alts[0]}")
+    result = enrich(spec)
+    assert [p for p in asked if p.startswith("/sequence/")] == [f"/sequence/region/{_DOG}/{region}"]
+    if seq.upper() == ref:
+        [row] = _resolution(spec)
+        assert row.ref == ref and set((row.alts or "").split(",")) == set(alts)
+    else:
+        assert result.rows == _resolution(spec) == []
+        assert result.unresolved == [_FGF5["name"]]
+        assert ("reference base disagrees with the assembly" in caplog.text) == (seq == "GT")
+        assert ("reference base could not be read" in caplog.text) == (seq != "GT")
+
+
+def test_partial_withholding_counts_by_reason_and_shares_a_span(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    record = _fgf5(_FGF5_MAPPING, *({**_FGF5_MAPPING, "allele_string": a} for a in ("A/T", "C/T", "GA/TC")))
+    region = f"{_FGF5_CHROM}:{_FGF5_POS}..{_FGF5_POS + 1}:1"
+    asked: list[str] = []
+    _install(
+        monkeypatch,
+        _ensembl(
+            {"rs851828354": record},
+            asked=asked,
+            bases={_FGF5_REGION: _FGF5_BASE, region: {**_FGF5_BASE, "seq": "N"}},
+        ),
+    )
+    spec = _spec(tmp_path)
+    enrich(spec)
+    [row] = _resolution(spec)
+    assert f"{row.ref}/{row.alts}" == _FGF5_MAPPING["allele_string"]
+    assert "withheld 2 substitution(s) whose reference base disagrees" in caplog.text
+    assert "withheld 1 substitution(s) whose reference base could not be read" in caplog.text
+    assert "no row is written" not in caplog.text
+    assert sorted(p for p in asked if p.startswith("/sequence/")) == sorted(
+        f"/sequence/region/{_DOG}/{r}" for r in (_FGF5_REGION, region)
+    )
+
+
+def test_length_change_alone_keeps_its_existing_no_read_path(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+    record = _fgf5({**_FGF5_MAPPING, "allele_string": "G/GT"})
+    _install(monkeypatch, _ensembl({"rs851828354": record}, asked=asked))
+    spec = _spec(tmp_path, rows="rs851828354,GT/GT")
+    enrich(spec)
+    assert not any(p.startswith("/sequence/") for p in asked)
+    [row] = _resolution(spec)
+    assert (row.ref, row.alts) == ("G", "GT")

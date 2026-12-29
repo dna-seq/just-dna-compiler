@@ -42,6 +42,7 @@ from just_dna_format.normalize import now_utc_iso
 from just_dna_format.resolution import ResolutionRow
 from pydantic import ValidationError
 
+from just_dna_enricher._source_loci import _source_loci
 from just_dna_enricher.clinical import _NOT_ASKED_REASON, _leftmost_spelling, _Spelling
 from just_dna_enricher.clinvar import clinvar_dataset_label, lookup_clin_sig
 from just_dna_enricher.download import ensure_clinvar_snapshot
@@ -142,15 +143,14 @@ def _alleles_from_resolution(
     """
     seen: set[tuple[str, int, str, str]] = set()
     out: list[_Allele] = []
-    off_build: list[str] = []
     not_asked: list[str] = []
-    for row in rows:
+    foreign: list[ResolutionRow] = []
+    placed = _source_loci(rows, ASSERTION_GENOME_BUILD, pass_name="Clinical assertions", off_build=foreign)
+    off_build = [
+        row.variant_key for row in foreign if row.start is not None and row.ref is not None and row.alts
+    ]
+    for row in placed:
         if row.chrom is None or row.start is None or row.ref is None or not row.alts:
-            continue
-        if row.status == "not_found":
-            continue
-        if row.genome_build != ASSERTION_GENOME_BUILD:
-            off_build.append(row.variant_key)
             continue
         for alt in (a.strip() for a in row.alts.split(",")):
             if not alt:

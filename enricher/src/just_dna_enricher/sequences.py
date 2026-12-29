@@ -55,6 +55,7 @@ from just_dna_format.vrs import (
 )
 
 from just_dna_enricher._once import Once
+from just_dna_enricher._source_loci import _source_loci
 from just_dna_enricher.answer_store import AnswerRun, SourceAnswers
 from just_dna_enricher.fasta import (
     _CHROM,
@@ -1069,6 +1070,7 @@ def verify_reference_alleles(
     an unbuilt *assembly* means the question cannot be put for any row in the module.
     """
     sequences = held_by_one_run(sequences or SequenceProxy(offline=offline), offline=offline)
+    usable = {id(r) for r in _source_loci(rows, "GRCh38", pass_name="Reference-allele check")}
     # This gap is knowable even when the sequence service is not. Count rows in input order,
     # keeping a symbolic claim separate from an absent one.
     missing = tuple(
@@ -1118,7 +1120,7 @@ def verify_reference_alleles(
         if not claimed or not set(claimed) <= _ACGT:
             continue
         try:
-            accession = refget_accession(row.chrom, row.genome_build)
+            accession = refget_accession(row.chrom, row.genome_build) if id(row) in usable else None
         except UnsupportedBuildError:
             accession = None
         if accession is None:

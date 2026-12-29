@@ -83,6 +83,16 @@ replays, so a consumer no longer clears a filled `ref` by hand (RM746).
 
 ### Behaviour changes
 
+- **RM744.** Coordinate queries from `resolution.csv` now skip and count GRCh38 loci off the primary
+  assembly. Check previously generated sidecars for retained off-primary rows before publishing.
+  A merge keeps earlier answers and their source obligations.
+- **RM745.** Recheck animal rsID placements with `enrich --rederive` to test multi-base substitutions.
+  A failed or incomplete reference read gives no verdict. Inspect warnings even for a resolved rsID,
+  since another locus may have been withheld.
+- **RM755.** `draft --no-definitions` requests CPIC curation alone. `--definitions` requires a
+  non-commercial declaration. The Python equivalent is `draft_gene(..., definitions=False)` or
+  `definitions=True`. Omit the choice to retain the previous behaviour.
+
 - **RM748.** `spec_tables` raises `SpecError` where `module_spec.yaml` is missing, unreadable or invalid, as `content_signature` has since
   0.15. It used to return rows read under GRCh38 with no defaults folded. `SpecError` is a `ValueError`, so a caller that already
   catches that for a bad table needs no change.

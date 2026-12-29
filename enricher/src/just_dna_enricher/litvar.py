@@ -75,7 +75,6 @@ from typing import TypedDict
 import httpx
 from just_dna_compiler.compiler import load_csv_rows, restamp_for_build
 from just_dna_compiler.draft import DRAFTABLE
-from just_dna_compiler.resolution import usable_loci
 from just_dna_format.alleles import split_genotype
 from just_dna_format.base import (
     AuthoredModel,
@@ -101,6 +100,7 @@ from pydantic import BaseModel, JsonValue
 from pydantic.config import JsonDict
 from tenacity import retry, retry_if_exception_type
 
+from just_dna_enricher._source_loci import _source_loci
 from just_dna_enricher.clingen_allele import ClingenAlleleClient, anchor_indel
 from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.enrich.outcome import EnrichmentError
@@ -706,7 +706,7 @@ def module_loci(spec_dir: Path) -> LocusRoster:
         # baselines`): a corrected `alts` or `caid` in `overrides.csv` is the cell this pass should
         # be joining on, and reading the uncorrected one would have it ask about the wrong allele.
         resolved_rows = overlaid_input_rows(spec_dir, RESOLUTION_CSV, resolved_rows, error=ValueError)
-        placements = usable_loci(resolved_rows, build)
+        placements = _source_loci(resolved_rows, build, pass_name="LitVar")
 
     by_key: dict[KeyVariant, list[tuple[str, ResolutionRow]]] = defaultdict(list)
     by_place: dict[_Place, list[tuple[str, ResolutionRow]]] = defaultdict(list)

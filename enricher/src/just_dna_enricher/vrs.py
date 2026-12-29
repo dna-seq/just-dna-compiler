@@ -66,6 +66,7 @@ from just_dna_format.vrs import (
 )
 from pydantic import BaseModel
 
+from just_dna_enricher._source_loci import _source_loci
 from just_dna_enricher.fasta import FastaReference, SequenceMetadata
 from just_dna_enricher.sequences import (
     DEFAULT_SEQREPO_URI,
@@ -567,6 +568,8 @@ def mint_resolution_rows(
     """
     minter = minter or VrsMinter(offline=offline)
     result = MintResult()
+    # Count every slot and respect recorded ids, even when we cannot ask about the locus.
+    usable = {id(r) for r in _source_loci(rows, "GRCh38", pass_name="VRS mint")}
     for row in rows:
         alts = _alt_list(row.alts) or [None]
         result.alleles += len(alts)
@@ -588,11 +591,19 @@ def mint_resolution_rows(
             minted: list[str | None] = []
             routes: set[str] = set()
             for alt in alts:
-                vrs_id, how = minter.mint(row.chrom, row.start, row.ref, alt, build=row.genome_build)
+                vrs_id, how = (
+                    minter.mint(row.chrom, row.start, row.ref, alt, build=row.genome_build)
+                    if id(row) in usable
+                    else (None, None)
+                )
                 minted.append(vrs_id)
                 if vrs_id is None:
                     result.skipped_unmintable += 1
-                    reason = minter.why_not(row.chrom, row.start, row.ref, alt, build=row.genome_build)
+                    reason = (
+                        "no coordinate to mint from (an unresolved row)"
+                        if row.status == "not_found"
+                        else minter.why_not(row.chrom, row.start, row.ref, alt, build=row.genome_build)
+                    )
                     result.unmintable_reasons[reason] = result.unmintable_reasons.get(reason, 0) + 1
                     continue
                 result.identified += 1

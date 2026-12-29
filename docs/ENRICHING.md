@@ -25,6 +25,11 @@ resolution unchanged. Unresolved subjects: 0
 rows: 0  fully_resolved: True (nothing needed resolving: no subject lacked an authored position; sources declined for species 9615)  sources: []
 ```
 
+For an animal rsID, check the warnings even when it resolves. From 0.16 the species pass tests
+the full reference span of a substitution. Another locus can survive a disagreement or a failed
+read. On GRCh38, a warning about off-primary rows in `resolution.csv` means those loci were
+skipped. Review older sidecars before publishing because a merge retains their earlier answers.
+
 Since 0.15 a module that states no species while its `genome_build` is a known non-human assembly is refused by
 every human-only pass, `enrich` and `enrich-and-compile` included, before anything is read or asked (RM706). The
 build never stands in for the declaration; the message names the line to add. The same dog module with its
@@ -316,6 +321,11 @@ just-dna-enricher draft-clinpgx ./my_module --snapshot ./clinpgx --drug warfarin
 just-dna-enricher draft-panel ./my_module --gene BRCA1
 just-dna-enricher draft-repeats ./my_module --gene FMR1
 ```
+
+To declare non-commercial use and take only CPIC's CC0 curation, add `--no-definitions` to
+`draft --use non-commercial`. To require the definition tables, pass `--definitions`. The command
+refuses that request without a non-commercial declaration. Leave both flags off to keep the previous
+behaviour. An earlier declaration still counts and the command never removes existing restrictions.
 
 On a fresh module, CPIC drafts functions, phenotypes and requested drug recommendations under
 CC0, including with `--use commercial`. CPIC asks for citation. Without a non-commercial declaration

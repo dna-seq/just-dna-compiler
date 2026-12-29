@@ -55,7 +55,9 @@ from just_dna_format.vocab import RSID_PATTERN
 from pydantic import JsonValue
 from tenacity import retry
 
+from just_dna_enricher._source_loci import _source_loci
 from just_dna_enricher.answer_store import AnswerRun, AnswerUsage, SourceAnswers, enrichment_answer_run
+from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.ensembl import (
     DEFAULT_REST_ENDPOINT,
     ENSEMBL_RELEASE_PREFIX,
@@ -539,7 +541,7 @@ def _read_studies(spec_dir: Path) -> list[StudyRow]:
     return rows
 
 
-def _backfilled_rsids(spec_dir: Path) -> dict[Place, str]:
+def _backfilled_rsids(spec_dir: Path, *, off_primary: list[ResolutionRow] | None = None) -> dict[Place, str]:
     """`(chrom, start, ref) → rsid` from the overlaid `resolution.csv`, for a coordinate-authored lead.
 
     A place two rows back-fill with different rsIDs is left out: picking one would send Ensembl a guess.
@@ -552,7 +554,7 @@ def _backfilled_rsids(spec_dir: Path) -> dict[Place, str]:
         raise LdError(f"resolution.csv is invalid: {errors[0]}")
     rows = overlaid_input_rows(spec_dir, "resolution.csv", rows, error=LdError)
     seen: dict[Place, set[str]] = {}
-    for r in rows:
+    for r in _source_loci(rows, spec_genome_build(spec_dir), pass_name="LD pairs", off_primary=off_primary):
         if r.rsid and RSID_PATTERN.match(r.rsid) and r.chrom is not None and r.start is not None:
             seen.setdefault((str(r.chrom), r.start, r.ref), set()).add(r.rsid)
             # A study row may leave `ref` off; the place without it answers too when unambiguous.
@@ -582,9 +584,20 @@ def enrich_ld_pairs(
             raise LdError(f"existing {LD_PAIRS_CSV} is invalid: {errors[0]}")
         existing = {merge_key(row): row for row in rows}
 
-    named = _wanted(_read_studies(spec_dir), _backfilled_rsids(spec_dir))
+    studies = _read_studies(spec_dir)
+    excluded: list[ResolutionRow] = []
+    backfilled = _backfilled_rsids(spec_dir, off_primary=excluded)
+    named = _wanted(studies, backfilled)
+    # A study still names its committed pair. Do not manufacture a lead_has_no_rsid
+    # answer for a coordinate we deliberately excluded, or prune a prior answer.
+    excluded_places = {(r.chrom, r.start) for r in excluded}
+    eligible = (
+        _wanted([s for s in studies if (s.chrom, s.start) not in excluded_places], backfilled)
+        if excluded
+        else named
+    )
     named_keys = {_pair_key(w.key) for w in named}
-    wanted = [w for w in named if _pair_key(w.key) not in existing]
+    wanted = [w for w in eligible if _pair_key(w.key) not in existing]
     to_ask = [w for w in wanted if isinstance(w, _Request)]
     result = LdPairsResult()
 

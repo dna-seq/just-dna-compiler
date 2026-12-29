@@ -32,6 +32,7 @@ from just_dna_format.normalize import now_utc_iso
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.vocab import population_sort_key
 
+from just_dna_enricher._source_loci import _source_loci
 from just_dna_enricher.enrich.outcome import EnrichmentError
 from just_dna_enricher.enrich.subjects import module_resolution_rows
 from just_dna_enricher.gnomad import (
@@ -155,14 +156,13 @@ def _alleles_from_resolution(
     """
     seen: set[tuple[str, int, str, str]] = set()
     out: list[tuple[str, str, int, str, str]] = []
-    off_build: list[str] = []
-    for row in rows:
+    foreign: list[ResolutionRow] = []
+    placed = _source_loci(rows, FREQUENCY_GENOME_BUILD, pass_name="Frequency enrichment", off_build=foreign)
+    off_build = [
+        row.variant_key for row in foreign if row.start is not None and row.ref is not None and row.alts
+    ]
+    for row in placed:
         if row.chrom is None or row.start is None or row.ref is None or not row.alts:
-            continue
-        if row.status == "not_found":
-            continue
-        if row.genome_build != FREQUENCY_GENOME_BUILD:
-            off_build.append(row.variant_key)
             continue
         for alt in (a.strip() for a in row.alts.split(",")):
             if not alt:

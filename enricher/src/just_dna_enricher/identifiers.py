@@ -45,7 +45,7 @@ import httpx
 from just_dna_compiler.compiler import load_csv_rows, load_spec_variants
 from just_dna_compiler.draft import DRAFTABLE
 from just_dna_compiler.resolution import retracted_but_placed
-from just_dna_format.base import AuthoredModel
+from just_dna_format.base import DEFAULT_GENOME_BUILD, AuthoredModel
 from just_dna_format.findings import CodedWarning
 from just_dna_format.layout import SidecarCollision, resolve_sidecar
 from just_dna_format.manifest import VerificationRecord
@@ -64,6 +64,7 @@ from tenacity import (
     retry_if_exception_type,
 )
 
+from just_dna_enricher._source_loci import _source_loci
 from just_dna_enricher.dbsnp_history import (
     _MERGED_UNSUPPORTED_REASON,
     UNSUPPORTED_REASON,
@@ -1806,7 +1807,10 @@ def _variant_chromosomes(
         rows = overlaid_input_rows(spec_dir, "resolution.csv", rows, error=ValueError)
     except ValueError as exc:
         return known, f"overrides.csv could not be applied ({exc})"
-    for row in rows:
+    # load_spec_variants has already injected the module build. HGNC names
+    # chromosomes, so unlike a GRCh38 sequence source this check works on GRCh37 too.
+    build = variants[0].genome_build if variants else DEFAULT_GENOME_BUILD
+    for row in _source_loci(rows, build, pass_name="Gene loci"):
         if row.chrom and row.variant_key not in known:
             known[row.variant_key] = row.chrom
     return known, None

@@ -2501,6 +2501,14 @@ public and already imported by `litvar` and `alphagenome_check`. No public surfa
 **Tests.** An AST walk refusing a direct `row.chrom` read from a `ResolutionRow` list outside `usable_loci` in a pass
 that asks a source. The `mo_alt` case: no source is asked about the alt-contig locus and no row is written for it.
 
+**Built (2026-12-29, on the `0.16` branch).** The position passes read through `usable_loci`, including model terms,
+Open Targets, the shared clinical plan, gene checks, LD back-fill, reference checks and VRS minting.
+LitVar and AlphaGenome use the same counted read. The passes report off-primary loci separately and keep
+prior answers. The AST guard and the rebuilt `mo_alt` case cover the boundary. No recorded placement or
+committed sidecar was migrated.
+
+**Residuals** none
+
 ## RM745 — RM700's reference-base check covers single-base substitutions only
 
 **Severity** low · **Status** open — **a minor, decided: 0.16** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** enricher (`ensembl_species.py`, `species_placement._withheld_reason`) · *related* RM700, `@ref-mismatch-causes`, `@unreachable-not-absent`
@@ -2521,6 +2529,12 @@ withholding in the pass's warning. No surface moves.
 
 **Tests.** The `GA/TC` case reads the two-base span, and a mismatching base there withholds as the single-base case
 does. A placement keeping one locus and withholding another counts the withheld one.
+
+**Built (2026-12-29, on the `0.16` branch).** After trimming, any equal-length ALT triggers one read of the whole REF
+span, shared across claims. A mismatch or an unknown span withholds that locus. The warning counts each
+reason even beside a surviving locus. Length-changing alleles alone retain their previous anchor behaviour.
+
+**Residuals** RM772
 
 ## RM746 — replaying RM680 from the artifact needs a hand-written cleanup step every consumer restates
 
@@ -2718,6 +2732,13 @@ departure is recorded in RM723's Built paragraph.
 choice (a flag, or the tables the author asks for), refused under a use that the definitions' terms bar. The draft
 then writes the author's declaration on the `cpic` row and adds the `cpic_definitions` row only when a definition
 table contributes, as it does today. A new CLI option is minor-legal; no authored column moves.
+
+**Built (2026-12-29, on the `0.16` branch).** The CPIC `draft` command and `pgx_draft.draft_gene` take an independent
+definitions choice. Omitting it preserves the effective declaration's behaviour. An explicit request goes
+through the definitions gate before acquisition. Opting out keeps the declaration on a fresh `cpic` row.
+The draft rewrites neither earlier terms nor the structural example's hand-written bins.
+
+**Residuals** none
 
 ## RM757 — an `identity` model cannot state its published starting value: `covariate=constant` is refused, so a score with an intercept is off its paper's scale and the intercept travels as prose
 

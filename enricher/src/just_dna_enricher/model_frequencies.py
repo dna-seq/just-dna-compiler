@@ -15,6 +15,7 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.scoring import ModelTermRow
 from just_dna_format.vrs import normalize_chrom
 
+from just_dna_enricher._source_loci import _source_loci
 from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.gnomad import FREQUENCY_GENOME_BUILD, GnomadClient, covers_locus
 from just_dna_enricher.licensing import sidecar_path
@@ -119,9 +120,7 @@ def model_frequencies(
 
     by_rsid: dict[str, set[Allele]] = defaultdict(set)
     by_site: dict[tuple[str, int], set[Allele]] = defaultdict(set)
-    for row in resolution:
-        if row.genome_build != FREQUENCY_GENOME_BUILD or row.status == "not_found":
-            continue
+    for row in _source_loci(resolution, FREQUENCY_GENOME_BUILD, pass_name="Model frequencies"):
         for allele in _placed(row.chrom, row.start, row.ref, row.alts):
             by_site[allele[:2]].add(allele)
             if row.rsid:
