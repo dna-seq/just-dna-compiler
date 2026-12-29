@@ -76,6 +76,7 @@ that order explicit. This is an authored table at full price (Principle 9), but 
 | `population` | yes, unique | the token (`africa_west`), the same column as in `frequencies.csv` |
 | `source_label` | yes | the source's own spelling (`Africa (West)`), verbatim |
 | `ancestry` | no | one of the five in `VALID_SUPERPOPULATIONS`; empty where none fits |
+| `source_group` | no | the source's own broader label, verbatim (`MID`); § 5 says why |
 | `n_people` | no | people the group's numbers were counted on; empty where the source does not say |
 
 - **`population_index` is a column, not the row order, and that is a correctness point.** `content_signature` sorts rows before
@@ -122,22 +123,68 @@ alone (neighbours counted, block length, bootstrap draws) stays in the library. 
 - **Consumers.** A table kind is a lead table, so just-dna-lite's discovery and the registry's lists will meet a module
   with nothing to report about a person's variants. The 0.16 upgrade note says so, and the preview asks both to try one.
 
-**Charter.** Three optional tables, minor-legal (Principles 3 and 8). Data only: no method runs from a module (Principle 1).
-Nothing here fetches (Principle 2). Group frequencies are reference facts, no person's data.
+**Charter.** Six optional tables with § 5's, minor-legal (Principles 3 and 8). Data only: no method runs from a module (Principle 1).
+Nothing here fetches (Principle 2). Group frequencies and
+published reference people are reference data; nothing is about the genome being annotated (D43).
 
-## 5. The PCA half, waiting on desk #1402
+## 5. The PCA half: loadings, axes and reference people (RM762)
 
-PCA panels place a genome on axes using one number per site and axis (the loadings), then compare it with reference
-people's positions. The loadings fit § 2's shape: `ancestry_loadings.csv`, a row per site with `ref`, `alt`, `mean`,
-`std` and the list of loadings (all describing `alt`, as just-vcf's layout does), beside `ancestry_axes.csv`, a row per axis
-with `axis_index`, `singular_value` and `correction`, its names too.
-That gives the array-valued parameters a home. *Measured* with the real 1000 Genomes panel, 53,526 sites and 40 axes:
-19 s of CPU, 0.6 GB at the peak, CSV 50 MB, parquet 22 MB (this one with the lists stored as text).
+**Decided by the person, 2026-12-29 ([D43](../DECISIONS.md)):** a module may carry published reference people. A PCA panel places a
+genome on axes using one number per site and axis (the loadings), then compares it with the reference people's positions there. Three
+optional tables, read against just-vcf's layout and its two real panels, `1000g` (2,575 people) and `hgdp_1kg` (3,330):
 
-- **If the person says yes** to a table of reference people, loadings, axes and people are one item, for 0.16.
-- **If no, or by default**, this seat recommends that the loadings wait too. No panel of a size this path takes can be
-  used from its loadings alone, and a published table cannot be withdrawn. The loadings-only method, Privé's, has 5.8
-  million sites.
+### `ancestry_axes.csv`: what each position in an axis list means
+
+| Column | Required | Meaning |
+|---|---|---|
+| `axis_index` | yes | 1 to N with no gap: the position in every axis list |
+| `singular_value` | with people | above 0 |
+| `correction` | no | the published shrinkage correction of a projection on this axis, above 0; empty where there is none |
+
+### `ancestry_loadings.csv`: one row per site
+
+| Column | Required | Meaning |
+|---|---|---|
+| `rsid` | no | as elsewhere |
+| `chrom`, `start`, `ref`, `alt` | yes | as in § 2: one `alt` per position, and every number is about `alt` |
+| `mean`, `std` | yes | what a genome's count of `alt` is centred and scaled by; `std` above 0 |
+| `loadings` | yes | one finite number per axis, pipe-joined, in `axis_index` order; no empty member |
+
+### `ancestry_people.csv`: one row per published reference person
+
+| Column | Required | Meaning |
+|---|---|---|
+| `person_id` | yes, unique | the ID the source publishes (`HG00096`), verbatim |
+| `population` | yes | a `population` of `ancestry_groups.csv` |
+| `axis_values` | yes | the person's member of each axis's singular vector, finite, pipe-joined, in `axis_index` order; no empty member |
+
+- **A person's position on an axis is `axis_values` times that axis's `singular_value`.** The table holds the vector, not the product, because
+  just-vcf recomputes the axes on the sites a genome was read at and needs the vector for it.
+- **What each table needs.** Loadings and axes need each other. People need loadings, a groups table and a `singular_value` on every axis.
+  Loadings need people or `ancestry_markers.csv`: with neither, no known method can use them. `ancestry_groups.csv` now needs markers or
+  people, and `ancestry_parameters.csv` needs markers or loadings (§ 3 said markers for both).
+- **A position in both site tables has the same `ref` and `alt` in both**, else the module is refused.
+- **No other column about a person**: no sex, age, place or genotype. D43 allows the ID, the population and the position, and a new
+  column would be a new question.
+- **The word "sample" is not used**: by D43 it means the genome being annotated.
+- **`ancestry_loadings.csv` declares itself out of `MODULE_LOCUS_TABLES`**, as the markers do (§ 4).
+
+**One column added to `ancestry_groups.csv` (§ 3): `source_group`**, optional: the source's own broader label, verbatim (`MID`, `CSA`). just-vcf votes
+on the broad label by default, and `hgdp_1kg` has six of them. Four of its populations, 157 people, are `MID`, which `ancestry` cannot hold: empty
+there says only "none of the five", so a reader could no longer name the group those people form. `ancestry` stays the fold onto our five.
+
+**Size.** *Measured* with the real `1000g` panel: 53,526 sites and 40 axes take 19 s of CPU, 0.6 GB at the peak, CSV 50 MB, parquet 22 MB
+(the lists stored as text). The people are small beside it: just-prs's own file for them is 0.8 MB.
+
+**Terms.** The people are real, recruited by research projects. Before a panel is published as a module, its source's terms are read for this
+use, person rows included, and stand in `sources.csv`. The tests use made-up people.
+
+- **1000 Genomes, read 2026-12-29.** The project's data is ["now available without embargo"](https://www.internationalgenome.org/IGSR_disclaimer/),
+  from what its site calls openly consented samples, and it asks to be cited. [EMBL-EBI](https://www.ebi.ac.uk/about/terms-of-use/), which hosts it, adds no
+  restriction of its own and leaves third parties' rights to the user. No licence is named and commercial use is not mentioned, so its row
+  carries an attribution and unknown terms, which warn. Nothing read forbids a table of its public IDs, populations and positions.
+- **Not read:** HGDP's terms, and any the PGS Catalog sets on the processed panels both real files were built from. Until they are, no example or
+  published module carries real people from those files.
 
 ## 6. Size, and what stays a file
 
@@ -166,7 +213,8 @@ groups, or 50,000 by 40 axes. Nothing larger was run, so nothing larger is promi
 **Tests.** Compile, reverse and recompile with the lists, their empty members and row order kept; both shapes; a wrong
 list length, both shapes at once, a half-known count, a count above its number, a number above twice `n_people`, a second `alt` at a
 position, a parameter stated twice, a gap in `population_index` and a missing groups table each refused; two groups swapped
-moves the signature; the enricher's subject list of a panel module is empty; every existing example compiles to the same
+moves the signature; for § 5, each missing partner table, a wrong list length, an empty or non-finite member, a `std` of 0, a person listed twice, a
+population not in the groups table and a position whose alleles differ between the two site tables each refused; the enricher's subject list of a panel module is empty; every existing example compiles to the same
 bytes.
 
 **Refused:** letting `frequencies.csv` alone make a module (§ 1); a row per site and group (§ 2); a column per group, since

@@ -56,7 +56,7 @@ branch.
 
 **The build may start (the pm, 2026-12-28).** Every item in the row is decided except these, which are not built yet:
 
-- RM762 is decided (D43, 2026-12-29); its tables' columns are being written in PROPOSAL_0_16 § 5, and it is built after that.
+- RM762 is decided (D43, 2026-12-29); designed in PROPOSAL_0_16 § 5, and may be built after RM761, whose groups table it shares.
 - RM683 part 2 waits for the person, with its default on 2026-12-30.
 
 The nine patches placed after 0.15.0 and in neither 0.15.1 nor 0.15.2 (RM733 to RM740, RM749; cut in 0.15.3) were suggested to the lead as
