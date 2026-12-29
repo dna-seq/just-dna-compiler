@@ -6386,6 +6386,13 @@ at exactly the cap because another read to prove EOF could cross it. It never se
 truncated download. Citations reaching one article share its retrieval and file search.
 Each citation gets an answer for its own quotes.
 
+**Workbook supplements (RM770, 0.16).** Before either `openpyxl` view opens an `.xlsx`,
+the Word reader’s XML check runs on each XML part, including relationships (`.rels`),
+VML drawings (`.vml`) and unused parts. A DTD or entity declaration leaves the whole
+workbook under `unreadable file`. Other readable supplements can still supply hits.
+The two views reuse the checked parts without decompressing them again. Macro-enabled
+`.xlsm` files remain under `unsupported type`.
+
 **Word supplements (RM670, 0.16).** The standard library reads `.docx` within the existing
 supplements extra. It joins runs within a paragraph without inserting spaces and reads
 tables, text boxes, footnotes, endnotes, headers and footers as well as body paragraphs.

@@ -130,7 +130,7 @@ def _replay(
     for edit in edits:
         if edit.covariate is not None or edit.phenotype is not None:
             raise CodedRefusal(
-                "score_override_unappliable", "an identity score takes only locus terms with no phenotype"
+                "score_override_unappliable", "a Catalog-bound score takes only locus terms with no phenotype"
             )
         place = term_locus(edit)
         if len(place) == 1 and edit.rsid is not None:

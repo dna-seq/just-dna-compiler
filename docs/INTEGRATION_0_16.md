@@ -61,6 +61,13 @@ vocabulary before reading a manifest that carries any of these codes.
 `VALID_ERROR_CODES` stays out of this table, by the pm's ruling of 2026-12-24: no manifest, spec or verification field binds
 it. Its members are in [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378).
 
+Two other changes matter to readers outside that field-bound vocabulary check.
+
+| Reader | New input | Upgrade |
+| --- | --- | --- |
+| Identity score consumers (RM757) | One `covariate=constant` row beside local locus terms | Use `just-prs>=0.12.9`. Version 0.12.8 and earlier refuse the entire module. The 0.15 compiler refuses the spec. |
+| Compiler result consumers (RM768) | `logo_unreadable` in `VALID_ERROR_CODES` | Accept the new refusal in `errors_summary`. It never appears in a manifest. |
+
 ### New public names and fields
 
 `just_dna_format.trait_facts.HeritabilityRow` and `ConditionFactRow` model the optional authored
@@ -101,6 +108,14 @@ See the [compiler refusal catalogue](COMPILER.md#error-codes-014-rm378) for the 
 - **RM752.** `sv_extents.sv_call_verdict` matches a duplication from a reciprocal overlap of 0.6, not 0.7. A `DUP` call whose overlap lies
   from 0.6 up to 0.7, and which was *unknown* in 0.15, is now a match. No answer becomes a no, and deletions, inversions and insertions keep
   their numbers. An app that stored its answers should recompute those of `DUP` rows.
+
+- **RM757.** Start an unbound identity sum, including a partial sum, at the constant or zero
+  if absent. Add it once to a computed mean. Published means and quantiles already include
+  it. SD and weight coverage depend only on loci. Catalog bindings still refuse a constant.
+- **RM768.** An unreadable selected logo stops both commands in either mode before output.
+  Fix its permissions or replace it. A readable logo with the wrong prefix still ships.
+- **RM770.** A workbook containing a DTD or entity declaration now appears under
+  `unreadable file`. A missed quote stays unsettled. Use `literature --rederive` to repeat a pinned search.
 
 `validate` and `compile` each warn once when the selected logo lacks the prefix its extension
 requires (RM764). Even under `strict` the compiler ships and hashes the original bytes. Neither

@@ -781,6 +781,32 @@ def test_over_cap_workbook_is_never_opened(tmp_path: Path, monkeypatch: pytest.M
     assert result.quotes_checked == 0 and result.rows[0].quote_source == "fulltext"
 
 
+@pytest.mark.parametrize("dtd", ["<!DOCTYPE worksheet>", '<!DOCTYPE worksheet [<!ENTITY e "expanded">]>'])
+@pytest.mark.parametrize(
+    "part",
+    ["xl/worksheets/sheet2.xml", "xl/_rels/workbook.xml.rels", "xl/drawings/note.vml", "xl/sheet.data"],
+)
+def test_workbook_rejects_declarations(tmp_path: Path, dtd: str, part: str) -> None:
+    with ZipFile(BytesIO(_xlsx("located here"))) as package:
+        files = {name: package.read(name) for name in package.namelist()}
+    if part == "xl/sheet.data":
+        # The relationship selects a worksheet independently of its extension.
+        original = "xl/worksheets/sheet2.xml"
+        files[part] = files.pop(original)
+        for name in ("xl/_rels/workbook.xml.rels", "[Content_Types].xml"):
+            files[name] = files[name].replace(original.encode(), part.encode())
+    files[part] = (dtd + files.get(part, b"<xml/>").decode()).encode("utf-16")
+    archive = _zip({"bad.xlsx": _zip(files), "good.txt": b"other evidence"})
+    result = enrich_literature(
+        _study(tmp_path, "located here", "other evidence"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=archive)),
+        check_doi=False,
+    )
+    assert result.unread_supplements == {_REAL: {"unreadable file": ["bad.xlsx"]}}
+    assert result.quotes_found == result.quotes_checked == 1
+
+
 def test_workbook_parts_spend_the_remaining_allowance(tmp_path: Path) -> None:
     workbook = _xlsx("located here")
     with ZipFile(BytesIO(workbook)) as parts:

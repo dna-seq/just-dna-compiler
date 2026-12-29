@@ -803,7 +803,8 @@ and effect-allele frequencies use Float64. The shared `names_locus` predicate ad
 to positional resolution, placement counts and VRS lookup. A term’s gene joins the module’s gene
 scope. The compiler can fill the term’s coordinate and reference base.
 It preserves the authored ALT and counted allele, and freezes the identity columns the author supplied
-so reverse can recover the original row. A constant participates only in its class equation.
+so reverse can recover the original row. A constant contributes to its class equation or
+to the starting value of a local identity score. It never names a locus.
 An optional `score_references.csv` compiles to `score_references.parquet` in authored order and
 reverses with its citations. A distribution alone cannot lead a module.
 
@@ -840,9 +841,9 @@ tag and compile it with the matching version of `just-dna-compiler` in the test 
 
 An identity score with one stated ancestry other than `multi`, distinct loci, and a training
 frequency at every locus can carry `analytic_score_references.parquet`. Its row gives the mean
-Σ 2pw and SD √(Σ 2p(1−p)w²), assuming Hardy–Weinberg equilibrium and independent loci. Here
-p is the counted allele’s frequency and w is its effective coefficient. Read the ancestry and
-`basis=analytic_hwe` with the numbers. An unplaced rsID repeated at another term makes the
+c + Σ 2pw and SD √(Σ 2p(1−p)w²), assuming Hardy–Weinberg equilibrium and independent loci.
+Here c is the constant (zero if absent), p is the counted allele’s frequency and w is its effective coefficient.
+Read the ancestry and `basis=analytic_hwe` with the numbers. An unplaced rsID repeated at another term makes the
 loci ambiguous. A bound score that still counts several alleles at one site after overrides
 gets no analytic reference. The `multiple_counted_alleles_at_site` warning names the score and counts
 the affected sites because their allele dosages are dependent. The compiler withholds a summary
@@ -959,7 +960,8 @@ and still publishes `manifest.sources`. Both of those are renames only a major m
    is written** (refuse a non-reproducible partial artifact).
 8. **Load, overlay and check the derived-fact sidecars, and judge the ancillary files**
    (`ancillary_errors`: `provenance.json` parses, a logo's or readme's extension is one the manifest
-   carries) — still before `output_dir.mkdir()`. Every `CompilationResult(success=False, …)` in
+   carries, and the selected logo is readable) — still before `output_dir.mkdir()`.
+   Every `CompilationResult(success=False, …)` in
    `compile_module` sits above that call, held by an AST walk (`test_check_paths.py`, RM367): a refusal
    after the first write leaves a half-written artifact, and seven did until 0.8.
 9. **Write parquets** — SNP core (`weights`/`annotations`/`studies.parquet`, only when the relevant rows
@@ -1896,8 +1898,10 @@ outcome contributes no row to `meta_resolved.parquet`. The consumer evaluates th
 * A multinomial model has one reference outcome with empty `versus`. Every other outcome names it
   in `versus` and joins the terms for its own phenotype, exactly one constant and at least one locus.
   The reference has no terms and its zero selector count is expected. Any other empty join warns.
-  An identity model has one outcome and joins every term of its model. Its terms leave phenotype and
-  covariate empty. When scaffolding a local model, fill the `members` and `link` placeholders in
+  An identity model has one outcome and joins every term of its model. Its terms leave `phenotype`
+  empty. Since 0.16 a local identity score needs at least one locus and permits one optional
+  `covariate=constant` row. A second constant repeats the row key. A Catalog binding refuses
+  any constant. When scaffolding a local model, fill the `members` and `link` placeholders in
   `meta.csv`. The scaffold leaves `conclusion` empty because a scored outcome cannot assert a finding.
   A claim scaffold still requires the author to replace its `conclusion` placeholder.
 * Each local model's terms and outcomes must name one another. A zero coefficient is reserved for a
@@ -2566,7 +2570,8 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
   and `compile` warn once that “logo.png is not a PNG according to its leading bytes.” An empty
   file or a short prefix also warns. Even matching bytes cannot establish that the rest decodes.
   The shared pre-flight passes `warnings_out` to `ancillary_errors` for the selected logo only.
-  An unreadable file yields no format judgement. The compiler still copies and hashes a mismatched
+  If that read fails, both commands refuse with `logo_unreadable` before creating the output
+  directory (RM768). Neither makes a format judgement. The compiler still copies and hashes a mismatched
   logo under either mode, including `strict`. Replace it with an image matching the extension
   before 1.0, when the mismatch becomes a refusal. `just_dna_compiler.compiler.LOG_IMAGE_MAGIC`
   remains an alias of `just_dna_format.manifest.IMAGE_MAGIC`, also used for images under `logs/`.
@@ -3378,6 +3383,7 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `genome_build_disagreement` | strict only: verification.json records rows on another assembly | Fix the coordinates the record names and re-run the checks, or compile without `strict`. | `manifest.py:build_disagreement_error` |
 | `provenance_invalid` | provenance.json does not validate | Make `provenance.json` a valid provenance document. | `manifest.py:ancillary_errors` |
 | `provenance_unreadable` | provenance.json could not be read | Make `provenance.json` readable (permissions, encoding, the path given). | `manifest.py:ancillary_errors` |
+| `logo_unreadable` | the selected logo could not be read | Check the file permissions or replace the logo. | `manifest.py:ancillary_errors` |
 | `ancillary_extension_unsupported` | a logo or readme whose extension the manifest cannot carry | Rename the logo or readme to an extension the manifest carries. | `manifest.py:_extension_error` |
 | `overlay_operations_mixed` | one key group carrying more than one operation | Give each overlay key group one operation. | `overrides.py:overlay_coherence_errors`, `overrides.py:_spelling_errors` |
 | `overlay_field_stated_twice` | one cell stated twice under two spellings of a key | State each overlay cell once, under one spelling of the key. | `overrides.py:_spelling_errors` |
@@ -3393,10 +3399,10 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `score_outcome_reference_class_invalid` | a model without exactly one reference class its versus names | Give the model exactly one reference class (empty `versus`) that every other outcome's `versus` names. | `scoring.py:_class_errors` |
 | `score_terms_missing` | an unbound model with no terms in model_terms.csv | Add the model's terms to `model_terms.csv`, or bind it to a Catalog score in `pgs.csv`. | `scoring.py:_local_term_errors` |
 | `score_term_zero_coefficient` | coefficient 0, which means deletion only on a bound model | Give the term a non-zero coefficient (0 deletes a term only on a bound model). | `scoring.py:_local_term_errors` |
-| `score_identity_term_extra_field` | an identity model's term stating a phenotype or a covariate | Remove `phenotype`/`covariate` from the identity model's terms. | `scoring.py:_local_term_errors` |
+| `score_identity_term_extra_field` | an identity model's term stating a phenotype | Remove `phenotype` from the identity model's terms. | `scoring.py:_local_term_errors` |
 | `score_term_phenotype_unmatched` | a term phenotype with no non-reference outcome | Name a non-reference outcome of the model in the term's `phenotype`. | `scoring.py:_local_term_errors` |
 | `score_term_locus_repeated` | two terms of one equation at one placed locus | Keep one term per placed locus in each equation. | `scoring.py:_local_term_errors` |
-| `score_equation_incomplete` | an equation without one constant and at least one locus term | Give each equation one constant term and at least one locus term. | `scoring.py:_local_term_errors` |
+| `score_equation_incomplete` | an equation lacks a locus or has the wrong number of class constants | Give every equation at least one locus and each non-reference multinomial equation exactly one constant. | `scoring.py:_local_term_errors` |
 | `score_model_undeclared` | terms or references for a model nothing declares | Add the model's outcome row to `meta.csv`, or bind it in `pgs.csv`. | `scoring.py:_check_scoring` |
 | `score_field_on_bound_model` | meta.csv states a field a bound model takes from pgs.csv | Remove the field from `meta.csv`; a bound model takes it from `pgs.csv`. | `scoring.py:_check_scoring` |
 | `score_link_not_identity` | a reference or a Catalog binding on a model whose link is not identity | Set the model's `link` to identity, or remove its reference or Catalog binding. | `catalog_scores.py:_check_scores`, `scoring.py:_check_scoring` |

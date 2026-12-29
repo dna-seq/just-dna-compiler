@@ -420,12 +420,8 @@ def _check_logo_magic(logo: Path, *, warnings_out: list[str]) -> None:
     """Check only the prefix of a logo whose extension the manifest accepts (RM764)."""
     ext = logo.suffix.lower().lstrip(".")
     magic = IMAGE_MAGIC[ext]
-    try:
-        with logo.open("rb") as handle:
-            prefix = handle.read(len(magic))
-    except OSError:
-        # An unreadable file gives no evidence about its format. Leave the copy failure to the collector.
-        return
+    with logo.open("rb") as handle:
+        prefix = handle.read(len(magic))
     if prefix != magic:
         image = "JPEG" if ext == "jpg" else ext.upper()
         name = logo.name if logo.name.isprintable() else repr(logo.name)
@@ -472,7 +468,13 @@ def ancillary_errors(
         if error is not None:
             errors.append(error)
         elif warnings_out is not None:
-            _check_logo_magic(logo, warnings_out=warnings_out)
+            try:
+                _check_logo_magic(logo, warnings_out=warnings_out)
+            except OSError as exc:
+                # An unreadable file gives no evidence about its format. Refuse here so
+                # the collector cannot discover the failure only after writing the parquets.
+                name = logo.name if logo.name.isprintable() else repr(logo.name)
+                errors.append(CodedError("logo_unreadable", f"{name} could not be read: {exc}"))
     readme = _readme_source(spec_dir, readme_file)
     if readme is not None:
         errors.extend(e for e in [_extension_error("readme", readme, README_EXTENSIONS)] if e is not None)

@@ -2067,12 +2067,35 @@ def _docx_text(data: bytes) -> tuple[str, str | None]:
     return " ".join(stories), gap
 
 
+def _checked_workbook(data: bytes) -> bytes:
+    """Check every XML part before either workbook view opens the package."""
+    # The article allowance has already reserved the expanded size. Store the checked
+    # bytes without compression so the two views never inflate a member a second time.
+    checked = BytesIO()
+    with ZipFile(BytesIO(data)) as package, ZipFile(checked, "w") as stored:
+        names = package.namelist()
+        if len(set(names)) != len(names):
+            raise ValueError
+        for name in names:
+            part = package.read(name)
+            # Relationships can select a sheet by path regardless of its suffix. Check
+            # XML under other names too (including byte order marks and UTF-16), while
+            # leaving binary parts such as printer settings alone.
+            if name.lower().endswith((".xml", ".rels", ".vml")) or part.lstrip(b" \t\r\n\x00").startswith(
+                (b"<", b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff")
+            ):
+                _safe_xml(part)
+            stored.writestr(name, part)
+    return checked.getvalue()
+
+
 def _supplement_text(name: str, data: bytes) -> tuple[str, str | None]:
     """Return searchable text and any gap. Tabular quotes may span adjacent cells."""
     suffix = Path(name).suffix.lower()
     if suffix == ".docx":
         return _docx_text(data)
     if suffix == ".xlsx":
+        data = _checked_workbook(data)
         # The value-only view cannot distinguish an uncached formula from an empty cell.
         # Walk the formula view alongside it, without evaluating any workbook expressions.
         cells: list[str] = []

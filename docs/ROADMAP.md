@@ -2791,7 +2791,14 @@ frequencies, so it never counts the constant twice. The 0.16 upgrade note names 
 **Tests.** The Slavney model, or a stand-in with its shape, through compile, reverse and recompile with the constant kept;
 two constants, a constant alone and a constant with a phenotype each refused; every existing reference example unchanged.
 
-**Residuals** none yet.
+**Built (2026-12-29, on the `0.16` branch).** An unbound identity score accepts one nonzero
+constant with empty phenotype alongside its loci. Both analytic mean paths include it.
+The SD and coverage exclude it. A five-locus stand-in starting at 1.012 survives reverse
+and recompile. No new field or code was needed. Catalog bindings still refuse a constant.
+
+The refusal of a constant in an override now says "a Catalog-bound score", since an unbound identity score takes one (the lead, at review).
+
+**Residuals** none
 
 ## RM761 — a module cannot carry an ancestry detector's reference panel: a frequency table alone is refused, its rows are outside `content_signature`, and a panel without counts has no column
 
@@ -3036,7 +3043,11 @@ the copy, which raises `PermissionError` out of `compile_module`. `validate` say
 
 **Tests.** An unreadable logo is refused by both commands in the same words, and nothing is written.
 
-**Residuals** none yet.
+**Built (2026-12-29, on the `0.16` branch).** The shared logo prefix read now returns
+`logo_unreadable` on failure. Both commands refuse in either mode before writing output.
+A directory named `logo.png` remains outside file discovery. No image decoder was added.
+
+**Residuals** none
 
 ## RM769 — a module that changes species keeps the human-only checks recorded in `verification.json`, and nothing says so
 
@@ -3070,7 +3081,12 @@ real supplement is known to carry either.
 
 **Tests.** The two probes, each unread with its reason; a normal workbook reads as before.
 
-**Residuals** none yet.
+**Built (2026-12-29, on the `0.16` branch).** Each workbook XML part passes the Word reader’s
+check before either workbook view opens. A DTD or entity declaration leaves the file
+unread. Both views reuse the expanded parts within the existing allowance. Macro-enabled
+workbooks remain unsupported.
+
+**Residuals** none
 
 ## RM771 — `condition_facts.csv` cannot hold about a dozen of the curators' published figures: a rate per 1,000 or 10,000, a range with no middle value, a strict limit, the age of the people studied, a ratio between the sexes
 

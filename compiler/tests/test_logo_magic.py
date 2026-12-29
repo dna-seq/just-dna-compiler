@@ -103,7 +103,8 @@ def test_only_the_selected_logo_is_judged(spec: Path, tmp_path: Path, ext: str) 
     assert clean.success and _CODE not in clean.warnings_summary
 
 
-def test_unreadable_logo_does_not_claim_a_mismatch(spec: Path) -> None:
+@pytest.mark.parametrize("strict", [False, True])
+def test_unreadable_logo_refuses_before_output(spec: Path, tmp_path: Path, strict: bool) -> None:
     logo = spec / "logo.png"
     logo.touch(mode=0)
     if logo.stat().st_mode & 0o777:
@@ -111,6 +112,23 @@ def test_unreadable_logo_does_not_claim_a_mismatch(spec: Path) -> None:
     try:
         logo.read_bytes()
     except PermissionError:
-        assert _CODE not in validate_spec(spec, strict=True).warnings_summary
+        pass
     else:
         pytest.skip("this user can read a mode-zero file")
+
+    out = tmp_path / "out"
+    checked = validate_spec(spec, strict=strict)
+    compiled = compile_module(spec, out, strict=strict)
+    assert not checked.valid and not compiled.success
+    assert checked.errors == compiled.errors
+    assert checked.errors_summary == compiled.errors_summary == {"logo_unreadable": 1}
+    assert "logo.png could not be read" in checked.errors[0]
+    assert _CODE not in checked.warnings_summary and _CODE not in compiled.warnings_summary
+    assert not out.exists()
+
+
+def test_directory_named_logo_is_not_selected(spec: Path, tmp_path: Path) -> None:
+    (spec / "logo.png").mkdir()
+    assert validate_spec(spec, strict=True).valid
+    compiled = compile_module(spec, tmp_path / "out", strict=True)
+    assert compiled.success and compiled.manifest and compiled.manifest.logo is None

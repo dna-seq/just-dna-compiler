@@ -179,13 +179,6 @@ def _local_term_errors(label: str, outcomes: Sequence[MetaRow], terms: Sequence[
             )
         if not names_locus(term):
             constants[phenotype] += 1
-            if identity:
-                errors.append(
-                    CodedError(
-                        "score_identity_term_extra_field",
-                        f"{label}: identity term cannot state covariate {term.covariate!r}.",
-                    )
-                )
             continue
         loci[phenotype] += 1
         chrom = normalize_chrom(term.chrom)
@@ -200,6 +193,14 @@ def _local_term_errors(label: str, outcomes: Sequence[MetaRow], terms: Sequence[
                 )
             else:
                 positions[place] = key
+    # Identity constants all have the same ModelTermRow key, so duplicate_row_key
+    # already refuses a second one even when the coefficients differ.
+    if identity and not loci:
+        errors.append(
+            CodedError(
+                "score_equation_incomplete", f"{label} with link identity needs at least one locus term."
+            )
+        )
     for phenotype, outcome in equations.items():
         if constants[phenotype] != 1 or not loci[phenotype]:
             errors.append(

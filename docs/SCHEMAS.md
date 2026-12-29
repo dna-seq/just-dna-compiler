@@ -391,7 +391,7 @@ whereas a confidence interval describes uncertainty in an estimate.
   | `VALID_TRAIT_MATCHES` | 4 (closed) | relation of the measured trait to the section |
   | `VALID_TRAIT_STATUSES` | 5 (closed) | whether a section has a figure and why one is absent |
   | `VALID_WARNING_CODES` | 121 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
-  | `VALID_ERROR_CODES` | 82 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
+  | `VALID_ERROR_CODES` | 83 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -2701,8 +2701,13 @@ A term is matched when its genotype was observed, or when the site is proven cal
 It is never matched by frequency fill, an LD proxy or an assumed homozygous reference. Its dosage is the number of
 copies of the effect allele at the sample's ploidy there. No absolute risk follows from a reference distribution.
 
+Since 0.16 an unbound `identity` model can start at a nonzero value (RM757). Give it at least
+one locus term and at most one `covariate=constant` row. Leave `phenotype` empty on every term.
+Omit the constant for a start of zero. A model bound in `pgs.csv` still refuses a constant.
+
 A consumer may report an identity score between its floor and full coverage as the observed partial sum,
-labelled partial. It withholds every published reference (mean, SD, quantile) from that sum. A reference it
+labelled partial. The sum starts at the same constant, which contributes no weight to coverage.
+The consumer withholds every published reference (mean, SD, quantile) from that sum. A reference it
 recomputes over exactly the matched terms is allowed, from their training frequencies or from its own panel
 scored over the same terms, labelled with its basis and the coverage it was computed at (D12, D14). The module
 declares this rule and checks nothing.
@@ -2711,7 +2716,9 @@ declares this rule and checks nothing.
 (`covariate`, from `VALID_COVARIATES`). A locus term states its `effect_allele` and can carry its
 training frequency. `ScoreReferenceRow` in `score_references.csv` names the model and a published
 `statistic` from `VALID_STATISTICS`. A quantile states its probability level, and a standard
-deviation must be positive. Ancestry, cohort and citation identify the reference population and source.
+deviation must be positive. A published `mean` or `quantile` already includes the constant. Add it
+once when computing an analytic mean or a mean over matched terms. The `sd` is unchanged.
+Ancestry, cohort and citation identify the reference population and source.
 An empty `ancestry` is not stated as one superpopulation (a pooled cohort or an unstated one, alike), never
 a match for every ancestry.
 `canonical_double` rejects non-finite numbers and folds signed zero. `validate_unit_double` also
@@ -3623,7 +3630,8 @@ own predecessor under a name-independent content-dedup check.
 
 `just_dna_format.manifest.IMAGE_MAGIC` maps each lowercase extension in `LOGO_EXTENSIONS` (without
 the dot) to its required leading bytes. The two JPEG spellings share a prefix. Since 0.16 a mismatch
-draws `logo_magic_mismatch` (RM764). A match says nothing about whether the rest of the file decodes.
+draws `logo_magic_mismatch` (RM764). A read failure instead refuses the module with
+`logo_unreadable` (RM768). A match says nothing about whether the rest of the file decodes.
 
 The field exists because *attestation is what makes a file usable downstream* (S25). A registry that
 declines to serve files whose hash nothing records — the right policy — cannot serve a readme the

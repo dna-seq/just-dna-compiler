@@ -199,7 +199,10 @@ nothing else.
 ## model_terms.csv
 
 **One row is one term of a model equation.** For a local additive score, copy the coefficient per copy
-of the allele the paper counted. For a multinomial model, keep each term with its class equation,
+of the allele the paper counted. If the paper starts the sum above or below zero, give that value
+its own `covariate=constant` row beside the loci and leave `phenotype` empty. Omit the row for
+a zero start. A Catalog binding cannot take a constant.
+For a multinomial model, keep each term with its class equation,
 including that class’s constant. The outcome rows live in `meta.csv`. The consumer counts the alleles
 and evaluates the equations. For a Catalog binding, rows here are edits to the published base.
 
@@ -224,6 +227,7 @@ base can be fingerprinted before the edits and recovered on reverse. A binding n
 **One row is one published statistic of an additive score in a reference population.** Copy the paper’s
 statistics for its ancestry and cohort together so the consumer can place a complete score on the same
 scale. Keep a mean with its SD and check that quantiles rise or stay level as their probabilities increase.
+The paper’s mean and quantiles already include the starting value. It leaves the SD unchanged.
 The table can accompany a local or bound identity model. A distribution alone cannot lead a module.
 An empty `ancestry` means the reference population is not stated as one superpopulation. That covers a
 pooled, multi-ancestry cohort and an unstated one alike, and nothing in the row tells them apart; `cohort` names

@@ -83,6 +83,23 @@ A panel can now carry per-group allele counts and calls, or frequencies alone, w
 index and optional fitted parameters. Compilation and reverse preserve unknown list members. The panel
 contributes to content identity without sending its sites to the enricher for variant lookups.
 
+## 2026-12-29 — RM770: workbook supplements reject XML declarations of document types and entities (a minor, for 0.16)
+
+The literature pass checks every XML part of an `.xlsx` before reading cells. A DTD or
+entity declaration leaves the whole file unread, as it does in Word supplements. The
+check and both workbook views share one charge for each expanded part.
+
+## 2026-12-29 — RM768: validate and compile refuse an unreadable logo before writing output (a minor, for 0.16)
+
+Both modes report `logo_unreadable` when the selected logo cannot be read. The same
+read checks the image prefix. A readable mismatch still draws only a warning.
+
+## 2026-12-29 — RM757: a local identity score can start at its published constant (a minor, for 0.16)
+
+An unbound identity model can carry one nonzero `covariate=constant` beside its loci.
+The constant survives reverse and shifts the analytic mean without changing the SD.
+Use `just-prs>=0.12.9` to read such modules. Earlier versions refuse the whole module.
+
 ## 2026-12-29 — RM764: validate and compile warn when a logo's bytes contradict its extension (a minor, for 0.16)
 
 A JPEG named `logo.png` now draws `logo_magic_mismatch` once from each command, even under

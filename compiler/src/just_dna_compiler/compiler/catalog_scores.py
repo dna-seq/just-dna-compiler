@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from just_dna_compiler.compiler.scoring import _outcome_model
 from just_dna_compiler.compiler.table_checks import _examples
 from just_dna_compiler.ladder import LadderFinding, route
+from just_dna_compiler.resolution import names_locus
 
 _Term = ModelTermRow | EffectiveTerm
 
@@ -50,12 +51,17 @@ def _analytic(
     groups = set(ancestry or ())
     if len(groups) != 1 or "multi" in groups or not terms:
         return None
+    constant = 0.0
     means: list[float] = []
     deviations: list[float] = []
     seen_places: set[RowKey] = set()
     seen_ids: set[str] = set()
     unplaced_ids: set[str] = set()
     for term in terms:
+        if not names_locus(term):
+            constant = term.coefficient
+            means.append(constant)
+            continue
         locus = term_locus(term)
         if locus in seen_places:
             return None
@@ -72,6 +78,8 @@ def _analytic(
             return None
         means.append((2 * p) * term.coefficient)
         deviations.append(math.sqrt(2 * p * (1 - p)) * term.coefficient)
+    if not seen_places:
+        return None
     # A finite score can have individual contributions or partial sums outside Float64.
     # Recover cancellation exactly on this exceptional path. Withhold an unrepresentable result.
     try:
@@ -79,7 +87,7 @@ def _analytic(
     except (ValueError, OverflowError):
         mean = math.inf
     if not math.isfinite(mean):
-        exact = sum(
+        exact = Fraction(constant) + sum(
             2 * Fraction(t.effect_allele_frequency) * Fraction(t.coefficient)
             for t in terms
             if t.effect_allele_frequency is not None

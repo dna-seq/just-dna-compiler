@@ -134,7 +134,7 @@ def test_replay_refusal_codes_and_messages() -> None:
             [first],
             [_edit(first, phenotype="blue")],
             "score_override_unappliable",
-            "an identity score takes only locus terms with no phenotype",
+            "a Catalog-bound score takes only locus terms with no phenotype",
         ),
         (
             [first],

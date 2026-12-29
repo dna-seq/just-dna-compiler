@@ -104,6 +104,16 @@ Feature: The spec directory and the cells inside it
     And the same warning fires under strict and the compiler ships the logo unchanged
 
   # source: compiler/src/just_dna_compiler/compiler/manifest.py
+  # anchor: ancillary_errors
+  @refusal @both_modes @parity
+  Scenario: the selected logo cannot be opened
+    Given a spec directory with an unreadable logo.png
+    When the module is validated and compiled
+    Then both refuse with logo_unreadable saying the logo "could not be read"
+    And neither warns of a format mismatch
+    And the compiler leaves the output directory absent
+
+  # source: compiler/src/just_dna_compiler/compiler/manifest.py
   # anchor: discover_logs
   @code:log_file_not_shipped @actionable @both_modes
   Scenario: a file under logs/ that discovery leaves behind
