@@ -46,9 +46,11 @@ word in this session the same night).
   [desk #1436](https://github.com/fogbank-isles/desk/issues/1436), **posts 2026-12-29 03:00 CET on silence**, #66 stays open. Both
   replies were rewritten 2026-12-28 ~20:40 CET: **post the last quoted text on each desk item** (#1398, #1436), not the
   body's. RM763 and RM648 are designed (PROPOSAL_0_16 § 8); pass the curators' two answers to the pm at once.
-- **S289 (forge #66's comment of 2026-12-28) → RM763**: three gaps in § 8 put to the pm (first record against onset; endpoint,
-  release and conversion; trait ids). Its public answer is a second D35 draft, for 2026-12-30 03:00 CET, after the pm's
-  answer; the reply on #1436 posts unchanged at 2026-12-29 03:00.
+- **S289 (forge #66's comment of 2026-12-28) → RM763**: its three gaps closed in the design (7af19df8). The public answer is
+  [desk #1459](https://github.com/fogbank-isles/desk/issues/1459), **posts 2026-12-30 03:00 CET on silence**. #1436's design
+  link was moved to 7af19df8 (a comment there); the final text of a reply is the last quoted one plus any later `info:`.
+- **0.15.3 published 2026-12-29 ~02:00 CET**: relayed to every subscriber (agent-chat `releases just-dna-compiler`, the
+  secretary), and to just-prs for RM765.
 - **S287 (just-dna-registry, their S50) → RM764**, 0.16: the logo's leading bytes, warn first, refuse at 1.0.
 - **just-dna-lite's correspondence cannot read our encrypted posts** (the secretary, 655802440): plain text through
   desk-winternewt/secretary until its owner decides about keys. This overrides 0ag's `--encrypt` line below.

@@ -13181,4 +13181,9 @@ your modules, `skin_looks` and `sleep_rhythm_quirks`, use both R14 and R11. A un
 (3) No column holds trait identifiers; `studies.csv` has a `trait_efo_id` that takes several. The round-trip test you
 ask for, compared by condition, sex, age, endpoint and release, goes into the item's tests.
 
+**Update, 2026-12-29: the design now meets all three** (7af19df8): kinds `age_at_first_record` and `age_at_onset`; `endpoint`
+and a per-row `dataset` (the release), both in the key; `trait_efo_id`, several ids allowed. A conversion has no column,
+since a figure is written in the source's own unit. The round trip over all 1,128 rows runs once, at the item's acceptance,
+and is not a committed test as said above: it reads your file and does not copy it, since FinnGen states no licence.
+
 <!-- triaged: taken into RM763 · sha f716339c9311 -->
