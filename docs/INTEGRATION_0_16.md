@@ -39,6 +39,12 @@ taxon, the exact assembly's taxon when unstated, or `None`. Keep using `manifest
 for a compiled artifact, since it also handles the legacy human default. `spelling.SOURCE_TAXA` and
 `spelling.source_taxa(source, *, placement_build=None)` describe derived source coverage (RM741).
 
+**RM761.** Format adds `ancestry_panel.AncestryMarkerRow`, `AncestryGroupRow` and `AncestryParameterRow`.
+The compiler accepts `ancestry_markers.csv` with `ancestry_groups.csv` and optional
+`ancestry_parameters.csv`. Each yields a parquet of the same stem. The compiler's
+`subjects.names_module_sites(model)` excludes reference sites from subject discovery.
+See the [compiler refusal catalogue](COMPILER.md#error-codes-014-rm378) for the new `ancestry_` codes.
+
 ### Behaviour changes
 
 `validate` and `compile` each warn once when the selected logo lacks the prefix its extension
@@ -66,6 +72,8 @@ None yet.
 
 ## 2. Per-consumer check / change lists
 
+- **Discovery and registry readers (RM761)** should accept `ancestry_markers.parquet` as a lead table
+  even when the module has nothing to report about a person's variants. Join lists by population index.
 - Manifest readers should upgrade format before reading the new warning code (RM741).
   Publishers should check the species and remove stale human rows before distributing an animal module.
 - Enricher callers should handle `SpeciesDeclarationError` for contradictory declarations (RM742)

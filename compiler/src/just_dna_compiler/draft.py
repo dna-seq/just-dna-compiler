@@ -428,16 +428,18 @@ def _authored_dump(row: BaseModel) -> dict[str, object]:
     return {name: dumped.get(name) for name in authored_field_names(type(row))}
 
 
-def _list_value(name: str, value: object) -> list[str] | None:
-    """A list column's value as `_list_cell` takes it, checked: a list of strings, or nothing.
+def _list_value(name: str, value: object) -> list[object] | None:
+    """A list column's value as `_list_cell` takes it, checked: a list of strings or nullable numbers, or nothing.
 
-    A model's list fields dump as lists of strings, and a provider's cells are meant to; anything else
+    A model or provider supplies strings or positional numbers with unknown members. Anything else
     is refused by name rather than joined character by character."""
     if value is None:
         return None
-    if isinstance(value, (list, tuple)) and all(isinstance(item, str) for item in value):
-        return [str(item) for item in value]
-    raise TypeError(f"list column {name!r} holds {type(value).__name__}, not a list of strings")
+    if isinstance(value, (list, tuple)) and all(
+        item is None or isinstance(item, (str, int, float)) for item in value
+    ):
+        return list(value)
+    raise TypeError(f"list column {name!r} holds {type(value).__name__}, not a list of strings or numbers")
 
 
 def _render(row: BaseModel, fieldnames: list[str], list_fields: set[str]) -> dict[str, str]:

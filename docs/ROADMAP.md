@@ -2795,7 +2795,16 @@ a table without a reader is what D42 rejected.
 
 **Tests.** The proposal's list.
 
-**Residuals** none yet.
+**Built (2026-12-29, on the `0.16` branch).** The marker, group and parameter tables compile and reverse
+as a panel with typed lists. The group index binds each member to its population. Reference sites stay
+outside the module's subjects. The network-backed example belongs to the lead. PCA tables, readers and
+detection methods are outside this item.
+
+**Reviewed (the lead, 2026-12-29).** Two special cases of the build were taken out: outer spaces kept in one text column, and a rule that read a wholly empty
+site of a one-group panel off its neighbours. Such a site says nothing and is refused. A made-up panel of the promised size, 250,292 sites
+by 10 groups, compiles in 53 s of CPU and 1.26 GB at the peak, one polars thread.
+
+**Residuals** none
 
 ## RM762 — a PCA ancestry panel has no carrier: per-axis loadings, the axes' own numbers, and the reference people a genome is compared with
 

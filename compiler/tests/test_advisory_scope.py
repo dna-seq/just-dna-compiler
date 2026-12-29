@@ -16,6 +16,7 @@ a *true* advisory, which is the same defect facing the other way.
 from pathlib import Path
 
 from just_dna_compiler.compiler.load import _CITING_TABLE_KINDS
+from just_dna_compiler.compiler.subjects import names_module_sites
 from just_dna_compiler.draft import DRAFTABLE, authored_field_names
 from just_dna_compiler.hints import (
     REDUNDANCY_BEARING,
@@ -23,6 +24,7 @@ from just_dna_compiler.hints import (
     describe_table,
     inspect_rows,
 )
+from just_dna_format.base import IDENTITY_FIELDS
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
 
@@ -134,6 +136,8 @@ def test_describe_table_names_a_checker_only_where_it_reads_the_table() -> None:
             scope = REDUNDANCY_BEARING_TABLES.get(column)
             if checker is None:
                 assert reason is None, (csv_name, column)
+            elif column in IDENTITY_FIELDS and not names_module_sites(DRAFTABLE[csv_name]):
+                assert reason.startswith(f"{checker} does not read {csv_name}")
             elif scope is None or csv_name in scope:
                 assert reason == checker, (csv_name, column)
             else:
@@ -204,3 +208,12 @@ def test_the_refusal_map_is_still_keyed_on_the_bare_column() -> None:
     side effect of fixing a message is precisely what this change must not do."""
     assert all(isinstance(value, str) for value in REDUNDANCY_BEARING.values())
     assert "clin_sig" in REDUNDANCY_BEARING and "evidence_level" in REDUNDANCY_BEARING
+
+
+def test_reference_sites_do_not_promise_resolution_or_a_reference_check() -> None:
+    name = "ancestry_markers.csv"
+    text = "chrom,start,ref,alt,allele_frequencies\n16,23603657,AC,A,0.5\n"
+    assert _SCOPED_REASON in (_advisory(name, text, "rsid") or "")
+    fields = {entry["name"]: entry["redundancy_bearing"] for entry in describe_table(name)["columns"]}
+    for column in ("rsid", "chrom", "start", "ref"):
+        assert _SCOPED_REASON in (fields[column] or "")

@@ -26,6 +26,7 @@ from just_dna_compiler.compiler.subjects import (
     MODULE_GENE_TABLES,
     MODULE_LOCUS_TABLES,
     module_subjects,
+    names_module_sites,
 )
 from just_dna_compiler.compiler.tables import TABLE_KINDS
 from just_dna_format.meta import LOCUS_TABLES
@@ -248,7 +249,9 @@ def test_the_rosters_are_derived_from_the_table_registry() -> None:
     joins the module's subjects by existing."""
     gene_kinds = {name for name, _parquet, model in TABLE_KINDS if "gene" in model.model_fields}
     locus_kinds = {
-        name for name, _parquet, model in TABLE_KINDS if {"chrom", "start"} <= set(model.model_fields)
+        name
+        for name, _parquet, model in TABLE_KINDS
+        if names_module_sites(model) and {"chrom", "start"} <= set(model.model_fields)
     }
     assert set(MODULE_GENE_TABLES) == {"variants.csv", *gene_kinds}
     assert set(MODULE_LOCUS_TABLES) == {"variants.csv", *locus_kinds}

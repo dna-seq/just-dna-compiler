@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-29 — RM761: an ancestry reference panel can stand alone as a module (a minor, for 0.16)
+
+A panel can now carry per-group allele counts and calls, or frequencies alone, with an explicit group
+index and optional fitted parameters. Compilation and reverse preserve unknown list members. The panel
+contributes to content identity without sending its sites to the enricher for variant lookups.
+
 ## 2026-12-29 — RM764: validate and compile warn when a logo's bytes contradict its extension (a minor, for 0.16)
 
 A JPEG named `logo.png` now draws `logo_magic_mismatch` once from each command, even under

@@ -66,6 +66,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `keys` | The keying layer (RM543, D5, D6): the normalized key types (`KeyText`, `KeyCompared`, `KeyVocab`, `KeyRsid`, `KeyVariant`, `KeyAllele`, `KeyNumber`, `KeyInt`, `KeyBool`, `RowKey`), their normalizers (`key_text`, `key_compared`, `key_rsid`, `key_variant`, `key_allele`, `key_number`, `key_int`, `key_bool`), `cell_key` (a column's rule, read off the model; free text case- and whitespace-folded, an ontology CURIE through `key_curie`), `key_of`, `row_key`, `merge_key` (a derived table's merge identity, every cell canonical, moved here from `base`), `key_fields_of` (a model's declared `_KEY_FIELDS`, the one reader of them; a model declaring none raises `AttributeError`), `render`, and `identity_spelling` with `IDENTITY_SPELLINGS` (how `content_signature` hashes a drug in lower case, a DOI through `spelling.doi_key` and every column in `CURIE_COLUMNS` through `key_curie`). A raw value reaching `key_of` is a static type error that CI's key type gate refuses | `base`, `spelling`, `vocab` |
 | `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `keys`, `pgs`, `pgx`, `scoring`, `spec`, `vocab` |
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
+| `ancestry_panel` | One ancestry reference panel per module, including its group index and optional fitted parameters (0.16, RM761). | `base`, `findings`, `spec`, `spelling`, `vocab` |
 | `sv_extents` | `SvExtentRow` (`sv_extents.csv`), `StructuralCall`, `SvCallVerdict`, `sv_call_verdict`, `sv_call_matches`, `sv_any_call_matches` and the named default thresholds — when a sample's structural call is a row's allele (0.15, RM688) | `alleles`, `base`, `keys`, `spelling` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
 | `catalog_scores` | `effective_terms` replays a bound model's overrides and returns its terms and signature; `term_locus` is the key an override addresses a term by (0.15, RM680) | `findings`, `integrity`, `keys`, `pgs`, `scoring` |
@@ -172,6 +173,29 @@ reason its `source` column is inside its fact set while everywhere else `source`
 | `score_references.csv` | `scoring.ScoreReferenceRow` | published reference statistics for an identity score |
 | `model_organisms.csv` | `model_organisms.ModelOrganismRow` | model-organism lifespan evidence about a human gene (0.8, RM335) — annotation only, never a lead table |
 | `sv_extents.csv` | `sv_extents.SvExtentRow` | how exactly a paper placed one structural allele of a `variants.csv` row, and whether a larger call covering it counts (0.15, RM688) — never a lead table |
+| `ancestry_markers.csv` | `ancestry_panel.AncestryMarkerRow` | one reference site per `chrom`, `start` |
+| `ancestry_groups.csv` | `ancestry_panel.AncestryGroupRow` | group labels keyed by `population_index` |
+| `ancestry_parameters.csv` | `ancestry_panel.AncestryParameterRow` | fitted values keyed by `method`, `parameter` |
+
+## Ancestry reference panels (0.16, RM761)
+
+`ancestry_markers.csv` and `ancestry_groups.csv` travel together. A panel can constitute a module on its own. Each marker gives a
+chromosome, a VCF position, `ref` and one `alt` in the module's build. Its `rsid` is optional. A second
+alternate at that position would let a reader count one absent site twice. Use the same shape throughout
+the file, with one pipe-separated member per group in increasing `population_index` order.
+
+- Give `allele_counts` (copies of the alternate) and `allele_numbers` (alleles called) as non-negative integers.
+  Leave both members empty for an unknown pair. Counts cannot exceed calls. A pair of zeros records no calls,
+  so the frequency is unknown. A stated group size limits calls to twice `n_people`.
+- Where the source gives only frequencies, use `allele_frequencies` with finite values from zero to one.
+  An empty member is unknown. In a three-group panel, `|0.5|` has just one known member and `||` has none.
+  A row with every list cell empty states neither shape and is refused.
+
+Number the groups from one without gaps. Give each a unique `population` token as in `frequencies.csv`
+and keep the original spelling in `source_label`. Leave `ancestry` empty if no member of
+`VALID_SUPERPOPULATIONS` fits. Leave `n_people` empty if the source gives no sample size.
+A parameter row gives an open method name, a parameter name, a finite `value` and its `basis`
+(measured on what, or chosen). A refit changes the panel's content.
 
 ## Conventions (the idioms every model obeys)
 
@@ -329,7 +353,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_SKIPS` | 11 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
   | `VALID_WARNING_CODES` | 119 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
-  | `VALID_ERROR_CODES` | 70 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
+  | `VALID_ERROR_CODES` | 81 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet

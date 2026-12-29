@@ -166,6 +166,7 @@ from just_dna_compiler.compiler.table_checks import (
 )
 from just_dna_compiler.compiler.tables import (
     _FACT_TABLES,
+    _PANEL_COMPANIONS,
     ANALYTIC_REFERENCES_PARQUET,
     ARTIFACT_PARQUETS,
     AUTHORED_NON_KIND_TABLES,
@@ -1153,6 +1154,14 @@ def compile_module(
         extent_df = sv_extent_frame(extent_rows, variants, module_name)
         extent_df.write_parquet(output_dir / SV_EXTENTS_PARQUET, compression=compression)
         table_rows[SV_EXTENTS_PARQUET] = extent_df.height
+
+    for companion in _PANEL_COMPANIONS:
+        panel_rows = non_kind[companion.csv][0]
+        if panel_rows:
+            panel_frame = _build_table(panel_rows, companion.model, module_name)
+            (panel_name,) = companion.parquets
+            panel_frame.write_parquet(output_dir / panel_name, compression=compression)
+            table_rows[panel_name] = panel_frame.height
 
     if scores.analytic:
         analytic_df = _build_table(scores.analytic, _AnalyticReference, module_name)

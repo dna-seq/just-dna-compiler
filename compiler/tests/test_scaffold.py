@@ -59,6 +59,7 @@ _FILL_BY_KIND = {
     "meta.csv": {"members": "variants[variant_key=rs1]"},
     # A structural allele with its length; the stub's other cell, `contained_counts`, takes "1" (true).
     "sv_extents.csv": {"allele": "<DEL:926>"},
+    "ancestry_markers.csv": {"ref": "AC", "alt": "A"},
 }
 
 
@@ -570,6 +571,9 @@ def test_the_companion_mapping_states_both_pairs() -> None:
         "studies.csv": ("variants.csv",),
         "model_terms.csv": ("meta.csv",),
         "score_references.csv": ("model_terms.csv", "meta.csv"),
+        "ancestry_markers.csv": ("ancestry_groups.csv",),
+        "ancestry_groups.csv": ("ancestry_markers.csv",),
+        "ancestry_parameters.csv": ("ancestry_markers.csv", "ancestry_groups.csv"),
     }
 
 

@@ -10,17 +10,23 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 import yaml
+from just_dna_format.ancestry_panel import AncestryMarkerRow
 from just_dna_format.base import DEFAULT_GENOME_BUILD, AuthoredModel
 from just_dna_format.binning import MeasureBinRow
-from just_dna_format.findings import CodedError, CodedRefusal, error_code
+from just_dna_format.findings import CodedError, CodedRefusal, error_code, restate_error
 from just_dna_format.integrity import content_signature as _content_signature
 from just_dna_format.normalize import strip_authority_keys
 from just_dna_format.spec import Defaults, ModuleSpecConfig, StudyRow, VariantRow, extract_pmids
 from pydantic import BaseModel, ValidationError
 
 from just_dna_compiler.compiler.binning_checks import _BINNING_TABLE_KINDS, _CITING_TABLE_KINDS
-from just_dna_compiler.compiler.table_checks import _validate_table_kind
-from just_dna_compiler.compiler.tables import AUTHORED_NON_KIND_TABLES, TABLE_KINDS, _Tables
+from just_dna_compiler.compiler.table_checks import _examples, _validate_table_kind
+from just_dna_compiler.compiler.tables import (
+    _PANEL_COMPANIONS,
+    AUTHORED_NON_KIND_TABLES,
+    TABLE_KINDS,
+    _Tables,
+)
 from just_dna_compiler.compiler.variant_checks import _another_build_names_contig, restamp_for_build
 
 # ── File loading helpers ───────────────────────────────────────────────────────
@@ -236,6 +242,8 @@ def load_csv_rows[T: BaseModel](
     sidecars, which carry their own `genome_build` column — leave it at the default and are unaffected.
     """
     errors: list[str] = []
+    grouped: dict[tuple[str | None, str, str], tuple[str, list[str]]] = {}
+    panel = row_model is AncestryMarkerRow or any(row_model is t.model for t in _PANEL_COMPANIONS)
     rows: list[T] = []
     if not path.exists():
         return [], [CodedError("table_file_missing", f"{file_label} not found at {path}")], []
@@ -247,6 +255,15 @@ def load_csv_rows[T: BaseModel](
             for line_num, raw_row in enumerate(reader, start=2):
                 surplus = surplus_cells(raw_row)
                 if surplus:
+                    if panel:
+                        extra = CodedError(
+                            "row_extra_cells",
+                            "more values than header columns. Check for a shifted or extra column.",
+                        )
+                        grouped.setdefault((error_code(extra), "row", "surplus"), (extra, []))[1].append(
+                            str(line_num)
+                        )
+                        continue
                     errors.append(
                         CodedError(
                             "row_extra_cells",
@@ -265,6 +282,22 @@ def load_csv_rows[T: BaseModel](
                     for err in exc.errors():
                         loc = " → ".join(str(x) for x in err["loc"])
                         text = f"{file_label} line {line_num} [{loc}]: {err['msg']}"
+                        if panel:
+                            cause = (err.get("ctx") or {}).get("error")
+                            if isinstance(cause, CodedRefusal):
+                                refusal = cause.error
+                            elif _names_another_builds_contig(
+                                row_model, err["loc"], err["input"], genome_build
+                            ):
+                                refusal = CodedError("contig_not_in_build", err["msg"])
+                            else:
+                                refusal = CodedError("row_rejected", err["msg"])
+                            column = str(err["loc"][0]) if err["loc"] else "row"
+                            reason = (error_code(refusal), column, err["type"])
+                            line_numbers = grouped.setdefault(reason, (refusal, []))[1]
+                            if not line_numbers or line_numbers[-1] != str(line_num):
+                                line_numbers.append(str(line_num))
+                            continue
                         if _names_another_builds_contig(row_model, err["loc"], err["input"], genome_build):
                             errors.append(CodedError("contig_not_in_build", text))
                         else:
@@ -272,6 +305,13 @@ def load_csv_rows[T: BaseModel](
     except CodedRefusal as exc:
         # A prefix is not a table. Do not let a partial read determine coverage or a draft key.
         return [], [exc.error], []
+    for (_, field, _), (finding, line_numbers) in grouped.items():
+        errors.append(
+            restate_error(
+                finding,
+                f"{file_label} [{field}]: {len(line_numbers)} rows ({_examples(line_numbers)} by line). {finding}",
+            )
+        )
     return rows, errors, []
 
 
@@ -334,6 +374,14 @@ def load_authored_table(spec_dir: Path, csv_name: str) -> tuple[list[AuthoredMod
     if not rows:
         return [], [CodedError("table_empty", f"{table.csv} is present but has no rows.")], warnings
     key_errors, key_warnings = _validate_table_kind(table.csv, table.model, rows)
+    if key_errors and table in _PANEL_COMPANIONS:
+        errors.append(
+            CodedError(
+                "duplicate_row_key",
+                f"{table.csv}: {len(key_errors)} repeated keys ({_examples(key_errors)}).",
+            )
+        )
+        return rows, errors, warnings
     errors.extend(key_errors)
     warnings.extend(key_warnings)
     errors.extend(table._check_rows(rows))

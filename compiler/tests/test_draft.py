@@ -532,6 +532,7 @@ _FILL_BY_KIND = {
     "meta.csv": {"members": "variants[variant_key=rs1]"},
     # A structural allele with its length; the stub's other cell, `contained_counts`, takes "1" (true).
     "sv_extents.csv": {"allele": "<DEL:926>"},
+    "ancestry_markers.csv": {"ref": "AC", "alt": "A"},
 }
 
 
