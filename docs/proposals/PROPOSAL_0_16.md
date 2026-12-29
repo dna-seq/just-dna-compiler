@@ -220,18 +220,21 @@ Adds `kind` and the figure. Key: `category`, `trait`, `population`, `kind`, `pmi
 
 ### `condition_facts.csv`
 
-One row per figure. Key: `category`, `trait`, `population`, `kind`, `statistic`, `sex`, `age_min`, `age_max`, `source`, `pmid`, `doi`.
+One row per figure. Key: `category`, `trait`, `population`, `kind`, `statistic`, `sex`, `age_min`, `age_max`, `source`, `dataset`, `endpoint`, `pmid`, `doi`.
 
 | Column | Required | Meaning |
 |---|---|---|
+| `trait_efo_id` | no | the ontology id or ids of the condition the figure is shown for, spelled and checked as in `variants.csv`; not in the key |
 | `trait_match` | with `trait` | closed: `same`, `close`, `broader`, `narrower`: how the source's condition compares with the section's |
-| `kind` | yes | closed: `prevalence` (have it now), `ever_had` (have ever had it), `cumulative_incidence` (get it between two ages), `age_at_diagnosis` |
-| `statistic` | with `age_at_diagnosis` only | closed: `median`, `mean` |
+| `kind` | yes | closed: `prevalence` (have it now), `ever_had` (have ever had it), `cumulative_incidence` (get it between two ages), `age_at_first_record` (first seen in the source's records), `age_at_onset` (when it began) |
+| `statistic` | with either age kind, and only then | closed: `median`, `mean` |
 | `sex` | no | `male` or `female`; empty means the figure is not split by sex |
 | `age_min`, `age_max` | no | as in `studies.csv`. For `cumulative_incidence`, the ages between which people get it |
 | `value`, `unit` | with a figure | `unit` closed: `percent`, `per_100000`, `years`; `years` for an age and never otherwise |
 | `value_low`, `value_high`, `interval` | together or not at all | `interval` closed: `middle_half` (half the people lie inside), `confidence_95` |
 | `source` | see below | a dataset, by its name in `sources.csv` |
+| `dataset` | no | the release of that `source` this figure is from (`R14`); refused without `source` |
+| `endpoint` | no | the source's own name or code for what it counted (`M13_ARTHROSIS`), verbatim |
 
 - **`lifetime_risk` is not a kind.** It is `cumulative_incidence` with `age_max` empty. "By age 60" is `age_max` 60, and "from
   age 50 to the end of life" is `age_min` 50: the curators' file has all three *(data)*.
@@ -265,8 +268,29 @@ One row per figure. Key: `category`, `trait`, `population`, `kind`, `statistic`,
 **Tests.** A subset of the curators' rows whose sources permit it, through compile, reverse and recompile. For heritability: a
 point, a range and a limit; a range with a `bound` refused; each absence without a figure; three traits in one section kept
 apart. For the condition facts: one row per kind; a withheld band that never reads as zero; a range without `interval`, an age in percent, an
-`age_at_diagnosis` without `statistic` and a `source` without its licence row each refused; the not-applicable sex. For
+age without `statistic` and a `source` without its licence row each refused; the not-applicable sex; one figure from two
+releases, and from two endpoints, kept apart; two ids in one cell. The curators' whole age series (1,128 rows) also goes through
+compile, reverse and recompile once, at the item's acceptance, compared by condition, sex, age, endpoint and release. It is read at its
+pinned commit and not copied here, since FinnGen states no licence; the committed fixture has that shape with made-up figures. For
 both: an unused `category` warns once in `validate` and once in `compile`, and every existing example compiles to the same bytes.
+
+**Revised 2026-12-29 for S289** (the curators' comment on the forge's issue #66), read against both their files at 69e3ee21b. The tables
+above already carry the changes:
+
+- **First record and onset are two kinds**, and `age_at_diagnosis` is gone: both of the curators' sources give the age at which a
+  condition first appears in a record. A paper that states an age at diagnosis would be a third member, added when a row needs it.
+- **`endpoint` and `dataset` are columns, and both are in the key.** `sources.csv` has one row per source and layer, so it cannot say that
+  `skin_looks` and `sleep_rhythm_quirks` use release 14 for one condition and release 11 for another. `dataset` means what it means
+  on `frequencies.csv`. Where rows of one source differ, the licence row's own `dataset` stays empty.
+- **`trait_efo_id` names the condition the figure stands beside, and `trait_match` says how near the source's condition is to it.** So a
+  reader joins on the id and still sees that "any dementia" is broader than Alzheimer's disease. The section text cannot be that join: in
+  their modules a `category` is a sentence that gets reworded. Of the 89 sections in the modules that have figures, 83 use exactly
+  one id. One id can serve several sections (seven for blood clots), so the join is many to many. A figure whose `trait_match` is not `same`
+  keeps the section's id, never the source condition's.
+- **No column for a unit conversion, because none is made**: the cell holds the figure as the source prints it, in the source's unit. A source
+  that prints a third unit gets a new member of `unit`.
+- **The explicit flag for a suppressed figure is `status` `withheld`**, with an empty `value`. A measured zero is `estimated` with 0,
+  and a missing observation has no row.
 
 **Refused:** one table for both, since most columns of the second mean nothing in the first; a wide row per condition, where
 a new kind of figure needs a new column; a boolean `suppressed`, which has no unknown.
