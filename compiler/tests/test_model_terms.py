@@ -691,8 +691,8 @@ def test_local_analytic_preconditions(tmp_path: Path, ancestry: str, frequency: 
         ("build", "source_build"),
         ("repeated base", "repeated locus"),
         ("repeated override", "repeated locus"),
-        ("phenotype", "identity"),
-        ("covariate", "identity"),
+        ("phenotype", "a Catalog-bound score"),
+        ("covariate", "a Catalog-bound score"),
         ("nonidentity", "identity"),
     ],
 )
