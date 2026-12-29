@@ -41,6 +41,20 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-29 — RM670: literature searches Word supplements (a minor, for 0.16)
+
+The supplements extra reads `.docx` with the standard library. A quote can span runs in a
+paragraph or appear in a table, note, header, footer or text box. The reader charges the
+expanded parts to the article and reports content it could not search. A partial search
+can confirm a quote and leaves misses unchecked.
+
+## 2026-12-29 — RM767: literature reads supplements from PMC's open store first (a minor, for 0.16)
+
+The literature pass searches every version in PMC's open store and falls back to Europe PMC
+when the store cannot supply the files. Coverage distinguishes an absent article from a store
+outage and names the versions. Empty files have their own reason. A slow PDF reader is stopped
+after 60 seconds so the pass can search the next file.
+
 ## 2026-12-28 — `v0.15.3`: format, compiler, enricher 0.15.3 (a patch, on `main`)
 
 **Cut on 2026-12-28** on `cut/0.15.3` off `main`, merged at `4ff43042`, **published** to PyPI on 2026-12-29 from `653ed3bb` (the
