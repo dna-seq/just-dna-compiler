@@ -50,7 +50,18 @@ def requests_made(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Exchange]:
 
 @pytest.mark.parametrize(
     "answer",
-    ["resume", "wrong start", "full", "changed tag", "changed date", "wrong size", "malformed", "204", "416"],
+    [
+        "resume",
+        "wrong start",
+        "full",
+        "omitted tag",
+        "changed tag",
+        "changed date",
+        "wrong size",
+        "malformed",
+        "204",
+        "416",
+    ],
 )
 def test_only_a_matching_suffix_extends_the_file_and_digest(
     tmp_path: Path, requests_made: _Exchange, answer: str
@@ -65,8 +76,11 @@ def test_only_a_matching_suffix_extends_the_file_and_digest(
     elif answer != "full":
         start = cut + 1 if answer == "wrong start" else cut
         size = len(body) + 1 if answer == "wrong size" else len(body)
-        headers = {"Content-Range": f"bytes {start}-{size - 1}/{size}"}
-        if answer == "changed tag":
+        headers = {"ETag": '"one"', "Content-Range": f"bytes {start}-{size - 1}/{size}"}
+        if answer == "omitted tag":
+            # RM738: a host ignoring If-Range over a file changed at the same length says no more than this.
+            del headers["ETag"]
+        elif answer == "changed tag":
             headers["ETag"] = '"two"'
         elif answer == "changed date":
             headers["Last-Modified"] = "Fri, 20 Nov 2026 00:00:00 GMT"
@@ -147,7 +161,7 @@ def test_catalog_give_up_names_the_local_route_and_keeps_the_good_copy(
     if failure != "unsolicited":
         replies.append(httpx.Response(200, headers={"ETag": '"one"'}, stream=_Cut(body[:cut])))
     for _ in range(3 - len(replies)):
-        headers = {"Content-Range": f"bytes {cut}-{len(body) - 1}/{len(body)}"}
+        headers = {"ETag": '"one"', "Content-Range": f"bytes {cut}-{len(body) - 1}/{len(body)}"}
         if failure == "cut":
             replies.append(httpx.Response(206, headers=headers, stream=_Cut(b"")))
         else:

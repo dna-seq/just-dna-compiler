@@ -42,6 +42,7 @@ import inspect
 import logging
 import pathlib
 import re
+import shlex
 import shutil
 import stat
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -104,7 +105,6 @@ from just_dna_enricher.download import (
     verify_lane,
 )
 from just_dna_enricher.ipd_imgt_hla_snapshot import payload_problem
-from just_dna_enricher.key_compare import KEY_COMPARES
 from just_dna_enricher.lane_io import (
     LaneInspectionError,
     entries,
@@ -731,7 +731,9 @@ def _rebuild_clinvar(request: RebuildRequest) -> RebuildOutcome:
             f"{step}{notice}: {exc}. The snapshot in {request.out_dir} carries no citations table, so "
             f"publishing it would describe one release over a repo whose citations are another — build "
             f"the lane again, or add the sidecar with "
-            f"`clinvar citations --download --download-vcv-xml --out {request.out_dir}`.",
+            f"`clinvar citations --download --download-vcv-xml --vcv-xml-url URL "
+            f"--out {shlex.quote(str(request.out_dir))}`. Replace URL with the address of a ClinVar VCV "
+            f"XML whose release date is at least as recent as the published one.",
             None,
         )
     return RebuildOutcome(
@@ -1503,10 +1505,16 @@ CACHE_LANES: list[CacheLane] = [
         publish_repo=DEFAULT_CPIC_REPO_ID,
         terms=CPIC_DEFINITION_TERMS,
         licence_sources=(CPIC_TERMS.source, CPIC_DEFINITION_TERMS.source),
+        # Named, never derived by exclusion (RM739): a table added to the lane is gated on `terms`, the
+        # stricter, until somebody classifies it as CPIC's own curation here.
         table_terms=tuple(
-            (table, CPIC_TERMS)
-            for table in sorted(KEY_COMPARES["cpic"])
-            if table != Path(cpic_build.DEFINING_PARQUET).stem
+            (Path(name).stem, CPIC_TERMS)
+            for name in (
+                cpic_build.ALLELES_PARQUET,
+                cpic_build.DIPLOTYPES_PARQUET,
+                cpic_build.GENES_PARQUET,
+                cpic_build.RECOMMENDATIONS_PARQUET,
+            )
         ),
     ),
     CacheLane(
@@ -2348,7 +2356,7 @@ def _ladder_dir(lane: CacheLane, *, named: bool) -> Path:
     """
     override = _cache_value(lane.env_var, load_dotenv_file=not named)
     if override:
-        return Path(override).expanduser()
+        return Path(override)
     return lane.default_dir(load_dotenv_file=False) if named else lane.default_dir()
 
 

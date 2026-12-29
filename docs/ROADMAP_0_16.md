@@ -58,7 +58,7 @@ branch.
 
 - RM762 and RM683 part 2 wait for the person, with defaults on 2026-12-30.
 
-The nine patches placed after 0.15.0 and in neither 0.15.1 nor 0.15.2 (RM733 to RM740, RM749) are suggested to the lead as
+The nine patches placed after 0.15.0 and in neither 0.15.1 nor 0.15.2 (RM733 to RM740, RM749; cut in 0.15.3) were suggested to the lead as
 0.15.3 on `main`, before 0.16 merges much. RM648 and RM763 are designed
 together in [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) § 8 and may be built. Where an entry leaves a choice open, its recommended candidate is taken.
 

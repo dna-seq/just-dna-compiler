@@ -82,7 +82,7 @@ class KeyCompare:
         parts = text.split(self.separator) if self.separator is not None else [text]
         if not self.exact:
             parts = [part for part in parts if part.strip()]
-        return tuple(dict.fromkeys(self.key(part) for part in parts))
+        return (text,) if self.cell_exact else tuple(dict.fromkeys(self.key(part) for part in parts))
 
     def _sql_key(self, token: str) -> str:
         """A bound comparison key in the type used by the SQL join."""
@@ -118,41 +118,94 @@ class KeyCompare:
 
 
 @cache
-def _gene_alphabet() -> tuple[str, str]:
-    """SQL literals for gene_key's trim characters and character folds, from this Python's Unicode data.
+def _key_characters() -> tuple[str, ...]:
+    """Scan Unicode once. These keys use ASCII punctuation, whitespace, casefold and upper.
+
+    Only send characters those operations can change through the normalizers. In particular,
+    key_curie need not split, parse and sort a million unchanged single-character tokens.
+    """
+    return tuple(
+        ch
+        for ch in map(chr, range(maxunicode + 1))
+        if ch.isascii() or ch.isspace() or ch.casefold() != ch or ch.upper() != ch
+    )
+
+
+def _literal(text: str) -> str:
+    return "'" + text.replace("'", "''") + "'"
+
+
+@cache
+def _alphabet(normalize: Callable[[str], str]) -> tuple[str, str, str]:
+    """The normalizer's trim characters, delimiters and SQL fold map, from this Python's Unicode data.
 
     Case folding maps one code point to a string, independently of its neighbours. A whitespace
     character trims at the ends but stays verbatim inside a name, so it is absent from the fold map.
+    key_text collapses those runs separately. A non-space that disappears on its own is structural:
+    the version delimiter for a stable ID or a token separator for key_curie.
     """
     whitespace: list[str] = []
+    delimiters: list[str] = []
     folds: dict[str, str] = {}
-    for point in range(maxunicode + 1):
-        char = chr(point)
-        key = gene_key(char)
+    for char in _key_characters():
+        key = normalize(char)
         if not key:
-            whitespace.append(char)
+            (whitespace if char.isspace() else delimiters).append(char)
         elif key != char:
             folds[char] = key
 
-    def literal(text: str) -> str:
-        return "'" + text.replace("'", "''") + "'"
-
     # Each source is a single character. Folded values may have several (ß → ss).
-    sources = literal("".join(folds))
+    sources = _literal("".join(folds))
     # No case fold introduces a line break. Two strings keep the SQL parser from building
     # a separate expression for every code point on every query.
-    values = literal("\n".join(folds.values()))
-    return literal("".join(whitespace)), f"map(string_split({sources}, ''), string_split({values}, chr(10)))"
+    values = _literal("\n".join(folds.values()))
+    mapping = f"map(string_split({sources}, ''), string_split({values}, chr(10)))"
+    return "".join(whitespace), "".join(delimiters), mapping
+
+
+def _case_sql(text: str, normalize: Callable[[str], str], *, source: str) -> str:
+    _, _, folds = _alphabet(normalize)
+    # Gene symbols, stable IDs, tissue names and CURIEs are normally ASCII. Keep the
+    # per-character lookup for the exceptional row, including expansions such as ß → SS.
+    # Check the raw source so the ASCII test never repeats a trim, split or regexp.
+    ascii_case = "upper" if normalize("a") == "A" else "lower"
+    letters = f"string_split({text}, '')"
+    folded = f"list_transform({letters}, lambda ch: coalesce(list_extract(map_extract({folds}, ch), 1), ch))"
+    return (
+        f"CASE WHEN strlen({source}) = length({source}) THEN {ascii_case}({text}) "
+        f"ELSE array_to_string({folded}, '') END"
+    )
 
 
 def _gene_sql(cell: str) -> str:
     """A standalone DuckDB expression for gene_key, including Python whitespace and Unicode casefold."""
-    whitespace, folds = _gene_alphabet()
-    trimmed = f"trim({cell}, {whitespace})"
-    # Gene symbols are normally ASCII. Keep the per-character lookup for the exceptional row.
-    letters = f"string_split({trimmed}, '')"
-    folded = f"list_transform({letters}, lambda ch: coalesce(list_extract(map_extract({folds}, ch), 1), ch))"
-    return f"CASE WHEN strlen({cell}) = length({cell}) THEN lower({trimmed}) ELSE array_to_string({folded}, '') END"
+    whitespace, _, _ = _alphabet(gene_key)
+    return _case_sql(f"trim({cell}, {_literal(whitespace)})", gene_key, source=cell)
+
+
+def _curie_sql(cell: str, normalize: Callable[[str], str]) -> str:
+    """One key per efo_id, including when that key is a sorted sequence of tokens."""
+    whitespace, separators, _ = _alphabet(normalize)
+    parts = f"regexp_split_to_array({cell}, '[{separators}]')"
+    trimmed = f"list_transform({parts}, lambda part: trim(part, {_literal(whitespace)}))"
+    tokens = f"list_filter({trimmed}, lambda token: token <> '')"
+    # RE2's \S excludes only ASCII whitespace. Use the same set as Python inside an
+    # accession too, or a non-CURIE can be mistaken for a case-sensitive accession.
+    # Exclude the token separators as well so a whole sequence never takes the single-ID path.
+    pattern = _literal(CURIE_PATTERN.pattern.replace(r"\S", f"[^{whitespace}{separators}]"))
+    # Read the canonical punctuation from a single ID and a pair of one-letter tokens.
+    colon = _literal(normalize("a_b")[1:-1])
+    joiner = _literal(normalize(f"a{separators[0]}b")[1:-1])
+
+    def single_id(text: str, *, fallback: str) -> str:
+        prefix = f"regexp_extract({text}, {pattern}, 1)"
+        accession = f"regexp_extract({text}, {pattern}, 2)"
+        return f"CASE WHEN {prefix} <> '' THEN upper({prefix}) || {colon} || {accession} ELSE {fallback} END"
+
+    key = single_id("token", fallback=_case_sql("token", normalize, source="token"))
+    keys = f"list_transform({tokens}, lambda token: {key})"
+    # The Catalog slice has one CURIE per ID. Only split and sort the exceptional cell.
+    return single_id(cell, fallback=f"array_to_string(list_sort({keys}), {joiner})")
 
 
 def _contig(value: str) -> str:
@@ -214,6 +267,13 @@ class _RsidNumber(KeyCompare):
         return f'("{column}" IS NOT NULL AND NOT ({test}))' if negated else test
 
 
+def _declared_normalizer(compare: KeyCompare) -> Callable[[str], str]:
+    """The normalizer a derived predicate is written from; a declaration without one is a mistake here."""
+    if compare.normalize is None:
+        raise TypeError(f"{type(compare).__name__} derives its SQL from `normalize`, and none was declared")
+    return compare.normalize
+
+
 class _TraitIds(KeyCompare):
     """A Catalog cell is a list of structs. Only each member's ontology ID is a key."""
 
@@ -237,18 +297,14 @@ class _TraitIds(KeyCompare):
         )
 
     def predicate(self, column: str, *, negated: bool = False) -> str:
-        # One ID per struct. Upper-casing the entire ID and replacing every colon gives only
+        # One key per struct. Upper-casing the entire ID and replacing every colon gives only
         # a superset: key_curie folds the prefix alone and preserves the accession verbatim.
         cell = f'"{column}"'
-        whitespace, _ = _gene_alphabet()
-        token = f"trim(trait.efo_id, {whitespace})"
-        pattern = CURIE_PATTERN.pattern
-        prefix = f"regexp_extract({token}, '{pattern}', 1)"
-        accession = f"regexp_extract({token}, '{pattern}', 2)"
-        key = (
-            f"CASE WHEN {prefix} <> '' THEN upper({prefix}) || ':' || {accession} ELSE {_gene_sql(token)} END"
-        )
-        test = f"list_has_any(list_transform({cell}, lambda trait: {key}), ?::VARCHAR[])"
+        normalize = _declared_normalizer(self)
+        whitespace, _, _ = _alphabet(normalize)
+        stated = f"list_filter({cell}, lambda trait: trim(trait.efo_id, {_literal(whitespace)}) <> '')"
+        key = _curie_sql("trait.efo_id", normalize)
+        test = f"list_has_any(list_transform({stated}, lambda trait: {key}), ?::VARCHAR[])"
         return f"({cell} IS NOT NULL AND NOT ({test}))" if negated else test
 
 
@@ -257,7 +313,6 @@ class _GtexScope(KeyCompare):
     """GTEx stores versioned IDs and the v8 roster's mixed-case ASCII tissue names."""
 
     description: str
-    expression: str
 
     @property
     def described(self) -> str:
@@ -269,7 +324,18 @@ class _GtexScope(KeyCompare):
 
     def predicate(self, column: str, *, negated: bool = False) -> str:
         cell = f'"{column}"'
-        test = f"{self.expression.format(cell=cell)} IN (SELECT unnest(?::VARCHAR[]))"
+        normalize = _declared_normalizer(self)
+        whitespace, delimiter, _ = _alphabet(normalize)
+        trimmed = f"trim({cell}, {_literal(whitespace)})"
+        if delimiter:
+            text = f"split_part({trimmed}, {_literal(delimiter)}, 1)"
+        else:
+            space = normalize("a  b")[1:-1]
+            text = f"regexp_replace({trimmed}, '[{whitespace}]+', {_literal(space)}, 'g')"
+        key = _case_sql(text, normalize, source=cell)
+        # members skips a blank cell, but a stated version alone has the empty stable key.
+        # Keep the blank test inside NOT so a blank (unlike NULL) answers a negated probe.
+        test = f"({trimmed} <> '' AND {key} IN (SELECT unnest(?::VARCHAR[])))"
         return f"({cell} IS NOT NULL AND NOT ({test}))" if negated else test
 
 
@@ -298,11 +364,8 @@ _GTEX_SCOPE = {
     "gene_id": _GtexScope(
         normalize=lambda value: value.strip().partition(".")[0].upper(),
         description="by stable Ensembl gene ID",
-        expression="upper(split_part({cell}, '.', 1))",
     ),
-    "tissue": _GtexScope(
-        normalize=key_text, description="by tissue name using key_text", expression="lower({cell})"
-    ),
+    "tissue": _GtexScope(normalize=key_text, description="by tissue name using key_text"),
 }
 
 #: Snapshot lookup keys by lane, payload table and column. The remote holder reads the

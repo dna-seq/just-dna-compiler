@@ -13,6 +13,7 @@ from just_dna_format import pgs
 from just_dna_format.base import field_vocabularies
 from just_dna_format.findings import CodedRefusal
 from just_dna_format.keys import merge_key
+from pydantic import ValidationError
 
 BASE = {
     "pgs_id": "PGS000135",
@@ -186,6 +187,22 @@ def test_columns_on_harmonized_scores(path: Path) -> None:
     assert _row_digest(dirty) == pgs.scoring_digest_columns(**_columns(dirty)) == expected
 
 
+@pytest.mark.parametrize(
+    "path",
+    sorted((Path(__file__).resolve().parents[2] / "reference_examples").glob("*/catalog_score_terms.csv")),
+    ids=lambda path: path.parent.name,
+)
+def test_columns_match_every_example_score(path: Path) -> None:
+    scores: dict[tuple[str, str], list[dict[str, str | None]]] = {}
+    with path.open(encoding="utf-8", newline="") as stream:
+        for record in csv.DictReader(stream):
+            score = record["pgs_id"], record["source_build"]
+            scores.setdefault(score, []).append({name: value or None for name, value in record.items()})
+    assert scores
+    for rows in scores.values():
+        assert pgs.scoring_digest_columns(**_columns(rows)) == _row_digest(rows)
+
+
 def test_columns_keep_indels_multiple_alleles_and_signed_zero() -> None:
     path = _PGS_FILES / "PGS000007_hmPOS_GRCh38.txt.gz"
     rows = _harmonized_rows(path)
@@ -234,6 +251,26 @@ def test_columns_random_spellings_and_order() -> None:
         assert pgs.scoring_digest_columns(**_columns(rows)) == EXPECTED
 
 
+def test_columns_render_coerced_cells_like_rows() -> None:
+    rows = [
+        {**BASE, "rsid": "RS12913832", "start": str(index), "coefficient": weight}
+        for index, weight in enumerate((-0.0, "0.50", 1e-7, 1e16, 1e22))
+    ]
+    assert pgs.scoring_digest_columns(**_columns(rows)) == _row_digest(rows)
+
+
+@pytest.mark.parametrize("change", [{"start": -1}, {"coefficient": "inf"}, {"rsid": " RS12913832 "}])
+def test_batch_refusal_identifies_the_first_bad_index(change: dict[str, object]) -> None:
+    bad = {**BASE, **change}
+    with pytest.raises(ValidationError) as row_error:
+        _row_digest([bad])
+    with pytest.raises(ValidationError) as column_error:
+        pgs.scoring_digest_columns(**_columns([UNPLACED, bad, bad]))
+    assert [(e["loc"], e["type"]) for e in column_error.value.errors()] == [
+        ((1,), row_error.value.errors()[0]["type"])
+    ]
+
+
 def test_columns_reject_canonical_duplicate() -> None:
     rows = [BASE, UNPLACED, {**BASE, "chrom": "15", "coefficient": 0.5, "effect_allele": "A"}]
     with pytest.raises(CodedRefusal) as row_error:
@@ -256,6 +293,8 @@ def test_columns_reject_canonical_duplicate() -> None:
         {"start": 1.5},
         {"effect_allele": None},
         {"other_allele": "A/G"},
+        {"effect_allele": " a ", "other_allele": ""},
+        {"effect_allele": "A", "other_allele": " g "},
         {"coefficient": "inf"},
         {"coefficient": float("nan")},
         {"pgs_id": "invalid", "source": "pgs_catalog:invalid"},
@@ -264,10 +303,12 @@ def test_columns_reject_canonical_duplicate() -> None:
 )
 def test_columns_refuse_invalid_cells(change: dict[str, object]) -> None:
     rows = [{**BASE, **change}]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as row_error:
         _row_digest(rows)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as column_error:
         pgs.scoring_digest_columns(**_columns(rows))
+    # One bad cell is one refusal, whichever route a caller took (RM733).
+    assert type(column_error.value) is type(row_error.value) is ValidationError
 
 
 @pytest.mark.parametrize(

@@ -51,6 +51,7 @@ from just_dna_format.manifest import VerificationRecord
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.snapshot import release_label
 from just_dna_format.spec import VariantRow
+from just_dna_format.vocab import VALID_VERIFICATION_SKIPS, check_vocab
 
 from just_dna_enricher import expression
 from just_dna_enricher.alphagenome_avi_build import (
@@ -590,6 +591,9 @@ class ClientAbsence:
 
     skip: str
     detail: str
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "skip", check_vocab(self.skip, VALID_VERIFICATION_SKIPS, "skip"))
 
 
 def check_variant_impact(

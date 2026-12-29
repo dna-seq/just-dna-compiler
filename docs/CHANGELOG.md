@@ -41,6 +41,97 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-28 — `v0.15.3`: format, compiler, enricher 0.15.3 (a patch, on `main`)
+
+**Cut on 2026-12-28** on `cut/0.15.3` off `main`. All three packages, for ten items: the nine small classes 0.15's reviews left
+(RM733 to RM740 and RM749) and RM765, which halves the CPU a `jdf1` pin costs from columns. Most are a value that was lost or
+passed without a word: a surplus cell, an unreadable variant, an edited licence, a resumed download with no `ETag`, a `~/` path.
+
+- **Versions and floors (one number per cut):** format 0.15.3, compiler 0.15.3, enricher 0.15.3; floors compiler `just-dna-format>=0.15.3`, enricher `just-dna-format>=0.15.3`, enricher `just-dna-compiler>=0.15.3`, enricher `just-dna-compiler[compat]>=0.15.3`. No runtime third-party floor moved; building the enricher from source now pins `mypy-protobuf==5.1.0` (RM749). PyPI's latest at the cut is 0.15.2 for all three.
+- **Old-reader breaks:** none. No closed vocabulary gained a member, nothing was retyped and no public name was added.
+- **The release record** (`RELEASE_RECORDS["0.15.3"]`): a measured zero. 28 reference modules under published 0.15.2 and this
+  tree, from one spec root, moved on no axis. RM737's markers are in the JSON Schema alone.
+- **The derivation record** (`DERIVATION_RECORDS["0.15.3"]`): examined, and empty. The enricher's items change a refusal, a
+  printed line, a path or a lookup's key, and no value a pass writes.
+- **Known issues:** INTEGRATION_0_15 § 3 stands. A `LICENSE.txt` edited while a snapshot publish runs can still go out under
+  the old pin (RM766).
+- **Residuals:** RM766, from RM740. None from the other nine.
+- **Gates at the cut:** the full suite on the cut branch at 0dfa08e5 (15592 passed, 177 skipped, one red; the two tests
+  reading this then-unfilled line deselected as known red, and green on the commit that fills it). The red was two `assert`s
+  RM736 left in shipped code, now a raised `TypeError`. The suite was not run whole again on the branch: the 36 test files that
+  touch that module's surface were (1878 passed), with ruff, ruff format, the key type gate, mypy (234 files) and the strict docs
+  build, all green on the fixed tree. The cache-lane gates and CI (`ci.yml`, the whole suite) run at the merge commit, before the publish.
+
+## 2026-12-28 — RM765: computing a `jdf1` pin from columns takes less CPU time (a patch, for 0.15.3)
+
+`scoring_digest_columns` now validates `start`, `coefficient` and `rsid` one column at a time and writes
+their canonical strings directly. The same scores give the same pins. A bad cell in one of those
+columns still raises pydantic's `ValidationError`, now with its zero-based index in the column.
+
+## 2026-12-28 — RM733: the two score digests refuse one bad cell with one exception type (a patch, for 0.15.3)
+
+`scoring_digest_columns` now raises pydantic's `ValidationError` for a bad allele, a non-finite coefficient or
+a half-stated placement, as `scoring_digest`'s rows do. It raised a plain `ValueError` there. A `ValidationError`
+is a `ValueError`, so existing handlers still catch it. No digest changes.
+
+## 2026-12-28 — RM734: a partial draft refuses a row longer than its header (a patch, for 0.15.3)
+
+`append_partial_rows` now raises `DraftError` when an existing row has more cells than the header, naming the file,
+the line and the surplus, in `append_rows`' own words. It used to rewrite the file without the extra cell and say
+nothing. The file is left as it was, and a dry run refuses it too. A trailing comma still passes.
+
+## 2026-12-28 — RM735: `gwas-summary-stats` prints the unreadable variants and what its counts are out of (a patch, for 0.15.3)
+
+The command now names each variant whose window holds a ragged line, under `unreadable, neither found nor absent`,
+and prints the found count out of every variant test asked (`1 of 2 variant test(s) found`). Before, such a variant
+was only in the Python result. A script matching `N variant test(s) found` must allow for the `of M`.
+
+## 2026-12-28 — RM737: scoring and resolution misses report their first release (a patch, for 0.15.3)
+
+`base.field_first_seen` now reports `0.12.0` for `ModuleManifest.scoring`, every field of `Scoring`
+and `BoundScore`, and `Compilation.resolution_misses`. The release-tag check now follows the models
+inside `ModuleManifest` and requires a marker for every field introduced from 0.10.0 onward.
+The markers change only JSON Schema metadata. Compiled manifests stay the same.
+
+## 2026-12-28 — RM738: a resumed download needs the same `ETag` back (a patch, for 0.15.3)
+
+When a download breaks off and resumes on a strong `ETag`, the partial reply must now repeat that `ETag`. One that
+leaves it out starts the download over. Before, a missing `ETag` counted as a match, so a server that ignored the
+condition while the file changed at the same length could leave a file joined from two versions. No server was seen
+doing this. A resume conditioned on `Last-Modified` works as before.
+
+## 2026-12-28 — RM739: CPIC's CC0 tables are named, so a new one is refused until classified (a patch, for 0.15.3)
+
+The `cpic` lane now names the four tables read under CC0: alleles, diplotypes, genes and recommendations. They were
+"every table except the allele definitions", so a table added later would have been open to a commercial read
+without anyone checking its terms. No table's terms change today.
+
+## 2026-12-28 — RM749: `~/` in a cache variable names one directory everywhere (a patch, for 0.15.3)
+
+A cache variable starting with `~/` is now expanded where it is read, so `cache status`, every resolver, the
+downloads and the answer store agree on the directory. Before, `cache status` expanded a lane's variable and the
+resolvers did not, so a lane could read as present while `enrich` did not find it. This covers each lane's own
+variable, `JUST_DNA_PIPELINES_CACHE_DIR` and the answer store's. The answer store and the two direct downloads now also
+respect `PYTHON_DOTENV_DISABLED`, as the resolvers do. Separately, building the enricher from source now pins
+`mypy-protobuf` to 5.1.0, as it already pinned `grpcio-tools`.
+
+## 2026-12-28 — RM740: snapshot plans verify pinned licence bytes (a patch, for 0.15.3)
+
+The enricher refuses a snapshot whose `LICENSE.txt` has changed since the build and reports the
+recorded and actual digests. An Atlas client factory now gets a `ValueError` when it constructs
+a `ClientAbsence` with an unknown skip. A spelling such as `no-credential` is stored as
+`no_credential`. The ClinVar rebuild's recovery command now asks for a VCV XML URL recent enough
+to pass the publication check. The standalone download still defaults to the monthly file.
+The ClinPGx comment now explains why deletion checks need the sibling calls.
+
+## 2026-12-28 — RM736: joined GWAS trait IDs match themselves again (a patch, for 0.15.3)
+
+The GWAS Catalog reader again finds `EFO_0004611,EFO_1` when asked for that same `efo_id`.
+It compares all the tokens in one ID together, in `key_curie` order. GTEx lookups now trim
+stored gene IDs and tissue names and apply the same whitespace and Unicode case rules to
+tissues on both sides. For columns compared byte for byte with a normalized probe, `members`
+now keeps the stored spelling, as the SQL does. No snapshot needs rebuilding.
+
 ## 2026-12-28 — `v0.15.2`: format, compiler, enricher 0.15.2 (a patch, on `main`)
 
 **Cut on 2026-12-28** on `cut/0.15.2` off `main`, merged at `7aefe84e`, **published** to PyPI on 2026-12-28 (the lead, under

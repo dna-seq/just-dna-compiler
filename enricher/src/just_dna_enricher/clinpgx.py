@@ -605,8 +605,10 @@ def enrich_clinpgx(
             continue
         if accession := annotation["annotation_id"]:
             levels_by_annotation.setdefault(accession, set()).add(level)
-            # Keep allele boundaries here. The direct lookup's sorted characters lose
-            # both the anchor and the order needed to test a rotation (RM703).
+            # Since RM712, _normalize_genotype sorts whole alleles and preserves the
+            # order of bases within each. A direct key still cannot match an unanchored
+            # DEL to an anchored call. Keep the siblings' allele boundaries and base
+            # order so _fits_deletion can strip the anchor and test a rotation (RM703).
             parts = [token.strip().upper() for token in (annotation["genotype"] or "").split("/")]
             if "DEL" in parts:
                 deletion_annotations.add(accession)

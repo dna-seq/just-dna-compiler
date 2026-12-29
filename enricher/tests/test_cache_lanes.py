@@ -27,6 +27,7 @@ from just_dna_enricher.caches import (
     CACHE_LANES,
     LANE_STATES,
     LANES_BY_NAME,
+    CacheLane,
     LaneStatus,
     RebuildOutcome,
     RebuildRequest,
@@ -46,6 +47,8 @@ from just_dna_enricher.licensing import (
     MANE_TERMS,
     MITOMAP_TERMS,
     TERMS_BY_SOURCE,
+    LicenseRefusal,
+    check_declared_use,
 )
 from just_dna_enricher.producers import DERIVED_PRODUCERS
 from just_dna_format.snapshot import release_label as snapshot_release_label
@@ -314,14 +317,22 @@ def test_only_the_cpic_definitions_table_keeps_the_no_sale_gate_on_a_keyed_read(
     stricter, which whole-lane acquisition always uses), and no other lane declares table terms."""
     cpic = LANES_BY_NAME["cpic"]
     assert cpic.terms is CPIC_DEFINITION_TERMS
-    definitions = Path(DEFINING_PARQUET).stem
-    assert definitions in KEY_COMPARES["cpic"]
-    gates = {table: cpic.terms_for_table(table=table) for table in KEY_COMPARES["cpic"]}
-    assert {table for table, terms in gates.items() if terms is CPIC_TERMS} == set(KEY_COMPARES["cpic"]) - {
-        definitions
-    }
-    assert gates[definitions] is CPIC_DEFINITION_TERMS
+    # Both halves are stated here, never one as the rest of the other (RM739): a table added to the lane
+    # is in neither, so this goes red until somebody reads whose terms it carries.
+    curation = {"alleles", "diplotypes", "genes", "recommendations"}
+    restricted = {Path(DEFINING_PARQUET).stem}
+    assert dict(cpic.table_terms) == dict.fromkeys(curation, CPIC_TERMS)
+    assert not curation & restricted
+    assert set(KEY_COMPARES["cpic"]) == curation | restricted
+    assert {cpic.terms_for_table(table=table) for table in restricted} == {CPIC_DEFINITION_TERMS}
     assert [lane.name for lane in CACHE_LANES if lane.table_terms] == ["cpic"]
+
+
+def test_an_unclassified_cpic_table_is_refused_to_a_commercial_read() -> None:
+    terms = LANES_BY_NAME["cpic"].terms_for_table(table="a_table_nobody_classified")
+    assert terms is CPIC_DEFINITION_TERMS
+    with pytest.raises(LicenseRefusal):
+        check_declared_use(terms, "commercial")
 
 
 def test_the_licence_gated_lanes_are_the_ones_carrying_terms() -> None:
@@ -1395,6 +1406,31 @@ def test_a_lane_named_in_locations_reports_its_snapshot_and_the_rest_keep_the_en
     assert {(by_name[name].state, by_name[name].looked_in) for name in rest} == {
         ("absent", no_ambient_caches / by_name[name].lane.subdir) for name in rest
     }
+
+
+@pytest.mark.parametrize("from_file", [False, True], ids=["exported", "in .env"])
+@pytest.mark.parametrize("lane", CACHE_LANES, ids=lambda lane: lane.name)
+def test_a_tilde_names_one_directory_to_the_status_and_the_resolver(
+    lane: CacheLane, from_file: bool, tmp_path: Path, monkeypatch, no_ambient_caches: Path
+) -> None:
+    """RM749: `cache status` expanded a lane variable's `~/` and every resolver read it literally."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.chdir(tmp_path)
+    looked: list[Path] = []
+    for variable, value, expected in (
+        (lane.env_var, "~/lane", tmp_path / "home" / "lane"),
+        (locations.CACHE_BASE_VAR, "~/base", tmp_path / "home" / "base" / lane.subdir),
+    ):
+        monkeypatch.delenv(lane.env_var, raising=False)
+        monkeypatch.delenv(locations.CACHE_BASE_VAR, raising=False)
+        (tmp_path / ".env").write_text(f"{variable}={value}\n" if from_file else "", encoding="utf-8")
+        if not from_file:
+            monkeypatch.setenv(variable, value)
+        (status,) = lane_status([lane])
+        place = locations._parquet_cache_place(None, lane.env_var, lane.default_dir())
+        assert status.looked_in == place == expected
+        looked.append(place)
+    assert len(set(looked)) == 2
 
 
 def test_a_lane_named_with_none_climbs_its_default_ladder(

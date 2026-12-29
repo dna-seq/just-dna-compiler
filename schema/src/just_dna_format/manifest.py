@@ -433,6 +433,7 @@ class Compilation(BaseModel):
     # deliberately not built. Same correction applies to `positional_rows`/`positional_rows_placed`.
     resolution_misses: dict[str, str | None] = Field(
         default_factory=dict,
+        json_schema_extra=since("0.12.0"),
         description=(
             "Unplaced rsIDs with an answered miss on the module's build, sorted by canonical rsID. "
             "A value names the dbSNP history release that missed. Null means the snapshot missed "
@@ -2112,20 +2113,20 @@ class MetaSelectorCount(BaseModel):
 class BoundScore(BaseModel):
     """A bound model compared against its pristine Catalog terms."""
 
-    pgs_id: str
-    catalog_identical: bool
-    redundant: int = Field(ge=0)
-    alteration: int = Field(ge=0)
-    scoring_digest: str
-    effective_signature: str
+    pgs_id: str = Field(json_schema_extra=since("0.12.0"))
+    catalog_identical: bool = Field(json_schema_extra=since("0.12.0"))
+    redundant: int = Field(ge=0, json_schema_extra=since("0.12.0"))
+    alteration: int = Field(ge=0, json_schema_extra=since("0.12.0"))
+    scoring_digest: str = Field(json_schema_extra=since("0.12.0"))
+    effective_signature: str = Field(json_schema_extra=since("0.12.0"))
 
 
 class Scoring(BaseModel):
     """Compiled models, with the identity of the injected table and the analytic reference count."""
 
-    bound_models: dict[str, BoundScore]
-    analytic_models: int = Field(ge=0)
-    catalog_terms_signature: str | None = None
+    bound_models: dict[str, BoundScore] = Field(json_schema_extra=since("0.12.0"))
+    analytic_models: int = Field(ge=0, json_schema_extra=since("0.12.0"))
+    catalog_terms_signature: str | None = Field(default=None, json_schema_extra=since("0.12.0"))
 
 
 #: Which evidence answered module_species, including the case where neither source answered.
@@ -2237,7 +2238,9 @@ class ModuleManifest(BaseModel):
         ),
     )
     scoring: Scoring | None = Field(
-        default=None, description="Catalog bindings and derived analytic references."
+        default=None,
+        json_schema_extra=since("0.12.0"),
+        description="Catalog bindings and derived analytic references.",
     )
     meta_selectors: list[MetaSelectorCount] | None = Field(
         default=None,

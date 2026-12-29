@@ -2303,6 +2303,11 @@ model.
 the field rather than in a roster for the reason `vocabulary()` does: a hand-kept list beside a model
 is a second statement of one fact and it is the copy that rots. The two markers compose in one dict.
 
+For `ModuleManifest` and the models nested inside it, `base.field_first_seen` covers every field
+introduced in 0.10.0 or later. For example, it reports 0.12.0 for `ModuleManifest.scoring`,
+every field of `Scoring` and `BoundScore`, and `Compilation.resolution_misses`. Some older
+fields also declare a release. The markers appear in JSON Schema and add nothing to `manifest.json`.
+
 **The answer is per `(model, field)`**, and `curator` is why: it is on `VariantRow` from 0.2.0 and
 gains its `StudyRow` twin only in 0.6.5, so a roster keyed by column name would give one answer for two
 facts. `stamped_identity_field` takes `first_seen` as a **required** argument, since a compiler-stamped
@@ -2700,6 +2705,10 @@ An unplaced term needs an rsID and `None` for both chromosome and start. Numeric
 or their string spellings. The function validates cells and uses the same key rules, sort and JSON
 encoding as `scoring_digest`, without building a row model per term. An empty score, a partial
 placement, a term without a key, an invalid cell or a repeated canonical term refuses the whole call.
+Since 0.15.3 (RM733) an invalid cell or placement raises pydantic's `ValidationError` here too, as building
+the row does. Before, an allele, a non-finite coefficient or a half placement raised a plain `ValueError`.
+For `start`, `coefficient` and `rsid`, the function validates a whole column at once and the error
+location gives the zero-based index of the first invalid cell in that column (0.15.3, RM765).
 
 #### Replaying a bound identity score (0.15, RM680)
 

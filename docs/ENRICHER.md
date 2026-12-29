@@ -2674,7 +2674,8 @@ the process environment wins, even when the value is empty. An empty lane variab
 to the base. An empty base selects platformdirs. Only an absent variable allows a value from the
 nearest `.env`, found by walking up from the working directory. Lookups stop at the first file,
 even if it omits the setting. Pass `load_dotenv_file=False` to skip that search for both settings.
-Cache lookups also respect `PYTHON_DOTENV_DISABLED`.
+Cache lookups also respect `PYTHON_DOTENV_DISABLED`. Since 0.15.3 (RM749) a leading `~` is expanded in either
+setting and in `JUST_DNA_ANSWER_STORE`, so `cache status` and the resolvers name one directory.
 
 Before 0.15 even a library call to locate a cache exported every unset key in that file. This could
 restore a credential a test had just removed or leave the next call using a previous checkout's
@@ -2923,7 +2924,10 @@ asks for `Range: bytes=N-` with the first response's strong `ETag` in `If-Range`
 as the bytes on the server.
 
 Only a 206 whose `Content-Range` runs from N to the end and agrees with the known size and validators
-continues the same file and SHA-256. A 200 replaces the partial body and starts a fresh hash. An unusable
+continues the same file and SHA-256. Since 0.15.3 (RM738) a 206 must repeat the strong `ETag` the resume was
+conditioned on: without it the download starts over, since a host that ignored `If-Range` over a changed file
+answers the same way. A resume conditioned on `Last-Modified` still accepts a 206 that omits the date, which HTTP
+permits, but never one that states another. A 200 replaces the partial body and starts a fresh hash. An unusable
 2xx response to a range request or a 416 (range unsatisfiable) gets one plain GET in that attempt.
 A 206 answering a request for the whole file is a transport fault (`unsolicited partial response`): it is
 retried like a broken connection and then raised as the lane's outage type, never written as a short file.
@@ -3457,10 +3461,14 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     `genomic-contexts.rs_id` and `associations.linked_rsid` as rsIDs. For `associations.efo_traits`,
     pass the list of records to `members`. Each distinct `efo_id` contributes one `key_curie` key,
     in list order. The prefix folds and either separator works. The accession keeps its case.
-    The predicate matches any member and ignores the labels.
+    Since 0.15.3, a single `efo_id` containing several tokens separated by commas, semicolons or
+    pipes matches the same tokens in any order as one key. Separate records still contribute
+    separate keys. The predicate matches any member and ignores the labels.
     The `gtex_eqtl` declarations describe individual columns. On `tested_genes` and `significant`,
     `gene_id` compares by upper-case Ensembl ID up to the first dot, and `tissue` by `key_text`
-    against the GTEx v8 names. Contigs fold, positions compare exactly and alleles compare in
+    against the GTEx v8 names. Since 0.15.3, both comparisons trim surrounding whitespace on
+    stored cells too. Tissue names also fold Unicode case and collapse internal whitespace runs
+    to one space. Contigs fold, positions compare exactly and alleles compare in
     upper case. Use `lookup_eqtl` for placement, allele orientation and the tested window.
     Neither lane gains a remote route.
   - **Direct lookups.** `gene_metrics.lookup_snapshot` accepts alternate gene spellings and returns
@@ -3469,7 +3477,9 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     use the requested rsID or position tuple. Ensembl applies the same rule before scanning or consulting
     the rsID index.
   - **Using a declaration.** `KeyCompare.key(value)` reads one key and `members(cell)` reads the
-    members of a stored cell. `KeyCompare.spellings(values)` groups the requested spellings by key in input order.
+    members of a stored cell. Since 0.15.3, `members` keeps the stored spelling for a `cell_exact`
+    comparison, where only the probe is normalized. `KeyCompare.spellings(values)` groups the
+    requested spellings by key in input order.
     `predicate(column, negated=False)` and `parameter(values)` supply a DuckDB predicate and its single
     bound `VARCHAR[]`. A missing cell is withheld in both the positive and negated queries.
     Genes in the constraint, ClinVar, MANE, PharmVar, CIViC and CPIC snapshots are compared whole.
@@ -4567,6 +4577,13 @@ date is missing or unreadable, publication can proceed and the report identifies
 The optional `report` callback takes one string with the comparison. Without it, an inconclusive
 comparison logs a warning. The offline `plan_reference_snapshot` reads only the local directory.
 
+If `cache rebuild` builds the ClinVar records but fails on citations, retry the rebuild or run
+`just-dna-enricher clinvar citations --download --download-vcv-xml --vcv-xml-url URL --out DIR`
+on the same snapshot directory. Replace `URL` with a ClinVar VCV XML address whose release date
+matches or exceeds the published date. The standalone download defaults to the monthly file,
+which can lag a published weekly release. The builder records the date stated inside the XML.
+Check the comparison with `just-dna-enricher clinvar publish DIR --dry-run`.
+
 `upload_module` uploads `manifest.json` and **every file it declares** — the parquets
 `artifact.files` attests, the logo, the readme, `provenance.json` and every log `manifest.logs` names
 (RM347, RM353) — to `datasets/<repo>/data/<name>/` (default repo `just-dna-seq/annotators`), matching
@@ -4595,9 +4612,12 @@ Each needs a write token (`hf auth login` or `HF_TOKEN`) — a missing one raise
 
 **A pinned licence travels with the snapshot** (0.15, RM705). When `release.json` sets
 `license_sha256`, `plan_reference_snapshot` raises `SnapshotNotPublishable` if the plan cannot
-include a readable `LICENSE.txt`. Rehearsal and publication use the same check before contacting
-the repo. The check requires the file without rehashing it. A snapshot with no pin can still
-publish without a licence file.
+include a readable `LICENSE.txt`. Since 0.15.3 (RM740) it also hashes the file's exact bytes
+and refuses a mismatch, reporting both digests. Restore the file from that build or rebuild
+the snapshot. Rehearsal and publication run the same check before contacting the repo.
+Keep the directory unchanged during publication. The publisher reads the licence again when
+hashing the payload, and an edit between the two reads can escape the pin check. A snapshot
+with no pin can still publish without a licence file.
 
 **A partial build refuses** (0.9, RM412). `plan_reference_snapshot` refuses, as `SnapshotNotPublishable`, a
 snapshot whose `release.json` records a dataset with `parts_read` below `parts_total`: an `opentargets build
@@ -4777,7 +4797,8 @@ because the table carrying them was dropped at upload.
     kinds and names what this publish already landed (the flat path of a module, a snapshot's payload).
     A hub error takes the same walk, not the status code. A dry run reads the head and commits nothing,
     so it pins nothing.
-  - **A snapshot is hashed once and held to those hashes.** The publish reads every planned file once
+  - **A snapshot is hashed once for the send and held to those hashes** (a pinned `LICENSE.txt` also once at
+    the plan, against its pin: RM740, RM766)**.** The publish reads every planned file once
     (`SnapshotPlan.sha256`, the `sha256:` of each, plus the git blob id the hub states for a non-LFS
     file). The payload goes up through `upload_folder`, which reads the directory after the plan did
     (kept for RM199's reason: it is the hub's resumable, multi-commit uploader); then the tree at the
@@ -5996,6 +6017,9 @@ accessions with their read methods. On standard error it groups unread studies b
 and a few accessions with their individual explanations. The command sorts reasons and accessions
 alphabetically and applies `verification.examples` separately to the read list and each unread group.
 The Python result keeps every study.
+Since 0.15.3 (RM735) the found count is printed out of every variant test asked of the studies read
+(`1 of 2 variant test(s) found`), and variants whose window holds a ragged line get a line of their own,
+`unreadable, neither found nor absent`.
 
 **Finding the file.** The pass reads the study's live record with `SummaryStatsClient.study`, which
 returns a `StudyRecord` (its `terms_of_license` and its folder). It then lists `harmonised/` with
@@ -7491,7 +7515,8 @@ licence rows and preserve the terms of other sources.
 **A whole CPIC download or build includes definitions.** It still needs `--use non-commercial`.
 For keyed remote reads, `caches.CacheLane.terms_for_table(table=...)` returns the acquisition terms
 for that table. CPIC's `allele_definitions` and unrecognized tables retain the full lane gate.
-The other registered CPIC tables use CC0. Other lanes keep their usual gate.
+CC0 is granted by name, to `alleles`, `diplotypes`, `genes` and `recommendations`: since 0.15.3 (RM739) a
+table added to the lane is refused to a commercial read until it is named too. Other lanes keep their usual gate.
 
 **Review the CPIC dataset card before publishing (0.15, RM724).** Run
 `just-dna-enricher cpic publish data/repro/cpic --dry-run` to see the staged `README.md` and

@@ -295,6 +295,9 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     # `skipped: no_credential`), as RM725 did. RM759 is a description, RM758 the compiler's warning, RM752 tests and
     # texts. No derived table moves.
     "0.15.2": (),
+    # RM735 prints more, RM738 restarts a download, RM739 and RM740 refuse, RM749 moves where a cache is looked for, and
+    # RM736 changes which cells a lookup by trait or tissue matches (no lane is known to hold one). No derived table moves.
+    "0.15.3": (),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
@@ -312,7 +315,7 @@ _RELEASES = tuple(
         (12, 3),
         (13, 1),
         (14, 4),
-        (15, 2),
+        (15, 3),
     )
     for patch in range(last_patch + 1)
 )
