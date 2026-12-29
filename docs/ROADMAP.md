@@ -2123,9 +2123,7 @@ All ZIP parts count against the allowance. DTDs and entity declarations invalida
 Unread content keeps misses open. OCR, legacy Office, macro-enabled files, HTML and nested
 archive readers remain outside the decision.
 
-**Residuals** to file: reject DTD and entity declarations in XLSX parts independently of the
-installed XML backend. The existing workbook reader accepted both in the build probes.
-
+**Residuals** RM770
 ## RM674 — the placement witness judges a multi-ALT mirror locus whole, so a swapped allele both witnesses hold reads `unplaced`
 
 **Severity** low · **Status** open — **a minor, decided: 0.16** (sized by the pm 2026-12-24: 0.16, allele-level verdicts; found by the review of RM533's round 3, filed by the lead 2026-12-24) · **Owner** enricher (`placement_witness.compare_placements`, RM449's settle) · *related* RM533, RM536, RM449, `@hosting-tri-state`
@@ -2375,8 +2373,7 @@ Format records the coverage of derived sources. Both compiler paths warn once pe
 table on incompatible rows, including rows without a licence file when the source is on the row.
 Neither mode refuses or changes those rows. Attestation records are outside the CSV check.
 
-**Residuals** to file: detect human-only attestations left in `verification.json` after a change of species.
-
+**Residuals** RM769
 ## RM742 — eight species readers apply four rules to an unstated species, so an unrecognised build is read as human by the enricher and as unknown by the format
 
 **Severity** medium · **Status** open — **a minor, decided: 0.16** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** format (one `spelling.module_taxon` helper) + enricher (`pass_species.require_species`) + compiler (`table_checks`, `variant_checks`) · *related* RM687, RM696, RM706, `@absent-is-not-different`, `@two-vocabularies-that-do-not-meet-withhold`
@@ -2905,8 +2902,7 @@ both modes. The compiler still ships and hashes the selected logo. The format ti
 the compiler keeps `LOG_IMAGE_MAGIC` as its alias. The check reads only the prefix and makes no claim about
 decoding. The refusal is recorded for 1.0 in [the upgrade ledger](ROADMAP_1_0.md#the-ledger).
 
-**Residuals** to file: refuse a mismatched logo in both modes at 1.0 (RM764's warning is the notice) · report an unreadable logo before copying (today validation is silent and copying can raise `PermissionError`) · supply real PNG and JPEG logos in the reference examples (the tests currently fall back to a complete one-pixel PNG and the JPEG prefix).
-
+**Residuals** RM768 · won't fix — the refusal at 1.0 is a row of ROADMAP_1_0's ledger, with this warning as its notice · won't fix — the reference examples carry no PNG or JPEG logo and a complete one-pixel PNG covers the check
 ## RM766 — a `LICENSE.txt` edited while a snapshot publish runs goes out under a `license_sha256` that no longer matches it
 
 **Severity** low · **Status** open — **a patch, parked** (the pm, 2026-12-29; a residual of RM740, the lead, 2026-12-28) · **Owner** enricher (`upload._run_snapshot_publish`, `upload._snapshot_plan`) · *related* RM740, RM705, RM386, `@a-publish-may-not-orphan-the-bytes-it-stops-describing`
@@ -2982,6 +2978,56 @@ retain their repository route. The store adds no licence row. The offline build 
 measure live coverage or the number of newly settled quotes.
 
 **Residuals** none.
+
+## RM768 — a logo that cannot be read passes `validate` in silence and stops the compile with a bare `PermissionError`
+
+**Severity** low · **Status** open — **a patch, proposed** (a residual of RM764, the lead, 2026-12-29) · **Owner** compiler (`compiler/manifest.ancillary_errors`, the logo's copy) · *related* RM764, RM367, `@validate-refuses-all`
+
+**What happens.** `ancillary_errors` reads the logo's name and, since RM764, its first bytes. A file it cannot open is left to
+the copy, which raises `PermissionError` out of `compile_module`. `validate` says nothing about it, so the two commands disagree.
+
+**Evidence.** RM764's build probed an unreadable `logo.png`: `validate` valid, `compile` raising. Not reported by a user.
+
+**What a fix would do.** `ancillary_errors` refuses a logo it cannot open, as it refuses an unreadable `provenance.json`, before
+`output_dir.mkdir()`. It needs an existing error code, or this becomes a minor.
+
+**Tests.** An unreadable logo is refused by both commands in the same words, and nothing is written.
+
+**Residuals** none yet.
+
+## RM769 — a module that changes species keeps the human-only checks recorded in `verification.json`, and nothing says so
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM741, the lead, 2026-12-29) · **Owner** compiler (the species check beside `_check_derived_species`), format (what a check covers) · *related* RM741, RM706, RM667
+
+**What happens.** RM741 warns on derived tables whose source does not cover the module's species. `verification.json` is not a
+table: records written by `check-acmg`, `litvar coverage` or `alphagenome check` while the spec still read as human stay after the
+author states another species, and the compiled manifest publishes them as checks of this module.
+
+**Evidence.** Named in RM741's entry from 0.15's review (read, not run) and left out of its build. No published module is non-human today.
+
+**What a fix would do.** Record which checks are human-only beside `SOURCE_TAXA`, held equal to what the human-only passes attest,
+and warn once naming them. RM741's code may cover it; a second remedy would need a second code.
+
+**Tests.** Each human-only pass's record written under 9606, the species restated, one warning; a check that covers any species stays silent.
+
+**Residuals** none yet.
+
+## RM770 — the `.xlsx` supplement reader accepts a document type or entity declaration that the `.docx` reader refuses
+
+**Severity** low · **Status** open — **a patch, proposed** (a residual of RM670, the lead, 2026-12-29) · **Owner** enricher (`literature._supplement_text`) · *related* RM670, RM496
+
+**What happens.** RM670's Word reader parses every part with a parser that stops at a DTD. A workbook goes to openpyxl, whose
+protection depends on whether `defusedxml` is installed. Downloaded files are untrusted, and the size allowance counts a part's inflated bytes, not
+what an entity expands to.
+
+**Evidence.** Two probes in RM670's build: a workbook part with a DTD and one with an entity declaration were both read. No
+real supplement is known to carry either.
+
+**What a fix would do.** Pass each XML part of a workbook through the same `_safe_xml` before openpyxl opens it, and report a file that fails as unread.
+
+**Tests.** The two probes, each unread with its reason; a normal workbook reads as before.
+
+**Residuals** none yet.
 
 # Not format scope
 
