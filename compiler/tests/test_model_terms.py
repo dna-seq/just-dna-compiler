@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 LOCI = ("rs12913832", "rs1800407", "rs12896399", "rs16891982", "rs1393350", "rs12203592")
 MEMBER = "model_terms[model=irisplex]"
 IDENTITY = {"members": MEMBER, "link": "identity"}
+START = {"model": "irisplex", "covariate": "constant", "coefficient": "1.012"}
 TERM = {"model": "irisplex", "rsid": LOCI[0], "effect_allele": "A", "coefficient": "0.50"}
 PLACEMENT = {
     "variant_key": LOCI[0],
@@ -160,6 +161,59 @@ def test_authored_rows_and_identities_round_trip(tmp_path: Path, link: str) -> N
     assert second.manifest.artifact.digest == first.manifest.artifact.digest
 
 
+def test_identity_start_round_trip(tmp_path: Path) -> None:
+    # Slavney shape only. These five loci, weights and frequencies are made up.
+    loci = [
+        {
+            **TERM,
+            "chrom": "1",
+            "start": str(i),
+            "ref": "G",
+            "alts": "A",
+            "rsid": "",
+            "effect_allele_frequency": str(i / 10),
+        }
+        for i in range(1, 6)
+    ]
+    terms = [*loci[:2], START, *loci[2:]]
+    spec = _spec(tmp_path, [{**IDENTITY, "training_ancestry": "EUR"}], terms, [MEAN, SD])
+    out = tmp_path / "out"
+    first = compile_module(spec, out)
+    assert first.success and first.manifest, first.errors
+    assert first.manifest.compilation.positional_rows == len(loci)
+    values = [(float(t["effect_allele_frequency"]), float(t["coefficient"])) for t in loci]
+    mean, sd = pl.read_parquet(out / "analytic_score_references.parquet").select("mean", "sd").row(0)
+    assert mean == pytest.approx(float(START["coefficient"]) + sum(2 * p * w for p, w in values))
+    assert sd == pytest.approx(sum(2 * p * (1 - p) * w**2 for p, w in values) ** 0.5)
+    assert dict(pl.read_parquet(out / "score_references.parquet").select("statistic", "value").rows()) == {
+        r["statistic"]: float(r["value"]) for r in (MEAN, SD)
+    }
+    back = reverse_module(out, tmp_path / "back")
+    with (back / "model_terms.csv").open() as stream:
+        assert [
+            ModelTermRow.model_validate({k: v for k, v in row.items() if v}) for row in csv.DictReader(stream)
+        ] == [ModelTermRow.model_validate({k: v for k, v in row.items() if v}) for row in terms]
+    again = compile_module(back, tmp_path / "again")
+    assert again.success and again.manifest, again.errors
+    assert again.manifest.content_signature == first.manifest.content_signature
+    assert again.manifest.artifact.digest == first.manifest.artifact.digest
+
+
+@pytest.mark.parametrize(
+    ("terms", "code", "fragment"),
+    [
+        ([START], "score_equation_incomplete", "at least one locus term"),
+        ([START, TERM, {**START, "coefficient": "2"}], "duplicate_row_key", "duplicate row for key"),
+        ([TERM, {**START, "phenotype": "blue"}], "score_identity_term_extra_field", "cannot state phenotype"),
+        ([TERM, {**START, "coefficient": "0"}], "score_term_zero_coefficient", "coefficient 0"),
+    ],
+)
+def test_invalid_identity_start(tmp_path: Path, terms: list[Row], code: str, fragment: str) -> None:
+    spec = _spec(tmp_path, [IDENTITY], terms)
+    _refused(spec, fragment)
+    assert validate_spec(spec).errors_summary == {code: 1}
+
+
 def _refused(spec: Path, fragment: str, strict: bool = False) -> None:
     output = spec.parent / "out"
     validation = validate_spec(spec, strict=strict)
@@ -199,7 +253,6 @@ def test_model_facts_agree(tmp_path: Path, column: str, value: str) -> None:
         ("missing constant", "exactly one constant"),
         ("no locus", "at least one locus"),
         ("two identity outcomes", "phenotype values: e.g. None; 'second'"),
-        ("identity constant", "identity term cannot state covariate"),
         ("identity phenotype", "identity term cannot state phenotype"),
         ("unowned terms", "no outcome row"),
         ("orphan member", "has no terms"),
@@ -227,8 +280,6 @@ def test_local_rules(tmp_path: Path, defect: str, fragment: str) -> None:
         terms = [t for t in terms if t["phenotype"] != "BLUE" or "covariate" in t]
     elif defect == "two identity outcomes":
         meta, terms = [IDENTITY, {**IDENTITY, "phenotype": "second"}], [TERM]
-    elif defect == "identity constant":
-        meta, terms = [IDENTITY], [{"model": "irisplex", "covariate": "constant", "coefficient": "1"}]
     elif defect == "identity phenotype":
         meta, terms = [IDENTITY], [{**TERM, "phenotype": "blue"}]
     elif defect == "unowned terms":
@@ -685,17 +736,24 @@ def test_reusing_output_drops_removed_catalog_base(tmp_path: Path) -> None:
     assert not (reverse_module(out, tmp_path / "back") / CATALOG_CSV).exists()
 
 
-def test_hwe_mean_handles_cancellation_at_double_limit(tmp_path: Path) -> None:
+@pytest.mark.parametrize("start", [None, START])
+def test_hwe_mean_handles_cancellation_at_double_limit(tmp_path: Path, start: Row | None) -> None:
     weights = ["1e308", "1e308", "-1e308", "-1e308"]
     terms = [
         {**TERM, "rsid": rsid, "coefficient": weight, "effect_allele_frequency": "1"}
         for rsid, weight in zip(LOCI[: len(weights)], weights, strict=True)
     ]
+    if start is not None:
+        terms.append(start)
     spec = _spec(tmp_path, [{**IDENTITY, "training_ancestry": "EUR"}], terms)
     out = tmp_path / "out"
     result = compile_module(spec, out)
     assert result.success, result.errors
-    assert pl.read_parquet(out / "analytic_score_references.parquet").select("mean", "sd").row(0) == (0, 0)
+    expected = float(start["coefficient"]) if start is not None else 0
+    assert pl.read_parquet(out / "analytic_score_references.parquet").select("mean", "sd").row(0) == (
+        expected,
+        0,
+    )
 
 
 def test_effective_signature_matches_independent_materialization(tmp_path: Path) -> None:

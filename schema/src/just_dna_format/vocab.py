@@ -2004,6 +2004,7 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         # ── the files shipped beside the parquets ──
         "provenance_invalid",  # provenance.json does not validate
         "provenance_unreadable",  # provenance.json could not be read
+        "logo_unreadable",  # the selected logo could not be read
         "ancillary_extension_unsupported",  # a logo or readme whose extension the manifest cannot carry
         # ── the overlay (overrides.csv) ──
         "overlay_operations_mixed",  # one key group carrying more than one operation
@@ -2022,10 +2023,10 @@ VALID_ERROR_CODES: frozenset[str] = frozenset(
         "score_outcome_reference_class_invalid",  # a model without exactly one reference class its versus names
         "score_terms_missing",  # an unbound model with no terms in model_terms.csv
         "score_term_zero_coefficient",  # coefficient 0, which means deletion only on a bound model
-        "score_identity_term_extra_field",  # an identity model's term stating a phenotype or a covariate
+        "score_identity_term_extra_field",  # an identity model's term stating a phenotype
         "score_term_phenotype_unmatched",  # a term phenotype with no non-reference outcome
         "score_term_locus_repeated",  # two terms of one equation at one placed locus
-        "score_equation_incomplete",  # an equation without one constant and at least one locus term
+        "score_equation_incomplete",  # an equation missing a locus term or a required class constant, or repeating a class constant
         "score_model_undeclared",  # terms or references for a model nothing declares
         "score_field_on_bound_model",  # meta.csv states a field a bound model takes from pgs.csv
         "score_link_not_identity",  # a reference or a Catalog binding on a model whose link is not identity

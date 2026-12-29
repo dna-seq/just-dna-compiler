@@ -29,6 +29,13 @@ vocabulary before reading a manifest that carries either code.
 `VALID_ERROR_CODES` stays out of this table, by the pm's ruling of 2026-12-24: no manifest, spec or verification field binds
 it. Its members are in [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378).
 
+Two other changes matter to readers outside that field-bound vocabulary check.
+
+| Reader | New input | Upgrade |
+| --- | --- | --- |
+| Identity score consumers (RM757) | One `covariate=constant` row beside local locus terms | Use `just-prs>=0.12.9`. Version 0.12.8 and earlier refuse the entire module. The 0.15 compiler refuses the spec. |
+| Compiler result consumers (RM768) | `logo_unreadable` in `VALID_ERROR_CODES` | Accept the new refusal in `errors_summary`. It never appears in a manifest. |
+
 ### New public names and fields
 
 `just_dna_format.manifest.IMAGE_MAGIC` maps logo extensions to their leading bytes (RM764).
@@ -40,6 +47,14 @@ for a compiled artifact, since it also handles the legacy human default. `spelli
 `spelling.source_taxa(source, *, placement_build=None)` describe derived source coverage (RM741).
 
 ### Behaviour changes
+
+- **RM757.** Start an unbound identity sum, including a partial sum, at the constant or zero
+  if absent. Add it once to a computed mean. Published means and quantiles already include
+  it. SD and weight coverage depend only on loci. Catalog bindings still refuse a constant.
+- **RM768.** An unreadable selected logo stops both commands in either mode before output.
+  Fix its permissions or replace it. A readable logo with the wrong prefix still ships.
+- **RM770.** A workbook containing a DTD or entity declaration now appears under
+  `unreadable file`. A missed quote stays unsettled. Use `literature --rederive` to repeat a pinned search.
 
 `validate` and `compile` each warn once when the selected logo lacks the prefix its extension
 requires (RM764). Even under `strict` the compiler ships and hashes the original bytes. Neither
