@@ -17,7 +17,7 @@ from just_dna_enricher.frequencies import FrequencyEnrichmentError, enrich_frequ
 from just_dna_enricher.gnomad import FREQUENCY_DATASET_LABEL, GnomadClient
 from just_dna_enricher.model_frequencies import model_frequencies
 from just_dna_enricher.net import PacingGate
-from just_dna_enricher.pass_species import SpeciesDecline, SpeciesMismatch
+from just_dna_enricher.pass_species import SpeciesDeclarationError, SpeciesDecline, SpeciesMismatch
 from typer.testing import CliRunner
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
@@ -247,8 +247,6 @@ def test_direct_model_frequencies_refuses_before_gnomad(tmp_path: Path) -> None:
     declaration = yaml.safe_load((dog / "module_spec.yaml").read_text())
     with (dog / "variants.csv").open() as stream:
         variant = next(csv.DictReader(stream))
-    # GRCh38 lets an unplaced rsID reach gnomAD unless the stated species is checked first.
-    declaration["genome_build"] = "GRCh38"
     (tmp_path / "module_spec.yaml").write_text(yaml.safe_dump(declaration))
     write_rows(
         tmp_path / "model_terms.csv",
@@ -268,6 +266,11 @@ def test_direct_model_frequencies_refuses_before_gnomad(tmp_path: Path) -> None:
     with httpx.Client(transport=httpx.MockTransport(unexpected)) as http:
         client = GnomadClient(gate=PacingGate(0), _client=http)
         with pytest.raises(SpeciesMismatch, match=r"frequencies \(model_frequencies\)") as refused:
+            model_frequencies(tmp_path, [], client, FrequencyEnrichmentError)
+        # GRCh38 lets an unplaced rsID reach gnomAD unless the declaration is checked first.
+        declaration["genome_build"] = "GRCh38"
+        (tmp_path / "module_spec.yaml").write_text(yaml.safe_dump(declaration))
+        with pytest.raises(SpeciesDeclarationError, match="disagrees with genome_build"):
             model_frequencies(tmp_path, [], client, FrequencyEnrichmentError)
     assert refused.value.declined == SpeciesDecline(
         model_frequencies.__name__, "gnomAD", declaration["species"]

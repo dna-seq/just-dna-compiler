@@ -24,6 +24,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import yaml
 from just_dna_compiler.compiler import compile_module, load_csv_rows
 from just_dna_enricher import gwas_sumstats
 from just_dna_enricher.cli import app, pass_commands
@@ -42,7 +43,7 @@ from just_dna_enricher.gwas_sumstats import (
     study_terms,
 )
 from just_dna_enricher.net import PacingGate, could_not_ask_reason
-from just_dna_enricher.pass_species import SpeciesMismatch
+from just_dna_enricher.pass_species import SpeciesDeclarationError, SpeciesMismatch
 from just_dna_enricher.verification import DETAIL_LIMIT, examples
 from just_dna_format.gwas import GwasSummaryStatRow
 from just_dna_format.sources import SourceRow
@@ -525,12 +526,21 @@ def test_a_non_grch38_module_asks_nothing(tmp_path: Path, caplog: pytest.LogCapt
     assert "GWAS summary statistics have nothing to ask" in caplog.text
 
 
-def test_a_non_human_module_is_refused_before_anything_is_read(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("build", "refusal"),
+    [("ROS_Cfam_1.0", SpeciesMismatch), ("GRCh38", SpeciesDeclarationError)],
+    ids=["a dog module", "a dog on a human build"],
+)
+def test_a_non_human_module_is_refused_before_anything_is_read(
+    tmp_path: Path, build: str, refusal: type[Exception]
+) -> None:
     spec = _spec(tmp_path)
     yaml_path = spec / "module_spec.yaml"
-    yaml_path.write_text(yaml_path.read_text().replace("species: 9606", "species: 9615"))
+    declaration = yaml.safe_load(yaml_path.read_text())
+    declaration.update(species=9615, genome_build=build)
+    yaml_path.write_text(yaml.safe_dump(declaration))
     host = _Host({_SSF: _record(_SSF)}, {_SSF: _ssf_files()})
-    with pytest.raises(SpeciesMismatch):
+    with pytest.raises(refusal):
         enrich_gwas_summary_stats(spec, [_SSF], client=_client(host))
     assert host.asked == []
 
