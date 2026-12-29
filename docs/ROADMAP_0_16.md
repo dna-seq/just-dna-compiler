@@ -72,6 +72,22 @@ together in [PROPOSAL_0_16](proposals/PROPOSAL_0_16.md) § 8 and may be built. W
 - **RM769 parked**, until a module that states another species carries a verification record made while it read as human. An author can
   do that today, and no published module is of another species. When it unparks, RM741's warning code is reused if it can name a check.
 
+**RM653's two open parts (the pm, 2026-12-29)**, on the lead's question:
+
+- **Part 1, a one-versus-rest link, leaves 0.16: parked** until somebody wants to carry a published model that is fitted one-versus-rest and
+  prints every intercept. No model in hand is one. The skin model that prompted it is a single multinomial regression over five classes, and only the
+  separate betas its Table 2 prints are one-versus-rest ([the example's README](../reference_examples/hirisplex/README.md)); the person
+  dropped it on 2026-12-19 (D21). How five probabilities become one call is then read off the real model, not guessed.
+- **Part 3, accuracy per class, in 0.16**, in `score_references.csv` and not in a table of its own: the curators asked for it there (S251), and the row already has the cohort
+  and the citation an accuracy needs. A column on `meta.csv`'s outcome row was the other candidate; it has no cohort, so a second one would not fit.
+  - An optional `phenotype`, in the key, named as in `model_terms.csv`, and the `statistic` member `auc`: how well the probability of that class
+    separates its people from everybody else in the cohort. `value` is then in [0, 1] and not in score units, which its description says; no `level`.
+  - A `multinomial_logit` model may have `auc` rows and no other statistic, each naming one of its classes. An `identity` model's `auc` names no class.
+    `phenotype` beside `mean`, `sd` or `quantile` is refused.
+  - The refusal of models with terms on X, Y or MT is about the scale of a score, so `auc` rows alone do not trigger it. An `auc` on a bound score whose terms the
+    module alters is withheld with the other references, since it was measured on the published score.
+  - `reference_examples/hirisplex` gets rows only for the 2014 refit it carries, once those figures are read in the paper; until then the tests use made-up ones.
+
 # After 0.10: the methylation minor, undated
 
 Its own minor, after 0.10, undated until the PacBio samples are reported in hand ([desk #329](https://github.com/winternewt/desk/issues/329), its default). RM317–RM319, RM433, and the PacBio zone's RM56, RM65 and RM66. The sections below also keep the three items that are not work (RM67, RM84's consumer half, RM149).
