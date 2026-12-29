@@ -6296,8 +6296,8 @@ still count. The report names articles whose body misses remain unchecked.
 **Searching supplements (RM496, 0.14).** With `just-dna-enricher[supplements]` installed,
 the online literature pass follows a positive supplement flag only if at least one quote
 remains unfound after checking the body or the available abstract. Europe PMC must say the
-article is open, even when BioC served its body. The pass reads the PMCID's `supplementaryFiles`
-ZIP without inline images. For a DOI-only preprint it requests only files listed as supplements.
+article is open, even when BioC served its body. For an article with a PMCID the pass tries
+PMC's open store first, then Europe PMC. For a DOI-only preprint it requests only files listed as supplements.
 The preprint listing must be a JSON object. A non-null `files` value must be an array.
 Either shape error raises `FulltextUnavailable` before the client requests the body.
 A missing filename or media type leaves that file unread and the JATS body available.
@@ -6311,6 +6311,27 @@ for an archive, or take `filename` and `mime_type` as well for a preprint file. 
 returns bytes and raises `FulltextUnavailable` on failure. The pass also passes `url` when the
 listing named an address for the file, and only then, so a client written before 0.14 keeps working
 until its own `fetch_article` reports addresses.
+
+**PMC's open store (RM767, 0.16).** The standard client lists `PMC<id>.` at
+`https://pmc-oa-opendata.s3.amazonaws.com/` with unsigned HTTPS requests. It follows the
+ListObjectsV2 continuation tokens and searches files in key order across every numbered
+prefix. A higher number can identify a manuscript. Coverage names the versions, and unread
+names include their prefix even when two versions use the same filename. An article's
+own PDF, text, XML and JSON bear the exact prefix as their stem. Those files and inline
+images are excluded. An image named by a JATS supplement link stays in scope as unread.
+The article's recorded licence still governs. The store adds no row to `sources.csv`.
+
+An empty listing means the article is absent from the store. An unreadable or failed
+listing leaves the store unreachable, and HTTP 410 identifies a retired route. Coverage
+distinguishes all three. Each sends the pass to Europe PMC's `supplementaryFiles` ZIP
+with `includeInlineImage=false`, as does a listing with no supplements. The complete
+archive can settle a miss when it covers the article's links. If a later listing page
+fails, the pass still searches known versions and the archive for hits, leaving misses
+open. A missing JATS link or a failed object request also prompts an archive lookup. An unread versioned object
+still prevents settling a miss even if the ZIP has a file by the same name. A zero-byte
+file is `empty at the source`. Only transport errors, 5xx and 429 are retried. The listing
+and each object get separate download deadlines. An injected archive-only implementation
+keeps its existing route.
 
 **A preprint supplement is read from the listing's address (RM671).** Each entry of the
 repository's file listing carries a `url` on `plus.europepmc.org`. The pass follows it when it is
@@ -6332,27 +6353,31 @@ seven of eight PMCIDs probed, and the archive then arrived at a few kB a second.
 therefore stay unread under the default. Raise the limit by passing a client
 (`enrich_literature(europepmc=EuropePmcClient(supplement_seconds=…))`). There is no flag for it yet.
 
-The two live checks in `enricher/tests/test_literature_supplements_live.py` require the
+The two Europe PMC live checks in `enricher/tests/test_literature_supplements_live.py` require the
 `supplements` extra and `JUST_DNA_NETWORK_TESTS=1`. One reads PMC10638443's archive (one PDF, 255 kB)
 and compares its members with the JATS listing. The other reads PPR1355706's PDF supplement from its
 listed address. It also asks for PPR1129025's Word file by name with a one-byte allowance, to see that
 request answer. Both require nothing unread and a passage found in a supplement but not in the body.
 On 2026-12-24 they passed in five runs, taking 1.3 to 4.4 minutes each. An offline skip leaves the
-routes unverified.
+routes unverified. Four further live checks exercise the unsigned store download, multiple
+version prefixes, article and figure exclusions against JATS, and an absent article.
 
 The pass reads XLSX cells across worksheets with `openpyxl`, UTF-8 CSV, TSV and plain text,
 and PDF text layers with `pypdf`. Like the body reader it joins cells with one space, even
 across rows and sheets. It applies the body's literal and process-isolated regex matcher
 separately to each document. A study counts once even if several files match. A PDF page
 without extractable text or a formula without a cached value makes the file incomplete.
-Hits in readable pages or cells still count. The pass neither runs formulas nor performs OCR.
+Hits in readable pages or cells still count. PDF extraction runs in a killable child like
+a regex match. It gets 60 seconds after the child signals readiness, with a separate
+60 seconds for startup. A timeout leaves that PDF unread. The pass neither runs formulas nor performs OCR.
 The article's terms still apply. Neither files nor extracted text go to the cache or the module.
 
 `enrich_literature(supplement_max_bytes=…)` and `literature --supplement-max-bytes` set a
 positive limit per article per run. `DEFAULT_SUPPLEMENT_MAX_BYTES` is 100 MB (100,000,000
 bytes). The archive download and the sum of its decompressed files must each fit that limit.
-Individual preprint downloads share the allowance. An XLSX file costs its own bytes plus
-the sum of its uncompressed ZIP parts, counted once across both workbook views. If the
+Store objects across versions and individual preprint downloads share the article allowance.
+An XLSX or DOCX file costs its own bytes plus the sum of its uncompressed ZIP parts,
+counted once even for the two workbook views. If the
 parts exceed the remaining allowance, the pass reports `size cap` without opening the
 workbook in `openpyxl`. A discarded partial transfer costs no
 allowance on retry. The pass checks the length and counts bytes as they arrive. It accepts
@@ -6360,6 +6385,17 @@ an exactly-at-cap file with a declared length, but refuses a chunked stream of u
 at exactly the cap because another read to prove EOF could cross it. It never searches a
 truncated download. Citations reaching one article share its retrieval and file search.
 Each citation gets an answer for its own quotes.
+
+**Word supplements (RM670, 0.16).** The standard library reads `.docx` within the existing
+supplements extra. It joins runs within a paragraph without inserting spaces and reads
+tables, text boxes, footnotes, endnotes, headers and footers as well as body paragraphs.
+The final view includes insertions and excludes tracked deletions and moved-from text.
+Fields contribute displayed results only. The reader takes one representation of an
+alternate text box. It ignores formatting and package metadata. It never follows external
+relationships and rejects DTDs and entity declarations in any XML or relationship part.
+Unread content such as comments, images, embedded files, charts and equations is named
+in the report and leaves misses open. Readable text still supplies hits. Old Word and Excel
+files, macro-enabled documents, HTML and nested archives remain unsupported.
 
 Only a search of the body and every supplement earns `quote_source=supplement`. Otherwise a
 body search stays at `fulltext` and only hits settle. `LiteratureResult.unread_supplements`

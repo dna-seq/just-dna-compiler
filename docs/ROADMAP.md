@@ -2117,7 +2117,14 @@ one or a few to a file, most often among pages that do have text. Old Word and E
 stay unread with their reason, two articles each at most. These are counts of incomplete searches, not of quotes
 missed: the examples hold too few quotes to count those.
 
-**Residuals** none yet.
+**Built (2026-12-29, on the `0.16` branch).** The standard library reads DOCX body paragraphs, tables,
+notes, headers, footers and text boxes in the final view, excluding tracked deletions.
+All ZIP parts count against the allowance. DTDs and entity declarations invalidate the file.
+Unread content keeps misses open. OCR, legacy Office, macro-enabled files, HTML and nested
+archive readers remain outside the decision.
+
+**Residuals** to file: reject DTD and entity declarations in XLSX parts independently of the
+installed XML backend. The existing workbook reader accepted both in the build probes.
 
 ## RM674 — the placement witness judges a multi-ALT mirror locus whole, so a swapped allele both witnesses hold reads `unplaced`
 
@@ -2967,7 +2974,14 @@ reverse; both down; an empty file. A live test under the network marker.
 
 **Evidence** outside the repository: `/data/just-dna-repro/rm670/`.
 
-**Residuals** none yet.
+**Built (2026-12-29, on the `0.16` branch).** The pass lists every version in PMC's open store,
+excludes the article's own files and inline figures, and asks Europe PMC when the store
+cannot supply the files. Coverage distinguishes absence, outage, retirement and empty files.
+PDF extraction shares the regex worker's separate startup and execution limits. Preprints
+retain their repository route. The store adds no licence row. The offline build did not
+measure live coverage or the number of newly settled quotes.
+
+**Residuals** none.
 
 # Not format scope
 

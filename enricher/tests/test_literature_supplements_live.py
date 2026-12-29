@@ -6,6 +6,7 @@ unread), and a passage the body does not contain is found in a supplement. No te
 or a passage, which a re-upload could move.
 """
 
+import re
 from contextlib import closing
 from dataclasses import dataclass, field
 from io import BytesIO
@@ -104,6 +105,7 @@ def test_live_pmc_supplementary_files() -> None:
     it also exercises the read that must outlast the client's 30 s `timeout`.
     """
     assert literature._SUPPLEMENTS_AVAILABLE, "install just-dna-enricher[supplements]"
+    # The observed client's download override keeps this test on the live archive route.
     with closing(_ObservedClient()) as client:
         pmid, pmcid = "37950049", "PMC10638443"
         record = client.lookup([pmid])[pmid]
@@ -140,7 +142,7 @@ def test_live_preprint_supplement_files() -> None:
         assert client.addresses == listed
         assert sum(client.downloads.values()) <= DEFAULT_SUPPLEMENT_MAX_BYTES
 
-        # The request by name: the pass skips Word (RM670), so a one-byte allowance is enough to see
+        # The request by name: the pass previously skipped Word (RM670). A one-byte allowance lets us see
         # the repository answer 200 with bytes (a refusal would raise `FulltextUnavailable` instead)
         # without moving the 20 MB file.
         word = client.fetch_article("PPR1129025", preprint=True)
@@ -148,3 +150,46 @@ def test_live_preprint_supplement_files() -> None:
         name, mime = next((n, m) for n, m in word._supplement_links if n.lower().endswith(".docx"))
         with pytest.raises(literature._OverCap):
             client.download_supplement("PPR1129025", max_bytes=1, filename=name, mime_type=mime)
+
+
+@pytest.mark.network
+def test_live_store_host_serves_an_unsigned_object() -> None:
+    """The pm's probe downloaded this Word supplement from the public HTTPS endpoint."""
+    with EuropePmcClient() as client:
+        store = literature._PmcStoreClient(client)
+        entries = dict(store.listing("PMC5632818"))
+        key = next(k for k in entries if k.endswith("/gim201737x6.docx"))
+        data = store.download(key, size=entries[key], max_bytes=DEFAULT_SUPPLEMENT_MAX_BYTES)
+        assert len(data) == entries[key] and literature._docx_text(data)[0].strip()
+
+
+@pytest.mark.network
+def test_live_store_prefixes() -> None:
+    """PMC9126806 had multiple prefixes in the measurement. Neither version outranks the other."""
+    with EuropePmcClient() as client:
+        entries = dict(literature._PmcStoreClient(client).listing("PMC9126806"))
+        assert all(re.fullmatch(r"PMC9126806\.[0-9]+/.+", key) for key in entries)
+        assert len({key.partition("/")[0] for key in entries}) > 1
+        assert any(key.endswith("/EMS140784-supplement-Supplemental_methods.docx") for key in entries)
+
+
+@pytest.mark.network
+def test_live_store_article_names_and_figures() -> None:
+    """Compare the selection with the same JATS links used in the live archive test."""
+    with EuropePmcClient() as client:
+        pmcid = "PMC10638443"
+        article = client.fetch_article(pmcid)
+        assert article and article._supplement_links
+        names = [name for name, _ in article._supplement_links]
+        entries = dict(literature._PmcStoreClient(client).listing(pmcid))
+        versions = {key.partition("/")[0] for key in entries}
+        assert versions and all(f"{v}/{v}.xml" in entries for v in versions)
+        assert any(Path(key).suffix.lower() in literature._INLINE_IMAGES for key in entries)
+        files = literature._store_supplements(entries, names)
+        assert {Path(key).name for key in files} == set(names)
+
+
+@pytest.mark.network
+def test_live_store_missing_prefix_returns_an_empty_listing() -> None:
+    with EuropePmcClient() as client:
+        assert dict(literature._PmcStoreClient(client).listing("PMC999999999999999999")) == {}

@@ -53,6 +53,14 @@ image decodes. A mismatch becomes a refusal at 1.0.
   The check leaves rows intact and excludes `verification.json`.
 - RM743. Direct IPD-IMGT/HLA name checks now refuse animal modules before reading a reference.
 
+- **RM767.** Allow unsigned HTTPS to `pmc-oa-opendata.s3.amazonaws.com` for the literature pass.
+  It tries every version of an open article's supplements before falling back to Europe PMC.
+  Coverage names the versions and distinguishes an absent article from a failed listing.
+  PDF extraction has a separate 60-second limit. Empty files get their own reason.
+- **RM670.** The supplements extra now searches Word `.docx` files, including text split
+  across runs. No new dependency or schema change. Use `literature --rederive` to repeat
+  a pinned search with both changes.
+
 ### Corrected derivations
 
 None yet.

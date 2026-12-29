@@ -67,6 +67,7 @@ from multiprocessing.connection import wait as wait_for
 from pathlib import Path
 from time import monotonic
 from typing import Protocol, TypedDict, runtime_checkable
+from urllib.parse import quote
 from zipfile import BadZipFile, ZipFile, ZipInfo
 
 import httpx
@@ -528,6 +529,14 @@ class LiteratureResult:
             parts.append(
                 f"could not fetch body again for {len(self._body_failures)} article(s): {examples(self._body_failures)}"
             )
+        store = []
+        for subject, report in sorted(self._supplement_reports.items()):
+            if report.store_status:
+                versions = report.versions
+                detail = f" ({len(versions)} versions: {examples(versions)})" if versions else ""
+                store.append(f"{subject} [PMC store {report.store_status}{detail}]")
+        if store:
+            parts.append(f"PMC store search on {len(store)} article(s): {examples(store)}")
         if unread := self.unread_supplements:
             articles = []
             for subject, groups in sorted(unread.items()):
@@ -596,6 +605,10 @@ class ArticleText:
 
 class _OverCap(FulltextUnavailable):
     """The next file cannot be read in full within this article's budget."""
+
+
+class _EmptyFile(FulltextUnavailable):
+    """A successful download or an archive member contained zero bytes."""
 
 
 class _NotServedThere(FulltextUnavailable):
@@ -682,7 +695,14 @@ class EuropePmcClient:
         reraise=True,
     )
     def _stream_supplement(
-        self, url: str, params: dict[str, str], *, max_bytes: int, deadline: float, listed: bool = False
+        self,
+        url: str,
+        params: dict[str, str],
+        *,
+        max_bytes: int,
+        deadline: float,
+        listed: bool = False,
+        listing: bool = False,
     ) -> bytes:
         # A transport failure can arrive after bytes have been received. Never join two
         # attempts or charge a discarded partial file against the retry's allowance.
@@ -705,12 +725,15 @@ class EuropePmcClient:
         ) as response:
             response.raise_for_status()
             media = response.headers.get("Content-Type", "").partition(";")[0].strip().lower()
-            if response.status_code != 200 or media in {
-                "text/html",
-                "application/json",
-                "application/xml",
-                "text/xml",
-            }:
+            if (
+                response.status_code != 200
+                or media
+                in {
+                    "text/html",
+                    "application/json",
+                }
+                or (not listing and media in {"application/xml", "text/xml"})
+            ):
                 raise FulltextUnavailable
             length = response.headers.get("Content-Length", "")
             known = (
@@ -727,8 +750,10 @@ class EuropePmcClient:
                     if monotonic() >= deadline:
                         raise _OutOfTime
                     data.write(chunk)
-                if not data.tell() or (known is not None and data.tell() != known):
+                if known is not None and data.tell() != known:
                     raise FulltextUnavailable
+                if not data.tell():
+                    raise _EmptyFile
                 return data.getvalue()
 
     def download_supplement(
@@ -1636,10 +1661,6 @@ def quote_matches(quote: str, fulltext: str) -> bool:
     return _normalize(quote) in _normalize(fulltext)
 
 
-class _VerdictSink(Protocol):
-    def send(self, value: str | bool, /) -> None: ...
-
-
 @runtime_checkable
 class _CitingRow(Protocol):
     pmid: str | None
@@ -1651,10 +1672,58 @@ def _citing_pmid(row: BaseModel) -> str | None:
     return row.pmid
 
 
-def _regex_worker(pattern: str, text: str, sink: _VerdictSink) -> None:
-    """Say ready, then run one match and send the verdict. Module-level so it survives `spawn`/`forkserver`."""
+class _VerdictSink(Protocol):
+    def send(self, value: object, /) -> None: ...
+
+
+class _SlowStart(TimeoutError):
+    """The child did not signal readiness within the independent start-up allowance."""
+
+
+def _worker(operation: Callable[[], object], sink: _VerdictSink) -> None:
+    """Say ready, then run one operation. Module-level so it survives spawn and forkserver."""
     sink.send(_REGEX_READY)
-    sink.send(re.compile(pattern, re.IGNORECASE).search(text) is not None)
+    try:
+        answer = operation()
+    except Exception:
+        # Parsers can fail well into iteration. Never send a library-specific exception
+        # (which need not even be picklable) through the pipe.
+        answer = None
+    sink.send(answer)
+
+
+def _bounded[T](operation: Callable[[], T], *, timeout: float) -> T:
+    # The platform's own start method, as before RM767: `spawn` would run a host program's top-level code again
+    # on 3.13, where the default forks.
+    verdicts, sink = multiprocessing.Pipe(duplex=False)
+    worker = multiprocessing.Process(target=_worker, args=(operation, sink))
+    worker.daemon = True
+    try:
+        worker.start()
+        sink.close()  # the child holds its own end; ours closed, a child that dies reads as end-of-file
+        # Ready, or dead, or neither within the allowance: wait returns on whichever comes first. A child
+        # that died has closed its end, so the recv below raises rather than blocks.
+        if not wait_for([verdicts, worker.sentinel], _REGEX_STARTUP_ALLOWANCE):
+            raise _SlowStart
+        if verdicts.recv() != _REGEX_READY:
+            raise EOFError
+        if timeout <= 0 or not verdicts.poll(timeout):
+            raise TimeoutError
+        answer: T = verdicts.recv()
+        if answer is None:
+            raise ValueError
+        return answer
+    finally:
+        sink.close()
+        verdicts.close()
+        if worker.pid is not None:
+            if worker.is_alive():
+                worker.kill()
+            worker.join(1.0)
+
+
+def _regex_match(pattern: str, text: str) -> bool:
+    return re.compile(pattern, re.IGNORECASE).search(text) is not None
 
 
 def regex_matches(pattern: str, fulltext: str, *, timeout: float = DEFAULT_REGEX_TIMEOUT) -> bool | None:
@@ -1686,43 +1755,28 @@ def regex_matches(pattern: str, fulltext: str, *, timeout: float = DEFAULT_REGEX
         logger.warning("provenance_regex %r did not compile (%s); not checked", pattern, exc)
         return None
 
-    verdicts, sink = multiprocessing.Pipe(duplex=False)
-    worker = multiprocessing.Process(target=_regex_worker, args=(pattern, fulltext, sink))
-    worker.daemon = True
-    worker.start()
-    sink.close()  # the child holds its own end; ours closed, a child that dies reads as end-of-file
     try:
-        # Ready, or dead, or neither within the allowance: `wait` returns on whichever comes first. A child
-        # that died has closed its end, so the `recv` below raises rather than blocks.
-        if not wait_for([verdicts, worker.sentinel], _REGEX_STARTUP_ALLOWANCE):
-            logger.warning(
-                "provenance_regex %r: the matching process did not start within %.0fs; recorded as "
-                "NOT CHECKED (never as not-found)",
-                pattern,
-                _REGEX_STARTUP_ALLOWANCE,
-            )
-            return None
-        if verdicts.recv() != _REGEX_READY:  # pragma: no cover - the worker sends ready first
-            return None
-        if not verdicts.poll(timeout):
-            logger.warning(
-                "provenance_regex %r exceeded %.1fs against a %d-character fulltext; recorded as "
-                "NOT CHECKED (never as not-found)",
-                pattern,
-                timeout,
-                len(fulltext),
-            )
-            return None
-        verdict: bool = verdicts.recv()
-        return verdict
+        return _bounded(partial(_regex_match, pattern, fulltext), timeout=timeout)
+    except _SlowStart:
+        logger.warning(
+            "provenance_regex %r: the matching process did not start within %.0fs; recorded as "
+            "NOT CHECKED (never as not-found)",
+            pattern,
+            _REGEX_STARTUP_ALLOWANCE,
+        )
+        return None
+    except TimeoutError:
+        logger.warning(
+            "provenance_regex %r exceeded %.1fs against a %d-character fulltext; recorded as "
+            "NOT CHECKED (never as not-found)",
+            pattern,
+            timeout,
+            len(fulltext),
+        )
+        return None
     except Exception as exc:
         logger.warning("provenance_regex %r could not be evaluated (%s); not checked", pattern, exc)
         return None
-    finally:
-        verdicts.close()
-        if worker.is_alive():
-            worker.kill()
-        worker.join(1.0)
 
 
 # ── the pass ────────────────────────────────────────────────────────────────────────────────────
@@ -1797,9 +1851,227 @@ def _ask_fulltext(
     return None, aggregate_reason(unanswered) if unanswered else "absent"
 
 
+class _NoDtd(ET.TreeBuilder):
+    """Stop at the declaration, before expanding any user-defined entity (including UTF-16)."""
+
+    def doctype(self, name: str, pubid: str | None, system: str | None) -> None:
+        raise ET.ParseError
+
+
+def _safe_xml(data: bytes) -> ET.Element:
+    return ET.fromstring(data, parser=ET.XMLParser(target=_NoDtd()))
+
+
+class _PmcStoreUnavailable(FulltextUnavailable):
+    """An unanswered request or a reply that cannot establish what the store holds."""
+
+
+class _PmcStoreRetired(_PmcStoreUnavailable, FulltextRetired):
+    """PMC's open store answered HTTP 410."""
+
+
+_STORE_URL = "https://pmc-oa-opendata.s3.amazonaws.com/"
+_INLINE_IMAGES = frozenset({".jpg", ".jpeg", ".gif", ".png", ".tif", ".tiff", ".eps", ".svg"})
+_ARTICLE_EXTENSIONS = frozenset({".pdf", ".txt", ".xml", ".json"})
+
+
+def _store_page(data: bytes, prefix: str) -> tuple[dict[str, int], str | None]:
+    root = _safe_xml(data)
+    if root.tag.rsplit("}", 1)[-1] != "ListBucketResult" or root.findtext("{*}Prefix") != prefix:
+        raise _PmcStoreUnavailable
+    truncated = root.findtext("{*}IsTruncated")
+    token = root.findtext("{*}NextContinuationToken")
+    if truncated not in ("true", "false") or (truncated == "true") != bool(token):
+        raise _PmcStoreUnavailable
+    entries: dict[str, int] = {}
+    for node in root.findall("{*}Contents"):
+        key = node.findtext("{*}Key") or ""
+        size = node.findtext("{*}Size") or ""
+        if (
+            not re.fullmatch(re.escape(prefix) + r"[0-9]+/.+", key)
+            or any(part in ("", ".", "..") for part in key.split("/"))
+            or not size.isdecimal()
+            or key in entries
+        ):
+            raise _PmcStoreUnavailable
+        entries[key] = int(size)
+    count = root.findtext("{*}KeyCount")
+    if (count is not None and count != str(len(entries))) or root.find("{*}CommonPrefixes") is not None:
+        raise _PmcStoreUnavailable
+    return entries, token
+
+
+@dataclass
+class _PmcStoreClient:
+    """Share the caller's paced, bounded stream and injected transport with the archive route."""
+
+    transport: EuropePmcClient
+
+    def _request(self, key: str, params: dict[str, str], *, max_bytes: int, deadline: float) -> bytes:
+        try:
+            return self.transport._stream_supplement(
+                _STORE_URL + quote(key),
+                params,
+                max_bytes=max_bytes,
+                deadline=deadline,
+                listed=True,
+                listing=not key,
+            )
+        except httpx.HTTPStatusError as exc:
+            raise_if_retired(exc, _PmcStoreRetired, "PMC store")
+            raise _PmcStoreUnavailable from exc
+        except (_OverCap, _OutOfTime, _EmptyFile):
+            raise
+        except (httpx.HTTPError, FulltextUnavailable) as exc:
+            raise _PmcStoreUnavailable from exc
+
+    def listing(self, pmcid: str) -> Iterator[tuple[str, int]]:
+        """Expose each validated page so a later outage cannot erase known files."""
+        prefix = pmcid + "."
+        params = {"list-type": "2", "prefix": prefix}
+        deadline = monotonic() + self.transport.supplement_seconds
+        seen: set[str] = set()
+        keys: set[str] = set()
+        while True:
+            try:
+                # ListObjectsV2 returns at most 1,000 keys per page. Bound the XML independently
+                # of the allowance for the files, so even a one-byte limit can report their names.
+                data = self._request("", params, max_bytes=10_000_000, deadline=deadline)
+                page, token = _store_page(data, prefix)
+            except (ET.ParseError, ValueError, LookupError, _OverCap, _OutOfTime, _EmptyFile) as exc:
+                raise _PmcStoreUnavailable from exc
+            if keys.intersection(page) or token in seen:
+                raise _PmcStoreUnavailable
+            keys.update(page)
+            yield from page.items()
+            if not token:
+                return
+            seen.add(token)
+            params["continuation-token"] = token
+
+    def download(self, key: str, *, size: int, max_bytes: int) -> bytes:
+        if size == 0:
+            raise _EmptyFile
+        if size > max_bytes:
+            raise _OverCap
+        data = self._request(
+            key, {}, max_bytes=max_bytes, deadline=monotonic() + self.transport.supplement_seconds
+        )
+        if len(data) != size:
+            raise _PmcStoreUnavailable
+        return data
+
+
+def _store_supplements(entries: dict[str, int], names: list[str]) -> dict[str, int]:
+    files = {}
+    for key, size in sorted(entries.items()):
+        version, name = key.split("/", 1)
+        suffix = Path(name).suffix.lower()
+        if suffix in _ARTICLE_EXTENSIONS and name == version + suffix:
+            continue
+        # A JATS supplement link is stronger evidence than an image extension alone.
+        if suffix in _INLINE_IMAGES and Path(name).name not in names:
+            continue
+        files[key] = size
+    return files
+
+
+# One PDF must not hold the whole article for minutes after its bounded download.
+_PDF_TIMEOUT = 60.0
+
+
+def _pdf_text(data: bytes) -> tuple[str, str | None]:
+    with PdfReader(BytesIO(data)) as pdf:
+        pages = [page.extract_text() for page in pdf.pages]
+    missing = sum(not page.strip() for page in pages)
+    return " ".join(pages), f"no text layer on {missing} of {len(pages)} pages" if missing else None
+
+
+_WORD_NAMESPACES = frozenset(
+    {
+        "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+        "http://purl.oclc.org/ooxml/wordprocessingml/main",
+    }
+)
+_WORD_STORIES = frozenset({"hdr", "ftr", "footnotes", "endnotes"})
+_OFFICE_FILES = frozenset({".xlsx", ".docx"})
+_READABLE_FILES = _OFFICE_FILES | frozenset({".txt", ".csv", ".tsv", ".pdf"})
+
+
+def _word_text(node: ET.Element, namespace: str, omitted: set[str]) -> Iterator[str]:
+    """Read the final view. A style change can split even a single word across runs."""
+    tag = node.tag.removeprefix(namespace)
+    if tag in {"del", "delText", "moveFrom", "instrText", "delInstrText"}:
+        # Deleted and moved-from text is absent. Fields contribute their displayed results only.
+        return
+    if tag == "t":
+        yield node.text or ""
+        return
+    if tag in {"tab", "br", "cr", "ptab"}:
+        yield " "
+    elif tag == "noBreakHyphen":
+        yield "‑"
+    elif tag in {"altChunk", "object", "sym", "subDoc"}:
+        omitted.add(tag)
+    elif tag.endswith("}AlternateContent"):
+        # Word commonly stores a modern and a fallback drawing for the very same text box.
+        # Read one representation, preferring the first one that actually carries Word text.
+        for choice in node:
+            if choice.find(f".//{namespace}t") is not None:
+                yield from _word_text(choice, namespace, omitted)
+                return
+        omitted.add("AlternateContent")
+        return
+    elif tag.endswith(("}oMath", "}t", "}textpath")):
+        omitted.add(tag.rsplit("}", 1)[-1])
+        return
+    if tag == "p":
+        yield " "
+    for child in node:
+        yield from _word_text(child, namespace, omitted)
+    if tag == "p":
+        yield " "
+
+
+def _docx_text(data: bytes) -> tuple[str, str | None]:
+    omitted: set[str] = set()
+    stories: list[str] = []
+    with ZipFile(BytesIO(data)) as package:
+        names = package.namelist()
+        if "word/document.xml" not in names or len(set(names)) != len(names):
+            raise ValueError
+        for name in sorted(names):
+            # Parse every XML part, including relationships, before accepting any extracted text.
+            # Relationships are never followed outside the package.
+            if not name.lower().endswith((".xml", ".rels")):
+                if name.startswith(("word/media/", "word/embeddings/")) and not name.endswith("/"):
+                    omitted.add(name)
+                continue
+            root = _safe_xml(package.read(name))
+            uri, _, tag = root.tag.rpartition("}")
+            ns = uri + "}"
+            word = uri.removeprefix("{") in _WORD_NAMESPACES
+            if name == "word/document.xml":
+                body = root.find(ns + "body")
+                if not word or tag != "document" or body is None:
+                    raise ValueError
+                root = body
+            elif not (word and tag in _WORD_STORIES and name.startswith("word/")):
+                if name.startswith(
+                    ("word/comments.", "word/charts/", "word/diagrams/", "word/embeddings/")
+                ) or any(element.tag.endswith("}t") and element.text for element in root.iter()):
+                    omitted.add(name)
+                continue
+            stories.append("".join(_word_text(root, ns, omitted)))
+    gap = f"DOCX content left unread ({len(omitted)}): {examples(sorted(omitted))}" if omitted else None
+    return " ".join(stories), gap
+
+
 def _supplement_text(name: str, data: bytes) -> tuple[str, str | None]:
     """Return searchable text and any gap. Tabular quotes may span adjacent cells."""
     suffix = Path(name).suffix.lower()
+    if suffix == ".docx":
+        return _docx_text(data)
     if suffix == ".xlsx":
         # The value-only view cannot distinguish an uncached formula from an empty cell.
         # Walk the formula view alongside it, without evaluating any workbook expressions.
@@ -1818,10 +2090,12 @@ def _supplement_text(name: str, data: bytes) -> tuple[str, str | None]:
                             gap = "formula without a cached value"
         return " ".join(cells), gap
     if suffix == ".pdf":
-        with PdfReader(BytesIO(data)) as pdf:
-            pages = [page.extract_text() for page in pdf.pages]
-        missing = sum(not page.strip() for page in pages)
-        return " ".join(pages), f"no text layer on {missing} of {len(pages)} pages" if missing else None
+        try:
+            return _bounded(partial(_pdf_text, data), timeout=_PDF_TIMEOUT)
+        except _SlowStart:
+            return "", "PDF reader did not start"
+        except TimeoutError:
+            return "", "PDF reading time limit"
     text = data.decode("utf-8-sig")
     if "\x00" in text or text.lstrip().lower().startswith(("<html", "<!doctype html", "<?xml")):
         raise ValueError
@@ -1839,6 +2113,9 @@ class _SupplementReport:
     unread: dict[str, list[str]] = field(default_factory=dict)
     searched: bool = False
     pending_preprint_files: bool = False
+    store_status: str = ""
+    versions: list[str] = field(default_factory=list)
+    store_download_failed: bool = False
 
     def _skip(self, name: str, reason: str) -> None:
         self.unread.setdefault(reason, []).append(name)
@@ -1853,22 +2130,26 @@ class _SupplementReport:
 
     def _read(self, name: str, read: Callable[[], bytes]) -> Iterator[str]:
         suffix = Path(name).suffix.lower()
-        if suffix not in {".csv", ".tsv", ".txt", ".xlsx", ".pdf"}:
+        if suffix not in _READABLE_FILES:
             self._skip(name, "unsupported type")
             return
         try:
             data = read()
+            if not data:
+                raise _EmptyFile
             self.remaining -= len(data)
-            if suffix == ".xlsx":
-                # The workbook is itself a ZIP. Reserve its parts once, before either
-                # openpyxl view can inflate them, against the same article allowance.
-                with ZipFile(BytesIO(data)) as workbook:
-                    expanded = sum(part.file_size for part in workbook.infolist())
+            if suffix in _OFFICE_FILES:
+                # Workbooks and Word files are themselves ZIPs. Reserve their parts once, before
+                # either openpyxl view or the Word reader inflates them, against the article allowance.
+                with ZipFile(BytesIO(data)) as package:
+                    expanded = sum(part.file_size for part in package.infolist())
                 if expanded > self.remaining:
                     raise _OverCap
                 self.remaining -= expanded
             text, gap = _supplement_text(name, data)
         except FulltextUnavailable as exc:
+            if isinstance(exc, (_PmcStoreUnavailable, _OutOfTime)):
+                self.store_download_failed = True
             self._skip(name, _download_reason(exc))
             return
         except Exception:
@@ -1936,11 +2217,43 @@ class _SupplementReport:
                     ),
                 )
             return
+        # An older injected client may only know the archive. Never open a real transport
+        # behind it. The standard client lends the store its injected stream for both legs.
+        if isinstance(epmc, EuropePmcClient) and (
+            epmc.download_supplement == EuropePmcClient.download_supplement.__get__(epmc)
+        ):
+            store = _PmcStoreClient(epmc)
+            entries: dict[str, int] = {}
+            try:
+                for key, size in store.listing(pmcid):
+                    entries[key] = size
+            except _PmcStoreUnavailable as exc:
+                self.store_status = could_not_ask_reason(exc)
+                if entries:
+                    self.unread["incomplete PMC store listing"] = []
+            self.versions = sorted({key.split("/", 1)[0] for key in entries})
+            files = _store_supplements(entries, names)
+            for key, size in files.items():
+                yield from self._read(key, partial(store.download, key, size=size, max_bytes=self.remaining))
+            # Check JATS against the union of the two routes. A missing versioned object stays
+            # unread even if the archive contains a file with the same basename.
+            present = {Path(key).name for key in files}
+            names = [name for name in names if name not in present]
+            if not self.store_status:  # The listing finished, including its last page.
+                if not files:
+                    self.store_status = "no supplement files" if entries else "absent"
+                elif self.store_download_failed or names:
+                    self.store_status = "incomplete"
+                else:
+                    self.store_status = "listed"
+                    return
         try:
             data = epmc.download_supplement(pmcid, max_bytes=self.remaining)
+            if not data:
+                raise _EmptyFile
             archive = ZipFile(BytesIO(data))
         except FulltextUnavailable as exc:
-            self.unread[_download_reason(exc)] = names
+            self.unread.setdefault(_download_reason(exc), []).extend(names)
             return
         except (BadZipFile, ValueError, OSError):
             self.unread["could not fetch a valid archive"] = names
@@ -1953,7 +2266,7 @@ class _SupplementReport:
             # The archive can contain more than the JATS lists. A listed file missing from
             # the other direction, however, prevents a claim to have searched them all.
             present = {Path(entry.filename).name for entry in members}
-            for name, _ in links:
+            for name in names:
                 if name not in present:
                     self._skip(name, "missing from archive")
             for entry in members:
@@ -1961,6 +2274,8 @@ class _SupplementReport:
 
 
 def _download_reason(exc: FulltextUnavailable) -> str:
+    if isinstance(exc, _EmptyFile):
+        return "empty at the source"
     if isinstance(exc, _OverCap):
         return "size cap"
     if isinstance(exc, _OutOfTime):

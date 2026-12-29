@@ -272,6 +272,13 @@ def _gwas_sumstats(handler: Callable[[httpx.Request], httpx.Response]) -> Callab
     return lambda: client.study("GCST90448601")
 
 
+def _pmc_store(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
+    client = EuropePmcClient(
+        gate=_instant_gate(), _client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    return lambda: dict(literature._PmcStoreClient(client).listing("PMC9126806"))
+
+
 def _europepmc(handler: Callable[[httpx.Request], httpx.Response]) -> Callable[[], object]:
     """Europe PMC's `lookup`, joined to the roster by RM230 rather than exempted from it.
 
@@ -310,6 +317,7 @@ CLIENTS = [
     # `LiteratureUnavailable` rather than its parent: the stronger assertion, and every failure of
     # this probe really is "the source could not be asked" (RM230).
     ("europepmc", _europepmc, LiteratureUnavailable),
+    ("pmc_store", _pmc_store, literature._PmcStoreUnavailable),
     ("eutils", _eutils, EutilsError),
     ("cpic", _cpic, CpicError),
     ("cpic.row_count", _cpic_row_count, CpicError),
@@ -424,7 +432,7 @@ def test_every_network_client_in_the_tier_is_covered() -> None:
     #: say so — it would silently mark all three as covered, which is the same blind spot as an
     #: exemption whose reason names one method (see `_europepmc`). So a per-class row is named here
     #: and subtracted explicitly.
-    covered_classes = {"literature.EuropePmcClient"}
+    covered_classes = {"literature.EuropePmcClient", "literature._PmcStoreClient"}
     #: Named rather than silently skipped, so each exemption is a decision a reader can dispute.
     exempt = {
         # **`literature.EuropePmcClient` came off this list in RM230, and how it survived on it is the
@@ -564,6 +572,7 @@ RETIRED_IS_NAMED = {
     "ipd_imgt_hla_build": IpdHlaRetired,
     "gnomad": GnomadRetired,
     "europepmc": LiteratureRetired,
+    "pmc_store": literature._PmcStoreRetired,
     "eutils": EutilsRetired,
     "cpic": CpicRetired,
     "cpic.row_count": CpicRetired,
@@ -772,6 +781,7 @@ _WRONG_SHAPES = {
     "ipd_imgt_hla_build": b"{}",
     "gnomad": b"[]",
     "europepmc": b'{"resultList":{"result":[[]]}}',
+    "pmc_store": b"<ListBucketResult/>",
     "eutils": b"[]",
     "cpic": b"{}",
     "cpic.row_count": b"{}",

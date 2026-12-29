@@ -83,13 +83,19 @@ def _pdf(text: str = "") -> bytes:
 
 
 def _article(
-    reply: Callable[[], httpx.Response], *, access: str = "Y", xml: str = _FULLTEXT_XML
+    reply: Callable[[], httpx.Response],
+    *,
+    access: str = "Y",
+    xml: str = _FULLTEXT_XML,
+    store: Callable[[httpx.Request], httpx.Response] | None = None,
 ) -> EuropePmcClient:
     search = _supplement_search("Y")
     record = next(r for r in search["resultList"]["result"] if r["pmid"] == _REAL)
     record.update(isOpenAccess=access, license="cc by-nc")
 
     def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "pmc-oa-opendata.s3.amazonaws.com":
+            return store(request) if store else _listing({})
         if request.url.path.endswith("/search"):
             return httpx.Response(200, json=search)
         if request.url.path.endswith("/fullTextXML"):
@@ -960,3 +966,419 @@ def test_cli_rederive_reopens_settled_search(tmp_path: Path, monkeypatch: pytest
         assert run.exit_code == 0 and "0/1 found" in run.output
     run = runner.invoke(app, [*args, "--rederive"])
     assert run.exit_code == 0 and "1/1 found" in run.output, run.output
+
+
+_PMC = next(r["pmcid"] for r in _supplement_search("Y")["resultList"]["result"] if r["pmid"] == _REAL)
+
+
+def _listing(files: dict[str, bytes], token: str = "") -> httpx.Response:
+    entries = "".join(
+        f"<Contents><Key>{key}</Key><Size>{len(value)}</Size></Contents>" for key, value in files.items()
+    )
+    continuation = f"<NextContinuationToken>{token}</NextContinuationToken>" if token else ""
+    return httpx.Response(
+        200,
+        headers={"Content-Type": "application/xml"},
+        text=f'<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Prefix>{_PMC}.</Prefix>'
+        f"<IsTruncated>{str(bool(token)).lower()}</IsTruncated>{entries}{continuation}</ListBucketResult>",
+    )
+
+
+def test_store_reads_every_version_before_archive(tmp_path: Path) -> None:
+    versions = [f"{_PMC}.{i}" for i in (1, 2)]
+    files = {f"{v}/Table #1.txt": f"only in {v}".encode() for v in versions}
+    asked: list[str] = []
+    token = "page+2/="
+
+    def store(request: httpx.Request) -> httpx.Response:
+        if request.url.path != "/":
+            key = request.url.path[1:]
+            asked.append(key)
+            return httpx.Response(200, content=files[key])
+        assert request.url.params["list-type"] == "2" and request.url.params["prefix"] == _PMC + "."
+        page = request.url.params.get("continuation-token")
+        assert page in (None, token)
+        version = versions[0 if page else 1]
+        own = {f"{version}/{version}.{ext}": b"article-file-marker" for ext in ("pdf", "xml", "txt", "json")}
+        figures = {
+            f"{version}/fig1.{ext}": b"figure-file-marker" for ext in ("jpg", "gif", "jpeg", "png", "tif")
+        }
+        key = f"{version}/Table #1.txt"
+        return _listing({**own, **figures, key: files[key]}, "" if page else token)
+
+    result = enrich_literature(
+        _study(tmp_path, *(v.decode() for v in files.values()), "article-file-marker", "figure-file-marker"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(503), store=store),
+        check_doi=False,
+    )
+    assert asked == sorted(files)
+    assert result.quotes_found == len(files) and result.rows[0].quote_source == "supplement"
+    assert "PMC store search on" in result.coverage and "listed" in result.coverage
+    assert all(v in result.coverage for v in versions)
+    assert not result.unread_supplements and result.rows[0].license == "cc by-nc"
+
+
+@pytest.mark.parametrize("archive_ok", [False, True])
+@pytest.mark.parametrize("status,reason", [(200, "absent"), (503, "unreachable"), (410, "retired")])
+def test_store_fallback(tmp_path: Path, status: int, reason: str, archive_ok: bool) -> None:
+    asked: list[str] = []
+
+    def store(request: httpx.Request) -> httpx.Response:
+        asked.append("store")
+        return _listing({}) if status == 200 else httpx.Response(status)
+
+    def archive() -> httpx.Response:
+        asked.append("archive")
+        return httpx.Response(200, content=_zip({"a.txt": b"answer"})) if archive_ok else httpx.Response(404)
+
+    result = enrich_literature(
+        _study(tmp_path, "answer", "missing"),
+        eutils=_eutils(),
+        europepmc=_article(archive, store=store),
+        check_doi=False,
+    )
+    assert asked == ["store"] * (3 if status == 503 else 1) + ["archive"]
+    assert f"PMC store {reason}" in result.coverage
+    assert result.quotes_checked == (2 if archive_ok else 0)
+    assert result.quotes_found == int(archive_ok)
+
+
+@pytest.mark.parametrize("failure", ["empty", "missing", "oversize", "retired"])
+def test_store_gap_keeps_other_hits(tmp_path: Path, failure: str) -> None:
+    key = f"{_PMC}.1/data.txt"
+    other = f"{_PMC}.2/data.txt"
+    files = {key: b"found", other: b"" if failure == "empty" else b"second answer"}
+    asked: list[str] = []
+
+    def store(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/":
+            return _listing(files)
+        name = request.url.path[1:]
+        asked.append(name)
+        return (
+            httpx.Response(200, content=files[name])
+            if name == key
+            else httpx.Response(410 if failure == "retired" else 404)
+        )
+
+    result = enrich_literature(
+        _study(tmp_path, "found", "missing"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(404), store=store),
+        check_doi=False,
+        supplement_max_bytes=len(files[key]) if failure == "oversize" else 1000,
+    )
+    assert result.quotes_found == result.quotes_checked == 1
+    reason = {
+        "empty": "empty at the source",
+        "missing": "could not fetch",
+        "oversize": "size cap",
+        "retired": "could not fetch (route retired)",
+    }[failure]
+    assert other in result.unread_supplements[_REAL][reason]
+    assert asked == ([key] if failure in ("empty", "oversize") else [key, other])
+
+
+def test_empty_archive_member_has_own_reason(tmp_path: Path) -> None:
+    archive = _zip({"a.pdf": b""})
+    result = enrich_literature(
+        _study(tmp_path, "missing"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=archive)),
+        check_doi=False,
+    )
+    assert result.unread_supplements == {_REAL: {"empty at the source": ["a.pdf"]}}
+
+
+def test_pdf_read_deadline_preserves_neighbours(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(literature, "_PDF_TIMEOUT", 0.0, raising=False)
+    archive = _zip({"a.pdf": _pdf("inside"), "b.txt": b"outside"})
+    result = enrich_literature(
+        _study(tmp_path, "inside", "outside"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=archive)),
+        check_doi=False,
+    )
+    assert result.unread_supplements == {_REAL: {"PDF reading time limit": ["a.pdf"]}}
+    assert result.quotes_found == result.quotes_checked == 1
+
+
+@pytest.mark.parametrize(
+    "shape", ["html", "dtd", "prefix", "repeated", "truncated", "bad_size", "wrong_count"]
+)
+def test_store_bad_listing_withholds(tmp_path: Path, shape: str) -> None:
+    attempts = 0
+
+    def store(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        if request.url.path != "/":
+            assert shape == "repeated" and request.url.path == f"/{_PMC}.1/table.txt"
+            return httpx.Response(200, content=b"data")
+        attempts += 1
+        assert attempts <= 2
+        body = _listing({f"{_PMC}.1/table.txt": b"data"}, "again" if shape == "repeated" else "").text
+        body = {
+            "html": "<html/>",
+            "dtd": "<!DOCTYPE ListBucketResult>" + body,
+            "prefix": body.replace(_PMC, _PMC + "1"),
+            "repeated": body,
+            "truncated": body.replace("false", "true"),
+            "bad_size": body.replace(">4<", ">-4<"),
+            "wrong_count": body.replace("<Contents>", "<KeyCount>2</KeyCount><Contents>"),
+        }[shape]
+        return httpx.Response(200, text=body)
+
+    result = enrich_literature(
+        _study(tmp_path, "missing"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(404), store=store),
+        check_doi=False,
+    )
+    assert attempts == (2 if shape == "repeated" else 1)
+    assert "PMC store unreachable" in result.coverage and result.quotes_checked == 0
+
+
+_WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
+
+def _word_part(root: str, content: str) -> bytes:
+    return f'<w:{root} xmlns:w="{_WORD_NS}">{content}</w:{root}>'.encode()
+
+
+def _paragraph(phrase: str) -> str:
+    return f"<w:p><w:r><w:t>{phrase}</w:t></w:r></w:p>"
+
+
+def _word_files() -> dict[str, bytes]:
+    return {
+        "word/document.xml": _word_part(
+            "document",
+            "<w:body><w:p><w:r><w:t>evid</w:t></w:r><w:del><w:r><w:delText>removed phrase</w:delText>"
+            '</w:r></w:del><w:ins><w:r><w:t xml:space="preserve">ence across </w:t></w:r></w:ins>'
+            "<w:r><w:t>runs</w:t></w:r></w:p>"
+            f"<w:tbl><w:tr><w:tc>{_paragraph('tabular phrase')}</w:tc></w:tr></w:tbl>"
+            f"<w:p><w:r><w:pict><w:txbxContent>{_paragraph('boxed phrase')}</w:txbxContent>"
+            "</w:pict></w:r></w:p></w:body>",
+        ),
+        "word/footnotes.xml": _word_part(
+            "footnotes", f"<w:footnote>{_paragraph('footnote phrase')}</w:footnote>"
+        ),
+        "word/endnotes.xml": _word_part("endnotes", f"<w:endnote>{_paragraph('endnote phrase')}</w:endnote>"),
+        "word/header1.xml": _word_part("hdr", _paragraph("heading phrase")),
+        "word/footer2.xml": _word_part("ftr", _paragraph("footer phrase")),
+    }
+
+
+def test_docx_final_text_and_parts_round_trip(tmp_path: Path) -> None:
+    quotes = [
+        "evidence across runs",
+        "tabular phrase",
+        "boxed phrase",
+        "footnote phrase",
+        "endnote phrase",
+        "heading phrase",
+        "footer phrase",
+    ]
+    spec = _study(tmp_path / "spec", *quotes, "removed phrase")
+    archive = _zip({"table.DOCX": _zip(_word_files())})
+    result = enrich_literature(
+        spec,
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=archive)),
+        check_doi=False,
+    )
+    assert result.quotes_found == len(quotes) and result.quotes_checked == len(quotes) + 1
+    assert result.rows[0].quote_source == "supplement" and not result.unread_supplements
+    first = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
+    assert first.success, first.errors
+    reverse_module(tmp_path / "out", tmp_path / "rev")
+    second = compile_module(tmp_path / "rev", tmp_path / "again", resolve_with_ensembl=False)
+    assert second.success, second.errors
+    assert first.manifest.literature == second.manifest.literature
+    assert first.manifest.artifact.digest == second.manifest.artifact.digest
+
+
+@pytest.mark.parametrize("dtd", ["<!DOCTYPE w:hdr>", '<!DOCTYPE w:hdr [<!ENTITY e "expanded">]>'])
+@pytest.mark.parametrize("part", ["word/header1.xml", "word/_rels/document.xml.rels"])
+def test_docx_rejects_declarations_even_in_an_unused_part(tmp_path: Path, dtd: str, part: str) -> None:
+    files = _word_files()
+    files[part] = (dtd + _word_part("hdr", _paragraph("heading phrase")).decode()).encode("utf-16")
+    archive = _zip({"bad.docx": _zip(files), "good.txt": b"other evidence"})
+    result = enrich_literature(
+        _study(tmp_path, "boxed phrase", "other evidence"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=archive)),
+        check_doi=False,
+    )
+    assert result.unread_supplements == {_REAL: {"unreadable file": ["bad.docx"]}}
+    assert result.quotes_found == result.quotes_checked == 1
+
+
+@pytest.mark.parametrize("short", [True, False])
+def test_docx_charges_all_parts(tmp_path: Path, short: bool) -> None:
+    files = _word_files()
+    word = _zip(files)
+    cap = len(word) + sum(map(len, files.values())) - int(short)
+    archive = _zip({"notes.docx": word, "later.txt": b"later evidence"})
+    result = enrich_literature(
+        _study(tmp_path, "evidence across runs", "later evidence"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=archive)),
+        check_doi=False,
+        supplement_max_bytes=cap,
+    )
+    assert result.unread_supplements == {_REAL: {"size cap": ["notes.docx" if short else "later.txt"]}}
+    assert result.quotes_found == result.quotes_checked == 1
+
+
+def test_docx_reports_excluded_content_and_preserves_hits(tmp_path: Path) -> None:
+    parts = _word_files()
+    parts["word/media/image1.png"] = b"pixels"
+    parts["word/embeddings/book.xlsx"] = _xlsx("embedded phrase")
+    parts["word/comments.xml"] = _word_part("comments", _paragraph("comment phrase"))
+    archive = _zip({"notes.docx": _zip(parts)})
+    result = enrich_literature(
+        _study(tmp_path, "boxed phrase", "embedded phrase", "comment phrase"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=archive)),
+        check_doi=False,
+    )
+    assert result.quotes_found == result.quotes_checked == 1
+    assert "DOCX content left unread" in result.coverage
+    assert all(name in result.coverage for name in ("image1.png", "book.xlsx", "comments.xml"))
+
+
+def test_pdf_startup_has_its_own_reason(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(literature, "_REGEX_STARTUP_ALLOWANCE", 0.0)
+    assert literature._supplement_text("a.pdf", _pdf("inside")) == ("", "PDF reader did not start")
+
+
+def test_store_named_image_and_unread_formats(tmp_path: Path) -> None:
+    version = _PMC + ".1"
+    names = {"chart.png", "data.xls", "old.doc", "page.html", "more.zip", "extra.xlsm", "extra.docm"}
+    xml = _FULLTEXT_XML.replace(
+        "</article>",
+        '<supplementary-material xmlns:xlink="http://www.w3.org/1999/xlink">'
+        '<media xlink:href="chart.png"/></supplementary-material></article>',
+    )
+    files = {f"{version}/{name}": b"unknown" for name in names}
+    result = enrich_literature(
+        _study(tmp_path, "unseen format evidence"),
+        eutils=_eutils(),
+        europepmc=_article(
+            lambda: pytest.fail("store answered"), xml=xml, store=lambda request: _listing(files)
+        ),
+        check_doi=False,
+    )
+    assert set(result.unread_supplements[_REAL]["unsupported type"]) == set(files)
+    assert result.quotes_checked == 0
+
+
+def test_store_object_retry_and_missing_jats_link(tmp_path: Path) -> None:
+    key = f"{_PMC}.1/table.txt"
+    files = {key: b"table answer"}
+    statuses = iter((429, 200))
+    xml = _FULLTEXT_XML.replace(
+        "</article>",
+        '<supplementary-material xmlns:xlink="http://www.w3.org/1999/xlink">'
+        '<media xlink:href="other.txt"/></supplementary-material></article>',
+    )
+
+    def store(request: httpx.Request) -> httpx.Response:
+        return (
+            _listing(files) if request.url.path == "/" else httpx.Response(next(statuses), content=files[key])
+        )
+
+    result = enrich_literature(
+        _study(tmp_path, "table answer", "archive answer", "missing"),
+        eutils=_eutils(),
+        europepmc=_article(
+            lambda: httpx.Response(200, content=_zip({"other.txt": b"archive answer"})), xml=xml, store=store
+        ),
+        check_doi=False,
+    )
+    assert result.quotes_found == 2 and result.quotes_checked == 3
+    assert "incomplete" in result.coverage
+
+
+def test_archive_only_subclass_does_not_start_a_real_store_request() -> None:
+    class ArchiveOnly(EuropePmcClient):
+        def download_supplement(
+            self,
+            identifier: str,
+            *,
+            max_bytes: int,
+            filename: str | None = None,
+            mime_type: str = "",
+            url: str | None = None,
+        ) -> bytes:
+            return _zip({"table.txt": b"offline answer"})
+
+        def _http(self) -> httpx.Client:
+            pytest.fail("the override owns the download")
+
+    report = literature._SupplementReport(remaining=literature.DEFAULT_SUPPLEMENT_MAX_BYTES)
+    assert list(report.texts(ArchiveOnly(), pmcid=_PMC, preprint_id=None, is_open=True, article=None)) == [
+        "offline answer"
+    ]
+
+
+def test_store_object_time_limit_asks_archive(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    key = f"{_PMC}.1/slow.txt"
+    now = [0.0]
+    monkeypatch.setattr(literature, "monotonic", lambda: now[0])
+
+    def store(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/":
+            return _listing({key: b"answer"})
+        now[0] += literature.DEFAULT_SUPPLEMENT_SECONDS + 1
+        return httpx.Response(200, content=b"answer")
+
+    result = enrich_literature(
+        _study(tmp_path, "archive answer", "missing"),
+        eutils=_eutils(),
+        europepmc=_article(
+            lambda: httpx.Response(200, content=_zip({"a.txt": b"archive answer"})), store=store
+        ),
+        check_doi=False,
+    )
+    assert result.quotes_found == result.quotes_checked == 1
+    assert result.unread_supplements == {_REAL: {"time limit": [key]}}
+
+
+def test_store_only_article_files_still_asks_archive(tmp_path: Path) -> None:
+    v = _PMC + ".1"
+    result = enrich_literature(
+        _study(tmp_path, "archive answer"),
+        eutils=_eutils(),
+        europepmc=_article(
+            lambda: httpx.Response(200, content=_zip({"a.txt": b"archive answer"})),
+            store=lambda request: _listing({f"{v}/{v}.pdf": b"body"}),
+        ),
+        check_doi=False,
+    )
+    assert result.quotes_found == 1 and "no supplement files" in result.coverage
+
+
+def test_store_interrupted_listing_preserves_known_versions(tmp_path: Path) -> None:
+    key = f"{_PMC}.1/table.txt"
+
+    def store(request: httpx.Request) -> httpx.Response:
+        if request.url.path != "/":
+            assert request.url.path == "/" + key
+            return httpx.Response(200, content=b"version one")
+        if "continuation-token" in request.url.params:
+            return httpx.Response(503)
+        return _listing({key: b"version one"}, "next")
+
+    archive = _zip({"table.txt": b"other version"})
+    result = enrich_literature(
+        _study(tmp_path, "version one", "other version", "missing"),
+        eutils=_eutils(),
+        europepmc=_article(lambda: httpx.Response(200, content=archive), store=store),
+        check_doi=False,
+    )
+    assert result.quotes_found == result.quotes_checked == 2
+    assert "incomplete PMC store listing" in result.unread_supplements[_REAL]
+    assert "PMC store unreachable" in result.coverage and key.split("/")[0] in result.coverage
