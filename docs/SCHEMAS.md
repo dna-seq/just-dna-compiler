@@ -328,7 +328,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_CHECKS` | 29 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 11 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 117 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 118 (closed) | codes for compiler and enricher findings (members in `RETIRED_WARNING_CODES` are no longer emitted). The catalogue with texts is in [COMPILER.md](COMPILER.md) |
   | `VALID_ERROR_CODES` | 70 (closed) | one code per refusal in a result's `errors`, keyed by `errors_summary`; disjoint from `VALID_WARNING_CODES`, and members in `RETIRED_ERROR_CODES` are no longer emitted (0.14, RM378). The table, with each code's remediation and emission sites, is [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
@@ -769,8 +769,8 @@ row whose `n_cases` exceeds its `sample_size` is refused. **`phenotype_class?`**
 **`ancestry?`** (RM328) — the 1000 Genomes superpopulation code(s) the estimate was measured in,
 multi-valued and closed over `VALID_SUPERPOPULATIONS` (`AFR`, `AMR`, `EAS`, `EUR`, `SAS`); a
 trans-ethnic study lists its codes, never `multi`, and `population` stays free text beside it.
-Text alone draws `population_without_ancestry` in both modes (RM557) unless the module states a
-non-human species. The warning clears when `ancestry` lists the codes the paper states.
+Text alone draws `population_without_ancestry` in both modes (RM557) only for a module whose
+stated or inferred taxon is human (0.16, RM742). The warning clears when `ancestry` lists the codes the paper states.
 `PgsRow.training_ancestry`'s set is now derived from the same constant plus `multi`.
 **`age_min?`/`age_max?`/`age_of?`** (RM329) — the age band an age-stratified estimate covers, in years
 (finite, ≥ 0; either bound may be empty for an open band), and whose age it is (`VALID_AGE_OF`:
@@ -3325,6 +3325,17 @@ Every table and coordinate key uses `spelling.fold_chrom` for those spellings. O
 still accept an unrecognized name as written. `VariantRow.validate_chrom(v, genome_build=…)`
 returns the folded member or raises `ValueError`. Pass `None` for the build to check the union
 before the module is known, or a build string to check the module's set.
+
+`spelling.module_taxon(species, genome_build)` (0.16, RM742) returns the stated integer NCBI taxon,
+otherwise the taxon of an exact `ASSEMBLIES` key, otherwise `None`. Pass `None` for the species to
+check the assembly independently. This lookup never writes an inferred id into the module.
+
+`spelling.SOURCE_TAXA` (0.16, RM741) maps a licence source to the set of NCBI taxa its derived
+facts cover. `None` leaves coverage open, as for the bibliographic registries.
+`spelling.source_taxa(source, *, placement_build=None)` also recognises the licence keys
+`pgs_catalog:PGS…` and `gwas_catalog:GCST…`. An unknown key returns `None`. Ensembl LD is
+human-only. For an Ensembl placement pass the row's assembly in `placement_build`, since the
+animal service also records Ensembl as its authority. An unknown placement build then withholds.
 
 `manifest.module_species(manifest)` returns a `SpeciesResult` without changing the manifest.
 It calls `manifest.species_from_fields(*, species, genome_build, compiler_version)`.

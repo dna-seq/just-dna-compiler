@@ -9,7 +9,7 @@ from just_dna_format.base import ConclusionRegisters, derive_variant_key
 from just_dna_format.findings import CodedError, CodedWarning
 from just_dna_format.keys import RowKey, row_key
 from just_dna_format.spec import VariantRow
-from just_dna_format.spelling import ASSEMBLIES, ASSEMBLY_CONTIGS, fold_chrom
+from just_dna_format.spelling import ASSEMBLY_CONTIGS, fold_chrom, module_taxon
 from just_dna_format.vrs import (
     builds_containing_position,
     contig_length,
@@ -249,7 +249,7 @@ def restamp_for_build(
         return []
     advice = (
         " Publish GRCh38 coordinates if the module is meant to join against gnomAD, ClinVar or ClinGen."
-        if species is None or species == 9606
+        if module_taxon(species, genome_build) == 9606
         else ""
     )
     return [
@@ -356,9 +356,7 @@ def _check_contig_ploidy(
     reported rather than either asserted or swallowed — the same shape as the `absent` rsID message,
     which names both readings and commits to neither.
     """
-    assembly = ASSEMBLIES.get(genome_build)
-    if species is None and assembly is not None:
-        species = assembly.taxon
+    taxon = module_taxon(species, genome_build)
     warnings: list[str] = []
     for row in variants:
         if row.chrom not in {"MT", "Y"} or not ("/" in row.genotype or "|" in row.genotype):
@@ -379,7 +377,7 @@ def _check_contig_ploidy(
             # `absent` rsID message uses.
             advice = (
                 "whether two alleles are valid here could not be decided."
-                if species is not None and species != 9606
+                if taxon != 9606
                 else "whether this locus is diploid could not be decided. Outside PAR1/PAR2 Y is hemizygous "
                 "and this should be a single allele (e.g. 'G'); inside them the genotype is right."
             )

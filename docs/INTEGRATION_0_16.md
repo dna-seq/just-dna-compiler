@@ -20,19 +20,25 @@ The table is checked against the closed vocabularies of 0.15.0 (the `v0.15.0` ta
 
 | Closed vocabulary and field binding | New member |
 | --- | --- |
-
-None yet.
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM741) | `derived_rows_of_another_species` |
 
 `VALID_ERROR_CODES` stays out of this table, by the pm's ruling of 2026-12-24: no manifest, spec or verification field binds
 it. Its members are in [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378).
 
 ### New public names and fields
 
-None yet.
+Format adds `spelling.module_taxon(species, genome_build)` (RM742), which returns the stated NCBI
+taxon, the exact assembly's taxon when unstated, or `None`. Keep using `manifest.module_species`
+for a compiled artifact, since it also handles the legacy human default. `spelling.SOURCE_TAXA` and
+`spelling.source_taxa(source, *, placement_build=None)` describe derived source coverage (RM741).
 
 ### Behaviour changes
 
-None yet.
+- RM742. Human-only passes warn and continue when a spec gives no verifiable taxon. A conflicting
+  species and assembly stop them. The compiler withholds human-specific advice on an unknown taxon.
+- RM741. Both compiler modes warn once per derived table with facts outside the module's species.
+  The check leaves rows intact and excludes `verification.json`.
+- RM743. Direct IPD-IMGT/HLA name checks now refuse animal modules before reading a reference.
 
 ### Corrected derivations
 
@@ -40,7 +46,10 @@ None yet.
 
 ## 2. Per-consumer check / change lists
 
-None yet.
+- Manifest readers should upgrade format before reading the new warning code (RM741).
+  Publishers should check the species and remove stale human rows before distributing an animal module.
+- Enricher callers should handle `SpeciesDeclarationError` for contradictory declarations (RM742)
+  and `SpeciesMismatch` on direct HLA checks outside human coverage (RM743).
 
 ## 3. Known issues
 

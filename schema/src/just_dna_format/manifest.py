@@ -37,7 +37,7 @@ from just_dna_format.identity import (
     validate_name,
     validate_namespace,
 )
-from just_dna_format.spelling import ASSEMBLIES, SPECIES_NAMES
+from just_dna_format.spelling import SPECIES_NAMES, module_taxon
 from just_dna_format.vocab import (
     RECOMMENDED_AUTHOR_KINDS,
     VALID_AUTHOR_ROLES,
@@ -2508,8 +2508,7 @@ def species_from_fields(
             use_default = release.as_tuple < (0, 14, 0)
     if use_default:
         return SpeciesResult(species=9606, source="pre_0_14_default")
-    assembly = ASSEMBLIES.get(genome_build)
-    taxon = assembly.taxon if assembly is not None else None
+    taxon = module_taxon(species, genome_build)
     return SpeciesResult(species=taxon, source="genome_build" if taxon is not None else "unknown")
 
 

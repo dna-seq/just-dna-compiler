@@ -720,3 +720,25 @@ def test_contradicting_label_and_no_build_name_both_and_no_row(tmp_path: Path) -
     label, build = checked.errors
     assert "species_name 'Felis catus' (NCBI taxon 9685) disagrees with species 9615" in label
     assert "the module states species 9615 and no genome_build" in build
+
+
+@pytest.mark.parametrize(
+    "species,build,human",
+    [
+        (None, "ROS_Cfam_1.0", False),
+        (None, "ros_cfam_1.0", False),
+        (None, "GRCh37", True),
+        (9615, "ROS_Cfam_1.0", False),
+        (9615, "ros_cfam_1.0", False),
+        (9606, "hg38", True),
+    ],
+)
+def test_one_taxon_for_all_advice(tmp_path: Path, species: int | None, build: str, human: bool) -> None:
+    spec = _on_contig(tmp_path / "spec", build, "Y", species)
+    report = validate_spec(spec)
+    assert report.valid, report.errors
+    assert ("population_without_ancestry" in report.warnings_summary) is human
+    (coordinate,) = [w for w in report.warnings if "build-relative" in w]
+    assert ("Publish GRCh38 coordinates" in coordinate) is human
+    (ploidy,) = [w for w in report.warnings if "chrom=Y with two alleles" in w]
+    assert ("Outside PAR1/PAR2" in ploidy) is human

@@ -2363,6 +2363,13 @@ cover the module's taxon. The warning is a new closed member of `VALID_WARNING_C
 restate the species as 9615, and assert that the compile warns with the new code. An equality between the coverage
 map's human-only sources and the sources those passes write.
 
+**Built (2026-12-29, on the `0.16` branch).**
+Format records the coverage of derived sources. Both compiler paths warn once per affected
+table on incompatible rows, including rows without a licence file when the source is on the row.
+Neither mode refuses or changes those rows. Attestation records are outside the CSV check.
+
+**Residuals** to file: detect human-only attestations left in `verification.json` after a change of species.
+
 ## RM742 — eight species readers apply four rules to an unstated species, so an unrecognised build is read as human by the enricher and as unknown by the format
 
 **Severity** medium · **Status** open — **a minor, decided: 0.16** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** format (one `spelling.module_taxon` helper) + enricher (`pass_species.require_species`) + compiler (`table_checks`, `variant_checks`) · *related* RM687, RM696, RM706, `@absent-is-not-different`, `@two-vocabularies-that-do-not-meet-withhold`
@@ -2407,6 +2414,13 @@ read the helper and withhold on `None`. No public surface moves.
 `validate` test asserting one species reading per module. A human-only pass on an unrecognised build warns once and
 writes, and on a stated taxon contradicting a known build refuses.
 
+**Built (2026-12-29, on the `0.16` branch).**
+The three tiers use `spelling.module_taxon` for the stated taxon or the exact build's taxon.
+Compiler advice specific to humans withholds on unknown. Human-only passes warn and continue on
+unknown and refuse a contradiction. The legacy manifest default and build-specific contig rules stay intact.
+
+**Residuals** none.
+
 ## RM743 — the species registry walk finds passes by parameter names and a by-name special case, so public human-only functions stay invisible
 
 **Severity** low · **Status** open — **a minor, decided: 0.16** (placed by the pm, 2026-12-26, 0.15 review round 1) · **Owner** enricher (`enricher/tests/test_pass_species.py::_called_passes`, `ipd_imgt_hla.check_module_names`, `ipd_imgt_hla.check_names`) · *related* RM702, RM715, RM706, `@registry-completeness`, `@roster-is-as-wide-as-the-tables-it-reads`
@@ -2435,6 +2449,13 @@ behaviour, not from names. No public surface moves.
 **Tests.** An AST walk in which every public function that takes a module directory and reaches a human lane's
 `ensure_*` or `resolve_*_reference`, or a client constructor, either calls `require_species` or is listed as exempt
 with a reason. `check_module_names` on `hla_dog` refuses.
+
+**Built (2026-12-29, on the `0.16` branch).**
+Both public HLA name checks gate on species. The registry test follows reference and client
+calls from public functions with path arguments and checks the reasoned exemptions for drift.
+Comparisons over injected rows and references require no module directory and remain ungated.
+
+**Residuals** none.
 
 ## RM744 — RM707's off-primary rule is the compiler's alone; the enricher's readers of `resolution.csv` still ask sources about alt-contig loci
 

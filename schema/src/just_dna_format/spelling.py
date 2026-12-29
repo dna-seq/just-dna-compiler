@@ -121,6 +121,51 @@ ASSEMBLIES: Mapping[str, Assembly] = {
     "GRCm38": Assembly(10090, _numbered(19, "Y"), "GCF_000001635.26"),
 }
 
+
+def module_taxon(species: int | None, genome_build: str | None) -> int | None:
+    """Return the stated NCBI taxon, else the exact assembly's taxon, else unknown."""
+    if species is not None:
+        return species
+    assembly = ASSEMBLIES.get(genome_build) if genome_build is not None else None
+    return assembly.taxon if assembly is not None else None
+
+
+# The human-only producers live in the network tier. Its registry test holds the two
+# sets equal without making format import it. Ensembl also places animal variants,
+# distinguished by the assembly on the resolution row itself.
+_HUMAN = frozenset({9606})
+
+#: Licence source to the taxa covered by its derived facts. None leaves coverage open.
+SOURCE_TAXA: Mapping[str, frozenset[int] | None] = {
+    "alphagenome_atlas": _HUMAN,
+    "civic": _HUMAN,
+    "clingen": _HUMAN,
+    "clinvar": _HUMAN,
+    "ensembl": _HUMAN,
+    "europepmc": None,
+    "gencc": _HUMAN,
+    "gnomad": _HUMAN,
+    "gwas_catalog": _HUMAN,
+    "opentargets": _HUMAN,
+    "pgs_catalog": _HUMAN,
+    "pubmed": None,
+    "pubmind": _HUMAN,
+    "strchive": _HUMAN,
+}
+
+
+def source_taxa(source: str, *, placement_build: str | None = None) -> frozenset[int] | None:
+    """Look up a licence source, including per-score and per-study ids and Ensembl placements."""
+    if source == "ensembl" and placement_build is not None:
+        taxon = module_taxon(None, placement_build)
+        return frozenset({taxon}) if taxon is not None else None
+    # Only these licensed families issue per-record identifiers. An arbitrary
+    # suffix on a known name remains an unknown source.
+    if re.fullmatch(r"pgs_catalog:PGS[0-9]+|gwas_catalog:GCST[0-9]+", source):
+        source = source.partition(":")[0]
+    return SOURCE_TAXA.get(source)
+
+
 #: Row-level vocabulary before the module supplies its assembly.
 ASSEMBLY_CONTIGS: frozenset[str] = frozenset(c for a in ASSEMBLIES.values() for c in a.contigs)
 

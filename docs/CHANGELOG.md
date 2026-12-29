@@ -41,6 +41,23 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-29 — RM743: direct HLA name checks respect the module's species (a minor, for 0.16)
+
+Both public IPD-IMGT/HLA name checks refuse an animal module before consulting a human
+reference. The pass registry test follows calls to references and clients through helpers.
+
+## 2026-12-29 — RM741: validation and compilation flag derived rows of another species (a minor, for 0.16)
+
+A dog module can still carry human gene metrics from before the author declared the dog.
+Both modes now warn once per affected table with `derived_rows_of_another_species`, naming
+the sources and module taxon. No row is removed. Attestation records remain outside the check.
+
+## 2026-12-29 — RM742: the three tiers read an unstated species consistently (a minor, for 0.16)
+
+`spelling.module_taxon` takes the stated taxon first and otherwise reads the assembly.
+When neither answers, the compiler withholds human advice and human-only passes warn before
+continuing. A stated taxon that contradicts the build stops those passes.
+
 ## 2026-12-28 — `v0.15.3`: format, compiler, enricher 0.15.3 (a patch, on `main`)
 
 **Cut on 2026-12-28** on `cut/0.15.3` off `main`, merged at `4ff43042`, **published** to PyPI on 2026-12-29 from `653ed3bb` (the
