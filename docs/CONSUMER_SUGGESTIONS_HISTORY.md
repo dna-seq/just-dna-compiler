@@ -328,7 +328,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S287** just-dna-registry: a logo is checked by its extension only, so text named `logo.png` ships — RM764 (0.16)
 - **S288** a module cannot say how common its condition is, at what age, or whom it applies to (forge #66) — RM763 (0.16)
 - **S289** the condition facts: the full age series, first record apart from onset, endpoint, trait ids (forge #66) — RM763 (0.16), requirements added
-- **S290** just-dna-registry: supplements packed in `.tgz` are left unread — RM774 (proposed)
+- **S290** just-dna-registry: supplements packed in `.tgz` are left unread — RM774 (0.16)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -13236,5 +13236,8 @@ What we recommend is your first wish: one level of `.tgz`, `.tar.gz` and `.zip`,
 bytes count against the article's allowance, the number of files is capped, and links, nested and encrypted archives stay unread. Your
 fallback, a reason of its own, is the second candidate. **For you now:** nothing to change. Such an article stays `fulltext` with its misses
 open. One correction: PMC5115224 has three versions, not one, each with the same archive.
+
+**Update, 2026-12-29: sized by the pm** (c6655b09): in 0.16, the first candidate, with a cap of 200 files an article; no date yet. If it would
+hold 0.16's cut, it moves to the next minor.
 
 <!-- triaged: filed as RM774 · sha 3f9eb49069c3 -->
