@@ -145,8 +145,10 @@ def test_reference_surface_and_citation() -> None:
         "value",
         "pmid",
         "doi",
+        "phenotype",
     )
-    assert ScoreReferenceRow._KEY_FIELDS == ("model", "ancestry", "cohort", "statistic", "level")
+    assert ScoreReferenceRow._KEY_FIELDS == ("model", "ancestry", "cohort", "statistic", "level", "phenotype")
+    assert field_first_seen(ScoreReferenceRow)["phenotype"] == "0.16.0"
     row = ScoreReferenceRow.model_validate(
         {
             "model": "local",
@@ -158,12 +160,20 @@ def test_reference_surface_and_citation() -> None:
             "doi": "10.1000/xyz",
         }
     )
+    legacy = ("local", "EUR", "fin", "sd", None)
+    assert natural_key(row) == merge_key(row) == legacy
     assert (row.level, row.ancestry, row.cohort, row.doi) == (None, "EUR", "FIN", "10.1000/xyz")
 
 
 @pytest.mark.parametrize(
     ("cells", "phrase"),
     [
+        ({"statistic": "auc", "level": 0}, "auc cannot state level"),
+        ({"statistic": "auc", "value": -0.01}, "auc requires value"),
+        ({"statistic": "auc", "value": 1.01}, "auc requires value"),
+        ({"statistic": "mean", "phenotype": "blue"}, "mean cannot state phenotype"),
+        ({"statistic": "sd", "phenotype": "blue"}, "sd cannot state phenotype"),
+        ({"statistic": "quantile", "level": 0, "phenotype": "blue"}, "quantile cannot state phenotype"),
         ({"statistic": "quantile"}, "quantile requires level"),
         *[({"statistic": stat, "level": "0.5"}, f"{stat} cannot state level") for stat in ("mean", "sd")],
         ({"statistic": "sd", "value": 0}, "sd requires value greater than zero"),
@@ -404,3 +414,27 @@ def test_an_empty_ancestry_is_unstated_and_matches_nobody() -> None:
     tables = (Path(__file__).resolve().parents[2] / "docs" / "TABLES.md").read_text()
     section = tables.split("## score_references.csv", 1)[1].split("\n## ", 1)[0]
     assert "An empty `ancestry` means the ancestry of the reference population is unstated" in section
+
+
+@pytest.mark.parametrize("value", [0, 0.5, 1])
+def test_auc_is_unitless_and_includes_both_endpoints(value: float) -> None:
+    # Made-up values, including a pooled cohort.
+    row = ScoreReferenceRow.model_validate(
+        {"model": "local", "ancestry": "multi", "statistic": "auc", "value": value}
+    )
+    assert (row.value, row.ancestry, row.phenotype, row.level) == (value, "multi", None, None)
+    assert "not in the model's score units" in (ScoreReferenceRow.model_fields["value"].description or "")
+
+
+def test_examples_keep_their_pre_auc_signatures(monkeypatch: pytest.MonkeyPatch) -> None:
+    specs = sorted(p.parent for p in EXAMPLES.glob("*/module_spec.yaml"))
+    signatures = {spec: content_signature(spec) for spec in specs}
+
+    def without_auc_class(model: type[BaseModel]) -> set[str]:
+        excluded = set(content_identity_exclusions(model))
+        if model is ScoreReferenceRow:
+            excluded.add("phenotype")
+        return excluded
+
+    monkeypatch.setattr(integrity, "content_identity_exclusions", without_auc_class)
+    assert signatures == {spec: content_signature(spec) for spec in specs}

@@ -254,7 +254,8 @@ SV_EXTENTS_PARQUET: str = "sv_extents.parquet"
 def _reference_group_errors(rows: Sequence[ScoreReferenceRow]) -> list[str]:
     groups: dict[RowKey, list[ScoreReferenceRow]] = defaultdict(list)
     for row in rows:
-        groups[row_key(row, ("model", "ancestry", "cohort"))].append(row)
+        if row.statistic != "auc":
+            groups[row_key(row, ("model", "ancestry", "cohort"))].append(row)
     errors: list[str] = []
     for group, members in groups.items():
         label = f"{SCORE_REFERENCES_CSV} (model, ancestry, cohort) {group}"

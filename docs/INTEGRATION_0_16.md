@@ -21,6 +21,7 @@ The table is checked against the closed vocabularies of 0.15.0 (the `v0.15.0` ta
 
 | Closed vocabulary and field binding | New member |
 | --- | --- |
+| `VALID_STATISTICS` (field binding `statistic`, RM653) | `auc` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM764) | `logo_magic_mismatch` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM741) | `derived_rows_of_another_species` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM648 and RM763) | `trait_category_unused` |
@@ -64,15 +65,21 @@ vocabulary before reading a manifest that carries any of these codes.
 `VALID_ERROR_CODES` stays out of this table, by the pm's ruling of 2026-12-24: no manifest, spec or verification field binds
 it. Its members are in [COMPILER.md § Error codes](COMPILER.md#error-codes-014-rm378).
 
-Three other changes matter to readers outside that field-bound vocabulary check.
+Five other changes matter to readers outside that field-bound vocabulary check.
 
 | Reader | New input | Upgrade |
 | --- | --- | --- |
 | Identity score consumers (RM757) | One `covariate=constant` row beside local locus terms | Use `just-prs>=0.12.9`. Version 0.12.8 and earlier refuse the entire module. The 0.15 compiler refuses the spec. |
 | Score reference consumers (RM732) | `multi` in `score_references.csv` and its parquets, column `ancestry`, for a pooled cohort | Accept it, and match it to no single ancestry. A 0.15 model refuses the row. An empty cell is unstated, and in an older module may also be a pooled cohort. |
+| Score reference consumers (RM653) | Optional `phenotype` in `score_references.csv` and both reference parquets | Accept the class as part of the key when present. Older row models reject the new field. |
+| Compiler result consumers (RM653) | `score_auc_phenotype_unmatched` and `score_identity_auc_phenotype` in `VALID_ERROR_CODES` | Handle the two class refusals in `errors_summary`. Neither appears in a manifest. |
 | Compiler result consumers (RM768) | `logo_unreadable` in `VALID_ERROR_CODES` | Accept the new refusal in `errors_summary`. It never appears in a manifest. |
 
 ### New public names and fields
+
+`ScoreReferenceRow.phenotype` names an outcome for a multinomial AUC (RM653).
+The nullable parquet column changes the artifact digest of `rs334_dosage` on recompilation.
+All existing examples keep their content signatures.
 
 `just_dna_format.trait_facts.HeritabilityRow` and `ConditionFactRow` model the optional authored
 `heritability.csv` and `condition_facts.csv` (RM648 and RM763). Their new `vocab` sets appear
@@ -165,6 +172,9 @@ None yet.
 
 ## 2. Per-consumer check / change lists
 
+- **Score readers (RM653)** placing people on a distribution must skip `statistic=auc`.
+  Read it separately as the area under the ROC curve for the cohort, per class for multinomial models.
+  An altered Catalog score loses its published AUC along with its distribution.
 - **Publishers (RM747)** should upgrade the compiler before refreshing verdicts with the 0.16
   enricher. A 0.15 compiler cannot recognize a spelled ALT in the key and may refuse a strict build.
   Run `enrich --rederive` to refresh old verdicts or after an ALT edit. A fresh answer can still disagree.

@@ -1016,3 +1016,107 @@ def test_bound_score_can_add_two_counted_alleles_at_a_new_site(tmp_path: Path) -
     assert result.success, result.errors
     assert result.manifest.scoring.bound_models[PGS["model"]].alteration == len(terms)
     assert "multiple_counted_alleles_at_site" in result.warnings_summary
+
+
+# RM653. All AUC figures here are made up, including those for the IrisPlex classes.
+_AUC = {"model": TERM["model"], "statistic": "auc", "value": "0.71"}
+
+
+@pytest.mark.parametrize("altered", [False, True])
+def test_auc_round_trip_and_withholding(tmp_path: Path, altered: bool) -> None:
+    meta, terms = _irisplex()
+    classes = [
+        {**_AUC, "ancestry": "multi", "phenotype": row["phenotype"].upper(), "value": str(i / 10)}
+        for i, row in enumerate(reversed(meta), 1)
+    ]
+    identity = {**_AUC, "model": "other"}
+    refs = [classes[0], identity, *classes[1:]]
+    if altered:
+        pgs = [{**PGS, "model": "other"}]
+        terms.append({**TERM, "model": "other", "coefficient": "-1"})
+    else:
+        pgs = []
+        meta.append({"members": "model_terms[model=other]", "link": "identity"})
+        terms.append({**TERM, "model": "other"})
+    spec = _spec(tmp_path, meta, terms, refs, pgs=pgs)
+    if altered:
+        _write(spec, CATALOG_CSV, [CATALOG_TERM])
+    out = tmp_path / "out"
+    check = validate_spec(spec)
+    assert check.valid, check.errors
+    first = compile_module(spec, out)
+    assert first.success and first.manifest, first.errors
+    assert ("altered_score_reference_withheld" in first.warnings_summary) is altered
+
+    def claims(rows: list[Row]) -> list[tuple[str, str | None, float]]:
+        return [(r["model"], r.get("phenotype"), float(r["value"])) for r in rows]
+
+    columns = ("model", "phenotype", "value")
+    usable = pl.read_parquet(out / "score_references.parquet")
+    assert usable.select(columns).rows() == claims(classes if altered else refs)
+    if altered:
+        authored = pl.read_parquet(out / "authored_score_references.parquet")
+        assert authored.select(columns).rows() == claims(refs)
+    back = reverse_module(out, tmp_path / "back")
+    assert pl.read_csv(back / "score_references.csv").select(columns).rows() == claims(refs)
+    second = compile_module(back, tmp_path / "again")
+    assert second.success and second.manifest, second.errors
+    assert first.manifest.content_signature == second.manifest.content_signature
+    assert first.manifest.artifact.digest == second.manifest.artifact.digest
+
+
+@pytest.mark.parametrize("phenotype", ["", "other"])
+def test_auc_needs_a_class_of_this_model(tmp_path: Path, phenotype: str) -> None:
+    spec = _spec(tmp_path, *_irisplex(), [{**_AUC, "phenotype": phenotype}])
+    _refused(spec, "auc needs a phenotype declared for this model")
+
+
+@pytest.mark.parametrize("bound", [False, True])
+def test_identity_auc_names_no_class(tmp_path: Path, bound: bool) -> None:
+    refs = [{**_AUC, "phenotype": "blue"}]
+    if bound:
+        spec = _spec(tmp_path, [], [], refs, pgs=[PGS])
+        _write(spec, CATALOG_CSV, [CATALOG_TERM])
+    else:
+        spec = _spec(tmp_path, [IDENTITY], [TERM], refs)
+    _refused(spec, "identity auc cannot state phenotype")
+
+
+def test_auc_class_spellings_are_one_key(tmp_path: Path) -> None:
+    meta, terms = _irisplex()
+    meta[-1]["phenotype"] = "dark brown"
+    for row in meta[:-1]:
+        row["versus"] = "dark brown"
+    refs = [{**_AUC, "phenotype": name} for name in ("dark brown", "DARK  Brown")]
+    _refused(_spec(tmp_path, meta, terms, refs), "duplicate row for key")
+
+
+@pytest.mark.parametrize("chrom", ["X", "Y", "MT"])
+@pytest.mark.parametrize("bound", [False, True])
+def test_only_a_distribution_needs_autosomal_terms(tmp_path: Path, chrom: str, bound: bool) -> None:
+    if bound:
+        spec = _spec(tmp_path, [], [], [_AUC], pgs=[PGS])
+        _write(spec, CATALOG_CSV, [{**CATALOG_TERM, "chrom": chrom, "start": "10001"}])
+    else:
+        placement = {**PLACEMENT, "chrom": chrom, "start": "10001"}
+        spec = _spec(tmp_path, [IDENTITY], [TERM], [_AUC], resolution=[placement])
+    result = compile_module(spec, tmp_path / "auc")
+    assert result.success and validate_spec(spec).valid, result.errors
+    _write(spec, "score_references.csv", [_AUC, MEAN, SD])
+    _refused(spec, "sex and X dosage coding")
+
+
+def test_auc_does_not_join_distribution_checks(tmp_path: Path) -> None:
+    quantiles = [{**MEAN, "statistic": "quantile", "level": level} for level in ("0.1", "0.9")]
+    spec = _spec(tmp_path, [IDENTITY], [TERM], [MEAN, SD, _AUC, *quantiles])
+    result = compile_module(spec, tmp_path / "valid")
+    assert result.success, result.errors
+    _write(spec, "score_references.csv", [_AUC, MEAN])
+    _refused(spec, "mean and sd must occur together")
+    _write(spec, "score_references.csv", [quantiles[0], _AUC, {**quantiles[1], "value": "0"}])
+    _refused(spec, "quantile value must be non-decreasing")
+    _write(spec, "score_references.csv", [{**_AUC, "phenotype": "blue"}, *quantiles])
+    meta, terms = _irisplex()
+    _write(spec, "meta.csv", meta)
+    _write(spec, "model_terms.csv", terms)
+    _refused(spec, "requires link identity")

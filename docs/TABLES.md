@@ -224,19 +224,24 @@ base can be fingerprinted before the edits and recovered on reverse. A binding n
 
 ## score_references.csv
 
-**One row is one published statistic of an additive score in a reference population.** Copy the paper’s
+**One row is one published statistic for a model in a reference population.** Since 0.16 you can
+record the paper’s area under the ROC curve (`auc`). For a multinomial model, give one row per measured class.
+Use the class name from `meta.csv` even for the class with empty `versus`. Compare that class with
+all the others together. Leave the class empty for an identity score. An AUC takes no quantile level.
+
+For a local or bound identity model, copy the paper’s
 statistics for its ancestry and cohort together so the consumer can place a complete score on the same
 scale. Keep a mean with its SD and check that quantiles rise or stay level as their probabilities increase.
 The paper’s mean and quantiles already include the starting value. It leaves the SD unchanged.
-The table can accompany a local or bound identity model. A distribution alone cannot lead a module.
+This table alone cannot lead a module.
 Write `multi` in `ancestry` for a cohort pooled over several superpopulations (since 0.16); `cohort` names it.
 An empty `ancestry` means the ancestry of the reference population is unstated. In a module written before 0.16 it can also be
 a pooled cohort, which had no member then. A reader must not read `multi` or an empty cell as matching any one person's ancestry.
-For a model with a placed X, Y or mitochondrial term, 0.12 lacks the sex and dosage coding needed to
-interpret its published distribution.
+For a model with a placed X, Y or mitochondrial term, the table lacks the sex and dosage coding needed to
+interpret its published distribution. An AUC alone is allowed because it is independent of score units.
 
-A published distribution describes the score the paper evaluated. When an edit alters a bound score,
-the compiler withholds that distribution from the consumer’s usable references and preserves the authored
+Published statistics describe the score the paper evaluated. When an edit alters a bound score,
+the compiler withholds those statistics from the consumer’s usable references and preserves the authored
 rows for reverse. An analytic reference computed from allele frequencies goes in a separate parquet.
 Neither kind supplies an absolute risk. See the [compiler reference](COMPILER.md#the-compile-pipeline).
 

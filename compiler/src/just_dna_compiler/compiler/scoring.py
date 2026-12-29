@@ -267,23 +267,52 @@ def _check_scoring(
                         )
         else:
             errors.extend(_local_term_errors(label, rows, by_model.get(model, [])))
-    for model in dict.fromkeys(key_text(row.model) for row in references):
+    references_by_model: dict[str, list[ScoreReferenceRow]] = defaultdict(list)
+    for ref in references:
+        references_by_model[key_text(ref.model)].append(ref)
+    for model, refs in references_by_model.items():
         label = f"score_references.csv model {model!r}"
         # A model bound by a pgs.csv row may carry a reference with no meta.csv row (D10): the
-        # Catalog entry is the score, and the reference describes its scale.
-        if model not in outcomes:
-            if model not in bound:
-                errors.append(
-                    CodedError(
-                        "score_model_undeclared",
-                        f"{label} has no outcome row in meta.csv and no pgs.csv row binds it.",
-                    )
+        # Catalog entry is the identity score, and the reference describes its scale or discrimination.
+        classes = outcomes.get(model, [])
+        if not classes and model not in bound:
+            errors.append(
+                CodedError(
+                    "score_model_undeclared",
+                    f"{label} has no outcome row in meta.csv and no pgs.csv row binds it.",
                 )
-        elif outcomes[model][0].link != "identity":
+            )
+        elif classes and classes[0].link == "multinomial_logit":
+            # Unlike an equation, an AUC can describe the reference class itself.
+            names = {cell_key(MetaRow, "phenotype", r.phenotype) for r in classes}
+            for ref in refs:
+                if (
+                    ref.statistic == "auc"
+                    and cell_key(ScoreReferenceRow, "phenotype", ref.phenotype) not in names
+                ):
+                    errors.append(
+                        CodedError(
+                            "score_auc_phenotype_unmatched",
+                            f"{label}: auc needs a phenotype declared for this model in meta.csv, "
+                            f"found {ref.phenotype!r}.",
+                        )
+                    )
+        else:
+            for ref in refs:
+                if ref.phenotype is not None:
+                    errors.append(
+                        CodedError(
+                            "score_identity_auc_phenotype",
+                            f"{label}: identity auc cannot state phenotype {ref.phenotype!r}.",
+                        )
+                    )
+        if all(ref.statistic == "auc" for ref in refs):
+            continue
+        if classes and classes[0].link != "identity":
             errors.append(
                 CodedError(
                     "score_link_not_identity",
-                    f"{label} requires link identity; found {outcomes[model][0].link!r}.",
+                    f"{label} requires link identity for a distribution; found {classes[0].link!r}.",
                 )
             )
         # Catalog models check ploidy over the effective terms after applying deletions.

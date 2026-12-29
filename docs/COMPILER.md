@@ -806,7 +806,12 @@ It preserves the authored ALT and counted allele, and freezes the identity colum
 so reverse can recover the original row. A constant contributes to its class equation or
 to the starting value of a local identity score. It never names a locus.
 An optional `score_references.csv` compiles to `score_references.parquet` in authored order and
-reverses with its citations. A distribution alone cannot lead a module.
+reverses with its citations and optional `phenotype`. References alone cannot lead a module.
+Since 0.16 a multinomial model accepts only `auc` rows. Each names a class of that model in
+`meta.csv`, including the reference class even though it has no equation. Class matching and
+duplicate detection fold case and whitespace as for terms. Reverse keeps the authored spelling.
+An identity score takes a classless AUC. Only distribution rows enter the mean and SD pairing,
+quantile order and X, Y or MT checks, grouped by model, ancestry and cohort for the first two.
 
 For each binding in `pgs.csv`, both modes require matching terms in `catalog_score_terms.csv`
 for the module’s build. Compile and reverse preserve this base and the authored overrides in
@@ -823,7 +828,7 @@ The compiler compares the recomputed `jdf1` against the authored pin before appl
 
 Read `manifest.scoring.bound_models[model]` for the Catalog ID, recomputed digest, effective
 signature, counts of redundant overrides and alterations, and `catalog_identical`. Consumers
-of an altered score use its effective terms. Its published calibration rows are withheld from
+of an altered score use its effective terms. Its published distribution and AUC rows are withheld from
 `score_references.parquet`. When any rows are withheld, `authored_score_references.parquet`
 preserves the complete authored sequence for reverse.
 
@@ -2344,7 +2349,7 @@ analytic_score_references                                         ← full-score
 overrides                                                         ← the authored overlay (0.7)
 meta  meta_resolved  meta_rules                                   ← the meta-table (0.8; meta_rules 0.14); not lead tables
 model_organisms                                                   ← the model-organism table (0.8, RM335); not a lead table
-score_references  authored_score_references                       ← usable distributions and the authored copy when withholding
+score_references  authored_score_references                       ← usable statistics and the authored copy when withholding
 sv_extents                                                        ← the structural-variant extent table (0.15, RM688); not a lead table
 heritability  condition_facts                                    ← cited section facts (0.16, RM648 and RM763)
 ancestry_groups  ancestry_parameters  ancestry_axes  ancestry_people  ← panel companions (0.16, RM761 and RM762)
@@ -3428,8 +3433,10 @@ cell ("(RMn)") until the merge, when the walk names it; none is pending now.
 | `score_equation_incomplete` | an equation lacks a locus or has the wrong number of class constants | Give every equation at least one locus and each non-reference multinomial equation exactly one constant. | `scoring.py:_local_term_errors` |
 | `score_model_undeclared` | terms or references for a model nothing declares | Add the model's outcome row to `meta.csv`, or bind it in `pgs.csv`. | `scoring.py:_check_scoring` |
 | `score_field_on_bound_model` | meta.csv states a field a bound model takes from pgs.csv | Remove the field from `meta.csv`; a bound model takes it from `pgs.csv`. | `scoring.py:_check_scoring` |
-| `score_link_not_identity` | a reference or a Catalog binding on a model whose link is not identity | Set the model's `link` to identity, or remove its reference or Catalog binding. | `catalog_scores.py:_check_scores`, `scoring.py:_check_scoring` |
-| `score_reference_non_autosomal` | a referenced score with terms on X, Y or MT | Remove the score's reference rows, or its terms on X, Y or MT (no sex/dosage columns yet). | `catalog_scores.py:_check_scores`, `scoring.py:_check_scoring` |
+| `score_link_not_identity` | a distribution or a Catalog binding on a model whose link is not identity | Set the model's `link` to identity, or remove its distribution or Catalog binding. | `catalog_scores.py:_check_scores`, `scoring.py:_check_scoring` |
+| `score_auc_phenotype_unmatched` | a multinomial AUC lacks a matching class | Name one of this model's outcomes in `phenotype`. The reference class also qualifies. | `scoring.py:_check_scoring` |
+| `score_identity_auc_phenotype` | an identity AUC names a class | Leave `phenotype` empty. | `scoring.py:_check_scoring` |
+| `score_reference_non_autosomal` | a score distribution with terms on X, Y or MT | Remove the score's distribution rows, or its terms on X, Y or MT (no sex/dosage columns yet). | `catalog_scores.py:_check_scores`, `scoring.py:_check_scoring` |
 | `catalog_terms_missing` | a bound score with no catalog_score_terms.csv rows: run `enrich` | Run `just-dna-enricher enrich` (online) to fetch the score's Catalog terms. | `catalog_scores.py:_check_scores` |
 | `catalog_terms_wrong_build` | Catalog terms on another source_build than the module's | Re-fetch the Catalog terms on the module's `genome_build`. | `catalog_scores.py:_check_scores` |
 | `catalog_terms_repeated` | catalog_score_terms.csv states one term twice | Re-derive `catalog_score_terms.csv`: it states one term twice. | `pgs.py:scoring_digest`, format `catalog_scores.py:_replay`, compiler `catalog_scores.py:_check_scores` (`Bound model …: …`) |
@@ -3829,7 +3836,7 @@ modules silently vanishing from a catalogue.
 | 0.3 / 0.4 feature | Validated | Materialized (→ parquet) | Computed / derived | Status |
 |---|---|---|---|---|
 | Local score terms and outcomes | Model facts, equations, alleles and placed-locus uniqueness | `model_terms.parquet` and `meta.parquet` | Positional fill, VRS columns and per-outcome term counts | Local models, 0.12 |
-| Published score distributions | Identity model, reference ploidy and grouped statistics | `score_references.parquet` | Authored statistics | 0.12 |
+| Published score distributions and AUCs | Model link, outcome class, reference ploidy and grouped statistics | `score_references.parquet` | Authored statistics | 0.12, AUC in 0.16 |
 | `direction` (`VariantRow`) | ✅ full vocab | ✅ `weights.parquet` — the **authored** value only, never a derivation | ✅ **Python read-time only**: `effective_direction` / `upgraded()` from `state`(+`weight`) | complete — but read the two cells apart: a `state`-only module ships an empty column |
 | `stat_significance` (`VariantRow`, `StudyRow`) | ✅ full vocab | ✅ authored value only | ✅ Python read-time, derived from `state` (not inferred from `p_value`) | complete, same split as `direction` |
 | `effect_size` (`VariantRow`, `StudyRow`) | ✅ float | ✅ | — | complete |
